@@ -1,7 +1,8 @@
 /**
  * Board 54667f1a, part 1: THE EARNING METHOD CARD, on a leave type that is not Annual Leave. Rendered with the shipping catalogues.
  *
- *  §1 the four methods of the approved picture, each with its sentence, open to every leave type;
+ *  §1 the three methods, each with its sentence, open to every leave type. Leave given up front is Yearly Accrual credited on the
+ *     1st day of the year (revision 2: its second name, Full Entitlement, is gone), whatever of its three values is stored;
  *  §2 D1: where the days are not earned over a year, those that earn are greyed out, and the reason is behind the heading's "i";
  *  §3 D2: the warning and its tick, for the method it was given for, and nothing else;
  *  §4 a stored method that is not in use: held, named, and started only by a choice made here;
@@ -70,20 +71,21 @@ function mount(sweep: EarnedSweepFacts = STUDY, rules: LeaveTypeRules = UP_FRONT
 }
 /** The "i" beside the heading of the box. */
 const MORE = en.admin.leaveConfigTypes.moreAbout.replace('{title}', en.admin.leave.subStep.earning);
+/** What a leave type given up front sends as it stands, and after going to another method and back. */
 const NOTHING_CHOSEN = { method: 'grant_on_hire_prorated', chosen: null, confirmed: null, day: 'absent' };
 
-describe('§1 the four methods of the approved picture', () => {
+describe('§1 the three methods', () => {
   const PICTURE = [
-    ['full', 'Full Entitlement', 'All days at the start of the leave year.', false],
     ['monthly', 'Monthly Accrual', 'A part of the days every month.', false],
     ['daily', 'Daily Accrual', 'Earned every day, added together once a month.', false],
     ['yearly', 'Yearly Accrual', 'At the start or the end of the leave year.', false],
   ];
   it.each([['Study Leave', STUDY], ['Medical Leave', MEDICAL], ['Annual Leave', { ...STUDY, leaveTypeName: 'Yearly Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [] }]] as [string, EarnedSweepFacts][])(
-    '%s: “Earning Method”, one field “Method”, all four can be chosen, each with its sentence in the list', async (_name, sweep) => {
-      const { field, options } = mount(sweep);
+    '%s: “Earning Method”, one field “Method”, all three can be chosen, each with its sentence in the list', async (_name, sweep) => {
+      const { S, field, options } = mount(sweep);
       expect(within(screen.getByTestId('earning-method-box')).getByRole('heading', { name: 'Earning Method' })).toBeVisible();
-      expect(field('Method')).toHaveTextContent('Full Entitlement');
+      expect(field('Method')).toHaveTextContent('Yearly Accrual');
+      expect(field(S.creditOn)).toHaveTextContent('1st day of the year');
       expect(await options()).toEqual(PICTURE);
     });
 
@@ -97,12 +99,24 @@ describe('§1 the four methods of the approved picture', () => {
     await choose('daily');
     expect(sent()).toEqual({ method: 'earned_daily', chosen: '1', confirmed: null, day: 'absent' });
     await choose('yearly');
-    expect(sent()).toEqual(NOTHING_CHOSEN); // the first day of the year is Full Entitlement
+    expect(sent()).toEqual(NOTHING_CHOSEN); // the first day of the year is leave given up front
     await choose('end', S.creditOn);
     expect(sent()).toEqual({ method: 'earned_yearly_end', chosen: '1', confirmed: null, day: 'absent' });
-    await choose('full');
+    await choose('start', S.creditOn);
     expect(sent()).toEqual(NOTHING_CHOSEN);
   });
+
+  it.each([[null, ''], ['none', 'none'], ['grant_on_hire_prorated', 'grant_on_hire_prorated']] as const)(
+    'leave given up front, stored as %s: Yearly Accrual on the 1st day of the year, and the save sends back exactly what is stored', async (stored, method) => {
+      const { S, field, options, choose, sent } = mount(STUDY, { accrualMethod: stored });
+      expect([field(S.earningMethodLabel).textContent, field(S.creditOn).textContent]).toEqual([expect.stringContaining('Yearly Accrual'), expect.stringContaining('1st day of the year')]);
+      expect((await options()).map(([value]) => value)).toEqual(['monthly', 'daily', 'yearly']);
+      const asStored = { method, chosen: null, confirmed: null, day: 'absent' };
+      expect(sent()).toEqual(asStored);
+      await choose('daily');
+      await choose('yearly');
+      expect(sent(), 'gone and come back').toEqual(asStored);
+    });
 
   it('a type that earns already sends no new choice when it is saved as it stands', async () => {
     const { choose, sent } = mount(STUDY, { accrualMethod: 'earned_monthly', accrualDay: 1 });
@@ -117,12 +131,11 @@ describe('§1 the four methods of the approved picture', () => {
 describe('§2 D1: where the days are not earned over a year', () => {
   it.each(REFUSALS)('%s: the methods that earn are greyed out and cannot be picked; the reason is behind the “i”', async (refusal) => {
     const { S, user, field, options, choose, sent } = mount({ ...STUDY, refusal });
-    expect((await options()).map(([value, , , disabled]) => [value, disabled])).toEqual([['full', false], ['monthly', true], ['daily', true], ['yearly', false]]);
+    expect((await options()).map(([value, , , disabled]) => [value, disabled])).toEqual([['monthly', true], ['daily', true], ['yearly', false]]);
     await user.click(field(S.earningMethodLabel));
     for (const value of ['monthly', 'daily']) await user.click(screen.getByRole('listbox').querySelector<HTMLElement>(`[data-value="${value}"]`)!);
     await user.keyboard('{Escape}');
     expect(sent()).toEqual(NOTHING_CHOSEN);
-    await choose('yearly');
     expect((await options(S.creditOn)).map(([value, , , disabled]) => [value, disabled])).toEqual([['start', false], ['end', true]]);
     expect(screen.queryByText(S.earningRefused[refusal])).toBeNull(); // nothing beside the greyed options (2e1666ba)
     await user.click(screen.getByRole('button', { name: MORE }));
@@ -167,11 +180,9 @@ describe('§3 D2: the warning for Medical, Hospitalization, Maternity and Patern
 
   it('is not asked for days given up front, nor for a type that earns already, nor on another leave type', async () => {
     const { S, choose, form, sent } = mount(MEDICAL);
-    await choose('yearly');
-    expect(screen.queryByTestId('earning-warning')).toBeNull();
     await choose('end', S.creditOn);
     expect(screen.getByTestId('earning-warning')).toBeVisible();
-    await choose('full');
+    await choose('start', S.creditOn);
     expect(screen.queryByTestId('earning-warning')).toBeNull();
     expect([form.checkValidity(), sent()]).toEqual([true, NOTHING_CHOSEN]);
     cleanup();
@@ -197,7 +208,7 @@ describe('§4 a stored method that is not in use', () => {
 
   it('starts when HR picks a method from the list, the same one too, and can be taken back', async () => {
     const { choose, options, sent, field } = mount({ ...STUDY, notInUse: true }, STORED);
-    expect((await options()).map(([value]) => value)).toEqual(['legacy', 'full', 'monthly', 'daily', 'yearly']);
+    expect((await options()).map(([value]) => value)).toEqual(['legacy', 'monthly', 'daily', 'yearly']);
     await choose('monthly');
     expect(field('Method')).toHaveTextContent('Monthly Accrual');
     expect(screen.queryByTestId('earning-stranded')).toBeNull();
@@ -220,7 +231,7 @@ describe('§5 the keyboard', () => {
     const { S, user, field, sent } = mount({ ...STUDY, refusal: 'event' });
     const method = field(S.earningMethodLabel);
     method.focus();
-    await user.keyboard('{Enter}{ArrowDown}{Enter}');
+    await user.keyboard('{Enter}{Home}{Enter}');
     expect(method).toHaveFocus();
     expect(method).toHaveTextContent('Yearly Accrual');
     expect(sent()).toEqual(NOTHING_CHOSEN);
@@ -229,7 +240,8 @@ describe('§5 the keyboard', () => {
   it('reaches the warning after the fields above it, and ticks it with the space bar', async () => {
     const { S, user, field, sent } = mount(MEDICAL);
     field(S.earningMethodLabel).focus();
-    await user.keyboard('{Enter}{ArrowDown}{Enter}');
+    await user.keyboard('{Enter}{Home}{Enter}');
+    expect(field(S.earningMethodLabel)).toHaveTextContent('Monthly Accrual');
     expect(field(S.earningMethodLabel)).toHaveFocus();
     for (let i = 0; i < 6 && document.activeElement?.getAttribute('type') !== 'checkbox'; i++) await user.tab();
     expect(screen.getByRole('checkbox', { name: S.earningWarningConfirm })).toHaveFocus();
@@ -243,7 +255,7 @@ describe('§6 six languages', () => {
     const S = messages.admin.leave.subStep;
     const { options, choose, errors } = mount({ ...MEDICAL, notInUse: true }, { accrualMethod: 'earned_daily' }, locale, messages);
     expect((await options()).map(([, label, words]) => [label, words]).slice(1)).toEqual([
-      [S.earningFull, S.earningFullHelp], [S.earningByMonth, S.earningByMonthHelp], [S.earningDaily, S.earningDailyHelp], [S.earningYearly, S.earningYearlyHelp],
+      [S.earningByMonth, S.earningByMonthHelp], [S.earningDaily, S.earningDailyHelp], [S.earningYearly, S.earningYearlyHelp],
     ]);
     expect(screen.getByTestId('earning-stranded').textContent).toContain(S.earningDaily);
     await choose('monthly');

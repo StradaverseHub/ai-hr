@@ -361,22 +361,22 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'a2cReprojectionCandidatesTx','accrueExtendedWorkdayToilTx','accrueSelfDeclaredToilTx','accrueToilTx',
   'allowanceLeaveTypesTx','annualLeaveTypeIdTx','appendLeaveImportCompletedTx','appendReplacementYearClosedMarkersTx',
   'applyLeaveAdjustmentBatchTx','applyLeaveImportGroupTx','applyLeaveImportRowTx','approvedLeaveMeasurementsTx',
-  'approvedLeavePresenceByEmploymentTx','assertInformationLeavePeriodTx','informationLeaveReviewEmploymentIdsTx','assertNoDependentAttendanceCreditTx',
+  'approvedLeavePresenceByEmploymentTx','assertAdminForEmploymentTx','assertInformationLeavePeriodTx','informationLeaveCorrectionsTx','informationLeaveReviewEmploymentIdsTx','assertNoDependentAttendanceCreditTx',
   'assertLeaveDependenciesOwnedTx','assertReplacementLeaveRestorableTx','bankToilCreditTx','benefitSchemeViewTx','cancelOwnLeaveTx',
-  'closeReplacementLeaveYearBatchTx','consumeReplacementLeaveTx','consumptionRootRequestIdTx','copyEntitlementTablesTx',
-  'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','editLeaveRequestTx','elapsedWorkingDaysTx',
+  'closeReplacementLeaveYearBatchTx','consumeReplacementLeaveTx','consumptionRootRequestIdTx','copyEntitlementTablesTx','createEntitlementTemplateTx',
+  'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','declaredCreditDayTx','editLeaveRequestTx','elapsedWorkingDaysTx',
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
-  'ensureReplacementLeaveTypeForSweepTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
-  'findReplacementLeaveTypeIdTx','grantLeaveCreditRowsTx',
+  'ensureReplacementLeaveTypeForSweepTx','explainEntitlementEligibilitiesTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
+  'findReplacementLeaveTypeIdTx','grantDeclaredLeaveCreditsTx','grantLeaveCreditRowsTx',
   'isReplacementRequestEligibleTx','lockedToilPoliciesTx','mayAskForReplacementCreditTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
   'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
   'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
-  'leaveTypeCohortRecalcCandidatesTx','leaveTypeTablesReachUnselectedTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
+  'leaveTypeApplySummariesTx','leaveTypeCohortRecalcCandidatesTx','leaveTypeTablesReachUnselectedTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
   'lockLeaveDependenciesTx','lockLeaveDependenciesWaitTx','lockLeaveDependencyConfigurationTx','lockLeaveDependencyConfigurationWaitTx',
   'lockLeaveDependencyReadConfigurationTx','lockLeaveReadOnlySourceConfigurationTx',
   'lockLeaveReadOnlySourceDependenciesTx','lockLeaveRequestDependenciesTx','lockPersonLeaveDependenciesWaitTx',
   'lockReviewedLeaveDecisionSourceTx','maybeAutoAccrueOnApprovalTx','nextApprovedLeavePresenceTx',
-  'ownBenefitSchemeViewTx','pendingLeaveDecisionChoiceMetadataTx','planReplacementYearCloseTx','planToilExpiryTx',
+  'ownBenefitSchemeViewTx','payrollStartedForDatesTx','pendingLeaveDecisionChoiceMetadataTx','planReplacementYearCloseTx','planToilExpiryTx',
   'prepareLeaveCreditRequestTx','prepareReplacementLeaveRequestTx','prepareReviewedLeaveDecisionTx',
   'prepareReviewedReplacementLeaveRequestTx','readEarnedAccrualRunInputsTx','readEntitlementPlanTx','readLeaveInquiryPickerTx',
   'readOwnReplacementSubmissionTx','readReviewedLeaveDecisionReferenceTx','replacementExpiringSoonTx',
@@ -447,6 +447,21 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'person keeps through the screen (its server action is backlog:approve in lib/ai/agent-capability-inventory.ts). A contract '
   +'is the owner\'s decision, not the build\'s. Classified by the 16282297 build (17 December 2026).',
   names:['saveEntitlementTableSelection']},
+ {reason:'Reads behind the "Overlapped Tables" label and its panel (board 1472380d): which employees more than one entitlement table '
+  +'holds, today and on the days a table still to come starts, and how many employees HR took out of a table. They serve a screen an HR '
+  +'administrator works in. A contract for any of them is the owner\'s decision, not the build\'s. Classified by the 1472380d build '
+  +'(31 December 2026).',names:['entitlementOverlapsAhead','entitlementOverlapsToday','searchEntitlementOverlap','takenOutOfSelections']},
+ {reason:'The write behind Follow This Table (board 1472380d): it takes the ticked employees out of the other entitlement tables, '
+  +'configuration a person keeps and confirms on the screen (its server action is backlog:approve in '
+  +'lib/ai/agent-capability-inventory.ts). A contract is the owner\'s decision, not the build\'s. Classified by the 1472380d build '
+  +'(31 December 2026).',names:['resolveEntitlementOverlap']},
+ {reason:'The page that creates an entitlement table with its employees (board 1472380d): the read says who would be in a table that '
+  +'is still a draft on an HR administrator\'s screen, and the write creates it, with its employees and the overlaps that person '
+  +'settled and confirmed (its server action is backlog:approve in lib/ai/agent-capability-inventory.ts). A contract is the owner\'s '
+  +'decision, not the build\'s. Classified by the 1472380d build (31 December 2026).',
+  names:['checkNewEntitlementTable','createEntitlementTableWithSelection']},
+ {reason:'Pure check of a typed table name and its tiers (board 1472380d) over values its caller already holds: it reads nothing by '
+  +'itself. Classified by the 1472380d build (31 December 2026).',names:['cleanNewTable']},
  {reason:'Pure normalisation of a posted criteria object (board 16282297): it keeps the known axes and drops the rest, over a value '
   +'its caller already holds. It reads nothing by itself, so a tool call has nothing to ask it. Classified by the 16282297 build '
   +'(17 December 2026).',names:['cleanSelectionCriteria']},
@@ -479,7 +494,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'The screens and the decision of Request on Behalf / Approve on Behalf (board 60c7dca0). Acting for someone else stays '
   +'human-only: both server actions are on the backlog in lib/ai/agent-capability-inventory.ts (approve and confirm), and a '
   +'contract is the owner\'s decision, not the build\'s.',names:['decideLeaveCancellationOnBehalf','decideLeaveDatesOnBehalf','decideLeaveOnBehalf',
-   'leaveOnBehalfApprovals','leaveOnBehalfPerson','leaveOnBehalfPurposesHeld','searchLeaveOnBehalfPeople']},
+   'leaveOnBehalfApplicant','leaveOnBehalfApprovals','leaveOnBehalfPerson','leaveOnBehalfPurposesHeld','searchLeaveOnBehalfPeople']},
  {reason:'The approver\'s own step in a level that asks everybody at once (board bf9cab9e), for the phone\'s task screen, which '
   +'sends it back with the decision. It says which step number is the caller\'s and nothing else; no Leave tool needs it.',
   names:['callerOpenLeaveStep']},
@@ -517,6 +532,11 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'one page asked for again while one is running. For the HR administrator on that screen, like the two above. Classified by the '
   +'a90db304 build (29 December 2026).',
   names:['leaveGenerationRunAdded','readLeaveGenerationRuns']},
+ {reason:'Generate Entitlement, employee by employee (board fed8129b): the check before a run with its first page of employees, another '
+  +'page of it, who a selection is, and everybody of one past run with the reason. For the HR administrator on that screen, like '
+  +'previewLeaveGeneration, which works the figures out and is on the conversion backlog. Classified by the fed8129b build (30 '
+  +'December 2026).',
+  names:['leaveGenerationPreviewPage','leaveGenerationRunEmployees','leaveGenerationSelection','previewLeaveGenerationSummary']},
  {reason:'The one leave request or cancellation that waits for an approver outside the reporting line (migration 10420). The owner '
   +'decided on 22 December 2026 who sees it (that approver, in their turn, on the web and the phone) and which fields; an AI helper '
   +'is not that approver, and the database refuses the read while one is acting. A contract is the owner\'s decision, not the '
@@ -530,6 +550,13 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'day\'s clock records for the View Attendance Records panel. For reference beside a form a person fills in (both server '
   +'actions are on the backlog in lib/ai/agent-capability-inventory.ts); a contract is the owner\'s decision, not the build\'s. '
   +'Classified by the 3f49a779 build (24 December 2026).',names:['leaveCreditAttendanceRecords','leaveCreditGrantDay']},
+ {reason:'HR\'s Add Replacement Credit where HR enters the days (board 08baa4ba): the save, and what attendance holds for the dates of '
+  +'the form. The number of days is a person\'s decision, typed on a screen (both server actions are on the backlog in '
+  +'lib/ai/agent-capability-inventory.ts); a contract is the owner\'s decision, not the build\'s. Classified by the 08baa4ba build '
+  +'(30 December 2026).',names:['grantDeclaredLeaveCredits','leaveCreditDates']},
+ {reason:'Three small rules of Replacement Credit (board 08baa4ba) that read nothing by themselves: whether HR enters the days or the '
+  +'times, that nobody credits their own record, and the wording of one refusal. Classified by the 08baa4ba build (30 December 2026).',
+  names:['assertNotOwnRecord','overtimeClaimedForPayMessage','replacementCreditDaysFrom']},
  {reason:'The writes behind Replacement Credit Configuration (board cc6006e7): the page\'s Save, for one company or several, Start or Stop using Replacement '
   +'Credit, and Save Selection for who may ask. Each is configuration a person confirms on the screen (its server actions are on the '
   +'backlog in lib/ai/agent-capability-inventory.ts). A contract is the owner\'s decision, not the build\'s. Classified by the '

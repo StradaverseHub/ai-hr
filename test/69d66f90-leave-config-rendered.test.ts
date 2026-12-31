@@ -237,7 +237,6 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   const TABS_OF_STUDY = [
     ['type', `/admin/leave-config/types?leaveType=${study}`], ['policy', `/admin/leave-config/policy?leaveType=${study}`],
     ['application', `/admin/leave-config/types?view=application&leaveType=${study}`], ['tables', `/admin/leave-config/entitlement-tables?leaveType=${study}`],
-    ['payroll', `/admin/leave-config/types?view=payroll&leaveType=${study}`],
   ] as const;
   const barBoxes = () => page.evaluate(() => {
     const nav = document.querySelector('[data-testid="step-progress"]')!;
@@ -253,7 +252,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
         await page.getByTestId('step-progress').waitFor();
         await page.evaluate(() => document.fonts.ready);
         const boxes = await barBoxes();
-        expect(boxes, `${locale} ${width}`).toHaveLength(6);
+        expect(boxes, `${locale} ${width}`).toHaveLength(5);
         first ??= boxes;
         expect(boxes, `${locale} ${width}: the step bar on ${name}`).toEqual(first);
         expect(await sideways(), `${locale} ${width}: ${name}`).toBeLessThanOrEqual(0);
@@ -268,10 +267,15 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   // put right, the leave type is switched on, although it gives nobody any days.
   const inactive = async () => (await owner.db.select({ v: s.leaveType.archivedAt }).from(s.leaveType).where(eq(s.leaveType.id, study)))[0].v != null;
   const step = (key: string) => page.getByTestId('step-progress').locator(`li[data-step="${key}"]`);
-  await open(TABS_OF_STUDY[4][1]);
+  // Seen from the last step: only a step before the one that is open says "Not completed", a later one is "Upcoming".
+  await open(TABS_OF_STUDY[3][1]);
   expect(await step('leaveApplicationRules').innerText()).toContain(en.components.stepProgress.stateNotCompleted);
   expect(await step('leavePolicy').innerText()).toContain(en.components.stepProgress.stateCompleted);
-  expect(await page.locator('main').getByRole('switch').count(), 'no switch on a leave type\'s own screen').toBe(0);
+  // dea9ee30: Basic Information has the switch of its scheduler; the one that sets the status is on the list alone.
+  for (const [name, path] of TABS_OF_STUDY) {
+    await open(path);
+    expect(await page.locator('main [data-switch="status"], main [data-testid^="leave-type-status-"]').count(), `no status switch on ${name}`).toBe(0);
+  }
   const list = '/admin/leave-config/types';
   const control = page.getByTestId(`leave-type-status-${study}`);
   const press = () => page.locator(`#leave-type-${study} label[data-switch="status"]`).click();
@@ -292,7 +296,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await notice.waitFor({ state: 'detached' });
   expect([await control.isChecked(), await inactive()]).toEqual([false, true]);
   await owner.db.update(s.leaveType).set({ maxConsecutiveDays: '3.00' }).where(eq(s.leaveType.id, study));
-  await open(TABS_OF_STUDY[4][1]);
+  await open(TABS_OF_STUDY[3][1]);
   expect(await step('leaveApplicationRules').innerText()).toContain(en.components.stepProgress.stateCompleted);
   await open(list);
   await expect.poll(async () => {

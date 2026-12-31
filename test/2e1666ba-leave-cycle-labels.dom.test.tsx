@@ -6,9 +6,8 @@
  *   1. Leave Cycle: Calendar Year, Anniversary Year, Anniversary to Calendar, Event / Lifetime Quota. No "Company
  *      default". A type with no cycle of its own shows the required, unselected "Choose a leave cycle" and cannot be
  *      saved blank.
- *   2. Earning Method: Full Entitlement, Monthly, Daily and Yearly Accrual (54667f1a, as its approved picture). Yearly Accrual
- *      credited on the 1st day of the year stores what Full Entitlement stores and opens as it; a type stored on it re-posts
- *      exactly what it stores.
+ *   2. Earning Method: Monthly, Daily and Yearly Accrual (54667f1a revision 2). Leave given up front is Yearly Accrual credited
+ *      on the 1st day of the year; a type stored on it opens as that and re-posts exactly what it stores.
  *   5. Every option's description is inside the dropdown, under its name; the chosen one's description is under the
  *      closed field; the grey description boxes are gone.
  * The Credit on choice is test/2e1666ba-credit-on.dom.test.tsx; the shared control is test/described-select.dom.test.tsx.
@@ -237,24 +236,23 @@ describe('Leave Cycle — four cycles, each described in the list, no Company de
   });
 });
 
-describe('Earning Method — Full Entitlement, Monthly, Daily and Yearly Accrual, each described in the list', () => {
-  it('English: leave given up front shows as Full Entitlement, and re-posts what it stores', async () => {
+describe('Earning Method — Monthly, Daily and Yearly Accrual, each described in the list', () => {
+  it('English: leave given up front shows as Yearly Accrual on the 1st day of the year, and re-posts what it stores', async () => {
     const user = userEvent.setup();
     const { view, errors } = mountEarning('en', { accrualMethod: 'grant_on_hire_prorated' });
     const field = fieldNamed(sub('en').earningMethodLabel);
-    expect(field).toHaveTextContent('Full Entitlement');
+    expect(field).toHaveTextContent('Yearly Accrual');
     expect(chosenHelp('earning-method-field')).toBeNull();
-    expect(methodSentence()).toBe(sub('en').earningFullHelp);
-    expect(screen.queryByRole('combobox', { name: sub('en').creditOn })).toBeNull();
+    expect(methodSentence()).toBe(sub('en').earningYearlyHelp);
+    expect(fieldNamed(sub('en').creditOn)).toHaveTextContent('1st day of the year');
     expect(await listOf(user, field)).toEqual([
-      // 54667f1a — the four sentences of the approved picture; the worked figure (16 days, 180 days, 7.89) is behind the "i".
-      ['full', 'Full Entitlement', 'All days at the start of the leave year.', false],
+      // 54667f1a — the sentences of the approved picture; the worked figure (16 days, 180 days, 7.89) is behind the "i".
       ['monthly', 'Monthly Accrual', 'A part of the days every month.', false],
       ['daily', 'Daily Accrual', 'Earned every day, added together once a month.', false],
       ['yearly', 'Yearly Accrual', 'At the start or the end of the leave year.', false],
     ]);
     // The grey description box is gone.
-    expect(view.container.textContent).not.toContain('Full Entitlement (Upfront)');
+    expect(view.container.textContent).not.toContain('Full Entitlement');
     expect(screen.queryByTestId('earning-method-options')).toBeNull();
     const form = view.container.querySelector('form') as HTMLFormElement;
     expect(posted(form)).toContain('method=grant_on_hire_prorated');
@@ -263,11 +261,9 @@ describe('Earning Method — Full Entitlement, Monthly, Daily and Yearly Accrual
     expect(methodSentence()).toBe(sub('en').earningDailyHelp);
     expect(sub('en').earningMappingHelp).toContain('7.89 days after 180 days');
     expect(screen.queryByRole('combobox', { name: sub('en').creditOn })).toBeNull();
-    // Yearly on the 1st day of the year, and Full Entitlement, both store what this type stored, exactly.
+    // Yearly on the 1st day of the year stores what this type stored, exactly.
     await choose(user, field, 'yearly');
     expect(fieldNamed(sub('en').creditOn)).toHaveTextContent('1st day of the year');
-    expect(posted(form)).toContain('method=grant_on_hire_prorated');
-    await choose(user, field, 'full');
     expect(posted(form)).toContain('method=grant_on_hire_prorated');
     expect(errors).toEqual([]);
   });
@@ -275,9 +271,10 @@ describe('Earning Method — Full Entitlement, Monthly, Daily and Yearly Accrual
   it.each([
     ['none', 'none'],
     [null, ''],
-  ] as const)('a stored up-front %s re-posts verbatim (%s) as Full Entitlement', (stored, posts) => {
+  ] as const)('a stored up-front %s re-posts verbatim (%s) as Yearly Accrual on the 1st day of the year', (stored, posts) => {
     const { view } = mountEarning('en', { accrualMethod: stored });
-    expect(fieldNamed(sub('en').earningMethodLabel)).toHaveTextContent('Full Entitlement');
+    expect(fieldNamed(sub('en').earningMethodLabel)).toHaveTextContent('Yearly Accrual');
+    expect(fieldNamed(sub('en').creditOn)).toHaveTextContent('1st day of the year');
     expect(posted(view.container.querySelector('form') as HTMLFormElement)).toContain(`method=${posts}`);
   });
 
@@ -286,7 +283,6 @@ describe('Earning Method — Full Entitlement, Monthly, Daily and Yearly Accrual
     const { errors } = mountEarning('ms', { accrualMethod: 'earned_monthly', accrualDay: 1 });
     const rows = await listOf(user, fieldNamed(sub('ms').earningMethodLabel));
     expect(rows.map(([v, label, help]) => [v, label, help])).toEqual([
-      ['full', 'Kelayakan Penuh', 'Semua hari pada awal tahun cuti.'],
       ['monthly', 'Akruan Bulanan', 'Sebahagian daripada hari cuti setiap bulan.'],
       ['daily', 'Akruan Harian', 'Diperoleh setiap hari, ditambah sekali gus setiap bulan.'],
       ['yearly', 'Akruan Tahunan', 'Pada awal atau akhir tahun cuti.'],

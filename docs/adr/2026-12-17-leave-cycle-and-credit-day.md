@@ -63,8 +63,8 @@ descriptions to sit inside the dropdown.
    which `effectiveAccrualDay` already clamps to the month's last day). A stored day outside {NULL, 1, 31} shows as
    "Day N (current setting)" and is kept until changed. Yearly Accrual offers the 1st day (up front) or the last day
    (`earned_yearly_end`); the last day is offered only on Annual Leave. Since 29 December 2026 it is offered on every leave type that
-   may earn over the year, and leave given up front shows as Full Entitlement
-   ([decision](2026-12-29-leave-earned-over-the-year.md)).
+   may earn over the year, and leave given up front showed as Full Entitlement until 31 December 2026, when it became Yearly Accrual on
+   the 1st day again ([decision and amendment](2026-12-29-leave-earned-over-the-year.md)).
 6. **One dropdown component, `DescribedSelect`** (`components/ui/described-select.tsx`), replaces OptionGuide for Leave
    Cycle, Earning Method and both Credit on fields. Each choice carries its description inside the list; disabled
    choices are greyed with no reason text; the chosen description shows under the closed field; a hidden input posts

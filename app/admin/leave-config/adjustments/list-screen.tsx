@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { AdjustmentFilters, AdjustmentTable } from '@/components/leave/adjustment-list';
 import { LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_RECORDS_HREF, LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
 import { Pager } from '@/components/pager';
-import { Card, PageHeader, SectionHeader, btnGhost, btnPrimary } from '@/components/ui';
+import { Card, PageHeader, btnGhost, btnPrimary } from '@/components/ui';
 import { listCompanies, listLeaveTypes } from '@/core/read';
 import type { SessionContext } from '@/db/client';
 import { todayInKualaLumpur } from '@/lib/hr-date';
@@ -82,15 +82,15 @@ export async function AdjustmentListScreen({
       />
       {/* Draws nothing today: the row has one screen. Mounted like every other row page, so a second one would show here. */}
       {history ? null : <LeaveConfigMap current="adjustments" />}
-      <AdjustmentFilters
-        base={base}
-        size={query.size === DEFAULT_PAGE_SIZE ? '' : String(query.size)}
-        filters={filters}
-        companies={companies.map((c) => ({ value: c.id, label: c.name }))}
-        leaveTypes={leaveTypes.map((x) => ({ value: x.id, label: x.name }))}
-      />
       <Card>
-        <SectionHeader title={history ? t('allTitle') : tLeave('adjustmentsRecentTitle')} />
+        <AdjustmentFilters
+          title={history ? t('allTitle') : tLeave('adjustmentsRecentTitle')}
+          base={base}
+          size={query.size === DEFAULT_PAGE_SIZE ? '' : String(query.size)}
+          filters={filters}
+          companies={companies.map((c) => ({ value: c.id, label: c.name }))}
+          leaveTypes={leaveTypes.map((x) => ({ value: x.id, label: x.name }))}
+        />
         <Pager basePath={base} params={params} state={state} />
         <AdjustmentTable
           rows={list.rows}

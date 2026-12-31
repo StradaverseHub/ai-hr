@@ -107,6 +107,8 @@ const BOUNDARIES = [
   // 939767d3 — HR's Replacement Credit screen: whose credits it may show, and its Audit History. In BOTH lists, same reasoning.
   'core/replacement-credit-scope',
   'core/leave-credit-movements',
+  // 08baa4ba — the credits whose days HR enters. In BOTH lists, same reasoning; outside callers reach it through packs/leave/service.
+  'core/leave-credit-declared',
   // 296fc027 Step 2 — the employee replacement-leave request path. In BOTH lists, same reasoning.
   'core/replacement-request',
   // r343 cbfa8b0b — the single-table Leave Credit request (Day Type as an input, adjudicated against the
@@ -158,6 +160,13 @@ const BOUNDARIES = [
   // ef42c78b — who is covered by which entitlement table (the Entitlement Table step's counts, list and one employee). In
   // BOTH lists for the reason every note above gives. No allowlist entry: the screens reach it through packs/leave/service.
   'core/entitlement-coverage',
+  // 1472380d (31 December 2026): employees in more than one entitlement table (the read and Follow This Table), and the one owner of
+  // whom a version of a table's selection names or leaves out. New leave implementation files, guarded and allowed for the reason
+  // every note above gives. No allowlist entry: outside the leave files, everybody goes through packs/leave/service.
+  'core/entitlement-overlap',
+  'core/entitlement-rule-people',
+  // The same item: a table created with its employees. Its only outside caller is its server action, through packs/leave/service.
+  'core/entitlement-table-create',
   // 60c7dca0 — Request on Behalf / Approve on Behalf (permission, picker, approver queue, acting label). In BOTH lists
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
@@ -192,7 +201,7 @@ const BOUNDARIES = [
   // (table-carry: comparison, confirmation). BOTH lists, no allowlist entry, for the reason the notes above give.
   'core/leave-table-carry',
   'core/table-carry',
-  // a32e894e Stage 3 — the Payroll Impact tab's unpaid-leave pay item write. Same discipline.
+  // a32e894e Stage 3 — the unpaid-leave pay item write (on Leave Policy since d5444f97). Same discipline.
   'core/leave-unpaid-pay-item',
   // a32e894e revision 4 — whether a leave type can be deleted (the Delete dialog and core/admin's deleteLeaveType). BOTH
   // lists, no allowlist entry, for the reason the notes above give.
@@ -252,6 +261,7 @@ const ALWAYS_ALLOWED = [
   'core/replacement-credit-details.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-credit-scope.ts', // 939767d3 — see the BOUNDARIES note above
   'core/leave-credit-movements.ts', // 939767d3 — see the BOUNDARIES note above
+  'core/leave-credit-declared.ts', // 08baa4ba — see the BOUNDARIES note above
   'core/replacement-request.ts', // 296fc027 Step 2 — see the BOUNDARIES note above
   'core/leave-credit-request.ts', // r343 cbfa8b0b — see the BOUNDARIES note above
   'core/leave-inquiry.ts',
@@ -268,6 +278,9 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
   'core/entitlement-selection-check.ts', // 4a310717 — see the BOUNDARIES note above
   'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
+  'core/entitlement-overlap.ts', // 1472380d: see the BOUNDARIES note above
+  'core/entitlement-rule-people.ts', // 1472380d: see the BOUNDARIES note above
+  'core/entitlement-table-create.ts', // 1472380d: see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-on-behalf-approvals.ts', // 8c6b510b — see the BOUNDARIES note above
   'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above
@@ -297,6 +310,10 @@ const ALWAYS_ALLOWED = [
   // a90db304: which reason code an error of a generation run becomes. Part of core/leave-generation, which it is read by, and it
   // names the engines' own refusals. Not a BOUNDARY: the drivers (core/leave-cohort-worker) read it too.
   'core/leave-generation-failure.ts',
+  // fed8129b: core/leave-generation's own parts, which read what it stored: why each line of a run is what it is, and its employees a
+  // page at a time. Implementation, like the file they were written beside.
+  'core/leave-generation-log.ts',
+  'core/leave-generation-list.ts',
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',

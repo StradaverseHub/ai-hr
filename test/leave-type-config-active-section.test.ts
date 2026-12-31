@@ -69,7 +69,7 @@ describe('27136ea6 · 69d66f90 · each section is named by its heading, with its
     expect(panelSrc).not.toContain('hiddenStep');
     expect(panelSrc).toContain('const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);');
     // Every view stacks the sections it owns (565e61c4: there is no view that draws none, so nothing asks any more).
-    expect(stepsSrc).toMatch(/type: \['identity', 'approvers'\],\s*policy: \['entitlement'\],\s*application: \['application'\],\s*payroll: \['payroll'\],/);
+    expect(stepsSrc).toMatch(/type: \['identity', 'approvers'\],\s*policy: \['entitlement'\],\s*application: \['application'\],\s*\};/);
     expect(panelSrc.includes('openCards')).toBe(false);
     expect(panelSrc.includes("{activeStep === '")).toBe(false);
   });

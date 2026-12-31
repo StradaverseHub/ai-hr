@@ -56,10 +56,10 @@ beforeEach(async () => {
 });
 
 type TypeRow = typeof schema.leaveType.$inferInsert;
-const FULL = 'grant_on_hire_prorated';
+const UP_FRONT = 'grant_on_hire_prorated';
 const METHODS = ['earned_monthly', 'earned_daily', 'earned_yearly_end'] as const;
 const addType = async (over: Partial<TypeRow> = {}) =>
-  (await owner.db.insert(schema.leaveType).values({ tenantId: b.tenantId, code: `FIC_${randomUUID().slice(0, 8).toUpperCase()}`, name: `Fictional ${randomUUID().slice(0, 6)}`, paid: true, accrualMethod: FULL, ...over })
+  (await owner.db.insert(schema.leaveType).values({ tenantId: b.tenantId, code: `FIC_${randomUUID().slice(0, 8).toUpperCase()}`, name: `Fictional ${randomUUID().slice(0, 6)}`, paid: true, accrualMethod: UP_FRONT, ...over })
     .returning({ id: schema.leaveType.id }))[0]!.id;
 const row = async (id: string) => (await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id, id)))[0]!;
 /** Every column as Postgres writes it, so "unchanged" is byte for byte. */
@@ -84,7 +84,7 @@ const eventCard = (id: string) => typeCard(id, [['yearCycle', '1'], ['yearCycleV
 const save = (id: string, cards: LeaveTypeTabCard[]) => saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'policy', cards });
 
 describe('§1 where days are not earned over a year (D1)', () => {
-  it('every earned method is refused on the four kinds of leave type, nothing is written, and Full Entitlement saves', async () => {
+  it('every earned method is refused on the four kinds of leave type, nothing is written, and leave given up front saves', async () => {
     const other = await addType();
     const kinds: [EarningRefusal, Partial<TypeRow>][] = [
       ['event', { yearCycleOverride: 'event', eventDaysPerEvent: '3' }],
@@ -100,12 +100,12 @@ describe('§1 where days are not earned over a year (D1)', () => {
         expect(saved, `${reason}, ${method}: the page names the reason`).toEqual({ ok: false, errors: [{ index: 0, error: `admin.leave.subStep.earningRefused.${reason}`, code: reason }] });
       }
       expect(await columns(id), reason).toBe(before);
-      await choose(id, FULL);
-      expect((await row(id)).accrualMethod, reason).toBe(FULL);
+      await choose(id, UP_FRONT);
+      expect((await row(id)).accrualMethod, reason).toBe(UP_FRONT);
     }
   });
 
-  it('and none of the four can be switched on for a type that earns; after Full Entitlement it can', async () => {
+  it('and none of the four can be switched on for a type that earns; after it is given up front it can', async () => {
     await setModule(b.tenantId, 'toil', 'active');
     hr = await entitledCtx(b);
     state.session = hr;
@@ -122,13 +122,13 @@ describe('§1 where days are not earned over a year (D1)', () => {
       const before = await columns(id);
       expect(await refusal(update(id, change)), reason).toMatchObject({ reason, direction: 'setting' });
       expect(await columns(id), reason).toBe(before);
-      await choose(id, FULL);
+      await choose(id, UP_FRONT);
       await update(id, change);
       expect(await columns(id), `${reason}: saved`).not.toBe(before);
     }
   });
 
-  it('one Save that moves the method to Full Entitlement and the cycle to a quota is accepted; the cycle alone is refused by its card', async () => {
+  it('one Save that moves the method to the 1st day of the year and the cycle to a quota is accepted; the cycle alone is refused by its card', async () => {
     const id = await addType();
     await choose(id, 'earned_monthly');
     const refused = await save(id, [await eventCard(id)]);
@@ -136,8 +136,8 @@ describe('§1 where days are not earned over a year (D1)', () => {
     expect(JSON.stringify(refused)).toContain('earningSettingRefused');
     expect((await row(id)).yearCycleOverride).toBeNull();
     // As on the screen: Leave Cycle stands above Earning Method.
-    expect(await save(id, [await eventCard(id), earningCard(id, FULL)])).toEqual({ ok: true, saved: 2 });
-    expect(await row(id)).toMatchObject({ yearCycleOverride: 'event', accrualMethod: FULL });
+    expect(await save(id, [await eventCard(id), earningCard(id, UP_FRONT)])).toEqual({ ok: true, saved: 2 });
+    expect(await row(id)).toMatchObject({ yearCycleOverride: 'event', accrualMethod: UP_FRONT });
     // Back to a leave year and to Monthly Accrual, in one Save.
     expect(await save(id, [await typeCard(id, [['yearCycle', '1'], ['yearCycleValue', 'c2c']]), earningCard(id, 'earned_monthly', [['earningChosen', '1']])])).toEqual({ ok: true, saved: 2 });
     expect((await row(id)).earningChangedAt).not.toBeNull();
@@ -197,7 +197,7 @@ describe('§2 Medical, Hospitalization, Maternity and Paternity Leave (D2)', () 
     expect((await row(id)).earningChangedAt).not.toBeNull();
     // Moving back to days given up front records that moment too: Generate Entitlement counts what was earned.
     const started = (await row(id)).earningChangedAt!;
-    await choose(id, FULL);
+    await choose(id, UP_FRONT);
     expect((await row(id)).earningChangedAt!.getTime()).toBeGreaterThan(started.getTime());
   });
 });
@@ -210,7 +210,7 @@ describe('§3 duplicate, activation, the change record', () => {
     const count = async () => (await owner.db.execute<{ active: number; archived: number }>(sql.raw(statement)))[0]!;
     expect(await count()).toEqual({ active: 0, archived: 0 });
     const gone = new Date('2026-01-05T00:00:00Z');
-    const other = await addType({ accrualMethod: FULL });
+    const other = await addType({ accrualMethod: UP_FRONT });
     // Counted: by role, by code, archived, and a method that is no longer offered.
     await addType({ accrualMethod: 'earned_monthly' });
     await addType({ accrualMethod: 'earned_daily', role: 'sick', code: 'ANNUAL_NOT' });
@@ -242,7 +242,7 @@ describe('§3 duplicate, activation, the change record', () => {
     expect(await copy(old, 'COPY_OLD')).toMatchObject({ accrualMethod: null, chosen: false, inUse: false, told: true });
     // A code that makes the copy Medical Leave would start earning without the warning.
     expect(await copy(study, 'SICK')).toMatchObject({ accrualMethod: null, chosen: false, inUse: false, told: true });
-    expect(await copy(await addType(), 'COPY_FULL')).toMatchObject({ accrualMethod: FULL, chosen: true, inUse: false, told: false });
+    expect(await copy(await addType(), 'COPY_UP_FRONT')).toMatchObject({ accrualMethod: UP_FRONT, chosen: true, inUse: false, told: false });
   });
 
   it('activation names a method that is not in use, and nothing about one that is', async () => {
@@ -264,6 +264,6 @@ describe('§3 duplicate, activation, the change record', () => {
     const payload = (await lastEvent(id, 'leave-type.rules.updated'))!;
     expect(Object.keys(payload).sort()).toEqual(['after', 'before']);
     expect(JSON.stringify(payload)).not.toMatch(/earningChangedAt|earning_changed_at/);
-    expect(payload).toMatchObject({ before: { accrualMethod: FULL }, after: { accrualMethod: 'earned_monthly' } });
+    expect(payload).toMatchObject({ before: { accrualMethod: UP_FRONT }, after: { accrualMethod: 'earned_monthly' } });
   });
 });

@@ -54,13 +54,14 @@ import { CARD_META } from '../lib/dashboard-cards';
 import { buildCalendarFocusHref } from '../lib/calendar-focus';
 import { isNavRowActive } from '../components/nav-flyout';
 import { REGISTERED_ROUTES, SCREENS } from '../lib/permissions';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = path.resolve(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 
 const trackerPage = read('app/leave/tracker/page.tsx');
-const leavePage = read('app/leave/page.tsx');
+const leavePage = leaveRequestSource();
 const nav = read('components/leave/leave-inquiry-nav.tsx');
 const actions = read('app/leave/actions.ts');
 

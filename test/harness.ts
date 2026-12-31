@@ -152,6 +152,8 @@ const ALL_TABLES = [
   'entitlement_template', 'entitlement_eligibility_rule', 'entitlement_reset_archive',
   // 16282297 (10040) — a named selection's members. Cascades from its rule, listed explicitly per the convention above.
   'entitlement_eligibility_member',
+  // 1472380d (11150) — the employees taken out of a table chosen by group. Cascades from its rule too, listed for the same reason.
+  'entitlement_eligibility_exclusion',
   // df384f3d (10930) — the reasons ticked for a leave type. Before the reasons and the leave types it names.
   'leave_type_reason',
   // dea9ee30 (11080) — a leave type's automatic entitlement schedule. Before the leave types and the logins it names.

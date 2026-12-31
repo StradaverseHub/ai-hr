@@ -143,7 +143,10 @@ export async function readAttendanceBreakdownFactsTx(
   }>(sql`
     select src.employment_id, src.attendance_date, src.company_id, calc.id as calculation_id, calc.outcome, calc.duration_outcome,
       calc.approval_status, calc.payable_numerator, calc.payable_denominator, calc.currency, calc.minor_scale,
-      ver.name as pattern_name, ver.ordinal as pattern_version, st.mode as settlement_mode, pb.pay_period as batch_period, pb.status::text as batch_status
+      ver.name as pattern_name, ver.ordinal as pattern_version,
+      -- 08baa4ba: a credit whose days HR entered reserves nothing, and takes the place of the day's overtime pay all the same.
+      coalesce(st.mode, case when exists (select 1 from toil_accrual credit where credit.employment_id = src.employment_id
+        and credit.worked_date = src.attendance_date and credit.status <> 'reversed') then 'toil' end) as settlement_mode, pb.pay_period as batch_period, pb.status::text as batch_status
     from attendance_overtime_source src
     left join attendance_overtime_calculation calc on calc.id = src.current_calculation_id
     left join overtime_pattern_version ver on ver.id = calc.version_id
