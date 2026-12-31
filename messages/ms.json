@@ -4918,7 +4918,8 @@
         "approvedLabel": "Cuti Gantian",
         "approvedHint": "Diluluskan dan boleh digunakan",
         "cardPending": "{days} dalam proses",
-        "statusReversed": "Dibatalkan"
+        "statusReversed": "Dibatalkan",
+        "enteredByHr": "Dimasukkan oleh HR"
       },
       "statusNotGeneratedTitle": "Telah dikonfigurasi, tetapi belum dijana",
       "statusNotGeneratedBody": "Jadual kelayakan terpakai untuk jenis cuti ini bagi tahun cuti ini. Kelayakan belum dijana, jadi angka di bawah bukan jumlah kelayakan anda. Jalankan Jana Kelayakan untuk memberikannya. Jika angka tidak berubah selepas itu, baki ini mungkin dibekukan untuk penunaian, atau pakej negara bagi [[legalEntity.oneLower]] ini mungkin tidak aktif.",
@@ -15594,7 +15595,7 @@
         "loginActivation": "Pentadbir seluruh kumpulan sahaja, untuk orang yang belum mempunyai log masuk.",
         "organisationNames": "Pentadbir boleh melihat nama ini. Hanya pentadbir seluruh kumpulan boleh mengubahnya, kerana nama dipaparkan pada skrin setiap [[legalEntity.oneLower]].",
         "leaveRequestOnBehalf": "Hanya menyenaraikan pekerja aktif [[legalEntity.otherLower]] di mana anda memegang leave.apply_on_behalf (HR Admin dan Super Admin secara lalai). Permohonan mengikut peraturan cuti, baki dan rantaian kelulusan pekerja itu sendiri.",
-        "leaveApproveOnBehalf": "Hanya menyenaraikan pelulus dalam [[legalEntity.otherLower]] di mana anda memegang leave.approve_on_behalf (HR Admin dan Super Admin secara lalai). Setiap keputusan memerlukan nota dan direkodkan sebagai dibuat bagi pihak pelulus.",
+        "leaveApproveOnBehalf": "Hanya menyenaraikan pelulus dalam [[legalEntity.otherLower]] di mana anda memegang leave.approve_on_behalf (HR Admin dan Super Admin secara lalai). Setiap keputusan direkodkan sebagai dibuat bagi pihak pelulus.",
         "supportTickets": "Setiap akaun yang log masuk boleh menghantar tiket dan hanya melihat tiket serta drafnya sendiri. Meja Sokongan adalah untuk mereka yang peranannya mempunyai Jawab tiket sokongan (Peranan dan Kumpulan Pengguna), bagi [[legalEntity.otherLower]] yang diliputinya; secara lalai pentadbir HR dan Pentadbir Sistem.",
         "supportDesk": "Memerlukan Jawab tiket sokongan (Peranan dan Kumpulan Pengguna), yang diberikan secara lalai kepada pentadbir HR dan Pentadbir Sistem. Hanya menunjukkan tiket [[legalEntity.otherLower]] yang diliputi oleh kebenaran itu.",
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
@@ -18360,6 +18361,8 @@
       "appliedToast": "{written} daripada {targeted} dilaraskan",
       "reversedToast": "{count} dibalikkan",
       "filters": {
+        "button": "Penapis",
+        "buttonCount": "Penapis ({count, number})",
         "label": "Tapis pelarasan cuti",
         "company": "[[legalEntity.one]]",
         "allCompanies": "Semua [[legalEntity.otherLower]]",
@@ -18988,6 +18991,7 @@
         "fixRows": "Lengkapkan atau buang tarikh yang perlu diperhatikan untuk meneruskan.",
         "notAdded": "Kredit tidak ditambah.",
         "figuresChanged": "Kredit yang dikira sekarang berbeza daripada yang dipaparkan. Kredit baharu ada di halaman ini. Semak, kemudian tekan Tambah kredit sekali lagi.",
+        "formChanged": "Borang ini telah berubah sejak anda membuka halaman. Buka semula halaman dan masukkan kredit di sana.",
         "figure": "{date}: {days} hari",
         "uncertain": "Kami tidak dapat mengesahkan sama ada kredit telah ditambah. Cari kredit itu dalam senarai Kredit Ganti sebelum menambahnya semula.",
         "employeeFailed": "Pekerja ini tidak dapat disemak.",
@@ -19081,6 +19085,33 @@
         "kindRestDay": "Hari rehat",
         "kindOffDay": "Hari cuti",
         "kindHoliday": "Cuti umum"
+      },
+      "declared": {
+        "dates": "Tarikh Bekerja",
+        "help": "Masa mula dan masa tamat datang daripada kehadiran, untuk rujukan sahaja. Anda yang menentukan bilangan hari.",
+        "dateWorked": "Tarikh Bekerja",
+        "dayType": "Jenis Hari",
+        "fromAttendance": "Daripada kehadiran",
+        "creditedDays": "Hari Dikreditkan",
+        "youEnter": "Anda masukkan",
+        "addDate": "+ Tambah Tarikh",
+        "viewRecords": "Lihat rekod",
+        "checking": "Menyemak kehadiran… Anda boleh menambah kredit tanpa menunggunya.",
+        "noRecords": "Tiada rekod kehadiran ditemui untuk tarikh ini. Anda boleh memasukkan hari dikreditkan secara manual.",
+        "noClockIn": "Tiada waktu masuk direkodkan untuk tarikh ini.",
+        "noClockOut": "Tiada waktu keluar direkodkan untuk tarikh ini.",
+        "notLoaded": "Kehadiran tidak dapat dimuatkan, jadi kerja lebih masa tidak dapat disemak. Anda masih boleh menambah kredit ini.",
+        "moreThanOne": "Lebih daripada 1 hari untuk satu tarikh. Pastikan {days} memang yang anda maksudkan.",
+        "overtime": "Kerja lebih masa direkodkan untuk tarikh ini; kredit ini menggantikan bayaran kerja lebih masa tersebut.",
+        "overtimeUnknown": "Kerja lebih masa untuk tarikh ini belum dikira; kredit ini menggantikan sebarang bayaran kerja lebih masa untuknya.",
+        "overtimeClaimed": "Kerja lebih masa untuk tarikh ini sudah ditempah untuk bayaran, jadi kredit tidak boleh ditambah untuknya.",
+        "invalidDays": "Masukkan hari dalam gandaan 0.5, dari 0.5 hingga 31.",
+        "needDates": "Tambah setiap tarikh dengan hari dikreditkannya untuk meneruskan.",
+        "total": "Jumlah hari dikreditkan",
+        "totalValue": "<b>{days} hari</b> untuk {count} tarikh",
+        "submit": "Tambah Kredit",
+        "changeBody": "Tarikh dan hari dikreditkan yang dimasukkan adalah untuk pekerja ini dan akan dikosongkan. Sebab dikekalkan.",
+        "recordsFailedBody": "Jenis hari datang daripada roster, dan bilangan hari daripada anda. Jika kehadiran masih tidak dapat dibaca semasa anda menambah kredit, rekod kredit akan menyatakannya."
       }
     },
     "systemTesting": {
@@ -27649,7 +27680,9 @@
           "title": "Beri Kredit Ganti untuk hari bekerja",
           "description": "Kreditkan seorang pekerja untuk satu tarikh mereka bekerja. Anda masukkan tarikh, waktu dan sebab; peraturan Kredit Ganti menentukan kredit.",
           "intro": "Cari pekerja, kemudian masukkan tarikh bekerja serta waktu mula dan tamat, sama seperti di skrin Kredit Ganti.",
-          "consequence": "Apabila anda mengesahkan, kredit disimpan mengikut peraturan Kredit Ganti [[legalEntity.oneLower]]. Kerja lebih masa yang direkodkan pada tarikh itu tidak lagi dibayar."
+          "consequence": "Apabila anda mengesahkan, kredit disimpan mengikut peraturan Kredit Ganti [[legalEntity.oneLower]]. Kerja lebih masa yang direkodkan pada tarikh itu tidak lagi dibayar.",
+          "descriptionDays": "Kreditkan seorang pekerja untuk satu tarikh dia bekerja. Anda memasukkan tarikh, bilangan hari dan sebab.",
+          "introDays": "Cari pekerja, kemudian masukkan tarikh bekerja dan bilangan hari, seperti pada skrin Kredit Ganti."
         },
         "workedDate": "Tarikh bekerja",
         "claimStart": "Waktu mula",
@@ -27670,7 +27703,12 @@
         "firstScheduleConsent": "Pekerja bersetuju mengambil cuti ganti dan bukan bayaran lebih masa (Jadual Pertama)",
         "yes": "Ya",
         "no": "Tidak",
-        "doneCredit": "{days} hari Kredit Ganti disimpan untuk {date}."
+        "doneCredit": "{days} hari Kredit Ganti disimpan untuk {date}.",
+        "creditedDays": "Hari dikreditkan (dimasukkan oleh anda)",
+        "creditedDaysHelp": "Hari penuh atau separuh hari, dari 0.5 hingga 31.",
+        "overtimeUnknown": "Tidak diketahui",
+        "overtimeUnknownWarning": "Kerja lebih masa untuk tarikh ini tidak diketahui. Kredit ini menggantikan sebarang bayaran kerja lebih masa untuknya.",
+        "moreThanOneDay": "Lebih daripada 1 hari untuk satu tarikh. Pastikan {days} memang yang anda maksudkan."
       },
       "chat": {
         "activity": "Yang saya semak ({n})",
@@ -58766,8 +58804,6 @@
     "changeEmployee": "Tukar pekerja",
     "changeApprover": "Tukar pelulus",
     "submittedOnBehalfBy": "Dihantar bagi pihak oleh {name}",
-    "noteLabel": "Mengapa anda membuat keputusan untuk pelulus ini (wajib)",
-    "noteHint": "Disimpan bersama setiap keputusan yang anda buat di halaman ini. Pelulus melihatnya dalam notis.",
     "newestOf": "Menunjukkan {shown} yang terbaharu daripada {total}. Yang lebih lama muncul selepas anda memutuskan yang ini.",
     "byDate": "Diputuskan mengikut tarikh",
     "balanceTitle": "Baki Cuti {name}",
@@ -58812,7 +58848,6 @@
       "notApprover": "Orang yang dipilih bukan pelulus peringkat semasa permohonan ini.",
       "notPending": "Permohonan ini tidak lagi menunggu keputusan.",
       "submitter": "Anda memohon cuti ini bagi pihak pekerja, jadi anda tidak boleh juga membuat keputusan bagi pihak pelulus.",
-      "noteRequired": "Tambah nota mengapa anda membuat keputusan untuk pelulus.",
       "stale": "Permohonan ini telah berubah sejak anda membukanya. Muat semula halaman sebelum membuat keputusan.",
       "rejectReason": "Berikan sebab penolakan."
     }

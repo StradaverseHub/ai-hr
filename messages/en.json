@@ -4918,7 +4918,8 @@
         "approvedLabel": "Replacement Leave",
         "approvedHint": "Approved and ready to use",
         "cardPending": "{days} in lieu",
-        "statusReversed": "Reversed"
+        "statusReversed": "Reversed",
+        "enteredByHr": "Entered by HR"
       },
       "statusNotGeneratedTitle": "Configured, but not yet generated",
       "statusNotGeneratedBody": "An entitlement table applies to this leave type for this leave year. The entitlement has not been generated yet, so the figures below are not the amount you are entitled to. Running Generate Entitlement grants it. If the figures do not change afterwards, this balance may be frozen for an encashment, or the country pack for this [[legalEntity.oneLower]] may not be active.",
@@ -15594,7 +15595,7 @@
         "loginActivation": "Group-wide administrators only, for a person who has no login yet.",
         "organisationNames": "Administrators can view the names. Only a full-group administrator can change them, because a name shows on every [[legalEntity.oneLower]]’s screens.",
         "leaveRequestOnBehalf": "Lists only active employees of [[legalEntity.otherLower]] where you hold leave.apply_on_behalf (HR Admin and Super Admin by default). The application follows the employee's own leave rules, balance and approval chain.",
-        "leaveApproveOnBehalf": "Lists only approvers in [[legalEntity.otherLower]] where you hold leave.approve_on_behalf (HR Admin and Super Admin by default). Each decision needs a note and is recorded as taken on behalf of the approver.",
+        "leaveApproveOnBehalf": "Lists only approvers in [[legalEntity.otherLower]] where you hold leave.approve_on_behalf (HR Admin and Super Admin by default). Each decision is recorded as taken on behalf of the approver.",
         "supportTickets": "Every signed-in account can submit tickets and sees only its own tickets and drafts. The Support Desk is for people whose role has Answer support tickets (Roles and User Groups), for the [[legalEntity.otherLower]] it covers; by default HR administrators and System administrators.",
         "supportDesk": "Needs Answer support tickets (Roles and User Groups), given by default to HR administrators and System administrators. Shows only the tickets of the [[legalEntity.otherLower]] that permission covers.",
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
@@ -18360,6 +18361,8 @@
       "appliedToast": "Adjusted {written} of {targeted}",
       "reversedToast": "Reversed {count}",
       "filters": {
+        "button": "Filters",
+        "buttonCount": "Filters ({count, number})",
         "label": "Filter leave adjustments",
         "company": "[[legalEntity.one]]",
         "allCompanies": "All [[legalEntity.otherLower]]",
@@ -18988,6 +18991,7 @@
         "fixRows": "Complete or remove the dates that need attention to continue.",
         "notAdded": "The credit was not added.",
         "figuresChanged": "The credit worked out now is not the one that was shown. The new credit is on the page. Check it, then press Add credit again.",
+        "formChanged": "This form has changed since you opened the page. Open the page again and enter the credit there.",
         "figure": "{date}: {days} day(s)",
         "uncertain": "We could not confirm whether the credit was added. Look for it in the Replacement Credit list before you add it again.",
         "employeeFailed": "This employee could not be checked.",
@@ -19081,6 +19085,33 @@
         "kindRestDay": "Rest day",
         "kindOffDay": "Off day",
         "kindHoliday": "Public holiday"
+      },
+      "declared": {
+        "dates": "Dates Worked",
+        "help": "Start and end times come from attendance, for reference only. You decide the number of days.",
+        "dateWorked": "Date Worked",
+        "dayType": "Day Type",
+        "fromAttendance": "From attendance",
+        "creditedDays": "Credited Days",
+        "youEnter": "You enter this",
+        "addDate": "+ Add Date",
+        "viewRecords": "View records",
+        "checking": "Checking attendance… You can add the credit without waiting for it.",
+        "noRecords": "No attendance records found for this date. You can manually enter the credited days.",
+        "noClockIn": "No clock-in is on record for this date.",
+        "noClockOut": "No clock-out is on record for this date.",
+        "notLoaded": "Attendance could not be loaded, so overtime could not be checked. You can still add this credit.",
+        "moreThanOne": "More than 1 day for one date. Check that {days} is what you mean.",
+        "overtime": "Overtime is recorded for this date; this credit takes the place of that overtime pay.",
+        "overtimeUnknown": "The overtime for this date is not worked out yet; this credit takes the place of any overtime pay for it.",
+        "overtimeClaimed": "The overtime for this date is already reserved for pay, so no credit can be added for it.",
+        "invalidDays": "Enter the days in steps of 0.5, from 0.5 to 31.",
+        "needDates": "Add each date with its credited days to continue.",
+        "total": "Total credited days",
+        "totalValue": "<b>{days} days</b> for {count, plural, one {# date} other {# dates}}",
+        "submit": "Add Credit",
+        "changeBody": "The dates and credited days entered are for this employee and will be cleared. The reason stays.",
+        "recordsFailedBody": "The day type comes from the roster, and the number of days from you. If attendance still cannot be read when you add the credit, the credit record says so."
       }
     },
     "systemTesting": {
@@ -27649,7 +27680,9 @@
           "title": "Grant Replacement Credit for a day worked",
           "description": "Credit one employee for one date they worked. You enter the date, the hours and the reason; the Replacement Credit rules decide the credit.",
           "intro": "Find the employee, then enter the date worked and the start and end time, as on the Replacement Credit screen.",
-          "consequence": "When you confirm, the credit is banked under the [[legalEntity.oneLower]]'s Replacement Credit rules. Any overtime recorded on that date will no longer be paid."
+          "consequence": "When you confirm, the credit is banked under the [[legalEntity.oneLower]]'s Replacement Credit rules. Any overtime recorded on that date will no longer be paid.",
+          "descriptionDays": "Credit one employee for one date they worked. You enter the date, the number of days and the reason.",
+          "introDays": "Find the employee, then enter the date worked and the number of days, as on the Replacement Credit screen."
         },
         "workedDate": "Date worked",
         "claimStart": "Start time",
@@ -27670,7 +27703,12 @@
         "firstScheduleConsent": "The employee agreed to take time off instead of overtime pay (First Schedule)",
         "yes": "Yes",
         "no": "No",
-        "doneCredit": "{days} day(s) of Replacement Credit banked for {date}."
+        "doneCredit": "{days} day(s) of Replacement Credit banked for {date}.",
+        "creditedDays": "Credited days (entered by you)",
+        "creditedDaysHelp": "Whole or half days, from 0.5 to 31.",
+        "overtimeUnknown": "Not known",
+        "overtimeUnknownWarning": "The overtime for this date is not known. This credit takes the place of any overtime pay for it.",
+        "moreThanOneDay": "More than 1 day for one date. Check that {days} is what you mean."
       },
       "chat": {
         "activity": "What I checked ({n})",
@@ -58766,8 +58804,6 @@
     "changeEmployee": "Change employee",
     "changeApprover": "Change approver",
     "submittedOnBehalfBy": "Submitted on behalf by {name}",
-    "noteLabel": "Why you are deciding for this approver (required)",
-    "noteHint": "Saved with every decision you make on this page. The approver sees it in the notice.",
     "newestOf": "Showing the newest {shown} of {total}. The older ones appear as you decide these.",
     "byDate": "Decided date by date",
     "balanceTitle": "Leave Balance of {name}",
@@ -58812,7 +58848,6 @@
       "notApprover": "The chosen person is not an approver of this request's current level.",
       "notPending": "This request is no longer waiting for a decision.",
       "submitter": "You applied for this leave on the employee's behalf, so you cannot also decide on behalf of the approver.",
-      "noteRequired": "Add a note saying why you are deciding for the approver.",
       "stale": "This request has moved on since you opened it. Reload the page before deciding.",
       "rejectReason": "Give a reason for rejecting."
     }

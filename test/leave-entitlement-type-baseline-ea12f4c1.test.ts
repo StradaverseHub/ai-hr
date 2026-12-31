@@ -154,7 +154,7 @@ describe('Unpaid Leave from application to approval', () => {
     await goLive();
     const answer = await apply({}, officer.ctx);
     const sent = await stored();
-    const decision = await refusal(decideLeaveOnBehalf(hr, { leaveRequestId: answer.leaveRequestId, onBehalfOfEmploymentId: manager.employmentId, decision: 'approved', note: 'Fictional note', expectedStepIndex: 0 }));
+    const decision = await refusal(decideLeaveOnBehalf(hr, { leaveRequestId: answer.leaveRequestId, onBehalfOfEmploymentId: manager.employmentId, decision: 'approved', expectedStepIndex: 0 }));
     await approve(answer.leaveRequestId, hr);
     expect(await facts()).toEqual([['3.00', '3.00', 'approved']]);
     print('on behalf', { answer, sent, decision, decided: await stored() });

@@ -56,6 +56,10 @@ export function adjustmentFilterParams(filters: LeaveAdjustmentFilters): Record<
   );
 }
 
+/** How many filters are in use, From and To as one. The 12 months of the recent list are not a filter HR chose. */
+export const adjustmentFiltersInUse = (f: LeaveAdjustmentFilters): number =>
+  [f.companyId, f.leaveTypeId, f.direction, f.from ?? f.to, f.search].filter(Boolean).length;
+
 /** The filters the list reads with: the recent list starts 12 months ago until a date is chosen; View History never does. */
 export function adjustmentFiltersInForce(filters: LeaveAdjustmentFilters, view: 'recent' | 'history', today: string): LeaveAdjustmentFilters {
   return view === 'history' || filters.from || filters.to ? filters : { ...filters, from: addCalendarMonths(today, -RECENT_ADJUSTMENT_MONTHS) };

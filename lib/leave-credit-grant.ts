@@ -76,3 +76,50 @@ export function attendanceConcern(
 
 /** The times HR entered, read as a day's two clock times are: an end earlier than the start is on the next day. */
 export const enteredTimes = ({ start, end }: { start: string; end: string }) => dayRowTimes(start || null, end || null);
+
+// ── 08baa4ba · THE DAYS ENTERED BY HR ────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * How HR's Add Replacement Credit comes to a number of days: worked out from the times HR enters, or entered by HR. Decided in ONE
+ * place on the server, for the whole customer (core/leave-credit-declared.ts `replacementCreditDaysFrom`), and handed to whatever draws
+ * the form.
+ */
+export type CreditDaysFrom = 'times' | 'hr';
+
+/** Half a day at a time, and never more than this for one date. */
+export const CREDITED_DAYS_STEP = 0.5;
+export const CREDITED_DAYS_MAX = 31;
+
+/**
+ * The credited days HR typed for one date, or null when it is not a number of days HR may give. The one check for the form, the
+ * action and the service: what is typed is taken as it is or refused, never rounded, filled in or changed.
+ */
+export function creditedDaysFrom(typed: unknown): number | null {
+  const text = typeof typed === 'string' ? typed.trim() : '';
+  if (!/^(?:\d{1,2}(?:\.\d{0,2})?|\.\d{1,2})$/.test(text)) return null;
+  const days = Number(text);
+  return days > 0 && days <= CREDITED_DAYS_MAX && Number.isInteger(days / CREDITED_DAYS_STEP) ? days : null;
+}
+
+/** One date as HR typed it. The days travel as the text HR typed. */
+export type DeclaredCreditRowInput = { workedDate: string; dayType: LeaveCreditDayType | ''; creditedDays: string };
+
+/**
+ * What attendance holds for one date, beside the days HR enters. For reference only: none of it decides or limits the credit.
+ * `read: false` is a date whose attendance could not be read, which is not the same as one without attendance.
+ */
+export type CreditDateView = { workedDate: string } & (
+  | { read: false }
+  | {
+      read: true;
+      clockIn: string | null;
+      clockOut: string | null;
+      /** `unknown`: this date's overtime is not worked out, so there may be some. */
+      overtime: 'none' | 'recorded' | 'unknown';
+      /** This date's overtime is already reserved for pay, so no credit can be given for it. */
+      overtimeClaimed: boolean;
+    }
+);
+
+/** The most dates one attendance question may name: a year of them. */
+export const CREDIT_DATES_MAX = 366;

@@ -78,7 +78,7 @@ function Details({ credit }: { credit: ReplacementCreditDetails }) {
         {formatDmy(credit.workedDate)}
         {kind ? <span className="text-muted-foreground"> · {kind}</span> : null}
       </Row>
-      <Row label={t('countedHours')}>{duration(credit.countedMinutes)}</Row>
+      {credit.countedMinutes === null ? null : <Row label={t('countedHours')}>{duration(credit.countedMinutes)}</Row>}
       <Row label={t('credit')}>{t('days', { days: formatDays(credit.daysCredited) })}</Row>
       <Row label={t('rule')}>
         <RuleUsed rule={credit.rule} />

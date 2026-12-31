@@ -4918,7 +4918,8 @@
         "approvedLabel": "替代假",
         "approvedHint": "已批准，可以使用",
         "cardPending": "{days} 待批",
-        "statusReversed": "已冲销"
+        "statusReversed": "已冲销",
+        "enteredByHr": "由 HR 输入"
       },
       "statusNotGeneratedTitle": "已配置，但尚未生成",
       "statusNotGeneratedBody": "本休假年度此假期类型已有适用的额度表。额度尚未生成，因此下方数字并非您应得的额度。请运行“生成额度”以发放。若之后数字仍无变化，此余额可能因套现而被冻结，或此[[legalEntity.oneLower]]所属的国家配套未启用。",
@@ -15594,7 +15595,7 @@
         "loginActivation": "仅限集团级管理员，适用于尚无登录账户的人员。",
         "organisationNames": "管理员可以查看这些名称。只有全集团管理员可以更改，因为名称会显示在每家[[legalEntity.oneLower]]的页面上。",
         "leaveRequestOnBehalf": "仅列出您持有 leave.apply_on_behalf 权限的[[legalEntity.otherLower]]中的在职员工（默认 HR 管理员和超级管理员）。申请遵循该员工自己的假期规则、余额和审批链。",
-        "leaveApproveOnBehalf": "仅列出您持有 leave.approve_on_behalf 权限的[[legalEntity.otherLower]]中的审批人（默认 HR 管理员和超级管理员）。每项决定都需要备注，并记录为代表审批人作出。",
+        "leaveApproveOnBehalf": "仅列出您持有 leave.approve_on_behalf 权限的[[legalEntity.otherLower]]中的审批人（默认 HR 管理员和超级管理员）。每项决定均记录为代表审批人作出。",
         "supportTickets": "每个已登录账户都可以提交工单，并且只能看到自己的工单和草稿。支持服务台供角色拥有“回复支持工单”权限（角色和用户组）的人员使用，仅限该权限覆盖的[[legalEntity.otherLower]]；默认是 HR 管理员和系统管理员。",
         "supportDesk": "需要“回复支持工单”权限（角色和用户组），默认授予 HR 管理员和系统管理员。只显示该权限覆盖的[[legalEntity.otherLower]]的工单。",
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
@@ -18360,6 +18361,8 @@
       "appliedToast": "已调整 {targeted} 项中的 {written} 项",
       "reversedToast": "已撤销 {count} 项",
       "filters": {
+        "button": "筛选",
+        "buttonCount": "筛选（{count, number}）",
         "label": "筛选假期调整",
         "company": "[[legalEntity.one]]",
         "allCompanies": "所有[[legalEntity.other]]",
@@ -18988,6 +18991,7 @@
         "fixRows": "请填妥或移除需要处理的日期后继续。",
         "notAdded": "额度未添加。",
         "figuresChanged": "现在计算出的额度与之前显示的不同。页面已显示新的额度。请核对后再次点击“添加额度”。",
+        "formChanged": "此表单在您打开页面后已更改。请重新打开页面，并在新页面上填写额度。",
         "figure": "{date}：{days} 天",
         "uncertain": "无法确认额度是否已添加。再次添加前，请先在替假额度列表中查看。",
         "employeeFailed": "无法检查该员工。",
@@ -19081,6 +19085,33 @@
         "kindRestDay": "休息日",
         "kindOffDay": "休假日",
         "kindHoliday": "公共假期"
+      },
+      "declared": {
+        "dates": "工作日期",
+        "help": "开始和结束时间来自考勤，仅供参考。天数由您决定。",
+        "dateWorked": "工作日期",
+        "dayType": "日期类型",
+        "fromAttendance": "来自考勤",
+        "creditedDays": "额度天数",
+        "youEnter": "由您填写",
+        "addDate": "+ 添加日期",
+        "viewRecords": "查看记录",
+        "checking": "正在检查考勤… 您无需等待即可添加额度。",
+        "noRecords": "未找到此日期的考勤记录。您可以手动填写额度天数。",
+        "noClockIn": "此日期没有上班打卡记录。",
+        "noClockOut": "此日期没有下班打卡记录。",
+        "notLoaded": "无法加载考勤，因此无法核对加班。您仍可添加此额度。",
+        "moreThanOne": "一个日期超过 1 天。请确认您要填写的是 {days}。",
+        "overtime": "此日期已记录加班；此额度将取代该加班费。",
+        "overtimeUnknown": "此日期的加班尚未计算；此额度将取代该日期的任何加班费。",
+        "overtimeClaimed": "此日期的加班已预留用于支付，因此不能添加额度。",
+        "invalidDays": "天数须以 0.5 为单位，范围为 0.5 至 31。",
+        "needDates": "请填写每个日期及其额度天数后继续。",
+        "total": "额度天数合计",
+        "totalValue": "<b>{days} 天</b>，共 {count} 个日期",
+        "submit": "添加额度",
+        "changeBody": "已填写的日期和额度天数属于该员工，将被清除。原因会保留。",
+        "recordsFailedBody": "日期类型来自排班表，天数由您填写。如果添加额度时仍无法读取考勤，额度记录会注明。"
       }
     },
     "systemTesting": {
@@ -27649,7 +27680,9 @@
           "title": "为工作日授予替假额度",
           "description": "为一名员工的某一工作日授予替假额度。日期、工时和原因由您填写，额度由替假额度规则决定。",
           "intro": "先找到员工，然后像在“替假额度”页面一样填写工作日期及开始和结束时间。",
-          "consequence": "确认后，将按[[legalEntity.oneLower]]的替假额度规则记入额度。该日期已记录的加班将不再支付。"
+          "consequence": "确认后，将按[[legalEntity.oneLower]]的替假额度规则记入额度。该日期已记录的加班将不再支付。",
+          "descriptionDays": "为一名员工在某个工作日期添加额度。由您填写日期、天数和原因。",
+          "introDays": "查找员工，然后填写工作日期和天数，与“替假额度”页面相同。"
         },
         "workedDate": "工作日期",
         "claimStart": "开始时间",
@@ -27670,7 +27703,12 @@
         "firstScheduleConsent": "员工同意以调休代替加班费（第一附表）",
         "yes": "是",
         "no": "否",
-        "doneCredit": "已为 {date} 记入 {days} 天替假额度。"
+        "doneCredit": "已为 {date} 记入 {days} 天替假额度。",
+        "creditedDays": "额度天数（由您填写）",
+        "creditedDaysHelp": "整天或半天，范围为 0.5 至 31。",
+        "overtimeUnknown": "未知",
+        "overtimeUnknownWarning": "此日期的加班情况未知。此额度将取代该日期的任何加班费。",
+        "moreThanOneDay": "一个日期超过 1 天。请确认您要填写的是 {days}。"
       },
       "chat": {
         "activity": "我查看了什么（{n}）",
@@ -58766,8 +58804,6 @@
     "changeEmployee": "更换员工",
     "changeApprover": "更换审批人",
     "submittedOnBehalfBy": "由 {name} 代为提交",
-    "noteLabel": "您为何代此审批人作出决定（必填）",
-    "noteHint": "会随您在此页面作出的每项决定一并保存。审批人会在通知中看到。",
     "newestOf": "显示最新的 {shown} 项，共 {total} 项。处理这些后会显示较早的申请。",
     "byDate": "按日期逐一决定",
     "balanceTitle": "{name} 的假期余额",
@@ -58812,7 +58848,6 @@
       "notApprover": "所选人员不是此申请当前级别的审批人。",
       "notPending": "此申请已不再等待决定。",
       "submitter": "此休假由您代员工申请，因此您不能再代审批人作出决定。",
-      "noteRequired": "请添加备注，说明您为何代审批人作出决定。",
       "stale": "自您打开后此申请已有变动。请先刷新页面再作决定。",
       "rejectReason": "请填写拒绝原因。"
     }
