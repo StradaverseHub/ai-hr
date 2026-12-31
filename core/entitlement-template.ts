@@ -1800,19 +1800,14 @@ export async function explainEntitlementEligibility(
   const templatesInForce = lineageIds.length
     ? await activeTemplatesAt(tx, p.asOf, [p.leaveTypeId])
     : new Map<string, EntitlementTemplateRow>();
-  /** The lineage's CURRENT version — how a STOPPED table still gets a name. Latest `validFrom` wins. */
-  const templateHead = new Map<string, EntitlementTemplateRow>();
-  for (const t of allVersions) {
-    const prev = templateHead.get(t.lineageId);
-    if (!prev || t.validFrom >= prev.validFrom) templateHead.set(t.lineageId, t);
-  }
-
   const ruleVersions = lineageIds.length
     ? (
         await tx
           .select(ruleColumns)
           .from(entitlementEligibilityRule)
           .where(inArray(entitlementEligibilityRule.templateLineageId, lineageIds))
+          // The resolver's own order: two rules of one name are listed the same way each time, and by both readers.
+          .orderBy(entitlementEligibilityRule.createdAt, entitlementEligibilityRule.id)
       ).map(toRuleRow)
     : [];
   // IN FORCE, asked in SQL with the resolver's own predicate rather than compared again in TypeScript.
@@ -1832,6 +1827,31 @@ export async function explainEntitlementEligibility(
         ).map((r) => r.id)
       : [],
   );
+  return explainRules(p, winner, explainedRules(allVersions, templatesInForce, ruleVersions, inForceIds), liveAnswers(tx, p.employmentId));
+}
+
+/** The rules one explanation lists, with the tables they point at. */
+type ExplainedRules = {
+  /** One version per rule lineage, by name. */
+  rules: EligibilityRuleRow[];
+  inForceIds: ReadonlySet<string>;
+  templatesInForce: ReadonlyMap<string, EntitlementTemplateRow>;
+  templateHead: ReadonlyMap<string, EntitlementTemplateRow>;
+};
+
+function explainedRules(
+  allVersions: readonly EntitlementTemplateRow[],
+  templatesInForce: ReadonlyMap<string, EntitlementTemplateRow>,
+  ruleVersions: readonly EligibilityRuleRow[],
+  inForceIds: ReadonlySet<string>,
+): ExplainedRules {
+  /** The lineage's CURRENT version — how a STOPPED table still gets a name. Latest `validFrom` wins. */
+  const templateHead = new Map<string, EntitlementTemplateRow>();
+  for (const t of allVersions) {
+    const prev = templateHead.get(t.lineageId);
+    if (!prev || t.validFrom >= prev.validFrom) templateHead.set(t.lineageId, t);
+  }
+
   /**
    * ONE ENTRY PER RULE LINEAGE — the version IN FORCE at `asOf` where there is one, and otherwise the
    * lineage's latest version.
@@ -1858,50 +1878,79 @@ export async function explainEntitlementEligibility(
     if (live !== prevLive ? live : r.validFrom >= prev.validFrom) ruleHeads.set(r.lineageId, r);
   }
 
+  return {
+    rules: [...ruleHeads.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    inForceIds,
+    templatesInForce,
+    templateHead,
+  };
+}
+
+/** Is this employee compared with the rule at all? Only a rule in force over a table in force reaches anybody. */
+const reaches = (explained: ExplainedRules, rule: EligibilityRuleRow): boolean =>
+  explained.inForceIds.has(rule.id) && explained.templatesInForce.has(rule.templateLineageId);
+
+/** A rule's conditions one at a time, in the criteria vocabulary's own order. */
+const conditionsOneByOne = (rule: EligibilityRuleRow): { axis: string; only: OrgCriteria }[] =>
+  narrowedOrgCriteriaAxes(rule.criteria).map((axis) => ({
+    axis,
+    only: { [axis]: (rule.criteria as Record<string, unknown>)[axis] } as OrgCriteria,
+  }));
+
+/** What an explanation asks about its employee. Each is answered in SQL, by the read the resolver makes for it. */
+type ExplanationAnswers = {
+  /** `resolveOrgCriteriaTargets`, narrowed to this employee. */
+  holds(criteria: OrgCriteria, asOf: string): Promise<boolean>;
+  /** 16282297 — is this employee on the rule's list (`namedRuleMembersIn`)? */
+  named(rule: EligibilityRuleRow): Promise<boolean>;
+  /** 1472380d — did HR take this employee out of the rule by `asOf` (`takenOutIn`)? */
+  takenOut(rule: EligibilityRuleRow, asOf: string): Promise<boolean>;
+  facts(asOf: string): Promise<EligibilityEmployeeFacts | null>;
+};
+
+/** One statement per question. */
+const liveAnswers = (tx: Tx, employmentId: string): ExplanationAnswers => ({
+  holds: async (criteria, asOf) => (await resolveOrgCriteriaTargets(tx, { criteria, asOf, employmentIds: [employmentId] })).length > 0,
+  named: async (rule) => ((await namedRuleMembersIn(tx, [rule], [employmentId])).get(rule.id) ?? []).length > 0,
+  takenOut: async (rule, asOf) => (await takenOutIn(tx, [rule], [employmentId], asOf)).length > 0,
+  facts: (asOf) => employeeCriteriaFactsAt(tx, employmentId, asOf),
+});
+
+/** The explanation itself, from the rules and the answers: the ONE code path, whoever read them. */
+async function explainRules(
+  p: { employmentId: string; leaveTypeId: string; asOf: string },
+  winner: ResolvedEntitlement | null,
+  explained: ExplainedRules,
+  answers: ExplanationAnswers,
+): Promise<EntitlementEligibilityExplanation> {
+  const { inForceIds, templatesInForce, templateHead } = explained;
   // IS THIS EMPLOYMENT EVEN A CANDIDATE ON THIS DATE? `resolveOrgCriteriaTargets` excludes anybody not yet
   // hired or already terminated as of `asOf`, BEFORE any criterion is considered. An empty criteria object
   // asks exactly that and nothing else — and it is the same call, so the answer cannot drift.
-  const activeAtDate =
-    (await resolveOrgCriteriaTargets(tx, { criteria: {}, asOf: p.asOf, employmentIds: [p.employmentId] })).length > 0;
-
-  const facts = activeAtDate ? await employeeCriteriaFactsAt(tx, p.employmentId, p.asOf) : null;
+  const activeAtDate = await answers.holds({}, p.asOf);
+  // Read when a condition fails, and once however many do.
+  let employee: Promise<EligibilityEmployeeFacts | null> | undefined;
+  const facts = () => (employee ??= answers.facts(p.asOf));
 
   const rules: EligibilityRuleExplanation[] = [];
-  for (const rule of [...ruleHeads.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const rule of explained.rules) {
     const inForce = inForceIds.has(rule.id);
     const pointsAtTableInForce = templatesInForce.has(rule.templateLineageId);
-    const testable = inForce && pointsAtTableInForce && activeAtDate;
+    const testable = reaches(explained, rule) && activeAtDate;
     // 16282297 — a NAMED rule first asks whether this employee is on its list (the same member read the resolver
     // makes), and only then the same criteria question. Not on the list is its own answer, never an axis.
-    const notNamed =
-      testable && rule.selectionMode === 'named'
-        ? ((await namedRuleMembersIn(tx, [rule], [p.employmentId])).get(rule.id) ?? []).length === 0
-        : false;
+    const notNamed = testable && rule.selectionMode === 'named' && !(await answers.named(rule));
     // 1472380d — taken out by HR, whatever their details say: its own answer too, from the resolver's own read.
-    const takenOut = testable && (await takenOutIn(tx, [rule], [p.employmentId], p.asOf)).length > 0;
-    const matched = testable && !notNamed && !takenOut
-      ? (
-          await resolveOrgCriteriaTargets(tx, {
-            criteria: rule.criteria,
-            asOf: p.asOf,
-            employmentIds: [p.employmentId],
-          })
-        ).length > 0
-      : false;
+    const takenOut = testable && (await answers.takenOut(rule, p.asOf));
+    const matched = testable && !notNamed && !takenOut && (await answers.holds(rule.criteria, p.asOf));
 
     let firstFailure: EligibilityAxisFailure | null = null;
     if (testable && !matched && !notNamed && !takenOut) {
       // ONE AXIS AT A TIME, THROUGH THE SAME RESOLVER. The first subset that excludes this employee names
       // the axis; nothing is compared here.
-      for (const axis of narrowedOrgCriteriaAxes(rule.criteria)) {
-        const only = { [axis]: (rule.criteria as Record<string, unknown>)[axis] } as OrgCriteria;
-        const hits = await resolveOrgCriteriaTargets(tx, {
-          criteria: only,
-          asOf: p.asOf,
-          employmentIds: [p.employmentId],
-        });
-        if (hits.length === 0) {
-          firstFailure = { axis, employeeValue: employeeValueForAxis(facts, axis, rule.criteria) };
+      for (const { axis, only } of conditionsOneByOne(rule)) {
+        if (!(await answers.holds(only, p.asOf))) {
+          firstFailure = { axis, employeeValue: employeeValueForAxis(await facts(), axis, rule.criteria) };
           break;
         }
       }
@@ -1938,6 +1987,80 @@ export async function explainEntitlementEligibility(
     rules,
     usesUndatedAxis: rules.some((r) => r.usesUndatedAxis),
   };
+}
+
+/**
+ * The configuration `explainEntitlementEligibility` reads, answered from rows already read for the caller's transaction
+ * (bundled own leave inputs, core/own-leave-inputs.ts). Each method is its statement's own predicate and order.
+ */
+export type EligibilityExplanationInputs = Pick<TemplateResolverInputs, 'templatesAt' | 'rulesAt' | 'takenOut'> & {
+  /** Every version of the leave type's entitlement tables, whatever its dates. */
+  templateVersions(leaveTypeId: string): TemplateSelect[];
+  /** Every version of the rules of these table lineages, `order by created_at, id`. */
+  ruleVersions(templateLineageIds: readonly string[]): RuleSelect[];
+};
+
+/**
+ * 8c6b510b — `explainEntitlementEligibility` for SEVERAL leave types of ONE employee, item for item the same answer, with as many
+ * statements for thirty leave types as for one: the configuration comes from rows already read, every question put to the
+ * criteria (is the employment active, does a rule hold, and each of its conditions alone) is one statement
+ * (`resolveOrgCriteriaTargetsBatch`, as in the resolver), the lists of named rules are one, and the facts a failed condition
+ * quotes are read once per date. The single reader stops at the first condition that fails; here all are asked at once.
+ */
+export async function explainEntitlementEligibilitiesTx(
+  tx: Tx,
+  employmentId: string,
+  items: readonly { leaveTypeId: string; asOf: string; winner: ResolvedEntitlement | null }[],
+  pre: EligibilityExplanationInputs,
+): Promise<EntitlementEligibilityExplanation[]> {
+  if (items.length === 0) return [];
+  const days = [...new Set(items.map((item) => item.asOf))];
+  const inForceOn = new Map(days.map((asOf) => [asOf, new Set(pre.rulesAt(asOf).map((rule) => rule.id))]));
+  const outOn = new Map(days.map((asOf) => [asOf, takenOutByRule(pre.takenOut([employmentId], asOf))]));
+  const asked = items.map((item) => {
+    const versions = pre.templateVersions(item.leaveTypeId).map(toTemplateRow);
+    const explained = explainedRules(
+      versions,
+      activeTemplatesFrom(pre.templatesAt(item.asOf, [item.leaveTypeId])),
+      pre.ruleVersions([...new Set(versions.map((t) => t.lineageId))]).map(toRuleRow),
+      inForceOn.get(item.asOf)!,
+    );
+    return { item, explained, compared: explained.rules.filter((rule) => reaches(explained, rule)) };
+  });
+
+  const members = await namedRuleMembersIn(tx, asked.flatMap((a) => a.compared), [employmentId]);
+  const named = (rule: EligibilityRuleRow) => (members.get(rule.id) ?? []).length > 0;
+  const takenOut = (rule: EligibilityRuleRow, asOf: string) => outOn.get(asOf)?.get(rule.id) !== undefined;
+  const questions = new Map<string, { criteria: OrgCriteria; asOf: string; employmentIds: string[] }>();
+  const key = (criteria: OrgCriteria, asOf: string) => `${asOf}|${JSON.stringify(criteria)}`;
+  const ask = (criteria: OrgCriteria, asOf: string) => questions.set(key(criteria, asOf), { criteria, asOf, employmentIds: [employmentId] });
+  for (const { item, compared } of asked) {
+    ask({}, item.asOf);
+    for (const rule of compared) {
+      if (takenOut(rule, item.asOf) || (rule.selectionMode === 'named' && !named(rule))) continue;
+      ask(rule.criteria, item.asOf);
+      for (const { only } of conditionsOneByOne(rule)) ask(only, item.asOf);
+    }
+  }
+  const hits = await resolveOrgCriteriaTargetsBatch(tx, [...questions.values()]);
+  const held = new Map([...questions.keys()].map((question, i) => [question, hits[i].length > 0]));
+
+  const live = liveAnswers(tx, employmentId);
+  const facts = new Map<string, EligibilityEmployeeFacts | null>();
+  const answers: ExplanationAnswers = {
+    holds: async (criteria, asOf) => held.get(key(criteria, asOf)) ?? live.holds(criteria, asOf),
+    named: async (rule) => named(rule),
+    takenOut: async (rule, asOf) => takenOut(rule, asOf),
+    facts: async (asOf) => {
+      if (!facts.has(asOf)) facts.set(asOf, await live.facts(asOf));
+      return facts.get(asOf)!;
+    },
+  };
+  const out: EntitlementEligibilityExplanation[] = [];
+  for (const { item, explained } of asked) {
+    out.push(await explainRules({ employmentId, leaveTypeId: item.leaveTypeId, asOf: item.asOf }, item.winner, explained, answers));
+  }
+  return out;
 }
 
 /**

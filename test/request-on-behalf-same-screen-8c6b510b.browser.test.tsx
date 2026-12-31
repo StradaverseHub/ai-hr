@@ -35,7 +35,6 @@ vi.mock('../lib/scope', () => ({ scopedSession: async () => ({ s: { tenantId: 'f
 vi.mock('../packs/leave/service', () => ({
   leaveOnBehalfApplicant: async (_s: unknown, employmentId: string) => ({ employmentId, name: 'Aina Contoh binti Rahman', employeeCode: 'FIC-0011', companyId: '8c6b510b-0000-4000-8000-000000000002', company: 'Contoh Retail Sdn Bhd', leaveVisible: server.readable }),
   leaveOnBehalfPurposesHeld: async () => new Set(['request']), searchLeaveOnBehalfPeople: async () => ({ rows: [], more: false }),
-  listActiveLeaveReasons: async () => [],
 }));
 vi.mock('../app/leave/my-leave-data', () => ({ loadMyLeave: async (asked: unknown) => { server.asked.push(asked); return server.data; } }));
 vi.mock('../app/leave/own-leave-offers', () => ({ waitingCreditDays: () => 0 }));
@@ -108,7 +107,7 @@ function fixture(kinds: Kind[] = KINDS) {
   const leaveTypes = kinds.map((kind) => ({ id: kind.id, name: kind.name, code: kind.code, durations: kind.id === 'annual' ? ['full_day', 'half_day_am', 'half_day_pm'] : null, customMessages: null, balanceSourceTypeId: null, reasonRule: { setting: 'optional', reasonIds: [] },
     ...(server.notice && kind.id === 'annual' ? { shortNotice: { days: 7, workingDays: false, to: { id: 'emergency', label: 'Emergency Leave', splits: false, takesFrom: { id: 'annual', label: 'Annual Leave' }, reasonRule: { setting: 'optional', reasonIds: [] } } } } : {}) }));
   return {
-    leaveTypes, eligibleLeaveTypes: leaveTypes, dashboard: kinds.length === 0 ? null : { cards, years: [2027, 2026], selectedYear: 2027, currentYear: 2027 }, leaveYearAsOf: '2027-01-04',
+    leaveTypes, eligibleLeaveTypes: leaveTypes, leaveReasons: [], dashboard: kinds.length === 0 ? null : { cards, years: [2027, 2026], selectedYear: 2027, currentYear: 2027 }, leaveYearAsOf: '2027-01-04',
     replacementLedger: null, replacementRequests: [], sharedGroupBalances: [], replacementCredits: null,
     offerFacts: new Map(kinds.map((kind) => [kind.id, { sourceTypeId: kind.id, emergencySplit: false, noBalance: kind.days == null, paid: kind.days != null, allowNegativeBalance: false, maxNegativeBalance: null, allowUnpaidLeave: false, balanceRule: null, eventQuota: false, available: kind.days ?? 0 }])),
     upcoming: [
