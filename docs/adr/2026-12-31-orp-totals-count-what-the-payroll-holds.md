@@ -23,7 +23,8 @@ out for overtime, and a formula had no way to name the unpaid leave total at all
    Pay Formula Builder and the list on the screen all ask it. `core/payroll-orp-totals.ts` reads the rows for many employees at once.
 3. **Existing formulas do not change (D1).** "All fixed allowances" still leaves out one-month entries and calculated items.
 4. **Payroll's own unpaid leave and absence deduction uses the Unpaid Leave ORP (D2).** A ticked one-month entry raises the daily
-   rate of that month only. The divisor and the rounding are unchanged.
+   rate of that month only. The divisor and the rounding are unchanged. A one-month entry is an Individual Transaction or an amount
+   on the payroll run itself, attendance allowance included.
 5. **Never counted, even when ticked (D3):** deductions, benefits not paid in cash, employer contributions, EPF, SOCSO, EIS and PCB.
 6. **An item worked out from a total is left out of that total (D4)**, directly or through other items, in both kinds of formula. The
    screen names it. A circle through the *other* total is refused with the names of the items, when a formula is saved and when a
