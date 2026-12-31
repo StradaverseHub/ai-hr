@@ -10788,8 +10788,8 @@ export type LeaveYearGrantRow = {
    * `no_entitlement` line:
    *   'no_band'           the composition itself resolved 0 days: no entitlement band (or floor) covers this
    *                       employee's years of service on this leave type.
-   *   'prorated_to_zero'  the full-year figure was above 0, but this employee's first-year share of it
-   *                       (`hireYearGrantDays`: joined during the year, or capped at their last day) came to 0.
+   *   'prorated_to_zero'  the full-year figure was above 0, but this employee's part of the year
+   *                       (`leaveYearShare`: joined or leaves during the year; or `hireYearGrantDays`) came to 0.
    * ⚠️ Same contract as `earnedMethodNotAnnualLeave`: NOT a new outcome. It lets the screen say what is missing, and a run
    * keeps 'prorated_to_zero' as the outcome of the line.
    */
