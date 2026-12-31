@@ -471,10 +471,10 @@ function BackToLeaveSettings() {
       data-testid="leave-settings-back"
       className={cn(
         buttonVariants({ variant: 'outline', size: 'sm' }),
-        'shrink-0 max-[641px]:min-h-11 max-[641px]:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+        'min-w-8 shrink-0 max-[641px]:min-h-11 max-[641px]:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
       )}
     >
-      <span aria-hidden>←</span>
+      <span aria-hidden className="@max-xl:text-base">←</span>
       <span className="@max-xl:sr-only">{t('back')}</span>
     </IntentLink>
   );
@@ -522,8 +522,9 @@ function TopBar({
         <div data-testid="tab-save-says" aria-live="polite" className="order-last flex h-9 w-full overflow-y-auto text-xs leading-4 @4xl:order-none @4xl:w-auto @4xl:min-w-0 @4xl:flex-1">
           <div className="my-auto w-full min-w-0">{says}</div>
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <Button type="button" size="sm" variant="outline" disabled={nothingToSave || saving} onClick={onDiscard}>
+        {/* On one row with the way back, also in Tamil on a phone: there Discard Changes takes two lines inside its button. */}
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2 @4xl:flex-none">
+          <Button type="button" size="sm" variant="outline" className="whitespace-normal leading-4" disabled={nothingToSave || saving} onClick={onDiscard}>
             {tLeave('discardChanges')}
           </Button>
           {/* 4a310717 — the button is as wide as "Saving…" with its spinner from the start (an unseen copy holds the room), so
