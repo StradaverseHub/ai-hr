@@ -96,14 +96,15 @@ export function AdjustmentFilters({
   return (
     <>
       {/* The strip SectionHeader draws, with a button at its right: the themes know it by the same hook. */}
-      <div data-ui-section-header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5 text-sm font-medium">
-        <span className="min-w-0">{title}</span>
+      <div data-ui-section-header className="flex min-h-14 flex-wrap items-center gap-3 border-b border-border px-4 py-2.5 text-sm font-medium">
+        {/* A long title goes onto two lines before the button goes under it. */}
+        <span className="min-w-0 flex-[1_1_8.5rem]">{title}</span>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={row}
           onClick={() => setOpen(!open)}
-          className={cn(btnGhost, 'gap-1.5 whitespace-nowrap tabular-nums')}
+          className={cn(btnGhost, 'ml-auto shrink-0 gap-1.5 whitespace-nowrap tabular-nums')}
           data-testid="adjustment-filters-button"
         >
           {/* The number has its room from the start, so the button keeps its size when it comes and goes. */}

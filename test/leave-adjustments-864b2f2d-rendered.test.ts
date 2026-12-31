@@ -65,10 +65,10 @@ function installRects() {
     return out;
   };
 }
-/** Two drawn frames and the end of every animation that ends. */
+/** Two drawn frames and the end of every animation that ends. The line under the pinned title follows the scroll, not the clock: at the top it never ends. */
 async function atRest(page: Page) {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline) || a.effect?.getComputedTiming().iterations === Infinity));
 }
 async function positions(page: Page, watch: Watch): Promise<Rects> {
   await atRest(page);
@@ -256,7 +256,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
   }, FILTERS_BUTTON);
   /** Opens the filters: they stand between the title of the list and its pager, and everything below moves down by their height, nothing else. */
   const openFilters = async (page: Page, where: string) => {
-    await page.evaluate(() => document.querySelector('main')!.scrollTo(0, 0)); // From the top, so that pressing the button scrolls nothing.
+    await page.evaluate(() => document.querySelector('main')!.scrollTo({ top: 0, behavior: 'instant' })); // From the top, so that pressing the button scrolls nothing.
     await atRest(page);
     const before = await card(page);
     expect(before.above.length, `${where}: something above the filters`).toBeGreaterThan(5);
