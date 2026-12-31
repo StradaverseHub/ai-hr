@@ -112,7 +112,7 @@ async function namedTx(tx: Tx, cycleId: string, rows: (GradehListedRow | null)[]
     if (!f) return row;
     // The change form names the HODs as held; one outside the reader's units is filled in only when every held HOD acts.
     const all = f.hods.length === [row.hodId, row.hod2Id].filter(Boolean).length ? f.hods : [];
-    return { ...row, appraiser: f.appraiser, leads: f.hods, hod: row.hod ?? all[0]?.who ?? null, hod2: row.hod2 ?? (row.hodId ? all[1]?.who : null) ?? null };
+    return { ...row, appraiser: f.appraiser, leads: f.hods, hod: row.hod ?? (row.hodId ? all[0]?.who : null) ?? null, hod2: row.hod2 ?? (row.hodId ? all[1]?.who : null) ?? null };
   });
 }
 
