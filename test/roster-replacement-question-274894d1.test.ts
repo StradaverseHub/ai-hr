@@ -6,7 +6,7 @@
  *  - A roster day away from every public holiday costs one more statement than before.
  * Fixed dates: 08 Nov 2026 is a Sunday. */
 import {eq} from 'drizzle-orm';
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {runBulkJobTick,type BulkJobHandler} from '../core/bulk-job-worker';
@@ -87,13 +87,19 @@ describe('one employee',()=>{
   expect(answers.map(answer=>answer.kind)).toEqual(['saved','saved']);expect(await revisionCount(id)).toBe(1);
   expect(Number((await owner.client`select count(*)::int as n from domain_event where event_type='roster.rest-day.set'`)[0].n)).toBe(1);
  });
- it('does not hold the rest day back when no rule is on, when payroll or attendance holds the day, or when the holiday is tentative',async()=>{
+ // A case is opened for this year and later. In January the roster of the year before is still corrected: the reason is said, and no case is opened.
+ it.each([['2026-12-15',[['2026-11-08','review',null]]],['2027-01-15',[]]] as const)('does not hold the rest day back when no rule is on, and says why, on %s',async(today,stored)=>{
   const id=(await rosteredEmployee(b,{shiftId:await weekShift(b,SEVEN)})).employmentId;await publicHoliday(b,'2026-11-08');
-  const off=await press(id,'2026-11-08','rest');
-  expect(off).toMatchObject({kind:'saved',rows:[],notes:[{kind:'review',holidayDate:'2026-11-08',to:null,reason:'policy_unconfirmed'}]});
-  expect(await cells(id)).toEqual([['2026-11-08','rest']]);expect(await brief(id)).toEqual([['2026-11-08','review',null]]);
-  // Pressed again: nothing new to say.
-  expect(await press(id,'2026-11-08','rest')).toMatchObject({kind:'saved',notes:[]});
+  vi.useFakeTimers({toFake:['Date'],now:new Date(today+'T04:00:00Z')});
+  try{
+   expect(await press(id,'2026-11-08','rest')).toMatchObject({kind:'saved',rows:[],notes:[{kind:'review',holidayDate:'2026-11-08',to:null,reason:'policy_unconfirmed'}]});
+   expect(await cells(id)).toEqual([['2026-11-08','rest']]);expect(await brief(id)).toEqual(stored);
+   // Pressed again: nothing new to say.
+   expect(await press(id,'2026-11-08','rest')).toMatchObject({kind:'saved',notes:[]});
+  }finally{vi.useRealTimers();}
+ });
+ it('does not hold the rest day back when payroll or attendance holds the day, or when the holiday is tentative',async()=>{
+  await publicHoliday(b,'2026-11-08');
   await saveRule(b);const other=(await rosteredEmployee(b,{shiftId:await weekShift(b,SEVEN)})).employmentId;
   await checkIn(ctx,{employmentId:other,date:'2026-11-09',time:'09:00'});await checkOut(ctx,{employmentId:other,date:'2026-11-09',time:'18:00'});
   expect(await press(other,'2026-11-08','rest')).toMatchObject({kind:'saved',notes:[{kind:'review',proposed:'2026-11-09',to:null,reason:'recorded_attendance'}]});

@@ -78,7 +78,7 @@ The page then checks existing records from the start date in the background and 
 
 Leave that was sent before the day was given still counts that day. The list says so and links the leave request; the system does not change leave. Leave that is sent afterwards does not count the day. **History** shows every earlier date, who changed it and why.
 
-A public holiday that moves to another date takes its replacement public holidays with it at the next check. To take a public holiday away, clear **Active** in its window: its replacement public holidays are taken back, unless attendance or payroll holds the day. Remove is refused when the public holiday already has a row in this list.
+A public holiday that moves to another date takes its replacement public holidays with it at the next check. A public holiday that no longer applies to an employee, for example because its location changed, takes the replacement public holiday back. Both leave a day alone that attendance or payroll holds. When you clear **Active**, the day stays and the row says **HR decides**. Remove is refused when the public holiday already has a row in this list.
 
 ### When you change the roster
 

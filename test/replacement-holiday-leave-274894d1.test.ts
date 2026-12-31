@@ -30,7 +30,7 @@ const give=async()=>{
  expect((await storedCases(aina.employmentId)).map(row=>[row.sourceDate,row.replacementDate])).toEqual([['2026-11-08',REPLACEMENT]]);
 };
 async function leaveType(over:Partial<typeof schema.leaveType.$inferInsert>={}){
- return (await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`FX_${randomUUID().slice(0,6).toUpperCase()}`,name:'Fictional Annual Leave',paid:true,counting:'working_days',allowNegativeBalance:true,...over}).returning())[0].id;
+ return (await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`FX_${randomUUID().slice(0,6).toUpperCase()}`,name:'Fictional Annual Leave',paid:true,counting:'working_days',allowNegativeBalance:true,maxNegativeBalance:'30',...over}).returning())[0].id;
 }
 const ask=(employmentId:string,leaveTypeId:string,startDate:string,endDate=startDate)=>requestLeave(admin,{employmentId,leaveTypeId,startDate,endDate});
 

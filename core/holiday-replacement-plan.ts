@@ -28,6 +28,8 @@ export type ReplacementOutcome={
  source:OriginalHoliday;sourceCompanyId:string;old:ReplacementRow|null;
  values:Pick<ReplacementRow,'companyId'|'sourceDate'|'sourceName'|'policyId'|'status'|'replacementDate'|'proposedDate'|'reason'>;
  skipped:SkippedReplacementDay[];changed:boolean;
+ /** Said to HR at a roster change, never stored: a year that is over without a rule gets no case. */
+ unrecorded?:true;
 };
 export type ReplacementPlan={
  employmentId:string;companyId:string;window:Window;outcomes:ReplacementOutcome[];
@@ -233,7 +235,10 @@ export async function openReplacementPlannerTx(tx:Tx,input:ReplacementPlanInput)
    const keep=(row:ReplacementRow)=>outcomes.push({source,sourceCompanyId,old:row,values:{companyId:row.companyId,sourceDate:row.sourceDate,sourceName:row.sourceName,policyId:row.policyId,status:row.status,replacementDate:row.replacementDate,proposedDate:row.proposedDate,reason:row.reason},skipped:[],changed:false});
    if(old?.manual){keep(old);continue;}
    if(!old&&decision.status==='not_required')continue;
-   if(!old&&source.date<firstYear&&!(start&&source.date>=start&&policyOn(policies,source.date,sourceCompanyId)))continue;
+   if(!old&&source.date<firstYear&&!(start&&source.date>=start&&policyOn(policies,source.date,sourceCompanyId))){
+    if(input.rosterDates&&decision.reason==='policy_unconfirmed')outcomes.push({source,sourceCompanyId,old:null,values:{companyId:sourceCompanyId,sourceDate:source.date,sourceName:source.name,policyId:decision.policyId,status:'review',replacementDate:null,proposedDate:null,reason:decision.reason},skipped:[],changed:false,unrecorded:true});
+    continue;
+   }
    // The rule is off for this date: a day that was given stays, as long as it is still a working day (owner's coordinator, 31 Dec 2026).
    if(old?.status==='allocated'&&old.replacementDate&&decision.reason==='policy_unconfirmed'&&old.sourceDate===source.date&&old.companyId===sourceCompanyId&&!holidays.has(old.replacementDate)
     &&['full','half'].includes(facts.get(key(e.id,old.replacementDate))?.kind??'')){keep(old);continue;}

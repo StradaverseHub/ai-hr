@@ -59,6 +59,8 @@ async function assertAdministeredTx(tx:Tx,ids:readonly string[]){
  if(Number(row?.n)!==ids.length)throw new DutyRosterWriteRefusal('permission','An employee is unavailable in your company scope.');
 }
 const changedOf=(plan:ReplacementPlan|undefined)=>plan?.outcomes.filter(outcome=>outcome.changed)??[];
+/** What HR is told about: what changes, and why nothing is assigned for a year that has no rule. */
+const toldOf=(plan:ReplacementPlan|undefined)=>plan?.outcomes.filter(outcome=>outcome.changed||outcome.unrecorded)??[];
 const sameValues=(a:ReplacementOutcome['values'],b:ReplacementOutcome['values'])=>a.status===b.status&&a.replacementDate===b.replacementDate&&a.proposedDate===b.proposedDate&&a.reason===b.reason;
 export function replacementChangeKind(outcome:Pick<ReplacementOutcome,'old'|'values'>):RosterReplacementKind|null{
  const from=outcome.old?.replacementDate??null,to=outcome.values.replacementDate;
@@ -67,7 +69,7 @@ export function replacementChangeKind(outcome:Pick<ReplacementOutcome,'old'|'val
 type Change=Omit<RosterReplacementRow,'name'|'code'>;
 /** What a plan changes, without what the daily check would change all the same (`before`: the plan of the saved roster). */
 function changesOf(plan:ReplacementPlan|undefined,before?:ReplacementPlan):Change[]{
- return changedOf(plan).flatMap(outcome=>{
+ return toldOf(plan).flatMap(outcome=>{
   const kind=replacementChangeKind(outcome),already=before?.outcomes.find(o=>o.source.id===outcome.source.id);
   if(!kind||already&&sameValues(already.values,outcome.values))return [];
   return [{employmentId:plan!.employmentId,holidayId:outcome.source.id,holidayName:outcome.values.sourceName,holidayDate:outcome.values.sourceDate,kind,from:outcome.old?.replacementDate??null,to:outcome.values.replacementDate,
@@ -89,7 +91,7 @@ async function answerTx(tx:Tx,input:RosterDaysInput,lock=false):Promise<Answer>{
  let plans:Map<string,ReplacementPlan>;
  if(lock){const [id]=input.employmentIds,plan=await settledReplacementPlanTx(tx,planner,id,input.span.get(id));plans=new Map(plan?[[id,plan]]:[]);}
  else plans=await planner.plan();
- const affected=[...plans.values()].filter(plan=>changedOf(plan).length).map(plan=>plan.employmentId);
+ const affected=[...plans.values()].filter(plan=>toldOf(plan).length).map(plan=>plan.employmentId);
  // Only for employees something changes for: the same question about the roster as it is saved now.
  const before=affected.length?await (await openReplacementPlannerTx(tx,{employmentIds:affected,rosterDates})).plan():new Map<string,ReplacementPlan>();
  const changes=affected.flatMap(id=>changesOf(plans.get(id),before.get(id))),ids=[...new Set(changes.map(change=>change.employmentId))];

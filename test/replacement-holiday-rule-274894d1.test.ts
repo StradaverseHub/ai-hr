@@ -108,12 +108,15 @@ describe('the rule for every company',()=>{
   expect(await check()).toEqual([['2026-11-08','allocated','2026-11-09','public_holiday_on_rest']]);
   await updateHoliday(admin,{id:added.id,holidayDate:'2026-11-15'});
   expect(await check()).toEqual([['2026-11-15','allocated','2026-11-16','public_holiday_on_rest']]);
-  // The case and its history point at the public holiday, so it is made inactive: Remove is refused, and nothing is lost by trying.
+  // The case and its history point at the public holiday: Remove is refused. Out of the employee's calendar, the day is taken back.
   expect(await code(deleteHoliday(admin,{id:added.id}))).toBe('23503');
-  await updateHoliday(admin,{id:added.id,active:false});
+  await updateHoliday(admin,{id:added.id,state:'Sabah'});
   expect(await check()).toEqual([['2026-11-15','not_required',null,'source_no_longer_applicable']]);
-  await updateHoliday(admin,{id:added.id,active:true});
+  await updateHoliday(admin,{id:added.id,state:null});
   expect(await check()).toEqual([['2026-11-15','allocated','2026-11-16','public_holiday_on_rest']]);
+  // Inactive or tentative again: HR decides, and the day stays until then.
+  await updateHoliday(admin,{id:added.id,active:false});
+  expect(await check()).toEqual([['2026-11-15','review','2026-11-16','source_unconfirmed']]);
  });
  it('changes on the date of its next version, and takes back what the new choice no longer gives',async()=>{
   await saveRule(b);const e=await rosteredEmployee(b,{shiftId:await weekShift(b,[1,2,3,4,5])});
