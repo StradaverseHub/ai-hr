@@ -11,6 +11,7 @@ import type { OnehrMail, OnehrMailSender } from '@/lib/onehr-mail-ipc';
 import { recheckBeforeSending } from './email-before-send';
 import { emailKindOn, emailSettings } from './email-service';
 import { idp27MailSweep } from './idp27-mail-service';
+import { bgAdminMailSweep } from './bg-admin-progress-email';
 import { latePassMailSweep } from './late-pass-reminder-email';
 import { leaderProgressMailSweep } from './leader-progress-email';
 import { reminderMailSweep } from './reminder-email';
@@ -65,7 +66,7 @@ export async function runOnehrEmailSender(context: SessionContext & { userId: st
   if (!process.env.NEXT_PUBLIC_APP_URL?.trim()) return { ...run, blocked: 'no_app_url' };
 
   run.queued = 0;
-  for (const sweep of [idp27MailSweep, reminderMailSweep, latePassMailSweep, leaderProgressMailSweep]) {
+  for (const sweep of [idp27MailSweep, reminderMailSweep, latePassMailSweep, leaderProgressMailSweep, bgAdminMailSweep]) {
     run.queued += (await inTx((tx) => sweep(tx, tenantId, userId, now()))).queued;
   }
   // A run that stopped half way leaves its row claimed: it goes back in the queue after 10 minutes.

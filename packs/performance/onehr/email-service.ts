@@ -15,6 +15,8 @@ export type QueueRow = {
   sendAfter: string | null; batch: string; status: string; error: string | null; createdAt: string;
 };
 export type EmailToQueue = { userId: string; kind: string; subject: string; bodyHtml: string; detail?: Record<string, unknown>;
+  /** A notification address of that account, used instead of the person's own. */
+  toAddress?: string;
   /** Kinds of one run sharing one count of waves. */
   waveGroup?: string };
 
@@ -87,8 +89,8 @@ export async function queueEmails(tx: Tx, tenantId: string, actorId: string, ema
     const after = EMAIL_TIMING[e.kind]?.waves ? emailWaveAt(i, waves, now) : null;
     // A kind with a once-only index (the check-in emails) keeps the first.
     queued += [...await tx.execute(sql`
-      INSERT INTO public.onehr_email_queue (tenant_id, kind, recipient_user_id, subject, body_html, detail, send_after, batch, created_by)
-      VALUES (${tenantId}, ${e.kind}, ${e.userId}, ${e.subject}, ${e.bodyHtml}, ${JSON.stringify(e.detail ?? {})}::jsonb,
+      INSERT INTO public.onehr_email_queue (tenant_id, kind, recipient_user_id, to_address, subject, body_html, detail, send_after, batch, created_by)
+      VALUES (${tenantId}, ${e.kind}, ${e.userId}, ${e.toAddress ?? null}, ${e.subject}, ${e.bodyHtml}, ${JSON.stringify(e.detail ?? {})}::jsonb,
         ${after === null ? null : `${after}+00`}::timestamptz, ${`${e.kind} ${stamp}`}, ${actorId})
       ON CONFLICT DO NOTHING RETURNING 1`)].length;
   }
