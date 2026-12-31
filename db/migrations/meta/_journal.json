@@ -10389,6 +10389,13 @@
       "when": 1795495019823,
       "tag": "19823_onehr_csf_sign_years",
       "breakpoints": true
+    },
+    {
+      "idx": 23224,
+      "version": "7",
+      "when": 1795495019824,
+      "tag": "19824_onehr_csf_learning_admin",
+      "breakpoints": true
     }
   ]
 }
