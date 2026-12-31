@@ -32,9 +32,9 @@ export function OrpTotalItems({refs,lists}:{refs:readonly OrpTotalRef[];lists:Or
 }
 
 /** Every amount of the total, then the total. An item with nothing entered has no line, and the note says it counts as 0. */
-export function OrpTotalParts({totals,nameOf}:{totals:Partial<Record<OrpTotalRef,OrpTotal>>;nameOf?:(code:string)=>string|undefined}){
+export function OrpTotalParts({totals,nameOf}:{totals:Partial<Record<OrpTotalRef,OrpTotal>>|undefined;nameOf?:(code:string)=>string|undefined}){
  const t=useTranslations('payRule');
- return <>{ORP_TOTAL_REFS.map(ref=>{const total=totals[ref];if(!total)return null;
+ return <>{ORP_TOTAL_REFS.map(ref=>{const total=totals?.[ref];if(!total)return null;
   return <div key={ref} data-testid={`orp-parts-${ref}`} className="space-y-1 text-xs">
    <p className="font-semibold text-foreground">{t('orpPartsTitle',{total:t(`operand_${ref}`)})}</p>
    <dl className="space-y-0.5">
