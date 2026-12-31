@@ -5,6 +5,7 @@
 // run are not built in ai-hr.
 import { sql } from "drizzle-orm";
 import type { SessionContext, Tx } from "../../../db/client";
+import { keepFrozenGaps } from "./csf-frozen-gaps";
 
 type RunTransaction = <T>(ctx: SessionContext, work: (tx: Tx) => Promise<T>) => Promise<T>;
 export interface CsfSettleSweep { groups: number; frozen: number; failed: string[] }
@@ -14,7 +15,11 @@ export async function sweepCsfSettle(ctx: SessionContext, runTransaction: RunTra
   const out: CsfSettleSweep = { groups: due.length, frozen: 0, failed: [] };
   for (const g of due) {
     try {
-      out.frozen += await runTransaction(ctx, async (tx) => [...await tx.execute<{ n: number }>(sql`SELECT app.onehr_csf_settle_due(${g.id}::uuid, ${g.fy}::integer) AS n`)][0]?.n ?? 0);
+      out.frozen += await runTransaction(ctx, async (tx) => {
+        const n = [...await tx.execute<{ n: number }>(sql`SELECT app.onehr_csf_settle_due(${g.id}::uuid, ${g.fy}::integer) AS n`)][0]?.n ?? 0;
+        await keepFrozenGaps(tx);
+        return n;
+      });
     } catch (e) {
       out.failed.push(`FY${g.fy} ${g.id}: ${e instanceof Error ? e.message : String(e)}`);
     }

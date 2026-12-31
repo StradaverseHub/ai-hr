@@ -11,6 +11,7 @@ import { isSuperSession, type RoleResult } from "../../performance/onehr/role-ad
 import { LEADER_ABILITY_LABEL } from "../../performance/onehr/yearend-permissions";
 import { storedTextRefusal } from "../../performance/onehr/source-screen";
 import type { CsfUserRow } from "./csf-access";
+import { keepFrozenGaps } from "./csf-frozen-gaps";
 import {
   ABILITY, BM, REASON_MAX, Refuse, ROLE_LABEL, SIGN_CSF_ROLE, unitsOf,
   type OwedRow, type PlanRow, type SigningStore, type SignRow, type TickRow,
@@ -257,6 +258,7 @@ async function act<T>(tx: Tx, at: SignScope, rule: Rule<T>, picture: SignaturePi
       if ([...done].length !== 1) throw new Refuse("Agree the CSF plan before signing.");
     }
   }
+  await keepFrozenGaps(tx);
   const after = await readWorld(tx, at.groupId, at.fy);
   if (!after) throw new Error(DISAGREE);
   if (!d.own) mustAgree(store, after, at.fy);
@@ -348,6 +350,7 @@ export const setBranchManager = (
     (SELECT b.name FROM public.onehr_csf_branch b WHERE b.code = ${branch}::text) AS name`)][0]!;
   if (now.has !== seen.personBranch || (op !== "remove" && now.by !== seen.branchManager)) throw new Refuse("The branch managers changed since the page was opened. Reload it and try again.");
   const changed = [...await tx.execute<{ ok: boolean }>(sql`SELECT app.onehr_csf_branch_manager_set(${op}, ${branch}::text, ${personId}::integer) AS ok`)][0]?.ok;
+  await keepFrozenGaps(tx); // a branch left with no signer may have been the last thing a plan waited for
   if (!changed) return op === "remove" ? `${now.who} isn't a branch manager.` : `${now.who} already manages ${now.name}.`;
   return op === "remove" ? `${now.who} is no longer a branch manager.` : `${now.who} is now the branch manager of ${now.name}.`;
 }, PEOPLE_CODES);
