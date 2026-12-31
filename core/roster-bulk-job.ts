@@ -55,7 +55,7 @@ async function admit(ctx:SessionContext,kind:string,input:unknown,companyIds:rea
 
 /** The job's own part of its input, with the replacement public holidays that were confirmed. */
 async function withConfirmed<T extends object>(ctx:SessionContext,own:T,days:RosterDaysInput,answer:ReplacementAnswer={}):Promise<T&WithReplacements>{
- const replacements=await confirmRosterReplacements(ctx,days,answer);
+ const {confirmed:replacements}=await confirmRosterReplacements(ctx,days,answer);
  return replacements?{...own,replacements}:own;
 }
 
@@ -134,6 +134,8 @@ function outcomeHref(row:BulkJobRow):string|null{
  const result=row.result as RosterBulkResult|null;
  if(error!==null||!result){q.set('error',error||'');return `/roster?${q}`;}
  if(plan.month)q.set('month',plan.month);
+ // 274894d1 — what became of the replacement public holidays is read again from this job (its creator only).
+ if(result.replacements)q.set('replacementJob',row.id);
  if(result.op==='generate')q.set('generated',`${result.employments}.${result.workingRows}.${result.restRows}`);
  else if(result.op==='copy')q.set('copied',String(result.copied));
  return `/roster?${q}`;

@@ -18,6 +18,8 @@ export type RosterReplacementQuestion={
  notes:RosterReplacementRow[];
  /** Names `rows` exactly. It is no permission: the second post is checked like the first, and asked again when the answer differs. */
  digest:string;
+ /** How many employees the roster change is for. */
+ employees:number;
  /** The answer is no longer the one that was confirmed. */
  changed?:boolean;
 };
@@ -30,5 +32,13 @@ export type RosterReplacementResult={
  /** Employees the minute check settles instead. */
  later:number;
 };
+/** The hidden field and the name of the digest HR confirmed, on every form that saves roster days. */
+export const REPLACEMENT_ANSWER_FIELD='replacementAnswer';
+/** The list of replacement public holidays, narrowed to what a roster change left open. */
+export const REPLACEMENT_LIST_PATH='/admin/holidays/replacements';
+export function replacementListHref(p:{code?:string|null;year?:string}={}){
+ const query=new URLSearchParams({...(p.code?{q:p.code}:{}),...(p.year?{year:p.year}:{})}).toString();
+ return REPLACEMENT_LIST_PATH+(query?`?${query}`:'');
+}
 /** Reasons that mean "no rule decides this day": the case waits for the rule or for the holiday, not for a decision of HR. */
 export const REPLACEMENT_WAITING_REASONS:readonly string[]=['policy_unconfirmed','source_unconfirmed'];

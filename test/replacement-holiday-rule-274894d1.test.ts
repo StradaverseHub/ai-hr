@@ -41,7 +41,7 @@ describe('the rule for every company',()=>{
   await publicHoliday(b,'2026-11-09','Fictional second day');await setRestDay(adminCtx(b),{employmentId:second.employmentId,shiftDate:'2026-11-10'});
   await reconcile(second.employmentId);
   expect(await brief(second.employmentId)).toEqual([['2026-11-08','allocated','2026-11-11','public_holiday_on_rest']]);
-  expect((await planOf(second.employmentId)).outcomes[0].skipped).toEqual([]); // nothing to say when nothing changes
+  expect((await planOf(second.employmentId)).outcomes[0].skipped).toEqual([{date:'2026-11-09',kind:'holiday'},{date:'2026-11-10',kind:'rest'}]);
   expect(await withTenant(adminCtx(b),tx=>holidayDatesFor(tx,{employmentId:second.employmentId,startDate:'2026-11-08',endDate:'2026-11-12'}))).toEqual(new Set(['2026-11-08','2026-11-09','2026-11-11']));
   // The first employee's day is a public holiday now: the replacement moves on by one.
   await reconcile(first.employmentId);

@@ -99,7 +99,7 @@ async function answerTx(tx:Tx,input:RosterDaysInput,lock=false):Promise<Answer>{
   .sort((a,b)=>a.name.localeCompare(b.name)||a.employmentId.localeCompare(b.employmentId)||a.holidayDate.localeCompare(b.holidayDate));
  const rows=named.filter(row=>row.kind!=='review');
  const confirmed=[...input.span].map(([id,[first,last]]):ConfirmedReplacements[number]=>[id,first,last,changedOf(plans.get(id)).map(outcome=>[outcome.source.id,outcome.values.sourceDate,outcome.values.replacementDate])]);
- return {question:{rows,notes:named.filter(row=>row.kind==='review'),digest:replacementAnswerDigest(rows)},confirmed,before};
+ return {question:{rows,notes:named.filter(row=>row.kind==='review'),digest:replacementAnswerDigest(rows),employees:input.employmentIds.length},confirmed,before};
 }
 /** The question about many roster days at once, before anything is queued: set-based, without a lock. Null = no public holiday near. */
 export function rosterReplacementAnswer(ctx:SessionContext,input:RosterDaysInput):Promise<{question:RosterReplacementQuestion;confirmed:ConfirmedReplacements}|null>{
@@ -121,7 +121,7 @@ async function alreadyStandsTx(tx:Tx,employmentId:string,dates:readonly string[]
 export type RosterSaveAnswer=
  |{kind:'saved';rows:RosterReplacementRow[];notes:RosterReplacementRow[]}
  |{kind:'confirm';question:RosterReplacementQuestion};
-const NOTHING:RosterReplacementQuestion={rows:[],notes:[],digest:NO_REPLACEMENT_CHANGE};
+const NOTHING:RosterReplacementQuestion={rows:[],notes:[],digest:NO_REPLACEMENT_CHANGE,employees:1};
 /** One employee's roster days with one brush: a cell of the grid, or the dates ticked on the Edit screen.
  *
  *  `confirmed` is the digest HR confirmed; without it a change of a replacement public holiday is asked about and nothing is written.
@@ -173,12 +173,12 @@ export async function saveEmployeeRosterDays(ctx:SessionContext,p:{employmentId:
 
 /** The roster change waits for an answer: nothing was queued. */
 export class RosterReplacementConfirmationNeeded extends Error{constructor(readonly question:RosterReplacementQuestion){super('A replacement public holiday changes with this roster. Confirm it first.');this.name='RosterReplacementConfirmationNeeded';}}
-/** Before a background roster job is queued: refuse with the question unless exactly this answer was confirmed. Returns what the job needs
- *  to settle its employees, or nothing when no public holiday changes (the minute check then has nothing to add either). */
-export async function confirmRosterReplacements(ctx:SessionContext,input:RosterDaysInput,p:{confirmed?:string|null;ask?:boolean}={}):Promise<ConfirmedReplacements|undefined>{
- const answer=await rosterReplacementAnswer(ctx,input),question=answer?.question??NOTHING,confirmed=p.ask?null:p.confirmed??null;
+/** Before roster days of several employees are saved: refuse with the question unless exactly this answer was confirmed. `confirmed` is what
+ *  a job needs to settle its employees, or nothing when no public holiday changes (the minute check then has nothing to add either). */
+export async function confirmRosterReplacements(ctx:SessionContext,input:RosterDaysInput,p:{confirmed?:string|null;ask?:boolean}={}):Promise<{confirmed?:ConfirmedReplacements;rows:RosterReplacementRow[];notes:RosterReplacementRow[]}>{
+ const answer=await rosterReplacementAnswer(ctx,input),question=answer?.question??{...NOTHING,employees:input.employmentIds.length},confirmed=p.ask?null:p.confirmed??null;
  if(p.ask||question.digest!==(confirmed??NO_REPLACEMENT_CHANGE))throw new RosterReplacementConfirmationNeeded(confirmed===null?question:{...question,changed:true});
- return answer&&(question.rows.length||question.notes.length)?answer.confirmed:undefined;
+ return {...(answer&&(question.rows.length||question.notes.length)?{confirmed:answer.confirmed}:{}),rows:question.rows,notes:question.notes};
 }
 /** After a background roster job wrote their days: settle the replacement public holidays of these employees from the stored roster, with
  *  the date that is right now, and name those for whom it is not the confirmed one. One employee's failure is left to the minute check. */

@@ -76,7 +76,7 @@ export async function settledReplacementPlanTx(tx:Tx,planner:Awaited<ReturnType<
 }
 /** Store what a plan changes: the row, its immutable revision and its event. Returns how many cases were written. */
 export async function writeReplacementPlanTx(tx:Tx,ctx:SessionContext,plan:ReplacementPlan){
- const writes=plan.outcomes.filter(outcome=>outcome.changed).map(outcome=>({before:outcome.old,basis:{source:outcome.source,policyId:outcome.values.policyId},
+ const writes=plan.outcomes.filter(outcome=>outcome.changed).map(outcome=>({before:outcome.old,basis:{source:outcome.source,policyId:outcome.values.policyId,...(outcome.skipped.length&&outcome.values.replacementDate?{skipped:outcome.skipped.slice(0,14)}:{})},
   values:{...outcome.values,tenantId:ctx.tenantId,employmentId:plan.employmentId,sourceHolidayId:outcome.source.id,inputDigest:replacementDigest({source:outcome.source,...outcome.values}),manual:false,manualReason:null,updatedAt:new Date()}}));
  // Several sources can move forward together: A's new date may still be held by B's old projection.
  // Vacate only dates that this same transaction will change, after every payroll/attendance guard has

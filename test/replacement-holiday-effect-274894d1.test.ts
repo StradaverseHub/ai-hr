@@ -51,7 +51,7 @@ describe('the effect',()=>{
   expect(view.effect!.result!.modes).toEqual({
    // 2026: the Saturday for two employees and the Sunday for all three. 2027: 1 May is a Saturday; 3 May a Monday that is worked.
    scheduled_rest:{'2026':year({employees:3,days:5,given:5}),'2027':year({employees:2,days:2,given:2})},
-   last_weekly_rest:{'2026':year({employees:3,days:3,given:3}),'2027':year({})},
+   last_weekly_rest:{'2026':year({employees:3,days:3,given:3})},
   });
   expect(effectHeadlineYear(view.effect!.result!.modes,'2026-12-31')).toBe('2027');expect(effectHeadlineYear(view.effect!.result!.modes,'2027-01-05')).toBe('2027');
   expect(await written()).toEqual(before);expect((await owner.client`select count(*)::int as n from replacement_holiday_queue`)[0].n).toBe(0);

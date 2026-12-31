@@ -8,6 +8,8 @@ import {createTranslator,NextIntlClientProvider} from 'next-intl';
 import en from '../messages/en.json';
 const state=vi.hoisted(()=>({window:vi.fn(),employees:vi.fn(),team:vi.fn(),generate:vi.fn(),copy:vi.fn()}));
 vi.mock('next-intl/server',()=>({getLocale:async()=> 'en',getTranslations:async()=>createTranslator({locale:'en',messages:en.roster})}));
+// 274894d1 — Generate and Copy ask on the page and then navigate themselves (components/roster-replacement-submit.tsx).
+vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn(),replace:vi.fn(),refresh:vi.fn()})}));
 vi.mock('next/link',()=>({default:({children,...props}:React.ComponentProps<'a'>)=><a {...props}>{children}</a>}));
 vi.mock('../lib/scope',()=>({scopedSession:async()=>({s:{},scopeIds:['company']})}));
 vi.mock('../lib/authz',()=>({isAdmin:()=>true}));

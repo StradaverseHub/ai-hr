@@ -110,7 +110,7 @@ describe('one employee',()=>{
  it('only asks when it is asked to, and answers a past date with an empty question',async()=>{
   await saveRule(b);const id=(await rosteredEmployee(b,{shiftId:await weekShift(b,SEVEN)})).employmentId;await publicHoliday(b,'2026-11-08');
   const plain=await saveEmployeeRosterDays(ctx,{employmentId:id,shiftDates:['2026-10-14'],brush:'rest',ask:true});
-  expect(asked(plain)).toEqual({rows:[],notes:[],digest:NO_REPLACEMENT_CHANGE});expect(await cells(id)).toEqual([]);
+  expect(asked(plain)).toEqual({rows:[],notes:[],digest:NO_REPLACEMENT_CHANGE,employees:1});expect(await cells(id)).toEqual([]);
   expect((await press(id,'2026-10-14','rest',NO_REPLACEMENT_CHANGE)).kind).toBe('saved');
   expect(asked(await saveEmployeeRosterDays(ctx,{employmentId:id,shiftDates:['2026-11-08'],brush:'rest',ask:true})).rows).toHaveLength(1);
   expect(await cells(id)).toEqual([['2026-10-14','rest']]);
