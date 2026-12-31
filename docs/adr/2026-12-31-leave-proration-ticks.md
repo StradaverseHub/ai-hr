@@ -24,7 +24,8 @@ over the year. HR could not see or choose any of this, and Generate Entitlement 
    Anniversary to Calendar had it.
 3. **Where a tick decides nothing it is grey, with the reason, and keeps what HR chose.** Anniversary Year (every leave year starts on the
    joining date), Event / Lifetime Quota (days for each event), Monthly and Daily Accrual (earned only while employed). With Yearly Accrual on
-   the last day of the year only New Joiners counts: whoever left before then receives nothing.
+   the last day of the year only New Joiners counts: whoever left before then receives nothing, and the screens show no part of the
+   year for them.
 4. **A legal minimum is never cut (D1).** Medical, Hospitalization, Maternity and Paternity Leave, and a leave type that the placement rule of
    migration 10030 calls statutory by its name, except Annual Leave. It is asked once, when a leave type gets its first rule, and stored
    (`keeps_full_days`). No engine reads the name, the role or the category afterwards.

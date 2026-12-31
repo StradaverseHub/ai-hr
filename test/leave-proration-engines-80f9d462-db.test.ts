@@ -302,4 +302,16 @@ describe('§5 when the employee receives it', () => {
     expect([await part(june), await part(april)]).toEqual([{ from: '2026-01-01', to: '2026-06-30', joined: false }, { from: '2026-04-01', to: '2026-09-30', joined: true }]);
     expect((await shown('2026-05-11', april, study)).entitlement).toMatchObject({ displayEntitlementDays: 6.02 });
   });
+
+  it('shows no part of the year where the tick Resignees is grey: with Yearly Accrual on the last day of the year they receive nothing', async () => {
+    const yearEnd = await upFront('YEAREND');
+    const june = await w.hire('Fictional June'), stays = await w.hire('Fictional Stays');
+    await w.choose('2026-01-05', yearEnd, 'earned_yearly_end');
+    await resigns('2026-05-10', june, '2026-06-30');
+    const seen = await shown('2026-05-11', june, yearEnd);
+    expect(seen.entitlement).toMatchObject({ annualEntitlementDays: 12, displayEntitlementDays: 12, prorated: false });
+    expect(seen.derivation!.entitlement.yearPart).toBeUndefined();
+    await w.credit('2026-12-31');
+    expect([await w.rows(june, yearEnd), await w.rows(stays, yearEnd)]).toEqual([[], ['12 on 2026-12-31 accrual']]);
+  });
 });

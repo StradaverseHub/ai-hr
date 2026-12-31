@@ -107,6 +107,9 @@ export function leaveYearShareRule(p: {
   recalculatesOnA2c: boolean;
   /** How a joiner of the year was treated before the first rule: from the joining date, or the whole year. */
   beforeRulesFrom: 'hire' | 'year';
+  /** The Earning Method. With Yearly Accrual on the last day of the year the tick Resignees is grey (`prorationBlocks`): nobody who
+   *  left before that day receives anything, so the last day leaves no part of the year to show either. */
+  method?: string | null;
 }): LeaveYearShareRule | null {
   const { rules, employee, yearStart } = p;
   const yearEnd = `${yearStart.slice(0, 4)}-12-31`;
@@ -117,7 +120,7 @@ export function leaveYearShareRule(p: {
   const own = joined ? prorationRuleForJoiner(rules, hiredOn) : null;
   const joiner = own && a2cSince !== null && a2cSince > hiredOn ? prorationRuleForJoiner(rules, a2cSince) : own;
 
-  const leaves = employmentEnd !== null && endRecordedAt !== null && employmentEnd < yearEnd;
+  const leaves = p.method !== EARNED_AT_YEAR_END && employmentEnd !== null && endRecordedAt !== null && employmentEnd < yearEnd;
   const leaver = leaves ? prorationRuleForLeaver(rules, endRecordedAt) : null;
   if (joiner === null && leaver === null) return null;
 
