@@ -8,6 +8,7 @@ import { createLeaveType, updateLeaveType, setLeaveTypeRules, archiveLeaveType, 
 import { hireEmployee } from '../core/org';
 import { lockLeaveDependenciesTx } from '../core/leave-dependency-lock';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { saveTakingItsTurn } from './helpers/leave-settings-turn';
 
 let b: Base;
 beforeAll(migrateTestDb);
@@ -15,7 +16,7 @@ beforeEach(async () => { await resetDb(); b = await seedBase(); });
 afterAll(closeAll);
 
 describe('participating canonical leave catalogue commands', () => {
-  it.each(['create', 'update', 'rules', 'archive', 'delete'] as const)('%s refuses an active employee interval without catalogue/event effects, then succeeds', async command => {
+  it.each(['create', 'update', 'rules', 'archive', 'delete'] as const)('%s: an active employee interval held past the bound refuses it without catalogue/event effects; let go in time, it waits its turn and is saved (0daeb440)', async command => {
     const ctx = adminCtx(b);
     const employee = await hireEmployee(ctx, { person: { fullName: 'Fictional Catalogue Participation',
       primaryEmail: `catalogue-${randomUUID()}@t.local` }, companyId: b.companyId,
@@ -51,7 +52,7 @@ describe('participating canonical leave catalogue commands', () => {
       await expect(mutate()).rejects.toThrow('Leave source is unavailable');
       expect(await state()).toEqual(before);
     } finally { release(); clearTimeout(watchdog); await holder; }
-    await mutate();
+    await saveTakingItsTurn(ctx, (tx) => lockLeaveDependenciesTx(tx, b.tenantId, [employee.employmentId]), mutate, async () => expect(await state()).toEqual(before));
     const after = await state();
     const row = after.types.find(type => type.id === id);
     if (command !== 'delete') expect(row).toBeDefined();

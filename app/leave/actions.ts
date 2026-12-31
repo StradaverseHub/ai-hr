@@ -12,7 +12,6 @@ import { withTenant } from '@/db/client';
 import {
   // 65f466e2 — role-aware identity, replacing a dead `code === 'EMERGENCY'` comparison.
   leaveTypeIs,
-  addLeaveAttachment,
   adminCancelLeave,
   cancelOwnLeave,
   editLeaveRequest,
@@ -20,12 +19,10 @@ import {
   requestLeaveCancellation,
   previewLeaveDeduction,
   leaveTypeApplySummary,
-  validateLeaveDocument,
   isEmergencyReasonCategory,
   todayInKualaLumpur,
   // 5206539f — the typed refusal when a submission names someone the caller may not act for.
   LeaveOnBehalfNotAllowedError,
-  LeaveTypeNotOfferedError,
   type LeaveDurationType,
 } from '@/core/leave';
 import { resolveEssView } from '@/core/ess-view';
@@ -82,8 +79,8 @@ export async function previewLeaveDeductionAction(p: {
     const employmentId = p.employmentId || (await myEmployment(session))?.employmentId;
     if (!employmentId) return null;
     // Override Leave Application (56910869): the tenant-local "today" the advance-notice trigger is judged
-    // against — the SAME value requestLeaveAction passes below, so the pop-out the employee is shown and the
-    // rule the submission applies can never disagree about the notice given.
+    // against — the SAME value requestLeaveAction passes below, so what the form says and the rule the
+    // submission applies can never disagree about the notice given.
     return await previewLeaveDeduction(session, {
       ...p,
       employmentId,
@@ -164,11 +161,9 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
   const reasonCategoryRaw = String(formData.get('reasonCategory') ?? '').trim();
   const reasonCategory = isEmergencyReasonCategory(reasonCategoryRaw) ? reasonCategoryRaw : undefined;
   const unpaidConsent = String(formData.get('unpaidConsent') ?? '') === 'on';
-  // Override Leave Application (56910869): the employee's confirmation of the rule(s) that will CHANGE this
-  // application, one `trigger:action` token per rule (the form posts one hidden field per rule it showed).
-  // getAll, not get: two rules can fire on one application and consent to one is not consent to the other.
-  // Forwarded unconditionally — the SERVICE is the gate, and it refuses a converting rule whose token is
-  // missing, so a client that skips the pop-out cannot submit a silently-converted application.
+  // Override Leave Application (56910869): the submitter's agreement to the unpaid days a balance rule would take, as
+  // its `trigger:action` token. Forwarded unconditionally — the SERVICE is the gate, and it refuses that rule while the
+  // token is missing. A conversion to Emergency Leave asks for none (559b2b0e): the service decides it by itself.
   const overrideConsent = formData.getAll('overrideConsent').map(String).filter((v) => v !== '');
   // Phase-B #13 (ADR-0062): maternity-only s.37 paid-allowance facts. Inert for non-maternity types (the
   // service only reads them for a MATERNITY request). Empty inputs ⇒ undefined ⇒ conservative paid default.
@@ -185,15 +180,14 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
   // Resolve the selected type once, off the FULL catalogue rather than off an eligibility-filtered read.
   // Not a policy statement: the dropdown that produced this post is eligibility-filtered (ad965821) and
   // requestLeave re-runs assertEligible server-side regardless. All this lookup needs is the localized name
-  // (for errors) and the mime/size config (for the orphan-prevention pre-check), and a posted type that is
-  // NOT in the caller's eligible set must still resolve to those, or the refusal would name nothing.
+  // (for errors) and whether the type is the divided Emergency Leave, and a posted type that is NOT in the
+  // caller's eligible set must still resolve to those, or the refusal would name nothing.
   const locale = await getLocale();
   const types = await listLeaveTypes(session, { locale });
   const selected = types.find((t) => t.id === leaveTypeId);
-  // Emergency Leave (0106) edge: EL short-circuits to requestEmergencyLeave, which decomposes into
-  // ANNUAL+UNPAID child rows that hard-code employeeRemark:null and never carry a document. Attaching here
-  // would dangle a file on a hidden child. So for EL we hide the fields (LeaveDurationFields) AND ignore any
-  // posted file/remark here as a server-side backstop against a stale form.
+  // Emergency Leave (0106) edge: EL chosen as such short-circuits to requestEmergencyLeave, which decomposes into
+  // ANNUAL+UNPAID child rows, and whose form asks for no document and no remark. So for EL we hide the fields
+  // (LeaveDurationFields) AND ignore any posted file/remark here as a server-side backstop against a stale form.
   // Balance Deduction Source (cdf9ca48): the short-circuit only happens while EL has NO configured balance
   // source. Once HR points it at another type's balance it goes through the ordinary single-request path,
   // which persists a real EMERGENCY row that CAN carry a document and a remark — so this backstop must
@@ -201,13 +195,12 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
   // 65f466e2 — ask the ROLE. This read `code === 'EMERGENCY'`, which is false on every tenant that did not
   // take the pack's code verbatim (production's is `EL`), so the backstop below silently never engaged.
   const isEL = leaveTypeIs(selected, 'emergency') && selected?.balanceSourceTypeId == null;
-  const attach = hasFile && !isEL;
   // Phase-B #15: a non-blocking holiday-completeness warning is surfaced via ?warn= when the request's
   // (state, year) has fewer than the s.60D minimum of 11 gazetted holidays loaded.
   let warnQuery = '';
   // 6aee1d91 — the subject of the refusal, hoisted so the catch below can explain a zero balance for the
   // right person. Assigned only once the employment is resolved; a refusal before that point (an unresolved
-  // type, a bad file) has no balance to explain and falls through to the plain message.
+  // type) has no balance to explain and falls through to the plain message.
   let refusedEmploymentId: string | undefined;
   let refusedOnBehalf = false;
   try {
@@ -218,20 +211,6 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
       await withTenant(session, (tx) => isOwnProfileEditEmploymentTx(tx, session, postedEmploymentId))
     ) {
       selectedOwnReturnId = postedEmploymentId;
-    }
-    // Orphan-prevention: validate the file BEFORE requestLeave commits the row + event, so a
-    // disallowed/oversized file is rejected with no committed pending request left behind.
-    if (attach) {
-      if (!selected) {
-        // The posted type isn't in the active list, so its mime/size rule cannot be resolved and nothing is
-        // attached. HR has made it inactive (or it no longer exists): the same answer requestLeave gives below
-        // for the post without a file (a32e894e).
-        throw new LeaveTypeNotOfferedError();
-      }
-      validateLeaveDocument(
-        { allowedMimeTypes: selected.allowedMimeTypes, maxDocBytes: selected.maxDocBytes },
-        { mimeType: file.type || 'application/octet-stream', sizeBytes: file.size },
-      );
     }
     // Self-service apply (item 69088c13): the ESS form no longer renders the Employee selector, so no
     // employmentId is posted. Fall back to the signed-in viewer's own employment (mirrors /me's myRequestLeave)
@@ -258,7 +237,11 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
       // f03e1456 — the reason field: a listed reason (its id) or, while the tenant has none, the typed box as before.
       // (`keepReason` belongs to the edit form; requestLeave has no such input.)
       ...leaveReasonFromForm(formData),
-      hasDocument: attach,
+      // 559b2b0e — the file goes with the application, in its transaction: the service holds it to the file rules of the leave
+      // type the application is submitted as, which may not be the one chosen, and a refused file leaves nothing behind.
+      document: hasFile && !isEL
+        ? { fileName: file.name, mimeType: file.type || 'application/octet-stream', content: Buffer.from(await file.arrayBuffer()) }
+        : undefined,
       employeeRemark: isEL ? undefined : employeeRemark,
       durationType,
       // b19e17cd — the half days on the first and last dates of a multi-day full-day leave (the service decides).
@@ -275,17 +258,6 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
       // on-behalf admin path bypasses the limit anyway (isAdmin override), but pass it for correctness/parity.
       today: todayInKualaLumpur(),
     });
-    if (attach && file instanceof File) {
-      // Same server-action session that just created the row, so the new pending request is visible to this
-      // RLS session (transitively, also for the on-behalf-of admin). Order matters: addLeaveAttachment
-      // requires status==='pending', which is exactly the state requestLeave leaves it in.
-      await addLeaveAttachment(session, {
-        leaveRequestId: res.leaveRequestId,
-        fileName: file.name,
-        mimeType: file.type || 'application/octet-stream',
-        content: Buffer.from(await file.arrayBuffer()),
-      });
-    }
     const w = res.holidayWarnings?.[0];
     if (w) {
       warnQuery = `?warnHoliday=1&loaded=${w.loaded}&state=${encodeURIComponent(w.state ?? '')}&year=${w.year}`;

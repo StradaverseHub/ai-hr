@@ -124,7 +124,6 @@ describe('what the form opens with', () => {
     const [emergency] = await owner.db.insert(schema.leaveType).values({ tenantId: f.b.tenantId, code: 'EMERGENCY', name: 'Emergency Leave', paid: true, counting: 'calendar_days' }).returning({ id: schema.leaveType.id });
     const opening = await opened(await rejected());
     expect(opening.types.some((type) => type.id === emergency!.id)).toBe(false);
-    expect(opening.values.emergencySplits).toBe(true);
     expect(opening.notes.splitTypes).toBe('For Emergency Leave, use Apply for Leave.');
   });
 });

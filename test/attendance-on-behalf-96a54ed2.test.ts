@@ -8,7 +8,8 @@ import * as schema from '../db/schema';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {checkIn,checkOut,requestAttendanceCorrection,decideAttendanceCorrection} from '../core/attendance';
 import {saveAttendanceWorkflow,attendanceWorkflowForTx} from '../core/attendance-workflow';
-import {attendanceOnBehalfApprovals,attendanceOnBehalfSubject,requestAttendanceCorrectionOnBehalf,searchAttendanceOnBehalfSubjects,attendanceSubmissionRouteOnBehalf} from '../core/attendance-on-behalf';
+import {attendanceOnBehalfPending} from '../core/attendance-on-behalf-pending';
+import {attendanceOnBehalfSubject,requestAttendanceCorrectionOnBehalf,searchAttendanceOnBehalfSubjects,attendanceSubmissionRouteOnBehalf} from '../core/attendance-on-behalf';
 import type {AttendanceV4WorkflowInput,AttendanceV4Level} from '../lib/attendance-workflow-v4';
 import {addDaysIso} from '../core/leave-escalation';
 import {todayInKualaLumpur} from '../lib/hr-date';
@@ -46,6 +47,8 @@ const correctionOf=async(id:string)=>(await owner.db.select().from(schema.attend
 const requestOf=async(id:string)=>(await owner.db.select().from(schema.attendanceWorkflowRequest).where(eq(schema.attendanceWorkflowRequest.correctionId,id)))[0];
 const participantsOf=async(requestId:string)=>owner.db.select().from(schema.attendanceWorkflowParticipantDecision).where(eq(schema.attendanceWorkflowParticipantDecision.requestId,requestId));
 const decideFor=(by:Actor,designated:Actor,id:string,stage:number,slot:string,decision:'approved'|'rejected'='approved')=>decideAttendanceCorrection(by.ctx,{correctionId:id,decision,expectedStageIndex:stage,expectedParticipantSlot:slot,onBehalfOfEmploymentId:designated.employmentId,...(decision==='rejected'?{rejectReason:'Fictional on-behalf rejection'}:{})});
+/** What waits for this approver on Approve On Behalf, as this person sees it. */
+const waitingFor=async(by:Actor,designated:Actor)=>((await attendanceOnBehalfPending(by.ctx,{filters:{},open:designated.employmentId}))?.opened?.rows??[]).map(({correctionId,slot,stageIndex})=>({correctionId,slot,stageIndex}));
 const decideSelf=(by:Actor,id:string,stage:number,slot:string)=>decideAttendanceCorrection(by.ctx,{correctionId:id,decision:'approved',expectedStageIndex:stage,expectedParticipantSlot:slot});
 
 describe('Request On Behalf',()=>{
@@ -130,13 +133,16 @@ describe('Approve On Behalf',()=>{
  }
  it('records Approved On Behalf for the designated approver, then routes to the next level',async()=>{
   const f=await routed(({a,b})=>[level([named(a)]),level([named(b)])]);
-  const list=await attendanceOnBehalfApprovals(f.hr.ctx,f.a.employmentId);
-  expect(list?.rows).toEqual([{correctionId:f.id,slot:'0:0',stageIndex:0}]);
-  expect((await attendanceOnBehalfApprovals(f.hr.ctx,f.b.employmentId))?.rows).toEqual([]);
+  expect(await waitingFor(f.hr,f.a)).toEqual([{correctionId:f.id,slot:'0:0',stageIndex:0}]);
+  expect(await waitingFor(f.hr,f.b)).toEqual([]);
   await decideFor(f.hr,f.a,f.id,0,'0:0');
   const [evidence]=await participantsOf(f.request.id);
   expect(evidence).toMatchObject({stageIndex:0,actingMode:'on_behalf',actualUserId:f.hr.userId,actualPersonId:f.hr.personId,assigned:expect.objectContaining({employmentId:f.a.employmentId})});
   expect((await requestOf(f.id)).currentStage).toBe(1);
+  // 1d8bcf8e: the acting person decided one level, so the next is no longer on their page; another HR sees it under B.
+  expect(await attendanceOnBehalfPending(f.hr.ctx,{filters:{}})).toMatchObject({approvers:0,requests:0});
+  expect(await waitingFor(f.c,f.b)).toEqual([{correctionId:f.id,slot:'1:0',stageIndex:1}]);
+  expect(await waitingFor(f.c,f.a)).toEqual([]);
   // One person still cannot act on two levels of the same application.
   await expect(decideFor(f.hr,f.b,f.id,1,'1:0')).rejects.toThrow();
   await decideSelf(f.b,f.id,1,'1:0');
@@ -158,7 +164,7 @@ describe('Approve On Behalf',()=>{
   expect((await requestOf(everyone.id)).currentStage).toBe(1);
   await resetDb();base=await seedBase();
   const ordered=await routed(({a,b,c})=>[level([named(a,b)],'sequential'),level([named(c)])]);
-  expect((await attendanceOnBehalfApprovals(ordered.hr.ctx,ordered.b.employmentId))?.rows).toEqual([]);
+  expect(await waitingFor(ordered.hr,ordered.b)).toEqual([]);
   await expect(decideFor(ordered.hr,ordered.b,ordered.id,0,'0:1')).rejects.toThrow();
   await decideFor(ordered.hr,ordered.a,ordered.id,0,'0:0');
   expect((await requestOf(ordered.id)).currentStage).toBe(0);
@@ -168,7 +174,7 @@ describe('Approve On Behalf',()=>{
   await expect(decideFor(f.employee,f.a,f.id,0,'0:0')).rejects.toThrow();
   await expect(decideFor(f.a,f.a,f.id,0,'0:0')).rejects.toThrow();
   const stranger=await actor('Fictional unrelated manager',{role:'manager'});
-  expect(await attendanceOnBehalfApprovals(stranger.ctx,f.a.employmentId)).toBeNull();
+  expect(await attendanceOnBehalfPending(stranger.ctx,{filters:{},open:f.a.employmentId})).toMatchObject({approvers:0,requests:0,opened:null});
   await expect(decideFor(stranger,f.a,f.id,0,'0:0')).rejects.toThrow();
   expect(await participantsOf(f.request.id)).toEqual([]);
  });

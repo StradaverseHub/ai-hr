@@ -431,12 +431,25 @@ export async function snapshotAttendanceWorkflowTx(tx: Tx, ctx: SessionContext, 
     await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'attendance-correction', aggregateId: correctionId, eventType: 'attendance-workflow.resolved', actor: actorOf(ctx), subjectEmploymentId: employmentId, payload: { workflowRequestId: snapshot.id, templateId: selected.id, templateVersion: selected.version, stages, ...(skipped.length?{skippedLevels:skipped}:{}) } });
     return snapshot;
 }
+type ParticipantAuthority = { slot: string; assigned: AttendanceResolvedApprover; actingMode: 'assigned' | 'delegate' | 'on_behalf' };
+/** 96a54ed2: Approve On Behalf decides the designated approver's outstanding slot under its own SQL authority (acting_mode
+ *  on_behalf); the permission key for the application's company is checked here, in the same transaction. */
+async function onBehalfSlotTx(tx: Tx, ctx: SessionContext, correctionId: string, companyId: string, designated: string): Promise<ParticipantAuthority | null> {
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(designated) || !await canApproveOnBehalfForCompanyTx(tx, ctx, companyId))
+        throw new AttendanceWorkflowError('notApprover', 'You may not approve on behalf of this approver.');
+    const [found] = await tx.execute(sql`select app.attendance_workflow_on_behalf_slot(${correctionId}::uuid,${designated}::uuid) as actor`) as unknown as { actor: ParticipantAuthority | null }[];
+    return found?.actor ?? null;
+}
 /** A workflow assignment grants authority only for its request, never generic Personnel correction access. */
-export async function assertCanDecideAttendanceApplicationTx(tx: Tx, ctx: SessionContext, correctionId: string, employmentId: string, known?: AdminStanding) {
-    const [flow] = await tx.select({ routingVersion: request.routingVersion, employmentId: request.employmentId }).from(request).where(eq(request.correctionId, correctionId)).limit(1);
+export async function assertCanDecideAttendanceApplicationTx(tx: Tx, ctx: SessionContext, correctionId: string, employmentId: string, known?: AdminStanding,
+    /** 1d8bcf8e: the approver a decision on behalf is taken for, who is then the one the frozen level must be asking. */
+    onBehalfOfEmploymentId?: string) {
+    const [flow] = await tx.select({ routingVersion: request.routingVersion, employmentId: request.employmentId, companyId: request.companyId }).from(request).where(eq(request.correctionId, correctionId)).limit(1);
     if ((flow?.routingVersion === 3 || flow?.routingVersion === 4)) {
         if (flow.employmentId !== employmentId) throw new AttendanceWorkflowError('scope', 'The application subject does not match its frozen workflow.');
-        const [allowed] = await tx.execute(sql`select app.attendance_workflow_v3_decision_slot(${correctionId}::uuid) as slot`) as unknown as { slot: unknown }[];
+        const [allowed] = onBehalfOfEmploymentId !== undefined
+            ? [{ slot: await onBehalfSlotTx(tx, ctx, correctionId, flow.companyId, onBehalfOfEmploymentId) }]
+            : await tx.execute(sql`select app.attendance_workflow_v3_decision_slot(${correctionId}::uuid) as slot`) as unknown as { slot: unknown }[];
         if (!allowed?.slot) throw new AttendanceWorkflowError('notApprover', 'Only the next distinct authorized participant may decide this frozen attendance request.');
         return;
     }
@@ -514,15 +527,9 @@ export type AttendanceStageResult = {
 async function decideAttendanceParticipantTx(tx: Tx, ctx: SessionContext, flow: typeof request.$inferSelect, p: {
     correctionId: string; employmentId: string; decision: 'approved' | 'rejected'; remarks?: string; expectedParticipantSlot?: string; expectedStageIndex?: number; onBehalfOfEmploymentId?: string;
 }): Promise<AttendanceStageResult> {
-    // 96a54ed2: Approve On Behalf decides the designated approver's outstanding slot under its own SQL authority
-    // (acting_mode on_behalf); the permission key for the application's company is checked here, in the same tx.
-    if (p.onBehalfOfEmploymentId !== undefined) {
-        if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(p.onBehalfOfEmploymentId) || !await canApproveOnBehalfForCompanyTx(tx, ctx, flow.companyId))
-            throw new AttendanceWorkflowError('notApprover', 'You may not approve on behalf of this approver.');
-    }
-    const [authority] = await (p.onBehalfOfEmploymentId !== undefined
-        ? tx.execute(sql`select app.attendance_workflow_on_behalf_slot(${p.correctionId}::uuid,${p.onBehalfOfEmploymentId}::uuid) as actor`)
-        : tx.execute(sql`select app.attendance_workflow_v3_decision_slot(${p.correctionId}::uuid) as actor`)) as unknown as { actor: { slot: string; assigned: AttendanceResolvedApprover; actingMode: 'assigned' | 'delegate' | 'on_behalf' } | null }[];
+    const [authority] = p.onBehalfOfEmploymentId !== undefined
+        ? [{ actor: await onBehalfSlotTx(tx, ctx, p.correctionId, flow.companyId, p.onBehalfOfEmploymentId) }]
+        : await tx.execute(sql`select app.attendance_workflow_v3_decision_slot(${p.correctionId}::uuid) as actor`) as unknown as { actor: ParticipantAuthority | null }[];
     if (!authority?.actor) throw new AttendanceWorkflowError('notApprover', 'Only the next distinct authorized participant may decide this frozen attendance request.');
     if (p.expectedStageIndex !== flow.currentStage)
         throw new AttendanceWorkflowError('stale', 'The pending approval stage changed. Reload the application before deciding it.');

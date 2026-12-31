@@ -195,6 +195,27 @@ describe('native leave job',()=>{
     fireEvent.click(screen.getByRole('checkbox'));expect(screen.getByText('submitRequest')).not.toBeDisabled();f.post.mockRejectedValueOnce(new errors.UnavailableError());fireEvent.click(screen.getByText('submitRequest'));await screen.findByText('leaveUncertain');
     const original=(f.post.mock.calls[1][1] as FormData).get('command');f.post.mockResolvedValueOnce({outcome:'accepted',id:'receipt'});fireEvent.click(screen.getByText('retrySameClock'));await screen.findByText('requestRecorded');expect((f.post.mock.calls[2][1] as FormData).get('command')).toBe(original);expect(f.reload).toHaveBeenCalledTimes(1);
   });
+  it('559b2b0e: too little notice changes the leave type without a question; one that is divided asks for the unpaid days here',async()=>{
+    const converted={consentToken:'conversion',action:'convert_to_emergency',fromTypeName:'Annual leave',toTypeName:'Emergency leave',needsConsent:false};
+    const f=fixture();render(<f.App kind="leave"/>);startRequest();
+    f.post.mockResolvedValueOnce({days:1,unpaidDays:0,emergencySplit:false,overrides:[converted]});
+    fireEvent.click(screen.getByText('reviewRequest'));await screen.findByText('convertNotice');
+    expect(screen.queryByRole('checkbox')).toBeNull();expect(screen.getByText('submitRequest')).not.toBeDisabled();
+    fireEvent.click(screen.getByText('editRequest'));
+    // No active Emergency Leave: it cannot be sent, and the review says that a rule stops it.
+    f.post.mockResolvedValueOnce({days:1,unpaidDays:0,emergencySplit:false,overrides:[{...converted,toTypeName:null}]});
+    fireEvent.click(screen.getByText('reviewRequest'));await screen.findByText('ruleBlocked');expect(screen.getByText('submitRequest')).toBeDisabled();
+    fireEvent.click(screen.getByText('editRequest'));
+    // Divided into paid and unpaid days: the two questions Emergency Leave itself asks, under another leave type's form.
+    expect(screen.queryByText('emergencyCategory')).toBeNull();
+    f.post.mockResolvedValueOnce({days:1,unpaidDays:null,emergencySplit:true,overrides:[converted]});
+    fireEvent.click(screen.getByText('reviewRequest'));await screen.findByText('emergencyCategory');
+    fireEvent.click(screen.getByText('illness'));fireEvent.click(screen.getByRole('checkbox',{name:/unpaidConsent/}));
+    expect(screen.getByText('submitRequest'),'the review stays open, and nothing is counted again').not.toBeDisabled();
+    f.post.mockResolvedValueOnce({outcome:'accepted',id:'receipt'});fireEvent.click(screen.getByText('submitRequest'));await screen.findByText('requestRecorded');
+    const [path,sent]=f.post.mock.calls.at(-1)! as [string,FormData];
+    expect(path).toBe('leave-requests');expect(JSON.parse(String(sent.get('command')))).toMatchObject({leaveTypeId:'annual',reasonCategory:'illness',unpaidConsent:true});
+  });
   it('shows half/hour pickers from eligibility, and cancellation never submits',()=>{
     const f=fixture();render(<f.App kind="leave"/>);startRequest();fireEvent.click(screen.getByText('hourly'));expect(screen.getByText('fromTime')).toBeTruthy();expect(screen.getByText('toTime')).toBeTruthy();expect(screen.queryByText('endDate')).toBeNull();expect(screen.queryByRole('textbox',{name:'fromTime'})).toBeNull();fireEvent.click(screen.getByText('cancel'));expect(f.post).not.toHaveBeenCalled();expect(f.drafts().leave).toBeNull();
   });
