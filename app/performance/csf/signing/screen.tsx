@@ -1,23 +1,57 @@
 'use client';
 import { PenLine } from 'lucide-react';
 import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { inputCls } from '@/components/ui';
 import { Button } from '@/components/ui/button';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import { SectionCard } from '@/components/ui/section-card';
-import type { SigningPage, SigningScope } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
+import { cn } from '@/lib/utils';
+import type { GroupView, SigningPage, SigningScope } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
 import { agreeCsf, signCsf, type Answer, type Signature } from './actions';
 import { BranchCard, CosignerCard, ProgressCard } from './cards';
+import { signingHref } from './href';
 import { PlanBody } from './plan-lines';
 import { SignaturePad } from './signature-pad';
 
 export function SigningScreen({ view }: { view: SigningPage }) {
   const t = useTranslations('csfSigning');
+  const router = useRouter();
+  const group = view.group;
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">{t('title', { fy: view.fy })}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">{t('title', { fy: view.fy })}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          {group && group.groups.length > 1 && (
+            <ChoiceSelect aria-label={t('group')} className={cn(inputCls, 'w-auto')} options={group.groups.map((g) => ({ value: g.id, label: g.name }))} value={group.groupId}
+              onChange={(id) => router.push(signingHref(view.fy, id))} />
+          )}
+          {view.years.length > 1 && (
+            <ChoiceSelect aria-label={t('year')} className={cn(inputCls, 'w-auto')} options={view.years.map((y) => ({ value: String(y), label: String(y) }))} value={String(view.fy)}
+              onChange={(y) => router.push(signingHref(Number(y), group?.groupId))} />
+          )}
+        </div>
+      </div>
       {view.scopes.map((s) => <Scope key={s.key} view={view} scope={s} />)}
+      {group && <GroupRead key={`${view.fy}:${group.groupId}`} group={group} />}
     </div>
+  );
+}
+
+/** One group's signing and plans for the super admin: to read, with nothing to press. */
+function GroupRead({ group }: { group: GroupView }) {
+  const t = useTranslations('csfSigning');
+  return (
+    <>
+      <SectionCard title={group.name} aside={t('readOnly')}>
+        <div className="space-y-3">{group.plans.map((p) => <PlanBody key={p.id} plan={p} />)}</div>
+      </SectionCard>
+      {group.branches && <BranchCard branches={group.branches} />}
+      <ProgressCard progress={group.progress} />
+    </>
   );
 }
 

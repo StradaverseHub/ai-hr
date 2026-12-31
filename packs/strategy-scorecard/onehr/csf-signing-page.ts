@@ -8,8 +8,9 @@ import { properName } from "../../performance/onehr/source-guards";
 import { Refuse, commitWording, signWording, unitPlan, planCompanyOf, unitBuSigners, cosignerMembers, wordsToken } from "./csf-signing";
 import { checkReadyAny, commitWordingBm, signWordingBm } from "./csf-signing-bm";
 import { BM, BM_SEP } from "./csf-signing";
+import type { CsfUserRow } from "./csf-access";
 import { bmCard, groupState, mytDay, myScopeStates, readAll, roleScAny, type ReadStore, type ScopeState } from "./csf-signing-read";
-import { readWorld, storeOf } from "./csf-signing-store";
+import { readWorld, storeOf, type DbWorld } from "./csf-signing-store";
 
 export interface PlanLines {
   id: number; unit: string; version: number; status: string; title: string | null;
@@ -39,7 +40,16 @@ export interface SigningScope {
   branches: BranchLine[] | null;
   progress: { signed: number; total: number; units: UnitLine[]; groupCeoOn: string; approverOn: string; groupCeoAgain: string[]; approverAgain: string[] } | null;
 }
-export interface SigningPage { fy: number; scopes: SigningScope[]; name: string }
+/** One group's signing, read only: how far it is, its branches and its plans. Nothing here can be agreed or signed. */
+export interface GroupView { groupId: string; name: string; groups: Array<{ id: string; name: string }>; plans: PlanLines[]; branches: BranchLine[] | null; progress: NonNullable<SigningScope["progress"]> }
+export interface SigningPage {
+  fy: number;
+  /** the years this person can open here, newest first */
+  years: number[];
+  scopes: SigningScope[]; name: string;
+  /** the super admin's read only group; null for everyone else */
+  group: GroupView | null;
+}
 
 const ids = (values: readonly number[]) => sql`ANY(ARRAY[${sql.join(values.map((v) => sql`${v}`), sql`, `)}]::integer[])`;
 
@@ -69,99 +79,145 @@ const refusal = (fn: () => unknown): string | null => {
   try { fn(); return null; } catch (e) { if (e instanceof Refuse) return e.message; throw e; }
 };
 
-/** Null for someone with no part in any signing (and while CSF is off): the page is then not found. */
-export async function loadSigningPage(session: SessionContext): Promise<SigningPage | null> {
-  if (isSuperSession(session)) return null; // as in OneHR: the super admin signs nothing
+interface Found { d: DbWorld; groupId: string; fy: number; store: ReadStore; me: CsfUserRow | null; roles: ScopeState[] }
+
+/** One group's year, with this person's roles in it; null when it has no plan. */
+async function readGroup(tx: Tx, groupId: string, fy: number, title: string | null): Promise<Found | null> {
+  const d = await readWorld(tx, groupId, fy);
+  if (!d || d.plans.length === 0) return null;
+  const { store: base, me } = storeOf(d);
+  // the day each signature was made: the group's read does not carry it, so it is read under the same access rule (in UTC, as mytDay expects)
+  const ids = d.signs.map((x) => x.id);
+  const at = new Map(ids.length === 0 ? [] : [...await tx.execute<{ id: number; at: string }>(sql`SELECT id, to_char(signed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS at
+    FROM public.onehr_csf_sign WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)].map((r) => [r.id, r.at] as const));
+  const dated: typeof base.read = (...a) => { const w = base.read(...a); return { ...w, signs: w.signs.map((x) => ({ ...x, signedAt: at.get(x.id) ?? null })) }; };
+  // as in OneHR, a super admin who holds a seat signs in it like anyone else, so the roles are worked out from the seats alone
+  const store: ReadStore = { ...base, read: dated, isSuper: () => false, latestFy: () => fy, jobTitle: (uid) => (uid === d.me ? title : null), properName: (t) => String(properName(t)) };
+  return { d, groupId, fy, store, me, roles: myScopeStates(store, me, fy, d.today, { planBgs: [d.group] }) };
+}
+
+/** Whether a role here still has a signature to make: not signed yet, or owed again after a Reset. */
+const toSign = ({ d, roles }: Found): boolean => roles.some((st) => !st.signed
+  || d.owed.some((o) => o.role === st.role && (!st.company || d.units.find((u) => u.id === o.unit)?.name === st.company)));
+
+/** The group's signing as its cards show it. */
+async function signingOf(tx: Tx, { d, groupId, fy, store }: Found) {
+  const rw = readAll(store, d.group, fy);
+  const gs = groupState(store, d.group, fy, d.today, rw);
+  const nameOf = (id: string) => d.units.find((u) => u.id === id)?.name ?? "";
+  const owedRows = [...await tx.execute<{ unit: string; role: string }>(sql`SELECT company_id AS unit, role FROM public.onehr_csf_owed
+    WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND closed_at IS NULL ORDER BY id`)];
+  // signatures a Reset or Reopen took away; one of these not yet made again shows as such
+  const cleared = new Set([...await tx.execute<{ unit: string }>(sql`SELECT company_id AS unit FROM public.onehr_csf_sign
+    WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND role = 'bu' AND cleared_at IS NOT NULL`)].map((r) => nameOf(r.unit)));
+  const clearedBranches = new Set([...await tx.execute<{ unit: string; branch: string }>(sql`SELECT company_id AS unit, branch FROM public.onehr_csf_branch_commit
+    WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND cleared_at IS NOT NULL AND signature_id IS NOT NULL`)].map((r) => `${r.unit}:${r.branch}`));
+  const owedUnits = (role: string) => owedRows.filter((o) => o.role === role).map((o) => nameOf(o.unit));
+  /** the branches of a unit's plan; with `only`, that one branch */
+  const branchesOf = (company: string, only: string | null): BranchLine[] | null => {
+    const planCompany = planCompanyOf(rw.w, company) ?? company;
+    return bmCard(store, d.group, company, fy, rw)?.branches.filter((b) => only === null || b.code === only)
+      .map((b) => ({ code: b.code, name: b.name, named: b.named, signedOn: b.signed ? mytDay(b.signed.signed_at) : "", mine: b.code === only,
+        again: !b.signed && clearedBranches.has(`${d.units.find((u) => u.name === planCompany)?.id}:${b.code}`) })) ?? null;
+  };
+  const progress = (): NonNullable<SigningScope["progress"]> => ({
+    signed: gs.signed, total: gs.total,
+    units: gs.units.map((u) => ({ unit: u.company, signers: u.signers.map((x) => ({ company: x.company, signed: x.signed, signedOn: x.sign ? mytDay(x.sign.signed_at) : "", again: !x.signed && cleared.has(x.company) })) })),
+    groupCeoOn: gs.gceo.sign ? mytDay(gs.gceo.sign.signed_at) : "", approverOn: gs.ec.sign ? mytDay(gs.ec.sign.signed_at) : "",
+    groupCeoAgain: owedUnits("gceo"), approverAgain: owedUnits("ec"),
+  });
+  return { rw, gs, cleared, owedUnits, branchesOf, progress };
+}
+
+/** This person's own signatures in one group's year. */
+async function scopesOf(tx: Tx, f: Found): Promise<SigningScope[]> {
+  const { d, groupId, fy, store, me, roles } = f;
+  if (!me || roles.length === 0) return [];
+  const { rw, gs, cleared, owedUnits, branchesOf, progress } = await signingOf(tx, f);
+  const shownIn = (company: string) => (company ? gs.units.filter((u) => u.company === (planCompanyOf(rw.w, company) ?? company)) : gs.units);
+  const lines = await planLines(tx, [...new Set(roles.flatMap((st) => shownIn(st.company).map((u) => u.plan_id)))]);
+  return roles.map((st): SigningScope => {
+    const company = st.company;
+    const companyId = company ? d.units.find((u) => u.name === company)?.id ?? null : null;
+    const sc = roleScAny(store, me, st.role, company);
+    const agree = st.role === BM ? commitWordingBm(store, d.group, sc, fy, "csf") : commitWording(st.role, d.group, company, fy, "csf");
+    const sign = st.role === BM ? signWordingBm(d.group, fy) : signWording(store, st.role, d.group, fy);
+
+    let cosign: CosignCard | null = null;
+    const plan = company ? unitPlan(rw.w, planCompanyOf(rw.w, company) ?? company) : null;
+    if (st.role === "bu" && plan && cosignerMembers(rw.w, plan.company).length > 0) {
+      const signers = gs.units.find((u) => u.company === plan.company)?.signers ?? [];
+      const mine = new Set(unitBuSigners(store, d.group, rw.w, plan).filter(([, holder]) => holder?.id === me.id).map(([m]) => m));
+      cosign = { plan: plan.company, of: signers.length, signed: signers.filter((x) => x.signed).length,
+        meSigned: signers.some((x) => mine.has(x.company) && x.signed), waiting: signers.filter((x) => !x.signed && !mine.has(x.company)).map((x) => x.company),
+        again: signers.filter((x) => !x.signed && cleared.has(x.company)).map((x) => x.company) };
+    }
+    // the unit's branches: its BU CEO sees them all, a branch's manager their own
+    const branches = company ? branchesOf(company, st.role === BM ? sc.slice(sc.indexOf(BM_SEP) + BM_SEP.length) : null) : null;
+    const why = st.signed ? null : refusal(() => checkReadyAny(store, me, d.group, company, fy, d.today));
+    const shown = shownIn(company);
+    const plans = shown.flatMap((u) => { const p = lines.get(u.plan_id); return p ? [{ ...p, unit: u.company }] : []; });
+    const readable = shown.length > 0 && plans.length === shown.length;
+    const open = !st.signed && why === null && st.my_turn;
+    const toAgree = st.todo.includes("csf");
+    return {
+      key: `${fy}:${groupId}:${companyId ?? ""}:${st.role}`, groupId, companyId, state: st, plans, readable,
+      windowDay: mytDay(st.window.state === "before" ? st.window.opens_on : st.window.closes_on), why,
+      agreeWords: agree, agreeToken: wordsToken(agree), signWords: sign, signToken: wordsToken(sign), cosign, branches,
+      // the group's signing as a whole: its BG CEO and the Group approver
+      progress: company ? null : progress(),
+      again: !st.signed && (owedUnits(st.role).length > 0 || (st.role === "bu" && company !== "" && cleared.has(company))
+        || (st.role === BM && (branches ?? []).some((b) => b.mine && b.again))),
+      owed: owedUnits(st.role),
+      // a sign-only signer need not read first; everyone else agrees to what they have read, then signs
+      canAgree: open && !st.sign_only && readable && toAgree,
+      canSign: open && st.missing.length === 0 && !toAgree && (st.sign_only || readable),
+    };
+  });
+}
+
+/** One of the year's groups, read only: the one asked for, else the first by name. */
+async function groupViewOf(tx: Tx, found: Found[], wanted?: string): Promise<GroupView | null> {
+  const list = [...found].sort((a, b) => a.d.group.localeCompare(b.d.group));
+  const f = list.find((x) => x.groupId === wanted) ?? list[0];
+  if (!f) return null;
+  const { gs, branchesOf, progress } = await signingOf(tx, f);
+  const lines = await planLines(tx, gs.units.map((u) => u.plan_id));
+  return { groupId: f.groupId, name: f.d.group, groups: list.map((x) => ({ id: x.groupId, name: x.d.group })), progress: progress(),
+    plans: gs.units.flatMap((u) => { const p = lines.get(u.plan_id); return p ? [{ ...p, unit: u.company }] : []; }),
+    branches: gs.units.map((u) => branchesOf(u.company, null)).find((b) => b !== null) ?? null };
+}
+
+/** Null for someone with no part in any signing (and while CSF is off): the page is then not found. The super admin reads every group with a plan,
+ * and signs only in a seat they hold. `want` is what the address asks for: a year or group that is not this person's is passed over. */
+export async function loadSigningPage(session: SessionContext, want: { fy?: number; group?: string } = {}): Promise<SigningPage | null> {
+  const reads = isSuperSession(session);
   return withTenant(session, async (tx) => {
     const head = [...await tx.execute<{ on: boolean; me: number | null; groups: string[] | null; year: number }>(sql`SELECT app.onehr_csf_flag('onehr_csf') AS "on", app.onehr_csf_signer() AS me,
       to_json(app.onehr_csf_sign_groups() || app.onehr_csf_branch_groups()) AS groups, extract(year FROM now() AT TIME ZONE 'Asia/Kuala_Lumpur')::integer AS year`)][0]!;
-    if (!head.on || head.me === null || !head.groups?.length) return null;
-    const own = [...await tx.execute<{ n: string; t: string | null }>(sql`SELECT full_name AS n, job_title AS t FROM public.onehr_ye_person WHERE id = ${head.me}`)][0];
-    const title = own?.t ?? null;
+    if (!head.on || (head.me === null && !reads) || !head.groups?.length) return null;
+    const own = head.me === null ? undefined : [...await tx.execute<{ n: string; t: string | null }>(sql`SELECT full_name AS n, job_title AS t FROM public.onehr_ye_person WHERE id = ${head.me}`)][0];
     const groups = [...new Set(head.groups)];
-    // the newest year that has something for this person to do
-    for (const fy of [head.year + 1, head.year, head.year - 1, head.year - 2]) {
-      const found: Array<Omit<SigningScope, "plans" | "readable" | "canAgree" | "canSign"> & { planIds: Array<[number, string]>; signOnly: boolean }> = [];
+    // a signer may have a role in a plan they can't open yet, so the years around now are looked at as well as those of the plans they can read
+    const planYears = [...await tx.execute<{ fy: number }>(sql`SELECT DISTINCT fy FROM public.onehr_csf_plan WHERE fy BETWEEN 2020 AND 2040`)].map((r) => r.fy);
+    const mine = new Map<number, Found[]>();
+    for (const fy of [...new Set([...planYears, head.year + 1, head.year, head.year - 1, head.year - 2])].sort((a, b) => b - a)) {
+      const found: Found[] = [];
       for (const groupId of groups) {
-        const d = await readWorld(tx, groupId, fy);
-        if (!d || d.plans.length === 0) continue;
-        const { store: base, me } = storeOf(d);
-        if (!me) continue;
-        // the day each signature was made: the group's read does not carry it, so it is read under the same access rule (in UTC, as mytDay expects)
-        const ids = d.signs.map((x) => x.id);
-        const at = new Map(ids.length === 0 ? [] : [...await tx.execute<{ id: number; at: string }>(sql`SELECT id, to_char(signed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS at
-          FROM public.onehr_csf_sign WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)].map((r) => [r.id, r.at] as const));
-        const dated: typeof base.read = (...a) => { const w = base.read(...a); return { ...w, signs: w.signs.map((x) => ({ ...x, signedAt: at.get(x.id) ?? null })) }; };
-        const store: ReadStore = { ...base, read: dated, isSuper: () => false, latestFy: () => fy, jobTitle: (uid) => (uid === d.me ? title : null), properName: (t) => String(properName(t)) };
-        const roles = myScopeStates(store, me, fy, d.today, { planBgs: [d.group] });
-        if (roles.length === 0) continue;
-        const rw = readAll(store, d.group, fy);
-        const gs = groupState(store, d.group, fy, d.today, rw);
-        const owedRows = await tx.execute<{ unit: string; role: string }>(sql`SELECT company_id AS unit, role FROM public.onehr_csf_owed
-          WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND closed_at IS NULL ORDER BY id`);
-        // signatures a Reset or Reopen took away; one of these not yet made again shows as such
-        const cleared = new Set([...await tx.execute<{ unit: string }>(sql`SELECT company_id AS unit FROM public.onehr_csf_sign
-          WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND role = 'bu' AND cleared_at IS NOT NULL`)].map((r) => d.units.find((u) => u.id === r.unit)?.name ?? ""));
-        const clearedBranches = new Set([...await tx.execute<{ unit: string; branch: string }>(sql`SELECT company_id AS unit, branch FROM public.onehr_csf_branch_commit
-          WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND cleared_at IS NOT NULL AND signature_id IS NOT NULL`)].map((r) => `${r.unit}:${r.branch}`));
-        const owedUnits = (role: string) => [...owedRows].filter((o) => o.role === role).map((o) => d.units.find((u) => u.id === o.unit)?.name ?? "");
-        for (const st of roles) {
-          const company = st.company;
-          const companyId = company ? d.units.find((u) => u.name === company)?.id ?? null : null;
-          const sc = roleScAny(store, me, st.role, company);
-          const planCompany = company ? planCompanyOf(rw.w, company) ?? company : "";
-          const shown = company ? gs.units.filter((u) => u.company === planCompany) : gs.units;
-          const agree = st.role === BM ? commitWordingBm(store, d.group, sc, fy, "csf") : commitWording(st.role, d.group, company, fy, "csf");
-          const sign = st.role === BM ? signWordingBm(d.group, fy) : signWording(store, st.role, d.group, fy);
-
-          let cosign: CosignCard | null = null;
-          const plan = company ? unitPlan(rw.w, planCompany) : null;
-          if (st.role === "bu" && plan && cosignerMembers(rw.w, plan.company).length > 0) {
-            const signers = gs.units.find((u) => u.company === plan.company)?.signers ?? [];
-            const mine = new Set(unitBuSigners(store, d.group, rw.w, plan).filter(([, holder]) => holder?.id === me.id).map(([m]) => m));
-            cosign = { plan: plan.company, of: signers.length, signed: signers.filter((x) => x.signed).length,
-              meSigned: signers.some((x) => mine.has(x.company) && x.signed), waiting: signers.filter((x) => !x.signed && !mine.has(x.company)).map((x) => x.company),
-              again: signers.filter((x) => !x.signed && cleared.has(x.company)).map((x) => x.company) };
-          }
-          // the unit's branches: its BU CEO sees them all, a branch's manager their own
-          const card = company ? bmCard(store, d.group, company, fy, rw) : null;
-          const own = st.role === BM ? sc.slice(sc.indexOf(BM_SEP) + BM_SEP.length) : null;
-          const branches = card === null ? null : card.branches.filter((b) => own === null || b.code === own)
-            .map((b) => ({ code: b.code, name: b.name, named: b.named, signedOn: b.signed ? mytDay(b.signed.signed_at) : "", mine: b.code === own,
-              again: !b.signed && clearedBranches.has(`${d.units.find((u) => u.name === planCompany)?.id}:${b.code}`) }));
-          // the group's signing as a whole: its BG CEO and the Group approver
-          const progress = company ? null : {
-            signed: gs.signed, total: gs.total,
-            units: gs.units.map((u) => ({ unit: u.company, signers: u.signers.map((x) => ({ company: x.company, signed: x.signed, signedOn: x.sign ? mytDay(x.sign.signed_at) : "", again: !x.signed && cleared.has(x.company) })) })),
-            groupCeoOn: gs.gceo.sign ? mytDay(gs.gceo.sign.signed_at) : "", approverOn: gs.ec.sign ? mytDay(gs.ec.sign.signed_at) : "",
-            groupCeoAgain: owedUnits("gceo"), approverAgain: owedUnits("ec"),
-          };
-          found.push({
-            key: `${groupId}:${companyId ?? ""}:${st.role}`, groupId, companyId, state: st,
-            windowDay: mytDay(st.window.state === "before" ? st.window.opens_on : st.window.closes_on),
-            why: st.signed ? null : refusal(() => checkReadyAny(store, me, d.group, company, fy, d.today)),
-            agreeWords: agree, agreeToken: wordsToken(agree), signWords: sign, signToken: wordsToken(sign), cosign, branches, progress,
-            again: !st.signed && (owedUnits(st.role).length > 0 || (st.role === "bu" && company !== "" && cleared.has(company))
-              || (st.role === BM && (branches ?? []).some((b) => b.mine && b.again))),
-            owed: owedUnits(st.role),
-            planIds: shown.map((u) => [u.plan_id, u.company]), signOnly: st.sign_only,
-          });
-        }
+        const f = await readGroup(tx, groupId, fy, own?.t ?? null);
+        if (f && (reads || f.roles.length > 0)) found.push(f);
       }
-      if (found.length === 0) continue;
-      const lines = await planLines(tx, [...new Set(found.flatMap((f) => f.planIds.map(([id]) => id)))]);
-      const scopes = found.map(({ planIds, signOnly, ...f }): SigningScope => {
-        const plans = planIds.flatMap(([id, unit]) => { const p = lines.get(id); return p ? [{ ...p, unit }] : []; });
-        const readable = planIds.length > 0 && plans.length === planIds.length;
-        const open = !f.state.signed && f.why === null && f.state.my_turn;
-        const toAgree = f.state.todo.includes("csf");
-        // a sign-only signer need not read first; everyone else agrees to what they have read, then signs
-        return { ...f, plans, readable,
-          canAgree: open && !signOnly && readable && toAgree,
-          canSign: open && f.state.missing.length === 0 && !toAgree && (signOnly || readable) };
-      });
-      return { fy, scopes, name: own ? String(properName(own.n)) : "" };
+      if (found.length > 0) mine.set(fy, found);
     }
-    return null;
+    // newest first: the year asked for, else the newest with a signature still to make, else the newest
+    const years = [...mine.keys()];
+    const fy = years.find((y) => y === want.fy) ?? years.find((y) => mine.get(y)!.some(toSign)) ?? years[0];
+    if (fy === undefined) return null;
+    const found = mine.get(fy)!;
+    const scopes: SigningScope[] = [];
+    for (const f of found) scopes.push(...await scopesOf(tx, f));
+    // a group the super admin signs for as a whole is already on the page
+    const group = reads ? await groupViewOf(tx, found.filter((f) => !scopes.some((s) => s.groupId === f.groupId && s.companyId === null)), want.group) : null;
+    return { fy, years, scopes, name: own ? String(properName(own.n)) : "", group };
   });
 }

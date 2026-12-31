@@ -1,6 +1,7 @@
 'use client';
 import { RotateCcw } from 'lucide-react';
 import { useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { inputCls } from '@/components/ui';
@@ -12,6 +13,7 @@ import { SectionCard } from '@/components/ui/section-card';
 import { cn } from '@/lib/utils';
 import type { ResetPage, ResetPick, ResetUnit } from '@/packs/strategy-scorecard/onehr/csf-reset-store';
 import type { Answer } from '../actions';
+import { signingHref } from '../href';
 import { resetCsf } from './actions';
 
 const ROLE_KEY: Record<string, string> = { bu: 'buCeo', gceo: 'groupCeo', ec: 'approver', bm: 'branchManager' };
@@ -23,10 +25,13 @@ export function ResetScreen({ view }: { view: ResetPage }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{t('resetTitle', { fy: view.fy })}</h1>
-        {view.years.length > 1 && (
-          <ChoiceSelect aria-label={t('year')} className={cn(inputCls, 'w-auto')} options={view.years.map((y) => ({ value: String(y), label: String(y) }))} value={String(view.fy)}
-            onChange={(y) => router.push(`/performance/csf/signing/reset?fy=${y}`)} />
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <Link className="text-sm text-primary" href={signingHref(view.fy)}>{t('navSigning')}</Link>
+          {view.years.length > 1 && (
+            <ChoiceSelect aria-label={t('year')} className={cn(inputCls, 'w-auto')} options={view.years.map((y) => ({ value: String(y), label: String(y) }))} value={String(view.fy)}
+              onChange={(y) => router.push(`/performance/csf/signing/reset?fy=${y}`)} />
+          )}
+        </div>
       </div>
       {view.units.map((u) => <Unit key={`${view.fy}:${u.groupId}:${u.companyId ?? ''}:${u.seen}`} fy={view.fy} unit={u} />)}
     </div>

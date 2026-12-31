@@ -60709,6 +60709,8 @@
     "groupCeo": "BG CEO",
     "approver": "Group approver",
     "due": "Not signed",
+    "group": "Business group",
+    "readOnly": "Read only",
     "year": "Year",
     "resetTitle": "Reset CSF signing, FY{fy}",
     "wholeGroup": "{group}: group signatures",

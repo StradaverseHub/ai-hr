@@ -52,8 +52,8 @@ export default async function PerformancePage({
   // reaching the page grants nothing (ADR-0132): every read below is fenced by its own service and RLS.
   // WP-E — a leader (HOD, BU CEO, BG CEO or group chief seat) reaches "What you led" from here.
   const leads = await hasLedPeople(s);
-  // the CSF links: each page's own loader says who may open it
-  const [csfSigning, csfReset] = await Promise.all([loadSigningPage(s), loadResetPage(s)]);
+  // the CSF links: each page's own loader says who may open it; as in OneHR the super admin gets no signing link here, only from the Reset page
+  const [csfSigning, csfReset] = await Promise.all([isSuperSession(s) ? null : loadSigningPage(s), loadResetPage(s)]);
   if (!performanceAdmin && !manager && !leads && !csfSigning && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
   const sp = await searchParams;
   const { error } = sp;

@@ -60709,6 +60709,8 @@
     "groupCeo": "CEO BG",
     "approver": "Pelulus Kumpulan",
     "due": "Belum ditandatangani",
+    "group": "Business group",
+    "readOnly": "Read only",
     "year": "Tahun",
     "resetTitle": "Set semula tandatangan CSF, TK{fy}",
     "wholeGroup": "{group}: tandatangan kumpulan",
