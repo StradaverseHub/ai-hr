@@ -5,7 +5,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/client';
-import { acquireBoundedAdvisoryLockTx } from './access-configuration-lock';
+import { ACCESS_CONFIGURATION_LOCK_WAIT_MS, accessLockModeHeldTx, acquireBoundedAdvisoryLockTx, holdsAdvisoryLockAloneTx } from './access-configuration-lock';
 import { pgSqlState } from '../lib/db-error';
 
 /** `busy`: another writer holds a dependency lock right now, so retrying shortly can succeed.
@@ -40,7 +40,7 @@ function tryDependencyLock(key: string, shared: boolean): SQL {
     : sql`pg_try_advisory_xact_lock(hashtextextended(${key},0))`;
 }
 
-async function acquire(tx: Tx, tenantId: string, lock: SQL): Promise<void> {
+async function granted(tx: Tx, tenantId: string, lock: SQL): Promise<boolean> {
   // CASE prevents a mismatched carrier from acquiring a foreign tenant's advisory lock. No waiting:
   // a busy source requires a fresh review rather than an unbounded response or an automatic retry.
   const [row] = await tx.execute<{ acquired: boolean }>(sql`select case
@@ -49,7 +49,19 @@ async function acquire(tx: Tx, tenantId: string, lock: SQL): Promise<void> {
       and current_setting('transaction_read_only')='off'
     then ${lock}
     else false end as acquired`);
-  if (row?.acquired !== true) throw new LeaveDependencyUnavailable('busy');
+  return row?.acquired === true;
+}
+async function acquire(tx: Tx, tenantId: string, lock: SQL): Promise<void> {
+  if (!(await granted(tx, tenantId, lock))) throw new LeaveDependencyUnavailable('busy');
+}
+/** 0daeb440: `lock` asks for the configuration shared, and perhaps for subjects after it; `subjects` is the same without the
+ * configuration. A writer that holds the configuration alone may run an ordinary command inside its own transaction. While another
+ * save queues for the configuration, PostgreSQL 16 refuses that command's no-wait shared request, though the writer's own hold
+ * already covers it: only the subjects are asked for then. One more statement, on the refusal path alone. */
+async function acquireUnderSharedConfiguration(tx: Tx, tenantId: string, lock: SQL, subjects: SQL): Promise<void> {
+  if (await granted(tx, tenantId, lock)) return;
+  if (!(await holdsAdvisoryLockAloneTx(tx, `leave-dependency-configuration:${tenantId}`))) throw new LeaveDependencyUnavailable('busy');
+  await acquire(tx, tenantId, subjects);
 }
 
 /** Shared configuration phase for a bounded server-owned target discovery, followed by subject locks
@@ -57,7 +69,7 @@ async function acquire(tx: Tx, tenantId: string, lock: SQL): Promise<void> {
 export async function lockLeaveDependencyReadConfigurationTx(tx: Tx, tenantId: string): Promise<void> {
   if (!uuid.safeParse(tenantId).success) throw new LeaveDependencyUnavailable();
   tenantId=tenantId.toLowerCase();
-  await acquire(tx, tenantId, tryDependencyLock(`leave-dependency-configuration:${tenantId}`, true));
+  await acquireUnderSharedConfiguration(tx, tenantId, tryDependencyLock(`leave-dependency-configuration:${tenantId}`, true), sql`true`);
 }
 
 /** Configuration writers must join exclusively before changing any participating dependency.
@@ -67,6 +79,39 @@ export async function lockLeaveDependencyConfigurationTx(tx: Tx, tenantId: strin
   if (!uuid.safeParse(tenantId).success) throw new LeaveDependencyUnavailable();
   tenantId=tenantId.toLowerCase();
   await acquire(tx, tenantId, tryDependencyLock(`leave-dependency-configuration:${tenantId}`, false));
+}
+
+/** The longest a save waits for its turn while it holds the exclusive Access lock, which every other request of the tenant
+ * queues behind (docs/SCALE-AND-RELEASE-RULES.md rule 1). Under PostgreSQL's deadlock check of one second, too. */
+export const LEAVE_CONFIGURATION_WAIT_UNDER_ACCESS_MS = 500;
+
+/** 0daeb440: the same exclusive lock for a save a PERSON is waiting for. It takes its turn instead of refusing at the first
+ * moment another transaction (one step of a recalculation, an application being sent) has the lock. While it queues, a new
+ * shared request waits behind it or is refused as busy and tried again by its worker, so a long background run lets it in after
+ * the step it is on. Background work and assistant actions keep the no-wait form above.
+ *
+ * THE BOUND follows what this transaction already holds: up to `ACCESS_CONFIGURATION_LOCK_WAIT_MS` (5 s) with no Access lock or
+ * the shared one; `LEAVE_CONFIGURATION_WAIT_UNDER_ACCESS_MS` with the exclusive one. That caller already waited out every worker
+ * step and application that holds Access, so what is left in front of it is another settings save. Reached, it is the busy
+ * refusal callers already handle, with nothing written. Uncontended, it is one statement, as the no-wait form is. */
+export async function lockLeaveDependencyConfigurationWaitTx(tx: Tx, tenantId: string): Promise<void> {
+  if (!uuid.safeParse(tenantId).success) throw new LeaveDependencyUnavailable();
+  tenantId = tenantId.toLowerCase();
+  const key = `leave-dependency-configuration:${tenantId}`;
+  const [row] = await tx.execute<{ carrier: boolean; acquired: boolean }>(sql`select c.ok as carrier,
+      case when c.ok then ${tryDependencyLock(key, false)} else false end as acquired
+    from (select app.current_tenant_id()=${tenantId}::uuid
+      and current_setting('transaction_isolation')='read committed'
+      and current_setting('transaction_read_only')='off' as ok) c`);
+  if (row?.acquired === true) return;
+  if (row?.carrier !== true) throw new LeaveDependencyUnavailable('busy');
+  const underAccess = (await accessLockModeHeldTx(tx, tenantId)) === 'X';
+  try {
+    await acquireBoundedAdvisoryLockTx(tx, key, false, underAccess ? LEAVE_CONFIGURATION_WAIT_UNDER_ACCESS_MS : ACCESS_CONFIGURATION_LOCK_WAIT_MS);
+  } catch (error) {
+    if (pgSqlState(error) === '55P03') throw new LeaveDependencyUnavailable('busy');
+    throw error;
+  }
 }
 
 /** Ordinary commands share stable configuration, then serialize each affected employment, covering
@@ -83,7 +128,7 @@ export async function lockLeaveDependenciesTx(tx: Tx, tenantId: string, employme
   const subjectLock = (id: string) => tryDependencyLock(`leave-dependency-employment:${tenantId}:${id}`, false);
   if (subjects.length === 1) {
     // CASE keeps configuration first and never touches the subject when it fails.
-    await acquire(tx, tenantId, sql`case when ${configuration} then ${subjectLock(subjects[0])} else false end`);
+    await acquireUnderSharedConfiguration(tx, tenantId, sql`case when ${configuration} then ${subjectLock(subjects[0])} else false end`, subjectLock(subjects[0]));
     noteOwned(tx, tenantId, subjects);
     return;
   }
@@ -92,8 +137,9 @@ export async function lockLeaveDependenciesTx(tx: Tx, tenantId: string, employme
   // and touches no subject when it fails; any refused subject refuses the whole set, and whatever was acquired is
   // released by the required outer rollback, exactly as before.
   const keys = subjects.map(id => `leave-dependency-employment:${tenantId}:${id}`);
-  await acquire(tx, tenantId, sql`case when ${configuration} then (select coalesce(bool_and(pg_try_advisory_xact_lock(hashtextextended(k.key,0))),false)
-    from unnest(${`{${keys.join(',')}}`}::text[]) as k(key)) else false end`);
+  const all = sql`(select coalesce(bool_and(pg_try_advisory_xact_lock(hashtextextended(k.key,0))),false)
+    from unnest(${`{${keys.join(',')}}`}::text[]) as k(key))`;
+  await acquireUnderSharedConfiguration(tx, tenantId, sql`case when ${configuration} then ${all} else false end`, all);
   noteOwned(tx, tenantId, subjects);
 }
 

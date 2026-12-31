@@ -11,10 +11,10 @@
  * except the status, in the same snapshot, so they always agree with the list. Nothing is filtered after paging, and
  * the number of statements does not grow with companies, rows or approvers.
  *
- * WHAT WAITS. A pending application, and an approved one with a pending request to cancel (some of) it: one row each.
- *   not_started  pending, no level approved yet (an application without level rows is a single level: not started);
- *   in_progress  pending, at least one approval given;
- *   cancellation approved leave the employee asked to cancel.
+ * FOUR STATUSES (46df174c): the status of the stored application, so every application is in exactly one, and the four totals
+ * together are every row the filters leave. Pending is every application still to be decided, whatever number of approvals it
+ * has; each row says how many. Approved leave the employee asked to cancel stays under Approved until that is decided:
+ * `filters.cancelling` lists only those, and each total is then still the number of rows its own list has.
  * WHO IT WAITS FOR is core/leave-on-behalf.ts leaveStepApproversSql, the rule the decision screens use: everybody whose step is
  * open, so in a level that asks all its people at once, each of them who has not decided (bf9cab9e). An approver who works
  * only in another company is named by app.leave_request_approver_names (10840): their name and Employee ID and nothing else.
@@ -26,11 +26,13 @@ import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { InquiryQueryError } from '../lib/leave-inquiry-query';
-import { APPLICATION_STATUS_MAX_PAGE, isWaitingChoice, type ApplicationStatusCard, type ApplicationStatusChoice, type ApplicationStatusFilters,
+import { APPLICATION_STATUSES, APPLICATION_STATUS_MAX_PAGE, oldestFirst, type ApplicationStatusChoice, type ApplicationStatusFilters,
   type ApplicationStatusQuery, type ApproverFilter, type StatusApprover, type StatusLevel } from '../lib/leave-application-status';
+import { leaveTypeIs } from '../lib/leave-type-role';
 import { isPartiallyApproved } from '../lib/my-leave-history';
 import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead, type ListTotal } from '../lib/pagination';
 import { actorDisplayNameSql } from './actor-display-names';
+import { emergencyLeaveGroupOriginOfLrSql } from './leave-group-origin-sql';
 import { admittedInquiryCompaniesTx } from './leave-inquiry';
 import { leaveStepApproversSql } from './leave-on-behalf';
 import { isHigherSuperiorSql, superiorDepthSql } from './leave-superiors';
@@ -44,6 +46,9 @@ export type ApplicationStatusRow = {
   company: string;
   department: string | null;
   leaveType: string;
+  /** One part of an application submitted as Emergency Leave, which is stored as the leave types its days are taken from. The
+   *  screen names the submitted type beside the stored one, as My Leave and Approvals do (559b2b0e). */
+  emergencyPart: boolean;
   startDate: string;
   endDate: string;
   days: number;
@@ -89,7 +94,8 @@ export type ApplicationStatusScreen = {
   companies: { id: string; name: string }[];
   departments: { id: string; name: string; companyId: string | null }[];
   leaveTypes: { id: string; name: string; active: boolean }[];
-  totals: Record<ApplicationStatusCard, ListTotal>;
+  /** How many applications each status lists with these filters. */
+  totals: Record<ApplicationStatusChoice, ListTotal>;
   rows: ApplicationStatusRow[];
   read: KeysetRead;
   /** The chosen approver's name, when the filter names a person this administrator can see on these applications. */
@@ -100,22 +106,11 @@ export type ApplicationStatusScreen = {
 
 const instant = (v: unknown): Date | null => (v == null ? null : v instanceof Date ? v : new Date(String(v)));
 const FROM = sql`from leave_request lr join employment e on e.id=lr.employment_id join person p on p.id=e.person_id`;
-const STARTED = sql`exists(select 1 from leave_approval_step sa where sa.leave_request_id=lr.id and sa.status='approved')`;
 const CANCELLING = sql`lr.id in (select c.leave_request_id from leave_cancellation_request c where c.status='pending')`;
 
-/** The parts a status is made of. Each part is one status of leave_request, so no application is in two of them. */
-function partsOf(status: ApplicationStatusChoice): SQL[] {
-  switch (status) {
-    case 'waiting': return [sql`lr.status='pending'`, sql`lr.status='approved' and ${CANCELLING}`];
-    case 'not_started': return [sql`lr.status='pending' and not ${STARTED}`];
-    case 'in_progress': return [sql`lr.status='pending' and ${STARTED}`];
-    case 'cancellation': return [sql`lr.status='approved' and ${CANCELLING}`];
-    case 'approved': return [sql`lr.status='approved'`];
-    case 'rejected': return [sql`lr.status='rejected'`];
-    case 'cancelled': return [sql`lr.status='cancelled'`];
-    case 'all': return [sql`true`];
-  }
-}
+/** One status, as its list and its total read it. */
+const inStatus = (status: ApplicationStatusChoice, { cancelling }: ApplicationStatusFilters): SQL =>
+  status === 'approved' && cancelling ? sql`lr.status='approved' and ${CANCELLING}` : sql`lr.status=${sql.raw(`'${status}'`)}`;
 
 /** The deepest level above the first that a waiting step of either kind of request asks a superior at; 1 when none does. */
 function deepestAskedSql(): SQL {
@@ -176,15 +171,26 @@ function waitingForSql(approver: ApproverFilter): SQL {
     )`;
 }
 
+/** What the filters compare with, once every id in them is known to be among this administrator's choices. */
+type Narrowing = {
+  /** The chosen companies, or all of this administrator's. */
+  companyIds: readonly string[];
+  /** Emergency Leave is among the chosen leave types. */
+  emergency: boolean;
+};
 /** Every filter except the status, over `lr`, `e` and `p`. The totals and the list both use exactly this. */
-function filterSql(companyIds: readonly string[], f: ApplicationStatusFilters): SQL {
-  const parts: SQL[] = [anyUuid(sql`e.company_id`, f.companyId ? [f.companyId] : companyIds)];
+function filterSql({ companyIds, emergency }: Narrowing, f: ApplicationStatusFilters): SQL {
+  const parts: SQL[] = [anyUuid(sql`e.company_id`, companyIds)];
   if (f.q) {
     const pattern = `%${f.q.replace(/[\\%_]/g, '\\$&')}%`;
     parts.push(sql`(p.full_name ilike ${pattern} or e.employee_code ilike ${pattern})`);
   }
-  if (f.departmentId) parts.push(sql`exists(select 1 from assignment a where a.employment_id=e.id and a.valid_to is null and a.superseded_at is null and a.department_id=${f.departmentId}::uuid)`);
-  if (f.leaveTypeId) parts.push(sql`lr.leave_type_id=${f.leaveTypeId}::uuid`);
+  if (f.departmentIds) parts.push(sql`exists(select 1 from assignment a where a.employment_id=e.id and a.valid_to is null and a.superseded_at is null and ${anyUuid(sql`a.department_id`, f.departmentIds)})`);
+  // A row found by a leave type names it: its own, or the Emergency Leave it was submitted as (559b2b0e).
+  if (f.leaveTypeIds) {
+    const own = anyUuid(sql`lr.leave_type_id`, f.leaveTypeIds);
+    parts.push(emergency ? sql`(${own} or (lr.parent_group_id is not null and ${emergencyLeaveGroupOriginOfLrSql}))` : own);
+  }
   // The Malaysian calendar day of the application, as bounds on the stored instant.
   if (f.appliedFrom) parts.push(sql`lr.created_at>=(${f.appliedFrom}::date::timestamp at time zone 'Asia/Kuala_Lumpur')`);
   if (f.appliedTo) parts.push(sql`lr.created_at<((${f.appliedTo}::date+1)::timestamp at time zone 'Asia/Kuala_Lumpur')`);
@@ -197,17 +203,16 @@ function filterSql(companyIds: readonly string[], f: ApplicationStatusFilters): 
 const withApprover = (f: ApplicationStatusFilters): SQL => (f.approver ? sql`with ${waitingForSql(f.approver)} ` : sql``);
 
 type Cursor = Pick<KeysetPageQuery, 'after' | 'before' | 'last'>;
-/** One page of ids. What waits is listed oldest application first; decided applications, newest first. */
-async function pageIdsTx(tx: Tx, companyIds: readonly string[], query: ApplicationStatusQuery): Promise<Omit<KeysetRead, 'total'> & { ids: string[] }> {
+/** One page of ids, in the order of its status (`oldestFirst`). */
+async function pageIdsTx(tx: Tx, narrowing: Narrowing, query: ApplicationStatusQuery): Promise<Omit<KeysetRead, 'total'> & { ids: string[] }> {
   const { status, filters, page: q } = query;
-  const oldestFirst = isWaitingChoice(status), where = filterSql(companyIds, filters), limit = keysetReadLimit(q);
+  const forward = oldestFirst(query), where = filterSql(narrowing, filters), limit = keysetReadLimit(q);
   const read = async (cursor: Cursor) => {
-    const ascending = oldestFirst !== (cursor.before !== undefined || cursor.last);
+    const ascending = forward !== (cursor.before !== undefined || cursor.last);
     const dir = ascending ? sql`asc` : sql`desc`;
     const anchor = cursor.after ?? cursor.before;
     const seek = anchor === undefined ? sql`` : sql` and (lr.created_at,lr.id)${ascending ? sql`>` : sql`<`}(select x.created_at,x.id from leave_request x where x.id=${anchor}::uuid)`;
-    const arms = partsOf(status).map((part) => sql`(select lr.id,lr.created_at as at ${FROM} where ${part} and ${where}${seek} order by lr.created_at ${dir},lr.id ${dir} limit ${limit})`);
-    const rows = await tx.execute<{ id: string }>(sql`${withApprover(filters)}select y.id from (${sql.join(arms, sql` union all `)}) y order by y.at ${dir},y.id ${dir} limit ${limit}`);
+    const rows = await tx.execute<{ id: string }>(sql`${withApprover(filters)}select lr.id ${FROM} where ${inStatus(status, filters)} and ${where}${seek} order by lr.created_at ${dir},lr.id ${dir} limit ${limit}`);
     return rows.map((r) => r.id);
   };
   const cursor: Cursor = { after: q.after, before: q.before, last: q.last };
@@ -220,17 +225,13 @@ async function pageIdsTx(tx: Tx, companyIds: readonly string[], query: Applicati
   return { ids, ...edges, anchorFound };
 }
 
-/** The four totals and, when a decided status is chosen, its own, in one statement. Exact up to 1,000, then "1,000+". */
-async function totalsTx(tx: Tx, companyIds: readonly string[], query: ApplicationStatusQuery): Promise<{ cards: Record<ApplicationStatusCard, ListTotal>; list: ListTotal }> {
-  const { status, filters, page: { exactCount } } = query, where = filterSql(companyIds, filters);
-  const seen = (choice: ApplicationStatusChoice) => sql`(select count(*)::int from (select 1 ${FROM} where ${partsOf(choice)[0]} and ${where}${exactCount ? sql`` : sql` limit ${LIST_COUNT_CAP + 1}`}) n)`;
-  const [row] = await tx.execute<{ not_started: number; in_progress: number; cancellation: number; decided: number | null }>(sql`${withApprover(filters)}select
-    ${seen('not_started')} as not_started,${seen('in_progress')} as in_progress,${seen('cancellation')} as cancellation,
-    ${isWaitingChoice(status) ? sql`null::int` : seen(status)} as decided`);
-  const total = (n: number) => cappedTotal(Number(n), LIST_COUNT_CAP, exactCount);
-  const cards = { waiting: total(Number(row!.not_started) + Number(row!.in_progress) + Number(row!.cancellation)), not_started: total(row!.not_started),
-    in_progress: total(row!.in_progress), cancellation: total(row!.cancellation) };
-  return { cards, list: isWaitingChoice(status) ? cards[status] : total(row!.decided ?? 0) };
+/** The four totals in one statement, each exact up to 1,000 and then "1,000+". "Count exactly" counts the chosen status only. */
+async function totalsTx(tx: Tx, narrowing: Narrowing, { status, filters, page: { exactCount } }: ApplicationStatusQuery): Promise<ApplicationStatusScreen['totals']> {
+  const where = filterSql(narrowing, filters), exact = (of: ApplicationStatusChoice) => exactCount && of === status;
+  const seen = (of: ApplicationStatusChoice) => sql`(select count(*)::int from (select 1 ${FROM} where ${inStatus(of, filters)} and ${where}${exact(of) ? sql`` : sql` limit ${LIST_COUNT_CAP + 1}`}) n) as ${sql.raw(of)}`;
+  const [row] = await tx.execute<Record<ApplicationStatusChoice, number>>(sql`${withApprover(filters)}select ${sql.join(APPLICATION_STATUSES.map(seen), sql`,`)}`);
+  const total = (of: ApplicationStatusChoice) => cappedTotal(Number(row![of]), LIST_COUNT_CAP, exact(of));
+  return { pending: total('pending'), approved: total('approved'), rejected: total('rejected'), cancelled: total('cancelled') };
 }
 
 type StoredRow = Omit<ApplicationStatusRow, 'company' | 'leaveType' | 'appliedAt' | 'partial' | 'approvers' | 'everyone'>
@@ -244,7 +245,7 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
   if (ids.length === 0) return { rows: [], outcomes, people: new Map() };
   const stored = await tx.execute<StoredRow>(sql`select lr.id,p.full_name as employee,e.employee_code as "employeeCode",e.company_id as "companyId",
       (select d.name from assignment a join department d on d.id=a.department_id where a.employment_id=e.id and a.valid_to is null and a.superseded_at is null limit 1) as department,
-      lr.leave_type_id as "leaveTypeId",lr.start_date::text as "startDate",lr.end_date::text as "endDate",lr.days::float8 as days,lr.duration_type as "durationType",
+      lr.leave_type_id as "leaveTypeId",(lr.parent_group_id is not null and ${emergencyLeaveGroupOriginOfLrSql}) as "emergencyPart",lr.start_date::text as "startDate",lr.end_date::text as "endDate",lr.days::float8 as days,lr.duration_type as "durationType",
       lr.hours::float8 as hours,lr.half_day_edge as "halfDayEdge",lr.created_at::text as "appliedAt",lr.status::text as status,
       greatest(1,(select count(*)::int from leave_approval_step s where s.leave_request_id=lr.id)) as levels,
       (select count(*)::int from leave_approval_step s where s.leave_request_id=lr.id and s.status='approved') as "approvedLevels",
@@ -312,11 +313,11 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
     with named as materialized (select distinct n.employment_id,n.full_name from app.leave_request_approver_names(${uuidArrayParam([...new Set([origin, requestId])])}) n)
     select l.part,l.step_index as "stepIndex",l.kind,l.status,l.decided_at::text as "decidedAt",l.acting_mode as "actingMode",
       coalesce((select n.full_name from named n where n.employment_id=l.decider limit 1),${actorDisplayNameSql(sql`l.decider_login`)}) as "decidedByName",
-      (select n.full_name from named n where n.employment_id=l.decided_for limit 1) as "onBehalfOfName",l.level_index as "levelIndex",l.open_together as "openTogether"
+      coalesce((select n.full_name from named n where n.employment_id=l.decided_for limit 1),(select p.full_name from employment fe join person p on p.id=fe.person_id where fe.id=l.decided_for)) as "onBehalfOfName",l.level_index as "levelIndex",l.open_together as "openTogether"
     from (select 'application' as part,s.level_index,s.open_together,s.step_index,s.approver_kind as kind,s.status::text as status,s.decided_at,s.acting_mode,s.decided_by_employment_id as decider,
         s.decided_by_user_id as decider_login,s.on_behalf_of_employment_id as decided_for from leave_approval_step s where s.leave_request_id=${origin}::uuid
       union all
-      select 'cancellation',s.level_index,s.open_together,s.step_index,s.approver_kind,s.status::text,s.decided_at,null,s.decided_by_employment_id,null,null
+      select 'cancellation',s.level_index,s.open_together,s.step_index,s.approver_kind,s.status::text,s.decided_at,s.acting_mode,s.decided_by_employment_id,s.decided_by_user_id,s.on_behalf_of_employment_id
         from leave_cancellation_step s join leave_cancellation_request c on c.id=s.cancellation_request_id where c.leave_request_id=${requestId}::uuid and c.status='pending') l
     order by l.part,l.step_index`);
   const waiting = row.status === 'pending' || row.cancelling ? await approversTx(tx, [requestId], 'waiting') : [];
@@ -364,19 +365,24 @@ export function leaveApplicationStatus(actor: SessionContext, scopeIds: readonly
   return withTenant(ctx, async (tx) => {
     const companies = await admittedInquiryCompaniesTx(tx, ctx, scope), companyIds = companies.map((c) => c.id);
     const { filters } = q;
-    if (filters.companyId && !companyIds.includes(filters.companyId)) throw new InquiryQueryError('Company is unavailable');
-    if (companyIds.length === 0) return { companies, departments: [], leaveTypes: [], totals: { waiting: NOTHING, not_started: NOTHING, in_progress: NOTHING, cancellation: NOTHING },
+    // Every id of a list, one by one: a list with one id from outside is refused whole, never read without it.
+    const refuseOthers = (chosen: readonly string[] | undefined, offered: readonly { id: string }[], what: string) => {
+      if (chosen?.some((id) => !offered.some((o) => o.id === id))) throw new InquiryQueryError(`${what} is unavailable`);
+    };
+    refuseOthers(filters.companyIds, companies, 'Company');
+    if (companyIds.length === 0) return { companies, departments: [], leaveTypes: [], totals: { pending: NOTHING, approved: NOTHING, rejected: NOTHING, cancelled: NOTHING },
       rows: [], read: { total: NOTHING, hasPrev: false, hasNext: false, anchorFound: true }, approverName: null, details: null };
     const departments = [...await tx.execute<ApplicationStatusScreen['departments'][number]>(sql`select d.id,d.name,case when d.is_global then null else d.company_id end as "companyId"
       from department d where d.archived_at is null and (d.is_global or ${anyUuid(sql`d.company_id`, companyIds)}) order by d.name,d.id`)];
-    const leaveTypes = (await listLeaveTypes(ctx, { locale, includeArchived: true }, tx)).map((t) => ({ id: t.id, name: t.name, active: t.archivedAt == null }));
-    if (filters.departmentId && !departments.some((d) => d.id === filters.departmentId)) throw new InquiryQueryError('Department is unavailable');
-    if (filters.leaveTypeId && !leaveTypes.some((t) => t.id === filters.leaveTypeId)) throw new InquiryQueryError('Leave type is unavailable');
+    const types = await listLeaveTypes(ctx, { locale, includeArchived: true }, tx), leaveTypes = types.map((t) => ({ id: t.id, name: t.name, active: t.archivedAt == null }));
+    refuseOthers(filters.departmentIds, departments, 'Department');
+    refuseOthers(filters.leaveTypeIds, leaveTypes, 'Leave type');
     const names: Catalogue = { companies: new Map(companies.map((c) => [c.id, c.name])), leaveTypes: new Map(leaveTypes.map((t) => [t.id, t.name])) };
-    const { ids, ...edges } = await pageIdsTx(tx, companyIds, q);
-    const totals = await totalsTx(tx, companyIds, q);
+    const narrowing: Narrowing = { companyIds: filters.companyIds ?? companyIds, emergency: types.some((t) => filters.leaveTypeIds?.includes(t.id) && leaveTypeIs(t, 'emergency')) };
+    const { ids, ...edges } = await pageIdsTx(tx, narrowing, q);
+    const totals = await totalsTx(tx, narrowing, q);
     const { rows, people } = await rowsTx(tx, ctx, ids, names), asked = filters.approver && 'employmentId' in filters.approver ? filters.approver.employmentId : null;
-    return { companies, departments, leaveTypes, totals: totals.cards, rows, read: { ...edges, total: totals.list },
+    return { companies, departments, leaveTypes, totals, rows, read: { ...edges, total: totals[q.status] },
       approverName: asked === null ? null : people.get(asked) ?? await ownNameTx(tx, asked),
       details: q.requestId ? await detailsTx(tx, ctx, q.requestId, names) : null };
   }, { readOnlySnapshot: true });

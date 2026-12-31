@@ -23,7 +23,7 @@ import {
 } from '../core/leave';
 import { leaveApplicationStatus } from '../core/leave-application-status';
 import { sweepLeaveApprovalEscalations } from '../core/leave-escalation';
-import { leaveOnBehalfQueue } from '../core/leave-on-behalf';
+import { leaveOnBehalfApprovals } from '../core/leave-on-behalf-approvals';
 import { taskDetailV2 } from '../core/mobile-approvals';
 import { ownLeaveRequestDetail } from '../core/mobile-leave-history';
 import { ownLeaveApprovalTrails } from '../core/my-leave';
@@ -510,7 +510,7 @@ describe('every reader', () => {
     expect(seen.decidedByName).toBeNull();
     expect(await phone()).toMatchObject([{ level: 1, status: 'approved', kindLabel: null, names: ['Daniel Lim', 'hr'], decidedAt: expect.any(String) }]);
     // HR's page names the login when the login has a name, and otherwise says the approver type alone: never an empty name.
-    const { details } = await leaveApplicationStatus(f.hr, [f.b.companyId], parseApplicationStatusQuery({ status: 'all', request: id }), 'en');
+    const { details } = await leaveApplicationStatus(f.hr, [f.b.companyId], parseApplicationStatusQuery({ request: id }), 'en');
     expect(details!.approval.map((l) => [l.kind, l.status, l.decidedByName === null || l.decidedByName.trim().length > 0, l.decidedAt !== null])).toEqual([['specific_employee', 'approved', true, true], ['hr_admin', 'approved', true, true]]);
     expect(details!.approval[0]!.decidedByName).toBe('Daniel Lim');
   });
@@ -531,7 +531,11 @@ describe('every reader', () => {
     const hana = await f.hire('Hana Resources', 'hr_admin');
     await f.levels([everyone(['direct_manager', f.daniel])]);
     const id = await f.apply(f.nurul);
-    const queue = async (who: Person) => (await leaveOnBehalfQueue(hana.ctx, who.employmentId))!.rows.map((r) => [r.leaveRequestId, r.stepIndex]);
+    const queue = async (who: Person) => {
+      const waiting = await leaveOnBehalfApprovals(hana.ctx, who.employmentId);
+      if (!waiting || waiting === 'notAllowed') throw new Error('no queue');
+      return waiting.requests.map((r) => [r.id, r.turn.stepIndex]);
+    };
     expect([await queue(f.manager), await queue(f.daniel)]).toEqual([[[id, 0]], [[id, 1]]]);
     const behalf = (who: Person, expectedStepIndex: number) => decideLeaveOnBehalf(hana.ctx, { leaveRequestId: id, onBehalfOfEmploymentId: who.employmentId, decision: 'approved', note: 'Away this week', expectedStepIndex });
     await expect(behalf(evan, 1)).rejects.toMatchObject({ code: 'notApprover' });

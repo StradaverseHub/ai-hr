@@ -30,12 +30,14 @@ export type BulkCategory = 'leave' | 'leaveCancellation' | 'attendance' | 'overt
  *  selection is keyed by (type,id) so it is index-independent and survives a re-sort (sort item 09cda965). */
 export type BulkRow = { id: string; type: BulkDecideType; category: BulkCategory; expectedStageIndex?: number; expectedParticipantSlot?: string;
   /** AI v2 W6, leave only: the outcome record of the recommendation shown beside the row. */
-  recommendationRecordId?: string };
+  recommendationRecordId?: string;
+  /** 8c6b510b — how a list of requests names this one: Approve on Behalf says which were not decided, and why. */
+  label?: string };
 
 /** One item posted back to the bulk server action. */
 export type BulkDecideItem = { type: BulkDecideType; id: string; expectedStageIndex?: number; expectedParticipantSlot?: string; recommendationRecordId?: string };
 
-/** A recommendation's outcome record id (a UUID). Anything else is dropped, never dispatched. */
+/** A request's id, or a recommendation's outcome record id (a UUID). Anything else is dropped, never dispatched. */
 const RECORD_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export const BULK_DECIDE_TYPES: readonly BulkDecideType[] = [
@@ -137,4 +139,28 @@ export function parseBulkItems(raw: string): BulkDecideItem[] {
     out.push({ type: type as BulkDecideType, id, ...(type === 'attendance' && typeof stage === 'number' ? { expectedStageIndex: stage } : {}), ...(type === 'attendance' && typeof participantSlot === 'string' ? { expectedParticipantSlot: participantSlot } : {}), ...recommendation });
   }
   return out;
+}
+
+/** 8c6b510b — one item of a bulk decision on Leave › HR › Approve on Behalf, with the step the page showed (null: a request
+ *  without steps). */
+export type LeaveOnBehalfItem = { type: 'leave' | 'leaveCancellation'; id: string; expectedStepIndex: number | null };
+
+/** Its items as posted, each request once. Null when any of them is not one the page posts: nothing is then decided. */
+export function parseLeaveOnBehalfItems(raw: string): LeaveOnBehalfItem[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  const items = new Map<string, LeaveOnBehalfItem>();
+  for (const element of parsed) {
+    const { type, id, expectedStageIndex: step } = (element ?? {}) as Record<string, unknown>;
+    if ((type !== 'leave' && type !== 'leaveCancellation') || typeof id !== 'string' || !RECORD_ID.test(id)) return null;
+    if (step !== undefined && (!Number.isInteger(step) || Number(step) < 0 || Number(step) > 999)) return null;
+    const item = { type, id: id.toLowerCase(), expectedStepIndex: step === undefined ? null : Number(step) } as const;
+    items.set(bulkRowKey(item), item);
+  }
+  return [...items.values()];
 }

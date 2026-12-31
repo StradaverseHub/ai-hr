@@ -20,8 +20,8 @@ export type PreviewAction = (input: {
 /** fda51b37 — one level card as the Preview needs it: what is still wrong with it, and whether the server was asked about
  *  it (a card that names nobody is not a level yet, so only the card itself can be shown). */
 export type PreviewLevelCheck = { mode: LevelMode; sequential: boolean; issue: LevelIssue['code'] | null; sent: boolean };
-export const previewChecks = (drafts: readonly LevelDraft[]): PreviewLevelCheck[] =>
-  drafts.map((draft) => ({ mode: draft.mode, sequential: isSequential(draft), issue: levelIssue(draft)?.code ?? null, sent: levelFromDraft(draft) !== null }));
+export const previewChecks = (drafts: readonly LevelDraft[], keepsOlder: boolean): PreviewLevelCheck[] =>
+  drafts.map((draft) => ({ mode: draft.mode, sequential: isSequential(draft), issue: levelIssue(draft, keepsOlder)?.code ?? null, sent: levelFromDraft(draft) !== null }));
 
 /**
  * d2736b4c — section 4, "Preview". Pick a real employee and see the levels and CC this DRAFT would give
@@ -154,6 +154,7 @@ function PreviewLevel({ title, level, check, labels }: {
   const warnings: string[] = [];
   if (check?.issue === 'no_source') warnings.push(words('issueNoSource'));
   if (check?.issue === 'incomplete') warnings.push(t('incomplete'));
+  if (check?.issue === 'older_source') warnings.push(words('olderSourceReplace'));
   if (level && !level.kept) warnings.push(t('noApprover'));
   else if (approvers.some((a) => a.droppedBecause && superiorDepthOf(a.kind) !== null)) warnings.push(t('superiorMissing'));
   if (approvers.some((a) => a.person?.ended)) warnings.push(t('approverLeft'));

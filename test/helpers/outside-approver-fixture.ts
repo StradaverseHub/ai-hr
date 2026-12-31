@@ -7,10 +7,11 @@ import { eq } from 'drizzle-orm';
 import * as schema from '../../db/schema';
 import type { SessionContext } from '../../db/client';
 import { hireEmployee, setReportingLine } from '../../core/org';
-import { assignApprovalTemplate, createApprovalTemplate } from '../../core/leave-approval-template';
+import { assignApprovalTemplate } from '../../core/leave-approval-template';
 import { requestLeave, requestLeaveCancellation } from '../../core/leave';
 import { addDays, leaveBookingFrame } from './leave-booking-frame';
 import { adminCtx, createAppUser, harnessSnapshot, owner, seedBase, type Base } from '../harness';
+import { createStoredTemplate } from './older-approval-sources';
 
 const { today: TODAY, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 21, lastOffset: 25 });
 export { APPLY_ON, MON, TODAY, addDays };
@@ -41,7 +42,7 @@ export async function outsideApproverFixture() {
   };
   /** Every Annual Leave request of the first company from now on goes through these levels. */
   const levels = async (chain: unknown[]) => {
-    const { id } = await createApprovalTemplate(adminCtx(b), { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels: chain });
+    const { id } = await createStoredTemplate(adminCtx(b), { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels: chain });
     await assignApprovalTemplate(adminCtx(b), { templateId: id, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId] });
   };
   /** Annual Leave decided date by date (it needs a working-days type and a single level), or whole again. */

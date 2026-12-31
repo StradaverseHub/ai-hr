@@ -1,33 +1,36 @@
 'use client';
 
 /**
- * VIEW RESULTS OF ONE GENERATION RUN (boards 9e2b2778, ae9af453 and a90db304), manual or automatic, in the panel Recent Generation
- * Records opens. In the order HR needs it: how the run ended, who failed and why, what it came to for each leave type, why nothing
- * was due to the others and who they are, and who got leave.
+ * VIEW RESULTS OF ONE GENERATION RUN (boards 9e2b2778, ae9af453, a90db304 and fed8129b), manual or automatic, in the panel Recent
+ * Generation Records opens. In the order HR needs it: how the run ended, who failed and why, everybody it was asked for with their
+ * status and the reason, and what it came to for each leave type. An automatic run lists who got leave.
  *
- * What its row holds is drawn at once; the rest is read when the panel opens, and the employees with leave added a page at a time.
- * Every count is the one stored with the run. A part the run has nothing for is left out, so a run from before those parts were
- * recorded shows what it always did.
+ * What its row holds is drawn at once; the rest is read when the panel opens, and the employees a page at a time. Every count is
+ * the one stored with the run. A part the run has nothing for is left out, so a run from before those parts were recorded shows
+ * what it always did.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ExportDownloadLink } from '@/components/export-download-link';
-import { GenerateResultsList } from '@/components/leave/generate-results-list';
+import { GeneratePeople, OlderRunPeople, PeopleFigures, type LoadPeople } from '@/components/leave/generate-people';
 import { RunCount, RunStatus, recordLinkCls, useRunWords } from '@/components/leave/generate-run-words';
 import { PagedSearchBox, PagedSearchPager, usePagedSearch, type SearchAnswer } from '@/components/paged-search';
 import { tableAmountCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { Drawer } from '@/components/ui/drawer';
 import { formatDmyTime } from '@/lib/date-display';
 import { formatDays } from '@/lib/day-format';
-import { GENERATE_HREF, runResultRows } from '@/lib/leave-generation-results';
+import { olderRunRows } from '@/lib/leave-generation-people';
+import { GENERATE_HREF } from '@/lib/leave-generation-results';
+import type { GenerationPeople, GenerationPersonStatus } from '@/lib/leave-generation-status';
 import { cn } from '@/lib/utils';
-import type { LeaveGenerationAddedPage, LeaveGenerationRunRecord, LeaveGenerationRunResults } from '@/packs/leave/service';
+import type { LeaveGenerationAddedPage, LeaveGenerationPeoplePage, LeaveGenerationRunRecord, LeaveGenerationRunResults } from '@/packs/leave/service';
 
 export type ReadRun = (input: { runId: string }) => Promise<SearchAnswer<LeaveGenerationRunResults | null>>;
 export type ReadAdded = (input: { runId: string; search: string; after: string | null }) => Promise<SearchAnswer<LeaveGenerationAddedPage>>;
+export type ReadPeople = (input: { runId: string; status: GenerationPersonStatus | null; search: string; after: string | null }) => Promise<SearchAnswer<LeaveGenerationPeoplePage | null>>;
 
-/** Employees on a page of the ones not granted, and of the ones who failed. */
+/** Employees shown at first of the ones who failed, and brought by each "Show more". */
 const RESULTS_PAGE = 20;
 const amountHead = cn(thCls, 'text-right');
 const wrapCls = '[overflow-wrap:anywhere]';
@@ -49,6 +52,7 @@ export function GenerateRunResults({
   onClose,
   read,
   readAdded,
+  readPeople,
 }: {
   /** From the address, so it may be anything. */
   id: string;
@@ -58,6 +62,7 @@ export function GenerateRunResults({
   onClose: () => void;
   read: ReadRun;
   readAdded: ReadAdded;
+  readPeople: ReadPeople;
 }) {
   const t = useTranslations('admin.leave');
   const tGenerate = useTranslations('admin.leaveGenerate');
@@ -84,11 +89,14 @@ export function GenerateRunResults({
   const results = answer?.ok ? answer.value : null;
   const missing = answer?.ok === true && answer.value === null;
   const run = results ?? (missing ? undefined : row);
-  const notGranted = useMemo(() => (results ? runResultRows(results) : []), [results]);
+  const manual = run?.executionType === 'manual';
+  /** fed8129b — the four counts, for a manual run that kept them. Its employees can be read with them. */
+  const kept = manual ? run.people : null;
+  const notGranted = useMemo(() => (results && !kept ? olderRunRows(results.employees) : []), [results, kept]);
 
   const facts: [string, ReactNode][] = run
     ? [
-        [tRecords('executionType'), run.executionType === 'manual' ? `${words.executionType(run)} · ${tRecords('runByName', { name: run.runBy ?? '—' })}` : words.executionType(run)],
+        [tRecords('executionType'), manual ? `${words.executionType(run)} · ${tRecords('runByName', { name: run.runBy ?? '—' })}` : words.executionType(run)],
         [tRecords('status'), <RunStatus key="status" run={run} />],
         [tRecords('employeeGroup'), words.group(run)],
         [tGenerate('types.label'), words.types(run)],
@@ -96,23 +104,23 @@ export function GenerateRunResults({
         [tRecords('month'), words.month(run) ?? '–'],
         [tRecords('startedAt'), formatDmyTime(results?.startedAt ?? run.createdAt)],
         [tRecords('finishedAt'), formatDmyTime(results?.finishedAt)],
-        ...(run.executionType === 'manual'
+        ...(manual
           ? ([
               [tRecords('records'), <RunCount key="records" value={run.granted} />],
               [tRecords('forfeits'), <RunCount key="forfeits" value={run.forfeits} />],
-              [t('generateValidationNotIncluded'), <RunCount key="out" value={run.employeesNotIncluded} />],
+              ...(kept ? [] : [[t('generateValidationNotIncluded'), <RunCount key="out" value={run.employeesNotIncluded} />]]),
             ] as [string, ReactNode][])
           : []),
       ]
     : [];
-  const figures = run && [
+  const figures = run && !kept && [
     { key: 'processed', label: tRecords('processed'), value: run.employeesProcessed, look: '' },
     { key: 'successful', label: tRecords('successful'), value: run.employeesPassed, look: 'text-emerald-700 dark:text-emerald-400' },
     { key: 'not_granted', label: tRecords('notGranted'), value: run.employeesFailed, look: '' },
     { key: 'failed', label: tRecords('failed'), value: run.employeesErrored, look: run.employeesErrored ? 'text-destructive' : '' },
   ];
-  /** An automatic run covers every company, and this reader has some of them. */
-  const hidden = results !== null && results.employeesProcessed === null && !results.stopped && results.status !== 'running';
+  /** The run covers companies this reader does not have: an automatic run gives them no totals, a manual one their own companies'. */
+  const partly = results !== null && results.granted === null && !results.stopped && results.status !== 'running';
 
   return (
     <Drawer
@@ -135,6 +143,7 @@ export function GenerateRunResults({
             ))}
           </dl>
         ) : null}
+        {kept ? <PeopleFigures people={kept} done /> : null}
         {figures ? (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {figures.map((f) => (
@@ -168,7 +177,7 @@ export function GenerateRunResults({
             {results.status === 'running' ? (
               <p role="status" className="text-sm text-muted-foreground">{tRecords('stillRunning')}</p>
             ) : (
-              <p className="text-sm text-muted-foreground">{hidden ? tRecords('ownCompaniesOnly') : tRecords('countsAsAtRun')}</p>
+              <p className="text-sm text-muted-foreground">{tRecords(!partly ? 'countsAsAtRun' : kept ? 'ownCompaniesCounts' : manual ? 'ownCompaniesOlder' : 'ownCompaniesOnly')}</p>
             )}
             {results.stopped || (results.failureReason && !results.failures.length) ? (
               <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm" data-testid="generate-run-stopped">
@@ -178,13 +187,14 @@ export function GenerateRunResults({
               </div>
             ) : null}
             {results.failures.length ? <Failures results={results} /> : null}
+            {kept ? <People runId={results.id} people={kept} year={results.leaveYear} read={readPeople} /> : null}
             {results.totals?.types.length ? <Totals totals={results.totals} /> : null}
-            {results.executionType === 'manual' && !results.stopped ? (
+            {manual && !kept && !results.stopped ? (
               <section className="space-y-3">
                 {notGranted.length ? (
                   <>
                     <p className="text-sm text-muted-foreground">{t('generateRunsResultsLogged')}</p>
-                    <GenerateResultsList rows={notGranted} year={results.leaveYear} title={t('generateRunsResultsTitle')} size={RESULTS_PAGE} />
+                    <OlderRunPeople rows={notGranted} year={results.leaveYear} title={t('generateRunsResultsTitle')} />
                   </>
                 ) : results.failures.length ? null : (
                   <p className="text-sm text-muted-foreground">{t('generateRunsResultsNone')}</p>
@@ -196,7 +206,7 @@ export function GenerateRunResults({
             ) : null}
             {results.truncated ? <p className="text-sm text-muted-foreground">{t('generateRunsResultsTruncated')}</p> : null}
             {/* The last part: it grows as its page arrives, and nothing is under it. */}
-            {results.status === 'running' || results.stopped ? null : <Added runId={results.id} read={readAdded} />}
+            {kept || results.status === 'running' || results.stopped ? null : <Added runId={results.id} read={readAdded} />}
           </>
         ) : null}
       </div>
@@ -258,6 +268,23 @@ function Failures({ results }: { results: LeaveGenerationRunResults }) {
       </p>
     </Part>
   );
+}
+
+/** Everybody the run was asked for, with their status and why: all of them, those of one status, or the ones a search finds. */
+function People({ runId, people, year, read }: { runId: string; people: GenerationPeople; year: number; read: ReadPeople }) {
+  const t = useTranslations('admin.leave');
+  // The panel keeps the action it was opened with, like the reads beside it.
+  const [ask] = useState(() => read);
+  const [filter, setFilter] = useState<GenerationPersonStatus | null>(null);
+  const load = useCallback<LoadPeople>(
+    async (at) => {
+      const answer = await ask({ runId, ...at });
+      if (!answer.ok) return answer;
+      return answer.value ? { ok: true, value: answer.value } : { ok: false, error: '' };
+    },
+    [ask, runId],
+  );
+  return <GeneratePeople people={people} year={year} title={t('generateResultsTitle')} done filter={filter} onFilter={setFilter} load={load} />;
 }
 
 /** What the run came to for each leave type, and why nothing was due to the employees it did not grant. */

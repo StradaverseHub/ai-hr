@@ -16,9 +16,8 @@ const OPTIONAL: LeaveReasonRule = { setting: 'optional', reasonIds: [] };
  * f03e1456, df384f3d — the Reason field of the leave application forms: apply, on behalf, edit a pending application, and
  * edit & resubmit. What it asks follows the leave type chosen on the form (`rule`, lib/leave-reason-choice.ts):
  *
- *  · Required: the reasons HR ticked for that leave type, and one must be chosen.
- *  · Optional: every active reason, after "No reason".
- *  · Not shown: nothing is drawn, and nothing is posted.
+ *  · the reasons HR ticked for that leave type; every active reason while none is ticked;
+ *  · Required: one must be chosen. Optional: "No reason" stands first, and the field may be left empty.
  *
  * With no active reasons (`reasons` empty or absent) it is the typed box instead, so nothing changes for employees until HR
  * adds the first reason on Leave Settings > Leave Reasons.
@@ -28,6 +27,10 @@ const OPTIONAL: LeaveReasonRule = { setting: 'optional', reasonIds: [] };
  * is selected; anything else (typed by hand, a reason since renamed or deactivated, or one no longer ticked) shows as "kept",
  * selected, so saving the edit without touching the field keeps exactly what was recorded. It can be kept only while the
  * application stays on its leave type (`keep`). The server decides everything again (core/leave-reason.ts).
+ *
+ * 559b2b0e — while an application will be submitted as Emergency Leave for its short notice, `rule` is Emergency Leave's, on the
+ * apply forms: its list, and whether a reason must be given. A reason chosen before that Emergency Leave does not offer is no
+ * longer chosen; it comes back with dates that keep the original leave type.
  */
 export function LeaveReasonField({
   reasons,
@@ -52,7 +55,6 @@ export function LeaveReasonField({
   const [typed, setTyped] = useState(recorded ?? '');
   const [choice, setChoice] = useState(listed ? listed.id : recorded ? KEEP_LEAVE_REASON : current && keep ? NO_LEAVE_REASON : '');
 
-  if (rule.setting === 'hidden') return null;
   const required = rule.setting === 'required';
   const label = { label: t(required ? 'fieldReasonRequired' : 'fieldReason'), required, requiredAriaLabel: t('requiredMark') };
 

@@ -42,12 +42,12 @@ import { setAttendancePolicy } from '../core/attendance';
 import { previewLeaveApprovalFlowAction } from '../app/leave/actions';
 import { previewLeaveOnBehalfApprovalFlowAction } from '../app/leave/on-behalf/actions';
 import { LeaveOnBehalfNotAllowedError, leaveSubmissionApprovalFlow, previewLeaveDeduction, requestLeave } from '../core/leave';
-import { createApprovalTemplate, assignApprovalTemplate, setApprovalTemplateActive, setTenantDefaultTemplate } from '../core/leave-approval-template';
+import { assignApprovalTemplate, setApprovalTemplateActive, setTenantDefaultTemplate } from '../core/leave-approval-template';
 import { convertLeaveApprovalRules, saveLeaveApprovalRules } from '../core/leave-approval-rules';
-import { leaveOverrideConsentToken } from '../core/leave-override';
 import type { LeaveApprovalFlow, LeaveApprovalFlowQuestion } from '../lib/leave-approval-flow';
 import { SUPERIOR_LEVEL_KINDS } from '../lib/leave-approval-kinds';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 import { addDays, APPLY_ON, MON, outsideApproverFixture, TODAY, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 import { observeStatements } from './helpers/statement-observer';
 
@@ -124,7 +124,7 @@ const addType = async (code: string, over: Partial<typeof schema.leaveType.$infe
   name: `Fictional ${code}`, paid: code !== 'UNPAID', counting: 'calendar_days', allowNegativeBalance: true, ...over }).returning({ id: schema.leaveType.id }))[0]!.id;
 /** From now on this leave type, in the first company, goes through these levels. */
 const workflowFor = async (leaveTypeId: string, levels: unknown[]) => {
-  const { id } = await createApprovalTemplate(f.hr, { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels });
+  const { id } = await createStoredTemplate(f.hr, { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels });
   await assignApprovalTemplate(f.hr, { templateId: id, companyIds: [f.b.companyId], leaveTypeIds: [leaveTypeId] });
   return id;
 };
@@ -167,7 +167,7 @@ describe('the levels shown are the steps submitting writes', () => {
   it('nothing set up at all: the built-in Direct Superior then HR, and with a default workflow, that one', async () => {
     expect(words(await ask(f.nurul))).toEqual([{ levels: [['Marcus Manager'], ['hr_admin']] }]);
     expect(await storedLevels(await f.apply(f.nurul))).toEqual([['Marcus Manager'], ['hr_admin']]);
-    const { id } = await createApprovalTemplate(f.hr, { name: 'Fictional default', description: null, levels: ['business_unit_head', f.named(f.daniel)] });
+    const { id } = await createStoredTemplate(f.hr, { name: 'Fictional default', description: null, levels: ['business_unit_head', f.named(f.daniel)] });
     await setTenantDefaultTemplate(f.hr, id);
     expect(words(await ask(f.nurul))).toEqual([{ levels: [['Umar Unit'], ['Daniel Lim']] }]);
     expect(await storedLevels(await f.apply(f.nurul, 1))).toEqual([['Umar Unit'], ['Daniel Lim']]);
@@ -197,7 +197,7 @@ describe('the levels shown are the steps submitting writes', () => {
 
   it('priority rules: a day range, a named employee and everyone else, each as submitting routes it', async () => {
     expect((await convertLeaveApprovalRules(f.hr, { apply: true })).applied).toBe(true);
-    const template = async (levels: unknown[]) => (await createApprovalTemplate(f.hr, { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels })).id;
+    const template = async (levels: unknown[]) => (await createStoredTemplate(f.hr, { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels })).id;
     const long = await template(['direct_manager', 'manager_manager', 'hr_admin']), short = await template(['direct_manager', f.named(f.daniel)]), own = await template(['department_head']);
     const rule = (priority: number, templateId: string, over: object = {}) => ({ lineageId: null, priority, companyIds: [f.b.companyId], criteria: {}, minDays: null, maxDays: null, templateId, ...over });
     await saveLeaveApprovalRules(f.hr, { leaveTypeId: f.b.annualLeaveTypeId, basis: [], rules: [
@@ -218,7 +218,7 @@ describe('the levels shown are the steps submitting writes', () => {
     await saturdayIsHalf();
     expect((await convertLeaveApprovalRules(f.hr, { apply: true })).applied).toBe(true);
     const leaveTypeId = await addType('STUDY', { counting: 'working_days', halfShiftFullDeduction });
-    const template = async (kinds: string[]) => (await createApprovalTemplate(f.hr, { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels: kinds })).id;
+    const template = async (kinds: string[]) => (await createStoredTemplate(f.hr, { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels: kinds })).id;
     const rule = (priority: number, templateId: string, minDays: number | null) => ({ lineageId: null, priority, companyIds: [f.b.companyId], criteria: {}, minDays, maxDays: null, templateId });
     // One level of HR alone writes no steps, so the short workflow has the Department Head's in front of it, whom nobody holds.
     await noHeads();
@@ -322,7 +322,7 @@ describe('Emergency Leave and an application filed as another leave type', () =>
     expect(await read({})).toEqual([{ levels: [['Umar Unit'], ['hr_admin']] }]);
     expect(await read({ startDate: addDays(APPLY_ON, 70), endDate: addDays(APPLY_ON, 70) })).toEqual([{ levels: [['Umar Unit'], ['hr_admin']] }]);
     expect(await read(dates(2))).toEqual([{ levels: [['Hema Head'], ['hr_admin']] }]);
-    const id = await f.apply(f.nurul, 0, { leaveTypeId: planned, overrideConsent: [leaveOverrideConsentToken('advance_notice_not_met', 'convert_to_emergency')] });
+    const id = await f.apply(f.nurul, 0, { leaveTypeId: planned });
     expect(await storedLevels(id)).toEqual([['Hema Head'], ['hr_admin']]);
   });
 });
@@ -369,7 +369,7 @@ describe('what the names give away', () => {
     const ALWAYS = ['Bella Second', 'Chan Third', 'Devi Fourth', 'Evan Fifth', 'Hema Head', 'Marcus Manager', 'Umar Unit'];
     expect(await shownNames(f.nurul.ctx, f.nurul.employmentId, [...all, randomUUID()]), 'not the sixth superior, a colleague or anybody else').toEqual(ALWAYS);
     // Daniel once a workflow of this company names him, and no longer when it is switched off.
-    const { id } = await createApprovalTemplate(f.hr, { name: 'Fictional named', description: null, levels: [withAlternates('direct_manager', f.daniel)] });
+    const { id } = await createStoredTemplate(f.hr, { name: 'Fictional named', description: null, levels: [withAlternates('direct_manager', f.daniel)] });
     expect(await shownNames(f.nurul.ctx, f.nurul.employmentId, all), 'a workflow nobody uses').toEqual(ALWAYS);
     await assignApprovalTemplate(f.hr, { templateId: id, companyIds: [f.secondCompanyId], leaveTypeIds: [f.b.annualLeaveTypeId] });
     expect(await shownNames(f.nurul.ctx, f.nurul.employmentId, all), 'a workflow of another company').toEqual(ALWAYS);
@@ -386,7 +386,7 @@ describe('what the names give away', () => {
 
   it('somebody a priority rule of this company names, and not of another company', async () => {
     await convertLeaveApprovalRules(f.hr, { apply: true });
-    const { id } = await createApprovalTemplate(f.hr, { name: 'Fictional rule', description: null, levels: [f.named(f.daniel)] });
+    const { id } = await createStoredTemplate(f.hr, { name: 'Fictional rule', description: null, levels: [f.named(f.daniel)] });
     const rule = (companyId: string) => saveLeaveApprovalRules(f.hr, { leaveTypeId: f.b.annualLeaveTypeId, basis: [], rules: [{ lineageId: null, priority: 1, companyIds: [companyId], criteria: {}, minDays: null, maxDays: null, templateId: id }] });
     await rule(f.secondCompanyId);
     expect(await shownNames(f.nurul.ctx, f.nurul.employmentId, [f.daniel.employmentId])).toEqual([]);
@@ -395,7 +395,7 @@ describe('what the names give away', () => {
   });
 
   it('somebody a leave type’s own workflow names, once that column exists (board ba72bef2)', async () => {
-    const { id } = await createApprovalTemplate(f.hr, { name: 'Fictional own', description: null, levels: [f.named(f.daniel)] });
+    const { id } = await createStoredTemplate(f.hr, { name: 'Fictional own', description: null, levels: [f.named(f.daniel)] });
     const rolledBack = new Error('rolled back');
     let seen: unknown;
     await owner.db.transaction(async (tx) => {

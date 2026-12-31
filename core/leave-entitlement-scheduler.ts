@@ -52,14 +52,16 @@ import { earnsOverYear } from '../lib/leave-earning';
 import { generationLinePasses, notGrantedCode } from '../lib/leave-generation-results';
 import {
   countGenerationPairs,
+  countPeople,
   employeesProcessed,
+  generationPairStatuses,
   generationRunStatus,
   type GenerationEmployeeGroup,
   type GenerationFailureReason,
   type GenerationPairResult,
   type GenerationRunStatus,
 } from '../lib/leave-generation-status';
-import { SCHEDULER_CHECK_MINUTES, employeeGroupOf, latestSlot, newJoinersFrom, slotOn, type ScheduleSlot } from '../lib/leave-schedule';
+import { CLAIM_STALE_MINUTES, SCHEDULER_CHECK_MINUTES, employeeGroupOf, latestSlot, newJoinersFrom, slotOn, type ScheduleSlot } from '../lib/leave-schedule';
 import {
   accrueEarnedLeave,
   informationLeaveReviewEmploymentIdsTx,
@@ -79,8 +81,6 @@ import { batchesOf } from './leave-cohort-run';
 import { generationFailureReasonOf, logGenerationFailure } from './leave-generation-failure';
 import { loadSweepScope } from './sweep-scope';
 
-/** A running record nobody has touched for this long was left by a crash. A batch takes well under a second. */
-export const CLAIM_STALE_MINUTES = 10;
 /** How long before the last finished run a year end is still made up, when runs since then ended with a failure. */
 const LOOK_BACK_DAYS = 35;
 /** A temporary refusal (another writer holds the employee) is tried again this often, for about a minute in all. */
@@ -762,6 +762,8 @@ async function recordEnd(state: RunState, types: readonly ScheduledType[], stopp
         : { ...pairOf(key), result: 'not_granted', reason: notGrantedCode(line) };
     });
     const { counts, totals, processed } = countGenerationPairs(pairs);
+    // fed8129b — the four counts of employees, by the same rule as a manual run's.
+    const people = countPeople(generationPairStatuses(pairs).values());
     const error = stopped !== null || counts.failed > 0;
     const status = generationRunStatus({ processed, error });
     const failureReason = stopped === null ? null : generationFailureReasonOf(stopped);
@@ -790,7 +792,7 @@ async function recordEnd(state: RunState, types: readonly ScheduledType[], stopp
         granted: added.size,
         skipped: pairs.length - added.size,
         forfeits,
-        summary: pairs.length > 0 || stopped === null ? totals : null,
+        summary: pairs.length > 0 || stopped === null ? { ...totals, people } : null,
       })
       .where(eq(leaveGenerationRun.id, claim.id));
     // Counts and codes only: the audit log is never rewritten, so no name goes into it.

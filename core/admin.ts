@@ -15,7 +15,7 @@ import { isAdmin } from '../lib/authz-model';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorDisplayNamesTx } from './actor-display-names';
 import { inTenantTransaction } from './tenant-transaction';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependencyConfigurationTx, lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { actorOf, appendEvent } from '../db/events';
 import { seededLeaveTypeAiSensitive } from './ai-sensitive-names';
@@ -556,8 +556,7 @@ export async function createCompany(
  * Organization Module — Automatic Payroll Cycle Assignment (361e3b15). Change a company's default payroll
  * cycle later, from the company's General settings. Reads the prior value, validates the new name resolves to
  * an ACTIVE cycle in THAT company's own catalog (rejecting unknown/archived names — no silent invalid save),
- * writes it, then appends `company.default-payroll-cycle.set` with a before→after payload (the
- * setLeaveHalfDayFullDeduction audit precedent). Future-only by construction: batches snapshot their run
+ * writes it, then appends `company.default-payroll-cycle.set` with a before→after payload. Future-only by construction: batches snapshot their run
  * type at creation and store no cycle id, so changing the default never touches a completed run. RLS (the
  * company update policy) already requires admin-for-company, same as updateCompany.
  */
@@ -856,8 +855,8 @@ export async function createLeaveType(
   const active = p.active !== false;
   return withTenant(ctx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
-    // Participating leave commands hold the shared side; busy configuration requires fresh review.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // Participating leave commands hold the shared side; the save waits its turn, bounded (0daeb440).
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     // Name uniqueness (feedback 097de541): case-insensitive, ACTIVE types only (mirrors the partial code
     // index which only guards archived_at IS NULL). Enforced in the service — not a DB index — because
     // existing tenant data may already hold duplicate names. Gives the friendly warning the ticket asks for.
@@ -3825,8 +3824,8 @@ export async function updateLeaveType(
     allowedMimeTypes?: string[];
     maxDocBytes?: number;
     // df384f3d: the Reason field as one decision, its OWN tri-state (undefined = the setting and the ticks stay as stored):
-    // Required with the reasons employees can choose, Optional, or Not shown. The only way employee_remark_required and
-    // reason_shown are written, so a leave type cannot be made Required without a reason to choose.
+    // Required or Optional, with the reasons employees can choose. The only way employee_remark_required is written, so a leave
+    // type cannot be made Required without a reason to choose.
     leaveReason?: LeaveTypeReasonChoice;
     hrRemarkRequired?: boolean; // stored only this slice; not enforced
     // Configurable backdated-leave restriction (0133): how many days back a leave of this type may be applied.
@@ -3957,7 +3956,7 @@ export async function updateLeaveType(
     // against the closed trigger/action vocabulary AND against "at most one enabled action per trigger",
     // because two enabled actions for one trigger is a contradiction rather than a precedence question.
     overrideRules?: LeaveOverrideRule[] | null;
-    /** 54667f1a: the tick box "Offer Emergency Leave when the notice is too short" in Minimum Advance Notice. OWN tri-state
+    /** 54667f1a: the tick box "When the minimum advance notice is not met, submit as Emergency Leave" in Minimum Advance Notice. OWN tri-state
      *  (undefined ⇒ the rules stay as stored). It is one of the rules above, stored as it always was, with the
      *  organisation's active Emergency Leave type as its target; the rules of the other trigger are not touched. Refused on
      *  Emergency Leave itself and while there is no active Emergency Leave type (core/leave-override.ts). */
@@ -4433,8 +4432,8 @@ export async function updateLeaveType(
 
   return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
-    // Participating leave commands hold the shared side; busy configuration requires fresh review.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // Participating leave commands hold the shared side; the save waits its turn, bounded (0daeb440).
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const [before] = await tx
       .select({
         name: leaveType.name,
@@ -4461,7 +4460,6 @@ export async function updateLeaveType(
         maxDocBytes: leaveType.maxDocBytes,
         // df384f3d: the Reason setting it had, for its check and the audit diff.
         employeeRemarkRequired: leaveType.employeeRemarkRequired,
-        reasonShown: leaveType.reasonShown,
         hrRemarkRequired: leaveType.hrRemarkRequired,
         // Edit Paid/Unpaid on rename (75953777): selected for the before/after audit diff.
         paid: leaveType.paid,
@@ -5350,8 +5348,8 @@ export async function setLeaveTypeRules(
 
   return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
-    // Participating leave commands hold the shared side; busy configuration requires fresh review.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // Participating leave commands hold the shared side; the save waits its turn, bounded (0daeb440).
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     // r299 (3de1453a) — WHAT THIS TYPE IS, read apart from the rule row below so the rules event keeps
     // exactly the shape it always had. `role` + `code` are what `isEarnedAccrualType` reads.
     const [identity] = await tx
@@ -5495,8 +5493,8 @@ export async function setLeaveTypeRules(
 export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived: boolean }) {
   return withTenant(ctx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
-    // Participating leave commands hold the shared side; busy configuration requires fresh review.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // Participating leave commands hold the shared side; the save waits its turn, bounded (0daeb440).
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     // r299 (3de1453a) — RESTORING MUST NOT MAKE A SECOND ACTIVE ANNUAL LEAVE. The switch refuses to create
     // one; unarchiving is the other door to the same state (production holds an ARCHIVED "Annual Leave" that
     // migration 0387 classified by name, beside the active "*Annual Leave" the reporter will switch on). Two
@@ -5611,7 +5609,7 @@ export async function duplicateLeaveType(
   }
   const name = cleanName(p.name, 'Leave-type name');
   return withTenant(ctx, async (tx) => {
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     // The columns copied are every column of the row EXCEPT the ones named here: identity (id, tenant, code, name,
     // translated names), the statutory role, the status, the creation time, a pending cycle job of the source, and
     // the default table (re-pointed at its copy below). A column added to leave_type later is copied by default,
@@ -5791,8 +5789,8 @@ export async function deleteLeaveType(ctx: SessionContext, p: { id: string }) {
   try {
     return await withTenant(ctx, async (tx) => {
       // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
-      // Participating leave commands hold the shared side; busy configuration requires fresh review.
-      await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+      // Participating leave commands hold the shared side; the save waits its turn, bounded (0daeb440).
+      await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
       const asked = await evaluateLeaveTypeDeleteTx(tx, { tenantId: ctx.tenantId, leaveTypeId: p.id, asOf: todayInKualaLumpur() });
       if (!asked) throw new LeaveTypeGoneError();
       if (asked.verdict.blockers.length > 0) throw new LeaveTypeDeleteBlockedError(asked.verdict, asked.detail);
@@ -5994,96 +5992,9 @@ export async function setCompanyLeaveCycle(ctx: SessionContext, p: { companyId: 
     });
   });
 }
-/** Feedback request 31474452: set a company's half-day leave-deduction toggle. OFF (default): leave on a
- *  "Half Day" work-schedule day (attendance_policy.half_working_days) deducts 0.5 day. ON: it deducts 1.0
- *  day. RLS (the company update policy) already requires admin-for-company, same as updateCompany. Frozen at
- *  submission (D6) — flipping this does not recompute already-submitted/approved leave. */
-export async function setLeaveHalfDayFullDeduction(ctx: SessionContext, p: { companyId: string; enabled: boolean }) {
-  p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
-  return withTenant(ctx, async (tx) => {
-    await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
-    const [before] = await tx
-      .select({ enabled: company.leaveHalfDayFullDeduction })
-      .from(company)
-      .where(eq(company.id, p.companyId))
-      .limit(1);
-    await tx.update(company).set({ leaveHalfDayFullDeduction: p.enabled }).where(eq(company.id, p.companyId));
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId,
-      aggregateType: 'company',
-      aggregateId: p.companyId,
-      eventType: 'company.leave-half-day-deduction.changed',
-      actor: actorOf(ctx),
-      payload: { before: before?.enabled ?? false, after: p.enabled },
-    });
-  });
-}
+// 54667f1a — the company's Half-day deduction has no writer any more: the leave type's own tick decides
+// (leave_type.half_shift_full_deduction). The column keeps what was stored, for applications from before the stamp (db/schema.ts).
 
-/**
- * 10e96227 — set the half-day full-deduction flag for the WHOLE administrable set in one save.
- *
- * The stored shape is unchanged: still one boolean per company (company.leave_half_day_full_deduction).
- * What changes is that the caller states the complete set of companies the rule applies to, instead of
- * posting one company at a time. Companies in `companyIds` are turned ON; every other administrable
- * company is turned OFF. An empty list therefore means "applies nowhere", which is exactly what every
- * box unticked meant before.
- *
- * ⚠️ THE SCOPE IS `app.is_admin_for`, NOT "every company the session can SEE", and that distinction is the
- * whole reason this function resolves its own candidate set rather than trusting the posted ids.
- * `listCompanies(ctx)` is tenant-wide, but the company UPDATE policy is admin-for-company — so a
- * company-scoped hr_admin can see companies it cannot write. Under the old per-row UI that merely made one
- * row's Save a silent no-op. Under an authoritative set-write it would be worse in BOTH directions: an
- * unadministrable company omitted from the post would look like a deliberate "turn this off", and the
- * write would silently fail to apply it — leaving the screen and the database disagreeing. Resolving the
- * candidate set in SQL means the function can only ever rewrite rows the caller could have written
- * one-by-one, and the returned summary reports precisely what moved.
- *
- * ONE EVENT PER CHANGED COMPANY, and none for the unchanged. The event type and payload are byte-identical
- * to setLeaveHalfDayFullDeduction's, so existing audit consumers are unaffected; emitting a no-op event for
- * every untouched company on every save would bury the real changes in the trail.
- *
- * Frozen at submission (D6) as before — flipping this never recomputes already-submitted or approved leave.
- */
-export async function setLeaveHalfDayFullDeductionCompanies(
-  ctx: SessionContext,
-  p: { companyIds: string[] },
-): Promise<{ enabled: string[]; disabled: string[]; unchanged: number }> {
-  p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
-  const wanted = new Set(p.companyIds);
-  return withTenant(ctx, async (tx) => {
-    await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
-    const candidates = await tx
-      .select({ id: company.id, enabled: company.leaveHalfDayFullDeduction })
-      .from(company)
-      .where(and(isNull(company.archivedAt), sql`app.is_admin_for(company.id)`));
-
-    const enabled: string[] = [];
-    const disabled: string[] = [];
-    let unchanged = 0;
-
-    for (const c of candidates) {
-      const next = wanted.has(c.id);
-      const before = !!c.enabled;
-      if (next === before) {
-        unchanged += 1;
-        continue;
-      }
-      await tx.update(company).set({ leaveHalfDayFullDeduction: next }).where(eq(company.id, c.id));
-      await appendEvent(tx, {
-        tenantId: ctx.tenantId,
-        aggregateType: 'company',
-        aggregateId: c.id,
-        eventType: 'company.leave-half-day-deduction.changed',
-        actor: actorOf(ctx),
-        payload: { before, after: next },
-      });
-      (next ? enabled : disabled).push(c.id);
-    }
-    return { enabled, disabled, unchanged };
-  });
-}
 // ─────────────────────────── Company logo (branding) ───────────────────────────
 // A 1:1 logo stored in the company_logo SIDE TABLE (schema.ts). PNG/JPEG only; the mime is sniffed from
 // magic bytes at the action boundary before it reaches here (SVG is excluded — scriptable). Read is

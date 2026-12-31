@@ -1,15 +1,20 @@
 /** Board 86f2a191 — the fictional group of test/helpers/outside-approver-fixture.ts (two companies, Nurul under Marcus in the first,
  * Daniel in the second) with its approval workflows as one ordered list, made by the services themselves: the first workflow starts
- * the list. Used by the database tests of the resolver and of the list. */
+ * the list. An older approver source is written to the row afterwards (./older-approval-sources). Used by the database tests of the
+ * resolver and of the list. */
 import { asc, eq, sql } from 'drizzle-orm';
 import * as schema from '../../db/schema';
 import type { SessionContext } from '../../db/client';
-import { readLeaveWorkflowPage, saveLeaveWorkflow, saveLeaveWorkflowOrder, type LeaveWorkflow, type LeaveWorkflowInput } from '../../core/leave-workflow-list';
+import { readLeaveWorkflowPage, saveLeaveWorkflowOrder, type LeaveWorkflow, type LeaveWorkflowInput } from '../../core/leave-workflow-list';
 import { LeaveWorkflowError, type LeaveWorkflowEligibility, type LeaveWorkflowProblem } from '../../lib/leave-workflow-order';
 import { owner } from '../harness';
+import { addStoredWorkflow } from './older-approval-sources';
 import { outsideApproverFixture, type Person } from './outside-approver-fixture';
 
+/** The built-in route, also as the levels of a workflow saved before the two sources (bf9cab9e). */
 export const BUILT_IN = ['direct_manager', 'hr_admin'];
+/** Levels the form can still build. */
+export const OFFERED = ['direct_manager', 'manager_manager'];
 export type WorkflowOver = Partial<Omit<LeaveWorkflowInput, 'eligibility'>> & { eligibility?: LeaveWorkflowEligibility };
 
 export async function leaveWorkflowListFixture() {
@@ -18,9 +23,9 @@ export async function leaveWorkflowListFixture() {
   /** An administrator of these companies only. */
   const administratorOf = (...companyIds: string[]): SessionContext => ({ ...f.hr, grants: companyIds.map((id) => ({ role: 'hr_admin' as const, companyId: id })) });
   const input = (name: string, over: WorkflowOver = {}): LeaveWorkflowInput => ({
-    code: name.replace(/[^A-Za-z0-9]+/g, '-'), name, description: null, levels: BUILT_IN, cc: [], allCompanies: !over.companyIds, companyIds: [], eligibility: {}, ...over });
-  /** Added at the bottom of the list. */
-  const add = async (name: string, over: WorkflowOver = {}, ctx: SessionContext = f.hr) => (await saveLeaveWorkflow(ctx, null, input(name, over))).id;
+    code: name.replace(/[^A-Za-z0-9]+/g, '-'), name, description: null, levels: OFFERED, cc: [], allCompanies: !over.companyIds, companyIds: [], eligibility: {}, ...over });
+  /** Added at the bottom of the list, as the workflows of today are stored: Direct Superior, then HR, unless the test says otherwise. */
+  const add = async (name: string, over: WorkflowOver = {}, ctx: SessionContext = f.hr) => (await addStoredWorkflow(ctx, input(name, { levels: BUILT_IN, ...over }))).id;
   const page = async (ctx: SessionContext = f.hr) => {
     const list = await readLeaveWorkflowPage(ctx);
     if (!list.inUse) throw new Error('the account has no ordered list');

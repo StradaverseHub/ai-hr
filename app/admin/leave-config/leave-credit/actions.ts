@@ -20,6 +20,7 @@
 
 import type {LeaveCreditDayFactsUnavailable} from '@/lib/leave-credit-day-facts-result';
 import { publicErrorMessage } from '@/lib/public-error';
+import { leaveLockRefusal } from '../leave-busy-text';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { revalidatePath } from 'next/cache';
@@ -235,7 +236,7 @@ export async function grantLeaveCreditRowsAction(formData: FormData): Promise<Le
   } catch (e) {
     if (e instanceof LeaveCreditShownDaysChangedError)
       return { figures: e.figures.map((f) => ({ workedDate: f.workedDate, claimStart: f.claimStart, claimEnd: f.claimEnd, minutes: f.minutes, days: f.days })) };
-    return { error: publicErrorMessage(e) };
+    return { error: publicErrorMessage(await leaveLockRefusal(e)) };
   }
   return { navigate: listAfterAdding(granted) };
 }
@@ -260,7 +261,7 @@ async function addEnteredDays(s: Awaited<ReturnType<typeof requireAdmin>>, formD
       ),
     };
   } catch (e) {
-    return { error: publicErrorMessage(e) };
+    return { error: publicErrorMessage(await leaveLockRefusal(e)) };
   }
 }
 
@@ -369,7 +370,7 @@ export async function reverseLeaveCreditAction(formData: FormData) {
       today: todayInKualaLumpur(),
     });
   } catch (e) {
-    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(e))}`);
+    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(await leaveLockRefusal(e)))}`);
   }
   revalidatePath(PAGE);
   const q = new URLSearchParams({ reversed: String(out.daysReversed) });

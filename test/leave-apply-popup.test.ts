@@ -19,11 +19,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
-const page = read('app/leave/page.tsx');
+const page = leaveRequestSource();
 const actions = read('app/leave/actions.ts');
 const fields = read('components/leave-duration-fields.tsx');
 const dialog = read('components/leave/request-leave-dialog.tsx');
@@ -273,19 +274,23 @@ describe('LeaveDurationFields: summary + day-by-day disclosure', () => {
   it('suppresses the summary for EMERGENCY (EL keeps no ledger of its own)', () => {
     // c507f512 revision 5 — the credits and the no-days line stand in the same box, so either opens it; Emergency Leave
     // still has none of them.
-    expect(fields.includes("{!isEmergency && offer?.kind !== 'other_leave' && (summary || isSummarizing || offerDetails) && (")).toBe(true);
+    // 559b2b0e — with "Will be submitted as" on the form the two figures stand in its cards, and this box holds only the credits.
+    expect(fields.includes("{submittedAsArea ? offerDetails && (")).toBe(true);
+    expect(fields.includes(") : !isEmergency && offer?.kind !== 'other_leave' && (summary || isSummarizing || offerDetails) && (")).toBe(true);
     // The existing emergency split note stays where it was.
     expect(fields.includes("t('emergency.splitNotice')")).toBe(true);
   });
 
-  it('the summary effect is keyed on (employmentId, typeId) and reuses employmentReady', () => {
+  it('the summary effect is keyed on (employmentId, the type the days come from) and reuses employmentReady', () => {
     const at = fields.indexOf('const r = await summaryAction(');
     expect(at).toBeGreaterThan(-1);
     const effect = fields.slice(fields.lastIndexOf('useEffect(', at), fields.indexOf('}, [summaryAction'));
     expect(effect.includes('const employmentReady = !employeeOptions || !!employmentId;')).toBe(true);
     // 2e1666ba Part 3 — `sentEventDate` is the event date of an Event / Lifetime Quota type and undefined for every
     // other type, so the summary is still keyed on (employmentId, typeId) alone for them; the LEAVE dates never re-fetch it.
-    expect(fields.includes('}, [summaryAction, employeeOptions, employmentId, typeId, sentEventDate]);')).toBe(true);
+    // 559b2b0e — `balanceTypeId` is the chosen type unless too little notice makes it another one.
+    expect(fields.includes('}, [summaryAction, employeeOptions, employmentId, balanceTypeId, sentEventDate]);')).toBe(true);
+    expect(fields.includes('const balanceTypeId = to ? balanceTypeIdOf(to) : typeId;')).toBe(true);
     expect(fields.includes('const sentEventDate = eventQuotaType && eventDate ? eventDate : undefined;')).toBe(true);
   });
 
@@ -362,7 +367,7 @@ describe('LeaveDurationFields: compact Total badge beside the dates', () => {
     expect(uses).toBe(2); // the day-by-day panel footer AND the new badge — never the footer alone
     // The badge lives INSIDE the date wrapper, not in a block of its own further down the form.
     const wrapAt = fields.indexOf('sm:flex-row sm:items-start');
-    const summaryAt = fields.indexOf("{!isEmergency && offer?.kind !== 'other_leave' && (summary ||");
+    const summaryAt = fields.indexOf(") : !isEmergency && offer?.kind !== 'other_leave' && (summary ||");
     expect(summaryAt).toBeGreaterThan(-1);
     const badgeAt = fields.lastIndexOf("t('applyDetails.total', { days: preview.days })", summaryAt);
     expect(badgeAt).toBeGreaterThan(wrapAt);

@@ -77,7 +77,7 @@
  * Making it exact needs the deciding lineage recorded ON the grant, which is a schema change and a
  * separate item.
  */
-import { and, asc, eq, gte, inArray, isNull, lt, lte, or, gt, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, gte, inArray, isNull, lt, lte, or, gt, sql } from 'drizzle-orm';
 
 import { compareEntitlementTables } from '../lib/entitlement-table-order';
 // r219 — the product's business-day clock. "Has this version started yet" is a comparison against
@@ -90,21 +90,20 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import type { EligibilityNotice, EligibilityRuleNotice, EligibilityVerdict } from '../lib/entitlement-status';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { inTenantTransaction } from './tenant-transaction';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { randomUUID } from 'node:crypto';
 import { appendEvent, actorOf } from '../db/events';
 import {
   assignment,
   employment,
+  entitlementEligibilityExclusion,
   entitlementEligibilityRule,
-  entitlementEligibilityMember,
   entitlementTemplate,
   jobGrade,
   leaveLedger,
   leaveType,
   person,
 } from '../db/schema';
-import { anyUuid } from '../db/sql-arrays';
 import { bandFor, validateServiceBands, type AccrualConfig, type ServiceBand } from './leave-compute';
 import {
   registerTableCarry,
@@ -125,6 +124,7 @@ import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
 import { countingLeaveBenefitDatesTx, type LeaveBenefitDate } from './leave-benefit-date-row';
+import { keepTakenOutTx, namedRuleMembersIn, takenOutByRule, takenOutIn, takesOut, type TakenOutRow } from './entitlement-rule-people';
 
 /**
  * The eligibility axes that CANNOT be resolved as at a past date, because the columns behind them carry no
@@ -170,6 +170,9 @@ export type EligibilityRuleRow = {
    * Optional so a row built by hand (a test) reads as 'criteria'; `toRuleRow` always sets it.
    */
   selectionMode?: 'criteria' | 'named';
+  /** 1472380d — HR took employees out of this version, from a day on (`entitlement_eligibility_exclusion`, migration 11150): it
+   *  holds everybody it matches or names without them (core/entitlement-rule-people.ts). Absent when nobody was. */
+  takenOut?: boolean;
 };
 
 /**
@@ -305,7 +308,7 @@ export async function createEntitlementTemplate(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     // b3a88b4c — a Replacement Leave type that follows Replacement Credit takes no table. Asked of every writer that could
     // give it one, or a rule or a default for one; ending and deleting stay allowed.
     await assertDaysNotFromCreditsOnlyTx(tx, ctx, [p.leaveTypeId]);
@@ -558,7 +561,7 @@ export async function updateEntitlementTemplateTx(
   const today = p.today ?? todayInKualaLumpur();
   // Mutate the dependency graph only outside participating leave-command intervals.
   // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-  await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+  await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
   // EVERY version of the lineage, not just the running one: an in-place start-date change has to be
   // checked against the superseded siblings' windows before anything is written.
   const versions = await tx
@@ -727,7 +730,7 @@ export async function createEligibilityRule(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     await assertTemplateLineageExists(tx, p.templateLineageId);
     await assertTableMayGiveDaysTx(tx, ctx, p.templateLineageId);
     const [row] = await tx
@@ -780,7 +783,7 @@ export async function updateEligibilityRule(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     if (p.templateLineageId !== undefined) await assertTemplateLineageExists(tx, p.templateLineageId);
     const versions = await tx
       .select()
@@ -836,6 +839,10 @@ export async function updateEligibilityRule(
         })
         .where(eq(entitlementEligibilityRule.id, open.id))
         .returning();
+      // 1472380d — HR took them out of THAT table; a rule pointed at another one starts with its whole group.
+      if (row.templateLineageId !== open.templateLineageId) {
+        await tx.delete(entitlementEligibilityExclusion).where(eq(entitlementEligibilityExclusion.ruleId, open.id));
+      }
       await appendEvent(tx, {
         tenantId: ctx.tenantId,
         aggregateType: 'entitlement_eligibility_rule',
@@ -863,6 +870,9 @@ export async function updateEligibilityRule(
         validTo: null,
       })
       .returning();
+    if (next.templateLineageId === open.templateLineageId) {
+      await keepTakenOutTx(tx, { tenantId: ctx.tenantId, fromRuleIds: [open.id], toRuleId: next.id, validFrom: p.validFrom });
+    }
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'entitlement_eligibility_rule',
@@ -903,7 +913,7 @@ export async function retireEntitlementTemplate(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const [open] = await tx
       .select()
       .from(entitlementTemplate)
@@ -936,7 +946,7 @@ export async function retireEligibilityRule(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const [open] = await tx
       .select()
       .from(entitlementEligibilityRule)
@@ -1180,7 +1190,7 @@ export async function deleteEntitlementTemplate(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const versions = await tx
       .select()
       .from(entitlementTemplate)
@@ -1262,7 +1272,7 @@ export async function deleteEligibilityRule(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const versions = await tx
       .select()
       .from(entitlementEligibilityRule)
@@ -1459,7 +1469,7 @@ export async function listEligibilityRules(
       conds.push(or(isNull(entitlementEligibilityRule.validTo), gt(entitlementEligibilityRule.validTo, p.asOf))!);
     }
     const rows = await tx
-      .select()
+      .select(ruleColumns)
       .from(entitlementEligibilityRule)
       .where(conds.length ? and(...conds) : undefined)
       .orderBy(asc(entitlementEligibilityRule.name), asc(entitlementEligibilityRule.validFrom));
@@ -1597,6 +1607,8 @@ export type EligibilityRuleExplanation = {
   failsOnCombination: boolean;
   /** 16282297 — a named rule that does not list this employee (tested, not matched, no axis to blame). */
   notNamed?: boolean;
+  /** 1472380d — HR took this employee out of this rule's table (tested, not matched, no axis to blame). */
+  takenOut?: boolean;
   /** This rule narrows by an axis with no effective dating in the schema (`UNDATED_ELIGIBILITY_AXES`), so
    *  its answer is TODAY'S value however far back `asOf` reaches. */
   usesUndatedAxis: boolean;
@@ -1783,7 +1795,7 @@ export async function explainEntitlementEligibility(
   const ruleVersions = lineageIds.length
     ? (
         await tx
-          .select()
+          .select(ruleColumns)
           .from(entitlementEligibilityRule)
           .where(inArray(entitlementEligibilityRule.templateLineageId, lineageIds))
       ).map(toRuleRow)
@@ -1850,7 +1862,9 @@ export async function explainEntitlementEligibility(
       testable && rule.selectionMode === 'named'
         ? ((await namedRuleMembersIn(tx, [rule], [p.employmentId])).get(rule.id) ?? []).length === 0
         : false;
-    const matched = testable && !notNamed
+    // 1472380d — taken out by HR, whatever their details say: its own answer too, from the resolver's own read.
+    const takenOut = testable && (await takenOutIn(tx, [rule], [p.employmentId], p.asOf)).length > 0;
+    const matched = testable && !notNamed && !takenOut
       ? (
           await resolveOrgCriteriaTargets(tx, {
             criteria: rule.criteria,
@@ -1861,7 +1875,7 @@ export async function explainEntitlementEligibility(
       : false;
 
     let firstFailure: EligibilityAxisFailure | null = null;
-    if (testable && !matched && !notNamed) {
+    if (testable && !matched && !notNamed && !takenOut) {
       // ONE AXIS AT A TIME, THROUGH THE SAME RESOLVER. The first subset that excludes this employee names
       // the axis; nothing is compared here.
       for (const axis of narrowedOrgCriteriaAxes(rule.criteria)) {
@@ -1891,8 +1905,9 @@ export async function explainEntitlementEligibility(
       matched,
       tested: testable,
       firstFailure,
-      failsOnCombination: testable && !matched && !notNamed && firstFailure === null,
+      failsOnCombination: testable && !matched && !notNamed && !takenOut && firstFailure === null,
       notNamed,
+      takenOut,
       usesUndatedAxis: usesUndatedEligibilityAxis(rule.criteria),
     });
   }
@@ -2010,6 +2025,7 @@ export function eligibilityNoticeFrom(
         failingAxisValue: r.firstFailure ? r.firstFailure.employeeValue : null,
         failsOnCombination: r.failsOnCombination,
         notNamed: r.notNamed === true,
+        ...(r.takenOut ? { takenOut: true } : {}),
         href: opts.href ? opts.href(r.ruleLineageId) : null,
       };
     }),
@@ -2135,32 +2151,11 @@ export type TemplateResolverInputs = {
   leaveTypeIdsWithRulesAt(asOf: string, leaveTypeIds: readonly string[]): Set<string>;
   defaultLineages(leaveTypeIds: readonly string[]): { id: string; lineageId: string | null; entitlementType: string }[];
   rulesAt(asOf: string): RuleSelect[];
+  /** 1472380d — `takenOutIn`'s rows of these employments on that day, for every rule version. */
+  takenOut(employmentIds: readonly string[], asOf: string): TakenOutRow[];
   /** 7ee0135e revision 3 — `countingLeaveBenefitDatesTx`'s rows among these employments. */
   countingBenefitDates(employmentIds: readonly string[]): LeaveBenefitDate[];
 };
-
-/**
- * 16282297 — rule version id → its named employees among `employmentIds`, for the NAMED rules of `rules` only. One
- * statement over `entitlement_eligibility_member` (indexed on (tenant_id, employment_id) and unique on (rule_id,
- * employment_id)); no statement at all when no rule is named or the batch is empty.
- */
-async function namedRuleMembersIn(
-  tx: Tx,
-  rules: readonly Pick<EligibilityRuleRow, 'id' | 'selectionMode'>[],
-  employmentIds: readonly string[],
-): Promise<Map<string, string[]>> {
-  const out = new Map<string, string[]>();
-  const namedIds = rules.filter((r) => r.selectionMode === 'named').map((r) => r.id);
-  if (namedIds.length === 0 || employmentIds.length === 0) return out;
-  for (const id of namedIds) out.set(id, []);
-  const rows = await tx
-    .select({ ruleId: entitlementEligibilityMember.ruleId, employmentId: entitlementEligibilityMember.employmentId })
-    .from(entitlementEligibilityMember)
-    // One bind parameter per list (ADR 0181 decision 5): one statement shape whatever the batch size.
-    .where(and(anyUuid(entitlementEligibilityMember.ruleId, namedIds), anyUuid(entitlementEligibilityMember.employmentId, employmentIds)));
-  for (const row of rows) out.get(row.ruleId)?.push(row.employmentId);
-  return out;
-}
 
 export async function buildTemplateEntitlementResolver(
   tx: Tx,
@@ -2257,7 +2252,7 @@ export async function buildTemplateEntitlementResolver(
 
   const ruleRows = (
     pre ? pre.rulesAt(p.asOf) : await tx
-      .select()
+      .select(ruleColumns)
       .from(entitlementEligibilityRule)
       .where(
         and(
@@ -2290,19 +2285,27 @@ export async function buildTemplateEntitlementResolver(
   // companies), narrowed to its members within the batch. ⚠️ An EMPTY `employmentIds` means NO restriction to that
   // resolver, so a named rule with no member in the batch is never asked: it matches nobody.
   const membersByRule = await namedRuleMembersIn(tx, ruleRows, empIds);
-  const candidateIds = (rule: EligibilityRuleRow): string[] | null =>
-    rule.selectionMode === 'named' ? (membersByRule.get(rule.id) ?? []) : empIds;
+  // 1472380d — AND NO RULE IS ASKED ABOUT AN EMPLOYEE HR TOOK OUT OF IT by `asOf`, for the grade they have and for the one they came
+  // from alike. Read only when a rule in play has any; every other rule keeps the very list it had.
+  const outOfRule = takenOutByRule(pre ? pre.takenOut(empIds, p.asOf) : await takenOutIn(tx, ruleRows, empIds, p.asOf));
+  const candidates = new Map<string, string[]>();
+  for (const rule of ruleRows) {
+    const all = rule.selectionMode === 'named' ? (membersByRule.get(rule.id) ?? []) : empIds;
+    const out = outOfRule.get(rule.id);
+    candidates.set(rule.id, out ? all.filter((id) => !out.has(id)) : all);
+  }
+  const candidateIds = (rule: EligibilityRuleRow): string[] => candidates.get(rule.id) ?? [];
 
   // employmentId → the rules that match it, unranked. One query per rule, narrowed to the batch; from preloaded inputs,
   // the same query of every rule as one statement, each answer in its rule's place.
   const matchedByEmp = new Map<string, EligibilityRuleRow[]>();
-  const askable = ruleRows.filter((rule) => (candidateIds(rule) ?? []).length > 0);
+  const askable = ruleRows.filter((rule) => candidateIds(rule).length > 0);
   const batchedAnswers = pre
-    ? await resolveOrgCriteriaTargetsBatch(tx, askable.map((rule) => ({ criteria: rule.criteria, asOf: p.asOf, employmentIds: candidateIds(rule)! })))
+    ? await resolveOrgCriteriaTargetsBatch(tx, askable.map((rule) => ({ criteria: rule.criteria, asOf: p.asOf, employmentIds: candidateIds(rule) })))
     : null;
   const batched = batchedAnswers ? new Map(askable.map((rule, i) => [rule.id, batchedAnswers[i]])) : null;
   for (const rule of ruleRows) {
-    const ids = candidateIds(rule) ?? [];
+    const ids = candidateIds(rule);
     if (ids.length === 0) continue;
     const hits = batched ? (batched.get(rule.id) ?? []) : await resolveOrgCriteriaTargets(tx, {
       criteria: rule.criteria,
@@ -2337,7 +2340,7 @@ export async function buildTemplateEntitlementResolver(
     for (const rule of ruleRows) {
       const gradeIds = rule.criteria.gradeIds ?? [];
       if (gradeIds.length === 0) continue;
-      const ids = (candidateIds(rule) ?? []).filter((id) => gradeIds.includes(benefitDates.get(id)?.keptGradeId ?? ''));
+      const ids = candidateIds(rule).filter((id) => gradeIds.includes(benefitDates.get(id)?.keptGradeId ?? ''));
       if (ids.length > 0) asks.push({ rule, employmentIds: ids });
     }
     const answers = await resolveOrgCriteriaTargetsBatch(
@@ -2708,7 +2711,7 @@ export async function setLeaveTypeDefaultTemplate(
   return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const [type] = await tx
       .select({ id: leaveType.id, current: leaveType.defaultEntitlementTemplateLineageId })
       .from(leaveType)
@@ -2917,7 +2920,10 @@ const toTemplateRow = (r: TemplateSelect): EntitlementTemplateRow => {
   };
 };
 
-const toRuleRow = (r: RuleSelect): EligibilityRuleRow => ({
+/** A rule as the readers of who it holds take it: its own columns, and whether HR took anybody out of this version. */
+const ruleColumns = { ...getTableColumns(entitlementEligibilityRule), takenOut: takesOut };
+
+const toRuleRow = (r: RuleSelect & { takenOut?: boolean }): EligibilityRuleRow => ({
   id: r.id,
   lineageId: r.lineageId,
   name: r.name,
@@ -2927,6 +2933,7 @@ const toRuleRow = (r: RuleSelect): EligibilityRuleRow => ({
   validTo: r.validTo,
   createdAt: r.createdAt,
   selectionMode: r.selectionMode === 'named' ? 'named' : 'criteria',
+  ...(r.takenOut ? { takenOut: true } : {}),
 });
 
 export type { ServiceBand };

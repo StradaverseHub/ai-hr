@@ -16,6 +16,7 @@ import { sanitizeApprovalLevels } from '@/lib/leave-approval-kinds';
 import { LeaveCcConfigError, parseLeaveCcSources } from '@/lib/leave-approval-cc';
 import {
   ApprovalTemplateRefusedError,
+  OlderApprovalSourceError,
   assignApprovalTemplate,
   createApprovalTemplate,
   deleteApprovalTemplate,
@@ -26,7 +27,9 @@ import {
 } from '@/core/leave-approval-template';
 import { LeaveWorkflowChosenError } from '@/core/leave-type-workflow';
 import { LeaveWorkflowOrderInUseError } from '@/core/leave-approval-cutover';
+import { olderSourceRefusal } from '../leave-config/approval-chains/labels';
 import { choosingLeaveTypeWords } from '../leave-config/approval-chains/page-data';
+import { leaveLockRefusal, leaveLockRefusalText } from '../leave-config/leave-busy-text';
 
 // 0d147b78: the approval editor now lives on the Approval Workflow tab of Leave Settings; post-action
 // redirects land there (the old /admin/leave-approval route 308-redirects here too).
@@ -107,7 +110,10 @@ export async function saveApprovalTemplateAction(formData: FormData): Promise<Sa
       : await createApprovalTemplate(s, input);
     return { ok: true, id: saved.id, name: saved.name, created: !templateId };
   } catch (e) {
+    if (e instanceof OlderApprovalSourceError) return { ok: false, error: await olderSourceRefusal(e.sources) };
     if (e instanceof ApprovalTemplateRefusedError || e instanceof LeaveWorkflowOrderInUseError) return { ok: false, error: e.message };
+    const busy = await leaveLockRefusalText(e);
+    if (busy) return { ok: false, error: busy };
     console.error('saveApprovalTemplateAction — unexpected failure while saving an approval template:', e);
     const t = await getTranslations('leaveApproval');
     return { ok: false, error: t('templateSaveFailed') };
@@ -122,7 +128,7 @@ export async function saveApprovalTemplateAction(formData: FormData): Promise<Sa
 /** ba72bef2 (D6) — a workflow a leave type has chosen stays: the refusal names those leave types, so HR knows where to choose
  *  another. Any other refusal keeps the words it had. */
 async function templateRefusal(e: unknown): Promise<string> {
-  if (!(e instanceof LeaveWorkflowChosenError)) return publicErrorMessage(e);
+  if (!(e instanceof LeaveWorkflowChosenError)) return publicErrorMessage(await leaveLockRefusal(e));
   const t = await getTranslations('leaveApprovalTemplates.chosen');
   const { namesOf } = await choosingLeaveTypeWords();
   return t(e.act, { names: namesOf(e.leaveTypes) });
@@ -160,7 +166,7 @@ export async function setTenantDefaultTemplateAction(formData: FormData) {
   try {
     await setTenantDefaultTemplate(s, templateId);
   } catch (e) {
-    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(e))}`);
+    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(await leaveLockRefusal(e)))}`);
   }
   redirect(`${PAGE}?toast=${encodeURIComponent(templateId ? 'Default flow set' : 'Default flow cleared')}`);
 }
@@ -183,7 +189,7 @@ export async function assignApprovalTemplateAction(formData: FormData) {
   try {
     await assignApprovalTemplate(s, { templateId, companyIds, leaveTypeIds, eligibilityRuleIds, minDays, maxDays });
   } catch (e) {
-    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(e))}`);
+    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(await leaveLockRefusal(e)))}`);
   }
   redirect(`${PAGE}?toast=${encodeURIComponent('Template assigned')}`);
 }
@@ -196,7 +202,7 @@ export async function unassignApprovalTemplateAction(formData: FormData) {
   try {
     await unassignApprovalTemplate(s, ruleId, companyId);
   } catch (e) {
-    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(e))}`);
+    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(await leaveLockRefusal(e)))}`);
   }
   redirect(`${PAGE}?toast=${encodeURIComponent('Assignment removed')}`);
 }

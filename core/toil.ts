@@ -22,7 +22,7 @@ import { actorOf, appendEvent, appendEvents } from '../db/events';
 import { assertCanDecide } from './approvals';
 import { earnedCycleStart } from './leave';
 import { lockAccessConfigurationWriteTx, accessLockModeHeldTx } from './access-configuration-lock';
-import { lockLeaveDependenciesTx, lockLeaveDependencyConfigurationTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from './leave-dependency-lock';
+import { lockLeaveDependenciesTx, lockLeaveDependencyConfigurationTx, lockLeaveDependencyConfigurationWaitTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from './leave-dependency-lock';
 import {
   attendance,
   company,
@@ -636,7 +636,7 @@ export type StoredToilPolicies = ReadonlyMap<string, ToilPolicyRow>;
  */
 export async function lockedToilPoliciesTx(tx: Tx, ctx: SessionContext, companyIds: readonly string[]): Promise<StoredToilPolicies> {
   await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
-  await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+  await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
   const rows = await tx.select().from(toilPolicy).where(inArray(toilPolicy.companyId, [...companyIds]));
   return new Map(rows.map((r) => [r.companyId, r]));
 }

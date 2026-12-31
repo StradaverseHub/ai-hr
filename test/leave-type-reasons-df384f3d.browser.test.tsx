@@ -2,10 +2,11 @@
  * Board df384f3d — THE REASONS OF A LEAVE TYPE, MEASURED in a real engine (jsdom computes no layout) on a desktop, at 768 and at
  * 375 pixels:
  *
- *  · the setting, in six languages: choosing Required, Optional or Not shown moves nothing at or above the choice and keeps the
- *    focus on it; ticking, searching and a refused save then move nothing at all;
- *  · the open list is on the screen, inside the page, by mouse and by keyboard; with sixty reasons, long ones among them, the tags
- *    keep their two rows; on a phone every cross and every line is big enough for a finger;
+ *  · the setting, in six languages: Required and Optional draw the same, so choosing moves nothing on the page and keeps the focus;
+ *    a refused save moves nothing either; ticking, searching and taking a reason away move nothing from the box and its line up;
+ *  · the box stands straight under its label with none, one and twelve reasons ticked (revision 3: no empty room above the list);
+ *  · the open list is on the screen, inside the page, by mouse and by keyboard; with sixty reasons, long ones among them, there is a
+ *    tag for each that is ticked; on a phone every cross and every line is big enough for a finger;
  *  · the application forms, in six languages: changing the leave type leaves everything above the Reason field where it was, and
  *    the field itself is in the same place whether it is Required or Optional;
  *  · the pictures, for whoever compares them with the approved ones.
@@ -85,7 +86,7 @@ async function openCard(locale: Locale, width: Width, options = reasons([]), set
   render(wrap(locale,
     <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 1360 ? 1112 : width, padding: width === 375 ? '0 16px' : '0 32px' }}>
       <LeaveTypeTabs
-        type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-0000df384f3d', name: 'Compassionate Leave', code: 'COMPASSION_FIC', role: null, employeeRemarkRequired: setting === 'required', reasonShown: true, reasonOptions: options })}
+        type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-0000df384f3d', name: 'Compassionate Leave', code: 'COMPASSION_FIC', role: null, employeeRemarkRequired: setting === 'required', reasonOptions: options })}
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })} view="application" leaveReasonsHref="/admin/leave-config/reasons"
         updateTypeAction={noop} setTypeRulesAction={noop} saveTabAction={save} />
@@ -102,53 +103,82 @@ const option = (name: string) => [...list()!.querySelectorAll<HTMLElement>('[rol
 const press = async (el: Element) => { await userEvent.click(el); await frames(); };
 /** Every field, name, link and button of the tab, but not what is chosen (the tags), what is unseen (also the settings of a choice that
  *  is off, acf8325b), or the open list. */
-const parts = (main: HTMLElement) => [...main.querySelectorAll('summary,legend,label,p,a,input:not([type="hidden"]),select,textarea,button,[data-testid="leave-reason-tags"]')]
+const parts = (main: HTMLElement) => [...main.querySelectorAll('summary,legend,label,p,a,input:not([type="hidden"]),select,textarea,button')]
   .filter((el) => !el.closest('[aria-hidden="true"],[hidden],[data-testid="leave-reason-tags"] li,[data-testid="leave-reason-status"],[data-testid="tab-save-bar"]') && !list()?.parentElement!.contains(el));
 
 describe('the setting holds still', () => {
   it.each(EVERYWHERE)('%s at %i pixels', async (locale, width) => {
     const { main, save } = await openCard(locale, width);
-    const last = radio('hidden').closest('label')!;
-    const above = parts(main).filter((el) => el === last || el === radio('hidden') || el.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(above.length, 'non-vacuous').toBeGreaterThan(8);
-    const before = placesOf(above, main);
-    for (const setting of ['required', 'hidden', 'optional', 'hidden', 'required']) {
+    const line = screen.getByTestId('leave-reason-status'), all = [...parts(main), line];
+    const start = placesOf(all, main);
+    const still = (when: string) => expect(placesOf(all, main), when).toEqual(start);
+    // The two settings draw the same: with nothing ticked, not even what stands below moves.
+    for (const setting of ['required', 'optional', 'required', 'optional', 'required']) {
       // By keyboard: not every browser gives a radio the focus when it is clicked.
       act(() => radio(setting).focus());
       await userEvent.keyboard(' ');
       await frames();
       expect(radio(setting).checked).toBe(true);
-      expect(placesOf(above, main), `${setting}, and what stands above it`).toEqual(before);
+      still(setting);
       expect(document.activeElement).toBe(radio(setting));
       expect(runsOver(main), setting).toEqual([]);
     }
-
-    // Required is chosen: from here on nothing moves, below it either.
-    const all = parts(main);
-    const start = placesOf(all, main);
-    const still = (when: string) => expect(placesOf(all, main), when).toEqual(start);
     await press([...screen.getByTestId('tab-save-bar').querySelectorAll('button')].at(-1)!);
     await waitFor(() => expect(search().getAttribute('aria-invalid')).toBe('true'));
     expect(save).not.toHaveBeenCalled();
     still('refused, with none ticked');
     await press(search());
     still('the list is open');
+
+    // The tags grow downwards: from the box and its line up, nothing moves whatever is ticked, searched or taken away.
+    const above = all.filter((el) => el === line || el.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(above, 'non-vacuous').toEqual(expect.arrayContaining([search(), radio('required'), radio('optional'), line]));
+    const before = placesOf(above, main);
+    const stays = (when: string) => expect(placesOf(above, main), when).toEqual(before);
     for (const name of ['Wedding', 'Funeral', 'Medical appointment']) {
       await press(option(name));
-      still(`${name} ticked`);
+      stays(`${name} ticked`);
       expect(document.activeElement, 'the focus stays in the search box').toBe(search());
     }
     await userEvent.keyboard('fam');
     await frames();
-    still('searching');
+    stays('searching');
     await userEvent.keyboard('{Enter}{Escape}');
     await frames();
     expect(list()).toBeNull();
-    still('ticked by keyboard, and closed');
+    stays('ticked by keyboard, and closed');
     await press(document.querySelector(`[data-remove-reason="${idOf('Funeral')}"]`)!);
-    still('one taken away');
+    stays('one taken away');
     expect(document.querySelectorAll('[data-remove-reason]')).toHaveLength(3);
+    // With the same ticks, the other setting moves nothing on the page.
+    const ticked = placesOf([...all, screen.getByTestId('leave-reason-tags')], main);
+    for (const setting of ['optional', 'required']) {
+      await press(radio(setting));
+      expect(placesOf([...all, screen.getByTestId('leave-reason-tags')], main), `${setting}, with three ticked`).toEqual(ticked);
+    }
     expect(runsOver(main)).toEqual([]);
+  }, 60_000);
+
+  it.each(EVERYWHERE)('the box stands straight under its label with none, one and twelve ticked, %s at %i pixels', async (locale, width) => {
+    const twelve = Array.from({ length: 12 }, (_, i) => `Fictional reason number ${i + 1}`);
+    const gaps: number[] = [];
+    for (const setting of ['required', 'optional'] as const) for (const ticked of [0, 1, 12]) {
+      const { main } = await openCard(locale, width, reasons(twelve.slice(0, ticked), twelve), setting);
+      const [label, box, line] = [document.querySelector(`label[for="${CSS.escape(search().id)}"]`)!, search(), screen.getByTestId('leave-reason-status')].map((el) => el.getBoundingClientRect());
+      gaps.push(half(box!.top - label!.bottom));
+      const tags = screen.queryByTestId('leave-reason-tags');
+      expect(tags?.querySelectorAll('li').length ?? 0).toBe(ticked);
+      if (tags) {
+        expect(tags.getBoundingClientRect().top, 'under the line, which is under the box').toBeGreaterThanOrEqual(line!.bottom);
+        expect(tags.scrollHeight, 'every tag is on the page').toBeLessThanOrEqual(tags.clientHeight + 1);
+      }
+      expect(line!.top).toBeGreaterThanOrEqual(box!.bottom);
+      expect(runsOver(main), `${setting}, ${ticked}`).toEqual([]);
+      cleanup();
+    }
+    expect(gaps, 'the same small distance, whatever is ticked').toEqual(gaps.map(() => gaps[0]));
+    expect(gaps[0]).toBeGreaterThanOrEqual(0);
+    expect(gaps[0]).toBeLessThanOrEqual(8);
   }, 60_000);
 });
 
@@ -156,10 +186,8 @@ describe('the list of reasons', () => {
   const LONG = 'Fictional reason with a name as long as a name can be, to accompany a member of the family abroad, ok';
   const MANY = [...Array.from({ length: 59 }, (_, i) => `Fictional reason ${String(i + 1).padStart(2, '0')}`), LONG];
 
-  it.each(WIDTHS)('at %i pixels, with sixty reasons: on the screen, inside the page, and the tags keep their two rows', async (width) => {
+  it.each(WIDTHS)('at %i pixels, with sixty reasons: on the screen, inside the page, and a tag for each that is ticked', async (width) => {
     const { main } = await openCard('en', width, reasons([], MANY), 'required');
-    const tags = screen.getByTestId('leave-reason-tags');
-    const room = tags.parentElement!.getBoundingClientRect().height;
     await press(search());
     const box = list()!.parentElement!.getBoundingClientRect();
     expect(box.top).toBeGreaterThanOrEqual(0);
@@ -178,8 +206,8 @@ describe('the list of reasons', () => {
 
     const { main: full } = await openCard('en', width, reasons(MANY, MANY), 'required');
     const ticked = screen.getByTestId('leave-reason-tags');
-    expect(ticked.parentElement!.getBoundingClientRect().height, 'the same room for none and for all').toBe(room);
-    expect(ticked.scrollHeight).toBeGreaterThan(ticked.clientHeight);
+    expect(ticked.querySelectorAll('li')).toHaveLength(60);
+    expect(ticked.scrollHeight, 'none of them is scrolled out of sight').toBeLessThanOrEqual(ticked.clientHeight + 1);
     expect(runsOver(full)).toEqual([]);
   });
 
@@ -209,7 +237,7 @@ const TYPES: LeaveTypeOption[] = [
   { id: 'annual', label: 'Annual Leave', code: 'ANNUAL', durations: null, offer: { kind: 'days', days: 8.5 }, reasonRule: rule('optional') },
   { id: 'compassionate', label: 'Compassionate Leave', code: 'CPL', durations: null, offer: { kind: 'days', days: 3 }, reasonRule: rule('required', 'Family emergency', 'Funeral') },
   { id: 'training', label: 'Training Leave', code: 'TRN', durations: null, offer: { kind: 'days', days: 5 }, reasonRule: rule('required', 'Study or exam') },
-  { id: 'sick', label: 'Sick Leave', code: 'SICK', durations: null, offer: { kind: 'days', days: 14 }, reasonRule: rule('hidden') },
+  { id: 'sick', label: 'Sick Leave', code: 'SICK', durations: null, offer: { kind: 'days', days: 14 }, reasonRule: rule('optional', 'Medical appointment') },
 ];
 const ACTIVE = NAMES.map((name) => ({ id: idOf(name), name }));
 const PREVIEW = { days: 2, balanceAvailable: 8, balanceAfter: 6, hasHalfScheduleDate: false, isEmergencySplit: false };
@@ -218,7 +246,7 @@ const OPENING: LeaveResubmissionOpening = {
   originalId: '3f9a1c2b-1111-4111-8111-111111111111', reference: '3F9A1C2B', employmentId: 'own', types: TYPES, replacementCredits: null, was: { start: 'Was 28-Dec-2026', end: 'Was 29-Dec-2026' },
   reasons: ACTIVE, reason: 'Funeral', remark: '', document: null, notes: { type: null, splitTypes: null, duration: null, dates: null, reason: null, document: null },
   values: { typeId: 'annual', durationType: 'full_day', startDate: '2026-12-28', endDate: '2026-12-29', halfDayEdge: null, fromTime: '', toTime: '', eventDate: '', confinementDate: '', survivingChildren: '',
-    preview: PREVIEW, summary: SUMMARY, emergencySplits: false },
+    preview: PREVIEW, summary: SUMMARY },
 };
 const FORMS = {
   'Apply for Leave': () => (
@@ -266,8 +294,7 @@ describe('the application forms hold still when the leave type changes', () => {
     for (const id of ['compassionate', 'training', 'sick', 'compassionate', 'annual']) {
       await chooseType(dialog, id);
       expect(placesOf(above, dialog), `${id}: what stands above the reason`).toEqual(before);
-      if (id === 'sick') expect(reasonBox()).toBeNull();
-      else expect(placesOf([reasonBox()!], dialog), `${id}: the reason itself`).toEqual(reason);
+      expect(placesOf([reasonBox()!], dialog), `${id}: the reason itself`).toEqual(reason);
       expect(runsOver(dialog), id).toEqual([]);
     }
   }, 60_000);
@@ -294,13 +321,18 @@ describe('the pictures', () => {
     await press([...screen.getByTestId('tab-save-bar').querySelectorAll('button')].at(-1)!);
     await waitFor(() => expect(search().getAttribute('aria-invalid')).toBe('true'));
     await shot(`setting-refused-${width}-${locale}`, fold);
-    await press(radio('hidden'));
-    await shot(`setting-not-shown-${width}-${locale}`, fold);
+    await press(radio('optional'));
+    await shot(`setting-optional-all-${width}-${locale}`, fold);
+    await press(search());
+    await press(option('Wedding'));
+    await userEvent.keyboard('{Escape}');
+    await frames();
+    await shot(`setting-optional-chosen-${width}-${locale}`, fold);
   }, 60_000);
 
   it.each(PLACES)('Apply for Leave, %s at %i pixels', async (locale, width) => {
     const dialog = await openForm('Apply for Leave', locale, width);
-    for (const [name, id] of [['optional', 'annual'], ['required', 'compassionate'], ['not-shown', 'sick']] as const) {
+    for (const [name, id] of [['optional', 'annual'], ['required', 'compassionate'], ['optional-chosen', 'sick']] as const) {
       if (id !== 'annual') await chooseType(dialog, id);
       await shot(`form-${name}-${width}-${locale}`, dialog);
     }

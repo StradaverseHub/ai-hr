@@ -22,6 +22,8 @@ vi.mock('../app/admin/leave-config/entitlement-tables/coverage-actions', () => (
 }));
 vi.mock('../app/admin/leave-config/employee-picker-actions', () => ({ searchEmployeePicksAction: ask.search }));
 vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: ask.saveDefault }));
+// 1472380d: the list hosts the Overlapped Tables panel, whose server actions are proven in test/entitlement-overlap-*.
+vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
 
 import en from '../messages/en.json';
 import { CoverageCards } from '../app/admin/leave-config/entitlement-tables/coverage-cards';
@@ -487,7 +489,7 @@ describe('the default table', () => {
 describe('the table list', () => {
   const months = { method: 'fixed', percent: null, days: 6, expiryMode: 'months', expiryMonths: 3, expiryMonth: null, expiryDay: null } as never;
   const list = (rows: ReturnType<typeof tableRow>[], earlier: ReturnType<typeof tableRow>[] = [], highlight?: string) => (
-    <EntitlementTableList leaveTypeId={ANNUAL.id} rows={rows} earlier={earlier} ownTierRules={null} highlight={highlight} addHref="#new-entitlement-table" />
+    <EntitlementTableList leaveTypeId={ANNUAL.id} today={TODAY} rows={rows} earlier={earlier} ownTierRules={null} highlight={highlight} addHref="#new-entitlement-table" />
   );
   const texts = (id: string) => within(screen.getByTestId(`entitlement-table-row-${id}`)).getAllByRole('cell').map((td) => td.textContent);
 

@@ -47,7 +47,6 @@ import {
   setCompanyDefaultPayrollCycle,
   setCompanyLogo,
   removeCompanyLogo,
-  setLeaveHalfDayFullDeductionCompanies,
   updateBusinessUnit,
   updateCompany,
   updateCostCenter,
@@ -78,7 +77,7 @@ import { isLeaveEntitlementType } from '@/lib/leave-entitlement-type';
 // the grant sweep THROUGH core/leave-generation.ts, which calls it and writes the processing log, so the
 // engine has one entry point from the app layer instead of two.
 import type { LeaveGenerationRequest } from '@/packs/leave/service';
-import { createEarnedAccrualJob, createLeaveGenerationJob, createLeaveRecalcJob, LEAVE_COHORT_ALREADY_RUNNING } from '@/core/leave-cohort-job';
+import { createEarnedAccrualJob, createLeaveGenerationJob, createLeaveRecalcJob, LEAVE_COHORT_ALREADY_RUNNING, LEAVE_GENERATION_OTHER_RUNNING } from '@/core/leave-cohort-job';
 import type { LeaveCohortJobProgress } from '@/lib/leave-cohort-job';
 import { orgCriteriaFromFields } from '@/core/org-criteria';
 import { setAttendancePolicy } from '@/packs/attendance/service';
@@ -182,6 +181,7 @@ import { LeaveTypeReasonError, type LeaveTypeReasonChoice } from '@/core/leave-t
 import { LeaveTypeScheduleError } from '@/core/leave-type-schedule';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
 import { isLeaveReasonSetting } from '@/lib/leave-reason-choice';
+import { leaveLockRefusal, leaveLockRefusalText } from './leave-config/leave-busy-text';
 import { LeaveEmergencyOfferError } from '@/core/leave-override';
 import { earningRefusalText, emergencyOfferRefusalText, followRefusalText, leaveReasonRefusalText, leaveTypeRefusalText, noBalanceRefusalText, scheduleRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
 
@@ -973,6 +973,9 @@ export async function setLeaveTypeRulesAction(formData: FormData) {
     // row-by-row sentences included) reached the operator as the word "undefined".
     if (e instanceof LeaveTypeEarningError) return failEntitlements(new Error(await earningRefusalText(e)), id);
     if (e instanceof LeaveTypeRuleError) return failEntitlements(e, id);
+    // 0daeb440 — the settings stayed in use for as long as a save waits: said on the leave type's own screen.
+    const busy = await leaveLockRefusalText(e);
+    if (busy) return failEntitlements(new Error(busy), id);
     throw e;
   }
   // bc36c768 — THE CATCH-UP, AFTER THE CONFIG WRITE HAS COMMITTED, never inside it.
@@ -1169,43 +1172,8 @@ export async function runEarnedAccrualAction(
 // any more, so it is removed rather than left dangling; core/admin.setCompanyLeaveCycle is UNCHANGED and
 // still the write path — stored company cycles keep driving types left on "Company default".
 
-/** Feedback request 31474452 / R64 08bc6841: the half-day-deduction toggle, one company per post.
- *  RETIRED BY 10e96227 — the card is now ONE multi-select plus ONE Save, so nothing posts a single
- *  company any more and the action is removed rather than left dangling (the r100
- *  saveLeaveApprovalPolicyAction precedent: a server action retires WITH the screen that was its only
- *  caller). `core/admin.setLeaveHalfDayFullDeduction` is UNCHANGED and deliberately kept — it is the
- *  single-company primitive the behavioural tests drive directly; only its form wrapper is gone.
- *  Replaced by setLeaveHalfDayFullDeductionCompaniesAction below. */
-
-/**
- * 10e96227 — the half-day-deduction card saves the WHOLE company set in one post.
- *
- * The reporter's complaint was arithmetic: eight companies meant eight rows and eight Saves to express
- * one decision. The multi-select posts every selected company under the same `companyIds` field (the
- * house convention — cf. the festive-grant company picker above), so the whole rule arrives as one
- * statement of intent and the core write turns the ones NOT posted off.
- *
- * `getAll` with no selection yields `[]`, which is a MEANINGFUL value here, not a missing one: it means
- * "applies nowhere", the same thing every box unticked meant before. That is why there is no guard
- * rejecting an empty post — treating empty as "nothing to do" would make it impossible to turn the last
- * company off, which is exactly the state the old per-row UI could reach trivially.
- *
- * a708233b — it answers with a value: the Change dialog in Leave Duration Calculation (types/half-day-companies.tsx) stays where it
- * is, shows a refusal in place, and draws the page below the frame again after a save. The companies it may change are
- * still decided in the core write alone (`app.is_admin_for`): a company the caller does not manage is neither switched on
- * by naming it nor switched off by leaving it out.
- */
-export async function setLeaveHalfDayFullDeductionCompaniesAction(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
-  const s = await requireAdmin();
-  try {
-    await setLeaveHalfDayFullDeductionCompanies(s, {
-      companyIds: formData.getAll('companyIds').map(String).filter(Boolean),
-    });
-  } catch (e) {
-    return { ok: false, error: await leaveTypeRefusalText(e) };
-  }
-  return { ok: true };
-}
+// 54667f1a — the action that saved the companies of the Half-day deduction (a708233b, 10e96227) is GONE with that choice: "Allow
+// Full-Day Deduction for Half-Day Shifts" on the leave type is the one setting, for every company (updateLeaveTypeAction).
 
 // b1b81a08 — createJobGradeAction / updateJobGradeAction / archiveJobGradeAction / deleteJobGradeAction and
 // their gradeReturnAnchor helper are GONE. Grade master data is no longer maintained from Leave Config, so
@@ -1383,7 +1351,7 @@ export async function saveHolidayAction(
       rowId = created.id;
     }
   } catch (e) {
-    return { ok: false, error: publicErrorMessage(e) };
+    return { ok: false, error: publicErrorMessage(await leaveLockRefusal(e)) };
   }
   revalidatePath(HOLIDAYS);
   // Editing a DATE moves the row: the master is ordered by date, so a corrected holiday can leave the page
@@ -1405,7 +1373,7 @@ export async function deleteHolidayAction(formData: FormData) {
   try {
     await deleteHoliday(s, { id: String(formData.get('id')) });
   } catch (e) {
-    fail(path, e);
+    fail(path, await leaveLockRefusal(e));
   }
   ok(path);
 }
@@ -1426,7 +1394,7 @@ export async function createHolidayGroupAction(formData: FormData) {
       holidayIds: formData.getAll('holidayIds').map(String),
     });
   } catch (e) {
-    fail(`${HOLIDAY_GROUPS}/new`, e);
+    fail(`${HOLIDAY_GROUPS}/new`, await leaveLockRefusal(e));
   }
   ok(HOLIDAY_GROUPS);
 }
@@ -1444,7 +1412,7 @@ export async function updateHolidayGroupAction(formData: FormData) {
       holidayIds: formData.getAll('holidayIds').map(String),
     });
   } catch (e) {
-    fail(`${HOLIDAY_GROUPS}/${id}`, e);
+    fail(`${HOLIDAY_GROUPS}/${id}`, await leaveLockRefusal(e));
   }
   ok(HOLIDAY_GROUPS);
 }
@@ -1454,7 +1422,7 @@ export async function deleteHolidayGroupAction(formData: FormData) {
   try {
     await deleteHolidayGroup(s, { id: String(formData.get('id')) });
   } catch (e) {
-    fail(HOLIDAY_GROUPS, e);
+    fail(HOLIDAY_GROUPS, await leaveLockRefusal(e));
   }
   ok(HOLIDAY_GROUPS);
 }
@@ -1545,7 +1513,13 @@ export async function openLeaveYearAction(formData: FormData) {
     };
     job = await createLeaveGenerationJob(s, request);
   } catch (e) {
-    fail(GENERATE, e instanceof Error && e.message === LEAVE_COHORT_ALREADY_RUNNING ? new Error(t('processingJob.alreadyRunning')) : e);
+    const refused = (code: string) => e instanceof Error && e.message === code;
+    fail(
+      GENERATE,
+      refused(LEAVE_COHORT_ALREADY_RUNNING) ? new Error(t('processingJob.alreadyRunning'))
+      : refused(LEAVE_GENERATION_OTHER_RUNNING) ? new Error(t('processingJob.otherChoicesRunning'))
+      : e,
+    );
   }
   // r301 (e5018593) — the ONE message for both halves of the run is still composed from the result by
   // lib/leave-generation-message.ts, now by the page's progress panel when the job finishes (a failed earned
@@ -1949,7 +1923,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // a32e894e Stage 1 (owner-approved plan) — Basic Information no longer shows Description or Paid:
   //   · description is forwarded only when the form CARRIES the field, so the details card (which no longer has it)
   //     leaves every saved description exactly as it is; a form that still posts it (blank ⇒ cleared) works as before;
-  //   · paid LEFT this marker. It is the Payroll Impact tab's "Unpaid leave" box now, on its own card with its own
+  //   · paid LEFT this marker. It is "This leave type is unpaid" on Leave Policy, on its own card with its own
   //     `paidSetting=1` marker (below), so an identity save can never read a missing checkbox as "unpaid".
   const rawCode = fd.get('code');
   const identityFields = touchIdentity
@@ -1960,7 +1934,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
         ...(rawCode !== null ? { newCode: String(rawCode) } : {}),
       }
     : {};
-  // a32e894e Stage 1 — "Unpaid leave" (Payroll Impact tab, and the set-up's Basic Leave Info): the SAME paid column,
+  // a32e894e Stage 1 — "This leave type is unpaid" (Leave Policy): the SAME paid column,
   // shown the way round the reporter asked for. Its card posts `paidSetting=1`, so an unticked box is a real "paid"
   // choice and any other card leaves the column untouched (tri-state). Ticked ⇒ paid = false ⇒ payroll counts the days
   // as unpaid exactly as before (core/payroll.ts unpaidDaysByEmployment); the service's payroll lock checks still run.
@@ -2004,15 +1978,15 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   if (fd.get('applicationFields') === '1') {
     docFields = { ...docFields, requiresDocument: fd.get('requiresDocumentValue') === 'required' };
   }
-  // df384f3d — the Reason setting on the same card, in a field that is its own marker, with the whole list ticked while it is
-  // Required. A form without the field (a page opened before it existed posts `employeeRemarkRequiredValue`, which is not read
-  // any more) or with a value that is not one of the three leaves the setting and the ticks as stored. The service decides
-  // which ids may be ticked.
+  // df384f3d — the Reason setting, in a field that is its own marker, with the whole list of ticked reasons. A form without the
+  // field (a page opened before it existed posts `employeeRemarkRequiredValue`, which is not read any more) leaves the setting
+  // and the ticks as stored. A setting that is gone, or one sent without its list, is refused before this (`postsRemovedCard`).
+  // The service decides which ids may be ticked.
   const reasonSetting = fd.get('leaveReasonSetting');
   const reasonIds = String(fd.get('leaveTypeReasonIds') ?? '').split(',').filter((id) => id !== '');
-  const leaveReasonFields: { leaveReason?: LeaveTypeReasonChoice } = !isLeaveReasonSetting(reasonSetting)
-    ? {}
-    : { leaveReason: reasonSetting === 'required' ? { setting: reasonSetting, reasonIds } : { setting: reasonSetting } };
+  const leaveReasonFields: { leaveReason?: LeaveTypeReasonChoice } = isLeaveReasonSetting(reasonSetting)
+    ? { leaveReason: { setting: reasonSetting, reasonIds } }
+    : {};
   // Configurable backdated-leave restriction (0133): its own sub-form posts `backdating=1` (marker) so a
   // rename / eligibility / durations / document edit that omits it leaves backdating_limit_days
   // untouched (same tri-state guard). Empty input ⇒ null (clears the limit ⇒ unrestricted); a number sets it.
@@ -2076,7 +2050,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
             | 'working_days',
         }
     : {};
-  // 54667f1a — "Offer Emergency Leave when the notice is too short" is in the same card, with a marker of its own,
+  // 54667f1a — "When the minimum advance notice is not met, submit as Emergency Leave" is in the same card, with a marker of its own,
   // `offerEmergencyShown=1`, sent only when the box was drawn: a card without the box (Emergency Leave itself, no active
   // Emergency Leave type, or a page from before the box) never reads as an untick.
   const emergencyOfferFields: { offerEmergencyLeave?: boolean } =
@@ -2316,12 +2290,15 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
  *  read, so what is saved stays as it is; the whole save is refused and says that the page changed. Which message, or null.
  *  ea12f4c1: "Who is eligible". 54667f1a: Allowed Durations, Balance Deduction Source, Duplicate Leave Application and Override
  *  Leave Application; and a "Minimum days per application" from before it decided the durations (`minDaysDurations=1` is new):
- *  it was typed on a page that said nothing of what the figure now allows. d5444f97: "Send to payroll module" (`payrollImpact`). */
+ *  it was typed on a page that said nothing of what the figure now allows. d5444f97: "Send to payroll module" (`payrollImpact`).
+ *  df384f3d: the Reason setting "Not shown", and Optional without the ticked reasons: that page said employees see every reason. */
 const REMOVED_LEAVE_TYPE_CARDS = ['durations', 'balanceSource', 'duplicatePolicy', 'overrideRules', 'payrollImpact'] as const;
+const isPosted = (value: unknown) => value !== undefined && value !== null;
 const postsRemovedCard = (posted: (name: string) => unknown): 'eligibilityRemoved' | 'pageChanged' | null =>
   posted('eligibility') === '1'
     ? 'eligibilityRemoved'
     : REMOVED_LEAVE_TYPE_CARDS.some((marker) => posted(marker) === '1') || (posted('minDays') === '1' && posted('minDaysDurations') !== '1')
+        || (isPosted(posted('leaveReasonSetting')) && !(isLeaveReasonSetting(posted('leaveReasonSetting')) && isPosted(posted('leaveTypeReasonIds'))))
       ? 'pageChanged'
       : null;
 
@@ -2363,7 +2340,7 @@ export async function updateLeaveTypeAction(fd: FormData) {
       const tErr = await getTranslations('admin.leave');
       failEntitlements(new Error(tErr('saveDatabaseError')), leaveTypeId);
     }
-    failEntitlements(e, leaveTypeId);
+    failEntitlements(await leaveLockRefusal(e), leaveTypeId);
   }
   // Stay-on-page keystone (b9dac2d1): on ANY successful sub-form save, stay on the Entitlements config panel,
   // surface a success toast, and name the leave type in the address so its own screen is drawn again
@@ -2387,7 +2364,7 @@ export async function updateLeaveTypeAction(fd: FormData) {
  * Same guard as the page (`requireAdmin`); the per-card actions stay for every other caller.
  */
 export type LeaveTypeTabCard = {
-  kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems' | 'negativePayItem' | 'schedule';
+  kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'negativeBalance' | 'resignationPayItems' | 'negativePayItem' | 'schedule';
   entries: [string, string][];
 };
 export type LeaveTypeTabCardError = { index: number; error: string; code?: string };
@@ -2397,12 +2374,14 @@ export type SaveLeaveTypeTabResult = { ok: true; saved: number } | { ok: false; 
 const LEAVE_TYPE_TAB_MAX_FIELDS = 400;
 
 /** ea12f4c1, 54667f1a — the same question about one card of a tab's save. d5444f97: Negative Leave left "When an employee
- *  resigns" for a card of its own, so a resignation card that still posts it comes from a page opened before that. */
+ *  resigns", so a resignation card that still posts it comes from a page opened before that. So does an Allow Unpaid Leave card
+ *  of its own: it says yes on a page that has no field for the pay item that now needs. */
 const cardPostsRemovedCard = (card: LeaveTypeTabCard) => {
   if (!Array.isArray(card?.entries)) return null;
   const posted = (name: string) => card.entries.find((entry) => Array.isArray(entry) && entry[0] === name)?.[1];
   if (card.kind === 'resignationPayItems') return posted('negativePayItemId') === undefined ? null : 'pageChanged';
-  return card.kind === 'type' ? postsRemovedCard(posted) : null;
+  if (card.kind !== 'type') return null;
+  return posted('allowUpl') === '1' && posted('allowUnpaidLeaveValue') === 'yes' ? 'pageChanged' : postsRemovedCard(posted);
 };
 
 /** One card as the service command it asks for; null when the request is not something a card can post. */
@@ -2429,17 +2408,29 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
     // an empty choice is the real instruction "no default".
     return { kind: 'defaultTable', templateLineageId: String(form.get('defaultTemplateLineageId') ?? '').trim() || null };
   }
-  // d5444f97 — Payroll Impact's pay items. The service checks every one of them; an empty choice is "nothing chosen".
+  // d5444f97 — the pay items. The service checks every one of them; an empty choice is "nothing chosen". `onPage` tells it from a
+  // field that was not on the page, which leaves what is stored.
   const payItem = (name: string) => String(form.get(name) ?? '').trim() || null;
+  const onPage = (name: string) => (form.has(name) ? { payItemId: payItem(name) } : {});
   if (card.kind === 'unpaidLeave') {
     form.set('id', leaveTypeId);
     const { params } = leaveTypeUpdateFromForm(form);
-    // Only the Paid setting and the pay item are this card's: anything else it might have posted is not read.
+    // Only the Paid setting, Allow Unpaid Leave and the pay item are this card's: anything else it might have posted is not read.
     if (params.paid === undefined) return null;
     return {
       kind: 'unpaidLeave',
-      params: { id: leaveTypeId, name: params.name, paid: params.paid, a2cInBackground: true },
-      payItemId: payItem('unpaidPayItemId'),
+      params: { id: leaveTypeId, name: params.name, paid: params.paid, allowUnpaidLeave: params.allowUnpaidLeave, a2cInBackground: true },
+      ...onPage('unpaidPayItemId'),
+    };
+  }
+  if (card.kind === 'negativeBalance') {
+    form.set('id', leaveTypeId);
+    const { params } = leaveTypeUpdateFromForm(form);
+    if (params.allowNegativeBalance === undefined) return null;
+    return {
+      kind: 'negativeBalance',
+      params: { id: leaveTypeId, name: params.name, allowNegativeBalance: params.allowNegativeBalance, maxNegativeBalance: params.maxNegativeBalance ?? null, a2cInBackground: true },
+      ...onPage('negativePayItemId'),
     };
   }
   if (card.kind === 'resignationPayItems') {
@@ -2485,6 +2476,9 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
     });
   } catch (e) {
     if (e instanceof LeaveTypeTabError) return { ok: false, errors: [{ index: -1, error: t(e.code === 'notFound' ? 'notFound' : 'invalid') }] };
+    // 0daeb440 — the save did not get its turn: said once for the whole tab, which keeps what HR typed.
+    const busy = await leaveLockRefusalText(e);
+    if (busy) return { ok: false, errors: [{ index: -1, error: busy }] };
     console.error('saveLeaveTypeTabAction — unexpected failure:', e);
     return { ok: false, errors: [{ index: -1, error: publicErrorMessage(e) }] };
   }

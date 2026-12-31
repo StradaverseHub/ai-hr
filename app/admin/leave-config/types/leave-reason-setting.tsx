@@ -1,17 +1,15 @@
 'use client';
 /**
- * df384f3d — THE REASON SETTING of a leave type, on Application Rules > Application Fields: Required, Optional or Not shown,
- * and for Required the reasons employees can choose, ticked from Settings > Leave Reasons.
+ * df384f3d — THE REASON SETTING of a leave type, on Application Rules > Application Fields: Required or Optional, and for both
+ * the reasons employees can choose, ticked from Settings > Leave Reasons.
  *
  * IT CAN ONLY CHOOSE. Reasons are added, renamed and switched off on Leave Reasons; nothing here does any of it. The card posts
- * the setting and, while it is Required, the whole list of ticked reasons; the service checks both again under the leave
- * configuration lock (core/leave-type-reasons.ts). What the setting means on the application form is lib/leave-reason-choice.ts.
+ * the setting and the whole list of ticked reasons; the service checks both again under the leave configuration lock
+ * (core/leave-type-reasons.ts). What the setting means on the application form is lib/leave-reason-choice.ts.
  *
- * The ticks stay in the card while HR looks at another setting, and stay stored when Optional or Not shown is saved.
- *
- * NOTHING MOVES WHILE HR TICKS. The tags stand above the search box, so their room is there from the start: as tall as the
- * tags of every reason would be, up to two rows, after which they scroll. The list opens over the page, and the message under
- * the box takes the place of the count.
+ * WHAT HR USES HOLDS STILL. The box stands right under its label. The ticked reasons are tags under the box and its line of
+ * text, and grow downwards, so a tick moves nothing HR is pressing. The list opens over the page. Every sentence the line can
+ * say, for either setting, has its room from the start, and a refused save puts its message in the place of the count.
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -77,39 +75,27 @@ export function useLeaveReasonSetting(stored: LeaveReasonSettingData): LeaveReas
 }
 
 export function LeaveReasonSettingField({ state, reasonsHref }: { state: LeaveReasonSettingState; reasonsHref: string }) {
-  const t = useTranslations('admin.leaveTypeReason');
   const tRules = useTranslations('admin.leaveConfigTypes.step1Rules');
   const titleId = useId();
-  const hintId = useId();
-  const labels: Record<LeaveReasonSetting, string> = { required: tRules('required'), optional: tRules('optional'), hidden: t('notShown') };
   return (
     <div data-testid="leave-reason-setting" className="space-y-2">
       <TitleWithNote id={titleId} title={tRules('reasonLabel')} />
       <ChoiceRow
         labelledBy={titleId}
-        describedBy={state.setting === 'required' ? undefined : hintId}
         name="leaveReasonSetting"
         value={state.setting}
-        options={LEAVE_REASON_SETTINGS.map((setting) => ({ value: setting, label: labels[setting] }))}
+        options={LEAVE_REASON_SETTINGS.map((setting) => ({ value: setting, label: tRules(setting) }))}
         onChoose={state.choose}
       />
-      {state.setting === 'required' ? (
-        <ReasonPicker state={state} reasonsHref={reasonsHref} />
-      ) : (
-        <p id={hintId} data-testid="leave-reason-hint" className="text-xs text-muted-foreground">
-          {t(state.setting === 'optional' ? 'optionalHint' : 'hiddenHint')}
-        </p>
-      )}
+      <ReasonPicker state={state} reasonsHref={reasonsHref} />
     </div>
   );
 }
 
-// Two rows of tags: 20 px each, or 48 px where a finger has to press the cross (app/globals.css gives every button 44 px).
-const TAGS = 'flex max-h-12 flex-wrap content-start gap-1.5 max-sm:max-h-26 pointer-coarse:max-h-26';
 const TAG = 'inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-primary/10 py-0.5 pl-2.5 pr-1 text-xs font-medium text-primary';
 const TAG_BUTTON = 'grid size-4 shrink-0 place-items-center rounded-full';
 
-/** The searchable list of reasons: the ticked ones as tags, and a box that searches the active ones and opens their list. */
+/** The searchable list of reasons: a box that searches the active ones and opens their list, and the ticked ones as tags. */
 function ReasonPicker({ state, reasonsHref }: { state: LeaveReasonSettingState; reasonsHref: string }) {
   const t = useTranslations('admin.leaveTypeReason');
   const tNav = useTranslations('nav');
@@ -181,54 +167,23 @@ function ReasonPicker({ state, reasonsHref }: { state: LeaveReasonSettingState; 
     ),
   };
   const chosen = ticked.filter((option) => option.active).length;
-  // A type that was Required before any reason could be ticked: its applicants see the whole list until some are.
-  const allUntilChosen = stored.setting === 'required' && chosen === 0 && !stored.options.some((option) => option.active && option.ticked);
+  // What employees see, after the count. Required cannot be saved with none ticked, but for a type that was Required before any
+  // reason could be ticked: its applicants see the whole list until some are.
+  const untilChosen = stored.setting === 'required' && !stored.options.some((option) => option.active && option.ticked) ? t('allUntilChosen') : '';
+  const [withNone, withSome] = state.setting === 'optional' ? [t('optionalAll'), t('optionalChosen')] : [untilChosen, ''];
 
   return (
     <div
       ref={root}
       data-testid="leave-reason-picker"
-      className="max-w-xl space-y-1.5"
+      className="space-y-1.5"
     >
       <label htmlFor={searchId} className="block text-sm font-medium text-foreground">
         {t('choices')}
       </label>
       <input type="hidden" name="leaveTypeReasonIds" value={ticked.map((option) => option.id).join(',')} />
-      {stored.options.length > 0 ? (
-        <div className="grid grid-cols-[minmax(0,1fr)] *:col-start-1 *:row-start-1">
-          {/* The room of the tags, drawn unseen and unread. */}
-          <div aria-hidden className={cn(TAGS, 'invisible overflow-hidden')}>
-            {stored.options.filter((option) => option.active || option.ticked).map((option) => (
-              <span key={option.id} className={TAG}>
-                <span data-room={option.active ? option.name : `${option.name} · ${t('inactive')}`} className="min-w-0 break-words before:content-[attr(data-room)]" />
-                <button type="button" tabIndex={-1} disabled className={TAG_BUTTON} />
-              </span>
-            ))}
-          </div>
-          <ul data-testid="leave-reason-tags" className={cn(TAGS, 'overflow-y-auto')}>
-            {ticked.map((option, index) => (
-              <li key={option.id} className={cn(TAG, !option.active && 'bg-muted text-muted-foreground')}>
-                <span className="min-w-0 break-words">{option.active ? option.name : `${option.name} · ${t('inactive')}`}</span>
-                <button
-                  type="button"
-                  data-remove-reason={option.id}
-                  aria-label={t('remove', { name: option.name })}
-                  title={t('remove', { name: option.name })}
-                  onClick={(event) => {
-                    focusNext.current = ticked[index + 1]?.id ?? ticked[index - 1]?.id ?? (event.detail === 0 ? '' : null);
-                    toggle(option.id);
-                  }}
-                  className={cn(TAG_BUTTON, 'transition-colors hover:bg-primary/20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring')}
-                >
-                  <X aria-hidden className="size-3" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
       <div
-        className="relative"
+        className="relative max-w-xl"
         onBlur={(event) => {
           if (open && !event.currentTarget.contains(event.relatedTarget)) close();
         }}
@@ -314,9 +269,17 @@ function ReasonPicker({ state, reasonsHref }: { state: LeaveReasonSettingState; 
           </p>
         ) : (
           <>
+            {/* The room of the longest it can say, unseen and unread, so what stands below stays there when the words change. */}
+            {[t('optionalAll'), t('optionalChosen'), untilChosen].map((sentence, index) => (
+              <p
+                key={index}
+                aria-hidden
+                data-room={`${t.markup('count', { chosen: choices.length, total: choices.length, place: screen.place, link: (chunks) => chunks })} ${sentence}`}
+                className="invisible font-medium before:content-[attr(data-room)]"
+              />
+            ))}
             <p aria-live="polite" className={cn('text-muted-foreground', problem && 'invisible')}>
-              {t.rich('count', { chosen, total: choices.length, ...screen })}
-              {allUntilChosen ? ` ${t('allUntilChosen')}` : null}
+              {t.rich('count', { chosen, total: choices.length, ...screen })} {chosen === 0 ? withNone : withSome}
             </p>
             {problem ? (
               <p role="alert" className="text-destructive">
@@ -326,6 +289,28 @@ function ReasonPicker({ state, reasonsHref }: { state: LeaveReasonSettingState; 
           </>
         )}
       </div>
+      {ticked.length > 0 ? (
+        <ul data-testid="leave-reason-tags" aria-label={t('choices')} className="flex max-w-xl flex-wrap gap-1.5">
+          {ticked.map((option, index) => (
+            <li key={option.id} className={cn(TAG, !option.active && 'bg-muted text-muted-foreground')}>
+              <span className="min-w-0 break-words">{option.active ? option.name : `${option.name} · ${t('inactive')}`}</span>
+              <button
+                type="button"
+                data-remove-reason={option.id}
+                aria-label={t('remove', { name: option.name })}
+                title={t('remove', { name: option.name })}
+                onClick={(event) => {
+                  focusNext.current = ticked[index + 1]?.id ?? ticked[index - 1]?.id ?? (event.detail === 0 ? '' : null);
+                  toggle(option.id);
+                }}
+                className={cn(TAG_BUTTON, 'transition-colors hover:bg-primary/20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring')}
+              >
+                <X aria-hidden className="size-3" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

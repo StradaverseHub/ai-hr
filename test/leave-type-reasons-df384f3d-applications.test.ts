@@ -7,12 +7,12 @@
  * leave type, so the reason is decided again for the new one.
  *
  *   · Required: a reason ticked for the leave type, and one must be given; a remark never stands in for it (D2);
- *   · Optional: any active reason, or none, whatever was ticked before;
- *   · Not shown: no reason is recorded, whatever was posted (D5);
+ *   · Optional: a reason ticked for the leave type, or none; with none ticked, any active reason or none (revision 3);
  *   · Required with none ticked: any active reason (D3); an account with no reasons: the typed box, as before.
  *
  * Then: a caller that has no list (the mobile app, the assistant) as before (D6); an application already submitted is never
- * judged again; Emergency Leave, an application a rule converts and per-date approval keep the reason that was given.
+ * judged again; Emergency Leave and per-date approval keep the reason that was given; an application a rule converts is judged
+ * by Emergency Leave's setting (559b2b0e).
  *
  * All names are invented. Dates: one day each, from the Monday of test/helpers/leave-booking-frame.ts.
  */
@@ -22,7 +22,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { updateLeaveType } from '../core/admin';
 import { cancelOwnLeave, decideLeave, decideLeaveDate, editLeaveRequest, LeaveRemarkRequiredError, requestLeave } from '../core/leave';
-import { leaveOverrideConsentToken } from '../core/leave-override';
 import {
   LeaveReasonNotListedError, LeaveReasonRequiredError, LeaveReasonUnavailableError, renameLeaveReason, setLeaveReasonActive,
 } from '../core/leave-reason';
@@ -63,6 +62,7 @@ const nameOf = async (id: string) => (await owner.db.select({ name: schema.leave
 /** HR's save of the Reason field. */
 const save = async (leaveReason: LeaveTypeReasonChoice, id = type) => updateLeaveType(f.hr, { id, name: await nameOf(id), leaveReason });
 const required = (...names: Name[]): LeaveTypeReasonChoice => ({ setting: 'required', reasonIds: names.map((name) => r[name]) });
+const optional = (...names: Name[]): LeaveTypeReasonChoice => ({ setting: 'optional', reasonIds: names.map((name) => r[name]) });
 /** Required from before reasons could be ticked: the flag, and no tick. */
 const requiredFromBefore = (id = type) => owner.db.update(schema.leaveType).set({ employeeRemarkRequired: true }).where(eq(schema.leaveType.id, id));
 
@@ -125,22 +125,26 @@ describe.each(Object.keys(WAYS))('%s', (way) => {
     await refused({ reason: 'Wedding of a child' }, LeaveReasonNotListedError);
   });
 
-  it('Optional: any active reason or none, although others were ticked before', async () => {
+  it('Optional: a ticked reason or none, and refuses anything not ticked', async () => {
+    const other = await seedBase();
+    const foreign = (await addReasons(['Fictional other account reason'], other.tenantId))['Fictional other account reason'];
+    await save(optional('Wedding', 'Funeral'));
+    await setLeaveReasonActive(f.hr, { id: r.Funeral, active: false });
+    expect(await recorded(await submit({ leaveReasonId: r.Wedding }))).toEqual({ reason: 'Wedding', leaveReasonId: r.Wedding, remark: null });
+    expect(await recorded(await submit({ employeeRemark: 'Back on Thursday' }))).toEqual({ reason: null, leaveReasonId: null, remark: 'Back on Thursday' });
+    // Not ticked, ticked but switched off, made up, malformed, another account's.
+    for (const leaveReasonId of [r['Moving house'], r.Funeral, randomUUID(), 'not-an-id', foreign]) await refused({ leaveReasonId }, LeaveReasonUnavailableError);
+    await refused({ reason: 'Typed by hand' }, LeaveReasonNotListedError);
+  });
+
+  it('Optional with none ticked: any active reason or none, although others were ticked before', async () => {
     await save(required('Wedding'));
-    await save({ setting: 'optional' });
+    await save(optional());
     await setLeaveReasonActive(f.hr, { id: r.Funeral, active: false });
     expect(await recorded(await submit({ leaveReasonId: r['Moving house'] }))).toEqual({ reason: 'Moving house', leaveReasonId: r['Moving house'], remark: null });
     expect(await recorded(await submit({}))).toEqual({ reason: null, leaveReasonId: null, remark: null });
     for (const leaveReasonId of [r.Funeral, randomUUID(), 'not-an-id']) await refused({ leaveReasonId }, LeaveReasonUnavailableError);
     await refused({ reason: 'Typed by hand' }, LeaveReasonNotListedError);
-  });
-
-  it('Not shown: no reason is recorded, whatever was posted', async () => {
-    await save(required('Wedding'));
-    await save({ setting: 'hidden' });
-    for (const given of [{ leaveReasonId: r.Wedding }, { leaveReasonId: 'not-an-id' }, { reason: 'Typed by hand' }, {}]) {
-      expect(await recorded(await submit({ ...given, employeeRemark: 'My remark' })), JSON.stringify(given)).toEqual({ reason: null, leaveReasonId: null, remark: 'My remark' });
-    }
   });
 
   it('Required from before reasons could be ticked: any active reason, and one must be given', async () => {
@@ -151,7 +155,7 @@ describe.each(Object.keys(WAYS))('%s', (way) => {
     await refused({ leaveReasonId: r.Funeral }, LeaveReasonUnavailableError);
   });
 
-  it('an account with no reasons types them, as before: Required asks for one, Optional does not, Not shown records none', async () => {
+  it('an account with no reasons types them, as before: Required asks for one, Optional does not', async () => {
     await owner.db.delete(schema.leaveReason).where(eq(schema.leaveReason.tenantId, f.b.tenantId));
     await requiredFromBefore();
     expect(await recorded(await submit({ reason: 'Typed by hand' }))).toEqual({ reason: 'Typed by hand', leaveReasonId: null, remark: null });
@@ -159,8 +163,7 @@ describe.each(Object.keys(WAYS))('%s', (way) => {
     await refused({ employeeRemark: 'A remark is not a reason' }, LeaveReasonRequiredError);
     await save({ setting: 'optional' });
     expect(await recorded(await submit({}))).toMatchObject({ reason: null });
-    await save({ setting: 'hidden' });
-    expect(await recorded(await submit({ reason: 'Typed by hand' }))).toMatchObject({ reason: null });
+    expect(await recorded(await submit({ reason: 'Typed by hand' }))).toMatchObject({ reason: 'Typed by hand' });
   });
 });
 
@@ -175,9 +178,11 @@ describe('the leave type changed while the application is edited or sent again',
     expect(await recorded(leaveRequestId), 'nothing was saved').toMatchObject({ reason: 'Funeral', leaveReasonId: r.Funeral });
     await edit({ leaveReasonId: r.Wedding });
     expect(await recorded(leaveRequestId)).toMatchObject({ reason: 'Wedding', leaveReasonId: r.Wedding });
-    // To a leave type without the field, it goes; there and back it is asked again.
-    await save({ setting: 'hidden' }, earlier);
-    await edit({ leaveReasonId: r.Wedding }, earlier);
+    // To an Optional leave type that does not offer it either: refused there too, and it may be left empty.
+    await save(optional('Funeral'), earlier);
+    expect(await refusal(edit({ leaveReasonId: r.Wedding }, earlier))).toBeInstanceOf(LeaveReasonUnavailableError);
+    expect(await recorded(leaveRequestId), 'nothing was saved').toMatchObject({ reason: 'Wedding', leaveReasonId: r.Wedding });
+    await edit({}, earlier);
     expect(await recorded(leaveRequestId)).toMatchObject({ reason: null, leaveReasonId: null });
   });
 });
@@ -194,7 +199,7 @@ describe('an application already submitted is not judged again when the setting 
     await save(required('Wedding'));
     for (const { leaveRequestId } of [one, none]) await decideLeave(f.manager.ctx, { leaveRequestId, decision: 'approved' });
     expect([await f.status(one.leaveRequestId), await f.status(none.leaveRequestId)]).toEqual(['approved', 'approved']);
-    await save({ setting: 'hidden' });
+    await save(optional('Wedding'));
     expect(await recorded(one.leaveRequestId)).toMatchObject({ reason: 'Funeral', leaveReasonId: r.Funeral });
     expect(await recorded(none.leaveRequestId)).toMatchObject({ reason: null, leaveReasonId: null });
   });
@@ -210,13 +215,15 @@ describe('an application already submitted is not judged again when the setting 
     expect(await recorded(none.leaveRequestId)).toMatchObject({ reason: 'Wedding' });
   });
 
-  it('an edit after the field was taken off the form leaves the recorded reason', async () => {
+  it('the same on an Optional leave type: the recorded reason may be kept or taken away, and is not one to choose anew', async () => {
     const one = await submitted();
-    await save({ setting: 'hidden' });
-    for (const given of [{}, { leaveReasonId: r.Wedding }, { reason: 'Typed by hand' }]) {
-      await one.edit(given);
-      expect(await recorded(one.leaveRequestId), JSON.stringify(given)).toMatchObject({ reason: 'Funeral', leaveReasonId: r.Funeral });
-    }
+    await save(optional('Wedding'));
+    await one.edit({ keepReason: true });
+    expect(await recorded(one.leaveRequestId)).toMatchObject({ reason: 'Funeral', leaveReasonId: r.Funeral });
+    expect(await refusal(one.edit({ leaveReasonId: r.Funeral }))).toBeInstanceOf(LeaveReasonUnavailableError);
+    expect(await recorded(one.leaveRequestId), 'nothing was saved').toMatchObject({ reason: 'Funeral', leaveReasonId: r.Funeral });
+    await one.edit({});
+    expect(await recorded(one.leaveRequestId)).toMatchObject({ reason: null, leaveReasonId: null });
   });
 });
 
@@ -234,13 +241,12 @@ describe('D6: a caller without the list (the mobile app, the assistant, the leav
     expect(await applicationsFor()).toBe(before);
   });
 
-  it('Optional and Not shown record what was typed; an edit follows the same rule', async () => {
-    for (const setting of ['optional', 'hidden'] as const) {
-      await save({ setting });
-      expect(await recorded(await submit({ reason: 'Typed on the phone' }))).toMatchObject({ reason: 'Typed on the phone' });
+  it('Optional records what was typed, ticked reasons or not; an edit follows the same rule', async () => {
+    for (const choice of [optional(), optional('Wedding')]) {
+      await save(choice);
+      expect(await recorded(await submit({ reason: 'Typed on the phone' }))).toMatchObject({ reason: 'Typed on the phone', leaveReasonId: null });
       expect(await recorded(await submit({}))).toMatchObject({ reason: null });
     }
-    await save({ setting: 'optional' });
     const day = nextDay();
     const { leaveRequestId } = await requestLeave(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId: type, ...day, today: APPLY_ON });
     await save(required('Wedding'));
@@ -262,7 +268,7 @@ describe('the reason belongs to the leave type the employee chose', () => {
     // One day of Annual Leave left, so the rest is unpaid.
     await owner.db.insert(schema.leaveLedger).values({ tenantId: f.b.tenantId, employmentId: f.nurul.employmentId, leaveTypeId: type, entryType: 'adjustment', days: '-19.00', effectiveOn: APPLY_ON });
     await save(required('Funeral'), emergency);
-    await save({ setting: 'hidden' });
+    await save(optional('Moving house'));
     await save(required('Wedding'), unpaid);
     const submit = (given: Given) => requestLeave(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId: emergency, startDate: MON, endDate: addDays(MON, 2),
       reasonCategory: 'personal', unpaidConsent: true, today: APPLY_ON, ...LISTED, ...given });
@@ -275,17 +281,27 @@ describe('the reason belongs to the leave type the employee chose', () => {
     expect(await parts()).toEqual([{ type, reason: 'Funeral', id: r.Funeral }, { type: unpaid, reason: 'Funeral', id: r.Funeral }]);
   });
 
-  it('an application that a rule files as Emergency Leave keeps it, and is not asked for one the form never showed', async () => {
+  it('559b2b0e: an application that a rule files as Emergency Leave answers to Emergency Leave\'s setting and its list', async () => {
     const emergency = await addType('EMERGENCY', 'Fictional Emergency Leave', { counting: 'calendar_days', balanceSourceTypeId: type });
     const notice = await addType('FICT_NOTICE', 'Fictional Notice Leave', { counting: 'calendar_days', minAdvanceDays: 60,
       overrideRules: [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', enabled: true }] });
     await save(required('Wedding'), notice);
     await save(required('Funeral'), emergency);
-    const submit = (given: Given) => requestLeave(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId: notice, ...nextDay(), today: APPLY_ON, ...LISTED, ...given,
-      overrideConsent: [leaveOverrideConsentToken('advance_notice_not_met', 'convert_to_emergency')] });
-    const { leaveRequestId } = await submit({ leaveReasonId: r.Wedding });
-    expect((await owner.db.select({ type: schema.leaveRequest.leaveTypeId }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, leaveRequestId)))[0]).toEqual({ type: emergency });
-    expect(await recorded(leaveRequestId)).toMatchObject({ reason: 'Wedding', leaveReasonId: r.Wedding });
+    const submit = async (given: Given, form: { listedReasonOnly?: true } = LISTED) => (await requestLeave(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId: notice, ...nextDay(), today: APPLY_ON, ...form, ...given })).leaveRequestId;
+    const id = await submit({ leaveReasonId: r.Funeral });
+    expect((await owner.db.select({ type: schema.leaveRequest.leaveTypeId }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, id)))[0]).toEqual({ type: emergency });
+    expect(await recorded(id)).toMatchObject({ reason: 'Funeral', leaveReasonId: r.Funeral });
+    // The reason of the leave type that was chosen is not one of Emergency Leave's, and a remark stands in for none.
+    expect(await refusal(submit({ leaveReasonId: r.Wedding }))).toBeInstanceOf(LeaveReasonUnavailableError);
+    for (const given of [{}, { employeeRemark: 'My words' }]) expect(await refusal(submit(given))).toBeInstanceOf(LeaveReasonRequiredError);
+    // A caller without the list (the mobile app, the assistant) types one, as before.
+    expect(await recorded(await submit({ reason: 'Typed on the phone' }, {}))).toMatchObject({ reason: 'Typed on the phone', leaveReasonId: null });
+    // Optional for Emergency Leave: it may be left empty although the chosen leave type requires one, and only Emergency Leave's
+    // own reasons can be chosen.
+    await save(optional('Funeral'), emergency);
+    expect(await recorded(await submit({}))).toMatchObject({ reason: null, leaveReasonId: null });
+    expect(await refusal(submit({ leaveReasonId: r.Wedding }))).toBeInstanceOf(LeaveReasonUnavailableError);
+    expect(await recorded(await submit({ leaveReasonId: r.Funeral }))).toMatchObject({ reason: 'Funeral', leaveReasonId: r.Funeral });
   });
 
   it('approval date by date records it once, on the application, as before', async () => {
@@ -294,7 +310,7 @@ describe('the reason belongs to the leave type the employee chose', () => {
     const { leaveRequestId } = await requestLeave(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId: type, startDate: MON, endDate: addDays(MON, 1), today: APPLY_ON, ...LISTED, leaveReasonId: r.Wedding });
     const dates = await owner.db.select({ date: schema.leaveRequestDate.leaveDate }).from(schema.leaveRequestDate).where(eq(schema.leaveRequestDate.leaveRequestId, leaveRequestId)).orderBy(asc(schema.leaveRequestDate.leaveDate));
     expect(dates).toHaveLength(2);
-    await save({ setting: 'hidden' });
+    await save(required('Funeral'));
     for (const { date } of dates) await decideLeaveDate(f.manager.ctx, { leaveRequestId, leaveDate: date, decision: 'approved' });
     expect(await f.status(leaveRequestId)).toBe('approved');
     expect(await recorded(leaveRequestId)).toMatchObject({ reason: 'Wedding', leaveReasonId: r.Wedding });

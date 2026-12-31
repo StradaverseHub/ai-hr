@@ -13,12 +13,13 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
 describe('Request Leave: relocated to a top-right primary "+" button', () => {
-  const page = read('app/leave/page.tsx');
+  const page = leaveRequestSource();
 
   it('drops the old bottom inline <details>/<summary> apply Card', () => {
     expect(page.includes('<details>')).toBe(false);
@@ -39,11 +40,11 @@ describe('Request Leave: relocated to a top-right primary "+" button', () => {
     expect(dialogAt).toBeLessThan(page.indexOf('data-tour="leave-balance"'));
     // D2: the button reads "Apply Leave"; the form's title is unchanged.
     expect(page).toContain("triggerLabel={t('applyLeaveButton')}");
-    for (const prop of ['types=', 'startDefault=', 'employeeOptions=', 'submitAction=', 'previewAction=']) {
+    for (const prop of ['types=', 'startDefault:', 'employeeOptions:', 'submitAction:', '{...form}', 'previewAction=']) {
       expect(page.includes(prop), prop).toBe(true);
     }
     // Wired to the unchanged server actions.
-    expect(page.includes('submitAction={requestLeaveAction}')).toBe(true);
+    expect(page.includes('submitAction: requestLeaveAction,')).toBe(true);
     expect(page.includes('previewAction={previewLeaveDeductionAction}')).toBe(true);
   });
 
@@ -75,7 +76,7 @@ describe('Request Leave: relocated to a top-right primary "+" button', () => {
     // On-behalf-of application from this page is unaffected for the holder of its permission; an administrator gets no
     // employee list, because the loader is asked for their own records only.
     expect(page).toContain('ownOnly: admin }');
-    expect(page).toContain('employeeOptions={canApplyOnBehalf ? requestLeaveEmployeeOptions : undefined}');
+    expect(page).toContain('employeeOptions: canApplyOnBehalf ? requestLeaveEmployeeOptions : undefined,');
   });
 });
 
@@ -107,7 +108,8 @@ describe('RequestLeaveDialog: client modal hosting the unchanged apply form', ()
     // f03e1456 (Leave Reasons, approved plan): the Reason field moved into LeaveReasonField, shared with the edit form.
     // With no active reasons it is the same typed box; with reasons it is a drop-down of them.
     // df384f3d: drawn by the leave type the employee chose, inside LeaveDurationFields and above the remark.
-    expect(src.includes('reasonField={(leaveType) => <LeaveReasonField reasons={reasons} rule={leaveType?.reasonRule} />}')).toBe(true);
+    // 559b2b0e: by the rule of the leave type it will be submitted as, which is the chosen one unless the notice is too short.
+    expect(src.includes('reasonField={(_leaveType, rule) => <LeaveReasonField reasons={reasons} rule={rule} />}')).toBe(true);
     const reasonField = read('components/leave/leave-reason-field.tsx');
     expect(reasonField.includes('name="reason"')).toBe(true);
     expect(reasonField.includes('name="leaveReasonId"')).toBe(true);

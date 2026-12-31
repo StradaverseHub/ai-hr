@@ -3,8 +3,8 @@
  *
  * Such a leave keeps one row per date (ADR-0068). The calendar, attendance and payroll read those rows, never the request
  * alone, so a decision that settled the request and left its dates waiting was an approved leave that nobody saw. Two ways
- * decide it, and they must leave the same behind: the approver's own decision, date by date, and Approve on Behalf, which
- * answers for every date that still waits. Every other way to decide a leave refuses it and writes nothing.
+ * decide it, and they must leave the same behind: the approver's own Review dates window in Approvals, and the same window on
+ * Approve on Behalf. Every other way to decide a leave refuses it and writes nothing.
  *
  * Names are invented. Dates come from the leave booking frame, so nothing depends on the day the suite runs; the payroll
  * case uses the first whole week of last month, which a payroll run can cover on any day.
@@ -55,7 +55,7 @@ import { shapeApprovalHistoryItems } from '../lib/approval-history';
 import { parseKeysetPageQuery } from '../lib/pagination';
 import { DECIDE_REQUEST_STEPS } from '../packs/leave/changes';
 import { approveLeaveAction, bulkDecideAction } from '../app/approvals/actions';
-import { decideLeaveOnBehalfAction } from '../app/leave/on-behalf/actions';
+import { bulkDecideLeaveOnBehalfAction, decideLeaveDatesOnBehalfAction, decideLeaveOnBehalfAction } from '../app/leave/on-behalf/actions';
 import { ACTION_NAVIGATION_FIELD } from '../lib/action-navigation';
 import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import { observeStatements } from './helpers/statement-observer';
@@ -126,12 +126,15 @@ const form = (fields: Record<string, string>) => {
   return data;
 };
 const post = (fields: Record<string, string>) => form({ [ACTION_NAVIGATION_FIELD]: 'client', ...fields });
-/** The Approve or Reject button of the Approve on Behalf page; the address it answers with. */
-async function pressOnBehalf(id: string, decision: 'approved' | 'rejected', extra: Record<string, string> = {}) {
+/** What a decision on the Approve on Behalf page answers with: where the page goes and what it says. */
+const said = (answer: { navigate: string }) => decodeURIComponent(answer.navigate.replaceAll('+', ' '));
+const FOR_MANAGER = () => ({ approver: manager.employmentId, expectedStep: '', note: 'Away today' });
+/** The Review dates window on the Approve on Behalf page: one answer for every date that still waits. */
+async function pressOnBehalf(id: string, decision: 'approved' | 'rejected', extra: { rejectReason?: string; expectedStep?: string } = {}) {
   state.session = hrCtx;
-  const answer = await decideLeaveOnBehalfAction(form({ approver: manager.employmentId, leaveRequestId: id, decision, expectedStep: '', note: 'Away today', ...extra }))
-    .then(() => 'no address', (e: Error) => e.message);
-  return decodeURIComponent(answer.replaceAll('+', ' '));
+  const { rejectReason, ...fields } = extra;
+  const decisions = (await dateRows(id)).filter((d) => d.status === 'pending').map((d) => ({ leaveDate: d.date, decision, rejectReason }));
+  return said(await decideLeaveDatesOnBehalfAction(post({ ...FOR_MANAGER(), id, decisions: JSON.stringify(decisions), ...fields })));
 }
 const everyDate = (decision: 'approved' | 'rejected', rejectReason?: string) => DATES.map((leaveDate) => ({ leaveDate, decision, rejectReason }));
 
@@ -153,21 +156,21 @@ beforeEach(async () => {
 });
 
 describe('8c6b510b — the two ways that decide a leave date by date leave the same behind', () => {
-  it("approved: the approver's own decision, and the Approve button of Approve on Behalf", async () => {
+  it("approved: the approver's own decision, and the same window on Approve on Behalf", async () => {
     const own = await apply();
     await decideLeaveDates(managerCtx, { leaveRequestId: own, decisions: everyDate('approved') });
     expect(await seen(own)).toEqual(approvedLeave());
     const forThem = await apply(7);
-    expect(await pressOnBehalf(forThem, 'approved')).toContain('toast=leaveOnBehalf.approvedToast');
+    expect(await pressOnBehalf(forThem, 'approved')).toContain('toast=leaveOnBehalf.datesToast');
     expect(await seen(forThem, 7)).toEqual(approvedLeave(7));
   });
 
-  it("rejected: the approver's own decision, and the Reject button of Approve on Behalf, with the reason on every date", async () => {
+  it("rejected: the approver's own decision, and the same window on Approve on Behalf, with the reason on every date", async () => {
     const own = await apply();
     await decideLeaveDates(managerCtx, { leaveRequestId: own, decisions: everyDate('rejected', 'Stock take') });
     expect(await seen(own)).toEqual(REJECTED);
     const forThem = await apply();
-    expect(await pressOnBehalf(forThem, 'rejected', { rejectReason: 'Stock take' })).toContain('toast=leaveOnBehalf.rejectedToast');
+    expect(await pressOnBehalf(forThem, 'rejected', { rejectReason: 'Stock take' })).toContain('toast=leaveOnBehalf.datesToast');
     expect(await seen(forThem)).toEqual(REJECTED);
     const reasons = async (id: string) => (await written(id)).dates.map((d) => d.rejectReason);
     expect(await reasons(forThem)).toEqual(['Stock take', 'Stock take', 'Stock take']);
@@ -182,6 +185,21 @@ describe('8c6b510b — the two ways that decide a leave date by date leave the s
     await pressOnBehalf(id, 'approved');
     expect(await seen(id)).toMatchObject({ status: 'approved', dates: ['rejected', 'approved', 'approved'], taken: [-2], leaveDays: DATES.slice(1), stillAsked: [] });
     expect((await written(id)).dates.map((d) => d.decidedByEmploymentId)).toEqual([manager.employmentId, hr.employmentId, hr.employmentId]);
+  });
+
+  it('some approved and some rejected in one window: the approved days are taken once, and each date keeps its own answer', async () => {
+    const answers = (later: number) => [
+      { leaveDate: addDays(MON, later), decision: 'approved' as const }, { leaveDate: addDays(MON, later + 1), decision: 'rejected' as const, rejectReason: 'Stock take' },
+      { leaveDate: addDays(MON, later + 2), decision: 'approved' as const }];
+    const mixed = (later: number) => ({ status: 'approved', dates: ['approved', 'rejected', 'approved'], taken: [-2], leaveDays: [addDays(MON, later), addDays(MON, later + 2)], stillAsked: [] });
+    const own = await apply(), forThem = await apply(7);
+    await decideLeaveDates(managerCtx, { leaveRequestId: own, decisions: answers(0) });
+    state.session = hrCtx;
+    expect(said(await decideLeaveDatesOnBehalfAction(post({ ...FOR_MANAGER(), id: forThem, decisions: JSON.stringify(answers(7)) })))).toContain('toast=leaveOnBehalf.datesToast');
+    expect(await seen(own)).toMatchObject(mixed(0));
+    expect(await seen(forThem, 7)).toMatchObject(mixed(7));
+    // The approver is told that the dates were answered differently.
+    expect((await events(forThem, 'leave-request.on-behalf-decided')).map((e) => (e.payload as { decision: string }).decision)).toEqual(['mixed']);
   });
 
   it('keeps both names: on the request, every event, the approval history, the employee\'s own trail and the notice to the approver', async () => {
@@ -241,6 +259,16 @@ describe('8c6b510b — decided as a whole, it is refused and nothing is written'
     expect(await written(id)).toEqual(before);
   });
 
+  it.each(decisions)('by the Approve on Behalf page, one leave and several at once: %s', async (decision, rejectReason) => {
+    const id = await apply(), before = await written(id);
+    state.session = hrCtx;
+    const reason = rejectReason ?? '';
+    expect(said(await decideLeaveOnBehalfAction(post({ ...FOR_MANAGER(), id, decision, rejectReason: reason })))).toContain('error=leave.errors.decidedByDate');
+    expect(await bulkDecideLeaveOnBehalfAction(post({ ...FOR_MANAGER(), items: JSON.stringify([{ type: 'leave', id }]), decision, rejectReason: reason })))
+      .toMatchObject({ navigate: expect.stringContaining('error=leaveOnBehalf.bulkNone'), refused: [{ type: 'leave', id, reason: 'leave.errors.decidedByDate' }] });
+    expect(await written(id)).toEqual(before);
+  });
+
   it("by the assistant's card: it is sent to Approvals, and a confirm would be refused all the same", async () => {
     const id = await apply(), before = await written(id);
     const offered = await withTenant(managerCtx, (tx) => DECIDE_REQUEST_STEPS.preview(tx, managerCtx, { leaveRequestId: id }));
@@ -257,7 +285,7 @@ describe('8c6b510b — decided as a whole, it is refused and nothing is written'
     const before = await written(id);
     expect(before.dates).toEqual([]);
     const asked = { leaveRequestId: id, onBehalfOfEmploymentId: manager.employmentId, decision: 'approved' as const, note: 'Away today', expectedStepIndex: null };
-    await expect(decideLeaveDatesOnBehalf(hrCtx, asked)).rejects.toMatchObject({ code: 'invalid' });
+    await expect(decideLeaveDatesOnBehalf(hrCtx, { ...asked, decisions: everyDate('approved') })).rejects.toMatchObject({ code: 'invalid' });
     expect(await written(id)).toEqual(before);
     // Decided whole, as before.
     expect(await decideLeaveOnBehalf(hrCtx, asked)).toEqual({ status: 'approved' });
@@ -268,7 +296,7 @@ describe('8c6b510b — decided as a whole, it is refused and nothing is written'
 describe('8c6b510b — who may decide the dates for somebody else', () => {
   it('is asked by the same checks as a whole decision, and a refusal writes nothing', async () => {
     const id = await apply(), before = await written(id);
-    const base = { leaveRequestId: id, onBehalfOfEmploymentId: manager.employmentId, decision: 'approved' as const, note: 'Away today', expectedStepIndex: null };
+    const base = { leaveRequestId: id, onBehalfOfEmploymentId: manager.employmentId, decisions: everyDate('approved'), note: 'Away today', expectedStepIndex: null };
     const code = (ctx: SessionContext, over: Partial<Parameters<typeof decideLeaveDatesOnBehalf>[1]> = {}) => decideLeaveDatesOnBehalf(ctx, { ...base, ...over })
       .then(() => 'decided', (e: unknown) => (e instanceof LeaveOnBehalfError ? e.code : (e as Error).name));
     const stranger = await hire('Chong Fictional'), strangerCtx = await ctxOf(stranger, 'employee');
@@ -279,7 +307,10 @@ describe('8c6b510b — who may decide the dates for somebody else', () => {
     expect(await code(hrCtx, { onBehalfOfEmploymentId: stranger.employmentId }), 'not an approver of it').toBe('notApprover');
     expect(await code(hrCtx, { leaveRequestId: randomUUID() }), 'no such leave').toBe('notFound');
     expect(await code(hrCtx, { note: ' ' }), 'no reason for acting').toBe('noteRequired');
-    expect(await code(hrCtx, { decision: 'rejected' }), 'rejected without a reason').toBe('MissingRejectReasonError');
+    expect(await code(hrCtx, { decisions: [...everyDate('approved').slice(1), { leaveDate: MON, decision: 'rejected' }] }), 'a date rejected without a reason').toBe('MissingRejectReasonError');
+    expect(await code(hrCtx, { decisions: [] }), 'no date').toBe('invalid');
+    expect(await code(hrCtx, { decisions: [...everyDate('approved'), { leaveDate: MON, decision: 'approved' }] }), 'a date named twice').toBe('invalid');
+    expect(await code(hrCtx, { decisions: [...everyDate('approved').slice(1), { leaveDate: addDays(MON, 7), decision: 'approved' }] }), 'a date of another leave').toBe('invalid');
     expect(await code(hrCtx, { expectedStepIndex: 0 }), 'a step that is not open').toBe('LeaveStaleStepError');
     expect(await written(id)).toEqual(before);
     await owner.db.update(schema.leaveRequest).set({ submittedByUserId: hrCtx.userId }).where(eq(schema.leaveRequest.id, id));

@@ -47,6 +47,9 @@ real use: offering Emergency Leave when an application comes too late.
    not drawn on Emergency Leave or while there is no active Emergency Leave type, and the service refuses it there too. If
    Emergency Leave is made inactive later, the rule stays stored and does nothing: no offer is made and an application with too
    little notice is refused in the ordinary words. It works again when Emergency Leave is active again.
+   **Superseded 30 December 2026 (board 559b2b0e)** by
+   [Short notice is submitted as Emergency Leave](2026-12-30-short-notice-is-emergency-leave.md): nobody is asked, HR logins
+   follow the box, and the box has a new name. Where it is drawn and what it stores are unchanged.
 9. **Three settings leave the screen and stay in force (D3).** Balance Deduction Source, Duplicate Leave Application and the other
    override rules go on deciding for a leave type that has them. Saving either step, duplicating a type and importing keep them,
    and a refusal still names its reason. A new leave type has its own balance and no duplicate check (D4). The services still
@@ -59,7 +62,8 @@ real use: offering Emergency Leave when an application comes too late.
     the same as no rule and is left stored. Any other enabled rule stays and is counted before a release.
 11. **A page opened before the change is refused, not half saved.** It still posts the fields that are gone, or a minimum that
     does not say it decides the durations. Nothing on it is saved and the message asks for a reload.
-12. **The two half-day shift settings stand in Leave Duration Calculation (D7),** with their names, defaults and rules. "Maximum
+12. **The two half-day shift settings stand in Leave Duration Calculation (D7),** with their names, defaults and rules. Since
+    31 December 2026 there is one, the tick on the leave type ([amendment](2026-12-28-half-day-shift-full-deduction.md)). "Maximum
     consecutive leave" and "Maximum days per leave year" are new names (D5, D6); what they count is unchanged.
 
 ## The build before this one, on a converted database

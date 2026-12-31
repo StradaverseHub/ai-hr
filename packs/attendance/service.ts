@@ -58,6 +58,8 @@ export * from '../../core/attendance-rotation';
 export * from '../../core/attendance-workflow';
 // 96a54ed2 Request On Behalf / Approve On Behalf (permission key + HR scope or own reporting line).
 export * from '../../core/attendance-on-behalf';
+// 1d8bcf8e Approve On Behalf: every approver with requests waiting, and the opened approver's requests.
+export * from '../../core/attendance-on-behalf-pending';
 export * from '../../core/attendance-application-history';
 
 export * from './day-adjustment';

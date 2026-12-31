@@ -183,7 +183,7 @@ describe('54667f1a · Offer Emergency Leave when the notice is too short', () =>
     await addType({ code: 'EMERGENCY', name: 'Emergency Leave' }, (await seedBase()).tenantId);
     await archiveLeaveType(f.hr, { id: emergency, archived: true });
     const before = await wholeRow(id);
-    const error = 'Your organisation has no active Emergency Leave type any more, so it cannot be offered. Nothing was saved. Reload the page and try again.';
+    const error = 'Your organisation has no active Emergency Leave type any more, so applications cannot be submitted as Emergency Leave. Nothing was saved. Reload the page and try again.';
     for (const more of [[BOX, TICKED], [BOX]]) {
       expect(await save(id, notice(id, '7', more))).toEqual({ ok: false, errors: [{ index: 0, error, code: 'noEmergencyType' }] });
       expect(await post(notice(id, '7', more))).toContain(error);
@@ -198,7 +198,7 @@ describe('54667f1a · Offer Emergency Leave when the notice is too short', () =>
     await owner.db.update(schema.leaveType).set(over.code ? over : { code: 'EMERGENCY' }).where(eq(schema.leaveType.id, emergency));
     const before = await wholeRow(emergency);
     expect(await save(emergency, card(emergency, [['minAdvance', '1'], ['minAdvanceDays', '2'], ['minAdvanceDayType', 'calendar_days'], BOX, TICKED], 'Emergency Leave')))
-      .toEqual({ ok: false, errors: [{ index: 0, error: 'Emergency Leave cannot offer itself. Nothing was saved. Reload the page and try again.', code: 'emergencyItself' }] });
+      .toEqual({ ok: false, errors: [{ index: 0, error: 'Emergency Leave cannot be submitted as itself. Nothing was saved. Reload the page and try again.', code: 'emergencyItself' }] });
     expect(await wholeRow(emergency)).toEqual(before);
   });
 
@@ -224,10 +224,10 @@ describe('54667f1a · D3: the two settings no screen shows any more', () => {
       [['minDays', '1'], ['minDaysDurations', '1'], ['minDaysPerApplication', '0.50'], ['maxConsecutive', '1'], ['maxConsecutiveDays', ''], ['applicationLimits', '1'], ['maxDaysPerLeaveYear', '10']],
       [['applicationFields', '1'], ['requiresDocumentValue', 'optional']],
       [['negativeBalance', '1'], ['allowNegativeBalanceValue', 'yes'], ['maxNegativeBalance', '5']],
-      [['allowUpl', '1'], ['allowUnpaidLeaveValue', 'no']],
       [['counting', '1'], ['countingValue', 'working_days']],
     ];
-    expect(await save(id, ...cards.map((entries) => card(id, entries)))).toEqual({ ok: true, saved: cards.length });
+    const unpaid = { kind: 'unpaidLeave' as const, entries: [['id', id], ['name', NAME], ['paidSetting', '1'], ['allowUpl', '1'], ['allowUnpaidLeaveValue', 'no']] as [string, string][] };
+    expect(await save(id, ...cards.map((entries) => card(id, entries)), unpaid)).toEqual({ ok: true, saved: cards.length + 1 });
     expect(await row(id)).toMatchObject({ backdatingLimitDays: 9, minDaysPerApplication: '0.50', maxDaysPerLeaveYear: '10.00', counting: 'working_days' });
     expect(hidden(await row(id))).toEqual(stored);
     const copy = await duplicateLeaveType(f.hr, { sourceId: id, code: 'FIC_COPY', name: 'Fictional Copy' });

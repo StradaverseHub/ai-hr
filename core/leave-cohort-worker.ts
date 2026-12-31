@@ -9,7 +9,7 @@ import {withTenant, type SessionContext, type Tx} from '../db/client';
 import {isAdmin} from '../lib/authz-model';
 import {publicErrorMessage} from '../lib/public-error';
 import type {GenerationFailureReason} from '../lib/leave-generation-status';
-import {applyGenerationAccrual, assertInformationLeavePeriodTx, readEarnedAccrualRunInputsTx, type EarnedAccrualRunInputs, completeLeaveGeneration, leaveGenerationHandover, openLeaveYear, planLeaveGeneration,
+import {applyGenerationAccrual, assertInformationLeavePeriodTx, informationLeaveReviewEmploymentIdsTx, readEarnedAccrualRunInputsTx, type EarnedAccrualRunInputs, completeLeaveGeneration, leaveGenerationHandover, openLeaveYear, planLeaveGeneration,
   startGenerationAccrual, type EarnedAccrualResult, type FailedAccrualCall, type LeaveGenerationAccrualCall, type LeaveGenerationPlan, type LeaveGenerationResult, type LeaveYearGrantRow} from '../packs/leave/service';
 import {isTransientBulkJobError, type BulkJobHandler, type BulkJobPrepared, type BulkJobRefused, type BulkJobStepOutcome, type BulkJobUnit} from './bulk-job-worker';
 import type {BulkJobRow} from './bulk-job';
@@ -168,6 +168,8 @@ type GenerationStoredPlan = {generation?: LeaveGenerationPlan; empty?: LeaveGene
   /** a90db304 — why the job failed, as the run's record keeps it. */
   failure?: GenerationFailureReason};
 type OpenStepResult = {rows: LeaveYearGrantRow[]; summary: LeaveCohortSummary | null; granted: number; skipped: number; forfeits: number;
+  /** fed8129b — the employees of the batch who need a review first, so the engine was not asked for them. */
+  review?: string[];
   /** What the batch read (core/leave-stage.ts), compared at release. */
   fp?: Record<string, string>; configFp?: string};
 type AccrueStepResult = {skip: true; error?: undefined} | {skip?: undefined; error: string; reason?: GenerationFailureReason} | (AccrualBatchOutcome & {skip?: undefined; error?: undefined});
@@ -192,13 +194,28 @@ async function accrualFailedTx(tx: Tx, job: BulkJobRow, kind: AccrualPart['kind'
 }
 const handoverKey = ({calls}: Pick<ReturnType<typeof leaveGenerationHandover>, 'calls'>) => JSON.stringify(calls.map(call => [call.part, call.asOf, [...call.leaveTypeIds].sort()]));
 
+/**
+ * fed8129b — THE EMPLOYEES THE RUN LEAVES OUT: a correction of their record waits for HR's review, by the engine's own predicate
+ * and for the year it opens. Read under the batch's own locks, which every writer of such a correction takes, so the engine that
+ * runs next sees the same answer and its guard, which stays, has nobody to refuse.
+ */
+async function reviewOfTx(tx: Tx, ctx: SessionContext, plan: LeaveGenerationPlan, employmentIds: string[]): Promise<string[]> {
+  await lockLeaveStageSubjectsTx(tx, ctx, employmentIds);
+  return informationLeaveReviewEmploymentIdsTx(tx, plan.asOf, employmentIds);
+}
+
 /** One year-open batch, staged, with what it read. Its rows carry the job's id, which is also the id of the run's record. */
 async function openBatchTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, plan: LeaveGenerationPlan, stage: GenerationStage, employmentIds: string[]): Promise<OpenStepResult> {
   await useLeaveStageTx(tx, stage.open, stagesOf(stage));
   let summary: LeaveCohortSummary | null = null;
-  const res = await openLeaveYear(ctx, {year: plan.year, leaveTypeIds: plan.leaveTypeIds, employmentIds, generationRunId: job.id}, {tx, onSummary: p => { summary = p; }});
+  const review = await reviewOfTx(tx, ctx, plan, employmentIds);
+  const process = employmentIds.filter(id => !review.includes(id));
+  // An EMPTY list means EVERYONE to the engine: a batch in which everybody needs review never asks it.
+  const res = process.length
+    ? await openLeaveYear(ctx, {year: plan.year, leaveTypeIds: plan.leaveTypeIds, employmentIds: process, generationRunId: job.id}, {tx, onSummary: p => { summary = p; }})
+    : {rows: [], granted: 0, skipped: 0, forfeits: 0};
   const fp = await leaveStageFingerprintsTx(tx, employmentIds, stagesOf(stage));
-  return {rows: res.rows, summary, granted: res.granted, skipped: res.skipped, forfeits: res.forfeits, fp, configFp: await leaveConfigFingerprintTx(tx)};
+  return {rows: res.rows, summary, granted: res.granted, skipped: res.skipped, forfeits: res.forfeits, ...(review.length ? {review} : {}), fp, configFp: await leaveConfigFingerprintTx(tx)};
 }
 /** One earned batch of one part, staged: the batch's own handed employees across the part's handed leave types. A
  * refusal is returned (its writes rolled back by the savepoint), never thrown: it fails that earned part only. */
@@ -206,8 +223,12 @@ async function accrueBatchTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, plan:
   // The hand-over is decided on the WHOLE run's year-open lines, as in the synchronous run.
   const call = leaveGenerationHandover(plan, opens.flatMap(o => o.rows)).calls.find(c => c.part === part.part);
   const mine = new Set(batch);
-  const employmentIds = call?.employmentIds.filter(id => mine.has(id)) ?? [];
-  if (!call || !employmentIds.length) return {skip: true};
+  const handed = call?.employmentIds.filter(id => mine.has(id)) ?? [];
+  if (!call || !handed.length) return {skip: true};
+  // Somebody corrected since their year was opened gets nothing more here; the release finds them and computes the batch again.
+  const review = await reviewOfTx(tx, ctx, plan, handed);
+  const employmentIds = handed.filter(id => !review.includes(id));
+  if (!employmentIds.length) return {skip: true};
   await useLeaveStageTx(tx, part.stage, stagesOf(stage));
   try {
     return await tx.transaction(savepoint => earnedAccrualBatchTx(savepoint, ctx, {asOf: call.asOf}, employmentIds, {leaveTypeIds: call.leaveTypeIds, generationRunId: job.id}));
@@ -270,7 +291,10 @@ async function releaseUnit(ctx: SessionContext, job: BulkJobRow, unit: BulkJobUn
     const expected: Record<string, string> = {};
     for (const o of opens) Object.assign(expected, o.result.fp ?? {});
     const changed = new Set(await leaveStageConflictsTx(tx, expected, stagesOf(stage)));
-    const restage = opens.filter(o => o.result.configFp !== configFp || o.payload.employmentIds.some(id => changed.has(id))).map(o => o.seq);
+    // fed8129b — somebody whose record was corrected since their batch ran is left out, not granted: the batch is computed again.
+    const review = new Set(await informationLeaveReviewEmploymentIdsTx(tx, plan.asOf, plan.targets));
+    const reviewed = (o: (typeof opens)[number]) => { const then = new Set(o.result.review); return o.payload.employmentIds.some(id => review.has(id) !== then.has(id)); };
+    const restage = opens.filter(o => o.result.configFp !== configFp || o.payload.employmentIds.some(id => changed.has(id)) || reviewed(o)).map(o => o.seq);
     if (restage.length) {
       const attempts = (stored.releaseAttempts ?? 0) + 1;
       if (attempts > LEAVE_STAGE_RELEASE_ATTEMPTS) throw new LeaveGenerationKeptChanging('Leave generation was stopped because the selected employees kept changing while it ran. Nothing was changed; run it again.');
@@ -313,10 +337,8 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
     if (!isAdmin(ctx)) return {refused: notAdmin, plan: {failure: 'access_lost'} satisfies GenerationStoredPlan};
     const holder: {planned?: Awaited<ReturnType<typeof planLeaveGeneration>>; failure?: GenerationFailureReason} = {};
     const refused = await refusal(async () => {
-      const planned = holder.planned = await planLeaveGeneration(ctx, leaveGenerationRequestOf(job.input));
-      const plan = planned.plan;
-      // The year-open's whole-scope check, made before anything is written (it refused the whole run).
-      if (plan) await withTenant(ctx, tx => assertInformationLeavePeriodTx(tx, `${plan.year}-01-01`, {employmentIds: plan.targets}));
+      // fed8129b — an employee who needs a review first no longer refuses the run for everybody: each batch leaves them out.
+      holder.planned = await planLeaveGeneration(ctx, leaveGenerationRequestOf(job.input));
     }, error => { holder.failure = generationFailureReasonOf(error); logGenerationFailure(job.id, error); });
     if (refused || !holder.planned) return {refused: refused ?? 'Leave generation could not be prepared.', plan: {failure: holder.failure ?? 'engine_error'} satisfies GenerationStoredPlan};
     const {plan, empty} = holder.planned;
@@ -368,12 +390,13 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
       });
       if (!settled) return 'more';
     }
-    const plan = stored.generation!;
     const {opens, accrues} = await withTenant(ctx, async tx => {
       const accrues = new Map<AccrualPart['part'], AccrueStepResult[]>();
       for (const part of accrualPartsOf(stored.stage!)) accrues.set(part.part, await appliedResults<AccrueStepResult>(tx, job, part.kind));
       return {opens: await openRowsTx(tx, job), accrues};
     });
+    const needsReview = opens.flatMap(o => o.review ?? []);
+    const plan: LeaveGenerationPlan = needsReview.length ? {...stored.generation!, needsReview} : stored.generation!;
     const engineRows = opens.flatMap(o => o.rows);
     const counts = {granted: 0, skipped: 0, forfeits: 0};
     for (const o of opens) { counts.granted += o.granted; counts.skipped += o.skipped; counts.forfeits += o.forfeits; }

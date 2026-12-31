@@ -34,6 +34,7 @@ import { setCompensation } from '../core/comp';
 import { ClaimOverlapError } from '../core/credit-ot-overlap';
 import { ModuleNotEnabledError } from '../core/entitlements';
 import { grantDeclaredLeaveCredits, leaveCreditDates, replacementCreditDaysFrom, type DeclaredLeaveCreditsInput } from '../core/leave-credit-declared';
+import { lockLeaveDependencyConfigurationTx } from '../core/leave-dependency-lock';
 import { LeaveCreditDayTypeMismatchError, submitLeaveCreditRequest } from '../core/leave-credit-request';
 import { hireEmployee } from '../core/org';
 import { ownCreditScreenFacts } from '../core/own-leave-screens';
@@ -57,6 +58,7 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import en from '../messages/en.json';
 import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, setModule, type Base } from './harness';
 import { seedAttendanceSubmissionBase } from './helpers/attendance-submission-fixture';
+import { holdLock } from './helpers/leave-settings-turn';
 import { observeStatements } from './helpers/statement-observer';
 import { breakAttendance, restoreAttendance } from './helpers/unreadable-attendance';
 
@@ -254,6 +256,20 @@ describe('what cannot be used is refused, and the whole save with it', () => {
   });
 });
 
+describe('while the leave settings are in use', () => {
+  it('the save says so and what to do, and writes nothing', async () => {
+    const e = await hire();
+    const held = await holdLock(ctx, (tx) => lockLeaveDependencyConfigurationTx(tx, b.tenantId));
+    try {
+      expect(await errorOf(save(e.employmentId, [[WORKED, '1']]))).toBe(en.admin.leaveSettingsBusy.refused.replace('{work}', en.admin.leaveSettingsBusy.other));
+    } finally {
+      await held.release();
+    }
+    expect(await written(e.employmentId)).toEqual([0, 0, 0]);
+    expect(await save(e.employmentId, [[WORKED, '1']])).toHaveProperty('navigate');
+  });
+});
+
 describe('whether HR enters days or times is the server setting’s to say', () => {
   it('times, unless the setting lists this customer and every entry is an id', () => {
     const [ours, another] = [b.tenantId, randomUUID()];
@@ -320,6 +336,12 @@ describe('whether HR enters days or times is the server setting’s to say', () 
     expect(on.details).toMatchObject(ids.map(() => ({ ok: true, value: { countedMinutes: null, rule: { kind: 'entered' } } })));
     const cash = (id: string) => Number(on.payroll.find((row) => row.employmentId === id)?.overtime ?? 0);
     expect([cash(credited.employmentId), cash(paid.employmentId) > 0]).toEqual([0, true]);
+    // HR of this company alone opens the same card in Request on Behalf, under their own rights: it says the same.
+    const [someone] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Fictional Company HR', primaryEmail: 'company-hr@example.test' }).returning({ id: schema.person.id });
+    const userId = await createAppUser(b.tenantId, someone.id, 'hr_admin');
+    await owner.db.update(schema.roleAssignment).set({ companyId: b.companyId }).where(eq(schema.roleAssignment.appUserId, userId));
+    const companyHr: SessionContext = { ...ctx, userId, personId: someone.id, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: b.companyId }] };
+    expect(await replacementLeaveLedger(companyHr, credited.employmentId)).toEqual(on.card);
 
     vi.stubEnv(SETTING, undefined);
     expect(replacementCreditDaysFrom(ctx)).toBe('times');

@@ -41,11 +41,12 @@ vi.mock('next-intl/server', () => ({
 
 import * as leaveActions from '../app/leave/actions';
 import * as coreLeave from '../core/leave';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
-const leavePage = read('app/leave/page.tsx');
+const leavePage = leaveRequestSource();
 const ownHistory = read('components/leave/own-leave-history.tsx');
 const ownRead = read('core/own-leave-screens.ts');
 const balancesPage = read('app/leave/employee-balances/page.tsx');
@@ -99,8 +100,10 @@ describe('§1 r80 removal: the leave decide path exists ONLY under Approval Item
     expect(approvalsActions).toMatch(/await decideLeave\(s, \{\s*leaveRequestId: String\(formData\.get\('id'\)\),\s*decision,\s*deciderEmploymentId: me\?\.employmentId,\s*rejectReason,\s*\}\)/);
     expect(approvalsActions).toContain('await decideLeave(s, { leaveRequestId: item.id, decision, rejectReason, deciderEmploymentId });');
     // The controls that post it are still mounted on the page.
-    expect(approvalsPage).toContain('<LeaveDecideControls');
-    expect(approvalsPage).toContain('<LeaveDateBreakdown');
+    expect(approvalsPage).toContain('<LeaveRequestDecision');
+    const leaveTables = read('app/approvals/leave-tables.tsx');
+    expect(leaveTables).toContain('<LeaveDecideControls');
+    expect(leaveTables).toContain('<LeaveDateBreakdown');
   });
 
   it('SAME ROLES: /approvals admits everyone the removed action could have served', () => {
@@ -200,7 +203,7 @@ describe('§2 r80 hold: the Requests subsection is not a second Approval Items',
     expect(loadAt).toBeGreaterThan(guardAt);
     // The mine() self-ban is unchanged: on /approvals the viewer's OWN row shows a label, never a control.
     expect(approvalsPage).toContain('const mine = (personId: string | null) => s.personId != null && personId === s.personId;');
-    expect(approvalsPage).toContain('{mine(r.personId) ? (');
+    expect(approvalsPage).toContain('action={(r) => mine(r.personId) ? (');
     expect(approvalsPage).not.toMatch(/<EditLeaveDialog/);
   });
 

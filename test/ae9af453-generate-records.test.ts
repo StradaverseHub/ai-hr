@@ -165,6 +165,8 @@ describe('what a run says', () => {
         id: runId, createdAt: '2026-07-01T06:05:04.321Z', executionType: 'manual', employeeGroup: null, status: 'completed', failureReason: null, stopped: false,
         runBy: 'Fictional Officer', leaveYear: 2027, untilMonth: null, leaveTypes: ['Annual Leave', 'Fictional Old Leave'], targetMode: 'individual',
         employeesSelected: 128, employeesProcessed: 125, employeesPassed: 120, employeesFailed: 5, employeesErrored: 0, employeesNotIncluded: 3, granted: 240, forfeits: 7,
+        // fed8129b: made before the counts by status were kept, and with no line that says who was given leave.
+        everyone: false, people: null, employeesGiven: null,
       });
       expect(await leaveGenerationRunResults(adminCtx(b), { runId })).toEqual({
         ...row, startedAt: null, finishedAt: null, reference: null, failures: [], totals: null, employees: [], truncated: false,

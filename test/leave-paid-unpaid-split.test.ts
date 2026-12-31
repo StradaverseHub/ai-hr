@@ -111,7 +111,7 @@ describe('all four surfaces read the one derivation', () => {
   // this fails, which is the only way to keep that property once four files are involved.
   it.each([
     ['the Leave Application History (+ the detail panel)', '/components/leave/own-leave-history.tsx'],
-    ["the Line Manager's Approval Items", '/app/approvals/page.tsx'],
+    ["the Line Manager's Approval Items", '/app/approvals/leave-tables.tsx'],
     ['the HR Admin Employee Leave Record', '/app/leave/employee-records/page.tsx'],
   ])('%s calls leaveDisplaySplit', (_name, rel) => {
     expect(read(rel)).toContain('leaveDisplaySplit');
@@ -121,6 +121,7 @@ describe('all four surfaces read the one derivation', () => {
     for (const rel of [
       '/components/leave/own-leave-history.tsx',
       '/app/approvals/page.tsx',
+      '/app/approvals/leave-tables.tsx',
       '/app/leave/employee-records/page.tsx',
       '/components/leave/leave-history-cards.tsx',
       '/components/leave/leave-request-cells.tsx',

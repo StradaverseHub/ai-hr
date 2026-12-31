@@ -141,6 +141,7 @@ import {
   // gate merges it in the same way requestLeave/editLeave do (core/leave.ts:2467 and :5356). The MERGE is
   // identical; the AS-OF is not — see mayAppearInApplyMenu.
   type ProbationEligibility,
+  resolveAdvanceNoticeDayType,
 } from './leave';
 import { benefitDatesOf, withLeaveBenefitDate } from './leave-benefit-date-row';
 import { carryPolicyInForceOnOpening } from './leave-table-carry';
@@ -158,11 +159,14 @@ import { stagedHomeReads } from './calendar-window-inputs';
 import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
 import type { LeaveCategory } from '../lib/leave-category';
 import { openLeaveSteps, openLevelProgress, type LeaveStepState } from '../lib/leave-open-steps';
-import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
+import { leaveTypeHasNoBalance, leaveTypeMayBeUnpaid } from '../lib/leave-entitlement-type';
 import { creditRunCovers, earningNotInUse, earnsOverYear } from '../lib/leave-earning';
 import { leaveReasonRuleOf } from '../lib/leave-reason-choice';
 import { allowedLeaveDurations, leaveDurationRuleOf } from '../lib/leave-durations';
 import { leaveReasonRuleColumns, leaveTypeReasonOptionsSql, type LeaveTypeReasonOption } from './leave-type-reasons';
+import { noticeConversionRule, noticeConversionTargetOf } from './leave-override';
+import type { ShortNoticeSetting } from '../lib/leave-short-notice';
+import { leaveTypeIs } from '../lib/leave-type-role';
 import { leaveTypeScheduleSql, type StoredLeaveTypeSchedule } from './leave-type-schedule';
 import { dailyLeaveScheduleSql, nextDailyCreditOn, type DailyLeaveSchedule } from './leave-daily-schedule';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
@@ -1737,7 +1741,6 @@ export function listCompanies(
         phone: company.phone,
         fax: company.fax,
         leaveCycle: company.leaveCycle,
-        leaveHalfDayFullDeduction: company.leaveHalfDayFullDeduction,
         // Organization Module (361e3b15) — the company's saved default payroll cycle (name), read by the
         // General-tab picker and the Payroll Process wizard's Step-1 pre-select.
         defaultPayrollCycle: company.defaultPayrollCycle,
@@ -1994,7 +1997,7 @@ export function listLeaveTypes(
         // df384f3d: with the line above, the Reason setting and the reasons ticked for it; handed on as `reasonRule`.
         ...leaveReasonRuleColumns,
         hrRemarkRequired: leaveType.hrRemarkRequired,
-        // a32e894e Stage 3 — the deduction pay item unpaid leave of this type prints under (Payroll Impact tab).
+        // a32e894e Stage 3 — the deduction pay item unpaid leave of this type prints under (set on Leave Policy).
         unpaidPayItemId: leaveType.unpaidPayItemId,
         // Configurable backdated-leave restriction (0133): feeds the admin panel's "Backdating limit (days)"
         // input (MUST be projected here or the input renders empty on every reload — "my setting didn't save").
@@ -2050,7 +2053,7 @@ export function listLeaveTypes(
         cancelNoticeDays: leaveType.cancelNoticeDays,
         cancelAutoApprove: leaveType.cancelAutoApprove,
         cancelNotify: leaveType.cancelNotify,
-        // Override Leave Application (56910869): the page reads the "Offer Emergency Leave" box of Minimum Advance
+        // Override Leave Application (56910869): the page reads the "submit as Emergency Leave" box of Minimum Advance
         // Notice out of it (54667f1a, core/leave-override.ts). The other rules have no screen; they stay in force.
         overrideRules: leaveType.overrideRules,
         // Custom validation messages (custom-messages migration): feeds the admin panel's "Custom system
@@ -2111,10 +2114,10 @@ export function listLeaveTypes(
     // arbitrary and can change as rows are updated. So this is strictly more deterministic for every
     // caller, including listVisibleLeaveTypes, which filters this same projection.
     return rows
-      .map(({ i18n, reasonShown, tickedReasonIds, minDaysPerApplication, durations, ...r }) => ({
+      .map(({ i18n, tickedReasonIds, minDaysPerApplication, durations, ...r }) => ({
         ...r,
         durations: allowedLeaveDurations({ minDaysPerApplication, durations }),
-        reasonRule: leaveReasonRuleOf({ employeeRemarkRequired: r.employeeRemarkRequired, reasonShown, tickedReasonIds }),
+        reasonRule: leaveReasonRuleOf({ employeeRemarkRequired: r.employeeRemarkRequired, tickedReasonIds }),
         name: pickName(r.name, i18n, opts.locale),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, opts.locale));
@@ -2153,15 +2156,15 @@ export type LeaveTypeScreenIdentity = {
   followsReplacementCredit: boolean;
   /** ef42c78b — the leave cycle is Event / Lifetime Quota: days are given per event, not from a table. */
   eventCycle: boolean;
-  /** ea12f4c1 — Entitlement Type is No Balance: no Leave Policy step and no Entitlement Table step. */
+  /** ea12f4c1 — Entitlement Type is No Balance: no Entitlement Table step, and Leave Policy has Unpaid Leave alone (d5444f97). */
   noBalance: boolean;
   /**
-   * ef42c78b — which of the steps are Completed, from what is SAVED: Basic Information and Payroll Impact once the leave
+   * ef42c78b — which of the steps are Completed, from what is SAVED: Basic Information once the leave
    * type exists; Leave Policy by `leavePolicyStepCompleted`; Application Rules (565e61c4) by
    * `leaveApplicationStepCompleted`; Entitlement Table once a table is in force, or where none is needed (the event cycle,
    * days from credits).
    */
-  completedSteps: { basic: true; policy: boolean; application: boolean; tables: boolean; payroll: true };
+  completedSteps: { basic: true; policy: boolean; application: boolean; tables: boolean };
 };
 
 /**
@@ -2200,6 +2203,9 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
         entitlementRoundingBands: leaveType.entitlementRoundingBands,
         minDaysPerApplication: leaveType.minDaysPerApplication,
         maxConsecutiveDays: leaveType.maxConsecutiveDays,
+        paid: leaveType.paid,
+        allowUnpaidLeave: leaveType.allowUnpaidLeave,
+        unpaidPayItemId: leaveType.unpaidPayItemId,
         tableInForce: sql<boolean>`exists (select 1 from entitlement_template et where et.leave_type_id = ${leaveType.id}
           and et.valid_from <= ${today}::date and (et.valid_to is null or et.valid_to > ${today}::date))`,
       })
@@ -2233,6 +2239,7 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
       durations: null,
       followsReplacementCredit: follows,
       entitlementType: row.entitlementType,
+      unpaidPayItemMissing: leaveTypeMayBeUnpaid(row) && row.unpaidPayItemId == null,
     };
     return {
       id: row.id,
@@ -2253,7 +2260,6 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
         policy: leavePolicyStepCompleted(ruleFacts),
         application: leaveApplicationStepCompleted(ruleFacts),
         tables: row.tableInForce || eventCycle || follows || noBalance,
-        payroll: true,
       },
     };
   });
@@ -2267,8 +2273,7 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
  * enforced in core/leave.ts from its own read, and the list carries only the durations it decides (54667f1a); the
  * application flag locks the Leave Duration Calculation choice, which updateLeaveType refuses on its own as well).
  *
- * c3d7050f: also each type's "Allow Full-Day Deduction for Half-Day Shifts". The company setting beside it (Half-day
- * deduction) comes with the page's own read of the companies (a708233b).
+ * c3d7050f: also each type's "Allow Full-Day Deduction for Half-Day Shifts".
  *
  * ba72bef2: and the approval workflow each type chose, by id. The page has the workflows and their names already.
  *
@@ -2467,7 +2472,7 @@ export function listEligibleLeaveTypesFor(ctx: SessionContext, employmentId: str
   const perform = async (tx: Tx) => {
     const [rows, [emp]] = await Promise.all([
       tx
-        .select({ ...ELIGIBLE_LEAVE_TYPE_FIELDS, ...leaveReasonRuleColumns })
+        .select({ ...ELIGIBLE_LEAVE_TYPE_FIELDS, ...leaveReasonRuleColumns, overrideRules: leaveType.overrideRules })
         .from(leaveType)
         .where(isNull(leaveType.archivedAt)),
       applyMenuEmploymentTx(tx,employmentId),
@@ -2475,10 +2480,25 @@ export function listEligibleLeaveTypesFor(ctx: SessionContext, employmentId: str
     // df384f3d — what each type's Reason field asks and offers, read in the statement above; the application forms draw the
     // field by it. The mobile app and the assistant pick their own fields from this list and do not send it on.
     const reasonRules = new Map(rows.map((row) => [row.id, leaveReasonRuleOf(row)] as const));
-    const types = rows.map(({ reasonShown: _reasonShown, tickedReasonIds: _tickedReasonIds, ...type }) => type);
+    // 559b2b0e — likewise for the web forms alone: what an application with too little notice is submitted as, by the types
+    // the statement above read. Emergency Leave need not be a type this employee may choose, so it is not in the list itself.
+    const named = (type: (typeof rows)[number] | undefined) => type ? { id: type.id, label: pickName(type.name, type.i18n, locale) } : null;
+    const shortNoticeOf = (row: (typeof rows)[number]): { shortNotice?: ShortNoticeSetting } => {
+      const rule = row.minAdvanceDays == null ? null : noticeConversionRule(row, row.id);
+      if (!rule) return {};
+      const asked = { days: Number(row.minAdvanceDays), workingDays: resolveAdvanceNoticeDayType(row.minAdvanceDayType) === 'working_days' };
+      const to = noticeConversionTargetOf(rule, rows);
+      if (!to) return { shortNotice: { ...asked, to: null } };
+      const splits = leaveTypeIs(to, 'emergency') && to.balanceSourceTypeId == null;
+      // Its division looks Annual Leave up by its code (core/leave.ts planEmergencyLeavePartsTx).
+      const takesFrom = named(rows.find((type) => splits ? type.code === 'ANNUAL' : type.id === to.balanceSourceTypeId));
+      return { shortNotice: { ...asked, to: { ...named(to)!, splits, takesFrom, reasonRule: reasonRules.get(to.id)! } } };
+    };
+    const shortNotice = new Map(rows.map((row) => [row.id, shortNoticeOf(row)] as const));
+    const types = rows.map(({ tickedReasonIds: _tickedReasonIds, overrideRules: _overrideRules, ...type }) => type);
     const offered = eligibleLeaveTypesFrom(types, emp, locale, employmentId,
       await replacementLeaveAudienceForTypesTx(tx, ctx, types, [employmentId], todayInKualaLumpur()));
-    return offered.map((type) => ({ ...type, reasonRule: reasonRules.get(type.id)! }));
+    return offered.map((type) => ({ ...type, reasonRule: reasonRules.get(type.id)!, ...shortNotice.get(type.id) }));
   };
   return existingTx ? perform(existingTx) : withTenant(ctx, perform);
 }
@@ -2901,9 +2921,20 @@ export function listLeaveRequests(
   ctx: SessionContext,
   companyIds?: string[],
   limit = 200,
-  opts?: { status?: 'pending' | 'approved' | 'rejected' | 'cancelled'; requestId?:string; requestIds?:readonly string[] },
+  opts?: LeaveRequestListOptions,
 ) {
   return withTenant(ctx, async (tx) => {
+    // R51 (baf56348): keep delegation-routed rows whose subject sits OUTSIDE the delegation's org coverage
+    // out of the approver-facing list (row visibility itself is unchanged — see filterDelegationOrgScopeTx).
+    const scoped = await filterDelegationOrgScopeTx(tx, ctx, await leaveRequestListTx(tx, companyIds, limit, opts), (r) => r.employmentId);
+    return resolveLeaveWorkingDates(tx, scoped);
+  });
+}
+type LeaveRequestListOptions = { status?: 'pending' | 'approved' | 'rejected' | 'cancelled'; requestId?:string; requestIds?:readonly string[] };
+/** The rows of that list in one statement of the caller's transaction, without what an approver's table does not show: the
+ *  dates each one counts, resolved employee by employee. Nor are a stand-in's rows trimmed: 8c6b510b's caller, Approve on
+ *  Behalf, names requests that its own check already narrowed. */
+export async function leaveRequestListTx(tx: Tx, companyIds: string[] | undefined, limit: number, opts?: LeaveRequestListOptions) {
     const rows = await tx
       .select({...leaveRequestSelection,personId:sql<string>`approval_subject.person_id`,employee:sql<string>`approval_subject.employee`,employeeCode:sql<string|null>`approval_subject.employee_code`})
       .from(leaveRequest)
@@ -2919,11 +2950,7 @@ export function listLeaveRequests(
       )
       .orderBy(desc(leaveRequest.createdAt))
       .limit(limit);
-    // R51 (baf56348): keep delegation-routed rows whose subject sits OUTSIDE the delegation's org coverage
-    // out of the approver-facing list (row visibility itself is unchanged — see filterDelegationOrgScopeTx).
-    const scoped = await filterDelegationOrgScopeTx(tx, ctx, rows, (r) => r.employmentId);
-    return resolveLeaveWorkingDates(tx, scoped.map(withOpenSteps));
-  });
+    return rows.map(withOpenSteps);
 }
 
 /** One row of the leave-request history table (shared projection + resolved workingDates). */
@@ -3308,10 +3335,14 @@ export async function leaveRequestDateBreakdowns(
   leaveRequestIds: readonly string[],
 ): Promise<Map<string, LeaveRequestDateBreakdownRow[]>> {
   const ids = [...new Set(leaveRequestIds)];
+  return ids.length === 0 ? new Map() : withTenant(ctx, (tx) => leaveRequestDateBreakdownsTx(tx, ids));
+}
+/** The same inside the caller's transaction. */
+export async function leaveRequestDateBreakdownsTx(tx: Tx, leaveRequestIds: readonly string[]): Promise<Map<string, LeaveRequestDateBreakdownRow[]>> {
+  const ids = [...new Set(leaveRequestIds)];
   const out = new Map<string, LeaveRequestDateBreakdownRow[]>();
   if (ids.length === 0) return out;
-  const rows = await withTenant(ctx, (tx) =>
-    tx
+  const rows = await tx
       .select({
         leaveRequestId: leaveRequestDate.leaveRequestId,
         id: leaveRequestDate.id,
@@ -3326,8 +3357,7 @@ export async function leaveRequestDateBreakdowns(
       .leftJoin(employment, eq(employment.id, leaveRequestDate.decidedByEmploymentId))
       .leftJoin(person, eq(person.id, employment.personId))
       .where(inArray(leaveRequestDate.leaveRequestId, ids))
-      .orderBy(leaveRequestDate.leaveRequestId, leaveRequestDate.leaveDate),
-  );
+      .orderBy(leaveRequestDate.leaveRequestId, leaveRequestDate.leaveDate);
   const byRequest = new Map<string, LeaveRequestDateBreakdownRow[]>();
   for (const { leaveRequestId, ...row } of rows) {
     const group = byRequest.get(leaveRequestId);
@@ -3345,7 +3375,11 @@ export async function leaveRequestDateBreakdowns(
  *  the company scope the inbox is viewing. The decide authorization (manager/admin, no self-approval) lives
  *  in decideLeaveCancellation. */
 export function listPendingLeaveCancellations(ctx: SessionContext, companyIds?: string[], locale?: string,requestId?:string,requestIds?:readonly string[]) {
-  return withTenant(ctx, async (tx) => {
+  // R51 (baf56348): same org-coverage trim as listLeaveRequests (a cancellation is a leave pending item).
+  return withTenant(ctx, async (tx) => filterDelegationOrgScopeTx(tx, ctx, await listPendingLeaveCancellationsTx(tx, companyIds, locale, requestId, requestIds), (r) => r.employmentId));
+}
+/** Its rows in one statement of the caller's transaction, untrimmed as leaveRequestListTx's are. */
+export async function listPendingLeaveCancellationsTx(tx: Tx, companyIds?: string[], locale?: string,requestId?:string,requestIds?:readonly string[]) {
     const rows = await tx
       .select({
         id: leaveCancellationRequest.id,
@@ -3380,9 +3414,7 @@ export function listPendingLeaveCancellations(ctx: SessionContext, companyIds?: 
         ),
       )
       .orderBy(desc(leaveCancellationRequest.createdAt));
-    // R51 (baf56348): same org-coverage trim as listLeaveRequests (a cancellation is a leave pending item).
-    const scoped = await filterDelegationOrgScopeTx(tx, ctx, rows, (r) => r.employmentId);
-    return scoped.map(withOpenSteps).map(({ i18n, cancelDates, ...r }) => {
+    return rows.map(withOpenSteps).map(({ i18n, cancelDates, ...r }) => {
       const cancel = (cancelDates as string[]) ?? [];
       const cancelSet = new Set(cancel);
       // The original full date span (every calendar day inclusive); remaining = original minus cancelled.
@@ -3401,7 +3433,6 @@ export function listPendingLeaveCancellations(ctx: SessionContext, companyIds?: 
         remainingDates: allDays.filter((d) => !cancelSet.has(d)),
       };
     });
-  });
 }
 
 /**

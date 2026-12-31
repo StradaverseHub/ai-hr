@@ -10,11 +10,13 @@ import type { ApplicationStatusDetails, ApplicationStatusRow } from '@/packs/lea
 
 const TONE = { pending: 'warning', approved: 'success', rejected: 'danger', cancelled: 'default' } as const;
 
-/** The status in the words the employee sees, and beside it how far the approval has got (board 40efe4ea, D1 and D2). */
+/** The status in the words the employee sees, and beside it how far the approval has got (board 40efe4ea, D1 and D2). In the
+ *  list an application nobody has approved yet reads "Not started" (46df174c); the panel (`inline`) gives the two numbers. */
 export async function ApplicationStatusWord({ row, inline = false }: { row: ApplicationStatusRow; inline?: boolean }) {
   const t = await getTranslations('leaveApplicationStatus');
   const tStatus = await getTranslations('leave.status');
-  const note = row.status === 'pending' ? t('approvedOf', { done: row.approvedLevels, total: row.levels }) : row.cancelling ? t('choice.cancellation') : null;
+  const note = row.status === 'pending' ? (!inline && row.approvedLevels === 0 ? t('notStarted') : t('approvedOf', { done: row.approvedLevels, total: row.levels }))
+    : row.cancelling ? t('cancellationWaiting') : null;
   return (
     <span className={inline ? 'flex flex-wrap items-center gap-2' : 'block'}>
       <Badge variant={row.partial ? 'warning' : TONE[row.status]} className="normal-case">{row.partial ? t('partiallyApproved') : tStatus(row.status)}</Badge>
@@ -77,7 +79,7 @@ export async function ApplicationDetails({ details, text }: { details: Applicati
   const dates = (list: readonly string[]) => list.map(formatDmy).join(', ');
   const datesAndReasons = (list: readonly { date: string; reason: string | null }[]) => list.map((d) => (d.reason ? `${formatDmy(d.date)}: ${d.reason}` : formatDmy(d.date))).join('\n');
   const facts: [string, ReactNode][] = [
-    [t('col.leaveType'), row.leaveType],
+    [t('col.leaveType'), row.emergencyPart ? `${row.leaveType}\n${text.tLeave('emergency.groupLabel')}` : row.leaveType],
     [t('col.leaveDate'), leaveDatesText(text.t, row.startDate, row.endDate)],
     [t('col.duration'), durationText(text.t, row)],
     [t('panel.applied'), formatDmyTime(details.submittedAt ?? row.appliedAt)],

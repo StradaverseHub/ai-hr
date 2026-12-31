@@ -22,7 +22,7 @@ import { archiveLeaveType, createLeaveType, updateLeaveType } from '../core/admi
 import { listLeaveTypeCategories, leaveEntitlementBreakdown } from '../core/read';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { previewApprovalChain, previewLeaveTypeApproval } from '../core/leave';
-import { assignApprovalTemplate, createApprovalTemplate } from '../core/leave-approval-template';
+import { assignApprovalTemplate } from '../core/leave-approval-template';
 import {
   createEligibilityRule,
   createEntitlementTemplate,
@@ -45,6 +45,7 @@ import {
   setModule,
   type Base,
 } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 let b: Base;
 const ctx = () => adminCtx(b);
@@ -297,7 +298,7 @@ describe('§G 030d6d8d · entitlement, eligibility and approval outputs do not d
       lineType: 'administrative',
       validFrom: '2023-03-01',
     });
-    const { id: templateId } = await createApprovalTemplate(ctx(), {
+    const { id: templateId } = await createStoredTemplate(ctx(), {
       name: 'Fictional category snapshot chain',
       description: null,
       levels: ['direct_manager', 'hr_admin'],

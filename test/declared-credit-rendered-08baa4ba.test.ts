@@ -4,7 +4,8 @@
  *
  * The journey: off, HR gets the form with start and end times. On, HR gets the form with Credited Days and adds three dates, one
  * worked a full day, one with a clock-in only and one without attendance; sees them in the list and in their details; and the
- * employee reads "Entered by HR" on the Replacement Leave card. Off again, the first form is back and those credits read as before.
+ * employee reads "Entered by HR" on the Replacement Leave card, as HR does on that card in Request on Behalf. Off again, the first
+ * form is back and those credits read as before.
  *
  * Each time a form is left open while the setting changes, as in a customer's browser: its save is refused with a sentence that says
  * to open the page again, and nothing is written. Fictional people; the dates are counted from the HR day.
@@ -153,10 +154,10 @@ it('HR enters the days once the setting lists the customer, and a form left open
     await page.close();
     return out;
   };
-  /** The table behind the employee's Replacement Leave card. */
-  const ownCard = async (name: string) => {
+  /** The table behind the employee's Replacement Leave card: on their own Leave Request, or on HR's Request on Behalf for them. */
+  const ownCard = async (name: string, context = employee, path = '/leave') => {
     const cards = ':is([data-testid="leave-ring-card"], [data-testid="leave-type-card"])';
-    const page = await open(employee, '/leave', `${cards} button`);
+    const page = await open(context, path, `${cards} button`);
     await page.locator(cards).filter({ hasText: 'Replacement Leave' }).getByRole('button', { name: /Replacement Leave/ }).click();
     const panel = page.getByRole('dialog');
     await panel.getByText(card.creditsHeading).waitFor();
@@ -210,6 +211,8 @@ it('HR enters the days once the setting lists the customer, and a form left open
   for (const row of own.rows) expect(row.replace(/\s+/g, ' ')).toContain(`${card.unitDay} ${card.enteredByHr}`);
   for (const [, days] of ENTERED) expect(own.rows.filter((row) => row.includes(Number(days).toFixed(2))).length, days).toBeGreaterThan(0);
   expect(own.available).toContain('3.00');
+  const onBehalf = `/leave/on-behalf/request?employee=${chong.employmentId}`;
+  expect(await ownCard('06-on-behalf-card', hr, onBehalf), 'Request on Behalf says the same').toEqual(own);
 
   // ── Off again: a form with days is refused, the page has the times again, and the credits read as they did. ──
   const declared = await openForm();
@@ -223,5 +226,6 @@ it('HR enters the days once the setting lists the customer, and a form left open
   await again.page.close();
   expect(await listed('08-off')).toEqual(seen);
   expect(await ownCard('09-employee-card-off')).toEqual(own);
+  expect(await ownCard('09-on-behalf-card-off', hr, onBehalf)).toEqual(own);
   expect(pageErrors).toEqual([]);
 }, 1_200_000);
