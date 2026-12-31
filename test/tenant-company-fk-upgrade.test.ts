@@ -640,6 +640,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14490,version:'7',when:1795495011090,tag:'11090_leave_cancellation_on_behalf',breakpoints:true},
  // 31 Dec 2026 (board 1d8bcf8e, 11130, PROVISIONAL) — attendance_workflow_request_waiting_idx: the attendance requests still waiting, by company, for Approve On Behalf. And the rule on the visible people, asked first by a transaction that reads many requests (zz_attendance_visible_first): nobody reads anything new, and no row, grant or function changes.
  {idx:14530,version:'7',when:1795495011130,tag:'11130_attendance_requests_waiting',breakpoints:true},
+ // 31 Dec 2026 (board df384f3d, 11140, PROVISIONAL) — the Reason field of a leave type is Required or Optional: a type stored as Not shown becomes Optional (leave_type.reason_shown true), and reasons ticked for a type that did not read them are removed, with one system leave-type.updated event for each such type. A baseline from before 10930 has neither, so nothing of it changes. No table, column, policy, grant or function changes.
+ {idx:14540,version:'7',when:1795495011140,tag:'11140_leave_reason_two_settings',breakpoints:true},
+ // 31 Dec 2026 (board 1472380d, 11150, PROVISIONAL) — the employees HR took out of an entitlement table chosen by group: the new entitlement_eligibility_exclusion table (tenant read, admin add and remove, no update). 11090 to 11140 belong to other items. No row is written, so every employee keeps the table they had. No existing row, policy, grant, function or trigger changes.
+ {idx:14550,version:'7',when:1795495011150,tag:'11150_entitlement_selection_exclusions',breakpoints:true},
  // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
  {idx:15410,version:'7',when:1795495012010,tag:'12010_onehr_yearend_release',breakpoints:true},
  // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
@@ -4086,6 +4090,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 11080 (dea9ee30): when a leave type's entitlement is added by itself; row security on, not forced (as leave_type). The
    // application reads, adds and changes a row and never deletes one: turning a schedule off keeps it.
    'leave_type_schedule':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   // 11150 (1472380d): the employees taken out of a table chosen by group; row security on, not forced (as the member table).
+   // The application adds and removes a row and never changes one, so there is no UPDATE grant.
+   'entitlement_eligibility_exclusion':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
    // 10180 (6e7d2d2f): the eight Payroll Transaction Submission tables; row security on, not forced, and the application
    // writes only what each flow needs (versions and actions are append-only, submissions are never deleted).
    'payroll_txn_submitter_grant':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
@@ -4640,6 +4647,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'leave_type_schedule',name:'leave_type_schedule_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
    {table:'leave_type_schedule',name:'leave_type_schedule_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'leave_type_schedule',name:'leave_type_schedule_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   // 11150 (1472380d): the tenant reads who was taken out of a table; an administrator adds and removes. No update policy or grant.
+   {table:'entitlement_eligibility_exclusion',name:'entitlement_eligibility_exclusion_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
+   {table:'entitlement_eligibility_exclusion',name:'entitlement_eligibility_exclusion_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'entitlement_eligibility_exclusion',name:'entitlement_eligibility_exclusion_delete',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:null},
    // 10480 (revision 2) adds the configuration to the grant's three write rules.
    // 10180 (6e7d2d2f): Payroll Transaction Submission. Tenant-pinned; submitters see and write their own rows in the
    // companies they may submit for, reviewers and payroll administrators read their companies' rows. Each function

@@ -23,6 +23,7 @@ import { listLeaveRequestsPage, myEmploymentIdsAll } from '../core/read';
 import { ownLeaveView } from '../lib/own-leave-list';
 import type { SessionContext } from '../db/client';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
@@ -235,7 +236,7 @@ describe('5f2e20fb · only the history box is affected (source shape)', () => {
     // holiday warning on screen.
     expect(read('app/leave/approval-status/page.tsx')).toContain("const pageState = (['employmentId', 'warnHoliday',");
     expect(read('app/leave/approval-status/page.tsx')).toContain('keep={pageState}');
-    expect(read('app/leave/page.tsx')).not.toContain('keep={pageState}');
+    expect(leaveRequestSource()).not.toContain('keep={pageState}');
     expect(page).toContain('...keep]);');
     expect(page).toMatch(/hidden=\{\[[^\n]*\.\.\.keep\]\}/);
   });
@@ -283,7 +284,7 @@ describe('a hand-edited filter in the URL degrades to no filter, never to a 500'
     const loader = read('components/leave/own-leave-history.tsx');
     expect(loader).toContain('const view = ownLeaveView(sp);');
     expect(loader).not.toMatch(/\bsp\.h[A-Z]/);
-    expect(read('app/leave/page.tsx')).not.toMatch(/\bsp\.h[A-Z]/);
+    expect(leaveRequestSource()).not.toMatch(/\bsp\.h[A-Z]/);
     expect(read('app/leave/approval-status/page.tsx')).not.toMatch(/\bsp\.h[A-Z]/);
   });
 });

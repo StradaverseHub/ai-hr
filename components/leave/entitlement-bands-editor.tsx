@@ -4,6 +4,7 @@ import { createContext, useContext, useId, useState, type ReactNode } from 'reac
 import { useTranslations } from 'next-intl';
 
 import { btnGhost, inputCls } from '@/components/ui';
+import { cn } from '@/lib/utils';
 // 4a1abc4a — the shared day formatter. Only the three DAY columns use it; From/To Year(s) are years.
 import { DAY_DASH, normalizeDayText } from '@/lib/day-format';
 // a4c7243d stage 1 — the Service Duration wording, the writer's own range rule and the "Not used yet" notice, shared
@@ -13,6 +14,7 @@ import {
   serviceBandRangeProblem,
   serviceDurationHelpMessage,
   serviceDurationMessage,
+  tierProblems,
   type LeaveTypeOwnTierRules,
   type ServiceBandRangeProblem,
 } from '@/app/admin/leave/entitlements/templates/entitlement-tier-display';
@@ -52,6 +54,9 @@ import { TierSettingsNotUsedNotice } from '@/app/admin/leave/entitlements/templa
  * maximum balance stand in three of them. `EntitlementBandsEditor` still holds every range and posts the one hidden field;
  * `EntitlementRangeDays`, `EntitlementRangeCarry` and `EntitlementRangeMaximum` draw their own columns from it wherever the
  * form puts them. Without children the editor draws the three parts one below the other.
+ *
+ * 1472380d — the page that creates a table draws `EntitlementTiers` instead of `EntitlementRangeDays`: the same boxes, with each
+ * problem beside its own box, and reads the ranges for its review (`useEntitlementRanges`).
  */
 export type EditableBand = {
   fromYears: string;
@@ -112,7 +117,9 @@ type RangesCtx = {
   problem: ServiceBandRangeProblem | null;
   set: (i: number, key: Exclude<keyof EditableBand, 'noUpperLimit'>, v: string) => void;
   setNoUpperLimit: (i: number, on: boolean) => void;
-  add: () => void;
+  /** Sets where a range ends, and where the next one starts as long as that is still where this one ended. */
+  setEnd: (i: number, v: string) => void;
+  add: (blank?: Partial<EditableBand>) => void;
   remove: (i: number) => void;
 };
 
@@ -123,6 +130,9 @@ function useRanges(): RangesCtx {
   if (!c) throw new Error('Entitlement ranges: mount this inside <EntitlementBandsEditor>');
   return c;
 }
+
+/** The ranges as they are typed, for the form that stands around them. */
+export const useEntitlementRanges = (): readonly EditableBand[] => useRanges().rows;
 
 /** The range a row stands for once both ends are typed, else null. */
 function typedRange(r: EditableBand): { fromYears: number; toYears: number | null } | null {
@@ -163,12 +173,18 @@ export function EntitlementBandsEditor({
     // Ticking clears the To box: an open-ended tier has no "to", and a stale number left behind would read as one.
     setNoUpperLimit: (i, on) =>
       setRows((prev) => prev.map((r, ix) => (ix === i ? { ...r, noUpperLimit: on, toYears: on ? '' : r.toYears } : r))),
-    add: () =>
+    setEnd: (i, v) =>
+      setRows((prev) =>
+        prev.map((r, ix) =>
+          ix === i ? { ...r, toYears: v } : ix === i + 1 && (r.fromYears.trim() === '' || r.fromYears === prev[i].toYears) ? { ...r, fromYears: v } : r,
+        ),
+      ),
+    add: (blank = { noUpperLimit: true }) =>
       setRows((prev) => [
         ...prev,
         // A new row starts where the previous one ended, which is the only contiguous choice. It is the new
         // final tier, so it opens ticked; a previous tier left open is then named by the range message.
-        { ...BLANK, fromYears: prev[prev.length - 1]?.toYears || '', noUpperLimit: true },
+        { ...BLANK, fromYears: prev[prev.length - 1]?.toYears || '', ...blank },
       ]),
     remove: (i) => setRows((prev) => prev.filter((_, ix) => ix !== i)),
   };
@@ -187,6 +203,7 @@ export function EntitlementBandsEditor({
   );
 }
 
+const faultCls = 'border-destructive! ring-1 ring-destructive/30';
 const tableCls = 'w-full text-left text-sm [&_td]:px-2! [&_td]:py-1! [&_th]:px-2!';
 const headCls = 'bg-muted/50 text-xs text-muted-foreground';
 const wrapCls = 'relative overflow-x-auto rounded-md border border-border';
@@ -203,11 +220,12 @@ const wrapCls = 'relative overflow-x-auto rounded-md border border-border';
  * as "not set on this band, use the policy cap". A blur handler that wrote "0.00" into an empty box would silently turn
  * every untouched row into "carry nothing".
  */
-function DayBox({ i, column, label, describedBy }: { i: number; column: DayColumn; label: string; describedBy?: string }) {
+function DayBox({ i, column, label, describedBy, invalid, className }: { i: number; column: DayColumn; label: string; describedBy?: string; invalid?: boolean; className?: string }) {
   const { rows, set } = useRanges();
   return (
     <input
-      className={`${inputCls} max-w-32`}
+      className={cn(inputCls, 'max-w-32', className, invalid && faultCls)}
+      aria-invalid={invalid || undefined}
       type="number"
       min={0}
       step="0.5"
@@ -319,7 +337,7 @@ export function EntitlementRangeDays() {
         </table>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={btnGhost} disabled={rows.length >= maxBands} onClick={add}>
+        <button type="button" className={btnGhost} disabled={rows.length >= maxBands} onClick={() => add()}>
           {t('bandAdd')}
         </button>
         {/* The ceiling is quoted, not just enforced: a disabled button with no explanation reads as a bug.
@@ -332,6 +350,96 @@ export function EntitlementRangeDays() {
           {problemText(problem)}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** A tier's box. On a phone its figure needs the room the arrows of a number box take, and its padding. */
+const tierBox = 'block px-1 sm:px-3 max-sm:[appearance:textfield] max-sm:[&::-webkit-inner-spin-button]:appearance-none';
+
+/**
+ * 1472380d — the tiers of a table that is being created: a tier starts where the one above it ends, the last one has no upper limit
+ * when its end is left empty, and what is wrong is said under the tier, with its box outlined. The line it is said on has its place
+ * from the start, so nothing moves when it appears. Remove stands beside the boxes; on a phone it hangs from the end of their row onto
+ * that line, so that the boxes have room for their figures. There an empty last box says nothing itself, as its words would be cut
+ * short; the line under the tiers says them.
+ */
+export function EntitlementTiers() {
+  const t = useTranslations('admin.entitlementTemplates');
+  const tCreate = useTranslations('admin.entitlementSelection.create');
+  const { rows, maxBands, set, setEnd, add, remove } = useRanges();
+  const id = useId();
+  const problems = tierProblems(rows);
+  const last = rows.length - 1;
+  return (
+    <div className="space-y-3">
+      <div className={wrapCls}>
+        <table className={cn(tableCls, 'max-sm:[&_td:nth-child(4)]:px-0! max-sm:[&_th:nth-child(4)]:px-0!')} data-wrap-headings data-testid="entitlement-tiers">
+          <thead className={headCls}>
+            <tr>
+              <th className="w-1/3 py-2 font-medium sm:w-[28%]">{t('bandFrom')}</th>
+              <th className="w-1/3 py-2 font-medium sm:w-[30%]">{t('bandTo')}</th>
+              <th className="w-1/3 py-2 font-medium sm:w-[25%]">{t('entitledDays')}</th>
+              <th aria-hidden="true" className="w-0 sm:w-auto" />
+            </tr>
+          </thead>
+          {rows.map((r, i) => {
+            const problem = problems[i]?.code === 'missing' ? null : problems[i];
+            const wrong = (field: 'fromYears' | 'toYears' | 'days') => problem?.field === field;
+            const said = `${id}-${i}`;
+            const years = (field: 'fromYears' | 'toYears', onChange: (v: string) => void) => (
+              <input
+                className={cn(inputCls, tierBox, 'max-sm:placeholder:text-transparent', field === 'toYears' ? 'max-w-48' : 'max-w-36', wrong(field) && faultCls)}
+                type="number"
+                min={0}
+                step={1}
+                value={r[field]}
+                placeholder={field === 'toYears' && i === last ? t('tierNoUpperLimit') : undefined}
+                onChange={(e) => onChange(e.target.value)}
+                aria-label={tCreate('tierBox', { tier: i + 1, box: t(field === 'fromYears' ? 'bandFrom' : 'bandTo') })}
+                aria-invalid={wrong(field) || undefined}
+                aria-describedby={wrong(field) ? said : undefined}
+              />
+            );
+            return (
+              <tbody key={i} className="border-t border-border" data-testid={`entitlement-tier-${i + 1}`}>
+                <tr>
+                  <td className="border-0! align-top">{years('fromYears', (v) => set(i, 'fromYears', v))}</td>
+                  <td className="border-0! align-top">{years('toYears', (v) => setEnd(i, v))}</td>
+                  <td className="border-0! align-top">
+                    <DayBox i={i} column="days" label={tCreate('tierBox', { tier: i + 1, box: t('entitledDays') })} invalid={wrong('days')} describedBy={wrong('days') ? said : undefined} className={tierBox} />
+                  </td>
+                  <td className="relative w-0 border-0! text-right align-top sm:w-auto">
+                    {/* The last tier left cannot be removed: a table without one gives nobody any days. */}
+                    <button
+                      type="button"
+                      className="h-9 whitespace-nowrap px-2 text-sm font-medium text-primary underline underline-offset-4 disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50 max-sm:absolute max-sm:right-0 max-sm:top-full"
+                      aria-label={tCreate('removeTier', { tier: i + 1 })}
+                      disabled={rows.length <= 1}
+                      onClick={() => remove(i)}
+                    >
+                      {t('bandRemove')}
+                    </button>
+                  </td>
+                </tr>
+                <tr>
+                  <td colSpan={4} className="border-0! pb-1! pt-0!">
+                    <p id={said} aria-live="polite" className="mr-20 h-12 overflow-y-auto text-xs leading-4 text-destructive sm:mr-0 sm:h-4" data-testid={`entitlement-tier-problem-${i + 1}`}>
+                      {problem ? tCreate(`tierProblem.${problem.code}`, { years: problem.years ?? 0 }) : null}
+                    </p>
+                  </td>
+                </tr>
+              </tbody>
+            );
+          })}
+        </table>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className={btnGhost} disabled={rows.length >= maxBands} onClick={() => add({})} data-testid="entitlement-tier-add">
+          + {tCreate('addTier')}
+        </button>
+        <span className="text-xs text-muted-foreground">{tCreate('tiersHelp', { max: maxBands })}</span>
+      </div>
     </div>
   );
 }

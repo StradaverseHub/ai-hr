@@ -3,10 +3,10 @@
  *   · the old addresses open the right place, with their query and no guard of their own (the page they open has one);
  *   · no menu row, map entry, permission entry, assistant destination, page index, search word or Help guide leads to either;
  *   · the encashment policy and "Minimum people present" have no setter left: no server action, no service that writes a policy
- *     and no component; the half-day deduction keeps its one action;
+ *     and no component; 54667f1a: nor has the company's half-day deduction, which is each leave type's own tick now;
  *   · what the database stores stays readable where it still counts: the frozen balances and their Personnel card.
- * What a resignation does is in test/leave-encashment.test.ts; what the half-day setting does is in
- * test/half-day-companies-a708233b.dom.test.tsx and test/half-day-companies-scope-a708233b.test.ts. No database.
+ * What a resignation does is in test/leave-encashment.test.ts; what the tick does is in
+ * test/half-shift-full-deduction-c3d7050f.test.ts. No database.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -110,12 +110,13 @@ describe('a708233b · nothing leads to a page that is gone', () => {
 describe('a708233b · what was removed, and what stays', () => {
   const actions = read('app/admin/actions.ts');
 
-  it('the encashment policy and the team minimum have no setter; the half-day deduction keeps its one', () => {
-    for (const gone of ['setLeaveEncashmentPolicyAction', 'setLeaveTeamMinimumAction']) {
+  it('the encashment policy, the team minimum and (54667f1a) the company half-day deduction have no setter', () => {
+    for (const gone of ['setLeaveEncashmentPolicyAction', 'setLeaveTeamMinimumAction', 'setLeaveHalfDayFullDeduction']) {
       expect(actions, gone).not.toContain(gone);
       expect(JSON.stringify(AGENT_CAPABILITY_INVENTORY), gone).not.toContain(gone);
     }
-    expect(actions.match(/export async function setLeaveHalfDayFullDeductionCompaniesAction\(/g)).toHaveLength(1);
+    expect(read('core/admin.ts'), 'no service writes the company column').not.toMatch(/leaveHalfDayFullDeduction\s*:/);
+    expect(read('db/schema.ts'), 'what is stored stays, for applications from before the leave type kept its own rule').toContain("'leave_half_day_full_deduction'");
     const encashment = read('core/leave-encashment.ts');
     for (const gone of ['setEncashmentPolicy', 'getEncashmentPolicies', 'freezeOnResignationApprovalTx']) expect(encashment, gone).not.toContain(`function ${gone}`);
     expect(read('core/offboarding.ts')).not.toMatch(/leave-encashment|freezeOnResignation/);

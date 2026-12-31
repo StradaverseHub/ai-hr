@@ -729,8 +729,9 @@ type MemberRow = {
 const decisionRemarkSql = (payload: SQL) =>
   sql`coalesce(nullif(btrim(${payload} ->> 'rejectReason'), ''), nullif(btrim(${payload} ->> 'comment'), ''), nullif(btrim(${payload} ->> 'remark'), ''))`;
 
-/** The note of the person who decided on behalf of the approver. Approve on Behalf requires it and records it on the decision's
- *  own event: the level's, or the approval of the whole application at the last level (leaveActingPayload, core/leave-on-behalf.ts). */
+/** The note of the person who decided on behalf of the approver. Only decisions from before revision 2 of 8c6b510b have one: Approve
+ *  on Behalf asked for it until then. It is on the decision's own event: the level's, or the approval of the whole application at the
+ *  last level (leaveActingPayload, core/leave-on-behalf.ts). */
 const actingNoteSql = (payload: SQL) => sql`nullif(btrim(${payload} ->> 'actingNote'), '')`;
 
 /** One part of an application (`r` leave_request, `lt` its leave type), as the list and the open application read it. Every

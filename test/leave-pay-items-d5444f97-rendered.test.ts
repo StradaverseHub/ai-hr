@@ -2,15 +2,16 @@
  * Board d5444f97 — RENDERED in a real browser against the real pages (Turbopack preview, test database, fictional HR
  * administrator). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR (uploaded as the focused evidence artifact).
  *
- *   · "Leavers this period" on a draft payroll: with nothing chosen it says "Not set" and links to Payroll Impact of the
+ *   · "Leavers this period" on a draft payroll: with nothing chosen it says "Not set" and links to Leave Policy of the
  *     leave type that is Annual Leave (coded AL here, with the seeded ANNUAL archived);
- *   · Payroll Impact there: the two choices of "When an employee resigns" and the one of "Negative balance" are made with the
- *     keyboard from a long list, saved with the tab's one Save, and are still there after a reload; "Send to payroll module" is gone;
+ *   · Leave Policy there: the two choices of "When an employee resigns" and the one of Negative Balance are made with the
+ *     keyboard from a long list, saved with the tab's one Save, and are still there after a reload. The step bar has four steps, and the
+ *     address of the Payroll Impact step that is gone opens Leave Policy at Unpaid Leave;
  *   · back on the payroll: Leave Encashment for days left, Overtaken Leave below zero, "None needed" at zero, with the days
  *     and amounts as they were;
  *   · both at the width of a phone, with nothing over the edge of the page;
- *   · a leave type marked as unpaid has its pay item and no resignation section. It does not allow a negative balance, so that
- *     choice is greyed out, and its link opens the setting on Leave Policy.
+ *   · a leave type marked as unpaid has its pay item and no resignation section, and shows no pay item for a negative balance until
+ *     it allows one; a No Balance leave type has Unpaid Leave alone, ticked and locked.
  *
  * THE PICTURES for the reviewer are `d5444f97-picture-*`: both screens on a desktop and at 375 pixels, in English and Tamil.
  * Select test/security-center-sidebar.dom.test.tsx in the same run: the runner installs the fonts for Tamil with it. Without them its
@@ -68,7 +69,7 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   // The account recoded its Annual Leave: the seeded ANNUAL is archived, the active one is AL.
   await owner.db.update(s.leaveType).set({ archivedAt: new Date('2026-06-01T00:00:00Z') }).where(eq(s.leaveType.id, b.annualLeaveTypeId));
   const [annual] = await owner.db.insert(s.leaveType)
-    .values({ tenantId: b.tenantId, code: 'AL', name: 'Annual Leave', role: 'annual', paid: true, allowNegativeBalance: true }).returning({ id: s.leaveType.id });
+    .values({ tenantId: b.tenantId, code: 'AL', name: 'Annual Leave', role: 'annual', paid: true, allowNegativeBalance: true, maxNegativeBalance: '5.00' }).returning({ id: s.leaveType.id });
   for (const [name, days] of [['Fictional Plus', '8.00'], ['Fictional Minus', '-2.00'], ['Fictional Level', null]] as const) {
     const e = await employee(name);
     if (days) await owner.db.insert(s.leaveLedger).values({ tenantId: b.tenantId, employmentId: e.employmentId, leaveTypeId: annual.id, entryType: 'adjustment', days, effectiveOn: '2026-01-01' });
@@ -102,7 +103,7 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
     expect((await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status(), path).toBe(200);
     await page.waitForLoadState('load');
     // The server's HTML is still moved into its place after `load`. Only once React has taken the part over does it stand still.
-    const part = path.startsWith('/payroll/') ? 'leavers-table' : 'payroll-unpaid-section';
+    const part = path.startsWith('/payroll/') ? 'leavers-table' : 'policy-unpaid-leave';
     await page.waitForFunction((id) => {
       const found = document.querySelectorAll(`[data-testid="${id}"]`);
       return found.length === 1 && Object.keys(found[0]).some((key) => key.startsWith('__reactFiber'));
@@ -132,7 +133,15 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
 
   // Nothing chosen yet.
   const payroll = `/payroll/${batchId}`;
-  const impact = `/admin/leave-config/types?view=payroll&leaveType=${annual.id}`;
+  const policyOf = (id: string) => `/admin/leave-config/policy?leaveType=${id}`;
+  const policy = policyOf(annual.id);
+  /** The address as the page shows it, with what it names in it. */
+  const address = () => { const at = new URL(page.url()); return [at.pathname, at.searchParams.get('leaveType'), at.searchParams.get('openStep')]; };
+  /** Whether a part of the page is on the screen, once the page has brought it there. */
+  const onScreen = (testId: string) => expect.poll(() => page.getByTestId(testId).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.top < window.innerHeight;
+  }), { message: `${testId} is on the screen` }).toBe(true);
   await open(payroll);
   const figures = {
     'Fictional Plus': ['15-Jul-2026', '8.00 days', 'RM 100.00', 'RM 800.00'],
@@ -146,16 +155,26 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   await shot('leavers-not-set', page.getByTestId('leavers-table'));
   const link = page.getByTestId('leavers-table').getByRole('link', { name: P.payItemChoose }).first();
   const target = new URL((await link.getAttribute('href'))!, origin);
-  expect([target.pathname, target.searchParams.get('view'), target.searchParams.get('leaveType')]).toEqual(['/admin/leave-config/types', 'payroll', annual.id]);
+  expect([target.pathname, target.searchParams.get('leaveType'), target.searchParams.get('openStep')]).toEqual(['/admin/leave-config/policy', annual.id, 'resignation']);
+  await open(`${target.pathname}${target.search}`);
+  await onScreen('policy-resignation');
 
-  // Payroll Impact, with the keyboard.
-  await open(impact);
-  expect(await page.locator('main').innerText()).not.toContain('Send to payroll module');
-  const section = page.getByTestId('payroll-resignation-section');
-  const negative = page.getByTestId('payroll-negative-section');
+  // The step that is gone: its address, as a bookmark has it, opens the settings where they are now.
+  await open(`/admin/leave-config/types?view=payroll&leaveType=${annual.id}`);
+  expect(address()).toEqual(['/admin/leave-config/policy', annual.id, 'unpaid']);
+  await onScreen('policy-unpaid-leave');
+  expect(await page.getByTestId('step-progress').locator('li').evaluateAll((els) => els.map((el) => el.getAttribute('data-step'))))
+    .toEqual(['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables']);
+
+  // Leave Policy, with the keyboard.
+  await open(policy);
+  expect(await page.locator('main').innerText()).not.toMatch(/Send to payroll module|Payroll Impact/);
+  const section = page.getByTestId('policy-resignation');
+  const negative = page.getByTestId('policy-negative-balance');
+  const unpaidLeave = page.getByTestId('policy-unpaid-leave');
   type Use = 'encashment' | 'overtaken' | 'negative';
-  const fieldOf = (use: Use) => (use === 'negative' ? negative : section).getByRole('button', { name: T.use[use], exact: true });
-  expect(await section.getByRole('button', { name: T.use.negative, exact: true }).count(), 'not a pay item of a resignation').toBe(0);
+  const fieldOf = (use: Use) => (use === 'negative' ? negative.getByRole('button', { name: T.payItemLabel, exact: true }) : section.getByRole('button', { name: T.use[use], exact: true }));
+  expect(await section.locator('button[aria-haspopup="listbox"]').count(), 'the negative one is not a pay item of a resignation').toBe(2);
   const bar = page.getByTestId('tab-save-bar');
   const saveButton = bar.getByRole('button', { name: en.admin.leave.save, exact: true });
   const choose = async (use: Use, code: string, name: string) => {
@@ -173,21 +192,21 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   await choose('encashment', 'LV_ENCASH', 'Leave encashment');
   await saveButton.click();
   await section.getByText(T.chooseFor.replace('{use}', T.use.overtaken), { exact: true }).waitFor();
-  await shot('payroll-impact-missing', fieldOf('overtaken'));
+  await shot('leave-policy-missing', fieldOf('overtaken'));
   await choose('overtaken', 'OVR_LV', 'Overtaken leave');
   await choose('negative', 'NEG_LV', 'Negative leave');
   await saveButton.click();
   await bar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
-  await open(impact);
+  await open(policy);
   const texts = () => Promise.all([section, negative].map((part) => part.locator('button[aria-haspopup="listbox"]').allInnerTexts()));
   expect(await texts(), 'kept after a reload').toEqual([['Leave encashment (LV_ENCASH)', 'Overtaken leave (OVR_LV)'], ['Negative leave (NEG_LV)']]);
-  await shot('payroll-impact', fieldOf('negative'));
+  await shot('leave-policy', fieldOf('negative'));
 
   // A small laptop, Tab from field to field: none is reached under the save bar, and each list is drawn whole.
   await page.setViewportSize({ width: 1280, height: 800 });
-  await open(impact);
+  await open(policy);
   await fieldOf('encashment').focus();
-  for (const use of ['encashment', 'overtaken', 'negative'] as const) {
+  for (const use of ['encashment', 'overtaken'] as const) {
     await expect.poll(() => fieldOf(use).evaluate((el) => document.activeElement === el), { message: `Tab reaches ${use}` }).toBe(true);
     const drawn = () => fieldOf(use).evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -197,7 +216,7 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
     await page.keyboard.press('Enter');
     await page.getByRole('listbox').waitFor();
     await expect.poll(listDrawn, { message: `the list of ${use} on a small laptop` }).toEqual([true, true, true]);
-    if (use === 'negative') await page.screenshot({ path: join(evidence, 'd5444f97-payroll-impact-laptop.png') });
+    if (use === 'overtaken') await page.screenshot({ path: join(evidence, 'd5444f97-leave-policy-laptop.png') });
     await page.keyboard.press('Escape');
     await page.getByRole('listbox').waitFor({ state: 'detached' });
     await page.keyboard.press('Tab');
@@ -229,15 +248,15 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   expect(await leavers()).toEqual(chosen);
   expect(await sideways(), 'the table scrolls inside its card, not the page').toBeLessThanOrEqual(0);
   await shot('leavers-phone', table);
-  await open(impact);
+  await open(policy);
   expect(await sideways()).toBeLessThanOrEqual(0);
-  await fieldOf('negative').click();
+  await fieldOf('overtaken').click();
   await page.getByRole('listbox').waitFor();
   await expect.poll(listDrawn, { message: 'the last list, on a phone' }).toEqual([true, true, true]);
   const list = await page.getByRole('listbox').boundingBox();
   expect(list!.x).toBeGreaterThanOrEqual(0);
   expect(list!.x + list!.width).toBeLessThanOrEqual(375);
-  await page.screenshot({ path: join(evidence, 'd5444f97-payroll-impact-phone.png') });
+  await page.screenshot({ path: join(evidence, 'd5444f97-leave-policy-phone.png') });
 
   // The pictures: high enough to show the whole tab and the whole list. On a phone the list is also shown from its far end.
   const picture = async (name: string) => {
@@ -248,10 +267,10 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
     await page.setViewportSize({ width, height });
     for (const locale of ['en', 'ta'] as const) {
       await context.addCookies([{ name: LOCALE_COOKIE, value: locale, url: origin }]);
-      await open(impact);
-      if (canDraw(locale)) expect(await sideways(), `Payroll Impact, ${locale} at ${width}`).toBeLessThanOrEqual(0);
+      await open(policy);
+      if (canDraw(locale)) expect(await sideways(), `Leave Policy, ${locale} at ${width}`).toBeLessThanOrEqual(0);
       await section.scrollIntoViewIfNeeded();
-      await picture(`payroll-impact-${width}-${locale}`);
+      await picture(`leave-policy-${width}-${locale}`);
       await open(payroll);
       if (canDraw(locale)) expect(await sideways(), `the leaver list, ${locale} at ${width}`).toBeLessThanOrEqual(0);
       await table.scrollIntoViewIfNeeded();
@@ -267,37 +286,54 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   // A leave type marked as unpaid: its pay item, and no resignation section.
   await page.setViewportSize({ width: 1440, height: 1200 });
   const [upl] = await owner.db.insert(s.payComponent).values(item('UPL', 'Unpaid leave', 'deduction')).returning({ id: s.payComponent.id });
-  const [unpaid] = await owner.db.insert(s.leaveType)
-    .values({ tenantId: b.tenantId, code: 'FIC_UNPAID', name: 'Fictional Unpaid Leave', paid: false, unpaidPayItemId: upl.id }).returning({ id: s.leaveType.id });
-  await open(`/admin/leave-config/types?view=payroll&leaveType=${unpaid.id}`);
-  expect(await page.getByTestId('pay-item-unpaid').locator('button[aria-haspopup="listbox"]').innerText()).toBe('Unpaid leave (UPL)');
-  expect(await page.getByTestId('payroll-unpaid-section').locator('input[name="unpaid"]').isChecked()).toBe(true);
+  const [unpaid, none] = await owner.db.insert(s.leaveType).values([
+    { tenantId: b.tenantId, code: 'FIC_UNPAID', name: 'Fictional Unpaid Leave', paid: false, unpaidPayItemId: upl.id },
+    { tenantId: b.tenantId, code: 'FIC_NONE', name: 'Fictional No Balance Leave', paid: false, entitlementType: 'none' },
+  ]).returning({ id: s.leaveType.id });
+  const unpaidItem = page.getByTestId('pay-item-unpaid').locator('button[aria-haspopup="listbox"]');
+  const unpaidType = unpaidLeave.getByRole('checkbox', { name: T.unpaidTypeLabel, exact: true });
+  await open(policyOf(unpaid.id));
+  expect(await unpaidItem.innerText()).toBe('Unpaid leave (UPL)');
+  expect(await unpaidType.isChecked()).toBe(true);
   expect(await section.count(), 'no resignation section here').toBe(0);
-  expect(await fieldOf('negative').isDisabled(), 'greyed out').toBe(true);
-  expect((await fieldOf('negative').innerText()).trim()).toBe(T.notNeeded);
-  expect(await negative.innerText()).toContain(`${T.negativeNotAllowed} ${T.openLeavePolicy}`);
+
+  // The settings of a negative balance come with its tick, by the keyboard, and go with it.
+  const allowNegative = negative.getByRole('checkbox', { name: en.admin.leave.negativeBalanceHelp, exact: true });
+  const settings = [negative.getByRole('spinbutton', { name: en.admin.leave.maxNegativeBalanceLabel, exact: true }), fieldOf('negative')];
+  const visible = () => Promise.all(settings.map((setting) => setting.isVisible()));
+  expect(await visible(), 'not needed').toEqual([false, false]);
+  await allowNegative.focus();
+  await page.keyboard.press('Space');
+  await expect.poll(visible).toEqual([true, true]);
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('3');
+  await choose('negative', 'NEG_LV', 'Negative leave');
   await picture('unpaid-leave-1440-en');
+  await saveButton.click();
+  await bar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
+  await open(policyOf(unpaid.id));
+  expect([await settings[0]!.inputValue(), await settings[1]!.innerText()], 'kept after a reload').toEqual(['3.00', 'Negative leave (NEG_LV)']);
+
+  // No Balance: Unpaid Leave alone, ticked and locked, asking for its pay item.
+  await open(policyOf(none.id));
+  expect(await page.getByTestId('step-progress').locator('li').evaluateAll((els) => els.map((el) => el.getAttribute('data-step'))))
+    .toEqual(['leaveTypes', 'leavePolicy', 'leaveApplicationRules']);
+  expect([await unpaidType.isChecked(), await unpaidType.isDisabled()], 'ticked and locked').toEqual([true, true]);
+  expect(await unpaidLeave.innerText()).toContain(en.admin.leaveConfigTypes.entitlementType.alwaysUnpaid);
+  expect(await unpaidLeave.innerText()).toContain(T.chooseFor.replace('{use}', T.use.unpaid));
+  for (const part of [negative, section, page.getByTestId('policy-earning'), page.getByTestId('step1-leave-cycle')]) expect(await part.count()).toBe(0);
+  await picture('no-balance-1440-en');
   for (const locale of ['en', 'ta'] as const) {
     await context.addCookies([{ name: LOCALE_COOKIE, value: locale, url: origin }]);
     await page.setViewportSize({ width: 375, height: 1400 });
-    await open(`/admin/leave-config/types?view=payroll&leaveType=${unpaid.id}`);
-    if (canDraw(locale)) expect(await sideways(), `greyed out, ${locale} at 375`).toBeLessThanOrEqual(0);
-    await picture(`unpaid-leave-375-${locale}`);
+    for (const [name, id] of [['unpaid-leave', unpaid.id], ['no-balance', none.id]] as const) {
+      await open(policyOf(id));
+      if (canDraw(locale)) expect(await sideways(), `${name}, ${locale} at 375`).toBeLessThanOrEqual(0);
+      await unpaidLeave.scrollIntoViewIfNeeded();
+      await picture(`${name}-375-${locale}`);
+    }
   }
   await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
-
-  // The link opens Leave Policy of this leave type, at the setting itself.
-  await page.setViewportSize({ width: 1440, height: 1200 });
-  await open(`/admin/leave-config/types?view=payroll&leaveType=${unpaid.id}`);
-  await negative.getByRole('link', { name: T.openLeavePolicy, exact: true }).click();
-  await page.getByTestId('policy-balance').filter({ visible: true }).first().waitFor();
-  const reached = new URL(page.url());
-  expect([reached.pathname, reached.searchParams.get('leaveType'), reached.searchParams.get('openStep')]).toEqual(['/admin/leave-config/policy', unpaid.id, 'balance']);
-  await expect.poll(() => page.getByTestId('policy-balance').count()).toBe(1);
-  await expect.poll(() => page.getByTestId('policy-balance').evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return r.top >= 0 && r.top < window.innerHeight;
-  }), { message: 'the setting is on the screen' }).toBe(true);
 
   await page.close();
   await context.close();

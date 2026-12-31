@@ -2,9 +2,9 @@
  * Feedback request 31474452 — "Half Day" work-schedule day type + leave-deduction toggle.
  *
  * A weekday on the company work schedule can now be Full (attendance_policy.workingDays), Half
- * (attendance_policy.halfWorkingDays), or Rest (neither). A new per-company toggle
- * (company.leaveHalfDayFullDeduction, default OFF) controls how much a working_days leave type deducts when
- * the span lands on a Half day: OFF → 0.5, ON → 1.0. Full days are always 1.0, unaffected by the toggle.
+ * (attendance_policy.halfWorkingDays), or Rest (neither). A toggle controls how much a working_days leave type deducts when
+ * the span lands on a Half day: OFF → 0.5, ON → 1.0. Full days are always 1.0, unaffected by the toggle. 54667f1a: the toggle
+ * is the leave type's own tick (leave_type.half_shift_full_deduction); it was one per company.
  *
  * D2: for ATTENDANCE purposes a Half day still counts as a WORKING day (core/attendance.ts unions
  * workingDays ∪ halfWorkingDays for classification, roster-exclusion, and absence derivation) — only the LEAVE
@@ -18,7 +18,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
-import { setLeaveHalfDayFullDeduction } from '../core/admin';
 import { setAttendancePolicy, checkIn, checkOut, attendanceForDate, attendanceMonthSummary } from '../core/attendance';
 import {
   decideLeave,
@@ -69,6 +68,9 @@ async function setSaturdayHalf() {
     halfWorkingDays: [6],
   });
 }
+
+/** Ticks "Allow Full-Day Deduction for Half-Day Shifts" on a leave type. */
+const tickHalfShift = (leaveTypeId: string) => owner.db.update(schema.leaveType).set({ halfShiftFullDeduction: true }).where(eq(schema.leaveType.id, leaveTypeId));
 
 async function grantLedger(employmentId: string, leaveTypeId: string, days: string) {
   await owner.db.insert(schema.leaveLedger).values({
@@ -127,7 +129,7 @@ describe('AC1/AC2 — half-day toggle controls the deducted amount', () => {
 
   it('AC2 ON: the same fixture with the toggle on deducts 1.0, ledger debits 1.0', async () => {
     await setSaturdayHalf();
-    await setLeaveHalfDayFullDeduction(adminCtx(b), { companyId: b.companyId, enabled: true });
+    await tickHalfShift(annualId);
     const e = await hire('Sat On');
     await grantLedger(e.employmentId, annualId, '10.00');
     const r = await requestLeave(adminCtx(b), {
@@ -155,7 +157,7 @@ describe('AC3 — full-day leave is unaffected by the toggle', () => {
     });
     expect(r1.days).toBe(1);
 
-    await setLeaveHalfDayFullDeduction(adminCtx(b), { companyId: b.companyId, enabled: true });
+    await tickHalfShift(annualId);
     const r2 = await requestLeave(adminCtx(b), {
       employmentId: e.employmentId,
       leaveTypeId: annualId,
@@ -177,7 +179,7 @@ describe('AC3 — full-day leave is unaffected by the toggle', () => {
     });
     expect(rOff.days).toBe(5.5);
 
-    await setLeaveHalfDayFullDeduction(adminCtx(b), { companyId: b.companyId, enabled: true });
+    await tickHalfShift(annualId);
     const e2 = await hire('Week2');
     await grantLedger(e2.employmentId, annualId, '20.00');
     const rOn = await requestLeave(adminCtx(b), {
@@ -194,7 +196,7 @@ describe('AC4 — back-compat: empty half_working_days is byte-identical under b
   it('no half markers configured, toggle ON has no effect on a Mon-Fri leave', async () => {
     const e = await hire('Compat');
     await grantLedger(e.employmentId, annualId, '10.00');
-    await setLeaveHalfDayFullDeduction(adminCtx(b), { companyId: b.companyId, enabled: true });
+    await tickHalfShift(annualId);
     const r = await requestLeave(adminCtx(b), {
       employmentId: e.employmentId,
       leaveTypeId: annualId,
@@ -413,7 +415,7 @@ describe('Frozen days (D6) — toggle/schedule flips do not recompute pending or
       endDate: '2026-08-01',
     });
     expect(r.days).toBe(0.5);
-    await setLeaveHalfDayFullDeduction(adminCtx(b), { companyId: b.companyId, enabled: true });
+    await tickHalfShift(annualId);
     await decideLeave(adminCtx(b), { leaveRequestId: r.leaveRequestId, decision: 'approved' });
     expect(await ledgerBalance(e.employmentId, annualId)).toBe(9.5); // still 0.5, not recomputed to 1.0
   });
@@ -422,7 +424,7 @@ describe('Frozen days (D6) — toggle/schedule flips do not recompute pending or
 describe('Calendar-days boundary (D7)', () => {
   it('a counting=calendar_days type on a half Saturday deducts 1.0 regardless of marker/toggle', async () => {
     await setSaturdayHalf();
-    await setLeaveHalfDayFullDeduction(adminCtx(b), { companyId: b.companyId, enabled: true });
+    await tickHalfShift(unpaidId);
     const e = await hire('Calendar');
     await grantLedger(e.employmentId, unpaidId, '10.00');
     const r = await requestLeave(adminCtx(b), {
@@ -500,7 +502,7 @@ describe('Validation', () => {
 
   it('half_day_am on a half date stays 0.5 with toggle ON (D4)', async () => {
     await setSaturdayHalf();
-    await setLeaveHalfDayFullDeduction(adminCtx(b), { companyId: b.companyId, enabled: true });
+    await tickHalfShift(annualId);
     await owner.db.update(schema.leaveType).set({ durations: ['half_day_am'] }).where(eq(schema.leaveType.id, annualId));
     const e = await hire('HalfDayAm');
     await grantLedger(e.employmentId, annualId, '10.00');

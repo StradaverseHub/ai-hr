@@ -32,8 +32,9 @@ const levelSelect = () => screen.getByRole('combobox', { name: 'Superior level' 
 const typeSelect = () => screen.getByRole('combobox', { name: 'Approver source' }) as HTMLSelectElement;
 const options = (select: HTMLSelectElement, only: (o: HTMLOptionElement) => boolean = () => true) => [...select.options].filter(only).map((o) => o.textContent);
 const save = () => userEvent.click(button(P.form.saveButton));
+/** A stored workflow, opened: it may keep a source that is no longer offered. */
 const mount = (stored: unknown[], more: Parameters<typeof mountTemplateForm>[0] = {}) =>
-  mountTemplateForm({ ...more, initial: { name: 'Fictional template', levels: sanitizeApprovalLevels(stored), ...more.initial } });
+  mountTemplateForm({ templateId: 'tpl-1', ...more, initial: { name: 'Fictional template', levels: sanitizeApprovalLevels(stored), ...more.initial } });
 const id = (n: number) => `44444444-4444-4444-8444-${String(n).padStart(12, '0')}`;
 /** Forty-five people, so three pages. */
 const MANY: EmployeePick[] = Array.from({ length: 45 }, (_, i) => ({ id: id(i + 1), name: `Fictional Person ${String(i + 1).padStart(2, '0')}`, employeeCode: `F-${String(i + 1).padStart(3, '0')}`, position: 'Fictional Clerk' }));
@@ -46,9 +47,7 @@ describe('bf9cab9e — Direct Superior with a level', () => {
     expect(first.getByText('Direct Superior')).toBeTruthy();
     expect(first.getByText('First-Level Direct Superior')).toBeTruthy();
     await open(1, superiorLevels.direct_manager);
-    expect(options(typeSelect()), 'Direct Superior stands once in the list, for all five').toEqual([
-      'Direct Superior', 'Department Head', LA.businessUnitHead, 'HR', 'HR Manager', 'Payroll', 'Custom Role', 'Selected Employees',
-    ]);
+    expect(options(typeSelect()), 'Direct Superior stands once in the list, for all five').toEqual(['Direct Superior', 'Selected Employees']);
     expect(options(levelSelect())).toEqual([
       'First-Level Direct Superior', 'Second-Level Direct Superior', 'Third-Level Direct Superior', 'Fourth-Level Direct Superior', 'Fifth-Level Direct Superior',
     ]);

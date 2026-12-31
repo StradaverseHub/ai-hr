@@ -44,7 +44,7 @@ const JANUARY = '3b9d22e1-0000-4000-8000-000000000002';
 
 const december = generationRun({
   id: DECEMBER, leaveYear: 2027, leaveTypes: ['Annual Leave', 'Sick Leave'],
-  employeesSelected: 128, employeesPassed: 120, employeesFailed: 5, employeesNotIncluded: 3, granted: 240, forfeits: 7,
+  employeesSelected: 128, employeesPassed: 120, employeesFailed: 5, employeesNotIncluded: 3, granted: 240, forfeits: 7, employeesGiven: 110,
 });
 const january = generationRun({
   id: JANUARY, createdAt: '2026-01-02T01:00:00.000Z', runBy: null, leaveTypes: null, targetMode: 'individual', employeesSelected: 1, employeesPassed: 1, granted: 4,
@@ -86,19 +86,25 @@ const runParam = () => new URLSearchParams(window.location.search).get('results'
 
 describe('a run’s row', () => {
   // a90db304 — UPDATED ON PURPOSE: how the run was started, its month, and the four counts of employees, which add up.
-  it('says when, how and by whom, for which year and leave types, how people were chosen, the four counts and how it ended', () => {
+  // fed8129b — AND AGAIN: the year, the month and the leave types share a column, and the employees chosen are counted by status. These
+  // two runs are from before that: what they kept is there as a number, and the rest is said not to be recorded.
+  it('says when, how and by whom, for which year and leave types, how people were chosen, the counts it kept and how it ended', () => {
     mount();
-    expect(cellsOf(DECEMBER).slice(1, 11)).toEqual(['ManualFictional Officer', '2027', '–', 'Annual Leave, Sick Leave', L.adjustmentsByCriteria, '125', '120', '5', '0', 'Completed']);
+    expect(cellsOf(DECEMBER).slice(1, 11)).toEqual([
+      'ManualFictional Officer', '2027Annual Leave, Sick Leave', L.adjustmentsByCriteria, '128', '110', G.records.notRecorded, '125', '120', '5', '0',
+    ]);
+    expect(cellsOf(DECEMBER)[11]).toBe('Completed');
     expect(cellsOf(DECEMBER)[0]).toMatch(/^22-Dec-2026/);
     // Nobody can be named for a deleted login, and choosing no leave type meant every one of them.
-    expect(cellsOf(JANUARY).slice(1, 6)).toEqual(['Manual—', '2026', '–', L.generateReviewAllTypes, L.adjustmentsByIndividual]);
+    expect(cellsOf(JANUARY).slice(1, 6)).toEqual(['Manual—', `2026${L.generateReviewAllTypes}`, L.adjustmentsByIndividual, '1', G.records.notRecorded]);
   });
 
   it('each number has its column', () => {
     mount();
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent);
     expect(heads).toEqual([
-      G.records.executedAt, G.records.executionType, G.year, G.records.month, G.types.label, G.records.employeeGroup,
+      G.records.executedAt, G.records.executionType, G.records.yearAndTypes, G.records.employeeGroup,
+      G.records.selected, G.records.new, G.people.granted, G.people.not_eligible, G.people.needs_review,
       G.records.processed, G.records.successful, G.records.notGranted, G.records.failed, G.records.status, G.records.actions,
     ]);
   });
@@ -136,7 +142,7 @@ describe('View Results', () => {
     expect(dialog.textContent).toMatch(/Manual, 22-Dec-2026/);
     const facts = within(dialog).getByTestId('generate-run-facts').textContent;
     for (const fact of ['Run by Fictional Officer', 'Annual Leave, Sick Leave', 'By criteria', 'Leave year2027', 'Records granted240', 'Forfeits7', 'Not included3']) expect(facts).toContain(fact);
-    await waitFor(() => expect(within(dialog).getByTestId('generate-results')).toBeTruthy());
+    await waitFor(() => expect(within(dialog).getByTestId('generate-people')).toBeTruthy());
     expect(figures(within(dialog).getByTestId('generate-run-results'))).toEqual({ processed: '125', successful: '120', not_granted: '5', failed: '0' });
     expect(dialog.querySelectorAll('tr[data-employee]')).toHaveLength(5);
     expect(dialog.textContent).toContain('3 employees were selected but not included in this run.');
@@ -185,7 +191,7 @@ describe('View Results', () => {
     window.history.replaceState(null, '', `${PATH}?results=not-a-run`);
     mount();
     expect(await screen.findByText(L.generateRunsResultsNotFound)).toBeTruthy();
-    expect(screen.queryByTestId('generate-results')).toBeNull();
+    expect(screen.queryByTestId('generate-people')).toBeNull();
   });
 
   it('a read that fails says why, and Try again asks again', async () => {
@@ -199,7 +205,7 @@ describe('View Results', () => {
     await user.click(within(dialog).getByRole('button', { name: messages.components.pagedSearch.retry }));
     await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toContain(messages.components.pagedSearch.failed));
     await user.click(within(dialog).getByRole('button', { name: messages.components.pagedSearch.retry }));
-    await waitFor(() => expect(within(dialog).getByTestId('generate-results')).toBeTruthy());
+    await waitFor(() => expect(within(dialog).getByTestId('generate-people')).toBeTruthy());
     expect(within(dialog).queryByRole('alert')).toBeNull();
   });
 
@@ -208,11 +214,10 @@ describe('View Results', () => {
     const { user } = mount();
     await user.click(viewOf(DECEMBER));
     await panel();
-    const list = within(await screen.findByTestId('generate-results'));
-    await waitFor(() => expect(list.getByText('1 to 20 of 45')).toBeTruthy());
+    const list = within(await screen.findByTestId('generate-people'));
+    await waitFor(() => expect(list.getByText('1 to 25 of 45')).toBeTruthy());
     await user.click(list.getByRole('button', { name: messages.components.pagedSearch.next }));
-    await user.click(list.getByRole('button', { name: messages.components.pagedSearch.next }));
-    expect(list.getByText('41 to 45 of 45')).toBeTruthy();
+    expect(list.getByText('26 to 45 of 45')).toBeTruthy();
     await user.type(list.getByRole('searchbox'), 'fp7');
     expect(document.querySelectorAll('tr[data-employee]')).toHaveLength(1);
     expect(document.querySelector('tr[data-employee]')!.textContent).toContain('Fictional Person 07');
@@ -233,7 +238,7 @@ describe('View Results', () => {
     answerDecember({ ok: true, value: resultsOf(december) });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(figures(within(dialog).getByTestId('generate-run-results')).processed).toBe('1');
-    expect(within(dialog).queryByTestId('generate-results')).toBeNull();
+    expect(within(dialog).queryByTestId('generate-people')).toBeNull();
   });
 });
 
@@ -243,7 +248,7 @@ describe('the four steps above', () => {
     const page = (rows: LeaveGenerationRunRecord[]) => inApp(
       <>
         <GenerateForm
-          action={server.action} previewAction={server.preview} searchEmployees={server.search} readPasted={server.readPasted}
+          action={server.action} previewAction={server.preview} previewPageAction={server.previewPage} searchEmployees={server.search} readPasted={server.readPasted}
           years={[2026, 2027]} defaultYear={2026} today={TODAY} leaveTypes={leaveTypes} criteriaSections={criteriaSections}
         />
         {records({ rows })}

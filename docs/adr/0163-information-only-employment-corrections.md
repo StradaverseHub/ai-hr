@@ -108,3 +108,18 @@ correction (correct the date again)" note (amendment 63a82cd0) are withdrawn:
   correction's Edit and Delete (its latest version), each only when the correction allows it and the viewer holds the
   permission. A correction recorded through Correct hire details or the Direct Superior screen stays changed there; its
   note now links to that screen. Corrections of a former employee are unchanged. Permissions are unchanged.
+
+## Amendment — a correction leaves one employee out of Generate Entitlement, not everybody (board fed8129b, 30 December 2026)
+
+Status: built on branch `claude/generate-entitlement-never-blocks-fed8129b`; not merged, installed or accepted. Approved plan,
+revision 1.
+
+The boundary is unchanged: a correction of a field leave processing reads, dated after the start of the period, still asks for HR's
+review before that employee's leave is worked out for it. What changes is whom it stops in Generate Entitlement. The whole run was
+refused; now the corrected employee is left out, before the engine is asked and again when the run is released, and the others are
+processed. The employee is shown as Needs Review with the corrected fields and the date, in the preview, the result, the records and the
+log. HR checks the days and can add them in Leave Adjustments (D1).
+
+`assertInformationLeavePeriodTx` stays in the year-open, the earned accrual and every other caller, with the same scope as before. The
+other whole-run callers (Run Earned Accrual, the entitlement recalculation and the Leave Year Type correction) still refuse as they did.
+How a run leaves an employee out is in [the leave bulk jobs record](2026-11-10-leave-family-bulk-jobs.md).

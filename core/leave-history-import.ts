@@ -819,6 +819,9 @@ export async function commitLeaveHistoryImport(
           endDate: r.endDate,
           days: r.days.toFixed(2),
           durationType: r.durationType,
+          // 54667f1a - the leave type's rule for half-day shifts, stamped as on an application counted today, so that a
+          // cancellation weighs the dates by it. A type that counts calendar days has none.
+          halfShiftFullDeduction: sql`(select lt.half_shift_full_deduction from leave_type lt where lt.id = ${r.leaveTypeId}::uuid and lt.counting = 'working_days')`,
           // ALREADY APPROVED: the ticket's point 8 — the employee never re-applies through ESS. No
           // approval steps are created, because there is no decision left to take; the decision was
           // taken years ago in the system this row came from.

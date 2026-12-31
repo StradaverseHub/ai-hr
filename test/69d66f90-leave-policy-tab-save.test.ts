@@ -82,6 +82,8 @@ import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base 
 let b: Base;
 /** An active leave reason: a leave type is Required only with one ticked. */
 let reasonId: string;
+/** d5444f97 — a deduction pay item: unpaid leave is saved with the one payslips show it under. */
+let payItemId: string;
 const ctx = (): SessionContext => adminCtx(b);
 const code = () => `FIC_${randomUUID().slice(0, 8).toUpperCase().replace(/-/g, '')}`;
 const typeCard = (id: string, name: string, entries: [string, string][]): LeaveTypeTabCard => ({
@@ -96,7 +98,11 @@ const cards = {
   cycle: (id: string, n: string) => typeCard(id, n, [['yearCycle', '1'], ['yearCycleValue', 'a2a']]),
   earning: (id: string, method: string) =>
     rulesCard(id, [['earningRendered', '1'], ['method', method], ['entitlementRoundingMethodRendered', '1'], ['entitlementRoundingMethod', 'none']]),
-  allowUpl: (id: string, n: string) => typeCard(id, n, [['allowUpl', '1'], ['allowUnpaidLeaveValue', 'yes']]),
+  /** d5444f97 — Unpaid Leave: the Paid setting, Allow Unpaid Leave and the pay item they need. */
+  unpaid: (id: string, n: string): LeaveTypeTabCard => ({
+    kind: 'unpaidLeave',
+    entries: [['id', id], ['name', n], ['paidSetting', '1'], ['allowUpl', '1'], ['allowUnpaidLeaveValue', 'yes'], ['unpaidPayItemId', payItemId]],
+  }),
   limits: (id: string, n: string) =>
     typeCard(id, n, [
       ['minDays', '1'], ['minDaysDurations', '1'], ['maxConsecutive', '1'], ['applicationLimits', '1'], ['minDaysPerApplication', '0.50'],
@@ -109,8 +115,10 @@ const cards = {
   minAdvance: (id: string, n: string) => typeCard(id, n, [['minAdvance', '1'], ['minAdvanceDays', '2'], ['minAdvanceDayType', 'calendar_days']]),
   applicationFields: (id: string, n: string) =>
     typeCard(id, n, [['applicationFields', '1'], ['requiresDocumentValue', 'required'], ['leaveReasonSetting', 'required'], ['leaveTypeReasonIds', reasonId]]),
-  negativeBalance: (id: string, n: string) =>
-    typeCard(id, n, [['negativeBalance', '1'], ['allowNegativeBalanceValue', 'yes'], ['maxNegativeBalance', '3']]),
+  negativeBalance: (id: string, n: string): LeaveTypeTabCard => ({
+    kind: 'negativeBalance',
+    entries: [['id', id], ['name', n], ['negativeBalance', '1'], ['allowNegativeBalanceValue', 'yes'], ['maxNegativeBalance', '3'], ['negativePayItemId', payItemId]],
+  }),
   applyNotice: (id: string, n: string) =>
     typeCard(id, n, [['applyNotice', '1'], ['enableApplyNotice', 'on'], ['customMessageApplyNotice', 'Tell your team first (fictional).']]),
   document: (id: string, n: string) =>
@@ -122,7 +130,7 @@ const cards = {
 /** Every card Leave Policy draws, and every card Application Rules draws, each with a value the new leave type does not have
  *  (69d66f90-leave-policy-one-page.dom.test.tsx counts them on the screen). */
 const policyCards = (id: string, n: string) => [
-  cards.cycle(id, n), cards.earning(id, 'grant_on_hire_prorated'), cards.negativeBalance(id, n), cards.allowUpl(id, n),
+  cards.cycle(id, n), cards.earning(id, 'grant_on_hire_prorated'), cards.negativeBalance(id, n), cards.unpaid(id, n),
 ];
 const applicationCards = (id: string, n: string) => [
   cards.limits(id, n), cards.minAdvance(id, n), cards.counting(id, n), cards.halfShift(id, n), cards.dayTypeInclusion(id, n),
@@ -132,11 +140,11 @@ const applicationCards = (id: string, n: string) => [
 const POLICY_COLUMNS = [
   'year_cycle_override', 'accrual_method', 'accrual_day', 'accrual_unconfigured', 'rounding_method', 'rounding_threshold', 'rounding_bands',
   'entitlement_rounding_method', 'entitlement_rounding_threshold', 'entitlement_rounding_bands',
-  'allow_negative_balance', 'max_negative_balance', 'allow_unpaid_leave',
+  'allow_negative_balance', 'max_negative_balance', 'negative_pay_item_id', 'paid', 'allow_unpaid_leave', 'unpaid_pay_item_id',
 ];
 const APPLICATION_COLUMNS = [
   'min_advance_days', 'min_advance_day_type', 'backdating_limit_days', 'counting', 'day_type_inclusion', 'requires_document',
-  'employee_remark_required', 'reason_shown', 'hr_remark_required', 'custom_messages', 'durations', 'mandatory_after_days', 'allowed_mime_types', 'max_doc_bytes',
+  'employee_remark_required', 'hr_remark_required', 'custom_messages', 'durations', 'mandatory_after_days', 'allowed_mime_types', 'max_doc_bytes',
   'min_days_per_application', 'max_consecutive_days', 'max_consecutive_unit', 'max_days_per_leave_year', 'max_days_period',
   'half_shift_full_deduction', 'employee_cancel_approved', 'cancel_notice_days', 'cancel_auto_approve', 'cancel_notify',
 ];
@@ -171,6 +179,8 @@ afterAll(closeAll);
 beforeEach(async () => {
   await resetDb();
   b = await seedBase();
+  [{ id: payItemId }] = await owner.db.insert(schema.payComponent)
+    .values({ tenantId: b.tenantId, code: 'FUPL', name: 'Fictional unpaid leave', kind: 'deduction' } as typeof schema.payComponent.$inferInsert).returning({ id: schema.payComponent.id });
   [{ id: reasonId }] = await owner.db.insert(schema.leaveReason).values({ tenantId: b.tenantId, name: 'Fictional family matter' }).returning({ id: schema.leaveReason.id });
   state.session = ctx();
 });
@@ -190,7 +200,7 @@ describe('69d66f90 · one save writes every changed card, also those a page open
       cards: [
         cards.cycle(id, name),
         cards.earning(id, 'grant_on_hire_prorated'),
-        cards.allowUpl(id, name),
+        cards.unpaid(id, name),
         cards.limits(id, name),
         cards.halfShift(id, name),
         cards.backdating(id, name, '7'),
@@ -213,7 +223,7 @@ describe('69d66f90 · one save writes every changed card, also those a page open
     expect(r.perDateApproval).toBe(true);
     const touched = [
       'year_cycle_override', 'accrual_method', 'accrual_day', 'accrual_unconfigured', 'rounding_method', 'rounding_threshold', 'rounding_bands',
-      'entitlement_rounding_method', 'entitlement_rounding_bands', 'allow_unpaid_leave', 'min_days_per_application', 'durations', 'custom_messages',
+      'entitlement_rounding_method', 'entitlement_rounding_bands', 'allow_unpaid_leave', 'unpaid_pay_item_id', 'min_days_per_application', 'durations', 'custom_messages',
       'max_consecutive_days', 'max_consecutive_unit', 'max_days_per_leave_year', 'max_days_period', 'half_shift_full_deduction',
       'backdating_limit_days', 'rule_version',
     ];
@@ -342,7 +352,7 @@ describe('69d66f90 · one refused card: nothing on the Leave Policy page is save
     const result = await saveLeaveTypeTabAction({
       leaveTypeId: id,
       tab: 'policy',
-      cards: [cards.cycle(id, name), cards.earning(id, 'grant_on_hire_prorated'), cards.allowUpl(id, name), cards.backdating(id, name, '-1')],
+      cards: [cards.cycle(id, name), cards.earning(id, 'grant_on_hire_prorated'), cards.unpaid(id, name), cards.backdating(id, name, '-1')],
     });
     expect(result.ok).toBe(false);
     const errors = result.ok ? [] : result.errors;
