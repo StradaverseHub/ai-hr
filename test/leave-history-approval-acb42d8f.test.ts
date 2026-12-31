@@ -227,7 +227,7 @@ describe('what happened after', () => {
     expect(await lines('partlyCancelled')).toEqual([['cancellationClosed', 'cancelled', false], ['cancellationRefused', 'approved', false], ['cancelledByHr', 'cancelled', false], ['partlyCancelled', 'partiallyCancelled', false]]);
     expect(await lines('withdrawn')).toEqual([['standIn', 'pending', false], ['changed', 'pending', false], ['withdrawn', 'withdrawn', false], ['onBehalf', 'pending', true]]);
     // A remark is offered where a decision has one, an older note of a decision on behalf included, and only there.
-    expect(await lines('onBehalfNoNote')).toEqual([['rejectedOnBehalfNoNote', 'rejected', true], ['onBehalfNoNote', 'pending', false], ['superiorStandIn', 'pending', false]]);
+    expect(await lines('onBehalfNoNote')).toEqual([['superiorStandIn', 'pending', false], ['rejectedOnBehalfNoNote', 'rejected', true], ['onBehalfNoNote', 'pending', false]]);
     expect(await lines('rejectedAtTwo')).toEqual([['rejectedOnBehalf', 'rejected', true], ['onBehalfAtLast', 'approved', true], ['approvedByBoth', 'approved', false], ['rejectedAtTwo', 'rejected', true]]);
     expect(await lines('someDates')).toEqual([['noDates', 'rejected', true], ['someDates', 'approved', true], ['nameNowhere', 'approved', false], ['nameOnTheEvent', 'approved', false]]);
     expect((await details('partlyCancelled')).days).toMatchObject({ taken: { dates: [] }, notYetTaken: { amounts: [{ unit: 'day', amount: 2 }], dates: [day(0), day(0, 1)] },
