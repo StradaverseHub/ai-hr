@@ -4946,6 +4946,7 @@
       "eligibilityStateTableStopped": "Jadual kelayakannya telah dihentikan",
       "eligibilityWhyAxis": "Tidak sepadan dengan {axis} anda.",
       "eligibilityWhyCombination": "Butiran anda lulus setiap syarat secara berasingan, tetapi tidak kesemuanya pada rekod penugasan yang sama.",
+      "eligibilityWhyTakenOut": "Dikeluarkan daripada jadual ini: HR memilih jadual lain.",
       "eligibilityUndatedNote": "Gred, jantina, kewarganegaraan, agama dan bangsa tidak bertarikh dalam sistem ini, jadi ia sentiasa dibaca pada nilai hari ini walau seberapa jauh tarikh di atas.",
       "explain": {
         "unavailable": "Tiada pengiraan dimuatkan untuk angka ini.",
@@ -17319,8 +17320,11 @@
       "uncoveredShow": "Lihat senarai penuh ({total})",
       "uncoveredHide": "Sembunyikan senarai",
       "explainWhyNotNamed": "Tiada dalam senarai pekerja jadual ini.",
+      "explainWhyTakenOut": "Dikeluarkan daripada jadual ini: HR memilih jadual lain untuk pekerja ini.",
       "healthEmployeesInSeveralTables": "{count} pekerja berada dalam lebih daripada satu jadual kelayakan bagi jenis ini. Buka tab Kelayakan jenis ini untuk memilih satu jadual bagi setiap pekerja.",
       "coversNamed": "Pekerja yang dinamakan sahaja",
+      "exceptEmployees": "kecuali {count, number} pekerja",
+      "exceptEmployeesFrom": "kecuali {count, number} pekerja mulai {date}",
       "durationRange": "{from} hingga kurang daripada {to} tahun",
       "durationOpen": "{from} tahun dan ke atas",
       "durationHelpRange": "Pekerja dengan {from} tahun perkhidmatan hingga, tetapi tidak termasuk, {to} tahun.",
@@ -17661,7 +17665,73 @@
           "back": "Kembali ke pilihan"
         },
         "discard": "Tutup tanpa menyimpan? Perubahan anda pada pilihan ini akan hilang.",
-        "stopped": "Jadual ini telah dihentikan, jadi pekerjanya tidak boleh diubah lagi."
+        "stopped": "Jadual ini telah dihentikan, jadi pekerjanya tidak boleh diubah lagi.",
+        "takenOut": "Dikeluarkan",
+        "copyExcept": "Pekerja yang dikeluarkan oleh HR daripadanya tidak dikecualikan dalam salinan.",
+        "except": "Kecuali {count, number} pekerja yang dikeluarkan oleh HR.",
+        "puttingBack": "{count, number} pekerja akan dimasukkan semula.",
+        "seeTakenOut": "Lihat nama",
+        "hideTakenOut": "Sembunyikan nama",
+        "putAllBack": "Masukkan semula semua",
+        "putBack": "Masukkan semula",
+        "keepOut": "Kekal di luar",
+        "putBackName": "Masukkan semula {name} ke dalam jadual ini",
+        "keepOutName": "Kekalkan {name} di luar jadual ini",
+        "outFrom": "Di luar mulai {date}."
+      },
+      "overlap": {
+        "mark": "Jadual Bertindih: {count, number} pekerja",
+        "markFrom": "Jadual Bertindih mulai {date}: {count, number} pekerja",
+        "view": "Lihat dan selesaikan pertindihan",
+        "viewOf": "Lihat dan selesaikan pertindihan bagi {table}",
+        "notChecked": "Sesetengah pertindihan antara jadual tidak dapat disemak, jadi label mungkin tiada di sini.",
+        "title": "Jadual Bertindih",
+        "intro": "{count, number} pekerja berada dalam lebih daripada satu jadual.",
+        "introLater": "Mulai {date}, {count, number} pekerja akan berada dalam lebih daripada satu jadual.",
+        "which": "Jadual manakah yang patut mereka ikut?",
+        "fromDate": "Mulai {date}",
+        "selectAll": "Pilih semua {count, number} pekerja",
+        "colTick": "Tanda",
+        "colTables": "Dalam jadual",
+        "tickRow": "Tanda {name}",
+        "below": "dan {count, number} lagi, tatal untuk melihatnya",
+        "follow": "Ikut Jadual Ini",
+        "stillTicked": "Pekerja anda masih ditanda di sini. Cuba lagi dalam kira-kira satu minit.",
+        "readFailed": "Senarai pekerja tidak dapat dibaca.",
+        "saveFailed": "Jawapan tidak diterima, jadi tidak diketahui sama ada ini telah disimpan. Semak senarai sebelum mencuba lagi.",
+        "off": {
+          "failed": "Ikut Jadual Ini dimatikan: senarai pekerja tidak dapat dibaca.",
+          "none": "Tiada pekerja berada dalam lebih daripada satu jadual.",
+          "noTable": "Pilih jadual yang patut mereka ikut.",
+          "nobody": "Tanda pekerja yang patut mengikut jadual ini.",
+          "scope": "Ikut Jadual Ini dimatikan: {tables} mempunyai pekerja dalam [[legalEntity.otherLower]] yang tidak anda urus.",
+          "emptied": "Ikut Jadual Ini dimatikan: tiada sesiapa akan tinggal dalam {tables}. Hentikan penggunaan jadual itu, atau tinggalkan seorang pekerja di dalamnya."
+        },
+        "confirm": {
+          "title": "Pindahkan {count, number} pekerja?",
+          "follow": "<b>{count, number} pekerja</b> akan mengikut <b>{table}</b>.",
+          "removed": "<b>{count, number} penetapan</b> akan dikeluarkan daripada <b>{table}</b>.",
+          "colTable": "Jadual kelayakan",
+          "colNow": "Dipilih kini",
+          "colAfter": "Selepas",
+          "from": "Mulai {date}, cuti mereka mengikut {table}. Sehingga itu tiada apa-apa berubah.",
+          "nobodyElse": "Pekerja lain tidak berubah.",
+          "keepsGroup": "{table} mengekalkan kumpulannya dan menunjukkan “kecuali {count, number} pekerja”.",
+          "balances": "Baki mereka dikira semula selepas disimpan.",
+          "back": "Kembali",
+          "confirm": "Sahkan"
+        },
+        "done": {
+          "now": "Disimpan. {count, number} pekerja kini mengikut {table}.",
+          "later": "Disimpan. Mulai {date}, {count, number} pekerja akan mengikut {table}.",
+          "from": "Dikeluarkan daripada: {tables}.",
+          "balances": "Baki cuti sedang dikira semula. Anda boleh meninggalkan halaman ini.",
+          "notStarted": "Pemindahan telah disimpan, tetapi pengiraan semula baki cuti tidak bermula. Pengiraan semula seterusnya bagi jenis cuti ini merangkumi pekerja ini.",
+          "startAgain": "Untuk memulakannya sekarang, buka “{open}” bagi {table} dan tekan “{save}”."
+        },
+        "notByItself": "Hari yang telah diberikan untuk tahun itu tidak berubah dengan sendirinya pada hari tersebut.",
+        "bringUpToDate": "Untuk mengemas kini baki mereka, buka “{open}” bagi {table} pada atau selepas hari tersebut dan tekan “{save}”.",
+        "errorStale": "Jadual kelayakan bagi {leaveType} telah diubah semasa panel ini dibuka. Senarai kini menunjukkan keadaan semasa. Semak semula, kemudian cuba lagi."
       }
     },
     "entitlementCoverage": {
@@ -17724,7 +17794,8 @@
       "reason": {
         "severalTables": "Sepadan dengan {tables, plural, other {# jadual}}",
         "noMatch": "Tiada kriteria kelayakan yang sepadan",
-        "missingDetails": "Maklumat profil pekerja tiada: {fields}"
+        "missingDetails": "Maklumat profil pekerja tiada: {fields}",
+        "takenOut": "Dikeluarkan daripada jadual oleh HR"
       },
       "employeeDetails": "Butiran pekerja",
       "employeeIdIs": "ID Pekerja {id}",
@@ -17766,7 +17837,8 @@
         "defaultUsed": "Pekerja ini hanya menerima jadual lalai, dan satu butiran tiada.",
         "notRecorded": "{fields} tidak direkodkan, dan sekurang-kurangnya satu jadual memilih mengikutnya.",
         "none": "Pekerja ini tiada jadual kelayakan.",
-        "noMatch": "Tiada jadual memilih pekerja ini."
+        "noMatch": "Tiada jadual memilih pekerja ini.",
+        "takenOut": "HR mengeluarkan pekerja ini daripada satu jadual, dan tiada jadual lain memilih pekerja ini."
       },
       "defaultStopped": "Jadual kelayakan lalai telah dihentikan.",
       "noDefault": "Tiada jadual kelayakan lalai ditetapkan.",

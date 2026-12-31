@@ -4946,6 +4946,7 @@
       "eligibilityStateTableStopped": "Bảng định mức của nó đã dừng",
       "eligibilityWhyAxis": "Không khớp {axis} của bạn.",
       "eligibilityWhyCombination": "Thông tin của bạn đạt từng điều kiện riêng lẻ, nhưng không phải tất cả trên cùng một bản ghi phân công.",
+      "eligibilityWhyTakenOut": "Đã đưa ra khỏi bảng này: HR đã chọn bảng khác.",
       "eligibilityUndatedNote": "Cấp bậc, giới tính, quốc tịch, tôn giáo và dân tộc không có hiệu lực theo ngày trong hệ thống này, nên chúng luôn được đọc theo giá trị hôm nay dù ngày ở trên lùi xa đến đâu.",
       "explain": {
         "unavailable": "Chưa tải cách tính cho số liệu này.",
@@ -17319,8 +17320,11 @@
       "uncoveredShow": "Xem danh sách đầy đủ ({total})",
       "uncoveredHide": "Ẩn danh sách",
       "explainWhyNotNamed": "Không có trong danh sách nhân viên của bảng này.",
+      "explainWhyTakenOut": "Đã đưa ra khỏi bảng này: HR đã chọn bảng khác cho nhân viên này.",
       "healthEmployeesInSeveralTables": "{count} nhân viên thuộc nhiều hơn một bảng định mức phép của loại này. Mở thẻ Định mức của loại này để chọn một bảng cho mỗi người.",
       "coversNamed": "Chỉ những nhân viên được chỉ định",
+      "exceptEmployees": "trừ {count, number} nhân viên",
+      "exceptEmployeesFrom": "trừ {count, number} nhân viên từ {date}",
       "durationRange": "{from} đến dưới {to} năm",
       "durationOpen": "Từ {from} năm trở lên",
       "durationHelpRange": "Nhân viên có từ {from} năm làm việc đến dưới {to} năm.",
@@ -17661,7 +17665,73 @@
           "back": "Quay lại lựa chọn"
         },
         "discard": "Đóng mà không lưu? Các thay đổi của bạn với lựa chọn này sẽ mất.",
-        "stopped": "Bảng này đã ngừng, nên không thể thay đổi nhân viên của bảng nữa."
+        "stopped": "Bảng này đã ngừng, nên không thể thay đổi nhân viên của bảng nữa.",
+        "takenOut": "Đã đưa ra",
+        "copyExcept": "Nhân viên do HR đưa ra khỏi bảng đó không bị loại trừ trong bản sao.",
+        "except": "Trừ {count, number} nhân viên do HR đưa ra.",
+        "puttingBack": "{count, number} nhân viên sẽ được đưa trở lại.",
+        "seeTakenOut": "Xem tên",
+        "hideTakenOut": "Ẩn tên",
+        "putAllBack": "Đưa tất cả trở lại",
+        "putBack": "Đưa trở lại",
+        "keepOut": "Giữ ở ngoài",
+        "putBackName": "Đưa {name} trở lại bảng này",
+        "keepOutName": "Giữ {name} ở ngoài bảng này",
+        "outFrom": "Ở ngoài từ {date}."
+      },
+      "overlap": {
+        "mark": "Bảng trùng nhau: {count, number} nhân viên",
+        "markFrom": "Bảng trùng nhau từ {date}: {count, number} nhân viên",
+        "view": "Xem và xử lý phần trùng",
+        "viewOf": "Xem và xử lý phần trùng của {table}",
+        "notChecked": "Không kiểm tra được một số trùng lặp giữa các bảng, nên ở đây có thể thiếu nhãn.",
+        "title": "Bảng trùng nhau",
+        "intro": "{count, number} nhân viên thuộc nhiều hơn một bảng.",
+        "introLater": "Từ {date}, {count, number} nhân viên sẽ thuộc nhiều hơn một bảng.",
+        "which": "Họ nên theo bảng nào?",
+        "fromDate": "Từ {date}",
+        "selectAll": "Chọn tất cả {count, number} nhân viên",
+        "colTick": "Đánh dấu",
+        "colTables": "Thuộc bảng",
+        "tickRow": "Đánh dấu {name}",
+        "below": "và {count, number} người nữa, cuộn để xem",
+        "follow": "Theo bảng này",
+        "stillTicked": "Các nhân viên của bạn vẫn được đánh dấu ở đây. Hãy thử lại sau khoảng một phút.",
+        "readFailed": "Không đọc được danh sách nhân viên.",
+        "saveFailed": "Không nhận được trả lời nên chưa biết thay đổi đã được lưu hay chưa. Hãy kiểm tra danh sách trước khi thử lại.",
+        "off": {
+          "failed": "Chưa thể theo bảng này: không đọc được danh sách nhân viên.",
+          "none": "Không có nhân viên nào thuộc nhiều hơn một bảng.",
+          "noTable": "Hãy chọn bảng mà họ nên theo.",
+          "nobody": "Hãy đánh dấu những nhân viên nên theo bảng này.",
+          "scope": "Chưa thể theo bảng này: {tables} có nhân viên ở các [[legalEntity.otherLower]] bạn không quản lý.",
+          "emptied": "Chưa thể theo bảng này: sẽ không còn ai trong {tables}. Hãy ngừng dùng bảng đó, hoặc để lại một nhân viên trong bảng."
+        },
+        "confirm": {
+          "title": "Chuyển {count, number} nhân viên?",
+          "follow": "<b>{count, number} nhân viên</b> sẽ theo <b>{table}</b>.",
+          "removed": "<b>{count, number} phân công</b> sẽ được gỡ khỏi <b>{table}</b>.",
+          "colTable": "Bảng định mức",
+          "colNow": "Đang chọn",
+          "colAfter": "Sau đó",
+          "from": "Từ {date}, phép của họ theo {table}. Trước ngày đó không có gì thay đổi.",
+          "nobodyElse": "Những người khác không thay đổi.",
+          "keepsGroup": "{table} giữ nguyên nhóm và hiển thị “trừ {count, number} nhân viên”.",
+          "balances": "Số dư phép của họ được tính lại sau khi lưu.",
+          "back": "Quay lại",
+          "confirm": "Xác nhận"
+        },
+        "done": {
+          "now": "Đã lưu. {count, number} nhân viên hiện theo {table}.",
+          "later": "Đã lưu. Từ {date}, {count, number} nhân viên sẽ theo {table}.",
+          "from": "Đã đưa ra khỏi: {tables}.",
+          "balances": "Số dư nghỉ phép đang được tính lại. Bạn có thể rời khỏi trang này.",
+          "notStarted": "Việc chuyển đã được lưu, nhưng việc tính lại số dư nghỉ phép chưa bắt đầu. Lần tính lại tiếp theo của loại phép này sẽ bao gồm các nhân viên này.",
+          "startAgain": "Để bắt đầu ngay, hãy mở “{open}” của {table} rồi nhấn “{save}”."
+        },
+        "notByItself": "Số ngày đã cấp cho năm đó không tự thay đổi vào ngày này.",
+        "bringUpToDate": "Để cập nhật số dư của họ, hãy mở “{open}” của {table} vào ngày đó hoặc sau đó rồi nhấn “{save}”.",
+        "errorStale": "Các bảng định mức của {leaveType} đã bị thay đổi khi bảng này đang mở. Danh sách hiện cho thấy tình trạng mới nhất. Hãy kiểm tra rồi thử lại."
       }
     },
     "entitlementCoverage": {
@@ -17724,7 +17794,8 @@
       "reason": {
         "severalTables": "Khớp với {tables, plural, other {# bảng}}",
         "noMatch": "Không khớp điều kiện nào",
-        "missingDetails": "Hồ sơ nhân viên còn thiếu: {fields}"
+        "missingDetails": "Hồ sơ nhân viên còn thiếu: {fields}",
+        "takenOut": "HR đã đưa ra khỏi một bảng"
       },
       "employeeDetails": "Chi tiết nhân viên",
       "employeeIdIs": "Mã nhân viên {id}",
@@ -17766,7 +17837,8 @@
         "defaultUsed": "Nhân viên này chỉ nhận bảng mặc định, và còn thiếu một thông tin.",
         "notRecorded": "{fields} chưa được ghi nhận, và có ít nhất một bảng chọn theo thông tin này.",
         "none": "Nhân viên này không có bảng định mức.",
-        "noMatch": "Không có bảng nào chọn nhân viên này."
+        "noMatch": "Không có bảng nào chọn nhân viên này.",
+        "takenOut": "HR đã đưa nhân viên này ra khỏi một bảng, và không có bảng nào khác chọn họ."
       },
       "defaultStopped": "Bảng định mức mặc định đã dừng.",
       "noDefault": "Chưa thiết lập bảng định mức mặc định.",

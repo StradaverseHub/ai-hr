@@ -16,12 +16,12 @@
  * to every row, so this can never return a row the staged statements could not. */
 import {sql,type Column,type Table} from 'drizzle-orm';
 import type {Tx} from '../db/client';
-import {company,employment,employmentLeaveBenefitDate,entitlementEligibilityRule,entitlementTemplate,leaveLedger,leaveRequest,leaveSharedGroup,leaveSharedGroupMember,leaveType,person} from '../db/schema';
+import {company,employment,employmentLeaveBenefitDate,entitlementEligibilityExclusion,entitlementEligibilityRule,entitlementTemplate,leaveLedger,leaveRequest,leaveSharedGroup,leaveSharedGroupMember,leaveType,person} from '../db/schema';
 import {columnRefSql,decodeJsonColumns,decodeJsonRow,jsonColumnsSql,jsonRowSql,projectFields} from '../db/json-row';
 import {sharedSnapshotValue} from '../db/shared-read';
 import {stagedHomeReads} from './calendar-window-inputs';
 import type {LeaveBenefitDate} from './leave-benefit-date-row';
-import type {RuleSelect,TemplateResolverInputs,TemplateSelect} from '../packs/leave/service';
+import type {RuleSelect,TakenOutRow,TemplateResolverInputs,TemplateSelect} from '../packs/leave/service';
 import {coalescedNegatedSumText,coalescedSumText,compareNumeric,NUMERIC_ZERO,numericText,parseNumeric,sqlLike,subtractNumeric,
  sumNumeric,type PgNumeric} from '../lib/pg-numeric';
 import {A2C_RECALC_REASON_PREFIX,AGED_FORFEIT_REASON,POLICY_RECALC_REASON_PREFIX,PROFILE_RECALC_REASON_PREFIX,
@@ -49,7 +49,7 @@ type LeaveTypeRow=typeof leaveType.$inferSelect;
 type Raw={types:Record<string,unknown>[];employment:Record<string,unknown>|null;person:Record<string,unknown>|null;
  company:Record<string,unknown>|null;ledger:Record<string,unknown>[];requests:Record<string,unknown>[];
  groupMembers:{leaveTypeId:string;placement:string}[];templates:Record<string,unknown>[];rules:Record<string,unknown>[];
- benefitDates:Record<string,unknown>[];nextApproved:{requestId:string;date:string;duration:'full_day'|'part_day'}|null};
+ takenOutOf:{ruleId:string;validFrom:string}[];benefitDates:Record<string,unknown>[];nextApproved:{requestId:string;date:string;duration:'full_day'|'part_day'}|null};
 
 const a=(alias:string,column:Column)=>columnRefSql(alias,column);
 const dec=(text:string)=>parseNumeric(text);
@@ -163,6 +163,11 @@ export class OwnLeaveInputs implements TemplateResolverInputs{
  rulesAt(asOf:string):RuleSelect[]{
   return this.rules.filter(rule=>rule.validFrom<=asOf&&(rule.validTo===null||rule.validTo>asOf)).map(rule=>structuredClone(rule));
  }
+ /** takenOutIn (core/entitlement-rule-people.ts): the rule versions HR took this employment out of by `asOf`. */
+ takenOut(employmentIds:readonly string[],asOf:string):TakenOutRow[]{
+  if(!employmentIds.includes(this.employmentId))return [];
+  return this.raw.takenOutOf.filter(row=>row.validFrom<=asOf).map(({ruleId})=>({ruleId,employmentId:this.employmentId}));
+ }
  /** countingLeaveBenefitDatesTx: the live leave benefit date of this employment while its Job Grade is the date's own and an
   *  earlier grade's tables are kept for it (7ee0135e revision 3, 52307561), so My Leave and HR's screens work the leave out from
   *  the same row. */
@@ -253,6 +258,9 @@ async function readRawOwnLeaveInputsTx(tx:Tx,employmentId:string,today:string):P
   'templates',(select coalesce(jsonb_agg(${jsonRowSql(entitlementTemplate,'x')} order by x.ctid),'[]'::jsonb) from ${entitlementTemplate} x),
   'rules',(select coalesce(jsonb_agg(${jsonRowSql(entitlementEligibilityRule,'y')} order by ${a('y',entitlementEligibilityRule.createdAt)},${a('y',entitlementEligibilityRule.id)}),'[]'::jsonb)
    from ${entitlementEligibilityRule} y),
+  'takenOutOf',(select coalesce(jsonb_agg(jsonb_build_object('ruleId',${a('o',entitlementEligibilityExclusion.ruleId)},
+   'validFrom',${a('o',entitlementEligibilityExclusion.validFrom)})),'[]'::jsonb) from ${entitlementEligibilityExclusion} o
+   where ${a('o',entitlementEligibilityExclusion.employmentId)}=${id}),
   'benefitDates',(select coalesce(jsonb_agg(${jsonColumnsSql('b',BENEFIT_DATE_COLUMNS)}),'[]'::jsonb) from ${employmentLeaveBenefitDate} b
    join ${employment} e on ${a('e',employment.id)}=${a('b',employmentLeaveBenefitDate.employmentId)} and ${a('e',employment.tenantId)}=${a('b',employmentLeaveBenefitDate.tenantId)}
     and ${a('e',employment.gradeId)}=${a('b',employmentLeaveBenefitDate.gradeId)}

@@ -7,8 +7,8 @@
  * borrower that spends Annual's pool, approved and pending; a shared leave group; hidden, archived and
  * gender-restricted types with history; an anniversary-cycle type; approved, pending, rejected, half-day and part-unpaid
  * requests; a working-days request across a company holiday; entitlement tables with rules that match and rules that do
- * not (whose resolver the bundle answers, the rules' organisation matches in one statement) and a second tenant with
- * none; a terminated employment and an employee with nothing. */
+ * not (whose resolver the bundle answers, the rules' organisation matches in one statement), an employee HR took out of one of
+ * them, and a second tenant with none; a terminated employment and an employee with nothing. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
@@ -43,9 +43,9 @@ async function leaveType(base:Base,values:Partial<typeof schema.leaveType.$infer
 }
 const ledger=(base:Base,employmentId:string,leaveTypeId:string,entryType:'accrual'|'debit'|'adjustment'|'in_lieu_accrual',days:string,effectiveOn:string,reason?:string)=>
  owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId,leaveTypeId,entryType,days,effectiveOn,reason:reason??null});
-async function hire(base:Base,name:string,hiredOn:string,personId?:string){
+async function hire(base:Base,name:string,hiredOn:string,personId?:string,employmentType='full_time'){
  return hireEmployee(adminCtx(base),{person:personId?{id:personId}:{fullName:name,primaryEmail:`bundle_${randomUUID().slice(0,8)}@example.invalid`},
-  companyId:base.companyId,departmentId:base.deptA,employmentType:'full_time',hiredOn} as Parameters<typeof hireEmployee>[1]);
+  companyId:base.companyId,departmentId:base.deptA,employmentType,hiredOn} as Parameters<typeof hireEmployee>[1]);
 }
 async function employeeCtx(base:Base,personId:string):Promise<SessionContext>{
  const entitled=await entitledCtx(base,['employee']);
@@ -152,6 +152,16 @@ beforeAll(async()=>{
  const empty=await hire(b,'Empty bundle employee',addDays(TODAY,-3));
  subjects.push({name:'empty',employmentId:empty.employmentId,ctx:await employeeCtx(b,empty.personId),base:b,home:true});
 
+ // HR took both out of the company table on 1 June last year (board 1472380d). The first follows the long service table since; no
+ // other table reaches the second, whose breakdown then explains why (home: that explanation is read live, bundle or not).
+ const [companyRule]=await owner.db.select({id:schema.entitlementEligibilityRule.id}).from(schema.entitlementEligibilityRule).where(eq(schema.entitlementEligibilityRule.name,'Fictional company rule'));
+ for(const [name,hiredOn,home] of [['moved',`${YEAR-12}-05-02`,true],['takenOut',`${YEAR-3}-05-02`,false]] as const){
+  const out=await hire(b,`Bundle employee ${name}`,hiredOn);
+  await ledger(b,out.employmentId,types.annual,'accrual','14.00',`${YEAR}-01-01`);
+  await owner.db.insert(schema.entitlementEligibilityExclusion).values({tenantId:b.tenantId,ruleId:companyRule.id,employmentId:out.employmentId,validFrom:`${YEAR-1}-06-01`});
+  subjects.push({name,employmentId:out.employmentId,ctx:await employeeCtx(b,out.personId),base:b,home});
+ }
+
  // A tenant without any entitlement table: every breakdown resolver is the empty one, answered from the bundle.
  b2=await seedBase();
  await owner.db.update(schema.leaveType).set({role:'annual',essPlacement:'primary',durations:['full_day','half_day_am','half_day_pm']} as never).where(eq(schema.leaveType.id,b2.annualLeaveTypeId));
@@ -206,7 +216,7 @@ describe('every leave calculator answers identically from the bundled own leave 
   const carried=await withTenant(rich.ctx,tx=>readOwnLeaveInputsTx(tx,rich.employmentId,TODAY),{readOnlySnapshot:true});
   await withTenant(rich.ctx,async tx=>expect(carried.answers(tx,rich.employmentId)).toBe(false),{readOnlySnapshot:true});
  });
- for(const name of ['rich','rehired','terminated','empty','noTemplates']){
+ for(const name of ['rich','rehired','terminated','empty','moved','takenOut','noTemplates']){
   it(`${name}: balances, breakdowns, Apply figures, cards, eligibility and next approved leave`,async()=>{
    const subject=subjects.find(s=>s.name===name)!,id=subject.employmentId,ctx=subject.ctx;
    await inSnapshot(subject,async(tx,inputs)=>{
@@ -242,7 +252,14 @@ describe('every leave calculator answers identically from the bundled own leave 
   console.info('[home-entitlement-resolver] '+JSON.stringify(winners));
   // Non-vacuity: the tenant with tables resolves Annual Leave through the matching rule; a terminated employment and the
   // tenant without tables resolve to nothing.
-  expect(winners).toMatchObject({rich:'Fictional company rule',rehired:'Fictional company rule',empty:'Fictional company rule',terminated:null,noTemplates:null});
+  expect(winners).toMatchObject({rich:'Fictional company rule',rehired:'Fictional company rule',empty:'Fictional company rule',terminated:null,moved:'Fictional long service rule',takenOut:null,noTemplates:null});
+  // Before the day HR took them out, both had the same table as the others.
+  for(const subject of subjects.filter(s=>s.name==='moved'||s.name==='takenOut'))await inSnapshot(subject,async(tx,inputs)=>{
+   const ask={employmentIds:[subject.employmentId],leaveTypeIds:[types.annual],asOf:`${YEAR-1}-05-31`};
+   const live=(await buildTemplateEntitlementResolver(tx,ask)).winnerFor(subject.employmentId,types.annual);
+   expect(live?.ruleName).toBe('Fictional company rule');
+   same((await buildTemplateEntitlementResolver(tx,ask,inputs)).winnerFor(subject.employmentId,types.annual),live,`${subject.name}, the day before`);
+  });
  },120_000);
  it('the rich fixture really carries what it claims',async()=>{
   const rich=subjects.find(s=>s.name==='rich')!;
@@ -284,6 +301,23 @@ describe('Home Time Off from one bundled read',()=>{
    console.info('[home-time-off-resolver] '+JSON.stringify({subject:subject.name,liveResolverStatements:live.sent.length,bundledStatements:bundled.sent.length}));
    if(subject.name!=='noTemplates')expect(bundled.sent.length).toBeLessThan(live.sent.length);
   }
+ },120_000);
+ it('an employee HR took out of their only table costs no more than any employee no table reaches',async()=>{
+  // Whoever no table reaches has the reason read live. `without` is that employee as they are before anybody is taken out of a table,
+  // so the exclusions go for the second measurement (and stay gone: keep this one after every test that needs them).
+  const takenOut=subjects.find(s=>s.name==='takenOut')!,hired=await hire(b,'Intern bundle employee',`${YEAR-3}-05-02`,undefined,'intern');
+  await ledger(b,hired.employmentId,types.annual,'accrual','14.00',`${YEAR}-01-01`);
+  const without={ctx:await employeeCtx(b,hired.personId),employmentId:hired.employmentId};
+  const measured=async(subject:Pick<Subject,'ctx'|'employmentId'>)=>{
+   const staged=await statements(()=>stagedHomeTimeOff(subject.ctx,subject.employmentId,'en')),bundled=await statements(()=>readEmployeeHomeTimeOff(subject.ctx,subject.employmentId,'en'));
+   same(bundled.result,staged.result,subject.employmentId);
+   return bundled.sent.length;
+  };
+  const out=await measured(takenOut);
+  await owner.db.delete(schema.entitlementEligibilityExclusion);
+  const before=await measured(without);
+  console.info('[home-time-off-without-table] '+JSON.stringify({takenOut:out,anyEmployeeWithoutTable:before}));
+  expect(out).toBeLessThanOrEqual(before);
  },120_000);
  it('refuses a terminated or foreign employment before reading any leave figure',async()=>{
   const terminated=subjects.find(s=>s.name==='terminated')!,foreign=subjects.find(s=>s.name==='noTemplates')!;

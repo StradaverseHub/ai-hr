@@ -4946,6 +4946,7 @@
       "eligibilityStateTableStopped": "其额度表已停用",
       "eligibilityWhyAxis": "与您的{axis}不符。",
       "eligibilityWhyCombination": "您的资料单独看每项条件都通过，但并非全部出现在同一条任职记录上。",
+      "eligibilityWhyTakenOut": "已从此表移出：HR 选择了另一个额度表。",
       "eligibilityUndatedNote": "职级、性别、国籍、宗教与种族在本系统中没有生效日期，因此无论上方日期回溯多久，它们始终按今天的值读取。",
       "explain": {
         "unavailable": "未加载此数字的计算过程。",
@@ -17319,8 +17320,11 @@
       "uncoveredShow": "查看完整名单（{total}）",
       "uncoveredHide": "隐藏名单",
       "explainWhyNotNamed": "不在此表的员工名单中。",
+      "explainWhyTakenOut": "已从此表移出：HR 为此员工选择了另一个额度表。",
       "healthEmployeesInSeveralTables": "{count} 名员工属于此类型的多个额度表。请打开此类型的额度选项卡，为每名员工选择一个表。",
       "coversNamed": "仅限指定员工",
+      "exceptEmployees": "{count, number} 名员工除外",
+      "exceptEmployeesFrom": "自 {date} 起 {count, number} 名员工除外",
       "durationRange": "{from} 年至不满 {to} 年",
       "durationOpen": "{from} 年及以上",
       "durationHelpRange": "服务满 {from} 年但不满 {to} 年的员工。",
@@ -17661,7 +17665,73 @@
           "back": "返回选择"
         },
         "discard": "不保存就关闭？您对此选择的更改将丢失。",
-        "stopped": "此表已停用，不能再更改其员工。"
+        "stopped": "此表已停用，不能再更改其员工。",
+        "takenOut": "已移出",
+        "copyExcept": "HR 从该表移出的员工，在复制后不会被排除。",
+        "except": "HR 移出的 {count, number} 名员工除外。",
+        "puttingBack": "{count, number} 名员工将重新加入。",
+        "seeTakenOut": "查看姓名",
+        "hideTakenOut": "隐藏姓名",
+        "putAllBack": "全部重新加入",
+        "putBack": "重新加入",
+        "keepOut": "保持移出",
+        "putBackName": "将 {name} 重新加入此表",
+        "keepOutName": "保持 {name} 不在此表中",
+        "outFrom": "自 {date} 起移出。"
+      },
+      "overlap": {
+        "mark": "额度表重叠：{count, number} 名员工",
+        "markFrom": "自 {date} 起额度表重叠：{count, number} 名员工",
+        "view": "查看并处理重叠",
+        "viewOf": "查看并处理{table}的重叠",
+        "notChecked": "部分额度表之间的重叠无法检查，因此这里可能缺少标签。",
+        "title": "额度表重叠",
+        "intro": "{count, number} 名员工属于多个额度表。",
+        "introLater": "自 {date} 起，{count, number} 名员工将属于多个额度表。",
+        "which": "他们应采用哪个额度表？",
+        "fromDate": "自 {date} 起",
+        "selectAll": "全选 {count, number} 名员工",
+        "colTick": "勾选",
+        "colTables": "所在额度表",
+        "tickRow": "勾选 {name}",
+        "below": "还有 {count, number} 名，滚动即可查看",
+        "follow": "采用此表",
+        "stillTicked": "您勾选的员工仍保留在此。请在约一分钟后重试。",
+        "readFailed": "无法读取员工名单。",
+        "saveFailed": "未收到答复，因此无法确定是否已保存。请先查看列表，再重试。",
+        "off": {
+          "failed": "无法采用此表：读取员工名单失败。",
+          "none": "没有员工属于多个额度表。",
+          "noTable": "请选择他们应采用的额度表。",
+          "nobody": "请勾选应采用此表的员工。",
+          "scope": "无法采用此表：{tables}包含您不管理的[[legalEntity.otherLower]]中的员工。",
+          "emptied": "无法采用此表：{tables}中将没有任何员工。请改为停用该表，或在其中保留一名员工。"
+        },
+        "confirm": {
+          "title": "移动 {count, number} 名员工？",
+          "follow": "<b>{count, number} 名员工</b>将采用<b>{table}</b>。",
+          "removed": "将从<b>{table}</b>中移除 <b>{count, number} 项分配</b>。",
+          "colTable": "额度表",
+          "colNow": "目前所选",
+          "colAfter": "之后",
+          "from": "自 {date} 起，他们的假期按{table}计算。在此之前没有任何变化。",
+          "nobodyElse": "其他员工不受影响。",
+          "keepsGroup": "{table}保留其群组，并显示“{count, number} 名员工除外”。",
+          "balances": "保存后将重新计算他们的假期余额。",
+          "back": "返回",
+          "confirm": "确认"
+        },
+        "done": {
+          "now": "已保存。{count, number} 名员工现采用{table}。",
+          "later": "已保存。自 {date} 起，{count, number} 名员工将采用{table}。",
+          "from": "已移出：{tables}。",
+          "balances": "正在重新计算假期余额。您可以离开此页面。",
+          "notStarted": "移动已保存，但假期余额的重新计算没有开始。该假期类型下一次重新计算时会包括这些员工。",
+          "startAgain": "要立即开始，请打开{table}的“{open}”，然后按“{save}”。"
+        },
+        "notByItself": "当年已给予的天数不会在那一天自动更改。",
+        "bringUpToDate": "要更新他们的余额，请在当天或之后打开{table}的“{open}”，然后按“{save}”。",
+        "errorStale": "此面板打开期间，{leaveType}的额度表已被更改。列表现已显示最新状态。请核对后再试。"
       }
     },
     "entitlementCoverage": {
@@ -17724,7 +17794,8 @@
       "reason": {
         "severalTables": "符合 {tables, plural, other {# 张额度表}}",
         "noMatch": "没有符合的资格条件",
-        "missingDetails": "员工资料缺少：{fields}"
+        "missingDetails": "员工资料缺少：{fields}",
+        "takenOut": "已被 HR 从额度表中移出"
       },
       "employeeDetails": "员工详情",
       "employeeIdIs": "员工编号 {id}",
@@ -17766,7 +17837,8 @@
         "defaultUsed": "此员工只获得默认表，并且缺少一项资料。",
         "notRecorded": "未记录{fields}，而至少有一张额度表按此选择员工。",
         "none": "此员工没有额度表。",
-        "noMatch": "没有额度表选中此员工。"
+        "noMatch": "没有额度表选中此员工。",
+        "takenOut": "HR 已将此员工从一个额度表中移出，且没有其他额度表选中此员工。"
       },
       "defaultStopped": "默认额度表已停用。",
       "noDefault": "没有设置默认额度表。",
