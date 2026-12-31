@@ -12,10 +12,11 @@ import { recheckBeforeSending } from './email-before-send';
 import { emailKindOn, emailSettings } from './email-service';
 import { idp27MailSweep } from './idp27-mail-service';
 import { latePassMailSweep } from './late-pass-reminder-email';
+import { leaderProgressMailSweep } from './leader-progress-email';
 import { reminderMailSweep } from './reminder-email';
 
 /** Kinds whose daily queueing and recheck are still to be built: left in the queue and named by the run, never sent. */
-export const NOT_BUILT_KINDS = ['lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod', 'lp_bgadmin'] as const;
+export const NOT_BUILT_KINDS = ['lp_bgadmin'] as const;
 
 const PER_MINUTE = 30;
 const RETRY_WAIT_MS = 5_000;
@@ -64,7 +65,7 @@ export async function runOnehrEmailSender(context: SessionContext & { userId: st
   if (!process.env.NEXT_PUBLIC_APP_URL?.trim()) return { ...run, blocked: 'no_app_url' };
 
   run.queued = 0;
-  for (const sweep of [idp27MailSweep, reminderMailSweep, latePassMailSweep]) {
+  for (const sweep of [idp27MailSweep, reminderMailSweep, latePassMailSweep, leaderProgressMailSweep]) {
     run.queued += (await inTx((tx) => sweep(tx, tenantId, userId, now()))).queued;
   }
   // A run that stopped half way leaves its row claimed: it goes back in the queue after 10 minutes.

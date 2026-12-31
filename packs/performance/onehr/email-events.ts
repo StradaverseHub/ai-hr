@@ -8,7 +8,7 @@ import {
 import { emailKindOn, queueEmails, type EmailToQueue } from './email-service';
 import type { WaveRules } from './source-guards';
 
-export type Words = { subject: string; bodyHtml: string };
+export type Words = { subject: string; bodyHtml: string; detail?: EmailToQueue['detail'] };
 type Run = { tx: Tx; tenantId: string; actorId: string; now: Date; rules?: WaveRules };
 export type Queued = { queued: number; skipped: number };
 

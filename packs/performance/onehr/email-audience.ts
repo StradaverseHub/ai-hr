@@ -70,7 +70,8 @@ export function leaderRoles(w: AudienceWorld, ticked: readonly LeaderRole[], f: 
   }
   const holders: Record<LeaderRole, Iterable<number>> = {
     bgceo: [...w.people.values()].filter((p) => (p.bgCeoOf ?? '').trim() !== '').map((p) => p.id),
-    buceo: w.buCeoHolders,
+    // A seated BG CEO gets no BU CEO email.
+    buceo: [...w.buCeoHolders].filter((id) => (w.people.get(id)?.bgCeoOf ?? '').trim() === ''),
     cg: w.calibrators,
     hod: hods,
   };
@@ -104,8 +105,7 @@ export type ReadyLeader = { role: ReadyRole; person: AudiencePerson; places: Rea
 export async function readyAudience(w: AudienceWorld, roles: readonly ReadyRole[], f: ReadyFacts): Promise<ReadyLeader[]> {
   const found: (ReadyPlace & { userId: number })[] = [];
   for (const role of (['buceo', 'cg', 'hod'] as const).filter((r) => roles.includes(r))) {
-    const ids = leaderRoles(w, [role], f).map((l) => l.person)
-      .filter((p) => !(role === 'buceo' && (p.bgCeoOf ?? '').trim() !== '')).map((p) => p.id);
+    const ids = leaderRoles(w, [role], f).map((l) => l.person.id);
     if (!ids.length) continue;
     for (const [userId, places] of await f.readyPlaces(role, ids)) found.push(...places.map((p) => ({ ...p, userId })));
   }

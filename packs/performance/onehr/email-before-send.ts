@@ -6,6 +6,7 @@ import type { Tx } from '@/db/client';
 import { recheckQueued } from './email-service';
 import { recheckIdp27Mail } from './idp27-mail-service';
 import { recheckLatePassMail } from './late-pass-reminder-email';
+import { recheckLeaderProgressMail } from './leader-progress-email';
 import { IDP27_MAIL_KINDS, REDO_KIND } from './midyear-outbox-model';
 import { recheckRedoEmail } from './redo-email';
 import { recheckReminderMail } from './reminder-email';
@@ -17,6 +18,7 @@ export async function recheckBeforeSending(tx: Tx, tenantId: string, queueId: st
   if (!row) return false;
   if (row.kind === REDO_KIND) return recheckRedoEmail(tx, tenantId, queueId);
   if ((IDP27_MAIL_KINDS as readonly string[]).includes(row.kind)) return recheckIdp27Mail(tx, tenantId, queueId, now);
+  if (/^lp_(bgceo|buceo|cg|hod)$/.test(row.kind)) return recheckLeaderProgressMail(tx, tenantId, queueId, now);
   if (row.kind === 'reminder') return recheckReminderMail(tx, tenantId, queueId, now);
   if (row.kind === 'late_pass_reminder') return recheckLatePassMail(tx, tenantId, queueId, now);
   return recheckQueued(tx, tenantId, queueId, async (kind) => { throw new Error(`onehr email: no check for ${kind}`); });

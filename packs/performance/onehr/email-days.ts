@@ -48,7 +48,7 @@ export function reminderGoes(c: EmailDayCycle, day: string): boolean {
 }
 
 /** A part is counted from the day after it opens, while it is open. */
-function counted(c: EmailDayCycle, parts: readonly WindowCell[], day: string): boolean {
+export function counted(c: EmailDayCycle, parts: readonly WindowCell[], day: string): boolean {
   return parts.some((cell) => {
     if (c.half === 0) return false; // an Early Year uses KPI setting only
     if (c.half === 1 && (cell === 'idp_self' || cell === 'idp_review')) return false;
