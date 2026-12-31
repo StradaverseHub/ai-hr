@@ -49236,6 +49236,20 @@
           "title": "Semakan tetingkap kerja lebih masa dihentikan",
           "body": "Tiada apa-apa diubah. Jalankan semakan semula apabila anda bersedia."
         }
+      },
+      "replacementHolidayEffect": {
+        "completed": {
+          "title": "Kesan peraturan telah dikira",
+          "body": "Belum ada apa-apa dihidupkan. Buka Cuti umum gantian untuk melihat bilangan hari yang diberi, kemudian buat keputusan."
+        },
+        "failed": {
+          "title": "Kesan peraturan tidak dapat dikira",
+          "body": "Tiada apa-apa diubah. Buka Cuti umum gantian dan mulakan semula."
+        },
+        "cancelled": {
+          "title": "Pengiraan kesan peraturan dihentikan",
+          "body": "Tiada apa-apa diubah. Mulakan semula apabila anda bersedia."
+        }
       }
     },
     "panel": {

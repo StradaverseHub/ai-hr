@@ -49236,6 +49236,20 @@
           "title": "Đã dừng kiểm tra khung giờ làm thêm",
           "body": "Không có gì thay đổi. Hãy chạy kiểm tra lại khi bạn sẵn sàng."
         }
+      },
+      "replacementHolidayEffect": {
+        "completed": {
+          "title": "Đã tính xong tác động của quy tắc",
+          "body": "Chưa bật gì cả. Mở trang Ngày nghỉ lễ bù để xem quy tắc cho bao nhiêu ngày, rồi quyết định."
+        },
+        "failed": {
+          "title": "Chưa tính được tác động của quy tắc",
+          "body": "Không có gì thay đổi. Mở trang Ngày nghỉ lễ bù và bắt đầu lại."
+        },
+        "cancelled": {
+          "title": "Đã dừng tính tác động của quy tắc",
+          "body": "Không có gì thay đổi. Hãy bắt đầu lại khi bạn sẵn sàng."
+        }
       }
     },
     "panel": {

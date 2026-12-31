@@ -49236,6 +49236,20 @@
           "title": "Overtime window check stopped",
           "body": "Nothing was changed. Run the check again when you are ready."
         }
+      },
+      "replacementHolidayEffect": {
+        "completed": {
+          "title": "Effect of the rule worked out",
+          "body": "Nothing is switched on yet. Open Replacement public holidays to see how many days it gives, then decide."
+        },
+        "failed": {
+          "title": "Effect of the rule not worked out",
+          "body": "Nothing was changed. Open Replacement public holidays and start it again."
+        },
+        "cancelled": {
+          "title": "Working out the effect was stopped",
+          "body": "Nothing was changed. Start it again when you are ready."
+        }
       }
     },
     "panel": {

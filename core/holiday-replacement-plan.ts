@@ -8,7 +8,7 @@
  * is read for the days the search asks about (the holiday itself, then the days after it), not for a year around them.
  */
 import {createHash} from 'node:crypto';
-import {and,asc,getTableColumns,inArray,isNull,or,sql} from 'drizzle-orm';
+import {Subquery,and,asc,getTableColumns,getTableName,inArray,isNull,or,sql} from 'drizzle-orm';
 import type {Tx} from '../db/client';
 import {attendance,company,employment,replacementHoliday,replacementHolidayPolicy} from '../db/schema';
 import {todayInKualaLumpur} from '../lib/hr-date';
@@ -46,7 +46,8 @@ export const replacementDigest=(value:unknown)=>createHash('sha256').update(JSON
 /** The stored cases of these employees, in calendar order: those the caller administers (app.replacement_holiday_rows, 11180). The table's
  *  own read rules ask a function for every row, which a thousand employees' cases cannot afford. */
 export function replacementRowsTx(tx:Tx,employmentIds:readonly string[]):Promise<ReplacementRow[]>{
- return tx.select(getTableColumns(replacementHoliday)).from(sql`app.replacement_holiday_rows(${'{'+[...new Set(employmentIds)].join(',')+'}'}::uuid[]) as ${sql.identifier('replacement_holiday')}`)
+ const columns=getTableColumns(replacementHoliday),rows=new Subquery(sql`select * from app.replacement_holiday_rows(${'{'+[...new Set(employmentIds)].join(',')+'}'}::uuid[])`,columns,getTableName(replacementHoliday));
+ return tx.select(columns).from(rows)
   .orderBy(asc(replacementHoliday.sourceDate),asc(replacementHoliday.sourceHolidayId)) as unknown as Promise<ReplacementRow[]>;
 }
 export type ReplacementPlanInput={

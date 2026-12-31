@@ -89,6 +89,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  auto_preplanned_overtime:{messages:'autoPreplannedOvertime',linkPath:'/admin/attendance'},
  // cd72cebb (10470) — the check before a shift's overtime time windows end.
  shift_ot_window_comparison:{messages:'shiftWindowComparison',linkPath:'/admin/attendance'},
+ // 274894d1 (11180) — the effect of a replacement public holiday rule was worked out: the page shows it, nothing is switched on.
+ replacement_holiday_effect:{messages:'replacementHolidayEffect',linkPath:'/admin/holidays/replacements'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){
  const notice=BULK_JOB_NOTICES[kind];
