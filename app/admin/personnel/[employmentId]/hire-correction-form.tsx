@@ -17,7 +17,7 @@ import {legacyChoice} from '@/components/ui/choice-options';
 // c063eea9 — client half of "Correct hire details" on the Hired row.
 //
 // Every value, option list and later-record label is resolved and translated by the server page
-// (core/hire-correction.ts hireCorrectionView); this island owns only the selections, the reason and the
+// (core/movement.ts hireCorrectionFormView); this island owns only the selections, the reason and the
 // confirmation. It posts ONLY the fields HR changed — an untouched select has no `name`, so it cannot
 // overwrite a value somebody else corrected after this form was rendered — and the service reads only the
 // six allow-listed field names in any case.
@@ -45,6 +45,9 @@ type EndDateField = keyof typeof END_DATE_IDS;
 const endDateOf = (type: string): EndDateField | undefined => (type === 'contract' ? 'contractEndDate' : type === 'intern' ? 'internshipEndDate' : undefined);
 export type HireCorrectionOption = { id: string; name: string };
 
+/** A later record as the history names it ("Promotion 01-Jan-2025"), and its date. */
+export type HireCorrectionLaterLine = { label: string; on: string };
+
 export type HireCorrectionFormField = {
   /** The form name — one of core/hire-correction.ts HIRE_CORRECTION_FIELDS. */
   field: keyof typeof HIRE_FORM_IDS;
@@ -55,15 +58,15 @@ export type HireCorrectionFormField = {
   currentLabel: string | null;
   originalLabel: string | null;
   options: HireCorrectionOption[];
-  /** Later records that carried this field forward, already labelled ("Promotion 2025-01-01"). */
-  carriesInto: string[];
+  /** Later records that take a correction of this field. */
+  carriesInto: HireCorrectionLaterLine[];
   /** The later record that set this field explicitly, already labelled; the correction stops before it. */
   stoppedBy: string | null;
   /** The employee's current record still holds the hire value, so it changes too. */
   reachesCurrent: boolean;
 };
 
-export type HireInformationControl={field:HireEmploymentInformationField;label:string;value:string|null;display:string;type:'date'|'select'|'number'|'text';required?:boolean;fieldId?:string;options?:HireCorrectionOption[];/** Company and Employment Type are saved into later records too. */carriesInto?:string[];stoppedBy?:string|null};
+export type HireInformationControl={field:HireEmploymentInformationField;label:string;value:string|null;display:string;type:'date'|'select'|'number'|'text';required?:boolean;fieldId?:string;options?:HireCorrectionOption[];/** Company and Employment Type are saved into later records too. */carriesInto?:HireCorrectionLaterLine[];stoppedBy?:string|null};
 
 const selectCls =
   'flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20';
@@ -148,16 +151,19 @@ export function HireCorrectionForm({
   };
 
   /** Later records that take the correction, grouped so one record lists every field it takes. */
-  type Later = { field: string; label: string; carriesInto: string[]; stoppedBy: string | null };
+  type Later = { field: string; label: string; carriesInto: HireCorrectionLaterLine[]; stoppedBy: string | null };
   const laterOf = (facts: HireInformationControl[], assignments: HireCorrectionFormField[]): Later[] => [
     ...facts.flatMap((f) => (f.carriesInto ? [{ field: f.field, label: f.label, carriesInto: f.carriesInto, stoppedBy: f.stoppedBy ?? null }] : [])),
     ...assignments.map((f) => ({ field: f.field, label: fieldLabel(f.field), carriesInto: f.carriesInto, stoppedBy: f.stoppedBy })),
   ];
   const canReach = laterOf(information, fields), reached = laterOf(informationChanged, changed);
   const carriedInto = (list: Later[]) => {
-    const byRecord = new Map<string, Set<string>>();
-    for (const f of list) for (const r of f.carriesInto) byRecord.set(r, (byRecord.get(r) ?? new Set()).add(f.label));
-    return [...byRecord.entries()].map(([record, labels]) => ({ record, fields: [...labels].join(', ') }));
+    const byRecord = new Map<string, { on: string; fields: Set<string> }>();
+    for (const f of list) for (const { label, on } of f.carriesInto) {
+      const record = byRecord.get(label) ?? { on, fields: new Set() };
+      byRecord.set(label, { on, fields: record.fields.add(f.label) });
+    }
+    return [...byRecord].sort(([, a], [, b]) => a.on.localeCompare(b.on)).map(([record, { fields: labels }]) => ({ record, fields: [...labels].join(', ') }));
   };
   const alsoChanges = carriedInto(reached).map((line) => t('recordFields', line));
   const hasLater = (list: Later[]) => list.some((f) => f.carriesInto.length > 0 || f.stoppedBy);

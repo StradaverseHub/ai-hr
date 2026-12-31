@@ -83,6 +83,7 @@ import { labelUsableByCompany } from './system-labels';
 import { lockEmploymentStatutoryOwnerTx, wouldCreateAdminCycle, setEmploymentInfo,setEmploymentPaymentMethod } from './org';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { INFORMATION_CORRECTION_WITHDRAWN_EVENT } from '../lib/information-correction-withdrawal';
+import type { ExitVersion } from '../lib/movement-exit-version';
 import { ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
 
 /** The event this module appends. Loaded by core/movement.ts's projection (it projects no row of its own). */
@@ -362,14 +363,14 @@ type HirePlan = {
   chain: AsgVersion[];
   /** Per assignment field: how many versions, from version 1, take a correction of it (always ≥ 1). */
   span: Record<HireCorrectionAssignmentField, number>;
-  /** The version a correction of each field stops at (it was set explicitly there), or null. */
-  stop: Record<HireCorrectionAssignmentField, AsgVersion | null>;
   /** The hire date the chain starts on (version 1's valid_from). */
   anchor: string;
   /** The administrative reporting line in force on the anchor date, if any. */
   rlV1: RlRow | null;
   /** The first administrative line that starts after the anchor (it was set explicitly, so the walk stops). */
   rlNext: { row: RlRow; kind: string | null } | null;
+  /** Every live administrative line, by start date. */
+  lines: RlRow[];
   hiredEvent: LedgerEvent | null;
   corrections: LedgerEvent[];
   events:LedgerEvent[];
@@ -486,15 +487,9 @@ async function loadPlanTx(tx: Tx, tenantId: string, employmentId: string): Promi
     return { row, origin: o, companyId: row.companyId ?? emp.companyId, kind: tagType(o) };
   });
 
-  const span = {} as Record<HireCorrectionAssignmentField, number>;
-  const stop = {} as Record<HireCorrectionAssignmentField, AsgVersion | null>;
-  for (const f of HIRE_CORRECTION_ASSIGNMENT_FIELDS) {
-    // Board 7266d016 — a value a later record deliberately set stops the walk; only an inherited value carries
-    // the correction (this narrows board 4604dccc r4; see hireAssignmentSpan).
-    const n = hireAssignmentSpan(chain, f);
-    span[f] = n;
-    stop[f] = n < chain.length ? chain[n] : null;
-  }
+  // Board 7266d016 — a value a later record deliberately set stops the walk; only an inherited value carries
+  // the correction (this narrows board 4604dccc r4; see hireAssignmentSpan).
+  const span = Object.fromEntries(HIRE_CORRECTION_ASSIGNMENT_FIELDS.map((f) => [f, hireAssignmentSpan(chain, f)])) as HirePlan['span'];
 
   const anchor = chain[0].row.validFrom;
 
@@ -519,15 +514,20 @@ async function loadPlanTx(tx: Tx, tenantId: string, employmentId: string): Promi
     emp,
     chain,
     span,
-    stop,
     anchor,
     rlV1,
     rlNext,
+    lines,
     hiredEvent: events.find((e) => e.eventType === 'employment.hired') ?? null,
     corrections,
     events,
   };
 }
+
+/** Where a reporting manager added at hire ends, when none was recorded: at the first line someone set later, or when the
+ *  employment ended, whichever comes first — never over a later deliberate choice. Null: it runs on. */
+const addedLineEnd = (plan: HirePlan): string | null =>
+  [plan.rlNext?.row.validFrom, plan.emp.terminatedOn].filter((d): d is string => !!d).sort()[0] ?? null;
 
 /** The value of a field on the hire (version 1 / the line in force at hire). */
 function hireValueOf(plan: HirePlan, f: HireCorrectionField): string | null {
@@ -666,6 +666,20 @@ export async function hireCorrectionTraceTx(
 /** A later record a correction of one field would also change, or the one it stops at. */
 export type HireCorrectionLaterRecord = { kind: string | null; effectiveDate: string };
 
+/**
+ * A record of Employment History after the hire. Many have no job details of their own (a Confirmation, a Job Grade change)
+ * and show the ones in force on their date, so a correction of the hire changes what they show as well.
+ */
+export type HireCorrectionHistoryRecord = HireCorrectionLaterRecord & {
+  id: string;
+  /** The version whose values the record shows, among dated versions of the employee's job details or Direct Superior. */
+  reads: <T extends ExitVersion>(versions: readonly T[]) => T | null;
+  /** The fields a record that has not taken effect yet will set itself. */
+  sets: readonly string[];
+};
+/** What a record shows. Cost Centre and Location are on none, so there only the records with job details of their own count. */
+const SHOWN_ON_RECORDS: ReadonlySet<string> = new Set(['companyId', 'employmentType', 'departmentId', 'positionId', 'businessUnitId', 'managerEmploymentId']);
+
 export type HireCorrectionFieldView = {
   field: HireCorrectionField;
   /** What the hire holds today (the select's starting value). */
@@ -705,12 +719,14 @@ export type HireCorrectionView = {
   endDate?: { field: HireCorrectionEndDateField; value: string | null };
 };
 
+/** Without Employment History: only the later records with job details of their own are named. The form reads
+ *  core/movement.ts hireCorrectionFormView, which names them all. */
 export function hireCorrectionView(ctx: SessionContext, employmentId: string): Promise<HireCorrectionView> {
   return withTenant(ctx, tx => hireCorrectionViewTx(tx, ctx, employmentId));
 }
 
 /** Explicit read seam for a caller-held scoped snapshot; owner projection is unchanged. */
-export async function hireCorrectionViewTx(tx: Tx, ctx: SessionContext, employmentId: string): Promise<HireCorrectionView> {
+export async function hireCorrectionViewTx(tx: Tx, ctx: SessionContext, employmentId: string, records: readonly HireCorrectionHistoryRecord[] = []): Promise<HireCorrectionView> {
     const plan = await loadPlanTx(tx, ctx.tenantId, employmentId);
     const original = originalValuesOf(plan);
     const ids: LabelIds = {};
@@ -718,17 +734,31 @@ export async function hireCorrectionViewTx(tx: Tx, ctx: SessionContext, employme
     const labels = await labelsTx(tx, ids);
     const label = (f: HireCorrectionField, id: string | null) => (id ? (labels[f].get(id) ?? null) : null);
 
+    const recordOf = (v: AsgVersion): HireCorrectionLaterRecord =>
+      ({ kind: v.kind ?? records.find((r) => r.id === v.origin?.id)?.kind ?? null, effectiveDate: v.row.validFrom });
+    /** Each record once, by date: those that read one of the versions the correction writes, and those that own one. */
+    const taking = (f: string, versions: readonly ExitVersion[], written: readonly ExitVersion[], own: AsgVersion[]) => {
+      const ids = new Set(written.map((version) => version.id));
+      const reading = SHOWN_ON_RECORDS.has(f) ? records.filter((r) => !r.sets.includes(f) && ids.has(r.reads(versions)?.id ?? '')) : [];
+      const all = [...reading.map(({ kind, effectiveDate }) => ({ kind, effectiveDate })), ...own.filter((v) => !zeroLength(v.row)).map(recordOf)];
+      return [...new Map(all.map((r) => [`${r.effectiveDate} ${r.kind}`, r])).values()].sort((x, y) => (x.effectiveDate < y.effectiveDate ? -1 : x.effectiveDate > y.effectiveDate ? 1 : 0));
+    };
+    const rows = plan.chain.map((v) => v.row);
+    /** The first `n` versions take a correction of the field; the next one keeps its own value. */
+    const laterOf = (f: string, n: number) =>
+      ({ carriesInto: taking(f, rows, rows.slice(0, n), plan.chain.slice(1, n)), stoppedBy: plan.chain[n] ? recordOf(plan.chain[n]) : null });
+
     const fields: HireCorrectionFieldView[] = HIRE_CORRECTION_FIELDS.map((f) => {
       const currentId = hireValueOf(plan, f);
       if (f === 'managerEmploymentId') {
-        const rl = plan.rlV1;
+        const rl = plan.rlV1, added = { id: 'added', validFrom: plan.anchor, validTo: addedLineEnd(plan) };
         return {
           field: f,
           currentId,
           currentLabel: label(f, currentId),
           originalId: original[f],
           originalLabel: label(f, original[f]),
-          carriesInto: [],
+          carriesInto: taking(f, rl ? plan.lines : [...plan.lines, added], [rl ?? added], []),
           stoppedBy: plan.rlNext ? { kind: plan.rlNext.kind, effectiveDate: plan.rlNext.row.validFrom } : null,
           reachesCurrent: rl ? rl.validTo === null : !plan.rlNext && !plan.emp.terminatedOn,
         };
@@ -740,23 +770,10 @@ export async function hireCorrectionViewTx(tx: Tx, ctx: SessionContext, employme
         currentLabel: label(f, currentId),
         originalId: original[f],
         originalLabel: label(f, original[f]),
-        carriesInto: plan.chain
-          .slice(1, n)
-          .filter((v) => !zeroLength(v.row))
-          .map((v) => ({ kind: v.kind, effectiveDate: v.row.validFrom })),
-        stoppedBy: plan.stop[f] ? { kind: plan.stop[f]!.kind, effectiveDate: plan.stop[f]!.row.validFrom } : null,
+        ...laterOf(f, n),
         reachesCurrent: plan.chain[n - 1].row.validTo === null,
       };
     });
-
-    // The same walk as the save (correctHireEmploymentInformationTx).
-    const laterOf = (f: 'companyId' | 'employmentType') => {
-      const n = inheritedLength(plan, f), stop = plan.chain[n];
-      return {
-        carriesInto: plan.chain.slice(1, n).filter((v) => !zeroLength(v.row)).map((v) => ({ kind: v.kind, effectiveDate: v.row.validFrom })),
-        stoppedBy: stop ? { kind: stop.kind, effectiveDate: stop.row.validFrom } : null,
-      };
-    };
 
     const v1 = plan.chain[0];
     const [co] = await tx.select({ name: company.legalName }).from(company).where(eq(company.id, v1.companyId)).limit(1);
@@ -794,7 +811,8 @@ export async function hireCorrectionViewTx(tx: Tx, ctx: SessionContext, employme
       gradeName,
       employmentType: v1.row.employmentType,
       salaryAtHire,
-      informationLater: { companyId: laterOf('companyId'), employmentType: laterOf('employmentType') },
+      // The same walk as the save (correctHireEmploymentInformationTx).
+      informationLater: { companyId: laterOf('companyId', inheritedLength(plan, 'companyId')), employmentType: laterOf('employmentType', inheritedLength(plan, 'employmentType')) },
       fields,
       ...(endDate ? { endDate } : {}),
     };
@@ -1044,10 +1062,7 @@ export async function correctHireDetails(
       if (plan.rlV1) {
         to = plan.rlV1.validTo;
       } else {
-        // No manager was recorded at hire: the new line runs until the first line someone set later, or
-        // until the employment ended, whichever comes first — never over a later deliberate choice.
-        const ends = [plan.rlNext?.row.validFrom, plan.emp.terminatedOn].filter((d): d is string => !!d);
-        to = ends.length ? ends.sort()[0] : null;
+        to = addedLineEnd(plan);
         if (to !== null && to <= from) {
           throw new HireCorrectionError('A reporting manager at hire cannot be added here — a later reporting line already starts on the hire date.');
         }

@@ -17125,7 +17125,6 @@
       "manageInTables": "Manage in Entitlement tables →",
       "newTableElsewhere": "+ New table",
       "cancel": "Cancel",
-      "newTemplateTitle": "New entitlement table",
       "editTemplateTitle": "Edit Entitlement Table",
       "templateName": "Table name",
       "templateLeaveType": "Leave type",
@@ -17457,9 +17456,7 @@
           "help": "Choose when these settings start."
         },
         "employeesToday": "{count, plural, one {# employee today} other {# employees today}}",
-        "ownSave": "Opens a panel with its own Save Selection.",
-        "saveFirst": "Save the table first. Employees can be chosen once it is saved.",
-        "carryFromType": "A new table starts with its leave type’s carry forward setting. It can be changed after the table is saved."
+        "ownSave": "Opens a panel with its own Save Selection."
       }
     },
     "entitlementSelection": {
@@ -17654,7 +17651,20 @@
         "keepOut": "Keep out",
         "putBackName": "Put {name} back into this table",
         "keepOutName": "Keep {name} out of this table",
-        "outFrom": "Out from {date}."
+        "outFrom": "Out from {date}.",
+        "draft": {
+          "use": "Use This Selection",
+          "conflict": "Before you create the table, you choose which one they follow.",
+          "note": "Employees in another table can be chosen too. Before you create this one, you choose which table they follow.",
+          "off": {
+            "failed": "The figures could not be read.",
+            "company": "Choose [[legalEntity.one]] first. You can only choose employees in the [[legalEntity.otherLower]] you manage.",
+            "scope": "This selection has employees in [[legalEntity.otherLower]] you do not manage.",
+            "nothing": "Choose a filter, or tick All active employees.",
+            "nobody": "Nobody matches this group.",
+            "noName": "No employee is ticked."
+          }
+        }
       },
       "overlap": {
         "mark": "Overlapped Tables: {count, plural, one {# employee} other {# employees}}",
@@ -17708,7 +17718,109 @@
         },
         "notByItself": "Days already given for the year are not changed by themselves on that day.",
         "bringUpToDate": "To bring their balances up to date, open “{open}” of {table} on or after that day and press “{save}”.",
-        "errorStale": "The {leaveType} entitlement tables changed while this panel was open. The list now shows the current state. Check it, then try again."
+        "errorStale": "The {leaveType} entitlement tables changed while this panel was open. The list now shows the current state. Check it, then try again.",
+        "draft": {
+          "intro": "{count, plural, one {# employee is} other {# employees are}} in the new table and in another one.",
+          "full": "No more choices can be kept. Press “Choose again” on the page, then settle the overlap in fewer steps.",
+          "emptied": "Nobody would be left in {tables}. Leave at least one employee in it."
+        }
+      },
+      "create": {
+        "title": "Create Entitlement Table",
+        "chooseType": "Continue",
+        "newTable": "New table",
+        "discard": "Discard this new table? What you entered will be lost.",
+        "basic": "Basic Information",
+        "name": "Table Name",
+        "from": "Effective Date",
+        "tiers": "Entitlement Tiers",
+        "tierBox": "Tier {tier}: {box}",
+        "removeTier": "Remove tier {tier}",
+        "addTier": "Add Tier",
+        "tiersHelp": "Leave the last box of the last tier empty for no upper limit. Up to {max} tiers.",
+        "tierProblem": {
+          "whole": "Enter whole years, 0 or more.",
+          "above": "Enter whole years above {years}.",
+          "days": "Enter 0 or more days, in steps of half a day.",
+          "firstNotZero": "The first tier starts at 0. Enter 0.",
+          "overlap": "Starts before the tier above ends. Enter {years}.",
+          "gap": "Leaves a gap after the tier above. Enter {years}.",
+          "lastNotOpen": "Leave this empty, or add the next tier."
+        },
+        "employees": "Employee Eligibility",
+        "nobodyChosen": "No employees are chosen yet.",
+        "reach": {
+          "default": "Until you choose employees, nobody is in this table. Everyone stays in {table}.",
+          "ends": "This leave type has one table, and it applies to everyone. A second table ends that: choose employees for this one, and a default table for the others.",
+          "none": "Until you choose employees, nobody receives this table. Choose employees, or make it the default table."
+        },
+        "joinersAdded": "New joiners who match are added automatically.",
+        "joinersNotAdded": "New joiners are not added until you tick them.",
+        "matching": "Employees matching",
+        "alsoIn": "Also in {table}",
+        "alsoInOthers": "{count, plural, =0 {Also in another table} one {Also in # other table} other {Also in # other tables}}",
+        "only": "Only in this table",
+        "overlap": "<b>{count, plural, one {# employee overlaps} other {# employees overlap}}.</b> Choose which table they follow before you create this one.",
+        "overlapChanged": "<b>{count, plural, one {# employee overlaps} other {# employees overlap}}.</b> The employees or the date changed, so choose again which table they follow.",
+        "resolve": "View and resolve",
+        "chooseAgain": "Choose again",
+        "settledHere": "{count, plural, one {# employee follows} other {# employees follow}} this table.",
+        "settledOther": "{count, plural, one {# employee follows} other {# employees follow}} {table}.",
+        "losing": "{count, plural, one {# employee} other {# employees}} with this leave today will have no entitlement table. Choose them for this table, or choose a default table.",
+        "refusal": {
+          "nobody": "Nobody matches this selection. Change it, or clear it.",
+          "company": "Choose [[legalEntity.one]] in the selection first. You can only choose employees in the [[legalEntity.otherLower]] you manage.",
+          "scope": "This selection has employees in [[legalEntity.otherLower]] you do not manage.",
+          "scopeOther": "{tables} has employees in [[legalEntity.otherLower]] you do not manage, so you cannot take employees out of it.",
+          "emptied": "All of these employees follow another table, so nobody would be in this one.",
+          "emptiedOther": "Nobody would be left in {tables}. Leave at least one employee in it, or stop using that table first."
+        },
+        "carry": "Carry Forward and Maximum Balance",
+        "sameAsType": "Same as the leave type: {settings}",
+        "carryUpTo": "up to {days} days",
+        "carryPerTier": "carry forward set for each tier",
+        "maxPerTier": "maximum balance set for each tier",
+        "maxOfType": "maximum balance {days} days",
+        "carryWrong": "Something in this section needs correcting.",
+        "off": {
+          "sentence": "Create is off: {reasons}.",
+          "name": "enter the table name",
+          "date": "choose the effective date",
+          "tiers": "correct {count, plural, one {tier} other {tiers}} {tiers}",
+          "tiersOpen": "complete {count, plural, one {tier} other {tiers}} {tiers}",
+          "overlap": "choose a table for {count, plural, one {# employee} other {# employees}}",
+          "employees": "change the employees",
+          "carry": "correct Carry Forward and Maximum Balance",
+          "unread": "read the employees again"
+        },
+        "review": {
+          "open": "Review and Create",
+          "title": "Review and Create",
+          "create": "Create Table",
+          "creating": "Creating…",
+          "colService": "Years of Service",
+          "colOther": "Other tables",
+          "inTable": "<b>{count, plural, one {# employee} other {# employees}}</b> will be in this table.",
+          "byEarlierGrade": "{count, plural, one {# employee moves} other {# employees move}} here from another table, because until the Benefit Effective Date their leave follows the earlier Job Grade.",
+          "nobody": "No employees are chosen for this table.",
+          "later": "The table starts on {date}. Until then nothing changes.",
+          "balances": "Leave balances are worked out again after the table is created."
+        },
+        "refused": {
+          "stale": "Nothing was created. The entitlement tables or their employees changed in the meantime. The page now shows the current state. Check it, then create the table again.",
+          "unsettled": "Nothing was created. Some employees are in {tables} too. Choose which table they follow.",
+          "unknown": "The answer did not arrive, so it is not known whether the table was created. Look at the list of tables before you try again.",
+          "busy": "Not created yet.",
+          "again": "What you entered is kept. Try again in about a minute."
+        },
+        "done": {
+          "now": "{table} is created with {count, plural, one {# employee} other {# employees}}.",
+          "nowEmpty": "{table} is created. No employees are chosen for it.",
+          "later": "{table} is created. From {date} it has {count, plural, one {# employee} other {# employees}}.",
+          "laterEmpty": "{table} is created and starts on {date}. No employees are chosen for it.",
+          "see": "See it in the list",
+          "notStarted": "The table is created, but the recalculation of leave balances did not start. The next recalculation of this leave type includes its employees."
+        }
       }
     },
     "entitlementCoverage": {

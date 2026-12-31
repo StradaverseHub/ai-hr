@@ -40,12 +40,15 @@ import { actorOf, appendEvent } from '../db/events';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { entitlementEligibilityExclusion, entitlementEligibilityMember, entitlementEligibilityRule, entitlementTemplate, leaveType } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
+import { isCalendarDate } from '../lib/calendar-date';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import {
   SELECTION_ROWS_MAX,
   SELECTION_VIEWS,
   copiedTables,
+  leaveTypeSelectionsTx,
   namesOutsideScope,
+  newTableSetup,
   outsideCompanies,
   replacedReach,
   replacedTakingOut,
@@ -59,6 +62,7 @@ import {
   type EntitlementSelectionPage,
   type PutBack,
   type SelectionProposal,
+  type SelectionSetup,
   type SelectionView,
 } from './entitlement-selection-check';
 import { heldByRule, keepTakenOutTx, takesOut } from './entitlement-rule-people';
@@ -81,6 +85,7 @@ import {
   listSelectedEmployeesTx,
   type SelectionInput,
   type SelectionMode,
+  type SelectionOp,
   type TableEmployee,
 } from './employee-selection';
 
@@ -467,19 +472,7 @@ export async function saveEntitlementTableSelection(
       if (group?.outside !== false) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
       if (!group.anybody) throw new EntitlementSelectionError('no_match', 'Nobody matches this selection, so it cannot be saved.');
     } else {
-      const ops = cleanSelectionOps(p.selection.ops, { fromTables: true });
-      const [names] = Array.from(
-        await tx.execute<{ outside: boolean }>(sql`select ${namesOutsideScope([p.templateLineageId, ...copiedTables(ops)])} as outside`),
-      );
-      if (names?.outside !== false) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
-      // "Tick all matching" passes over the employees another table has, worked out once for each employee.
-      const elsewhere = ops.some((op) => op.kind === 'addFiltered') ? takenElsewhereCondition(setup, effective) : undefined;
-      const picked = Array.from(
-        await tx.execute<{ id: string; company_id: string }>(sql`with emp as materialized (
-            select employment.*, ${elsewhere ?? sql`false`} as taken_elsewhere from employment where ${IN_WORKFORCE_SCOPE} and ${activeOn(effective)})
-          select employment.id, employment.company_id from emp as employment
-          where ${selectedCondition(p.templateLineageId, ops, effective, elsewhere ? sql`employment.taken_elsewhere` : undefined)}`),
-      );
+      const picked = await pickedEmployeesTx(tx, setup, { ops: cleanSelectionOps(p.selection.ops, { fromTables: true }), asOf: effective });
       if (picked.length === 0) {
         throw new EntitlementSelectionError('empty_named', 'Tick at least one employee, or choose "Everyone matching these filters".');
       }
@@ -544,25 +537,10 @@ export async function saveEntitlementTableSelection(
       ruleLineageId = primary!.lineageId;
       await keepTakenOut(next.id, takingOut);
     } else {
-      const [row] = await tx
-        .insert(entitlementEligibilityRule)
-        .values({
-          tenantId: ctx.tenantId,
-          lineageId: sql`gen_random_uuid()`,
-          templateLineageId: p.templateLineageId,
-          validFrom: effective,
-          validTo: null,
-          ...values,
-        })
-        .returning({ id: entitlementEligibilityRule.id });
-      await tx.update(entitlementEligibilityRule).set({ lineageId: row.id }).where(eq(entitlementEligibilityRule.id, row.id));
-      ruleId = row.id;
-      ruleLineageId = row.id;
+      ruleId = await insertFirstSelectionTx(tx, ctx, { templateLineageId: p.templateLineageId, validFrom: effective, ...values });
+      ruleLineageId = ruleId;
     }
-    if (memberIds) {
-      await tx.execute(sql`insert into entitlement_eligibility_member (tenant_id, rule_id, employment_id)
-        select ${ctx.tenantId}::uuid, ${ruleId}::uuid, m.id from unnest(${uuidArrayParam(memberIds)}) as m(id)`);
-    }
+    if (memberIds) await insertMembersTx(tx, ctx, ruleId, memberIds);
 
     // A table keeps ONE selection. Legacy extra rules stop on the same day, or go if they never started.
     for (const extra of extras) {
@@ -611,6 +589,44 @@ export async function saveEntitlementTableSelection(
   });
 }
 
+/** The first selection of a table: the first version of its rule, whose id is the rule's lineage. */
+export async function insertFirstSelectionTx(
+  tx: Tx,
+  ctx: SessionContext,
+  values: { templateLineageId: string; name: string; criteria: OrgCriteria; selectionMode: SelectionMode; validFrom: string },
+): Promise<string> {
+  const [row] = await tx
+    .insert(entitlementEligibilityRule)
+    .values({ tenantId: ctx.tenantId, lineageId: sql`gen_random_uuid()`, validTo: null, ...values })
+    .returning({ id: entitlementEligibilityRule.id });
+  await tx.update(entitlementEligibilityRule).set({ lineageId: row.id }).where(eq(entitlementEligibilityRule.id, row.id));
+  return row.id;
+}
+
+/** The employees one version of a selection names. */
+export async function insertMembersTx(tx: Tx, ctx: SessionContext, ruleId: string, employmentIds: readonly string[]): Promise<void> {
+  await tx.execute(sql`insert into entitlement_eligibility_member (tenant_id, rule_id, employment_id)
+    select ${ctx.tenantId}::uuid, ${ruleId}::uuid, m.id from unnest(${uuidArrayParam(employmentIds)}) as m(id)`);
+}
+
+/** The employees a table names once these changes are made: its own, with them, on that day. Refused when the table, or one they
+ *  are copied from, names an employee this administrator may not see. */
+export async function pickedEmployeesTx(tx: Tx, setup: SelectionSetup, p: { ops: readonly SelectionOp[]; asOf: string }): Promise<{ id: string; company_id: string }[]> {
+  const { ops, asOf } = p;
+  const [names] = Array.from(
+    await tx.execute<{ outside: boolean }>(sql`select ${namesOutsideScope([setup.templateLineageId, ...copiedTables(ops)])} as outside`),
+  );
+  if (names?.outside !== false) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
+  // "Tick all matching" passes over the employees another table has, worked out once for each employee.
+  const elsewhere = ops.some((op) => op.kind === 'addFiltered') ? takenElsewhereCondition(setup, asOf) : undefined;
+  return Array.from(
+    await tx.execute<{ id: string; company_id: string }>(sql`with emp as materialized (
+        select employment.*, ${elsewhere ?? sql`false`} as taken_elsewhere from employment where ${IN_WORKFORCE_SCOPE} and ${activeOn(asOf)})
+      select employment.id, employment.company_id from emp as employment
+      where ${selectedCondition(setup.templateLineageId, ops, asOf, elsewhere ? sql`employment.taken_elsewhere` : undefined)}`),
+  );
+}
+
 // ── The panel's reads ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Who is put back into the table's group, from untrusted JSON. */
@@ -624,7 +640,7 @@ export function cleanPutBack(raw: unknown): PutBack | undefined {
 }
 
 /** The choice in the panel, from untrusted JSON. */
-function cleanProposal(raw: unknown): SelectionProposal {
+export function cleanSelectionProposal(raw: unknown): SelectionProposal {
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   if (o.mode === 'named') return { mode: 'named', ops: cleanSelectionOps(o.ops, { fromTables: true }) };
   if (o.mode === 'criteria') return { mode: 'criteria', criteria: cleanSelectionCriteria(o.criteria), everyone: o.everyone === true, putBack: cleanPutBack(o.putBack) };
@@ -641,14 +657,19 @@ function assertHrAdministrator(ctx: SessionContext): void {
  * administrator's companies on the day the save would take effect, narrowed by the panel's filters and search and by the figure
  * HR selected, each with their tick, their table today and their table after. `selection` is the choice as it stands in the
  * panel, sent with every request and stored nowhere. `size`: as many rows as the panel shows already, within bounds. Four statements whatever the tenant's size, one of them over employees.
+ *
+ * `newTable` instead of a table (1472380d): the same panel for a table that is being created, on the day it will start. An employee
+ * another table has is then no reason to refuse; HR chooses the table they follow before it is created.
  */
 export async function searchEntitlementSelection(
   ctx: SessionContext,
-  p: { templateLineageId: string; selection: unknown; filter?: unknown; view?: unknown; after?: unknown; size?: unknown; today?: string },
+  p: { templateLineageId?: string; newTable?: { leaveTypeId: string; name: string; validFrom: string }; selection: unknown; filter?: unknown; view?: unknown; after?: unknown; size?: unknown; today?: string },
 ): Promise<EntitlementSelectionPage> {
   assertHrAdministrator(ctx);
-  if (!UUID.test(p.templateLineageId)) throw new EntitlementSelectionError('invalid', 'Choose a valid entitlement table.');
-  const proposal = cleanProposal(p.selection);
+  const { newTable, templateLineageId = '' } = p;
+  if (newTable) assertNewTable(newTable);
+  else if (!UUID.test(templateLineageId)) throw new EntitlementSelectionError('invalid', 'Choose a valid entitlement table.');
+  const proposal = cleanSelectionProposal(p.selection);
   const filter = cleanFilter(p.filter);
   const after = cleanCursor(p.after);
   const view = SELECTION_VIEWS.includes(p.view as SelectionView) ? (p.view as SelectionView) : 'matching';
@@ -657,7 +678,8 @@ export async function searchEntitlementSelection(
   return withTenant(
     ctx,
     async (tx) => {
-      const setup = await selectionSetupTx(tx, ctx, { templateLineageId: p.templateLineageId, today });
+      const type = newTable && (await leaveTypeSelectionsTx(tx, ctx, { leaveType: sql`${leaveType.id} = ${newTable.leaveTypeId}::uuid`, today }));
+      const setup = newTable ? type && newTableSetup(type, newTable) : await selectionSetupTx(tx, ctx, { templateLineageId, today });
       if (!setup) throw new EntitlementSelectionError('table_missing', 'That entitlement table no longer exists.');
       const moment = selectionMoment(setup);
       if (!moment) throw new EntitlementSelectionError('table_stopped', 'That entitlement table is stopped, so its employees can no longer be changed.');
@@ -667,6 +689,12 @@ export async function searchEntitlementSelection(
     },
     { readOnlySnapshot: true },
   );
+}
+
+/** A leave type and a real day: what the reads for a table that is being created rest on, from untrusted input. */
+export function assertNewTable(p: { leaveTypeId: unknown; validFrom: unknown }): void {
+  if (typeof p.leaveTypeId !== 'string' || !UUID.test(p.leaveTypeId)) throw new EntitlementSelectionError('invalid', 'Choose a valid leave type.');
+  if (typeof p.validFrom !== 'string' || !isCalendarDate(p.validFrom)) throw new EntitlementSelectionError('invalid', 'Choose the day the table starts.');
 }
 
 /** A table whose selection the panel can copy. Named employees are counted, never listed: `addFromTable` reads them in SQL. */
@@ -691,16 +719,16 @@ const SOURCE_LIMIT = 500;
  * "COPY FROM ANOTHER TABLE" (4a310717): the running tables of every leave type in use that have a selection, but this one, by
  * leave type and table name. One statement. Of an older table with several selections the first counts, as in its own panel. Copying changes the panel only; the save judges what was copied like any choice.
  */
-export async function listEntitlementSelectionSources(ctx: SessionContext, p: { templateLineageId: string; today?: string }): Promise<SelectionSource[]> {
+export async function listEntitlementSelectionSources(ctx: SessionContext, p: { templateLineageId: string; leaveTypeId?: string; today?: string }): Promise<SelectionSource[]> {
   assertHrAdministrator(ctx);
-  if (!UUID.test(p.templateLineageId)) throw new EntitlementSelectionError('invalid', 'Choose a valid entitlement table.');
+  if (!UUID.test(p.templateLineageId) || (p.leaveTypeId !== undefined && !UUID.test(p.leaveTypeId))) throw new EntitlementSelectionError('invalid', 'Choose a valid entitlement table.');
   return withTenant(
     ctx,
     async (tx) => {
       const rows = Array.from(
         await tx.execute<{ lineage_id: string; name: string; leave_type: string; same_type: boolean; mode: string; criteria: OrgCriteria; members: number; outside: boolean; takes_out: boolean }>(sql`
           select t.lineage_id, t.name, lt.name as leave_type,
-              t.leave_type_id = (select o.leave_type_id from entitlement_template o where o.lineage_id = ${p.templateLineageId}::uuid limit 1) as same_type,
+              t.leave_type_id = ${p.leaveTypeId ? sql`${p.leaveTypeId}::uuid` : sql`(select o.leave_type_id from entitlement_template o where o.lineage_id = ${p.templateLineageId}::uuid limit 1)`} as same_type,
               r.selection_mode as mode, r.criteria, coalesce(held.members, 0) as members, coalesce(held.outside, false) as outside,
               r.selection_mode <> 'named' and exists (select 1 from entitlement_eligibility_exclusion x where x.rule_id = r.id) as takes_out
             from entitlement_template t

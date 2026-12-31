@@ -219,7 +219,6 @@
  "app/admin/leave/entitlements/page.tsx",
  "app/admin/leave/entitlements/templates/actions.ts#countEligibilityTargetsAction",
  "app/admin/leave/entitlements/templates/actions.ts#createEligibilityRuleAction",
- "app/admin/leave/entitlements/templates/actions.ts#createEntitlementTemplateAction",
  "app/admin/leave/entitlements/templates/actions.ts#deleteEligibilityRuleAction",
  "app/admin/leave/entitlements/templates/actions.ts#deleteEntitlementTemplateAction",
  "app/admin/leave/entitlements/templates/actions.ts#retireEligibilityRuleAction",

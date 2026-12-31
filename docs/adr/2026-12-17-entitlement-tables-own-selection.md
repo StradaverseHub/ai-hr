@@ -171,3 +171,31 @@ Migration: `11150_entitlement_selection_exclusions`, one table and nothing else.
 - **The check inside a save** reads each employee's Job Grade of today, as before this item. Somebody promoted who keeps the earlier Job
   Grade's table until a Leave Benefit Date can therefore stop a wider group from being saved, while the panel lists them only from that
   date. HR can choose the employees by name, or save the group on that date after settling them.
+
+## Amendment 2026-12-31: a table is created with its employees (board 1472380d, part 2)
+
+Same plan, second part. No migration. Before, a table was saved without employees and its panel opened afterwards, so an overlap could
+only show once the table was in force.
+
+- **One page, one transaction.** Name and first day, tiers, employees, carry forward and maximum, then one review and one write
+  (`createEntitlementTableWithSelection`, core/entitlement-table-create.ts): the table, its selection and HR's choice for every
+  employee another table has too. All of it, or nothing. The page and its panels save nothing before that.
+- **The table that does not exist yet** is asked about through the owners a stored one has. The configuration of the leave type is
+  read with the draft added as one more table and selection (`NEW_TABLE_ID`), so the figures, the names, the overlap and the save's own
+  guard answer by the same rules. The server keeps nothing of a draft: the page sends it with every read.
+- **HR's choices are an ordered list**: a table to follow and the ticks, by search or by name. The first choice an employee falls
+  under applies. Each keeps the number HR saw; if one of them covers another number of employees, or the digest of the configuration
+  and of the figures in the review changed, nothing is written and HR looks again.
+- **What a choice writes.** Employees who follow the new table are taken out of the others, as by Follow This Table. Employees who
+  follow another table are taken out of a new group, and are not put on a new list of names.
+- **The first day of the overlap** is the table's own first day, or today when that has passed. An overlap that starts later is left to
+  the label of part 1 (D1).
+- **Refused, with nothing written:** an overlap HR has not settled, a selection nobody matches, a new table or a list of names left with
+  nobody, companies the administrator does not manage, and everything a table is refused for today. The refusal keeps what was typed.
+- **An earlier Job Grade.** Somebody promoted who keeps an earlier Job Grade that no table has follows the table of today's. A new table
+  that has the earlier one takes them, by the resolver's own order, so they leave the other table with no choice to make. The review
+  counts them and says why (`byEarlierGrade`); no row is written for them.
+- **A table without employees** can still be created, as the first table of a leave type reaches everybody and a default table needs no
+  selection. The page says so, and counts the employees who would lose the leave type's only table.
+- **The older creation form and its action are gone.** The form that remains edits a table. Without a leave type in view, the page of all
+  tables asks for the leave type first, because employees and overlaps belong to one.
