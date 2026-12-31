@@ -1,0 +1,95 @@
+// OneHR CSF port: the super admin's Reset of the signing, and what the BG CEO or the Group approver then owes.
+// Source: OneHR, source_module_commit (reset_targets, reset_signing, reopen, owed_rows). The rules are csf-signing-reopen.ts, run first on one read of
+// the group's year; migration 19813 checks and does the same in the database, and the two must agree. Owed signatures come from here only (19812):
+// signing them is signPlans (csf-signing-store.ts) with no unit.
+import { sql } from "drizzle-orm";
+import { withTenant, type SessionContext, type Tx } from "../../../db/client";
+import { isSuperSession, type RoleResult } from "../../performance/onehr/role-admin-service";
+import type { CsfUserRow } from "./csf-access";
+import { BM, GROUP_ROLES, Refuse, ROLE_LABEL, activeSign, planCompanyOf, wordsToken } from "./csf-signing";
+import { OUT_OF_DATE, reopen, resetSigning, resetTargets } from "./csf-signing-reopen";
+import { NOT_IN_GROUP, mustAgree, readWorld, storeOf, write, type CsfStore, type DbWorld, type ResetFacts, type SignScope } from "./csf-signing-store";
+
+const ONLY_SUPER = "Only the super admin can reset the signing.";
+
+/** One who has agreed or signed: `key` is what the Reset sends; `company` is the unit or co-signing company, `branch` the branch code. */
+export interface ResetChoice { key: string; role: string; company: string | null; branch: string | null; personId: number; agreedAt: string | null; signedAt: string | null }
+/** The people a Reset can choose, and the token of the list the page showed. */
+export interface ResetList { choices: ResetChoice[]; seen: string }
+
+async function world(tx: Tx, at: SignScope): Promise<{ d: DbWorld; store: CsfStore; unit: string }> {
+  const d = await readWorld(tx, at.groupId, at.fy);
+  const facts = [...await tx.execute<{ f: ResetFacts | null }>(sql`SELECT app.onehr_csf_reset_world(${at.groupId}::uuid, ${at.fy}::integer) AS f`)][0]?.f ?? null;
+  if (!d) throw new Refuse(NOT_IN_GROUP);
+  if (!facts) throw new Refuse(ONLY_SUPER);
+  const { store } = storeOf(d, facts);
+  // a co-signing company stands for the unit whose document it signs
+  const named = at.companyId === null ? "" : d.units.find((u) => u.id === at.companyId)?.name;
+  const unit = named ? planCompanyOf(store.read(d.group, at.fy), named) : named;
+  if (unit === undefined || unit === null) throw new Refuse(`This unit has no CSF plan for FY${at.fy}.`);
+  return { d, store, unit };
+}
+
+/** The list, with each choice's key as the rules name it (`rule`). A unit's document, or the group's own signatures when no unit is given. */
+function listOf(d: DbWorld, store: CsfStore, unit: string, fy: number): { list: ResetList; rule: Map<string, string> } {
+  const rule = new Map<string, string>();
+  let choices: ResetChoice[];
+  if (unit === "") {
+    const w = store.read(d.group, fy);
+    choices = GROUP_ROLES.flatMap((role) => {
+      const s = activeSign(w, "", role, { raw: true });
+      if (s) rule.set(role, role);
+      return s ? [{ key: role, role, company: null, branch: null, personId: s.userId, agreedAt: null, signedAt: s.signedAt ?? null }] : [];
+    });
+  } else {
+    choices = resetTargets(store, d.group, unit, fy).map((t) => {
+      const id = t.role === "bu" ? d.units.find((u) => u.name === t.company)?.id : undefined;
+      const key = id === undefined ? t.key : `bu:${id}`;
+      rule.set(key, t.key);
+      return { key, role: t.role, company: t.role === "bu" ? t.company : null, branch: t.role === BM ? t.key.slice(3) : null, personId: t.user_id, agreedAt: t.agreed_at, signedAt: t.signed_at };
+    });
+  }
+  return { list: { choices, seen: wordsToken(JSON.stringify(choices)) }, rule };
+}
+
+/** Who has agreed or signed a unit's document (or, with no unit, for the whole group). Null for anyone but the super admin. */
+export const readResetList = (session: SessionContext, at: SignScope): Promise<ResetList | null> => withTenant(session, async (tx) => {
+  if (!isSuperSession(session)) return null;
+  const { d, store, unit } = await world(tx, at);
+  return listOf(d, store, unit, at.fy).list;
+});
+
+/** Reset the signing for the people chosen: `keys` from readResetList, `seen` its token. All of it happens, or nothing does. With no unit, one of the
+ * group's own signatures is taken back for every unit, and that person signs for the whole group again. */
+export const resetSigningOf = (session: SessionContext, at: SignScope, keys: readonly string[], seen: string, reason: string): Promise<RoleResult> => write(session, async (tx) => {
+  if (!isSuperSession(session)) throw new Refuse(ONLY_SUPER);
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(format('onehr_csf_sign:%s:%s:%s', app.current_tenant_id(), ${at.groupId}::uuid, ${at.fy}::integer), 0))`);
+  const { d, store, unit } = await world(tx, at);
+  const { list, rule } = listOf(d, store, unit, at.fy);
+  if (list.seen !== seen) throw new Refuse(OUT_OF_DATE);
+  const chosen = [...new Set(keys)];
+  // the rules read a super admin's id for the record only; the database records the login itself
+  const me: CsfUserRow = { id: d.me ?? 0, role: "admin", leftAt: null, bgceoBg: null };
+  if (unit === "") {
+    if (chosen.length !== 1) throw new Refuse("Choose who signs again.");
+    if (!rule.has(chosen[0]!)) throw new Refuse(OUT_OF_DATE);
+    reopen(store, me, d.group, "", at.fy, chosen[0]!, reason);
+  } else resetSigning(store, me, d.group, unit, at.fy, chosen.map((k) => rule.get(k) ?? ""), reason);
+  await tx.execute(sql`SELECT app.onehr_csf_reset(${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}::integer, ARRAY[${sql.join(chosen.map((k) => sql`${k}`), sql`, `)}]::text[], ${reason.trim()})`);
+  const after = await readWorld(tx, at.groupId, at.fy);
+  if (!after) throw new Error("CSF signing: the group's year is gone after the Reset.");
+  mustAgree(store, after, at.fy);
+  const names = list.choices.filter((c) => chosen.includes(c.key)).map((c) => `${ROLE_LABEL[c.role] ?? c.role}${c.company ?? c.branch ? `, ${c.company ?? c.branch}` : ""}`);
+  return `The signing is reset for ${unit || d.group}. Signs again: ${names.join("; ")}.`;
+});
+
+/** A unit whose BG CEO or approver signs again after a Reset. `mine`: the reader holds that seat now, so one signature of theirs closes it. */
+export interface OwedUnit { role: string; unitId: string; unit: string; mine: boolean }
+/** What is owed in a group's year: every row for the super admin, a signer's own for the BG CEO and the approver, none for anyone else. */
+export const readOwed = (session: SessionContext, groupId: string, fy: number): Promise<OwedUnit[]> => withTenant(session, async (tx) => {
+  const d = await readWorld(tx, groupId, fy);
+  if (!d) return [];
+  const all = isSuperSession(session);
+  return d.owed.map((o) => ({ role: o.role, unitId: o.unit, unit: d.units.find((u) => u.id === o.unit)?.name ?? "",
+    mine: d.me !== null && (o.role === "ec" ? d.approver === d.me : d.gceo.includes(d.me)) })).filter((o) => all || o.mine);
+});

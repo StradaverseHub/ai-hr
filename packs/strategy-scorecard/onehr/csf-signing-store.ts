@@ -4,7 +4,7 @@
 // and 19804 check it again, write the audit row, stamp the plans and freeze them. What the rules expected and what the database did must agree.
 // A co-signer agrees and signs with their own company's id; a branch's manager with the branch unit's. A branch's manager reads only their own
 // branch (world.own, migration 19810), so for them the database alone settles the plan.
-// Not here yet: the budget, owed signatures, signed copies, Reopen and Reset.
+// The Reset's calls are in csf-reset-store.ts. Not here yet: the budget and signed copies.
 import { sql } from "drizzle-orm";
 import { withTenant, type SessionContext, type Tx } from "../../../db/client";
 import { isSuperSession, type RoleResult } from "../../performance/onehr/role-admin-service";
@@ -16,6 +16,7 @@ import {
   type OwedRow, type PlanRow, type SigningStore, type SignRow, type TickRow,
 } from "./csf-signing";
 import { signAny, tickAny, type BmStore } from "./csf-signing-bm";
+import type { ReopenStore } from "./csf-signing-reopen";
 import { bmCard, bmDone, type BmRow } from "./csf-signing-read";
 
 export interface DbWorld {
@@ -25,6 +26,7 @@ export interface DbWorld {
   plans: Array<{ id: number; unit: string; version: number; status: string; bu: string | null; gceo: string | null; ec: string | null }>;
   ticks: Array<{ id: number; unit: string | null; role: string; person: number; wording: string }>;
   signs: Array<{ id: number; unit: string | null; role: string; person: number; signature: number; wording: string }>;
+  owed: Array<{ id: number; unit: string; role: string; person: number }>;
   window: [string, string | null] | null;
   open: Record<string, boolean>;
   gceo: number[]; approver: number | null; seatsOn: boolean; off: string[];
@@ -36,8 +38,16 @@ export interface DbWorld {
   branchCommits: Array<{ id: number; unit: string; branch: string; person: number; agreed: string; signature: number | null; signed: string | null }>;
 }
 type Write =
-  | { kind: "tick"; role: string; wording: string } | { kind: "sign"; role: string; wording: string; signatureId: number }
+  | { kind: "tick"; role: string; wording: string } | { kind: "sign"; unit: string | null; role: string; wording: string; signatureId: number }
   | { kind: "bm-tick"; branch: string; wording: string } | { kind: "bm-sign"; rowId: number; wording: string; signatureId: number };
+
+/** What the Reset's rules read besides (app.onehr_csf_reset_world, the super admin's only), by row id. */
+export interface ResetFacts {
+  agreed: Record<string, string>;
+  signed: Record<string, string>;
+  plans: Record<string, { at: string | null; by: number | null; rebaselined: string | null; has: string[] }>;
+}
+export type CsfStore = BmStore & ReopenStore;
 
 export const NOT_IN_GROUP = "You are not the BG CEO of this group or the Group approver.";
 export const SIGN_IN_AS_SIGNER = "Only the person in the seat agrees or signs, in their own session.";
@@ -52,17 +62,19 @@ export async function readWorld(tx: Tx, groupId: string, fy: number): Promise<Db
 
 /** The store the signing rules expect, over one read. Names are the keys, as in OneHR; its writes stay in memory, and the one agree or
  * signature to save is left in `writes`. */
-export function storeOf(d: DbWorld): { store: BmStore; writes: Write[]; me: CsfUserRow | null } {
+export function storeOf(d: DbWorld, facts: ResetFacts | null = null): { store: CsfStore; writes: Write[]; me: CsfUserRow | null } {
   const nameOf = new Map(d.units.map((u) => [u.id, u.name]));
   if (new Set(nameOf.values()).size !== nameOf.size) throw new Refuse("Two units of this group have the same name. Rename one before anyone signs.");
   const unit = (id: string | null): string => (id === null ? "" : nameOf.get(id) ?? id);
+  const idOf = new Map(d.units.map((u) => [u.name, u.id]));
   const holders = new Map(d.units.map((u) => [u.name, u.holders]));
   const person = (id: number): CsfUserRow => ({ id, role: d.admins.includes(id) ? "admin" : "user", leftAt: null, bgceoBg: d.gceo.includes(id) ? d.group : null });
   const now = new Date().toISOString();
-  const plans: PlanRow[] = d.plans.map((p) => ({ id: p.id, company: unit(p.unit), version: p.version, status: p.status, signedBuAt: p.bu, signedGceoAt: p.gceo, signedEcAt: p.ec }));
-  let ticks: TickRow[] = d.ticks.map((t) => ({ id: t.id, company: unit(t.unit), role: t.role, doc: "csf", userId: t.person, agreedWording: t.wording }));
-  const signs: SignRow[] = d.signs.map((s) => ({ id: s.id, company: unit(s.unit), role: s.role, userId: s.person, signatureId: s.signature, signedWording: s.wording }));
-  const owed: OwedRow[] = [];
+  const plans: PlanRow[] = d.plans.map((p) => ({ id: p.id, company: unit(p.unit), version: p.version, status: p.status, signedBuAt: p.bu, signedGceoAt: p.gceo, signedEcAt: p.ec,
+    frozenBy: facts?.plans[p.id]?.by ?? null, frozenAt: facts?.plans[p.id]?.at ?? null, rebaselinedAt: facts?.plans[p.id]?.rebaselined ?? null }));
+  let ticks: TickRow[] = d.ticks.map((t) => ({ id: t.id, company: unit(t.unit), role: t.role, doc: "csf", userId: t.person, agreedWording: t.wording, agreedAt: facts?.agreed[t.id] ?? null }));
+  let signs: SignRow[] = d.signs.map((s) => ({ id: s.id, company: unit(s.unit), role: s.role, userId: s.person, signatureId: s.signature, signedWording: s.wording, signedAt: facts?.signed[s.id] ?? null }));
+  let owed: OwedRow[] = d.owed.map((o) => ({ id: o.id, company: unit(o.unit), role: o.role, userId: o.person }));
   const writes: Write[] = [];
   const nextId = (rows: ReadonlyArray<{ id: number }>): number => Math.max(0, ...rows.map((r) => r.id)) + 1;
   const plan = (id: number): PlanRow => {
@@ -75,8 +87,8 @@ export function storeOf(d: DbWorld): { store: BmStore; writes: Write[]; me: CsfU
   const cosigners = d.cosigners.map((c) => ({ planCompany: unit(c.plan), memberCompany: unit(c.member), sort: c.sort }));
   const managers = d.managers.filter((m) => !m.left && !d.admins.includes(m.person));
   const forScreens = (): never => { throw new Error("CSF signing: this read comes with the signing screens."); };
-  const store: BmStore = {
-    read: () => ({ plans: plans.map((p) => ({ ...p })), signs: [...signs], ticks: [...ticks], owed, window: d.window, cosigners }),
+  const store: CsfStore = {
+    read: () => ({ plans: plans.map((p) => ({ ...p })), signs: [...signs], ticks: [...ticks], owed: [...owed], window: d.window, cosigners, branchCommits: [...commits], budgetDocs: [] }),
     user: person,
     holderOf: (_bg, company) => { const h = holders.get(company)?.[0]; return h === undefined ? null : person(h); },
     gceoIds: () => d.gceo,
@@ -104,7 +116,7 @@ export function storeOf(d: DbWorld): { store: BmStore; writes: Write[]; me: CsfU
     unitName: (_bg, company) => company,
     groupName: (bg) => bg,
     budgetCompanies: () => new Set<string>(), // the budget is not built
-    jobTitle: forScreens, isSuper: forScreens, groupsOfSignature: forScreens, planExists: forScreens, latestFy: forScreens, properName: forScreens,
+    jobTitle: forScreens, groupsOfSignature: forScreens, planExists: forScreens, latestFy: forScreens, properName: forScreens,
     clearOtherBmAgrees: (_bg, company, _fy, branch, uid) => {
       commits = commits.filter((c) => !(c.company === company && c.branch === branch && c.signedAt === null && c.userId !== uid));
     },
@@ -132,7 +144,7 @@ export function storeOf(d: DbWorld): { store: BmStore; writes: Write[]; me: CsfU
     insertSign: (_bg, company, _fy, role, uid, signatureId, wording) => {
       if (signs.some((x) => x.company === company && x.role === role)) return false;
       signs.push({ id: nextId(signs), company, role, userId: uid, signatureId, signedWording: wording });
-      writes.push({ kind: "sign", role, wording, signatureId });
+      writes.push({ kind: "sign", unit: company === "" ? null : idOf.get(company) ?? null, role, wording, signatureId });
       return true;
     },
     stampPlan: (id, role) => {
@@ -141,10 +153,38 @@ export function storeOf(d: DbWorld): { store: BmStore; writes: Write[]; me: CsfU
     },
     setStatus: (id, status) => { plan(id).status = status; },
     freezePlan: (p) => { plan(p.id).status = "frozen"; },
-    clearOwed: () => { throw new Error("CSF signing: no signature is owed before Reset is built."); },
+    clearOwed: (id) => { owed = owed.filter((o) => o.id !== id); },
+    isSuper: () => facts !== null,
+    storedTextRefusal: (text) => !!storedTextRefusal(text),
+    gceoSeated: () => (d.gceo.length ? Math.min(...d.gceo) : null),
+    checkinHas: (planId) => new Set(facts?.plans[planId]?.has ?? []),
+    budgetAgreed: () => false, budgetFiguresClear: () => {}, retireCopies: () => {}, // the budget and the signed copies are not built
+    keepTicks: () => {}, // the database keeps a cleared agree on its own row
+    clearSign: (id) => { signs = signs.filter((x) => x.id !== id); },
+    clearUnitSigns: (_bg, _fy, role) => { signs = signs.filter((x) => !(x.role === role && x.company !== "")); },
+    deactivateOwed: (_bg, _fy, role) => { owed = owed.filter((o) => o.role !== role); },
+    deleteTicks: (_bg, company, _fy, role) => { ticks = ticks.filter((t) => !(t.company === company && t.role === role)); },
+    deleteGceoGroupTicksExcept: (_bg, _fy, seated) => { ticks = ticks.filter((t) => !(t.company === "" && t.role === "gceo" && t.userId !== seated)); },
+    clearStamp: (id, role) => {
+      const p = plan(id);
+      if (role === "bu") p.signedBuAt = null; else if (role === "gceo") p.signedGceoAt = null; else p.signedEcAt = null;
+    },
+    unfreezePlan: (id) => { Object.assign(plan(id), { status: "draft", frozenBy: null, frozenAt: null }); },
+    insertOwed: (_bg, company, _fy, role, _signId, userId) => { owed = [...owed, { id: nextId(owed), company, role, userId }]; },
+    clearBranchCommit: (_bg, company, _fy, branch) => { commits = commits.filter((c) => !(c.company === company && c.branch === branch)); },
     audit: () => {}, // the database writes the audit row with the change itself
   };
   return { store, writes, me: d.me === null ? null : person(d.me) };
+}
+
+/** Stops the whole write when the database's plans, or what is owed, are not what the rules worked out. */
+export function mustAgree(ours: CsfStore, after: DbWorld, fy: number): void {
+  const state = (s: CsfStore): string => {
+    const w = s.read(after.group, fy);
+    return JSON.stringify([unitsOf(w).map((p) => [p.id, p.status, !!p.signedBuAt, !!p.signedGceoAt, !!p.signedEcAt]).sort((a, b) => Number(a[0]) - Number(b[0])),
+      w.owed.map((o) => `${o.role} ${o.company}`).sort()]);
+  };
+  if (state(storeOf(after).store) !== state(ours)) throw new Error(DISAGREE);
 }
 
 const refusalOf = (error: unknown, codes: readonly string[]): string | null => {
@@ -154,7 +194,7 @@ const refusalOf = (error: unknown, codes: readonly string[]): string | null => {
   }
   return null;
 };
-async function write(session: SessionContext, fn: (tx: Tx) => Promise<string>, codes: readonly string[] = ["42501"]): Promise<RoleResult> {
+export async function write(session: SessionContext, fn: (tx: Tx) => Promise<string>, codes: readonly string[] = ["42501"]): Promise<RoleResult> {
   try {
     return { ok: true, message: await withTenant(session, fn) };
   } catch (error) {
@@ -177,25 +217,27 @@ async function act<T>(tx: Tx, at: SignScope, rule: (s: BmStore, me: CsfUserRow, 
   const unit = at.companyId === null ? "" : d.units.find((u) => u.id === at.companyId)?.name;
   if (unit === undefined) throw new Refuse("You do not hold the BU CEO seat of this unit.");
   const out = rule(store, me, d.group, unit, d.today);
+  // one signature for every unit owed again goes in as one statement: all of them or none
+  const signs = writes.filter((w) => w.kind === "sign");
+  if (signs.length) {
+    await tx.execute(sql`INSERT INTO public.onehr_csf_sign (tenant_id, group_id, company_id, fy, role, signature_id, wording)
+      VALUES ${sql.join(signs.map((w) => sql`(app.current_tenant_id(), ${at.groupId}::uuid, ${w.unit}::uuid, ${at.fy}::integer, ${w.role}, ${w.signatureId}::integer, ${w.wording})`), sql`, `)}`);
+  }
   for (const w of writes) {
     if (w.kind === "tick") {
       await tx.execute(sql`INSERT INTO public.onehr_csf_tick (tenant_id, group_id, company_id, fy, role, wording)
         VALUES (app.current_tenant_id(), ${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}, ${w.role}, ${w.wording})`);
-    } else if (w.kind === "sign") {
-      await tx.execute(sql`INSERT INTO public.onehr_csf_sign (tenant_id, group_id, company_id, fy, role, signature_id, wording)
-        VALUES (app.current_tenant_id(), ${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}, ${w.role}, ${w.signatureId}, ${w.wording})`);
     } else if (w.kind === "bm-tick") {
       await tx.execute(sql`INSERT INTO public.onehr_csf_branch_commit (tenant_id, group_id, company_id, fy, branch, wording)
         VALUES (app.current_tenant_id(), ${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}, ${w.branch}, ${w.wording})`);
-    } else {
+    } else if (w.kind === "bm-sign") {
       const done = await tx.execute(sql`UPDATE public.onehr_csf_branch_commit SET signature_id = ${w.signatureId}, signed_wording = ${w.wording} WHERE id = ${w.rowId} RETURNING id`);
       if ([...done].length !== 1) throw new Refuse("Agree the CSF plan before signing.");
     }
   }
   const after = await readWorld(tx, at.groupId, at.fy);
   if (!after) throw new Error(DISAGREE);
-  const state = (rows: PlanRow[]): string => JSON.stringify(rows.map((p) => [p.id, p.status, !!p.signedBuAt, !!p.signedGceoAt, !!p.signedEcAt]).sort((a, b) => Number(a[0]) - Number(b[0])));
-  if (!d.own && state(unitsOf(storeOf(after).store.read(d.group, at.fy))) !== state(unitsOf(store.read(d.group, at.fy)))) throw new Error(DISAGREE);
+  if (!d.own) mustAgree(store, after, at.fy);
   const wasFinal = new Set(d.plans.filter((p) => p.status === "frozen").map((p) => p.id));
   return { out, final: after.plans.filter((p) => p.status === "frozen" && !wasFinal.has(p.id)).length };
 }
@@ -205,11 +247,12 @@ export const agreePlan = (session: SessionContext, at: SignScope, words: string)
   const { out } = await act(tx, at, (s, me, bg, company, today) => tickAny(s, me, bg, company, at.fy, "csf", today, needWords(words)));
   return `Agreed as ${ROLE_LABEL[out.role]}.`;
 });
-/** Sign with one of the signer's own saved signatures. */
+/** Sign with one of the signer's own saved signatures. With no unit, a BG CEO or approver who owes units after a Reset signs again for all of them. */
 export const signPlans = (session: SessionContext, at: SignScope, signatureId: number, words: string): Promise<RoleResult> => write(session, async (tx) => {
   const { out, final } = await act(tx, at, (s, me, bg, company, today) => signAny(s, me, bg, company, at.fy, signatureId, today, needWords(words)));
   const left = out.waiting_on_cosigners;
-  return `Signed as ${ROLE_LABEL[out.role]}.${left > 0 ? ` The plan still waits for ${left} co-signer${left === 1 ? "" : "s"}.` : ""}${final > 0 ? ` ${final} plan${final === 1 ? " is" : "s are"} now final.` : ""}`;
+  const again = out.resigned?.length ? ` again for ${out.resigned.join(", ")}` : "";
+  return `Signed${again} as ${ROLE_LABEL[out.role]}.${left > 0 ? ` The plan still waits for ${left} co-signer${left === 1 ? "" : "s"}.` : ""}${final > 0 ? ` ${final} plan${final === 1 ? " is" : "s are"} now final.` : ""}`;
 });
 function needWords(words: string): string {
   if (!words.trim()) throw new Refuse("Reload the page and read the wording again.");
