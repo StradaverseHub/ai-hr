@@ -653,7 +653,13 @@ it('the three steps, the History Log and View Results, holding still on a deskto
     // The link of the one who waits for a review opens Add Adjustment with them chosen.
     const adjust = await context.newPage();
     await open(adjust, (await failedRows.last().getByRole('link').getAttribute('href'))!);
-    await adjust.getByText('Fictional Person 06', { exact: false }).first().waitFor();
+    const form = adjust.getByTestId('adjustment-form');
+    const adjusted = form.locator('[data-problem-field="leaveTypes"]');
+    await tick(adjust, adjusted.locator('button').first(), adjusted, NAMES[0]);
+    await adjust.getByTestId('adjustment-actions').getByRole('button', { name: L.adjustmentsNext, exact: true }).click();
+    await form.locator('[data-step="employees"][data-state="current"]').waitFor();
+    await form.getByText('Fictional Person 06', { exact: true }).first().waitFor();
+    expect(await form.locator('input[name="employmentIds"]').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual([people[5].employmentId]);
     await shot(adjust, '52-add-adjustment', true);
     await adjust.close();
 
