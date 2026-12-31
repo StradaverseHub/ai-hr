@@ -116,10 +116,12 @@ export const onehrGradehOfflineResult = pgTable('onehr_gradeh_offline_result', {
   replacedBy: uuid('replaced_by'),
 });
 
-/** Who was rated on paper in a unit when it was released, once for each unit. No bands: those are read from the result that stands. Read by the super admin only. */
+/** Who was rated on paper in a unit when it was released, once for each unit, and the bands released. Empty bands: read the result that stands. Read by the super admin only. */
 export const onehrGradehReleaseOffline = pgTable('onehr_gradeh_release_offline', {
   ...person(),
   companyId: uuid('company_id').notNull(),
+  perfBand: text('perf_band'),
+  potBand: text('pot_band'),
 });
 
 export const onehrGradehAckInPerson = pgTable('onehr_gradeh_ack_in_person', {
