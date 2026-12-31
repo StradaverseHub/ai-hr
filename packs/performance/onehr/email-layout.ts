@@ -88,12 +88,14 @@ export function renderTemplate(entry: EmailCatalogueEntry, words: Readonly<Recor
 const SAMPLES: Readonly<Record<string, string>> = {
   display_name: 'Aina', first_name: 'Aina', full_name: 'Aina Example', cycle: 'Sample Year-End', count: '2',
   things: 'items', closes: '30 June', days_left: '3 days left', tasks: 'your self-assessment', scope: 'Sample Unit',
-  as_at: '1 June', percent: '50', until: '30 June',
+  as_at: '1 June', percent: '50', until: '30 June', closes_at: '30 June, 23:59', deemed_at: '30 June, 23:59',
   joiners: '2 new joiners', who: '2 people', group: 'Sample Group',
 };
 
 /** The Email page's preview: invented sample values; a placeholder with no sample shows its own name. */
 export function previewTemplate(entry: EmailCatalogueEntry, words: Readonly<Record<string, string>>) {
   const vals = Object.fromEntries(entry.placeholders.map((p) => [p, SAMPLES[p] ?? `[${p.replace(/_/g, ' ')}]`]));
-  return renderTemplate(entry, words, vals, 'https://onehr.example/');
+  // Wordings for another step or language are not a second paragraph of this one.
+  const fields = entry.fields.filter(([key]) => !/_(ack|bm)$/.test(key));
+  return renderTemplate({ ...entry, fields }, words, vals, 'https://onehr.example/');
 }

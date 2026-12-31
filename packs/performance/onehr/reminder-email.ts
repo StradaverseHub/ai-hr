@@ -8,6 +8,7 @@ import type { Tx } from '../../../db/client';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import messages from '../../../messages/en.json';
 import { hodHasRole } from './core-seats';
+import { gradehWaiting, type GradehMine } from './gradeh-reminder-people';
 import { emailsOn, stillToGo } from './email-days';
 import { emEsc, para, renderTemplate, whiteBox } from './email-layout';
 import { optedOutUsers, stoppedBy } from './email-optout';
@@ -55,10 +56,15 @@ async function guarded<T>(tx: Tx, part: (inner: Tx) => Promise<T>): Promise<{ va
 /** What one run reads once for a cycle, and only when an email needs it. */
 function cycleReads(tenantId: string, cycleId: string, now: Date) {
   let world: Promise<LpWorld> | undefined, cc: Promise<boolean> | undefined, stopped: Promise<Set<string>> | undefined;
-  let quiet: Promise<Set<string>> | undefined;
+  let quiet: Promise<Set<string>> | undefined, gradeh: Promise<Map<string, GradehMine>> | undefined;
   return {
     noProgress: (tx: Tx) => (quiet ??= optedOutUsers(tx, tenantId, ['leader_progress'], now)),
     world: (tx: Tx) => (world ??= loadLpWorld(tx, tenantId, cycleId, todayInKualaLumpur(now))),
+    /** People with a Grade H item of their own in this cycle, while the Grade H email is on. */
+    gradeh: (tx: Tx) => (gradeh ??= (async () => {
+      const waiting = (await emailKindOn(tx, tenantId, 'gradeh_reminder')) ? await gradehWaiting(tx, tenantId, now) : null;
+      return new Map((waiting?.cycle.id === cycleId ? waiting.people : []).map((p) => [p.userId, p]));
+    })()),
     ccOn: (tx: Tx) => (cc ??= reminderCopiesManager(tx, tenantId)),
     optedOut: (tx: Tx) => (stopped ??= optedOutUsers(tx, tenantId, ['reminder'], now)),
   };
@@ -138,11 +144,14 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
   const words = (await emailSettings(tx, tenantId)).find((s) => s.kind === KIND)?.words ?? {};
   const entry = catalogueEntry(KIND);
   const today = todayInKualaLumpur(now);
-  const dated = tasks.flatMap((t) => { const day = closingDay(t); return day ? [{ t, day }] : []; })
+  const mineGh = (await reads.gradeh(tx)).get(userId);
+  const own = mineGh && { text: mineGh.step === 'ack' ? W.gradehAck : W.gradehKpi, day: todayInKualaLumpur(mineGh.closesAt) };
+  const label = (t: Task) => `${LABELS[t.key]}${t.count > 1 ? ` (${t.count})` : ''}`;
+  const dated = [...tasks.flatMap((t) => { const day = closingDay(t); return day ? [{ text: label(t), day }] : []; }), ...(own ? [own] : [])]
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   const first = dated[0];
   const left = first ? daysLeft(first.day, today) : null;
-  const n = tasks.length;
+  const n = tasks.length + (own ? 1 : 0);
   const name = person.first_name ?? person.full_name;
   const vals = {
     display_name: person.preferred_name ?? name, first_name: name, full_name: person.full_name, count: String(n),
@@ -150,9 +159,8 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
     days_left: left === null ? 'Reminder' : left > 0 ? `${left} days left` : 'Last day', tasks: n === 1 ? '1 thing' : `${n} things`,
   };
   const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, '') ?? '';
-  const label = (t: Task) => `${LABELS[t.key]}${t.count > 1 ? ` (${t.count})` : ''}`;
   const callout = first && left !== null && n > 1 ? whiteBox(
-    `<div style="${small}">${emEsc(W.closesFirst)}</div><div style="font-weight:700">${emEsc(label(first.t))}</div>`
+    `<div style="${small}">${emEsc(W.closesFirst)}</div><div style="font-weight:700">${emEsc(first.text)}</div>`
     + `<div style="${small}">${emEsc(emDay(first.day))}</div><div style="font-size:22px;font-weight:700;color:${toneOf(left)}">`
     + `${left > 0 ? left : emEsc(W.today)}</div><div style="${small}">${emEsc(left > 0 ? W.daysLeft : W.lastDay)}</div>`,
     toneOf(left)) : '';
@@ -161,19 +169,25 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
   // The department figures are extra: when they cannot be worked out the reminder still goes, without that box.
   const figures = review ? await guarded(tx, (inner) => hodBlock(inner, userId, cycle.policy as Cycle['policy'], now, reads)) : null;
   const hod = figures?.value ?? null;
+  const linkBox = (path: string, text: string, when: string) => whiteBox(
+    `<a href="${emEsc(base + path)}" style="font-weight:700;color:#252A59;text-decoration:none">${emEsc(text)}</a>`
+    + (when ? `<div style="${small}">${emEsc(when)}</div>` : ''));
+  const leftOn = (day: string) => {
+    const k = daysLeft(day, today);
+    return `${k > 0 ? `${k} ${W.daysLeft}` : W.lastDay} · ${emDay(day)}`;
+  };
   for (const section of SECTIONS) {
     const mine = tasks.filter((t) => sectionOf(t.key) === section);
-    if (!mine.length) continue;
+    const gradeh = section === 'sec_own' ? own : undefined;
+    if (!mine.length && !gradeh) continue;
     items.push(para(`<b>${emEsc(words[section] ?? '')}</b>`, undefined, 4));
     for (const t of mine) {
       const day = closingDay(t);
-      const k = day ? daysLeft(day, today) : 0;
       const block = t === review ? hod : null;
-      const when = [day ? `${k > 0 ? `${k} ${W.daysLeft}` : W.lastDay} · ${emDay(day)}` : '', block?.suffix ?? '']
-        .filter(Boolean).join(' · ');
-      items.push(whiteBox(`<a href="${emEsc(base + pathOf(t.key, cycle.id))}" style="font-weight:700;color:#252A59;text-decoration:none">`
-        + `${emEsc(label(t))}</a>${when ? `<div style="${small}">${emEsc(when)}</div>` : ''}`) + (block?.html ?? ''));
+      const when = [day ? leftOn(day) : '', block?.suffix ?? ''].filter(Boolean).join(' · ');
+      items.push(linkBox(pathOf(t.key, cycle.id), label(t), when) + (block?.html ?? ''));
     }
+    if (gradeh) items.push(linkBox('/me/performance', gradeh.text, leftOn(gradeh.day)));
   }
   const mail = renderTemplate(entry, words, vals, `${base}/performance`, callout + items.join(''));
   const copy = await guarded(tx, (inner) => managerCopy(inner, tenantId, userId, tasks, reads));
@@ -182,10 +196,10 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
 }
 
 /** `userId:cycleId` of everyone the run passes over: once a day, whatever became of the day's row; and never on top of one
- * waiting or sent within the cooldown. */
+ * waiting or sent within the cooldown. This email and the Grade H one count as one. */
 export async function remindedAlready(tx: Tx, tenantId: string, today: string, now: Date): Promise<Set<string>> {
   return new Set([...await tx.execute<{ key: string }>(sql`SELECT recipient_user_id || ':' || coalesce(detail->>'cycleId', '') AS key
-    FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND kind = ${KIND} AND (detail->>'day' = ${today}
+    FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND kind IN (${KIND}, 'gradeh_reminder') AND (detail->>'day' = ${today}
       OR status IN ('queued', 'sending') OR (status = 'sent' AND created_at > ${new Date(now.getTime() - COOLDOWN_MS).toISOString()}::timestamptz))`)]
     .map((r) => r.key));
 }

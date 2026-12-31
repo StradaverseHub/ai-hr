@@ -25,7 +25,7 @@ const ONCE: Stops = { atQueue: ['reminder'], atSend: [] };
 
 /** Which opt-outs stop which email, as live OneHR applies them. An email not named here goes to opted-out people too. */
 const STOPPED_BY: Readonly<Record<string, Stops>> = {
-  reminder: REMINDER, late_pass_reminder: REMINDER, idp27_ck_open: REMINDER, idp27_ck_remind7: REMINDER,
+  reminder: REMINDER, late_pass_reminder: REMINDER, gradeh_reminder: REMINDER, idp27_ck_open: REMINDER, idp27_ck_remind7: REMINDER,
   idp27_ck_due: REMINDER, idp27_ck_card: REMINDER, idp27_ck_missed: REMINDER,
   lp_bgceo: PROGRESS, lp_buceo: PROGRESS, lp_cg: PROGRESS, lp_hod: PROGRESS,
   ready_hod: PROGRESS, ready_buceo: PROGRESS, ready_cg: PROGRESS,

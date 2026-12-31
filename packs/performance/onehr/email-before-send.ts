@@ -4,6 +4,7 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import { recheckQueued } from './email-service';
+import { recheckGradehReminder } from './gradeh-reminder-email';
 import { recheckIdp27Mail } from './idp27-mail-service';
 import { recheckLatePassMail } from './late-pass-reminder-email';
 import { IDP27_MAIL_KINDS, REDO_KIND } from './midyear-outbox-model';
@@ -19,5 +20,6 @@ export async function recheckBeforeSending(tx: Tx, tenantId: string, queueId: st
   if ((IDP27_MAIL_KINDS as readonly string[]).includes(row.kind)) return recheckIdp27Mail(tx, tenantId, queueId, now);
   if (row.kind === 'reminder') return recheckReminderMail(tx, tenantId, queueId, now);
   if (row.kind === 'late_pass_reminder') return recheckLatePassMail(tx, tenantId, queueId, now);
+  if (row.kind === 'gradeh_reminder') return recheckGradehReminder(tx, tenantId, queueId, now);
   return recheckQueued(tx, tenantId, queueId, async (kind) => { throw new Error(`onehr email: no check for ${kind}`); });
 }

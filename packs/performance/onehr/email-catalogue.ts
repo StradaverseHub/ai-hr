@@ -1,6 +1,6 @@
 // GENERATED from OneHR's EMAIL_TPL_KINDS and _email_tpl_default (production app.py): the Performance emails' titles, who
-// gets each, the fields the super admin words and OneHR's own words. CSF, system notices, Grade H and "Your own emails"
-// are left out (GO-LIVE.md). Addresses are invented.
+// gets each, the fields the super admin words and OneHR's own words. CSF, system notices and "Your own emails"
+// are left out (GO-LIVE.md); the Grade H reminder's words are neutral ones written here. Addresses are invented.
 export type EmailCatalogueEntry = {
   key: string; title: string; first: string; who: string; lists: string;
   /** [field, label, ceiling in characters, required] */
@@ -2001,6 +2001,188 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "button": "Open New joiners",
    "sub": "",
    "footer": "You get this because this address is on an AI+ OneHR admin account's notification emails. The super admin changes them in AI+ OneHR."
+  }
+ },
+ {
+  "key": "gradeh_reminder",
+  "title": "Grade H · staff reminder",
+  "first": "Grade H reminder",
+  "who": "A Grade H staff member with KPI achievement to enter or an appraisal to acknowledge",
+  "lists": "OneHR sends a link only, never a result. Someone also due Everyone's reminder that day gets their Grade H item inside it instead. Once a unit is signed off or released, nobody in it is reminded. The Bahasa Malaysia words go to anyone whose email language is not recorded.",
+  "fields": [
+   [
+    "subject",
+    "Subject",
+    200,
+    true
+   ],
+   [
+    "subject_ack",
+    "Subject, to acknowledge",
+    200,
+    true
+   ],
+   [
+    "heading",
+    "Heading",
+    120,
+    true
+   ],
+   [
+    "sub",
+    "Under the heading",
+    120,
+    false
+   ],
+   [
+    "sub_ack",
+    "Under the heading, to acknowledge",
+    120,
+    false
+   ],
+   [
+    "greeting",
+    "Greeting",
+    80,
+    true
+   ],
+   [
+    "opening",
+    "Opening",
+    500,
+    true
+   ],
+   [
+    "opening_ack",
+    "Opening, to acknowledge",
+    500,
+    true
+   ],
+   [
+    "deemed_ack",
+    "Note when it counts by itself",
+    300,
+    false
+   ],
+   [
+    "button",
+    "Button",
+    40,
+    true
+   ],
+   [
+    "footer",
+    "Footer",
+    500,
+    false
+   ],
+   [
+    "subject_bm",
+    "Subject (Bahasa Malaysia)",
+    200,
+    true
+   ],
+   [
+    "subject_ack_bm",
+    "Subject, to acknowledge (Bahasa Malaysia)",
+    200,
+    true
+   ],
+   [
+    "heading_bm",
+    "Heading (Bahasa Malaysia)",
+    120,
+    true
+   ],
+   [
+    "sub_bm",
+    "Under the heading (Bahasa Malaysia)",
+    120,
+    false
+   ],
+   [
+    "sub_ack_bm",
+    "Under the heading, to acknowledge (Bahasa Malaysia)",
+    120,
+    false
+   ],
+   [
+    "greeting_bm",
+    "Greeting (Bahasa Malaysia)",
+    80,
+    true
+   ],
+   [
+    "opening_bm",
+    "Opening (Bahasa Malaysia)",
+    500,
+    true
+   ],
+   [
+    "opening_ack_bm",
+    "Opening, to acknowledge (Bahasa Malaysia)",
+    500,
+    true
+   ],
+   [
+    "deemed_ack_bm",
+    "Note when it counts by itself (Bahasa Malaysia)",
+    300,
+    false
+   ],
+   [
+    "button_bm",
+    "Button (Bahasa Malaysia)",
+    40,
+    true
+   ],
+   [
+    "footer_bm",
+    "Footer (Bahasa Malaysia)",
+    500,
+    false
+   ]
+  ],
+  "placeholders": [
+   "display_name",
+   "first_name",
+   "full_name",
+   "cycle",
+   "closes",
+   "closes_at",
+   "deemed_at"
+  ],
+  "multiline": [
+   "opening",
+   "opening_ack",
+   "deemed_ack",
+   "opening_bm",
+   "opening_ack_bm",
+   "deemed_ack_bm"
+  ],
+  "defaults": {
+   "subject": "{cycle}: please enter your KPI achievement by {closes}",
+   "subject_ack": "{cycle}: please read and acknowledge your appraisal by {closes}",
+   "heading": "Your appraisal is waiting for you",
+   "sub": "Open until {closes_at}",
+   "sub_ack": "Please acknowledge by {closes_at}",
+   "greeting": "Hi {display_name},",
+   "opening": "Please enter what you achieved on each of your KPIs. Your line manager rates your year after you send it.",
+   "opening_ack": "Your line manager has completed your appraisal. Please read it, then acknowledge it in AI+ OneHR.",
+   "deemed_ack": "If you do nothing, your appraisal counts as acknowledged on {deemed_at}.",
+   "button": "Open my appraisal",
+   "footer": "Need help? Please ask your line manager or Group People.",
+   "subject_bm": "{cycle}: sila isi pencapaian KPI anda sebelum {closes}",
+   "subject_ack_bm": "{cycle}: sila baca dan akui penilaian anda sebelum {closes}",
+   "heading_bm": "Penilaian anda sedang menunggu",
+   "sub_bm": "Dibuka sehingga {closes_at}",
+   "sub_ack_bm": "Sila akui sebelum {closes_at}",
+   "greeting_bm": "Salam {display_name},",
+   "opening_bm": "Sila isi pencapaian bagi setiap KPI anda. Pengurus anda akan menilai prestasi anda selepas anda menghantarnya.",
+   "opening_ack_bm": "Pengurus anda telah melengkapkan penilaian anda. Sila baca, kemudian akui penilaian itu di AI+ OneHR.",
+   "deemed_ack_bm": "Jika tiada tindakan diambil, penilaian anda dikira sebagai diakui pada {deemed_at}.",
+   "button_bm": "Buka penilaian saya",
+   "footer_bm": "Perlukan bantuan? Sila hubungi pengurus anda atau Group People."
   }
  }
 ];

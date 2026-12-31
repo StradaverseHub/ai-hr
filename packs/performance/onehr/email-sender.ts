@@ -13,6 +13,7 @@ import { recheckBeforeSending } from './email-before-send';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { optedOutSql, stoppedBy } from './email-optout';
 import { emailKindOn, emailSettings } from './email-service';
+import { gradehReminderSweep } from './gradeh-reminder-email';
 import { idp27MailSweep } from './idp27-mail-service';
 import { bgAdminMailSweep } from './bg-admin-progress-email';
 import { latePassMailSweep } from './late-pass-reminder-email';
@@ -73,7 +74,8 @@ export async function runOnehrEmailSender(context: SessionContext & { userId: st
   if (!process.env.NEXT_PUBLIC_APP_URL?.trim()) return { ...run, blocked: 'no_app_url' };
 
   run.queued = 0;
-  for (const sweep of [idp27MailSweep, reminderMailSweep, latePassMailSweep, leaderProgressMailSweep, bgAdminMailSweep]) {
+  // Everyone's reminder before the Grade H one: it carries the person's Grade H item, and they get one of the two a day.
+  for (const sweep of [idp27MailSweep, reminderMailSweep, gradehReminderSweep, latePassMailSweep, leaderProgressMailSweep, bgAdminMailSweep]) {
     const swept: { queued: number; noHeadFigures?: number; noCopy?: number; notWritten?: number } = await inTx((tx) => sweep(tx, tenantId, userId, now()));
     run.queued += swept.queued;
     run.noHeadFigures += swept.noHeadFigures ?? 0;
