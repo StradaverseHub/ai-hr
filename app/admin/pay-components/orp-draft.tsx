@@ -27,7 +27,9 @@ const UNNAMED='(this item)';
 
 export function OrpDraftProvider({items,initial,children}:{items:readonly OrpCatalogueItem[];initial:OrpDraft;children:ReactNode}){
  const [draft,setDraft]=useState(initial);
- const update=useCallback((patch:Partial<OrpDraft>)=>setDraft(now=>(Object.keys(patch) as (keyof OrpDraft)[]).every(key=>Object.is(now[key],patch[key]))?now:{...now,...patch}),[]);
+ // The calculation hands over a new rule object whenever it draws. Rules are compared by what they say: an equal one is no
+ // change, or the form would draw, hand over and draw again without end.
+ const update=useCallback((patch:Partial<OrpDraft>)=>setDraft(now=>(Object.keys(patch) as (keyof OrpDraft)[]).every(key=>key==='rule'?JSON.stringify(now.rule)===JSON.stringify(patch.rule??null):Object.is(now[key],patch[key]))?now:{...now,...patch}),[]);
  const {lists,ownLeftOut}=useMemo(()=>{
   const own=draft.code.trim().toUpperCase()||UNNAMED,names=new Map(items.map(item=>[item.code.trim().toUpperCase(),item.name]));
   const plan=planOrpTotals([...items.filter(item=>item.code.trim().toUpperCase()!==own),{...draft,code:own,nonPayable:draft.kind==='non_payable'}]);

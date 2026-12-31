@@ -4,7 +4,7 @@ import {withTenant,type SessionContext,type Tx} from '../../db/client';
 import {actorOf,appendEvent} from '../../db/events';
 import {payComponent,payrollIndividualTxn,employment,person} from '../../db/schema';
 import {deriveIndividualTxnAmountTx,payCatalogNodesTx,preloadOrpTotalsTx,employeeDailyRateFactsTx,employeeDailyRateKey,isProfileDailyRateCandidate,profileDailyRateDate,TxnQuantityRequiredError,type EmployeeDailyRateFact,type IndividualTxnEntryStyle} from '../../core/pay-components';
-import {isEmployeeDailyRateRule,orpPricingStages,payRuleDerivesAmount,payRuleInputUnit} from '../../core/pay-rule';
+import {isEmployeeDailyRateRule,orpPricingStages,payRuleDerivesAmount,payRuleInputUnit,payRuleMayNeedOrpTotal,type PayRuleCatalogNode} from '../../core/pay-rule';
 import type {OrpTotalsReader} from '../../core/payroll-orp-totals';
 import {isDatabaseError} from '../../lib/db-error';
 import {PayFormulaError,PayFormulaAfterLeavingDateError} from '../../lib/pay-formula-model';
@@ -121,7 +121,7 @@ export async function priceAttendanceDeductionLinesTx(tx:Tx,ctx:SessionContext,p
  const formulas=new Map<string,Awaited<ReturnType<typeof loadSavedFormulaProgramTx>>>(),out:AttendanceDeductionPrice[]=[];let cycleId:string|undefined;
  // db45b286 — the ORP totals of all these employees in one read, without any line written from attendance.
  const orpTotals=await preloadOrpTotalsTx(tx,ctx,{companyId:p.batch.companyId,payPeriod:p.batch.payPeriod,batchId:p.batch.id,attachedOnly:true,withoutAttendanceLines:true,
-  rows:p.lines.map(line=>({componentId:line.componentId,employmentId:line.employmentId,date:line.workDate}))});
+  rows:p.lines.filter(line=>payRuleMayNeedOrpTotal(items.get(line.componentId)?.rule as PayRule|null|undefined)).map(line=>({componentId:line.componentId,employmentId:line.employmentId,date:line.workDate}))});
  const priced=(value:number,rest:{calculationMethod:'formula'|null;pricingSource:'saved_formula'|'pay_item_rule';pricingRef:string}):AttendanceDeductionPrice=>
   !Number.isFinite(value)?{failed:'The pay item did not produce an amount.'}:value<0?{negative:true}:{amount:ledgerMoney(value),...rest};
  for(const line of p.lines){
@@ -256,7 +256,9 @@ export type RepricedPayItem={componentId:string;code:string;name:string;count:nu
  * whose amount moved; throws PayItemFormulaRepriceError (nothing written: the caller's transaction or savepoint rolls
  * back) when the updated formula cannot price a row. Deterministic pricing owners only.
  */
-export async function repriceIndividualLedgerTx(tx:Tx,ctx:SessionContext,p:{batch:{id:string;companyId:string;payPeriod:string;payrollCycleId:string|null};employmentIds:readonly string[]}):Promise<Map<string,RepricedPayItem[]>>{
+export async function repriceIndividualLedgerTx(tx:Tx,ctx:SessionContext,p:{batch:{id:string;companyId:string;payPeriod:string;payrollCycleId:string|null};employmentIds:readonly string[];
+ /** db45b286 — the run's own reader of the pay item list, so that one generation reads it once at most. */
+ catalog?:()=>Promise<PayRuleCatalogNode[]>}):Promise<Map<string,RepricedPayItem[]>>{
  const out=new Map<string,RepricedPayItem[]>();
  if(!p.employmentIds.length)return out;
  const rows=await tx.select({id:payrollIndividualTxn.id,employmentId:payrollIndividualTxn.employmentId,componentId:payrollIndividualTxn.componentId,txnDate:payrollIndividualTxn.txnDate,
@@ -285,8 +287,9 @@ export async function repriceIndividualLedgerTx(tx:Tx,ctx:SessionContext,p:{batc
  }));
  // db45b286 — AN ORP TOTAL ADDS THE AMOUNTS OF OTHER ENTRIES, so those are priced, and stored, first. Rows that need no
  // total are the first stage, and the only one when no pay item reads a total. The totals of a stage are read once for all
- // of its employees, from the rows this run holds.
- const nodes=await payCatalogNodesTx(tx,ctx.tenantId),stages=orpPricingStages(nodes,rows.map(row=>row.code)),stageOf=(row:typeof rows[number])=>stages.get(row.code.trim().toUpperCase())??0;
+ // of its employees, from the rows this run holds. The pay item list is read only when a row's own rule reads a total or
+ // names another pay item; no other row can need a total.
+ const stages=rows.some(row=>payRuleMayNeedOrpTotal(row.rule as PayRule|null))?orpPricingStages(await (p.catalog?.()??payCatalogNodesTx(tx,ctx.tenantId)),rows.map(row=>row.code)):new Map<string,number>(),stageOf=(row:typeof rows[number])=>stages.get(row.code.trim().toUpperCase())??0;
  for(const stage of [...new Set(rows.map(stageOf))].sort((x,y)=>x-y)){
   const failures=new Map<string,{row:typeof rows[number];dates:string[];reason:PayItemRepriceReason;detail:string|null;leftOn:string|null}>();
   const changes:{row:typeof rows[number];amount:string;ref:string;source:Source}[]=[];

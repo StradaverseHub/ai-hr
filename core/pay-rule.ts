@@ -762,7 +762,7 @@ export function payItemMayCountInOrpTotal(code: string, kind: string | null | un
 export type OrpTotalMembers = Readonly<Record<OrpTotalRef, ReadonlySet<string>>>;
 /** `members` counts in the total. `leftOut` is ticked for it but is itself worked out from the same total. */
 export type OrpTotalPlan = { members: OrpTotalMembers; leftOut: OrpTotalMembers };
-type OrpTotalNode = Pick<PayRuleCatalogNode, 'code' | 'rule' | 'kind' | 'orpOvertime' | 'orpUnpaidLeave' | 'nonPayable'>;
+export type OrpTotalNode = Pick<PayRuleCatalogNode, 'code' | 'rule' | 'kind' | 'orpOvertime' | 'orpUnpaidLeave' | 'nonPayable'>;
 const tickedFor = (n: OrpTotalNode, ref: OrpTotalRef): boolean => (ref === 'overtime_orp' ? n.orpOvertime : n.orpUnpaidLeave) === true;
 
 /**
@@ -800,6 +800,23 @@ export function planOrpTotals(nodes: readonly OrpTotalNode[]): OrpTotalPlan {
     for (const ref of ORP_TOTAL_REFS) if (tickedFor(node, ref)) (reads(node, ref) ? leftOut : members)[ref].add(code);
   }
   return { members, leftOut };
+}
+
+/** db45b286 — may this rule need an ORP total, itself or through a pay item it names? False settles it without the
+ *  catalogue: the items of `fixed_allowances` have no rule, so that figure adds nothing to a chain. */
+export function payRuleMayNeedOrpTotal(rule: PayRule | null | undefined): boolean {
+  return payRuleOrpTotals(rule).length > 0 || payRuleDependencies(rule ?? null).length > 0;
+}
+
+/**
+ * db45b286 — the items of each ORP total among the pay items a payroll run already holds with its rows. A total adds only
+ * rows, so an item without a row adds nothing and need not be known. Null when these items cannot settle it: the rule of
+ * a ticked one names another pay item, and whether it may count depends on that item's own rule. planOrpTotals over the
+ * whole catalogue then answers.
+ */
+export function orpTotalMembersOfRows(items: readonly OrpTotalNode[]): OrpTotalMembers | null {
+  const ticked = items.filter((n) => payItemMayCountInOrpTotal(n.code, n.kind, n.nonPayable) && ORP_TOTAL_REFS.some((ref) => tickedFor(n, ref)));
+  return ticked.some((n) => payRuleDependencies(n.rule).length > 0) ? null : planOrpTotals(ticked).members;
 }
 
 /**

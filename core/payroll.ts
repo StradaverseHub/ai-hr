@@ -187,9 +187,11 @@ import { calendarWindowInputsFrom, calendarWindowSql, type CalendarWindowInputs 
 import type { ShiftDifferential, PayRule, PayrollPolicyConfig } from '../db/schema';
 import {
   payRuleQuantityAndRate,
+  orpTotalMembersOfRows,
   planOrpTotals,
   resolvePayComponentSet,
   sumOrpTotal,
+  type OrpTotalNode,
   type PayRuleScope,
 } from './pay-rule';
 // Feedback 3c473773 — the payslip-box vocabulary. PRESENTATION ONLY: nothing imported here reaches a
@@ -5202,8 +5204,12 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // transaction holds the run's catalogue and company/month keys and the run is draft, processing or processed — a
     // closed run is never generated, so its rows stay as they were. A formula that cannot price a row throws a named
     // PayItemFormulaRepriceError here, before any figure is computed or written.
+    // db45b286 — the pay item list with its ticks: read only when a rule makes it necessary, and then once for this
+    // generation (the catalogue key held above keeps it still).
+    let payCatalog: ReturnType<typeof payCatalogNodesTx> | undefined;
+    const payCatalogOnce = () => (payCatalog ??= payCatalogNodesTx(tx, ctx.tenantId));
     const repricedByEmp = settingEnabled(ctx, 'payroll.individual_txn_pay_enabled')
-      ? await repriceIndividualLedgerTx(tx, ctx, { batch: { id: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod, payrollCycleId: batch.payrollCycleId ?? null }, employmentIds: emps.map((e) => e.employmentId) })
+      ? await repriceIndividualLedgerTx(tx, ctx, { batch: { id: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod, payrollCycleId: batch.payrollCycleId ?? null }, employmentIds: emps.map((e) => e.employmentId), catalog: payCatalogOnce })
       : new Map<string, RepricedPayItem[]>();
     // 9f9e4adb — a deduction's formula may name a pay item whose one-off row has just got another amount. Those employees are
     // written again now; otherwise only the next processing would use it, and the same month would give two results.
@@ -6406,6 +6412,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // 5bca6164 — prorating rule-free rows that ended inside a salary cut-off window before the 1st. Paid as their own
     // lines after the month's items, outside the resolved set, so no aggregate or formula read changes.
     const beforeMonthByEmp = new Map<string, CompRow[]>();
+    // db45b286 — the pay items these rows stand on, with their ticks and saved rules: what the ORP totals are made of.
+    const rowItems = new Map<string, OrpTotalNode>();
     if (typedComponents && empIds.length) {
       const push = (map: Map<string, CompRow[]>, r: { employmentId: string; amount: string; prorateOverride?: boolean | null } & Omit<CompRow, 'amount' | 'prorateOverride'>) => {
         const list = map.get(r.employmentId) ?? [];
@@ -6430,7 +6438,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         if(r.beforeMonth){if(prorationRatio&&prorationRatio.numerator>0)push(beforeMonthByEmp,{...r,prorationRatio});continue;}
         push(recurringByEmp,prorationRatio?{...r,prorationRatio}:r);
       }
-      for(const r of bat)push(batchCompByEmp,r);
+      for(const {catalogRule,...r} of bat){push(batchCompByEmp,r);rowItems.set(r.code,{code:r.code,rule:catalogRule,kind:r.kind,orpOvertime:r.orpOvertime,orpUnpaidLeave:r.orpUnpaidLeave,nonPayable:r.nonPayable});}
+      for(const r of rec)rowItems.set(r.code,{code:r.code,rule:r.rule,kind:r.kind,orpOvertime:r.orpOvertime,orpUnpaidLeave:r.orpUnpaidLeave,nonPayable:r.nonPayable});
     }
 
     for(const id of postEmploymentIds){
@@ -6481,6 +6490,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const postEmploymentSourcesByEmp=new Map<string,string[]>();
     if (individualTxnPay) {
       const ledger=await readPayrollIndividualLedgerTx(tx,{batchId:p.batchId});
+      if(typedComponents)for(const t of ledger)if(t.compCode!=null)rowItems.set(t.compCode,{code:t.compCode,rule:t.compRule,kind:t.compKind,orpOvertime:t.compOrpOvertime??false,orpUnpaidLeave:t.compOrpUnpaidLeave??false,nonPayable:t.compNonPayable??false});
       // `nonPayable: false` is stamped HERE rather than at each call site: every line this helper carries is
       // provenance for money that MOVED (an overtime payment, a one-off earning, a one-off deduction), and
       // a future call site that forgot the flag would silently print a paid item as never paid.
@@ -6535,7 +6545,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
                 nonPayable: t.compNonPayable ?? false,
                 // 711adcd2 — a one-off stays out of the `fixed_allowances` aggregate: `oneOff: true` below keeps it
                 // out (r168's own measurement), and so does false here. db45b286 — the two ORP TOTALS do count it when
-                // its pay item is ticked. They take their item list from the catalogue (planOrpTotals), not from here.
+                // its pay item is ticked. They take their items from the pay items of the rows (rowItems), not from here.
                 orpOvertime: false,
                 orpUnpaidLeave: false,
                 // 9f9e4adb — an attendance line is the price of minutes and days already counted, never a part of a month.
@@ -6737,8 +6747,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       return rows;
     };
     const formulaRefsByEmp=new Map<string,{formulaId:string;revisionId:string;contentHash:string;evaluationId:string;componentCode:string;amount:string}[]>();
-    // db45b286 — the items of the two ORP totals, from the catalogue once for the whole run.
-    const { members: orpMembers } = planOrpTotals(typedComponents ? await payCatalogNodesTx(tx, ctx.tenantId) : []);
+    // db45b286 — the items of the two ORP totals, settled from the pay items of the rows above. The whole pay item list is
+    // needed only when the rule of a ticked item names another pay item.
+    const orpMembers = orpTotalMembersOfRows([...rowItems.values()]) ?? planOrpTotals(await payCatalogOnce()).members;
     // The Basic Salary the unpaid leave rate is struck from, which is also the basic of both totals: what a daily or
     // hourly paid employee earned, two rates in one month weighted by their days (d8da094f), else the monthly basic. Never
     // shortened for a mid-month joiner or leaver.

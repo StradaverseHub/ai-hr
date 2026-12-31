@@ -344,6 +344,18 @@ describe('db45b286 — an item worked out from a total, and circles (D4)', () =>
     expect(orpItems.unpaid_leave_orp.counted.map((i) => i.code)).toEqual(['COMMISSION_X', 'TRAVEL']);
   }, 120_000);
 
+  it('an item worked out from the overtime item does not raise the overtime rate, with or without a row of that item', async () => {
+    // Half of Overtime 1.5, ticked for overtime. The overtime item decides whether it may count, and it reads the total.
+    await save('HALF_OT', { orpOvertime: true, orpUnpaidLeave: true, rule: { kind: 'percent_of', base: 'component', componentCode: 'OT15', pct: 50 } });
+    const withRow = await hire(), without = await hire();
+    for (const e of [withRow, without]) await setEmploymentPayComponent(ctx, { employmentId: e, componentId: ids.HALF_OT, amount: 0, effectiveFrom: '2024-01-01' });
+    await enter(withRow, 'OT15', { hours: 10 });
+    const batchId = await processed();
+    // 3,500 / 26 / 8 × 1.5 × 10 = 252.40, and half of it 126.20.
+    expect([await line(batchId, withRow, 'OT15'), await line(batchId, withRow, 'HALF_OT')]).toEqual([[252.4], [126.2]]);
+    expect([await line(batchId, without, 'OT15'), await line(batchId, without, 'HALF_OT')].flat().filter((amount) => amount !== 0)).toEqual([]);
+  }, 120_000);
+
   it('a circle through the other total is refused when the rule is saved and when a tick would close it, naming both items', async () => {
     const refused = async (work: Promise<unknown>) => { const error = await work.then(() => null, (e: unknown) => e); expect(error).toBeInstanceOf(PayRuleInvalidError); return error as PayRuleInvalidError; };
     await save('FROM_UL', { rule: formula({ ref: 'unpaid_leave_orp' }), orpOvertime: true });

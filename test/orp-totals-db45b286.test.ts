@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  ORP_TOTAL_MARKERS, orpPricingStages, orpTotalClosure, payItemMayCountInOrpTotal, payRuleDependencies, payRuleOrpTotals, planOrpTotals, planResolutionOrder,
+  ORP_TOTAL_MARKERS, orpPricingStages, orpTotalClosure, orpTotalMembersOfRows, payItemMayCountInOrpTotal, payRuleDependencies, payRuleMayNeedOrpTotal, payRuleOrpTotals, planOrpTotals, planResolutionOrder,
   resolvePayComponentSet, resolvePayRule, sumOrpTotal, validatePayRule, validatePayRuleAgainstCatalog,
   type OrpTotal, type OrpTotalRef, type PayRule, type PayRuleCatalogNode, type PayRuleScope, type ResolvablePayComponent,
 } from '../core/pay-rule';
@@ -109,6 +109,41 @@ describe('db45b286 — what a total never counts', () => {
     expect(Math.round(r.of('OT15')[0] * 100) / 100).toBe(252.4);
     expect(r.of('READ_OT')).toEqual([3500]);
     expect(r.of('READ_UL')).toEqual([3752.4]);
+  });
+});
+
+describe('db45b286 — the item list from the rows a payroll already holds', () => {
+  const half = (code: string): PayRule => ({ kind: 'percent_of', base: 'component', componentCode: code, pct: 50 });
+  const lists = (items: Row[]) => { const m = orpTotalMembersOfRows(items); return m && [[...m.unpaid_leave_orp].sort(), [...m.overtime_orp].sort()]; };
+
+  it('is the list of the whole catalogue, for the items that have a row', () => {
+    const held = [row('TRAVEL', 0, both), row('PHONE', 0, overtime), row('BONUS', 0), row('OT15', 0, { ...both, rule: OT15 }), row('LOAN', 0, { ...both, kind: 'deduction' }),
+      row('CAR', 0, { ...both, kind: 'non_payable' }), row('PER_DAY', 0, { ...unpaid, rule: { kind: 'per_day', rate: 10 } })];
+    const whole = planOrpTotals([...held, row('NO_ROW', 0, both)]).members;
+    expect(lists(held)).toEqual([['OT15', 'PER_DAY', 'TRAVEL'], ['PHONE', 'TRAVEL']]);
+    expect([[...whole.unpaid_leave_orp].sort(), [...whole.overtime_orp].sort()]).toEqual([['NO_ROW', 'OT15', 'PER_DAY', 'TRAVEL'], ['NO_ROW', 'PHONE', 'TRAVEL']]);
+    expect(lists([])).toEqual([[], []]);
+  });
+
+  it('is not settled from the rows when the rule of a ticked item names another item, which may have no row', () => {
+    // HALF_OT is half of OT15, and OT15 reads the Overtime ORP: only the catalogue shows that HALF_OT cannot count there.
+    const halfOt = row('HALF_OT', 0, { ...overtime, rule: half('OT15') });
+    expect(lists([row('TRAVEL', 0, both), halfOt])).toBeNull();
+    expect([...planOrpTotals([halfOt, row('OT15', 0, { rule: OT15 })]).leftOut.overtime_orp]).toEqual(['HALF_OT']);
+    // Not ticked, or never part of a total: its rule decides nothing.
+    expect(lists([row('TRAVEL', 0, both), { ...halfOt, orpOvertime: false }])).toEqual([['TRAVEL'], ['TRAVEL']]);
+    expect(lists([row('TRAVEL', 0, both), { ...halfOt, kind: 'deduction' }])).toEqual([['TRAVEL'], ['TRAVEL']]);
+  });
+
+  it('an entry may need a total only when its rule reads one or names another item', () => {
+    const rules: [PayRule | null, boolean][] = [[null, false], [{ kind: 'per_day', rate: 100 }, false], [{ kind: 'formula', start: { ref: 'basic' }, terms: [{ op: '+', operand: { ref: 'fixed_allowances' } }] }, false],
+      [{ kind: 'formula_builder', formulaId: 'F', dependencies: [] }, false], [OT15, true], [half('OT15'), true], [{ kind: 'formula_builder', formulaId: 'F', dependencies: [ORP_TOTAL_MARKERS.overtime_orp] }, true],
+      [{ kind: 'formula_builder', formulaId: 'F', dependencies: ['OT15'] }, true]];
+    for (const [rule, may] of rules) {
+      expect(payRuleMayNeedOrpTotal(rule), JSON.stringify(rule)).toBe(may);
+      // The other way round: whenever the stages say an entry waits for a total, this has said it may.
+      if (!may) expect(orpPricingStages([row('X', 0, { rule }), row('OT15', 0, { rule: OT15 }), row('TRAVEL', 0, both)], ['X']).get('X')).toBe(0);
+    }
   });
 });
 

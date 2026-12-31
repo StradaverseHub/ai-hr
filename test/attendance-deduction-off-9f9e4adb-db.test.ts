@@ -46,8 +46,7 @@ const BEFORE={
  list:[{...LISTED,componentId:'item late',componentCode:'LATE',componentName:'Fictional Late and Early Out',txnDate:'2026-05-04',amount:'17.50',quantity:'35.00',unit:'minutes'},
   {...LISTED,componentId:'item absent',componentCode:'ABSD',componentName:'Fictional Absent',txnDate:'2026-05-06',amount:'100.00',quantity:'1.00',unit:'days'}],
  panel:{rows:2,totals:{count:2,total:'117.50',pendingCount:0,pendingTotal:'0.00',processedCount:2,processedTotal:'117.50',reprocessCount:0,reprocessTotal:'0.00'}},
- // db45b286 — two more in each processing than the code before 9f9e4adb: the pay item list, for the ORP totals.
- queries:{process:186,'process again':197,'approve leave':24,list:3,panel:9,close:47}};
+ queries:{process:184,'process again':195,'approve leave':24,list:3,panel:9,close:47}};
 
 let f:Deductions;
 beforeAll(async()=>{await migrateTestDb();f=await deductionBase();state.session={...f.ctx,grants:[{role:'hr_admin',companyId:null}]};},180_000);

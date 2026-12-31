@@ -2,7 +2,8 @@
  * Board db45b286 — WHAT THE ORP TOTALS COST (docs/SCALE-AND-RELEASE-RULES.md: no loop per company or per row in a request).
  *  - one read of the totals sends the same statements for 1 employee and for 5,000, and every total is right;
  *  - processing a payroll whose overtime uses the Overtime ORP sends a fixed number of statements more than the same
- *    payroll with "Basic salary + All fixed allowances", however many employees there are.
+ *    payroll with "Basic salary + All fixed allowances", however many employees there are;
+ *  - a payroll in which no rule reads a total or names another pay item does not read the pay item list for the totals.
  * Times are printed as `ORP_TOTALS_DB45B286 {json}` with a ceiling against a regression. Fictional data only.
  *
  * Hand-worked: employee i has Basic Salary 3,000 + i, Travel 500 recurring and Telephone 100 this month, so the Overtime
@@ -102,9 +103,12 @@ describe('db45b286 — what the ORP totals cost', () => {
       expect(slips).toHaveLength(count);
       const lines = (slips.find((s) => s.employmentId === people[0])!.statutory as { componentLines: { code: string; amount: number }[] }).componentLines;
       expect(lines.filter((l) => l.code === 'OT15').map((l) => l.amount)).toEqual([expected]);
-      return { statements: seen.statements.length, ms: Math.round(seen.ms) };
+      // The list with its ticks, asked of the whole tenant (core/pay-components.ts payCatalogNodesTx). Pricing an entry by its
+      // own formula reads it once for each entry, as it did before the totals; what is counted here is the rest.
+      const lists = seen.statements.filter((s) => /^select "code", "rule", "kind", "archived_at", "pending_input_kind", "orp_overtime", "orp_unpaid_leave", "is_non_payable" from "pay_component"/.test(s.sql)).length - count;
+      return { statements: seen.statements.length, lists, ms: Math.round(seen.ms) };
     };
-    const seen: Record<string, { statements: number; ms: number }> = {};
+    const seen: Record<string, { statements: number; lists: number; ms: number }> = {};
     for (const count of [5, 50])
       for (const [name, rule, expected] of [['today', AS_TODAY, 252.4], ['total', WITH_TOTAL, 259.62]] as const) {
         await setUp();
@@ -112,5 +116,8 @@ describe('db45b286 — what the ORP totals cost', () => {
       }
     console.info(`ORP_TOTALS_DB45B286 ${JSON.stringify({ process: seen })}`);
     expect(seen.total50.statements - seen.today50.statements).toBe(seen.total5.statements - seen.today5.statements);
+    expect([seen.today5.lists, seen.today50.lists], 'no rule needs a total').toEqual([0, 0]);
+    expect(seen.total5.lists, 'the pattern above still finds the read').toBeGreaterThan(0);
+    expect(seen.total50.lists).toBe(seen.total5.lists);
   }, 600_000);
 });
