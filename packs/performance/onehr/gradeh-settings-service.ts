@@ -14,6 +14,7 @@ import { AREAS_OFF } from './access-admin-items';
 import { loadAccess } from './access-store';
 import { GRADEH_DEFAULTS, gradehLpMax, gradehPerfCutsError, gradehPoints, gradehPotCutsError, gradehSetting,
   type GradehSettingName } from './gradeh-model';
+import { syncGradehCutoff } from './gradeh-confirm-service';
 import { gradehSwitchedOn } from './gradeh-people-service';
 import { reworkGradeh, type GradehRework } from './gradeh-rework';
 import { gradehScales } from './form-text-service';
@@ -246,6 +247,12 @@ async function runSetting(ctx: SessionContext, action: GradehSettingAction, f: F
           : `${cycle.name} has no confirmation cut-off: nobody is asked.`;
       }
       await tx.update(onehrCycle).set({ policy: policySchema.parse(policy), revision: cycle.revision + 1 }).where(eq(onehrCycle.cycleId, id));
+      if (action === 'cutoff') {
+        // The list follows a changed cut-off at once.
+        const moved = await syncGradehCutoff(tx, ctx, userId, null);
+        const parts = [...(moved.held.length ? [`${moved.held.length} held out`] : []), ...(moved.broughtIn.length ? [`${moved.broughtIn.length} back on the list`] : [])];
+        if (parts.length) message += ` Grade H Appraisal follows the cut-off: ${parts.join('; ')}.`;
+      }
       return said(message);
     }
 
