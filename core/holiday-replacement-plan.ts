@@ -16,6 +16,7 @@ import {addHolidayDays,allocateReplacementHolidays,policyOn,type OriginalHoliday
 import {rawScheduleDayReaderTx,type RawScheduleDayFact,type RosterDayChanges} from '../packs/attendance/service';
 import {attendancePayrollHeldReaderTx} from '../packs/payroll/service';
 import {requirePackFor} from '../localization/registry';
+import {calendarWindowInputsFrom,calendarWindowSql} from './calendar-window-inputs';
 import {companySegmentsForPeriodBulk,provenCompanySegmentsForPeriodBulkTx,type ProvenCompanySegment} from './employment-company';
 import {holidayCalendarPeriodsByEmploymentTx,type HolidayCalendarPeriod} from './holiday-calendar-read';
 import {effectiveHolidayState,holidayMemoKey,originalHolidayCalendarFor} from './holidays';
@@ -38,6 +39,8 @@ export type ReplacementPlan={
 };
 /** Reasons after which the search itself was open: a roster change near them can settle the case. */
 const OPEN_SEARCH=new Set(['unknown_schedule','historical_schedule_policy_unknown','unknown_weekly_rest','search_exhausted']);
+/** Different calendars read by one statement, as payroll reads them. */
+const CALENDARS=50;
 const maxOf=(a:string,b:string)=>a>b?a:b,minOf=(a:string,b:string)=>a<b?a:b;
 const mondayOf=(date:string)=>addHolidayDays(date,-((new Date(date+'T00:00:00Z').getUTCDay()||7)-1));
 const key=(employmentId:string,date:string)=>`${employmentId}|${date}`;
@@ -88,21 +91,29 @@ export async function openReplacementPlannerTx(tx:Tx,input:ReplacementPlanInput)
   for(const [day,fact] of await readDays([...missing.values()]))facts.set(day,fact);
  };
 
- // ── The original calendar, resolved once per distinct set of determining inputs (holidayMemoKey) and never per employee.
+ // ── The original calendar, resolved once per distinct set of determining inputs (holidayMemoKey) and never per employee. Its owner
+ //    works each one out from rows read for CALENDARS of them in one statement.
  const calendars=new Map<string,OriginalHoliday[]>();let calendar:Window|null=null,periods=new Map<string,HolidayCalendarPeriod[]>();
  const loadCalendar=async(from:string,to:string)=>{
   if(calendar&&from>=calendar.from&&to<=calendar.to)return;
   const next:Window=calendar?{from:minOf(from,calendar.from),to:maxOf(to,calendar.to)}:{from,to};
-  const all=people.map(e=>e.id),byInputs=new Map<string,OriginalHoliday[]>();
+  const all=people.map(e=>e.id),byInputs=new Map<string,string[]>();
   const legacy=await companySegmentsForPeriodBulk(tx,all,next.from,next.to,new Map(people.map(e=>[e.id,e.companyId])));
   periods=await holidayCalendarPeriodsByEmploymentTx(tx,all,next.from,next.to);
   for(const e of people){
    // A period that began before the window, or ends after it, is the same calendar inside it: the day it was recorded is no input.
    const within=(periods.get(e.id)??[]).map(period=>({...period,validFrom:maxOf(period.validFrom,next.from),validTo:period.validTo&&period.validTo>next.to?null:period.validTo}));
    const inputs=holidayMemoKey({companyId:e.companyId,workState:e.workState,holidayGroupId:e.holidayGroupId,companySegments:legacy.get(e.id)??[],calendarPeriods:within});
-   let rows=byInputs.get(inputs);
-   if(!rows){rows=await originalHolidayCalendarFor(tx,{employmentId:e.id,startDate:next.from,endDate:next.to});byInputs.set(inputs,rows);}
-   calendars.set(e.id,rows);
+   const same=byInputs.get(inputs);if(same)same.push(e.id);else byInputs.set(inputs,[e.id]);
+  }
+  const distinct=[...byInputs.values()];
+  for(let at=0;at<distinct.length;at+=CALENDARS){
+   const group=distinct.slice(at,at+CALENDARS);
+   const [read]=await tx.execute<Record<string,Parameters<typeof calendarWindowInputsFrom>[4]>>(sql`select ${sql.join(group.map(([id],n)=>sql`${calendarWindowSql(id,next.from,next.to,{presence:false})} as ${sql.raw(`w${n}`)}`),sql`, `)}`);
+   for(const [n,ids] of group.entries()){
+    const rows=await originalHolidayCalendarFor(tx,{employmentId:ids[0],startDate:next.from,endDate:next.to},calendarWindowInputsFrom(tx,ids[0],next.from,next.to,read?.[`w${n}`]??null));
+    for(const id of ids)calendars.set(id,rows);
+   }
   }
   calendar=next;
  };
