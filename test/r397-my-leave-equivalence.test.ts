@@ -372,11 +372,11 @@ describe('r397 · statement budget for one My Leave load', () => {
   // The base counts below hold while the fixture's dated rows sit inside this leave year. Two dated facts add reads,
   // and each is added here explicitly, derived from the fixture's own dates:
   //  · ROWS AFTER THE LEAVE YEAR. A card whose Balance includes ledger rows dated after its leave year itemises them
-  //    (balanceIncludesLater). The product reads them for every such card in ONE transaction (core/my-leave.ts
-  //    ledgerAfterCycles); the pre-r397 reference reads them once per card. The approved Annual day is such a row once
+  //    (balanceIncludesLater). The pre-r397 reference reads them once per card, in a transaction of its own; the product
+  //    has them among the rows it read once (8c6b510b), so they add nothing. The approved Annual day is such a row once
   //    it starts after this leave year (from 18 December), for Annual and for Emergency Leave, which borrows Annual's
   //    balance. The `laterRows` variants add a grant to Annual next year and an adjustment to Sick Leave the year
-  //    after, so this path is measured on every day: three cards, one read.
+  //    after, so this path is measured on every day: three cards, no read.
   //  · CALENDAR YEARS. Working-day counting resolves the approved request's dates against the holiday calendar, read
   //    per calendar year the dates span (core/calendar-window-inputs.ts: a company/holiday-group row and the holiday
   //    rows per year, three statements for this fixture's one company and calendar period). A request across
@@ -385,15 +385,14 @@ describe('r397 · statement budget for one My Leave load', () => {
   const extraYears = Number(approved.end.slice(0, 4)) - Number(approved.start.slice(0, 4));
   const approvedAfterYear = approved.start > `${YEAR}-12-31`;
   const STATEMENTS_PER_TX = 2, STATEMENTS_PER_EXTRA_YEAR = 3;
-  // c507f512 revision 5: the days beside every leave type of the apply form are ONE more transaction of seven statements,
-  // whatever the number of types. The credits behind Replacement Leave are the card's own rows, so they add nothing here.
-  const BEFORE_TX = 34, AFTER_TX = 17;
+  // 8c6b510b — LOWERED, product only, from 17 transactions with 126 or 135 statements. The cards, the days beside the types of the
+  // apply form and the shared groups come from one transaction and one read of the rows behind them, whatever the number of types;
+  // the leave types and the reasons of the form from another. The reference and its numbers are untouched.
+  const BEFORE_TX = 34, AFTER_TX = 7;
   // 7ee0135e revision 3: working out what an entitlement table gives also asks whether the employee's leave follows a benefit
   // effective date: one row, by the index of the live dates (countingLeaveBenefitDatesTx, core/leave-benefit-date-row.ts).
   // Measured by statement on this fixture:
-  //  · product: ONE for the whole load, inside the dashboard's own batch (core/my-leave.ts leaveEntitlementBreakdowns), whatever
-  //    the number of leave types. It is one for each day a leave year ends on, and every card with a table here shares one.
-  //    The seven statements of the apply form's transaction above are still seven: they read balances, not tables.
+  //  · product: ONE for the whole load, inside the one statement above, whatever the number of leave types.
   //  · reference: one for each card whose leave type has a table, each in the card's own transaction. Five here: Annual, Sick and
   //    Hospitalisation Leave, Emergency Leave, which shows Annual's table, and Maternity Leave, whose only table is another
   //    company's: a table that does not apply today may still have been the earlier Job Grade's (a date still to come), so
@@ -403,10 +402,10 @@ describe('r397 · statement budget for one My Leave load', () => {
     // The reference path uses the current readers. c507f512 took the replacement-request questions and the history of
     // applications off both sides (the list streams beside this load, with its own budget in
     // test/my-leave-request-read-budget-c507f512.test.ts), so both numbers fell.
-    {counting:'calendar_days',laterRows:false,beforeStatements:196,afterStatements:126,calendarReads:0},
-    {counting:'working_days',laterRows:false,beforeStatements:205,afterStatements:135,calendarReads:1},
-    {counting:'calendar_days',laterRows:true,beforeStatements:196,afterStatements:126,calendarReads:0},
-    {counting:'working_days',laterRows:true,beforeStatements:205,afterStatements:135,calendarReads:1},
+    {counting:'calendar_days',laterRows:false,beforeStatements:196,afterStatements:32,calendarReads:0},
+    {counting:'working_days',laterRows:false,beforeStatements:205,afterStatements:41,calendarReads:1},
+    {counting:'calendar_days',laterRows:true,beforeStatements:196,afterStatements:32,calendarReads:0},
+    {counting:'working_days',laterRows:true,beforeStatements:205,afterStatements:41,calendarReads:1},
   ] as const)('$counting, rows after the leave year added: $laterRows — exact statement and transaction budgets retain batched calendar context', async budget => {
     const [original]=await owner.db.select({counting:schema.leaveType.counting}).from(schema.leaveType).where(eq(schema.leaveType.id,types.annual));
     await owner.db.update(schema.leaveType).set({counting:budget.counting}).where(eq(schema.leaveType.id,types.annual));
@@ -464,15 +463,14 @@ describe('r397 · statement budget for one My Leave load', () => {
     for (const card of cards) expect(card.balanceIncludesLater, `${card.code}: rows after the leave year`).toEqual(expectedLater[card.code ?? ''] ?? null);
     expect(cards.filter((card) => card.balanceIncludesLater != null)).toHaveLength(laterCards);
     const calendarYears = budget.counting === 'working_days' ? extraYears * STATEMENTS_PER_EXTRA_YEAR : 0;
-    // Reference: one transaction per itemising card. Product: ONE transaction for every itemising card, however many.
+    // Reference: one transaction per itemising card. Product: none, however many cards.
     // Both make one calendar pass, which pays for the extra years. One assertion, so a change shows all four numbers.
-    const laterRead = laterCards > 0 ? 1 : 0;
     expect({
       reference: { transactions: txCount(before.statements), statements: before.statements.length },
       product: { transactions: txCount(after.statements), statements: after.statements.length },
     }).toEqual({
       reference: { transactions: BEFORE_TX + laterCards, statements: budget.beforeStatements + STATEMENTS_PER_TX * laterCards + calendarYears },
-      product: { transactions: AFTER_TX + laterRead, statements: budget.afterStatements + STATEMENTS_PER_TX * laterRead + calendarYears },
+      product: { transactions: AFTER_TX, statements: budget.afterStatements + calendarYears },
     });
     } finally {
       await owner.db.update(schema.leaveType).set({counting:original.counting}).where(eq(schema.leaveType.id,types.annual));
