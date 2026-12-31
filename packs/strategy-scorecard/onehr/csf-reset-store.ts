@@ -5,9 +5,11 @@
 import { sql } from "drizzle-orm";
 import { withTenant, type SessionContext, type Tx } from "../../../db/client";
 import { isSuperSession, type RoleResult } from "../../performance/onehr/role-admin-service";
+import { properName } from "../../performance/onehr/source-guards";
 import type { CsfUserRow } from "./csf-access";
 import { BM, GROUP_ROLES, Refuse, ROLE_LABEL, activeSign, planCompanyOf, wordsToken } from "./csf-signing";
-import { OUT_OF_DATE, reopen, resetSigning, resetTargets } from "./csf-signing-reopen";
+import { mytDay } from "./csf-signing-read";
+import { BM_FROZEN, OUT_OF_DATE, reopen, resetSigning, resetTargets } from "./csf-signing-reopen";
 import { NOT_IN_GROUP, mustAgree, readWorld, storeOf, write, type CsfStore, type DbWorld, type ResetFacts, type SignScope } from "./csf-signing-store";
 
 const ONLY_SUPER = "Only the super admin can reset the signing.";
@@ -92,4 +94,52 @@ export const readOwed = (session: SessionContext, groupId: string, fy: number): 
   const all = isSuperSession(session);
   return d.owed.map((o) => ({ role: o.role, unitId: o.unit, unit: d.units.find((u) => u.id === o.unit)?.name ?? "",
     mine: d.me !== null && (o.role === "ec" ? d.approver === d.me : d.gceo.includes(d.me)) })).filter((o) => all || o.mine);
+});
+
+/** A choice as the Reset page shows it. `why` is the rules' own refusal when this one can't be reset. */
+export interface ResetPick { key: string; role: string; company: string | null; branch: string | null; name: string; agreedOn: string; signedOn: string; why: string | null }
+/** One unit's document, or (companyId null) the group's own signatures. */
+export interface ResetUnit { groupId: string; group: string; companyId: string | null; unit: string; seen: string; picks: ResetPick[]; owed: string[] }
+export interface ResetPage { fy: number; units: ResetUnit[] }
+
+/** What the rules would answer to resetting this one alone, on a copy whose writes go nowhere. */
+function refusalFor(d: DbWorld, facts: ResetFacts, unit: string, fy: number, rule: string): string | null {
+  const { store } = storeOf(d, facts);
+  const me: CsfUserRow = { id: d.me ?? 0, role: "admin", leftAt: null, bgceoBg: null };
+  try {
+    if (unit === "") reopen(store, me, d.group, "", fy, rule, "check");
+    else resetSigning(store, me, d.group, unit, fy, [rule], "check");
+    return null;
+  } catch (e) {
+    if (!(e instanceof Refuse)) throw e;
+    return e.message === BM_FROZEN ? null : e.message; // a branch manager can still be chosen together with others
+  }
+}
+
+/** The newest signing year with a plan, unit by unit. Null for anyone but the super admin, and while CSF is off. */
+export const loadResetPage = (session: SessionContext): Promise<ResetPage | null> => withTenant(session, async (tx) => {
+  if (!isSuperSession(session)) return null;
+  const head = [...await tx.execute<{ on: boolean; groups: string[] | null; year: number }>(sql`SELECT app.onehr_csf_flag('onehr_csf') AS "on",
+    to_json(app.onehr_csf_sign_groups()) AS groups, extract(year FROM now() AT TIME ZONE 'Asia/Kuala_Lumpur')::integer AS year`)][0]!;
+  if (!head.on) return null;
+  const names = new Map([...await tx.execute<{ id: number; n: string }>(sql`SELECT id, full_name AS n FROM public.onehr_ye_person`)].map((r) => [r.id, String(properName(r.n))] as const));
+  for (const fy of [head.year + 1, head.year, head.year - 1, head.year - 2]) {
+    const units: ResetUnit[] = [];
+    for (const groupId of head.groups ?? []) {
+      const d = await readWorld(tx, groupId, fy);
+      const facts = [...await tx.execute<{ f: ResetFacts | null }>(sql`SELECT app.onehr_csf_reset_world(${groupId}::uuid, ${fy}::integer) AS f`)][0]?.f ?? null;
+      if (!d || !facts || d.plans.length === 0) continue;
+      const planned = new Set(d.plans.map((p) => p.unit));
+      const own = d.units.filter((u) => planned.has(u.id)).sort((a, b) => a.name.localeCompare(b.name));
+      for (const u of [{ id: null as string | null, name: "" }, ...own]) {
+        const { list, rule } = listOf(d, storeOf(d, facts).store, u.name, fy);
+        const picks = list.choices.map((c): ResetPick => ({ key: c.key, role: c.role, company: c.company === u.name ? null : c.company, branch: c.branch,
+          name: names.get(c.personId) ?? "", agreedOn: mytDay(c.agreedAt), signedOn: mytDay(c.signedAt), why: refusalFor(d, facts, u.name, fy, rule.get(c.key)!) }));
+        if (u.id === null && picks.length === 0) continue;
+        units.push({ groupId, group: d.group, companyId: u.id, unit: u.name, seen: list.seen, picks, owed: d.owed.filter((o) => o.unit === u.id).map((o) => o.role) });
+      }
+    }
+    if (units.length) return { fy, units };
+  }
+  return null;
 });

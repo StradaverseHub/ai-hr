@@ -60708,6 +60708,19 @@
     "signer": "Signer",
     "groupCeo": "BG CEO",
     "approver": "Group approver",
-    "due": "Not signed"
+    "due": "Not signed",
+    "resetTitle": "Reset CSF signing, FY{fy}",
+    "wholeGroup": "{group}: group signatures",
+    "signsAgain": "Signs again",
+    "owedBy": "Signs again: {who}",
+    "nobody": "Nobody has agreed or signed this plan yet, so there is nothing to reset.",
+    "buCeo": "BU CEO",
+    "branchManager": "Branch manager",
+    "agreedOn": "Agreed on {day}",
+    "reason": "Reason",
+    "reset": "Reset",
+    "resetAsk": "Reset the signing of {unit}?",
+    "resetConfirm": "Removed from {unit}: the signatures and agreements of {people}. They sign again. A BG CEO or Group approver signature is removed from this unit only. A final plan may go back to draft.",
+    "resetConfirmGroup": "Removed from {unit}: the signature of {people}, for every unit. That person signs again, and final plans may go back to draft."
   }
 }

@@ -60708,6 +60708,19 @@
     "signer": "Penandatangan",
     "groupCeo": "CEO BG",
     "approver": "Pelulus Kumpulan",
-    "due": "Belum ditandatangani"
+    "due": "Belum ditandatangani",
+    "resetTitle": "Set semula tandatangan CSF, TK{fy}",
+    "wholeGroup": "{group}: tandatangan kumpulan",
+    "signsAgain": "Tandatangan semula",
+    "owedBy": "Perlu tandatangan semula: {who}",
+    "nobody": "Belum ada sesiapa bersetuju atau menandatangani pelan ini, jadi tiada apa untuk diset semula.",
+    "buCeo": "CEO BU",
+    "branchManager": "Pengurus cawangan",
+    "agreedOn": "Dipersetujui pada {day}",
+    "reason": "Sebab",
+    "reset": "Set semula",
+    "resetAsk": "Set semula tandatangan {unit}?",
+    "resetConfirm": "Dibuang daripada {unit}: tandatangan dan persetujuan {people}. Mereka perlu tandatangan semula. Tandatangan CEO BG atau pelulus Kumpulan dibuang daripada unit ini sahaja. Pelan muktamad mungkin kembali kepada draf.",
+    "resetConfirmGroup": "Dibuang daripada {unit}: tandatangan {people}, untuk setiap unit. Orang itu perlu tandatangan semula, dan pelan muktamad mungkin kembali kepada draf."
   }
 }
