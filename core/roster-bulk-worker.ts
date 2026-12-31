@@ -189,15 +189,15 @@ async function fencedTx<T>(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit,fn
 const rosterLocks=async(tx:Tx,ctx:SessionContext)=>{await lockAccessConfigurationWriteTx(tx,ctx.tenantId);await lockLeaveDependencyReadConfigurationTx(tx,ctx.tenantId);};
 
 /** Nominate once (short read transactions); every guard runs later in the chunked check and write steps. */
-async function prepareRoster(ctx:SessionContext,job:BulkJobRow):Promise<BulkJobPrepared|BulkJobRefused>{
- const prepared=await prepareRosterRows(ctx,job),input=job.input as RosterBulkInput;
+async function prepareRosterAndReplacements(ctx:SessionContext,job:BulkJobRow):Promise<BulkJobPrepared|BulkJobRefused>{
+ const prepared=await prepareRoster(ctx,job),input=job.input as RosterBulkInput;
  const confirmed=(input.op==='generate'?input.generate:input.op==='copy'?input.copy:input.op==='assign'?input.assign:input.import)?.replacements;
  if('refused' in prepared||!confirmed?.length)return prepared;
  const steps=[...prepared.steps];
  for(let at=0;at<confirmed.length;at+=REPLACEMENT_STEP_EMPLOYEES)steps.push({kind:REPLACEMENT_STEP,rowNum:null,payload:{replacements:confirmed.slice(at,at+REPLACEMENT_STEP_EMPLOYEES)} satisfies ReplacementStep});
  return {...prepared,steps};
 }
-async function prepareRosterRows(ctx:SessionContext,job:BulkJobRow):Promise<BulkJobPrepared|BulkJobRefused>{
+async function prepareRoster(ctx:SessionContext,job:BulkJobRow):Promise<BulkJobPrepared|BulkJobRefused>{
  const input=job.input as RosterBulkInput;
  const kind=job.kind;
  let plan:RosterPlan|null=null;
@@ -418,7 +418,7 @@ export const rosterBulkJobHandler:BulkJobHandler={
  transientStepLimit:100,
  stepRef:step=>String((step.payload as {ref?:string}).ref??''),
  phaseOf:kind=>isCheck(kind)?'checking':'writing',
- prepare:prepareRoster,
+ prepare:prepareRosterAndReplacements,
  async beginChunkTx(tx,ctx,job){
   chunkState.set(job.id,{});
   assertRosterAdmin(ctx);
