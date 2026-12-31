@@ -185,7 +185,8 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await page.locator('[data-tab-save-panel="policy"]').waitFor();
   expect([new URL(page.url()).searchParams.get('view'), await page.getByRole('alertdialog').count(), await minDays.isVisible()]).toEqual(['policy', 0, false]);
   await stepTo('leaveApplicationRules');
-  expect([await minDays.isVisible(), await minDays.inputValue()], 'kept from step to step').toEqual([true, '2.00']);
+  await minDays.waitFor();
+  expect(await minDays.inputValue(), 'kept from step to step').toBe('2.00');
   await page.getByTestId('leave-type-back').click();
   await answer(en.admin.leave.workspaceLeaveUnsavedStay).click();
   expect(new URL(page.url()).search).toContain('view=application');
