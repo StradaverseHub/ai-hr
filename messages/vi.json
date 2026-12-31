@@ -20188,7 +20188,7 @@
         "earned_leavers": "Ở đây không cần Nhân viên nghỉ việc: số ngày được cấp vào ngày cuối năm, và người nghỉ trước đó không nhận ngày nào."
       },
       "without": "Nếu không đánh dấu, nhóm đó nhận đủ số ngày của cả năm. Nhân viên làm việc ở đây suốt năm luôn nhận đủ.",
-      "calculation": "Cách tính: số ngày của cả năm ÷ 365 (366 trong năm nhuận) × số ngày làm việc trong năm. Làm tròn quyền lợi được áp dụng sau cùng.",
+      "calculation": "Cách tính: số ngày của cả năm ÷ 365 × số ngày làm việc trong năm. Làm tròn quyền lợi được áp dụng sau cùng.",
       "example": "Ví dụ với 12 ngày mỗi năm: vào làm ngày 1 tháng 10 được 3,02 ngày. Nếu ngày cuối cùng là 30 tháng 6 thì giữ được 5,95 ngày."
     }
   },

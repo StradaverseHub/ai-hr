@@ -20188,7 +20188,7 @@
         "earned_leavers": "Pekerja Keluar tidak diperlukan di sini: hari cuti diberikan pada hari terakhir tahun, dan pekerja yang berhenti sebelum itu tidak menerimanya."
       },
       "without": "Tanpa tanda, kumpulan itu menerima hari penuh untuk setahun. Pekerja yang bekerja di sini sepanjang tahun sentiasa menerimanya.",
-      "calculation": "Pengiraan: hari untuk setahun ÷ 365 (366 dalam tahun lompat) × bilangan hari bekerja dalam tahun itu. Pembundaran Kelayakan digunakan paling akhir.",
+      "calculation": "Pengiraan: hari untuk setahun ÷ 365 × bilangan hari bekerja dalam tahun itu. Pembundaran Kelayakan digunakan paling akhir.",
       "example": "Contoh dengan 12 hari setahun: mula bekerja pada 1 Oktober memberi 3.02 hari. Dengan 30 Jun sebagai hari terakhir, 5.95 hari dikekalkan."
     }
   },
