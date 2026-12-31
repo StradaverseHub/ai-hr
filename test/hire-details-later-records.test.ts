@@ -14,6 +14,7 @@ import { setCompensation } from '../core/comp';
 import { correctHireDetails, type HireCorrectionView } from '../core/hire-correction';
 import { createMovementEvent, hireCorrectionFormView, movementDetail, movementHistory, reverseMovementEvent } from '../core/movement';
 import { hireEmployee } from '../core/org';
+import { rehireEmployment } from '../core/rehire';
 import { setLabelGlobal } from '../core/system-labels';
 import type { SessionContext } from '../db/client';
 import * as s from '../db/schema';
@@ -153,6 +154,16 @@ describe('the later records named for a corrected hire', () => {
     const changed = (await changedBy(id, field, value())).map((row) => row.record);
     expect(changed).toEqual([['confirmation', '2025-02-01'], ['termination', LAST_DAY]]);
     expect(names).toEqual(changed);
+  });
+
+  it('an employee who came back: the Rehired record of the first day is named, and nothing of the earlier period', async () => {
+    const left = await hire(), back = day(-5);
+    await record(left, 'confirmation', '2025-02-01');
+    await record(left, 'termination', LAST_DAY, { endDate: LAST_DAY, terminationReasonCode: 'resignation', resignationDate: LAST_DAY } as Partial<Move>);
+    const { employmentId } = await rehireEmployment(ctx, { fromEmploymentId: left, effectiveDate: back, employeeIdMode: 'keep', companyId: b.companyId, departmentId: b.deptA, positionId: b.positionId, employmentType: 'full_time', basicSalary: 5200, currency: 'MYR' });
+    const names = await named(employmentId, 'departmentId');
+    expect((await changedBy(employmentId, 'departmentId', warehouse)).map((row) => row.record)).toEqual([['rehire', back]]);
+    expect(names).toEqual([['rehire', back]]);
   });
 
   it('nothing recorded since the hire: nothing is named', async () => {
