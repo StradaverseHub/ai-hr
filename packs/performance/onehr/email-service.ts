@@ -1,5 +1,5 @@
 // OneHR's own email switches, saved words and queue (tables of migration 17401, super admin only). Nothing here sends:
-// no sweep reads onehr_email_queue. The hand-over to ai-hr's mail sweep is a go-live step (GO-LIVE.md).
+// email-sender.ts does, run by scripts/onehr-email-sweep.ts, which is not installed until go-live (GO-LIVE.md).
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import { EMAIL_CATALOGUE, type EmailCatalogueEntry } from './email-catalogue';

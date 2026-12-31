@@ -1,6 +1,6 @@
 // The one check a sender runs on a queued email just before it goes. Each kind that is worked out again has its own
 // check, which would drop another kind's email, so a sender calls this and never one of them directly.
-// Nothing sends the queue yet: the hand-over is a go-live step (GO-LIVE.md).
+// email-sender.ts is that sender.
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import { recheckQueued } from './email-service';

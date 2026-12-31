@@ -26,7 +26,7 @@ export const EMAIL_TIMING: Record<string, EmailTiming> = {
   quick_start_open: at('When a part opens early for someone', false),
   kpi27_review: at('From 08:30 on the day the review opens', true),
   kpi27_done: at('From 08:30 on the day after', true),
-  late_pass_reminder: at('Once a day while a late pass is open', false, true),
+  late_pass_reminder: at('Once a day while a late pass is open', true, true),
   kpi27_imported: at('After the KPI import', true),
   idp27_ck_open: at('When the check-in opens', true, true),
   idp27_ck_remind7: at('7 days before the check-in closes', true, true),
