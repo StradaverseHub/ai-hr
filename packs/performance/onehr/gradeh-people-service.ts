@@ -89,9 +89,9 @@ export async function pastTx(tx: Tx, a: Access) {
   return cycle ? { cycle, people: mine.filter((r) => r.cycle.id === cycle.id) } : null;
 }
 
-async function rowsTx(tx: Tx, a: Access, cycleId: string): Promise<GradehRow[]> {
+async function rowsTx(tx: Tx, a: Access, cycleId: string): Promise<GradehListedRow[]> {
   const stored = await tx.select().from(T).where(eq(T.cycleId, cycleId));
-  return stored.map((r) => rowOf(a, r)).filter((r): r is GradehRow => r !== null);
+  return stored.map((r) => rowOf(a, r)).filter((r): r is GradehListedRow => r !== null);
 }
 
 /** Who has a result rated on paper for this cycle. Row security answers the super admin only; anyone else gets nobody. */
