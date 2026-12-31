@@ -87,11 +87,28 @@ const offOneRow = ({ buttons }: { buttons: number[][] }) => {
   return Math.max(...middles) - Math.min(...middles);
 };
 const heights = ({ buttons }: { buttons: number[][] }) => [...new Set(buttons.map((b) => b[3]!))];
-/** What on the step reaches past the part with the cards, and by how much: only read when something slides. */
-const tooWide = (page: Page) => page.evaluate(() => {
-  const body = document.querySelector('main [data-testid="leave-type-scroll-body"]')!, edge = body.getBoundingClientRect().left + body.clientLeft + body.clientWidth;
-  return [...body.querySelectorAll('*')].filter((el) => el.getClientRects().length > 0 && !el.closest('.overflow-x-auto') && el.getBoundingClientRect().right > edge + 0.5)
-    .map((el) => `${el.tagName.toLowerCase()} ${el.getAttribute('data-testid') ?? ''} ${el.getAttribute('class')?.slice(0, 60) ?? ''} +${Math.round((el.getBoundingClientRect().right - edge) * 10) / 10}`).slice(0, 8);
+/** What makes the page slide: the smallest part without which it does not, found by hiding one part after another. */
+const whatSlides = (page: Page) => page.evaluate(() => {
+  const wide = (el: Element) => el.scrollWidth - el.clientWidth;
+  const outer = [document.querySelector('main [data-testid="leave-type-scroll-body"]')!, document.querySelector('main')!, document.documentElement].find((el) => wide(el) > 0);
+  if (!outer) return null;
+  const by = wide(outer), path: string[] = [];
+  let part: Element = outer;
+  for (;;) {
+    const next = [...part.children].find((el) => {
+      if (!(el instanceof HTMLElement || el instanceof SVGElement)) return false;
+      const was = el.getAttribute('style');
+      el.style.setProperty('display', 'none', 'important');
+      const holds = wide(outer) <= 0;
+      if (was === null) el.removeAttribute('style'); else el.setAttribute('style', was);
+      return holds;
+    });
+    if (!next) break;
+    part = next;
+    const r = part.getBoundingClientRect();
+    path.push(`${part.tagName.toLowerCase()} ${part.getAttribute('data-testid') ?? ''} "${part.getAttribute('class')?.slice(0, 90) ?? ''}" ${[r.left, r.right].map(Math.round).join('-')}`);
+  }
+  return { of: outer.getAttribute('data-testid') ?? outer.tagName.toLowerCase(), by, edge: Math.round(outer.getBoundingClientRect().left + outer.clientLeft + outer.clientWidth), path: path.slice(-5), text: part === outer ? null : part.textContent?.slice(0, 80) };
 });
 /** Every field of the card that holds `name`, and how far the page is scrolled. */
 const fieldsOf = (page: Page, name: string) => page.evaluate((field) => {
@@ -268,12 +285,12 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await openStep(step);
     expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe('monolith');
     const { sideways, ...places } = await frame(page);
-    const out = sideways ? await tooWide(page) : [];
-    checks[`monolith ta 768 ${step}`] = { ...places, sideways, out, judged: canDraw('ta') };
+    const slides = sideways ? await whatSlides(page) : null;
+    checks[`monolith ta 768 ${step}`] = { ...places, sideways, slides, judged: canDraw('ta') };
     await picture(`${step}-768-ta-monolith`);
     if (!canDraw('ta')) continue;
     monolith ??= places;
-    expect.soft({ sideways, out }, `Monolith, ${step}: nothing slides sideways`).toEqual({ sideways: 0, out: [] });
+    expect.soft({ sideways, slides }, `Monolith, ${step}: nothing slides sideways`).toEqual({ sideways: 0, slides: null });
     expect.soft(places, `Monolith, ${step}: the same place as on the first step`).toEqual(monolith);
     if (step !== 'entitlementTables') continue;
     // The window is wide and the step is not: which employees a new table has stands above its buttons, and not squeezed beside them.
