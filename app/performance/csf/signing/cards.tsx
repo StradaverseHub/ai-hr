@@ -2,7 +2,7 @@
 import { useTranslations } from 'next-intl';
 import { SectionCard } from '@/components/ui/section-card';
 import { StackedBody, StackedHead, StackedRow, StackedTable, StackedTd, StackedTh } from '@/components/ui/stacked-table';
-import type { BranchLine, CosignCard } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
+import type { BranchLine, CosignCard, SigningScope } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
 
 /** A co-signed plan: how many of its BU CEOs have signed and who is still due. */
 export function CosignerCard({ cosign }: { cosign: CosignCard }) {
@@ -33,6 +33,35 @@ export function BranchCard({ branches }: { branches: BranchLine[] }) {
             <StackedRow key={b.code}>
               <StackedTd label={t('branch')} role="title">{b.name}</StackedTd>
               <StackedTd label={t('status')}>{b.signedOn ? t('branchSigned', { day: b.signedOn }) : b.named ? t('branchDue') : t('branchUnnamed')}</StackedTd>
+            </StackedRow>
+          ))}
+        </StackedBody>
+      </StackedTable>
+    </SectionCard>
+  );
+}
+
+/** The group's signing as a whole, for the seats that sign over it. */
+export function ProgressCard({ progress }: { progress: NonNullable<SigningScope['progress']> }) {
+  const t = useTranslations('csfSigning');
+  const signed = (day: string) => (day ? t('signedOn', { day }) : t('due'));
+  const rows: Array<[string, string]> = [
+    ...progress.units.flatMap((u) => u.signers.map((x): [string, string] => [x.company === u.unit ? u.unit : `${u.unit} · ${x.company}`, signed(x.signedOn)])),
+    [t('groupCeo'), signed(progress.groupCeoOn)],
+    [t('approver'), signed(progress.approverOn)],
+  ];
+  return (
+    <SectionCard title={t('progress')} aside={t('progressCount', { signed: progress.signed, total: progress.total })}>
+      <StackedTable label={t('progress')}>
+        <StackedHead>
+          <StackedTh className="px-3 py-2">{t('signer')}</StackedTh>
+          <StackedTh className="px-3 py-2">{t('status')}</StackedTh>
+        </StackedHead>
+        <StackedBody>
+          {rows.map(([who, what]) => (
+            <StackedRow key={who}>
+              <StackedTd label={t('signer')} role="title">{who}</StackedTd>
+              <StackedTd label={t('status')}>{what}</StackedTd>
             </StackedRow>
           ))}
         </StackedBody>

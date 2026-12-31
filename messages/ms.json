@@ -60702,6 +60702,12 @@
     "branchUnnamed": "Tiada pengurus cawangan dinamakan",
     "branchNote": "Tandatangan cawangan tidak dikira dalam tandatangan kumpulan.",
     "branch": "Cawangan",
-    "status": "Tandatangan"
+    "status": "Tandatangan",
+    "progress": "Kemajuan tandatangan",
+    "progressCount": "{signed} daripada {total} CEO BU telah menandatangani",
+    "signer": "Penandatangan",
+    "groupCeo": "CEO BG",
+    "approver": "Pelulus Kumpulan",
+    "due": "Belum ditandatangani"
   }
 }

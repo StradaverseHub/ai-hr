@@ -60702,6 +60702,12 @@
     "branchUnnamed": "No branch manager named",
     "branchNote": "Branch signatures are not counted in the group's signing.",
     "branch": "Branch",
-    "status": "Signature"
+    "status": "Signature",
+    "progress": "Signing progress",
+    "progressCount": "{signed} of {total} BU CEOs have signed",
+    "signer": "Signer",
+    "groupCeo": "BG CEO",
+    "approver": "Group approver",
+    "due": "Not signed"
   }
 }

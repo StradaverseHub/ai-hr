@@ -6,7 +6,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import { SectionCard } from '@/components/ui/section-card';
 import type { SigningPage, SigningScope } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
 import { agreeCsf, signCsf, type Answer, type Signature } from './actions';
-import { BranchCard, CosignerCard } from './cards';
+import { BranchCard, CosignerCard, ProgressCard } from './cards';
 import { PlanBody } from './plan-lines';
 import { SignaturePad } from './signature-pad';
 
@@ -74,6 +74,7 @@ function Scope({ view, scope, saved }: { view: SigningPage; scope: SigningScope;
       </SectionCard>
       {scope.cosign && <CosignerCard cosign={scope.cosign} />}
       {scope.branches && <BranchCard branches={scope.branches} />}
+      {scope.progress && <ProgressCard progress={scope.progress} />}
     </>
   );
 }
