@@ -33,7 +33,7 @@ import { benefitDatesOf, withLeaveBenefitDate } from './leave-benefit-date-row';
 import { applyLeaveTypeRules, policyForDatedReader, resolveCarryAllowance, type CarryExpiry } from './leave-compute';
 import { tableCarryOfBand, tableCarryPolicyFor, type TableCarry } from './leave-table-carry';
 import { inTenantTransaction } from './tenant-transaction';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 
 /** At most this many anonymised examples per table: enough to see the shape, never a list of people. */
 export const TABLE_CARRY_EXAMPLES_MAX = 3;
@@ -202,7 +202,7 @@ export async function confirmTableCarry(
 ): Promise<{ fromYear: number }> {
   const today = p.today ?? todayInKualaLumpur();
   return inTenantTransaction(ctx, undefined, async (tx) => {
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const [type] = await tx
       .select({ id: leaveType.id, from: leaveType.carryByTableFromYear, archivedAt: leaveType.archivedAt })
       .from(leaveType)
@@ -254,7 +254,7 @@ export async function confirmTableCarry(
 export async function cancelTableCarry(ctx: SessionContext, p: { leaveTypeId: string; today?: string }): Promise<void> {
   const today = p.today ?? todayInKualaLumpur();
   await inTenantTransaction(ctx, undefined, async (tx) => {
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const [type] = await tx
       .select({ id: leaveType.id, from: leaveType.carryByTableFromYear })
       .from(leaveType)
