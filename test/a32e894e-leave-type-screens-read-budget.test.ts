@@ -65,12 +65,14 @@ type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'inactiveCheck'|
  * ea12f4c1: "Who is eligible" left Basic Information, so no tab reads the organisation choices any more, and only Application
  * Rules reads the companies (each one tenant transaction of two statements); measured in CI run 52363613178.
  * d5444f97: Payroll Impact and its budget (6 / 12) are gone. Leave Policy shows the pay items and reads what that tab read for them, one
- * tenant transaction of two statements, so it costs what Payroll Impact cost (docs/adr/2026-12-18-leave-configuration-tabs.md). */
+ * tenant transaction of two statements, so it costs what Payroll Impact cost (docs/adr/2026-12-18-leave-configuration-tabs.md).
+ * 10581fd1: the three steps are one page drawn from one read-only snapshot (core/leave-type-screen.ts), whichever of them is asked for,
+ * so each goes from 6 / 12 to 4 / 11, measured in CI run 52965406069. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
- typeScreen:{transactions:6,statements:12},
- policyScreen:{transactions:6,statements:12},
- applicationScreen:{transactions:6,statements:12},
+ typeScreen:{transactions:4,statements:11},
+ policyScreen:{transactions:4,statements:11},
+ applicationScreen:{transactions:4,statements:11},
  inactiveCheck:{transactions:1,statements:3},
  deleteCheck:{transactions:1,statements:10},
  archive:{transactions:1,statements:5},
@@ -164,8 +166,8 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   expect(cost.group,'71 companies cost no more than one').toBeLessThanOrEqual(cost.single);
  },600_000);
 
- // ea12f4c1 — a tab reads no organisation choices any more. Basic Information costs what the list costs, so the list is held against the screen an opened leave type starts on, and each tab against its own budget.
- it('one leave type\'s screen, on the three tabs this page draws; the list makes no more reads than an opened leave type',async()=>{
+ // ea12f4c1 — a tab reads no organisation choices any more. 10581fd1 — an opened leave type reads less than the list, which has its own budget.
+ it('one leave type\'s screen, on each of the three steps drawn from its settings, makes no more reads than the list',async()=>{
   const list=await measure('list','before a leave type is opened','group',()=>draw({}));
   const views:[Key,Search][]=[
    ['typeScreen',{leaveType:b.annualLeaveTypeId}],
@@ -183,7 +185,7 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
     expect(text,key).toContain(`leaveType=${b.annualLeaveTypeId}`);
    }
    expect(cost.group,`${key}: 71 companies cost no more than one`).toBeLessThanOrEqual(cost.single);
-   if(key==='typeScreen')expect(list.row.statements,'the list against an opened leave type').toBeLessThanOrEqual(cost.group);
+   expect(cost.group,`${key} against the list`).toBeLessThanOrEqual(list.row.statements);
   }
  },600_000);
 

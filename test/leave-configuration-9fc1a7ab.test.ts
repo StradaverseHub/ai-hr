@@ -278,7 +278,7 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   let target='';
   const run=await measure('duplicate','group',async()=>{const done=await duplicateLeaveTypeAction(fd);if(!done.ok||!done.navigate)throw new Error('expected an address to open');target=done.navigate;},'duplicate');
   expect(run.row.transactions).toBeGreaterThan(0);
-  expect(target.startsWith('/admin/leave-config/policy?')).toBe(true);
+  expect(target).toMatch(/^\/admin\/leave-config\/types\?view=policy&/);
   const [copy]=await owner.db.select().from(schema.leaveType).where(and(eq(schema.leaveType.tenantId,b.tenantId),eq(schema.leaveType.code,'FICT_COPY_9FC')));
   const [source]=await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id,typeId));
   expect(copy.archivedAt,'starts inactive').not.toBeNull();
