@@ -23,8 +23,9 @@ type Row = {
 };
 const stamp = (v: string | Date) => new Date(v).toISOString().slice(0, 19).replace('T', ' ');
 
-/** The running year-end's people with something left to do, all of them or one. Null when Grade H is not running. */
-export async function gradehWaiting(tx: Tx, tenantId: string, now: Date, userId?: string): Promise<GradehWaiting | null> {
+/** The running year-end cycle with Grade H on, its settings and its rule for an appraisal that counts as acknowledged by
+ * itself. Null when Grade H is not running. */
+export async function gradehRunning(tx: Tx, tenantId: string) {
   if (process.env.ONEHR_GRADEH !== '1') return null;
   const [cycle] = await tx.execute<{ id: string; name: string; policy: unknown }>(sql`SELECT c.id, c.name, o.policy
     FROM public.review_cycle c JOIN public.performance_onehr_cycle o ON o.cycle_id = c.id
@@ -40,6 +41,14 @@ export async function gradehWaiting(tx: Tx, tenantId: string, now: Date, userId?
     gradeh_deemed_at: gradehSetting('gradeh_deemed_at', stored, cycle.id),
     gradeh_deemed_days: gradehSetting('gradeh_deemed_days', stored, cycle.id),
   };
+  return { cycle: { id: cycle.id, name: cycle.name }, policy, stored, deemed };
+}
+
+/** The running year-end's people with something left to do, all of them or one. Null when Grade H is not running. */
+export async function gradehWaiting(tx: Tx, tenantId: string, now: Date, userId?: string): Promise<GradehWaiting | null> {
+  const running = await gradehRunning(tx, tenantId);
+  if (!running) return null;
+  const { cycle, policy, deemed } = running;
   const rows = await tx.execute<Row>(sql`SELECT * FROM app.onehr_gradeh_reminder_people(${cycle.id}::uuid, ${userId ?? null}::uuid) ORDER BY user_id`);
   const people: GradehMine[] = [];
   for (const r of rows) {
@@ -57,5 +66,5 @@ export async function gradehWaiting(tx: Tx, tenantId: string, now: Date, userId?
     people.push({ userId: r.user_id, fullName: r.full_name, firstName: r.first_name, preferredName: r.preferred_name, language: r.language,
       step, opensAt, closesAt: ends, deemedAt });
   }
-  return { cycle: { id: cycle.id, name: cycle.name }, people };
+  return { cycle, people };
 }
