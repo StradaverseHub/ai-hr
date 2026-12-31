@@ -24,10 +24,10 @@ import {explainStatements,observeStatements,type Captured,type ExplainedStatemen
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 /** Budgets only go down; raising one needs an ADR note (ADR 0181). `history` also reads the history of one case. */
-const PAGE={list:{transactions:9,statements:40},search:{transactions:9,statements:40},history:{transactions:10,statements:45}};
-const ACTION={effect:{transactions:2,statements:20},stay:{transactions:2,statements:12},save:{transactions:2,statements:30},adjust:{transactions:2,statements:40},waive:{transactions:2,statements:40},release:{transactions:2,statements:40}};
+const PAGE={list:{transactions:4,statements:15},search:{transactions:4,statements:15},history:{transactions:5,statements:17}};
+const ACTION={effect:{transactions:1,statements:6},stay:{transactions:1,statements:4},save:{transactions:1,statements:11},adjust:{transactions:1,statements:39},waive:{transactions:1,statements:17},release:{transactions:1,statements:14}};
 /** Pages one opening reads (the same on any runner) and its time, each statement at the best of three. */
-const DB_PAGES=250_000,DB_MS=1500;
+const DB_PAGES=120_000,DB_MS=600;
 let b:Base,fixture:ScaleFixture;
 const DAYS=['2026-08-30','2026-11-08'];
 

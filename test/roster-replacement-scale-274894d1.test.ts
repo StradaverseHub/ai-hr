@@ -50,16 +50,17 @@ async function measure(label:string,input:RosterDaysInput){
 }
 describe('the question about many employees',()=>{
  it('one rest day, a generated month and a generated year cost the same statements for 100 and for 400 employees, and 1,000 of every company stay inside a request',async()=>{
+  const measured=[];
   for(const [label,make,limit] of [
-   ['one public holiday becomes a rest day',(ids:string[])=>rosterBrushDays({employmentIds:ids,shiftDates:['2026-11-22'],brush:'rest'}),2_500],
+   ['one public holiday becomes a rest day',(ids:string[])=>rosterBrushDays({employmentIds:ids,shiftDates:['2026-11-22'],brush:'rest'}),2_000],
    ['a generated month',(ids:string[])=>generated(ids,month[0],month[29]),3_500],
    ['a generated year',(ids:string[])=>generated(ids,'2026-01-01','2026-12-31'),4_500],
-  ] as const){
-   const small=await measure(`${label}, one company`,make(largest.slice(0,100))),same=await measure(`${label}, one company`,make(largest)),large=await measure(`${label}, ${companies} companies`,make(thousand));
+  ] as const)measured.push({label,limit,small:await measure(`${label}, one company`,make(largest.slice(0,100))),same:await measure(`${label}, one company`,make(largest)),large:await measure(`${label}, ${companies} companies`,make(thousand))});
+  for(const {label,limit,small,same,large} of measured){
    expect(same.question.rows.length+same.question.notes.length,label).toBeGreaterThanOrEqual(400);
    expect(same.statements,`${label}: statements do not grow with the employees`).toBeLessThanOrEqual(small.statements+2);
    expect(large.question.rows.length+large.question.notes.length,label).toBeGreaterThanOrEqual(1000);
-   expect(large.statements,`${label}: statements do not grow with the companies`).toBeLessThanOrEqual(small.statements+6);
+   expect(large.statements,`${label}: statements do not grow with the companies`).toBeLessThanOrEqual(small.statements+2);
    expect(large.ms,`${label}: ms`).toBeLessThanOrEqual(limit);
   }
  },600_000);
