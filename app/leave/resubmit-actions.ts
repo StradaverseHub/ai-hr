@@ -21,6 +21,7 @@ import { formatDmy } from '@/lib/date-display';
 import { requestRefOf } from '@/lib/leave-credit-history';
 import { halfDayEdgeFromForm } from '@/lib/leave-duration';
 import { offeredLeaveReasons } from '@/lib/leave-reason-choice';
+import { balanceTypeIdOf, noticeConversionIn, submissionOf } from '@/lib/leave-short-notice';
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 import { LEAVE_DURATIONS, resubmissionDuration, resubmissionReason } from '@/lib/leave-resubmission';
 import { leaveSelfReturnUrl } from '@/lib/leave-return-context';
@@ -61,6 +62,7 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
       borrowsBalance: type.balanceSourceTypeId != null,
       eventQuota: type.eventQuota,
       reasonRule: type.reasonRule,
+      shortNotice: type.shortNotice,
     }));
     const type = form.typeState === 'offered' ? (offeredTypes.find((option) => option.id === original.leaveTypeId) ?? null) : null;
     const { durationType, halfDayEdge, durationLost, halfDayLost } = resubmissionDuration(original, type);
@@ -68,14 +70,21 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
     const [fromTime, toTime] = [original.fromTime, original.toTime].map((time) => (time ?? '').slice(0, 5));
     const eventDate = type?.eventQuota ? (original.eventDate ?? '') : '';
     const asked = { employmentId: form.employmentId, leaveTypeId: type?.id ?? '', ...(eventDate ? { eventDate } : {}) };
-    const [reasons, preview, summary, { offers, replacementCredits }] = await Promise.all([
-      listActiveLeaveReasons(session),
-      !type || (durationType === 'hourly' && !(fromTime && toTime)) ? null : previewLeaveDeductionAction({
+    const readFigures = async () => {
+      if (!type) return { preview: null, summary: null, to: null };
+      const preview = durationType === 'hourly' && !(fromTime && toTime) ? null : await previewLeaveDeductionAction({
         ...asked, startDate: original.startDate, endDate, durationType,
         ...(halfDayEdge ? { halfDayEdge } : {}),
         ...(durationType === 'hourly' ? { fromTime, toTime } : {}),
-      }),
-      type ? leaveApplySummaryAction(asked) : null,
+      });
+      // 559b2b0e — the balance of the leave type these dates are submitted as, which is what the form shows.
+      const to = submissionOf(type.shortNotice, noticeConversionIn(preview?.overrides), preview?.isEmergencySplit ?? false);
+      const balanceTypeId = to ? balanceTypeIdOf(to) : type.id;
+      return { preview, to, summary: balanceTypeId ? await leaveApplySummaryAction({ ...asked, leaveTypeId: balanceTypeId }) : null };
+    };
+    const [reasons, { preview, summary, to }, { offers, replacementCredits }] = await Promise.all([
+      listActiveLeaveReasons(session),
+      readFigures(),
       // c507f512 revision 5 — the days beside each type, and the credits behind Replacement Leave, as on Apply for Leave.
       ownLeaveOffers(session, form.employmentId, offered.map((option) => option.settings)),
     ]);
@@ -83,7 +92,8 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
     const reason = resubmissionReason(original, reasons);
     // df384f3d — a reason still on the list, but not one this leave type offers: said too. The form keeps it in mind, for
     // another leave type that does.
-    const offeredReasons = type?.reasonRule ? offeredLeaveReasons(type.reasonRule, reasons) : reasons;
+    const reasonRule = to ? to.reasonRule : type?.reasonRule;
+    const offeredReasons = reasonRule ? offeredLeaveReasons(reasonRule, reasons) : reasons;
     const reasonNotOffered = reasons.length > 0 && reason.reason && !offeredReasons.some((r) => r.name === reason.reason) ? reason.reason : null;
     const reasonToReplace = reason.lost ?? reasonNotOffered;
     const reference = requestRefOf(form.originalId);
@@ -110,7 +120,6 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
           survivingChildren: original.survivingChildren == null ? '' : String(original.survivingChildren),
           preview,
           summary,
-          emergencySplits: form.emergencySplits,
         },
         was: {
           start: t('resubmit.was', { value: formatDmy(original.startDate) }),

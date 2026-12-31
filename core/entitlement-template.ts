@@ -90,7 +90,7 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import type { EligibilityNotice, EligibilityRuleNotice, EligibilityVerdict } from '../lib/entitlement-status';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { inTenantTransaction } from './tenant-transaction';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { randomUUID } from 'node:crypto';
 import { appendEvent, actorOf } from '../db/events';
 import {
@@ -305,7 +305,7 @@ export async function createEntitlementTemplate(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     // b3a88b4c — a Replacement Leave type that follows Replacement Credit takes no table. Asked of every writer that could
     // give it one, or a rule or a default for one; ending and deleting stay allowed.
     await assertDaysNotFromCreditsOnlyTx(tx, ctx, [p.leaveTypeId]);
@@ -558,7 +558,7 @@ export async function updateEntitlementTemplateTx(
   const today = p.today ?? todayInKualaLumpur();
   // Mutate the dependency graph only outside participating leave-command intervals.
   // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-  await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+  await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
   // EVERY version of the lineage, not just the running one: an in-place start-date change has to be
   // checked against the superseded siblings' windows before anything is written.
   const versions = await tx
@@ -727,7 +727,7 @@ export async function createEligibilityRule(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     await assertTemplateLineageExists(tx, p.templateLineageId);
     await assertTableMayGiveDaysTx(tx, ctx, p.templateLineageId);
     const [row] = await tx
@@ -780,7 +780,7 @@ export async function updateEligibilityRule(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     if (p.templateLineageId !== undefined) await assertTemplateLineageExists(tx, p.templateLineageId);
     const versions = await tx
       .select()
@@ -903,7 +903,7 @@ export async function retireEntitlementTemplate(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const [open] = await tx
       .select()
       .from(entitlementTemplate)
@@ -936,7 +936,7 @@ export async function retireEligibilityRule(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const [open] = await tx
       .select()
       .from(entitlementEligibilityRule)
@@ -1180,7 +1180,7 @@ export async function deleteEntitlementTemplate(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const versions = await tx
       .select()
       .from(entitlementTemplate)
@@ -1262,7 +1262,7 @@ export async function deleteEligibilityRule(
   return withTenant(ctx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const versions = await tx
       .select()
       .from(entitlementEligibilityRule)
@@ -2708,7 +2708,7 @@ export async function setLeaveTypeDefaultTemplate(
   return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const [type] = await tx
       .select({ id: leaveType.id, current: leaveType.defaultEntitlementTemplateLineageId })
       .from(leaveType)

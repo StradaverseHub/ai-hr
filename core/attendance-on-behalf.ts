@@ -11,13 +11,14 @@
  * requestAttendanceCorrection for the employee (their workflow, Schedule Group and rules), and deciding goes through
  * decideAttendanceCorrection with acting_mode on_behalf, re-proved by app.attendance_workflow_on_behalf_slot.
  *
+ * What waits for whom is core/attendance-on-behalf-pending.ts (1d8bcf8e): every approver with requests waiting, in one read.
  * Reads are single set-based statements over bounded pages; nothing here loops per company or per employee in SQL.
  */
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { requestAttendanceCorrection, type AttendanceCorrectionRequestInput } from './attendance';
 import { submissionRouteForSubjectTx, AttendanceWorkflowError, type AttendanceApplicationType } from './attendance-workflow';
-import { ATTENDANCE_ON_BEHALF_KEYS as KEYS, permittedCompaniesTx, type AttendanceOnBehalfPurpose } from './attendance-on-behalf-permission';
+import { ATTENDANCE_ON_BEHALF_KEYS as KEYS, administrativeDownline, permittedCompaniesTx, type AttendanceOnBehalfPurpose } from './attendance-on-behalf-permission';
 export { canApproveOnBehalfForCompanyTx, type AttendanceOnBehalfPurpose } from './attendance-on-behalf-permission';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const ATTENDANCE_ON_BEHALF_PAGE_SIZE = 25;
@@ -44,21 +45,6 @@ export function attendanceOnBehalfPurposesHeld(ctx: SessionContext): Promise<Rea
   }, { readOnlySnapshot: true });
 }
 
-/** The caller's administrative downline, once, set-based: mirrors app.is_admin_report_of (company-clamped, active). */
-const downline = (personId: string) => sql`with recursive me as (
-    select e.id,e.company_id from employment e where e.person_id=${personId}::uuid and e.tenant_id=app.current_tenant_id() and e.terminated_on is null
-  ), down as (
-    select l.subordinate_employment_id as id,me.company_id as root from reporting_line l join me on me.id=l.manager_employment_id
-     join employment sub on sub.id=l.subordinate_employment_id
-     where l.tenant_id=app.current_tenant_id() and l.line_type='administrative' and l.superseded_at is null and l.valid_from<=current_date and (l.valid_to is null or l.valid_to>current_date)
-      and sub.terminated_on is null and app.is_company_descendant(sub.company_id,me.company_id)
-    union
-    select l.subordinate_employment_id,d.root from reporting_line l join down d on d.id=l.manager_employment_id
-     join employment sub on sub.id=l.subordinate_employment_id
-     where l.tenant_id=app.current_tenant_id() and l.line_type='administrative' and l.superseded_at is null and l.valid_from<=current_date and (l.valid_to is null or l.valid_to>current_date)
-      and sub.terminated_on is null and app.is_company_descendant(sub.company_id,d.root)
-  ) select distinct id from down`;
-
 /** One page of employees the caller may act for, searched by Employee ID or name. */
 export async function searchAttendanceOnBehalfSubjects(ctx: SessionContext, input: { purpose: AttendanceOnBehalfPurpose; query: string; page: number }) {
   if (!ctx.userId || !ctx.personId) return { rows: [] as AttendanceOnBehalfSubject[], more: false };
@@ -68,7 +54,7 @@ export async function searchAttendanceOnBehalfSubjects(ctx: SessionContext, inpu
     const companies = await permittedCompaniesTx(tx, ctx, input.purpose);
     if (!companies.length) return { rows: [] as AttendanceOnBehalfSubject[], more: false };
     const pattern = '%' + input.query.trim().replace(/[\\%_]/g, '\\$&') + '%';
-    const rows = await tx.execute<AttendanceOnBehalfSubject>(sql`with mine as (${downline(personId)})
+    const rows = await tx.execute<AttendanceOnBehalfSubject>(sql`with mine as (${administrativeDownline(personId)})
       select e.id as "employmentId",p.full_name as name,e.employee_code as "employeeCode",e.company_id as "companyId",c.legal_name as company,d.name as department,pos.title as position
       from employment e join person p on p.id=e.person_id and p.tenant_id=e.tenant_id join company c on c.id=e.company_id and c.tenant_id=e.tenant_id
       left join assignment a on a.employment_id=e.id and a.valid_to is null and a.superseded_at is null
@@ -126,27 +112,6 @@ export async function requestAttendanceCorrectionOnBehalf(ctx: SessionContext, i
     await tx.execute(sql`select set_config('app.attendance_on_behalf_submission','',true)`);
     return result;
   });
-}
-
-/** Approve On Behalf: pending applications whose current level waits for this designated employee and that the
- *  caller may decide for them. A containment pre-filter on the current level narrows to that approver's work before
- *  the per-application authority proof; the page is bounded. */
-export async function attendanceOnBehalfApprovals(ctx: SessionContext, designatedEmploymentId: string, page = 0) {
-  if (!Number.isInteger(page) || page < 0 || page > 400) throw new AttendanceOnBehalfError('invalid');
-  return withTenant(ctx, async tx => {
-    const designated = await attendanceOnBehalfSubjectTx(tx, ctx, 'approve', designatedEmploymentId);
-    if (!designated) return null;
-    // Narrowed to applications waiting at their current level for this designated approver (containment on the frozen
-    // level), authorised in the same statement, then paged: no fixed candidate cap ahead of the authority filter.
-    const rows = await tx.execute<{ correctionId: string; slot: string; stageIndex: number }>(sql`select x.correction_id as "correctionId",x.authority->>'slot' as slot,x.current_stage as "stageIndex" from (
-      select w.correction_id,w.current_stage,c.created_at,app.attendance_workflow_on_behalf_slot(w.correction_id,${designated.employmentId}::uuid) as authority
-      from attendance_workflow_request w join attendance_correction c on c.id=w.correction_id and c.tenant_id=w.tenant_id
-      where w.tenant_id=app.current_tenant_id() and w.routing_version in (3,4) and c.status='pending'
-       and w.current_stage<jsonb_array_length(w.stages) and w.stages->w.current_stage->'approvers' @> ${JSON.stringify([{ employmentId: designated.employmentId }])}::jsonb
-      ) x where x.authority is not null order by x.created_at,x.correction_id
-      limit ${ATTENDANCE_ON_BEHALF_PAGE_SIZE + 1} offset ${page * ATTENDANCE_ON_BEHALF_PAGE_SIZE}`);
-    return { designated, rows: rows.slice(0, ATTENDANCE_ON_BEHALF_PAGE_SIZE), more: rows.length > ATTENDANCE_ON_BEHALF_PAGE_SIZE };
-  }, { readOnlySnapshot: true });
 }
 
 export { KEYS as ATTENDANCE_ON_BEHALF_KEYS };

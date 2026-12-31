@@ -137,7 +137,7 @@
  "app/assistant/policy-actions.ts | page revalidatePath": 1,
  "app/assistant/specialist-review-actions.ts | page revalidatePath": 3,
  "app/assistant/toil-request-proposal-actions.ts | page revalidatePath": 2,
- "app/attendance/actions.ts | page revalidatePath": 3,
+ "app/attendance/actions.ts | page revalidatePath": 2,
  "app/attendance/application-history/actions.ts | page revalidatePath": 5,
  "app/attendance/application-history/offline-actions.ts | page revalidatePath": 1,
  "app/attendance/application-history/offline-review.tsx | router refresh": 1,

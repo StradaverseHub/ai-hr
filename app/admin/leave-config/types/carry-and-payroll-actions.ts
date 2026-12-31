@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
 import { cancelTableCarry, confirmTableCarry } from '@/core/table-carry';
+import { leaveLockRefusal } from '../leave-busy-text';
 
 /**
  * a32e894e Stage 2 — the two writes of carry forward by table, each behind the Leave Configuration gate every other
@@ -34,7 +35,7 @@ export async function confirmTableCarryAction(formData: FormData) {
   try {
     year = (await confirmTableCarry(s, { leaveTypeId: id, fromYear })).fromYear;
   } catch (e) {
-    tablesBack(id, `error=${encodeURIComponent(publicErrorMessage(e))}`);
+    tablesBack(id, `error=${encodeURIComponent(publicErrorMessage(await leaveLockRefusal(e)))}`);
   }
   tablesBack(id, `toast=${encodeURIComponent(`Carry forward will come from the entitlement tables from leave year ${year}`)}`);
 }
@@ -46,7 +47,7 @@ export async function cancelTableCarryAction(formData: FormData) {
   try {
     await cancelTableCarry(s, { leaveTypeId: id });
   } catch (e) {
-    tablesBack(id, `error=${encodeURIComponent(publicErrorMessage(e))}`);
+    tablesBack(id, `error=${encodeURIComponent(publicErrorMessage(await leaveLockRefusal(e)))}`);
   }
   tablesBack(id, `toast=${encodeURIComponent("Carry forward stays on the leave type's own setting")}`);
 }
