@@ -150,6 +150,9 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
 
   // ── Every step opened, a table open for editing ──────────────────────────────────────────────────────────────────
   await a.open(addressOf('type', annual), 'type');
+  // A step that is opened while something is unsaved asks this address whether HR is still signed in, and gives it ten seconds. The
+  // development server compiles it at the first request, which can take longer.
+  await a.context.request.post(`${origin}/login/api/activity`, { data: {}, timeout: 180_000 });
   for (const view of ['policy', 'application'] as const) await a.go(view);
   await a.go('tables');
   await page.locator(`a[href*="editTemplate=${clerk}"]`).first().click();
