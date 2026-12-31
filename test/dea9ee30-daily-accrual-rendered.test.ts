@@ -108,7 +108,7 @@ it('the leave type, an employee\'s details for HR, and the employee\'s own leave
 
       // ── The leave type ─────────────────────────────────────────────────────────────────────────────────────────────
       const card = page.getByTestId('automatic-scheduler').filter({ visible: true }).first();
-      await open(adminUserId, `/admin/leave-config/types?leaveType=${annual}`, card);
+      await open(adminUserId, `/admin/leave-config/policy?leaveType=${annual}`, card);
       expect.soft(await card.innerText()).toContain(words.admin.leaveTypeSchedule.dailyMonthEnd);
       const full = card.getByTestId('automatic-scheduler-to-full');
       expect.soft(await full.innerText()).toBe(words.admin.leaveTypeSchedule.dailyToFull.replace(/<[^>]*>/g, ''));

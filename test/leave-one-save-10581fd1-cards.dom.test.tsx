@@ -47,22 +47,24 @@ const credit = (follows: boolean, shows: ReplacementLeaveCardData['shows']): Par
 });
 const EVERYTHING = { tables: true, earning: true, negativeBalance: true };
 const NOTHING = { tables: false, earning: false, negativeBalance: false };
+/** A leave type without days of its own has no scheduler and no ticks of Allow proration (leave-type-settings.tsx). */
+const NO_DAYS: Partial<LeaveTypeStepProps> = { schedule: null, proration: null };
 
 describe('the cards of a leave type, all steps together', () => {
   it('Annual Leave has the most: the number the Save accepts', async () => {
     const cards = await counted({}, { isAnnualLeave: true });
-    expect(cards).toEqual({ type: 4, policy: 5, application: 11, tables: 2 });
+    expect(cards).toEqual({ type: 3, policy: 7, application: 11, tables: 2 });
     expect(Object.values(cards).reduce((sum, n) => sum + n, 0)).toBe(LEAVE_TYPE_TAB_MAX_CARDS);
   });
 
   it.each<[string, Partial<LeaveTypeTabsData>, Partial<LeaveTypeStepProps>, Partial<Record<LeaveTypeScreenView, number>>]>([
-    ['a leave type with a balance', {}, {}, { type: 4, policy: 4, application: 11, tables: 2 }],
-    ['Annual Leave whose settings are all open', { yearCycleOverride: 'event', allowNegativeBalance: true, allowUnpaidLeave: true, requiresDocument: true, employeeCancelApproved: true, customMessages: { applyNotice: 'Fictional message' } }, { isAnnualLeave: true }, { type: 4, policy: 5, application: 11, tables: 2 }],
-    ['one that has applications: the days are counted as before', { hasApplications: true }, {}, { type: 4, policy: 4, application: 10, tables: 2 }],
-    ['No Balance', { entitlementType: 'none' }, {}, { type: 4, policy: 1, application: 11 }],
-    ['Replacement Leave with rules of its own', { role: 'replacement', code: 'REPLACEMENT' }, credit(false, EVERYTHING), { type: 4, policy: 5, application: 11, tables: 2 }],
-    ['Replacement Leave that follows Replacement Credit', { role: 'replacement', code: 'REPLACEMENT' }, credit(true, NOTHING), { type: 4, policy: 3, application: 11, tables: 2 }],
-    ['Emergency Leave', { role: 'emergency', code: 'EMERGENCY' }, {}, { type: 4, policy: 4, application: 8, tables: 2 }],
+    ['a leave type with a balance', {}, {}, { type: 3, policy: 6, application: 11, tables: 2 }],
+    ['Annual Leave whose settings are all open', { yearCycleOverride: 'event', allowNegativeBalance: true, allowUnpaidLeave: true, requiresDocument: true, employeeCancelApproved: true, customMessages: { applyNotice: 'Fictional message' } }, { isAnnualLeave: true }, { type: 3, policy: 7, application: 11, tables: 2 }],
+    ['one that has applications: the days are counted as before', { hasApplications: true }, {}, { type: 3, policy: 6, application: 10, tables: 2 }],
+    ['No Balance', { entitlementType: 'none' }, NO_DAYS, { type: 3, policy: 1, application: 11 }],
+    ['Replacement Leave with rules of its own', { role: 'replacement', code: 'REPLACEMENT' }, credit(false, EVERYTHING), { type: 3, policy: 7, application: 11, tables: 2 }],
+    ['Replacement Leave that follows Replacement Credit', { role: 'replacement', code: 'REPLACEMENT' }, { ...credit(true, NOTHING), ...NO_DAYS }, { type: 3, policy: 3, application: 11, tables: 2 }],
+    ['Emergency Leave', { role: 'emergency', code: 'EMERGENCY' }, {}, { type: 3, policy: 6, application: 8, tables: 2 }],
   ])('%s has no more', async (_, type, props, expected) => {
     const cards = await counted(type, props);
     expect(cards).toEqual(expected);

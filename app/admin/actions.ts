@@ -185,6 +185,7 @@ import {
 import { LEAVE_TYPE_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeGoneError } from '@/core/leave-type-delete';
 import { LeaveTypeReasonError, type LeaveTypeReasonChoice } from '@/core/leave-type-reasons';
+import { LeaveTypeProrationError } from '@/core/leave-type-proration';
 import { LeaveTypeScheduleError } from '@/core/leave-type-schedule';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
 import { isLeaveReasonSetting } from '@/lib/leave-reason-choice';
@@ -1031,15 +1032,10 @@ function leaveTypeRulesFromForm(formData: FormData): Parameters<typeof setLeaveT
   };
   const earningRendered = formData.get('earningRendered') != null;
   const carryRendered = formData.get('carryBlockRendered') != null;
-  // r299 (3de1453a) — the "Annual Leave" switch, on its OWN marker. The Earning Method form renders the
-  // switch only where the administrator may change it; where it is locked (another type already is Annual
-  // Leave, the type is classified as something else, or it is Annual Leave by its code) it posts NO marker,
-  // so the role is untouched. The value is a hidden '1' / '0' rather than a checkbox's presence, because a
-  // switch the form disables while an earned method is chosen would otherwise post nothing and read as OFF.
-  const annualLeaveRendered = formData.get('annualLeaveRendered') != null;
+  // 80f9d462 — which leave type is Annual Leave is no longer set on a screen (r299's switch), so nothing posted here is read
+  // for it: a page opened before that saves the rest. Support changes it through `setLeaveTypeRules` (docs/adr/2026-12-31-leave-proration-ticks.md).
   return {
     id,
-    ...(annualLeaveRendered ? { isAnnualLeave: formData.get('isAnnualLeave') === '1' } : {}),
     // Earning half — method + rounding. roundingMethodField already carries its own tri-state marker.
     ...(earningRendered
       ? {
@@ -2459,11 +2455,17 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
     };
   }
   if (card.kind === 'negativePayItem') return { kind: 'negativePayItem', payItemId: payItem('negativePayItemId') };
+  const on = (name: string) => form.get(name) === '1';
+  // 80f9d462 — Allow proration. A tick that is not among what was posted was not on the page: nothing is read from its absence.
+  if (card.kind === 'proration') {
+    return form.has('prorateJoiners') && form.has('prorateLeavers')
+      ? { kind: 'proration', ticks: { joiners: on('prorateJoiners'), leavers: on('prorateLeavers') } }
+      : null;
+  }
   // 10581fd1 — the entitlement table open for editing, read as its own action reads it.
   if (card.kind === 'table') return { kind: 'table', params: entitlementTableFrom(form) };
   // dea9ee30 — the Automatic Entitlement Scheduler. The service checks the hour, the groups and the leave type.
   if (card.kind === 'schedule') {
-    const on = (name: string) => form.get(name) === '1';
     const hour = String(form.get('scheduleHour') ?? '');
     return {
       kind: 'schedule',
@@ -2555,8 +2557,8 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       if (e instanceof LeaveTypeWorkflowError) return { index, error: await workflowRefusalText(e), code: e.reason };
       // df384f3d — Required with no active reason ticked, or a reason that cannot be ticked.
       if (e instanceof LeaveTypeReasonError) return { index, error: await leaveReasonRefusalText(e), code: e.reason };
-      // dea9ee30 — the scheduler of a leave type that cannot be on one, or with no employee group.
-      if (e instanceof LeaveTypeScheduleError) return { index, error: await scheduleRefusalText(e), code: e.reason };
+      // dea9ee30, 80f9d462 — the scheduler of a leave type that cannot be on one, or the ticks of one that is gone.
+      if (e instanceof LeaveTypeScheduleError || e instanceof LeaveTypeProrationError) return { index, error: await scheduleRefusalText(e), code: e.reason };
       // 54667f1a — the Emergency Leave box on Emergency Leave itself, or with no active Emergency Leave type.
       if (e instanceof LeaveEmergencyOfferError) return { index, error: await emergencyOfferRefusalText(e), code: e.reason };
       // d5444f97 — each refused pay item in words, named for what it was chosen for.

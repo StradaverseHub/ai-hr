@@ -116,6 +116,7 @@ describe('10581fd1 · every card compares what it writes', () => {
       ['date by date', c.perDate(true)],
       ['the scheduler', c.schedule(true, 6)],
       ['the cycle', c.cycle('c2c')],
+      ['the ticks of Allow proration', c.proration(false, true)],
       ['a quota', c.cycle('event', '4')],
       ['a leave year again', c.cycle('a2a')],
       ['the earning method', c.earning('earned_monthly', [['accrualDay', '5'], ['roundingMethodRendered', '1'], ['roundingMethod', 'custom'], ['roundingBands', HALVES], ['entitlementRoundingMethodRendered', '1'], ['entitlementRoundingMethod', 'custom'], ['entitlementRoundingBands', HALVES]])],
@@ -132,8 +133,8 @@ describe('10581fd1 · every card compares what it writes', () => {
       if (label !== 'No Balance') expect(done.changed.length, `${label}: non-vacuous, it changed something`).toBeGreaterThan(0);
       note(done);
     }
-    // Annual Leave's own two, and the switch that makes it Annual Leave.
-    note(await alone({ kind: 'rules', entries: [['leaveTypeId', ID], ['annualLeaveRendered', '1'], ['isAnnualLeave', '1']] }, 'the Annual Leave switch'));
+    // Annual Leave's own two. Its mark is no setting of the screen (80f9d462).
+    await owner.db.update(schema.leaveType).set({ role: 'annual' }).where(eq(schema.leaveType.id, ID));
     note(await alone({ kind: 'resignationPayItems', entries: [['encashmentPayItemId', earning], ['overtakenPayItemId', deduction]] }, 'a resignation'));
   });
 
@@ -162,7 +163,7 @@ describe('10581fd1 · what the page is drawn with', () => {
     await start(ON);
     const one = await drawnPage(hr, ID), again = await drawnPage(hr, ID);
     expect(again).toEqual(one);
-    expect(Object.keys(one)).toEqual(expect.arrayContaining([...DRAWN_COLUMNS, 'reasons', 'schedule', 'year_cycle']));
+    expect(Object.keys(one)).toEqual(expect.arrayContaining([...DRAWN_COLUMNS, 'reasons', 'schedule', 'proration', 'year_cycle']));
     for (const [name, text] of Object.entries(one)) expect(text.length, name).toBeLessThanOrEqual(24);
     // Every column the lists name is a column: none of them reads as "not there".
     const row = await columns();

@@ -13,6 +13,8 @@
  *  · `earningNotInUse`   — it stores one that no run uses (below).
  *  · `creditRunCovers`   — the types Run Earned Accrual visits: Annual Leave, whatever its method, and every type that earns.
  *  · `earningNeedsConfirming` — D2: HR confirms a warning before these four kinds of leave earn over the year.
+ *  · `leaveReleaseOf`      — when employees receive the days (80f9d462): one answer for the sentence HR reads on Leave Policy and
+ *    the one an employee reads in Leave Details.
  *
  * A METHOD STORED BEFORE IT COULD BE USED. A type that is not the Annual Leave could keep Monthly Accrual from before r299:
  * reported, never credited. Nobody chose that it starts now, so it stays exactly so until HR chooses a method on the Earning
@@ -98,6 +100,34 @@ export function creditRunCovers(lt: LeaveEarningRow): boolean {
 export const EARNING_CONFIRMED_ROLES = ['sick', 'hospitalization', 'maternity', 'paternity'] as const satisfies readonly LeaveTypeRole[];
 export function earningNeedsConfirming(lt: { role: string | null; code: string | null }): boolean {
   return EARNING_CONFIRMED_ROLES.some((role) => leaveTypeIs(lt, role));
+}
+
+/**
+ * When employees receive the days of a leave type, for one sentence. `joiners`: what a new joiner gets. `part` and `full` of the
+ * year's days follow the tick New Joiners (lib/leave-proration.ts); `earns`: from the month, or the day, of joining.
+ *
+ * Leave given up front is opened on 1 January whatever the leave cycle is (core/leave.ts openLeaveYear), Anniversary Year too.
+ */
+export type LeaveRelease =
+  | { on: 'year_start' | 'year_end'; joiners: 'part' | 'full' }
+  | { on: 'month_start' | 'month_end' | 'day'; joiners: 'earns' }
+  | { on: 'month_day'; day: number; joiners: 'earns' };
+
+/**
+ * `gives`: the leave type gives days of its own by this method: it has one, the method is in use, and the days do not come per event,
+ * from credits or from another leave type. Null: there is no such time to name. So it is for the two methods no longer offered
+ * ('earned_quarterly', and 'earned_yearly' on the joining anniversary), which the list of methods describes by itself.
+ */
+export function leaveReleaseOf(p: { method: string | null; accrualDay: number | null; gives: boolean; joinersPart: boolean }): LeaveRelease | null {
+  if (!p.gives) return null;
+  const joiners = p.joinersPart ? 'part' : 'full';
+  if (p.method === 'earned_yearly_end') return { on: 'year_end', joiners };
+  if (p.method === 'earned_daily') return { on: 'day', joiners: 'earns' };
+  if (p.method === 'earned_monthly') {
+    const day = p.accrualDay ?? 1;
+    return day === 1 ? { on: 'month_start', joiners: 'earns' } : day === 31 ? { on: 'month_end', joiners: 'earns' } : { on: 'month_day', day, joiners: 'earns' };
+  }
+  return isEarnedMethod(p.method) ? null : { on: 'year_start', joiners };
 }
 
 /** A ledger row that gave entitlement (`entitlementGrantedRowCond`, core/leave.ts). */

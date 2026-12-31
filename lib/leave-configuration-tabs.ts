@@ -56,9 +56,10 @@ export const LEAVE_WORKSPACE_STEPS: Record<LeaveWorkspaceView, readonly LeaveWor
  * page (`section-<key>-<leaveTypeId>`), drawn inside one of the sections above; a folded one is opened before it is
  * scrolled to. 4a310717: `carry` and `tables` were two more. Those settings are on the Entitlement Table step, and so is
  * where their addresses open (`leaveWorkspaceMovedHref`). 565e61c4: Application Limits is on Application Rules. d5444f97:
- * `unpaid` and `resignation` are the two sections of the removed Payroll Impact step a link still asks for.
+ * `unpaid` and `resignation` are the two sections of the removed Payroll Impact step a link still asks for. 80f9d462: `scheduler` is
+ * the Automatic Entitlement Scheduler with Allow proration; it stood on Basic Information, without a place of its own.
  */
-export const LEAVE_POLICY_PLACES = ['cycle', 'earning', 'balance', 'unpaid', 'resignation'] as const;
+export const LEAVE_POLICY_PLACES = ['cycle', 'earning', 'scheduler', 'balance', 'unpaid', 'resignation'] as const;
 export const LEAVE_APPLICATION_PLACES = ['applicationLimits'] as const;
 export type LeaveWorkspacePlace = (typeof LEAVE_POLICY_PLACES)[number] | (typeof LEAVE_APPLICATION_PLACES)[number];
 

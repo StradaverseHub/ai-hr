@@ -278,7 +278,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await open(TABS_OF_STUDY[3][1]);
   expect(await step('leaveApplicationRules').innerText()).toContain(en.components.stepProgress.stateNotCompleted);
   expect(await step('leavePolicy').innerText()).toContain(en.components.stepProgress.stateCompleted);
-  // dea9ee30: Basic Information has the switch of its scheduler; the one that sets the status is on the list alone.
+  // dea9ee30, 80f9d462: Leave Policy has the switch of its scheduler; the one that sets the status is on the list alone.
   for (const [name, path] of TABS_OF_STUDY) {
     await open(path);
     expect(await page.locator('main [data-switch="status"], main [data-testid^="leave-type-status-"]').count(), `no status switch on ${name}`).toBe(0);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 // core/leave-compute.ts is the RSC-SAFE half of the leave engine (it imports no db/postgres, see its
 // header), which is why a client component may pull VALUES from it. The worked example below runs the
 // real `applyRounding`: an administrator is shown what a rule produces BEFORE saving it, and a second
@@ -21,7 +21,7 @@ import {
   normalizeDayText,
 } from '@/lib/day-format';
 import { CalendarDays, Check, ChevronDown, Search } from 'lucide-react';
-import type { EarningRefusal } from '@/lib/leave-earning';
+import { leaveReleaseOf, type EarningRefusal, type LeaveRelease } from '@/lib/leave-earning';
 import { cn } from '@/lib/utils';
 import {
   LEAVE_COLORS,
@@ -330,19 +330,8 @@ const earningChoiceOf = (m?: string, unconfigured?: boolean): EarningChoice =>
 export type EarnedSweepFacts = {
   /** This leave type's own name, for the sentences that talk about it. */
   leaveTypeName: string;
-  /**
-   * Where the "Annual Leave" switch stands for THIS row, decided on the server:
-   *  · `on`         — the row is recorded as Annual Leave (its role). The switch can be turned off.
-   *  · `off`        — unclassified and not Annual Leave. The switch can be turned on, unless another active
-   *                   type already is Annual Leave (`otherAnnualLeaveTypeNames`).
-   *  · `by_code`    — unclassified but recognised as Annual Leave by its seeded code. Shown on, locked:
-   *                   there is no role to clear.
-   *  · `other_role` — recorded as a different kind of leave (Sick, Maternity…). Shown off, locked.
-   */
-  annualSwitch: 'on' | 'off' | 'by_code' | 'other_role';
-  /** ⚠️ THE TENANT'S OWN NAMES for the OTHER active types that are Annual Leave, A–Z — never an English
-   *  default. Non-empty ⇒ this type's switch cannot be turned on, and the sentence says which type is. */
-  otherAnnualLeaveTypeNames: string[];
+  /** 80f9d462 — it is Annual Leave, by its mark or its code. The switch that set the mark here (r299) is gone. */
+  annualLeave: boolean;
   /** The engine's earned-method family, verbatim. The value this form WOULD POST is tested against this
    *  list rather than against a second spelling of "earned" written in this file. */
   earnedMethods: string[];
@@ -354,6 +343,9 @@ export type EarnedSweepFacts = {
   notInUse: boolean;
 };
 
+/** 80f9d462 — the earning method as it stands on the page. `usable`: it gives days, so the leave can be added on a schedule. */
+export type ChosenEarning = { method: string | null; usable: boolean };
+
 /**
  * Earning Method + Rounding — IA §3.1 F9, moved to TAB 3 out of the old *General setting* step, because
  * it is the first half of "how many days" and the tables below it are the second.
@@ -364,8 +356,9 @@ export type EarnedSweepFacts = {
  * either is a half-save. a76bbe93: `roundingMethodRendered` is deliberately NOT posted any more. Without it the action
  * leaves `rounding_*` (the Earned to Date rule) exactly as stored, which is the point: this form shows that
  * rule read-only and can no longer change it.
- * r299: `annualLeaveRendered=1` + `isAnnualLeave` ('1' / '0'), posted ONLY while the Annual Leave switch is
- * editable — a locked switch posts no marker, so the role column is untouched.
+ *
+ * 80f9d462 — the sentence under the heading says when employees receive the days (`leaveReleaseOf`), with the Leave Cycle and the
+ * tick New Joiners as they stand on the page. The Annual Leave switch of r299 is gone; support changes the mark on request.
  */
 export function EarningMethodForm({
   t,
@@ -373,6 +366,9 @@ export function EarningMethodForm({
   action,
   leaveTypeId,
   sweep,
+  perEvent = false,
+  joinersPart = false,
+  onMethod,
 }: {
   t: ReturnType<typeof useTranslations>;
   rules: LeaveTypeRules;
@@ -381,10 +377,13 @@ export function EarningMethodForm({
   /** See EarnedSweepFacts. Required, not optional: an editor that cannot answer it would offer Monthly Accrual on a type
    *  the service must refuse it for. */
   sweep: EarnedSweepFacts;
+  /** 80f9d462 — Event / Lifetime Quota is chosen as the Leave Cycle, so the days come per event. */
+  perEvent?: boolean;
+  /** 80f9d462 — with what is chosen on the page, new joiners get only the part of the year from their joining date. */
+  joinersPart?: boolean;
+  /** 80f9d462 — told each time the choice changes: the scheduler beside it follows. */
+  onMethod?: (chosen: ChosenEarning) => void;
 }) {
-  const locale = useLocale();
-  const switchLabelId = useId();
-  const switchHelpId = useId();
   const storedMethod = rules.accrualMethod ?? '';
   const unknownStoredMethod = !isKnownEarningMethod(storedMethod);
   const unconfigured = rules.accrualUnconfigured != null;
@@ -402,7 +401,7 @@ export function EarningMethodForm({
   const legacyReplaceable =
     unknownStoredMethod &&
     sweep.earnedMethods.includes(storedMethod) &&
-    (storedMethod === 'earned_yearly' || (sweep.annualSwitch !== 'on' && sweep.annualSwitch !== 'by_code'));
+    (storedMethod === 'earned_yearly' || !sweep.annualLeave);
   const legacyReadOnly = unknownStoredMethod && !legacyReplaceable;
   /** 54667f1a — a method that is not in use is held the same way, also when it is one the dropdown offers: what is stored is
    *  shown, and only a choice made here starts it. */
@@ -430,10 +429,6 @@ export function EarningMethodForm({
   );
   const [entBandRows, setEntBandRows] = useState<BandRow[]>(() => rowsFromStored(rules.entitlementRoundingBands));
   const showEntBands = entRounding === 'custom';
-  /** The "Annual Leave" switch, live. It is one save with the method (`setLeaveTypeRules` takes both). */
-  const switchEditable =
-    sweep.annualSwitch === 'on' || (sweep.annualSwitch === 'off' && sweep.otherAnnualLeaveTypeNames.length === 0);
-  const [annualOn, setAnnualOn] = useState<boolean>(sweep.annualSwitch === 'on' || sweep.annualSwitch === 'by_code');
   /** 2e1666ba rev 4 — Yearly Accrual on the 1st day of the year IS leave given up front: a type already stored on an
    *  up-front method re-posts it VERBATIM (null, 'none' or 'grant_on_hire_prorated'), so no stored value changes; a
    *  type moving onto it (or out of Not configured) stores 'grant_on_hire_prorated'. On the last day of the year it stores
@@ -452,14 +447,11 @@ export function EarningMethodForm({
               ? ''
               : upFrontToStore;
   const methodIsEarned = sweep.earnedMethods.includes(methodToStore);
-  // The annual type is never refused, never asked to confirm, and always uses the method it stores: the switch may just have
-  // been moved, and the save judges the type as the switch leaves it.
-  const refusal = annualOn ? null : sweep.refusal;
-  const notInUse = sweep.notInUse && !annualOn;
+  const { refusal, notInUse } = sweep;
   /** 54667f1a — this form starts an earned method: another than the stored one, or the stored one chosen again while it is not
    *  in use. Said to the server, which never starts a method that a page only posted back. */
   const startsEarning = methodIsEarned && choice !== 'legacy' && (methodToStore !== storedMethod || notInUse || unconfigured);
-  const confirming = startsEarning && sweep.needsConfirming && !annualOn;
+  const confirming = startsEarning && sweep.needsConfirming;
   /** The method HR confirmed the warning for. Another method asks again. */
   const [confirmedFor, setConfirmedFor] = useState<string | null>(null);
   /** The stored method gives nobody a day and nothing else has been chosen. It is NEVER rewritten: the hidden `method`
@@ -481,49 +473,37 @@ export function EarningMethodForm({
   // their place once HR has chosen, so the fields under them do not jump.
   const [openedStranded] = useState(stranded);
   const [openedUnconfigured] = useState(unconfigured);
-  const annualNames = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(
-    sweep.otherAnnualLeaveTypeNames,
-  );
-  const switchHelp =
-    sweep.annualSwitch === 'by_code'
-      ? t('subStep.annualLeaveSwitchByCodeHelp')
-      : sweep.annualSwitch === 'other_role'
-        ? t('subStep.annualLeaveSwitchOtherRoleHelp')
-        : annualOn
-          ? t('subStep.annualLeaveSwitchOnHelp')
-          : sweep.otherAnnualLeaveTypeNames.length > 0
-            ? t('subStep.annualLeaveSwitchOtherHelp', { names: annualNames })
-            : t('subStep.annualLeaveSwitchOffHelp');
-  /** What the switch means for this leave type, and why it cannot be moved: read out with it, and behind its "i". */
-  const switchNotes = [switchHelp];
-  /** The one sentence under the heading: the chosen method in a few words. */
-  const methodSentence: Record<EarningChoice, string> = {
-    '': t('subStep.earningHelp'),
-    legacy: t('subStep.earningHelp'),
-    monthly: t('subStep.earningByMonthHelp'),
-    daily: t('subStep.earningDailyHelp'),
-    yearly: t('subStep.earningYearlyHelp'),
+  const usable = choice !== '' && !stranded;
+  useEffect(() => onMethod?.({ method: methodToStore || null, usable }), [onMethod, methodToStore, usable]);
+  /** The one sentence under the heading: when employees receive the days, new joiners included. */
+  const releaseWords = (at: LeaveRelease | null) => {
+    if (at === null) return t('subStep.earningHelp');
+    const joiners = at.joiners !== 'earns' ? `${at.on}_${at.joiners}` : at.on === 'day' ? 'earns_day' : 'earns_month';
+    return `${t(`release.${at.on}`, { day: at.on === 'month_day' ? at.day : 1 })} ${t(`releaseJoiners.${joiners}`)}`;
   };
+  const given = (method: string, accrualDay: number | null, part = joinersPart) => leaveReleaseOf({ method, accrualDay, gives: true, joinersPart: part });
+  const release = usable && refusal === null && !perEvent
+    ? leaveReleaseOf({ method: methodToStore, accrualDay: accrualDayToPost === '' ? null : Number(accrualDayToPost), gives: true, joinersPart })
+    : null;
+  /** Every sentence a choice on this page can bring: the longest one keeps the room. */
+  const releaseLines = [
+    null,
+    ...[true, false].flatMap((part) => [given('', null, part), given(YEARLY_END_METHOD, null, part)]),
+    given('earned_daily', null),
+    ...[1, 31, currentAccrualDay].map((day) => (day === null ? null : given('earned_monthly', day))),
+  ].map(releaseWords);
   const creditsOn = !legacyReadOnly && (choice === 'monthly' || choice === 'yearly');
   return (
     // 4a310717 — ONE form and one save, drawn as two boxes: the earning method, and the rounding of the entitlement.
     <TabCardForm kind="rules" needsBalance={t('subStep.earning')} action={action} className="space-y-4 rounded-lg">
       <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
-      {/* r299 — THE SWITCH'S OWN TRI-STATE MARKER, posted only while the switch is editable. The value rides a
-          hidden input rather than a checkbox's presence, which would read as OFF whenever it posts nothing. */}
-      {switchEditable && (
-        <>
-          <input type="hidden" name="annualLeaveRendered" value="1" />
-          <input type="hidden" name="isAnnualLeave" value={annualOn ? '1' : '0'} />
-        </>
-      )}
       {/* Tri-state marker: names the HALF of the rule row this form renders. The carry half is a separate
           form, and without this marker an earning-only save would clear its configuration. */}
       <input type="hidden" name="earningRendered" value="1" />
       <PolicyBox
         testId="earning-method-box"
         title={t('subStep.earning')}
-        hint={<OneOf lines={Object.values(methodSentence)} shown={methodSentence[legacyReadOnly ? 'legacy' : choice]} />}
+        hint={<span data-testid="earning-release"><OneOf lines={releaseLines} shown={releaseWords(release)} /></span>}
         more={[t('subStep.earningMore'), t('subStep.earningMappingHelp'), refusal && t(`subStep.earningRefused.${refusal}`)]}
       >
         {legacyReadOnly ? (
@@ -594,34 +574,6 @@ export function EarningMethodForm({
             {t('subStep.earningStrandedNote', { type: sweep.leaveTypeName, method: heldName })}
           </p>
         )}
-        {/* D4 (4a310717) — the switch stays: it says which leave type the statutory rules for annual leave apply to. */}
-        <div data-testid="annual-leave-switch" className="flex items-center gap-2">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={annualOn}
-            aria-labelledby={switchLabelId}
-            aria-describedby={switchHelpId}
-            disabled={!switchEditable}
-            onClick={() => setAnnualOn((on) => !on)}
-            className={cn(
-              'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-              annualOn ? 'bg-primary' : 'bg-muted-foreground/30',
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'inline-block size-4 rounded-full bg-background shadow transition-transform',
-                annualOn ? 'translate-x-4' : 'translate-x-0.5',
-              )}
-            />
-          </button>
-          <TitleWithNote id={switchLabelId} title={t('subStep.annualLeaveSwitchLabel')} more={switchNotes} />
-          <span id={switchHelpId} data-testid="annual-leave-switch-help" className="sr-only">
-            {switchNotes.join(' ')}
-          </span>
-        </div>
         {/* 2e1666ba rev 4 — CREDIT ON. Monthly: the 1st (accrual day 1, or a stored NULL) or the last day of the
             month (31, which the engine clamps to each month's end); a day saved earlier stays as "Day N (current
             setting)". Yearly: the 1st day of the leave year (up front) or its last day ('earned_yearly_end').
@@ -743,7 +695,7 @@ export function EarningMethodForm({
         )}
         {/* a76bbe93 — THE EARNED TO DATE RULE, READ-ONLY. "Rounding method" and its table are gone from this
             form; an earned (accrual) type that already has a rule keeps it, and this line says so. Shown only
-            for the method this form would store (live, like the annual-switch notes above) and only when the
+            for the method this form would store (live, like the sentence under the heading) and only when the
             stored rule rounds something. No input, no marker: nothing here can post `rounding_*`. */}
         {earnedRule && (
           <div

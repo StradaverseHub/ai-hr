@@ -21,6 +21,8 @@ export type StoredLeaveTypeDrawn = {
   type: Record<string, unknown>;
   reasons: unknown;
   schedule: unknown;
+  /** The ticks of Allow proration in force, not the Leave Cycle beside them, which has a card of its own. */
+  proration: unknown;
   /** Each table of the leave type that has not ended, by its lineage. */
   tables: Record<string, unknown>;
 };
@@ -42,6 +44,9 @@ export function leaveTypeDrawnSql(leaveTypeId: string | null): SQL<StoredLeaveTy
       from public.leave_type_reason ticked where ticked.leave_type_id = leave_type.id),
     'schedule', (select jsonb_build_array(own.enabled, own.run_hour, own.include_existing, own.include_new_joiners, own.stopped_reason)
       from public.leave_type_schedule own where own.leave_type_id = leave_type.id),
+    'proration', (select jsonb_build_array(own.prorate_joiners, own.prorate_leavers)
+      from public.leave_type_proration_rule own where own.leave_type_id = leave_type.id and own.tenant_id = leave_type.tenant_id
+      order by own.effective_from desc, own.saved_at desc limit 1),
     'tables', (select coalesce(jsonb_object_agg(one.lineage_id, ${storedTableSql('one')}), '{}'::jsonb)
       from public.entitlement_template one where one.leave_type_id = leave_type.id and one.valid_to is null)) end`;
 }
@@ -72,6 +77,7 @@ export function leaveTypeDrawnOf(stored: StoredLeaveTypeDrawn | null | undefined
     ...Object.fromEntries(DRAWN_MESSAGE_KEYS.map((key) => [`message:${key}`, textOf(messages[key])])),
     reasons: textOf(stored.reasons),
     schedule: textOf(stored.schedule),
+    proration: textOf(stored.proration),
     ...Object.fromEntries(Object.entries(stored.tables ?? {}).map(([lineageId, table]) => [tableField(lineageId), textOf(table)])),
   };
 }

@@ -89,7 +89,7 @@ async function mount(step: Step, [width, height]: Size | readonly [number, numbe
   }));
   host.props = {
     sweep: {
-      leaveTypeName: type.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [],
+      leaveTypeName: type.name, annualLeave: true,
       earnedMethods: ['earned_monthly', 'earned_daily', 'earned_quarterly', 'earned_yearly', 'earned_yearly_end'],
       refusal: null, needsConfirming: false, notInUse: false,
     },

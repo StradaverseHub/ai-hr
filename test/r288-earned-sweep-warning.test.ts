@@ -76,7 +76,7 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
   const page = read(PAGE);
 
   it('reads the engine’s predicate and family instead of spelling either out again', () => {
-    expect(page).toMatch(/import \{ (?=[^}]*\bEARNED_METHODS\b)(?=[^}]*\bannualLeaveSwitchState\b)(?=[^}]*\bisEarnedAccrualType\b)[^}]*\} from '@\/core\/leave';/);
+    expect(page).toMatch(/import \{ (?=[^}]*\bEARNED_METHODS\b)(?=[^}]*\bisEarnedAccrualType\b)[^}]*\} from '@\/core\/leave';/);
     expect(page).toContain('const earnedMethods = [...EARNED_METHODS];');
     // 54667f1a — which types may earn, which ask HR to confirm, and whether a stored method is in use: one owner.
     expect(page).toContain("import { earningNeedsConfirming, earningNotInUse, earningRefusedFor } from '@/lib/leave-earning';");
@@ -88,14 +88,6 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
       }
       expect(read(rel), `${rel} re-spells the role`).not.toContain(`'annual'`);
     }
-  });
-
-  it('the Annual Leave NAMES come from the tenant’s own rows, active only, in name order', () => {
-    expect(page).toContain('const activeAnnualLeave = types');
-    expect(page).toContain('.filter((x) => !x.archivedAt && isEarnedAccrualType(x))');
-    expect(page).toContain('.sort((a, b) => a.name.localeCompare(b.name));');
-    // …and each panel is told the OTHER ones, never its own.
-    expect(page).toContain('otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),');
   });
 
   it('NO tenant leave-type name is written anywhere on the three touched files', () => {
@@ -111,15 +103,15 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
   });
 
   it('the facts cross the server/client boundary as plain data', () => {
-    expect(page).toContain('annualSwitch: annualLeaveSwitchState(lt),');
+    expect(page).toContain('annualLeave: isEarnedAccrualType(lt),');
     expect(page).toContain('leaveTypeName: lt.name,');
     expect(read(TABS)).toContain('sweep: EarnedSweepFacts;');
     expect(read(TABS)).toContain('sweep={sweep}');
     expect(read(FORMS)).toContain('sweep: EarnedSweepFacts;');
-    expect(read(FORMS)).toContain("annualSwitch: 'on' | 'off' | 'by_code' | 'other_role';");
+    expect(read(FORMS)).toContain('annualLeave: boolean;');
   });
 
-  it('the methods that earn are LISTED but disabled where the server refuses them, and the switch posts its own marker', () => {
+  it('the methods that earn are LISTED but disabled where the server refuses them, and nothing on the screen marks a type as Annual Leave (80f9d462)', () => {
     const form = read(FORMS).slice(
       read(FORMS).indexOf('function EarningMethodForm'),
       read(FORMS).indexOf('function CarryPolicyForm'),
@@ -129,14 +121,10 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
     // Yearly Accrual credited on the 1st day of the year is leave given up front, so it is never disabled; its LAST-day
     // credit earns, and is.
     expect(form, '54667f1a revision 2: leave given up front has one name').not.toContain("value: 'full'");
-    expect(form).toContain('const refusal = annualOn ? null : sweep.refusal;');
+    expect(form).toContain('const { refusal, notInUse } = sweep;');
     expect(form).toContain("{ value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') }");
     expect(form).toContain("{ value: 'end', label: t('subStep.yearEnd'), description: t('subStep.yearEndHelp'), disabled: refusal !== null }");
-    expect(form).toContain('<input type="hidden" name="annualLeaveRendered" value="1" />');
-    expect(form).toContain("<input type=\"hidden\" name=\"isAnnualLeave\" value={annualOn ? '1' : '0'} />");
-    // The marker is posted only while the switch is editable — a locked switch touches no role.
-    const markerAt = form.indexOf('name="annualLeaveRendered"');
-    expect(form.lastIndexOf('{switchEditable && (', markerAt)).toBeGreaterThan(-1);
+    for (const rel of [FORMS, TABS, 'app/admin/actions.ts']) expect(read(rel), rel).not.toMatch(/annualLeaveRendered|get\('isAnnualLeave'\)|name="isAnnualLeave"/);
   });
 });
 
@@ -166,7 +154,7 @@ describe('§3 ACCEPT A CHOICE, NEVER REWRITE OR START A STORED ONE — the write
     // The positive arm, on the seeded ANNUAL (unclassified, Annual Leave by its code)…
     await setLeaveTypeRules(adminCtx(b), { id: b.annualLeaveTypeId, accrualMethod: 'earned_monthly', accrualDay: 5 });
     expect(await rulesOf(b.annualLeaveTypeId)).toMatchObject({ accrualMethod: 'earned_monthly', accrualDay: 5 });
-    // …and on a custom code switched on in the same save, once the seeded one is archived.
+    // …and on a custom code that support marks as Annual Leave in the same save, once the seeded one is archived.
     await owner.db.update(schema.leaveType).set({ archivedAt: new Date() }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
     const al = await createLeaveType(adminCtx(b), { category: 'statutory', code: 'AL', name: '*Annual Leave' });
     await setLeaveTypeRules(adminCtx(b), { id: al.id, isAnnualLeave: true, accrualMethod: 'earned_monthly', accrualDay: 5 });
@@ -186,12 +174,6 @@ describe('§4 the catalogue keys', () => {
   const subStepOf = (loc: string) =>
     JSON.parse(read(`messages/${loc}.json`)).admin.leave.subStep as Record<string, string>;
   const NEW_KEYS = [
-    'annualLeaveSwitchLabel',
-    'annualLeaveSwitchOnHelp',
-    'annualLeaveSwitchOffHelp',
-    'annualLeaveSwitchOtherHelp',
-    'annualLeaveSwitchByCodeHelp',
-    'annualLeaveSwitchOtherRoleHelp',
     // 54667f1a — the card's own words. Why a type may not earn stands behind the "i" of the heading.
     'earningNotInUse',
     'earningWarning',
@@ -203,13 +185,13 @@ describe('§4 the catalogue keys', () => {
     'earningYearlyStartName',
   ];
 
-  const RETIRED = ['earningNotSwept', 'earningNotSweptNoneActive', 'earningEntitlementBasedNote', 'annualLeaveSwitchHeldHelp', 'earningFull', 'earningFullHelp', 'earningNone'];
+  const RETIRED = ['earningNotSwept', 'earningNotSweptNoneActive', 'earningEntitlementBasedNote', 'annualLeaveSwitchHeldHelp', 'earningFull', 'earningFullHelp', 'earningNone',
+    'annualLeaveSwitchLabel', 'annualLeaveSwitchOnHelp', 'annualLeaveSwitchOffHelp', 'annualLeaveSwitchOtherHelp', 'annualLeaveSwitchByCodeHelp', 'annualLeaveSwitchOtherRoleHelp'];
 
   it('exist, are non-empty, and carry the right placeholders in all six locales', () => {
     for (const loc of LOCALES) {
       const sub = subStepOf(loc);
       for (const k of NEW_KEYS) expect(sub[k], `${loc}: ${k}`).toBeTruthy();
-      expect(sub.annualLeaveSwitchOtherHelp, `${loc}: lost {names}`).toContain('{names}');
       expect(sub.earningStrandedNote, `${loc}: lost {type}`).toContain('{type}');
       // The option is named through its own label, so the note and the dropdown cannot disagree.
       expect(sub.earningStrandedNote, `${loc}: lost {method}`).toContain('{method}');

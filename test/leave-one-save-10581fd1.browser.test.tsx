@@ -227,6 +227,36 @@ describe('10581fd1 · four steps, one Save, and nothing moves', () => {
   }, 120_000);
 });
 
+describe('10581fd1 · a choice on one step greys what it leaves without use on another', () => {
+  const cases = SIZES.flatMap((size, i) => (['en', 'ta'] as const).map((locale, j) => [size[0], locale, LOOKS[(i + j) % LOOKS.length]!, size] as const));
+  it.each(cases)('at %i pixels, %s, %s: No Balance, not saved yet, greys the cycle, the earning method, the scheduler and Allow proration, and nothing there moves', async (width, locale, theme, size) => {
+    await mount({ size, locale, theme, href: addressOf('policy') });
+    const T = words(locale).admin.leaveConfigTypes.entitlementType;
+    const parts = () => ['step1-leave-cycle', 'policy-earning', 'automatic-scheduler', 'allow-proration'].map((id) => inStep('policy', `[data-testid="${id}"]`));
+    const forms = () => [...new Set(parts().flatMap((part) => [part.closest('form') ?? part.querySelector('form')!]))];
+    const places = () => parts().flatMap((part) => [part, ...part.querySelectorAll('h3, legend, label, p, button, input:not([type="hidden"])')].filter(seen).map(at));
+    // Read from the top of the step: another step was on the screen in between.
+    const top = async () => { main().scrollTop = 0; body().scrollTop = 0; await settle(); };
+    await top();
+    const [before, still] = [places(), frame()];
+    expect([forms().length, before.length > 30]).toEqual([4, true]);
+    const grey = () => forms().map((form) => [form.inert, getComputedStyle(form).opacity]);
+    expect(grey()).toEqual(forms().map(() => [false, '1']));
+    await go('type');
+    await press(within(stepBox('type')!).getByRole('radio', { name: T.none }));
+    await go('policy');
+    await top();
+    expect(grey()).toEqual(forms().map(() => [true, '0.5']));
+    expect([places(), dots(), frame()]).toEqual([before, { type: 'amber' }, still]);
+    if (theme === 'atelier') await picture(`one-save-no-balance-${width}-${locale}-${theme}`);
+    await go('type');
+    await press(within(stepBox('type')!).getByRole('radio', { name: T.balance }));
+    await go('policy');
+    await top();
+    expect([grey(), places(), dots()]).toEqual([forms().map(() => [false, '1']), before, {}]);
+  }, 60_000);
+});
+
 describe('10581fd1 · a step that is not shown', () => {
   it('is not on the screen, and Tab never reaches it', async () => {
     await mount();

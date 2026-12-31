@@ -47,7 +47,6 @@ import { hireEmployee } from '../core/org';
 import {
   accrueEarnedLeave,
   reprojectEntitlementForEmployment,
-  annualLeaveSwitchState,
   isEarnedAccrualType,
   openLeaveYear,
   STANDING_LEAVE_CODES,
@@ -193,22 +192,6 @@ describe('§1 the predicate — role first, the seeded code only for an unclassi
     expect(isEarnedAccrualType(null)).toBe(false);
     // The constant itself is untouched — openLeaveYear still reads it.
     expect([...STANDING_LEAVE_CODES]).toEqual(['ANNUAL', 'SICK', 'HOSPITALIZATION']);
-  });
-
-  it('the switch state agrees with the predicate by construction', () => {
-    expect(annualLeaveSwitchState({ role: 'annual', code: 'AL' })).toBe('on');
-    expect(annualLeaveSwitchState({ role: null, code: 'AL' })).toBe('off');
-    expect(annualLeaveSwitchState({ role: null, code: 'ANNUAL' })).toBe('by_code');
-    expect(annualLeaveSwitchState({ role: 'maternity', code: 'MTL' })).toBe('other_role');
-    for (const row of [
-      { role: 'annual', code: 'AL' },
-      { role: null, code: 'AL' },
-      { role: null, code: 'ANNUAL' },
-      { role: 'sick', code: 'ANNUAL' },
-    ]) {
-      const s = annualLeaveSwitchState(row);
-      expect(s === 'on' || s === 'by_code', JSON.stringify(row)).toBe(isEarnedAccrualType(row));
-    }
   });
 });
 
@@ -599,7 +582,7 @@ describe('§4 Leave Balance Health — the stranded method is a BLOCKING finding
     expect(flag(b.annualLeaveTypeId)).toBe(false); // earned, Annual Leave by code
     expect(flag(alOff)).toBe(false); // not earned
 
-    // …and it flips with the ROLE, which is what the switch writes.
+    // …and it flips with the ROLE, which is what marks a type as Annual Leave.
     await owner.db.update(schema.leaveType).set({ role: 'annual' }).where(eq(schema.leaveType.id, sick));
     const again = await loadEntitlementTablesData(ctx());
     expect(again.leaveTypes.find((x) => x.id === sick)?.earnedMethodNotAnnualLeave).toBe(false);
@@ -636,18 +619,15 @@ describe('§5 the screens derive from the predicate — they do not restate it',
     expect(page).toContain('const sweptLeaveTypeNames = accrualTypes');
   });
 
-  it('the leave type editor: the switch state and the other Annual Leave names, from the server', () => {
+  it('the leave type editor: whether it is Annual Leave, from the server', () => {
     // 10581fd1 — what the page hands its three steps of settings is prepared in this file of its own.
     const page = read('app/admin/leave-config/types/leave-type-settings.tsx');
-    expect(page).toContain('annualSwitch: annualLeaveSwitchState(lt),');
-    expect(page).toContain('.filter((x) => !x.archivedAt && isEarnedAccrualType(x))');
-    expect(page).toContain('otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),');
+    expect(page).toContain('annualLeave: isEarnedAccrualType(lt),');
   });
 
-  it('the rules action forwards the switch only on its own marker', () => {
+  it('80f9d462: no posted field reaches the mark; a page opened before the switch was removed saves the rest', () => {
     const actions = read('app/admin/actions.ts');
-    expect(actions).toContain("const annualLeaveRendered = formData.get('annualLeaveRendered') != null;");
-    expect(actions).toContain("...(annualLeaveRendered ? { isAnnualLeave: formData.get('isAnnualLeave') === '1' } : {}),");
+    expect(codeOf(actions)).not.toMatch(/annualLeaveRendered|isAnnualLeave/);
   });
 
   it('the engine’s filter is the predicate, over rows that carry the role', () => {

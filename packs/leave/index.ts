@@ -600,6 +600,7 @@ export const leavePack: ModulePack = {
     { table: 'leave_reason', note: 'the tenant\'s flat list of leave reasons an application picks from (f03e1456, migration 10190)' },
     { table: 'leave_type_reason', note: 'the leave reasons an administrator ticked for a leave type (df384f3d, migration 10930)' },
     { table: 'leave_type_schedule', note: 'when the entitlement of a leave type is added by itself (dea9ee30, migration 11080)' },
+    { table: 'leave_type_proration_rule', note: 'from which day a leave type gives a joiner and a leaver a part of the year (80f9d462, migration 11170)' },
     { table: 'entitlement_reset_archive', note: 'read-only text record of the scheme + policy configuration the reset clears' },
     // r88 1ef1cf95 — a shared group is tenant-level, not per benefit scheme (migration 0339), which is why
     // it outlived the scheme tables that used to own it rather than being dropped with them.

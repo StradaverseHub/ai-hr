@@ -19,6 +19,7 @@ import {
 import { LeaveTypeNoBalanceError } from '@/core/leave-no-balance';
 import { LeaveEmergencyOfferError } from '@/core/leave-override';
 import { LeavePolicyActivationError } from '@/core/leave-policy-review';
+import { LeaveTypeProrationError } from '@/core/leave-type-proration';
 import { LeaveTypeReasonError } from '@/core/leave-type-reasons';
 import { LeaveTypeScheduleError } from '@/core/leave-type-schedule';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
@@ -57,8 +58,8 @@ export async function leaveReasonRefusalText(e: LeaveTypeReasonError): Promise<s
   return (await getTranslations('admin.leaveTypeReason.refused'))(e.reason);
 }
 
-/** dea9ee30 — why the Automatic Entitlement Scheduler of a leave type could not be saved. */
-export async function scheduleRefusalText(e: LeaveTypeScheduleError): Promise<string> {
+/** dea9ee30 — why the Automatic Entitlement Scheduler of a leave type could not be saved. 80f9d462: or the ticks below it. */
+export async function scheduleRefusalText(e: LeaveTypeScheduleError | LeaveTypeProrationError): Promise<string> {
   return (await getTranslations('admin.leaveTypeSchedule.refused'))(e.reason);
 }
 

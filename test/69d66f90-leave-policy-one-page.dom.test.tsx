@@ -140,7 +140,7 @@ function mount(
     >
       <LeaveTypeTabs
         type={opts.data ?? typeData()}
-        sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        sweep={{ leaveTypeName: 'Fictional Study Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         approvalWorkflow={view === 'type' ? workflowField() : null}
         checkWorkflowAction={nothingChanges}

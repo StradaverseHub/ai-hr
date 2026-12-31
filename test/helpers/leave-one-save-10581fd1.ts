@@ -40,6 +40,7 @@ export function cardsOf(id: string, name: string) {
     schedule: (on: boolean, hour = 0): LeaveTypeTabCard => ({
       kind: 'schedule', entries: [['id', id], ['scheduleEnabled', yes(on)], ['scheduleHour', String(hour)], ['scheduleExisting', '1'], ['scheduleNewJoiners', '1']],
     }),
+    proration: (joiners: boolean, leavers: boolean): LeaveTypeTabCard => ({ kind: 'proration', entries: [['id', id], ['prorateJoiners', yes(joiners)], ['prorateLeavers', yes(leavers)]] }),
     followCredit: (on: boolean) => type([['followRlCredit', '1'], ['followRlCreditValue', yes(on)]]),
     cycle: (value: 'a2a' | 'c2c' | 'a2c' | 'event', days = '3') =>
       type([['yearCycle', '1'], ['yearCycleValue', value], ...((value === 'event' ? [['eventDaysPerEvent', days]] : []) as Entries)]),

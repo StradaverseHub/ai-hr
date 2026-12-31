@@ -10,7 +10,8 @@
  *  §F the actions with a question of their own ask HR to save first; Enter in a field saves; it never starts creating a table;
  *  §G No Balance chosen while a setting it does not use is unsaved;
  *  §H the sign-in ended, or the connection is gone;
- *  §I Discard Changes.
+ *  §I Discard Changes;
+ *  §J the scheduler and Allow proration of Leave Policy (80f9d462) are two cards of it like any other.
  *
  * What it writes is in test/leave-one-save-10581fd1-db.test.ts, how it looks in …-10581fd1.browser.test.tsx.
  */
@@ -30,6 +31,7 @@ import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save'
 import type { LeaveTypeScreenView } from '../lib/leave-configuration-tabs';
 import { LEAVE_SETTINGS_HREF } from '../packs/leave';
 import { addressNow, router } from './helpers/address-store';
+import { scheduleOn } from './helpers/automatic-scheduler-screens';
 import { CHANGED, LEAVE_ID, NAME, OFFICE_TABLE, OneLeaveType, OneSaveServer, STANDARD_TABLE, at, inWords, leaveLeaveType, openLeaveType, openedSteps, shownStep, stepBox, stopped, storedAnnual } from './helpers/leave-one-save-screen';
 
 const BAR = en.admin.leaveConfigTypes.saveBar;
@@ -80,6 +82,18 @@ const negativeBox = () => inStep<HTMLInputElement>('policy', '[data-testid="poli
 const negativeMax = () => inStep<HTMLInputElement>('policy', 'input[name="maxNegativeBalance"]:not([type="hidden"])');
 const noticeField = () => inStep<HTMLInputElement>('application', 'input[name="minAdvanceDays"]');
 const defaultTable = () => screen.getByTestId<HTMLSelectElement>('default-table-select');
+const [SCHEDULER, PRORATION] = [en.admin.leaveTypeSchedule, en.admin.leaveTypeProration];
+const scheduler = () => inStep('policy', '[data-testid="automatic-scheduler"]');
+const schedulerSwitch = () => inStep<HTMLInputElement>('policy', '[data-testid="automatic-scheduler"] [role="switch"]');
+/** New Joiners and Resignees. */
+const ticks = () => [...inStep('policy', '[data-testid="allow-proration"]').querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+const cycleNow = () => inStep<HTMLInputElement>('policy', 'input[name="yearCycleValue"]').value;
+async function chooseCycle(user: User, value: string) {
+  const list = within(screen.getByTestId('leave-cycle-field')).getByRole('combobox');
+  await user.click(list);
+  await user.click(document.getElementById(list.getAttribute('aria-controls')!)!.querySelector(`[data-value="${value}"]`)!);
+  await settle();
+}
 const tableName = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Table name' });
 const draftName = () => document.querySelector<HTMLInputElement>('[data-testid="entitlement-create-basic"] input[name="name"]')!;
 const retype = async (user: User, field: HTMLInputElement, value: string) => { await user.clear(field); await user.type(field, value); await settle(); };
@@ -842,4 +856,134 @@ describe('§I Discard Changes', () => {
     expect([negativeBox().checked, nameField().value, defaultTable().value, draftName().value]).toEqual([false, NAME, '', 'Fictional New Table']);
     expect([says(), marks(), saveButton().disabled, discardButton().disabled, server.saves.length]).toEqual(['', {}, true, true, 0]);
   });
+});
+
+describe('§J the scheduler and Allow proration', () => {
+  it('are sent with the changes of the other steps, each as a card of its own, and their dot is on Leave Policy', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    open(server);
+    await go(user, 'application');
+    await retype(user, noticeField(), '7');
+    await go(user, 'policy');
+    await user.click(ticks()[1]!);
+    await settle();
+    expect(marks()).toEqual({ [STEP.policy]: UNSAVED, [STEP.application]: UNSAVED });
+    await user.click(schedulerSwitch());
+    for (const group of within(within(scheduler()).getByRole('group', { name: SCHEDULER.groups })).getAllByRole('checkbox')) await user.click(group);
+    await settle();
+    await go(user, 'application');
+    expect(ticks().map((tick) => tick.checked), 'kept while another step is shown').toEqual([true, false]);
+    await save(user);
+    expect(server.saves).toHaveLength(1);
+    expect(sent(server).map((card) => card.kind)).toEqual(['schedule', 'proration', 'type']);
+    expect([posted(sent(server)[1]!, 'prorateJoiners'), posted(sent(server)[1]!, 'prorateLeavers')]).toEqual(['1', '0']);
+    expect(sent(server).slice(0, 2).map((card) => card.drawn)).toEqual([{ schedule: '[false,0,false,false]' }, { proration: '[true,true]' }]);
+    expect(server.stored).toMatchObject({ schedule: { enabled: true, existing: true, newJoiners: true }, proration: { joiners: true, leavers: false }, type: { minAdvanceDays: 7 } });
+    await go(user, 'policy');
+    expect([says(), marks(), schedulerSwitch().checked, ticks().map((tick) => tick.checked)]).toEqual([BAR.saved, {}, true, [true, false]]);
+  });
+
+  it('a Save from a page on which Leave Policy was never opened says nothing of the ticks, and one that only showed them neither', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    server.stored.proration = { ...server.stored.proration, joiners: false };
+    open(server, at('application'));
+    await retype(user, noticeField(), '7');
+    await save(user);
+    expect(openedSteps()).toEqual(['application']);
+    await go(user, 'policy');
+    expect(ticks().map((tick) => tick.checked)).toEqual([false, true]);
+    await go(user, 'application');
+    await retype(user, noticeField(), '8');
+    await save(user);
+    for (const { cards } of server.saves) expect(cards.map((card) => [card.kind, card.entries.some(([name]) => /^(prorate|schedule)/.test(name))])).toEqual([['type', false]]);
+    expect(server.stored.proration).toMatchObject({ joiners: false, leavers: true });
+  });
+
+  it('ticks somebody else changed meanwhile are refused on their card, on Leave Policy, and stay as HR left them', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    open(server, at('policy'));
+    await user.click(ticks()[0]!);
+    await go(user, 'application');
+    await retype(user, noticeField(), '7');
+    server.change((now) => ({ ...now, proration: { ...now.proration, leavers: false } }));
+    await save(user);
+    expect([shownStep(), marks()]).toEqual([['policy'], { [STEP.policy]: FAILED, [STEP.application]: UNSAVED }]);
+    expect(within(ticks()[0]!.closest('form')!).getByRole('alert')).toHaveTextContent(CHANGED);
+    expect([ticks().map((tick) => tick.checked), server.stored.proration.leavers, server.stored.type.minAdvanceDays]).toEqual([[false, true], false, 3]);
+  });
+
+  it('a refusal of the service opens Leave Policy, with the words at the ticks', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    open(server, at('policy'));
+    await user.click(ticks()[0]!);
+    await go(user, 'type');
+    server.answer = async () => ({ ok: false, errors: [{ index: 0, error: SCHEDULER.refused.missing, code: 'missing' }] });
+    await save(user);
+    expect([shownStep(), marks()]).toEqual([['policy'], { [STEP.policy]: FAILED }]);
+    expect(within(ticks()[0]!.closest('form')!).getByRole('alert')).toHaveTextContent(SCHEDULER.refused.missing);
+  });
+
+  it('No Balance chosen on Basic Information and not saved: both are grey on Leave Policy, their changes are named and not sent, and come back with Balance-Based', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    server.stored.schedule = scheduleOn();
+    open(server, at('policy'));
+    const forms = () => [schedulerSwitch(), ticks()[0]!].map((field) => field.closest('form')!);
+    await user.click(schedulerSwitch());
+    await user.click(ticks()[0]!);
+    await go(user, 'type');
+    await user.click(screen.getByRole('radio', { name: TYPE.none }));
+    await settle();
+    expect(within(screen.getByTestId('no-balance-not-saved')).getAllByRole('listitem').map((li) => li.textContent)).toEqual([`Leave Policy: ${SCHEDULER.title}`, `Leave Policy: ${PRORATION.title}`]);
+    await press(user, TYPE.confirmButton);
+    await go(user, 'policy');
+    expect(forms().map((form) => [form.hasAttribute('inert'), form.classList.contains('opacity-50')])).toEqual([[true, true], [true, true]]);
+    expect(marks()).toEqual({ [STEP.type]: UNSAVED });
+
+    await go(user, 'type');
+    await user.click(screen.getByRole('radio', { name: TYPE.balance }));
+    await settle();
+    expect(marks()).toEqual({ [STEP.policy]: UNSAVED });
+    expect([schedulerSwitch().checked, ticks().map((tick) => tick.checked), forms().map((form) => form.hasAttribute('inert'))]).toEqual([false, [false, true], [false, false]]);
+
+    await user.click(screen.getByRole('radio', { name: TYPE.none }));
+    await settle();
+    await press(user, TYPE.confirmButton);
+    await save(user);
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: LEAVE.saveConfirmConfirm }));
+    await settle(80);
+    expect(sent(server).map((card) => [card.kind, posted(card, 'entitlementType')])).toEqual([['type', 'none']]);
+    expect(server.stored.proration, 'the ticks are as they were').toMatchObject({ joiners: true, leavers: true });
+  }, 20_000);
+
+  it('a quota chosen as the Leave Cycle greys both before it is saved, also after another step was shown, and Discard Changes wakes them', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    server.stored.schedule = scheduleOn();
+    open(server, at('policy'));
+    const usable = () => [schedulerSwitch(), ...ticks()].map((field) => !field.disabled);
+    expect([cycleNow(), usable()]).toEqual(['c2c', [true, true, true]]);
+    await user.click(ticks()[0]!);
+    await chooseCycle(user, 'event');
+    await go(user, 'application');
+    await go(user, 'policy');
+    expect([cycleNow(), usable(), ticks().map((tick) => tick.checked)]).toEqual(['event', [false, false, false], [false, true]]);
+    expect(screen.getByTestId('automatic-scheduler-blocked')).toHaveTextContent(SCHEDULER.refused.event);
+    await user.type(inStep<HTMLInputElement>('policy', 'input[name="eventDaysPerEvent"]'), '3');
+    await save(user);
+    // The schedule is not sent: the Save of the quota turns it off by itself. A tick HR set is: it counts again once the cycle lets it.
+    expect(sent(server).map((card) => card.kind)).toEqual(['type', 'proration']);
+    expect(server.stored).toMatchObject({ type: { yearCycleOverride: 'event' }, proration: { joiners: false, leavers: true } });
+
+    await chooseCycle(user, 'c2c');
+    expect(usable()).toEqual([true, true, true]);
+    await user.click(discardButton());
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: LEAVE.discardChanges }));
+    await settle();
+    expect([cycleNow(), usable(), marks()]).toEqual(['event', [false, false, false], {}]);
+  }, 20_000);
 });

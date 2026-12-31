@@ -10,7 +10,7 @@
  *     belongs to another leave type or to another tenant;
  *  §4 Entitlement Type and Allow Unpaid Leave are one write: a closed payroll, and Emergency Leave, are asked about the end only;
  *  §5 the earning method, Leave Cycle and “Follow RL Credit” are judged as the Save leaves them, whichever is first;
- *  §6 the scheduler is saved last, and one HR did not touch is asked once;
+ *  §6 the scheduler is saved last, and one HR did not touch is asked once; 80f9d462: Allow proration is one of the cards;
  *  §7 who may, and a session that ended.
  * All names are invented.
  */
@@ -91,10 +91,14 @@ const addType = async (over: Partial<TypeRow> = {}, tenantId = b.tenantId) =>
 const type = async (id: string) => (await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id, id)))[0]!;
 const cards = async (id: string) => cardsOf(id, (await type(id)).name);
 const stored = async (id: string) => (await owner.db.select().from(schema.leaveTypeSchedule).where(eq(schema.leaveTypeSchedule.leaveTypeId, id)))[0];
-/** Everything stored of the leave type, its tables and its schedule, byte for byte. */
+/** The rows of Allow proration, the oldest first: leave cycle, New Joiners, Resignees. */
+const ticks = async (id: string) => (await owner.db.select().from(schema.leaveTypeProrationRule).where(eq(schema.leaveTypeProrationRule.leaveTypeId, id))
+  .orderBy(asc(schema.leaveTypeProrationRule.effectiveFrom), asc(schema.leaveTypeProrationRule.savedAt))).map((r) => [r.cycle, r.prorateJoiners, r.prorateLeavers]);
+/** Everything stored of the leave type, its tables, its schedule and its ticks, byte for byte. */
 const everything = async (id: string) => (await owner.db.execute<{ j: string }>(sql`select concat_ws(' | ', (select to_jsonb(t)::text from public.leave_type t where t.id = ${id}::uuid),
   (select coalesce(jsonb_agg(to_jsonb(e) order by e.id), '[]')::text from public.entitlement_template e where e.leave_type_id = ${id}::uuid),
-  (select to_jsonb(s)::text from public.leave_type_schedule s where s.leave_type_id = ${id}::uuid)) as j`))[0]!.j;
+  (select to_jsonb(s)::text from public.leave_type_schedule s where s.leave_type_id = ${id}::uuid),
+  (select jsonb_agg(to_jsonb(r) order by r.saved_at)::text from public.leave_type_proration_rule r where r.leave_type_id = ${id}::uuid)) as j`))[0]!.j;
 const versions = (lineageId: string) => owner.db.select().from(schema.entitlementTemplate).where(eq(schema.entitlementTemplate.lineageId, lineageId)).orderBy(asc(schema.entitlementTemplate.validFrom));
 const lastEvent = async () => Number((await owner.db.execute<{ n: string }>(sql`select coalesce(max(sequence), 0)::text as n from public.domain_event`))[0]!.n);
 const eventsSince = async (at: number) => (await owner.db.select({ type: schema.domainEvent.eventType }).from(schema.domainEvent)
@@ -116,27 +120,28 @@ describe('§1 · every step in one Save', () => {
     const at = await lastEvent();
     const observed = await observeStatements(() => savedFrom(
       id, page,
-      c.details({ name: 'Fictional New Name', code }), c.schedule(true, 5), // Basic Information
-      c.earning('earned_monthly', [['accrualDay', '1']]), c.negative('2'), // Leave Policy
+      c.details({ name: 'Fictional New Name', code }), // Basic Information
+      c.earning('earned_monthly', [['accrualDay', '1']]), c.schedule(true, 5), c.proration(true, false), c.negative('2'), // Leave Policy
       c.backdating('7'), c.notice('3'), // Application Rules
       c.defaultTable(executive.lineageId), c.table(clerk.lineageId, { name: 'Fictional Clerk', days: 16, from: '2020-01-01', carryDays: '4' }), // Entitlement Table
     ));
-    expect(observed.result).toEqual({ ok: true, saved: 8, drawn: expect.any(Object), at: expect.any(Number) });
+    expect(observed.result).toEqual({ ok: true, saved: 9, drawn: expect.any(Object), at: expect.any(Number) });
     expect(await type(id)).toMatchObject({
       name: 'Fictional New Name', accrualMethod: 'earned_monthly', accrualUnconfigured: null, allowNegativeBalance: true, backdatingLimitDays: 7, minAdvanceDays: 3,
       defaultEntitlementTemplateLineageId: executive.lineageId,
     });
     expect(await stored(id), 'the scheduler, on the method this Save chose').toMatchObject({ enabled: true, runHour: 5 });
+    expect(await ticks(id), 'and the ticks beside it').toEqual([[null, true, true], [null, true, false]]);
     expect(await versions(clerk.lineageId)).toMatchObject([{ validTo: null, carryMethod: 'fixed', carryDays: '4.00', serviceBands: [{ fromYears: 0, toYears: null, days: 16 }] }]);
     // The scheduler's event is last: it was saved on the leave type as the others left it.
     expect(await eventsSince(at)).toEqual([
-      'leave-type.updated', 'leave-type.rules.updated', 'leave-type.updated', 'leave-type.updated', 'leave-type.updated',
+      'leave-type.updated', 'leave-type.rules.updated', 'leave-type.proration-set', 'leave-type.updated', 'leave-type.updated', 'leave-type.updated',
       'leave-type.default-entitlement-table.set', 'entitlement-template.updated', 'leave-type.schedule-set',
     ]);
     // Three of the cards move balances; one recalculation is started, when everything is stored.
     expect(state.recalculations).toEqual([{ leaveTypeId: id, trigger: 'entitlement_template_updated', saved: [7, 1] }]);
     expect(observed.transactions, 'the Save, and the recalculation it starts').toBe(2);
-    console.log('ONE_SAVE_BUDGET ' + JSON.stringify({ cards: 8, statements: observed.statements.length, ms: Math.round(observed.ms) }));
+    console.log('ONE_SAVE_BUDGET ' + JSON.stringify({ cards: 9, statements: observed.statements.length, ms: Math.round(observed.ms) }));
   });
 
   it.each([
@@ -162,7 +167,7 @@ describe('§1 · every step in one Save', () => {
 
   it('more cards than the screen has are refused, and so is a card it does not know', async () => {
     const id = await addType(), c = await cards(id);
-    for (const sent of [Array.from({ length: 23 }, () => c.backdating('3')), [{ kind: 'everything', entries: [] } as unknown as LeaveTypeTabCard], []])
+    for (const sent of [Array.from({ length: 24 }, () => c.backdating('3')), [{ kind: 'everything', entries: [] } as unknown as LeaveTypeTabCard], []])
       expect(await save(id, ...sent)).toMatchObject({ ok: false, errors: [{ index: -1 }] });
     expect((await type(id)).backdatingLimitDays).toBeNull();
   });
@@ -195,15 +200,29 @@ describe('§2 · nobody\'s work is written over (D4)', () => {
     expect((await type(id)).backdatingLimitDays).toBe(8);
   });
 
-  it('two Saves of the same card at the same moment: one is saved, the other is told; the scheduler\'s card alone too', async () => {
+  it('two Saves of the same card at the same moment: one is saved, the other is told; the scheduler\'s card and the ticks alone too', async () => {
     const id = await addType(), c = await cards(id), page = await drawnPage(hr, id);
-    for (const [one, other] of [[c.backdating('5'), c.backdating('6')], [c.schedule(true, 5), c.schedule(true, 6)]]) {
+    for (const [one, other] of [[c.backdating('5'), c.backdating('6')], [c.schedule(true, 5), c.schedule(true, 6)], [c.proration(false, true), c.proration(true, false)]]) {
       const answers = await Promise.all([savedFrom(id, page, one!), savedFrom(id, page, other!)]);
       expect(answers.map((a) => a.ok).sort()).toEqual([false, true]);
       expect(answers.find((a) => !a.ok)).toEqual({ ok: false, errors: [{ index: 0, error: CHANGED, code: 'changed' }] });
       const won = answers[0]!.ok;
-      expect(one!.kind === 'schedule' ? (await stored(id))!.runHour : (await type(id)).backdatingLimitDays).toBe(won ? 5 : 6);
+      if (one!.kind === 'proration') expect(await ticks(id)).toEqual([[null, true, true], won ? [null, false, true] : [null, true, false]]);
+      else expect(one!.kind === 'schedule' ? (await stored(id))!.runHour : (await type(id)).backdatingLimitDays).toBe(won ? 5 : 6);
     }
+  });
+
+  it('the ticks of Allow proration: refused when somebody else changed them, and not when only the Leave Cycle beside them moved', async () => {
+    const id = await addType(), c = await cards(id), page = await drawnPage(hr, id);
+    // A new Leave Cycle writes a row with the ticks as they were: it is another administrator's card, not this one.
+    expect(await savedFrom(id, page, c.cycle('c2c'))).toMatchObject({ ok: true });
+    expect(await savedFrom(id, page, c.proration(false, true))).toMatchObject({ ok: true, saved: 1 });
+    expect(await ticks(id)).toEqual([[null, true, true], ['c2c', true, true], ['c2c', false, true]]);
+    const kept = await everything(id);
+    expect(await savedFrom(id, page, c.backdating('4'), c.proration(true, false))).toEqual({ ok: false, errors: [{ index: 1, error: CHANGED, code: 'changed' }] });
+    expect(await everything(id)).toBe(kept);
+    expect(await savedFrom(id, await drawnPage(hr, id), c.proration(true, false))).toMatchObject({ ok: true });
+    expect((await ticks(id)).at(-1)).toEqual(['c2c', true, false]);
   });
 
   it('a page opened before this update sends nothing to compare, and saves as it did; one that leaves a setting out is refused', async () => {
@@ -420,6 +439,48 @@ describe('§6 · the scheduler is saved last', () => {
     expect((await eventsSince(at)).filter((name) => name === 'leave-type.schedule-stopped')).toHaveLength(1);
   });
 
+  it('No Balance in the same Save is what the schedule is asked about; the ticks stay for when days are given again', async () => {
+    const id = await addType(), c = await cards(id), { code } = await type(id);
+    await on(id);
+    await save(id, c.proration(false, true));
+    const before = await everything(id), none = c.details({ code, entitlementType: 'none' });
+    // The page sends neither card with No Balance. A request that does is judged on the leave type it would leave.
+    expect(await save(id, c.schedule(true, 7), none)).toMatchObject({ ok: false, errors: [{ index: 0, code: 'no_balance' }] });
+    expect(await everything(id)).toBe(before);
+    expect(await save(id, none)).toEqual({ ok: true, saved: 1 });
+    expect(await stored(id)).toMatchObject({ enabled: false, stoppedReason: 'no_balance' });
+    expect((await ticks(id)).at(-1)).toEqual([null, false, true]);
+    // And back: it may be on a schedule again as soon as the Save makes it Balance-Based, whichever card is written first.
+    expect(await save(id, c.schedule(true, 7), c.details({ code, entitlementType: 'balance' }))).toEqual({ ok: true, saved: 2 });
+    expect(await stored(id)).toMatchObject({ enabled: true, runHour: 7, stoppedReason: null });
+  });
+
+  it('Allow proration: the last row has the new Leave Cycle and the new ticks, whichever card stands first, and a page without them writes none', async () => {
+    const id = await addType(), c = await cards(id);
+    expect(await save(id, c.cycle('c2c'), c.proration(true, false), c.notice('2'))).toEqual({ ok: true, saved: 3 });
+    expect(await ticks(id)).toEqual([[null, true, true], ['c2c', true, true], ['c2c', true, false]]);
+    expect(await save(id, c.proration(false, false), c.cycle('a2a'))).toEqual({ ok: true, saved: 2 });
+    expect((await ticks(id)).at(-1)).toEqual(['a2a', false, false]);
+    // Nothing is read from a tick that was not posted: not from the cards of other steps, and not from half a card.
+    const rows = await ticks(id);
+    expect(await save(id, c.backdating('3'), c.negative('2'))).toEqual({ ok: true, saved: 2 });
+    expect(await ticks(id)).toEqual(rows);
+    const before = await everything(id);
+    for (const names of [['id'], ['id', 'prorateJoiners'], ['id', 'prorateLeavers']]) {
+      const half = { ...c.proration(true, true), entries: c.proration(true, true).entries.filter(([name]) => names.includes(name)) };
+      expect(await save(id, c.notice('5'), half), names.join()).toMatchObject({ ok: false });
+    }
+    expect(await everything(id)).toBe(before);
+  });
+
+  it('a refusal on another step leaves the ticks and the schedule as they were', async () => {
+    const id = await addType(), c = await cards(id), page = await drawnPage(hr, id);
+    const before = await everything(id), at = await lastEvent();
+    expect(await savedFrom(id, page, c.schedule(true, 5), c.proration(false, false), c.backdating('-1'))).toMatchObject({ ok: false, errors: [{ index: 2 }] });
+    expect(await everything(id)).toBe(before);
+    expect(await eventsSince(at)).toEqual([]);
+  });
+
   it('a refused Save stops nothing', async () => {
     const id = await addType(), c = await cards(id);
     await on(id);
@@ -430,12 +491,13 @@ describe('§6 · the scheduler is saved last', () => {
 });
 
 describe('§7 · who may, and a session that ended', () => {
-  it('only an HR administrator, for a table too', async () => {
+  it('only an HR administrator, for a table and the ticks too', async () => {
     const id = await addType(), own = await table(id, 'Fictional Executive'), c = await cards(id);
     const before = await everything(id);
     for (const role of ['employee', 'manager'] as const) {
       state.session = { ...adminCtx(b), userId: await createAppUser(b.tenantId, null, role), roles: [role], grants: [{ role, companyId: null }] };
-      await expect(save(id, c.table(own.lineageId, { name: 'Taken', days: 99, from: '2020-01-01' })), role).rejects.toThrow('NEXT_REDIRECT /');
+      for (const card of [c.table(own.lineageId, { name: 'Taken', days: 99, from: '2020-01-01' }), c.proration(false, false)])
+        await expect(save(id, card), `${role}, ${card.kind}`).rejects.toThrow('NEXT_REDIRECT /');
     }
     expect(await everything(id)).toBe(before);
   });

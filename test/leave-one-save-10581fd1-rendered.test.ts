@@ -157,7 +157,7 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   await a.shown('tables');
   const cards = Object.fromEntries(await Promise.all(VIEWS.map(async (view) => [view, await a.step(view).locator('[data-tab-card]').count()] as const)));
   checks.cards = cards;
-  expect(cards).toEqual({ type: 4, policy: 5, application: 11, tables: 2 });
+  expect(cards).toEqual({ type: 3, policy: 7, application: 11, tables: 2 });
   expect(Object.values(cards).reduce((sum, n) => sum + n, 0)).toBe(LEAVE_TYPE_TAB_MAX_CARDS);
 
   // ── Changed on each step, saved once ─────────────────────────────────────────────────────────────────────────────

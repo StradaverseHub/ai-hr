@@ -21,6 +21,8 @@ import { act } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { LeaveTypeTabCard } from '../../app/admin/actions';
+import type { LeaveTypeProrationView } from '../../core/leave-type-proration';
+import type { LeaveTypeScheduleView } from '../../core/leave-type-schedule';
 import { CoverageCards } from '../../app/admin/leave-config/entitlement-tables/coverage-cards';
 import { CreateTable } from '../../app/admin/leave-config/entitlement-tables/create-table';
 import { DefaultTableRow } from '../../app/admin/leave-config/entitlement-tables/default-table-row';
@@ -36,7 +38,7 @@ import { LEAVE_TYPE_SCREEN_VIEWS, leaveTypeScreenHref, leaveTypeViewFrom, type L
 import { cardStillAsDrawn, DRAWN_COLUMNS, DRAWN_MESSAGE_KEYS, leaveTypeCardFields, tableField, type LeaveTypeDrawn } from '../../lib/leave-type-card-fields';
 import { openAddress, router } from './address-store';
 import { nothingChanges, workflowField } from './approval-workflow-field';
-import { SCHEDULED_TYPE, scheduleView } from './automatic-scheduler-screens';
+import { SCHEDULED_TYPE, prorationView, scheduleView } from './automatic-scheduler-screens';
 import { createProps, TYPE_CARRY } from './entitlement-create-screens';
 import { replacementLeaveType } from './follow-rl-credit-screens';
 import { payItems } from './leave-pay-item-screens';
@@ -53,6 +55,9 @@ export type Stored = {
   defaultTable: string | null;
   tables: Record<string, Table>;
   carry: typeof TYPE_CARRY;
+  /** Leave Policy's scheduler, and Allow proration under it. */
+  schedule: LeaveTypeScheduleView;
+  proration: LeaveTypeProrationView;
 };
 /** Annual Leave with a balance: every setting the tests change, as it is stored at first. */
 export const storedAnnual = (over: Partial<LeaveTypeTabsData> = {}): Stored => ({
@@ -63,6 +68,8 @@ export const storedAnnual = (over: Partial<LeaveTypeTabsData> = {}): Stored => (
   defaultTable: null,
   tables: { [STANDARD_TABLE]: { name: 'Standard Table', days: '18.00', validFrom: '2026-01-01' }, [OFFICE_TABLE]: { name: 'Office Table', days: '20.00', validFrom: '2026-01-01' } },
   carry: TYPE_CARRY,
+  schedule: scheduleView(),
+  proration: prorationView(),
 });
 
 /** The words of the application, which the test gives in the language it draws. */
@@ -74,10 +81,11 @@ const text = (value: unknown) => JSON.stringify(value ?? null);
 function drawnOf(stored: Stored): LeaveTypeDrawn {
   const { type } = stored;
   return {
-    ...Object.fromEntries([...DRAWN_COLUMNS, 'reasons', 'schedule', ...DRAWN_MESSAGE_KEYS.map((key) => `message:${key}`)].map((setting) => [setting, 'null'])),
+    ...Object.fromEntries([...DRAWN_COLUMNS, 'reasons', ...DRAWN_MESSAGE_KEYS.map((key) => `message:${key}`)].map((setting) => [setting, 'null'])),
     name: text(type.name), code: text(type.code), description: text(type.description), entitlement_type: text(type.entitlementType), paid: text(type.paid), allow_unpaid_leave: text(type.allowUnpaidLeave),
     allow_negative_balance: text(type.allowNegativeBalance), max_negative_balance: text(type.maxNegativeBalance), min_advance_days: text(type.minAdvanceDays), year_cycle: text(type.yearCycleOverride),
     carry_forward_max: text(stored.carry.days), default_entitlement_template_lineage_id: text(stored.defaultTable),
+    schedule: text([stored.schedule.enabled, stored.schedule.hour, stored.schedule.existing, stored.schedule.newJoiners]), proration: text([stored.proration.joiners, stored.proration.leavers]),
     ...Object.fromEntries(Object.entries(stored.tables).map(([lineageId, table]) => [tableField(lineageId), text(table)])),
   };
 }
@@ -85,7 +93,10 @@ function drawnOf(stored: Stored): LeaveTypeDrawn {
 /** What one card writes, of the settings the tests look at. Any other card is taken and changes nothing. */
 function written(stored: Stored, card: LeaveTypeTabCard): Stored {
   const posted = (name: string) => card.entries.find(([field]) => field === name)?.[1];
+  const on = (name: string) => posted(name) === '1';
   const type = { ...stored.type };
+  if (card.kind === 'schedule') return { ...stored, schedule: { ...stored.schedule, enabled: on('scheduleEnabled'), hour: Number(posted('scheduleHour')), existing: on('scheduleExisting'), newJoiners: on('scheduleNewJoiners') } };
+  if (card.kind === 'proration') return { ...stored, proration: { ...stored.proration, joiners: on('prorateJoiners'), leavers: on('prorateLeavers') } };
   if (card.kind === 'defaultTable') return { ...stored, defaultTable: posted('defaultTemplateLineageId') || null };
   if (card.kind === 'table') {
     const lineageId = posted('lineageId')!;
@@ -93,6 +104,7 @@ function written(stored: Stored, card: LeaveTypeTabCard): Stored {
     return { ...stored, tables: { ...stored.tables, [lineageId]: { ...stored.tables[lineageId]!, name: posted('name')!, days: Number(band!.days).toFixed(2) } } };
   }
   if (posted('identity') === '1') Object.assign(type, { name: posted('name'), code: posted('code') ?? type.code, entitlementType: posted('entitlementType') ?? type.entitlementType });
+  if (on('yearCycle')) Object.assign(type, { yearCycleOverride: posted('yearCycleValue'), eventDaysPerEvent: posted('eventDaysPerEvent') ?? null });
   if (posted('minAdvance') === '1') type.minAdvanceDays = posted('minAdvanceDays') ? Number(posted('minAdvanceDays')) : null;
   if (card.kind === 'negativeBalance') Object.assign(type, { allowNegativeBalance: posted('allowNegativeBalanceValue') === 'yes', maxNegativeBalance: posted('maxNegativeBalance') ? Number(posted('maxNegativeBalance')) : null });
   if (card.kind === 'unpaidLeave') type.allowUnpaidLeave = posted('allowUnpaid') === 'yes';
@@ -168,15 +180,16 @@ export class OneSaveServer {
 }
 
 /** What HR's fields are drawn from (leave-type-settings.tsx). */
-export function stepProps({ type }: Stored): LeaveTypeStepProps {
+export function stepProps({ type, schedule, proration }: Stored): LeaveTypeStepProps {
   const noop = () => {};
   return {
     type,
-    sweep: { leaveTypeName: type.name, annualSwitch: 'off', otherAnnualLeaveTypeNames: [], earnedMethods: ['earned_monthly', 'earned_daily'], refusal: null, needsConfirming: false, notInUse: false },
+    sweep: { leaveTypeName: type.name, annualLeave: false, earnedMethods: ['earned_monthly', 'earned_daily'], refusal: null, needsConfirming: false, notInUse: false },
     payItems: payItems(),
     approvalWorkflow: workflowField(),
     checkWorkflowAction: nothingChanges,
-    schedule: scheduleView(),
+    schedule,
+    proration,
     checkNoBalanceAction: async () => ({ ok: true, employees: 0 }),
     updateTypeAction: noop,
     setTypeRulesAction: noop,

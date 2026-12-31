@@ -42,7 +42,8 @@ Duration, Override, notice, Application Limits, D3 to D8) is a second pull reque
 6. **Saving starts no run.** The next Generate Entitlement, Run Earned Accrual or recalculation uses the method.
 7. **The card.** The four methods of the mock-up are offered on every leave type. Full Entitlement and Yearly Accrual on the 1st day
    of the leave year are the same thing and store the same value, which opens as Full Entitlement (until 31 December 2026, see the amendment). The Annual Leave switch no longer
-   decides which methods are offered, and switching it off keeps an earned method where D1 and D2 allow it.
+   decides which methods are offered, and switching it off keeps an earned method where D1 and D2 allow it. The switch left the screen on
+   31 December 2026 ([proration ticks](2026-12-31-leave-proration-ticks.md)).
 8. **Duplicate** copies the earning method. One that is not in use is left to choose, as before.
 
 ## Rules chosen where the plan is silent

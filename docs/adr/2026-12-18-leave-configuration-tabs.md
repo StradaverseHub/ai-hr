@@ -398,13 +398,17 @@ had. `/admin/leave-config/policy` and `/admin/leave-config/entitlement-tables` w
 included, after their permission check; without one, the first leads to the list and the second still lists all tables.
 
 **One Save** (`core/leave-type-tab-save.ts`, `types/tab-save.tsx`). It sends every changed card of every step in one request, saved in
-one transaction with one event for each card, or not at all. A leave type has at most 22 cards with every step open
+one transaction with one event for each card, or not at all. A leave type has at most 23 cards with every step open
 (`LEAVE_TYPE_TAB_MAX_CARDS`); `test/leave-one-save-10581fd1-cards.dom.test.tsx` counts them on the screens, so that a new card fails a
 test and not a Save. The default table and the table open for editing are two of them (D1). Enter in a field does the same as Save (D5).
 
 - **What depends on each other is judged as the Save leaves it**, never on a state between two cards. Entitlement Type and Allow Unpaid
   Leave are one write. Earning method, Leave Cycle and Follow RL Credit know each other's new value. The Automatic Entitlement
-  Scheduler is saved last, and a schedule nobody touched is asked once, at the end, whether the leave type can still be on it.
+  Scheduler is saved last, and a schedule nobody touched is asked once, at the end, whether the leave type can still be on it. The ticks
+  of Allow proration (80f9d462) are a card of their own on Leave Policy, compared by the two ticks alone: a new Leave Cycle writes a
+  row with the ticks as they are, so it is no change of them. Saved together, the last row has the new cycle and the new ticks.
+- **A card that is not on the page says nothing.** A step that was never opened has no cards, and half a card is refused. So a tick that was
+  not posted is never read as taken off.
 - **Nobody's work is written over (D4).** Each card sends what it was drawn with (`core/leave-type-drawn.ts`). All of them are compared
   under the configuration lock before the first write, and a card that somebody else changed meanwhile is refused. Different cards of
   two administrators are both saved. A page opened before this release sends nothing to compare and is saved as before.
@@ -432,6 +436,7 @@ a change: no Save sends, empties or closes it, and leaving asks about it. Its "s
 stored meanwhile, and Create is refused with `carry_changed` when the page showed older settings.
 
 **No Balance (D6).** Choosing it while Leave Policy or Entitlement Table hold changes that such a leave type does not use names them
-first. They are then not sent. Choosing Balance-Based again before saving brings them back.
+first. They are then not sent, and on Leave Policy the Leave Cycle, Earning Method, scheduler, Allow proration and Negative Balance are grey
+although nothing is saved yet. Choosing Balance-Based again before saving brings them back.
 
 **Entitlement Tables without a leave type** lists the tables of all leave types. It has no top bar, so each table keeps its own Save there.

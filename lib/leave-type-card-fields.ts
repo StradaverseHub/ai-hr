@@ -8,24 +8,24 @@
  * A card is known by the markers it posts, the same that say which columns its save touches (app/admin/actions.ts), so one kind
  * of card can stand for many. This file is the one list of marker and setting: the screen reads it to know what to send, the
  * save to know what to compare. A setting is a column of `leave_type`, or a name of core/leave-type-drawn.ts for what is stored
- * elsewhere (`reasons`, `schedule`, `year_cycle`, one custom message, one entitlement table).
+ * elsewhere (`reasons`, `schedule`, `proration`, `year_cycle`, one custom message, one entitlement table).
  *
  * Pure and dependency-free, for the browser and the server.
  */
 
 /** Every card a leave type's one Save takes. */
 export const LEAVE_TYPE_CARD_KINDS = [
-  'type', 'rules', 'defaultTable', 'unpaidLeave', 'negativeBalance', 'resignationPayItems', 'negativePayItem', 'schedule', 'table',
+  'type', 'rules', 'defaultTable', 'unpaidLeave', 'negativeBalance', 'resignationPayItems', 'negativePayItem', 'schedule', 'proration', 'table',
 ] as const;
 export type LeaveTypeCardKind = (typeof LEAVE_TYPE_CARD_KINDS)[number];
 
 /**
- * The most cards one leave type's screen holds, all steps together: Annual Leave's. Basic Information 4 (the details, the approval
- * workflow with its partial approval, the scheduler), Leave Policy 5, Application Rules 11, the default table and one table open for
- * editing. test/leave-one-save-10581fd1-cards.dom.test.tsx counts them on the drawn screens, so that a new card fails that test and
+ * The most cards one leave type's screen holds, all steps together: Annual Leave's. Basic Information 3 (the details, the approval
+ * workflow, its partial approval), Leave Policy 7 (80f9d462: the scheduler with Allow proration), Application Rules 11, the default
+ * table and one table open for editing. test/leave-one-save-10581fd1-cards.dom.test.tsx counts them on the drawn screens, so that a new card fails that test and
  * not somebody's Save. The Save refuses a request with more, which no screen sends; it never trims one.
  */
-export const LEAVE_TYPE_TAB_MAX_CARDS = 22;
+export const LEAVE_TYPE_TAB_MAX_CARDS = 23;
 
 /** Each setting as it was stored when the page was drawn, by name. The text is only ever compared, never shown or read. */
 export type LeaveTypeDrawn = Readonly<Record<string, string>>;
@@ -73,7 +73,6 @@ const TYPE_FIELDS: readonly (readonly [field: string, fields: readonly string[]]
 ];
 
 const RULES_FIELDS: readonly (readonly [marker: string, fields: readonly string[]])[] = [
-  ['annualLeaveRendered', ['role']],
   ['earningRendered', ['accrual_method', 'accrual_day']],
   ['roundingMethodRendered', ['rounding_method', 'rounding_threshold', 'rounding_bands']],
   ['entitlementRoundingMethodRendered', ['entitlement_rounding_method', 'entitlement_rounding_bands']],
@@ -120,7 +119,8 @@ export function leaveTypeCardFields(kind: LeaveTypeCardKind, posted: Posted, dra
       case 'defaultTable':
         return ['default_entitlement_template_lineage_id'];
       case 'schedule':
-        return ['schedule'];
+      case 'proration':
+        return [kind];
       case 'table':
         return [tableField(posted('lineageId') ?? '')];
       default:
@@ -137,7 +137,7 @@ export const DRAWN_COLUMNS: readonly string[] = [
     'code', 'description', 'entitlement_type', 'unpaid_pay_item_id', 'negative_pay_item_id', 'encashment_pay_item_id', 'overtaken_pay_item_id',
     'default_entitlement_template_lineage_id',
   ]),
-].filter((field) => !field.includes(':') && !['reasons', 'schedule', 'year_cycle'].includes(field));
+].filter((field) => !field.includes(':') && !['reasons', 'schedule', 'proration', 'year_cycle'].includes(field));
 
 /** What of a card's drawn settings goes with it: its own fields only. A setting the page did not know is left out, and the save
  *  then refuses the card rather than writing over something it cannot compare. */

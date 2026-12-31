@@ -355,6 +355,8 @@ const ARGS = {
   // no value listed makes the message throw at render, which tsc, the suite and `next build` are all
   // green over (CLAUDE.md section 8). That is exactly what this guard caught when the keys first landed.
   annual: '16.00', eligibleDays: 292, yearDays: 365, unrounded: '12.80', final: '12.00',
+  // 80f9d462 — the last day that limits the year, where the leave type prorates for Resignees.
+  lastDay: '2026-10-19',
 };
 
 const placeholders = (msg: string) => new Set([...msg.matchAll(/\{\s*(\w+)\s*[,}]/g)].map((m) => m[1]));

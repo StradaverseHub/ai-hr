@@ -19,10 +19,11 @@ import { leaveConfigScreenHref } from '@/components/leave-config-map';
 // "is this the Annual Leave", and the owner of "may this type earn over the year" (lib/leave-earning.ts). Asked on the
 // SERVER and handed across as plain data — the editor is a client island and the engine module pulls the
 // database in.
-import { EARNED_METHODS, annualLeaveSwitchState, eventCycleRefusedFor, isEarnedAccrualType, isEarnedMethod } from '@/core/leave';
+import { EARNED_METHODS, eventCycleRefusedFor, isEarnedAccrualType, isEarnedMethod } from '@/core/leave';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { noBalanceRefusal } from '@/core/leave-no-balance';
 import { activeEmergencyTypeOf, normalizeLeaveOverrideRules, offersEmergencyLeave } from '@/core/leave-override';
+import { leaveTypeHasProration } from '@/core/leave-type-proration';
 import { leaveTypeScheduleView } from '@/core/leave-type-schedule';
 import { leaveTypeScreenSettings } from '@/core/leave-type-screen';
 import type { LeaveTypeScreenIdentity } from '@/core/read';
@@ -52,21 +53,6 @@ export async function leaveTypeSettingsDraw(s: SessionContext, type: LeaveTypeSc
   const { type: lt, types, rule } = read;
   const t = await getTranslations('admin.leave');
 
-  /**
-   * r299 (3de1453a) — THE TENANT'S ACTIVE ANNUAL LEAVE, READ FROM ITS OWN ROWS.
-   *
-   * ⚠️ NOT HARDCODED, and that is the load-bearing part. "Your Annual Leave is *Annual Leave" names whatever
-   * the tenant typed.
-   *
-   * DERIVED FROM THE READ THE STEPS ALREADY MAKE — `types` is every leave type including the archived ones,
-   * each carrying `role` — so the switch facts below cost no query. Archived rows are excluded because the
-   * "only one active Annual Leave" rule excludes them. On the reporting account this
-   * is EMPTY until they switch "*Annual Leave" on.
-   */
-  const activeAnnualLeave = types
-    .filter((x) => !x.archivedAt && isEarnedAccrualType(x))
-    .map((x) => ({ id: x.id, name: x.name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
   /** The engine's earned-method family, handed over verbatim rather than respelled in the editor. */
   const earnedMethods = [...EARNED_METHODS];
 
@@ -97,9 +83,12 @@ export async function leaveTypeSettingsDraw(s: SessionContext, type: LeaveTypeSc
   // ba72bef2 — the Approval section's one field: the workflows the leave type can choose, its own choice, and whether this
   // administrator may change it.
   const approvalWorkflow = await approvalWorkflowOf(s, lt, rule.approvalTemplateId, read.workflows);
-  // dea9ee30 — the Automatic Entitlement Scheduler; not drawn for a type without a yearly entitlement.
+  // dea9ee30, 80f9d462 — the Automatic Entitlement Scheduler with Allow proration, on Leave Policy. Not drawn for a type without days
+  // of its own (No Balance, from credits, from another type's balance), except to turn off a schedule that is still on.
+  const ownDays = leaveTypeHasProration(s, lt);
   const scheduleView = leaveTypeScheduleView(s, lt, rule.schedule);
-  const schedule = scheduleView && (scheduleView.enabled || !scheduleHidden(scheduleView.block)) ? scheduleView : null;
+  const schedule = scheduleView && (scheduleView.enabled || (ownDays && !scheduleHidden(scheduleView.block))) ? scheduleView : null;
+  const proration = ownDays ? rule.proration : null;
   // 10b59703, r281 (09386e29) — Run Earned Accrual works across employees, so it is a page of its own in the menu; Leave Policy keeps
   // one line that leads there, resolved through the map so the two cannot name different places.
   const accrualPointer = (
@@ -212,8 +201,7 @@ export async function leaveTypeSettingsDraw(s: SessionContext, type: LeaveTypeSc
       type: data,
       sweep: {
         leaveTypeName: lt.name,
-        annualSwitch: annualLeaveSwitchState(lt),
-        otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),
+        annualLeave: isEarnedAccrualType(lt),
         earnedMethods,
         refusal: earningRefusedFor(lt),
         needsConfirming: earningNeedsConfirming(lt),
@@ -227,6 +215,7 @@ export async function leaveTypeSettingsDraw(s: SessionContext, type: LeaveTypeSc
       isAnnualLeave: annualLeaveTypeOf(types)?.id === lt.id,
       replacement,
       schedule,
+      proration,
       checkFollowAction: checkFollowReplacementCreditAction,
       conditionsLine: conditions.length > 0 ? await SavedConditionsLine({ conditions }) : null,
       checkNoBalanceAction,
