@@ -4,9 +4,10 @@
 // and 19804 check it again, write the audit row, stamp the plans and freeze them. What the rules expected and what the database did must agree.
 // A co-signer agrees and signs with their own company's id; a branch's manager with the branch unit's. A branch's manager reads only their own
 // branch (world.own, migration 19810), so for them the database alone settles the plan.
-// The Reset's calls are in csf-reset-store.ts. Not here yet: the Budget's upload, and signed copies.
+// The Reset's calls are in csf-reset-store.ts, the signed copies in csf-signed-copy-store.ts.
 import { sql } from "drizzle-orm";
 import { withTenant, type SessionContext, type Tx } from "../../../db/client";
+import { isDatabaseError, pgSqlState } from "../../../lib/db-error";
 import { isSuperSession, type RoleResult } from "../../performance/onehr/role-admin-service";
 import { LEADER_ABILITY_LABEL } from "../../performance/onehr/yearend-permissions";
 import { storedTextRefusal } from "../../performance/onehr/source-screen";
@@ -191,7 +192,7 @@ export function storeOf(d: DbWorld, facts: ResetFacts | null = null): { store: C
     },
     budgetFiguresClear: (_bg, companies) => { for (const b of books) if (b.figures && companies.includes(b.company)) { b.figures = false; cleared.add(b.company); } },
     budgetsCleared: () => [...cleared].sort(),
-    retireCopies: () => {}, // the signed copies are not built
+    retireCopies: () => {}, // the database's Reset does it (migration 19830)
     keepTicks: () => {}, // the database keeps a cleared agree on its own row
     clearSign: (id) => { signs = signs.filter((x) => x.id !== id); },
     clearUnitSigns: (_bg, _fy, role) => { signs = signs.filter((x) => !(x.role === role && x.company !== "")); },
@@ -227,13 +228,20 @@ const refusalOf = (error: unknown, codes: readonly string[]): string | null => {
   }
   return null;
 };
+/** An unexpected database error without its message or values, which the server's console would print: the SQLSTATE only. */
+export class CsfDatabaseError extends Error {
+  constructor(readonly code: string | undefined) {
+    super(`CSF signing: database error ${code ?? "without a code"}`);
+    this.name = "CsfDatabaseError";
+  }
+}
 export async function write(session: SessionContext, fn: (tx: Tx) => Promise<string>, codes: readonly string[] = ["42501"]): Promise<RoleResult> {
   try {
     return { ok: true, message: await withTenant(session, fn) };
   } catch (error) {
     const message = refusalOf(error, codes);
-    if (message === null) throw error;
-    return { ok: false, message };
+    if (message !== null) return { ok: false, message };
+    throw isDatabaseError(error) ? new CsfDatabaseError(pgSqlState(error)) : error;
   }
 }
 
