@@ -493,15 +493,20 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['callerOpenLeaveStep']},
  {reason:'Builds a SQL fragment for an owner\'s statement (board 60c7dca0, the current step\'s approvers); it reads nothing by itself.',
   names:['leaveStepApproversSql']},
- {reason:'The two reads of HR > Application Status (board 40efe4ea): the screen, in one snapshot, and the people its Current '
+ {reason:'The two reads of HR > Application History (board 40efe4ea): the screen, in one snapshot, and the people its Current '
   +'approver filter offers. For an HR administrator on that screen; it changes nothing. Whether an AI helper may list who holds '
   +'each application is the owner\'s decision, not the build\'s. Classified by the 40efe4ea build (28 December 2026).',
   names:['leaveApplicationApprovers','leaveApplicationStatus']},
+ {reason:'What HR decides on HR > Application History (board 46df174c): one application, its dates, a request to cancel, or the '
+  +'ticked applications together, through decideLeave and its siblings. Human actions only: the server actions are on the backlog '
+  +'in lib/ai/agent-capability-inventory.ts (approve), and a contract is the owner\'s decision, not the build\'s. Classified by '
+  +'the 46df174c build (31 December 2026).',
+  names:['decideLeaveApplication','decideLeaveApplicationCancellation','decideLeaveApplicationDates','decideLeaveApplicationSelection']},
  {reason:'The reads of Leave > Leave Calendar (board ff39792c): the whole screen in one snapshot, its search for an employee, and the '
   +'employments the signed-in person sees on it, which its tests hold against each role. They change nothing. Whether an AI helper may say who is away is the '
   +'owner\'s decision, not the build\'s. Classified by the ff39792c build (28 December 2026).',
   names:['leaveCalendar','leaveCalendarPeople','leaveCalendarScope']},
- {reason:'Composition variants the Application Status reader shares with the leave screens (board 40efe4ea): the companies an HR '
+ {reason:'Composition variants the Application History reader shares with the leave screens (board 40efe4ea): the companies an HR '
   +'administrator is admitted for, read inside a snapshot its caller already holds, so no tool call can run it on its own.',
   names:['admittedInquiryCompaniesTx']},
  {reason:'Pure shaping of an acting record its caller already holds into event payload keys (board 60c7dca0); it reads nothing.',

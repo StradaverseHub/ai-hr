@@ -1,5 +1,5 @@
 /**
- * Board 40efe4ea — Leave > HR > Application Status: what the address asks for, and the lines the list and the panel print.
+ * Board 40efe4ea — Leave > HR > Application History: what the address asks for, and the lines the list and the panel print.
  *
  * A CLIENT-SAFE LEAF (no db, no core imports). The reader is core/leave-application-status.ts; the page is
  * app/leave/application-status. A malformed filter is refused, never ignored: a filter that is dropped shows more than was
@@ -189,6 +189,14 @@ export type StatusTextDeps = {
   either: (names: string[]) => string;
   every: (names: string[]) => string;
 };
+
+/** 46df174c — what became of one ticked application: decided, waiting for the next approver (in words), or not decided and why. */
+export type ApplicationDecisionLine = { id: string } & (
+  | { status: 'approved' | 'rejected' }
+  | { status: 'pending'; next: string }
+  | { status: 'failed'; reason: string });
+/** A line for every ticked application, or why the whole list was refused before anything was decided. */
+export type ApplicationSelectionAnswer = { lines: ApplicationDecisionLine[] } | { refused: string };
 
 const isRole = (kind: string): kind is ApproverRole => (APPROVER_ROLES as readonly string[]).includes(kind);
 /** The approver type in words, as the approval template names it (leaveApproval.*). A type this build does not know is an approver

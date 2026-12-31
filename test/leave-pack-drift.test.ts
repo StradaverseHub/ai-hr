@@ -170,10 +170,13 @@ const BOUNDARIES = [
   // 8c6b510b — what Approve on Behalf shows for the chosen approver (read only). In BOTH lists for the reason every note above
   // gives. No allowlist entry: its one outside caller, app/leave/on-behalf/approve, reaches it through packs/leave/service.
   'core/leave-on-behalf-approvals',
-  // 40efe4ea — HR > Application Status (the applications of HR's companies and who each one waits for, read only). In BOTH
+  // 40efe4ea — HR > Application History (the applications of HR's companies and who each one waits for, read only). In BOTH
   // lists for the reason every note above gives. No allowlist entry: its outside callers (app/leave/application-status and
   // app/api/leave/application-status) reach it through packs/leave/service.
   'core/leave-application-status',
+  // 46df174c — what HR decides on Leave > HR > Application History. In BOTH lists for the reason every note above gives. No
+  // allowlist entry: its one outside caller, app/leave/application-status, reaches it through packs/leave/service.
+  'core/leave-application-decisions',
   // ff39792c — Leave > Leave Calendar (approved leave by day and who sees whom, read only). In BOTH lists for the reason every
   // note above gives. No allowlist entry: its one outside caller, app/leave/calendar, reaches it through packs/leave/service.
   'core/leave-calendar',
@@ -278,6 +281,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-on-behalf-approvals.ts', // 8c6b510b — see the BOUNDARIES note above
   'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above
+  'core/leave-application-decisions.ts', // 46df174c — see the BOUNDARIES note above
   'core/leave-calendar.ts', // ff39792c — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above

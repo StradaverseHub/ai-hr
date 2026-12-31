@@ -144,7 +144,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // Board c7655244 (the owner's standing "List like siblings"): Leave › Approval Status, the Leave Application History on its
  // own screen again, beside the other own leave pages with the same two gaps; employee-leave links it.
  'page:/leave/approval-status','page:/leave/credit',
- // Board 40efe4ea (the owner's standing "List like siblings"): Leave › HR › Application Status, beside Employee Leave Inquiry
+ // Board 40efe4ea (the owner's standing "List like siblings"): Leave › HR › Application History, beside Employee Leave Inquiry
  // with the same two gaps; admin-leave-attendance links it.
  'page:/leave/application-status',
  // Board ff39792c (the owner's standing "List like siblings"): Leave › Leave Calendar, beside the other own leave pages with the
