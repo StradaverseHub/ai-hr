@@ -69,6 +69,8 @@ export async function emergencyOfferRefusalText(e: LeaveEmergencyOfferError): Pr
 
 /** ea12f4c1 — why a leave type cannot be No Balance, or what a No Balance type refuses. */
 export async function noBalanceRefusalText(e: LeaveTypeNoBalanceError): Promise<string> {
+  // d5444f97 — the same words as every other page that is out of date.
+  if (e.reason === 'page_changed') return (await getTranslations('admin.leaveConfigTypes.saveBar'))('pageChanged');
   const t = await getTranslations('admin.leaveConfigTypes.entitlementType.refused');
   return t(e.reason, { names: (e.detail.names ?? []).join(', '), count: e.detail.employees ?? 0 });
 }

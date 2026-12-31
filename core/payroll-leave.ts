@@ -5,6 +5,8 @@ import { leaveRequest, leaveRequestDate, leaveType } from '../db/schema';
 import { cutOffWindowFor, payrollScheduleFor, type PayrollPolicyConfig } from './payroll-policy-config';
 import { payslipSegmentOf } from './payslip-segment';
 import { attendanceDeductionLeaveHitsTx } from '../packs/payroll/leave-attendance';
+import { leaveRecordedPaidWithoutBalance } from '../lib/leave-recorded-days';
+import { approvedDaysSql } from './leave-recorded-days';
 
 export class LeavePayrollBusyError extends Error {
   constructor() { super('Payroll is being updated. Please retry this leave change after the payroll operation finishes.'); this.name = 'LeavePayrollBusyError'; }
@@ -48,6 +50,7 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
     id: leaveRequest.id, tenantId: leaveRequest.tenantId, start: leaveRequest.startDate, end: leaveRequest.endDate, status: leaveRequest.status,
     duration: leaveRequest.durationType, imported: leaveRequest.importedHistory,
     allowance: leaveRequest.allowanceEligible, unpaidDays: leaveRequest.unpaidDays, paid: leaveType.paid,
+    approvedDays: approvedDaysSql(leaveRequest.id, leaveRequest.days),
     charged: sql<boolean>`exists(select 1 from leave_ledger ll where ll.tenant_id=${leaveRequest.tenantId} and ll.source_request_id=${leaveRequest.id} and ll.entry_type='debit')`,
   }).from(leaveRequest).innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
     .where(inArray(leaveRequest.id, ids));
@@ -78,7 +81,11 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
     // This system does not re-charge an uncharged history import.
     if (request.imported && !request.charged) continue;
     if (p.action === 'paid_setting' && request.allowance === false) continue;
-    const unpaid = !request.paid || request.allowance === false || Number(request.unpaidDays ?? 0) > 0 || p.prospectivePaid === false;
+    // d5444f97 (owner decision D1) — a leave recorded as paid without a balance is paid whatever its leave type says, and one
+    // that recorded all its days as unpaid is unpaid either way: the setting moves neither, so neither holds HR back.
+    const paidWithoutBalance = leaveRecordedPaidWithoutBalance(request.unpaidDays);
+    if (p.action === 'paid_setting' && (paidWithoutBalance || Number(request.unpaidDays ?? 0) >= Number(request.approvedDays))) continue;
+    const unpaid = !paidWithoutBalance && (!request.paid || request.allowance === false || Number(request.unpaidDays ?? 0) > 0 || p.prospectivePaid === false);
     const window = cutOffWindowFor('leave', row.policy_config, { unpaidLeaveCutOffDay: row.unpaid_leave_cutoff_day }, row.pay_period);
     const segment = payslipSegmentOf({ coverageFrom: row.coverage_from, coverageTo: row.coverage_to, statutory: row.segment }, row.pay_period);
     if (segment) { window.start = window.start > segment.from ? window.start : segment.from; window.end = window.end < segment.to ? window.end : segment.to; }
@@ -91,7 +98,7 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
     // independently of the employee's leave-deduction window. Mirror that existing consumer,
     // including its distinct paid-type treatment, without changing its arithmetic.
     const schedule = payrollScheduleFor(row.run_policy_config, { cutOffDay: row.salary_cutoff_day }, row.pay_period);
-    if (request.status === 'approved' && schedule.frequency !== 'monthly' && schedule.periods.length > 1 && (!request.paid || request.allowance === false || p.prospectivePaid === false)) {
+    if (request.status === 'approved' && schedule.frequency !== 'monthly' && schedule.periods.length > 1 && !paidWithoutBalance && (!request.paid || request.allowance === false || p.prospectivePaid === false)) {
       for (const date of starts) if (schedule.periods.some(period => date >= period.start && date <= period.end)) affected.add(date);
     }
     if (p.action !== 'paid_setting' && request.duration === 'full_day' && row.policy_config?.leave?.deductAbsentDays === true) {

@@ -4743,7 +4743,8 @@
     },
     "typeOffer": {
       "days": "可用 {cat, select, other {{v} 天}}",
-      "unpaid": "无需余额（无薪）",
+      "unpaid": "无薪，无需余额",
+      "paid": "带薪，无需余额",
       "asUnpaid": "按无薪假处理",
       "otherLeave": "从您的其他假期中扣除",
       "advance": "可预支 {cat, select, other {{v} 天}}",
@@ -14353,6 +14354,7 @@
         "rules": "请假申请规则",
         "applicationLimitsTitle": "申请上限",
         "applicationLimitYearLabel": "每个假期年度的最多天数",
+        "applicationLimitPaidNoBalance": "此假期带薪且没有余额。不设上限时，员工可以休任意多天。",
         "applicationLimitMaxLabel": "上限（天）",
         "applicationLimitHelp": "限制员工在一个假期年度内可就该假期类型申请的总天数，无论是否存在可用余额——适用于无薪假等类型。提交申请时校验一次，审批时再校验一次。假期额度、累计与假期汇总中显示的余额均不受影响。如不设上限，请选择“不限”。",
         "maxConsecutiveLabel": "最长连续请假",
@@ -17910,19 +17912,28 @@
         "balance": "按余额",
         "balanceHelp": "员工会获得天数，每次申请都会使用这些天数。",
         "none": "无余额",
-        "noneHelp": "不给予天数。所休的每一天都是无薪假。",
+        "noneHelp": "不给予天数，也不检查余额。",
         "checkFailed": "无法统计员工人数。请重试。",
         "refusedTitle": "不能选择“无余额”",
         "close": "关闭",
         "confirmTitle": "选择“无余额”？",
-        "confirmBody": "{count, plural, other {仍有 # 名员工}}持有{name}的余额。这些天数会保留在记录中，但申请不再使用它们：所休的每一天都会成为无薪假。",
+        "confirmBody": "{count, plural, other {仍有 # 名员工}}持有{name}的余额。这些天数会保留在记录中，但申请不再使用它们。",
         "confirmButton": "选择“无余额”",
-        "alwaysUnpaid": "此假期类型始终为无薪，因为其额度类型是“无余额”。",
+        "result": {
+          "balance": {
+            "ticked": "只有超出{name}余额的天数为无薪。",
+            "notTicked": "{name}将为带薪假，每次申请都会使用余额。"
+          },
+          "none": {
+            "ticked": "{name}的每一天都将为无薪。",
+            "notTicked": "{name}的每一天都将带薪，且不检查余额。"
+          }
+        },
         "refused": {
           "statutory": "此假期类型会给予员工天数，因此保持“按余额”。",
           "balance_used": "其他假期类型从此类型获取天数：{names}。在此期间，它必须保留余额。",
           "follows_credit": "此假期类型跟随替假额度。请先在“假期政策”中取消勾选“Follow RL Credit”。",
-          "always_unpaid": "此假期类型的额度类型是“无余额”，因此始终为无薪。请先在“基本信息”中选择“按余额”。",
+          "emergency_unpaid": "{names}会把余额无法覆盖的天数按此假期类型处理，因此此类型的每一天都必须保持无薪。",
           "source_has_no_balance": "{names}没有可共用的余额。请选择其他假期类型。",
           "balance_held": "{count, plural, other {有 # 名员工}}持有此假期类型的余额。请先选择“按余额”，再重新选择“无余额”以确认。"
         }
@@ -18072,10 +18083,15 @@
         }
       },
       "payrollItems": {
-        "unpaidTypeLabel": "此假期类型为无薪假",
-        "unpaidTypeMore": "此假期类型为无薪假。勾选：薪资将所休的每一天计为无薪，并在计算 EPF、SOCSO、EIS 和 PCB 之前从工资中扣除。不勾选：工资照常发放。更改适用于从现在起的假期。",
-        "unpaidAllowLabel": "余额不足时允许无薪假",
+        "unpaidAllowLabel": "允许无薪假",
         "unpaidAllowMore": "允许无薪假。勾选：超出余额的申请作为一份申请通过。余额可覆盖的天数从本假期类型或其扣减来源中扣除，仅超出部分为无薪假并传递给薪资。不勾选：由余额和“负余额”设置决定。",
+        "unpaidAllowMoreNone": "允许无薪假。此假期类型没有余额，因此由此勾选决定每一天。勾选：薪资会在计算 EPF、SOCSO、EIS 和 PCB 之前从工资中扣除所休的每一天。不勾选：工资照常发放。更改适用于之后提交的申请。",
+        "unpaidHelp": {
+          "balance": "勾选后，超出余额的天数为无薪。",
+          "none": "勾选后，每一天都是无薪。不勾选时，每一天都带薪。",
+          "older": "此假期类型的每一天都是无薪，余额内的天数也一样。勾选后，员工可以申请超出余额的天数。"
+        },
+        "unpaidSentStay": "已提交的申请不会改变。",
         "payItemLabel": "薪资项目",
         "unpaidHint": "以此名称显示在工资单上。金额不变。",
         "resignTitle": "员工离职时",
@@ -24789,6 +24805,7 @@
         "taken": "已用",
         "share": "其他假期类型已用",
         "unpaid": "无薪部分",
+        "withoutBalance": "不占用余额的假期",
         "earlierYears": "以前年度已用",
         "approved": "已批准",
         "used": "已用",
