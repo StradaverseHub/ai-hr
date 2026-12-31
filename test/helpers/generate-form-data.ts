@@ -1,20 +1,19 @@
 /**
  * WHAT THE GENERATE ENTITLEMENT TESTS ARE FED (board ae9af453): the screen's words, fictional people and a stubbed server.
  *
+ * REWRITTEN FOR 470dbc9d revision 2: nothing is rehearsed any more. The server answers one question, who is selected.
+ *
  * Apart from test/helpers/generate-form.tsx, which mounts the form for the DOM tests with user-event: a real-engine
  * (`*.browser.test.tsx`) test cannot load user-event, and needs the same answers. Fictional data only.
  */
 import { vi } from 'vitest';
 import messages from '../../messages/en.json';
 import type { ResolvePasted, SearchEmployees } from '../../components/employee-picker';
-import type { PreviewPageAction } from '../../components/leave/generate-form';
-import type { GenerationQuestion } from '../../components/leave/generate-validation';
-import type { LeaveGenerationEmployee, LeaveGenerationLine, LeaveGenerationResult } from '../../core/leave-generation';
+import type { GenerationQuestion, SelectEmployees } from '../../components/leave/generate-selection';
 import type { CriteriaSection } from '../../core/org-criteria-form';
 import { matchesEmployeeSearch } from '../../lib/employee-search';
-import { GENERATION_PEOPLE_PAGE, rehearsalRows, type GenerationPersonRow, type GenerationWhyFacts } from '../../lib/leave-generation-people';
-import { countPeople, statusLetter, type GenerationPersonStatus } from '../../lib/leave-generation-status';
-import type { EmployeePick, LeaveGenerationPeoplePage, LeaveGenerationPreview } from '../../packs/leave/service';
+import { GENERATION_PEOPLE_PAGE, type GenerationSelectedRow } from '../../lib/leave-generation-people';
+import type { EmployeePick, LeaveGenerationSelectionPage } from '../../packs/leave/service';
 
 /** The screen's words: its own, and those of the shared pieces it is made of. */
 export const L = messages.admin.leave as unknown as Record<string, string>;
@@ -60,138 +59,57 @@ export const people: EmployeePick[] = [
   { id: NADIA, name: 'Nadia Rahim', employeeCode: null, position: null },
 ];
 
-/** The status the screen shows for what the engine came to, unless a test says otherwise. */
-const STATUS_OF = { granted: 'ready', already_granted: 'granted', not_granted: 'not_eligible', not_included: 'not_eligible' } as const satisfies Record<LeaveGenerationEmployee['status'], GenerationPersonStatus>;
-
-/** One employee of a rehearsal. */
-export const person = (n: number, status: LeaveGenerationEmployee['status'], over: Partial<LeaveGenerationEmployee> = {}): LeaveGenerationEmployee => ({
+/** One employee of the list in step 2. */
+export const employee = (n: number, over: Partial<GenerationSelectedRow> = {}): GenerationSelectedRow => ({
   employmentId: `e-${n}`,
-  name: `Employee ${n}`,
-  employeeCode: `EMP-${9000 + n}`,
+  name: `Fictional Person ${String(n).padStart(4, '0')}`,
+  employeeCode: `FP-${String(n).padStart(4, '0')}`,
+  company: 'Fictional Sdn Bhd',
+  department: 'Finance',
   position: 'Technician',
-  status,
-  person: over.notIncluded?.reason === 'information_correction_review' ? 'needs_review' : STATUS_OF[status],
-  days: status === 'granted' ? 12 : 0,
-  notIncluded: status === 'not_included' ? { reason: 'joined_after_year', hiredOn: '2027-02-01', terminatedOn: null } : null,
   ...over,
 });
+/** The first so many of them, in name order as the server returns them. */
+export const staff = (count: number): GenerationSelectedRow[] => Array.from({ length: count }, (_, i) => employee(i + 1));
 
-export const line = (over: Partial<LeaveGenerationLine> = {}): LeaveGenerationLine => ({
-  employmentId: 'e-1',
-  employeeName: 'Employee 1',
-  leaveTypeId: 'lt-annual',
-  leaveTypeName: 'Annual Leave',
-  outcome: 'granted',
-  days: 12,
-  carry: 0,
-  forfeit: 0,
-  belowStatutoryFloor: false,
-  earnedMethodNotAnnualLeave: false,
-  earnedAccrual: null,
-  ...over,
-});
+/** Everybody a choice selects, and who is in no table of its leave types ("All employees in the entitlement tables" only). */
+export type Selected = { all: GenerationSelectedRow[]; outside?: LeaveGenerationSelectionPage['outside'] };
+type Answer = Selected | ((question: GenerationQuestion) => Selected | Promise<Selected>);
 
-/** A rehearsal over these employees, with the service's own counters in step with the list. */
-export function answerOf(employees: LeaveGenerationEmployee[], over: Partial<LeaveGenerationResult> = {}): LeaveGenerationResult {
-  const count = (...statuses: LeaveGenerationEmployee['status'][]) => employees.filter((e) => statuses.includes(e.status)).length;
-  const passed = count('granted', 'already_granted');
-  const failed = count('not_granted');
+/** Picked one by one: the ones who are employees. By filters or by the tables: ten people. */
+export const usual = (question: GenerationQuestion): Selected =>
+  question.targetMode === 'individual'
+    ? { all: people.filter((p) => question.employmentIds.includes(p.id)).map((p) => employee(0, { employmentId: p.id, name: p.name, employeeCode: p.employeeCode, position: p.position })) }
+    : { all: staff(10), outside: { employees: 0, leaveType: null } };
+
+/** One page of a selection, as core/leave-generation-list.ts answers. */
+export function pageOf(selected: Selected, asked: Pick<GenerationQuestion, 'targetMode'>, at: { search: string; after: string | null }): LeaveGenerationSelectionPage {
+  const found = selected.all.filter((r) => !at.search.trim() || matchesEmployeeSearch(r, at.search));
+  const from = at.after === null ? 0 : found.findIndex((r) => r.employmentId === at.after) + 1;
+  const rows = found.slice(from, from + GENERATION_PEOPLE_PAGE);
   return {
-    year: 2026,
-    employeesSelected: employees.length,
-    employeesReached: passed + failed,
-    employeesPassed: passed,
-    employeesFailed: failed,
-    employeesNotIncluded: count('not_included'),
-    granted: count('granted'),
-    skipped: count('already_granted'),
-    forfeits: 0,
-    lines: [],
-    decidedBy: [],
-    accrual: null,
-    employees,
-    people: countPeople(employees.map((e) => e.person)),
-    ...over,
+    rows,
+    next: from + rows.length < found.length ? rows[rows.length - 1].employmentId : null,
+    total: { count: found.length, capped: false },
+    selected: selected.all.length,
+    outside: asked.targetMode === 'tables' ? (selected.outside ?? { employees: 0, leaveType: null }) : null,
   };
 }
 
-const byName = (a: GenerationPersonRow, b: GenerationPersonRow) => (a.name === b.name ? (a.employmentId < b.employmentId ? -1 : 1) : a.name < b.name ? -1 : 1);
-const pageOf = (rows: readonly GenerationPersonRow[], after: string | null): LeaveGenerationPeoplePage => {
-  const from = after === null ? 0 : rows.findIndex((r) => r.employmentId === after) + 1;
-  const shown = rows.slice(from, from + GENERATION_PEOPLE_PAGE);
-  return { rows: shown, next: from + shown.length < rows.length ? shown[shown.length - 1].employmentId : null, total: { count: rows.length, capped: false } };
-};
-/** What the server tells the screen of a rehearsal (core/leave-generation-list.ts): counts, a letter for each employee and the first page. */
-export function previewOf(result: LeaveGenerationResult, asked?: GenerationQuestion, facts: GenerationWhyFacts = {}): LeaveGenerationPreview {
-  const byId = [...result.employees].sort((a, b) => (a.employmentId < b.employmentId ? -1 : 1));
-  const rows = rehearsalRows(result, facts).sort(byName);
-  const granted = new Map<string, LeaveGenerationPreview['granted'][number]>();
-  for (const l of result.lines) {
-    if (l.outcome !== 'granted') continue;
-    const was = granted.get(l.leaveTypeId) ?? { leaveTypeId: l.leaveTypeId, leaveTypeName: l.leaveTypeName, employees: 0, days: 0 };
-    granted.set(l.leaveTypeId, { ...was, employees: was.employees + 1, days: was.days + l.days });
-  }
-  const known = new Set(byId.map((e) => e.employmentId));
-  return {
-    year: result.year,
-    ...(result.untilMonth === undefined ? {} : { untilMonth: result.untilMonth }),
-    people: result.people,
-    granted: [...granted.values()],
-    accrual: result.accrual,
-    statuses: byId.map((e) => statusLetter(e.person)).join(''),
-    selection: byId.map((e) => e.employmentId).join(' '),
-    picked: asked?.targetMode === 'individual'
-      ? { names: rows.slice(0, 10).map((r) => [r.name, r.employeeCode].filter(Boolean).join(' · ')), more: Math.max(rows.length - 10, 0), unread: asked.employmentIds.filter((id) => !known.has(id)) }
-      : null,
-    first: pageOf(rows, null),
-  };
-}
-
-/** Left out because HR has a correction to review. */
-export const inReview = { reason: 'information_correction_review', hiredOn: '2020-01-01', terminatedOn: null } as const;
-/** Ten employees, a different number of each status: 4 to generate, 3 already granted, 2 not eligible, 1 to review. */
-export const mixed = answerOf(
-  [
-    ...[1, 2, 3, 4].map((n) => person(n, 'granted')),
-    ...[5, 6, 7].map((n) => person(n, 'already_granted')),
-    ...[8, 9].map((n) => person(n, 'not_granted')),
-    person(10, 'not_included', { notIncluded: inReview }),
-  ],
-  {
-    lines: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
-      line({ employmentId: `e-${n}`, employeeName: `Employee ${n}`, outcome: n < 5 ? 'granted' : n < 8 ? 'already_open' : 'not_eligible', days: n < 5 ? 12 : 0 })),
-  },
-);
-
-type Answer = LeaveGenerationResult | ((question: GenerationQuestion) => LeaveGenerationResult | Promise<LeaveGenerationResult>);
-
-export function stubServer(first: Answer = mixed) {
+export function stubServer(first: Answer = usual) {
   let answer: Answer = first;
-  let known: GenerationWhyFacts = {};
   const asked: GenerationQuestion[] = [];
-  const work = async (question: GenerationQuestion) => (typeof answer === 'function' ? answer(question) : answer);
   return {
+    /** The choices of every first page asked for, in order. */
     asked,
     last: () => asked[asked.length - 1],
     answerWith: (next: Answer) => {
       answer = next;
     },
-    /** What the ledger and the audit log add to the reasons. */
-    knowing: (facts: GenerationWhyFacts) => {
-      known = facts;
-    },
     action: vi.fn(async (_data: FormData): Promise<void> => {}),
-    preview: vi.fn(async (question: GenerationQuestion): Promise<LeaveGenerationPreview> => {
-      asked.push(question);
-      return previewOf(await work(question), question, known);
-    }),
-    /** Another page of the answer, or `changed` when it is no longer the one the screen shows. */
-    previewPage: vi.fn<PreviewPageAction>(async (p) => {
-      const result = await work(p.asked);
-      const now = previewOf(result, p.asked);
-      if (now.selection !== p.selection || now.statuses !== p.statuses) return { ok: true, value: { changed: true } };
-      const rows = rehearsalRows(result, known).sort(byName).filter((r) => (p.status === null || r.status === p.status) && (!p.search.trim() || matchesEmployeeSearch(r, p.search)));
-      return { ok: true, value: pageOf(p.names ? rows.map((r) => ({ ...r, days: null, why: [], lines: undefined, summary: undefined })) : rows, p.after) };
+    select: vi.fn<SelectEmployees>(async (p) => {
+      if (p.after === null && !p.search.trim()) asked.push(p.asked);
+      return { ok: true, value: pageOf(typeof answer === 'function' ? await answer(p.asked) : answer, p.asked, p) };
     }),
     search: vi.fn<SearchEmployees>(async ({ search }) => {
       const rows = people.filter((p) => matchesEmployeeSearch(p, search));

@@ -5,7 +5,9 @@ import { ChevronDown, Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
 import { allowsUnpaidAfterEntitlementChange, leaveTypeAllowsUnpaid, leaveTypeUnpaidWithBalance, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
+import { prorationBlocks } from '@/lib/leave-proration';
 import { leaveReasonSettingOf } from '@/lib/leave-reason-choice';
+import { scheduleBlockOnPage } from '@/lib/leave-schedule';
 import { cn } from '@/lib/utils';
 import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
 import type { LeaveWorkspaceSection, LeaveWorkspaceStep, LeaveWorkspaceView } from '@/lib/leave-configuration-tabs';
@@ -23,6 +25,7 @@ import {
   LeaveColourPicker,
   LeaveIconPicker,
   type Action,
+  type ChosenEarning,
   type EarnedSweepFacts,
   type LeaveTypeRules,
 } from './leave-type-sub-forms';
@@ -36,6 +39,7 @@ import { NEGATIVE_TITLE_ID, NegativeBalanceCard, ResignationPayItemsCard, UNPAID
 import { WORKSPACE_BODY_CLS, WORKSPACE_PASS_CLS } from './leave-type-workspace';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
 import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
+import type { LeaveTypeProrationView } from '@/core/leave-type-proration';
 import type { LeaveTypeScheduleView } from '@/core/leave-type-schedule';
 import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
 
@@ -268,6 +272,7 @@ export function LeaveTypeTabs({
   isAnnualLeave = false,
   replacement = null,
   schedule = null,
+  proration = null,
   checkFollowAction,
   leaveReasonsHref = '',
   conditionsLine = null,
@@ -334,9 +339,11 @@ export function LeaveTypeTabs({
    * method, rounding and negative balance cards are not drawn (and so post nothing). Null: any other leave type, and an account without Replacement Credit, where the tab is as it always was.
    */
   replacement?: ReplacementLeaveCardData | null;
-  /** dea9ee30 — the Automatic Entitlement Scheduler of this leave type, under Basic Information. Null where there is none: a
-   *  leave type without a yearly entitlement, and the tabs that do not draw the section. */
+  /** dea9ee30 — the Automatic Entitlement Scheduler of this leave type. 80f9d462: on Leave Policy, beside Earning Method. Null where
+   *  there is none: a leave type without days of its own (No Balance, from credits, from another type's balance), and the other tabs. */
   schedule?: LeaveTypeScheduleView | null;
+  /** 80f9d462 — Allow proration, in the same section: the ticks as stored and what can make them grey. */
+  proration?: LeaveTypeProrationView | null;
   checkFollowAction?: CheckFollowReplacementCredit;
   /** df384f3d — where the reasons are kept, for the link under the Reason setting. */
   leaveReasonsHref?: string;
@@ -454,6 +461,17 @@ export function LeaveTypeTabs({
   // rev 4) starts blank: the field asks HR to choose one and will not save blank.
   const storedCycle = yearCycleOverride != null && (LEAVE_CYCLE_CHOICES as readonly string[]).includes(yearCycleOverride) ? yearCycleOverride : '';
   const [cycleChoice, setCycleChoice] = useState<string>(storedCycle);
+  // 80f9d462 — the other choices of Leave Policy a section beside them follows before they are saved. The card that holds each one
+  // reports it, also when Discard Changes draws the card again from what is stored.
+  const [chosen, setChosen] = useState<ChosenEarning>({ method: rules.accrualMethod ?? null, usable: rules.accrualUnconfigured == null && !sweep.notInUse });
+  const [follows, setFollows] = useState(replacement?.follows === true);
+  const [joinersTicked, setJoinersTicked] = useState(proration?.joiners === true);
+  const greyTicks = prorationBlocks({
+    cycle: cycleChoice || null,
+    companyCycle: proration?.companyCycle ?? null,
+    method: chosen.method,
+    keepsFullDays: proration?.keepsFullDays === true,
+  });
   // Role first, seeded code as the fallback — the same reading core/leave.ts leaveTypeIs gives the service.
   const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';
   /** 54667f1a — Emergency Leave never offers itself, whatever the page is given. */
@@ -608,16 +626,6 @@ export function LeaveTypeTabs({
               {conditionsLine}
             </CardContent>
           </Card>
-          {/* dea9ee30 — a card of its own, in the same Save. Keyed on what is stored, so a saved one starts clean. */}
-          {schedule ? (
-            <AutomaticSchedulerCard
-              key={[schedule.enabled, schedule.hour, schedule.existing, schedule.newJoiners, schedule.block ?? ''].join('|')}
-              id={id}
-              method={rules.accrualMethod ?? null}
-              annualLeave={isAnnualLeave}
-              schedule={schedule}
-            />
-          ) : null}
           </section>
         )}
 
@@ -716,11 +724,13 @@ export function LeaveTypeTabs({
                   data={replacement}
                   action={updateTypeAction}
                   check={checkFollowAction}
+                  onFollows={setFollows}
                 />
               ) : null}
-              {/* Two columns on a wide screen: the cycle beside the earning method with its rounding (one form, one save), then
-                  the negative balance beside unpaid leave, then the pay items for a resignation across both. In one column they
-                  stand in the order they are decided: cycle, earning, rounding, negative balance, unpaid leave, resignation. */}
+              {/* Two columns on a wide screen: the cycle and under it the scheduler, beside the earning method with its rounding (one
+                  form, one save), then the negative balance beside unpaid leave, then the pay items for a resignation across both. In
+                  one column they stand in the order they are decided: cycle, earning, rounding, scheduler, negative balance, unpaid
+                  leave, resignation. The cards are saved in that order too, so the scheduler is judged against the two above it. */}
               {noBalance ? null : (
               <div className="grid items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
               {/* F8 — the leave year cycle. Its own form and its own `yearCycle=1` marker: the cycle is
@@ -815,10 +825,28 @@ export function LeaveTypeTabs({
                   action={setTypeRulesAction}
                   leaveTypeId={id}
                   sweep={sweep}
+                  perEvent={cycleChoice === 'event'}
+                  joinersPart={proration !== null && joinersTicked && greyTicks.joiners === null}
+                  onMethod={setChosen}
                 />
               </div>
               )}
 
+              {/* dea9ee30, 80f9d462 — when the leave is added by itself, and who gets only a part of the year. */}
+              {schedule && (
+                <AutomaticSchedulerCard
+                  id={id}
+                  placeId={sectionId('scheduler')}
+                  schedule={schedule}
+                  blockNow={scheduleBlockOnPage({ stored: schedule.block, cycle: cycleChoice, follows, hasMethod: chosen.usable })}
+                  daily={chosen.method === 'earned_daily'}
+                  annualDaily={isAnnualLeave && rules.accrualMethod === 'earned_daily'}
+                  proration={proration}
+                  prorationBlocks={greyTicks}
+                  onJoiners={setJoinersTicked}
+                  className={cn(shows.earning && 'lg:col-start-1 lg:row-start-2')}
+                />
+              )}
               </div>
               )}
               {/* F20 F22 — the BALANCE rules. They were on the old Condition step's application-rule grid; they are not application

@@ -5,8 +5,8 @@
  * only that card. The tab now has one Save, and it saves every changed card on the tab TOGETHER:
  *
  *   · each card is applied by the SAME service its own Save called (`updateLeaveType`, `setLeaveTypeRules`,
- *     `setLeaveTypeDefaultTemplate`, `saveLeaveTypeSchedule`, and for the pay items core/leave-unpaid-pay-item.ts), with the same
- *     validation, locks and audit event —
+ *     `setLeaveTypeDefaultTemplate`, `saveLeaveTypeSchedule`, `saveLeaveTypeProration`, and for the pay items
+ *     core/leave-unpaid-pay-item.ts), with the same validation, locks and audit event —
  *     one event per card, exactly as before;
  *   · all of them run in ONE tenant transaction, in card order (the order on screen). Each card runs in its own
  *     savepoint so that every refusal is collected, not just the first; if ANY card is refused the whole
@@ -35,6 +35,7 @@ import { setLeaveTypeRules, updateLeaveType } from './admin';
 import { lockLeaveDependenciesWaitTx, lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { setLeaveTypeDefaultTemplate } from './entitlement-template';
 import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
+import { saveLeaveTypeProration, type LeaveTypeProrationTicks } from './leave-type-proration';
 import { saveLeaveTypeSchedule, type LeaveTypeScheduleSettings } from './leave-type-schedule';
 import {
   assertUnpaidPayItemTx, setLeaveTypeNegativePayItem, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem,
@@ -43,8 +44,8 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveTypeAllowsUnpaid, leaveTypeHasNoBalance, leaveTypeUnpaidWithBalance } from '../lib/leave-entitlement-type';
 
 /**
- * The most cards one tab holds. 54667f1a, d5444f97: Leave Policy holds 5 card forms (Leave Cycle, Earning Method with rounding,
- * Negative Balance, Unpaid Leave, When an employee resigns) and Application Rules 11 (Application Limits, Minimum Advance Notice, how days are counted,
+ * The most cards one tab holds. 54667f1a, d5444f97, 80f9d462: Leave Policy holds 7 card forms (Leave Cycle, Earning Method with
+ * rounding, the Automatic Entitlement Scheduler, Allow proration, Negative Balance, Unpaid Leave, When an employee resigns) and Application Rules 11 (Application Limits, Minimum Advance Notice, how days are counted,
  * Half-day shifts, the day types also counted, Backdated leave, Attachment, Supporting Document, Reason, Apply Notice and Cancel
  * Approved Leave; acf8325b made Attachment and Reason two cards); test/69d66f90-leave-policy-one-page.dom.test.tsx counts them on the drawn pages. Until 565e61c4 all of
  * them were on Leave Policy (69d66f90 Stage 1), and until 4a310717 the default entitlement table was the twentieth: a page
@@ -70,8 +71,10 @@ export type LeaveTypeTabCommand =
   | { kind: 'resignationPayItems'; payItemIds: Record<ResignationPayItem, string | null> }
   /** d5444f97 — the pay item of a negative balance alone, from a Payroll Impact page opened before that step was removed. */
   | { kind: 'negativePayItem'; payItemId: string | null }
-  /** dea9ee30 — Basic Information's Automatic Entitlement Scheduler. */
-  | { kind: 'schedule'; settings: LeaveTypeScheduleSettings };
+  /** dea9ee30, 80f9d462 — Leave Policy's Automatic Entitlement Scheduler. */
+  | { kind: 'schedule'; settings: LeaveTypeScheduleSettings }
+  /** 80f9d462 — Allow proration, under the scheduler: who gets only a part of the year's leave. */
+  | { kind: 'proration'; ticks: LeaveTypeProrationTicks };
 
 /** A refusal of the whole request, before any card ran. */
 export class LeaveTypeTabError extends Error {
@@ -129,9 +132,9 @@ export async function saveLeaveTypeTab(
     await withTenant(ctx, async (tx) => {
       // 0daeb440 — every card takes this lock first. Taken here once, the save waits its turn once: a refusal is the whole save's
       // (LeaveDependencyUnavailable), not one card's after another, each having waited as long.
-      // The scheduler's card alone needs the settings to hold still, not to itself (core/leave-type-schedule.ts), so background work
-      // is not in its way.
-      if (commands.every((c) => c.kind === 'schedule')) await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, []);
+      // The scheduler's section alone needs the settings to hold still, not to itself (core/leave-type-schedule.ts,
+      // core/leave-type-proration.ts), so background work is not in its way.
+      if (commands.every((c) => c.kind === 'schedule' || c.kind === 'proration')) await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, []);
       else await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
       const [type] = await tx
         .select({
@@ -200,9 +203,13 @@ export async function saveLeaveTypeTab(
               case 'negativePayItem':
                 await setLeaveTypeNegativePayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
                 return;
-              // After the details card, so it is judged against the Entitlement Type this same Save leaves.
+              // After Leave Cycle and Earning Method, so it is judged against what this same Save leaves.
               case 'schedule':
                 await saveLeaveTypeSchedule(ctx, { leaveTypeId, ...command.settings }, savepoint);
+                return;
+              // After Leave Cycle: a change of it writes a row with the ticks as they were, and this one stands on top.
+              case 'proration':
+                await saveLeaveTypeProration(ctx, { leaveTypeId, ...command.ticks }, savepoint);
                 return;
               default:
                 throw new LeaveTypeTabError('invalid', 'That card cannot be saved here.');

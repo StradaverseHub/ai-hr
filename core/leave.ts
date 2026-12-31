@@ -18,6 +18,8 @@ import {assertReadCompositionPrincipalTx} from './read-composition-principal';
 import { lockAccessConfigurationTx, lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { assertLeaveDependenciesOwnedTx, lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from './leave-dependency-lock';
 import { dailyLeaveScheduleSql, dailyScheduleSince, type DailyLeaveSchedule } from './leave-daily-schedule';
+import { leaveProrationRulesSql } from './leave-proration-rules';
+import { daysEmployedBetween, leaveYearShareRule, proratedDays, prorationMethodApplies, prorationRulesWithCycle, type LeaveShareEmployee, type LeaveYearShareRule } from '../lib/leave-proration';
 import { appendEvent, actorOf, type Actor } from '../db/events';
 import { administersCompanySql, adminStandingTx, adminStandingsTx, assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, decideByRoleForKnownSubject, decideSelfSql, isApprovalDecisionRefusal, isCallerOwnEmploymentSql, subjectPersonIdsTx, type AdministersSql, type AdminStanding, type TaskCallerSql } from './approvals';
 import {assertMyTeamSubjectTx} from './my-team-scope';
@@ -36,6 +38,7 @@ import { leaveMinimumOf, leaveTypeAllowsDuration, meetsLeaveMinimum, type LeaveD
 import { leaveTypeEveryDayUnpaid, leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { leaveRecordedPaidWithoutBalance } from '../lib/leave-recorded-days';
 import { daysFromBalanceSql } from './leave-recorded-days';
+import { noEntitlementReason, type GenerationReasonDetail } from '../lib/leave-generation-status';
 import { EARNED_METHODS, creditRunCovers, daysGivenBeforeEarning, earningNotInUse, earnsOverYear, isEarnedMethod, type GivenDays, type LeaveEarningRow } from '../lib/leave-earning';
 import {
   approversOf,
@@ -315,7 +318,7 @@ import {
 } from '../db/schema';
 import { holidayCalendarPeriodsByEmploymentTx, holidayCalendarWindows } from './holiday-calendar-read';
 import { companySegmentsForPeriod } from './employment-company';
-import { applyLeavePayrollEffectsTx, lockPayrollForLeaveChangeTx, markPayrollAfterLeaveApprovalTx, LeavePayrollClosedError } from '../packs/payroll/service';
+import { applyLeavePayrollEffectsTx, lockPayrollForLeaveChangeTx, markPayrollAfterLeaveApprovalTx, payrollEmploymentEnd, LeavePayrollClosedError } from '../packs/payroll/service';
 import {uuidArrayParam} from '../db/sql-arrays';
 
 /** ADR-0069: the set of "employmentId|leaveTypeId" keys with an ACTIVE frozen encashment snapshot, for the
@@ -10666,6 +10669,9 @@ export const leaveTypeRuleColumns = {
   // it already selects; `carryPolicyForOpening` is the one place it is acted on. Not a rule: see LeaveTypeRules.
   carryByTableFromYear: leaveType.carryByTableFromYear,
   maxBalanceDays: leaveType.maxBalanceDays,
+  // 80f9d462 (migration 11170): who gets only a part of the year's leave, and since when. Here for the reason the header
+  // gives: the hire grant, the year opening and the projection must follow the same rule. Not a rule of the overlay either.
+  prorationRules: leaveProrationRulesSql,
 } as const;
 
 /**
@@ -10695,7 +10701,7 @@ export type PackBlockedEmployment = {
  * 93249794 — WHAT THIS SWEEP DECIDED ABOUT ONE (employment, leave type) PAIR.
  *
  * ⚠️ EVERY VALUE HERE IS A LABEL ON A BRANCH THAT ALREADY EXISTED. Not one of them changes what the sweep
- * does, and that is the entire design: the Generate Entitlement screen's "Validation & Preview" step is a
+ * does, and that is the entire design: a preview (Generate Entitlement had one as a step until 470dbc9d) is a
  * DRY RUN OF THIS FUNCTION, so its verdict for an employee is — by construction, not by agreement — the
  * verdict the real run will reach. The plan's own words: "build it as a DRY RUN over the same resolver the
  * real run uses, not a separate list of checks. Anything else drifts."
@@ -10783,12 +10789,17 @@ export type LeaveYearGrantRow = {
    * `no_entitlement` line:
    *   'no_band'           the composition itself resolved 0 days: no entitlement band (or floor) covers this
    *                       employee's years of service on this leave type.
-   *   'prorated_to_zero'  the full-year figure was above 0, but this employee's first-year share of it
-   *                       (`hireYearGrantDays`: joined during the year, or capped at their last day) came to 0.
+   *   'prorated_to_zero'  the full-year figure was above 0, but this employee's part of the year
+   *                       (`leaveYearShare`: joined or leaves during the year; or `hireYearGrantDays`) came to 0.
    * ⚠️ Same contract as `earnedMethodNotAnnualLeave`: NOT a new outcome. It lets the screen say what is missing, and a run
    * keeps 'prorated_to_zero' as the outcome of the line.
    */
   noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
+  /**
+   * 470dbc9d — WHAT STANDS BEHIND 'no_band', from the same resolver and the same day: no table, or which table and why it gives
+   * nothing. Present only beside that detail. A label for HR, like the ones above: no branch reads it. A run keeps it with the line.
+   */
+  noEntitlementReason?: GenerationReasonDetail;
   /**
    * a4c7243d stage 3 — THE WORKING BEHIND THIS LINE, as this pass resolved it. Present only on a DRY RUN
    * (Generate Entitlement's preview) and only on lines that reached the composition (granted, unconfigured,
@@ -11074,7 +11085,9 @@ export async function openLeaveYear(
         // r193: a first-year LEAVER's up-front a2c figure is capped at their last day of service
         // (adcdf215). The sweep never saw a first-year employment before, so it never needed this.
         terminatedOn: employment.terminatedOn,
+        ...leaveEmploymentEndColumns(),
         country: company.country,
+        companyCycle: company.leaveCycle,
         gradeId: employment.gradeId,
         companyId: employment.companyId,
         // 508d3acd — the facts the IDENTITY gate reads. Joined here rather than fetched per pair: the
@@ -11357,8 +11370,11 @@ export async function openLeaveYear(
         // hire grant gives (ANNUAL pro-rated by whole months remaining, a2c ANNUAL its full part-year up
         // front, s.60F types in full). One function, shared — see `hireYearGrantDays`. Anyone hired before
         // the year is untouched by this branch and takes the full-year figure exactly as they always did.
-        const days =
-          e.hiredOn >= yearStart
+        // 80f9d462 — the part of the year HR's ticks leave to a joiner and to somebody who leaves; null for everybody else.
+        const share = leaveYearShare({ type: t, rules: t, method: pol?.method, employee: e, yearStart });
+        const days = share
+          ? leaveYearShareDays(share, fullYearDays)
+          : e.hiredOn >= yearStart
             ? hireYearGrantDays({
                 days: fullYearDays,
                 typeCode: t.code,
@@ -11388,6 +11404,7 @@ export async function openLeaveYear(
           asOf: splitOn,
           yearCycleOverride: t.yearCycleOverride,
           serviceEnd: e.terminatedOn,
+          share,
         });
         // a4c7243d stage 3 — the preview's per-line figures, built from the values above (dry run only: a real
         // run never builds them, so nothing stored or staged changes). `balance` is added once it is known.
@@ -11403,7 +11420,7 @@ export async function openLeaveYear(
               annualEntitlement: shownBand?.days ?? 0,
               grantStart: effectiveOn,
               yearEnd,
-              terminatedOn: e.terminatedOn ?? null,
+              terminatedOn: share?.leaverPart ? e.employmentEnd : (e.terminatedOn ?? null),
               pol,
               belowStatutoryFloor,
               prorated: days !== fullYearDays,
@@ -11422,6 +11439,16 @@ export async function openLeaveYear(
           rows.push({
             ...logRow(e.employmentId, t.id, 'no_entitlement'),
             noEntitlementDetail: fullYearDays <= 0 ? 'no_band' : 'prorated_to_zero',
+            ...(fullYearDays <= 0
+              ? {
+                  // The table `templateBand` was asked of: today's Job Grade's own, or else the one still in force that day.
+                  noEntitlementReason: noEntitlementReason(templates.winnerFor(e.employmentId, t.id, null) ?? templates.winnerFor(e.employmentId, t.id, splitOn), {
+                    on: effectiveOn,
+                    years,
+                    typeHasTables: templates.hasTemplatesFor(t.id),
+                  }),
+                }
+              : {}),
             ...(figuresBase ? { figures: leaveYearGrantFigures(figuresBase) } : {}),
           });
           continue;
@@ -11813,22 +11840,6 @@ export function isEarnedAccrualType(lt: { role?: string | null; code?: string | 
 }
 
 /**
- * r299 (3de1453a) — where the "Annual Leave" switch stands for one row, for the leave type editor.
- * `on` — recorded as Annual Leave by role (switchable off) · `off` — unclassified, not Annual Leave
- * (switchable on) · `by_code` — unclassified, Annual Leave by its seeded code (no role to clear, locked) ·
- * `other_role` — recorded as a different kind of leave (locked). It agrees with `isEarnedAccrualType` by
- * construction: `on` and `by_code` are exactly the rows that predicate accepts. `core/admin.ts`'s
- * `resolveAnnualLeaveSwitch` refuses the same transitions this marks as locked.
- */
-export type AnnualLeaveSwitchState = 'on' | 'off' | 'by_code' | 'other_role';
-export function annualLeaveSwitchState(lt: { role?: string | null; code?: string | null }): AnnualLeaveSwitchState {
-  const role = lt.role ?? '';
-  if (role === 'annual') return 'on';
-  if (role !== '') return 'other_role';
-  return isEarnedAccrualType(lt) ? 'by_code' : 'off';
-}
-
-/**
  * bc36c768 — THE NOT-CONFIGURED GATE, as one predicate every granting and projecting path asks.
  *
  * A leave type carrying `accrual_unconfigured` grants nothing and earns nothing until HR saves an earning
@@ -12010,6 +12021,9 @@ export function earnedToDateFor(p: {
   typeCode?: string;
   yearCycleOverride?: string | null;
   serviceEnd?: string | null;
+  /** 80f9d462 — the part of the year a rule of the leave type leaves to this employee (`leaveYearShare`), for the same
+   *  method. It replaces the three facts above; null or absent: no rule counts, and they shape the first year as before. */
+  share?: LeaveYearShare | null;
 }): number {
   const { method, annualDays, cycleStart, hiredOn, leaveCycle, asOf } = p;
   if (!isEarnedMethod(method)) return 0;
@@ -12023,7 +12037,9 @@ export function earnedToDateFor(p: {
   if (method === YEARLY_END_ACCRUAL_METHOD) {
     if (asOf < leaveCycleEnd(cycleStart) || hiredOn > asOf) return 0;
     const joinedThisYear = leaveCycle !== 'anniversary' && hiredOn > cycleStart;
-    const days = joinedThisYear
+    const days = p.share
+      ? leaveYearShareDays(p.share, annualDays)
+      : joinedThisYear
       ? hireYearGrantDays({
           days: annualDays,
           typeCode: p.typeCode ?? '',
@@ -12177,6 +12193,8 @@ export type EntitlementSplit = {
  *    month before the month of the date, the measure a joiner's first year already uses.
  *  · The Anniversary to Calendar first year is counted in days: `a2cFirstYearEntitledToDate` up to that day.
  *  · Every other leave type is given in full, so its figure steps from one table to the other on the date.
+ *  · A year that HR's ticks cut (80f9d462, `share`) is counted in days on both tables, from the first day of the part to the
+ *    last, so the date and the part never take the same days off twice.
  * So two tables with the same days give the unticked figure by construction: the same number is taken off and put back.
  *
  * Rounded ONCE, on the sum. Then the LEGAL MINIMUM (Annual, Medical and Hospitalisation Leave): the split never takes the
@@ -12209,12 +12227,15 @@ export function splitEntitlement(
   const unticked = round(untickedRaw);
 
   const upFront = !isEarnedMethod(method);
-  const joinedThisYear = (upFront || p.leaveCycle !== 'anniversary') && hiredOn >= cycleStart;
+  // 80f9d462 — a rule of the leave type decides the part of the year, so the shapes before it do not.
+  const share = p.share ?? null;
+  const cut = share !== null && (share.joinerPart || share.leaverPart) && !(share.joinedBeforeRules && !share.leaverPart) ? share : null;
+  const joinedThisYear = (share === null || share.joinedBeforeRules) && (upFront || p.leaveCycle !== 'anniversary') && hiredOn >= cycleStart;
   // The shapes the engines give a figure, for ONE table of `annualDays` counting the whole year.
   const earned = (annualDays: number, day: string) => {
     const input: EarnedToDateInput = {
       method, accrualDay: p.accrualDay, annualDays, cycleStart, hiredOn, leaveCycle: p.leaveCycle, asOf: day,
-      typeCode, yearCycleOverride: p.yearCycleOverride, serviceEnd,
+      typeCode, yearCycleOverride: p.yearCycleOverride, serviceEnd, share,
     };
     return earnedToDateFor(input);
   };
@@ -12223,6 +12244,7 @@ export function splitEntitlement(
     : a2cFirstYearGrantApplies(p.yearCycleOverride, typeCode, hiredOn, asOf, method);
   const wholeYear = (annualDays: number) => {
     if (!upFront && !(a2cFirstYear && method !== YEARLY_END_ACCRUAL_METHOD)) return earned(annualDays, asOf);
+    if (share) return leaveYearShareDays(share, annualDays);
     if (a2cFirstYear) return a2cFirstYearEntitledToDate(hiredOn, asOf, annualDays, serviceEnd);
     return joinedThisYear
       ? hireYearGrantDays({ days: annualDays, typeCode, yearCycleOverride: p.yearCycleOverride, hiredOn, serviceEnd })
@@ -12237,6 +12259,11 @@ export function splitEntitlement(
     before = (annualDays) => (asOf < benefitOn ? wholeYear(annualDays) : 0);
   } else if (method === YEARLY_END_ACCRUAL_METHOD && asOf < cycleEnd) {
     before = () => 0; // Nothing is credited before the last day of the year, on either table.
+  } else if (cut) {
+    from = cut.from;
+    const lastKept = dayBefore(opens);
+    const end = cut.to < lastKept ? cut.to : lastKept;
+    before = (annualDays) => proratedDays(annualDays, daysEmployedBetween(cut.from, end));
   } else if (a2cFirstYear) {
     from = hiredOn;
     const lastKept = dayBefore(opens);
@@ -12259,7 +12286,9 @@ export function splitEntitlement(
     before = (annualDays) => earned(annualDays, asOf < lastKept ? asOf : lastKept);
   }
 
-  const current = (days: number, start: string): EntitlementSplitPart => ({ table: 'current', from: start, to: cycleEnd, annualDays: currentDays, days });
+  // The last day that counts: the end of the leave year, or before it for somebody who leaves.
+  const countsUntil = cut !== null && cut.to < cycleEnd ? cut.to : cycleEnd;
+  const current = (days: number, start: string): EntitlementSplitPart => ({ table: 'current', from: start, to: countsUntil, annualDays: currentDays, days });
   // Nothing of this leave year comes before the date, or the two tables say the same: the unticked figure, as it stands.
   if (keptDays === currentDays || opens <= from) {
     return { days: unticked, raw: untickedRaw, parts: [current(untickedRaw, from)], legalMinimumUsed: false, currentDays };
@@ -12268,8 +12297,8 @@ export function splitEntitlement(
   const raw = round2(untickedRaw - (before(currentDays) - before(keptDays)));
   const lastKept = dayBefore(opens);
   const parts: EntitlementSplitPart[] = [];
-  if (p.annual || asOf < opens) parts.push({ table: 'kept', from, to: lastKept < cycleEnd ? lastKept : cycleEnd, annualDays: keptDays, days: keptShare });
-  if (opens <= cycleEnd && (p.annual || asOf >= opens)) parts.push(current(round2(raw - keptShare), opens));
+  if (p.annual || asOf < opens) parts.push({ table: 'kept', from, to: lastKept < countsUntil ? lastKept : countsUntil, annualDays: keptDays, days: keptShare });
+  if (opens <= countsUntil && (p.annual || asOf >= opens)) parts.push(current(round2(raw - keptShare), opens));
 
   // Between the two tables' own figures, whatever a custom rounding table does to the sum.
   let days = round(raw);
@@ -12338,6 +12367,7 @@ export function benefitDateSplit(
     asOf: p.asOf,
     yearCycleOverride: p.yearCycleOverride,
     serviceEnd: p.serviceEnd,
+    share: p.share,
     untickedRaw: p.untickedRaw,
     currentDays: p.currentDays,
     keptDays: composeEntitlement({ floorDays: 0, templateBand: p.kept.band, rules: p.rules }).days,
@@ -12499,6 +12529,9 @@ export function displayEntitlementFor(p: {
    *  earns a part of the first calendar year, so the column shows that part. Its year-end method gives a joiner the whole
    *  year (`hireYearGrantDays`), and a leave year that starts in the hire month is whole, so neither is prorated. */
   earns?: { calendarYear: boolean };
+  /** 80f9d462 — the part of the year a rule of the leave type leaves to this employee (`leaveYearShare`), as the engines ask
+   *  it. null or absent: no rule counts, and the column is worked out as before. */
+  share?: LeaveYearShare | null;
 }): DisplayEntitlement {
   const annual = round2(p.annualEntitlementDays);
   const flat: DisplayEntitlement = {
@@ -12510,6 +12543,11 @@ export function displayEntitlementFor(p: {
     displayEntitlementDays: annual,
     roundingApplied: false,
   };
+  const share = shareShown(p.share);
+  if (share) {
+    if (annual <= 0 || !(share.joinerPart || share.leaverPart)) return flat;
+    return proratedView(annual, leaveYearShareDays(share, annual), daysEmployedBetween(share.from, share.to), p.rounding);
+  }
   // Given up front, only the tenant's Annual Leave prorates. SICK and HOSPITALIZATION are per-calendar-year entitlements
   // under EA-1955 s.60F and must reach a mid-year joiner IN FULL — day-slicing them would understate a
   // statutory floor, which is the same reason isA2cFirstYear carries an annual-only guard of its own.
@@ -12521,16 +12559,26 @@ export function displayEntitlementFor(p: {
   // Joined before this leave year opened ⇒ the whole year's allowance, untouched and unrounded.
   if (!(p.hiredOn > p.cycleStart)) return flat;
 
-  const unrounded = a2cFirstYearEntitledToDate(p.hiredOn, p.asOf, annual, p.serviceEnd ?? null);
+  // With a rule that leaves a leaver the whole year (`share`), the last day cuts nothing here either.
+  const serviceEnd = p.share ? null : (p.serviceEnd ?? null);
+  const unrounded = a2cFirstYearEntitledToDate(p.hiredOn, p.asOf, annual, serviceEnd);
   const yearEnd = `${p.hiredOn.slice(0, 4)}-12-31`;
-  const end = p.serviceEnd != null && p.serviceEnd < yearEnd ? p.serviceEnd : yearEnd;
-  const rounded = round2(
-    applyRounding(unrounded, p.rounding?.method ?? null, p.rounding?.threshold ?? null, p.rounding?.bands),
-  );
+  const end = serviceEnd !== null && serviceEnd < yearEnd ? serviceEnd : yearEnd;
+  return proratedView(annual, unrounded, Math.max(0, daysBetween(p.hiredOn, end) + 1), p.rounding);
+}
+
+/** The column's figure for a part of the year, through the leave type's Entitlement rounding. */
+function proratedView(
+  annual: number,
+  unrounded: number,
+  eligibleCalendarDays: number,
+  rounding: { method?: string | null; threshold?: string | number | null; bands?: unknown } | null | undefined,
+): DisplayEntitlement {
+  const rounded = round2(applyRounding(unrounded, rounding?.method ?? null, rounding?.threshold ?? null, rounding?.bands));
   return {
     annualEntitlementDays: annual,
     prorated: true,
-    eligibleCalendarDays: Math.max(0, daysBetween(p.hiredOn, end) + 1),
+    eligibleCalendarDays,
     daysInLeaveYear: 365,
     unroundedEntitlementDays: unrounded,
     displayEntitlementDays: rounded,
@@ -12538,11 +12586,17 @@ export function displayEntitlementFor(p: {
   };
 }
 
+/** 80f9d462 — the share, where it is how the column's figure is reached. Not for somebody who joined before the first rule and
+ *  keeps the year to its end: the column shows that first year the way it always has. */
+const shareShown = (share: LeaveYearShare | null | undefined): LeaveYearShare | null =>
+  share && !(share.joinedBeforeRules && !share.leaverPart) ? share : null;
+
 /**
  * 7ee0135e revision 3 — THE DISPLAYED ENTITLEMENT OF A LEAVE YEAR A LEAVE BENEFIT DATE SPLITS: `displayEntitlementFor`'s
  * figure with part of the year on the table of the Job Grade the employee came from. The arithmetic is `splitEntitlement`'s,
  * asked for the whole leave year the way this column has always stated it:
- *  · a joiner's part of the year (`displayEntitlementFor`) is its calendar-day share, so the split counts calendar days too;
+ *  · a joiner's or a leaver's part of the year (`displayEntitlementFor`) is its calendar-day share, so the split counts calendar
+ *    days too;
  *  · other Annual Leave, and any type that earns over the year, is the year's figure under the type's own earning method,
  *    i.e. on the last day of the leave year;
  *  · every other type is given in full and steps to today's grade's table on the date, unrounded as the column shows it.
@@ -12565,6 +12619,7 @@ export function displayEntitlementSplit(
     asOf: string;
     yearCycleOverride: string | null | undefined;
     serviceEnd: string | null;
+    share?: LeaveYearShare | null;
   },
 ): { view: DisplayEntitlement; split: EntitlementSplit } | null {
   if (!p.kept?.band || !p.policy) return null;
@@ -12575,7 +12630,7 @@ export function displayEntitlementSplit(
     type: view.prorated ? { role: MINIMUM_ROLE[legalMinimumLeaveCode(p.type) ?? 'none'], code: 'ANNUAL' } : p.type,
     overYear,
     rules: p.type,
-    policy: !overYear ? { ...p.policy, method: undefined, entitlementRoundingMethod: undefined }
+    policy: !overYear ? { ...p.policy, method: undefined, ...(view.prorated ? {} : { entitlementRoundingMethod: undefined }) }
       : view.prorated ? { ...p.policy, method: undefined } : p.policy,
     floor: p.floor,
     years: p.years,
@@ -12586,7 +12641,8 @@ export function displayEntitlementSplit(
     leaveCycle: view.prorated ? null : p.leaveCycle,
     asOf: overYear && !view.prorated ? leaveCycleEnd(p.cycleStart) : p.asOf,
     yearCycleOverride: view.prorated ? A2C_OVERRIDE : p.yearCycleOverride,
-    serviceEnd: p.serviceEnd,
+    serviceEnd: p.share ? null : p.serviceEnd,
+    share: shareShown(p.share),
   });
   if (!split?.parts.some((part) => part.table === 'kept')) return null;
   return {
@@ -12723,6 +12779,66 @@ export function hireYearGrantDays(p: {
   }
   // SICK / HOSPITALIZATION and every custom type: full grant. s.60F is per calendar year.
   return p.days;
+}
+
+/** 80f9d462 — the part of a leave year one employee gets, with how the year was shaped before the leave type had a rule. */
+export type LeaveYearShare = LeaveYearShareRule & { typeCode: string; yearCycleOverride: string | null; hiredOn: string };
+
+/**
+ * 80f9d462 — WHICH PART OF THE LEAVE YEAR COUNTS FOR THIS EMPLOYEE, by the ticks New Joiners and Resignees of the leave type
+ * (lib/leave-proration.ts). The one question every engine asks, before it falls back to `hireYearGrantDays`: the hire grant, the
+ * year opening, Yearly Accrual on the last day of the year, the projection, and the screens that explain the figure.
+ *
+ * null: no rule counts, and the engine works the days out exactly as it did before migration 11170. That is everybody who joined
+ * or whose last day was recorded before it, everybody who neither joined nor leaves this year, and every method under which
+ * employees earn only while they are employed. With Yearly Accrual on the last day of the year only a joiner's rule counts.
+ */
+export function leaveYearShare(p: {
+  type: { code: string; yearCycleOverride?: string | null };
+  rules: LeaveTypeRules | null | undefined;
+  method: string | null | undefined;
+  employee: LeaveShareEmployee;
+  /** The first day of the leave year. The ticks count in a calendar year: any other day answers null. */
+  yearStart: string;
+}): LeaveYearShare | null {
+  if (!p.yearStart.endsWith('-01-01') || !prorationMethodApplies(p.method)) return null;
+  const before = { typeCode: p.type.code, yearCycleOverride: p.type.yearCycleOverride ?? null, hiredOn: p.employee.hiredOn };
+  const rule = leaveYearShareRule({
+    rules: p.rules?.prorationRules ?? [],
+    employee: p.employee,
+    yearStart: p.yearStart,
+    recalculatesOnA2c: isA2cFirstYear(before.yearCycleOverride, before.typeCode, before.hiredOn, before.hiredOn),
+    beforeRulesFrom: hireYearGrantShape(before) === 'full' ? 'year' : 'hire',
+    method: p.method,
+  });
+  return rule && { ...rule, ...before };
+}
+
+/** 80f9d462 — what `days` a year come to for that part, before rounding: the year's days, divided by 365, times the days employed. */
+export function leaveYearShareDays(share: LeaveYearShare, days: number): number {
+  const part = () => proratedDays(days, daysEmployedBetween(share.from, share.to));
+  if (share.joinedBeforeRules) {
+    // The first year as it was given then, and never more than that for the days up to the last one.
+    const then = hireYearGrantDays({ days, typeCode: share.typeCode, yearCycleOverride: share.yearCycleOverride, hiredOn: share.hiredOn });
+    return share.leaverPart ? Math.min(then, part()) : then;
+  }
+  return share.joinerPart || share.leaverPart ? part() : days;
+}
+
+/**
+ * 80f9d462 — the last day of an employment and when it was recorded, for a statement over `employment` under its own name. The day
+ * is payroll's (`payrollEmploymentEnd`, owner decision D3): the earlier of the termination date and the Resignation Date, and the
+ * Last Working Day where both are empty. There is no second definition here.
+ */
+export const leaveEmploymentEndColumns = () => ({
+  employmentEnd: sql<string | null>`(${payrollEmploymentEnd})::text`,
+  endRecordedAt: employment.endRecordedAt,
+});
+
+/** 80f9d462 — the last day leave is given for: payroll's last day where it was recorded after migration 11170, and the termination
+ *  date, as before, where it was recorded earlier. */
+export function leaveServiceEnd(e: { terminatedOn?: string | null; employmentEnd?: string | null; endRecordedAt?: Date | string | null }): string | null {
+  return e.endRecordedAt != null ? (e.employmentEnd ?? null) : (e.terminatedOn ?? null);
 }
 
 /** Anniversary to Calendar (f3a64d90): reason PREFIX stamped on the ledger rows reprojectA2cEntitlement
@@ -13317,6 +13433,7 @@ export async function accrueEarnedLeave(
         // d58bfa3f — needed to cap a first-year LEAVER's a2c figure at their last day of service, exactly
         // as projectExpectedEntitlement does. Without it the engine would over-grant days never served.
         terminatedOn: employment.terminatedOn,
+        ...leaveEmploymentEndColumns(),
         country: company.country,
         leaveCycle: company.leaveCycle,
         gradeId: employment.gradeId,
@@ -13557,9 +13674,11 @@ export async function accrueEarnedLeave(
           skipNoEntitlement += 1;
           continue;
         }
-        // 54667f1a — the day the days are worked out for. Nobody earns after the last day of service. Annual Leave still counts
-        // to the run's own day: a known gap with its own item, left as it is and not brought to other leave.
-        const earnedUntil = other && e.terminatedOn != null && e.terminatedOn < p.asOf ? e.terminatedOn : p.asOf;
+        // 54667f1a — the day the days are worked out for. Nobody earns after the last day of service. 80f9d462: nor Annual Leave,
+        // for a last day recorded since migration 11170. For one recorded before, Annual Leave still counts to the run's own day.
+        const serviceEnd = leaveServiceEnd(e);
+        const lastDay = other || e.endRecordedAt != null ? serviceEnd : null;
+        const earnedUntil = lastDay !== null && lastDay < p.asOf ? lastDay : p.asOf;
         // This employee may resolve NO entitlement template even when the type is configured for somebody
         // else — accrue only when THEIR resolution yields an earned policy. A null carrier makes
         // `pol?.method` undefined and the gate below skips them, which is the same shape the grade-policy
@@ -13626,7 +13745,7 @@ export async function accrueEarnedLeave(
         // 54667f1a — what this leave year was given before the type started to earn. Nothing for Annual Leave.
         const rows = accrualRowsBy.get(`${e.employmentId}|${typeId}`) ?? [];
         const earlier = other
-          ? daysGivenBeforeEarningOf({ type: other, rows, policy: pol!, annualDays: composed.days, cycleStart, hiredOn: e.hiredOn, leaveCycle: cyc, serviceEnd: e.terminatedOn ?? null })
+          ? daysGivenBeforeEarningOf({ type: other, rows, policy: pol!, annualDays: composed.days, cycleStart, hiredOn: e.hiredOn, leaveCycle: cyc, serviceEnd })
           : null;
         if (!forfeited.has(carryKey) && !earlier?.keepsEarlierDays && earnedUntil >= cycleStart) {
           const forfeit = Math.round((priorBalance - retainedCarry) * 100) / 100;
@@ -13690,8 +13809,10 @@ export async function accrueEarnedLeave(
         // 2e1666ba: Yearly Accrual declines the a2c up-front first year (`a2cFirstYearGrantApplies`) — the same
         // predicate the projection kernel asks, so the engine and the kernel still agree to the day.
         const firstYearAtOnce = a2cFirstYearGrantApplies(a2cType?.yearCycleOverride, a2cType?.code ?? '', e.hiredOn, p.asOf, pol!.method);
+        // 80f9d462 — Yearly Accrual on the last day of the year: the part of the year HR's ticks leave. Null for every other method.
+        const share = leaveYearShare({ type, rules: type, method: pol!.method, employee: { ...e, companyCycle: e.leaveCycle }, yearStart: cycleStart });
         let earnedToDate = firstYearAtOnce
-          ? a2cFirstYearEntitledToDate(e.hiredOn, p.asOf, entitlement, e.terminatedOn ?? null)
+          ? a2cFirstYearEntitledToDate(e.hiredOn, p.asOf, entitlement, serviceEnd)
           : earnedToDateFor({
               method: pol!.method,
               accrualDay: pol!.accrualDay ?? null,
@@ -13703,7 +13824,8 @@ export async function accrueEarnedLeave(
               // 2e1666ba rev 4 — Yearly Accrual on the last day shapes a joiner's first year as the hire grant does.
               typeCode: a2cType?.code ?? '',
               yearCycleOverride: a2cType?.yearCycleOverride ?? null,
-              serviceEnd: e.terminatedOn ?? null,
+              serviceEnd,
+              share,
             });
         const beforeLimits = earnedToDate;
         // Feedback b81d3c52 — Rounding Method (the Accrual Process surface). The CUMULATIVE-to-date figure
@@ -13732,7 +13854,8 @@ export async function accrueEarnedLeave(
           leaveCycle: cyc,
           asOf: earnedUntil,
           yearCycleOverride: a2cType?.yearCycleOverride ?? null,
-          serviceEnd: e.terminatedOn ?? null,
+          serviceEnd,
+          share,
         })?.days ?? applyRounding(earnedToDate, pol!.roundingMethod, pol!.roundingThreshold, pol!.roundingBands);
         // Feedback 9d8cf621 — Maximum Balance Days: cap the cumulative earned so retainedCarry + earned
         // never exceeds the cap (i.e. the running balance stays ≤ cap across the cycle). null ⇒ no cap.
@@ -13998,9 +14121,14 @@ export function projectExpectedEntitlement(
     gradeId: string | null;
     companyId: string;
     terminatedOn?: string | null;
-    /** 54667f1a — the last day a type that is not Annual Leave earns for, when that is before `asOf`: the last day of service, as
-     *  the credit run counts it. The leave year is still the one that holds `asOf`. Absent ⇒ earned up to `asOf`. */
+    /** 54667f1a — the last day the leave type earns for, when that is before `asOf`: the last day of service, as the credit run
+     *  counts it. The leave year is still the one that holds `asOf`. Absent ⇒ earned up to `asOf`. */
     earnsUntil?: string | null;
+    /** 80f9d462 — what `leaveYearShare` asks beside the hire date: the company's own cycle, the last day of the employment, and
+     *  when it was recorded. Absent ⇒ no last day recorded since migration 11170. */
+    companyCycle?: string | null;
+    employmentEnd?: string | null;
+    endRecordedAt?: Date | string | null;
   },
   typeCode: string,
   floor: (code: string, years: number) => number,
@@ -14111,8 +14239,18 @@ export function projectExpectedEntitlement(
   const pol = composed.policy;
   const days = composed.days;
   const earnedUntil = earnedMethod && emp.earnsUntil != null && emp.earnsUntil < asOf ? emp.earnsUntil : asOf;
+  // 80f9d462 — the part of the year HR's ticks leave to a joiner of it and to somebody who leaves; null: as before, below.
+  const share = leaveYearShare({
+    type: { code: typeCode, yearCycleOverride },
+    rules: typeRules,
+    method: pol?.method,
+    employee: { hiredOn: emp.hiredOn, companyCycle: emp.companyCycle ?? null, employmentEnd: emp.employmentEnd ?? null, endRecordedAt: emp.endRecordedAt ?? null },
+    yearStart: windowStart,
+  });
   let expected: number;
-  if (a2cFirstYear) {
+  if (share && !earnedMethod) {
+    expected = leaveYearShareDays(share, days);
+  } else if (a2cFirstYear) {
     // ⚠️ bc36c768 — THE a2c DIVERGENCE IS SCOPED HERE, NOT FIXED, AND THIS ITEM DOES NOT CLOSE IT. This
     // branch is tested BEFORE the earned branch below, while accrueEarnedLeave contains zero a2c handling
     // at all. So for an ANNUAL type with yearCycleOverride 'a2c' in an employee's HIRE year, the accrual
@@ -14145,6 +14283,7 @@ export function projectExpectedEntitlement(
       typeCode,
       yearCycleOverride: yearCycleOverride ?? null,
       serviceEnd: emp.terminatedOn ?? null,
+      share,
     });
   } else if (emp.hiredOn >= windowStart && typeCode === 'ANNUAL') {
     // Joiner during the current leave year: ANNUAL pro-rates by hire month (core/org.ts formula).
@@ -14182,6 +14321,7 @@ export function projectExpectedEntitlement(
     asOf: earnedUntil,
     yearCycleOverride: yearCycleOverride ?? null,
     serviceEnd: emp.terminatedOn ?? null,
+    share,
   });
   expected = split?.days ?? applyRounding(expected, projectedRounding.method, projectedRounding.threshold, projectedRounding.bands);
   // Feedback 9d8cf621 mirrored into the kernel (ae5b84d5): the winning band's Maximum Balance cap bounds
@@ -14358,7 +14498,11 @@ export async function reprojectA2cEntitlement(
     .from(leaveType)
     .where(and(eq(leaveType.id, p.leaveTypeId), isNull(leaveType.archivedAt)))
     .limit(1);
-  const type = stored && p.yearCycleOverrideAs !== undefined ? { ...stored, yearCycleOverride: p.yearCycleOverrideAs } : stored;
+  // 80f9d462 — with the rule row the release of that change will write (a trigger on `leave_type`), or the job would work the
+  // days out under the Leave Cycle it is about to replace.
+  const type = stored && p.yearCycleOverrideAs !== undefined
+    ? { ...stored, yearCycleOverride: p.yearCycleOverrideAs, prorationRules: prorationRulesWithCycle(stored.prorationRules, p.yearCycleOverrideAs, p.asOf) }
+    : stored;
   // No-op unless the type is actually on a2c today. Callers fire this on any move TO or FROM a2c; a move
   // AWAY simply hands the type back to the ordinary calendar engines from the next year-open.
   if (!type || type.yearCycleOverride !== A2C_OVERRIDE) return none;
@@ -14372,6 +14516,7 @@ export async function reprojectA2cEntitlement(
       // adcdf215: a first-year LEAVER's last day of service — threaded into the up-front kernel as the
       // serviceEnd cap so the correction prorates to their exit, never over-granting encashment / final pay.
       terminatedOn: employment.terminatedOn,
+      ...leaveEmploymentEndColumns(),
       country: company.country,
       leaveCycle: company.leaveCycle,
       gradeId: employment.gradeId,
@@ -14423,7 +14568,10 @@ export async function reprojectA2cEntitlement(
         gradeId: e.gradeId,
         companyId: e.companyId,
         // adcdf215: cap a first-year leaver's up-front figure at their last day of service.
-        terminatedOn: e.terminatedOn,
+        terminatedOn: leaveServiceEnd(e),
+        companyCycle: e.leaveCycle,
+        employmentEnd: e.employmentEnd,
+        endRecordedAt: e.endRecordedAt,
       },
       type.code,
       (c, y) => pack.leave.entitlement(c, y),
@@ -14565,6 +14713,9 @@ export type EntitlementPlanEmployment = {
   terminatedOn: string | null;
   country: string | null;
   leaveCycle: string | null;
+  /** 80f9d462 (`leaveEmploymentEndColumns`). */
+  employmentEnd: string | null;
+  endRecordedAt: Date | string | null;
 };
 /** A leave type as the plan reads it: its own rules ride along (`leaveTypeRuleColumns`). */
 export type EntitlementPlanType = LeaveTypeRules & LeaveEarningRow & {
@@ -14727,9 +14878,13 @@ export async function readEntitlementPlanTx(
         gradeId: emp.gradeId,
         companyId: emp.companyId,
         // The a2c first year alone is capped at the last day of service, as the function that corrects it does.
-        ...(isA2c(type) ? { terminatedOn: emp.terminatedOn } : {}),
-        // 54667f1a: nobody earns other leave after the last day of service. Annual Leave as it was.
-        ...(earnsAsOther(type) ? { earnsUntil: emp.terminatedOn } : {}),
+        ...(isA2c(type) ? { terminatedOn: leaveServiceEnd(emp) } : {}),
+        // 54667f1a: nobody earns other leave after the last day of service. 80f9d462: nor Annual Leave, for a last day recorded
+        // since migration 11170, as the credit run counts it.
+        ...(earnsAsOther(type) || emp.endRecordedAt != null ? { earnsUntil: leaveServiceEnd(emp) } : {}),
+        companyCycle: emp.leaveCycle,
+        employmentEnd: emp.employmentEnd,
+        endRecordedAt: emp.endRecordedAt,
       },
       type.code,
       (c, y) => pack.leave.entitlement(c, y),
@@ -14775,13 +14930,14 @@ export async function readEntitlementPlanTx(
     const policy = applyLeaveTypeRules(policyFromTemplateBand({ fromYears: 0, toYears: null, days: projected.annualDays }), type)!;
     const { ahead } = daysGivenBeforeEarningOf({
       type, rows: ledgerByType.get(type.id) ?? [], policy, annualDays: projected.annualDays, cycleStart: projected.windowStart,
-      hiredOn: emp.hiredOn, leaveCycle: resolveLeaveYearCycle(type.yearCycleOverride, emp.leaveCycle), serviceEnd: emp.terminatedOn,
+      hiredOn: emp.hiredOn, leaveCycle: resolveLeaveYearCycle(type.yearCycleOverride, emp.leaveCycle), serviceEnd: leaveServiceEnd(emp),
     });
     const alreadyPosted = round2(posted + ahead);
     const upFront = creditRoundingFor({ ...policy, method: undefined });
     const wholeYear = Math.max(projected.annualDays, applyRounding(projected.annualDays, upFront.method, upFront.threshold, upFront.bands));
     // Days credited after a last day of service that was recorded late were never earned.
-    const afterService = inWindow.reduce((sum, r) => (emp.terminatedOn != null && r.effectiveOn > emp.terminatedOn ? sum + r.days : sum), 0);
+    const lastDay = leaveServiceEnd(emp);
+    const afterService = inWindow.reduce((sum, r) => (lastDay !== null && r.effectiveOn > lastDay ? sum + r.days : sum), 0);
     const expected = Math.max(projected.expected, Math.min(round2(alreadyPosted - afterService), wholeYear));
     return { type, projected: { ...projected, expected }, state: 'given', alreadyPosted, delta: round2(expected - alreadyPosted), reversal: 0 };
   };
@@ -14794,6 +14950,32 @@ export async function readEntitlementPlanTx(
     },
     onLaterDay: (type, day) => project(type, day, true),
   };
+}
+
+/**
+ * The later leave years that were already opened, each with the leave types given in it. Leave given up front is granted by
+ * calendar year on its first day (`openLeaveYear`), so a later year starts on 1 January. Leave earned through the year has
+ * no days in a year that has not begun.
+ */
+export async function leaveYearsAheadTx(tx: Tx, employmentId: string, types: readonly { id: string; accrualMethod?: string | null }[], today: string) {
+  const upFront = types.filter((type) => !isEarnedMethod(type.accrualMethod)).map((type) => type.id);
+  if (!upFront.length) return [];
+  const year = sql<string>`extract(year from ${leaveLedger.effectiveOn})::text`;
+  const rows = await tx
+    .selectDistinct({ year, leaveTypeId: leaveLedger.leaveTypeId })
+    .from(leaveLedger)
+    .where(
+      and(
+        eq(leaveLedger.employmentId, employmentId),
+        inArray(leaveLedger.leaveTypeId, upFront),
+        eq(leaveLedger.entryType, 'accrual'),
+        sql`${leaveLedger.effectiveOn} > ${`${today.slice(0, 4)}-12-31`}::date`,
+      ),
+    )
+    .orderBy(year, leaveLedger.leaveTypeId);
+  const byYear = new Map<string, string[]>();
+  for (const row of rows) byYear.set(row.year, [...(byYear.get(row.year) ?? []), row.leaveTypeId]);
+  return [...byYear].map(([ahead, leaveTypeIds]) => ({ asOf: `${ahead}-01-01`, leaveTypeIds }));
 }
 
 // ── Profile-change recalculation (R45 7527ea5f) ────────────────────────────────────────────────────
@@ -14880,6 +15062,7 @@ export async function reprojectEntitlementForEmployment(
         gradeId: employment.gradeId,
         companyId: employment.companyId,
         terminatedOn: employment.terminatedOn,
+        ...leaveEmploymentEndColumns(),
         country: company.country,
         leaveCycle: company.leaveCycle,
       })
@@ -14901,7 +15084,8 @@ export async function reprojectEntitlementForEmployment(
     // employments have nothing to correct in the current cycle.
     const yearStart = `${asOf.slice(0, 4)}-01-01`;
     if (emp.hiredOn > asOf) return none;
-    if (emp.terminatedOn != null && emp.terminatedOn < yearStart) return none;
+    // 80f9d462 — a last day recorded since migration 11170 does: this leave year may have been opened before it was known.
+    if (emp.terminatedOn != null && emp.terminatedOn < yearStart && emp.endRecordedAt === null) return none;
 
     // 2. What every leave type should have given by `asOf` against what it has given (`readEntitlementPlanTx`): read
     //    only, and shared with the leave benefit date's comparison, which must show exactly what this posts.

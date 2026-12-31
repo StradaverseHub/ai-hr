@@ -1,15 +1,15 @@
 /**
  * THE GENERATE ENTITLEMENT FORM, mounted over a stubbed server (board ae9af453), for the DOM tests of the screen.
  *
- * The stub answers what the real actions answer: a rehearsal, a page of employees to pick from, and what a pasted list names.
- * It keeps every rehearsal question, so a test compares what the screen ASKED with what it shows and posts. Fictional data only.
+ * The stub answers what the real actions answer: who is selected, a page of employees to pick from, and what a pasted list names.
+ * It keeps every question about the selection, so a test compares what the screen ASKED with what it shows and posts. Fictional data only.
  */
 import type { ComponentProps } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { GenerateForm } from '../../components/leave/generate-form';
-import { L, TODAY, criteriaSections, leaveTypes, messages, type StubServer } from './generate-form-data';
+import { G, L, TODAY, criteriaSections, leaveTypes, messages, type StubServer } from './generate-form-data';
 
 export * from './generate-form-data';
 
@@ -18,8 +18,7 @@ export function generateElement(server: StubServer, over: Partial<ComponentProps
     <NextIntlClientProvider locale="en" messages={messages}>
       <GenerateForm
         action={server.action}
-        previewAction={server.preview}
-        previewPageAction={server.previewPage}
+        selectEmployees={server.select}
         searchEmployees={server.search}
         readPasted={server.readPasted}
         years={[2025, 2026, 2027]}
@@ -37,13 +36,14 @@ export function mountGenerate(server: StubServer, over: Partial<ComponentProps<t
   return { user, ...render(generateElement(server, over)) };
 }
 export type User = ReturnType<typeof userEvent.setup>;
-export type StepKey = 'types' | 'employees' | 'validate' | 'process';
+export type StepKey = 'types' | 'employees' | 'process';
+export const STEPS: StepKey[] = ['types', 'employees', 'process'];
 
 export const form = () => screen.getByTestId<HTMLFormElement>('generate-form');
-/** The rehearsal has answered what the form holds now. */
+/** The list on screen is the answer to what the form holds now. */
 export const settled = () => waitFor(() => expectAnswered(), { timeout: 8000 });
 function expectAnswered() {
-  if (form().getAttribute('aria-busy') !== 'false') throw new Error('The rehearsal of what the form holds now has not answered yet.');
+  if (form().getAttribute('aria-busy') !== 'false') throw new Error('Who is selected by what the form holds now has not been answered yet.');
 }
 
 export const stepButton = (key: StepKey) => form().querySelector<HTMLButtonElement>(`[data-step="${key}"] button`)!;
@@ -67,19 +67,19 @@ export async function choose(user: User, list: string, ...names: string[]) {
 export const box = (name: string) => form().querySelector<HTMLInputElement>(`input[name="${name}"]:not([type="hidden"])`)!;
 export const pasteBox = () => form().querySelector<HTMLTextAreaElement>('textarea[name="employmentIdsRaw"]')!;
 export const hidden = (name: string) => [...form().querySelectorAll<HTMLInputElement>(`input[type="hidden"][name="${name}"]`)].map((el) => el.value);
-export const pickMethod = (user: User, method: 'criteria' | 'individual') =>
-  user.click(screen.getByRole('radio', { name: method === 'criteria' ? L.adjustmentsByCriteria : L.adjustmentsByIndividual }));
+export const METHOD = { tables: G.who.byTables, criteria: G.who.byFilters, individual: G.who.byPicks } as const;
+export const pickMethod = (user: User, method: keyof typeof METHOD) => user.click(screen.getByRole('radio', { name: METHOD[method] }));
 
 /** Every figure of a block, by its name. */
 export const figures = (block: HTMLElement) =>
   Object.fromEntries([...block.querySelectorAll<HTMLElement>('[data-figure]')].map((el) => [el.dataset.figure, el.textContent]));
-export const employeeCount = () => figures(screen.getByTestId('generate-employee-count'));
-
-/** Step 3 (fed8129b): the five figures, the button of each status, the list, and the lines of the page on screen. */
-export const statusFigures = () => figures(within(section('validate')).getByTestId('generate-figures'));
-export const peopleList = () => within(section('validate')).getByTestId('generate-people');
-export const statusFilter = (key: string) => peopleList().querySelector<HTMLButtonElement>(`button[data-filter="${key}"]`)!;
-export const personRows = () => [...peopleList().querySelectorAll<HTMLElement>('tr[data-employee]')];
+/** Step 2, who is selected: the block, how many, and the employees of the page on screen. */
+export const selectedBlock = () => screen.getByTestId('generate-selected');
+export const selectedCount = () => figures(selectedBlock()).selected ?? null;
+export const selectedRows = () => [...selectedBlock().querySelectorAll<HTMLElement>('tr[data-employee]')];
+/** Step 3, by the name of the line: what the run will be for. */
+export const choices = () =>
+  Object.fromEntries([...screen.getByTestId('generate-choices').querySelectorAll<HTMLElement>('[data-choice]')].map((el) => [el.dataset.choice, el.querySelector('dd')!.textContent]));
 /** What stands beside the button of the step. */
 export const beside = () => screen.queryByTestId('generate-beside')?.textContent ?? null;
 

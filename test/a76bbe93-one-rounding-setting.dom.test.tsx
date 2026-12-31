@@ -51,8 +51,7 @@ type Sub = typeof en.admin.leave.subStep;
 
 const SWEEP: EarnedSweepFacts = {
   leaveTypeName: 'Annual Leave',
-  annualSwitch: 'on',
-  otherAnnualLeaveTypeNames: [],
+  annualLeave: true,
   earnedMethods: ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'],
   refusal: null,
   needsConfirming: false,

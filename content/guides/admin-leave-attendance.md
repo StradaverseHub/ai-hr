@@ -150,7 +150,9 @@ The Earning Method, on Leave Policy, says how employees get the days of a leave 
 
 - **Monthly Accrual.** One twelfth each month, on the 1st or the last day of the month (Credit on). A joiner earns from the month they join.
 - **Daily Accrual.** A part of the days every day, from the day an employee joins. The earned days are added to the balance together, once a month.
-- **Yearly Accrual.** All days on the 1st day of the leave year, or on its last day, once the leave year is completed (Credit on). The 1st day is what Full Entitlement was called before.
+- **Yearly Accrual.** All days on the 1st day of the leave year, or on its last day, once the leave year is completed (Credit on). The 1st day is what Full Entitlement was called before. Whether someone who joins or leaves during the year gets all of them is set under Allow proration, below.
+
+One sentence under the title says when employees receive the leave with the method you chose. Employees read the same on Leave › Leave Details › View Details.
 
 Monthly, Daily and last-day Yearly Accrual cannot be chosen where days are not earned over a year: Event / Lifetime Quota, No Balance, leave that follows Replacement Credit, and leave that uses another leave type's balance. For Medical, Hospitalization, Maternity and Paternity Leave the page shows a warning first: earning month by month gives fewer days early in the year. Check the legal minimum with your employment law adviser, then tick the box to confirm.
 
@@ -175,54 +177,90 @@ The Entitlement Table step of a leave type says how many days employees get and 
 
 ## Generate Entitlement
 
-[Generate Entitlement](/admin/leave-config/generate) gives employees their leave for a leave year in four steps. You can go to any step at any time, and nothing is written until you press Generate Entitlement on the last one.
+[Generate Entitlement](/admin/leave-config/generate) gives employees their leave for a leave year in three steps. You can go to any step at any time, and nothing is written until you press Generate Entitlement on the last one.
 
 1. Leave Selection. Choose the leave year, then the leave types. With no leave type chosen, the run covers every leave type that has entitlement set up. When a leave type in the run uses Monthly Accrual, choose Generate Entitlement Until Month: the run then gives the days earned up to the end of that month, or up to today for the current month. A month that has not started cannot be chosen, and other leave types are not affected by the month.
-2. Employee Selection. By Criteria covers everyone who matches the filters on 1 January or on the later date shown, and with no filter it covers every employee. Pick Individually takes the people you search for or paste by Employee ID; correct or remove any Employee ID that is not recognised before you go on. Employee count shows how many employees have each of the four statuses below.
-3. Validation & Preview. This is a rehearsal of the same calculation. Each employee has one status, and the four counts add up to the total. Click a filter to see only the employees with that status, or search by name or Employee ID. The Reason column says why, and Show details shows each leave type of one employee. The first table there shows, for each leave type, what is earned to date, what the employee already has and what this run adds; the full calculation is below it. A reason you can put right links to the page for it.
-4. Process. Read the summary, then press Generate Entitlement. The run continues in the background. When it ends, the page says how many employees got new entitlement and how many still need a review. If something changed after the preview, the result says what really happened. An employee already granted for the year is skipped, so running it again is safe. With Monthly Accrual, a later month adds only the months in between, and an earlier month adds nothing and takes nothing away. When the employee already has leave for the next leave year, no more days are added to the old one.
+2. Employee Selection. Choose the employees in one of three ways:
+   - All employees in the entitlement tables: everyone who is in an entitlement table of the chosen leave types on 1 January or on the later date shown. The number of employees who are in none of them stands beside the list, with a link that shows who they are. They are not in the run.
+   - By filters: everyone who matches the filters on one of the same two dates. With no filter chosen, the run covers every employee.
+   - Pick employees one by one: search for employees and add them, or paste their Employee IDs. Correct or remove an Employee ID that is not recognised before you go on.
 
-The four statuses:
+   The list below shows who is selected, with their number, and follows every change you make. Search it by name or Employee ID. It does not say what the run will do for each of them: that is in the result.
+3. Process. Read the leave year, the leave types and the number of employees, then press Generate Entitlement. The run continues in the background. Who is in the entitlement tables or matches the filters is worked out again when it starts. An employee who already has the leave is not given it again, so running it again is safe. With Monthly Accrual, a later month adds only the months in between, and an earlier month adds nothing and takes nothing away. When the employee already has leave for the next leave year, no more days are added to the old one.
 
-- **Ready to Generate.** The employee gets new entitlement for at least one leave type.
-- **Already Granted.** The employee already has the leave for the year. Nothing is added and the balance does not change, also when the employee's entitlement table changed during the year.
-- **Not Eligible.** A rule leaves the employee out: no entitlement table covers them, the balance is frozen, or the leave type is not for them.
-- **Needs Review.** Something must be put right first, such as a correction of the employee's record, a leave type without an earning method, or a company without active country rules. The employee is left out of the run. For a corrected record, check the days, then add them in [Leave Adjustments](/admin/leave-config/adjustments).
+You can press Generate Entitlement when at least one employee is selected and every pasted Employee ID is recognised. An employee with a problem does not stop the others. If everyone already has the leave, the run adds nothing, is kept in the records, and is not an error. Only one run can go at a time. If one is going with other choices, a message says that yours did not start: wait until it ends, then press the button again.
 
-You can press Generate Entitlement when at least one employee is Ready to Generate or Already Granted. If everyone already has the leave, the run adds nothing, is kept in the records, and is not an error. Only one run can go at a time. If one is going with other choices, a message says that yours did not start: wait until it ends, then press the button again.
+When the run ends, the page shows three figures. Each employee is counted once:
 
-Recent Generation Records, below the steps, keeps every run, the ones you start and the ones the [automatic scheduler](/admin/leave-config/types) makes, in one list. Filter it by Execution Type or Status. Each run shows who ran it, its leave year, month and leave types, its employee group, how many employees were selected, got new entitlement, already had it, were not eligible or need a review, and how it ended. A run made before these counts were kept says "Not recorded for earlier runs". The other counts are:
+- **Total Processed.** Everyone the run was for.
+- **Successful.** The employee has the leave: given now, or already there. Both numbers are shown.
+- **Failed.** The employee received nothing for at least one leave type, and you can correct the reason.
+
+Below them you see how many employees nothing is due to by the rules or the dates, if there are any: the leave type is not for them, the part of the year they work comes to 0 days, or the balance is frozen. There is nothing to correct for them.
+
+Failed employees lists them by reason, with what to do and a link to the place where you do it. Choose one reason or search by name or Employee ID to shorten the list. The reasons you meet most:
+
+- **Not in an entitlement table.** Add the employee to a table. The table covers them from the day you add them, so generating again for this year does not give days for the time before. Add those days in [Leave Adjustments](/admin/leave-config/adjustments).
+- **Leave type without an entitlement table.** Create one, then generate again.
+- **Too few years of service, or a table that gives 0 days.** Check the years and the days of the table, then generate again.
+- **Record corrected during the year.** Check the days, then add them in Leave Adjustments. Generating again leaves the employee out again.
+
+Generate Again for Failed Employees opens the steps with the same leave year, month and leave types, and with the failed employees picked. It leaves out the ones generating again does not help, and shows how many it takes.
+
+[History Log](/admin/leave-config/generate/history), the button at the top right of Generate Entitlement, opens a page that keeps every run, the ones you start and the ones the [automatic scheduler](/admin/leave-config/types) makes, in one list. Filter it by Execution Type or Status. A run you have just started shows its progress, and then its result, on Generate Entitlement too. Each run shows who ran it, its leave year, month and leave types, its employee group, how many employees were selected and got new entitlement, and how it ended. A run made before a count was kept says "Not recorded for earlier runs". The other counts are:
 
 - **Successful.** The employee has the leave: added by this run, or already there.
-- **Not granted.** Nothing is due to the employee, for example because no entitlement table covers them. This is not a failure.
-- **Failed.** Something went wrong for the employee, and nothing was added for that leave type. The run is then Partially completed, and the other employees keep what they got.
+- **Not granted.** Nothing is due to the employee by the rules or the dates. This is not a failure.
+- **Failed.** The employee received nothing for a leave type, and you can correct the reason. When a calculation went wrong, the run is Partially completed, and the other employees keep what they got.
 
 A run that could not process anybody is in the list as Failed, with the reason. A run you cancel is not listed. While a run is going its line says Running and fills in when it ends.
 
-View Results shows the failed employees first, each with the leave type and the reason, then every employee of the run with the status and the reason, which you can filter and search, and what the run came to for each leave type. Download Log has the same statuses and reasons in a file. For an automatic run, it lists the employees with leave added, and counts the ones who were not granted by reason; the Preview of Generate Entitlement shows those by name. After you correct the cause, the next automatic run adds the missing leave, or you run Generate Entitlement for those employees. The counts are the ones at the time of the run. An automatic run covers every company, so an administrator of some companies sees the employees of those companies and no totals. For a run you start, you select, generate and see only the companies you look after.
+View Results shows the same three figures and the failed employees first, then every employee of the run with the status and the reason, which you can filter and search, and what the run came to for each leave type. The statuses are New Entitlement Given, Already Granted, Not Eligible (a rule leaves the employee out) and Needs Review (something must be put right first). Download Log has the same results and reasons in a file. For an automatic run, it lists the employees with leave added and the ones whose calculation failed, and counts the others by reason. After you correct the cause, the next automatic run adds the missing leave, or you use Generate Again for Failed Employees. The counts are the ones at the time of the run. An automatic run covers every company, so an administrator of some companies sees the employees of those companies and no totals. For a run you start, you select, generate and see only the companies you look after.
 
-Download Log saves the full log. After the columns it always had, each line gives the reason of a failure, the execution type, date and time, the employee group, the status and the counts of the run.
+Download Log saves the full log. After the columns it always had, each line gives the reason of a failure, the execution type, date and time, the employee group, the status and the counts of the run, and whether the employee was successful, failed or not applicable.
 
 ## Automatic Entitlement Scheduler
 
-Every leave type can have its leave added by itself, every day at a time you choose. Open the leave type from the list of [leave types](/admin/leave-config/types); the Automatic Entitlement Scheduler is on its Basic Information step, and it is saved with the rest of that step.
+Every leave type can have its leave added by itself, every day at a time you choose. Open the leave type from the list of [leave types](/admin/leave-config/types); the Automatic Entitlement Scheduler is on its Leave Policy step, beside the Earning Method, and it is saved with the rest of that step. It is optional: you can leave it off and use Generate Entitlement.
 
 1. Turn on Enable scheduler.
 2. Choose the Execution Time. It is Malaysian time, on the hour.
-3. Tick at least one employee group. New Joiners are the employees who joined on or after 1 January of the current year; Existing Employees joined before that. On the next 1 January, this year's New Joiners become Existing Employees by themselves.
-4. Save. The first run adds everything this leave type still owes for the current year, so it can be a lot of leave at once. To see who gets what first, use the Preview of Generate Entitlement.
+3. Tick the employee groups. With no group ticked the scheduler is saved as off, and a line says so; the rest of the page is saved as usual. New Joiners are the employees who joined on or after 1 January of the current year; Existing Employees joined before that. On the next 1 January, this year's New Joiners become Existing Employees by themselves.
+4. Save. The first run adds everything this leave type still owes for the current year, so it can be a lot of leave at once. To see who is in the entitlement tables of the leave type first, open step 2 of Generate Entitlement and choose All employees in the entitlement tables.
 
-The scheduler uses the same calculation as Generate Entitlement: the earning method, the entitlement tables, the first-year share and the carry forward limits all apply as they do there. Leave already given is never given again, whether you or the scheduler gave it. When a day was missed, the next run adds what is still due.
+The scheduler uses the same calculation as Generate Entitlement: the earning method, the entitlement tables, Allow proration and the carry forward limits all apply as they do there. Leave already given is never given again, whether you or the scheduler gave it. When a day was missed, the next run adds what is still due.
 
 **Before you save the section for the first time,** nothing changes: a leave type whose section was never saved keeps the monthly run it has today, where that run is in use. Once you save the section, the monthly run leaves this leave type alone. Disabled then means that nothing is added by itself; use Generate Entitlement when leave is due.
 
-Under Status you see the last execution with its result, and the next one. "The scheduler is not running. Contact support." means that no automatic run will start until that is put right; your settings are kept. View Execution Records opens the runs of this leave type in Recent Generation Records.
+Under Status you see the last execution with its result, and the next one. "The scheduler is not running. Contact support." means that no automatic run will start until that is put right; your settings are kept. View Execution Records opens the automatic runs of this leave type in the History Log.
 
-The section is not shown for Event / Lifetime Quota, for No Balance and for leave that follows Replacement Credit, because there is no yearly leave to add. If you change a leave type to one of these, or make it inactive, its scheduler is turned off and the section says when and why. It stays off until you turn it on again.
+The section is grey for Event / Lifetime Quota, and not shown for No Balance and for leave that follows Replacement Credit, because there is no yearly leave to add. If you change a leave type to one of these, or make it inactive, its scheduler is turned off and the section says when and why. It stays off until you turn it on again.
 
 **With Daily Accrual,** employees earn every day, and the scheduler adds the earned days together: on the last day of each month and on an employee's last day of service. When an employee applies earlier and needs days already earned, they are added at once, so a month can have more than one line in the lists of leave given. The total for the year stays the same. The details of an employee show what is earned and when it is added next; lists and reports show the days added so far.
 
 When you import a balance or make a manual adjustment during a month, count the days not added yet: what was earned since the last month end is not in the balance, and is added on top later. Before you change Annual Leave from Daily Accrual to Yearly Accrual on the 1st day of the year during a month, run Generate Entitlement first, or those days are not added.
+
+## Who gets only a part of the year
+
+Allow proration, under the Automatic Entitlement Scheduler on Leave Policy, has two ticks. They count for Generate Entitlement and for the days given when you add an employee too, also while the scheduler is off.
+
+- **New Joiners.** Ticked, someone who joins during the year receives the part of the year from the joining date to 31 December. Not ticked, they receive the full year's days.
+- **Resignees.** Ticked, someone whose employment ends during the year keeps the part of the year up to the last day. This covers a resignation, the end of a contract and a termination. The last day is the one payroll pays up to: the Resignation Date or the termination date, whichever is earlier. Not ticked, they keep the full year's days.
+
+The calculation is the year's days, divided by 365, times the days employed in the year. The Entitlement Rounding of the leave type is applied last. With 12 days a year, joining on 1 October gives 3.02 days, and a last day of 30 June keeps 5.95 days. Employees who work the whole year always get all of it. Days brought forward and days you added by hand are not prorated.
+
+**When a last day is recorded,** the days are taken off at once. If the date changes, or the resignation is taken back, they are worked out again. Someone who already took more than they keep has a balance below zero. Payroll deducts nothing for it by itself, so check the balance before the last pay. If the days could not be worked out at that moment, the system does it during the following night. A leave year that has already ended is not changed.
+
+**A tick is grey** where it would decide nothing, and one line says why:
+
+- Anniversary Year: every leave year starts on the joining date.
+- Event / Lifetime Quota: the leave is given for each event.
+- Monthly and Daily Accrual: employees earn only while they work here. With Yearly Accrual on the last day of the year, only New Joiners can be used.
+- Medical, Hospitalization, Maternity and Paternity Leave, and other leave the system treats as a legal minimum: everyone receives these days in full. If you want them prorated, ask your employment law adviser first.
+
+Both ticks are on for every leave type to start with. When you change a tick or the Leave Cycle, the new rule counts for people who join after the change and for last days recorded after it. Nobody's balance changes because of the change itself. Only a change of Annual Leave to Anniversary to Calendar works out this year's joiners again.
+
+Which leave type is your Annual Leave can no longer be changed on this page. Ask support if it must change.
 
 ## Requests, corrections and replacement credit
 

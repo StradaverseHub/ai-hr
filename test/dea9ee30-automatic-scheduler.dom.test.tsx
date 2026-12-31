@@ -1,15 +1,16 @@
 /**
- * Board dea9ee30: THE AUTOMATIC ENTITLEMENT SCHEDULER ON BASIC INFORMATION, rendered in the leave type's own page with the shipping
- * catalogues, and saved with the tab's one Save.
+ * Board dea9ee30: THE AUTOMATIC ENTITLEMENT SCHEDULER ON LEAVE POLICY (80f9d462; it stood on Basic Information), rendered in the leave
+ * type's own page with the shipping catalogues, and saved with the tab's one Save.
  *
  *  §1 a leave type nobody has set: off at 12:00 AM, both groups unticked, and the first run explained;
  *  §2 what is sent, and only when the card was changed;
- *  §3 no employee group: nothing is sent, and the sentence is at the boxes;
+ *  §3 no employee group: it is saved as off, a line says so, and nothing stops Save (80f9d462);
  *  §4 a schedule that is on: when it ran, when it runs next, or that nobody has heard from it;
- *  §5 leave types it cannot be on, and what turned it off;
+ *  §5 leave types it cannot be on, also by a choice on the page that is not saved yet, and what turned it off;
  *  §6 six languages;
  *  §7 Daily Accrual: added at month end, and what to do before Annual Leave gets its whole year on the 1st day (decision D5).
  *
+ * Allow proration, in the same box, is test/leave-allow-proration-80f9d462.dom.test.tsx.
  * What the save stores and refuses is test/dea9ee30-schedule-settings-db.test.ts; what moves on the screen, the browser test of the
  * same name as this one. Fictional names only.
  */
@@ -45,15 +46,16 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-function mount(schedule: LeaveTypeScheduleView | null = scheduleView(), locale = 'en', messages: Messages = en, answer: SaveLeaveTypeTab = async (input) => ({ ok: true, saved: input.cards.length }), own: { annual: boolean; accrualMethod: 'earned_monthly' | 'earned_daily' } = { annual: false, accrualMethod: 'earned_monthly' }) {
+function mount(schedule: LeaveTypeScheduleView | null = scheduleView(), locale = 'en', messages: Messages = en, answer: SaveLeaveTypeTab = async (input) => ({ ok: true, saved: input.cards.length }), own: { annual: boolean; accrualMethod: 'earned_monthly' | 'earned_daily' | null } = { annual: false, accrualMethod: 'earned_monthly' }) {
   const errors: string[] = [];
   const save = vi.fn<SaveLeaveTypeTab>(answer);
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={messages as never} onError={(e) => errors.push(String(e.message ?? e))}>
       <LeaveTypeTabs
-        type={replacementLeaveType({ id: SCHEDULED_TYPE, name: 'Fictional Study Leave', code: 'STUDY_FIC', role: own.annual ? 'annual' : null, rules: { accrualMethod: own.accrualMethod, accrualDay: 1 } })}
-        sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'off', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        type={replacementLeaveType({ id: SCHEDULED_TYPE, name: 'Fictional Study Leave', code: 'STUDY_FIC', role: own.annual ? 'annual' : null, yearCycleOverride: 'c2c', rules: { accrualMethod: own.accrualMethod, accrualDay: 1, accrualUnconfigured: own.accrualMethod ? null : '2026-01-01T00:00:00.000Z' } })}
+        sweep={{ leaveTypeName: 'Fictional Study Leave', annualLeave: false, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
+        view="policy"
         schedule={schedule}
         isAnnualLeave={own.annual}
         updateTypeAction={() => {}}
@@ -94,7 +96,8 @@ describe('§1 a leave type nobody has set', () => {
     }
     expect(card()).toHaveTextContent('Joined before 01-Jan-2026');
     expect(card()).toHaveTextContent('Joined on or after 01-Jan-2026');
-    expect(card()).toHaveTextContent('Adds this leave by itself, following its earning method: Monthly Accrual. Leave already given is not added again.');
+    expect(card()).toHaveTextContent('Adds this leave by itself, following the Earning Method. Leave already given is not added again.');
+    expect(card(), 'nobody has to set it').toHaveTextContent('Optional');
     expect(saveButton()).toBeDisabled();
     expect(errors).toEqual([]);
   });
@@ -110,19 +113,21 @@ describe('§1 a leave type nobody has set', () => {
 
   it('never saved, while the monthly run still adds this leave: the note says so, and only then', () => {
     const words = 'Until this section is saved for the first time, this leave type stays with the monthly run, as today.';
-    const first = 'open Generate Entitlement and use Preview.';
+    const first = 'open Generate Entitlement and go to Employee Selection.';
     mount(scheduleView({ monthlyRun: true }));
     expect(screen.getByTestId('automatic-scheduler-state')).toHaveTextContent('Disabled');
     expect(screen.getByTestId('automatic-scheduler-first-run')).toHaveTextContent(`${first} ${words}`);
     cleanup();
     mount();
-    expect(screen.getByTestId('automatic-scheduler-first-run').textContent).toMatch(/use Preview\.$/);
+    expect(screen.getByTestId('automatic-scheduler-first-run').textContent).toMatch(/go to Employee Selection\.$/);
     expect(screen.queryByText(words, { exact: false })).toBeNull();
   });
 
-  it('stands on Basic Information, and nowhere for a type whose page has no such section', () => {
+  it('stands on Leave Policy, under Leave Cycle and Earning Method, and nowhere for a type whose page has no such section', () => {
     mount();
-    expect(screen.getByTestId('automatic-scheduler').closest('[data-step-section]')).toHaveAttribute('data-step-section', 'identity');
+    const card = screen.getByTestId('automatic-scheduler');
+    expect(card.closest('[data-step-section]')).toHaveAttribute('data-step-section', 'entitlement');
+    for (const above of ['step1-leave-cycle', 'policy-earning']) expect(screen.getByTestId(above).compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING, above).toBeTruthy();
     cleanup();
     mount(null);
     expect(screen.queryByTestId('automatic-scheduler')).toBeNull();
@@ -148,7 +153,7 @@ describe('§2 what is sent', () => {
     await user.click(saveButton());
     await waitFor(() => expect(within(bar()).getByRole('status')).toHaveTextContent(BAR.saved));
     expect(save).toHaveBeenCalledOnce();
-    expect(save.mock.calls[0]![0]).toEqual({ leaveTypeId: SCHEDULED_TYPE, tab: 'identity', cards: sent({ scheduleEnabled: '1', scheduleHour: '6', scheduleExisting: '1' }) });
+    expect(save.mock.calls[0]![0]).toEqual({ leaveTypeId: SCHEDULED_TYPE, tab: 'policy', cards: sent({ scheduleEnabled: '1', scheduleHour: '6', scheduleExisting: '1' }) });
   });
 
   it('turned off: the hour and the groups stay as they are for the next time', async () => {
@@ -183,33 +188,32 @@ describe('§2 what is sent', () => {
 });
 
 describe('§3 no employee group', () => {
-  it('nothing is sent, the sentence is at the boxes and the first one has the focus; ticking one clears it', async () => {
-    const { user, save, toggle, box, saveButton, card } = mount();
+  it('turned on without one: a line says that it stays off, nothing is an error, and there is nothing to save', async () => {
+    const { user, toggle, box, saveButton, card } = mount();
     await user.click(toggle());
-    expect(within(card()).queryByRole('alert'), 'not while it is only being turned on').toBeNull();
-    await waitFor(() => expect(saveButton()).toBeEnabled());
-    await user.click(saveButton());
-    expect(await within(card()).findByRole('alert')).toHaveTextContent('Choose at least one employee group, or turn the scheduler off.');
-    await waitFor(() => expect(box(S.existing)).toHaveFocus());
-    expect(box(S.existing)).toBeInvalid();
-    expect(save).not.toHaveBeenCalled();
-    await user.click(box(S.newJoiners));
+    expect(within(card()).getByRole('status')).toHaveTextContent('No employee group is chosen, so the scheduler will be saved as off.');
     expect(within(card()).queryByRole('alert')).toBeNull();
-    await user.click(saveButton());
-    await waitFor(() => expect(save).toHaveBeenCalledOnce());
-    expect(save.mock.calls[0]![0].cards).toEqual(sent({ scheduleEnabled: '1', scheduleNewJoiners: '1' }));
+    expect(saveButton(), 'off is what is stored').toBeDisabled();
+    await user.click(box(S.newJoiners));
+    expect(within(card()).queryByRole('status')).toBeNull();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
   });
 
-  it('is said as soon as the last tick of a schedule that is on goes', async () => {
-    const { user, box, card } = mount(scheduleOn({ newJoiners: false }));
+  it('the last tick of a schedule that is on goes: it is said at once, and Save turns the schedule off', async () => {
+    const { user, save, box, saveButton, card } = mount(scheduleOn({ hour: 6, newJoiners: false }));
     await user.click(box(S.existing));
-    expect(within(card()).getByRole('alert')).toHaveTextContent(S.refused.group);
+    expect(within(card()).getByRole('status')).toHaveTextContent(S.noGroup);
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    await user.click(saveButton());
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0]![0].cards).toEqual(sent({ scheduleHour: '6' }));
   });
 
   it('turned off, a schedule needs no group', async () => {
-    const { user, save, toggle, box, saveButton } = mount(scheduleOn({ newJoiners: false }));
+    const { user, save, toggle, box, saveButton, card } = mount(scheduleOn({ newJoiners: false }));
     await user.click(box(S.existing));
     await user.click(toggle());
+    expect(within(card()).queryByRole('status')).toBeNull();
     await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
@@ -226,7 +230,7 @@ describe('§4 a schedule that is on', () => {
     expect(screen.getByTestId('automatic-scheduler-state')).toHaveTextContent('Enabled');
     expect(screen.queryByTestId('automatic-scheduler-first-run')).toBeNull();
     const link = within(screen.getByTestId('automatic-scheduler-status')).getByRole('link', { name: 'View Execution Records' });
-    expect(link).toHaveAttribute('href', `/admin/leave-config/generate?runsExecution=scheduler&runsLeaveType=${SCHEDULED_TYPE}`);
+    expect(link).toHaveAttribute('href', `/admin/leave-config/generate/history?runsExecution=scheduler&runsLeaveType=${SCHEDULED_TYPE}`);
   });
 
   it('not run yet, and nobody has heard from the scheduler: it says so instead of promising an hour', () => {
@@ -247,14 +251,51 @@ describe('§4 a schedule that is on', () => {
 });
 
 describe('§5 leave types it cannot be on', () => {
-  it.each(['no_method', 'inactive'] as const)('%s: the switch is greyed out, the reason is under it and nothing can be sent', (block) => {
-    const { toggle, card, saveButton } = mount(scheduleView({ block }));
+  /** `no_method` is a leave type nobody has given an earning method. */
+  const unable = (block: 'no_method' | 'inactive', schedule = scheduleView({ block })) =>
+    mount(schedule, 'en', en, undefined, { annual: false, accrualMethod: block === 'no_method' ? null : 'earned_monthly' });
+  it.each(['no_method', 'inactive'] as const)('%s: everything is greyed out, the reason is under the switch and nothing can be sent', (block) => {
+    const { toggle, time, box, saveButton } = unable(block);
     expect(toggle()).toBeDisabled();
-    expect(screen.getByTestId('automatic-scheduler-blocked')).toHaveTextContent(S.refused[block]);
-    expect(within(card()).queryByLabelText(S.time)).toBeNull();
-    expect(card().querySelector('form')).toBeNull();
+    expect(screen.getByTestId('automatic-scheduler-blocked')).toBeVisible();
+    expect(toggle()).toHaveAccessibleDescription(S.refused[block]);
+    expect(time()).toBeDisabled();
+    for (const name of [S.existing, S.newJoiners]) expect(box(name)).toBeDisabled();
     expect(screen.queryByTestId('automatic-scheduler-first-run')).toBeNull();
     expect(saveButton()).toBeDisabled();
+  });
+
+  const pick = async (user: ReturnType<typeof mount>['user'], field: string, value: string) => {
+    await user.click(screen.getByRole('combobox', { name: field }));
+    await user.click(screen.getByRole('listbox').querySelector(`[data-value="${value}"]`) as HTMLElement);
+  };
+  const SUB = en.admin.leave.subStep;
+  it('80f9d462: an earning method chosen on the page wakes it before Save, and both are sent in one save, the method first', async () => {
+    const { user, save, toggle, box, saveButton } = unable('no_method');
+    await pick(user, SUB.earningMethodLabel, 'yearly');
+    expect(toggle()).toBeEnabled();
+    expect(screen.queryByTestId('automatic-scheduler-blocked')).toBeNull();
+    await user.click(toggle());
+    await user.click(box(S.existing));
+    await user.click(saveButton());
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0]![0].cards.map((card) => card.kind)).toEqual(['rules', 'schedule']);
+  });
+
+  it('80f9d462: Event / Lifetime Quota chosen on the page greys one that is on, says why and sends nothing for it; taking it back wakes it', async () => {
+    const { user, toggle, card, save, saveButton } = mount(scheduleOn());
+    await pick(user, SUB.yearTypeLabel, 'event');
+    expect(toggle()).toBeDisabled();
+    expect(toggle()).toHaveAccessibleDescription('This leave type is given for each event, so there is no yearly leave to add.');
+    const form = card().querySelector('form')!;
+    expect(Object.fromEntries(new FormData(form))).toEqual(Object.fromEntries(sent({ scheduleEnabled: '1', scheduleExisting: '1', scheduleNewJoiners: '1' })[0]!.entries));
+    await user.type(screen.getByRole('spinbutton', { name: SUB.eventDaysPerEvent }), '3');
+    await user.click(saveButton());
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0]![0].cards.map((sentCard) => sentCard.kind), 'the save of the cycle turns the schedule off by itself').toEqual(['type']);
+    await pick(user, SUB.yearTypeLabel, 'c2c');
+    expect(toggle()).toBeEnabled();
+    expect(toggle()).toBeChecked();
   });
 
   it('one that is still on can be turned off all the same', () => {
@@ -272,7 +313,7 @@ describe('§5 leave types it cannot be on', () => {
 describe('§6 six languages', () => {
   it.each(LOCALES)('%s: every word of every state is there, in its own language', (locale, messages) => {
     const words = messages.admin.leaveTypeSchedule;
-    for (const schedule of [scheduleView(), scheduleView({ monthlyRun: true }), scheduleOn(), scheduleOn({ last: null, next: null }), scheduleView({ block: 'no_method' }), scheduleView({ stopped: { reason: 'event', at: '2026-12-28T06:35:00.000Z' } })]) {
+    for (const schedule of [scheduleView(), scheduleView({ monthlyRun: true }), scheduleOn(), scheduleOn({ last: null, next: null }), scheduleView({ block: 'inactive' }), scheduleView({ stopped: { reason: 'event', at: '2026-12-28T06:35:00.000Z' } })]) {
       const { errors, card, toggle } = mount(schedule, locale, messages);
       expect(errors).toEqual([]);
       expect(within(card()).getByRole('heading', { name: words.title })).toBeVisible();
@@ -291,12 +332,12 @@ describe('§7 Daily Accrual', () => {
 
   it('says that the days are added on the last day of each month, also before it is turned on', () => {
     for (const schedule of [scheduleView(), scheduleOn()]) {
-      const { card } = daily(false, schedule);
-      expect(card()).toHaveTextContent('Runs every day at the time below. The days are added on the last day of each month.');
+      const { toggle } = daily(false, schedule);
+      expect(toggle()).toHaveAccessibleDescription('Runs every day at the time below. The days are added on the last day of each month.');
       expect(note(), 'only for Annual Leave').toBeNull();
       cleanup();
     }
-    expect(mount(scheduleOn()).card(), 'and for no other earning method').not.toHaveTextContent('The days are added on the last day');
+    expect(mount(scheduleOn()).toggle(), 'and for no other earning method').toHaveAccessibleDescription('Runs every day at the time below.');
   });
 
   it('Annual Leave that is on: run Generate Entitlement before it becomes Yearly Accrual on the 1st day of the year in mid-month', () => {

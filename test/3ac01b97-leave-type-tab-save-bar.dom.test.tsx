@@ -119,7 +119,7 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
     >
       <LeaveTypeTabs
         type={extra.data ?? typeData()}
-        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        sweep={{ leaveTypeName: 'Compassionate Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}
@@ -412,7 +412,7 @@ describe('5bd47b9c stage 1 · the frame around the tabs', () => {
       <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={en}>
         <LeaveTypeTabs
           type={typeData()}
-          sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+          sweep={{ leaveTypeName: 'Compassionate Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           approvalWorkflow={workflowField()}
           checkWorkflowAction={nothingChanges}

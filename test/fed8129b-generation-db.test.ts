@@ -5,10 +5,14 @@
  *  - ⚠️ AN EMPTY LIST MEANS EVERYONE TO THE ENGINE. When every selected employee needs review nobody in the account is given a day, and
  *    the run is recorded all the same.
  *  - Only an employee who is Ready to Generate gets a row. Everybody else's ledger is compared row by row, not counted.
- *  - An employee is counted once, and the four counts add up in the preview, the run, the list, View Results and the log.
+ *  - An employee is counted once, and the four counts add up in the check, the run, the list, View Results and the log.
  *  - A correction saved after the preview, or while the run is being worked out, leaves that employee out, and the run says so.
  *  - An administrator of one company sees and generates for that company, whatever is posted.
  * All names are invented.
+ *
+ * UPDATED FOR 470dbc9d revision 2, on purpose: the preview step is withdrawn, so what the screen reads before a run is who is selected
+ * (`leaveGenerationSelectionPage`); a run says what stands behind a table that gave nothing; and its record counts successful, failed
+ * and not applicable, whose sum is everybody it was asked for.
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,12 +20,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createLeaveGenerationJob, LEAVE_COHORT_ALREADY_RUNNING, LEAVE_GENERATION_OTHER_RUNNING } from '../core/leave-cohort-job';
 import {
   leaveGenerationRunAdded, leaveGenerationRunCsv, leaveGenerationRunResults, listLeaveGenerationRunsPage, previewLeaveGeneration, runLeaveGeneration,
+  type LeaveGenerationResult,
 } from '../core/leave-generation';
-import { leaveGenerationPreviewPage, leaveGenerationRunEmployees, previewLeaveGenerationSummary } from '../core/leave-generation-list';
+import { leaveGenerationRunEmployees, leaveGenerationSelectionPage } from '../core/leave-generation-list';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import type { GenerationPersonRow } from '../lib/leave-generation-people';
-import { GENERATION_PERSON_STATUSES, type GenerationPersonStatus } from '../lib/leave-generation-status';
+import { GENERATION_PERSON_STATUSES, resultsTotal, type GenerationPersonStatus } from '../lib/leave-generation-status';
 import { closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, adminCtx, type Base } from './harness';
 import { generationPeopleWorld, type GenerationPeopleWorld } from './helpers/generation-people-world';
 import { NOW, everyone } from './helpers/until-month-world';
@@ -41,6 +46,8 @@ afterAll(closeAll);
 const HOW = ['at once', 'in the background'] as const;
 const people = (ready: number, granted: number, notEligible: number, needsReview: number) => ({ total: ready + granted + notEligible + needsReview, ready, granted, notEligible, needsReview });
 const statusOf = (rows: readonly GenerationPersonRow[]) => Object.fromEntries(rows.map((r) => [r.name.replace('Fictional ', ''), r.status]));
+/** The same, of a check with nothing written. */
+const checked = (r: LeaveGenerationResult) => Object.fromEntries(r.employees.map((e) => [e.name.replace('Fictional ', ''), e.person]));
 const code = (row: GenerationPersonRow) => row.why[0].code;
 
 /** One run wherever it can be read, with the same counts in each. */
@@ -56,6 +63,8 @@ async function read(runId: string, ctx: SessionContext = w.ctx) {
     const n = row.people;
     expect(n.total).toBe(n.ready + n.granted + n.notEligible + n.needsReview);
     expect(n.total).toBe(row.employeesSelected);
+    expect([resultsTotal(row.results!), row.employeesProcessed]).toEqual([n.total, n.total]);
+    expect(results.results).toEqual(row.results);
     expect(listed.total.count).toBe(n.total);
     for (const [status, count] of [['ready', n.ready], ['granted', n.granted], ['not_eligible', n.notEligible], ['needs_review', n.needsReview]] as const) {
       const page = (await leaveGenerationRunEmployees(ctx, { runId, status }))!;
@@ -95,25 +104,26 @@ describe.each(HOW)('a run made %s', (how) => {
     const { sick, aina, badrul, chitra, dayang, emir } = await w.mixed();
     const request = everyone(undefined, { leaveTypeIds: [sick] });
     const before = await w.ledger();
-    const preview = await previewLeaveGenerationSummary(w.ctx, request);
+    const preview = await previewLeaveGeneration(w.ctx, request);
     expect(await w.ledger()).toEqual(before);
     expect(preview.people).toEqual(people(2, 1, 1, 1));
-    expect(preview.granted).toEqual([{ leaveTypeId: sick, leaveTypeName: 'Sick Leave', employees: 2, days: 28 }]);
-    expect(statusOf(preview.first.rows)).toEqual({ Aina: 'ready', Badrul: 'granted', Chitra: 'not_eligible', Dayang: 'needs_review', Emir: 'ready' });
-    expect(preview.first.rows.map((r) => [code(r), r.days])).toEqual([['added', 14], ['up_to_date', null], ['no_band', null], ['information_correction_review', null], ['added', 14]]);
-    expect(preview.first.rows[1].why[0]).toMatchObject({ days: 14, on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(checked(preview)).toEqual({ Aina: 'ready', Badrul: 'granted', Chitra: 'not_eligible', Dayang: 'needs_review', Emir: 'ready' });
 
     const runId = await w.by[how](request);
     const after = await w.ledger();
     for (const id of [badrul, chitra, dayang]) expect(after.get(id), id).toEqual(before.get(id));
     for (const id of [aina, emir]) expect(await w.rows(id, sick)).toEqual(['14 on 2026-01-01 accrual']);
     const first = await read(runId);
-    expect(first.row).toMatchObject({ status: 'completed', people: preview.people, employeesGiven: 2, employeesProcessed: 4, employeesNotIncluded: 1, granted: 2 });
-    expect(statusOf(first.listed.rows)).toEqual(statusOf(preview.first.rows));
+    expect(first.row).toMatchObject({ status: 'completed', people: preview.people, employeesGiven: 2, employeesProcessed: 5, employeesNotIncluded: 0, granted: 2 });
+    // 470dbc9d: Chitra is in no table, and Dayang waits for a review. HR can correct both, so the run failed for them.
+    expect(first.row.results).toEqual({ given: 2, already: 1, failed: 2, notApplicable: 0 });
+    expect(statusOf(first.listed.rows)).toEqual(checked(preview));
+    expect(first.listed.rows.map((r) => [code(r), r.days])).toEqual([['added', 14], ['up_to_date', null], ['no_table', null], ['information_correction_review', null], ['added', 14]]);
+    expect(first.listed.rows[1].why[0]).toMatchObject({ days: 14, on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
     expect(first.log.map((l) => [l.Employee, l['Employee Status'], l.Reason])).toEqual([
       ['Fictional Aina', 'New entitlement', '14.00 days of Sick Leave added by this run'],
       ['Fictional Badrul', 'Already granted', expect.stringMatching(/^14\.00 days granted on \d{2}-[A-Z][a-z]{2}-\d{4}$/)],
-      ['Fictional Chitra', 'Not eligible', 'No Sick Leave entitlement table covers this employee'],
+      ['Fictional Chitra', 'Not eligible', 'Not in any Sick Leave table'],
       ['Fictional Dayang', 'Needs review', 'Job Grade corrected from 01-Mar-2026. Check the days, then add them in Leave Adjustments.'],
       ['Fictional Emir', 'New entitlement', '14.00 days of Sick Leave added by this run'],
     ]);
@@ -121,14 +131,14 @@ describe.each(HOW)('a run made %s', (how) => {
     // The same run again: nothing is written for anybody, it is not an error, and the first record says what it said.
     const again = await read(await w.by[how](request));
     expect(await w.ledger()).toEqual(after);
-    expect(again.row).toMatchObject({ status: 'completed', people: people(0, 3, 1, 1), employeesGiven: 0, granted: 0 });
+    expect(again.row).toMatchObject({ status: 'completed', people: people(0, 3, 1, 1), results: { given: 0, already: 3, failed: 2, notApplicable: 0 }, employeesGiven: 0, granted: 0 });
     expect((await read(runId)).row.people).toEqual(preview.people);
   }, 240_000);
 
-  it('a correction saved between the preview and the run: that employee is left out, and the record says what happened', async () => {
+  it('a correction saved between the check and the run: that employee is left out, and the record says what happened', async () => {
     const { sick, aina, emir } = await w.mixed();
     const request = everyone(undefined, { leaveTypeIds: [sick] });
-    expect((await previewLeaveGenerationSummary(w.ctx, request)).people).toEqual(people(2, 1, 1, 1));
+    expect((await previewLeaveGeneration(w.ctx, request)).people).toEqual(people(2, 1, 1, 1));
     await w.correct(aina, '2026-09-01', ['departmentId']);
     const { row, listed } = await read(await w.by[how](request));
     expect(row.people).toEqual(people(1, 1, 1, 2));
@@ -243,15 +253,15 @@ describe.each(HOW)('a run made %s', (how) => {
     expect((await read(await w.by[how](everyone(undefined, { leaveTypeIds: [care] })))).row.people).toEqual(people(1, 0, 0, 0));
   }, 240_000);
 
-  it('a share that works out to 0 days: the record says so, as step 3 did, and not that no table covers the employee', async () => {
+  it('a share that works out to 0 days: the record says so, and not that no table covers the employee', async () => {
     await seedEntitlement(w.ctx, { leaveTypeId: w.annual, annualDays: 0.01, validFrom: '2020-01-01' });
     await w.hire('Fictional Aina', '2026-10-05');
     const request = everyone(undefined, { leaveTypeIds: [w.annual] });
-    const preview = await previewLeaveGenerationSummary(w.ctx, request);
-    expect(preview.first.rows.map((r) => [r.status, code(r)])).toEqual([['not_eligible', 'prorated_to_zero']]);
-    const { listed, log } = await read(await w.by[how](request));
+    const { row, listed, log } = await read(await w.by[how](request));
     expect(listed.rows.map((r) => [r.status, code(r)])).toEqual([['not_eligible', 'prorated_to_zero']]);
     expect(log.map((l) => l.Reason)).toEqual(['The days of Annual Leave for 2026 work out to 0']);
+    // By the rules nothing is due: there is nothing for HR to correct.
+    expect(row.results).toEqual({ given: 0, already: 0, failed: 0, notApplicable: 1 });
   }, 240_000);
 });
 
@@ -324,69 +334,55 @@ describe('while a run is being made', () => {
 });
 
 describe('employees a page at a time', () => {
-  it('twenty-five by name, filtered and searched on the server, in the preview and in the run alike', async () => {
+  it('twenty-five by name, searched on the server: who is selected before the run, and everybody of it afterwards, by status too', async () => {
     const { sick } = await w.mixed();
     for (let i = 1; i <= 27; i += 1) await w.hire(`Fictional Worker ${String(i).padStart(2, '0')}`);
     const request = everyone(undefined, { leaveTypeIds: [sick] });
-    const preview = await previewLeaveGenerationSummary(w.ctx, request);
-    expect(preview.people).toEqual(people(29, 1, 1, 1));
-    const page = (over: Omit<Parameters<typeof leaveGenerationPreviewPage>[1], 'request' | 'statuses' | 'selection'>) =>
-      leaveGenerationPreviewPage(w.ctx, { request, statuses: preview.statuses, selection: preview.selection, ...over });
-    const walk = async (read: (at: { after: string | null; status?: GenerationPersonStatus }) => Promise<Awaited<ReturnType<typeof page>> | null>, status?: GenerationPersonStatus) => {
+    type Page = { rows: { name: string }[]; next: string | null } | null;
+    const walk = async (read: (at: { after: string | null; status?: GenerationPersonStatus }) => Promise<Page>, status?: GenerationPersonStatus) => {
       const names: string[] = [];
       let after: string | null = null;
       do {
-        const got = await read({ after, status });
-        if (!got || 'changed' in got) throw new Error('The page changed.');
+        const got: Page = await read({ after, status });
+        if (!got) throw new Error('There is no such page.');
         expect(got.rows.length).toBeLessThanOrEqual(25);
         names.push(...got.rows.map((r) => r.name));
         after = got.next;
       } while (after);
       return names;
     };
-    const everybody = await walk((at) => page(at));
-    expect(preview.first.rows.map((r) => r.name)).toEqual(everybody.slice(0, 25));
+    const page = (at: { after?: string | null; search?: string } = {}) => leaveGenerationSelectionPage(w.ctx, { request, ...at });
+    const everybody = await walk(page);
     expect(everybody).toHaveLength(32);
     expect(everybody).toEqual([...everybody].sort());
-    expect(await walk((at) => page(at), 'needs_review')).toEqual(['Fictional Dayang']);
-    expect(await walk((at) => page(at), 'ready')).toHaveLength(29);
-    const names = await page({ names: true, search: 'worker 1' });
-    expect(names).not.toHaveProperty('changed');
-    expect('rows' in names && names.rows.map((r) => [r.why, r.days])).toEqual(Array.from({ length: 10 }, () => [[], null]));
+    const first = await page();
+    expect(first).toMatchObject({ selected: 32, total: { count: 32, capped: false }, outside: null });
+    // Who is selected, and nothing about what the run will do for them.
+    expect(first.rows[0]).toMatchObject({ name: 'Fictional Aina', company: expect.any(String), department: expect.any(String) });
+    expect(Object.keys(first.rows[0]).sort()).toEqual(['company', 'department', 'employeeCode', 'employmentId', 'name', 'position']);
+    expect(await page({ search: 'worker 1' })).toMatchObject({ selected: 32, next: null, total: { count: 10 } });
 
     const runId = await w.by['in the background'](request);
     const ofRun = (at: { after: string | null; status?: GenerationPersonStatus }) => leaveGenerationRunEmployees(w.ctx, { runId, ...at });
     expect(await walk(ofRun)).toEqual(everybody);
     expect(await walk(ofRun, 'ready')).toHaveLength(29);
-    const [code] = await owner.db.update(schema.employment).set({ employeeCode: 'FX_100%' }).where(inArray(schema.employment.id, [preview.first.rows[0].employmentId])).returning({ id: schema.employment.id });
+    expect(await walk(ofRun, 'needs_review')).toEqual(['Fictional Dayang']);
+    const [code] = await owner.db.update(schema.employment).set({ employeeCode: 'FX_100%' }).where(inArray(schema.employment.id, [first.rows[0].employmentId])).returning({ id: schema.employment.id });
     // The house search rule: "fx100" finds "FX_100%" as well, as in every other list of employees.
     for (const search of ['aina', 'fx_1', ' FX_100% ', 'fx100']) {
       expect((await leaveGenerationRunEmployees(w.ctx, { runId, search }))!.rows.map((r) => r.employmentId)).toEqual([code.id]);
-      // The run gave them their leave since: a page of the check says it is out of date, and never shows the old answer.
-      expect(await page({ search }), search).toEqual({ changed: true });
+      expect((await page({ search })).rows.map((r) => r.employmentId), search).toEqual([code.id]);
     }
     expect((await leaveGenerationRunEmployees(w.ctx, { runId, search: 'f%worker' }))!.rows).toEqual([]);
-  }, 240_000);
-
-  it('says "changed" when the selection, or somebody on the page, is not what the check found', async () => {
-    const { sick, aina } = await w.mixed();
-    const request = everyone(undefined, { leaveTypeIds: [sick] });
-    const { statuses, selection } = await previewLeaveGenerationSummary(w.ctx, request);
-    const page = (over = {}) => leaveGenerationPreviewPage(w.ctx, { request, statuses, selection, ...over });
-    expect(await page()).toHaveProperty('rows');
-    await w.correct(aina);
-    expect(await page()).toEqual({ changed: true });
-    // The letters are the browser's: made up, they list nobody who is not selected and say nothing that is not so.
-    expect(await page({ statuses: 'w'.repeat(statuses.length) })).toEqual({ changed: true });
-    expect(await page({ statuses: `${statuses}r` })).toEqual({ changed: true });
-    const fresh = await previewLeaveGenerationSummary(w.ctx, request);
+    expect((await page({ search: 'f%worker' })).rows).toEqual([]);
+    // Whoever is hired since is there at the next question: nothing is remembered between two of them.
     await w.hire('Fictional Farid');
-    expect(await leaveGenerationPreviewPage(w.ctx, { request, statuses: fresh.statuses, selection: fresh.selection })).toEqual({ changed: true });
+    expect((await page()).selected).toBe(33);
   }, 240_000);
 });
 
 describe('an administrator of one company', () => {
-  it('previews, generates and reads for that company only, whatever is posted', async () => {
+  it('selects, generates and reads for that company only, whatever is posted', async () => {
     const { sick, second, aina, badrul, chitra, dayang, emir, all } = await w.mixed();
     const whole = await w.by['at once'](everyone(undefined, { leaveTypeIds: [sick] }));
     const zul = await second.hire('Fictional Zul');
@@ -406,11 +402,13 @@ describe('an administrator of one company', () => {
       [hr, mine, [chitra, zul], people(3, 0, 0, 1)],
       [manager, [chitra, zul].sort(), [aina, emir], people(2, 0, 0, 0)],
     ] as const) {
-      const preview = await previewLeaveGenerationSummary(ctx, everyone(undefined, { leaveTypeIds: [care] }));
-      expect(preview.people).toEqual(count);
-      expect(preview.first.rows.map((r) => r.employmentId).sort()).toEqual(own);
+      expect((await previewLeaveGeneration(ctx, everyone(undefined, { leaveTypeIds: [care] }))).people).toEqual(count);
+      for (const targetMode of ['criteria', 'tables'] as const) {
+        const page = await leaveGenerationSelectionPage(ctx, { request: { year: 2026, leaveTypeIds: [care], targetMode } });
+        expect([targetMode, page.selected, page.rows.map((r) => r.employmentId).sort()]).toEqual([targetMode, own.length, own]);
+      }
       expect((await previewLeaveGeneration(ctx, picked([...theirs]))).employees).toEqual([]);
-      expect(await previewLeaveGenerationSummary(ctx, picked([...theirs]))).toMatchObject({ people: people(0, 0, 0, 0), picked: { names: [], more: 0, unread: theirs } });
+      expect(await leaveGenerationSelectionPage(ctx, { request: picked([...theirs]) })).toMatchObject({ rows: [], selected: 0 });
     }
     const before = await w.ledger();
     await runLeaveGeneration(manager, picked([aina, emir]));
@@ -424,7 +422,7 @@ describe('an administrator of one company', () => {
 
     // The run of both companies: its counts, employees and log are of their own company, and its totals are not shown.
     const { row, results, listed, log } = await read(whole, hr);
-    expect(row).toMatchObject({ people: people(2, 1, 0, 1), employeesSelected: 4, employeesGiven: 2, employeesProcessed: 3, granted: null, forfeits: null });
+    expect(row).toMatchObject({ people: people(2, 1, 0, 1), employeesSelected: 4, employeesGiven: 2, employeesProcessed: 4, results: { given: 2, already: 1, failed: 1, notApplicable: 0 }, granted: null, forfeits: null });
     expect(results.totals).toBeNull();
     expect(listed.rows.map((r) => r.employmentId).sort()).toEqual(mine);
     expect(new Set(log.map((l) => l.Employee))).not.toContain('Fictional Chitra');
@@ -451,7 +449,7 @@ describe('runs made before the counts were kept', () => {
     // Its panel still names who was not granted.
     expect((await leaveGenerationRunResults(w.ctx, { runId: old.id, listed: true }))!.employees.map((e) => e.name)).toEqual(['Fictional Chitra']);
     const { content } = await leaveGenerationRunCsv(w.ctx, { runId: old.id });
-    expect(content.split('\n')[1].endsWith('"","","4","1","Not recorded","Not recorded","Not recorded"')).toBe(true);
+    expect(content.split('\n')[1].endsWith('"","","4","1","Not recorded","Not recorded","Not recorded","","Not recorded","Not recorded","Not recorded"')).toBe(true);
     // Somebody else's old run cannot be divided by company, so an administrator of one company is not given its counts.
     const [theirs] = (await listLeaveGenerationRunsPage(await w.hrOf(b.companyId), {})).rows.filter((r) => r.id === old.id);
     expect(theirs).toMatchObject({ people: null, employeesSelected: null, employeesGiven: null, employeesProcessed: null });
@@ -462,6 +460,7 @@ describe('runs made before the counts were kept', () => {
     const [run] = await runs();
     const member = { ...adminCtx(b), roles: ['employee' as const], userId: await createAppUser(b.tenantId, null, 'employee'), grants: [{ role: 'employee' as const, companyId: null }] };
     await expect(leaveGenerationRunEmployees(member, { runId: run.id })).rejects.toThrow('Only an HR administrator');
+    await expect(leaveGenerationSelectionPage(member, { request: everyone() })).rejects.toThrow('Only an HR administrator');
     const other = await owner.db.select({ id: schema.leaveGenerationRunItem.id }).from(schema.leaveGenerationRunItem).where(and(eq(schema.leaveGenerationRunItem.runId, run.id), eq(schema.leaveGenerationRunItem.leaveTypeId, sick)));
     expect(other.length).toBeGreaterThan(0);
     expect(GENERATION_PERSON_STATUSES).toHaveLength(4);

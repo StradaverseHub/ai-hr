@@ -62,6 +62,7 @@ export function PolicyBox({
   title,
   hint,
   more,
+  aside,
   className,
   children,
 }: {
@@ -72,12 +73,21 @@ export function PolicyBox({
   title: string;
   hint?: ReactNode;
   more?: LongHelp;
+  /** At the right of the title: that the setting is optional, whether it is on. */
+  aside?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <section id={id} data-testid={testId} className={cn('min-w-0 scroll-mt-2 space-y-2 rounded-lg border border-border p-4', className)}>
-      <TitleWithNote id={titleId} title={title} more={more} />
+      {aside == null ? (
+        <TitleWithNote id={titleId} title={title} more={more} />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <TitleWithNote id={titleId} title={title} more={more} />
+          <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">{aside}</div>
+        </div>
+      )}
       {hint == null ? null : <div className="text-xs text-muted-foreground">{hint}</div>}
       {children}
     </section>

@@ -118,11 +118,9 @@ describe('962077a8 → 10b59703 → r281: Run Accrual is mounted exactly once, o
     // Not in a header either: 962077a8's rule holds on the page the tool moved to.
     const accrualHeader = accrualPage.slice(accrualPage.indexOf('<PageHeader'), accrualPage.indexOf('<LeaveConfigMap'));
     expect(accrualHeader).not.toContain('EarnedAccrualDialog');
-    // Generate Entitlement keeps the wizard and the run log, in that order, with nothing between them.
-    const wizardAt = generatePage.indexOf('<GenerateForm');
-    const runsAt = generatePage.indexOf('<GenerateRecords');
-    expect(wizardAt).toBeGreaterThan(-1);
-    expect(runsAt).toBeGreaterThan(wizardAt);
+    // fed8129b revision 2 — UPDATED ON PURPOSE: Generate Entitlement keeps the wizard, and the run log has a page of its own.
+    expect(generatePage).toContain('<GenerateForm');
+    expect(generatePage).not.toContain('<GenerateRecords');
     // The tab it left keeps the pointer where the button was.
     expect(entitlementsPage).toContain('accrualPointer={accrualPointer}');
   });

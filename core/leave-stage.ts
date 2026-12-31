@@ -53,10 +53,11 @@ export async function leaveStageConflictsTx(tx: Tx, expected: Readonly<Record<st
   const now = await leaveStageFingerprintsTx(tx, ids, ownStages);
   return ids.filter(id => now[id] !== expected[id]);
 }
-/** The tenant's leave configuration the engines read (types, tables, rules, defaults, leave cycle, year config). Its
+/** The tenant's leave configuration the engines read (types, their proration rules, tables, rules, defaults, leave cycle, year config). Its
  * writers take the leave-dependency configuration lock exclusively; a run's batches and its release take it shared. */
 const configDigest = sql`md5(concat_ws('|',
       (select string_agg(t.xmin::text, ',' order by t.id) from leave_type t),
+      (select string_agg(p.id::text, ',' order by p.id) from leave_type_proration_rule p),
       (select string_agg(t.xmin::text, ',' order by t.id) from entitlement_template t),
       (select string_agg(r.xmin::text, ',' order by r.id) from entitlement_eligibility_rule r),
       (select string_agg(c.id::text||':'||c.leave_cycle::text, ',' order by c.id) from company c),

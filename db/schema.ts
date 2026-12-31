@@ -1254,6 +1254,9 @@ export const employment = pgTable(
     // (resignationDate above) vs their final physical working day. Capture-only in v1.
     tenderResignationDate: date('tender_resignation_date'),
     lastWorkingDate: date('last_working_date'),
+    /** 80f9d462 (11170) — when the last day of the employment (payroll's: the two dates above and `terminatedOn`) was last
+     *  recorded, changed or taken back. Null: before that release, or never. Two triggers keep it; nothing else writes it. */
+    endRecordedAt: timestamp('end_recorded_at', { withTimezone: true }),
     // Organisation dimensions beyond the effective-dated department/position (which live on `assignment`).
     // Free-text in v1 — a follow-up CR introduces master tables + validated dropdowns. Nullable text.
     orgBranch: text('org_branch'),
@@ -2851,6 +2854,37 @@ export const leaveTypeSchedule = pgTable(
     check('leave_type_schedule_groups_ck', sql`NOT enabled OR include_existing OR include_new_joiners`),
     check('leave_type_schedule_since_ck', sql`(existing_since IS NOT NULL) = (enabled AND include_existing) AND (new_joiners_since IS NOT NULL) = (enabled AND include_new_joiners)`),
     check('leave_type_schedule_stopped_ck', sql`stopped_reason IS NULL OR (NOT enabled AND stopped_reason IN ('inactive', 'no_method', 'event', 'no_balance', 'replacement_credit'))`),
+  ],
+);
+
+/**
+ * 80f9d462 (migration 11170) — who gets only a part of the year's leave: the ticks New Joiners and Resignees of a leave type, and
+ * the Leave Cycle they were set under. It only grows; which row counts for whom is lib/leave-proration.ts. A database trigger writes
+ * the first row of a leave type and one for each change of its Leave Cycle; core/leave-type-proration.ts writes a change of a tick.
+ */
+export const leaveTypeProrationRule = pgTable(
+  'leave_type_proration_rule',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    /** `leave_type.year_cycle_override` then; null: the company's own. */
+    cycle: text('cycle'),
+    prorateJoiners: boolean('prorate_joiners').notNull(),
+    prorateLeavers: boolean('prorate_leavers').notNull(),
+    /** The days are treated as a legal minimum that everybody gets in full (owner decision D1): the ticks do nothing. */
+    keepsFullDays: boolean('keeps_full_days').notNull(),
+    /** A new joiner follows the row in force on the hire date. */
+    effectiveFrom: date('effective_from').notNull(),
+    savedBy: uuid('saved_by'),
+    /** A leaver follows the row in force when the last day was recorded. */
+    savedAt: timestamp('saved_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    foreignKey({ name: 'leave_type_proration_rule_leave_type_fk', columns: [t.leaveTypeId, t.tenantId], foreignColumns: [leaveType.id, leaveType.tenantId] }).onDelete('cascade'),
+    foreignKey({ name: 'leave_type_proration_rule_saved_by_fk', columns: [t.savedBy, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    index('leave_type_proration_rule_type_idx').on(t.leaveTypeId, t.effectiveFrom, t.savedAt),
+    check('leave_type_proration_rule_cycle_ck', sql`cycle IS NULL OR cycle IN ('a2a', 'a2c', 'c2c', 'event')`),
   ],
 );
 
@@ -10219,11 +10253,12 @@ export const leaveGenerationRun = pgTable(
     /** The selected leave types, as posted. EMPTY = "every type this sweep grants" — a real, different
      *  value, and what the unscoped run has always done. */
     leaveTypeIds: jsonb('leave_type_ids').notNull().default(sql`'[]'::jsonb`),
-    /** 'criteria' | 'individual'. The same resolved set means different things. */
+    /** 'criteria' | 'individual' | 'tables' (470dbc9d, 11160). The same resolved set means different things. 'tables' keeps no
+     *  filter and no list: it is everybody the entitlement tables of the leave types hold, worked out when the run starts. */
     targetMode: text('target_mode').notNull(),
     /** core/org-criteria.ts `OrgCriteria`. `{}` means EVERYONE and is a legitimate, deliberate value. */
     criteria: jsonb('criteria').notNull().default(sql`'{}'::jsonb`),
-    /** The ids given directly in 'individual' mode; empty in criteria mode. */
+    /** The ids given directly in 'individual' mode; empty in the other two. */
     employmentIds: jsonb('employment_ids').notNull().default(sql`'[]'::jsonb`),
     /** How many employments the SELECTION resolved to, before the sweep's own year-boundary eligibility. */
     employeesSelected: integer('employees_selected').notNull().default(0),
@@ -10302,6 +10337,9 @@ export const leaveGenerationRunItem = pgTable(
     /** a90db304 (11070): why this employee and leave type failed, as a code. NULL = nothing went wrong. An automatic run writes a
      *  line for a failure only, with the outcome 'failed'. */
     failureReason: text('failure_reason'),
+    /** 470dbc9d (11160): `GenerationReasonDetail`, what stands behind the outcome 'no_entitlement'. NULL for every other outcome and
+     *  for every line written before it. */
+    reasonDetail: jsonb('reason_detail'),
     createdAt: createdAt(),
   },
   (t) => [

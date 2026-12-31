@@ -22,10 +22,11 @@ import {
   type KeysetPageQuery, type KeysetRead, type ListTotal,
 } from '../lib/pagination';
 import { actorDisplayNameSql } from './actor-display-names';
-import { READABLE_EMPLOYMENTS, SELECTION_UUID, cleanSelectionCursor, employeeSearchSql, type SelectionCursor } from './employee-selection';
+import { READABLE_EMPLOYMENTS, SELECTION_UUID, cleanSelectionCursor, employeeSearchSql, readEmployeePicksTx, type EmployeePick, type SelectionCursor } from './employee-selection';
 import { LeaveAdjustmentError } from './leave-adjustment';
 import { ADMINISTERS_EVERY_COMPANY } from './leave-reversal-scope';
 import { orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
+import { listAllProfileOptions } from './profile-options';
 
 /** Employees on one page of the details, of View Employees and of the review. */
 export const ADJUSTMENT_EMPLOYEE_PAGE = 20;
@@ -39,6 +40,16 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 const textOf = (raw: unknown) => (typeof raw === 'string' ? raw.trim().slice(0, 100) : '');
 /** A timestamp as the Malaysian day it fell on. */
 const klDay = (column: SQL) => sql`((${column} at time zone 'Asia/Kuala_Lumpur')::date)::text`;
+
+/**
+ * 470dbc9d — what Add Adjustment opens with when a link names one employee (`adjustmentForHref`): that employee, under this
+ * administrator's own company access, and nobody when they may not be chosen. Read in the same transaction as the profile options
+ * its filters show, so the page takes no more transactions with such a link than without one.
+ */
+export async function readAdjustmentStart(ctx: SessionContext, employmentId: string | null): Promise<{ profileOptions: Awaited<ReturnType<typeof listAllProfileOptions>>; employees: EmployeePick[] }> {
+  const named = employmentId !== null && SELECTION_UUID.test(employmentId) ? [employmentId] : [];
+  return readAsHr(ctx, async (tx) => ({ profileOptions: await listAllProfileOptions(ctx, {}, tx), employees: named.length ? await readEmployeePicksTx(tx, named) : [] }));
+}
 
 // ── Which adjustments, over `leave_adjustment_batch b` ───────────────────────────────────────────────────────────────
 

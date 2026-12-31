@@ -62,7 +62,7 @@ function mount(over: Partial<LeaveTypeTabsData> = {}, extra: Partial<ComponentPr
     <NextIntlClientProvider locale={locale} messages={CATALOGUES[locale]} timeZone="Asia/Kuala_Lumpur" onError={(e) => { errors.push(String((e as Error).message ?? e)); }}>
       <LeaveTypeTabs
         type={typeData(over)}
-        sweep={{ leaveTypeName: NAME, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        sweep={{ leaveTypeName: NAME, annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         updateTypeAction={() => {}}
         setTypeRulesAction={() => {}}
         saveTabAction={save}
