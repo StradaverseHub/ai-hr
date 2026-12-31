@@ -17,10 +17,12 @@ import {contractScheduleJobHandler,contractScheduledAutomationJobHandler} from '
 import {runBulkJobTick} from '../core/bulk-job-worker';
 import {internalAutomationMail} from '../lib/internal-auth/automation-mail';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {addDaysIso} from '../lib/roster-month';
 beforeAll(migrateTestDb);afterAll(closeAll);
 it('resumes a genuine current SYSTEM before-end email after actual HR Form completion in the same original job and admits the restricted sender',async()=>{
  auth.send.mockResolvedValue(undefined);
- const today=todayInKualaLumpur(),f=await fixture('renew',false,{start:today.slice(0,4)+'-01-01',end:today});
+ // The contract ends today and began before: on 1 January that is 1 January of the year before.
+ const today=todayInKualaLumpur(),f=await fixture('renew',false,{start:addDaysIso(today,-1).slice(0,4)+'-01-01',end:today});
  const employeeUser=await createAppUser(f.b.tenantId,f.employee.personId,'employee');
  for(const user of [employeeUser,f.admin.userId!])await owner.db.execute(sql`insert into app_external_identity(issuer,subject,app_user_id) values(${auth.origin+'/auth/'+f.b.tenantId},${f.b.tenantId+'/'+user},${user}::uuid)`);
  await owner.db.execute(sql`insert into contract_shared_settings(tenant_id,company_id,fallback_group_id,posting_group_id,updated_by) values(${f.b.tenantId}::uuid,${f.b.companyId}::uuid,${f.groupId},${f.groupId},${f.admin.userId}::uuid) on conflict(tenant_id,company_id) do update set fallback_group_id=excluded.fallback_group_id,posting_group_id=excluded.posting_group_id`);
