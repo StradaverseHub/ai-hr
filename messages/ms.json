@@ -664,7 +664,7 @@
     "searchErrorId": "Cari ID Ralat",
     "organisationNames": "Nama organisasi",
     "leaveManagement": "Pengurusan Cuti",
-    "leaveApplicationStatus": "Status Permohonan",
+    "leaveApplicationStatus": "Sejarah Permohonan",
     "leaveRequestOnBehalf": "Mohon Bagi Pihak",
     "leaveApproveOnBehalf": "Lulus Bagi Pihak",
     "supportTickets": "Tiket Sokongan",
@@ -15601,7 +15601,7 @@
         "rewardsDataCentre": "Pusat Data Reward Desk",
         "rewardsMatrices": "Matriks Reward Desk",
         "leaveManagement": "Pengurusan Cuti",
-        "leaveApplicationStatus": "Status Permohonan",
+        "leaveApplicationStatus": "Sejarah Permohonan",
         "supportDesk": "Jawab tiket sokongan"
       },
       "screenColumn": "Skrin",
@@ -58647,8 +58647,8 @@
     }
   },
   "leaveApplicationStatus": {
-    "title": "Status Permohonan",
-    "description": "Setiap permohonan cuti dalam [[legalEntity.otherLower]] anda, dan siapa yang ditunggu. Lihat sahaja.",
+    "title": "Sejarah Permohonan",
+    "description": "Setiap permohonan cuti dalam [[legalEntity.otherLower]] anda, dan siapa yang ditunggu.",
     "totals": "Jumlah",
     "total": "{capped, select, yes {{count, number}+} other {{count, number}}}",
     "notStarted": "Belum bermula",
@@ -58764,9 +58764,62 @@
       "cancelledAutomatically": "Pembatalan diluluskan secara automatik",
       "cancelled": "Dibatalkan",
       "originUnknown": "Ini sebahagian daripada permohonan cuti terdahulu. Peringkat kelulusannya tidak direkodkan di sini.",
-      "viewOnly": "Lihat sahaja. Kelulusan, penolakan dan pembatalan kekal di tempat asalnya.",
       "unavailable": "Permohonan cuti ini tidak tersedia untuk anda, atau pautan sudah lapuk.",
       "close": "Tutup butiran"
+    },
+    "decide": {
+      "selected": "{count, number} dipilih",
+      "approveSelected": "Luluskan Pilihan",
+      "rejectSelected": "Tolak Pilihan",
+      "selectPage": "Pilih semua di halaman ini",
+      "selectOne": "Pilih: {name}, {type}, {dates}",
+      "barred": {
+        "own": "Cuti anda sendiri",
+        "filed": "Anda memohon cuti ini",
+        "notHr": "Di luar peranan HR anda",
+        "byDate": "Diluluskan mengikut tarikh"
+      },
+      "approveTitle": "Luluskan {count, number} permohonan?",
+      "rejectTitle": "Tolak {count, number} permohonan?",
+      "insteadOfSuperior": "{count, number} daripada permohonan ini menunggu Penyelia Langsung. Direkodkan bahawa HR membuat keputusan bagi pihak orang itu.",
+      "insteadOf": "{count, number} daripada permohonan ini menunggu pelulus lain: {kinds}. Direkodkan bahawa HR membuat keputusan bagi pihak pelulus itu.",
+      "eachChecked": "Setiap permohonan disemak secara berasingan. Ini meluluskan peringkat semasa sahaja.",
+      "reason": "Sebab penolakan",
+      "reasonHint": "Setiap pekerja yang disenaraikan di sini melihat sebab ini.",
+      "cancel": "Batal",
+      "approve": "Lulus",
+      "reject": "Tolak",
+      "results": "Keputusan Tindakan",
+      "next": "Pelulus seterusnya: {kind}",
+      "notDecided": "Tidak diputuskan",
+      "close": "Tutup",
+      "unconfirmed": "Keputusan tidak dapat disahkan. Senarai di bawah telah dibaca semula. Semak senarai itu sebelum mencuba lagi.",
+      "panel": {
+        "own": "Ini cuti anda sendiri, jadi orang lain yang memutuskannya.",
+        "filed": "Anda memohon cuti ini bagi pihak pekerja, jadi orang lain yang memutuskannya.",
+        "notHr": "Peranan HR anda tidak merangkumi [[legalEntity.oneLower]] pekerja ini, jadi anda tidak boleh memutuskannya di sini.",
+        "insteadOf": "Menunggu: {kind}. Direkodkan bahawa HR membuat keputusan bagi pihak pelulus itu.",
+        "approveCancellation": "Luluskan Pembatalan",
+        "rejectCancellation": "Tolak Pembatalan"
+      },
+      "said": {
+        "level": "Peringkat diluluskan. Permohonan bergerak ke pelulus seterusnya.",
+        "approved": "Cuti diluluskan.",
+        "rejected": "Cuti ditolak.",
+        "dates": "Tarikh cuti telah diputuskan.",
+        "cancellationApproved": "Pembatalan cuti diluluskan.",
+        "cancellationRejected": "Pembatalan cuti ditolak."
+      },
+      "errors": {
+        "invalid": "Semak butiran dan cuba lagi.",
+        "selection": "Pilih antara 1 hingga {max, number} permohonan.",
+        "notFound": "Permohonan ini tidak ditemui.",
+        "own": "Ini cuti anda sendiri, jadi orang lain yang memutuskannya.",
+        "filed": "Anda memohon cuti ini bagi pihak pekerja, jadi orang lain yang memutuskannya.",
+        "notHr": "Peranan HR anda tidak merangkumi [[legalEntity.oneLower]] pekerja ini, jadi anda tidak boleh memutuskannya di sini.",
+        "accessChanged": "Akses anda telah berubah. Log masuk semula sebelum membuat keputusan.",
+        "byDate": "Cuti ini diputuskan mengikut tarikh. Buka Lihat Butiran dan gunakan Semak tarikh."
+      }
     }
   },
   "leaveCalendar": {
