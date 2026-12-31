@@ -368,7 +368,7 @@ and about a page opened before is replaced by the second amendment of `2026-12-2
 ## Amendment 2026-12-31 — Back to Leave Settings on every step (board 10581fd1, revision 4, part 1)
 
 Owner-approved plan. Screen only: what a Save sends, and when, does not change. Part 2, one Save for the changes of all the steps, is
-not in this amendment.
+the next amendment.
 
 - **Previous Step and Next Step are gone.** Every step in the bar below is a link already. In their place, at the left end of the top
   bar on every step, stands Back to Leave Settings. It opens the Leave Settings page (`LEAVE_SETTINGS_HREF`); "Leave Configuration"
@@ -383,3 +383,53 @@ not in this amendment.
   nothing else changed it is asked once. With an unsaved default table as well, both ask; one question for the step is part 2's.
 - **The browser's Back button is not asked about on Entitlement Table.** That step keeps the filter, the page and the open panel of
   its employee list in the address, so Back there is mostly a step inside the page. On the other steps it is asked about, as before.
+
+## Amendment 2026-12-31 — one Save for all the steps (board 10581fd1, revision 4, part 2)
+
+Owner-approved plan, with its decisions D1 to D6. No migration, permission or business rule changes. It replaces what is said above
+about a Save for each step, about the tables' own Save buttons and "Each table has its own Save", about the question between two
+steps, and about the separate addresses of Leave Policy and Entitlement Table.
+
+**One screen.** The four steps of a leave type are one page, `/admin/leave-config/types?leaveType=<id>`, with `view=policy`,
+`application` or `tables`. A step is read when it is opened, stays on the page after that, and is `hidden` and `inert` while another
+one is shown, so what HR typed is still there and the browser's own field checks never stop on a field nobody sees. Moving to a step
+that was opened before asks the server for nothing. The first load reads one step and the settings, within the read ceilings each step
+had. `/admin/leave-config/policy` and `/admin/leave-config/entitlement-tables` with a leave type lead to the new address, `#` part
+included, after their permission check; without one, the first leads to the list and the second still lists all tables.
+
+**One Save** (`core/leave-type-tab-save.ts`, `types/tab-save.tsx`). It sends every changed card of every step in one request, saved in
+one transaction with one event for each card, or not at all. A leave type has at most 22 cards with every step open
+(`LEAVE_TYPE_TAB_MAX_CARDS`); `test/leave-one-save-10581fd1-cards.dom.test.tsx` counts them on the screens, so that a new card fails a
+test and not a Save. The default table and the table open for editing are two of them (D1). Enter in a field does the same as Save (D5).
+
+- **What depends on each other is judged as the Save leaves it**, never on a state between two cards. Entitlement Type and Allow Unpaid
+  Leave are one write. Earning method, Leave Cycle and Follow RL Credit know each other's new value. The Automatic Entitlement
+  Scheduler is saved last, and a schedule nobody touched is asked once, at the end, whether the leave type can still be on it.
+- **Nobody's work is written over (D4).** Each card sends what it was drawn with (`core/leave-type-drawn.ts`). All of them are compared
+  under the configuration lock before the first write, and a card that somebody else changed meanwhile is refused. Different cards of
+  two administrators are both saved. A page opened before this release sends nothing to compare and is saved as before.
+- **The recalculation of leave balances is started once, after the commit**, also when an entitlement table, the default table and the
+  first earning method were changed together. It never runs inside the Save.
+- **The overlap check did not become wider.** A Save asks whether two tables select the same employee when it holds a card that asked
+  before: the application rules (or, from an older page, the entitlement tab). A changed default table or an edited table alone is not
+  refused for an overlap that is there already. Neither decides who is in which table, and the refusal would keep HR from correcting a
+  table's days.
+- **How long the lock is held.** The Save holds the leave configuration lock for its whole transaction, as each step's Save did.
+  Measured on a hosted runner with 16 tables and 1,000 employees: 0.23 to 0.29 seconds for all 22 cards (114 to 119 statements), against
+  0.02 to 0.09 seconds for one step alone. Accepted in the review of this build, not an owner decision. The number of statements depends on
+  the cards and not on employees (`test/leave-one-save-lock-10581fd1.test.ts`).
+
+**What HR sees.** The top bar names the steps with changes ("Not saved yet: Leave Policy, Application Rules"), and each has a dot in the
+steps bar. A refused Save says how many fields to correct and on which step, opens that step at the field, and its dot is red. Leaving
+the leave type with changes asks once, for all steps, with Stay, Leave without saving and Save; a Save that is refused there keeps HR on
+the page. Closing or reloading the tab asks in the browser's own words. Moving between steps never asks.
+
+**Four actions keep their own confirmation (D2):** creating a table, choosing its employees, stopping or deleting a table, and switching
+carry forward to the tables. While other changes are unsaved they ask HR to save first. A new table that is not created yet is not such
+a change: no Save sends, empties or closes it, and leaving asks about it. Its "same as the leave type" carry forward follows what a Save
+stored meanwhile, and Create is refused with `carry_changed` when the page showed older settings.
+
+**No Balance (D6).** Choosing it while Leave Policy or Entitlement Table hold changes that such a leave type does not use names them
+first. They are then not sent. Choosing Balance-Based again before saving brings them back.
+
+**Entitlement Tables without a leave type** lists the tables of all leave types. It has no top bar, so each table keeps its own Save there.
