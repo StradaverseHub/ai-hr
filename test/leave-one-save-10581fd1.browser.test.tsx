@@ -121,6 +121,11 @@ const frame = () => ({
   steps: at(steps()), step: stepBoxes().map(at), names: stepBoxes().flatMap((box) => [...box.querySelectorAll('[aria-hidden] > span')].filter(seen).map(at)),
   name: at(screen.getByRole('heading', { level: 1, hidden: true })), cards: at(body()).split(' ').slice(0, 3).join(' '),
 });
+/** Below the bar, and above the end of the page. */
+const onScreen = (el: Element) => {
+  const { top, bottom } = el.getBoundingClientRect();
+  return [top >= bar().getBoundingClientRect().bottom - 0.5, bottom <= main().getBoundingClientRect().bottom + 0.5];
+};
 const press = async (el: Element) => { act(() => (el as HTMLElement).click()); await settle(); };
 async function go(view: LeaveTypeScreenView) {
   await press(steps().querySelectorAll('li')[STEPS.findIndex(([v]) => v === view)]!.querySelector('a')!);
@@ -193,8 +198,9 @@ describe('10581fd1 · four steps, one Save, and nothing moves', () => {
     expect(dots()).toEqual({ ...all, policy: 'red', application: 'red' });
     expect(within(says()).getByRole('alert')).toHaveTextContent(words(locale).admin.leaveConfigTypes.saveBar.failed.replace('{steps}', [nameOf('policy', locale), nameOf('application', locale)].join(', ')));
     const refused = within(negativeMax().closest('form')!).getByRole('alert');
-    const from = bar().getBoundingClientRect().bottom, end = main().getBoundingClientRect().bottom;
-    expect([refused.getBoundingClientRect().top >= from - 0.5, refused.getBoundingClientRect().bottom <= end + 0.5], 'the message of the card is on the screen').toEqual([true, true]);
+    // Safari starts to scroll a moment later than the others.
+    await waitFor(() => expect(onScreen(refused), 'the message of the card is on the screen').toEqual([true, true]));
+    await settle();
     // On a phone the page itself scrolls to the card; the bar stays at its top.
     if (width >= 640) expect(frame(), 'refused').toEqual(still);
     else expect(bar().getBoundingClientRect().top).toBeGreaterThanOrEqual(main().getBoundingClientRect().top - 0.5);
@@ -249,8 +255,7 @@ describe('10581fd1 · a step that is not shown', () => {
     expect(host.saves).toEqual([]);
     expect(document.activeElement).toBe(tableName());
     expect(says().textContent).toBe('Nothing was saved. Correct 1 field on Entitlement Table.');
-    const field = tableName().getBoundingClientRect();
-    expect([field.top >= bar().getBoundingClientRect().bottom - 0.5, field.bottom <= main().getBoundingClientRect().bottom + 0.5]).toEqual([true, true]);
+    await waitFor(() => expect(onScreen(tableName())).toEqual([true, true]));
   }, 60_000);
 });
 

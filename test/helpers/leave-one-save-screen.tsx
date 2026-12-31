@@ -280,12 +280,11 @@ async function visit(href: string, how: 'pushState' | 'replaceState') {
 /** Opens the leave type at an address, as a link from elsewhere or a reload does. Give the result to `render`. */
 export function openLeaveType(server: OneSaveServer, href: string): { drawing: Drawing } {
   browser.server = null;
-  openAddress(href);
+  openAddress(href, { n: ++browser.last });
   browser.entries.clear();
   const drawing = server.draw(new URL(href, window.location.href));
   browser.now = drawing;
-  browser.entries.set(++browser.last, drawing);
-  native.replaceState({ n: browser.last }, '', href);
+  browser.entries.set(browser.last, drawing);
   browser.server = server;
   router.push.mockImplementation((to: string) => void visit(to, 'pushState'));
   router.replace.mockImplementation((to: string) => void visit(to, 'replaceState'));

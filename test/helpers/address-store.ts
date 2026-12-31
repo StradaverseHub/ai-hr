@@ -34,9 +34,9 @@ export const navigation = {
     return useMemo(() => new URLSearchParams(search), [search]);
   },
 };
-/** Starts at an address, as a link or a refresh would, with a fresh router. */
-export function openAddress(href: string) {
-  act(() => window.history.replaceState(null, '', href));
+/** Starts at an address, as a link or a refresh would, with a fresh router. Once in the history: Safari takes 100 changes in 10 seconds. */
+export function openAddress(href: string, state: unknown = null) {
+  act(() => window.history.replaceState(state, '', href));
   for (const f of Object.values(router)) f.mockReset();
 }
 /** The address now, without the leave type every one of them has. */
