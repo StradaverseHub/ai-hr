@@ -194,7 +194,7 @@ export async function takeBackOfflineResult(ctx: SessionContext, input: z.input<
         before: { perf: p.current.perf, pot: p.current.pot, talent: gradehTalentLabel(p.current.perf, p.current.pot) },
       },
     });
-    await syncGradehCutoff(tx, ctx, userId);
+    await syncGradehCutoff(tx, ctx, userId, [f.employmentId]);
     return { message: `${p.name}'s offline result is taken back; it stays in the record.` };
   });
 }

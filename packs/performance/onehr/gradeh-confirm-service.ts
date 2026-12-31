@@ -24,8 +24,11 @@ export function gradehReadyEmailOnConfirm(source: 'mark_confirmed' | 'import', a
   return source === 'mark_confirmed' && acknowledgeOpen;
 }
 
-/** Call after every write of a confirmation date, in the writer's own transaction. The writer must be a super admin. */
-export async function syncGradehCutoff(tx: Tx, ctx: SessionContext, userId: string) {
+/**
+ * Call after every write of a confirmation date, in the writer's own transaction. The writer must be a super admin. `only` is who the
+ * writer changed: nobody else is held or brought in. Null is the whole list, for a change to the cut-off itself.
+ */
+export async function syncGradehCutoff(tx: Tx, ctx: SessionContext, userId: string, only: readonly string[] | null) {
   const [cycle] = await tx.select({ cycleId: reviewCycle.id, policy: onehrCycle.policy })
     .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
     .where(and(inArray(reviewCycle.status, ['open', 'calibration']), sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`))
@@ -37,7 +40,7 @@ export async function syncGradehCutoff(tx: Tx, ctx: SessionContext, userId: stri
   if (!policy.modules.gradeh) return out;
   const listed = await tx.select({
     employmentId: P.employmentId, cutOverride: P.cutOverride, confirmedOn: employment.confirmationDate,
-  }).from(P).innerJoin(employment, eq(employment.id, P.employmentId)).where(eq(P.cycleId, cycle.cycleId));
+  }).from(P).innerJoin(employment, eq(employment.id, P.employmentId)).where(and(eq(P.cycleId, cycle.cycleId), only ? inArray(P.employmentId, [...only]) : undefined));
   const before = new Set((await tx.select({ id: H.employmentId }).from(H).where(eq(H.cycleId, cycle.cycleId))).map((r) => r.id));
   // Someone whose result for the year was rated on paper stays off the list, whatever their date now says.
   const offline = await offlineIds(tx, cycle.cycleId);
@@ -83,7 +86,7 @@ export async function markGradehConfirmed(ctx: SessionContext, input: z.input<ty
       tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: p.employmentId, eventType: 'onehr.confirmation_date_set',
       actor: actorOf(ctx), payload: { confirmedOn: p.confirmedOn },
     });
-    const moved = await syncGradehCutoff(tx, ctx, userId);
+    const moved = await syncGradehCutoff(tx, ctx, userId, [p.employmentId]);
     // No Grade H window reader yet, so the Acknowledge part cannot be known to be open.
     return { broughtIn: moved.broughtIn.includes(p.employmentId), readyEmail: gradehReadyEmailOnConfirm('mark_confirmed', false) };
   });

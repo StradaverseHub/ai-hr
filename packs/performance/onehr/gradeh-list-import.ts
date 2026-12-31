@@ -306,7 +306,7 @@ registerImport<Data>({
         throw error;
       }
     }
-    const { held } = await syncGradehCutoff(tx, session, session.userId!);
+    const { held } = await syncGradehCutoff(tx, session, session.userId!, writes.map((w) => w.id));
     return {
       summary: `${added} added and ${changed} changed on the ${cycle.name} Grade H list.`,
       lines: held.length ? [`${held.length} held out by the confirmation cut-off: kept in the record until confirmed on or before it.`] : [],
