@@ -192,6 +192,9 @@ only show once the table was in force.
   the label of part 1 (D1).
 - **Refused, with nothing written:** an overlap HR has not settled, a selection nobody matches, a new table or a list of names left with
   nobody, companies the administrator does not manage, and everything a table is refused for today. The refusal keeps what was typed.
+- **An earlier Job Grade.** Somebody promoted who keeps an earlier Job Grade that no table has follows the table of today's. A new table
+  that has the earlier one takes them, by the resolver's own order, so they leave the other table with no choice to make. The review
+  counts them and says why (`byEarlierGrade`); no row is written for them.
 - **A table without employees** can still be created, as the first table of a leave type reaches everybody and a default table needs no
   selection. The page says so, and counts the employees who would lose the leave type's only table.
 - **The older creation form and its action are gone.** The form that remains edits a table. Without a leave type in view, the page of all

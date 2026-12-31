@@ -4,7 +4,8 @@
  * approved picture: 28 employees match, 5 of them are also in All Staff, 23 only in the new table.
  *
  *  · HR types the table with a second tier that starts too early and chooses the employees: the page says the fault under the tier,
- *    the three figures, the overlap, and why the table cannot be created yet. NOTHING IS SAVED by any of it. In Malay the same.
+ *    the three figures, the overlap, and why the table cannot be created yet. NOTHING IS SAVED by any of it. In
+ *    Malay and Tamil the same, up to the review.
  *  · HR corrects the tier, chooses the table the five follow and reviews. Somebody else changes the employees in between, so Create
  *    is refused: nothing is written, everything typed is still there, and the page shows the new figures.
  *  · HR settles the overlap again, reviews and creates. The table, its employees and the five taken out of All Staff are there
@@ -25,6 +26,7 @@ import { LOCALE_COOKIE, type Locale } from '../i18n/config';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
 import { leaveTypeWith } from './helpers/entitlement-coverage-fixture';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
@@ -175,19 +177,62 @@ it('creates a table with its employees and the overlap settled, all at once, on 
     await settledIn(form.locator('[data-block="figures"]'));
   };
   const off = () => at('entitlement-create-off').innerText();
+  const settle = async (employees: number) => {
+    await at('entitlement-create-resolve').click();
+    await dialog.waitFor();
+    await atRest();
+    await settledIn(dialog.locator('[data-block="list"]'));
+    expect(await dialog.getByRole('radio', { checked: true }).count(), 'nothing is chosen for HR').toBe(0);
+    await dialog.getByRole('radio', { name: new RegExp(`^${JG1}`) }).click();
+    await settledIn(dialog.locator('[data-block="list"]'));
+    await at('entitlement-overlap-all').click();
+    await soon(() => at('entitlement-overlap-selected').innerText()).toMatch(new RegExp(`(^|\\D)${employees}(\\D|$)`));
+    await soon(() => at('entitlement-overlap-follow').isEnabled()).toBe(true);
+  };
+  const followed = async () => {
+    await at('entitlement-overlap-follow').click();
+    await dialog.waitFor({ state: 'detached' });
+    await settledIn(form.locator('[data-block="figures"]'));
+  };
+  const review = async () => {
+    await soon(() => at('entitlement-create-review').isEnabled()).toBe(true);
+    await at('entitlement-create-review').click();
+    await at('entitlement-create-review-step').waitFor();
+    await atRest();
+    await soon(() => at('entitlement-create-confirm').isEnabled()).toBe(true);
+  };
 
-  // ── In Malay: the page as in the approved picture. ──
-  await speak('ms');
-  await load();
-  await fill('1');
-  await choose();
-  await useThem();
-  expect(await figures()).toEqual(['28', '5', '23']);
-  expect(await at('entitlement-tier-problem-2').innerText()).toBe(ms.admin.entitlementSelection.create.tierProblem.overlap.replace('{years}', '2'));
-  expect(await form.innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
-  await form.scrollIntoViewIfNeeded();
-  await shot('01-page-1280-ms');
-  expect(await stored(), 'nothing is saved while HR types').toEqual(nothingNew);
+  // ── In Malay and in Tamil, the longest texts: the page as in the approved picture, and the review, also on a phone. ──
+  for (const [locale, messages] of [['ms', ms], ['ta', ta]] as const) {
+    await speak(locale);
+    await load();
+    await fill('1');
+    await choose();
+    await useThem();
+    expect(await figures()).toEqual(['28', '5', '23']);
+    expect(await at('entitlement-tier-problem-2').innerText()).toBe(messages.admin.entitlementSelection.create.tierProblem.overlap.replace('{years}', '2'));
+    expect(await form.innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
+    await form.scrollIntoViewIfNeeded();
+    await shot(`01-page-1280-${locale}`);
+    await page.setViewportSize({ width: 390, height: 2200 });
+    await atRest();
+    expect(await outside()).toEqual([]);
+    await at('entitlement-create-notice').scrollIntoViewIfNeeded();
+    await shot(`01-page-390-${locale}`);
+    await page.setViewportSize({ width: 1280, height: 1500 });
+    await atRest();
+    await tier(2).nth(0).fill('2');
+    await settle(5);
+    await followed();
+    await review();
+    expect(await dialog.innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
+    await page.setViewportSize({ width: 390, height: 1100 });
+    await atRest();
+    expect(await outside()).toEqual([]);
+    await shot(`01-review-390-${locale}`);
+    await page.setViewportSize({ width: 1280, height: 1500 });
+    expect(await stored(), 'nothing is saved while HR types').toEqual(nothingNew);
+  }
 
   // ── In English, measured at every step. ──
   await speak('en');
@@ -220,23 +265,6 @@ it('creates a table with its employees and the overlap settled, all at once, on 
   expect(await off()).toBe('Create is off: choose a table for 5 employees.');
 
   // ── The five follow the new table; then the review. ──
-  const settle = async (employees: number) => {
-    await at('entitlement-create-resolve').click();
-    await dialog.waitFor();
-    await atRest();
-    await settledIn(dialog.locator('[data-block="list"]'));
-    expect(await dialog.getByRole('radio', { checked: true }).count(), 'nothing is chosen for HR').toBe(0);
-    await dialog.getByRole('radio', { name: new RegExp(`^${JG1}`) }).click();
-    await settledIn(dialog.locator('[data-block="list"]'));
-    await at('entitlement-overlap-all').click();
-    await soon(() => at('entitlement-overlap-selected').innerText()).toBe(`${employees} selected`);
-    await soon(() => at('entitlement-overlap-follow').isEnabled()).toBe(true);
-  };
-  const followed = async () => {
-    await at('entitlement-overlap-follow').click();
-    await dialog.waitFor({ state: 'detached' });
-    await settledIn(form.locator('[data-block="figures"]'));
-  };
   await still('1280, the overlap settled', async () => {
     await settle(5);
     await shot('05-overlap-1280-en');
@@ -245,13 +273,6 @@ it('creates a table with its employees and the overlap settled, all at once, on 
   expect(await figures()).toEqual(['28', '0', '28']);
   expect(await at('entitlement-create-notice').innerText()).toMatch(/^5 employees follow this table\.\s+Choose again$/);
   expect(await off()).toBe('');
-  const review = async () => {
-    await soon(() => at('entitlement-create-review').isEnabled()).toBe(true);
-    await at('entitlement-create-review').click();
-    await at('entitlement-create-review-step').waitFor();
-    await atRest();
-    await soon(() => at('entitlement-create-confirm').isEnabled()).toBe(true);
-  };
   await review();
   const said = (await at('entitlement-create-review-step').innerText()).replace(/\s+/g, ' ');
   expect(said).toContain('28 employees will be in this table.');
