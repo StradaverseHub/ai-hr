@@ -2,7 +2,8 @@
 // (no catalogue kind has these names). Ranges and defaults are live OneHR's. Nothing reads the schedule until a timer is
 // registered at go-live.
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@/db/client';
+import type { SessionContext, Tx } from '@/db/client';
+import { actorOf, appendEvent } from '@/db/events';
 import { EMAIL_WAVE_DEFAULT } from './midyear-outbox-model';
 import type { WaveRules } from './source-guards';
 import { requireYearendSuper } from './yearend-super-gate';
@@ -26,7 +27,7 @@ async function read(tx: Tx, tenantId: string, key: 'waves' | 'schedule_lp' | 'cc
   return ((r as { rows?: { words: Record<string, unknown> }[] }).rows ?? (r as { words: Record<string, unknown> }[]))[0]?.words ?? {};
 }
 
-async function write(tx: Tx, tenantId: string, userId: string, key: 'waves' | 'schedule_lp', value: object): Promise<void> {
+async function write(tx: Tx, tenantId: string, userId: string, key: 'waves' | 'schedule_lp' | 'cc_lm', value: object): Promise<void> {
   await tx.execute(sql`
     INSERT INTO public.onehr_email_setting (tenant_id, kind, words, updated_by)
     VALUES (${tenantId}, ${key}, ${JSON.stringify(value)}::jsonb, ${userId})
@@ -36,6 +37,19 @@ async function write(tx: Tx, tenantId: string, userId: string, key: 'waves' | 's
 /** Whether a staff reminder copies the line manager. Off until set. */
 export async function reminderCopiesManager(tx: Tx, tenantId: string): Promise<boolean> {
   return (await read(tx, tenantId, 'cc_lm')).on === true;
+}
+
+/** `was` is what the page showed, so a stale page cannot overwrite a newer save. */
+export async function saveCopyManager(tx: Tx, session: SessionContext, on: boolean, was: boolean): Promise<void> {
+  await requireYearendSuper(tx, session.tenantId, 'the email settings');
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`${session.tenantId}:cc_lm`}))`);
+  if (await reminderCopiesManager(tx, session.tenantId) !== was) {
+    throw new Error('This changed since the page was opened. Refresh the page.');
+  }
+  await write(tx, session.tenantId, session.userId!, 'cc_lm', { on });
+  const [row] = await tx.execute<{ id: string }>(sql`SELECT gen_random_uuid() AS id`);
+  await appendEvent(tx, { tenantId: session.tenantId, aggregateType: 'onehr', aggregateId: row!.id,
+    eventType: 'onehr.email-manager-copy-set', actor: actorOf(session), payload: { before: was, after: on } });
 }
 
 export async function emailWaves(tx: Tx, tenantId: string): Promise<WaveRules> {

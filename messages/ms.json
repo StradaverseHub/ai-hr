@@ -32479,6 +32479,16 @@
     "view": "Lihat"
   },
   "onehr": {
+    "emailPage": {
+      "ccTitle": "Salinan pengurus",
+      "ccLabel": "Salin pengurus barisan mereka pada peringatan kakitangan",
+      "ccHelp": "Hanya semasa bahagian sendiri atau penilaian 360 orang itu belum selesai. Pengurus yang dikecualikan atau tiada e-mel tidak disalin.",
+      "save": "Simpan",
+      "ccOnTitle": "Salin pengurus barisan?",
+      "ccOffTitle": "Berhenti menyalin pengurus barisan?",
+      "ccOnConfirm": "Setiap peringatan kakitangan turut dihantar kepada pengurus barisan orang itu semasa bahagian sendiri atau penilaian 360 belum selesai.",
+      "ccOffConfirm": "Peringatan kakitangan dihantar kepada orang itu sahaja."
+    },
     "buLine": {
       "head": "Ditetapkan oleh unit",
       "note": "Ia hanya boleh diubah di halaman KPI BU."

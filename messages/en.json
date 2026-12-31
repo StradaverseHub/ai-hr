@@ -32479,6 +32479,16 @@
     "view": "View"
   },
   "onehr": {
+    "emailPage": {
+      "ccTitle": "Manager copy",
+      "ccLabel": "Copy their line manager on the staff reminder",
+      "ccHelp": "Only while the person’s own part or 360 ratings wait. A manager who has opted out or has no email is not copied.",
+      "save": "Save",
+      "ccOnTitle": "Copy line managers?",
+      "ccOffTitle": "Stop copying line managers?",
+      "ccOnConfirm": "Each staff reminder also goes to the person’s line manager while their own part or 360 ratings wait.",
+      "ccOffConfirm": "Staff reminders go to the person only."
+    },
     "buLine": {
       "head": "Set by the unit",
       "note": "It changes only on the BU KPI page."
