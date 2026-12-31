@@ -1,8 +1,8 @@
 # Performance Year-End: release, inputs, re-pin queue, released talent status, 30 December 2026
 
 Reserve four migrations. PROVISIONAL: numbered on 30 December 2026 while preparing the Performance Year-End pull request, for the release
-coordinator to confirm. Built on main, whose journal ends at `11130_attendance_requests_waiting`
-(index `14530`). They need each other in this order and Performance Core (`10710_performance_core_record`) before them.
+coordinator to confirm. Built on main, whose own steps all come before these in the journal.
+They need each other in this order and Performance Core (`10710_performance_core_record`) before them.
 
 | Tag | Index | Timestamp | SQL SHA-256 |
 |---|---|---|---|
@@ -28,6 +28,7 @@ super admin alone. No existing object or row changes and no backfill. The tables
 The login `ai_hr_ye_calc` is NOT made here. Only `deploy/runner-control/yearend-calc-role.sql`, run by the installation DBA after 12030 and
 only when Year-End is switched on, creates it and calls `app.onehr_ye_calc_attach()`. Until then the objects are the same on every
 installation and nothing drains the queue. Timing evidence: `test/onehr-yearend-12010-timing.test.ts`. This record carries no deployment
+
 # Attendance requests still waiting, by company (board 1d8bcf8e), 31 December 2026
 
 Reserve `11130_attendance_requests_waiting`, journal index `14530`, timestamp `1795495011130`, SQL SHA-256
