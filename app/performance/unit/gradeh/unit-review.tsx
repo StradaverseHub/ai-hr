@@ -207,7 +207,8 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
           </table>
         </div>
       </section>
-      <Card>
+      {/* Nobody on the list: the unit is here to read, with nothing to sign. */}
+      {(final || review.people.length > 0) && <Card>
         {final ? <p className="text-sm font-medium">{t('signedOn', { date: signedOn })}</p> : (
           <div className="flex flex-wrap items-center justify-end gap-3">
             {review.block && <p className="text-sm">{review.block}</p>}
@@ -215,7 +216,7 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
             <Button type="button" disabled={pending || review.block !== null} onClick={() => setAsking(true)}>{t('sign')}</Button>
           </div>
         )}
-      </Card>
+      </Card>}
       {asking && (
         <ConfirmDialog
           title={t('sign')} description={[
