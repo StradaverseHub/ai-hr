@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkEntitlementTableOverlapTx } from '../core/entitlement-selection';
 import { buildTemplateEntitlementResolver } from '../core/entitlement-template';
 import { withTenant, type SessionContext } from '../db/client';
+import { uuidArrayParam } from '../db/sql-arrays';
 import type { OverlapRow } from '../lib/entitlement-overlap';
 import { NEW_TABLE_ID, SETTLED_MAX, type NewTableAnswer, type NewTableCheck, type SettledOverlap } from '../lib/entitlement-table-draft';
 import {
@@ -363,6 +364,25 @@ describe('1472380d B: refused, with nothing written', () => {
     await owner.client`update entitlement_eligibility_rule set criteria = ${JSON.stringify({ companyIds: fixture.companyIds.slice(0, 5) })}::jsonb where template_lineage_id = ${type.tables['All staff']}::uuid`;
     expect(await attempt('group', settled, { basis: check!.basis })).toBe('stale');
     expect(await stored(type.id)).toEqual(was);
+  }, 600_000);
+
+  it('one more employee matches than HR confirmed, though nobody is in two tables', async () => {
+    const type = await leaveTypeWith(b, 'Create with one more', []);
+    const draft: Draft = { leaveTypeId: type.id, name: NEW, validFrom: today, selection: group(), settled: [] };
+    const { check } = await ask('group', draft);
+    expect(check!.employees).toBeGreaterThan(20);
+    const was = await stored(type.id);
+    const [joins] = Array.from(await owner.db.execute<{ id: string }>(sql`select e.id from employment e where e.id = any(${uuidArrayParam(fixture.activeEmploymentIds)}) and e.grade_id = ${details.clerk}::uuid
+      and not exists (select 1 from employment_leave_benefit_date d where d.employment_id = e.id) order by e.id limit 1`));
+    await owner.client`update employment set grade_id = ${details.executive}::uuid where id = ${joins.id}::uuid`;
+    try {
+      expect((await ask('group', draft)).check!.employees).toBe(check!.employees + 1);
+      expect(await attempt('group', draft, { basis: check!.basis })).toBe('stale');
+      expect(await stored(type.id)).toEqual(was);
+    } finally {
+      await owner.client`update employment set grade_id = ${details.clerk}::uuid where id = ${joins.id}::uuid`;
+    }
+    expect(await attempt('group', draft, { basis: check!.basis }), 'and with the employees HR saw it is created').toBe('created');
   }, 600_000);
 
   it('a selection nobody matches, a table all of whose employees follow another one, and a list of names left empty', async () => {

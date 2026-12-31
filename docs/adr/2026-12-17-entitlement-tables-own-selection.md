@@ -185,7 +185,7 @@ only show once the table was in force.
   guard answer by the same rules. The server keeps nothing of a draft: the page sends it with every read.
 - **HR's choices are an ordered list**: a table to follow and the ticks, by search or by name. The first choice an employee falls
   under applies. Each keeps the number HR saw; if one of them covers another number of employees, or the digest of the configuration
-  changed, nothing is written and HR chooses again.
+  and of the figures in the review changed, nothing is written and HR looks again.
 - **What a choice writes.** Employees who follow the new table are taken out of the others, as by Follow This Table. Employees who
   follow another table are taken out of a new group, and are not put on a new list of names.
 - **The first day of the overlap** is the table's own first day, or today when that has passed. An overlap that starts later is left to

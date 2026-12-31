@@ -18,6 +18,7 @@
  * COST. Three small reads of the configuration, two more for a list of names, then ONE statement over employees, whatever the
  * number of tables, companies, employees and decisions.
  */
+import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
@@ -57,9 +58,9 @@ import type { TableCarry } from './leave-table-carry';
 import { isUnrestrictedOrgCriteria } from './org-criteria';
 
 /**
- * A table that was not created, with nothing written. `stale`: the tables, their selections or the overlap are not the ones HR
- * confirmed. `unsettled`: employees are in another table too and HR has not chosen. The others are `NewTableCheck.refusal`; `tables`
- * names the tables that stand in the way.
+ * A table that was not created, with nothing written. `stale`: the tables, their selections, the overlap or the figures are not the
+ * ones HR confirmed. `unsettled`: employees are in another table too and HR has not chosen. The others are `NewTableCheck.refusal`;
+ * `tables` names the tables that stand in the way.
  */
 export class NewEntitlementTableError extends Error {
   constructor(
@@ -194,19 +195,23 @@ function checkOf(p: {
                 : elsewhere === matching
                   ? ['emptied', []]
                   : [null, []];
+  const employees = matching - sum(open) - elsewhere;
+  // Only a leave type's one table without employees of its own reaches everybody, and a second table ends that.
+  const losing = sole === null ? 0 : (read.no_table ?? 0);
+  const moving = sum(byEarlierGrade);
   return {
     asOf,
     startsLater: asOf > setup.today,
-    basis: p.basis,
+    // The overlap's own basis, and the figures of the review: HR confirms those too, and somebody may join a group with no overlap.
+    basis: createHash('sha256').update(JSON.stringify([p.basis, matching, employees, leaving, moving, losing])).digest('hex').slice(0, 32),
     matching,
     overlapping: { employees: sum(open), tables: perTable(open, (g) => overlappingTables(config, g.ordinals)) },
     settled,
     settledChanged: settled.some((s, i) => s.employees !== draft.settled[i].employees),
-    employees: matching - sum(open) - elsewhere,
+    employees,
     leaving,
-    byEarlierGrade: sum(byEarlierGrade),
-    // Only a leave type's one table without employees of its own reaches everybody, and a second table ends that.
-    losing: sole === null ? 0 : (read.no_table ?? 0),
+    byEarlierGrade: moving,
+    losing,
     refusal,
     refusedTables,
   };
