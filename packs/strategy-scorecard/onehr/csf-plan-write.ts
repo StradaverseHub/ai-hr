@@ -4,11 +4,13 @@
 // holds the same rules for a change made any other way, and writes the Changes row and the audit row. Change both together.
 // Not here yet (refused): the Group CSF's lines, months, contributors, co-owners, "Set the weights", put back and reorder.
 import { sql, type SQL } from "drizzle-orm";
-import { withTenant, type SessionContext, type Tx } from "../../../db/client";
+import type { SessionContext, Tx } from "../../../db/client";
 import { isSuperSession, type RoleResult } from "../../performance/onehr/role-admin-service";
 import { storedTextRefusal } from "../../performance/onehr/source-screen";
 import { kpiOwnerChangeGate, planEditCan, type PlanEditFacts, type PlanEditWhat, type SetupStage } from "./csf-owner-lock";
 import { planEditRefusal, planStartGate, removalGate, SUPER_CSF, type PlanLineAction } from "./csf-plan-super";
+import { Refuse } from "./csf-signing";
+import { write } from "./csf-signing-store";
 import { frozenTargetGuard, TARGET_FIELDS, targetMayChange, type SignedStamp } from "./csf-target-signed";
 import { kpiUnitNormalise } from "./csf-unit-tables";
 
@@ -31,7 +33,6 @@ export const REASON_NEEDED = "The reason for the change is needed.";
 export const CSF_WEIGHTS_TOGETHER = "On a frozen plan the weights change together, so they still add up to 100: use Set the weights.";
 const REASON_MAX = 400;
 
-class Refuse extends Error {}
 const no = (message: string): never => { throw new Refuse(message); };
 
 const TABLE: Record<PlanLineKind, SQL> = {
@@ -146,24 +147,6 @@ function valueOf(field: Field, raw: string | null, stored: Value): Value {
     case "person": case "kpi":
       if (!v) return null;
       return /^\d{1,9}$/.test(v) ? Number(v) : no(`Pick ${field.label[0]!.toLowerCase()}${field.label.slice(1)} from the list.`);
-  }
-}
-
-const refusalOf = (error: unknown): string | null => {
-  if (error instanceof Refuse) return error.message;
-  for (let e: unknown = error; e instanceof Error; e = e.cause) {
-    if ((e as { code?: unknown }).code === "42501" && !/permission denied|row-level security/.test(e.message)) return e.message; // the database's own words
-  }
-  return null;
-};
-
-async function write(session: SessionContext, fn: (tx: Tx) => Promise<string>): Promise<RoleResult> {
-  try {
-    return { ok: true, message: await withTenant(session, fn) };
-  } catch (error) {
-    const message = refusalOf(error);
-    if (message === null) throw error;
-    return { ok: false, message };
   }
 }
 

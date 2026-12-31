@@ -11,6 +11,6 @@ export const openSignedCopy = (session: SessionContext, at: SignScope): Promise<
     FROM app.onehr_csf_copy_open(${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}::integer)`)];
   if (!row) return null;
   // letters, digits and plain marks only, so the name is safe in a header
-  const whose = row.name.replace(/[^A-Za-z0-9 ._()&-]+/g, "").trim();
+  const plain = row.name.replace(/[^A-Za-z0-9 ._()&-]+/g, "").trim(), whose = /[A-Za-z0-9]/.test(plain) ? plain : "signed pack";
   return { name: `FY${at.fy} Budget and CSF Plan for ${whose}_${row.signed_on ?? todayInKualaLumpur()}.pdf`, content: new Uint8Array(row.content) };
 });

@@ -231,10 +231,11 @@ const refusalOf = (error: unknown, codes: readonly string[]): string | null => {
 /** An unexpected database error without its message or values, which the server's console would print: the SQLSTATE only. */
 export class CsfDatabaseError extends Error {
   constructor(readonly code: string | undefined) {
-    super(`CSF signing: database error ${code ?? "without a code"}`);
+    super(`CSF: database error ${code ?? "without a code"}`);
     this.name = "CsfDatabaseError";
   }
 }
+/** The one way the CSF stores write: a refusal comes back in its own words, an unexpected database error goes up without its values. */
 export async function write(session: SessionContext, fn: (tx: Tx) => Promise<string>, codes: readonly string[] = ["42501"]): Promise<RoleResult> {
   try {
     return { ok: true, message: await withTenant(session, fn) };
