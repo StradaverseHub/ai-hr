@@ -137,7 +137,7 @@ describe('the rule',()=>{
   expect(all().getByLabelText(/^Start date/)).toHaveValue('');expect(on()).toBeDisabled();expect(show()).toBeDisabled();expect(status()).toBe('choose');
   pick(all(),'2024-12-31');expect(show()).toBeDisabled();
   pick(all(),'2026-01-01');expect(status()).toBe('idle');expect(on()).toBeDisabled();
-  fireEvent.click(show());fireEvent.click(show());
+  const pressed=show();fireEvent.click(pressed);fireEvent.click(pressed);
   await waitFor(()=>expect(status()).toBe('running'));
   expect(posted(save)).toEqual([{intent:'effect',companyId:'',action:'on',effectiveFrom:'2026-01-01',restMode:'scheduled_rest',jobId:''}]);
   view.rerender(panel(ruleView({effect:effectOf(choice,{state:'running',active:true,percent:40,result:null,current:false})})));expect(on()).toBeDisabled();
