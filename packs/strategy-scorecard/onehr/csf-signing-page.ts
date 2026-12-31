@@ -10,7 +10,7 @@ import { checkReadyAny, commitWordingBm, signWordingBm } from "./csf-signing-bm"
 import { BM, BM_SEP } from "./csf-signing";
 import type { CsfUserRow } from "./csf-access";
 import { bmCard, groupState, mytDay, myScopeStates, readAll, roleScAny, type ReadStore, type ScopeState } from "./csf-signing-read";
-import { readWorld, storeOf, type DbWorld, type SignScope } from "./csf-signing-store";
+import { readWorld, storeOf, type CsfStore, type DbWorld, type SignScope } from "./csf-signing-store";
 
 export interface PlanLines {
   id: number; unit: string; version: number; status: string; title: string | null;
@@ -86,18 +86,26 @@ const refusal = (fn: () => unknown): string | null => {
 
 interface Found { d: DbWorld; groupId: string; fy: number; store: ReadStore; me: CsfUserRow | null; roles: ScopeState[] }
 
+/** The signing store as a screen or a document reads it. The group's read carries no day for an agree or a signature, so those are read under the same
+ * access rule (in UTC, as mytDay expects). */
+export async function screenStore(tx: Tx, base: CsfStore, groupId: string, fy: number, jobTitle: (uid: number) => string | null): Promise<ReadStore> {
+  const at = new Map([...await tx.execute<{ k: string; at: string }>(sql`SELECT 's' || id AS k, to_char(signed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS at
+      FROM public.onehr_csf_sign WHERE group_id = ${groupId}::uuid AND fy = ${fy}
+    UNION ALL SELECT 't' || id, to_char(agreed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') FROM public.onehr_csf_tick WHERE group_id = ${groupId}::uuid AND fy = ${fy}`)].map((r) => [r.k, r.at] as const));
+  const read: typeof base.read = (...a) => {
+    const w = base.read(...a);
+    return { ...w, signs: w.signs.map((x) => ({ ...x, signedAt: at.get(`s${x.id}`) ?? null })), ticks: w.ticks.map((x) => ({ ...x, agreedAt: at.get(`t${x.id}`) ?? null })) };
+  };
+  return { ...base, read, isSuper: () => false, latestFy: () => fy, jobTitle, properName: (t) => String(properName(t)) };
+}
+
 /** One group's year, with this person's roles in it; null when it has no plan. */
 async function readGroup(tx: Tx, groupId: string, fy: number, title: string | null): Promise<Found | null> {
   const d = await readWorld(tx, groupId, fy);
   if (!d || d.plans.length === 0) return null;
   const { store: base, me } = storeOf(d);
-  // the day each signature was made: the group's read does not carry it, so it is read under the same access rule (in UTC, as mytDay expects)
-  const ids = d.signs.map((x) => x.id);
-  const at = new Map(ids.length === 0 ? [] : [...await tx.execute<{ id: number; at: string }>(sql`SELECT id, to_char(signed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS at
-    FROM public.onehr_csf_sign WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)].map((r) => [r.id, r.at] as const));
-  const dated: typeof base.read = (...a) => { const w = base.read(...a); return { ...w, signs: w.signs.map((x) => ({ ...x, signedAt: at.get(x.id) ?? null })) }; };
   // as in OneHR, a super admin who holds a seat signs in it like anyone else, so the roles are worked out from the seats alone
-  const store: ReadStore = { ...base, read: dated, isSuper: () => false, latestFy: () => fy, jobTitle: (uid) => (uid === d.me ? title : null), properName: (t) => String(properName(t)) };
+  const store = await screenStore(tx, base, groupId, fy, (uid) => (uid === d.me ? title : null));
   return { d, groupId, fy, store, me, roles: myScopeStates(store, me, fy, d.today, { planBgs: [d.group] }) };
 }
 

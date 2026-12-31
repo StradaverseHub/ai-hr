@@ -33,7 +33,8 @@ const rowsOf = (lines: AnyLines | null): BudgetLine[] => budgetEditorRows(lines)
   key: r.key, label: r.label, kind: r.kind, block: r.block,
   shown: [figText(r.values[0]), figText(r.values[1])], typed: [kInput(r.values[0]), kInput(r.values[1])],
 }));
-const readLines = async (tx: Run, at: SignScope): Promise<LinesRow | undefined> =>
+/** One Budget's figures as filed; undefined for whoever may not read them. */
+export const readLines = async (tx: Run, at: SignScope): Promise<LinesRow | undefined> =>
   [...await tx.execute<LinesRow>(sql`SELECT * FROM app.onehr_csf_budget_lines(${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}::integer)`)][0];
 
 /** One Budget's figures, for whoever reads that Budget; null for anyone else. */

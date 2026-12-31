@@ -1,6 +1,6 @@
 // OneHR CSF port: a unit's signing document: the overview, the one-page Budget, the CSF pages (csf-pdf-plan.ts) and "What was agreed". Pure: data in, bytes out.
 // Source: source_module_commit_pdf `overview_pdf`, `_cover_page`, `budget_page_pdf`, `budget_rows`, `yoy`, `yoy_v3`, `agreed_rows`, `_agreed_pdf`, `_open_gaps_flows`.
-// Not here yet: the round stamps in the boxes, the branch managers' row, a page by company, the group document.
+// Not here yet: the round stamps in the boxes, a branch manager's own copy, a page by company, the group document.
 import { BRIDGE, bridgeItems, LINE_KEYS, type BudgetLines } from "./csf-budget-bridge";
 import { figText } from "./csf-budget-v3-edit";
 import { BUDGET_ROUNDING, tilesWithChange, v3Fig, v3RoundsOff } from "./csf-budget-v3-cover";

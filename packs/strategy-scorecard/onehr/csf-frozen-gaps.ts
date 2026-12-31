@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import type { Tx } from "../../../db/client";
 import { csfPlanOpen, type CsfAp, type CsfFactor, type CsfInd, type CsfKpi, type CsfPlanCheckStore, type CsfPlanRow } from "./csf-plan-check";
 
-interface FrozenData { plan: CsfPlanRow; facs: CsfFactor[]; kpis: CsfKpi[]; aps: CsfAp[]; inds: CsfInd[]; phased: Array<[number, number]>; active: number[] }
+export interface FrozenData { plan: CsfPlanRow; facs: CsfFactor[]; kpis: CsfKpi[]; aps: CsfAp[]; inds: CsfInd[]; phased: Array<[number, number]>; active: number[] }
 
 /** The plan check's store over one plan. The Group standard and the submitted copy's owners to confirm are not in ai-hr yet, so neither adds a gap. */
 function storeOver(d: FrozenData): CsfPlanCheckStore {
@@ -28,4 +28,12 @@ export async function keepFrozenGaps(tx: Tx): Promise<void> {
     const gaps = csfPlanOpen(storeOver(data), id).map((g) => [g.code, g.where]);
     await tx.execute(sql`SELECT app.onehr_csf_keep_gaps(${id}::integer, ${JSON.stringify(gaps)}::text::jsonb)`);
   }
+}
+
+/** frozen_open_gaps: what a plan was frozen with that is still open. `kept` is the list from the freeze, `facts` the plan as it stands (null: nothing was open).
+ * A gap that came after the freeze is never shown as one it was frozen with. */
+export function openSinceFreeze(kept: ReadonlyArray<readonly [string, string]>, facts: FrozenData | null): Array<{ where: string; text: string }> {
+  if (facts === null) return [];
+  const had = new Set(kept.map((g) => JSON.stringify([g[0], g[1]])));
+  return csfPlanOpen(storeOver(facts), facts.plan.id).filter((g) => had.has(JSON.stringify([g.code, g.where]))).map((g) => ({ where: g.where, text: g.text }));
 }

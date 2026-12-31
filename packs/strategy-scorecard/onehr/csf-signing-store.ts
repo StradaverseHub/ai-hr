@@ -339,10 +339,11 @@ function needWords(words: string): string {
 }
 
 /** A saved signature's picture, or null when the reader may not see it (the row rule is mayReadSignature's). */
-export const readSignature = (session: SessionContext, id: number): Promise<Uint8Array | null> => withTenant(session, async (tx) => {
+export const readSignature = (session: SessionContext, id: number): Promise<Uint8Array | null> => withTenant(session, (tx) => signaturePicture(tx, id));
+export async function signaturePicture(tx: Tx, id: number): Promise<Uint8Array | null> {
   const hex = [...await tx.execute<{ hex: string }>(sql`SELECT encode(image, 'hex') AS hex FROM public.onehr_csf_signature WHERE id = ${id}`)][0]?.hex;
   return hex ? new Uint8Array(Buffer.from(hex, "hex")) : null;
-});
+}
 
 const DAY = /^\d{4}-\d\d-\d\d$/;
 const realDay = (v: string): boolean => DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
