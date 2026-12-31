@@ -248,14 +248,14 @@ describe('the queue behind the first check',()=>{
  const queue=async()=>new Map((await owner.db.select().from(schema.replacementHolidayQueue)).map(row=>[row.employmentId,row]));
  it('counts who was checked since the rule was saved; a company rule queues that company only',async()=>{
   const other=await secondCompany(b),shiftId=await weekShift(b),here=await rosteredEmployee(b,{shiftId}),there=await rosteredEmployee(b,{shiftId,...other});
-  const progress=async(ctx=adminCtx(b))=>withTenant(ctx,async tx=>[...await tx.execute(sql`select employees,checked,failed,to_json(attention) as attention from app.replacement_holiday_check_progress()`)][0] as {employees:number;checked:number;failed:number;attention:string[]});
+  const progress=async(ctx=adminCtx(b))=>withTenant(ctx,async tx=>[...await tx.execute(sql`select employees,checked,failed,unsettled,to_json(attention) as attention from app.replacement_holiday_check_progress()`)][0] as {employees:number;checked:number;failed:number;unsettled:number;attention:string[]});
   expect(await sweepReplacementHolidayQueue(owner)).toMatchObject({processed:2,failed:0});
-  expect(await progress()).toEqual({employees:2,checked:2,failed:0,attention:[]});
+  expect(await progress()).toEqual({employees:2,checked:2,failed:0,unsettled:0,attention:[]});
   await saveRule(b);
-  expect(await progress()).toEqual({employees:2,checked:0,failed:0,attention:[]});
+  expect(await progress()).toEqual({employees:2,checked:0,failed:0,unsettled:0,attention:[]});
   expect([...(await queue()).values()].map(row=>row.individual)).toEqual([false,false]);
   expect(await progress(await companyAdmin(b,other.companyId))).toMatchObject({employees:1,checked:0});
-  expect(await progress(await employeeSession(b,here))).toEqual({employees:0,checked:0,failed:0,attention:[]});
+  expect(await progress(await employeeSession(b,here))).toEqual({employees:0,checked:0,failed:0,unsettled:0,attention:[]});
   await sweepReplacementHolidayQueue(owner);expect(await progress()).toMatchObject({checked:2});
   const before=await queue();
   await saveRule(b,{companyId:other.companyId});

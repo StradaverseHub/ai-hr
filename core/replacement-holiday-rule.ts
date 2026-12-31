@@ -22,9 +22,10 @@ export class ReplacementRuleRefused extends Error{constructor(readonly reason:Re
 const refuse=(reason:ReplacementRuleRefusal):never=>{throw new ReplacementRuleRefused(reason);};
 const isoDate=(value:unknown):value is string=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 
-/** May the caller set this rule? app.is_admin_for(NULL) is a grant that covers every company. */
+/** May the caller set this rule? The companies they administer, read once; the rule for all companies needs a grant that covers all. */
 export async function replacementRuleAuthorityTx(tx:Tx,companyId:string|null):Promise<boolean>{
- const [row]=await tx.execute<{allowed:boolean}>(sql`select app.is_admin_for(${companyId}::uuid) as allowed`);
+ const [row]=await tx.execute<{allowed:boolean}>(sql`with a as materialized (select app.employment_admin_maps(true)->'a' as part)
+  select coalesce(jsonb_exists(a.part,'all') or jsonb_exists(a.part->'ids',${companyId}::uuid::text),false) as allowed from a`);
  return row?.allowed===true;
 }
 const versionsTx=(tx:Tx)=>tx.select().from(replacementHolidayPolicy).orderBy(asc(replacementHolidayPolicy.effectiveFrom),asc(replacementHolidayPolicy.id));
@@ -67,6 +68,13 @@ async function currentEffectTx(tx:Tx,ctx:SessionContext,p:{jobId:string;choice:R
 }
 const fresh=(finishedAt:Date|string|null)=>finishedAt!==null&&Date.now()-new Date(finishedAt).getTime()<REPLACEMENT_EFFECT_HOURS*3_600_000;
 const BASIS:Record<ReplacementRestMode,string>={scheduled_rest:'Every rest day counts.',last_weekly_rest:'Only the last rest day of the week counts.'};
+/** The reason that is stored with a version; the page says the same in the reader's language. */
+const basisOf=(choice:ReplacementRuleChoice,restMode:ReplacementRestMode):string=>{
+ const all=choice.companyId===null;
+ if(choice.action==='follow')return 'The company follows the rule for all companies.';
+ return choice.action==='on'?`${all?'Rule for all companies.':'Own rule of the company.'} ${BASIS[restMode]}`:`${all?'The rule for all companies':'The rule of the company'} is switched off. Assigned days stay.`;
+};
+const GENERATED=new Set(['on','follow','off'].flatMap(action=>['company',null].flatMap(companyId=>REPLACEMENT_REST_MODES.map(mode=>basisOf({action:action as ReplacementRuleChoice['action'],companyId,effectiveFrom:''},mode)))));
 /** Save the rule. `on` and `follow` need the effect the person was shown; `off` needs a rule that is in force on the date. */
 export function saveReplacementRule(ctx:SessionContext,p:ReplacementRuleChoice&{restMode?:ReplacementRestMode;jobId?:string|null}):Promise<{id:string}>{
  return Promise.resolve().then(()=>checkedChoice(ctx,p)).then(choice=>{
@@ -81,14 +89,12 @@ export function saveReplacementRule(ctx:SessionContext,p:ReplacementRuleChoice&{
     const versions=await versionsTx(tx),inForce=choice.companyId===null?policyOn(versions.filter(row=>row.companyId===null),choice.effectiveFrom):policyOn(versions,choice.effectiveFrom,choice.companyId);
     if(!inForce?.confirmed)refuse('nothingToSwitchOff');
    }else if(!await currentEffectTx(tx,ctx,{jobId:p.jobId??'',choice}))refuse('effect');
-   const all=choice.companyId===null;
-   return saveReplacementHolidayPolicyTx(tx,ctx,{companyId:choice.companyId,effectiveFrom:choice.effectiveFrom,regime:'company_confirmed',confirmed:choice.action==='on',restMode,halfEligible:true,searchDays:366,followsOrganisation:choice.action==='follow',
-    reason:choice.action==='on'?`${all?'Rule for all companies.':'Own rule of the company.'} ${BASIS[restMode]}`:choice.action==='follow'?'The company follows the rule for all companies.':`${all?'The rule for all companies':'The rule of the company'} is switched off. Assigned days stay.`});
+   return saveReplacementHolidayPolicyTx(tx,ctx,{companyId:choice.companyId,effectiveFrom:choice.effectiveFrom,regime:'company_confirmed',confirmed:choice.action==='on',restMode,halfEligible:true,searchDays:366,followsOrganisation:choice.action==='follow',reason:basisOf(choice,restMode)});
   });
  });
 }
 
-export type ReplacementRuleVersion=Pick<ReplacementPolicy,'id'|'effectiveFrom'|'confirmed'|'restMode'>&{companyId:string|null;regime:ReplacementPolicy['regime'];followsOrganisation:boolean;reason:string;createdAt:string};
+export type ReplacementRuleVersion=Pick<ReplacementPolicy,'id'|'effectiveFrom'|'confirmed'|'restMode'>&{companyId:string|null;regime:ReplacementPolicy['regime'];followsOrganisation:boolean;/** The basis HR wrote on the earlier form. */note:string|null;createdAt:string};
 export type ReplacementRuleState={
  /** The version that decides a public holiday of today, and one that starts later. */
  current:ReplacementRuleVersion|null;next:ReplacementRuleVersion|null;
@@ -108,11 +114,15 @@ export type ReplacementRuleView={
  organisation:ReplacementRuleState;
  /** Companies whose own version decides today, also one that is off: the rule for all companies does not reach them. */
  own:{companyId:string;name:string;state:ReplacementRuleState}[];
+ /** The start of the last version of every company that has one ('' for the rule for all companies): the next one starts later. */
+ lastSaved:Record<string,string>;
  effect:ReplacementEffectView|null;
- /** The check of existing records after a rule was saved. */
- progress:{employees:number;checked:number;failed:number;attention:{employmentId:string;name:string;code:string|null;error:string|null;days:string[]}[]};
+ /** The check of existing records after a rule was saved. `failed`: not checked yet, because something went wrong; it is tried again. */
+ progress:{employees:number;checked:number;failed:number;active:boolean;
+  /** The first of the employees somebody has to look at; `unsettled`: how many there are. */
+  unsettled:number;attention:{employmentId:string;name:string;code:string|null;error:string|null;days:string[]}[]};
 };
-const versionOf=(row:typeof replacementHolidayPolicy.$inferSelect):ReplacementRuleVersion=>({id:row.id,companyId:row.companyId,effectiveFrom:row.effectiveFrom,regime:row.regime,confirmed:row.confirmed,restMode:row.restMode,followsOrganisation:row.followsOrganisation,reason:row.reason,createdAt:row.createdAt.toISOString()});
+const versionOf=(row:typeof replacementHolidayPolicy.$inferSelect):ReplacementRuleVersion=>({id:row.id,companyId:row.companyId,effectiveFrom:row.effectiveFrom,regime:row.regime,confirmed:row.confirmed,restMode:row.restMode,followsOrganisation:row.followsOrganisation,note:GENERATED.has(row.reason)?null:row.reason,createdAt:row.createdAt.toISOString()});
 function stateOf(rows:readonly ReplacementRuleVersion[],today:string):ReplacementRuleState{
  const versions=[...rows].sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom));
  return {current:versions.find(row=>row.effectiveFrom<=today)??null,next:versions.filter(row=>row.effectiveFrom>today).at(-1)??null,versions};
@@ -133,15 +143,17 @@ export async function replacementRuleView(ctx:SessionContext):Promise<Replacemen
   const rows=await tx.select({policy:replacementHolidayPolicy,companyName:company.legalName}).from(replacementHolidayPolicy).leftJoin(company,eq(company.id,replacementHolidayPolicy.companyId)).orderBy(asc(replacementHolidayPolicy.effectiveFrom));
   const all=rows.map(row=>versionOf(row.policy)),names=new Map(rows.flatMap(row=>row.policy.companyId?[[row.policy.companyId,row.companyName??''] as const]:[]));
   const [job]=await listBulkJobsTx(tx,ctx,EFFECT,1),rules=replacementDigest(all.map(row=>row.id).sort());
-  const [check]=await tx.execute<{employees:number;checked:number;failed:number;attention:{employmentId:string;name:string;code:string|null;error:string|null;days:string[]}[]|null}>(sql`select p.employees,p.checked,p.failed,
+  const [check]=await tx.execute<{employees:number;checked:number;failed:number;unsettled:number;attention:{employmentId:string;name:string;code:string|null;error:string|null;days:string[]}[]|null}>(sql`select p.employees,p.checked,p.failed,p.unsettled,
     (select jsonb_agg(jsonb_build_object('employmentId',e.id,'name',person.full_name,'code',e.employee_code,'error',q.last_error,'days',(select coalesce(jsonb_agg(c.value->>'date' order by c.value->>'date'),'[]'::jsonb) from jsonb_array_elements(q.calendar_conflicts) c)) order by q.last_error is null,person.full_name)
       from replacement_holiday_queue q join employment e on e.id=q.employment_id join person on person.id=e.person_id where q.employment_id=any(p.attention)) as attention
    from app.replacement_holiday_check_progress() p`);
+  const [employees,checked,failed,unsettled]=[check?.employees,check?.checked,check?.failed,check?.unsettled].map(count=>Number(count??0));
   return {today,earliest:earliestReplacementRuleStart(today),latest:lastRuleStart(),mayEditAll:await replacementRuleAuthorityTx(tx,null),
    organisation:stateOf(all.filter(row=>row.companyId===null),today),
    own:[...names].map(([companyId,name])=>({companyId,name,state:stateOf(all.filter(row=>row.companyId===companyId),today)}))
     .filter(({state})=>state.current&&!state.current.followsOrganisation||state.next).sort((a,b)=>a.name.localeCompare(b.name)),
-   effect:effectView(job,rules),progress:{employees:Number(check?.employees??0),checked:Number(check?.checked??0),failed:Number(check?.failed??0),attention:check?.attention??[]}};
+   lastSaved:Object.fromEntries(all.map(row=>[row.companyId??'',row.effectiveFrom])),
+   effect:effectView(job,rules),progress:{employees,checked,failed,active:all.length>0&&checked+failed<employees,unsettled,attention:check?.attention??[]}};
  });
 }
 /** How many assigned replacement public holidays, of public holidays from `from` on, stay when the rule is switched off. */

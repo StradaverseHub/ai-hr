@@ -16,7 +16,8 @@ import {replacementHolidayDatesByEmployment} from './holiday-replacement-read';
 import {openReplacementPlannerTx,replacementDigest,type ReplacementPlan} from './holiday-replacement-plan';
 const isoDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 const uuidText=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-async function authority(tx:Tx,employmentId:string){const [row]=await tx.execute(sql`select app.can_admin_employment(${employmentId}::uuid) as allowed`) as unknown as {allowed:boolean}[];if(!row?.allowed)throw new Error('You cannot administer this employee.');}
+async function administersTx(tx:Tx,employmentId:string){const [row]=await tx.execute(sql`select app.can_admin_employment(${employmentId}::uuid) as allowed`) as unknown as {allowed:boolean}[];return row?.allowed===true;}
+async function authority(tx:Tx,employmentId:string){if(!await administersTx(tx,employmentId))throw new Error('You cannot administer this employee.');}
 /** The versions of these companies, and the organisation's own (company_id NULL). */
 export function listReplacementHolidayPolicies(ctx:SessionContext,companyIds:readonly string[]){return withTenant(ctx,tx=>tx.select().from(replacementHolidayPolicy).where(or(isNull(replacementHolidayPolicy.companyId),inArray(replacementHolidayPolicy.companyId,[...companyIds]))).orderBy(asc(replacementHolidayPolicy.companyId),asc(replacementHolidayPolicy.effectiveFrom)));}
 /** The first day a rule may start on: 1 January of last year (274894d1, D4). The database refuses an earlier one too. */
@@ -118,49 +119,49 @@ export async function reconcileReplacementHolidaysTx(tx:Tx,ctx:SessionContext,em
  return {changed,review,calendarConflicts:rosterDates?[]:await calendarConflictsTx(tx,employmentId,plan,emp.hiredOn),plan};
 }
 export function reconcileReplacementHolidays(ctx:SessionContext,employmentId:string){ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};if(!isAdmin(ctx))throw new Error('Only an HR administrator can reconcile replacement holidays.');return withTenant(ctx,tx=>reconcileReplacementHolidaysTx(tx,ctx,employmentId));}
-/** A decision HR cannot take on a day that is recorded or paid. `day` is the day that holds it; the page says what to do next. */
-export class ReplacementAdjustmentRefused extends Error{constructor(readonly reason:'payroll'|'attendance',readonly day:string,message:string){super(message);this.name='ReplacementAdjustmentRefused';}}
+export type ReplacementAdjustmentRefusal='payroll'|'paid'|'attendance'|'notAllowed'|'gone'|'reason'|'date'|'order'|'coverage'|'noRule'|'workingDay'|'publicHoliday'|'taken';
+/** A decision HR cannot take, with the day it is about. The page says each one in words, and what to do next. */
+export class ReplacementAdjustmentRefused extends Error{constructor(readonly reason:ReplacementAdjustmentRefusal,readonly day:string|null,message:string,readonly employmentId:string|null=null){super(message);this.name='ReplacementAdjustmentRefused';}}
 /** HR's own decision on one case: another day, no replacement public holiday, or back to the rule. A decision that changes no date
  *  (none stays none, the same day is kept) needs no open payroll: nothing of it reaches pay. */
 export function adjustReplacementHoliday(ctx:SessionContext,p:{allocationId:string;date:string|null;reason:string;policyId?:string|null;releaseToAutomatic?:boolean}){
  p={...p};
  ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
- if(!isAdmin(ctx))throw new Error('Only an HR administrator can adjust replacement holidays.');
- if(p.reason.trim().length<3||p.reason.trim().length>2000)throw new Error('Record an adjustment reason in 3 to 2000 characters.');
- if(p.date&&!isoDate(p.date))throw new Error('Choose a valid replacement date.');
+ if(!isAdmin(ctx))throw new ReplacementAdjustmentRefused('notAllowed',null,'Only an HR administrator can adjust replacement holidays.');
+ if(p.reason.trim().length<3||p.reason.trim().length>2000)throw new ReplacementAdjustmentRefused('reason',null,'Record an adjustment reason in 3 to 2000 characters.');
+ if(p.date&&!isoDate(p.date))throw new ReplacementAdjustmentRefused('date',null,'Choose a valid replacement date.');
  return withTenant(ctx,async tx=>{
   // Same shared course and employment serialisation as reconcileReplacementHolidaysTx.
   await lockAccessConfigurationTx(tx,ctx.tenantId);
-  const [found]=await tx.select().from(replacementHoliday).where(eq(replacementHoliday.id,p.allocationId));if(!found)throw new Error('Replacement unavailable.');
-  await authority(tx,found.employmentId);
+  const [found]=await tx.select().from(replacementHoliday).where(eq(replacementHoliday.id,p.allocationId));if(!found||!await administersTx(tx,found.employmentId))throw new ReplacementAdjustmentRefused('gone',null,'Replacement unavailable.');
   await lockLeaveDependenciesWaitTx(tx,ctx.tenantId,[found.employmentId]);
-  const [emp]=await tx.select().from(employment).where(eq(employment.id,found.employmentId)).for('update');if(!emp)throw new Error('Employee unavailable.');
+  const [emp]=await tx.select().from(employment).where(eq(employment.id,found.employmentId)).for('update');if(!emp)throw new ReplacementAdjustmentRefused('gone',null,'Employee unavailable.');
   const [old]=await tx.select().from(replacementHoliday).where(eq(replacementHoliday.id,p.allocationId)).for('update');
-  if(!old||old.employmentId!==found.employmentId||old.employmentId!==emp.id)throw new Error('Replacement unavailable.');
+  if(!old||old.employmentId!==found.employmentId||old.employmentId!==emp.id)throw new ReplacementAdjustmentRefused('gone',null,'Replacement unavailable.');
   const adjustmentDate=p.releaseToAutomatic?old.replacementDate:p.date;
-  const [original]=await tx.select().from(holiday).where(eq(holiday.id,old.sourceHolidayId));if(!original)throw new Error('Original holiday unavailable.');
-  if(adjustmentDate&&!p.releaseToAutomatic){const proof=await provenCompanyDatesTx(tx,[{employmentId:emp.id,date:original.holidayDate},{employmentId:emp.id,date:adjustmentDate}]);for(const date of [original.holidayDate,adjustmentDate]){const coverage=proof.get(`${emp.id}|${date}`);if(!coverage||coverage.reason||coverage.companyId!==old.companyId)throw new Error('The original and replacement dates must have proven assignment coverage in their recorded company and employment tenure.');}}
+  const [original]=await tx.select().from(holiday).where(eq(holiday.id,old.sourceHolidayId));if(!original)throw new ReplacementAdjustmentRefused('gone',null,'Original holiday unavailable.');
+  if(adjustmentDate&&!p.releaseToAutomatic){const proof=await provenCompanyDatesTx(tx,[{employmentId:emp.id,date:original.holidayDate},{employmentId:emp.id,date:adjustmentDate}]);for(const date of [original.holidayDate,adjustmentDate]){const coverage=proof.get(`${emp.id}|${date}`);if(!coverage||coverage.reason||coverage.companyId!==old.companyId)throw new ReplacementAdjustmentRefused('coverage',date,'The original and replacement dates must have proven assignment coverage in their recorded company and employment tenure.');}}
   let policyId=p.policyId??old.policyId;
   if(adjustmentDate&&!p.releaseToAutomatic){
-   if(adjustmentDate<=original.holidayDate||adjustmentDate<emp.hiredOn||emp.terminatedOn&&adjustmentDate>emp.terminatedOn)throw new Error('The replacement must follow its source within this employment’s tenure.');
+   if(adjustmentDate<=original.holidayDate||adjustmentDate<emp.hiredOn||emp.terminatedOn&&adjustmentDate>emp.terminatedOn)throw new ReplacementAdjustmentRefused('order',adjustmentDate,'The replacement must follow its source within this employment’s tenure.');
    // The company's own versions and the organisation's: the one named (by HR, or by the case), otherwise the confirmed one on the
    // holiday, otherwise the latest confirmed one that has started.
    const today=todayInKualaLumpur(),rules=(await tx.select().from(replacementHolidayPolicy).where(or(isNull(replacementHolidayPolicy.companyId),eq(replacementHolidayPolicy.companyId,old.companyId)))).filter(rule=>rule.confirmed&&rule.effectiveFrom<=today);
    const policy=p.policyId?rules.find(rule=>rule.id===p.policyId):rules.find(rule=>rule.id===old.policyId)??policyOn(rules,original.holidayDate,old.companyId)??policyOn(rules,today,old.companyId);
-   if(!policy)throw new Error('Choose a confirmed policy in effect for this company before assigning a manual replacement.');
+   if(!policy)throw new ReplacementAdjustmentRefused('noRule',null,'Choose a confirmed policy in effect for this company before assigning a manual replacement.');
    policyId=policy.id;
    const raw=await rawScheduleDaysTx(tx,emp.id,adjustmentDate,adjustmentDate),kind=raw.get(adjustmentDate);
-   if(kind!=='full'&&!(kind==='half'&&policy.halfEligible))throw new Error('Choose an eligible scheduled working day.');
-   const originals=await originalHolidayCalendarFor(tx,{employmentId:emp.id,startDate:adjustmentDate,endDate:adjustmentDate});if(originals.length)throw new Error('That date is already an original holiday.');
+   if(kind!=='full'&&!(kind==='half'&&policy.halfEligible))throw new ReplacementAdjustmentRefused('workingDay',adjustmentDate,'Choose an eligible scheduled working day.');
+   const originals=await originalHolidayCalendarFor(tx,{employmentId:emp.id,startDate:adjustmentDate,endDate:adjustmentDate});if(originals.length)throw new ReplacementAdjustmentRefused('publicHoliday',adjustmentDate,'That date is already an original holiday.');
    const [occupied]=await tx.select({id:replacementHoliday.id}).from(replacementHoliday).where(and(eq(replacementHoliday.employmentId,emp.id),eq(replacementHoliday.replacementDate,adjustmentDate)));
-   if(occupied&&occupied.id!==old.id)throw new Error('That date already replaces another public holiday.');
+   if(occupied&&occupied.id!==old.id)throw new ReplacementAdjustmentRefused('taken',adjustmentDate,'That date already replaces another public holiday.');
   }
   if(old.replacementDate!==adjustmentDate){
    const involved=[old.replacementDate,adjustmentDate].filter((d):d is string=>!!d).sort();
-   for(const date of involved)if((await lockPayrollForAttendanceChange(tx,emp.id,date)).length)throw new ReplacementAdjustmentRefused('payroll',date,'This day is in a payroll run that is already processed. Choose a day in a later pay period, or record that no replacement is required.');
+   for(const date of involved)if((await lockPayrollForAttendanceChange(tx,emp.id,date)).length)throw new ReplacementAdjustmentRefused(date===old.replacementDate?'paid':'payroll',date,'This day is in a payroll run that is already processed. Choose a day in a later pay period, or record that no replacement is required.');
    const rows=involved.length?await tx.select().from(attendance).where(and(eq(attendance.employmentId,emp.id),inArray(attendance.attendanceDate,involved))).orderBy(asc(attendance.attendanceDate)):[];
    const recorded=rows.find(row=>row.attendanceDate===adjustmentDate?row.dayType!=='holiday':row.dayType==='holiday');
-   if(recorded)throw new ReplacementAdjustmentRefused('attendance',recorded.attendanceDate,'Attendance is recorded on this day. Correct the type of the day in Attendance first, then come back to this case.');
+   if(recorded)throw new ReplacementAdjustmentRefused('attendance',recorded.attendanceDate,'Attendance is recorded on this day. Correct the type of the day in Attendance first, then come back to this case.',emp.id);
   }
   if(old.replacementDate===adjustmentDate&&old.manual===!p.releaseToAutomatic&&old.manualReason===p.reason.trim()&&(!p.policyId||p.policyId===old.policyId))return {id:old.id};
   const [row]=await tx.update(replacementHoliday).set({sourceDate:p.releaseToAutomatic?old.sourceDate:original.holidayDate,sourceName:p.releaseToAutomatic?old.sourceName:original.name,policyId:p.releaseToAutomatic?null:policyId,replacementDate:adjustmentDate,proposedDate:null,status:p.releaseToAutomatic?'review':adjustmentDate?'allocated':'not_required',manual:!p.releaseToAutomatic,manualReason:p.reason.trim(),reason:p.releaseToAutomatic?'automatic_released':'manual_adjustment',inputDigest:replacementDigest({previous:old.inputDigest,date:adjustmentDate,reason:p.reason.trim(),release:!!p.releaseToAutomatic}),updatedAt:new Date()}).where(eq(replacementHoliday.id,old.id)).returning();

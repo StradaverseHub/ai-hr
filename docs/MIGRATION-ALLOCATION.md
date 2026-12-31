@@ -1,7 +1,7 @@
 # One replacement public holiday rule for every company (board 274894d1, revision 1), 31 December 2026
 
 Reserve `11180_replacement_holiday_organisation_rule`, journal index `14580`, timestamp `1795495011180`, SQL SHA-256
-`33eedb675235ce8de761b9d621381dc38c4bbe41bae5dc3bb42f62244722edba`. PROVISIONAL: allocated by the release
+`c44310fb58fc2f144263c8266ebe9fc35da5e34a671d362f31c0216c4eafd67a`. PROVISIONAL: allocated by the release
 coordinator on 31 December 2026. Follows `11170_leave_type_proration_rule` (index `14570`). A lower number arriving after a higher one
 is applied would be silently skipped, so nothing below 11180 may be installed after it. It needs `0547`, `0559`, `0602`, `7250` and `7760`, and none of its
 neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
@@ -11,7 +11,8 @@ the restricted owner.
 with which a company gives its own rule up. `replacement_holiday_queue` gets `reconciled_at` and `individual`. Two policies are added
 (an administrator reads the organisation's versions; the table owner reads the cases of the tenant first), two trigger functions are
 replaced (`app.validate_replacement_holiday`, `app.enqueue_replacement_holidays`, both behind a check of their installed source), and
-five read-only functions and one `bulk_job_kind` row are new. No row is written or changed: no rule is saved, nobody is queued and
+five read-only functions and one `bulk_job_kind` row are new. `replacement_holiday_revision` gets its first index beside its key, on the
+case and the time, through `online_migration.index_or_defer` (2103). No row is written or changed: no rule is saved, nobody is queued and
 nothing is assigned. The new CHECK is added NOT VALID, then validated; the two new queue columns have constant defaults. The previous
 build asks for the versions of named companies, so it does not see the organisation's and keeps every date that was assigned.
 `lock_timeout` is 5 seconds. Policy evidence: `test/replacement-holiday-rule-11180-timing.test.ts`; populated-table evidence:

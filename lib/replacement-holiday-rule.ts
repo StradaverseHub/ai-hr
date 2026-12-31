@@ -45,3 +45,11 @@ export function effectHeadlineYear(modes:ReplacementEffectResult['modes'],today:
  return Object.values(modes).some(years=>(years?.[next]?.days??0)>0)?next:today.slice(0,4);
 }
 export const sameRuleChoice=(a:ReplacementRuleChoice,b:ReplacementRuleChoice)=>a.companyId===b.companyId&&a.action===b.action&&a.effectiveFrom===b.effectiveFrom;
+/** What the rule panel's one action answers. `days`: how many assigned days stay when the rule is switched off. */
+export type ReplacementRuleReply={ok:true;days?:number}|{ok:false;message:string};
+/** What it is asked for: work the effect out, count the days that stay, or save. */
+export type ReplacementRuleIntent='effect'|'stay'|'save';
+/** What HR's own decision on one case answers. `link`: the page where the next step is taken. */
+export type ReplacementAdjustReply={ok:true}|{ok:false;message:string;link?:{href:string;label:string}};
+/** adjust: another day; waive: none is required; release: the rule decides again. */
+export type ReplacementAdjustIntent='adjust'|'waive'|'release';

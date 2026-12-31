@@ -20,11 +20,13 @@
 --    app.attendance_payroll_protection (0602) without its locks, for a question on screen;
 --    app.replacement_holiday_rows(ids) gives their stored cases;
 --    app.replacement_holiday_leave(ids) gives the leave requests that were sent before their day became a replacement public holiday;
---    app.replacement_holiday_cases(...) gives the ids of one page of the list, searched and filtered;
+--    app.replacement_holiday_cases(...) gives one page of the list, by date and name, searched and filtered;
 --    app.replacement_holiday_check_progress() counts how many employees the check has reached, and names those it could not finish.
 --    The table asks its read rules in reverse order of their names, and the first one asks a function for every row. The functions run as
 --    the owner, for whom zz_replacement_holiday_definer_read answers first. It gives ai_hr_app nothing: the functions decide who sees what.
 -- 7. One bulk_job_kind row: the effect of a rule, worked out before it is saved. It only reads.
+-- 8. replacement_holiday_revision_allocation_idx: the history of one case. The table had no index but its key, and the list reads when
+--    and why each day of its page was given. Built here while the table is under 8 MB, otherwise after the migrations (2103).
 --
 -- No row is written or changed: no rule is saved, nobody is queued and nothing is assigned. The two new columns have constant defaults,
 -- so no table is rewritten. The CHECK is added NOT VALID and then validated. The previous build ignores the organisation's versions (it
@@ -178,14 +180,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
 $$;
 --> statement-breakpoint
 CREATE FUNCTION app.replacement_holiday_cases(p_search text, p_companies uuid[], p_result text, p_from date, p_to date, p_anchor uuid, p_back boolean, p_limit integer)
-RETURNS TABLE (id uuid)
+RETURNS TABLE (id uuid, employment_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  WITH administered AS MATERIALIZED (
   SELECT app.employment_admin_maps(true)->'a' AS part
  ), anchor AS MATERIALIZED (
-  SELECT x.source_date,x.id FROM public.replacement_holiday x WHERE x.id=p_anchor AND x.tenant_id=app.current_tenant_id()
+  SELECT x.source_date,ap.full_name,x.id FROM public.replacement_holiday x
+  JOIN public.employment ae ON ae.id=x.employment_id AND ae.tenant_id=x.tenant_id JOIN public.person ap ON ap.id=ae.person_id AND ap.tenant_id=ae.tenant_id
+  WHERE x.id=p_anchor AND x.tenant_id=app.current_tenant_id()
  )
- SELECT r.id
+ SELECT r.id,r.employment_id
  FROM administered a
  JOIN public.employment e ON e.tenant_id=app.current_tenant_id() AND e.voided_at IS NULL AND e.import_pending_attempt_id IS NULL
   AND coalesce((a.part ? 'all') OR (a.part->'ids') ? e.company_id::text,false) AND (p_companies IS NULL OR e.company_id=ANY(p_companies))
@@ -200,13 +204,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
    WHEN 'none' THEN r.status='not_required'
    WHEN 'leave' THEN r.id IN (SELECT l.allocation_id FROM app.replacement_holiday_leave(NULL) l)
    ELSE true END
-  AND (p_anchor IS NULL OR EXISTS(SELECT 1 FROM anchor x WHERE CASE WHEN p_back THEN (r.source_date,r.id)>(x.source_date,x.id) ELSE (r.source_date,r.id)<(x.source_date,x.id) END))
- ORDER BY CASE WHEN p_back THEN r.source_date END,CASE WHEN p_back THEN r.id END,r.source_date DESC,r.id DESC
+  AND (p_anchor IS NULL OR EXISTS(SELECT 1 FROM anchor x WHERE CASE WHEN p_back THEN (r.source_date,p.full_name,r.id)<(x.source_date,x.full_name,x.id) ELSE (r.source_date,p.full_name,r.id)>(x.source_date,x.full_name,x.id) END))
+ ORDER BY CASE WHEN p_back THEN r.source_date END DESC,CASE WHEN p_back THEN p.full_name END DESC,CASE WHEN p_back THEN r.id END DESC,r.source_date,p.full_name,r.id
  LIMIT p_limit;
 $$;
 --> statement-breakpoint
 CREATE FUNCTION app.replacement_holiday_check_progress()
-RETURNS TABLE (employees integer, checked integer, failed integer, attention uuid[])
+RETURNS TABLE (employees integer, checked integer, failed integer, unsettled integer, attention uuid[])
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  WITH administered AS MATERIALIZED (
   SELECT app.employment_admin_maps(true)->'a' AS part
@@ -216,7 +220,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
    AND coalesce((a.part ? 'all') OR (a.part->'ids') ? e.company_id::text,false)
   JOIN public.replacement_holiday_queue q ON q.tenant_id=e.tenant_id AND q.employment_id=e.id
  )
- SELECT count(*)::integer,count(q.reconciled_at)::integer,(count(*) FILTER (WHERE q.last_error IS NOT NULL))::integer,
+ SELECT count(*)::integer,count(q.reconciled_at)::integer,(count(*) FILTER (WHERE q.last_error IS NOT NULL AND q.reconciled_at IS NULL))::integer,(count(*) FILTER (WHERE q.last_error IS NOT NULL OR q.conflicts))::integer,
   ARRAY(SELECT x.id FROM queued x WHERE x.last_error IS NOT NULL OR x.conflicts ORDER BY x.last_error IS NULL,x.id LIMIT 20)
  FROM queued q;
 $$;
@@ -226,6 +230,9 @@ REVOKE ALL ON FUNCTION app.replacement_holiday_rows(uuid[]),app.replacement_holi
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.replacement_holiday_rows(uuid[]),app.replacement_holiday_leave(uuid[]),
  app.replacement_holiday_cases(text,uuid[],text,date,date,uuid,boolean,integer),app.replacement_holiday_check_progress() TO ai_hr_app;
+--> statement-breakpoint
+SELECT online_migration.index_or_defer('public.replacement_holiday_revision','replacement_holiday_revision_allocation_idx',
+ $d$ON public.replacement_holiday_revision (allocation_id, created_at)$d$);
 --> statement-breakpoint
 INSERT INTO public.bulk_job_kind(kind,scope_kind,exclusive,input_shape,input_max_bytes,finalize_owner)
 VALUES ('replacement_holiday_effect',null,'tenant_queue','{"choices":"object"}',4096,false);

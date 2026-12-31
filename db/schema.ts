@@ -13075,7 +13075,7 @@ export const replacementHoliday=pgTable('replacement_holiday',{
 export const replacementHolidayRevision=pgTable('replacement_holiday_revision',{
  id:id(),tenantId:tenantId(),allocationId:uuid('allocation_id').notNull().references(()=>replacementHoliday.id),employmentId:uuid('employment_id').notNull().references(()=>employment.id),companyId:uuid('company_id').notNull().references(()=>company.id),
  snapshot:jsonb('snapshot').$type<Record<string,unknown>>().notNull(),createdBy:text('created_by').notNull(),createdAt:createdAt(),
-});
+},t=>[index('replacement_holiday_revision_allocation_idx').on(t.allocationId,t.createdAt)]);
 export const replacementHolidayQueue=pgTable('replacement_holiday_queue',{
  tenantId:tenantId(),employmentId:uuid('employment_id').notNull().references(()=>employment.id,{onDelete:'cascade'}),generation:bigint('generation',{mode:'number'}).notNull().default(1),
  requestedAt:timestamp('requested_at',{withTimezone:true}).notNull().defaultNow(),claimedAt:timestamp('claimed_at',{withTimezone:true}),claimedGeneration:bigint('claimed_generation',{mode:'number'}),lastError:text('last_error'),calendarConflicts:jsonb('calendar_conflicts').$type<{date:string;recorded:string|null;holiday:boolean}[]>().notNull().default([]),
