@@ -126,3 +126,4 @@ export {personKpiCard,findPersonKpis,addPersonKpi,takeOffPersonKpi,type PersonKp
 export {readOptOuts,setOptOut,endOptOut,type OptOut} from './onehr/email-optout';
 export {skipEmail,restoreEmail} from './onehr/email-skip';
 export {saveReminderTiming} from './onehr/email-timing';
+export {readOptOutList,optOutWorkbook,type OptOutRow} from './onehr/email-optout-list';

@@ -17,6 +17,8 @@ import {
   cancelQueuedAction, saveEmailWavesAction, saveEmailWordsAction, saveProgressScheduleAction, setEmailSwitchAction,
 } from './actions';
 import { CopyManagerForm } from './copy-manager-form';
+import { OptedOutList } from './opted-out-list';
+import { readOptOutList } from '@/packs/performance/service';
 
 /**
  * Email: the super admin's alone. Every Performance email with its on/off switch, editable words and preview, then the
@@ -155,6 +157,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
         </form>
       </section>
       <CopyManagerForm key={String(data.copyManager)} on={data.copyManager} />
+      <OptedOutList rows={await readOptOutList(s)} />
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Queue</h2>
         {data.queue.length === 0 ? (

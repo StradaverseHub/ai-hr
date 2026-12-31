@@ -32480,6 +32480,28 @@
   },
   "onehr": {
     "emailPage": {
+      "outTitle": "Opted out of emails",
+      "show": "Show",
+      "showNow": "Opted out",
+      "showEnded": "Ended",
+      "showAll": "All",
+      "search": "Search the list",
+      "colPerson": "Person",
+      "colStops": "Stops",
+      "colUntil": "Until",
+      "colBy": "Set by",
+      "colWhy": "Why",
+      "colStatus": "Status",
+      "running": "Running",
+      "untilOn": "Until turned back on",
+      "nobody": "Nobody.",
+      "download": "Download",
+      "note": {
+        "changed": "Changed, {date}",
+        "turnedBackOn": "Turned back on, {date} by {name}",
+        "endedOnDate": "Ended on its date, {date}",
+        "left": "They have left"
+      },
       "ccTitle": "Manager copy",
       "ccLabel": "Copy their line manager on the staff reminder",
       "ccHelp": "Only while the person’s own part or 360 ratings wait. A manager who has opted out or has no email is not copied.",

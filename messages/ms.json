@@ -32480,6 +32480,28 @@
   },
   "onehr": {
     "emailPage": {
+      "outTitle": "Dikecualikan daripada e-mel",
+      "show": "Tunjuk",
+      "showNow": "Dikecualikan",
+      "showEnded": "Tamat",
+      "showAll": "Semua",
+      "search": "Cari dalam senarai",
+      "colPerson": "Orang",
+      "colStops": "Dihentikan",
+      "colUntil": "Sehingga",
+      "colBy": "Ditetapkan oleh",
+      "colWhy": "Sebab",
+      "colStatus": "Status",
+      "running": "Berjalan",
+      "untilOn": "Sehingga dihidupkan semula",
+      "nobody": "Tiada sesiapa.",
+      "download": "Muat turun",
+      "note": {
+        "changed": "Diubah, {date}",
+        "turnedBackOn": "Dihidupkan semula, {date} oleh {name}",
+        "endedOnDate": "Tamat pada tarikhnya, {date}",
+        "left": "Mereka telah berhenti"
+      },
       "ccTitle": "Salinan pengurus",
       "ccLabel": "Salin pengurus barisan mereka pada peringatan kakitangan",
       "ccHelp": "Hanya semasa bahagian sendiri atau penilaian 360 orang itu belum selesai. Pengurus yang dikecualikan atau tiada e-mel tidak disalin.",
