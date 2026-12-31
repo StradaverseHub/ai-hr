@@ -731,6 +731,8 @@ describe('§G No Balance', () => {
     expect(within(named).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       `Leave Policy: ${LEAVE.negativeBalanceSectionTitle}`, `Entitlement Table: ${en.admin.entitlementTemplates.defaultRow.title}`,
     ]);
+    expect(screen.getByRole('alertdialog'), 'read out when the question opens').toHaveAccessibleDescription(
+      expect.stringContaining(en.admin.entitlementTemplates.defaultRow.title));
     await press(user, TYPE.confirmButton);
     expect(marks()).toEqual({ [STEP.type]: UNSAVED, [STEP.application]: UNSAVED });
     expect(stepsBar().getAllByRole('listitem'), 'the steps follow what is saved').toHaveLength(4);

@@ -288,6 +288,7 @@ export function ConfirmDialog({
   alternative,
   onCloseAutoFocus,
   children,
+  bodyIsWords = false,
 }: {
   title?: string;
   description?: string;
@@ -305,21 +306,30 @@ export function ConfirmDialog({
   onCloseAutoFocus?: (event: Event) => void;
   /** b3a88b4c — what one sentence cannot hold (a short list of numbers), between the description and the buttons. */
   children?: React.ReactNode;
+  /** 10581fd1 — `children` are words only: they are read out with the description when the question opens. */
+  bodyIsWords?: boolean;
 }) {
   const t = useTranslations('components.confirmSubmit');
+  const wordsId = React.useId();
+  const body = (
+    <>
+      {description ? (
+        <AlertDialog.Description className="mt-1.5 text-sm text-muted-foreground">{description}</AlertDialog.Description>
+      ) : null}
+      {children}
+    </>
+  );
   return (
     <AlertDialog.Root open onOpenChange={(open) => { if (!open) onCancel(); }}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <AlertDialog.Content
           onCloseAutoFocus={onCloseAutoFocus}
+          {...(bodyIsWords ? { 'aria-describedby': wordsId } : {})}
           className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] overflow-y-auto w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg"
         >
           <AlertDialog.Title className="text-base font-semibold">{title ?? t('title')}</AlertDialog.Title>
-          {description ? (
-            <AlertDialog.Description className="mt-1.5 text-sm text-muted-foreground">{description}</AlertDialog.Description>
-          ) : null}
-          {children}
+          {bodyIsWords ? <div id={wordsId}>{body}</div> : body}
           <div className={cn('mt-5 flex justify-end gap-2', alternative && 'flex-wrap')}>
             <AlertDialog.Cancel asChild>
               <Button type="button" variant="outline" size="sm">

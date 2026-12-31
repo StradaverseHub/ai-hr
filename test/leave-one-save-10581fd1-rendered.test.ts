@@ -89,13 +89,18 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   preview = new OwnedVisualPreview(origin, join(evidence, '10581fd1-one-save-preview.log'), signal, evidence);
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const errors: string[] = [], checks: Record<string, unknown> = {};
+  let offline = false;
   /** One administrator with a window of their own. */
   const reviewer = async (userId: string) => {
     const context = await browser!.newContext({ viewport: { width: 1280, height: 900 } });
     await context.addCookies([{ name: 'dev_user', value: userId, url: origin }, { name: LOCALE_COOKIE, value: 'en', url: origin }]);
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
-    page.on('pageerror', (e) => errors.push(String(e).slice(0, 400)));
+    page.on('pageerror', (e) => {
+      // Without a connection the line about the recalculation, which is not part of this, keeps asking how far it is and says so.
+      if (offline && String(e) === 'TypeError: Failed to fetch' && /LeaveCohortJobPanel/.test(e.stack ?? '')) return;
+      errors.push(`${String(e)} ${e.stack ?? ''}`.slice(0, 600));
+    });
     return { context, page, ...pageOf(page) };
   };
   await preview.start();
@@ -279,12 +284,14 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
 
   // ── Without a connection ─────────────────────────────────────────────────────────────────────────────────────────
   await a.notice.fill('5');
+  offline = true;
   await a.context.setOffline(true);
   await a.save.click();
   await a.saveBar.getByText(BAR.offline, { exact: true }).waitFor();
   expect([await a.notice.inputValue(), (await typeRow()).minAdvanceDays]).toEqual(['5', 4]);
   await a.picture('offline');
   await a.context.setOffline(false);
+  offline = false;
   await a.save.click();
   await a.saved();
   expect((await typeRow()).minAdvanceDays).toBe(5);

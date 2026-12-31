@@ -181,6 +181,7 @@ export function EntitlementTypeChoice({
             setPrompt(null);
           }}
           onCloseAutoFocus={backToTheChoice}
+          bodyIsWords={prompt.notSaved.length > 0}
         >
           {prompt.notSaved.length > 0 ? (
             <div data-testid="no-balance-not-saved" className="mt-3 space-y-1.5 text-sm text-muted-foreground">
