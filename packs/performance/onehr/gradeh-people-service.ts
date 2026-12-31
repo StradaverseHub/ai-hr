@@ -99,9 +99,13 @@ export interface OfflinePersonRow {
 export const offlinePeopleTx = async (tx: Tx, cycleId: string): Promise<OfflinePersonRow[]> => [...await tx.execute<OfflinePersonRow & Record<string, unknown>>(
   sql`SELECT employment_id, perf, pot, title, remark, rater, rater_name, rated_on::text AS rated_on, here FROM app.onehr_gradeh_offline_people(${cycleId}::uuid)`)];
 
+/** THE rule for who is on a cycle's list, in the database (app.onehr_gradeh_lines): still employed while it runs, and not held out by the confirmation cut-off. */
+export const onList = (cycleId: string) => and(eq(T.cycleId, cycleId),
+  sql`${T.employmentId} IN (SELECT o.employment_id FROM app.onehr_gradeh_on_list(${cycleId}::uuid) o)`);
+
 /** The running cycle's list. Someone listed, held out and then rated on paper is there once, as the paper result. */
 async function rowsTx(tx: Tx, a: Access, cycleId: string): Promise<GradehRow[]> {
-  const stored = await tx.select().from(T).where(eq(T.cycleId, cycleId));
+  const stored = await tx.select().from(T).where(onList(cycleId));
   const paper = await offlinePeopleTx(tx, cycleId), onPaper = new Set(paper.map((r) => r.employment_id));
   return [...stored.filter((r) => !onPaper.has(r.employmentId)).map((r) => rowOf(a, r)), ...paper.filter((r) => r.here).map((r) => offlineRow(a, r.employment_id))]
     .filter((r): r is GradehRow => r !== null);

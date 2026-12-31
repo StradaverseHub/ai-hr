@@ -15,7 +15,7 @@ import { loadAccess } from './access-store';
 import { GRADEH_DEFAULTS, gradehLpMax, gradehPerfCutsError, gradehPoints, gradehPotCutsError, gradehSetting,
   type GradehSettingName } from './gradeh-model';
 import { syncGradehCutoff } from './gradeh-confirm-service';
-import { gradehSwitchedOn } from './gradeh-people-service';
+import { gradehSwitchedOn, onList } from './gradeh-people-service';
 import { reworkGradeh, type GradehRework } from './gradeh-rework';
 import { gradehScales } from './form-text-service';
 import { policySchema } from './model';
@@ -73,7 +73,7 @@ const ratioSeen = (stored: ReadonlyMap<string, string>) => JSON.stringify(ratioR
 async function ratioFollow(tx: Tx, cycleId: string) {
   const units = await tx.select({ id: company.id, parentId: company.parentCompanyId, name: company.legalName, people: sql<number>`count(*)::int` })
     .from(onehrGradehPerson).innerJoin(employment, eq(employment.id, onehrGradehPerson.employmentId)).innerJoin(company, eq(company.id, employment.companyId))
-    .where(eq(onehrGradehPerson.cycleId, cycleId)).groupBy(company.id, company.parentCompanyId, company.legalName);
+    .where(onList(cycleId)).groupBy(company.id, company.parentCompanyId, company.legalName);
   const names = new Map((await tx.select({ id: company.id, name: company.legalName }).from(company)).map((c) => [c.id, c.name]));
   const groups = new Map<string, { bg: string; label: string; people: number; units: { key: string; label: string; people: number }[] }>();
   for (const u of units) {
@@ -144,7 +144,7 @@ export async function getGradehSettings(ctx: SessionContext, scope = '') {
     if (!cycle) return { cycle: null, notOffered: NOT_OFFERED };
     const stored = await readStore(tx), id = cycle.cycleId;
     const get = <K extends GradehSettingName>(n: K, c: string | null = id) => gradehSetting(n, stored, c);
-    const [people] = await tx.select({ n: sql<number>`count(*)::int` }).from(onehrGradehPerson).where(eq(onehrGradehPerson.cycleId, id));
+    const [people] = await tx.select({ n: sql<number>`count(*)::int` }).from(onehrGradehPerson).where(onList(id));
     const points = gradehPoints(get('gradeh_points'));
     const follow = await ratioFollow(tx, id), [askBg = '', askUnit = ''] = scope.split('|');
     const group = follow.find((g) => g.bg === askBg), unit = group?.units.find((u) => u.key === askUnit);

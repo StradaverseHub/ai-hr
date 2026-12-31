@@ -11,7 +11,7 @@ import type { Access } from './access';
 import { gradehSetting, gradehTalentLabel, type GradehDeemedSettings } from './gradeh-model';
 import { buildGradehListWorkbook, LIST_ACK_WORDS, whereItIs, type GradehListRow, type GradehProgress } from './gradeh-list-xlsx';
 import { filterRows, PERSON_NOT_FOUND, type GradehFilter, type GradehRow } from './gradeh-people-model';
-import { offlineIds, offlinePeopleTx, offlineRow, open, pastTx, rowOf, yearEnd } from './gradeh-people-service';
+import { offlineIds, offlinePeopleTx, offlineRow, onList, open, pastTx, rowOf, yearEnd } from './gradeh-people-service';
 import { ackOf, filterResults, mytStamp, personLevels, resultRow, resultTotals, type GradehFacts, type GradehOfflineResultRow, type GradehResultFilter, type GradehResultRow } from './gradeh-results-model';
 import { buildGradehResultsWorkbook, gradehResultsFileName } from './gradeh-results-xlsx';
 
@@ -123,7 +123,7 @@ export async function downloadGradehList(ctx: SessionContext, want: GradehFilter
       sql`SELECT employment_id, facts FROM app.onehr_gradeh_list_progress(${cycle.cycleId}::uuid)`)].map((r) => [r.employment_id, r.facts]));
     // Those rated on paper are not in this file, as in OneHR: their rows are in the results file.
     const onPaper = await offlineIds(tx, cycle.cycleId);
-    const stored = (await tx.select().from(T).where(eq(T.cycleId, cycle.cycleId))).filter((r) => !onPaper.has(r.employmentId));
+    const stored = (await tx.select().from(T).where(onList(cycle.cycleId))).filter((r) => !onPaper.has(r.employmentId));
     const deemed = await deemedTx(tx, cycle.cycleId);
     const rows = stored.flatMap((r): GradehListRow[] => {
       const f = facts.get(r.employmentId), row = f ? rowOf(a, r) : null;
