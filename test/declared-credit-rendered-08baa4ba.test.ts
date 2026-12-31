@@ -109,7 +109,8 @@ it('HR enters the days once the setting lists the customer, and a form left open
   const openForm = async () => {
     const page = await open(hr, ADD, '[data-testid="leave-credit-employee-picker"] button');
     await page.getByTestId('leave-credit-employee-picker').getByRole('button').first().click();
-    await page.getByRole('option', { name: /Chong Fictional/ }).click();
+    // The picker's own list: the development user switcher in the header names the same people.
+    await page.locator('li[role="option"]').filter({ hasText: 'Chong Fictional' }).click();
     await page.locator('[data-testid="leave-credit-date"]:enabled').first().waitFor();
     await page.locator('textarea[name="reason"]').fill('Fictional stock take');
     const [days, times] = await Promise.all([page.getByTestId('leave-credit-days').count(), page.getByTestId('leave-credit-claim-start').count()]);
