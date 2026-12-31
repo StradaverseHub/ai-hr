@@ -162,6 +162,8 @@ const tierRoom = (problems: Record<string, string>) => {
     const { font, paddingLeft, paddingRight } = getComputedStyle(el);
     pen.font = font;
     const [needs, has] = [pen.measureText(figure).width, el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)];
+    // The arrows of a number box take room this cannot measure, so on a phone there are none.
+    if (window.innerWidth < 640 && getComputedStyle(el).appearance !== 'textfield') return [`arrows in the box of ${figure}`];
     return needs <= has ? [] : [`cut off: ${figure} needs ${needs} and has ${has}`];
   });
   // Remove stands in the row of the boxes, or on a phone under them and beside the fault. "No upper limit" is read whole, or left out.

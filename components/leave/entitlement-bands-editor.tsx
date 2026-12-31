@@ -354,6 +354,9 @@ export function EntitlementRangeDays() {
   );
 }
 
+/** A tier's box. On a phone its figure needs the room the arrows of a number box take, and its padding. */
+const tierBox = 'block px-1 sm:px-3 max-sm:[appearance:textfield] max-sm:[&::-webkit-inner-spin-button]:appearance-none';
+
 /**
  * 1472380d — the tiers of a table that is being created: a tier starts where the one above it ends, the last one has no upper limit
  * when its end is left empty, and what is wrong is said under the tier, with its box outlined. The line it is said on has its place
@@ -371,13 +374,13 @@ export function EntitlementTiers() {
   return (
     <div className="space-y-3">
       <div className={wrapCls}>
-        <table className={tableCls} data-wrap-headings data-testid="entitlement-tiers">
+        <table className={cn(tableCls, 'max-sm:[&_td:nth-child(4)]:px-0! max-sm:[&_th:nth-child(4)]:px-0!')} data-wrap-headings data-testid="entitlement-tiers">
           <thead className={headCls}>
             <tr>
               <th className="w-1/3 py-2 font-medium sm:w-[28%]">{t('bandFrom')}</th>
               <th className="w-1/3 py-2 font-medium sm:w-[30%]">{t('bandTo')}</th>
               <th className="w-1/3 py-2 font-medium sm:w-[25%]">{t('entitledDays')}</th>
-              <th aria-hidden="true" className="w-0 p-0! sm:w-auto" />
+              <th aria-hidden="true" className="w-0 sm:w-auto" />
             </tr>
           </thead>
           {rows.map((r, i) => {
@@ -386,7 +389,7 @@ export function EntitlementTiers() {
             const said = `${id}-${i}`;
             const years = (field: 'fromYears' | 'toYears', onChange: (v: string) => void) => (
               <input
-                className={cn(inputCls, 'block px-1.5 max-sm:placeholder:text-transparent sm:px-3', field === 'toYears' ? 'max-w-48' : 'max-w-36', wrong(field) && faultCls)}
+                className={cn(inputCls, tierBox, 'max-sm:placeholder:text-transparent', field === 'toYears' ? 'max-w-48' : 'max-w-36', wrong(field) && faultCls)}
                 type="number"
                 min={0}
                 step={1}
@@ -404,9 +407,9 @@ export function EntitlementTiers() {
                   <td className="border-0! align-top">{years('fromYears', (v) => set(i, 'fromYears', v))}</td>
                   <td className="border-0! align-top">{years('toYears', (v) => setEnd(i, v))}</td>
                   <td className="border-0! align-top">
-                    <DayBox i={i} column="days" label={tCreate('tierBox', { tier: i + 1, box: t('entitledDays') })} invalid={wrong('days')} describedBy={wrong('days') ? said : undefined} className="block px-1 sm:px-3" />
+                    <DayBox i={i} column="days" label={tCreate('tierBox', { tier: i + 1, box: t('entitledDays') })} invalid={wrong('days')} describedBy={wrong('days') ? said : undefined} className={tierBox} />
                   </td>
-                  <td className="relative w-0 border-0! p-0! text-right align-top sm:w-auto sm:p-1!">
+                  <td className="relative w-0 border-0! text-right align-top sm:w-auto">
                     {/* The last tier left cannot be removed: a table without one gives nobody any days. */}
                     <button
                       type="button"
