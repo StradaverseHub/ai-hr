@@ -4,7 +4,7 @@
  * ef42c78b: the four figures of one leave type. Covered, Uncovered and Requires Review add up to every active employee the
  * administrator may see. Each opens its own records in Employee Coverage below. Total Tables goes to the table list.
  */
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { ClipboardList } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
@@ -14,6 +14,7 @@ import { UNSAVED_GUARD_ATTR } from '@/lib/unsaved-changes';
 import { cn } from '@/lib/utils';
 import { addressWith, coverageViewFrom } from './coverage-address';
 import { STATUS_LOOK } from './coverage-words';
+import { useTablesSearchParams } from './tables-address';
 
 export const ENTITLEMENT_TABLE_LIST_ID = 'entitlement-table-list';
 
@@ -42,7 +43,7 @@ export function CoverageLink({
   filter,
   ...props
 }: { leaveTypeId: string; filter: { status?: CoverageStatus; table?: string } } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'onClick'>) {
-  const params = useSearchParams();
+  const params = useTablesSearchParams();
   return (
     <a
       {...props}
@@ -67,7 +68,7 @@ const cardCls =
 export function CoverageCards({ typeId, figures }: { typeId: string; figures: CoverageFigures | null }) {
   const t = useTranslations('admin.entitlementCoverage');
   const router = useRouter();
-  const params = useSearchParams();
+  const params = useTablesSearchParams();
   const { asked, filter } = coverageViewFrom(params);
   const only = asked && !filter.q && !filter.companyIds?.length && !filter.gradeIds?.length && !filter.employmentTypes?.length && !filter.tableLineageIds?.length && filter.statuses?.length === 1 ? filter.statuses[0] : null;
   const number = (n: number | undefined) => <span className="text-2xl font-semibold tabular-nums">{n ?? '—'}</span>;

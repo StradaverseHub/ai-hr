@@ -38,7 +38,8 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { LeaveTypeScreenHeader } from '../app/admin/leave-config/types/leave-type-screen-header';
-import { LeaveTypeStepBar } from '../app/admin/leave-config/types/leave-type-steps';
+import { LeaveTypeStepBar } from '../app/admin/leave-config/types/leave-type-step-bar';
+import { leaveTypeStepsOf } from '../app/admin/leave-config/types/leave-type-steps';
 import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_CLS } from '../app/admin/leave-config/types/leave-type-workspace';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
@@ -87,8 +88,7 @@ async function mount(width: Width, locale: Locale, schedule: LeaveTypeScheduleVi
   // The theme is there before anything is drawn, as in the app. WebKit draws what is added together with a change of theme in the old
   // colours; a page opened in dark, or switched to dark while it is open, has the right ones.
   await frames(); await frames();
-  const at = { type: IDENTITY, current: 'leavePolicy' as const };
-  const [header, stepBar] = [await LeaveTypeScreenHeader({ type: IDENTITY }), await LeaveTypeStepBar(at)];
+  const [header, stepBar] = [await LeaveTypeScreenHeader({ type: IDENTITY }), <LeaveTypeStepBar key="steps" steps={await leaveTypeStepsOf(IDENTITY, 'policy')} view="policy" />];
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={words(locale) as never}>
       {/* app/layout.tsx: the shell, the side menu (an empty box here), the top row and <main>. */}

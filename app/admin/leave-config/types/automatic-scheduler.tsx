@@ -138,7 +138,7 @@ function ScheduleFields({ id, daily, blocked, schedule }: { id: string; daily: b
   const runs = [t('daily'), `${t('daily')} ${t('dailyMonthEnd')}`];
   const reasons = [t('refused.event'), t('refused.no_method')];
   return (
-    <TabCardForm kind="schedule" className="space-y-4 rounded-lg">
+    <TabCardForm kind="schedule" needsBalance={t('title')} className="space-y-4 rounded-lg">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="scheduleEnabled" value={posted.enabled ? '1' : '0'} />
       <input type="hidden" name="scheduleHour" value={posted.hour} />

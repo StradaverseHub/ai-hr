@@ -15088,7 +15088,17 @@
       "generateToastNobody": "Tahun cuti {year}: tiada pekerja dipilih semasa larian bermula, jadi tiada apa-apa dijana.",
       "generateToastFailed": "{count, number} pekerja gagal. Keputusan menunjukkan sebabnya.",
       "generateToastReview": "{count} pekerja masih perlu disemak.",
-      "generateToastForfeits": "{count} pelucutan baki bawa ke hadapan dicatat."
+      "generateToastForfeits": "{count} pelucutan baki bawa ke hadapan dicatat.",
+      "workspaceSaveFirstTitle": "Simpan perubahan anda pada {name}?",
+      "workspaceSaveFirstDescription": "Belum disimpan: {steps}.",
+      "workspaceSaveFirstDescriptionDraft": "Belum disimpan: {steps}. Jadual kelayakan baharu belum dicipta, dan Simpan tidak menciptanya.",
+      "workspaceLeaveDraftDescription": "Jadual kelayakan baharu belum dicipta. Jika anda keluar sekarang, apa yang anda masukkan akan hilang.",
+      "workspaceCloseTableTitle": "Tutup jadual ini tanpa menyimpan?",
+      "workspaceCloseTableDescription": "Perubahan anda pada jadual kelayakan yang dibuka belum disimpan.",
+      "workspaceCloseTableLeave": "Tutup tanpa menyimpan",
+      "workspaceDropDraftTitle": "Buang jadual baharu?",
+      "workspaceDropDraftDescription": "Jadual kelayakan baharu belum dicipta. Jika anda membuka jadual lain, apa yang anda masukkan akan hilang.",
+      "workspaceDropDraftLeave": "Buang jadual baharu"
     },
     "holidays": {
       "pageTitle": "Cuti umum",
@@ -17223,7 +17233,6 @@
       "defaultTableIntro": "Digunakan untuk sesiapa yang tidak dirangkumi mana-mana skim faedah. Skim memilih antara jadual jenis cuti ini; jadual lalai ialah apa yang diterima oleh pekerja yang tiada skim menamakannya, jadi tiada sesiapa ditinggalkan tanpa jadual kelayakan. Biarkan kosong, dan pekerja yang tiada skim merangkuminya tidak menerima apa-apa, sama seperti sebelum ini.",
       "defaultTableNone": "Tiada lalai — sesiapa yang tiada skim merangkuminya tidak menerima apa-apa",
       "defaultTableNoTables": "Belum ada jadual kelayakan yang berkuat kuasa pada jenis cuti ini, jadi tiada apa-apa untuk dinamakan sebagai lalai.",
-      "defaultTableSave": "Simpan jadual lalai",
       "defaultTableBadge": "Lalai",
       "createWithDefaultTableNote": "{type} tiada skim faedah yang berkuat kuasa, dan {table} ialah jadual kelayakan lalainya — jadi semua orang menerima {table} hari ini. Jadual yang disimpan di sini tidak sampai kepada sesiapa sehingga satu skim menamakannya, atau sehingga anda menjadikannya lalai.",
       "healthDefaultTable": "Sesiapa yang tiada skim faedah merangkuminya menerima jadual lalai {table}.",
@@ -17757,7 +17766,8 @@
           "unsettled": "Tiada apa-apa dicipta. Sesetengah pekerja juga berada dalam {tables}. Pilih jadual yang mereka ikut.",
           "unknown": "Jawapan tidak diterima, jadi tidak diketahui sama ada jadual telah dicipta. Lihat senarai jadual sebelum mencuba lagi.",
           "busy": "Belum dicipta.",
-          "again": "Apa yang anda masukkan masih disimpan. Cuba lagi dalam kira-kira satu minit."
+          "again": "Apa yang anda masukkan masih disimpan. Cuba lagi dalam kira-kira satu minit.",
+          "carryChanged": "Tiada apa-apa dicipta. Tetapan Bawa ke Hadapan jenis cuti ini telah berubah sementara itu. Halaman ini kini menunjukkan tetapan semasa. Semak, kemudian cipta jadual sekali lagi."
         },
         "done": {
           "now": "{table} telah dicipta dengan {count, number} pekerja.",
@@ -17841,7 +17851,6 @@
       "noOtherLeaveTypes": "Tiada jenis cuti lain yang digunakan.",
       "openProfile": "Buka profil pekerja",
       "onDate": "Pada tarikh",
-      "eachTableSaves": "Setiap jadual mempunyai butang Simpan sendiri",
       "invalidAsOf": "“{value}” bukan tarikh. Menunjukkan hari ini sebagai ganti.",
       "rangeOpen": "{from} tahun dan ke atas",
       "rangeTo": "{from} hingga kurang daripada {to} tahun",
@@ -17990,7 +17999,10 @@
           "emergency_unpaid": "{names} mengambil hari yang tidak dilindungi baki sebagai jenis cuti ini, jadi setiap harinya mesti kekal tanpa gaji.",
           "source_has_no_balance": "{names} tiada baki untuk dikongsi. Pilih jenis cuti lain.",
           "balance_held": "{count, plural, other {# pekerja mempunyai}} baki jenis cuti ini. Pilih Berasaskan Baki, kemudian Tiada Baki sekali lagi, untuk mengesahkannya."
-        }
+        },
+        "newTableDraft": "jadual kelayakan baharu yang belum dicipta",
+        "notSavedTitle": "Perubahan ini tidak akan disimpan, kerana jenis cuti tanpa baki tidak menggunakannya:",
+        "notSavedBack": "Pilih Berasaskan Baki semula sebelum menyimpan, dan perubahan itu akan kembali."
       },
       "moreSettings": {
         "title": "Tetapan lain",
@@ -18000,22 +18012,40 @@
         "schemeExplainer": "Syarat yang sudah ditetapkan pada jenis cuti menentukan sama ada pekerja boleh mengambilnya. Skim faedah menentukan jadual kelayakan YANG MANA diterima oleh pekerja apabila terdapat lebih daripada satu; sesiapa yang tiada skim merangkuminya menerima jadual kelayakan lalai yang dinamakan di sini."
       },
       "saveBar": {
-        "label": "Simpan tab ini",
-        "changed": "{count, plural, other {# kad diubah}}",
+        "label": "Simpan jenis cuti ini",
         "saving": "Menyimpan…",
         "saved": "Disimpan",
-        "failed": "Tiada apa-apa pada tab ini disimpan. Betulkan kad yang ditandakan dan tekan Simpan sekali lagi.",
+        "failed": "Tiada apa-apa disimpan. Lihat {steps}.",
         "cardInvalid": "Satu medan dalam kad ini kosong atau di luar julat.",
-        "otherTabs": "Simpan dahulu — tab ini mempunyai perubahan yang belum disimpan:",
-        "otherTabsHelp": "Perubahan dikekalkan sehingga anda meninggalkan jenis cuti ini.",
         "invalid": "Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
         "eligibilityRemoved": "“Siapa yang layak” tidak lagi ditetapkan di halaman ini. Syarat yang disimpan kekal seperti sedia ada dan tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
         "pageChanged": "Halaman ini telah berubah sejak anda membukanya. Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
         "notFound": "Jenis cuti ini tidak lagi wujud. Tiada apa-apa disimpan.",
         "unexpected": "Kami tidak dapat menyimpan kerana masalah yang tidak dijangka. Tiada apa-apa disimpan. Sila cuba lagi.",
-        "discardConfirmTitle": "Buang perubahan anda pada tab ini?",
-        "discardConfirmDescription": "Perubahan yang anda buat pada tab ini akan hilang dan tetapan yang disimpan akan dipaparkan semula.",
-        "discardConfirmKeep": "Teruskan menyunting"
+        "discardConfirmTitle": "Buang perubahan anda?",
+        "discardConfirmDescription": "Perubahan anda pada {steps} akan hilang dan tetapan yang disimpan akan dipaparkan semula.",
+        "discardConfirmKeep": "Teruskan menyunting",
+        "changedMeanwhile": "Orang lain telah mengubah bahagian ini selepas anda membuka halaman, jadi tiada apa-apa disimpan. Tekan Buang Perubahan untuk melihat apa yang disimpan sekarang.",
+        "changedPerhapsByYou": "Bahagian ini telah diubah selepas anda membuka halaman, mungkin oleh simpanan terakhir anda sendiri yang jawapannya tidak diterima. Kali ini tiada apa-apa disimpan. Tekan Buang Perubahan untuk melihat apa yang disimpan sekarang.",
+        "signedOut": "Anda telah dilog keluar, jadi tiada apa-apa disimpan. Perubahan anda masih ada di halaman ini: log masuk semula dalam tab pelayar lain, kemudian tekan Simpan.",
+        "tableRefused": {
+          "ended": "Jadual kelayakan ini telah ditamatkan atau dipadam selepas anda membuka halaman. Tiada apa-apa disimpan.",
+          "other_leave_type": "Jadual kelayakan ini milik jenis cuti lain. Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
+          "start_too_early": "Jadual kelayakan ini berkuat kuasa sejak {since}. Pilih tarikh itu, atau tarikh yang lebih lewat untuk memulakan versi baharu.",
+          "overlaps_earlier": "Versi terdahulu jadual ini berjalan dari {since} hingga {until}, jadi versi ini tidak boleh bermula pada {start}. Pilih {until} atau tarikh yang lebih lewat."
+        },
+        "notSaved": "Belum disimpan: {steps}",
+        "correct": "Tiada apa-apa disimpan. Betulkan {count, plural, other {# medan}} pada {steps}.",
+        "offline": "Tiada sambungan, jadi tiada apa-apa disimpan. Perubahan anda masih ada di halaman ini. Tekan Simpan sekali lagi apabila anda kembali dalam talian.",
+        "saveOffline": "Tiada sambungan, jadi tidak diketahui sama ada perubahan anda telah disimpan. Perubahan itu masih ada di halaman ini. Tekan Simpan sekali lagi apabila anda kembali dalam talian.",
+        "saveNoAnswer": "Jawapan tidak diterima, jadi tidak diketahui sama ada perubahan anda telah disimpan. Perubahan itu masih ada di halaman ini. Tekan Simpan sekali lagi.",
+        "notOpenedOffline": "{step} tidak dapat dibuka: tiada sambungan. Perubahan anda masih ada di halaman ini.",
+        "notOpenedSignedOut": "{step} tidak dapat dibuka: anda telah dilog keluar. Perubahan anda masih ada di halaman ini. Log masuk semula dalam tab pelayar lain, kemudian cuba lagi.",
+        "savedAtTheTop": "Disimpan dengan butang Simpan di bahagian atas.",
+        "saveFirst": {
+          "title": "Simpan perubahan anda dahulu?",
+          "description": "Tindakan ini disimpan secara berasingan. Belum disimpan: {steps}. Simpan perubahan ini, kemudian cuba lagi."
+        }
       },
       "employeeAccessNote": "Pekerja melihat dan boleh memohon jenis cuti ini apabila mereka layak untuknya. Langkah Jadual Kelayakan menunjukkan siapa yang menerimanya, dan apa-apa syarat yang sudah ditetapkan.",
       "employeeAccessNoteNone": "Setiap pekerja boleh melihat dan memohon jenis cuti ini.",
@@ -20498,7 +20528,9 @@
       "stateCurrent": "Semasa",
       "stateCompleted": "Selesai",
       "stateNotCompleted": "Belum selesai",
-      "stateUpcoming": "Akan datang"
+      "stateUpcoming": "Akan datang",
+      "markUnsaved": "Belum disimpan",
+      "markFailed": "Perlu dibetulkan"
     },
     "criteriaFilter": {
       "find": "Cari penapis",

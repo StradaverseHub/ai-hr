@@ -1,16 +1,15 @@
 'use client';
 
 /**
- * ef42c78b: the leave type's default table, as one row above the list: today's choice and today's save
- * (`setLeaveTypeDefaultTemplateAction`). Save waits until the choice differs from what is stored. A stored default that is
- * stopped stays in the list, named as stopped, so opening the page never looks like a change.
+ * ef42c78b: the leave type's default table, as one row above the list. 10581fd1: a card of the leave type's one Save, with no Save of
+ * its own; it posts what its own save (`setLeaveTypeDefaultTemplateAction`) posted. A stored default that is stopped stays in the
+ * list, named as stopped, so opening the page never looks like a change.
  */
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { setLeaveTypeDefaultTemplateAction } from '@/app/admin/leave/entitlements/templates/actions';
-import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
-import { Card, btnGhost, inputCls } from '@/components/ui';
-import { SteadySubmit } from '@/components/ui/steady-submit';
+import { Card, inputCls } from '@/components/ui';
+import { SavedAtTheTop, TabCardForm, useRequestSave } from '../types/tab-save';
 
 export function DefaultTableRow({
   leaveTypeId,
@@ -19,7 +18,7 @@ export function DefaultTableRow({
   saved,
 }: {
   leaveTypeId: string;
-  /** Where the save returns to (the hidden fields every other save of this page posts). */
+  /** The hidden fields every save of this page posts. */
   returnFields: ReactNode;
   /** This leave type's tables in force today. */
   tables: readonly { lineageId: string; name: string }[];
@@ -27,13 +26,16 @@ export function DefaultTableRow({
   saved: { lineageId: string; name: string; inForce: boolean } | null;
 }) {
   const t = useTranslations('admin.entitlementTemplates');
-  const stored = saved?.lineageId ?? '';
-  const [choice, setChoice] = useState(stored);
-  // 10581fd1 — a choice that is not saved yet: the ways out of the step ask first.
-  useReportLeaveTypeUnsaved('default-table', choice === stored ? 0 : 1);
+  const requestSave = useRequestSave();
   return (
     <Card>
-      <form action={setLeaveTypeDefaultTemplateAction} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4" data-testid="default-table-row">
+      <TabCardForm
+        kind="defaultTable"
+        needsBalance={t('defaultRow.title')}
+        action={setLeaveTypeDefaultTemplateAction}
+        className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[inherit] p-4"
+        data-testid="default-table-row"
+      >
         {returnFields}
         <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
         <div className="min-w-0 basis-full sm:basis-56">
@@ -46,8 +48,13 @@ export function DefaultTableRow({
           id="default-entitlement-table"
           className={`${inputCls} sm:w-72!`}
           name="defaultTemplateLineageId"
-          value={choice}
-          onChange={(e) => setChoice(e.target.value)}
+          defaultValue={saved?.lineageId ?? ''}
+          onKeyDown={(event) => {
+            // D5 — a browser sends a form from its list box too when it has a Save of its own; this one asks the bar.
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing || !requestSave) return;
+            event.preventDefault();
+            requestSave();
+          }}
           data-testid="default-table-select"
         >
           <option value="">{t('defaultRow.none')}</option>
@@ -60,16 +67,14 @@ export function DefaultTableRow({
             <option value={saved.lineageId}>{t('defaultRow.notInUse', { table: saved.name })}</option>
           ) : null}
         </select>
-        <SteadySubmit className={`${btnGhost} disabled:opacity-50`} disabled={choice === stored}>
-          {t('defaultTableSave')}
-        </SteadySubmit>
+        <SavedAtTheTop />
         {/* What is stored, not what is being chosen: the sentence changes with the save. */}
         {saved?.inForce ? null : (
           <p className="text-xs text-muted-foreground sm:ml-auto" data-testid="default-table-note">
             {saved ? t('defaultRow.stopped', { table: saved.name }) : t('defaultRow.notConfigured')}
           </p>
         )}
-      </form>
+      </TabCardForm>
     </Card>
   );
 }

@@ -1,29 +1,29 @@
 import { getTranslations } from 'next-intl/server';
-import { LEAVE_CONFIG_MAP, type MappedLeaveConfigScreenId } from '@/components/leave-config-map';
-import { StepProgress } from '@/components/ui/step-progress';
+import { LEAVE_CONFIG_MAP } from '@/components/leave-config-map';
 import type { LeaveTypeScreenIdentity } from '@/core/read';
-import { leaveConfigTabHref } from '@/lib/leave-configuration-tabs';
+import { leaveTypeScreenHref, type LeaveTypeScreenView } from '@/lib/leave-configuration-tabs';
 import { replacementSetupOf } from './leave-type-identity';
+import type { LeaveTypeScreenStep } from './leave-type-step-bar';
 
 /**
  * ef42c78b — THE STEPS OF A LEAVE TYPE: Basic Information, Leave Policy, Application Rules (565e61c4) and Entitlement Table
- * (d5444f97: Payroll Impact's pay items are on Leave Policy). The same numbered bar stands on each of its pages, and every step is a link: nothing has to be finished
- * before another is opened.
+ * (d5444f97: Payroll Impact's pay items are on Leave Policy). The same numbered bar stands on each (leave-type-step-bar.tsx), and every
+ * step is a link: nothing has to be finished before another is opened.
  *
  * THE STATES ARE WHAT IS SAVED (`completedSteps` of core/read.ts `leaveTypeScreenIdentity`, read with the header), never a
  * mark somebody ticks: Completed, Current, Upcoming, or Not completed for a step before this one that still lacks something.
  * 10581fd1: a green tick, a blue box, and grey for the last two, which say "not completed yet", also of a step opened before.
  *
- * THE ORDER AND THE ADDRESSES ARE THE MAP'S (components/leave-config-map.tsx), so the bar and the menu cannot disagree.
+ * THE ORDER AND THE NAMES ARE THE MAP'S (components/leave-config-map.tsx), so the bar and the menu cannot disagree.
  */
 type LeaveTypeStepId = 'leaveTypes' | 'leavePolicy' | 'leaveApplicationRules' | 'entitlementTables';
-const DONE: Record<LeaveTypeStepId, keyof LeaveTypeScreenIdentity['completedSteps']> = {
-  leaveTypes: 'basic',
-  leavePolicy: 'policy',
-  leaveApplicationRules: 'application',
-  entitlementTables: 'tables',
+const STEPS: Record<LeaveTypeStepId, { view: LeaveTypeScreenView; done: keyof LeaveTypeScreenIdentity['completedSteps'] }> = {
+  leaveTypes: { view: 'type', done: 'basic' },
+  leavePolicy: { view: 'policy', done: 'policy' },
+  leaveApplicationRules: { view: 'application', done: 'application' },
+  entitlementTables: { view: 'tables', done: 'tables' },
 };
-const isStep = (id: string): id is LeaveTypeStepId => id in DONE;
+const isStep = (id: string): id is LeaveTypeStepId => id in STEPS;
 
 /**
  * The steps of one leave type. b3a88b4c — Replacement Leave with neither a table nor "Follow RL Credit" has nothing to show
@@ -32,26 +32,14 @@ const isStep = (id: string): id is LeaveTypeStepId => id in DONE;
  * so Entitlement Table is not one of its steps, and the numbers follow (its address opens Basic Information). d5444f97 — it
  * has Leave Policy, where the pay item of its unpaid leave is chosen.
  */
-async function stepsOf(type: LeaveTypeScreenIdentity, current: MappedLeaveConfigScreenId): Promise<{ id: LeaveTypeStepId; href: string }[]> {
-  const setup = await replacementSetupOf(type);
+export async function leaveTypeStepsOf(type: LeaveTypeScreenIdentity, shown: LeaveTypeScreenView): Promise<LeaveTypeScreenStep[]> {
+  const [t, setup] = await Promise.all([getTranslations('admin.leaveConfigMap'), replacementSetupOf(type)]);
   const noTables = !!setup && !setup.follows && setup.tables.length === 0;
   const items = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!.items;
-  return items.flatMap((item) => {
-    if (!isStep(item.id)) return [];
-    const left = item.id === 'entitlementTables' && (noTables || type.noBalance);
-    return left && item.id !== current ? [] : [{ id: item.id, href: leaveConfigTabHref(item.href, type.id) }];
+  return items.flatMap(({ id }) => {
+    if (!isStep(id)) return [];
+    const { view, done } = STEPS[id];
+    if (view === 'tables' && (type.noBalance || noTables) && shown !== 'tables') return [];
+    return [{ id, view, label: t(`item.${id}`), description: t(`stepDescription.${id}`), href: leaveTypeScreenHref(type.id, view), done: type.completedSteps[done] }];
   });
-}
-
-export async function LeaveTypeStepBar({ type, current }: { type: LeaveTypeScreenIdentity; current: MappedLeaveConfigScreenId }) {
-  const [t, steps] = await Promise.all([getTranslations('admin.leaveConfigMap'), stepsOf(type, current)]);
-  return (
-    <StepProgress
-      ariaLabel={t('stepsLabel')}
-      className="shrink-0 border-b border-border pb-2"
-      current={current}
-      finished={steps.filter((s) => type.completedSteps[DONE[s.id]]).map((s) => s.id)}
-      steps={steps.map((s) => ({ key: s.id, label: t(`item.${s.id}`), description: t(`stepDescription.${s.id}`), href: s.href }))}
-    />
-  );
 }

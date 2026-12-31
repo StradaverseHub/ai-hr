@@ -49,7 +49,8 @@ const ROUTE = '/admin/leave-config/approval-chains';
 
 const page = read(NEW_PAGE);
 const readout = read(READOUT);
-const typesPage = read('app/admin/leave-config/types/page.tsx');
+// 10581fd1 — the page and what its first three steps show, which is prepared beside it.
+const typesPage = read('app/admin/leave-config/types/page.tsx') + read('app/admin/leave-config/types/leave-type-settings.tsx');
 const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
 /**
  * The old screen. Round 4 left it standing; a6fe37fc ROUND 5 (cutover) emptied it into a redirect stub,
@@ -435,7 +436,7 @@ describe('ba72bef2 · the leave type chooses a workflow; workflows are made and 
     // that can only choose, so the page reads no approval rule set for this screen any more.
     const tab5 = tabs.slice(tabs.indexOf("{drawn('approvers') && ("));
     expect(tab5).toContain('<ApprovalWorkflowField');
-    expect(typesPage).toContain('approvalWorkflow={');
+    expect(typesPage).toContain('const approvalWorkflow = await approvalWorkflowOf(');
     for (const gone of ['LeaveTypeApprovalReadout', 'loadLeaveTypeApprovalReadout', 'approvalReadoutSection', 'LeaveTypeApprovalRules', 'loadLeaveTypeRulesView']) {
       expect(typesPage.includes(gone), `${gone} is still on the leave type's page`).toBe(false);
       expect(readoutCode.includes(gone), `${gone} is still in the read-out file`).toBe(false);

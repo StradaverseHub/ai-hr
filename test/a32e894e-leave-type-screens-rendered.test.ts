@@ -339,7 +339,7 @@ it('one list, one screen per leave type, and controls that stay where they are',
     });
     expect(room.page, `${at}: the page itself stays`).toBe(0);
     if (room.long) expect(room.form, `${at}: the form scrolls`).toBe(60);
-    if (/entitlement-tables|leave-config\/policy|view=application/.test(at)) expect(room.long, `${at} is long enough to scroll`).toBe(true);
+    if (/view=(?:tables|policy|application)/.test(at)) expect(room.long, `${at} is long enough to scroll`).toBe(true);
     expect(await fixed(), at).toEqual(before);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -361,8 +361,8 @@ it('one list, one screen per leave type, and controls that stay where they are',
   await expect.poll(async () => {
     await nameBox.fill('Fictional');
     await nameBox.fill('Fictional Changed Name');
-    return page.evaluate(() => JSON.stringify(window.history.state ?? {}).includes('__aihrLeaveTypeUnsaved'));
-  }, { timeout: 60000 }).toBe(true);
+    return page.getByTestId('tab-save-says').innerText();
+  }, { timeout: 60000 }).not.toBe('');
   const stay = page.getByRole('button', { name: en.admin.leave.workspaceLeaveUnsavedStay, exact: true });
   const leave = page.getByRole('button', { name: en.admin.leave.workspaceLeaveUnsavedLeave, exact: true });
   await page.evaluate(() => window.history.back());

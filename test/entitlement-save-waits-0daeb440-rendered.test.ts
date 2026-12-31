@@ -156,7 +156,7 @@ it('a table is created and its employees saved at once: the panel waits, says wh
   };
 
   // ── The table is created without employees (1472380d), and its panel is opened by its address. ──
-  expect((await page.goto(`${origin}/admin/leave-config/entitlement-tables?leaveType=${type.id}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+  expect((await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
   await ready('[data-testid="add-entitlement-table"]');
   await page.getByTestId('add-entitlement-table').click();
   await page.getByTestId('entitlement-table-create').locator('input[name="name"]').fill('Office Staff');
@@ -166,7 +166,7 @@ it('a table is created and its employees saved at once: the panel waits, says wh
   const created = page.getByTestId('entitlement-table-created');
   await created.waitFor();
   const lineage = (await created.getByRole('link').getAttribute('href'))!.replace('#table-', '');
-  await page.goto(`${origin}/admin/leave-config/entitlement-tables?leaveType=${type.id}&editTemplate=${lineage}#select-${lineage}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+  await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}&editTemplate=${lineage}#select-${lineage}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
   await opened();
   expect(await dialog.innerText()).toContain('Select Eligible Employees: Office Staff');
 
@@ -206,7 +206,7 @@ it('a table is created and its employees saved at once: the panel waits, says wh
       if (theme === 'atelier' && width === 1280) continue;
       await page.setViewportSize({ width, height });
       await page.goto('about:blank');
-      await page.goto(`${origin}/admin/leave-config/entitlement-tables?leaveType=${type.id}&editTemplate=${office}#select-${office}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+      await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}&editTemplate=${office}#select-${office}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
       await opened();
       expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe(theme);
       expect(await refusedWhileHeld(`03-${theme}-${width}`, false)).toBe(`Not saved yet. ${figures} Your 20 employees are still chosen here. Press Save Selection again in about a minute.`);
