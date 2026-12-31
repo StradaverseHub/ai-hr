@@ -18218,6 +18218,8 @@
       "appliedToast": "Adjusted {written} of {targeted}",
       "reversedToast": "Reversed {count}",
       "filters": {
+        "button": "Filters",
+        "buttonCount": "Filters ({count, number})",
         "label": "Filter leave adjustments",
         "company": "[[legalEntity.one]]",
         "allCompanies": "All [[legalEntity.otherLower]]",

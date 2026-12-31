@@ -1,11 +1,12 @@
 'use client';
 
 /**
- * THE LEAVE ADJUSTMENTS LIST (board 864b2f2d): the filter card and the table, on the landing page and on View History. The
- * rows, their order and what each reader may see are the server's (core/leave-adjustment-reads.ts); the filters, the page
- * and the open details live in the address (lib/leave-adjustment-list.ts).
+ * THE LEAVE ADJUSTMENTS LIST (board 864b2f2d): the head of the card with its filters, and the table, on the landing page and
+ * on View History. The rows, their order and what each reader may see are the server's (core/leave-adjustment-reads.ts); the
+ * filters, the page and the open details live in the address (lib/leave-adjustment-list.ts).
  */
-import { useRef, useState, useTransition, type FormEvent } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useId, useRef, useState, useTransition, type FormEvent } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ActionNavigateForm } from '@/components/action-navigate-form';
@@ -14,11 +15,13 @@ import { Button, Field, btnGhost, btnPrimary, inputCls, tableAmountCls, tableDat
 import { ChoiceSelect } from '@/components/ui/choice-select';
 import { ConfirmSubmit, NoticeDialog } from '@/components/ui/confirm-submit';
 import { DateField } from '@/components/ui/date-field';
+import { SameSpace } from '@/components/ui/same-space';
 import type { ActionNavigation } from '@/lib/action-navigation';
 import { formatDmy } from '@/lib/date-display';
 import {
   ADJUSTMENT_DETAILS_PARAM,
   adjustmentFilterParams,
+  adjustmentFiltersInUse,
   adjustmentFiltersOf,
   signedDays,
   type LeaveAdjustmentFilters,
@@ -30,14 +33,31 @@ import type { LeaveAdjustmentRow } from '@/packs/leave/service';
 
 type Choice = { value: string; label: string };
 
-/** Nothing is filtered until Apply Filters. Reset puts the boxes back to the filters in use; Clear All removes them. */
+/** Two fields on a line, a name that wants the whole line where the card is as narrow as on a phone. */
+const wide = '@min-[20rem]:@max-[40rem]:col-span-2';
+/** A date box is as tall as the lists beside it, which the app makes 2.75rem on a phone and for a finger. */
+const dateHeight = 'max-sm:h-11 pointer-coarse:h-11';
+
+/**
+ * b7033bea — THE HEAD OF THE CARD: its title, the Filters button, and the filters it opens between the title and the pager.
+ *
+ * Closed every time the page opens, also with filters in the address, and then as HR leaves it until they leave the page: that
+ * is state of this page, not of the address. The number on the button is counted from the address, so a list that is shorter
+ * than it could be says so while the filters are closed. The same way as on Application Status (application-status-filters.tsx).
+ *
+ * Nothing is filtered until Apply Filters. Reset puts the boxes back to the filters in use; Clear All removes them. Closing
+ * does neither: what was chosen and not applied is still there when the filters open again.
+ */
 export function AdjustmentFilters({
+  title,
   base,
   size,
   filters,
   companies,
   leaveTypes,
 }: {
+  /** The name of the list, at the left of the button. */
+  title: string;
   /** The list's own address. */
   base: string;
   /** Rows per page, kept when the filters change. */
@@ -50,6 +70,9 @@ export function AdjustmentFilters({
   const tDirection = useTranslations('admin.leaveAdjustments.direction');
   const router = useRouter();
   const [busy, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const row = useId();
+  const count = adjustmentFiltersInUse(filters);
   const [draft, setDraft] = useState(filters);
   // Back, Forward and Clear All change the filters in use under this form: the boxes follow.
   const inUse = JSON.stringify(adjustmentFilterParams(filters));
@@ -61,107 +84,126 @@ export function AdjustmentFilters({
 
   const set = (change: LeaveAdjustmentFilters) => setDraft((d) => ({ ...d, ...change }));
   // Through the address reader, so a blank or a half-typed date is no filter here either.
-  const open = (next: LeaveAdjustmentFilters) =>
+  const show = (next: LeaveAdjustmentFilters) =>
     start(() => router.push(pageHref(base, { ...adjustmentFilterParams(adjustmentFiltersOf(adjustmentFilterParams(next))), size })));
   const apply = (e: FormEvent) => {
     e.preventDefault();
-    open(draft);
+    show(draft);
   };
 
   return (
-    <form
-      onSubmit={apply}
-      role="search"
-      aria-label={tFilters('label')}
-      aria-busy={busy}
-      className="space-y-4 rounded-lg border border-border bg-card p-4"
-      data-testid="adjustment-filters"
-    >
-      {/* A date is 9rem wide at least, so two of them and their gap want 18.5rem. Where a column has less, To stands under From. */}
-      <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(18.5rem,1.7fr)_minmax(0,1.1fr)]">
-        <Field label={tFilters('company')} className="min-w-0">
-          <ChoiceSelect
-            options={companies}
-            blank={tFilters('allCompanies')}
-            value={draft.companyId ?? ''}
-            onChange={(v) => set({ companyId: v || undefined })}
-            aria-label={tFilters('company')}
-            className={inputCls}
-          />
-        </Field>
-        <Field label={tFilters('leaveType')} className="min-w-0">
-          <ChoiceSelect
-            options={leaveTypes}
-            blank={tFilters('allLeaveTypes')}
-            value={draft.leaveTypeId ?? ''}
-            onChange={(v) => set({ leaveTypeId: v || undefined })}
-            aria-label={tFilters('leaveType')}
-            className={inputCls}
-          />
-        </Field>
-        <Field label={tFilters('type')} className="min-w-0">
-          <select
-            value={draft.direction ?? ''}
-            onChange={(e) => set({ direction: e.target.value === 'add' || e.target.value === 'deduct' ? e.target.value : undefined })}
-            className={inputCls}
-            aria-label={tFilters('type')}
-          >
-            <option value="">{tFilters('allTypes')}</option>
-            <option value="add">{tDirection('add')}</option>
-            <option value="deduct">{tDirection('deduct')}</option>
-          </select>
-        </Field>
-        <fieldset className="min-w-0 lg:col-span-2 xl:col-span-1">
-          <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{tFilters('date')}</legend>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
-            <DateField
-              value={draft.from ?? ''}
-              max={draft.to}
-              onChange={(e) => set({ from: e.target.value || undefined })}
-              label={tFilters('dateFrom')}
-              emptyText={tFilters('from')}
-              className={inputCls}
-            />
-            <DateField
-              value={draft.to ?? ''}
-              min={draft.from}
-              onChange={(e) => set({ to: e.target.value || undefined })}
-              label={tFilters('dateTo')}
-              emptyText={tFilters('to')}
-              className={inputCls}
-            />
-          </div>
-        </fieldset>
-        <Field label={tFilters('employee')} className="min-w-0">
-          <input
-            type="search"
-            value={draft.search ?? ''}
-            maxLength={100}
-            onChange={(e) => set({ search: e.target.value || undefined })}
-            placeholder={tFilters('employeePlaceholder')}
-            className={inputCls}
-          />
-        </Field>
-      </div>
-      <div className="flex flex-wrap items-center justify-end gap-3">
+    <>
+      {/* The strip SectionHeader draws, with a button at its right: the themes know it by the same hook. */}
+      <div data-ui-section-header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5 text-sm font-medium">
+        <span className="min-w-0">{title}</span>
         <button
           type="button"
-          onClick={() => {
-            setDraft({});
-            open({});
-          }}
-          className="h-9 px-1 text-sm font-medium text-primary underline underline-offset-4 hover:no-underline"
+          aria-expanded={open}
+          aria-controls={row}
+          onClick={() => setOpen(!open)}
+          className={cn(btnGhost, 'gap-1.5 whitespace-nowrap tabular-nums')}
+          data-testid="adjustment-filters-button"
         >
-          {tFilters('clearAll')}
-        </button>
-        <button type="button" onClick={() => setDraft(filters)} className={btnGhost}>
-          {tFilters('reset')}
-        </button>
-        <button type="submit" className={btnPrimary}>
-          {tFilters('apply')}
+          {/* The number has its room from the start, so the button keeps its size when it comes and goes. */}
+          <SameSpace show={count > 0 ? 'some' : 'none'} options={[{ key: 'none', text: tFilters('button') }, { key: 'some', text: tFilters('buttonCount', { count: count || 5 }) }]} />
+          <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
         </button>
       </div>
-    </form>
+      {/* Atelier orders the parts of a card that has a pager (app/atelier.css): this one stands between the head and the pager. */}
+      <div id={row} hidden={!open} className="border-b border-border bg-muted/30 px-4 py-3 atelier:-order-2!" data-testid="adjustment-filter-row">
+        <form onSubmit={apply} role="search" aria-label={tFilters('label')} aria-busy={busy} className="@container" data-testid="adjustment-filters">
+          {/* By the room the card has, not the window, for the menu can be open or closed. From 52rem the five fields are one line and
+              the buttons stand at its end; where a language's buttons leave the fields less than 51rem, they go under it as a group. */}
+          <div className="grid grid-cols-1 items-end gap-3 @min-[20rem]:grid-cols-2 @min-[52rem]:flex @min-[52rem]:flex-wrap @min-[52rem]:gap-x-2">
+            <div className="contents @min-[52rem]:grid @min-[52rem]:min-w-0 @min-[52rem]:flex-[1_1_51rem] @min-[52rem]:grid-cols-[repeat(3,minmax(9rem,1fr))_minmax(13rem,1.35fr)_minmax(9rem,1.1fr)] @min-[52rem]:items-end @min-[52rem]:gap-2">
+              <Field label={tFilters('company')} className={cn('min-w-0', wide)}>
+                <ChoiceSelect
+                  options={companies}
+                  blank={tFilters('allCompanies')}
+                  value={draft.companyId ?? ''}
+                  onChange={(v) => set({ companyId: v || undefined })}
+                  aria-label={tFilters('company')}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label={tFilters('leaveType')} className="min-w-0">
+                <ChoiceSelect
+                  options={leaveTypes}
+                  blank={tFilters('allLeaveTypes')}
+                  value={draft.leaveTypeId ?? ''}
+                  onChange={(v) => set({ leaveTypeId: v || undefined })}
+                  aria-label={tFilters('leaveType')}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label={tFilters('type')} className="min-w-0">
+                <select
+                  value={draft.direction ?? ''}
+                  onChange={(e) => set({ direction: e.target.value === 'add' || e.target.value === 'deduct' ? e.target.value : undefined })}
+                  className={inputCls}
+                  aria-label={tFilters('type')}
+                >
+                  <option value="">{tFilters('allTypes')}</option>
+                  <option value="add">{tDirection('add')}</option>
+                  <option value="deduct">{tDirection('deduct')}</option>
+                </select>
+              </Field>
+              <fieldset className={cn('min-w-0', wide)}>
+                <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{tFilters('date')}</legend>
+                {/* One box for the two dates. A calendar for each opens from its own half. */}
+                <div className={cn(inputCls, dateHeight, 'items-center gap-1 py-0 has-[:focus-visible]:border-ring [&_[data-date-field]]:min-w-0 [&_[data-date-field]]:flex-1 [&_[data-date-field]>svg]:hidden')}>
+                  <DateField
+                    value={draft.from ?? ''}
+                    max={draft.to}
+                    onChange={(e) => set({ from: e.target.value || undefined })}
+                    label={tFilters('dateFrom')}
+                    emptyText={tFilters('from')}
+                    className="h-full rounded-sm"
+                  />
+                  <span aria-hidden className="text-muted-foreground">–</span>
+                  <DateField
+                    value={draft.to ?? ''}
+                    min={draft.from}
+                    onChange={(e) => set({ to: e.target.value || undefined })}
+                    label={tFilters('dateTo')}
+                    emptyText={tFilters('to')}
+                    className="h-full rounded-sm"
+                  />
+                </div>
+              </fieldset>
+              <Field label={tFilters('employee')} className={cn('min-w-0', wide)}>
+                <input
+                  type="search"
+                  value={draft.search ?? ''}
+                  maxLength={100}
+                  onChange={(e) => set({ search: e.target.value || undefined })}
+                  placeholder={tFilters('employeePlaceholder')}
+                  className={inputCls}
+                />
+              </Field>
+            </div>
+            <div className={cn('ml-auto flex flex-wrap items-center justify-end gap-2', wide)}>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft({});
+                  show({});
+                }}
+                className="h-9 whitespace-nowrap rounded-md px-1 text-sm font-medium text-primary underline underline-offset-4 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {tFilters('clearAll')}
+              </button>
+              <button type="button" onClick={() => setDraft(filters)} className={cn(btnGhost, 'whitespace-nowrap px-3')}>
+                {tFilters('reset')}
+              </button>
+              <button type="submit" className={cn(btnPrimary, 'whitespace-nowrap px-3')}>
+                {tFilters('apply')}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </>
   );
 }
 

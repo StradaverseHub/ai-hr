@@ -18218,6 +18218,8 @@
       "appliedToast": "Đã điều chỉnh {written} trên {targeted}",
       "reversedToast": "Đã hoàn tác {count}",
       "filters": {
+        "button": "Bộ lọc",
+        "buttonCount": "Bộ lọc ({count, number})",
         "label": "Lọc điều chỉnh nghỉ phép",
         "company": "[[legalEntity.one]]",
         "allCompanies": "Tất cả [[legalEntity.otherLower]]",

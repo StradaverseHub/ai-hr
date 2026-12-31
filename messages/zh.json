@@ -18218,6 +18218,8 @@
       "appliedToast": "已调整 {targeted} 项中的 {written} 项",
       "reversedToast": "已撤销 {count} 项",
       "filters": {
+        "button": "筛选",
+        "buttonCount": "筛选（{count, number}）",
         "label": "筛选假期调整",
         "company": "[[legalEntity.one]]",
         "allCompanies": "所有[[legalEntity.other]]",
