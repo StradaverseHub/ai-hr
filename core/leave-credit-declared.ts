@@ -52,7 +52,8 @@ const MAX_TENANTS = 200;
  *
  * OFF ('times') UNLESS AN OPERATOR LISTS THE CUSTOMER in the server setting AIHR_REPLACEMENT_CREDIT_HR_DAYS_TENANTS: tenant ids, comma
  * separated. Unset, empty or one entry that is no id is off for everybody, as with AIHR_OWN_TEAMS_COMPANIES (core/teams/own-teams.ts).
- *  · No screen offers it: HR could then switch it on before the employment-law review is confirmed (owner, 31 December 2026).
+ *  · The owner decided on 31 December 2026 to switch it on on staging. Production stays off until the owner decides after the
+ *    employment-law review, and no screen offers it, because HR could then switch it on before that.
  *  · By customer, not by company: HR chooses the employee inside the form, and the form must not change with that choice.
  *
  * It decides how a credit is ADDED and nothing else. Whoever reads a credit goes by what its event recorded (`daysEnteredByHr`), so the
