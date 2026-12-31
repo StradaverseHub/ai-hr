@@ -39,6 +39,7 @@ function Scope({ view, scope, saved }: { view: SigningPage; scope: SigningScope;
     });
   };
   const chip = st.signed ? t('signedOn', { day: st.signed_on })
+    : scope.again ? t('signsAgain')
     : st.window.state === 'closed' ? t('closed')
       : st.window.state === 'before' ? (st.window.set ? t('opensOn', { day: scope.windowDay }) : t('notOpened'))
         : st.waiting_on === 'tier' ? t('held')

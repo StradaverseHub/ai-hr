@@ -17,9 +17,9 @@ export interface PlanLines {
     kpis: Array<{ id: number; number: string; name: string; unit: string | null; baseline: string | null; target: string | null; stretch: string | null; weight: string | null }>;
     actions: Array<{ id: number; number: string; name: string; start: string | null; end: string | null }> }>;
 }
-export interface CosignCard { plan: string; of: number; signed: number; meSigned: boolean; waiting: string[] }
-export interface BranchLine { code: string; name: string; named: boolean; signedOn: string; mine: boolean }
-export interface UnitLine { unit: string; signers: Array<{ company: string; signedOn: string; signed: boolean }> }
+export interface CosignCard { plan: string; of: number; signed: number; meSigned: boolean; waiting: string[]; again: string[] }
+export interface BranchLine { code: string; name: string; named: boolean; signedOn: string; mine: boolean; again: boolean }
+export interface UnitLine { unit: string; signers: Array<{ company: string; signedOn: string; signed: boolean; again: boolean }> }
 export interface SigningScope {
   key: string; groupId: string; companyId: string | null; state: ScopeState;
   plans: PlanLines[];
@@ -33,9 +33,11 @@ export interface SigningScope {
   agreeWords: string; agreeToken: string; signWords: string; signToken: string;
   /** the units whose signature this person, as BG CEO or Group approver, owes again after a Reset, with the reason given */
   owed: Array<{ unit: string; reason: string }>;
+  /** this person's own signature here was reset and is not made again yet */
+  again: boolean;
   cosign: CosignCard | null;
   branches: BranchLine[] | null;
-  progress: { signed: number; total: number; units: UnitLine[]; groupCeoOn: string; approverOn: string } | null;
+  progress: { signed: number; total: number; units: UnitLine[]; groupCeoOn: string; approverOn: string; groupCeoAgain: string[]; approverAgain: string[] } | null;
 }
 export interface SigningPage { fy: number; scopes: SigningScope[]; signatureId: number | null; name: string }
 
@@ -99,6 +101,12 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
         const gs = groupState(store, d.group, fy, d.today, rw);
         const owedRows = await tx.execute<{ unit: string; role: string; reason: string }>(sql`SELECT company_id AS unit, role, reason FROM public.onehr_csf_owed
           WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND closed_at IS NULL ORDER BY id`);
+        // signatures a Reset or Reopen took away; one of these not yet made again shows as such
+        const cleared = new Set([...await tx.execute<{ unit: string }>(sql`SELECT company_id AS unit FROM public.onehr_csf_sign
+          WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND role = 'bu' AND cleared_at IS NOT NULL`)].map((r) => d.units.find((u) => u.id === r.unit)?.name ?? ""));
+        const clearedBranches = new Set([...await tx.execute<{ unit: string; branch: string }>(sql`SELECT company_id AS unit, branch FROM public.onehr_csf_branch_commit
+          WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND cleared_at IS NOT NULL AND signature_id IS NOT NULL`)].map((r) => `${r.unit}:${r.branch}`));
+        const owedUnits = (role: string) => [...owedRows].filter((o) => o.role === role).map((o) => d.units.find((u) => u.id === o.unit)?.name ?? "");
         for (const st of roles) {
           const company = st.company;
           const companyId = company ? d.units.find((u) => u.name === company)?.id ?? null : null;
@@ -114,24 +122,29 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
             const signers = gs.units.find((u) => u.company === plan.company)?.signers ?? [];
             const mine = new Set(unitBuSigners(store, d.group, rw.w, plan).filter(([, holder]) => holder?.id === me.id).map(([m]) => m));
             cosign = { plan: plan.company, of: signers.length, signed: signers.filter((x) => x.signed).length,
-              meSigned: signers.some((x) => mine.has(x.company) && x.signed), waiting: signers.filter((x) => !x.signed && !mine.has(x.company)).map((x) => x.company) };
+              meSigned: signers.some((x) => mine.has(x.company) && x.signed), waiting: signers.filter((x) => !x.signed && !mine.has(x.company)).map((x) => x.company),
+              again: signers.filter((x) => !x.signed && cleared.has(x.company)).map((x) => x.company) };
           }
           // the unit's branches: its BU CEO sees them all, a branch's manager their own
           const card = company ? bmCard(store, d.group, company, fy, rw) : null;
           const own = st.role === BM ? sc.slice(sc.indexOf(BM_SEP) + BM_SEP.length) : null;
           const branches = card === null ? null : card.branches.filter((b) => own === null || b.code === own)
-            .map((b) => ({ code: b.code, name: b.name, named: b.named, signedOn: b.signed ? mytDay(b.signed.signed_at) : "", mine: b.code === own }));
+            .map((b) => ({ code: b.code, name: b.name, named: b.named, signedOn: b.signed ? mytDay(b.signed.signed_at) : "", mine: b.code === own,
+              again: !b.signed && clearedBranches.has(`${d.units.find((u) => u.name === planCompany)?.id}:${b.code}`) }));
           // the group's signing as a whole: its BG CEO and the Group approver
           const progress = company ? null : {
             signed: gs.signed, total: gs.total,
-            units: gs.units.map((u) => ({ unit: u.company, signers: u.signers.map((x) => ({ company: x.company, signed: x.signed, signedOn: x.sign ? mytDay(x.sign.signed_at) : "" })) })),
+            units: gs.units.map((u) => ({ unit: u.company, signers: u.signers.map((x) => ({ company: x.company, signed: x.signed, signedOn: x.sign ? mytDay(x.sign.signed_at) : "", again: !x.signed && cleared.has(x.company) })) })),
             groupCeoOn: gs.gceo.sign ? mytDay(gs.gceo.sign.signed_at) : "", approverOn: gs.ec.sign ? mytDay(gs.ec.sign.signed_at) : "",
+            groupCeoAgain: owedUnits("gceo"), approverAgain: owedUnits("ec"),
           };
           found.push({
             key: `${groupId}:${companyId ?? ""}:${st.role}`, groupId, companyId, state: st,
             windowDay: mytDay(st.window.state === "before" ? st.window.opens_on : st.window.closes_on),
             why: st.signed ? null : refusal(() => checkReadyAny(store, me, d.group, company, fy, d.today)),
             agreeWords: agree, agreeToken: wordsToken(agree), signWords: sign, signToken: wordsToken(sign), cosign, branches, progress,
+            again: !st.signed && (owedUnits(st.role).length > 0 || (st.role === "bu" && company !== "" && cleared.has(company))
+              || (st.role === BM && (branches ?? []).some((b) => b.mine && b.again))),
             owed: [...owedRows].filter((o) => o.role === st.role).map((o) => ({ unit: d.units.find((u) => u.id === o.unit)?.name ?? "", reason: o.reason })),
             planIds: shown.map((u) => [u.plan_id, u.company]), signOnly: st.sign_only,
           });
