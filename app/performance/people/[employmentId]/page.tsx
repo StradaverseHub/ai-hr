@@ -13,6 +13,8 @@ import type { NeedPlace, PersonPart } from '@/packs/performance/onehr/person-adm
 import { AdminListButton } from '../admin-list-button';
 import { CompetencyAddButton } from '../competency-add-button';
 import { PersonKpiButton } from '../person-kpi-button';
+import { EmailOptOutCard } from '../email-optout-card';
+import { todayInKualaLumpur } from '@/lib/hr-date';
 
 const link = 'shrink-0 text-sm font-medium text-primary transition-colors hover:text-foreground';
 const head = 'border-b border-border px-4 py-3 text-sm font-medium';
@@ -28,6 +30,7 @@ export default async function PersonPage({ params, searchParams }: {
   if (!p) notFound();
 
   const { person, cycle, leaders } = p;
+  const optOuts = p.isSuper ? await perf.readOptOuts(session, person.id) : null;
   const day = (iso: string) => format.dateTime(new Date(iso.length === 10 ? `${iso}T00:00:00+08:00` : iso), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' });
   const time = (iso: string) => format.dateTime(new Date(iso), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kuala_Lumpur' });
   /** Where each line is fixed. Null = that screen is not here yet, so the line shows without a link. */
@@ -150,6 +153,7 @@ export default async function PersonPage({ params, searchParams }: {
           </Card>
         </div>
 
+        <div className="space-y-4">
         <Card>
           <h2 className={head}>{t('profile.title')}</h2>
           <dl className="divide-y divide-border px-4">
@@ -170,6 +174,8 @@ export default async function PersonPage({ params, searchParams }: {
             {row(t('profile.bgCeo'), who(leaders.bgCeo), places.bgSeat, t('go.leaders'))}
           </dl>
         </Card>
+        {optOuts && <EmailOptOutCard employmentId={person.id} person={person.name} left={person.left} rows={optOuts} today={todayInKualaLumpur()} />}
+        </div>
       </div>
     </div>
   );

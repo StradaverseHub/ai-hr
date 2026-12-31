@@ -35169,7 +35169,9 @@
         "revokedLeaders": "Release to their leaders taken back",
         "competencyAdded": "Competency added",
         "kpiAdded": "KPI added",
-        "kpiRemoved": "KPI taken off"
+        "kpiRemoved": "KPI taken off",
+        "emailStopped": "E-mel dihentikan",
+        "emailBack": "E-mel dihidupkan semula"
       },
       "profile": {
         "title": "Profile",
@@ -35262,6 +35264,30 @@
         "emailOn": "One email naming what was added. Untick to make the change without emailing them.",
         "emailOff": "They won't be emailed. They still see the new competency when they next open OneHR, and the trail notes it.",
         "doneSubmitted": "{title} added. They had submitted, so only this one opens for them."
+      },
+      "optOut": {
+        "title": "E-mel peringatan",
+        "none": "Menerima e-mel peringatan dan e-mel kemajuan pemimpin.",
+        "kind": {
+          "reminder": "Peringatan semua",
+          "leader_progress": "Kemajuan pemimpin"
+        },
+        "stopped": "{email}: dihentikan sehingga dihidupkan semula",
+        "stoppedUntil": "{email}: dihentikan hingga {date}",
+        "by": "Ditetapkan oleh {name}, {time}",
+        "superAdmin": "pentadbir super",
+        "stop": "Hentikan",
+        "restart": "Hidupkan",
+        "formTitle": "Hentikan e-mel kepada {person}",
+        "which": "E-mel yang mana",
+        "until": "Hidup semula selepas (kosongkan untuk terus henti)",
+        "reason": "Sebab (wajib, hingga 500 aksara)",
+        "confirmStopTitle": "Hentikan e-mel ini?",
+        "confirmStop": "{person} tidak akan menerima e-mel {emails} sehingga dihidupkan semula. Mereka tidak dimaklumkan.",
+        "confirmStopUntil": "{person} tidak akan menerima e-mel {emails} hingga {date}. Mereka tidak dimaklumkan.",
+        "confirmRestartTitle": "Hidupkan semula e-mel ini?",
+        "confirmRestart": "{person} akan menerima {emails} semula.",
+        "restartReason": "Sebab (pilihan)"
       }
     },
     "cycleReadiness": {

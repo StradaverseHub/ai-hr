@@ -35169,7 +35169,9 @@
         "revokedLeaders": "Release to their leaders taken back",
         "competencyAdded": "Competency added",
         "kpiAdded": "KPI added",
-        "kpiRemoved": "KPI taken off"
+        "kpiRemoved": "KPI taken off",
+        "emailStopped": "Emails stopped",
+        "emailBack": "Emails turned back on"
       },
       "profile": {
         "title": "Profile",
@@ -35262,6 +35264,30 @@
         "emailOn": "One email naming what was added. Untick to make the change without emailing them.",
         "emailOff": "They won't be emailed. They still see the new competency when they next open OneHR, and the trail notes it.",
         "doneSubmitted": "{title} added. They had submitted, so only this one opens for them."
+      },
+      "optOut": {
+        "title": "Reminder emails",
+        "none": "Gets both the reminder and the leader progress email.",
+        "kind": {
+          "reminder": "Everyone's reminder",
+          "leader_progress": "Leader progress"
+        },
+        "stopped": "{email}: stopped until turned back on",
+        "stoppedUntil": "{email}: stopped until {date}",
+        "by": "Set by {name}, {time}",
+        "superAdmin": "the super admin",
+        "stop": "Stop",
+        "restart": "Turn on",
+        "formTitle": "Stop emails to {person}",
+        "which": "Which emails",
+        "until": "Back on after (leave blank to keep off)",
+        "reason": "Why (required, up to 500 characters)",
+        "confirmStopTitle": "Stop these emails?",
+        "confirmStop": "{person} gets no {emails} email until turned back on. They are not told.",
+        "confirmStopUntil": "{person} gets no {emails} email until {date}. They are not told.",
+        "confirmRestartTitle": "Turn these emails back on?",
+        "confirmRestart": "{person} gets {emails} again.",
+        "restartReason": "Why (optional)"
       }
     },
     "cycleReadiness": {
