@@ -245,10 +245,10 @@ function inFullView(el: Element): boolean {
   const bar = el.closest('[data-tab-save-panel]')?.querySelector(`[${FLOATING_BAR_ATTR}]`)?.getBoundingClientRect().bottom ?? 0;
   return height > 0 && top >= Math.max(band.top, bar) && bottom + 32 <= band.bottom;
 }
-function scrollToCard(el: Element) {
+function scrollToCard(el: Element, behavior: ScrollBehavior = 'smooth') {
   if (inFullView(el)) return;
   if (typeof (el as HTMLElement).scrollIntoView === 'function') {
-    (el as HTMLElement).scrollIntoView({ block: 'center', behavior: 'smooth' });
+    (el as HTMLElement).scrollIntoView({ block: 'center', behavior });
   }
 }
 
@@ -1044,12 +1044,13 @@ export function TabCardForm({
           scrollToCard(form);
           return;
         }
-        // After a dialog, if there was one, has given the focus back. The scroll comes last and goes to the field: a long card (the
-        // open entitlement table) can be on the screen without it, and Safari keeps to the scroll that was asked for first.
+        // After a dialog, if there was one, has given the focus back. To the field and not to its card: a long one (the open
+        // entitlement table) can be on the screen without it. The browser's own message comes last, and by then the field has the focus
+        // and is in its place: Safari scrolls to a field it gives the focus to, and hides the message when the page scrolls.
         setTimeout(() => {
-          if (own) own.focus({ preventScroll: true });
-          else form.reportValidity();
-          scrollToCard(field);
+          field.focus({ preventScroll: true });
+          scrollToCard(field, own ? 'smooth' : 'instant');
+          if (!own) form.reportValidity();
         }, 0);
       },
     });
