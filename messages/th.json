@@ -32406,21 +32406,7 @@
     },
     "groupAdminHelp": "ต้องเป็นผู้ดูแลระดับกลุ่มจึงจะเปลี่ยนหมวดหมู่สำหรับทั้งองค์กรได้",
     "assessmentReminder": {
-      "mail": {
-        "closesFirst": "Closes first",
-        "daysLeft": "days left",
-        "lastDay": "last day",
-        "today": "Today",
-        "readyForYou": "Ready for you",
-        "beforeYouStart": "Before you start",
-        "allDoneTitle": "Every line manager has finished",
-        "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.",
-        "teamsDoneTitle": "Your line managers: {done} of {teams} teams done",
-        "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.",
-        "until": " until {day}",
-        "allDoneSuffix": "every line manager is done",
-        "teamsDoneSuffix": "{done} of {teams} line managers' teams done"
-      },
+      "mail": {"closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
       "subject": "การประเมิน: มี {count} งานรอคุณอยู่",
       "opening": "งานประเมินที่กำลังรอให้คุณดำเนินการ",
       "count": "ค้างอยู่ {count} รายการ",
