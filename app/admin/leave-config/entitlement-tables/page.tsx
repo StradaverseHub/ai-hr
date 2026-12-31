@@ -84,7 +84,7 @@ type Search = {
   carryCompare?: string;
   /**
    * 3a4efe9f — the leave type to put the operator back on after a save, set by "+ New table" on that leave type's own
-   * screen. It becomes the `embeddedLeaveTypeId` the create form posts. An id, never a URL: `returnFor`'s header records
+   * screen. It becomes the `embeddedLeaveTypeId` the edit form posts. An id, never a URL: `returnFor`'s header records
    * that it is interpolated into a fixed internal path, so nothing hand-crafted can open a redirect through it.
    */
   returnTo?: string;
@@ -209,7 +209,7 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
           ⚠️ THIS IS NOT THE HARDCODED FILTER RETURNING. The default — "All leave types", the empty value —
           is this screen's every-type view, unchanged, and it is what an operator who never touches the
           control sees. What the filter buys is a screen that KNOWS which leave type it is about, which is
-          the only condition under which the create form's reach warning can be worded at all. Choosing one
+          the only condition under which a new table can be typed at all (1472380d). Choosing one
           opens that leave type's own screen, whose header names it and whose list is the way to another. */}
       <Card>
         <form className="flex flex-wrap items-end gap-3 p-4" method="get">
@@ -236,8 +236,8 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
           <div className="ml-auto flex flex-wrap items-center gap-3">
             {/* ef42c78b — the question the Employee Assignment page answered for every leave type at once. */}
             <EmployeeLookUp today={data.today} following={followingTypes} />
-            {/* "+ New entitlement table" at the top right, opposite the filter. The create form is still at the
-                foot of the list, so this is a jump to it rather than a second form. One definition, two ways in. */}
+            {/* "+ New entitlement table" at the top right, opposite the filter: a jump to the foot of the list, where HR
+                chooses the leave type whose step creates it (1472380d). */}
             <Link href="#new-entitlement-table" className="h-9 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
               {t('newTableJump')}
             </Link>
@@ -253,7 +253,7 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
       </Card>
 
       {/* F33 — unfiltered BY DEFAULT: no `leaveTypeId`, so with no filter chosen the Leave type column stays
-          and the create form keeps its type picker.
+          and a new table starts with the choice of its leave type.
 
           r270 — and two surfaces of the block are switched OFF here, both because this screen was drawing
           a second copy of something that already has one home:

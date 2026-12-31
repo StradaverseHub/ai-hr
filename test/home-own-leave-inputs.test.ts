@@ -153,7 +153,7 @@ beforeAll(async()=>{
  subjects.push({name:'empty',employmentId:empty.employmentId,ctx:await employeeCtx(b,empty.personId),base:b,home:true});
 
  // HR took both out of the company table on 1 June last year (board 1472380d). The first follows the long service table since; no
- // other table reaches the second, whose breakdown then explains why (home: that explanation is read live, bundle or not).
+ // other table reaches the second, whose breakdown then explains why (measured by itself below, so not `home` here).
  const [companyRule]=await owner.db.select({id:schema.entitlementEligibilityRule.id}).from(schema.entitlementEligibilityRule).where(eq(schema.entitlementEligibilityRule.name,'Fictional company rule'));
  for(const [name,hiredOn,home] of [['moved',`${YEAR-12}-05-02`,true],['takenOut',`${YEAR-3}-05-02`,false]] as const){
   const out=await hire(b,`Bundle employee ${name}`,hiredOn);
@@ -303,7 +303,8 @@ describe('Home Time Off from one bundled read',()=>{
   }
  },120_000);
  it('an employee HR took out of their only table costs no more than any employee no table reaches',async()=>{
-  // Whoever no table reaches has the reason read live. `without` is that employee as they are before anybody is taken out of a table,
+  // The reason is one more question to the criteria and, where a condition fails, the facts it quotes; its tables and rules are the
+  // bundled ones (board 8c6b510b). `without` is that employee as they are before anybody is taken out of a table,
   // so the exclusions go for the second measurement (and stay gone: keep this one after every test that needs them).
   const takenOut=subjects.find(s=>s.name==='takenOut')!,hired=await hire(b,'Intern bundle employee',`${YEAR-3}-05-02`,undefined,'intern');
   await ledger(b,hired.employmentId,types.annual,'accrual','14.00',`${YEAR}-01-01`);
@@ -311,6 +312,8 @@ describe('Home Time Off from one bundled read',()=>{
   const measured=async(subject:Pick<Subject,'ctx'|'employmentId'>)=>{
    const staged=await statements(()=>stagedHomeTimeOff(subject.ctx,subject.employmentId,'en')),bundled=await statements(()=>readEmployeeHomeTimeOff(subject.ctx,subject.employmentId,'en'));
    same(bundled.result,staged.result,subject.employmentId);
+   expect(bundled.sent.filter(text=>/leave_ledger|leave_request|leave_type|entitlement_template|entitlement_eligibility/.test(text)),'the one bundled read').toHaveLength(1);
+   expect(bundled.sent.filter(text=>text.includes('jsonb_build_array((select coalesce(jsonb_agg("employment"."id"')),'who the rules reach, and why not this employee').toHaveLength(2);
    return bundled.sent.length;
   };
   const out=await measured(takenOut);
