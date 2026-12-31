@@ -433,24 +433,27 @@ function CreateForm({
       </Section>
 
       <Section n={3} name="employees" title={t('employees')}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="max-h-48 min-h-24 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:min-h-16 sm:flex-1" data-block="sentence" data-testid="entitlement-create-sentence">
-            {choice ? (
-              <>
-                <p>{sentence}</p>
-                <p className="text-xs text-muted-foreground">{t(choice.mode === 'criteria' ? 'joinersAdded' : 'joinersNotAdded')}</p>
-              </>
-            ) : (
-              <p className="text-muted-foreground">{t('nobodyChosen')}</p>
-            )}
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <button type="button" className={cn(selectionBtn, choice === null && 'invisible')} onClick={() => { setChoice(null); setSettled([]); setChanged(false); }}>
-              {tPanel('clearSelection')}
-            </button>
-            <button type="button" className={cn(selectionBtn, 'font-medium')} disabled={validFrom === ''} onClick={() => setOpen('select')} data-testid="entitlement-create-select">
-              {tPanel('selectButton')}
-            </button>
+        {/* 10581fd1: beside each other by the room this section has, not by the window: Monolith's side menu takes some of it. */}
+        <div className="@container">
+          <div className="flex flex-col gap-3 @xl:flex-row @xl:items-start @xl:justify-between">
+            <div className="max-h-48 min-h-24 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] @xl:min-h-16 @xl:flex-1" data-block="sentence" data-testid="entitlement-create-sentence">
+              {choice ? (
+                <>
+                  <p>{sentence}</p>
+                  <p className="text-xs text-muted-foreground">{t(choice.mode === 'criteria' ? 'joinersAdded' : 'joinersNotAdded')}</p>
+                </>
+              ) : (
+                <p className="text-muted-foreground">{t('nobodyChosen')}</p>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <button type="button" className={cn(selectionBtn, choice === null && 'invisible')} onClick={() => { setChoice(null); setSettled([]); setChanged(false); }}>
+                {tPanel('clearSelection')}
+              </button>
+              <button type="button" className={cn(selectionBtn, 'font-medium')} disabled={validFrom === ''} onClick={() => setOpen('select')} data-testid="entitlement-create-select">
+                {tPanel('selectButton')}
+              </button>
+            </div>
           </div>
         </div>
         <div className="grid gap-2 sm:grid-cols-3 sm:gap-3" aria-busy={waiting} data-block="figures">

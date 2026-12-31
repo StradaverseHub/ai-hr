@@ -87,6 +87,12 @@ const offOneRow = ({ buttons }: { buttons: number[][] }) => {
   return Math.max(...middles) - Math.min(...middles);
 };
 const heights = ({ buttons }: { buttons: number[][] }) => [...new Set(buttons.map((b) => b[3]!))];
+/** What on the step reaches past the part with the cards, and by how much: only read when something slides. */
+const tooWide = (page: Page) => page.evaluate(() => {
+  const body = document.querySelector('main [data-testid="leave-type-scroll-body"]')!, edge = body.getBoundingClientRect().left + body.clientLeft + body.clientWidth;
+  return [...body.querySelectorAll('*')].filter((el) => el.getClientRects().length > 0 && !el.closest('.overflow-x-auto') && el.getBoundingClientRect().right > edge + 0.5)
+    .map((el) => `${el.tagName.toLowerCase()} ${el.getAttribute('data-testid') ?? ''} ${el.getAttribute('class')?.slice(0, 60) ?? ''} +${Math.round((el.getBoundingClientRect().right - edge) * 10) / 10}`).slice(0, 8);
+});
 /** Every field of the card that holds `name`, and how far the page is scrolled. */
 const fieldsOf = (page: Page, name: string) => page.evaluate((field) => {
   const body = document.querySelector('[data-testid="leave-type-scroll-body"]')!;
@@ -262,12 +268,21 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await openStep(step);
     expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe('monolith');
     const { sideways, ...places } = await frame(page);
-    checks[`monolith ta 768 ${step}`] = { ...places, sideways, judged: canDraw('ta') };
+    const out = sideways ? await tooWide(page) : [];
+    checks[`monolith ta 768 ${step}`] = { ...places, sideways, out, judged: canDraw('ta') };
     await picture(`${step}-768-ta-monolith`);
     if (!canDraw('ta')) continue;
     monolith ??= places;
-    expect.soft(sideways, `Monolith, ${step}: nothing slides sideways`).toBe(0);
+    expect.soft({ sideways, out }, `Monolith, ${step}: nothing slides sideways`).toEqual({ sideways: 0, out: [] });
     expect.soft(places, `Monolith, ${step}: the same place as on the first step`).toEqual(monolith);
+    if (step !== 'entitlementTables') continue;
+    // The window is wide and the step is not: which employees a new table has stands above its buttons, and not squeezed beside them.
+    const employees = page.getByTestId('entitlement-create-employees');
+    await employees.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const [section, sentence] = await Promise.all([employees, page.getByTestId('entitlement-create-sentence')].map((el) => el.evaluate((x) => Math.round(x.getBoundingClientRect().width))));
+    checks['monolith ta 768, the employees of a new table'] = { section, sentence };
+    await picture('new-table-employees-768-ta-monolith');
+    expect.soft(sentence! / section!, `the sentence (${sentence}) has the width of its section (${section})`).toBeGreaterThan(0.8);
   }
   // On a phone the three buttons keep to one row in the other two looks as well: Atelier is measured above. What slides is measured
   // in <main>, all that this screen draws: the row above it also holds the switch of user that only development has
