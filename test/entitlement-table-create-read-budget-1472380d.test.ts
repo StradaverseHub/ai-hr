@@ -53,8 +53,8 @@ const TODAY = todayInKualaLumpur();
 /** The ceilings this was built to: the selection panel's and the selection save's own
  *  (test/entitlement-selection-read-budget-16282297.test.ts). A creation is its one write and the recalculation job it starts. */
 const BUDGETS = {
-  checkNewEntitlementTableAction: { transactions: 1, statements: 10 },
-  createEntitlementTableAction: { transactions: 2, statements: 45 },
+  checkNewEntitlementTableAction: { transactions: 1, statements: 8 },
+  createEntitlementTableAction: { transactions: 2, statements: 36 },
 } as const;
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: Persona[] = ['group', 'multi', 'single'];

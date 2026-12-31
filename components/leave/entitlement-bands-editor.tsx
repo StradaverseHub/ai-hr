@@ -385,7 +385,7 @@ export function EntitlementTiers() {
             const said = `${id}-${i}`;
             const years = (field: 'fromYears' | 'toYears', onChange: (v: string) => void) => (
               <input
-                className={cn(inputCls, 'max-w-36 px-2 text-ellipsis sm:px-3', wrong(field) && faultCls)}
+                className={cn(inputCls, 'max-w-36 px-1.5 text-ellipsis sm:px-3', wrong(field) && faultCls)}
                 type="number"
                 min={0}
                 step={1}
@@ -403,7 +403,7 @@ export function EntitlementTiers() {
                   <td className="border-0! align-top">{years('fromYears', (v) => set(i, 'fromYears', v))}</td>
                   <td className="border-0! align-top">{years('toYears', (v) => setEnd(i, v))}</td>
                   <td className="border-0! align-top">
-                    <DayBox i={i} column="days" label={tCreate('tierBox', { tier: i + 1, box: t('entitledDays') })} invalid={wrong('days')} describedBy={wrong('days') ? said : undefined} className="px-2 sm:px-3" />
+                    <DayBox i={i} column="days" label={tCreate('tierBox', { tier: i + 1, box: t('entitledDays') })} invalid={wrong('days')} describedBy={wrong('days') ? said : undefined} className="px-1.5 sm:px-3" />
                   </td>
                   <td aria-hidden="true" className="hidden border-0! sm:table-cell" />
                 </tr>
