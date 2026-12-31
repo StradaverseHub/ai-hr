@@ -449,10 +449,14 @@ export async function onehrReleaseCounts(session: SessionContext, cycleId: strin
 const STALE = 'This page is out of date. Open it again.';
 type GradehBands = { perf: string; pot: string };
 type UnitState = { company_id: string; name: string; people: number; submitted: number; acknowledged: number; complete: number; changed: number;
-  signed_at: string | null; seated: boolean; released_at: string | null };
-export type GradehUnitRow = { companyId: string; name: string; people: number; submitted: number; signedOn: string | null; releasedOn: string | null;
+  signed_at: string | null; seated: boolean; released_at: string | null;
+  /** How many of the people were rated on paper. */
+  offline: number };
+export type GradehUnitRow = { companyId: string; name: string; people: number; submitted: number; offline: number; signedOn: string | null; releasedOn: string | null;
   /** Where the unit is: `waiting` has people with no final band yet (`missing`). */
-  stand: 'released' | 'ready' | 'noCeo' | 'unsigned' | 'waiting'; missing: number };
+  stand: 'released' | 'ready' | 'noCeo' | 'unsigned' | 'waiting'; missing: number;
+  /** Everyone in the unit was rated on paper, so there is nothing for a BU CEO to sign off. */
+  noSignOff: boolean };
 
 async function gradehCycle(tx: Tx): Promise<{ cycleId: string; name: string } | null> {
   const cycle = await yearEnd(tx);
@@ -468,7 +472,8 @@ async function gradehSuper(tx: Tx, ctx: SessionContext, cycleId: string, refusal
 }
 const gradehUnits = async (tx: Tx, cycleId: string): Promise<UnitState[]> =>
   [...await tx.execute<UnitState>(sql`SELECT * FROM app.onehr_gradeh_release_state(${cycleId}::uuid)`)];
-const standOf = (u: UnitState): GradehUnitRow['stand'] => (u.released_at ? 'released' : !u.signed_at ? (u.seated ? 'unsigned' : 'noCeo')
+const noSignOff = (u: UnitState): boolean => u.offline === u.people;
+const standOf = (u: UnitState): GradehUnitRow['stand'] => (u.released_at ? 'released' : !u.signed_at && !noSignOff(u) ? (u.seated ? 'unsigned' : 'noCeo')
   : u.complete < u.people ? 'waiting' : 'ready');
 
 /** The Grade H card on the release page. Null: not the super admin, or Grade H is not running on this cycle. */
@@ -483,9 +488,10 @@ export async function gradehReleaseCard(ctx: SessionContext, cycleId: string) {
       cycleId, cycleName: cycle.name,
       units: units.map((u): GradehUnitRow => ({ companyId: u.company_id, name: u.name, people: u.people, submitted: u.submitted,
         signedOn: u.signed_at ? dayWords(u.signed_at) : null, releasedOn: u.released_at ? dayWords(u.released_at) : null,
-        stand: standOf(u), missing: u.people - u.complete })),
+        stand: standOf(u), missing: u.people - u.complete, offline: u.offline, noSignOff: noSignOff(u) })),
       people: sum((u) => u.people), submitted: sum((u) => u.submitted), acknowledged: sum((u) => u.acknowledged), changed: sum((u) => u.changed),
-      signed: units.filter((u) => u.signed_at).length, released: units.filter((u) => u.released_at).length,
+      offline: sum((u) => u.offline), toSign: units.filter((u) => !noSignOff(u)).length,
+      signed: units.filter((u) => u.signed_at && !noSignOff(u)).length, released: units.filter((u) => u.released_at).length,
     };
   });
 }
@@ -513,8 +519,9 @@ export async function releaseGradeh(ctx: SessionContext, input: z.input<typeof g
           actor: actorOf(ctx), subjectEmploymentId: employmentId, payload: { cycleId: p.cycleId, cycleName: cycle.name } });
       }
     }
-    const people = done.reduce((n, u) => n + u.people, 0);
-    return { message: `Released ${done.length} ${done.length === 1 ? 'unit' : 'units'} (${people} ${people === 1 ? 'person' : 'people'}).` };
+    const people = done.reduce((n, u) => n + u.people, 0), units = new Set(done.map((u) => u.company_id));
+    const offline = p.email ? (await gradehUnits(tx, p.cycleId)).reduce((n, u) => n + (units.has(u.company_id) ? u.offline : 0), 0) : 0;
+    return { message: `Released ${done.length} ${done.length === 1 ? 'unit' : 'units'} (${people} ${people === 1 ? 'person' : 'people'}).${offline ? ` ${offline} rated offline ${offline === 1 ? 'gets' : 'get'} no email.` : ''}` };
   });
 }
 

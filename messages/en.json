@@ -61598,7 +61598,7 @@
   },
   "gradehRelease": {
     "title": "Grade H Appraisal · ready to release?",
-    "intro": "Release goes unit by unit, once that unit is signed off and every person in it has a final band. Staff then see their final result on their page. Nothing in a released unit changes after that.",
+    "intro": "Release goes unit by unit, once that unit is signed off and every person in it has a final band. A unit where everyone was rated offline needs no sign-off. Staff then see their final result on their page. Nothing in a released unit changes after that.",
     "empty": "Nobody is on the Grade H list for this cycle.",
     "signed": "Units signed off",
     "of": "{n} of {all}",
@@ -61606,6 +61606,9 @@
     "acknowledged": "Acknowledged",
     "changed": "Final bands changed by the super admin",
     "released": "Units released",
+    "offline": "Rated offline",
+    "noSignOff": "No sign-off needed",
+    "offlineNoEmail": "{count, plural, one {# person rated offline gets} other {# people rated offline get}} no email.",
     "unit": "Unit",
     "people": "People",
     "signedOff": "Signed off",

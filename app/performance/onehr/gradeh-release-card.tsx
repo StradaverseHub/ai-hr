@@ -11,11 +11,12 @@ export function GradehReleaseCard({ card }: { card: CardData }) {
   const t = useTranslations('gradehRelease');
   const [state, action, pending] = useActionState<GradehActionState, FormData>(gradehReleaseAction, {});
   const [email, setEmail] = useState(false);
-  const ready = card.units.filter((u) => u.stand === 'ready'), people = ready.reduce((n, u) => n + u.people, 0);
+  const ready = card.units.filter((u) => u.stand === 'ready'), people = ready.reduce((n, u) => n + u.people, 0), offline = ready.reduce((n, u) => n + u.offline, 0);
   const facts = [
-    [t('signed'), t('of', { n: card.signed, all: card.units.length })], [t('submitted'), t('of', { n: card.submitted, all: card.people })],
+    [t('signed'), t('of', { n: card.signed, all: card.toSign })], [t('submitted'), t('of', { n: card.submitted, all: card.people })],
     [t('acknowledged'), t('of', { n: card.acknowledged, all: card.people })], [t('changed'), String(card.changed)],
     [t('released'), t('of', { n: card.released, all: card.units.length })],
+    ...(card.offline ? [[t('offline'), String(card.offline)]] : []),
   ];
   return (
     <Card className="space-y-4 p-5">
@@ -27,7 +28,7 @@ export function GradehReleaseCard({ card }: { card: CardData }) {
       {state.message && <p role="status" className="text-sm">{state.message}</p>}
       {card.units.length === 0 ? <p className="text-sm text-muted-foreground">{t('empty')}</p> : (
         <>
-          <dl className="grid gap-3 text-sm sm:grid-cols-5">
+          <dl className="grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
             {facts.map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
           </dl>
           <div className={tableWrapCls}>
@@ -37,7 +38,7 @@ export function GradehReleaseCard({ card }: { card: CardData }) {
                 {card.units.map((u) => (
                   <tr key={u.companyId}>
                     <td className="px-4 py-2">{u.name}</td><td className="px-4 py-2">{u.people}</td><td className="px-4 py-2">{u.submitted}</td>
-                    <td className="px-4 py-2">{u.signedOn ?? t(u.stand === 'noCeo' ? 'cannot' : 'notYet')}</td>
+                    <td className="px-4 py-2">{u.noSignOff ? t('noSignOff') : u.signedOn ?? t(u.stand === 'noCeo' ? 'cannot' : 'notYet')}</td>
                     <td className="px-4 py-2">{t(`stand.${u.stand}`, { on: u.releasedOn ?? '', n: u.missing, all: u.people })}</td>
                     <td className="px-4 py-2 text-right">
                       {u.stand === 'released' && (
@@ -64,7 +65,7 @@ export function GradehReleaseCard({ card }: { card: CardData }) {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="email" value="1" checked={email} onChange={(e) => setEmail(e.target.checked)} />{t('email')}</label>
           <ConfirmSubmit size="sm" disableWhilePending disabled={pending} title={t('releaseAsk', { count: ready.length })} subtitle={card.cycleName}
             confirmLabel={t('release', { count: ready.length })}
-            description={`${t('releaseConfirm', { units: ready.map((u) => u.name).join(', '), count: people })} ${t(email ? 'emailOn' : 'emailOff')}`}>
+            description={`${t('releaseConfirm', { units: ready.map((u) => u.name).join(', '), count: people })} ${t(email ? 'emailOn' : 'emailOff')}${email && offline ? ` ${t('offlineNoEmail', { count: offline })}` : ''}`}>
             {t('release', { count: ready.length })}
           </ConfirmSubmit>
         </form>
