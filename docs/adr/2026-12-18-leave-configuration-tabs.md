@@ -349,7 +349,7 @@ This replaces what is said above about a Payroll Impact tab and about a No Balan
   setting is held back. Activating a leave type does not ask for it.
 - **Allow Unpaid Leave stays on the page of an unpaid leave type that has a balance.** It decides there whether an application above the
   balance is refused (`core/leave.ts`, `lib/leave-type-offer.ts`), so hiding it would hide a setting that is in force. It is not drawn for
-  a No Balance type, where nothing reads it. The plan's D5 hides it for every unpaid type; this difference is put to the owner.
+  a No Balance type, where nothing reads it. The plan's D5 hides it for every unpaid type; the owner decided on 31 December 2026: "Keep it visible".
 - **Negative Balance is one card**: allowed, the maximum and the optional pay item. The item's writer reads what the same save leaves.
 - **A No Balance leave type has Leave Policy again, with Unpaid Leave alone**; its box is ticked and locked. It has three steps, every
   other type four. The step is completed once the pay item is chosen.
