@@ -22,6 +22,8 @@ export type BuStored = {
   openHods: string[]; people: BuPerson[]; unitCurve: HodStored['unitCurve'];
 };
 export type BuPair = Record<HodStage, string>;
+/** Rated on paper: in the curve and the ratio, never moved, signed off or counted as submitted here. */
+export type BuOffline = { employmentId: string; name: string; department: string | null; perf: string; pot: string; self: boolean };
 
 /** The band that counts now, the default included: it is what sign-off keeps. */
 export const buBand = (p: BuPerson, axis: HodStage): string =>
@@ -35,16 +37,16 @@ export function buEarlyShut(fallbackAt: string, unit: BuStored, now: Date): stri
 }
 
 /** The unit's Grade H ratio, with its own settings and its own count. Null while the setting is off. */
-export function buRatio(unit: BuStored, stored: ReadonlyMap<string, string>, cycleId: string) {
+export function buRatio(unit: BuStored, offline: readonly BuOffline[], stored: ReadonlyMap<string, string>, cycleId: string) {
   const limits = ratioSettingsFor(ratioScopesFrom([...stored].map(([key, value]) => ({ key, value })), 'gradeh'), unit.groupId, unit.companyId);
-  if (!limits.on || !unit.people.length) return null;
+  const pairs: BuPair[] = [...unit.people.map(buPair), ...offline], total = pairs.length;
+  if (!limits.on || !total) return null;
   const curve = gradehSetting('gradeh_perf_curve_mode', stored, cycleId) === 'pat' ? unit.unitCurve : 'normal';
   const counts: Record<string, number> = {};
-  for (const p of unit.people) {
-    const status = talentOf(buPair(p));
+  for (const pair of pairs) {
+    const status = talentOf(pair);
     counts[status] = (counts[status] ?? 0) + 1;
   }
-  const total = unit.people.length;
   return {
     entry: tbRatioEntry(unit.companyId, unit.name, counts, total, curve, limits),
     /** Why a move into this status is refused, or null. */

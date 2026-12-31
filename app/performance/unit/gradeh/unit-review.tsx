@@ -164,6 +164,25 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
                   )}
                 </Fragment>
               ))}
+              {review.offline.map((p) => (['pot', 'perf'] as const).map((axis, i) => (
+                <tr key={`${p.employmentId}-${axis}`}>
+                  {i === 0 && (
+                    <>
+                      <td rowSpan={2} className="px-4 py-3">
+                        <div className="font-medium">{p.name}</div>
+                        <div className="opacity-70">{p.department}</div>
+                      </td>
+                      <td rowSpan={2} className="px-4 py-3"><span title={t('offlineTitle')}>{t('offline')}</span></td>
+                    </>
+                  )}
+                  <td className="px-4 py-3">{t(axis)}</td>
+                  <td className="px-4 py-3">-</td>
+                  <td className="px-4 py-3">-</td>
+                  <td className="px-4 py-3 font-medium">{p.bands?.[axis] ?? '-'}</td>
+                  {i === 0 && <td rowSpan={2} className="px-4 py-3">{p.status ?? t('you')}</td>}
+                  {i === 0 && !final && <td rowSpan={2} className="px-4 py-3" />}
+                </tr>
+              )))}
             </tbody>
           </table>
         </div>

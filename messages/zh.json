@@ -61426,6 +61426,8 @@
     "failed": "Not saved. Check your connection and try again."
   },
   "gradehBuceo": {
+    "offline": "Offline",
+    "offlineTitle": "Rated offline by Group People",
     "title": "Grade H review",
     "units": "Your units",
     "ratio": "Talent status",

@@ -10,7 +10,7 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import { AREAS_OFF } from './access-admin-items';
 import { loadAccess } from './access-store';
 import { remark } from './gradeh-appraisal-model';
-import { buBand, buEarlyShut, buMoveBlock, buPair, buRatio, buSignBlock, talentOf, type BuPerson, type BuStored } from './gradeh-buceo-model';
+import { buBand, buEarlyShut, buMoveBlock, buPair, buRatio, buSignBlock, talentOf, type BuOffline, type BuPerson, type BuStored } from './gradeh-buceo-model';
 import { HOD_STAGES, stageCurve, stageSpread } from './gradeh-hod-model';
 import { gradehSetting } from './gradeh-model';
 import { gradehWindowShut } from './gradeh-window';
@@ -42,12 +42,15 @@ async function open(tx: Tx, ctx: SessionContext, wanted: { companyId?: string; c
   const unit = row.review, me = a.link.me.employmentId;
   const dates = await openedPolicy(tx, ctx, cycle.cycleId, policy, ['gradeh_buceo'], [me], undefined, new Date(), unit.companyId);
   const stored = new Map((await tx.select({ key: S.key, value: S.value }).from(S)).map((r) => [r.key, r.value]));
-  const ratio = buRatio(unit, stored, cycle.cycleId);
+  const offline: BuOffline[] = (await tx.execute<{ employment_id: string; name: string; department: string | null; perf: string; pot: string; self: boolean }>(
+    sql`SELECT * FROM app.onehr_gradeh_bu_offline(${cycle.cycleId}::uuid, ${unit.companyId}::uuid)`))
+    .map((r) => ({ employmentId: r.employment_id, name: r.name, department: r.department, perf: r.perf, pot: r.pot, self: r.self }));
+  const ratio = buRatio(unit, offline, stored, cycle.cycleId);
   return {
-    cycle, me, unit, ratio,
+    cycle, me, unit, offline, ratio,
     shut: gradehWindowShut(dates, 'gradeh_buceo') ?? buEarlyShut(gradehSetting('bu_fallback_at', stored, cycle.cycleId), unit, new Date()),
     spread: (axis: (typeof HOD_STAGES)[number]) => stageSpread(
-      unit.people.map((p) => ({ bands: { pot: { lm: null, hod: buBand(p, 'pot') }, perf: { lm: null, hod: buBand(p, 'perf') } } })),
+      [...unit.people.map(buPair), ...offline].map((b) => ({ bands: { pot: { lm: null, hod: b.pot }, perf: { lm: null, hod: b.perf } } })),
       axis, stageCurve(axis, stored, cycle.cycleId, unit.unitCurve), policy),
   };
 }
@@ -90,6 +93,8 @@ export async function gradehBuReview(ctx: SessionContext, companyId?: string) {
       ...base, shut: null,
       review: {
         signedAt: unit.signedAt, block: unit.signedAt ? null : buSignBlock(o.ratio), openHods: unit.openHods, people: unit.people.map(row(await hodShares(tx, o.cycle.cycleId, unit.companyId))),
+        // Nobody reads their own result here before it is released.
+        offline: o.offline.map((p) => ({ employmentId: p.employmentId, name: p.name, department: p.department, bands: p.self ? null : { pot: p.pot, perf: p.perf }, status: p.self ? null : talentOf(p) })),
         spreads: HOD_STAGES.map((axis) => ({ axis, rows: o.spread(axis).rows })),
         ratio: o.ratio?.entry.statuses.map((s) => ({ status: s.cat, count: s.n, target: s.target, allow: s.allow, word: s.word, fits: s.fits })) ?? null,
       },
