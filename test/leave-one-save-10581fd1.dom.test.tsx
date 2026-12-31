@@ -177,6 +177,7 @@ describe('§A one screen', () => {
     expect(marks()).toEqual({ [STEP.tables]: UNSAVED });
     const reads = server.reads.length;
     await go(user, 'tables');
+    expect(dialog(LEAVE.workspaceCloseTableTitle), 'its table is not closed by that, so nothing is asked').toBeNull();
     expect(addressNow(), 'the step comes back as HR left it').toEqual({ view: 'tables', editTemplate: STANDARD_TABLE });
     expect(tableName()).toHaveValue('Fictional Table');
     expect(server.reads).toHaveLength(reads);
@@ -236,7 +237,7 @@ describe('§B one Save', () => {
     expect(server.reads.slice(reads), 'the step on the screen is read once more, the others when they are opened').toEqual([at('type')]);
     expect(nameField()).toHaveValue('Fictional Renamed Leave');
     await go(user, 'policy');
-    expect([negativeBox().checked, negativeMax().value, noticeField().value]).toEqual([true, '5', '7']);
+    expect([negativeBox().checked, negativeMax().value, noticeField().value]).toEqual([true, '5.00', '7']);
     await go(user, 'tables');
     expect(defaultTable()).toHaveValue(STANDARD_TABLE);
     expect([marks(), server.saves.length]).toEqual([{}, 1]);
@@ -399,7 +400,7 @@ describe('§D two administrators', () => {
     await user.click(discardButton());
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: LEAVE.discardChanges }));
     await settle();
-    expect([negativeBox().checked, negativeMax().value, marks()]).toEqual([true, '2', {}]);
+    expect([negativeBox().checked, negativeMax().value, marks()]).toEqual([true, '2.00', {}]);
     await retype(user, negativeMax(), '4');
     await save(user);
     expect([says(), server.stored.type.maxNegativeBalance]).toEqual([BAR.saved, 4]);
@@ -430,7 +431,7 @@ describe('§D two administrators', () => {
     await go(user, 'policy');
     act(() => router.replace(at('policy')));
     await settle();
-    expect([negativeBox().checked, negativeMax().value, noticeField().value]).toEqual([true, '2', '7']);
+    expect([negativeBox().checked, negativeMax().value, noticeField().value]).toEqual([true, '2.00', '7']);
     await save(user);
     expect([says(), sent(server).map((card) => card.kind)]).toEqual([BAR.saved, ['type']]);
   });

@@ -157,6 +157,11 @@ export function LeaveTypeScreen({
   const keep = addressed === 'tables' ? keptTablesParams(params) : tablesParams;
   if (keep !== tablesParams) setTablesParams(keep);
   const heldParams = useMemo(() => new URLSearchParams(keep), [keep]);
+  /** The steps as links. Entitlement Table's leads to that address too: a plain one would close the table open for editing, and ask. */
+  const links = useMemo(
+    () => (keep ? held.steps.map((step) => (step.view === 'tables' ? { ...step, href: `${step.href.split('?')[0]}?${keep}` } : step)) : held.steps),
+    [held.steps, keep],
+  );
 
   // READ AGAIN what is on the screen and out of date, by a navigation to the same address: only the page below the frame is drawn, and
   // only the step it shows. Once for each reason, whatever the answer says of its time.
@@ -174,15 +179,15 @@ export function LeaveTypeScreen({
     if (outOfDate !== null) redrawPageKeepingFrame(router);
   }, [outOfDate, router]);
 
-  const latest = useRef({ shown, addressed, held, steps, keep });
+  const latest = useRef({ shown, addressed, held, links });
   useEffect(() => {
-    latest.current = { shown, addressed, held, steps, keep };
+    latest.current = { shown, addressed, held, links };
   });
   const turn = useRef(0);
   const open = useCallback(
     async (view: LeaveTypeScreenView) => {
       const mine = ++turn.current;
-      const { shown: here, addressed: at, held: has, steps: all, keep: params } = latest.current;
+      const { shown: here, addressed: at, held: has, links: all } = latest.current;
       const step = all.find((x) => x.view === view);
       if (view === here || !step) return;
       setNotOpened(null);
@@ -193,9 +198,8 @@ export function LeaveTypeScreen({
         return;
       }
       setAsked(null);
-      const href = view === 'tables' && params ? `${step.href.split('?')[0]}?${params}` : step.href;
       if (view === 'tables' ? has.tables : has.newest) {
-        window.history.pushState(null, '', href);
+        window.history.pushState(null, '', step.href);
         return;
       }
       setAsked({ view, at });
@@ -209,7 +213,7 @@ export function LeaveTypeScreen({
           return;
         }
       }
-      router.push(href, { scroll: false });
+      router.push(step.href, { scroll: false });
     },
     [holdsUnsaved, router, t],
   );
@@ -266,7 +270,7 @@ export function LeaveTypeScreen({
           opened={opened}
           openStep={openStep}
           place={place}
-          stepBar={<LeaveTypeStepBar steps={held.steps} view={shown} onOpen={openStep} />}
+          stepBar={<LeaveTypeStepBar steps={links} view={shown} onOpen={openStep} />}
           notice={noticeOn === shown && (params.has('error') || params.has('asOf')) ? notice : null}
           baseOf={(draw) => baseOf(draw, writes)}
           onDiscard={onDiscard}

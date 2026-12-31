@@ -631,7 +631,8 @@ describe('§D · the moves, and what deliberately did not move', () => {
     // scroll from the operation it must never be confused with. It has a row and a page of its own now.
     const accrual = read('app/admin/leave-config/earned-accrual/page.tsx');
     const generate = read('app/admin/leave-config/generate/page.tsx');
-    const types = read('app/admin/leave-config/types/page.tsx');
+    // 10581fd1 — what the steps are drawn from has a file of its own beside the page.
+    const types = ['page.tsx', 'leave-type-settings.tsx'].map((file) => read(`app/admin/leave-config/types/${file}`)).join('\n');
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
     expect(accrual.match(/<EarnedAccrualDialog/g)).toHaveLength(1);
     // ONE PLACE, NOT TWO: a half-done move that leaves a second mount behind fails here.
@@ -688,9 +689,8 @@ describe('§D · the moves, and what deliberately did not move', () => {
       expect(types, `${gone} must have left the Entitlements screen with the pop-up`).not.toContain(gone);
     }
     // …and it is not handed into the leave type's tabs as a slot either, which would be the same defect by prop.
-    expect(types).toContain('<LeaveTypeTabs');
-    const workspaceMount = types.slice(types.indexOf('<LeaveTypeTabs'));
-    expect(workspaceMount.slice(0, workspaceMount.indexOf('/>'))).not.toContain('SharedGroup');
+    expect(types).toContain('<LeaveTypeScreen');
+    for (const file of ['page.tsx', 'leave-type-settings.tsx', 'leave-type-screen.tsx']) expect(read(`app/admin/leave-config/types/${file}`), file).not.toContain('SharedGroup');
   });
 
   it('the submenu row stays lit on its tabs: the two rows own exactly their other tabs (plus the named sub-screen)', () => {

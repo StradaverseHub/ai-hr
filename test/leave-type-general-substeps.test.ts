@@ -280,7 +280,7 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
-    expect(earningForm).toContain('<TabCardForm kind="rules" action={action}');
+    expect(earningForm).toMatch(/<TabCardForm kind="rules" [^>]*action=\{action\}/);
     // The reporter's vocabulary still maps onto the engine's method values; only the destination moved.
     expect(earningForm).toContain('name="method"');
     expect(earningForm).toContain('name="leaveTypeId"');
@@ -453,11 +453,12 @@ describe('e4238594 · the Approval Workflow sub-step is GONE, and nothing is str
     expect(pageSrc).not.toMatch(/^import .*workflow-matrix'/m);
     expect(pageSrc).not.toMatch(/^import .*matrix-labels'/m);
     // ba72bef2 (approved plan): the section is one field that chooses a workflow. Its data are prepared in
-    // approval-workflow-data.ts from ONE read of the workflows (listApprovalTemplates), not per type or company, and
-    // the page itself reads neither workflows nor rules.
+    // approval-workflow-data.ts from ONE read of the workflows, not per type or company, and the page itself reads
+    // neither workflows nor rules. 10581fd1: that read is part of the one the steps are drawn from (core/leave-type-screen.ts).
     expect(pageSrc).not.toMatch(/^import .*leave-approval-(template|rules)'/m);
     expect((pageSrc.match(/approvalWorkflowOf\(/g) ?? []).length).toBe(1);
-    expect((readFileSync(resolve(here, '../app/admin/leave-config/types/approval-workflow-data.ts'), 'utf8').match(/listApprovalTemplates\(/g) ?? []).length).toBe(1);
+    expect(readFileSync(resolve(here, '../app/admin/leave-config/types/approval-workflow-data.ts'), 'utf8')).not.toContain('listApprovalTemplates');
+    expect((readFileSync(resolve(here, '../core/leave-type-screen.ts'), 'utf8').match(/listApprovalTemplatesTx\(/g) ?? []).length).toBe(1);
     expect(pageSrc).not.toMatch(/^import .*leave-approval-policy'/m);
     expect(pageSrc).not.toMatch(/^import \{[^}]*FromEntitlementsAction/m);
     // The derived data is gone too, not merely unrendered.

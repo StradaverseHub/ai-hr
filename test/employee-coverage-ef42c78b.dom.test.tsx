@@ -473,7 +473,7 @@ describe('the default table', () => {
   const underTheBar = (node: ReactNode) => (
     <TabSavePanel leaveTypeId={ANNUAL.id} saveTab={saveTab} step="tables" steps={[{ view: 'tables', label: 'Entitlement Table' }]} onDiscard={() => {}} onSaved={() => {}}>
       <TabSaveBar />
-      {node}
+      <div data-leave-step="tables">{node}</div>
     </TabSavePanel>
   );
   const row = (saved: Parameters<typeof DefaultTableRow>[0]['saved']) => underTheBar(<DefaultTableRow leaveTypeId={ANNUAL.id} returnFields={<input type="hidden" name="tablesLeaveTypeId" value={ANNUAL.id} />} tables={TABLES} saved={saved} />);
