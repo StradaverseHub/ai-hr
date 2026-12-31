@@ -16,7 +16,9 @@ import {lockPayComponentCatalogTx} from './pay-component-catalog-lock';
 import {assertPayFormulaCompleteSource,parsePayFormula,printPayFormula,analyzePayFormula,PAY_FORMULA_EVALUATOR_VERSION,type FormulaProgram} from '../lib/pay-formula-language';
 import {PAY_FORMULA_REGISTRY_VERSION,PAY_FORMULA_PROVIDER_VERSION} from '../lib/pay-formula-registry';
 import {PayFormulaError,type ActiveFormula,type PayFormulaContext,type PayFormulaView,type PayFormulaRevision,type PayFormulaTest,type FormulaReadRequirements,type PayFormulaEvaluationDetail,type PayFormulaEvaluationSummary,type PayFormulaMissingItem} from '../lib/pay-formula-model';
-import {planResolutionOrder,isStatutoryComponent,payRuleDependencies,payRuleReadsFixedAllowanceTotal,payItemFeedsOvertimeOrp,type PayRule,type PayRuleCatalogNode} from './pay-rule';
+import {planResolutionOrder,isStatutoryComponent,payRuleDependencies,payRuleReadsFixedAllowanceTotal,payItemFeedsOvertimeOrp,payRuleOrpTotals,planOrpTotals,orpTotalClosure,ORP_TOTAL_MARKERS,ORP_TOTAL_REFS,type OrpTotalRef,type PayRule,type PayRuleCatalogNode} from './pay-rule';
+import {payCatalogNodesTx} from './pay-components';
+import {ORP_TOTAL_FUNCTIONS} from '../lib/pay-formula-registry';
 import {markRunsAffectedByPayComponentTx} from './payroll';
 import {simulatePayFormulaTx,formulaReadRequirementsAllowedTx} from './pay-formula-runtime';
 import {runPayFormulaSample,type PayFormulaSampleResult,type PayFormulaSampleValues} from '../lib/pay-formula-sample';
@@ -57,6 +59,9 @@ async function dependenciesTx(tx:Tx,ctx:SessionContext,program:FormulaProgram){
   const names=d.kind==='accumulation'?groups.find(g=>g.code===code(d.code))?.members:[d.code];if(!names)throw new PayFormulaError('Configure the referenced accumulation group before saving this formula.');
   for(const raw of names){const n=itemCode(raw),item=all.find(r=>r.code.toUpperCase()===n);if(n!=='BASIC'&&(!item||item.archived&&d.kind!=='history'))throw new PayFormulaError('A referenced Pay Item is unavailable: '+n);if(isStatutoryComponent(n,item?.kind))throw new PayFormulaError('A formula cannot configure statutory contributions.');if(['calculated','unprorated','accumulation'].includes(d.kind))output.add(n);}
  }
+ // db45b286 — a formula that reads an ORP total says WHICH total, never its items: the items follow the ticks on Pay Items, so
+ // a saved revision still loads after a tick changes. The marker orders the item after them (core/pay-rule.ts).
+ for(const name of analysis.functions){const total=ORP_TOTAL_FUNCTIONS[name];if(total)output.add(ORP_TOTAL_MARKERS[total]);}
  return [...output].sort();
 }
 async function dependencySnapshotTx(tx:Tx,ctx:SessionContext,program:FormulaProgram,selfId?:string){
@@ -81,15 +86,28 @@ async function dependencySnapshotTx(tx:Tx,ctx:SessionContext,program:FormulaProg
   for(const raw of dependencies){const dependency=raw.toUpperCase();if(!outputCodes.has(dependency)){outputCodes.add(dependency);codes.add(dependency);queue.push(dependency);}}
  }
  const catalog=rows.filter(r=>codes.has(r.code.toUpperCase())).map(r=>({...r,rule:r.rule?.kind==='formula_builder'&&r.rule.formulaId===selfId?{...r.rule,dependencies:undefined}:r.rule}));
+ const orpTotalBasis=await orpTotalBasisTx();
  const active=await tx.execute<{code:string;revisionId:string;hash:string}>(sql`select a.code,a.revision_id as "revisionId",a.content_hash as hash from pay_formula f join lateral app.pay_formula_saved(f.formula_id) a on true where f.tenant_id=${ctx.tenantId}::uuid and f.formula_id<>${selfId??''} order by f.formula_id`);
  const personnel=await personnelFormulaDependencyTx(tx,program,ctx);
- return {...(personnel?{personnel}:{}),catalog,groups:selectedGroups,active:active.filter(r=>relevantFormulas.has(r.code)),registry:PAY_FORMULA_REGISTRY_VERSION,provider:PAY_FORMULA_PROVIDER_VERSION,evaluator:PAY_FORMULA_EVALUATOR_VERSION,...(fixedAllowanceBasis?{fixedAllowanceBasis}:{})};
+ return {...(personnel?{personnel}:{}),catalog,groups:selectedGroups,active:active.filter(r=>relevantFormulas.has(r.code)),registry:PAY_FORMULA_REGISTRY_VERSION,provider:PAY_FORMULA_PROVIDER_VERSION,evaluator:PAY_FORMULA_EVALUATOR_VERSION,...(fixedAllowanceBasis?{fixedAllowanceBasis}:{}),...(orpTotalBasis?{orpTotalBasis}:{})};
+ // db45b286 — the items of each ORP total this formula reads, itself or through another item, and the calculation of every
+ // item in them. It is kept with a test, so a test says what the total was made of. A formula that reads no total gets no
+ // extra key and no extra read, so its snapshot and fingerprint are unchanged.
+ async function orpTotalBasisTx(){
+  const direct=analysis.functions.flatMap(name=>ORP_TOTAL_FUNCTIONS[name]??[]);
+  if(!direct.length&&!rows.some(r=>outputCodes.has(r.code.toUpperCase())&&payRuleOrpTotals(r.rule as PayRule|null).length))return undefined;
+  const nodes=await payCatalogNodesTx(tx,ctx.tenantId),{codes:needed,totals}=orpTotalClosure(nodes,{codes:outputCodes,totals:direct}),{members}=planOrpTotals(nodes);
+  const own=rows.filter(r=>r.rule?.kind==='formula_builder'&&r.rule.formulaId===selfId).map(r=>r.code.toUpperCase());
+  for(const r of rows){const rule=r.rule as PayRule|null;if(needed.has(r.code.toUpperCase())&&rule?.kind==='formula_builder'&&rule.formulaId!==selfId)relevantFormulas.add(rule.formulaId);}
+  return {members:Object.fromEntries([...totals].sort().map(total=>[total,[...members[total]].filter(item=>!own.includes(item)).sort()])),
+   items:rows.filter(r=>needed.has(r.code.toUpperCase())&&!own.includes(r.code.toUpperCase())).map(r=>({code:r.code.toUpperCase(),kind:r.kind,rule:r.rule,roundingMode:r.roundingMode}))};
+ }
 }
 export async function formulaDependencyFingerprintTx(tx:Tx,ctx:SessionContext,program:FormulaProgram,selfId?:string){return digest(await dependencySnapshotTx(tx,ctx,program,selfId));}
 async function graph(tx:Tx,ctx:SessionContext,formulaId:string,dependencies:string[]){
- const rows=await tx.execute<{id:string;code:string;kind:string;rule:PayRuleCatalogNode['rule'];archived:boolean;orpOvertime:boolean}>(sql`select id,code,kind,rule as rule,archived_at is not null as archived,orp_overtime as "orpOvertime" from pay_component where tenant_id=${ctx.tenantId}::uuid order by code`);
+ const rows=await tx.execute<{id:string;code:string;kind:string;rule:PayRuleCatalogNode['rule'];archived:boolean;orpOvertime:boolean;orpUnpaidLeave:boolean;nonPayable:boolean}>(sql`select id,code,kind,rule as rule,archived_at is not null as archived,orp_overtime as "orpOvertime",orp_unpaid_leave as "orpUnpaidLeave",is_non_payable as "nonPayable" from pay_component where tenant_id=${ctx.tenantId}::uuid order by code`);
  const nodes=rows.map(r=>({...r,rule:r.rule?.kind==='formula_builder'&&r.rule.formulaId===formulaId?{...r.rule,dependencies}:r.rule}));
- const planned=planResolutionOrder(nodes);if(!planned.ok)throw new PayFormulaError('The formula creates a circular or invalid Pay Item dependency.');return {nodes,planned};
+ const planned=planResolutionOrder(nodes);if(!planned.ok)throw new PayFormulaError('The formula creates a circular or invalid Pay Item dependency'+(planned.path?.length?': '+planned.path.join(', '):'')+'.');return {nodes,planned};
 }
 /** The latest successfully saved non-deleted revision is the calculation authority.
  * The caller holds the catalogue lock; private source permissions are checked at actual use. */
@@ -143,7 +161,7 @@ export async function testPayFormula(ctx:SessionContext,p:{id:string;revisionId:
  const result=await simulatePayFormulaTx(tx,ctx,{...r,id:f.id,revisionId:r.id,formulaId:f.formulaId,evaluatorVersion:PAY_FORMULA_EVALUATOR_VERSION,registryVersion:PAY_FORMULA_REGISTRY_VERSION,dependencyFingerprint},p.context);
  const id=randomUUID();await tx.execute(sql`insert into pay_formula_test(id,tenant_id,revision_id,company_id,employment_id,actor_id,context,source_fingerprint,dependency_fingerprint,evaluator_version,registry_version,passed,amount,explanations,error,read_requirements) values(${id}::uuid,${ctx.tenantId}::uuid,${r.id}::uuid,${p.context.companyId}::uuid,${p.context.employmentId}::uuid,${ctx.userId!}::uuid,${JSON.stringify(p.context)}::jsonb,${result.sourceFingerprint},${dependencyFingerprint},${PAY_FORMULA_EVALUATOR_VERSION},${PAY_FORMULA_REGISTRY_VERSION},${result.passed},${result.amount},${JSON.stringify(result.explanations)}::jsonb,${result.error},${JSON.stringify(result.readRequirements)}::jsonb)`);
  // Pay Items counted as 0 (owner rule 13 Nov 2026) ride on the tested event: codes only, no amount or private value.
- const missingItems=result.missingItems;await event(tx,ctx,{id:p.id,kind:'tested',revisionId:r.id,testId:id,detail:{passed:result.passed,...(missingItems.length?{missingItems}:{})}});return {id,revisionId:r.id,passed:result.passed,amount:result.amount,error:result.error,explanations:result.explanations,missingItems,context:p.context,sourceFingerprint:result.sourceFingerprint,dependencyFingerprint,readRequirements:result.readRequirements,createdAt:new Date().toISOString()};
+ const missingItems=result.missingItems;await event(tx,ctx,{id:p.id,kind:'tested',revisionId:r.id,testId:id,detail:{passed:result.passed,...(missingItems.length?{missingItems}:{})}});return {id,revisionId:r.id,passed:result.passed,amount:result.amount,error:result.error,explanations:result.explanations,missingItems,...(Object.keys(result.orpTotals).length?{orpTotals:result.orpTotals}:{}),context:p.context,sourceFingerprint:result.sourceFingerprint,dependencyFingerprint,readRequirements:result.readRequirements,createdAt:new Date().toISOString()};
  });}
 export async function setPayFormulaActive(ctx:SessionContext,p:{id:string;revisionId?:string;testId?:string;active:boolean}){return locked(ctx,async tx=>{
  const f=await identity(tx,ctx,p.id);if(!p.active){await event(tx,ctx,{id:p.id,kind:'deactivated'});const linked=await tx.execute<{id:string;code:string}>(sql`select id,code from pay_component where tenant_id=${ctx.tenantId}::uuid and rule->>'kind'='formula_builder' and rule->>'formulaId'=${f.formulaId}`);for(const item of linked)await markRunsAffectedByPayComponentTx(tx,ctx,{componentId:item.id,code:item.code});return {id:p.id};}
@@ -218,14 +236,19 @@ export async function searchPayFormulaEmployees(ctx:SessionContext,query:string,
  return rows.filter(row=>segments.get(row.id)?.some(segment=>segment.companyId===companyId)).slice(0,50).map(row=>({...row,companyId}));
  });}
 export async function payFormulaOptions(ctx:SessionContext){return withTenant(ctx,async tx=>{
- await authority(tx,ctx);const companies=await tx.execute<{id:string;name:string}>(sql`select id,legal_name as name from company where tenant_id=${ctx.tenantId}::uuid and archived_at is null and app.can_admin_payroll_for(id) order by legal_name`),employees=await tx.execute<{id:string;companyId:string;code:string;name:string}>(sql`select e.id,e.company_id as "companyId",coalesce(e.employee_code,'') as code,p.full_name as name from employment e join person p on p.id=e.person_id and p.tenant_id=e.tenant_id where e.tenant_id=${ctx.tenantId}::uuid and app.can_admin_payroll_for(e.company_id) and ${workforceEmploymentSetPredicate({tenantId:sql`e.tenant_id`,companyId:sql`e.company_id`,voidedAt:sql`e.voided_at`,importPendingAttemptId:sql`e.import_pending_attempt_id`})} order by e.employee_code,e.id limit 50`),cycles=await tx.execute<{id:string;companyId:string;code:string;label:string}>(sql`select id,company_id as "companyId",coalesce(code,id::text) as code,name as label from payroll_cycle where tenant_id=${ctx.tenantId}::uuid and archived_at is null and app.can_admin_payroll_for(company_id) order by code`),payItems=await tx.execute<{code:string;name:string}>(sql`select code,name from pay_component where tenant_id=${ctx.tenantId}::uuid and archived_at is null and kind<>'contribution' order by code`),formulas=await tx.execute<{formulaId:string}>(sql`select formula_id as "formulaId" from pay_formula where tenant_id=${ctx.tenantId}::uuid order by formula_id`),activeFormulas:{id:string;formulaId:string;description:string;revisionId:string;dependencies:string[]}[]=[];
+ await authority(tx,ctx);const companies=await tx.execute<{id:string;name:string}>(sql`select id,legal_name as name from company where tenant_id=${ctx.tenantId}::uuid and archived_at is null and app.can_admin_payroll_for(id) order by legal_name`),employees=await tx.execute<{id:string;companyId:string;code:string;name:string}>(sql`select e.id,e.company_id as "companyId",coalesce(e.employee_code,'') as code,p.full_name as name from employment e join person p on p.id=e.person_id and p.tenant_id=e.tenant_id where e.tenant_id=${ctx.tenantId}::uuid and app.can_admin_payroll_for(e.company_id) and ${workforceEmploymentSetPredicate({tenantId:sql`e.tenant_id`,companyId:sql`e.company_id`,voidedAt:sql`e.voided_at`,importPendingAttemptId:sql`e.import_pending_attempt_id`})} order by e.employee_code,e.id limit 50`),cycles=await tx.execute<{id:string;companyId:string;code:string;label:string}>(sql`select id,company_id as "companyId",coalesce(code,id::text) as code,name as label from payroll_cycle where tenant_id=${ctx.tenantId}::uuid and archived_at is null and app.can_admin_payroll_for(company_id) order by code`),payItems=await tx.execute<{code:string;name:string;label:string}>(sql`select code,name,coalesce(label,name) as label from pay_component where tenant_id=${ctx.tenantId}::uuid and archived_at is null and kind<>'contribution' order by code`),formulas=await tx.execute<{formulaId:string}>(sql`select formula_id as "formulaId" from pay_formula where tenant_id=${ctx.tenantId}::uuid order by formula_id`),activeFormulas:{id:string;formulaId:string;description:string;revisionId:string;dependencies:string[]}[]=[];
  // Availability is the saved catalogue fact, independent of optional receipts or changing runtime inputs.
  // Link/save and payroll recheck the dependency graph and source readiness rather than hiding saved IDs.
  for(const f of formulas){
   const [a]=await tx.execute<{id:string;formulaId:string;description:string;revisionId:string;dependencies:string[]}>(sql`select saved.id,saved.code as "formulaId",r.description,saved.revision_id as "revisionId",saved.dependencies from app.pay_formula_saved(${f.formulaId}) saved join pay_formula_revision r on r.id=saved.revision_id and r.tenant_id=${ctx.tenantId}::uuid`);
   if(a)activeFormulas.push(a);
  }
- return {personnelFields:await personnelFormulaLibraryTx(tx,ctx,companies),companies,employees,cycles,payItems:payItems.filter(p=>!isStatutoryComponent(p.code)),activeFormulas,accumulations:await loadFormulaAccumulationGroupsTx(tx,ctx),capabilities:{view:true,edit:true,test:true,activate:false,deactivate:false,delete:true}};
+ // db45b286 — what each ORP total counts, from the ticks and the saved calculations. An item paid by a formula that reads a
+ // total is already left out of it here, so a formula in front of the reader shows the list payroll will use.
+ const orpPlan=planOrpTotals((await payCatalogNodesTx(tx,ctx.tenantId)).filter(n=>!n.archived)),labels=new Map(payItems.map(p=>[p.code.trim().toUpperCase(),p.label]));
+ const orpNamed=(codes:ReadonlySet<string>)=>[...codes].sort().map(itemKey=>({code:itemKey,name:labels.get(itemKey)??itemKey}));
+ const orpItems=Object.fromEntries(ORP_TOTAL_REFS.map(ref=>[ref,{counted:orpNamed(orpPlan.members[ref]),leftOut:orpNamed(orpPlan.leftOut[ref])}])) as Record<OrpTotalRef,{counted:{code:string;name:string}[];leftOut:{code:string;name:string}[]}>;
+ return {personnelFields:await personnelFormulaLibraryTx(tx,ctx,companies),companies,employees,cycles,payItems:payItems.filter(p=>!isStatutoryComponent(p.code)).map(({code:itemCodeText,name})=>({code:itemCodeText,name})),orpItems,activeFormulas,accumulations:await loadFormulaAccumulationGroupsTx(tx,ctx),capabilities:{view:true,edit:true,test:true,activate:false,deactivate:false,delete:true}};
  });}
 
 export async function listPayFormulaBatches(ctx:SessionContext,p:{companyId:string;period:string;cycleId:string}){return withTenant(ctx,async tx=>{

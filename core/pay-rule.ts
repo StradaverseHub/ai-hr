@@ -45,6 +45,7 @@
  * so the order that was validated is the order that pays and two runs of the same payroll cannot disagree.
  */
 import { isTxnUnit, type TxnUnit } from '../lib/payroll-transaction-units';
+import { payrollRoundAmount } from '../lib/payroll-basic';
 import type { FormulaOp, FormulaOperand, FormulaTerm, PayRule } from '../db/schema';
 
 export { type PayRule, type FormulaOperand, type FormulaOp, type FormulaTerm } from '../db/schema';
@@ -64,7 +65,9 @@ export type PayRuleErrorCode =
   // ── 7fbcc1e0 ──
   | 'EMPLOYEE_DAILY_RATE_UNAVAILABLE'; // the preview employee is not paid by the day, or has no daily rate saved
 
-export type PayRuleValidation = { ok: true } | { ok: false; code: PayRuleErrorCode };
+/** `path` (db45b286) — for a CYCLE, the pay codes of the circle in the order they read each other, so the message can
+ *  name both items instead of only the one being saved. */
+export type PayRuleValidation = { ok: true } | { ok: false; code: PayRuleErrorCode; path?: string[] };
 
 /** Thrown by resolvePayRule when a corrupted JSONB value yields a non-finite result (defensive; unreachable
  *  with a validated rule). Fail-closed: the kernel surfaces it rather than writing a wrong payslip. */
@@ -173,9 +176,33 @@ export const FORMULA_OPERAND_REFS = [
   'calendar_days',
   'hours',
   'fixed_allowances',
+  // db45b286 — the two ORP totals sit beside the total they are most likely to be confused with.
+  'unpaid_leave_orp',
+  'overtime_orp',
   'component',
 ] as const;
 export type FormulaOperandRef = (typeof FORMULA_OPERAND_REFS)[number];
+
+/**
+ * db45b286 — THE TWO ORP TOTALS. Each is Basic Salary plus the amounts actually entered in this payroll for the pay
+ * items ticked for it on Pay Items: "Add to Unpaid Leave ORP Calculation" and "Add to Overtime ORP Calculation". The
+ * two ticks and the two totals never mix. Everything about them is decided in this file: which items count
+ * (planOrpTotals), in what order they are worked out (planResolutionOrder, resolvePayComponentSet) and the sum itself
+ * (sumOrpTotal). `fixed_allowances` is a different, older figure and does not change.
+ */
+export const ORP_TOTAL_REFS = ['unpaid_leave_orp', 'overtime_orp'] as const satisfies readonly FormulaOperandRef[];
+export type OrpTotalRef = (typeof ORP_TOTAL_REFS)[number];
+/**
+ * A Pay Formula Builder rule keeps only the formula's id and the pay codes it reads. A formula that reads an ORP total
+ * names no pay code for it, so its saved dependency list carries one of these markers instead. The item list of a total
+ * is deliberately NOT stored: a tick may change it at any time without changing the saved formula. A pay code starts
+ * with a letter or a digit (core/pay-formula.ts itemCode), so a marker can never be one.
+ */
+export const ORP_TOTAL_MARKERS: Readonly<Record<OrpTotalRef, string>> = {
+  unpaid_leave_orp: '@UNPAID_LEAVE_ORP',
+  overtime_orp: '@OVERTIME_ORP',
+};
+const orpTotalMarkers: ReadonlySet<string> = new Set(Object.values(ORP_TOTAL_MARKERS));
 export const FORMULA_OPS = ['+', '-', '*', '/'] as const;
 
 /** A formula is a fold, not a tree, so its size is trivially bounded. Eight steps is far past any real pay
@@ -255,6 +282,9 @@ function validateOperand(op: FormulaOperand | undefined): PayRuleValidation {
     // supplies `basic` and `days`, so there is nothing structural to check.
     case 'calendar_days':
     case 'prorated_basic':
+    // db45b286 — the totals name no code either; what they read is planned from the ticks (planResolutionOrder).
+    case 'unpaid_leave_orp':
+    case 'overtime_orp':
       return { ok: true };
     case 'component':
       return normCode(op.code) === '' ? { ok: false, code: 'UNKNOWN_COMPONENT' } : { ok: true };
@@ -391,7 +421,8 @@ export function payRuleDependencies(rule: PayRule | null): string[] {
     if (n) out.add(n);
   };
   if (rule.kind === 'percent_of' && rule.base === 'component') add(rule.componentCode);
-  if (rule.kind === 'formula_builder') for (const code of rule.dependencies ?? []) add(code);
+  // db45b286 — an ORP total marker is not a pay code; payRuleOrpTotals reads it.
+  if (rule.kind === 'formula_builder') for (const code of rule.dependencies ?? []) if (!orpTotalMarkers.has(code)) add(code);
   if (rule.kind === 'formula') {
     const operands: FormulaOperand[] = [rule.start, ...(Array.isArray(rule.terms) ? rule.terms.map((t) => t?.operand) : [])].filter(
       Boolean,
@@ -409,6 +440,16 @@ export function payRuleDependencies(rule: PayRule | null): string[] {
  */
 export function payRuleReadsFixedAllowanceTotal(rule: PayRule | null): boolean {
   return payRuleReadsOperand(rule, 'fixed_allowances');
+}
+
+/** db45b286 — the ORP totals a rule reads itself, on both formula kinds: an operand of "Calculated by Formula", or the
+ *  marker a saved Pay Formula Builder formula carries. The third and last kind of edge. */
+export function payRuleOrpTotals(rule: PayRule | null | undefined): OrpTotalRef[] {
+  if (rule?.kind === 'formula_builder') {
+    const markers = new Set(rule.dependencies ?? []);
+    return ORP_TOTAL_REFS.filter((ref) => markers.has(ORP_TOTAL_MARKERS[ref]));
+  }
+  return ORP_TOTAL_REFS.filter((ref) => payRuleReadsOperand(rule, ref));
 }
 
 /** Does this rule's formula read a particular named input? Only a `formula` has operands at all, so every
@@ -702,47 +743,152 @@ export function payItemFeedsOvertimeOrp(
 }
 
 /**
- * 711adcd2 — THE OTHER TICK BOX: does this pay item join basic salary in the base the UNPAID-LEAVE (and
- * the equal-by-definition ABSENCE) daily rate is struck from?
+ * db45b286 — may this pay item count in an ORP total at all? The tick is the operator's; these exclusions are not:
+ * never BASIC (it is already the first part of the total), never a statutory line, never a deduction, never an item that
+ * is recorded and not paid (a non-cash benefit). A deduction stays out because a sum has no sign: adding it would raise
+ * the rate, and subtracting it would lower statutory overtime pay. A recorded-only item stays out because it would raise
+ * a daily rate out of money the run never pays (711adcd2 measured RM 419.35 for RM 387.10).
  *
- * MEASURED FIRST, THEN BUILT. Before 0456 the answer was "no item does". core/payroll.ts computes the
- * deduction as `basicRaw / unpaidDivisor × days` — the unfactored monthly basic over a policy-configured
- * divisor — with no allowance term, no pay item, and no `fixed_allowances` anywhere in the expression. So
- * migration 0456 backfills the column FALSE on every row and this predicate answers false for every caller
- * that does not supply a flag. That is what keeps release day byte-identical, and it matters more here than
- * on the overtime side: the unpaid deduction is PRE-statutory (it reduces wagesExOt and hrdfBase), so a
- * wrong `true` would have moved EPF, SOCSO, EIS and PCB along with the deduction.
- *
- * THE STRUCTURAL CLAUSES, as on the overtime side, are not the operator's to switch off:
- *   • never BASIC — it IS the base; adding it would strike the daily rate off twice the salary.
- *   • never a statutory line — a legislated figure is not wages an operator may add to a rate.
- *   • never a DEDUCTION. The reporter's worked example subtracts one (2,500 + 500 − 200 = 2,800); the
- *     approved plan refuses to implement that, and adding a deduction as a POSITIVE instead would be worse.
- *     A ticked deduction is stored and warned about on the screen, and moves no base. See the notBuilt note.
- *   • never a NON-PAYABLE or ONE-OFF row. ⚠️ THIS CLAUSE WAS MISSING AND IT MOVED REAL MONEY. Without it a
- *     record-only item (kind `non_payable`, e.g. a Benefit in Kind) that an operator ticked raised the
- *     unpaid-leave daily rate out of money the run never pays: measured on this branch, basic 6000 with a
- *     ticked non-payable 500 and 2 unpaid days wrote otherDeductions 419.35 instead of 387.10. And because
- *     the unpaid deduction is PRE-statutory (it reduces wagesExOt and hrdfBase), EPF, SOCSO, EIS, PCB and
- *     HRDF all moved with it. The overtime side already refused exactly these rows — at its CALL SITE
- *     rather than in its predicate — and that asymmetry is what let this through. The rule now lives HERE,
- *     once, for both: what the operator ticks is a preference; what the engine may pay is not theirs to
- *     switch off.
+ * Unlike the older `fixed_allowances` figure, an item with its own rule may count, and so may a one-off entry. Until this
+ * item a one-off never counted in the unpaid leave rate (711adcd2); the approved plan replaces that rule: an amount
+ * entered this month for a ticked item raises this month's rate, and only this month's.
  */
-export function payItemFeedsUnpaidLeaveOrp(
-  code: string,
-  kind: string | null | undefined,
-  /** pay_component.orp_unpaid_leave. undefined / null ⇒ the caller has no flag ⇒ the pre-0456 answer, false. */
-  orpUnpaidLeave?: boolean | null,
-  /** pay_component.is_non_payable / a one-off transaction row — money this run does not pay out of the catalog. */
-  nonPayable?: boolean | null,
-  oneOff?: boolean | null,
-): boolean {
+export function payItemMayCountInOrpTotal(code: string, kind: string | null | undefined, nonPayable?: boolean | null): boolean {
   if (normCode(code) === BASIC_PAY_CODE) return false;
   if (isStatutoryComponent(code, kind)) return false;
-  if (kind === 'deduction') return false;
-  if (nonPayable === true || oneOff === true) return false;
-  return orpUnpaidLeave === true;
+  return kind !== 'deduction' && nonPayable !== true;
+}
+
+export type OrpTotalMembers = Readonly<Record<OrpTotalRef, ReadonlySet<string>>>;
+/** `members` counts in the total. `leftOut` is ticked for it but is itself worked out from the same total. */
+export type OrpTotalPlan = { members: OrpTotalMembers; leftOut: OrpTotalMembers };
+type OrpTotalNode = Pick<PayRuleCatalogNode, 'code' | 'rule' | 'kind' | 'orpOvertime' | 'orpUnpaidLeave' | 'nonPayable'>;
+const tickedFor = (n: OrpTotalNode, ref: OrpTotalRef): boolean => (ref === 'overtime_orp' ? n.orpOvertime : n.orpUnpaidLeave) === true;
+
+/**
+ * db45b286 — THE item list of each ORP total, from the whole catalog and its ticks. Every caller (the run, entry
+ * pricing, the previews, the save checks and the screens) takes the list from here.
+ *
+ * An item that is itself worked out from a total cannot be part of that total: an overtime item ticked for overtime,
+ * whose own amount reads the Overtime ORP, would have to be known before itself. It is left out, whether it reads the
+ * total directly or through another pay item, and on either formula kind. Reading the OTHER total does not leave it
+ * out; a circle that closes through the other total is refused when it is saved (planResolutionOrder).
+ */
+export function planOrpTotals(nodes: readonly OrpTotalNode[]): OrpTotalPlan {
+  const byCode = new Map(nodes.map((n) => [normCode(n.code), n]));
+  /** Does this item's own chain of pay items reach a rule that reads the total? The items of `fixed_allowances` have no
+   *  rule, so that figure adds nothing to a chain. */
+  const reads = (start: OrpTotalNode, ref: OrpTotalRef): boolean => {
+    const seen = new Set<string>([normCode(start.code)]);
+    const queue: OrpTotalNode[] = [start];
+    for (let node = queue.pop(); node; node = queue.pop()) {
+      if (payRuleOrpTotals(node.rule).includes(ref)) return true;
+      for (const dep of payRuleDependencies(node.rule)) {
+        const next = byCode.get(dep);
+        if (next && !seen.has(dep)) {
+          seen.add(dep);
+          queue.push(next);
+        }
+      }
+    }
+    return false;
+  };
+  const members = { unpaid_leave_orp: new Set<string>(), overtime_orp: new Set<string>() };
+  const leftOut = { unpaid_leave_orp: new Set<string>(), overtime_orp: new Set<string>() };
+  for (const [code, node] of byCode) {
+    if (!payItemMayCountInOrpTotal(code, node.kind, node.nonPayable)) continue;
+    for (const ref of ORP_TOTAL_REFS) if (tickedFor(node, ref)) (reads(node, ref) ? leftOut : members)[ref].add(code);
+  }
+  return { members, leftOut };
+}
+
+/**
+ * db45b286 — everything that must be known first: the pay codes an amount or a total is worked out from, directly or
+ * through other items, and the ORP totals met on the way. A caller that holds one employee's rows keeps only these.
+ * `withoutMembers` stops at a total instead of going on into its items, for a caller that has the finished totals.
+ */
+export function orpTotalClosure(
+  nodes: readonly PayRuleCatalogNode[],
+  from: { codes?: Iterable<string>; totals?: Iterable<OrpTotalRef>; withoutMembers?: boolean },
+): { codes: Set<string>; totals: Set<OrpTotalRef> } {
+  const byCode = new Map(nodes.map((n) => [normCode(n.code), n]));
+  const { members } = planOrpTotals(nodes);
+  const totals = new Set<OrpTotalRef>();
+  const codes = new Set<string>();
+  const queue = [...(from.codes ?? [])].map(normCode);
+  const readTotal = (ref: OrpTotalRef) => {
+    if (totals.has(ref)) return;
+    totals.add(ref);
+    if (!from.withoutMembers) queue.push(...members[ref]);
+  };
+  for (const ref of from.totals ?? []) readTotal(ref);
+  for (let code = queue.pop(); code !== undefined; code = queue.pop()) {
+    if (codes.has(code)) continue;
+    codes.add(code);
+    const rule = byCode.get(code)?.rule ?? null;
+    queue.push(...payRuleDependencies(rule));
+    if (payRuleReadsFixedAllowanceTotal(rule)) for (const [c, n] of byCode) if (payItemFeedsOvertimeOrp(c, n.kind, n.rule, n.orpOvertime)) queue.push(c);
+    for (const ref of payRuleOrpTotals(rule)) readTotal(ref);
+  }
+  return { codes, totals };
+}
+
+/**
+ * db45b286 — the order in which entries already stored are priced again. An item that needs no total is stage 0. One that
+ * needs a total comes one stage after the last item in that total, because the total adds the new amounts of those
+ * entries. A circle is refused when it is saved, so a stage above two cannot be reached.
+ */
+export function orpPricingStages(nodes: readonly PayRuleCatalogNode[], codes: Iterable<string>): Map<string, number> {
+  const { members } = planOrpTotals(nodes);
+  const done = new Map<string, number>();
+  const open = new Set<string>();
+  const stageOf = (code: string): number => {
+    const known = done.get(code);
+    if (known !== undefined) return known;
+    if (open.has(code)) throw new PayRuleEvalError('Pay items that read the ORP totals refer to each other in a circle.');
+    open.add(code);
+    let stage = 0;
+    for (const ref of orpTotalClosure(nodes, { codes: [code], withoutMembers: true }).totals) {
+      stage = Math.max(stage, 1, ...[...members[ref]].map((member) => stageOf(member) + 1));
+    }
+    open.delete(code);
+    done.set(code, stage);
+    return stage;
+  };
+  return new Map([...codes].map((code) => [normCode(code), stageOf(normCode(code))]));
+}
+
+/** One pay item inside an ORP total: the amounts of all its entries in this payroll. */
+export type OrpTotalPart = { code: string; amount: number };
+/** An ORP total with how it was reached. `total` is always `basic` plus the parts. */
+export type OrpTotal = { basic: number; parts: OrpTotalPart[]; total: number };
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * db45b286 — THE SUM. Basic Salary plus every row of an item in the total: recurring, typed, imported or worked out by
+ * formula, at its full amount for the month (never shortened for a joiner or leaver, because basic is not either) and
+ * rounded as the item is rounded when it is paid. Rows of one item are shown as one part. No row ⇒ exactly `basic`.
+ */
+export function sumOrpTotal(
+  basic: number,
+  rows: readonly { code: string; amount: number; rounding?: string | null }[],
+  members: ReadonlySet<string>,
+): OrpTotal {
+  const parts = new Map<string, number>();
+  let extra = 0;
+  for (const row of rows) {
+    const code = normCode(row.code);
+    if (!members.has(code)) continue;
+    const amount = payrollRoundAmount(row.amount, row.rounding);
+    if (!Number.isFinite(amount)) throw new PayRuleEvalError();
+    parts.set(code, round2((parts.get(code) ?? 0) + amount));
+    extra = round2(extra + amount);
+  }
+  return {
+    basic,
+    parts: [...parts].map(([code, amount]) => ({ code, amount })).sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0)),
+    total: extra === 0 ? basic : round2(basic + extra),
+  };
 }
 
 /** A catalog row as the graph planner needs to see it. */
@@ -755,11 +901,15 @@ export type PayRuleCatalogNode = {
   archived?: boolean;
   /** 711adcd2 — pay_component.orp_overtime. Absent ⇒ the pre-0456 kind test (payItemFeedsOvertimeOrp). */
   orpOvertime?: boolean | null;
+  /** db45b286 — pay_component.orp_unpaid_leave and is_non_payable, which with `orpOvertime` decide the items of the two
+   *  ORP totals (planOrpTotals). Absent ⇒ not ticked, and paid. */
+  orpUnpaidLeave?: boolean | null;
+  nonPayable?: boolean | null;
 };
 
 export type ResolutionPlan =
   | { ok: true; order: Map<string, number> }
-  | { ok: false; code: PayRuleErrorCode; at?: string };
+  | { ok: false; code: PayRuleErrorCode; at?: string; path?: string[] };
 
 /**
  * Topologically sort the catalog and REFUSE cycles. Returns a rank per pay code: a code always ranks
@@ -779,11 +929,13 @@ export function planResolutionOrder(nodes: readonly PayRuleCatalogNode[]): Resol
   for (const n of nodes) byCode.set(normCode(n.code), n);
   const rank = new Map<string, number>();
   const onStack = new Set<string>();
+  // db45b286 — planned only when an item reads an ORP total, so a catalog without one is ordered exactly as before.
+  const totals = nodes.some((n) => payRuleOrpTotals(n.rule).length > 0) ? planOrpTotals(nodes).members : null;
 
-  const visit = (code: string): { ok: true; rank: number } | { ok: false; code: PayRuleErrorCode; at?: string } => {
+  const visit = (code: string): { ok: true; rank: number } | { ok: false; code: PayRuleErrorCode; at?: string; path?: string[] } => {
     const cached = rank.get(code);
     if (cached !== undefined) return { ok: true, rank: cached };
-    if (onStack.has(code)) return { ok: false, code: 'CYCLE', at: code };
+    if (onStack.has(code)) return { ok: false, code: 'CYCLE', at: code, path: [...onStack].slice([...onStack].indexOf(code)) };
     const node = byCode.get(code);
     // An unresolvable reference is caught by validatePayRuleAgainstCatalog with a precise message; here it
     // simply contributes no edge (rank 0) so the planner cannot crash on a partially-loaded catalog.
@@ -799,7 +951,10 @@ export function planResolutionOrder(nodes: readonly PayRuleCatalogNode[]): Resol
           .filter(([c, n]) => c !== code && !n.archived && payItemFeedsOvertimeOrp(c, n.kind, n.rule, n.orpOvertime))
           .map(([c]) => c)
       : [];
-    for (const dep of [...payRuleDependencies(node.rule), ...aggregated].sort()) {
+    // db45b286 — and a total contributes an edge to EVERY item in it. An item worked out from the same total is not in it
+    // (planOrpTotals), so the only circle left to find here closes through the other total.
+    const totalled = totals ? payRuleOrpTotals(node.rule).flatMap((ref) => [...totals[ref]]) : [];
+    for (const dep of [...payRuleDependencies(node.rule), ...aggregated, ...totalled].sort()) {
       if (dep === code) {
         onStack.delete(code);
         return { ok: false, code: 'SELF_REFERENCE', at: code };
@@ -831,7 +986,9 @@ export function planResolutionOrder(nodes: readonly PayRuleCatalogNode[]): Resol
  * that the bad shape never reaches a run.
  */
 export function validatePayRuleAgainstCatalog(
-  target: { code: string; rule: PayRule | null; kind?: string | null },
+  /** db45b286 — the ticks and the paid flag being saved with the rule, when the caller has them: a tick can close a circle
+   *  as well as a rule can. Absent ⇒ the catalog's own values. */
+  target: { code: string; rule: PayRule | null; kind?: string | null } & Pick<PayRuleCatalogNode, 'orpOvertime' | 'orpUnpaidLeave' | 'nonPayable'>,
   catalog: readonly PayRuleCatalogNode[],
 ): PayRuleValidation {
   const self = normCode(target.code);
@@ -855,12 +1012,17 @@ export function validatePayRuleAgainstCatalog(
   }
 
   // Cycles: plan the graph WITH the pending change substituted in.
+  const flags = {
+    ...(target.orpOvertime !== undefined ? { orpOvertime: target.orpOvertime } : {}),
+    ...(target.orpUnpaidLeave !== undefined ? { orpUnpaidLeave: target.orpUnpaidLeave } : {}),
+    ...(target.nonPayable !== undefined ? { nonPayable: target.nonPayable } : {}),
+  };
   const merged: PayRuleCatalogNode[] = catalog.map((n) =>
-    normCode(n.code) === self ? { ...n, code: self, rule: target.rule } : n,
+    normCode(n.code) === self ? { ...n, ...flags, code: self, rule: target.rule, ...(target.kind != null ? { kind: target.kind } : {}) } : n,
   );
-  if (!byCode.has(self)) merged.push({ code: self, rule: target.rule, kind: target.kind });
+  if (!byCode.has(self)) merged.push({ code: self, rule: target.rule, kind: target.kind, ...flags });
   const plan = planResolutionOrder(merged);
-  if (!plan.ok) return { ok: false, code: plan.code };
+  if (!plan.ok) return { ok: false, code: plan.code, ...(plan.path ? { path: plan.path } : {}) };
   return { ok: true };
 }
 
@@ -889,7 +1051,9 @@ export function countsTowardFixedAllowances(
 
 /** The pure resolver consumes an authorized snapshot; it never loads private employee data. */
 export type PayRuleFormulaRuntime = {
-  resolve(rule:FormulaBuilderPayRule,component:ResolvablePayComponent):string;
+  /** db45b286 — `orpTotal` answers an ORP total this formula reads. The resolver works it out from the rows it has already
+   *  resolved, or passes on a figure the caller supplied; the runtime never sums one itself. */
+  resolve(rule:FormulaBuilderPayRule,component:ResolvablePayComponent,orpTotal:(ref:OrpTotalRef)=>OrpTotal):string;
   publish(code:string,components:readonly {component:ResolvablePayComponent;amount:number}[]):void;
 };
 export type PayRuleScope = {
@@ -931,7 +1095,20 @@ export type PayRuleScope = {
    * resolution refuse such an item (PayRuleOneOffOnlyError) instead of paying it.
    */
   employeeDailyRate?: number | null;
+  /**
+   * db45b286 — what the two ORP totals are worked out from. `basic` is the figure payroll strikes the unpaid leave rate
+   * from: the full monthly Basic Salary, not shortened for a joiner or leaver. `members` is planOrpTotals over the whole
+   * catalog. `known` supplies a finished total instead, for a caller that prices one entry against the employee's other
+   * rows. A set in which no rule reads a total never looks at this. One that does, without it, is refused: there is no
+   * honest figure to fall back to.
+   */
+  orpTotals?: { basic: number; members: OrpTotalMembers; known?: Partial<Record<OrpTotalRef, OrpTotal>> };
+  /** db45b286 — the totals as figures, for one rule on its own. DERIVED by resolvePayComponentSet, like fixedAllowances. */
+  unpaidLeaveOrp?: number;
+  overtimeOrp?: number;
 };
+
+const orpTotalUnavailable = () => new PayRuleEvalError('This formula reads an ORP total, and the total is not available here.');
 
 /** Read one formula operand against the scope. The ONLY place a named input becomes a number. */
 function readOperand(op: FormulaOperand, scope: PayRuleScope): number {
@@ -956,6 +1133,13 @@ function readOperand(op: FormulaOperand, scope: PayRuleScope): number {
       return scope.calendarDays ?? 0;
     case 'prorated_basic':
       return scope.proratedBasic ?? 0;
+    // db45b286 — never 0 for a missing total: 0 would be a figure, and a wrong one.
+    case 'unpaid_leave_orp':
+      if (scope.unpaidLeaveOrp === undefined) throw orpTotalUnavailable();
+      return scope.unpaidLeaveOrp;
+    case 'overtime_orp':
+      if (scope.overtimeOrp === undefined) throw orpTotalUnavailable();
+      return scope.overtimeOrp;
     case 'component':
       return scope.components?.[normCode(op.code)] ?? 0;
     default: {
@@ -1141,9 +1325,9 @@ export type ResolvablePayComponent = {
    *  for the same reason `kind` is: absent ⇒ the caller has no flag ⇒ payItemFeedsOvertimeOrp falls back to
    *  the pre-0456 kind test ⇒ every pre-existing caller resolves byte-identically. */
   orpOvertime?: boolean | null;
-  /** 711adcd2 — pay_component.orp_unpaid_leave. Read by the kernel's unpaid-leave base, NOT by the
+  /** 711adcd2 — pay_component.orp_unpaid_leave. Read by the Unpaid Leave ORP (planOrpTotals), NOT by the
    *  `fixed_allowances` aggregate: the two ORP bases are independent, which is the point of the feature.
-   *  Absent ⇒ false ⇒ the pre-0456 answer (nothing but basic salary feeds that base). */
+   *  Absent ⇒ not ticked. */
   orpUnpaidLeave?: boolean | null;
   /** 5bca6164 — a prorating recurring row whose own Start Date or End Date cuts into the paid days: the ratio of its
    *  own days (lib/payroll-proration.ts payrollRowProrationRatio). The Formula Builder runtime prorates the row by it
@@ -1182,6 +1366,8 @@ export function resolvePayComponentSet(
    * a screen that shows one. `index` is a position in `comps`, the same coordinate the returned array uses.
    */
   traceFor?: { index: number; steps: PayRuleTraceStep[] },
+  /** db45b286 — OPTIONAL out-channel: each ORP total a rule in this set read, with its parts. */
+  totalsRead?: Partial<Record<OrpTotalRef, OrpTotal>>,
 ): number[] {
   // 7fbcc1e0 — a per-day item priced at the employee's own daily rate is a ONE-OFF Individual Transaction item. This
   // set is a recurring/batch resolution (the payroll run, back pay, the previews that share it), where it would pay the
@@ -1191,10 +1377,10 @@ export function resolvePayComponentSet(
   const components: Record<string, number> = { ...(scope.components ?? {}) };
   const pinned = new Set(Object.keys(components));
   // `fixedAllowances` is DERIVED here and overwrites any caller value — see the PayRuleScope comment.
-  const scoped: PayRuleScope = { ...scope, components, fixedAllowances: 0 };
+  const scoped: PayRuleScope = { ...scope, components, fixedAllowances: 0, unpaidLeaveOrp: undefined, overtimeOrp: undefined };
 
   // Group input positions by pay code, remembering each group's rank and first appearance.
-  type Group = { rank: number; first: number; idx: number[]; fixedAllowance: boolean; readsAggregate: boolean };
+  type Group = { rank: number; first: number; idx: number[]; fixedAllowance: boolean; readsAggregate: boolean; totals: Set<OrpTotalRef> };
   const groups = new Map<string, Group>();
   comps.forEach((c, i) => {
     const code = normCode(c.code);
@@ -1215,13 +1401,15 @@ export function resolvePayComponentSet(
     // aggregate may total however the operator has ticked them.
     const fa = countsTowardFixedAllowances(c, pinned);
     const ra = payRuleReadsFixedAllowanceTotal(c.rule);
+    const totals = payRuleOrpTotals(c.rule);
     if (g) {
       g.idx.push(i);
+      for (const ref of totals) g.totals.add(ref);
       g.rank = Math.max(g.rank, rank);
       g.fixedAllowance = g.fixedAllowance && fa;
       g.readsAggregate = g.readsAggregate || ra;
     } else {
-      groups.set(code, { rank, first: i, idx: [i], fixedAllowance: fa, readsAggregate: ra });
+      groups.set(code, { rank, first: i, idx: [i], fixedAllowance: fa, readsAggregate: ra, totals: new Set(totals) });
     }
   });
 
@@ -1238,8 +1426,48 @@ export function resolvePayComponentSet(
   const effectiveRank = (g: Group): number =>
     g.readsAggregate && !g.fixedAllowance ? Math.max(g.rank, topFixedAllowanceRank + 1) : g.rank;
 
+  // db45b286 — THE SAME GUARANTEE FOR THE ORP TOTALS, from the set in hand and not from the stored rank: an item that
+  // reads a total comes after every row in it, and an item that reads a raised item is raised with it. A set in which no
+  // rule reads a total keeps every rank above, so it resolves exactly as before.
+  const known = scope.orpTotals?.known;
+  const readsTotal = [...groups.values()].some((g) => g.totals.size > 0);
+  if (readsTotal && !scope.orpTotals) throw orpTotalUnavailable();
+  const raised = new Map<string, number>();
+  const raising = new Set<string>();
+  const rankWithTotals = (code: string, g: Group): number => {
+    const done = raised.get(code);
+    if (done !== undefined) return done;
+    // Refused when it is saved (planResolutionOrder). Reached only by a catalog edited outside the product.
+    if (raising.has(code)) throw new PayRuleEvalError('Pay items that read the ORP totals refer to each other in a circle.');
+    raising.add(code);
+    let r = effectiveRank(g);
+    for (const ref of g.totals) {
+      if (known?.[ref]) continue;
+      for (const [other, og] of groups) if (scope.orpTotals!.members[ref].has(other)) r = Math.max(r, rankWithTotals(other, og) + 1);
+    }
+    for (const dep of new Set(g.idx.flatMap((i) => payRuleDependencies(comps[i].rule)))) {
+      const dg = groups.get(dep);
+      if (!dg || dep === code) continue;
+      const dr = rankWithTotals(dep, dg);
+      if (dr > effectiveRank(dg)) r = Math.max(r, dr + 1);
+    }
+    raising.delete(code);
+    raised.set(code, r);
+    return r;
+  };
+  const orpTotals: Partial<Record<OrpTotalRef, OrpTotal>> = {};
+  const orpTotal = (ref: OrpTotalRef): OrpTotal => {
+    const have = known?.[ref] ?? orpTotals[ref];
+    const from = scope.orpTotals;
+    if (!have && !from) throw orpTotalUnavailable();
+    const total = have ?? sumOrpTotal(from!.basic, comps.map((c, i) => ({ code: c.code, amount: out[i], rounding: c.rounding })), from!.members[ref]);
+    orpTotals[ref] = total;
+    if (totalsRead) totalsRead[ref] = total;
+    return total;
+  };
+
   const ordered = [...groups.entries()]
-    .map(([code, g]) => ({ code, g, rank: effectiveRank(g) }))
+    .map(([code, g]) => ({ code, g, rank: readsTotal ? rankWithTotals(code, g) : effectiveRank(g) }))
     .sort((a, b) => a.rank - b.rank || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0) || a.g.first - b.g.first);
 
   // STRICTLY BELOW, enforced by rank TIER rather than by arrival order: `below` only takes in a tier's
@@ -1258,6 +1486,9 @@ export function resolvePayComponentSet(
       currentRank = rank;
     }
     scoped.fixedAllowances = below;
+    // Every row of the total has been resolved by now (rankWithTotals), so this is its final figure.
+    if (g.totals.has('unpaid_leave_orp')) scoped.unpaidLeaveOrp = orpTotal('unpaid_leave_orp').total;
+    if (g.totals.has('overtime_orp')) scoped.overtimeOrp = orpTotal('overtime_orp').total;
     let total = 0;
     for (const i of g.idx) {
       const c = comps[i];
@@ -1267,7 +1498,7 @@ export function resolvePayComponentSet(
       let v:number;
       if(c.rule?.kind==='formula_builder') {
         if(!scoped.formulaBuilder)throw new PayRuleEvalError('Formula Builder requires an authorized employee and payroll source snapshot.');
-        const exact=scoped.formulaBuilder.resolve(c.rule,c);
+        const exact=scoped.formulaBuilder.resolve(c.rule,c,orpTotal);
         v=Number(exact);
         if(!Number.isFinite(v)||v<0||v>100_000_000)throw new PayRuleEvalError('The formula result must be a supported non-negative Pay Item amount.');
       } else v = c.rule && c.rule.kind !== 'fixed' ? resolvePayRule(c.rule, scoped, c.amount, local, stepsOut) : c.amount;
@@ -1370,6 +1601,8 @@ export function formatPayRuleOperand(operand: FormulaOperand, labels: PayRuleFor
     case 'calendar_days':
     case 'hours':
     case 'fixed_allowances':
+    case 'unpaid_leave_orp':
+    case 'overtime_orp':
       return base;
     default: {
       // Exhaustiveness guard — a new ref without a branch is a compile error here, which is how a widened

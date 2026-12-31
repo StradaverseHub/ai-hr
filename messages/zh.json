@@ -21016,13 +21016,15 @@
     "aiSensitiveHelp": "勾选后，AI 不会得知此薪资项目的名称。新建的薪资项目默认勾选。",
     "displayCategory_bik": "实物福利 (BIK)",
     "sectionOrp": "普通工资率 (ORP) 计算",
-    "sectionOrpHint": "选择计算普通工资率时是否纳入此薪资项目。两个选项互相独立 — 可任选其一、两者皆选或都不选。ORP 公式本身不变；这些选项只决定哪些薪资项目计入其中。",
+    "sectionOrpHint": "选择此薪资项目计入哪些合计。两个选项互相独立：可任选其一、两者皆选或都不选。扣款、非现金福利以及 EPF、SOCSO、EIS 和 PCB 即使勾选也不会计入。",
     "orpUnpaidLeaveLabel": "计入无薪假 ORP 计算",
-    "orpUnpaidLeaveHint": "目前无薪假与缺勤的日薪率只按基本工资计算。勾选此项可将该薪资项目加入该基数。由于无薪假扣款在法定计算之前扣除，这也会降低 EPF、SOCSO、EIS、PCB 与 HRDF 的基数。",
+    "orpUnpaidLeaveHint": "将此薪资项目计入「无薪假 ORP（含基本工资）」合计：基本工资加上本次薪资中的金额，包括固定金额和只输入一个月的金额。薪资系统用该合计计算无薪假与缺勤扣款，因此合计越高，扣款越多。由于该扣款先行扣除，这也会降低 EPF、SOCSO、EIS、PCB 与 HRDF 的基数。",
     "orpOvertimeLabel": "计入加班 ORP 计算",
-    "orpOvertimeHint": "将此薪资项目计入加班公式所读取的「所有固定津贴」总额。此前这是由项目的类别决定的；上线当天所有项目均已按原样勾选，因此没有人的加班费发生变化。",
-    "orpDeductionWarning": "此薪资项目属于扣款。马来西亚劳工法以工资导出的普通工资率计算加班费，因此扣款不会从该基数中减去。您的选择会被保存，但不会降低任何人的加班或无薪假费率。如需更改请告知我们。",
+    "orpOvertimeHint": "将此薪资项目计入「加班 ORP（含基本工资）」合计：基本工资加上本次薪资中的金额，包括固定金额和只输入一个月的金额。固定金额仍与以前一样计入「所有固定津贴」。使用哪一个由您的加班公式决定。",
+    "orpDeductionWarning": "此薪资项目属于扣款、非现金福利或法定缴款，因此两个合计都不计入。马来西亚劳工法以工资计算加班费。您的选择会被保存，但不会改变任何人的加班或无薪假费率。",
     "orpStatutoryNote": "依考勤计算的法定加班费不受这些选项影响。它以员工人事记录中的基本工资与每月津贴为准。",
+    "orpOwnTotalOvertime": "此薪资项目由加班 ORP 算出，因此该合计不计入它，否则它会提高自己的费率。您的选择会被保存。",
+    "orpOwnTotalUnpaidLeave": "此薪资项目由无薪假 ORP 算出，因此该合计不计入它，否则它会提高自己的费率。您的选择会被保存。",
     "eaLine_EA_B1A": "B1 (a) Gross salary, wages or leave pay (including overtime pay)",
     "eaLine_EA_B1B": "B1 (b) Fees (including director fees), commission or bonus",
     "eaLine_EA_B1C": "B1 (c) Gross tips, perquisites, awards / rewards or other allowances",
@@ -22890,6 +22892,16 @@
     "previewNote": "按完整周期显示，此为按比例分摊和舍入之前的数值——薪资运行时才会应用这些处理。",
     "previewFailed": "无法为该员工计算结果。",
     "operand_fixed_allowances": "所有固定津贴",
+    "operand_unpaid_leave_orp": "无薪假 ORP（含基本工资）",
+    "operand_overtime_orp": "加班 ORP（含基本工资）",
+    "orpItemsTitle": "{total} 包含的项目",
+    "orpItemsHint": "该合计为基本工资加上这些薪资项目在本次薪资中的金额，包括固定金额和只输入一个月的金额。没有金额的薪资项目按 RM 0.00 计算。",
+    "orpItemsNone": "目前没有计入任何薪资项目，因此该合计等于基本工资。请在薪资项目的「普通工资率 (ORP) 计算」中勾选。",
+    "orpItemsLeftOut": "已勾选但不计入，因为它们本身由该合计算出：{items}。",
+    "orpPartsTitle": "{total} 是如何得出的",
+    "orpPartsNote": "计入的薪资项目若本月没有金额，则加 RM 0.00。",
+    "cycleNamed": "这些薪资项目相互循环依赖：{items}。请修改其中一项，使依赖链有终点。",
+    "orpTotalUnavailable": "无法取得该员工的 ORP 合计，因此不显示结果。您可能无权查看其全部薪资，或缺少该合计所需的某个数值。",
     "formulaDivisionNote": "仅供参考——此公式有效，可以保存。它除以一个因员工或日期而异的数值，例如当月日历天数、工作天数或工作时数。若某位员工的该数值为零，此薪资项目对该员工不发放任何金额，薪资运算仍会完成。请在下方针对员工核对金额。",
     "previewZeroDivisor": "由于「{divisor}」在第 {step} 步为零，此项目为该员工发放 RM 0.00。薪资运算仍会完成。",
     "formulaLine": "此公式读作",
@@ -42330,7 +42342,9 @@
       "ResignedThisMonth": "本月离职",
       "Date": "日历日期",
       "CalendarDays": "日历天数",
-      "FixedAllowances": "固定津贴"
+      "FixedAllowances": "固定津贴",
+      "UnpaidLeaveORP": "无薪假 ORP（含基本工资）",
+      "OvertimeORP": "加班 ORP（含基本工资）"
     },
     "functionHelp": {
       "PayItem": "本次薪资运行中计算的另一个薪资项目金额（按比例计算后）。如果员工在本次运行中没有该项目，则按 0 计算。",
@@ -42357,7 +42371,9 @@
       "ResignedThisMonth": "员工离职日期在本薪资月份内时为真。",
       "Date": "用于比较的固定日历日期。",
       "CalendarDays": "薪资月份的天数（28 至 31）。",
-      "FixedAllowances": "员工固定津贴的合计：勾选为计入加班费率的薪资项目。"
+      "FixedAllowances": "员工固定津贴的合计：勾选为计入加班费率的薪资项目。",
+      "UnpaidLeaveORP": "基本工资加上勾选为计入无薪假费率的薪资项目在本次薪资中的金额：固定金额、只输入一个月的金额或由公式算出的金额。没有输入则按 0 计算。",
+      "OvertimeORP": "基本工资加上勾选为计入加班费率的薪资项目在本次薪资中的金额：固定金额、只输入一个月的金额或由公式算出的金额。没有输入则按 0 计算。"
     },
     "fields": {
       "joinDate": "[[legalEntity.one]]入职日期",
@@ -42519,6 +42535,16 @@
         "name": "缺勤",
         "summary": "基本工资 ÷ 日历天数 × 缺勤天数",
         "explanation": "将员工的基本工资除以薪资月份的日历天数得出日薪，再乘以薪资项目上输入的缺勤天数。"
+      },
+      "UNPAID_LEAVE_ORP": {
+        "name": "按 ORP 合计计算无薪假",
+        "summary": "无薪假 ORP ÷ 日历天数 × 无薪天数",
+        "explanation": "将无薪假 ORP（基本工资加上已勾选的薪资项目）除以薪资月份的日历天数得出日薪，再乘以薪资项目上输入的无薪假天数。"
+      },
+      "OT_1_5_ORP": {
+        "name": "按 ORP 合计计算加班 1.5",
+        "summary": "加班 ORP ÷ 26 ÷ 8 × 1.5 × 小时",
+        "explanation": "将加班 ORP（基本工资加上已勾选的薪资项目）除以 26 天和 8 小时得出每小时费率，记录每小时费率，然后乘以 1.5 和输入的加班小时数。"
       }
     },
     "copiedFrom": "新草稿 · 复制自示例“{name}”",
@@ -42565,6 +42591,8 @@
       "fields": {
         "Basic": "基本工资",
         "FixedAllowances": "固定津贴",
+        "UnpaidLeaveORP": "无薪假 ORP（含基本工资）",
+        "OvertimeORP": "加班 ORP（含基本工资）",
         "CalendarDays": "当月日历天数",
         "Input": "Input（例如小时数或天数）",
         "Rate": "费率（倍数）",
@@ -42593,7 +42621,7 @@
         "invalid_formula": "公式在第 {line} 行第 {column} 列有问题。请在“保存前检查”中修正。",
         "sample_missing": "请为 {variable} 输入示例数值。",
         "sample_invalid": "请为 {variable} 输入有效数字。日历天数必须为 28 至 31。",
-        "needs_employee_test": "{variable} 需要使用真实员工测试。示例数值仅涵盖基本工资、固定津贴、日历天数、Input 和薪资项目费率。",
+        "needs_employee_test": "{variable} 需要使用真实员工测试。示例数值仅涵盖基本工资、固定津贴、两个 ORP 合计、日历天数、Input 和薪资项目费率。",
         "division_by_zero": "第 {line} 行除以 0。该员工的薪资将因计算错误而停止。",
         "out_of_range": "结果超出薪资项目可支付的金额范围（0 至 100,000,000）。"
       }

@@ -3,7 +3,8 @@ import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {individualTxnPricingMarkerTx,preloadIndividualTxnPricingTx,priceIndividualTxnInputTx,profileDailyRateEntryOf,type IndividualCalculationMethod} from '../packs/payroll/individual-calculation';
 import { assertPayComponentCompaniesTx, PayComponentCompanyError } from './pay-component-company';
 import { payComponentAppliesToCompany } from '../lib/pay-component-company';
-import { deriveIndividualTxnAmountTx, isProfileDailyRateCandidate, profileDailyRateDate, TxnQuantityRequiredError, type IndividualTxnEntryStyle } from './pay-components';
+import { deriveIndividualTxnAmountTx, isProfileDailyRateCandidate, preloadOrpTotalsTx, profileDailyRateDate, TxnQuantityRequiredError, type IndividualTxnEntryStyle } from './pay-components';
+import type { OrpTotalsReader } from './payroll-orp-totals';
 import { payRuleAcceptsMinutes, payRuleInputUnit, type PayRule } from './pay-rule';
 import {payrollEmploymentEnd,payrollEmploymentPredicate,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 /**
@@ -1232,6 +1233,10 @@ export function createIndividualTxnsBulk(
      * Omitted ⇒ no such marker, exactly as before (back pay, rewards and other module writers).
      */
     entry?: IndividualTxnEntryStyle;
+    /** db45b286 — the ORP totals an import priced these rows with, and the rows it had already written, which those
+     *  totals do not count. Omitted ⇒ the totals are read here, before the first row is written. */
+    orpTotals?: OrpTotalsReader;
+    exceptTxnIds?: readonly string[];
   },
 ): Promise<{ ids: string[]; widenedEmploymentIds: string[] }> {
   return withTenant(ctx, (tx) => createIndividualTxnsBulkTx(tx, ctx, p));
@@ -1331,19 +1336,24 @@ export async function createIndividualTxnsBulkTx(
     const dailyRates=await preloadIndividualTxnPricingTx(tx,ctx,employmentIds.flatMap(eid=>validated.filter(r=>r.calculationMethod===undefined&&r.componentId)
       .map(r=>({componentId:r.componentId??null,employmentId:eid,txnDate:r.txnDate,
         ...(p.entry?{unit:r.unit??null,quantity:r.quantity??null,profileDate:profileDailyRateDate(p.entry,payPeriod,r.txnDate)}:{})}))),pricingRules);
+    // db45b286 — and the ORP totals of an item priced from one, read BEFORE any row of this save is written: a row of this
+    // save is not in the total another row of it is priced from, whatever their order. Processing adds them all.
+    const orpTotals=p.orpTotals??await preloadOrpTotalsTx(tx,ctx,{companyId:targetCompanyId,payPeriod,batchId:target.batchId,cycleId:intendedCycleId,exceptTxnIds:p.exceptTxnIds,
+      rows:employmentIds.flatMap(eid=>validated.filter(r=>r.calculationMethod===undefined).map(r=>({componentId:r.componentId,employmentId:eid,date:r.txnDate})))});
     for (const eid of employmentIds) {
       for (const r of validated) {
         const priced=r.calculationMethod===undefined?null:await priceIndividualTxnInputTx(tx,ctx,{
           componentId:r.componentId??null,employmentId:eid,companyId:targetCompanyId,payPeriod,txnDate:r.txnDate,
           quantity:r.quantity??null,unit:r.unit??null,amount:r.amount,method:r.calculationMethod,
-          cycleId:intendedCycleId,batchId:target.batchId,
+          cycleId:intendedCycleId,batchId:target.batchId,exceptTxnIds:[...(p.exceptTxnIds??[]),...ids],
         });
         if(priced&&!(priced.amount>0))throw new AmountNotPositiveError(priced.amount);
         // 792053e5 — WHICH PRICING PRODUCED THIS AMOUNT, so processing an open run can re-price it with the latest
         // saved formula. A typed amount is never marked; see individualTxnPricingMarkerTx.
         const marker=await individualTxnPricingMarkerTx(tx,ctx,{componentId:r.componentId??null,employmentId:eid,companyId:targetCompanyId,payPeriod,txnDate:r.txnDate,
           quantity:r.quantity??null,unit:r.unit??null,amount:priced?.amount??r.amount,calculationMethod:priced?.calculationMethod??null,
-          formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null,...(p.entry?{entry:p.entry}:{})},pricingRules,dailyRates);
+          formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null,...(p.entry?{entry:p.entry}:{}),
+          batchId:target.batchId,cycleId:intendedCycleId,orpTotals,exceptTxnIds:p.exceptTxnIds},pricingRules,dailyRates);
         const [row] = await tx
           .insert(payrollIndividualTxn)
           .values({
@@ -1526,6 +1536,9 @@ export async function checkIndividualTxnRowsTx(tx: Tx, ctx: SessionContext, p: {
   const toPrice = p.rows.filter((r, i) => !refused[i] && priced(r));
   const dailyRates = toPrice.length ? await preloadIndividualTxnPricingTx(tx, ctx, toPrice.map((r) => ({ componentId: r.componentId, employmentId: r.employmentId, txnDate: r.txnDate,
     unit: r.unit, quantity: r.quantity, profileDate: profileDailyRateDate('lump', p.payPeriod, r.txnDate) })), new Map()) : undefined;
+  // db45b286 — one read of the ORP totals for the rows whose Pay Item is priced from one, from what is entered so far.
+  const orpTotals = toPrice.length ? await preloadOrpTotalsTx(tx, ctx, { companyId: p.companyId, payPeriod: p.payPeriod, batchId: collecting, cycleId: p.intendedCycleId,
+    rows: toPrice.map((r) => ({ componentId: r.componentId, employmentId: r.employmentId, date: r.txnDate })) }) : undefined;
 
   const out: IndividualTxnCheck[] = [];
   for (const [i, r] of p.rows.entries()) {
@@ -1534,7 +1547,7 @@ export async function checkIndividualTxnRowsTx(tx: Tx, ctx: SessionContext, p: {
     try {
       const price = priced(r)
         ? await tx.transaction((sp) => deriveIndividualTxnAmountTx(sp, ctx, { componentId: r.componentId, employmentId: r.employmentId, companyId: p.companyId,
-          payPeriod: p.payPeriod, quantity: r.quantity, unit: r.unit, effectiveDate: r.txnDate, profileDailyRate: 'lump', dailyRates }))
+          payPeriod: p.payPeriod, quantity: r.quantity, unit: r.unit, effectiveDate: r.txnDate, profileDailyRate: 'lump', dailyRates, batchId: collecting, cycleId: p.intendedCycleId, orpTotals }))
         : { derived: false as const };
       const amount = price.derived ? price.amount : r.amount;
       if (amount == null || !(amount > 0)) throw new AmountNotPositiveError(amount ?? 0);
@@ -1710,7 +1723,7 @@ export function updateIndividualTxn(
       componentId:nextComponentId,employmentId:existing.employmentId,companyId:batch?.companyId??existing.companyId!,
       payPeriod,txnDate:nextDate,quantity:p.quantity===undefined?(existing.quantity==null?null:Number(existing.quantity)):p.quantity,
       unit:p.unit===undefined?existing.unit:p.unit,amount:p.amount??Number(existing.amount),method:p.calculationMethod,
-      cycleId:nextIntendedCycleId===undefined?existing.intendedCycleId:nextIntendedCycleId,batchId:existing.batchId,
+      cycleId:nextIntendedCycleId===undefined?existing.intendedCycleId:nextIntendedCycleId,batchId:existing.batchId,exceptTxnIds:[existing.id],
     });
     const patch: Record<string, unknown> = {};
     if(priced){patch.amount=money(priced.amount);patch.calculationMethod=priced.calculationMethod;}
@@ -1737,7 +1750,8 @@ export function updateIndividualTxn(
         ?{pricingSource:existing.pricingSource,pricingRef:existing.pricingRef,pricedAt:existing.pricedAt}
         :await individualTxnPricingMarkerTx(tx,ctx,{componentId:nextComponentId??null,employmentId:existing.employmentId,companyId:batch?.companyId??existing.companyId!,payPeriod,
           txnDate:nextDate,quantity:nextQuantity,unit:(patch.unit!==undefined?patch.unit:existing.unit) as string|null,amount:Number(patch.amount??existing.amount),
-          calculationMethod:nextMethod,formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null,...(p.entry?{entry:p.entry}:{})});
+          calculationMethod:nextMethod,formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null,...(p.entry?{entry:p.entry}:{}),
+          batchId:existing.batchId,cycleId:nextIntendedCycleId===undefined?existing.intendedCycleId:nextIntendedCycleId,exceptTxnIds:[existing.id]});
       Object.assign(patch,marker);
     }
     if (Object.keys(patch).length > 0) {

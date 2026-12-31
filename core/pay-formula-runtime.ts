@@ -10,10 +10,10 @@ import {PERSONNEL_FIELDS} from '../lib/personnel-field-registry';
 import {isCalendarDate} from '../lib/calendar-date';
 import {serviceYearsAt} from '../lib/completed-years';
 import {PayFormulaError as FormulaLanguageError,evaluatePayFormula,analyzePayFormula,normalizeFormulaDecimal,addFormulaDecimal,applyFormulaAmount,divideFormulaDecimal,type FormulaRequest,type FormulaValue} from '../lib/pay-formula-language';
-import {PAY_FORMULA_PROVIDER_VERSION} from '../lib/pay-formula-registry';
+import {ORP_TOTAL_FUNCTIONS,PAY_FORMULA_PROVIDER_VERSION} from '../lib/pay-formula-registry';
 import {payFormulaRowInputs} from '../lib/pay-formula-input';
 import {PayFormulaError,PayFormulaAfterLeavingDateError,type ActiveFormula,type PayFormulaContext,type FormulaReadRequirements,type PayFormulaMissingItem} from '../lib/pay-formula-model';
-import {resolvePayrollPermission,loadActiveFormulaProgramTx,loadFormulaAccumulationGroupsTx,recordFormulaEvaluationTx,resolvePayComponentSet,resolveAssignedPolicy,resolveProrationSettings,prorationDivisorDays,usesWorkingDayProration,workingDayRoster,cutOffWindowFor,type PayRuleScope,type PayRuleFormulaRuntime,type ResolvablePayComponent,readPayrollComponentInputsTx,readPayrollIndividualLedgerTx,readPayrollAttendanceHoursTx,payRuleDependencies,payRuleReadsFixedAllowanceTotal,payItemFeedsOvertimeOrp,countsTowardFixedAllowances} from '../packs/payroll/service';
+import {resolvePayrollPermission,loadActiveFormulaProgramTx,loadFormulaAccumulationGroupsTx,recordFormulaEvaluationTx,resolvePayComponentSet,resolveAssignedPolicy,resolveProrationSettings,prorationDivisorDays,usesWorkingDayProration,workingDayRoster,cutOffWindowFor,type PayRuleScope,type PayRuleFormulaRuntime,type ResolvablePayComponent,readPayrollComponentInputsTx,readPayrollIndividualLedgerTx,readPayrollAttendanceHoursTx,payRuleDependencies,payRuleReadsFixedAllowanceTotal,payItemFeedsOvertimeOrp,countsTowardFixedAllowances,payRuleOrpTotals,planOrpTotals,sumOrpTotal,orpTotalClosure,payCatalogNodesTx,type OrpTotal,type OrpTotalRef,type PayRuleCatalogNode,type PayrollComponentInputRows,type PayrollIndividualLedgerRows} from '../packs/payroll/service';
 import {assertWorkforceEmploymentSharedTx} from './workforce-access-shared';
 import {companyOnDate,companySegmentsForPeriodBulk,segmentForCompany} from './employment-company';
 import {payrollEmploymentEnd} from './payroll-employment-eligibility';
@@ -58,9 +58,11 @@ export async function formulaReadRequirementsAllowedTx(tx:Tx,ctx:SessionContext,
 }
 const profileFields:Record<string,string>=PAY_FORMULA_LEGACY_PERSONNEL_FIELDS.profile,employeeFields:Record<string,string>=PAY_FORMULA_LEGACY_PERSONNEL_FIELDS.employee;
 const basicField='payroll.basic_salary_and_salary_history.basicsalary',payModeField='payroll.basic_salary_and_salary_history.paymode';
+/** db45b286 — the two ORP totals as Formula Builder variables, and the total each one reads (core/pay-rule.ts). */
+const orpTotalOfFunction:Readonly<Record<string,OrpTotalRef|undefined>>=ORP_TOTAL_FUNCTIONS;
 function sourceFields(request:FormulaRequest):string[]{
  const code=request.code,a=String(request.args[0]?.value??'');
- if(code==='Basic'||code==='Input'||code==='FixedAllowances')return [basicField];if(code==='Payrate')return [payModeField];
+ if(code==='Basic'||code==='Input'||code==='FixedAllowances'||orpTotalOfFunction[code])return [basicField];if(code==='Payrate')return [payModeField];
  if(code==='EmployeeProfile')return [personnelFormulaAdapter(code,a)?.fieldId??profileFields[a]];if(code==='EmployeeInformation')return [personnelFormulaAdapter(code,a)?.fieldId??employeeFields[a]];
  if(['JoinDate','JoinedThisMonth'].includes(code))return [profileFields.joinDate];
  if(['GroupJoinDate','GroupJoinedThisMonth'].includes(code))return [profileFields.groupJoinDate];
@@ -185,10 +187,16 @@ export async function preparePayFormulaRuntimeTx(tx:Tx,ctx:SessionContext,contex
    if(rule?.kind==='formula'&&[rule.start,...rule.terms.map(t=>t.operand)].some(o=>['prorated_basic','days','hours'].includes(o.ref)))return true;
    if(rule?.kind!=='formula_builder'){
     if(payRuleDependencies(rule).some(dep=>legacyPersonnel(dep,false,new Set(seen))))return true;
+    if(payRuleOrpTotals(rule).some(ref=>orpTotalPersonnel(ref,seen)))return true;
     if(payRuleReadsFixedAllowanceTotal(rule)&&snapshot.components.some(item=>itemKey(item.code)!==itemKey(code)&&!item.nonPayable&&!item.oneOff&&payItemFeedsOvertimeOrp(item.code,item.kind,item.rule,item.orpOvertime)&&legacyPersonnel(item.code,false,new Set(seen))))return true;
    }
   }return false;
  };
+ // db45b286 — does an ORP total carry a figure worked out from the employee's days or dates? Its items count at their full
+ // amount, so only an item whose own rule reads days does; and Basic Salary only when the employee is paid by the day or
+ // the hour, or had two rates in the month. Such a total needs the same permission a prorated Pay Item does.
+ const orpTotalPersonnel=(ref:OrpTotalRef,seen=new Set<string>()):boolean=>{const from=snapshot.scope.orpTotals;if(!from)return false;
+  return from.basic!==Number(snapshot.basic)||[...from.members[ref]].some(code=>legacyPersonnel(code,false,new Set(seen)));};
  // Owner decision 13 Nov 2026 (production NORMAL_OT / ONOR): "A Pay Item the employee simply doesn't have in this run
  // counts as 0." It applies to {#PayItemInput}, {#PayItem}, {#PayItemNoProrate} and Accumulation members, in every
  // caller (entry pricing, payroll processing, reprice/reprocess, the formula tester), because they all read here.
@@ -209,8 +217,9 @@ export async function preparePayFormulaRuntimeTx(tx:Tx,ctx:SessionContext,contex
  // 5bca6164 — a prorating row whose own Start Date or End Date cuts into the paid days is prorated by its own ratio
  // (payrollRowProrationRatio); every other prorating row by the period factor, exactly as before.
  const exactRowFactor=(component:ResolvablePayComponent)=>component.prorationRatio?divideFormulaDecimal(String(component.prorationRatio.numerator),String(component.prorationRatio.denominator)):snapshot.factor;
+ const orpTotalsRead:Partial<Record<OrpTotalRef,OrpTotal>>={};
  const runtime:PayRuleFormulaRuntime={
- resolve(rule,component){const formula=active.get(rule.formulaId);if(!formula)throw unavailable(rule.formulaId);const config=catalogItem(component.code);
+ resolve(rule,component,orpTotal){const readHere:Partial<Record<OrpTotalRef,OrpTotal>>={};const formula=active.get(rule.formulaId);if(!formula)throw unavailable(rule.formulaId);const config=catalogItem(component.code);
  const implicitFields=[basicField,...((component.prorateOverride??component.prorates)?[profileFields.groupJoinDate]:[])];for(const id of implicitFields){if(!financialAllowed.get(id))throw new PayFormulaError('Formula source permission is unavailable.','FORMULA_SOURCE_DENIED');usedFields.add(id);}
  const missing:PayFormulaMissingItem[]=[];noteMissing=item=>{if(!missing.some(m=>sameMissing(m,item)))missing.push(item);if(!missingItems.some(m=>sameMissing(m,item)))missingItems.push(item);};
  let result:ReturnType<typeof evaluatePayFormula>;try{result=evaluatePayFormula(formula.program,{resolve(request){const args=request.args.map(a=>String(a.value)),code=request.code;const fields=sourceFields(request);for(const id of fields){if(!allowed.get(id))throw new FormulaLanguageError('source_denied','Formula source permission is unavailable.',request.loc);usedFields.add(id);}if(requirements(fields).categories.some(c=>c!=='compensation'))usedWorkforce=true;
@@ -221,6 +230,9 @@ export async function preparePayFormulaRuntimeTx(tx:Tx,ctx:SessionContext,contex
  case 'InputType':return {type:'string',value:rule.kind};
  case 'CalendarDays':{const days=snapshot.scope.calendarDays;if(days===undefined||!Number.isInteger(days)||days<28||days>31)throw unavailable('calendar days');return decimal(String(days));}
  case 'FixedAllowances':return decimal(fixedAllowanceTotal());
+ // db45b286 — worked out by the resolver from the rows it has already resolved (sumOrpTotal); never summed here.
+ case 'UnpaidLeaveORP':case 'OvertimeORP':{const ref=orpTotalOfFunction[code]!;if(orpTotalPersonnel(ref)){if(!financialAllowed.get(profileFields.groupJoinDate))throw new FormulaLanguageError('source_denied','Formula source permission is unavailable.');usedFields.add(profileFields.groupJoinDate);}
+  const total=orpTotal(ref);readHere[ref]=total;orpTotalsRead[ref]=total;return decimal(legacyDecimal(total.total));}
  case 'OrdinaryRate':case 'HoursPerDay':case 'Rate':{const key=code==='OrdinaryRate'?'ordinaryRate':code==='HoursPerDay'?'hoursPerDay':'rate',value=config.context?.[key];if(value===undefined)throw unavailable(code);return decimal(value);}
  case 'PayItem':return fromMap(prorated,args[0],'PayItem');case 'PayItemNoProrate':return fromMap(unprorated,args[0],'PayItemNoProrate');case 'PayItemInput':return fromMap(raw,args[0],'PayItemInput');
  case 'Accumulation':{const group=groups.find(g=>g.code===args[0].toUpperCase());if(!group)throw unavailable(args[0]);return decimal(group.members.reduce((sum,c)=>addFormulaDecimal(sum,String(fromMap(prorated,c,'Accumulation',group.code).value)),'0'));}
@@ -233,12 +245,60 @@ export async function preparePayFormulaRuntimeTx(tx:Tx,ctx:SessionContext,contex
  default:throw unavailable(code);
  }
  }});}catch(error){if(error instanceof FormulaLanguageError&&error.code==='source_denied')throw new PayFormulaError('Formula source permission is unavailable.','FORMULA_SOURCE_DENIED');throw error;}finally{noteMissing=undefined;}const amount=result.amount;exact.set(component,amount);if(Number(amount)<0||Number(amount)>1e8)throw unavailable('result outside Pay Item amount limits');const rowFactor=(component.prorateOverride??component.prorates)?exactRowFactor(component):undefined;const paid=applyFormulaAmount(result.amount,{factor:rowFactor,rounding:component.rounding as 'none'|'up'|'down'|'nearest'});applied.set(component,paid);
- evaluations.push({formula,componentCode:component.code,amount:paid,explanations:result.explanations,reads:result.reads,sources:{providerVersion:PAY_FORMULA_PROVIDER_VERSION,context:{...context,currentCode:component.code,input:(component.currentInput!==undefined?component.currentInput:component.formulaInput)??context.input},catalog:config,sourceEvidence:sources.map(source=>Object.fromEntries(Object.entries(source as Record<string,unknown>).filter(([key])=>!['value','values'].includes(key)))),factor:rowFactor,...(component.prorationRatio&&rowFactor!==undefined?{rowProration:component.prorationRatio}:{}),sourceFingerprint:fingerprint({providerVersion:PAY_FORMULA_PROVIDER_VERSION,sources,fields:[...values].sort(([a],[b])=>a.localeCompare(b)),raw:[...raw],basic:snapshot.basic,proratedBasic:snapshot.proratedBasic,...(component.prorationRatio&&rowFactor!==undefined?{rowProration:component.prorationRatio}:{})})},readRequirements:requirements([...usedFields],usedWorkforce),...(missing.length?{missingItems:missing}:{})});return amount;
+ evaluations.push({formula,componentCode:component.code,amount:paid,explanations:result.explanations,reads:result.reads,sources:{providerVersion:PAY_FORMULA_PROVIDER_VERSION,context:{...context,currentCode:component.code,input:(component.currentInput!==undefined?component.currentInput:component.formulaInput)??context.input},catalog:config,sourceEvidence:sources.map(source=>Object.fromEntries(Object.entries(source as Record<string,unknown>).filter(([key])=>!['value','values'].includes(key)))),factor:rowFactor,...(component.prorationRatio&&rowFactor!==undefined?{rowProration:component.prorationRatio}:{}),...(Object.keys(readHere).length?{orpTotals:readHere}:{}),sourceFingerprint:fingerprint({providerVersion:PAY_FORMULA_PROVIDER_VERSION,sources,fields:[...values].sort(([a],[b])=>a.localeCompare(b)),raw:[...raw],basic:snapshot.basic,proratedBasic:snapshot.proratedBasic,...(component.prorationRatio&&rowFactor!==undefined?{rowProration:component.prorationRatio}:{}),...(Object.keys(readHere).length?{orpTotals:readHere}:{})})},readRequirements:requirements([...usedFields],usedWorkforce),...(missing.length?{missingItems:missing}:{})});return amount;
  },
  publish(code,components){if(code==='BASIC')return;let before='0',after='0';for(const row of components){const value=applied.get(row.component);before=addFormulaDecimal(before,exact.get(row.component)??((!row.component.rule||row.component.rule.kind==='fixed')&&row.component.formulaInput!==undefined?normalizeFormulaDecimal(row.component.formulaInput):legacyDecimal(row.amount)));after=addFormulaDecimal(after,value??normalizeFormulaDecimal(String(payrollRoundAmount((row.component.prorateOverride??row.component.prorates)?row.amount*(row.component.prorationRatio?row.component.prorationRatio.numerator/row.component.prorationRatio.denominator:(snapshot.legacyFactor??Number(snapshot.factor))):row.amount,row.component.rounding))));}unprorated.set(code,before);prorated.set(code,after);}
  };
- return {runtime,applied,evaluations,// A run with no zero-counted Pay Item keeps exactly its previous fingerprint, so existing receipts stay valid.
- sourceFingerprint:()=>fingerprint({providerVersion:PAY_FORMULA_PROVIDER_VERSION,context,catalog,groups,sources,raw:[...raw],basic:snapshot.basic,proratedBasic:snapshot.proratedBasic,factor:snapshot.factor,fields:[...values].sort(([a],[b])=>a.localeCompare(b)),sourceEvidence:snapshot.sourceEvidence,...(missingItems.length?{missingItems}:{})}),readRequirements:()=>requirements([...usedFields],usedWorkforce),async record(){const refs=[];for(const e of evaluations){if(!snapshot.batchId)throw unavailable('payroll batch');const evaluationId=await recordFormulaEvaluationTx(tx,ctx,{...e,companyId:context.companyId,employmentId:context.employmentId,batchId:snapshot.batchId,period:context.period});refs.push({formulaId:e.formula.formulaId,revisionId:e.formula.revisionId,contentHash:e.formula.contentHash,evaluationId,componentCode:e.componentCode,amount:e.amount});}return refs;}};
+ return {runtime,applied,evaluations,orpTotalsRead,// A run with no zero-counted Pay Item keeps exactly its previous fingerprint, so existing receipts stay valid.
+ sourceFingerprint:()=>fingerprint({providerVersion:PAY_FORMULA_PROVIDER_VERSION,context,catalog,groups,sources,raw:[...raw],basic:snapshot.basic,proratedBasic:snapshot.proratedBasic,factor:snapshot.factor,fields:[...values].sort(([a],[b])=>a.localeCompare(b)),sourceEvidence:snapshot.sourceEvidence,...(missingItems.length?{missingItems}:{}),...(Object.keys(orpTotalsRead).length?{orpTotals:orpTotalsRead}:{})}),readRequirements:()=>requirements([...usedFields],usedWorkforce),async record(){const refs=[];for(const e of evaluations){if(!snapshot.batchId)throw unavailable('payroll batch');const evaluationId=await recordFormulaEvaluationTx(tx,ctx,{...e,companyId:context.companyId,employmentId:context.employmentId,batchId:snapshot.batchId,period:context.period});refs.push({formulaId:e.formula.formulaId,revisionId:e.formula.revisionId,contentHash:e.formula.contentHash,evaluationId,componentCode:e.componentCode,amount:e.amount});}return refs;}};
+}
+
+/** The rows of one employee as a payroll run holds them: recurring lines, lines entered on the run, and one-off
+ * transactions, each with the inputs and the rounding payroll uses. One mapping for the formula test, entry pricing and
+ * the ORP totals. A one-off row pays its stored amount, except a Formula Builder row that has no input method yet. */
+export function payrollComponentRows(p:{recurring:PayrollComponentInputRows['recurring'];batch:PayrollComponentInputRows['batch'];ledger:PayrollIndividualLedgerRows;withoutAttendanceLines?:boolean;
+ rowRatio?:(row:PayrollComponentInputRows['recurring'][number])=>{numerator:number;denominator:number}|null}):ResolvablePayComponent[]{
+ const components:ResolvablePayComponent[]=[...p.recurring.map(r=>{const prorationRatio=p.rowRatio?.(r);return {...r,...payFormulaRowInputs({amount:r.amount}),amount:Number(r.amount),...(prorationRatio?{prorationRatio}:{})};}),...p.batch.map(r=>({...r,...payFormulaRowInputs({amount:r.amount}),amount:Number(r.amount)}))];
+ for(const row of p.ledger)if(['earning','deduction'].includes(row.kind)&&row.compCode&&!(p.withoutAttendanceLines&&attendanceLineKind(row)!==null)){const builder=row.compRule?.kind==='formula_builder'&&(row.calculationMethod==null);components.push({code:row.compCode,kind:row.compKind,amount:payrollRoundAmount(Number(row.amount)),...payFormulaRowInputs(row),rule:builder?row.compRule:null,prorates:row.calculationMethod!=null?false:row.compProrates??false,prorateOverride:null,rounding:row.calculationMethod!=null?'none':row.compRounding,oneOff:true,orpOvertime:false,orpUnpaidLeave:false,nonPayable:row.compNonPayable??false,resolutionOrder:builder?row.compResolutionOrder:0});}
+ return components;
+}
+/** The payroll run whose rows count: the run itself, or the run a period-keyed row would join. */
+export type PayrollRowsRun={batchId?:string;payrollCycleId:string|null;runType:string};
+const monthOf=(period:string)=>{const dim=new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5)),0)).getUTCDate();return {start:period+'-01',end:period+'-'+String(dim).padStart(2,'0'),dim};};
+/**
+ * db45b286 — everything payroll reads about ONE employee for a month outside a run: pay record, employer segment, policy,
+ * proration, attendance hours, rows and Basic Salary. Moved here unchanged from simulatePayFormulaTx so that the ORP totals
+ * read the same figures the formula test does. `payPeriod` is the run's month; `pricingPeriod` differs from it only for a
+ * former employee's late claim. The caller has checked the payroll subject.
+ */
+async function employeePayrollSourcesTx(tx:Tx,ctx:SessionContext,p:{companyId:string;employmentId:string;payPeriod:string;pricingPeriod:string;asOf:string;salaryDate:string;run:PayrollRowsRun;attachedOnly?:boolean;withoutAttendanceLines?:boolean;exceptTxnIds?:readonly string[]}){
+ const {companyId,employmentId,pricingPeriod,asOf,salaryDate,run}=p,{start,end,dim}=monthOf(pricingPeriod);
+ const salaryRows=await tx.execute<{id:string;basic:string;payMode:string;rateAmount:string|null;validFrom:string;validTo:string|null}>(sql`select id,basic_salary as basic,pay_mode as "payMode",rate_amount as "rateAmount",valid_from::text as "validFrom",valid_to::text as "validTo" from compensation where employment_id=${employmentId}::uuid and valid_from<=${salaryDate}::date and (valid_to is null or valid_to>${salaryDate}::date) and superseded_at is null`);if(salaryRows.length!==1)throw unavailable('effective compensation');const salary=salaryRows[0];
+ const [dates]=await tx.execute<{companyId:string;hiredOn:string;terminatedOn:string|null}>(sql`select company_id as "companyId",${employmentInformationAt('hiredOn',sql`${asOf}::date`,sql`${employment.hiredOn}`)}::text as "hiredOn",${payrollEmploymentEnd}::text as "terminatedOn" from employment where id=${employmentId}::uuid`);if(!dates)throw unavailable('employment dates');
+ const segments=await companySegmentsForPeriodBulk(tx,[employmentId],start,end,new Map([[employmentId,dates.companyId]])),mine=segmentForCompany(segments.get(employmentId)??[],companyId);if(!mine||mine.split||asOf<mine.from||asOf>mine.to)throw unavailable('employer segment for the selected payroll month');
+ const hired=mine&&mine.from>dates.hiredOn?mine.from:dates.hiredOn,terminated=mine&&mine.to<end?dates.terminatedOn&&dates.terminatedOn<mine.to?dates.terminatedOn:mine.to:dates.terminatedOn;
+ const policy=await resolveAssignedPolicy(tx,employmentId),cfg=policy?.config??null,[companyCfg]=await tx.select().from(companyPayrollConfig).where(eq(companyPayrollConfig.companyId,companyId));
+ const settings=resolveProrationSettings(cfg,{isHire:dates.hiredOn>start,isResign:!!dates.terminatedOn&&dates.terminatedOn<end}),divisorDays=prorationDivisorDays(settings,dim),window=cutOffWindowFor('salary',cfg,companyCfg??null,pricingPeriod),workingDayBasis=usesWorkingDayProration(settings)?{roster:workingDayRoster(settings),holidays:settings?.includeHoliday?new Set<string>():await holidayDatesFor(tx,{employmentId:employmentId,startDate:start,endDate:end})}:undefined;
+ const ratio=payrollProrationRatio(pricingPeriod,hired,terminated,{divisorDays:divisorDays===dim?undefined:divisorDays,workingDayBasis,window}),factor=divideFormulaDecimal(String(ratio.numerator),String(ratio.denominator)),legacyFactor=ratio.numerator/ratio.denominator;
+ const hours=(await readPayrollAttendanceHoursTx(tx,{employmentIds:[employmentId],periodStart:start,periodEnd:end})).get(employmentId)??0;
+ const {recurring,batch:batchRows}=await readPayrollComponentInputsTx(tx,{employmentIds:[employmentId],periodStart:start,periodEnd:end,batchId:run.batchId});
+ // 5bca6164 — the payroll run's own per-row ratio: a prorating row whose Start Date or End Date cuts into the paid days.
+ const rowRatio=(r:(typeof recurring)[number])=>(r.prorateOverride??r.prorates)?payrollRowProrationRatio(pricingPeriod,hired,terminated,{validFrom:r.validFrom,validTo:r.validTo},{divisorDays:divisorDays===dim?undefined:divisorDays,workingDayBasis,window}):null;
+ const except=new Set(p.exceptTxnIds??[]),ledger=(settingEnabled(ctx,'payroll.individual_txn_pay_enabled')?await readPayrollIndividualLedgerTx(tx,{employmentIds:[employmentId],batchId:run.batchId,...(p.attachedOnly?{}:{unattached:{companyId,payPeriod:p.payPeriod,payrollCycleId:run.payrollCycleId,runType:run.runType}})}):[]).filter(row=>!except.has(row.id));
+ const components=payrollComponentRows({recurring,batch:batchRows,ledger,rowRatio,withoutAttendanceLines:p.withoutAttendanceLines});
+ // The test's source evidence keeps its previous shape (and fingerprint) unless a row's own window prorates it.
+ const recurringEvidence=recurring.map(({validFrom:_from,validTo:_to,beforeMonth:_before,...r})=>r),rowProration=components.flatMap(c=>c.prorationRatio&&'sourceId' in c?[{sourceId:(c as {sourceId:string}).sourceId,...c.prorationRatio}]:[]);
+ let paidBasic=payrollRateBasic(Number(salary.basic),legacyFactor),basicEvidence:unknown={salary,salaryDate},split:ReturnType<typeof payrollBasicSplit>;
+ if(salary.payMode==='daily'){if(salary.rateAmount===null)throw unavailable('daily rate');const holidays=await holidayDatesFor(tx,{employmentId:employmentId,startDate:start,endDate:end}),days=eligibleWorkingDays(pricingPeriod,hired,terminated,holidays);paidBasic=payrollRateBasic(Number(salary.rateAmount),days);basicEvidence={salary,salaryDate,days,holidays:[...holidays].sort()};}
+ else if(salary.payMode==='hourly'){if(salary.rateAmount===null)throw unavailable('hourly rate');paidBasic=payrollRateBasic(Number(salary.rateAmount),hours);basicEvidence={salary,salaryDate,hours};}
+ else if(salary.payMode!=='custom_period'){const rows=await tx.execute<{id:string;basic:string;payMode:string;validFrom:string;validTo:string|null}>(sql`select id,basic_salary as basic,pay_mode as "payMode",valid_from::text as "validFrom",valid_to::text as "validTo" from compensation where employment_id=${employmentId}::uuid and valid_from<=${window.end}::date and (valid_to is null or valid_to>${window.start}::date) and superseded_at is null order by valid_from,id`);
+  // d8da094f — the payroll run's own split for a month with more than one Basic Salary rate.
+  split=rows.length>1&&rows.every(r=>r.payMode==='monthly')?payrollBasicSplit(rows.map(r=>({basic:Number(r.basic),validFrom:r.validFrom,validTo:r.validTo})),pricingPeriod,hired,terminated,{divisorDays:divisorDays===dim?undefined:divisorDays,workingDayBasis,window}):undefined;if(split){paidBasic=split.amount;basicEvidence={rows,salaryDate,segments:split.segments};}}
+ // db45b286 — the Basic Salary the unpaid leave rate is struck from (core/payroll.ts basicRaw): the amount paid for the
+ // days or hours of a daily- or hourly-paid employee, the weighted rate of a month with two rates, else the full monthly
+ // Basic Salary, never shortened for a joiner or leaver.
+ const rateBasic=salary.payMode==='daily'||salary.payMode==='hourly'?paidBasic:split?split.rate:Number(salary.basic);
+ return {dim,salary,window,ratio,factor,legacyFactor,hours,cfg,companyCfg,recurringEvidence,rowProration,batchRows,ledger,components,paidBasic,basicEvidence,split,rateBasic};
 }
 
 /**
@@ -258,7 +318,10 @@ export async function preparePayFormulaRuntimeTx(tx:Tx,ctx:SessionContext,contex
  * 9f9e4adb — `options.withoutAttendanceLines`: payroll prices a line it writes from attendance. The ledger may hold such lines
  * from an earlier processing and none the first time, so the formula reads none: the same price however often it is asked.
  */
-export async function simulatePayFormulaTx(tx:Tx,ctx:SessionContext,formula:ActiveFormula,context:PayFormulaContext,options?:{workDate?:string|null;withoutAttendanceLines?:boolean}){
+export async function simulatePayFormulaTx(tx:Tx,ctx:SessionContext,formula:ActiveFormula,context:PayFormulaContext,options?:{workDate?:string|null;withoutAttendanceLines?:boolean;
+ /** db45b286 — rows the same entry, import or submission has just written, or the row being edited: not counted when the
+  * formula reads an ORP total, so its rows are all priced at one moment. Any other formula reads what it read before. */
+ exceptTxnIds?:readonly string[]}){
  await financialSubjectTx(tx,ctx,context.companyId,context.employmentId);
  if(!isCalendarDate(context.asOf)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(context.period)||!uuid.test(context.cycleId))throw unavailable('test context');
  if(!isModuleEnabled(ctx,'typed_pay_components'))throw unavailable('Typed Pay Items module');
@@ -271,7 +334,7 @@ export async function simulatePayFormulaTx(tx:Tx,ctx:SessionContext,formula:Acti
  const asOf=departed?workDate!:leftOn&&workDate&&workDate<=leftOn&&context.asOf>leftOn?leftOn:context.asOf;
  if(leftOn&&((workDate!==null&&workDate>leftOn)||asOf>leftOn))throw new PayFormulaAfterLeavingDateError(leftOn);
  const pricingPeriod=departed?workDate!.slice(0,7):context.period;
- const start=pricingPeriod+'-01',dim=new Date(Date.UTC(Number(pricingPeriod.slice(0,4)),Number(pricingPeriod.slice(5)),0)).getUTCDate(),end=pricingPeriod+'-'+String(dim).padStart(2,'0');
+ const {start,end}=monthOf(pricingPeriod);
  if(asOf<start||asOf>end)throw new PayFormulaError('Choose an effective date within the selected payroll month.');
  const [cycle]=await tx.execute<{id:string;runType:string}>(sql`select id,run_type as "runType" from payroll_cycle where id=${context.cycleId}::uuid and company_id=${context.companyId}::uuid`);if(!cycle)throw unavailable('payroll cycle');
  const requestedBatchId=(context as PayFormulaContext&{batchId?:string}).batchId;if(requestedBatchId&&!uuid.test(requestedBatchId))throw unavailable('payroll run');
@@ -279,39 +342,47 @@ export async function simulatePayFormulaTx(tx:Tx,ctx:SessionContext,formula:Acti
  if(batches.length>1)throw new PayFormulaError('Choose the exact payroll run before testing this formula.');if(requestedBatchId&&batches.length!==1)throw unavailable('selected payroll run');const batch=batches[0];
  // A selected Native run owns its compensation at period end; standalone previews use the chosen record date.
  const salaryDate=departed?leftOn!:batch?end:asOf;
- const salaryRows=await tx.execute<{id:string;basic:string;payMode:string;rateAmount:string|null;validFrom:string;validTo:string|null}>(sql`select id,basic_salary as basic,pay_mode as "payMode",rate_amount as "rateAmount",valid_from::text as "validFrom",valid_to::text as "validTo" from compensation where employment_id=${context.employmentId}::uuid and valid_from<=${salaryDate}::date and (valid_to is null or valid_to>${salaryDate}::date) and superseded_at is null`);if(salaryRows.length!==1)throw unavailable('effective compensation');const salary=salaryRows[0];
- const [dates]=await tx.execute<{companyId:string;hiredOn:string;terminatedOn:string|null}>(sql`select company_id as "companyId",${employmentInformationAt('hiredOn',sql`${asOf}::date`,sql`${employment.hiredOn}`)}::text as "hiredOn",${payrollEmploymentEnd}::text as "terminatedOn" from employment where id=${context.employmentId}::uuid`);if(!dates)throw unavailable('employment dates');
- const segments=await companySegmentsForPeriodBulk(tx,[context.employmentId],start,end,new Map([[context.employmentId,dates.companyId]])),mine=segmentForCompany(segments.get(context.employmentId)??[],context.companyId);if(!mine||mine.split||asOf<mine.from||asOf>mine.to)throw unavailable('employer segment for the selected payroll month');
- const hired=mine&&mine.from>dates.hiredOn?mine.from:dates.hiredOn,terminated=mine&&mine.to<end?dates.terminatedOn&&dates.terminatedOn<mine.to?dates.terminatedOn:mine.to:dates.terminatedOn;
- const policy=await resolveAssignedPolicy(tx,context.employmentId),cfg=policy?.config??null,[companyCfg]=await tx.select().from(companyPayrollConfig).where(eq(companyPayrollConfig.companyId,context.companyId));
- const settings=resolveProrationSettings(cfg,{isHire:dates.hiredOn>start,isResign:!!dates.terminatedOn&&dates.terminatedOn<end}),divisorDays=prorationDivisorDays(settings,dim),window=cutOffWindowFor('salary',cfg,companyCfg??null,pricingPeriod),workingDayBasis=usesWorkingDayProration(settings)?{roster:workingDayRoster(settings),holidays:settings?.includeHoliday?new Set<string>():await holidayDatesFor(tx,{employmentId:context.employmentId,startDate:start,endDate:end})}:undefined;
- const ratio=payrollProrationRatio(pricingPeriod,hired,terminated,{divisorDays:divisorDays===dim?undefined:divisorDays,workingDayBasis,window}),factor=divideFormulaDecimal(String(ratio.numerator),String(ratio.denominator)),legacyFactor=ratio.numerator/ratio.denominator;
- const hours=(await readPayrollAttendanceHoursTx(tx,{employmentIds:[context.employmentId],periodStart:start,periodEnd:end})).get(context.employmentId)??0;
- const {recurring,batch:batchRows}=await readPayrollComponentInputsTx(tx,{employmentIds:[context.employmentId],periodStart:start,periodEnd:end,batchId:batch?.id});
- // 5bca6164 — the payroll run's own per-row ratio: a prorating row whose Start Date or End Date cuts into the paid days.
- const rowRatio=(r:(typeof recurring)[number])=>(r.prorateOverride??r.prorates)?payrollRowProrationRatio(pricingPeriod,hired,terminated,{validFrom:r.validFrom,validTo:r.validTo},{divisorDays:divisorDays===dim?undefined:divisorDays,workingDayBasis,window}):null;
- const components:ResolvablePayComponent[]=[...recurring.map(r=>{const prorationRatio=rowRatio(r);return {...r,...payFormulaRowInputs({amount:r.amount}),amount:Number(r.amount),...(prorationRatio?{prorationRatio}:{})};}),...batchRows.map(r=>({...r,...payFormulaRowInputs({amount:r.amount}),amount:Number(r.amount)}))];
- // The test's source evidence keeps its previous shape (and fingerprint) unless a row's own window prorates it.
- const recurringEvidence=recurring.map(({validFrom:_from,validTo:_to,beforeMonth:_before,...r})=>r),rowProration=components.flatMap(c=>c.prorationRatio&&'sourceId' in c?[{sourceId:(c as {sourceId:string}).sourceId,...c.prorationRatio}]:[]);
- const ledger=settingEnabled(ctx,'payroll.individual_txn_pay_enabled')?await readPayrollIndividualLedgerTx(tx,{employmentIds:[context.employmentId],batchId:batch?.id,unattached:{companyId:context.companyId,payPeriod:context.period,payrollCycleId:batch?batch.payrollCycleId:context.cycleId,runType:batch?.runType??cycle.runType}}):[];
- for(const row of ledger)if(['earning','deduction'].includes(row.kind)&&row.compCode&&!(options?.withoutAttendanceLines&&attendanceLineKind(row)!==null)){const builder=row.compRule?.kind==='formula_builder'&&(row.calculationMethod==null);components.push({code:row.compCode,kind:row.compKind,amount:payrollRoundAmount(Number(row.amount)),...payFormulaRowInputs(row),rule:builder?row.compRule:null,prorates:row.calculationMethod!=null?false:row.compProrates??false,prorateOverride:null,rounding:row.calculationMethod!=null?'none':row.compRounding,oneOff:true,orpOvertime:false,orpUnpaidLeave:false,nonPayable:row.compNonPayable??false,resolutionOrder:builder?row.compResolutionOrder:0});}
- let paidBasic=payrollRateBasic(Number(salary.basic),legacyFactor),basicEvidence:unknown={salary,salaryDate},splitBasic:number|undefined;
- if(salary.payMode==='daily'){if(salary.rateAmount===null)throw unavailable('daily rate');const holidays=await holidayDatesFor(tx,{employmentId:context.employmentId,startDate:start,endDate:end}),days=eligibleWorkingDays(pricingPeriod,hired,terminated,holidays);paidBasic=payrollRateBasic(Number(salary.rateAmount),days);basicEvidence={salary,salaryDate,days,holidays:[...holidays].sort()};}
- else if(salary.payMode==='hourly'){if(salary.rateAmount===null)throw unavailable('hourly rate');paidBasic=payrollRateBasic(Number(salary.rateAmount),hours);basicEvidence={salary,salaryDate,hours};}
- else if(salary.payMode==='custom_period')throw unavailable('custom period pay');
- else{const rows=await tx.execute<{id:string;basic:string;payMode:string;validFrom:string;validTo:string|null}>(sql`select id,basic_salary as basic,pay_mode as "payMode",valid_from::text as "validFrom",valid_to::text as "validTo" from compensation where employment_id=${context.employmentId}::uuid and valid_from<=${window.end}::date and (valid_to is null or valid_to>${window.start}::date) and superseded_at is null order by valid_from,id`);
-  // d8da094f — the payroll run's own split for a month with more than one Basic Salary rate.
-  const split=rows.length>1&&rows.every(r=>r.payMode==='monthly')?payrollBasicSplit(rows.map(r=>({basic:Number(r.basic),validFrom:r.validFrom,validTo:r.validTo})),pricingPeriod,hired,terminated,{divisorDays:divisorDays===dim?undefined:divisorDays,workingDayBasis,window}):undefined;if(split){paidBasic=splitBasic=split.amount;basicEvidence={rows,salaryDate,segments:split.segments};}}
+ const {dim,salary,window,ratio,factor,legacyFactor,hours,cfg,companyCfg,recurringEvidence,rowProration,batchRows,ledger,components,paidBasic,basicEvidence,split,rateBasic}=await employeePayrollSourcesTx(tx,ctx,{companyId:context.companyId,employmentId:context.employmentId,payPeriod:context.period,pricingPeriod,asOf,salaryDate,
+  run:{batchId:batch?.id,payrollCycleId:batch?batch.payrollCycleId:context.cycleId,runType:batch?.runType??cycle.runType},withoutAttendanceLines:options?.withoutAttendanceLines,
+  exceptTxnIds:payRuleOrpTotals({kind:'formula_builder',formulaId:formula.formulaId,dependencies:formula.dependencies}).length?options?.exceptTxnIds:undefined});
+ if(salary.payMode==='custom_period')throw unavailable('custom period pay');const splitBasic=split?.amount;
  const selectedCatalog=await tx.execute<ResolvablePayComponent>(sql`select code,kind,rule,prorates,rounding_method as rounding,resolution_order as "resolutionOrder" from pay_component where upper(trim(code))=${itemKey(context.currentCode)} and tenant_id=${ctx.tenantId}::uuid and archived_at is null`);if(selectedCatalog.length!==1||itemKey(selectedCatalog[0].code)==='BASIC')throw unavailable('selected Pay Item');const catalog=selectedCatalog[0];
  if(Number(context.input)<0||Number(context.input)>1e8)throw unavailable('current input amount');
  const selected={...catalog,amount:Number(context.input),formulaInput:normalizeFormulaDecimal(context.input),currentInput:normalizeFormulaDecimal(context.input),rule:{kind:'formula_builder' as const,formulaId:formula.formulaId,dependencies:formula.dependencies},resolutionOrder:100000};
  // Resolve only the selected output closure; unrelated inactive formulas cannot poison a test.
  const candidates=[...components.filter(c=>itemKey(c.code)!==itemKey(context.currentCode)),selected],needed=new Set(formula.dependencies),queue=[...needed];
- for(let i=0;i<queue.length;i++){if(i>1000)throw unavailable('dependency size');for(const component of candidates.filter(c=>itemKey(c.code)===itemKey(queue[i]))){const dependencies=payRuleDependencies(component.rule);if(payRuleReadsFixedAllowanceTotal(component.rule))for(const c of candidates)if(itemKey(c.code)!==itemKey(component.code)&&payItemFeedsOvertimeOrp(c.code,c.kind,c.rule,c.orpOvertime)&&!c.nonPayable&&!c.oneOff)dependencies.push(c.code);for(const code of dependencies)if(!needed.has(code)){needed.add(code);queue.push(code);}}}
+ // db45b286 — a formula that reads an ORP total also needs every row in it. The ticks are read only for such a formula.
+ const readsOrpTotal=candidates.some(c=>payRuleOrpTotals(c.rule).length>0),orpMembers=readsOrpTotal?planOrpTotals(await payCatalogNodesTx(tx,ctx.tenantId)).members:undefined;
+ if(orpMembers)for(const ref of payRuleOrpTotals(selected.rule))for(const code of orpMembers[ref])if(!needed.has(code)){needed.add(code);queue.push(code);}
+ for(let i=0;i<queue.length;i++){if(i>1000)throw unavailable('dependency size');for(const component of candidates.filter(c=>itemKey(c.code)===itemKey(queue[i]))){const dependencies=payRuleDependencies(component.rule);if(payRuleReadsFixedAllowanceTotal(component.rule))for(const c of candidates)if(itemKey(c.code)!==itemKey(component.code)&&payItemFeedsOvertimeOrp(c.code,c.kind,c.rule,c.orpOvertime)&&!c.nonPayable&&!c.oneOff)dependencies.push(c.code);if(orpMembers)for(const ref of payRuleOrpTotals(component.rule))dependencies.push(...orpMembers[ref]);for(const code of dependencies)if(!needed.has(code)){needed.add(code);queue.push(code);}}}
  // {#FixedAllowances} reads every member row, so the test snapshot must contain them (rule-free, so no further closure).
  if(analyzePayFormula(formula.program).functions.includes('FixedAllowances')){const pinned=new Set(['BASIC']);for(const c of candidates)if(c!==selected&&countsTowardFixedAllowances(c,pinned))needed.add(itemKey(c.code));}
- const all=candidates.filter(c=>c===selected||needed.has(itemKey(c.code))),scope:PayRuleScope={basic:Number(salary.basic),proratedBasic:splitBasic??payrollRateBasic(Number(salary.basic),legacyFactor),calendarDays:dim,daysWorked:legacyFactor*dim,hours,components:{BASIC:Number(salary.basic)}};
+ const all=candidates.filter(c=>c===selected||needed.has(itemKey(c.code))),scope:PayRuleScope={basic:Number(salary.basic),proratedBasic:splitBasic??payrollRateBasic(Number(salary.basic),legacyFactor),calendarDays:dim,daysWorked:legacyFactor*dim,hours,components:{BASIC:Number(salary.basic)},...(orpMembers?{orpTotals:{basic:rateBasic,members:orpMembers}}:{})};
  const prepared=await preparePayFormulaRuntimeTx(tx,ctx,asOf===context.asOf?context:{...context,asOf},{components:all,inputComponents:components,scope,basic:salary.basic,proratedBasic:String(paidBasic),factor,legacyFactor,batchId:batch?.id,sourceEvidence:{basic:basicEvidence,policy:cfg,companyCfg,window,ratio,hours,recurring:recurringEvidence,...(rowProration.length?{rowProration}:{}),batch:batchRows,ledger,run:batch??{payrollCycleId:context.cycleId,runType:cycle.runType}}},formula);scope.formulaBuilder=prepared.runtime;
- try{resolvePayComponentSet(all,scope);const result=prepared.evaluations.find(e=>itemKey(e.componentCode)===itemKey(context.currentCode));if(!result)throw unavailable('result');return {passed:true,amount:result.amount,error:null,explanations:result.explanations,missingItems:result.missingItems??[],sourceFingerprint:prepared.sourceFingerprint(),readRequirements:prepared.readRequirements()};}
- catch(e){if(e instanceof FormulaLanguageError&&e.code==='source_denied')throw new PayFormulaError('Formula source permission is unavailable.','FORMULA_SOURCE_DENIED');if(e instanceof PayFormulaError&&e.code==='FORMULA_SOURCE_DENIED')throw e;return {passed:false,amount:null,error:e instanceof PayFormulaError||e instanceof FormulaLanguageError?e.message:'The formula could not calculate from the selected inputs.',explanations:[],missingItems:[] as PayFormulaMissingItem[],sourceFingerprint:prepared.sourceFingerprint(),readRequirements:prepared.readRequirements()};}
+ try{resolvePayComponentSet(all,scope);const result=prepared.evaluations.find(e=>itemKey(e.componentCode)===itemKey(context.currentCode));if(!result)throw unavailable('result');return {passed:true,amount:result.amount,error:null,explanations:result.explanations,missingItems:result.missingItems??[],orpTotals:prepared.orpTotalsRead,sourceFingerprint:prepared.sourceFingerprint(),readRequirements:prepared.readRequirements()};}
+ catch(e){if(e instanceof FormulaLanguageError&&e.code==='source_denied')throw new PayFormulaError('Formula source permission is unavailable.','FORMULA_SOURCE_DENIED');if(e instanceof PayFormulaError&&e.code==='FORMULA_SOURCE_DENIED')throw e;return {passed:false,amount:null,error:e instanceof PayFormulaError||e instanceof FormulaLanguageError?e.message:'The formula could not calculate from the selected inputs.',explanations:[],missingItems:[] as PayFormulaMissingItem[],orpTotals:prepared.orpTotalsRead,sourceFingerprint:prepared.sourceFingerprint(),readRequirements:prepared.readRequirements()};}
+}
+
+/**
+ * db45b286 — the ORP totals of ONE employee whose rows need more than the pay items themselves: paid by the day or the
+ * hour, two Basic Salary rates in the month, an item that reads days or hours or a saved formula, or a former employee's
+ * late claim. Everyone else is worked out many at a time (core/payroll-orp-totals.ts, the only caller). A former employee
+ * is read in the month the work was done and at the pay record of their last day, as the formula test does.
+ */
+export async function employeeOrpTotalsTx(tx:Tx,ctx:SessionContext,p:{companyId:string;employmentId:string;payPeriod:string;workDate:string|null;run:PayrollRowsRun;attachedOnly?:boolean;withoutAttendanceLines?:boolean;exceptTxnIds?:readonly string[];refs:readonly OrpTotalRef[];nodes:readonly PayRuleCatalogNode[]}):Promise<Partial<Record<OrpTotalRef,OrpTotal>>>{
+ await financialSubjectTx(tx,ctx,p.companyId,p.employmentId);
+ const [left]=await tx.execute<{leftOn:string|null}>(sql`select ${payrollEmploymentEnd}::text as "leftOn" from employment where id=${p.employmentId}::uuid`);
+ const leftOn=left?.leftOn??null,month=monthOf(p.payPeriod),departed=!!leftOn&&leftOn<month.start;
+ const inMonth=p.workDate&&p.workDate>=month.start&&p.workDate<=month.end?p.workDate:month.end,day=departed?p.workDate??leftOn!:inMonth,asOf=leftOn&&day>leftOn?leftOn:day;
+ const pricingPeriod=asOf.slice(0,7),sources=await employeePayrollSourcesTx(tx,ctx,{companyId:p.companyId,employmentId:p.employmentId,payPeriod:p.payPeriod,pricingPeriod,asOf,salaryDate:departed?leftOn!:month.end,run:p.run,attachedOnly:p.attachedOnly,withoutAttendanceLines:p.withoutAttendanceLines,exceptTxnIds:p.exceptTxnIds});
+ const {members}=planOrpTotals(p.nodes),needed=orpTotalClosure(p.nodes,{totals:p.refs}).codes,rows=sources.components.filter(c=>needed.has(itemKey(c.code)));
+ const {salary,dim,legacyFactor,hours,factor,paidBasic,split,rateBasic}=sources;
+ const scope:PayRuleScope={basic:Number(salary.basic),proratedBasic:split?.amount??payrollRateBasic(Number(salary.basic),legacyFactor),calendarDays:dim,daysWorked:legacyFactor*dim,hours,components:{BASIC:Number(salary.basic)},orpTotals:{basic:rateBasic,members}};
+ if(rows.some(c=>c.rule?.kind==='formula_builder')){
+  let cycleId=p.run.payrollCycleId??'';
+  if(!cycleId&&!p.run.batchId){const cycles=await tx.execute<{id:string}>(sql`select id from payroll_cycle where company_id=${p.companyId}::uuid and tenant_id=${ctx.tenantId}::uuid and archived_at is null and run_type=${p.run.runType}`);if(cycles.length!==1)throw new PayFormulaError('Choose the configured payroll cycle before calculating.');cycleId=cycles[0].id;}
+  scope.formulaBuilder=(await preparePayFormulaRuntimeTx(tx,ctx,{companyId:p.companyId,employmentId:p.employmentId,period:p.payPeriod,cycleId,asOf,currentCode:'',input:'0'},{components:rows,inputComponents:sources.components,scope,basic:salary.basic,proratedBasic:String(paidBasic),factor,legacyFactor,batchId:p.run.batchId})).runtime;
+ }
+ const amounts=resolvePayComponentSet(rows,scope);
+ return Object.fromEntries(p.refs.map(ref=>[ref,sumOrpTotal(rateBasic,rows.map((c,i)=>({code:c.code,amount:amounts[i],rounding:c.rounding})),members[ref])]));
 }
