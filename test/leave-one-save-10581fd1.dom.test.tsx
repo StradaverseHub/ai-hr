@@ -335,6 +335,24 @@ describe('§B one Save', () => {
     await go(user, 'policy');
     expect(server.reads, 'and nothing twice').toHaveLength(read);
   });
+
+  it('Entitlement Table is read again too when HR presses a figure of its employees before that answer came', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    open(server, at('tables'));
+    await user.selectOptions(defaultTable(), STANDARD_TABLE);
+    await settle();
+    let answer = () => {};
+    server.hold = new Promise((done) => { answer = done; });
+    await save(user);
+    const read = server.reads.length;
+    await user.click(screen.getByTestId('coverage-card-uncovered'));
+    await settle();
+    expect([server.reads.length, new URL(server.reads.at(-1)!, window.location.href).searchParams.get('status')]).toEqual([read + 1, 'uncovered']);
+    await act(async () => answer());
+    await settle();
+    expect([defaultTable().value, addressNow(), marks(), server.reads.length]).toEqual([STANDARD_TABLE, { view: 'tables', coverage: '1', status: 'uncovered' }, {}, read + 1]);
+  });
 });
 
 describe('§C a refusal', () => {

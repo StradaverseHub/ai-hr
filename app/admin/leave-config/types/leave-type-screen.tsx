@@ -164,15 +164,15 @@ export function LeaveTypeScreen({
   );
 
   // READ AGAIN what is on the screen and out of date, by a navigation to the same address: only the page below the frame is drawn, and
-  // only the step it shows. Once for each reason, whatever the answer says of its time. The step is one of the reasons: moving to another
-  // one changes the address, and the router then drops an answer that is still on its way.
+  // only the step it shows. Once for each reason, whatever the answer says of its time. The address is one of the reasons: another step,
+  // or a filter on Entitlement Table, changes it, and the router then drops an answer that is still on its way.
   const tablesRead = held.tables?.from ?? null;
   const part = shown === 'tables' ? tablesRead : newest;
   // The settings name the leave type's tables (Follow RL Credit), which an action on the tables step may have changed.
   const tablesMoved = shown !== 'tables' && tablesRead !== null && newest !== null && tablesRead.at > newest.at && differ(newest.drawn, tablesRead.drawn, isTables)
     ? tablesRead.at : null;
   const outOfDate = !waiting && (part === null || part.at <= staleUntil || tablesMoved !== null)
-    ? `${shown} ${staleUntil} ${tablesMoved}` : null;
+    ? `${shown} ${params.toString()} ${staleUntil} ${tablesMoved}` : null;
   const readAgain = useRef<string | null>(null);
   useEffect(() => {
     if (readAgain.current === outOfDate) return;
