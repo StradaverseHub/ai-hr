@@ -2303,9 +2303,27 @@ export async function leaveTypeApplySummaries(
    *  employment and transaction they were read for; every figure is the same `round2` of the same numbers. */
   inputs?: OwnLeaveInputs,
 ): Promise<Map<string, LeaveTypeApplySummary>> {
+  if (leaveTypeIds.length === 0) return new Map();
+  const read = (tx: Tx) => leaveTypeApplySummariesTx(tx, ctx, employmentId, leaveTypeIds, inputs);
+  if (existingTx) {
+    await assertReadCompositionPrincipalTx(existingTx, ctx);
+    return read(existingTx);
+  }
+  return withTenant(ctx, read);
+}
+
+/** `leaveTypeApplySummaries` inside a transaction the caller opened for `ctx` itself (8c6b510b: the My Leave dashboard's own). A
+ *  caller that was HANDED a transaction goes through the function above, which proves the login on it first. */
+export async function leaveTypeApplySummariesTx(
+  tx: Tx,
+  ctx: SessionContext,
+  employmentId: string,
+  leaveTypeIds: readonly string[],
+  inputs?: OwnLeaveInputs,
+): Promise<Map<string, LeaveTypeApplySummary>> {
   const ids = [...new Set(leaveTypeIds)];
   if (ids.length === 0) return new Map();
-  const read = async (tx: Tx) => {
+  {
     const own = inputs?.answers(tx, employmentId) ? inputs : undefined;
     const typeColumns = {
       id: leaveType.id, src: leaveType.balanceSourceTypeId, essViewConfig: leaveType.essViewConfig, role: leaveType.role, code: leaveType.code,
@@ -2398,12 +2416,7 @@ export async function leaveTypeApplySummaries(
       });
     }
     return out;
-  };
-  if (existingTx) {
-    await assertReadCompositionPrincipalTx(existingTx, ctx);
-    return read(existingTx);
   }
-  return withTenant(ctx, read);
 }
 
 // ── Shared Leave Group enforcement (r88, feedback 1ef1cf95; the rules themselves R44 4c48fd1f + r82a) ──
@@ -5069,6 +5082,7 @@ export async function previewLeaveDeduction(
         // application will not touch.
         balanceSourceTypeId: leaveType.balanceSourceTypeId,
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
+        paid: leaveType.paid, // d5444f97 — whether a No Balance day is paid
         // dea9ee30 — days earned and not added yet count here too, as the submission counts them.
         dailySchedule: dailyLeaveScheduleSql,
         // ea12f4c1 — No Balance, exactly as the submission reads it.
@@ -9845,7 +9859,8 @@ async function editLeaveRequestInTransaction(
         // type, the dates, or the duration, any of which moves the boundary — carrying the old split forward
         // would leave the request claiming unpaid days it no longer has (or paying for days it cannot cover).
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
-        // ea12f4c1 — No Balance: an edit measures nothing either, and every edited day is unpaid.
+        paid: leaveType.paid,
+        // ea12f4c1 — No Balance: an edit measures nothing either. d5444f97 — its days are paid or unpaid as the type is.
         entitlementType: leaveType.entitlementType,
         // 2e1666ba Part 3 — an edit is measured against the Event / Lifetime Quota exactly as a submission is.
         yearCycleOverride: leaveType.yearCycleOverride,
