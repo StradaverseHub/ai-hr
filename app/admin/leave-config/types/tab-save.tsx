@@ -1000,7 +1000,7 @@ export function TabCardForm({
       return toCorrect.length === 0;
     };
     const invalid = () =>
-      [...form.elements].filter((el) => !(el instanceof HTMLFieldSetElement) && 'validity' in el && !(el as HTMLInputElement).validity.valid).length;
+      [...form.elements].filter((el) => !(el instanceof HTMLFieldSetElement) && 'validity' in el && !(el as HTMLInputElement).validity.valid);
     const unregister = panel.register(id, {
       element: () => form,
       settle: () => {
@@ -1010,10 +1010,10 @@ export function TabCardForm({
       balanceTitle: () => now.current.needsBalance ?? null,
       mayStay: () => out.current || passes(false),
       collect: () => {
-        if (!passes(true)) return { refused: Math.max(toCorrect.length, invalid()) };
+        if (!passes(true)) return { refused: Math.max(toCorrect.length, invalid().length) };
         if (!form.checkValidity()) {
           setProblem({ invalid: true });
-          return { refused: Math.max(1, invalid()) };
+          return { refused: Math.max(1, invalid().length) };
         }
         const entries = entriesOf(form);
         if (!now.current.draw) return { card: { kind, entries } };
@@ -1038,11 +1038,19 @@ export function TabCardForm({
       showProblem: setProblem,
       reveal: () => {
         openFoldsAround(form);
-        const field = toCorrect.length > 0 ? doc.getElementById(toCorrect[0]!) : null;
-        scrollToCard(field ?? form);
-        // After the "Save changes?" dialog, if there was one, has given the focus back.
-        if (field) setTimeout(() => field.focus({ preventScroll: true }), 0);
-        else if (!form.checkValidity()) form.reportValidity();
+        const own = toCorrect.length > 0 ? doc.getElementById(toCorrect[0]!) : null;
+        const field = own ?? (invalid()[0] as HTMLElement | undefined);
+        if (!field) {
+          scrollToCard(form);
+          return;
+        }
+        // After a dialog, if there was one, has given the focus back. The scroll comes last and goes to the field: a long card (the
+        // open entitlement table) can be on the screen without it, and Safari keeps to the scroll that was asked for first.
+        setTimeout(() => {
+          if (own) own.focus({ preventScroll: true });
+          else form.reportValidity();
+          scrollToCard(field);
+        }, 0);
       },
     });
     return () => {

@@ -255,7 +255,7 @@ describe('10581fd1 · a step that is not shown', () => {
     expect(host.saves).toEqual([]);
     expect(document.activeElement).toBe(tableName());
     expect(says().textContent).toBe('Nothing was saved. Correct 1 field on Entitlement Table.');
-    await waitFor(() => expect(onScreen(tableName())).toEqual([true, true]));
+    await waitFor(() => expect(onScreen(tableName()), `${at(tableName())} in ${at(main())} under ${at(bar())}, scrolled ${main().scrollTop} of ${main().scrollHeight}, step ${body().scrollTop} of ${body().scrollHeight}`).toEqual([true, true]));
   }, 60_000);
 });
 
