@@ -69,6 +69,7 @@ export const gradehStarted = async (tx: Tx, cycleId: string): Promise<Set<string
 
 const same = (x: Stored, y: Stored) => x.route === y.route && x.appraiserId === y.appraiserId && x.hodId === y.hodId && x.hod2Id === y.hod2Id && x.split === y.split;
 const ASKS = [['route', 'route'], ['appr', 'appraiserId'], ['hod', 'hodId'], ['hod2', 'hod2Id']] as const;
+const LABEL = { route: 'Route', appr: 'Appraiser', hod: 'HOD', hod2: 'Second HOD' } as const;
 /** The questions a listed person needs: a route change once they have started, or a different appraiser, HOD or second HOD. */
 const asks = (e: Entry) => ASKS.filter(([k, f]) => e.was && e.was[f] !== e.next[f] && (k === 'route' ? e.started : e.was[f] !== null));
 const ending = (e: Entry, decisions: Record<string, string>): Stored => {
@@ -81,7 +82,10 @@ const ending = (e: Entry, decisions: Record<string, string>): Stored => {
 const hod2Words = (name: string, s: Stored): string => (s.hod2Id ? `${name}, ${s.split ?? 50} : ${100 - (s.split ?? 50)}` : '-');
 const words = (e: Entry, s: Stored): string => `${WORD[s.route]} route, appraiser ${s.appraiserId === e.next.appraiserId ? e.appraiser : e.wasAppraiser}, HOD ${s.hodId === e.next.hodId ? e.hod : e.wasHod}`
   + (s.hod2Id ? `, second HOD ${hod2Words(s.hod2Id === e.next.hod2Id ? e.hod2 : e.wasHod2, s)}` : e.was?.hod2Id ? ', no second HOD' : '');
+/** A question of this row that has no keep or use-file answer yet. */
+const waiting = (e: Entry, decisions: Record<string, string>) => asks(e).filter(([k]) => !['keep', 'file'].includes(decisions[`${k}:${e.eid}`] ?? ''));
 const says = (e: Entry, decisions: Record<string, string>): string => {
+  if (waiting(e, decisions).length) return `Waiting for your answer: ${waiting(e, decisions).map(([k]) => LABEL[k]).join(', ')}`;
   const s = ending(e, decisions);
   if (!e.was) return `Added: ${words(e, s)}${e.held ? '; held out by the cut-off' : ''}`;
   return same(e.was, s) ? 'No change' : `Changed: ${words(e, s)}`;
@@ -223,25 +227,27 @@ registerImport<Data>({
   },
 
   async classify(_run, { data }, decisions) {
-    const changed = data.entries.filter((e) => e.was && !same(e.was, ending(e, decisions)));
+    const held = data.entries.filter((e) => waiting(e, decisions).length);
+    // A row waiting for an answer is planned for nothing until it has one.
+    const changed = data.entries.filter((e) => e.was && !held.includes(e) && !same(e.was, ending(e, decisions)));
     const added = data.entries.filter((e) => !e.was);
     const writes: PlannedWrite[] = [...added, ...changed].map((e) => ({
       target: 'onehr_gradeh_person', id: e.employmentId, before: e.was ? { ...e.was } : null,
       after: { eid: e.eid, cycleId: data.cycle.cycleId, ...ending(e, decisions) },
     }));
-    const LABEL = { route: 'Route', appr: 'Appraiser', hod: 'HOD', hod2: 'Second HOD' } as const;
     const decide = ASKS.map(([k]) => {
       const items = data.entries.filter((e) => asks(e).some(([q]) => q === k));
       const shown = (e: Entry, s: Stored, file: boolean) => (k === 'route' ? WORD[s.route] : k === 'appr' ? (file ? e.appraiser : e.wasAppraiser)
         : k === 'hod' ? (file ? e.hod : e.wasHod) : hod2Words(file ? e.hod2 : e.wasHod2, s));
       return {
         title: `${LABEL[k]} differs from what is set`, options: [['keep', 'Keep'], ['file', 'Use the file’s']] as [string, string][],
-        items: items.map((e) => ({ key: `${k}:${e.eid}`, short: e.name, default: 'keep', cells: [e.eid, e.name, shown(e, e.was!, false), shown(e, e.next, true)] })),
+        items: items.map((e) => ({ key: `${k}:${e.eid}`, short: e.name, cells: [e.eid, e.name, shown(e, e.was!, false), shown(e, e.next, true)] })),
       };
     }).filter((g) => g.items.length);
     return {
       tiles: [
-        { n: added.length, label: 'To add' }, { n: changed.length, label: 'Changed' }, { n: data.entries.length - added.length - changed.length, label: 'No change' },
+        { n: added.length, label: 'To add' }, { n: changed.length, label: 'Changed' }, { n: data.entries.length - added.length - changed.length - held.length, label: 'No change' },
+        ...(held.length ? [{ n: held.length, label: 'Waiting for your answer' }] : []),
         { n: data.skipped.length, label: 'Private company, skipped' }, { n: data.blank, label: 'Blank rows' },
       ],
       sections: [{
