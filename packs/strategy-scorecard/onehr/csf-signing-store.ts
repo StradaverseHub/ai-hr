@@ -4,7 +4,7 @@
 // and 19804 check it again, write the audit row, stamp the plans and freeze them. What the rules expected and what the database did must agree.
 // A co-signer agrees and signs with their own company's id; a branch's manager with the branch unit's. A branch's manager reads only their own
 // branch (world.own, migration 19810), so for them the database alone settles the plan.
-// The Reset's calls are in csf-reset-store.ts. Not here yet: the budget and signed copies.
+// The Reset's calls are in csf-reset-store.ts. Not here yet: the Budget's upload, and signed copies.
 import { sql } from "drizzle-orm";
 import { withTenant, type SessionContext, type Tx } from "../../../db/client";
 import { isSuperSession, type RoleResult } from "../../performance/onehr/role-admin-service";
@@ -13,7 +13,7 @@ import { storedTextRefusal } from "../../performance/onehr/source-screen";
 import type { CsfUserRow } from "./csf-access";
 import { keepFrozenGaps } from "./csf-frozen-gaps";
 import {
-  ABILITY, BM, REASON_MAX, Refuse, ROLE_LABEL, SIGN_CSF_ROLE, unitsOf,
+  ABILITY, BM, REASON_MAX, Refuse, ROLE_LABEL, SIGN_CSF_ROLE, cosignerMembers, planCompanyOf, unitPlan, unitsOf,
   type OwedRow, type PlanRow, type SigningStore, type SignRow, type TickRow,
 } from "./csf-signing";
 import { signAny, tickAny, type BmStore } from "./csf-signing-bm";
@@ -48,8 +48,10 @@ export interface ResetFacts {
   agreed: Record<string, string>;
   signed: Record<string, string>;
   plans: Record<string, { at: string | null; by: number | null; rebaselined: string | null; has: string[] }>;
+  books: Array<{ unit: string | null; uploaded: string; figures: boolean }>; // the Budgets on file, no unit = the group's own; figures: it has a Revenue or a PAT
 }
-export type CsfStore = Omit<BmStore, "read"> & ReopenStore; // one read, the wider one
+/** One read, the wider one. budgetsCleared: the Budgets the writes so far took the Revenue and PAT of, by unit ("" the group's own). */
+export type CsfStore = Omit<BmStore, "read"> & ReopenStore & { budgetsCleared(): string[] };
 
 export const NOT_IN_GROUP = "You are not the BG CEO of this group or the Group approver.";
 export const SIGN_IN_AS_SIGNER = "Only the person in the seat agrees or signs, in their own session.";
@@ -101,9 +103,11 @@ export function storeOf(d: DbWorld, facts: ResetFacts | null = null): { store: C
   let commits: BmRow[] = d.branchCommits.map((c) => ({ id: c.id, company: unit(c.unit), branch: c.branch, userId: c.person, agreedAt: c.agreed, signedAt: c.signed, signatureId: c.signature }));
   const cosigners = d.cosigners.map((c) => ({ planCompany: unit(c.plan), memberCompany: unit(c.member), sort: c.sort }));
   const managers = d.managers.filter((m) => !m.left && !d.admins.includes(m.person));
+  const books = (facts?.books ?? []).map((b) => ({ ...b, company: unit(b.unit) }));
+  const cleared = new Set<string>();
   const forScreens = (): never => { throw new Error("CSF signing: this read comes with the signing screens."); };
   const store: CsfStore = {
-    read: () => ({ plans: plans.map((p) => ({ ...p })), signs: [...signs], ticks: [...ticks], owed: [...owed], window: d.window, cosigners, branchCommits: [...commits], budgetDocs: [] }),
+    read: () => ({ plans: plans.map((p) => ({ ...p })), signs: [...signs], ticks: [...ticks], owed: [...owed], window: d.window, cosigners, branchCommits: [...commits], budgetDocs: books.map((b) => b.company) }),
     user: person,
     holderOf: (_bg, company) => { const h = holders.get(company)?.[0]; return h === undefined ? null : person(h); },
     gceoIds: () => d.gceo,
@@ -130,7 +134,7 @@ export function storeOf(d: DbWorld, facts: ResetFacts | null = null): { store: C
     branches: () => d.branches.map((b) => [b.code, b.name] as const),
     unitName: (_bg, company) => company,
     groupName: (bg) => bg,
-    budgetCompanies: () => new Set<string>(), // the budget is not built
+    budgetCompanies: () => new Set(books.map((b) => b.company)), // the Reset's read only; the signing screens come with the upload
     jobTitle: forScreens, groupsOfSignature: forScreens, planExists: forScreens, latestFy: forScreens, properName: forScreens,
     clearOtherBmAgrees: (_bg, company, _fy, branch, uid) => {
       commits = commits.filter((c) => !(c.company === company && c.branch === branch && c.signedAt === null && c.userId !== uid));
@@ -173,7 +177,21 @@ export function storeOf(d: DbWorld, facts: ResetFacts | null = null): { store: C
     storedTextRefusal: (text) => !!storedTextRefusal(text),
     gceoSeated: () => (d.gceo.length ? Math.min(...d.gceo) : null),
     checkinHas: (planId) => new Set(facts?.plans[planId]?.has ?? []),
-    budgetAgreed: () => false, budgetFiguresClear: () => {}, retireCopies: () => {}, // the budget and the signed copies are not built
+    // budget_agreed, as app.onehr_csf_budget_agreed: any agree on the unit's plan; or, with a Budget on file, final plans or a group act made after it
+    budgetAgreed: (bg, company, fy) => {
+      const w = store.read(bg, fy);
+      const pc = company && (planCompanyOf(w, company) ?? company);
+      if (company && w.ticks.some((t) => t.doc === "csf" && (t.company === pc || cosignerMembers(w, pc).includes(t.company)))) return true;
+      const book = books.find((b) => b.company === company);
+      if (!book) return false;
+      const its = company ? [unitPlan(w, pc)] : unitsOf(w);
+      if (its.length > 0 && its.every((p) => p?.status === "frozen")) return true;
+      return w.ticks.some((t) => t.doc === "csf" && t.company === "" && (t.agreedAt ?? "") >= book.uploaded)
+        || w.signs.some((x) => x.company === "" && x.role === "ec" && (x.signedAt ?? "") >= book.uploaded);
+    },
+    budgetFiguresClear: (_bg, companies) => { for (const b of books) if (b.figures && companies.includes(b.company)) { b.figures = false; cleared.add(b.company); } },
+    budgetsCleared: () => [...cleared].sort(),
+    retireCopies: () => {}, // the signed copies are not built
     keepTicks: () => {}, // the database keeps a cleared agree on its own row
     clearSign: (id) => { signs = signs.filter((x) => x.id !== id); },
     clearUnitSigns: (_bg, _fy, role) => { signs = signs.filter((x) => !(x.role === role && x.company !== "")); },

@@ -19,9 +19,12 @@ export interface ResetChoice { key: string; role: string; company: string | null
 /** The people a Reset can choose, and the token of the list the page showed. */
 export interface ResetList { choices: ResetChoice[]; seen: string }
 
-async function world(tx: Tx, at: SignScope): Promise<{ d: DbWorld; store: CsfStore; unit: string }> {
+const factsOf = async (tx: Tx, groupId: string, fy: number): Promise<ResetFacts | null> =>
+  [...await tx.execute<{ f: ResetFacts | null }>(sql`SELECT app.onehr_csf_reset_world(${groupId}::uuid, ${fy}::integer) AS f`)][0]?.f ?? null;
+
+async function world(tx: Tx, at: SignScope): Promise<{ d: DbWorld; facts: ResetFacts; store: CsfStore; unit: string }> {
   const d = await readWorld(tx, at.groupId, at.fy);
-  const facts = [...await tx.execute<{ f: ResetFacts | null }>(sql`SELECT app.onehr_csf_reset_world(${at.groupId}::uuid, ${at.fy}::integer) AS f`)][0]?.f ?? null;
+  const facts = await factsOf(tx, at.groupId, at.fy);
   if (!d) throw new Refuse(NOT_IN_GROUP);
   if (!facts) throw new Refuse(ONLY_SUPER);
   const { store } = storeOf(d, facts);
@@ -29,11 +32,11 @@ async function world(tx: Tx, at: SignScope): Promise<{ d: DbWorld; store: CsfSto
   const named = at.companyId === null ? "" : d.units.find((u) => u.id === at.companyId)?.name;
   const unit = named ? planCompanyOf(store.read(d.group, at.fy), named) : named;
   if (unit === undefined || unit === null) throw new Refuse(`This unit has no CSF plan for FY${at.fy}.`);
-  return { d, store, unit };
+  return { d, facts, store, unit };
 }
 
-/** The list, with each choice's key as the rules name it (`rule`). A unit's document, or the group's own signatures when no unit is given. */
-function listOf(d: DbWorld, store: CsfStore, unit: string, fy: number): { list: ResetList; rule: Map<string, string> } {
+/** The list, with each choice's key as the rules name it (`rule`), and its token, which also covers the agreed Budgets that have figures to lose. A unit's document, or the group's own signatures when no unit is given. */
+function listOf(d: DbWorld, facts: ResetFacts, store: CsfStore, unit: string, fy: number): { list: ResetList; rule: Map<string, string> } {
   const rule = new Map<string, string>();
   let choices: ResetChoice[];
   if (unit === "") {
@@ -51,23 +54,21 @@ function listOf(d: DbWorld, store: CsfStore, unit: string, fy: number): { list: 
       return { key, role: t.role, company: t.role === "bu" ? t.company : null, branch: t.role === BM ? t.key.slice(3) : null, personId: t.user_id, agreedAt: t.agreed_at, signedAt: t.signed_at };
     });
   }
-  return { list: { choices, seen: wordsToken(JSON.stringify(choices)) }, rule };
+  const books = facts.books.filter((b) => b.figures && store.budgetAgreed(d.group, d.units.find((u) => u.id === b.unit)?.name ?? "", fy));
+  return { list: { choices, seen: wordsToken(JSON.stringify([choices, books])) }, rule };
 }
 
 /** Who has agreed or signed a unit's document (or, with no unit, for the whole group). Null for anyone but the super admin. */
 export const readResetList = (session: SessionContext, at: SignScope): Promise<ResetList | null> => withTenant(session, async (tx) => {
   if (!isSuperSession(session)) return null;
-  const { d, store, unit } = await world(tx, at);
-  return listOf(d, store, unit, at.fy).list;
+  const { d, facts, store, unit } = await world(tx, at);
+  return listOf(d, facts, store, unit, at.fy).list;
 });
 
-/** Reset the signing for the people chosen: `keys` from readResetList, `seen` its token. All of it happens, or nothing does. With no unit, one of the
- * group's own signatures is taken back for every unit, and that person signs for the whole group again. */
-export const resetSigningOf = (session: SessionContext, at: SignScope, keys: readonly string[], seen: string, reason: string): Promise<RoleResult> => write(session, async (tx) => {
-  if (!isSuperSession(session)) throw new Refuse(ONLY_SUPER);
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(format('onehr_csf_sign:%s:%s:%s', app.current_tenant_id(), ${at.groupId}::uuid, ${at.fy}::integer), 0))`);
-  const { d, store, unit } = await world(tx, at);
-  const { list, rule } = listOf(d, store, unit, at.fy);
+/** The rules' Reset of the people chosen, on one read; nothing is saved. */
+async function worked(tx: Tx, at: SignScope, keys: readonly string[], seen: string, reason: string) {
+  const { d, facts, store, unit } = await world(tx, at);
+  const { list, rule } = listOf(d, facts, store, unit, at.fy);
   if (list.seen !== seen) throw new Refuse(OUT_OF_DATE);
   const chosen = [...new Set(keys)];
   // the rules read a super admin's id for the record only; the database records the login itself
@@ -77,10 +78,35 @@ export const resetSigningOf = (session: SessionContext, at: SignScope, keys: rea
     if (!rule.has(chosen[0]!)) throw new Refuse(OUT_OF_DATE);
     reopen(store, me, d.group, "", at.fy, chosen[0]!, reason);
   } else resetSigning(store, me, d.group, unit, at.fy, chosen.map((k) => rule.get(k) ?? ""), reason);
+  return { d, facts, store, unit, list, chosen };
+}
+
+/** For the confirm box: the Budgets that lose their Revenue and PAT if these people are chosen, "" for the group's own; or why this Reset is refused. */
+export const resetBudgetsOf = (session: SessionContext, at: SignScope, keys: readonly string[], seen: string, reason: string): Promise<{ ok: true; budgets: string[] } | { ok: false; message: string }> =>
+  withTenant(session, async (tx) => {
+    try {
+      if (!isSuperSession(session)) throw new Refuse(ONLY_SUPER);
+      return { ok: true as const, budgets: (await worked(tx, at, keys, seen, reason)).store.budgetsCleared() };
+    } catch (e) {
+      if (e instanceof Refuse) return { ok: false as const, message: e.message };
+      throw e;
+    }
+  });
+
+/** Reset the signing for the people chosen: `keys` from readResetList, `seen` its token. All of it happens, or nothing does. With no unit, one of the
+ * group's own signatures is taken back for every unit, and that person signs for the whole group again. */
+export const resetSigningOf = (session: SessionContext, at: SignScope, keys: readonly string[], seen: string, reason: string): Promise<RoleResult> => write(session, async (tx) => {
+  if (!isSuperSession(session)) throw new Refuse(ONLY_SUPER);
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(format('onehr_csf_sign:%s:%s:%s', app.current_tenant_id(), ${at.groupId}::uuid, ${at.fy}::integer), 0))`);
+  const { d, facts, store, unit, list, chosen } = await worked(tx, at, keys, seen, reason);
   await tx.execute(sql`SELECT app.onehr_csf_reset(${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}::integer, ARRAY[${sql.join(chosen.map((k) => sql`${k}`), sql`, `)}]::text[], ${reason.trim()})`);
   const after = await readWorld(tx, at.groupId, at.fy);
   if (!after) throw new Error("CSF signing: the group's year is gone after the Reset.");
   mustAgree(store, after, at.fy);
+  const left = (await factsOf(tx, at.groupId, at.fy))?.books.filter((b) => b.figures).map((b) => b.unit ?? "").sort();
+  if (JSON.stringify(left) !== JSON.stringify(facts.books.filter((b) => b.figures && !store.budgetsCleared().includes(d.units.find((u) => u.id === b.unit)?.name ?? "")).map((b) => b.unit ?? "").sort())) {
+    throw new Error("CSF signing: the Budgets after the Reset are not what the rules worked out.");
+  }
   const names = list.choices.filter((c) => chosen.includes(c.key)).map((c) => `${ROLE_LABEL[c.role] ?? c.role}${c.company ?? c.branch ? `, ${c.company ?? c.branch}` : ""}`);
   return `The signing is reset for ${unit || d.group}. Signs again: ${names.join("; ")}.`;
 });
@@ -145,13 +171,13 @@ export const loadResetPage = (session: SessionContext, wanted?: number): Promise
   const units: ResetUnit[] = [];
   for (const groupId of head.groups ?? []) {
     const d = await readWorld(tx, groupId, fy);
-    const facts = [...await tx.execute<{ f: ResetFacts | null }>(sql`SELECT app.onehr_csf_reset_world(${groupId}::uuid, ${fy}::integer) AS f`)][0]?.f ?? null;
+    const facts = await factsOf(tx, groupId, fy);
     if (!d || !facts || d.plans.length === 0) continue;
     const past = await historyOf(tx, groupId, fy);
     const planned = new Set(d.plans.map((p) => p.unit));
     const own = d.units.filter((u) => planned.has(u.id)).sort((a, b) => a.name.localeCompare(b.name));
     for (const u of [{ id: null as string | null, name: "" }, ...own]) {
-      const { list, rule } = listOf(d, storeOf(d, facts).store, u.name, fy);
+      const { list, rule } = listOf(d, facts, storeOf(d, facts).store, u.name, fy);
       const picks = list.choices.map((c): ResetPick => ({ key: c.key, role: c.role, company: c.company === u.name ? null : c.company, branch: c.branch,
         name: names.get(c.personId) ?? "", agreedOn: mytDay(c.agreedAt), signedOn: mytDay(c.signedAt), why: refusalFor(d, facts, u.name, fy, rule.get(c.key)!) }));
       const history = past.get(u.id ?? "") ?? [];

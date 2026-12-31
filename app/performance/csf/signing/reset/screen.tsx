@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import type { ResetPage, ResetPick, ResetUnit } from '@/packs/strategy-scorecard/onehr/csf-reset-store';
 import type { Answer } from '../actions';
 import { signingHref } from '../href';
-import { resetCsf } from './actions';
+import { askResetCsf, resetCsf } from './actions';
 
 const ROLE_KEY: Record<string, string> = { bu: 'buCeo', gceo: 'groupCeo', ec: 'approver', bm: 'branchManager' };
 
@@ -42,7 +42,7 @@ function Unit({ fy, unit: u }: { fy: number; unit: ResetUnit }) {
   const t = useTranslations('csfSigning');
   const [keys, setKeys] = useState<string[]>([]);
   const [reason, setReason] = useState('');
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<string[] | null>(null); // the Budgets that lose their figures, while the confirm box is open
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [busy, start] = useTransition();
   const whole = u.companyId === null;
@@ -50,9 +50,15 @@ function Unit({ fy, unit: u }: { fy: number; unit: ResetUnit }) {
   const blocked = u.picks.length > 0 && u.picks.every((p) => p.why !== null);
   const can = u.picks.some((p) => p.why === null);
   const label = (p: ResetPick) => `${t(ROLE_KEY[p.role] ?? 'signer')}${p.company ?? p.branch ? `, ${p.company ?? p.branch}` : ''}: ${p.name}`;
+  const at = { groupId: u.groupId, companyId: u.companyId, fy };
+  const ask = () => start(async () => {
+    const res = await askResetCsf(at, keys, u.seen, reason);
+    setAnswer(res.ok ? null : res);
+    if (res.ok) setAsking(res.budgets);
+  });
   const run = () => {
-    setAsking(false);
-    start(async () => setAnswer(await resetCsf({ groupId: u.groupId, companyId: u.companyId, fy }, keys, u.seen, reason)));
+    setAsking(null);
+    start(async () => setAnswer(await resetCsf(at, keys, u.seen, reason)));
   };
   return (
     <SectionCard title={name} aside={u.owed.length ? t('signsAgain') : whole ? undefined : u.group}>
@@ -91,15 +97,16 @@ function Unit({ fy, unit: u }: { fy: number; unit: ResetUnit }) {
         {answer && <p role="status">{answer.message}</p>}
         {can && (
           <div className="flex justify-end">
-            <Button type="button" variant="destructive" className="min-w-28 gap-2" disabled={busy || keys.length === 0 || !reason.trim()} onClick={() => setAsking(true)}>
+            <Button type="button" variant="destructive" className="min-w-28 gap-2" disabled={busy || keys.length === 0 || !reason.trim()} onClick={ask}>
               <RotateCcw className="size-4" aria-hidden />{t('reset')}
             </Button>
           </div>
         )}
       </div>
       {asking && (
-        <ConfirmDialog title={t('resetAsk', { unit: name })} confirmLabel={t('reset')} variant="destructive" onConfirm={run} onCancel={() => setAsking(false)}
-          description={t(whole ? 'resetConfirmGroup' : 'resetConfirm', { unit: name, people: u.picks.filter((p) => keys.includes(p.key)).map(label).join('; ') })} />
+        <ConfirmDialog title={t('resetAsk', { unit: name })} confirmLabel={t('reset')} variant="destructive" onConfirm={run} onCancel={() => setAsking(null)}
+          description={t(whole ? 'resetConfirmGroup' : 'resetConfirm', { unit: name, people: u.picks.filter((p) => keys.includes(p.key)).map(label).join('; ') })
+            + (asking.length ? ` ${t('resetConfirmBudgets', { budgets: asking.map((b) => b || t('resetBudgetGroup', { group: u.group })).join('; ') })}` : '')} />
       )}
     </SectionCard>
   );

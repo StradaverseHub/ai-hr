@@ -60728,6 +60728,8 @@
     "resetAsk": "Set semula tandatangan {unit}?",
     "resetConfirm": "Dibuang daripada {unit}: tandatangan dan persetujuan {people}. Mereka perlu tandatangan semula. Tandatangan CEO BG atau pelulus Kumpulan dibuang daripada unit ini sahaja. Pelan muktamad mungkin kembali kepada draf.",
     "resetConfirmGroup": "Dibuang daripada {unit}: tandatangan {people}, untuk setiap unit. Orang itu perlu tandatangan semula, dan pelan muktamad mungkin kembali kepada draf.",
+    "resetBudgetGroup": "{group}: belanjawan kumpulan",
+    "resetConfirmBudgets": "Belanjawan ini kehilangan angka Hasil dan PAT, dan Kewangan perlu memasukkannya semula: {budgets}. Angka lama disimpan dalam sejarah.",
     "owedNotice": "Pentadbir super telah menetapkan semula tandatangan ini. Satu tandatangan menandatangani semuanya semula.",
     "signOwedConfirm": "{name}, anda menandatangani semula pelan CSF TK{fy} sebagai {role}, untuk: {units}. Tandatangan adalah muktamad."
   }
