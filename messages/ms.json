@@ -4743,7 +4743,8 @@
     },
     "typeOffer": {
       "days": "{cat, select, other {{v} hari}} tersedia",
-      "unpaid": "Tidak memerlukan baki (tanpa gaji)",
+      "unpaid": "Tanpa gaji, tidak memerlukan baki",
+      "paid": "Bergaji, tidak memerlukan baki",
       "asUnpaid": "Diambil sebagai cuti tanpa gaji",
       "otherLeave": "Diambil daripada cuti anda yang lain",
       "advance": "{cat, select, other {{v} hari}} boleh diambil terlebih dahulu",
@@ -14354,6 +14355,7 @@
         "rules": "Peraturan Permohonan Cuti",
         "applicationLimitsTitle": "Had Permohonan",
         "applicationLimitYearLabel": "Hari maksimum setiap tahun cuti",
+        "applicationLimitPaidNoBalance": "Cuti ini bergaji dan tiada baki. Tanpa had, pekerja boleh mengambil seberapa banyak hari.",
         "applicationLimitMaxLabel": "Maksimum (hari)",
         "applicationLimitHelp": "Mengehadkan jumlah hari yang boleh DIPOHON oleh pekerja bagi jenis ini dalam satu tahun cuti, sama ada baki kelayakan wujud atau tidak — peraturan untuk jenis seperti Cuti Tanpa Gaji. Ia disemak semasa permohonan dihantar dan sekali lagi semasa diluluskan. Kelayakan, terakru dan baki dalam Ringkasan Cuti tidak berubah. Pilih Tanpa had jika tidak mahu mengehadkannya.",
         "maxConsecutiveLabel": "Cuti berturut-turut maksimum",
@@ -18023,19 +18025,28 @@
         "balance": "Berasaskan Baki",
         "balanceHelp": "Pekerja diberi hari cuti, dan setiap permohonan menggunakannya.",
         "none": "Tiada Baki",
-        "noneHelp": "Tiada hari cuti diberikan. Setiap hari yang diambil ialah cuti tanpa gaji.",
+        "noneHelp": "Tiada hari cuti diberikan, dan tiada baki disemak.",
         "checkFailed": "Pekerja tidak dapat dikira. Cuba lagi.",
         "refusedTitle": "Tiada Baki tidak boleh dipilih",
         "close": "Tutup",
         "confirmTitle": "Pilih Tiada Baki?",
-        "confirmBody": "{count, plural, other {# pekerja masih mempunyai}} baki {name}. Hari itu kekal dalam rekod, tetapi permohonan tidak lagi menggunakannya: setiap hari yang diambil menjadi cuti tanpa gaji.",
+        "confirmBody": "{count, plural, other {# pekerja masih mempunyai}} baki {name}. Hari itu kekal dalam rekod, tetapi permohonan tidak lagi menggunakannya.",
         "confirmButton": "Pilih Tiada Baki",
-        "alwaysUnpaid": "Jenis cuti ini sentiasa tanpa gaji, kerana Jenis Kelayakannya ialah Tiada Baki.",
+        "result": {
+          "balance": {
+            "ticked": "Hanya hari yang melebihi baki {name} akan menjadi tanpa gaji.",
+            "notTicked": "{name} akan menjadi cuti bergaji, dan setiap permohonan menggunakan bakinya."
+          },
+          "none": {
+            "ticked": "Setiap hari {name} akan menjadi tanpa gaji.",
+            "notTicked": "Setiap hari {name} akan bergaji, dan tiada baki disemak."
+          }
+        },
         "refused": {
           "statutory": "Jenis cuti ini memberi pekerja hari cuti, jadi ia kekal Berasaskan Baki.",
           "balance_used": "Jenis cuti lain mengambil hari daripada jenis cuti ini: {names}. Selagi begitu, ia mesti mengekalkan bakinya.",
           "follows_credit": "Jenis cuti ini mengikut Kredit Ganti. Nyahtanda “Follow RL Credit” di Polisi Cuti dahulu.",
-          "always_unpaid": "Jenis Kelayakan jenis cuti ini ialah Tiada Baki, jadi ia sentiasa tanpa gaji. Pilih Berasaskan Baki di Maklumat Asas dahulu.",
+          "emergency_unpaid": "{names} mengambil hari yang tidak dilindungi baki sebagai jenis cuti ini, jadi setiap harinya mesti kekal tanpa gaji.",
           "source_has_no_balance": "{names} tiada baki untuk dikongsi. Pilih jenis cuti lain.",
           "balance_held": "{count, plural, other {# pekerja mempunyai}} baki jenis cuti ini. Pilih Berasaskan Baki, kemudian Tiada Baki sekali lagi, untuk mengesahkannya."
         }
@@ -18185,10 +18196,15 @@
         }
       },
       "payrollItems": {
-        "unpaidTypeLabel": "Jenis cuti ini tanpa gaji",
-        "unpaidTypeMore": "Jenis cuti ini tanpa gaji. Ditanda: modul gaji mengira setiap hari yang diambil sebagai tanpa gaji dan menolaknya daripada gaji sebelum KWSP, PERKESO, SIP dan PCB dikira. Tidak ditanda: gaji diteruskan seperti biasa. Perubahan terpakai kepada cuti mulai sekarang.",
-        "unpaidAllowLabel": "Benarkan Cuti Tanpa Gaji apabila baki tidak mencukupi",
+        "unpaidAllowLabel": "Benarkan Cuti Tanpa Gaji",
         "unpaidAllowMore": "Benarkan Cuti Tanpa Gaji. Ditanda: permohonan yang melebihi baki diteruskan sebagai satu permohonan. Hari yang dilindungi baki dipotong daripada jenis cuti ini, atau daripada sumber potongannya. Hanya lebihan menjadi cuti tanpa gaji dan dihantar ke penggajian. Tidak ditanda: baki dan tetapan Baki Negatif menentukan.",
+        "unpaidAllowMoreNone": "Benarkan Cuti Tanpa Gaji. Jenis cuti ini tiada baki, jadi tanda ini menentukan setiap hari. Ditanda: modul gaji menolak setiap hari yang diambil daripada gaji sebelum KWSP, PERKESO, SIP dan PCB dikira. Tidak ditanda: gaji diteruskan seperti biasa. Perubahan terpakai kepada permohonan yang dihantar selepas itu.",
+        "unpaidHelp": {
+          "balance": "Apabila ditanda, hari yang melebihi baki adalah tanpa gaji.",
+          "none": "Apabila ditanda, setiap hari adalah tanpa gaji. Apabila tidak ditanda, setiap hari adalah bergaji.",
+          "older": "Setiap hari jenis cuti ini adalah tanpa gaji, termasuk hari dalam baki. Apabila ditanda, pekerja boleh memohon lebih banyak hari daripada baki mereka."
+        },
+        "unpaidSentStay": "Permohonan yang telah dihantar tidak berubah.",
         "payItemLabel": "Item gaji",
         "unpaidHint": "Dipaparkan pada slip gaji di bawah nama ini. Jumlahnya tidak berubah.",
         "resignTitle": "Apabila pekerja meletak jawatan",
@@ -24944,6 +24960,7 @@
         "taken": "diambil",
         "share": "digunakan oleh jenis cuti lain",
         "unpaid": "diambil tanpa gaji",
+        "withoutBalance": "diambil tanpa menggunakan baki",
         "earlierYears": "diambil pada tahun cuti terdahulu",
         "approved": "diluluskan",
         "used": "digunakan",

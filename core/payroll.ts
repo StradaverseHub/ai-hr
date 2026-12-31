@@ -53,7 +53,7 @@ import { attendanceOvertimeSource, overtimeSourceSettlement, payrollAttendanceAl
 import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { applicationDatabaseBudget } from '../db/capacity';
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, not, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { pageState, parsePageQuery, type PageQuery, type PageState } from '../lib/pagination';
 import { foldEmployeeCode } from '../lib/employee-search';
@@ -102,6 +102,7 @@ import {
 } from './payroll-coverage';
 import { annualLeaveTypeIdTx, encashableDaysForEmployment } from './leave-encashment';
 import { leaveDaysAreThisSystems } from './leave-charge';
+import { paidWithoutBalanceSql, unpaidLeaveDaysSql } from './leave-recorded-days';
 import { packFor } from '../localization/registry';
 import {
   evaluateCircuitBreakerForCloseTx,
@@ -2171,6 +2172,12 @@ async function employmentTypeWindow(
  * the working-day basis the leave/proration primitives use; Sat/Sun and listed holidays are non-working.
  */
 
+/** The unpaid days of one approved application (core/leave-recorded-days.ts), read by every place here that counts them. */
+const recordedUnpaidDays = () => unpaidLeaveDaysSql({
+  requestId: leaveRequest.id, days: leaveRequest.days, unpaidDays: leaveRequest.unpaidDays, allowanceEligible: leaveRequest.allowanceEligible,
+  typePaid: leaveType.paid, entitlementType: leaveType.entitlementType,
+});
+
 /**
  * Unpaid-leave days per employment for a wage period, auto-derived from APPROVED requests of an
  * unpaid leave type (leave_type.paid = false) that START within the period. Single source of truth
@@ -2212,21 +2219,15 @@ export async function unpaidDaysByEmployment(
   // reading leave_request.days would count a mid-span rejected date as unpaid leave. We keep the current
   // "deduct in the month it STARTS" policy (filter on start_date ∈ period) and, per request, use the sum of
   // APPROVED leave_request_date.days when such rows exist, else the request's own `days` (unchanged path).
-  const perDateDays = sql<string>`coalesce(
-    (select sum(lrd.days) from leave_request_date lrd
-      where lrd.leave_request_id = ${leaveRequest.id} and lrd.status = 'approved'),
-    ${leaveRequest.days}
-  )`;
   // Allow Unpaid Leave (feedback a7fab30b): a request can now be PARTLY unpaid — a paid leave type where the
   // balance covered only some of the days. Such a request must contribute its unpaid_days and nothing more,
   // whereas a wholly-unpaid request still contributes its whole (per-date-adjusted) span. Expressed as one
   // CASE so a request is counted exactly once whichever branch admitted it: a wholly-unpaid type never has
   // unpaid_days set, and a part-unpaid request is of a PAID type, so the two are disjoint by construction.
   // unpaid_days is NULL on every row that predates this column ⇒ the figure is unchanged for existing data.
-  const unpaidDaysExpr = sql<string>`case
-    when ${leaveType.paid} = false or ${leaveRequest.allowanceEligible} = false then ${perDateDays}
-    else coalesce(${leaveRequest.unpaidDays}, 0)
-  end`;
+  // d5444f97 (owner decision D1) — a recorded 0 is leave that was paid without a balance (lib/leave-recorded-days.ts). It is
+  // never unpaid, also when HR has ticked Allow Unpaid Leave for its leave type since. One expression for every reader below.
+  const unpaidDaysExpr = recordedUnpaidDays();
   const rows = await tx
     .select({
       employmentId: leaveRequest.employmentId,
@@ -2303,15 +2304,7 @@ async function unpaidDaysByPayItem(
 ): Promise<Map<string, Array<{ payItemId: string; code: string; name: string; days: number }>>> {
   const out = new Map<string, Array<{ payItemId: string; code: string; name: string; days: number }>>();
   if (employmentIds.length === 0) return out;
-  const perDateDays = sql<string>`coalesce(
-    (select sum(lrd.days) from leave_request_date lrd
-      where lrd.leave_request_id = ${leaveRequest.id} and lrd.status = 'approved'),
-    ${leaveRequest.days}
-  )`;
-  const unpaidDaysExpr = sql<string>`case
-    when ${leaveType.paid} = false or ${leaveRequest.allowanceEligible} = false then ${perDateDays}
-    else coalesce(${leaveRequest.unpaidDays}, 0)
-  end`;
+  const unpaidDaysExpr = recordedUnpaidDays();
   const rows = await tx
     .select({
       employmentId: leaveRequest.employmentId,
@@ -5660,22 +5653,22 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         cycleOtMinutesByEmp.set(r.employmentId, arr);
       }
       // Unpaid days are attributed to the cycle the request STARTS in (mirrors unpaidDaysByEmployment's "deduct in
-      // the period it starts" policy), using the approved per-date sum when present, else the request's own days.
-      const perDateDays = sql<string>`coalesce((select sum(lrd.days) from leave_request_date lrd where lrd.leave_request_id = ${leaveRequest.id} and lrd.status = 'approved'), ${leaveRequest.days})`;
+      // the period it starts" policy), by the same days (recordedUnpaidDays).
       const lvCycleRows = await tx
-        .select({ employmentId: leaveRequest.employmentId, d: leaveRequest.startDate, days: perDateDays })
+        .select({ employmentId: leaveRequest.employmentId, d: leaveRequest.startDate, days: recordedUnpaidDays() })
         .from(leaveRequest)
         .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
         // 3f15ffdb (r362) — `importedHistory` excluded here TOO. This is the multi-cycle copy of
         // unpaidDaysByEmployment's rule and the two must not disagree about which rows are unpaid days:
         // a migrated historical record is a record, never a deduction. (The pre-existing divergence
         // between the two — this copy omits the `unpaid_days > 0` arm — is left exactly as it was; it is
-        // not this round's to change.)
+        // not this round's to change.) d5444f97: except for a leave type that keeps no balance, whose unpaid leave stays unpaid
+        // after HR has cleared Allow Unpaid Leave. Before that setting could be cleared there, every such type was unpaid.
         // ⚠️ r367 (073233bb) — AND IT MOVES WITH ITS ORIGINAL. An imported record is charged by default
         // now, so the test is the ledger, not the marker. The reasoning is stated once, at
         // unpaidDaysByEmployment's own copy of this line; the two must stay identical or a multi-cycle
         // run and a single-cycle run of the same month disagree about one employee's pay.
-        .where(and(eq(leaveRequest.status, 'approved'), or(eq(leaveType.paid, false), eq(leaveRequest.allowanceEligible, false)), leaveDaysAreThisSystems(), gte(leaveRequest.startDate, wStart), lte(leaveRequest.startDate, wEnd)));
+        .where(and(eq(leaveRequest.status, 'approved'), or(eq(leaveType.paid, false), eq(leaveRequest.allowanceEligible, false), and(eq(leaveType.entitlementType, 'none'), gt(leaveRequest.unpaidDays, '0'))), not(paidWithoutBalanceSql(leaveRequest.unpaidDays)), leaveDaysAreThisSystems(), gte(leaveRequest.startDate, wStart), lte(leaveRequest.startDate, wEnd)));
       for (const r of lvCycleRows) {
         const ci = cycleIndexOf(r.d);
         if (ci < 0) continue;

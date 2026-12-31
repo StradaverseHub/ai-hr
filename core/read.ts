@@ -161,6 +161,7 @@ import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
 import type { LeaveCategory } from '../lib/leave-category';
 import { openLeaveSteps, openLevelProgress, type LeaveStepState } from '../lib/leave-open-steps';
 import { leaveTypeHasNoBalance, leaveTypeMayBeUnpaid } from '../lib/leave-entitlement-type';
+import { daysOutsideBalanceSql } from './leave-recorded-days';
 import { creditRunCovers, earningNotInUse, earnsOverYear } from '../lib/leave-earning';
 import { leaveReasonRuleOf } from '../lib/leave-reason-choice';
 import { allowedLeaveDurations, leaveDurationRuleOf } from '../lib/leave-durations';
@@ -4642,13 +4643,16 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
        * figure is needed. Summed from the REQUEST rather than joined onto the ledger so a request can never
        * be counted twice, and grouped by the type it was FILED under — the same attribution r306 chose.
        *
+       * d5444f97 — and a paid No Balance leave took nothing off a balance either: it recorded 0 unpaid days, so
+       * all its approved days are the missing half (core/leave-recorded-days.ts).
+       *
        * Split survivors (r302) each carry their own `days` and `unpaid_days`, so a partially cancelled
        * leave contributes only what actually survived.
        */
       own ? own.unpaidDaysByType(asOf) : tx
         .select({
           leaveTypeId: leaveRequest.leaveTypeId,
-          unpaid: sql<string>`coalesce(sum(${leaveRequest.unpaidDays}), 0)`,
+          unpaid: sql<string>`coalesce(sum(${daysOutsideBalanceSql(leaveRequest.id, leaveRequest.days, leaveRequest.unpaidDays)}), 0)`,
         })
         .from(leaveRequest)
         .where(
@@ -6748,6 +6752,8 @@ export function leaveRequestsFor(ctx: SessionContext, employmentId: string, loca
         startDate: leaveRequest.startDate,
         endDate: leaveRequest.endDate,
         days: leaveRequest.days,
+        // d5444f97 — what the application recorded as unpaid (lib/leave-recorded-days.ts), for the Before payroll list.
+        unpaidDays: leaveRequest.unpaidDays,
         durationType: leaveRequest.durationType,
         // b19e17cd — the half day on the first or last date, shown on the employee's own history row.
         halfDayEdge: leaveRequest.halfDayEdge,
@@ -6787,7 +6793,8 @@ export function leaveRequestsFor(ctx: SessionContext, employmentId: string, loca
 const LEAVE_REQUEST_HAS_DOCUMENT = sql<boolean>`exists (select 1 from leave_request_attachment lra where lra.leave_request_id = leave_request.id)`;
 /** The fields of leaveRequestsFor the Before payroll checklist reads (core/pre-salary/person-items.ts). */
 const LEAVE_REQUEST_CHECKLIST_FIELDS = { id: leaveRequest.id, leaveTypeId: leaveRequest.leaveTypeId, leaveType: leaveType.name, i18n: leaveType.i18n,
-  startDate: leaveRequest.startDate, endDate: leaveRequest.endDate, days: leaveRequest.days, status: leaveRequest.status, hasDocument: LEAVE_REQUEST_HAS_DOCUMENT };
+  startDate: leaveRequest.startDate, endDate: leaveRequest.endDate, days: leaveRequest.days, unpaidDays: leaveRequest.unpaidDays, status: leaveRequest.status,
+  hasDocument: LEAVE_REQUEST_HAS_DOCUMENT };
 /** leaveRequestsFor in the one-statement Before payroll read (core/pre-salary/before-payroll-bundle.ts): the same rows
  * (the owner's join, predicate and order) with the fields the checklist reads, the type name localized the same way.
  * The working dates the owner resolves after its select feed only the give-back dialog, so they are not read. */
@@ -6798,7 +6805,7 @@ export function leaveRequestsChecklistBundleSql(employmentId: string) {
 }
 export function leaveRequestsChecklistFromBundle(value: unknown, locale?: string) {
   // Non-null columns of the owner's inner-joined select: each decoded row has the owner's own types.
-  type Row = { id: string; leaveTypeId: string; leaveType: string; i18n: unknown; startDate: string; endDate: string; days: string;
+  type Row = { id: string; leaveTypeId: string; leaveType: string; i18n: unknown; startDate: string; endDate: string; days: string; unpaidDays: string | null;
     status: (typeof leaveRequest.$inferSelect)['status']; hasDocument: boolean };
   return (decodeJsonFieldRows(LEAVE_REQUEST_CHECKLIST_FIELDS, value) as Row[]).map(({ i18n, ...r }) => ({ ...r, leaveType: pickName(r.leaveType, i18n as Parameters<typeof pickName>[1], locale) }));
 }

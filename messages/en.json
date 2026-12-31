@@ -4743,7 +4743,8 @@
     },
     "typeOffer": {
       "days": "{cat, select, one {{v} day} other {{v} days}} available",
-      "unpaid": "No balance needed (unpaid)",
+      "unpaid": "Unpaid, no balance needed",
+      "paid": "Paid, no balance needed",
       "asUnpaid": "Taken as unpaid leave",
       "otherLeave": "Taken from your other leave",
       "advance": "{cat, select, one {{v} day} other {{v} days}} can be taken in advance",
@@ -14354,6 +14355,7 @@
         "rules": "Leave Application Rules",
         "applicationLimitsTitle": "Application Limits",
         "applicationLimitYearLabel": "Maximum days per leave year",
+        "applicationLimitPaidNoBalance": "This leave is paid and has no balance. Without a limit, an employee can take any number of days.",
         "applicationLimitMaxLabel": "Maximum (days)",
         "applicationLimitHelp": "Caps the total days an employee may APPLY for of this type in one leave year, whether or not any entitlement balance exists — the rule for types such as Unpaid Leave. It is checked when the application is submitted and again when it is approved. Entitlement, accrual and the balance shown in Leave Summary are untouched. Choose Unlimited for no limit.",
         "maxConsecutiveLabel": "Maximum consecutive leave",
@@ -18023,19 +18025,28 @@
         "balance": "Balance-Based",
         "balanceHelp": "Employees are given days, and each application uses them.",
         "none": "No Balance",
-        "noneHelp": "No days are given. Every day taken is unpaid leave.",
+        "noneHelp": "No days are given, and no balance is checked.",
         "checkFailed": "The employees could not be counted. Try again.",
         "refusedTitle": "No Balance cannot be chosen",
         "close": "Close",
         "confirmTitle": "Choose No Balance?",
-        "confirmBody": "{count, plural, one {# employee still has} other {# employees still have}} a balance of {name}. The days stay on record, but applications no longer use them: every day taken becomes unpaid leave.",
+        "confirmBody": "{count, plural, one {# employee still has} other {# employees still have}} a balance of {name}. The days stay on record, but applications no longer use them.",
         "confirmButton": "Choose No Balance",
-        "alwaysUnpaid": "This leave type is always unpaid, because its Entitlement Type is No Balance.",
+        "result": {
+          "balance": {
+            "ticked": "Only the days above the balance of {name} will be unpaid.",
+            "notTicked": "{name} will be paid leave, and each application uses the balance."
+          },
+          "none": {
+            "ticked": "Every day of {name} will be unpaid.",
+            "notTicked": "Every day of {name} will be paid, and no balance is checked."
+          }
+        },
         "refused": {
           "statutory": "This leave type gives employees days, so it stays Balance-Based.",
           "balance_used": "Other leave types take their days from this one: {names}. While they do, it must keep its balance.",
           "follows_credit": "This leave type follows Replacement Credit. Untick “Follow RL Credit” on Leave Policy first.",
-          "always_unpaid": "The Entitlement Type of this leave type is No Balance, so it is always unpaid. Choose Balance-Based on Basic Information first.",
+          "emergency_unpaid": "{names} takes the days no balance covers as this leave type, so every day of it must stay unpaid.",
           "source_has_no_balance": "{names} has no balance to share. Choose another leave type.",
           "balance_held": "{count, plural, one {# employee has} other {# employees have}} a balance of this leave type. Choose Balance-Based, then No Balance again, to confirm it."
         }
@@ -18185,10 +18196,15 @@
         }
       },
       "payrollItems": {
-        "unpaidTypeLabel": "This leave type is unpaid",
-        "unpaidTypeMore": "This leave type is unpaid. Ticked: payroll counts every day taken as unpaid and deducts it from pay before EPF, SOCSO, EIS and PCB are worked out. Not ticked: salary continues as normal. A change applies to leave from now on.",
-        "unpaidAllowLabel": "Allow Unpaid Leave when the balance is not enough",
+        "unpaidAllowLabel": "Allow Unpaid Leave",
         "unpaidAllowMore": "Allow Unpaid Leave. Ticked: an application above the balance goes through as one request. The days the balance covers are deducted from this leave type, or from its deduction source. Only the excess is unpaid leave and passed to payroll. Not ticked: the balance and the Negative Balance setting decide.",
+        "unpaidAllowMoreNone": "Allow Unpaid Leave. This leave type has no balance, so the tick decides for every day. Ticked: payroll deducts every day taken from pay before EPF, SOCSO, EIS and PCB are worked out. Not ticked: salary continues as normal. A change applies to applications sent after it.",
+        "unpaidHelp": {
+          "balance": "When ticked, the days above the balance are unpaid.",
+          "none": "When ticked, every day is unpaid. When not ticked, every day is paid.",
+          "older": "Every day of this leave type is unpaid, also the days within the balance. When ticked, employees can apply for more days than their balance."
+        },
+        "unpaidSentStay": "Applications already sent do not change.",
         "payItemLabel": "Pay item",
         "unpaidHint": "Shown on the payslip under this name. The amount does not change.",
         "resignTitle": "When an employee resigns",
@@ -24944,6 +24960,7 @@
         "taken": "taken",
         "share": "used by other leave types",
         "unpaid": "taken as unpaid",
+        "withoutBalance": "taken without using a balance",
         "earlierYears": "taken in earlier leave years",
         "approved": "approved",
         "used": "used",

@@ -301,8 +301,8 @@ const field = <T extends HTMLElement>(selector: string) => [...body()!.querySele
 /** The setting each step's test changes: what is stored, then two other values. */
 const SETTING: Partial<Record<Step, { selector: string; values: [string, string, string] }>> = {
   leaveTypes: { selector: 'input[name="name"]:not([type="hidden"])', values: ['Annual Leave', 'Fictional Renamed Leave', 'Fictional Third Name'] },
-  // d5444f97 — it asks "Save changes?" and opens its pay item under it.
-  leavePolicy: { selector: 'input[name="unpaid"]:not([type="hidden"])', values: ['off', 'on', 'off'] },
+  // d5444f97 — Allow Unpaid Leave: it opens its pay item under it.
+  leavePolicy: { selector: '[data-testid="policy-unpaid-leave"] input[type="checkbox"]', values: ['off', 'on', 'off'] },
   leaveApplicationRules: { selector: 'input[name="minAdvanceDays"]', values: ['', '7', '9'] },
 };
 const shows = (step: Step) => {

@@ -23,6 +23,8 @@ import {columnRefSql,decodeJsonColumns,decodeJsonRow,jsonColumnsSql,jsonRowSql,p
 import {sharedSnapshotValue} from '../db/shared-read';
 import {stagedHomeReads} from './calendar-window-inputs';
 import type {LeaveBenefitDate} from './leave-benefit-date-row';
+import {approvedDaysSql,paidWithoutBalanceSql} from './leave-recorded-days';
+import {leaveRecordedPaidWithoutBalance} from '../lib/leave-recorded-days';
 import type {EligibilityExplanationInputs,RuleSelect,TakenOutRow,TemplateResolverInputs,TemplateSelect} from '../packs/leave/service';
 import {coalescedNegatedSumText,coalescedSumText,compareNumeric,NUMERIC_ZERO,numericText,parseNumeric,sqlLike,subtractNumeric,
  sumNumeric,type PgNumeric} from '../lib/pg-numeric';
@@ -46,7 +48,9 @@ const REQUEST_COLUMNS=[leaveRequest.id,leaveRequest.employmentId,leaveRequest.le
 export type OwnLeaveLedgerRow={id:string;employmentId:string;leaveTypeId:string;entryType:(typeof leaveLedger.$inferSelect)['entryType'];
  days:string;sourceRequestId:string|null;effectiveOn:string;reason:string|null};
 export type OwnLeaveRequestRow={id:string;employmentId:string;leaveTypeId:string;status:(typeof leaveRequest.$inferSelect)['status'];
- startDate:string;endDate:string;days:string;unpaidDays:string|null;durationType:string};
+ startDate:string;endDate:string;days:string;unpaidDays:string|null;durationType:string;
+ /** d5444f97 — the approved days of a paid No Balance request, which no balance paid for; null for every other one. */
+ approvedWithoutBalance:string|null};
 type LeaveTypeRow=typeof leaveType.$inferSelect;
 type Raw={types:Record<string,unknown>[];employment:Record<string,unknown>|null;person:Record<string,unknown>|null;
  company:Record<string,unknown>|null;ledger:Record<string,unknown>[];requests:Record<string,unknown>[];
@@ -82,7 +86,7 @@ export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplana
   this.templates=raw.templates.map(row=>decodeJsonRow(entitlementTemplate,row));
   this.rules=raw.rules.map(row=>decodeJsonRow(entitlementEligibilityRule,row));
   this.ledger=raw.ledger.map(row=>decodeJsonColumns(LEDGER_COLUMNS,row) as OwnLeaveLedgerRow);
-  this.requests=raw.requests.map(row=>decodeJsonColumns(REQUEST_COLUMNS,row) as OwnLeaveRequestRow);
+  this.requests=raw.requests.map(row=>({...decodeJsonColumns(REQUEST_COLUMNS,row),approvedWithoutBalance:(row.approvedWithoutBalance as string|null|undefined)??null}) as OwnLeaveRequestRow);
   // jsonb orders object keys by length; the statement's own row is (requestId, date, duration).
   const next=raw.nextApproved;
   this.nextApproved=next?{requestId:next.requestId,date:next.date,duration:next.duration}:null;
@@ -130,10 +134,10 @@ export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplana
   const groups=groupBy(this.ownLedger(asOf),row=>(row.sourceRequestId?this.requestById.get(row.sourceRequestId)?.leaveTypeId:undefined)??row.leaveTypeId);
   return [...groups].map(([filedTypeId,group])=>({filedTypeId,taken:negatedSumText(group.filter(row=>row.entryType==='debit'))}));
  }
- /** leaveBalancesTx `unpaidFiled`: `coalesce(sum(unpaid_days), 0)` of approved requests per filed type. */
+ /** leaveBalancesTx `unpaidFiled`: the approved days no balance paid for (daysOutsideBalanceSql), per filed type. */
  unpaidDaysByType(asOf?:string){
   return [...groupBy(this.ownRequests('approved',asOf),row=>row.leaveTypeId)].map(([leaveTypeId,group])=>({leaveTypeId,
-   unpaid:coalescedSumText(group.flatMap(row=>row.unpaidDays==null?[]:[dec(row.unpaidDays)]))}));
+   unpaid:coalescedSumText(group.flatMap(row=>row.approvedWithoutBalance!=null?[dec(row.approvedWithoutBalance)]:row.unpaidDays==null?[]:[dec(row.unpaidDays)]))}));
  }
  /** earnedRecalcDaysBy: policy, profile and Anniversary-to-Calendar recalculation rows. */
  recalculationRows(asOf?:string){
@@ -223,12 +227,12 @@ export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplana
   return [...groupBy(this.ownLedger().filter(row=>wanted.has(row.leaveTypeId)),row=>row.leaveTypeId)]
    .map(([typeId,group])=>({typeId,taken:negatedSumText(group.filter(row=>row.entryType==='debit'))}));
  }
- /** leaveTypeApplySummaries `pendingRows`: pending `days - coalesce(unpaid_days, 0)` over each source's spender pairs. */
+ /** leaveTypeApplySummaries `pendingRows`: pending days held back from a balance (daysFromBalanceSql) over each source's spender pairs. */
  pendingBySource(pairSource:readonly string[],pairType:readonly string[]){
   const pending=this.ownRequests('pending'),out=new Map<string,PgNumeric[]>();
   pairSource.forEach((source,index)=>{
    for(const row of pending)if(row.leaveTypeId===pairType[index]){
-    const value=subtractNumeric(dec(row.days),row.unpaidDays==null?NUMERIC_ZERO:dec(row.unpaidDays));
+    const value=leaveRecordedPaidWithoutBalance(row.unpaidDays)?NUMERIC_ZERO:subtractNumeric(dec(row.days),row.unpaidDays==null?NUMERIC_ZERO:dec(row.unpaidDays));
     const values=out.get(source);if(values)values.push(value);else out.set(source,[value]);
    }
   });
@@ -264,6 +268,9 @@ export async function sharedOwnLeaveInputsTx(tx:Tx,employmentId:string,today:str
  const raw=await sharedSnapshotValue(tx,'ownLeaveInputs|'+employmentId+'|'+today,()=>readRawOwnLeaveInputsTx(tx,employmentId,today));
  return new OwnLeaveInputs(tx,employmentId,structuredClone(raw));
 }
+/** Only on a request that recorded 0 unpaid days, so no other row costs a read of its dates. A number as text, like the columns. */
+const approvedWithoutBalanceJson=sql`case when ${paidWithoutBalanceSql(a('r',leaveRequest.unpaidDays))}
+  then jsonb_build_object('approvedWithoutBalance',(${approvedDaysSql(a('r',leaveRequest.id),a('r',leaveRequest.days))})::text) else '{}'::jsonb end`;
 async function readRawOwnLeaveInputsTx(tx:Tx,employmentId:string,today:string):Promise<Raw>{
  const id=sql`${employmentId}::uuid`;
  const [row]=await tx.execute<{inputs:Raw}>(sql`select jsonb_build_object(
@@ -275,7 +282,7 @@ async function readRawOwnLeaveInputsTx(tx:Tx,employmentId:string,today:string):P
    where ${a('e',employment.id)}=${id}),
   'ledger',(select coalesce(jsonb_agg(${jsonColumnsSql('l',LEDGER_COLUMNS)} order by ${a('l',leaveLedger.effectiveOn)},l.ctid),'[]'::jsonb)
    from ${leaveLedger} l where ${a('l',leaveLedger.employmentId)}=${id}),
-  'requests',(select coalesce(jsonb_agg(${jsonColumnsSql('r',REQUEST_COLUMNS)} order by r.ctid),'[]'::jsonb) from ${leaveRequest} r
+  'requests',(select coalesce(jsonb_agg(${jsonColumnsSql('r',REQUEST_COLUMNS)}||${approvedWithoutBalanceJson} order by r.ctid),'[]'::jsonb) from ${leaveRequest} r
    where ${a('r',leaveRequest.employmentId)}=${id} or ${a('r',leaveRequest.id)} in (select ${a('s',leaveLedger.sourceRequestId)} from ${leaveLedger} s
     where ${a('s',leaveLedger.employmentId)}=${id} and ${a('s',leaveLedger.sourceRequestId)} is not null)),
   'groupMembers',(select coalesce(jsonb_agg(jsonb_build_object('leaveTypeId',${a('m',leaveSharedGroupMember.leaveTypeId)},

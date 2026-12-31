@@ -98,10 +98,10 @@ const cards = {
   cycle: (id: string, n: string) => typeCard(id, n, [['yearCycle', '1'], ['yearCycleValue', 'a2a']]),
   earning: (id: string, method: string) =>
     rulesCard(id, [['earningRendered', '1'], ['method', method], ['entitlementRoundingMethodRendered', '1'], ['entitlementRoundingMethod', 'none']]),
-  /** d5444f97 — Unpaid Leave: the Paid setting, Allow Unpaid Leave and the pay item they need. */
+  /** d5444f97 — Unpaid Leave: Allow Unpaid Leave and the pay item it needs. */
   unpaid: (id: string, n: string): LeaveTypeTabCard => ({
     kind: 'unpaidLeave',
-    entries: [['id', id], ['name', n], ['paidSetting', '1'], ['allowUpl', '1'], ['allowUnpaidLeaveValue', 'yes'], ['unpaidPayItemId', payItemId]],
+    entries: [['id', id], ['name', n], ['allowUnpaidUnder', 'balance'], ['allowUnpaid', 'yes'], ['unpaidPayItemId', payItemId]],
   }),
   limits: (id: string, n: string) =>
     typeCard(id, n, [

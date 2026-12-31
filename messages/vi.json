@@ -4743,7 +4743,8 @@
     },
     "typeOffer": {
       "days": "Còn {cat, select, other {{v} ngày}}",
-      "unpaid": "Không cần số dư (không lương)",
+      "unpaid": "Không lương, không cần số dư",
+      "paid": "Có lương, không cần số dư",
       "asUnpaid": "Được tính là nghỉ không lương",
       "otherLeave": "Trừ vào các loại phép khác của bạn",
       "advance": "Có thể nghỉ ứng trước {cat, select, other {{v} ngày}}",
@@ -14354,6 +14355,7 @@
         "rules": "Quy tắc xin nghỉ phép",
         "applicationLimitsTitle": "Giới hạn đơn xin nghỉ",
         "applicationLimitYearLabel": "Số ngày tối đa mỗi năm nghỉ phép",
+        "applicationLimitPaidNoBalance": "Loại nghỉ này có lương và không có số dư. Nếu không giới hạn, nhân viên có thể nghỉ bao nhiêu ngày cũng được.",
         "applicationLimitMaxLabel": "Tối đa (ngày)",
         "applicationLimitHelp": "Giới hạn tổng số ngày nhân viên được PHÉP XIN nghỉ loại này trong một năm nghỉ phép, bất kể có số dư quyền lợi hay không — quy tắc dành cho các loại như Nghỉ không lương. Được kiểm tra khi nộp đơn và kiểm tra lại khi phê duyệt. Quyền lợi, tích lũy và số dư hiển thị trong Tổng hợp phép đều không đổi. Chọn “Không giới hạn” nếu không muốn giới hạn.",
         "maxConsecutiveLabel": "Số ngày nghỉ liên tục tối đa",
@@ -18023,19 +18025,28 @@
         "balance": "Theo số dư",
         "balanceHelp": "Nhân viên được cấp ngày phép và mỗi đơn sẽ dùng số ngày đó.",
         "none": "Không có số dư",
-        "noneHelp": "Không cấp ngày phép. Mỗi ngày nghỉ là nghỉ không lương.",
+        "noneHelp": "Không cấp ngày phép và không kiểm tra số dư.",
         "checkFailed": "Không đếm được số nhân viên. Hãy thử lại.",
         "refusedTitle": "Không thể chọn “Không có số dư”",
         "close": "Đóng",
         "confirmTitle": "Chọn “Không có số dư”?",
-        "confirmBody": "{count, plural, other {# nhân viên vẫn còn}} số dư {name}. Số ngày đó vẫn được lưu, nhưng đơn nghỉ không còn dùng nữa: mỗi ngày nghỉ sẽ là nghỉ không lương.",
+        "confirmBody": "{count, plural, other {# nhân viên vẫn còn}} số dư {name}. Số ngày đó vẫn được lưu, nhưng đơn nghỉ không còn dùng nữa.",
         "confirmButton": "Chọn “Không có số dư”",
-        "alwaysUnpaid": "Loại nghỉ phép này luôn không lương, vì loại định mức là “Không có số dư”.",
+        "result": {
+          "balance": {
+            "ticked": "Chỉ những ngày vượt quá số dư {name} là không lương.",
+            "notTicked": "{name} sẽ là nghỉ có lương, và mỗi đơn dùng số dư."
+          },
+          "none": {
+            "ticked": "Mọi ngày {name} sẽ không lương.",
+            "notTicked": "Mọi ngày {name} sẽ có lương, và không kiểm tra số dư."
+          }
+        },
         "refused": {
           "statutory": "Loại nghỉ phép này cấp ngày phép cho nhân viên, nên vẫn phải theo số dư.",
           "balance_used": "Loại nghỉ phép khác lấy ngày phép từ loại này: {names}. Khi còn như vậy, loại này phải giữ số dư.",
           "follows_credit": "Loại nghỉ phép này theo Tín dụng nghỉ bù. Hãy bỏ chọn “Follow RL Credit” ở Chính sách nghỉ phép trước.",
-          "always_unpaid": "Loại định mức của loại nghỉ phép này là “Không có số dư”, nên luôn không lương. Hãy chọn “Theo số dư” ở Thông tin cơ bản trước.",
+          "emergency_unpaid": "{names} tính những ngày số dư không đủ vào loại nghỉ phép này, nên mọi ngày của loại này phải giữ là không lương.",
           "source_has_no_balance": "{names} không có số dư để dùng chung. Hãy chọn loại nghỉ phép khác.",
           "balance_held": "{count, plural, other {# nhân viên có}} số dư của loại nghỉ phép này. Hãy chọn “Theo số dư”, rồi chọn lại “Không có số dư” để xác nhận."
         }
@@ -18185,10 +18196,15 @@
         }
       },
       "payrollItems": {
-        "unpaidTypeLabel": "Loại nghỉ phép này không lương",
-        "unpaidTypeMore": "Loại nghỉ phép này không lương. Đánh dấu: bảng lương tính mọi ngày nghỉ là không lương và trừ vào lương trước khi tính EPF, SOCSO, EIS và PCB. Không đánh dấu: lương vẫn trả như bình thường. Thay đổi áp dụng cho nghỉ phép từ nay về sau.",
-        "unpaidAllowLabel": "Cho phép nghỉ không lương khi số dư không đủ",
+        "unpaidAllowLabel": "Cho phép nghỉ không lương",
         "unpaidAllowMore": "Cho phép nghỉ không lương. Đánh dấu: đơn vượt quá số dư được chấp nhận như một đơn duy nhất. Những ngày số dư đủ được trừ từ loại nghỉ phép này hoặc từ nguồn khấu trừ của nó. Chỉ phần vượt là nghỉ không lương và được chuyển sang bảng lương. Không đánh dấu: số dư và thiết lập Số dư âm quyết định.",
+        "unpaidAllowMoreNone": "Cho phép nghỉ không lương. Loại nghỉ phép này không có số dư, nên ô này quyết định cho mọi ngày. Đánh dấu: bảng lương trừ mọi ngày nghỉ vào lương trước khi tính EPF, SOCSO, EIS và PCB. Không đánh dấu: lương vẫn trả như bình thường. Thay đổi áp dụng cho các đơn gửi sau đó.",
+        "unpaidHelp": {
+          "balance": "Khi đánh dấu, những ngày vượt quá số dư là không lương.",
+          "none": "Khi đánh dấu, mọi ngày đều không lương. Khi không đánh dấu, mọi ngày đều có lương.",
+          "older": "Mọi ngày của loại nghỉ phép này đều không lương, kể cả những ngày trong số dư. Khi đánh dấu, nhân viên có thể xin nghỉ nhiều ngày hơn số dư."
+        },
+        "unpaidSentStay": "Các đơn đã gửi không thay đổi.",
         "payItemLabel": "Khoản lương",
         "unpaidHint": "Hiển thị trên phiếu lương theo tên này. Số tiền không thay đổi.",
         "resignTitle": "Khi nhân viên nghỉ việc",
@@ -24944,6 +24960,7 @@
         "taken": "đã dùng",
         "share": "loại nghỉ khác đã dùng",
         "unpaid": "nghỉ không lương",
+        "withoutBalance": "nghỉ không dùng số dư",
         "earlierYears": "đã dùng trong các năm trước",
         "approved": "đã duyệt",
         "used": "đã dùng",

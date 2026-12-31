@@ -301,7 +301,7 @@ function balanceLineOf(row: SelfBalanceRow, records: OwnLeaveRecords, replacemen
   if (replacement) return replacementBalanceLine(replacement.totals, rest);
   return leaveBalanceLine({
     ytdEntitled: n(row.ytdEntitled), broughtForward: n(row.broughtForward), adjustment: n(row.adjustment), taken: n(row.taken), share: n(row.share), ...rest,
-    unpaidDays: records.unpaidDays,
+    unpaidDays: records.unpaidDays, withoutBalanceDays: records.withoutBalanceDays,
     exact: { broughtForward: bd.broughtForward, currentYearEntitlement: bd.currentYearEntitlement, takenThisCycle: bd.takenThisCycle, forfeitedThisCycle: bd.forfeitedThisCycle },
   });
 }

@@ -40,7 +40,7 @@ import {
   assertUnpaidPayItemTx, setLeaveTypeNegativePayItem, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem,
 } from './leave-unpaid-pay-item';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { leaveTypeMayBeUnpaid } from '../lib/leave-entitlement-type';
+import { leaveTypeAllowsUnpaid, leaveTypeHasNoBalance, leaveTypeUnpaidWithBalance } from '../lib/leave-entitlement-type';
 
 /**
  * The most cards one tab holds. 54667f1a, d5444f97: Leave Policy holds 5 card forms (Leave Cycle, Earning Method with rounding,
@@ -61,9 +61,9 @@ export type LeaveTypeTabCommand =
   | { kind: 'type'; identity: boolean; params: UpdateLeaveTypeParams }
   | { kind: 'rules'; params: SetLeaveTypeRulesParams }
   | { kind: 'defaultTable'; templateLineageId: string | null }
-  /** d5444f97 — Leave Policy's Unpaid Leave: the Paid setting, Allow Unpaid Leave (absent for a No Balance type, and from a page
-   *  opened before they shared a card), and the pay item they need. An absent pay item was not on the page: what is stored stays. */
-  | { kind: 'unpaidLeave'; params: UpdateLeaveTypeParams & { paid: boolean }; payItemId?: string | null }
+  /** d5444f97 — Leave Policy's Unpaid Leave: Allow Unpaid Leave (`allowUnpaid`) and the pay item it needs. A page opened before
+   *  the section had one box posts `paidOnPage` too. An absent pay item was not on the page: what is stored stays. */
+  | { kind: 'unpaidLeave'; params: UpdateLeaveTypeParams; payItemId?: string | null }
   /** d5444f97 — Leave Policy's Negative Balance with its pay item. Null clears the item; absent leaves it as stored. */
   | { kind: 'negativeBalance'; params: UpdateLeaveTypeParams & { allowNegativeBalance: boolean; maxNegativeBalance: number | null }; payItemId?: string | null }
   /** d5444f97 — Leave Policy's "When an employee resigns", on Annual Leave. */
@@ -166,20 +166,16 @@ export async function saveLeaveTypeTab(
                 defaultTableSaved = true;
                 return;
               case 'unpaidLeave': {
-                // Each setting is written, locked and recorded only when it changed. While neither is on, the pay item is not on
-                // the screen and stays as saved.
-                const { paid, allowUnpaidLeave = type.allowUnpaidLeave, ...rest } = command.params;
-                if (paid !== type.paid || allowUnpaidLeave !== type.allowUnpaidLeave) {
-                  await updateLeaveType(
-                    ctx,
-                    {
-                      ...rest, id: leaveTypeId, name: nameToWrite,
-                      ...(paid !== type.paid ? { paid } : {}), ...(allowUnpaidLeave !== type.allowUnpaidLeave ? { allowUnpaidLeave } : {}),
-                    },
-                    savepoint,
-                  );
+                // The box is written, locked and recorded only when it changed, or when the page may be out of date: the service
+                // then refuses it (`page_changed`). While no day may be unpaid, the pay item is not on the screen and stays as saved.
+                const { allowUnpaid, paidOnPage } = command.params;
+                const ticked = allowUnpaid?.ticked ?? leaveTypeAllowsUnpaid(type);
+                const outdated = (allowUnpaid !== undefined && allowUnpaid.under !== (leaveTypeHasNoBalance(type) ? 'none' : 'balance'))
+                  || (paidOnPage !== undefined && paidOnPage !== type.paid);
+                if (ticked !== leaveTypeAllowsUnpaid(type) || outdated) {
+                  await updateLeaveType(ctx, { ...command.params, id: leaveTypeId, name: nameToWrite }, savepoint);
                 }
-                if (command.payItemId !== undefined && leaveTypeMayBeUnpaid({ paid, allowUnpaidLeave, entitlementType: type.entitlementType })) {
+                if (command.payItemId !== undefined && (ticked || leaveTypeUnpaidWithBalance(type))) {
                   await setLeaveTypeUnpaidPayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
                 }
                 return;
@@ -235,7 +231,7 @@ export async function saveLeaveTypeTab(
       // d5444f97 (D2) — a leave type that is unpaid, or allows unpaid leave, has a pay item: asked when Unpaid Leave was changed, on
       // its card or by any other card that turns one of the two on. A leave type saved without one before is reminded on the
       // screen, and holds no other setting back. Read after the cards, so it is what would be committed.
-      const unpaidTouched = commands.some((c) => c.kind === 'unpaidLeave' || (c.kind === 'type' && (c.params.paid === false || c.params.allowUnpaidLeave === true)));
+      const unpaidTouched = commands.some((c) => c.kind === 'unpaidLeave' || (c.kind === 'type' && (c.params.paid === false || c.params.allowUnpaidLeave === true || c.params.allowUnpaid?.ticked === true)));
       if (failures.length === 0 && unpaidTouched) {
         try {
           await assertUnpaidPayItemTx(tx, ctx, leaveTypeId);

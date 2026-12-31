@@ -340,7 +340,9 @@ Notice and Backdated leave are drawn as before, greyed-out settings included.
 
 Owner-approved plan. The Payroll Impact step is removed and its pay items stand on Leave Policy, each with the setting it belongs to.
 No migration. No amount, deduction or payroll step changes: a pay item is the name payroll shows for a deduction it already makes.
-This replaces what is said above about a Payroll Impact tab and about a No Balance leave type having no Leave Policy.
+This replaces what is said above about a Payroll Impact tab and about a No Balance leave type having no Leave Policy. Revision 5 of the
+plan, of the same day, made the Paid setting and Allow Unpaid Leave one box: what is said below about two of them, about a locked box
+and about a page opened before is replaced by the second amendment of `2026-12-28-leave-entitlement-type.md`.
 
 - **Unpaid Leave is one card** (`types/pay-item-cards.tsx`): the Paid setting, Allow Unpaid Leave and the pay item, saved together. The
   item shows while either setting is on, and payroll already names those days by it, whichever of the two makes them unpaid.
