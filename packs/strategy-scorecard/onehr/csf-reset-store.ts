@@ -92,8 +92,7 @@ export const readOwed = (session: SessionContext, groupId: string, fy: number): 
   const d = await readWorld(tx, groupId, fy);
   if (!d) return [];
   const all = isSuperSession(session);
-  const reasons = new Map(!all ? [] : [...await tx.execute<{ unit: string; role: string; reason: string }>(sql`SELECT company_id AS unit, role, reason FROM public.onehr_csf_owed
-    WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND closed_at IS NULL`)].map((o) => [`${o.role}:${o.unit}`, o.reason] as const));
+  const reasons = new Map(!all ? [] : [...await tx.execute<{ unit: string; role: string; reason: string }>(sql`SELECT unit, role, reason FROM app.onehr_csf_owed_reasons(${groupId}::uuid, ${fy}::integer)`)].map((o) => [`${o.role}:${o.unit}`, o.reason] as const));
   return d.owed.map((o) => ({ ...(all ? { reason: reasons.get(`${o.role}:${o.unit}`) } : {}), role: o.role, unitId: o.unit, unit: d.units.find((u) => u.id === o.unit)?.name ?? "",
     mine: d.me !== null && (o.role === "ec" ? d.approver === d.me : d.gceo.includes(d.me)) })).filter((o) => all || o.mine);
 });
