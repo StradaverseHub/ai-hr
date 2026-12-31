@@ -294,10 +294,10 @@ export const company = pgTable(
     // Wave 2 (ADR-0038 2C): the default state for employees with no explicit work_state — the holiday
     // fallback for this company.
     defaultWorkState: text('default_work_state'),
-    // Feedback request 31474452: when true, leave taken on a "Half Day" work-schedule day (attendance_policy.
-    // half_working_days) deducts a FULL 1.0 day instead of the default 0.5. Default false = byte-identical to
-    // today for every existing customer until an admin both marks a day Half AND turns this on. Full working
-    // days are never affected either way.
+    // Feedback request 31474452: when true, leave on a "Half Day" work-schedule day (attendance_policy.half_working_days)
+    // deducted a FULL 1.0 day instead of 0.5. 54667f1a: NOT A SETTING ANY MORE, and nothing writes it: the leave type decides
+    // (leave_type.half_shift_full_deduction). KEEP THE STORED VALUES. An application from before migration 10850 has no rule of
+    // its own, and this is what it was charged under (core/leave.ts scheduleForRequest). Read there and nowhere else.
     leaveHalfDayFullDeduction: boolean('leave_half_day_full_deduction').notNull().default(false),
     // R51 722904dc/71b9143a — leave approval ESCALATION settings (migration 0287). When enabled, the nightly
     // review-sweep chases a leave approval step that has sat pending past `escalateAfterDays` WORKING days
@@ -1543,9 +1543,8 @@ export const leaveType = pgTable('leave_type', {
   //     df384f3d: this is the stored REQUIRED of the Reason setting. On the web forms it asks for a reason; for a caller
   //     that does not offer the list of reasons (the mobile app, the assistant) a remark satisfies it too, as before.
   employeeRemarkRequired: boolean('employee_remark_required').notNull().default(false),
-  //   reasonShown (df384f3d, migration 10930): false ⇒ the Reason setting is Not shown: the web forms have no Reason field
-  //     and nothing is recorded. Read with the flag above through lib/leave-reason-choice.ts, where Not shown wins. NOT NULL
-  //     DEFAULT true ⇒ every type that predates it keeps its Reason field.
+  //   reasonShown (df384f3d, migration 10930): said "Not shown" of the Reason setting until migration 11140, which made every
+  //     such type Optional. Neither read nor written since; it stays, true, for the build before and goes in a later clean-up.
   reasonShown: boolean('reason_shown').notNull().default(true),
   //   hrRemarkRequired: STORED ONLY this slice — config round-trips so a later slice can enforce it on the
   //     decision surface; no enforcement, no hr_remark column ships now (deliberate deferral).
@@ -1554,7 +1553,7 @@ export const leaveType = pgTable('leave_type', {
   // note on the leave-request.approved event, which nothing read. What payroll deducts has always followed paid=false
   // (core/payroll.ts unpaidDaysByEmployment).
   sendToPayroll: boolean('send_to_payroll').notNull().default(false),
-  // a32e894e Stage 3 (migration 10370) — the deduction pay item the Payroll Impact tab names for UNPAID LEAVE of this
+  // a32e894e Stage 3 (migration 10370) — the deduction pay item Leave Policy names for UNPAID LEAVE of this
   // type. A LABEL, never a rule: the payslip shows the unpaid-leave deduction of this type's days under the item's code
   // and name, and the history export reports it under that item. The amount and its EPF, SOCSO, EIS and PCB treatment
   // are worked out exactly as before (core/payroll.ts `unpaidDeduction`, which stays pre-statutory). NULL (every row
@@ -1588,8 +1587,8 @@ export const leaveType = pgTable('leave_type', {
   // them here, for the build before this one. Read in lib/leave-durations.ts and nowhere else; ask that module.
   durations: jsonb('durations').$type<string[]>(),
   // c3d7050f (migration 10850) — "Allow Full-Day Deduction for Half-Day Shifts" in Leave Duration Calculation: a full-day
-  // application on a half-day shift deducts 1 day instead of 0.5. Either this or company.leaveHalfDayFullDeduction is
-  // enough. Read for a working-day type only (core/leave.ts leaveTypeCountsHalfShiftFull); it stays stored on others.
+  // application on a half-day shift deducts 1 day instead of 0.5, in every company (54667f1a). Read for a working-day type only
+  // (core/leave.ts leaveTypeCountsHalfShiftFull); it stays stored on others.
   halfShiftFullDeduction: boolean('half_shift_full_deduction').notNull().default(false),
   // Partial Leave Approval (0131): when true, a multi-day full-day WORKING-DAYS request of this type is split
   // at submission into one full-day child per working date (sharing a parent_group_id, exactly as Emergency
@@ -2797,7 +2796,7 @@ export const leaveReason = pgTable(
 );
 
 // df384f3d (migration 10930) — the reasons an administrator ticked for a leave type (Application Rules > Application Fields
-// > Reason). Read only while the type's Reason is Required, and kept unused while it is Optional or Not shown. Both keys
+// > Reason): what its application form offers, Required or Optional. None ticked: every active reason. Both keys
 // name the tenant, so a row never joins two accounts; the rows of a deleted leave type go with it. Row security: the tenant
 // reads, an administrator adds and removes; no UPDATE grant. Service: core/leave-type-reasons.ts.
 export const leaveTypeReason = pgTable(
@@ -2879,9 +2878,9 @@ export const leaveRequest = pgTable(
     // values, and only on a full_day row.
     halfDayEdge: text('half_day_edge'),
     // c3d7050f (migration 10850): the half-day-shift rule this row was charged under — true = a half-day shift weighed 1,
-    // false = 0.5 — as the company setting and the leave type stood when the days were counted. Every later weighing of
-    // the row reads it (core/leave.ts scheduleForRequest). NULL (every earlier row, every calendar-day type, every
-    // imported record) ⇒ the company setting as it is now, as before.
+    // false = 0.5 — as the leave type stood when the days were counted. Every later weighing of the row reads it
+    // (core/leave.ts scheduleForRequest). NULL (every earlier row, records imported before 54667f1a, every calendar-day type)
+    // ⇒ company.leave_half_day_full_deduction, as before.
     halfShiftFullDeduction: boolean('half_shift_full_deduction'),
     // ADR-0048: original hours for an 'hourly' request (null otherwise). Kept because round(hours/8,2)
     // can be lossy (1h → 0.13), so the displayed "1h" is recovered from here, not back-computed from days.
@@ -4923,8 +4922,8 @@ export const attendancePolicy = pgTable(
     // Disjoint from workingDays by a DB CHECK (migration 0142) — a weekday is Full (workingDays), Half
     // (halfWorkingDays), or Rest (neither). Default '{}' = no half days, byte-identical to today. For
     // ATTENDANCE purposes a half day still counts as a WORKING day (D2) — see the union reads in
-    // core/attendance.ts; only the LEAVE deduction amount differs (core/leave.ts dayWeight + company.
-    // leaveHalfDayFullDeduction).
+    // core/attendance.ts; only the LEAVE deduction amount differs (core/leave.ts dayWeight + leave_type.
+    // half_shift_full_deduction).
     halfWorkingDays: integer('half_working_days')
       .array()
       .notNull()

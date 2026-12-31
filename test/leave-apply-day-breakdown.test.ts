@@ -5,7 +5,7 @@
  *   - previewLeaveDeduction(..., { includeDayRows: true }) folds the per-date detail into the call that
  *     already resolves the holiday set, the schedule and the weighted total — so the panel's "Leave applied"
  *     column can never contradict the "this will deduct N day(s)" figure printed above it. The LOAD-BEARING
- *     assertion here is Σ rows.days === days, run with company.leaveHalfDayFullDeduction both OFF and ON
+ *     assertion here is Σ rows.days === days, run with the leave type's halfShiftFullDeduction both OFF and ON
  *     (the toggle flips a half day from 0.5 to 1.0 and is the likeliest place the two would drift apart).
  *   - leaveTypeApplySummary aggregates over ONE (employment, leave type) pair, so a selectable type with no
  *     ledger and no pending rows returns 0/0/0 rather than nothing (core/read.ts leaveBalances would have
@@ -31,7 +31,6 @@ vi.mock('next-intl/server', () => ({
 
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
-import { setLeaveHalfDayFullDeduction } from '../core/admin';
 import { setAttendancePolicy } from '../core/attendance';
 import { previewLeaveDeduction, leaveTypeApplySummary, requestLeave } from '../core/leave';
 import { leaveApplySummaryAction, previewLeaveDeductionAction } from '../app/leave/actions';
@@ -204,7 +203,7 @@ describe('LOAD-BEARING: the rows always sum to the reported deducted days', () =
     expect(off.days).toBe(5.5); // Tue-Fri + Mon = 5, Sat = 0.5
     expect(off.dayRows!.find((x) => x.date === SAT)!.days).toBe(0.5);
 
-    await setLeaveHalfDayFullDeduction(adminCtx(b), { companyId: b.companyId, enabled: true });
+    await owner.db.update(schema.leaveType).set({ halfShiftFullDeduction: true }).where(eq(schema.leaveType.id, annualId));
     const e2 = await hire('SumHalfOn');
     const on = await rowsOf(adminCtx(b), e2.employmentId, TUE, MON);
     expect(Math.round(on.dayRows!.reduce((a, x) => a + x.days, 0) * 100) / 100).toBe(on.days);

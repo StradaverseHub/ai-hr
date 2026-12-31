@@ -40,6 +40,8 @@ const LIMITS = 'app/admin/leave-config/types/application-limits.tsx';
 /** acf8325b: Application Fields with the document rules under Attachment, and Cancel Approved Leave. */
 const FIELDS = 'app/admin/leave-config/types/application-fields.tsx';
 const PAGE = 'app/admin/leave-config/types/page.tsx';
+/** d5444f97: the pay items on Leave Policy, with Unpaid Leave and Negative Balance on their cards. */
+const PAY_ITEMS = 'app/admin/leave-config/types/pay-item-cards.tsx';
 /** df384f3d: the Reason setting the Application Fields form mounts. */
 const REASON_SETTING = 'app/admin/leave-config/types/leave-reason-setting.tsx';
 
@@ -51,14 +53,11 @@ const REASON_SETTING = 'app/admin/leave-config/types/leave-reason-setting.tsx';
  */
 const asForms = (src: string) =>
   src
-    .replace(/<TabCardForm\s+kind="(?:type|rules|defaultTable)"(?:\s+confirmFields=\{[A-Z_]+\})?/g, '<form')
-    .replaceAll('</TabCardForm>', '</form>')
-    // d5444f97 — "Unpaid leave" is a card of its own (payroll-impact-items.tsx) around the markup this screen still writes.
-    .replace(/<UnpaidLeaveCard(?=\s)/g, '<form')
-    .replaceAll('</UnpaidLeaveCard>', '</form>');
+    .replace(/<TabCardForm\s+kind="(?:type|rules|defaultTable|unpaidLeave|negativeBalance|resignationPayItems)"(?:\s+confirmFields=\{[A-Z_]+\})?/g, '<form')
+    .replaceAll('</TabCardForm>', '</form>');
 const rawTabsSrc = read(TABS);
-/** 54667f1a, acf8325b: the forms of Application Rules that are in files of their own are read with the other sub-forms. */
-const rawFormsSrc = [FORMS, LIMITS, FIELDS].map(read).join('\n');
+/** 54667f1a, acf8325b, d5444f97: the forms that are in files of their own are read with the other sub-forms. */
+const rawFormsSrc = [FORMS, LIMITS, FIELDS, PAY_ITEMS].map(read).join('\n');
 const tabsSrc = asForms(rawTabsSrc);
 const formsSrc = asForms(rawFormsSrc);
 const pageSrc = read(PAGE);
@@ -119,7 +118,7 @@ describe('a6fe37fc R2 · storage-key tripwire — the guard c9e18c7e deleted, re
   // a section, not a page.
   it('draws every section its tab owns, each on its own key, and hides none', () => {
     expect(tabsSrc).toContain('const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);');
-    for (const key of [...tabKeysFromSource(), 'payroll']) {
+    for (const key of tabKeysFromSource()) {
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `section for '${key}' drawn on its own key`).toBe(true);
     }
     expect(tabsSrc).not.toContain("drawn('review')");
@@ -160,9 +159,9 @@ const MARKERS = [
   // post from an old tab keeps the stored mark.
   // d5444f97 revision 2 — `payrollImpact` is DELIBERATELY GONE with "Send to payroll module": nothing read the notice it sent. The
   // action does not read it and refuses a page that still posts it (pinned below).
-  // a32e894e Stage 1 — Paid left Basic Information for the Payroll Impact tab as "Unpaid leave". Its OWN marker:
+  // a32e894e Stage 1 — Paid left Basic Information; d5444f97: it is "This leave type is unpaid" on Leave Policy. Its OWN marker:
   // the identity card no longer posts `paid`, so an identity save leaves Paid exactly as stored, and only the
-  // Unpaid leave card (which always draws the box) may write it.
+  // Unpaid Leave card (which always draws the box) may write it.
   'paidSetting',
   // 0a9934e0 stage 1 — Step 1's application-rule sections. Three NEW markers, none merged into a neighbour:
   // `minDays` (the new Minimum days per application), `counting` (Leave Duration Calculation, now HR-writable)
@@ -198,8 +197,8 @@ const MARKERS = [
   // that the page's minimum decides the durations; `offerEmergencyShown` that the Emergency Leave box was drawn.
   'minDaysDurations',
   'offerEmergencyShown',
-  // c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" has a form and a marker of its own, drawn only while the box can be
-  // used (test/half-shift-deduction-card-c3d7050f.dom.test.tsx).
+  // c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" has a form and a marker of its own, sent only while the box is
+  // shown (test/half-shift-deduction-card-c3d7050f.dom.test.tsx).
   'halfShift',
   'document',
   'applicationLimits',
@@ -239,6 +238,10 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(ofLeaveType).toContain('name="id" value={leaveType.id}');
     const fieldForms = bodiesOf(asForms(fieldsSrc)).map((body) => body.replace('<OfLeaveType leaveType={leaveType} />', ofLeaveType));
     expect(fieldForms, 'attachment, its document rules, reason, message, cancellation').toHaveLength(5);
+    // d5444f97 — Unpaid Leave and Negative Balance too. The pay items for a resignation post no column of the leave type.
+    const payItemForms = bodiesOf(asForms(read(PAY_ITEMS))).map((body) => body.replace('<OfLeaveType leaveType={leaveType} />', ofLeaveType));
+    expect(payItemForms.map((body) => body.includes('name="id"'))).toEqual([true, true, false]);
+    fieldForms.push(...payItemForms.slice(0, 2));
     // The tabs file writes leave-type CONFIGURATION through updateTypeAction; the archive / delete forms
     // post their own actions and deliberately carry no marker (they touch no configuration column).
     expect([...configForms, ...fieldForms].length, 'expected the configuration forms to be found').toBeGreaterThan(10);
@@ -379,7 +382,7 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
 };
 
 /**
- * df384f3d: Required, Optional or Not shown, and the reasons ticked for Required. The setting is a marker of its own: a page
+ * df384f3d: Required or Optional, and the reasons ticked for the leave type. The setting is a marker of its own: a page
  * without it (an older one) leaves both as stored. acf8325b: they are a card of their own.
  */
 const REASON_FIELDS = [posted('leaveReasonSetting'), posted('leaveTypeReasonIds')];
@@ -550,7 +553,7 @@ describe('a6fe37fc R2 · rule 3 — every leave type stays reachable from this p
 
 describe('a6fe37fc R2 · the setting that moves onto the leave type', () => {
   // d5444f97 revision 2 — Send to payroll module, the other one, is removed. Unpaid leave and the pay items are what is left.
-  it('Send to payroll module is on no screen, no code writes or reads it, and Unpaid leave is on the Payroll Impact tab', () => {
+  it('Send to payroll module is on no screen, no code writes or reads it, and Unpaid Leave is on Leave Policy with the pay items (revision 3)', () => {
     for (const [file, src] of [[TABS, newScreen], [PAGE, pageSrc], ['app/admin/leave/payroll/page.tsx', payrollPageSrc]] as const) {
       for (const gone of ['name="payrollImpact"', 'name="sendToPayroll"', 'sendToPayroll', 'payroll-send-section']) expect(src, `${file}: ${gone}`).not.toContain(gone);
     }
@@ -559,13 +562,20 @@ describe('a6fe37fc R2 · the setting that moves onto the leave type', () => {
     for (const file of ['app/admin/actions.ts', 'core/admin.ts', 'core/read.ts', 'core/leave.ts', 'localization/my/leave.ts', 'localization/my/provision.ts']) {
       expect(read(file), file).not.toContain('sendToPayroll');
     }
-    // 69d66f90 — Payroll Impact is the last section in the source (after Application Rules).
-    const payroll = tabsSrc.slice(tabsSrc.indexOf("{drawn('payroll') && ("));
-    expect(payroll.length).toBeGreaterThan(500);
-    expect(payroll).toContain('name="paidSetting" value="1"');
+    // Drawn once, on Leave Policy, in this order; there is no Payroll Impact section any more.
+    expect(rawTabsSrc).not.toContain("drawn('payroll')");
+    const policy = rawTabsSrc.slice(rawTabsSrc.indexOf("{drawn('entitlement') && ("), rawTabsSrc.indexOf("{drawn('application') && ("));
+    expect(policy.length).toBeGreaterThan(500);
+    const cards = ['<NegativeBalanceCard', '<UnpaidLeaveCard', '<ResignationPayItemsCard'];
+    for (const card of cards) expect(rawTabsSrc.split(card), card).toHaveLength(2);
+    const at = cards.map((card) => policy.indexOf(card));
+    expect(at.every((x) => x > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const card = read(PAY_ITEMS);
+    expect(card).toContain('name="paidSetting" value="1"');
     // ea12f4c1 — ticked and locked for a No Balance leave type; a locked box posts nothing, so the value has a field of its own.
-    expect(payroll).toContain('name="unpaid" defaultChecked={!paid || alwaysUnpaid}');
-    expect(payroll).toContain('<input type="hidden" name="unpaid" value="on" />');
+    expect(card).toContain("name={noBalance ? undefined : 'unpaid'}");
+    expect(card).toContain('<input type="hidden" name="unpaid" value="on" />');
   });
 
   it('Per-date approval is on tab 5, with its marker and its field', () => {
@@ -766,7 +776,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
       '<TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction}',
     );
     expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'entitlementType'];");
-    expect(rawTabsSrc).toContain("const UNPAID_CONFIRM_FIELDS = ['unpaid'];");
+    expect(rawFormsSrc).toContain("const UNPAID_CONFIRM_FIELDS = ['unpaid'];");
     // a32e894e revision 4, 10581fd1 — the Status switch, Duplicate and Delete are on the leave type's row in the list; no form
     // of this tab carries them.
     expect(tabsSrc).not.toContain('archiveTypeAction');
@@ -965,8 +975,7 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     const en = JSON.parse(read('messages/en.json')) as {
       admin: { leaveConfigTypes: { tab: Record<string, string>; tabHint: Record<string, string> } };
     };
-    // a32e894e Stage 1 — plus `payroll`, the Payroll Impact tab's section (not a TAB_KEYS step: it is drawn by its view).
-    const keys = [...tabKeysFromSource(), 'payroll'];
+    const keys = tabKeysFromSource();
     expect(Object.keys(en.admin.leaveConfigTypes.tab).sort()).toEqual([...keys].sort());
     // ba72bef2 — Approval has no hint line: its field says what it does.
     expect(Object.keys(en.admin.leaveConfigTypes.tabHint).sort()).toEqual(keys.filter((key) => key !== 'approvers').sort());
@@ -980,21 +989,20 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
  */
 describe('3ac01b97 · one Save per tab', () => {
   // 69d66f90 Stage 1 — one save panel per tab: Leave Type (its three sections), Leave Policy, Application Rules (565e61c4),
-  // Payroll Impact; each has the one bar, drawn above its cards by one frame (10581fd1).
+  // and no Payroll Impact since d5444f97; each has the one bar, drawn above its cards by one frame (10581fd1).
   it('each tab is ONE save panel under the one save bar', () => {
     expect(rawTabsSrc).toContain('<TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity" className={WORKSPACE_PASS_CLS}>');
     expect(rawTabsSrc).toContain('<TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy" className={WORKSPACE_PASS_CLS}>');
     expect(rawTabsSrc).toContain('<TabSavePanel key={`application-${discards.application ?? 0}`} tab="application" className={WORKSPACE_PASS_CLS}>');
-    expect(rawTabsSrc).toContain('<TabSavePanel key={`payroll-${discards.payroll ?? 0}`} tab="payroll" className={WORKSPACE_PASS_CLS}>');
-    expect(rawTabsSrc.match(/<TabSavePanel /g)).toHaveLength(4);
-    expect(rawTabsSrc.match(/<TabSavePanel [^\n]*>\n\s*<TabWorkspace \{\.\.\.workspace\}>/g)).toHaveLength(4);
+    expect(rawTabsSrc.match(/<TabSavePanel /g)).toHaveLength(3);
+    expect(rawTabsSrc.match(/<TabSavePanel [^\n]*>\n\s*<TabWorkspace \{\.\.\.workspace\}>/g)).toHaveLength(3);
     expect(rawTabsSrc.match(/<TabSaveBar\b/g)).toHaveLength(1);
     expect(rawTabsSrc).not.toContain('StepPanel');
     expect(rawTabsSrc).not.toContain('StackedPanel');
   });
 
   it('no card form on the screen has a submit button of its own', () => {
-    const cards = [rawTabsSrc, rawFormsSrc, read('app/admin/leave-config/types/payroll-impact-items.tsx')].flatMap((src) =>
+    const cards = [rawTabsSrc, rawFormsSrc].flatMap((src) =>
       src
         .split('<TabCardForm')
         .slice(1)

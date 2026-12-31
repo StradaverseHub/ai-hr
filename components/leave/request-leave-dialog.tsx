@@ -162,7 +162,7 @@ export function RequestLeaveDialog({
               replacementCredits={replacementCredits}
               approvalFlowAction={approvalFlowAction}
               onSubmittedAsChange={setSubmitAs}
-              reasonField={(_leaveType, rule, keepPlace) => <LeaveReasonField reasons={reasons} rule={rule} keepPlace={keepPlace} />}
+              reasonField={(_leaveType, rule) => <LeaveReasonField reasons={reasons} rule={rule} />}
             />
             {error&&<p ref={errorRef} role="alert" tabIndex={-1} className="rounded-md border border-destructive p-3 text-sm text-destructive sm:col-span-2">{error}</p>}
             {zeroDays&&<p role="status" className="text-sm text-muted-foreground sm:col-span-2">{t('zeroDaysHint')}</p>}

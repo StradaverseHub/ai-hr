@@ -339,9 +339,10 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     expect(panelSrc).not.toMatch(/value="by_year"/);
   });
 
-  // 54667f1a — UPDATED, NOT LOOSENED: Full Entitlement is back beside Yearly Accrual (the approved picture), and Monthly and
-  // Daily are greyed out only where the days are not earned over a year (lib/leave-earning.ts, asked on the server).
-  it('the earning method list is exactly four choices', () => {
+  // 54667f1a — UPDATED, NOT LOOSENED: Full Entitlement came back beside Yearly Accrual and went again (revision 2), being the same
+  // thing as Yearly Accrual on the 1st day of the year. Monthly and Daily are greyed out only where the days are not earned over a
+  // year (lib/leave-earning.ts, asked on the server).
+  it('the earning method list is exactly three choices', () => {
     const earningForm = panelSrc.slice(
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
@@ -354,13 +355,12 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
       "{ value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: refusal !== null }",
     );
     expect(earningForm).toContain("{ value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') }");
-    // Exactly four real choices (the Not configured placeholder is value '' and the legacy hold is 'legacy'),
+    // Exactly three real choices (the Not configured placeholder is value '' and the legacy hold is 'legacy'),
     // counted in the earning field only — the Credit on fields below carry 'start' / 'end'.
     const creditAt = earningForm.indexOf("label={t('subStep.creditOn')}");
     expect(creditAt, 'the Credit on fields').toBeGreaterThan(0);
     const earningSelect = earningForm.slice(earningForm.indexOf('<DescribedSelect'), creditAt);
     expect([...earningSelect.matchAll(/\{ value: '(none|full|monthly|daily|yearly)'/g)].map((m) => m[1])).toEqual([
-      'full',
       'monthly',
       'daily',
       'yearly',
@@ -539,7 +539,6 @@ describe('e1a51aea · i18n — all six locales', () => {
         // options and the amber note they named. 'methodEarnedQuarterly' (admin.leave, not subStep) is
         // deliberately KEPT — the entitlement-timeline badge can still meet a legacy stored value.
         'earningMethodLabel',
-        'earningNone',
         'earningByMonth',
         // bc36c768 — the third choice, the required credit day, and the three states the form can be in
         // that the reporter has to be able to read: not configured, a legacy method it cannot render, and
@@ -554,7 +553,6 @@ describe('e1a51aea · i18n — all six locales', () => {
         'earningMappingHelp',
         'earningHelp',
         // 2e1666ba Part 1 — each earning method's one-line description; Part 2 — Yearly Accrual and its own.
-        'earningNoneHelp',
         'earningByMonthHelp',
         'earningDailyHelp',
         'earningOptionsLabel',
@@ -575,15 +573,14 @@ describe('e1a51aea · i18n — all six locales', () => {
         'yearEndHelp',
         'accrualDayCurrent',
         'accrualDayCurrentHelp',
-        // 54667f1a — Full Entitlement, the method that is not in use, and the warning HR confirms.
-        'earningFull',
-        'earningFullHelp',
+        // 54667f1a — the method that is not in use, the warning HR confirms, and the full names of both days of Yearly Accrual.
         'earningNotInUse',
         'earningStrandedNote',
         'earningWarning',
         'earningWarningConfirm',
         'earningNotConfirmed',
         'earningSettingRefused',
+        'earningYearlyStartName',
         'earningYearlyEndName',
         'earningYearlyLegacy',
         'earningYearlyLegacyHelp',

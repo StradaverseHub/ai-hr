@@ -48,7 +48,6 @@
  "app/admin/actions.ts#setCompanyLogoAction",
  "app/admin/actions.ts#setCompanyStatutoryAction",
  "app/admin/actions.ts#setCompanyStatutoryAuthorityAction",
- "app/admin/actions.ts#setLeaveHalfDayFullDeductionCompaniesAction",
  "app/admin/actions.ts#setLeaveTypeRulesAction",
  "app/admin/actions.ts#updateBusinessUnitAction",
  "app/admin/actions.ts#updateClockingLocationAction",

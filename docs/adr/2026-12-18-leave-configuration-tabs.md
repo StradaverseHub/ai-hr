@@ -335,3 +335,30 @@ Notice and Backdated leave are drawn as before, greyed-out settings included.
   reads a blank maximum as no limit.
 - **The choice stays where it is.** Only what is below it moves, and only when its settings open or close. When they close at the end of
   the page, the room that is missing is kept below the cards until it is off the screen (`HoldStill`).
+
+## Amendment 2026-12-31 — the pay items are on Leave Policy (board d5444f97, revision 3)
+
+Owner-approved plan. The Payroll Impact step is removed and its pay items stand on Leave Policy, each with the setting it belongs to.
+No migration. No amount, deduction or payroll step changes: a pay item is the name payroll shows for a deduction it already makes.
+This replaces what is said above about a Payroll Impact tab and about a No Balance leave type having no Leave Policy.
+
+- **Unpaid Leave is one card** (`types/pay-item-cards.tsx`): the Paid setting, Allow Unpaid Leave and the pay item, saved together. The
+  item shows while either setting is on, and payroll already names those days by it, whichever of the two makes them unpaid.
+- **It is asked for by the card that needs it** (`assertUnpaidPayItemTx`): a save that changes Unpaid Leave, or any card that turns one of
+  the two on, needs a pay item. A leave type saved without one shows a reminder, its Leave Policy step is not completed, and no other
+  setting is held back. Activating a leave type does not ask for it.
+- **Allow Unpaid Leave stays on the page of an unpaid leave type that has a balance.** It decides there whether an application above the
+  balance is refused (`core/leave.ts`, `lib/leave-type-offer.ts`), so hiding it would hide a setting that is in force. It is not drawn for
+  a No Balance type, where nothing reads it. The plan's D5 hides it for every unpaid type; this difference is put to the owner.
+- **Negative Balance is one card**: allowed, the maximum and the optional pay item. The item's writer reads what the same save leaves.
+- **A No Balance leave type has Leave Policy again, with Unpaid Leave alone**; its box is ticked and locked. It has three steps, every
+  other type four. The step is completed once the pay item is chosen.
+- **What belongs to a setting that is off stays as saved** and is not on the page. It is not posted, and the save leaves it.
+- **Earlier addresses and pages.** `?view=payroll` and `?openStep=payroll` open Unpaid Leave on Leave Policy, and the draft payroll's link
+  opens the resignation section. A page opened before the release still saves its Payroll Impact cards, with the same checks. Its
+  separate Allow Unpaid Leave card is refused when it says yes, with "reload the page": it has no field for the pay item.
+- **Read budget** (ADR 0181). Leave Policy reads the pay items, the one statement Payroll Impact made for them, so its ceiling goes from
+  5 transactions and 10 statements to the 6 and 12 that tab had, and that tab's ceiling is gone. For Replacement Leave that follows
+  Replacement Credit it goes from 6 and 16 to 7 and 18, by the same read. The number of statements does not depend on how many pay
+  items, employees or companies there are (`test/a32e894e-leave-type-screens-read-budget.test.ts`,
+  `test/follow-rl-credit-read-budget-b3a88b4c.test.ts`).
