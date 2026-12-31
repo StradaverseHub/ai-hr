@@ -524,9 +524,10 @@ function TopBar({
         <div data-testid="tab-save-says" aria-live="polite" className="order-last flex h-9 w-full overflow-y-auto text-xs leading-4 @4xl:order-none @4xl:w-auto @4xl:min-w-0 @4xl:flex-1">
           <div className="my-auto w-full min-w-0">{says}</div>
         </div>
-        {/* On one row with the way back, also in Tamil on a phone: there Discard Changes takes two lines inside its button. */}
+        {/* On one row with the way back, also in Tamil on a phone: there Discard Changes takes two lines inside its button, which
+            stays as high as the others (Atelier's own room above and below the words would make it higher). */}
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2 @4xl:flex-none">
-          <Button type="button" size="sm" variant="outline" className="whitespace-normal leading-4" disabled={nothingToSave || saving} onClick={onDiscard}>
+          <Button type="button" size="sm" variant="outline" className="whitespace-normal py-1! leading-4" disabled={nothingToSave || saving} onClick={onDiscard}>
             {tLeave('discardChanges')}
           </Button>
           {/* 4a310717 — the button is as wide as "Saving…" with its spinner from the start (an unseen copy holds the room), so

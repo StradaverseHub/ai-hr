@@ -84,6 +84,7 @@ const offOneRow = ({ buttons }: { buttons: number[][] }) => {
   const middles = buttons.map((b) => b[1]! + b[3]! / 2);
   return Math.max(...middles) - Math.min(...middles);
 };
+const heights = ({ buttons }: { buttons: number[][] }) => [...new Set(buttons.map((b) => b[3]!))];
 /** Every field of the card that holds `name`, and how far the page is scrolled. */
 const fieldsOf = (page: Page, name: string) => page.evaluate((field) => {
   const body = document.querySelector('[data-testid="leave-type-scroll-body"]')!;
@@ -218,6 +219,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
         if (judged) {
           expect.soft(sideways, `${where}: nothing slides sideways`).toBe(0);
           expect.soft(offOneRow(places), `${where}: the three buttons on one row`).toBeLessThanOrEqual(1);
+          expect.soft(heights(places), `${where}: as high as each other`).toHaveLength(1);
           expect.soft(places, `${where}: the same place as on the first step`).toEqual(first[width]);
         }
         if (locale === 'en' && step === 'leaveTypes') cards[width] = await page.locator('[data-testid="leave-type-scroll-body"] [data-ui-card]').first().evaluate((el) => el.getBoundingClientRect().width);
@@ -265,18 +267,22 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     expect.soft(sideways, `Monolith, ${step}: nothing slides sideways`).toBe(0);
     expect.soft(places, `Monolith, ${step}: the same place as on the first step`).toEqual(monolith);
   }
-  // On a phone the three buttons keep to one row in the other two looks as well: Atelier is measured above.
+  // On a phone the three buttons keep to one row in the other two looks as well: Atelier is measured above. What slides is measured
+  // in <main>, all that this screen draws: the row above it also holds the switch of user that only development has
+  // (components/dev-identity-switcher.tsx), and in Tamil in Monolith that one is wider than a phone.
   await page.setViewportSize({ width: 375, height: 812 });
   for (const theme of ['monolith', 'classic'] as const) {
     await cookie(UI_THEME_COOKIE, theme);
     await openStep('leavePolicy');
     expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe(theme);
-    const { sideways, ...places } = await frame(page);
-    checks[`${theme} ta 375 leavePolicy`] = { ...places, sideways, judged: canDraw('ta') };
+    const { sideways: withTheTopRow, ...places } = await frame(page);
+    const sideways = await page.evaluate(() => Math.max(...[document.querySelector('main')!, document.querySelector('main [data-testid="leave-type-scroll-body"]')!].map((el) => el.scrollWidth - el.clientWidth)));
+    checks[`${theme} ta 375 leavePolicy`] = { ...places, sideways, withTheTopRow, judged: canDraw('ta') };
     await picture(`leavePolicy-375-ta-${theme}`);
     if (!canDraw('ta')) continue;
     expect.soft(sideways, `${theme}, a phone: nothing slides sideways`).toBe(0);
     expect.soft(offOneRow(places), `${theme}, a phone: the three buttons on one row`).toBeLessThanOrEqual(1);
+    expect.soft(heights(places), `${theme}, a phone: as high as each other`).toHaveLength(1);
   }
   await context.clearCookies({ name: UI_THEME_COOKIE });
   await cookie(LOCALE_COOKIE, 'en');
