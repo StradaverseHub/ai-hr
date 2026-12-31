@@ -6,7 +6,7 @@
  *
  *   §A  "Annual Leave" — the switch's five states, what each says, and what it posts;
  *   §B  the switch and the method are independent: neither holds the other, and one save carries both;
- *   §C  another leave type opens on Full Entitlement and may choose any method;
+ *   §C  another leave type, given up front, opens on Yearly Accrual and may choose any method;
  *   §D  a stored earned method that is NOT IN USE is shown with its note and re-posted VERBATIM, without the mark that would
  *       start it, until HR chooses; a LEGACY one can be replaced, while Annual Leave on a legacy method stays read-only;
  *   §E  all six catalogues.
@@ -73,7 +73,7 @@ const facts = (over: Partial<EarnedSweepFacts> = {}): EarnedSweepFacts => ({
 });
 
 const EARNED_MONTHLY: LeaveTypeRules = { accrualMethod: 'earned_monthly', accrualDay: 1 };
-/** Leave given up front. `grant_on_hire_prorated` is what Full Entitlement stores. */
+/** Leave given up front: Yearly Accrual credited on the 1st day of the year. */
 const NOT_EARNED: LeaveTypeRules = { accrualMethod: 'grant_on_hire_prorated' };
 
 function Mount({ rules, sweep, action }: { rules: LeaveTypeRules; sweep: EarnedSweepFacts; action?: (fd: FormData) => void }) {
@@ -163,18 +163,17 @@ describe('§A the "Annual Leave" switch — five states, each says what is true'
   });
 });
 
-const FOUR = [
-  ['full', false],
+const METHODS = [
   ['monthly', false],
   ['daily', false],
   ['yearly', false],
 ];
 
 describe('§B the switch and the method are independent, and one save carries both', () => {
-  it('on Annual Leave the four methods are enabled, and no note is drawn', async () => {
+  it('on Annual Leave the three methods are enabled, and no note is drawn', async () => {
     const user = userEvent.setup();
     mount(EARNED_MONTHLY, facts({ annualSwitch: 'on' }));
-    expect(await offeredBy(user, methodField())).toEqual(FOUR);
+    expect(await offeredBy(user, methodField())).toEqual(METHODS);
     expect(screen.queryByTestId('earning-stranded')).toBeNull();
     expect(screen.queryByTestId('earning-warning')).toBeNull();
   });
@@ -207,12 +206,13 @@ describe('§B the switch and the method are independent, and one save carries bo
   });
 });
 
-describe('§C another leave type opens on Full Entitlement and may choose any method', () => {
-  it('Full Entitlement is chosen, the four are offered, and the stored value is re-posted VERBATIM', async () => {
+describe('§C another leave type, given up front, opens on Yearly Accrual and may choose any method', () => {
+  it('Yearly Accrual is chosen, the three are offered, and the stored value is re-posted VERBATIM', async () => {
     const user = userEvent.setup();
     const view = mount(NOT_EARNED, facts({ otherAnnualLeaveTypeNames: [THEIR_ANNUAL] }));
-    expect(methodField()).toHaveTextContent(S.earningFull);
-    expect(await offeredBy(user, methodField())).toEqual(FOUR);
+    expect(methodField()).toHaveTextContent(S.earningYearly);
+    expect(screen.getByRole('combobox', { name: S.creditOn })).toHaveTextContent(S.yearStart);
+    expect(await offeredBy(user, methodField())).toEqual(METHODS);
     expect(posted(view.container)).toContain('method=grant_on_hire_prorated');
     expect(posted(view.container)).not.toContain('earningChosen=1');
   });
@@ -221,7 +221,7 @@ describe('§C another leave type opens on Full Entitlement and may choose any me
     const user = userEvent.setup();
     const view = mount({ accrualMethod: null, accrualUnconfigured: '2026-01-01T00:00:00.000Z' }, facts({ annualSwitch: 'other_role' }));
     expect(methodField()).toHaveTextContent(S.earningNotConfigured);
-    expect(await offeredBy(user, methodField())).toEqual([['', false], ...FOUR]);
+    expect(await offeredBy(user, methodField())).toEqual([['', false], ...METHODS]);
     expect(posted(view.container)).toContain('method=');
   });
 });
@@ -241,7 +241,7 @@ describe('§D a stored method that is NOT IN USE is shown, noted, and re-posted 
   it('choosing the same method starts it: the note goes and the choice is said to the server', async () => {
     const user = userEvent.setup();
     const view = mount(EARNED_MONTHLY, facts({ notInUse: true }));
-    expect(await offeredBy(user, methodField())).toEqual([['legacy', false], ...FOUR]);
+    expect(await offeredBy(user, methodField())).toEqual([['legacy', false], ...METHODS]);
     await choose(user, methodField(), 'monthly');
     expect(screen.queryByTestId('earning-stranded')).toBeNull();
     expect(posted(view.container)).toEqual(expect.arrayContaining(['method=earned_monthly', 'earningChosen=1']));
@@ -261,9 +261,9 @@ describe('§D a stored method that is NOT IN USE is shown, noted, and re-posted 
       // The select, not the read-only span, and not the legacy note that says "shown here read-only".
       expect(methodField()).toHaveTextContent(en.admin.leave.earnedMethodQuarterly);
       expect(view.container.textContent).not.toContain(S.earningLegacyMethodNote);
-      expect(await offeredBy(user, methodField())).toEqual([['legacy', false], ...FOUR]);
+      expect(await offeredBy(user, methodField())).toEqual([['legacy', false], ...METHODS]);
       // THE FIX THE NOTE NAMES, APPLIED.
-      await choose(user, methodField(), 'full');
+      await choose(user, methodField(), 'yearly');
       expect(screen.queryByTestId('earning-stranded')).toBeNull();
       expect(posted(view.container)).toContain('method=grant_on_hire_prorated');
       expect(posted(view.container)).not.toContain('method=earned_quarterly');
@@ -277,7 +277,7 @@ describe('§D a stored method that is NOT IN USE is shown, noted, and re-posted 
       facts({ annualSwitch: 'other_role', notInUse: true }),
     );
     expect(methodField()).toHaveTextContent(S.earningNotConfigured);
-    expect(await offeredBy(user, methodField())).toEqual([['', false], ['legacy', false], ...FOUR]);
+    expect(await offeredBy(user, methodField())).toEqual([['', false], ['legacy', false], ...METHODS]);
     // Exactly what the known branch posts on its placeholder: the method field empty, the marker untouched.
     expect(posted(view.container)).toContain('method=');
   });

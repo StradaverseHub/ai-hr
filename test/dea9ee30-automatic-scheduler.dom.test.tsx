@@ -8,7 +8,7 @@
  *  §4 a schedule that is on: when it ran, when it runs next, or that nobody has heard from it;
  *  §5 leave types it cannot be on, and what turned it off;
  *  §6 six languages;
- *  §7 Daily Accrual: added at month end, and what to do before Annual Leave becomes Full Entitlement (decision D5).
+ *  §7 Daily Accrual: added at month end, and what to do before Annual Leave gets its whole year on the 1st day (decision D5).
  *
  * What the save stores and refuses is test/dea9ee30-schedule-settings-db.test.ts; what moves on the screen, the browser test of the
  * same name as this one. Fictional names only.
@@ -299,9 +299,9 @@ describe('§7 Daily Accrual', () => {
     expect(mount(scheduleOn()).card(), 'and for no other earning method').not.toHaveTextContent('The days are added on the last day');
   });
 
-  it('Annual Leave that is on: run Generate Entitlement before it becomes Full Entitlement in mid-month', () => {
+  it('Annual Leave that is on: run Generate Entitlement before it becomes Yearly Accrual on the 1st day of the year in mid-month', () => {
     daily(true, scheduleOn());
-    expect(note()).toHaveTextContent('Before you change this leave type to Full Entitlement during a month, run Generate Entitlement first. The days earned since the last month end are not added otherwise.');
+    expect(note()).toHaveTextContent('Before you change this leave type to Yearly Accrual on the 1st day of the year during a month, run Generate Entitlement first. The days earned since the last month end are not added otherwise.');
     expect(within(note()!).getByRole('link', { name: 'Generate Entitlement' })).toHaveAttribute('href', '/admin/leave-config/generate');
     cleanup();
     daily(true, scheduleView());

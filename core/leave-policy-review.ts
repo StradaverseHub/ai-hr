@@ -91,9 +91,11 @@ export type LeavePolicyRuleFacts = {
   overrideRules?: unknown;
   /** b3a88b4c — the type follows Replacement Credit and the account has it: its stored earning method and rounding shape nothing. */
   followsReplacementCredit?: boolean;
-  /** ea12f4c1 — 'none' is a No Balance type: Leave Policy and Entitlement Table are not shown for it, so nothing kept there
+  /** ea12f4c1 — 'none' is a No Balance type: its cycle, earning, balance and tables are not shown, so nothing kept there
    *  is checked. Absent reads as Balance-Based. */
   entitlementType?: string | null;
+  /** d5444f97 — its days may be unpaid and no pay item is named for them. Asked for by the step, never by activation. */
+  unpaidPayItemMissing?: boolean;
 };
 
 /** What the Entitlement Table step already knows about the type, as at today. */
@@ -230,12 +232,13 @@ const onApplicationRules = (f: LeavePolicyFinding) => f.step === 'application' |
 /**
  * ef42c78b — the Leave Policy step of the bar is Completed when the leave cycle and the earning method have been chosen and
  * nothing on that step blocks activation. Replacement Leave that follows Replacement Credit earns by credits, so no earning
- * method is asked of it. 565e61c4: what blocks on Application Rules is that step's own state.
+ * method is asked of it. 565e61c4: what blocks on Application Rules is that step's own state. d5444f97: a leave type whose days
+ * may be unpaid has named their pay item; for a No Balance one, which has no cycle and earns nothing, that is all there is.
  */
 export function leavePolicyStepCompleted(r: LeavePolicyRuleFacts): boolean {
+  if (r.unpaidPayItemMissing) return false;
   return (
-    r.yearCycleOverride != null &&
-    (r.accrualUnconfigured == null || r.followsReplacementCredit === true) &&
+    (leaveTypeHasNoBalance(r) || (r.yearCycleOverride != null && (r.accrualUnconfigured == null || r.followsReplacementCredit === true))) &&
     leavePolicyBlockingFindings(r).every(onApplicationRules)
   );
 }

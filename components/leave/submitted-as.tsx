@@ -141,18 +141,20 @@ export const submissionLabels = (types: readonly { shortNotice?: ShortNoticeSett
 /**
  * The words of the submit button: its own, or "Submit as Emergency Leave" while the application will be submitted as that. The
  * widest of them has its room from the start, the spinner and the word it shows while sending included, so the button beside it
- * does not move. With no such leave type on the form they are the button's own words and nothing else.
+ * does not move. With no such leave type on the form they are the button's own words and nothing else, unless the form asks for
+ * the room of the word shown while sending (`steady`, Request on Behalf, 8c6b510b).
  */
-export function SubmitWords({ words, sending, submitAs, possible }: {
+export function SubmitWords({ words, sending, submitAs, possible, steady = false }: {
   words: string;
   /** The button's `pendingLabel`: the shared button puts it, after a spinner, in the place of these words. */
   sending: string;
   submitAs: string | null;
   possible: readonly string[];
+  steady?: boolean;
 }) {
   const t = useTranslations('leave');
   const names = submitAs && !possible.includes(submitAs) ? [...possible, submitAs] : possible;
-  if (names.length === 0) return <>{words}</>;
+  if (names.length === 0 && !steady) return <>{words}</>;
   return (
     <SameSpace
       center

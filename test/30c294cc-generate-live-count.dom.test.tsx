@@ -3,7 +3,7 @@
  * asked. Every figure here comes from the ONE dry run the screen asks for (`previewAction`).
  *
  * REWRITTEN FOR ae9af453. The Live count panel of 30c294cc is now the Employee count card, with four figures that add up
- * (matched, new entitlement, already granted, to review); the filters in use are tags above the groups; and the warning that
+ * (since fed8129b the four statuses, and everybody matched); the filters in use are tags above the groups; and the warning that
  * the run covers EVERY employee is worked out from the filters the form holds. Its rules are the ones 30c294cc pinned: a late
  * OLDER answer never replaces a newer one, the figures equal step 3's, 0 is 0, and Clear All Filters asks once and keeps the
  * year and the leave types.
@@ -15,8 +15,8 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { GenerationQuestion } from '../components/leave/generate-validation';
 import type { LeaveGenerationResult } from '../core/leave-generation';
 import {
-  FILTER, G, L, answerOf, box, choose, employeeCount, figures, generateButton, hidden, mixed, mountGenerate, openStep, pasteBox, person,
-  pickMethod, posted, section, settled, stubServer, type StubServer,
+  FILTER, G, L, answerOf, box, choose, employeeCount, generateButton, hidden, mixed, mountGenerate, openStep, pasteBox, person,
+  pickMethod, posted, settled, statusFigures, stubServer, type StubServer,
 } from './helpers/generate-form';
 
 let server: StubServer;
@@ -39,24 +39,24 @@ const tags = () => within(screen.getByTestId('criteria-filter')).queryAllByRole(
 const everyoneWarning = () => screen.getByTestId('criteria-everyone').getAttribute('aria-hidden') !== 'true';
 const groupCount = (key: string) => screen.getByTestId('criteria-filter').querySelector(`[data-criteria-group="${key}"] h3 button > span`)?.textContent;
 
-describe('ae9af453 · the four figures', () => {
+describe('ae9af453, fed8129b · the five figures', () => {
   it('add up, and are the ones of step 3', async () => {
     const { user } = await openWho();
-    // Independent of the component: 10 employees, 4 granted, 3 already granted, 2 not granted, 1 not included.
-    expect(employeeCount()).toEqual({ matched: '10', granted: '4', already: '3', review: '3' });
-    expect(4 + 3 + 3).toBe(mixed.employees.length);
+    // Independent of the component: 10 employees, 4 to generate, 3 already granted, 2 not eligible, 1 to review.
+    expect(employeeCount()).toEqual({ matched: '10', ready: '4', granted: '3', not_eligible: '2', needs_review: '1' });
+    expect(4 + 3 + 2 + 1).toBe(mixed.employees.length);
     expect(card().textContent).toContain('employees matched');
-    expect(card().textContent).toContain('Already granted for 2026');
+    expect(card().textContent).toContain('Already Granted3');
 
     await openStep(user, 'validate');
-    expect(figures(screen.getByTestId('generate-cards'))).toEqual({ all: '10', granted: '7', not_granted: '2', not_included: '1' });
+    expect(statusFigures()).toEqual({ total: '10', ready: '4', granted: '3', not_eligible: '2', needs_review: '1' });
   });
 
   it('0 employees reads 0, and the list says that nobody matches', async () => {
     server.answerWith(answerOf([]));
     await openWho();
-    expect(employeeCount()).toEqual({ matched: '0', granted: '0', already: '0', review: '0' });
-    expect(within(matchedList()).getByText(G.matched.nobody)).toBeTruthy();
+    expect(employeeCount()).toEqual({ matched: '0', ready: '0', granted: '0', not_eligible: '0', needs_review: '0' });
+    expect(await within(matchedList()).findByText(G.matched.nobody)).toBeTruthy();
   });
 
   it('while a new answer is worked out the last figures stay, and the card says so', async () => {
@@ -70,7 +70,7 @@ describe('ae9af453 · the four figures', () => {
     await waitFor(() => expect(server.last().criteria).toEqual({ departmentIds: ['d1'] }));
     release(answerOf([person(1, 'granted')]));
     await settled();
-    expect(employeeCount()).toEqual({ matched: '1', granted: '1', already: '0', review: '0' });
+    expect(employeeCount()).toEqual({ matched: '1', ready: '1', granted: '0', not_eligible: '0', needs_review: '0' });
     expect(within(card()).queryByText(L.adjustmentsMatchedPending)).toBeNull();
   });
 
@@ -79,7 +79,7 @@ describe('ae9af453 · the four figures', () => {
     const { user } = await openWho();
     expect(within(card()).getByText(L.generateMatchedUnknown)).toBeTruthy();
     expect(within(card()).queryByText(L.adjustmentsMatchedPending), 'a failure is not still working it out').toBeNull();
-    expect(employeeCount()).toEqual({ matched: '—', granted: '—', already: '—', review: '—' });
+    expect(employeeCount()).toEqual({ matched: '—', ready: '—', granted: '—', not_eligible: '—', needs_review: '—' });
     expect(within(matchedList()).queryAllByRole('listitem')).toHaveLength(0);
 
     await user.click(within(card()).getByRole('button', { name: 'Try again' }));
@@ -95,21 +95,26 @@ describe('ae9af453 · matched employees', () => {
     const names = () => list.queryAllByRole('listitem').map((li) => li.textContent);
     expect(list.getByRole('heading', { name: 'Matched employees (60)' })).toBeTruthy();
     expect(names()).toHaveLength(25);
+    // fed8129b: the first page came with the counts; the server is asked for every other one.
+    expect(server.previewPage).not.toHaveBeenCalled();
     expect(names()[0]).toBe('Fictional 01EMP-9001 · Technician');
-    expect(list.getByText('1 to 25 of 60')).toBeTruthy();
+    expect(await list.findByText('1 to 25 of 60')).toBeTruthy();
     // The filters decide the list, so nobody can be removed from it here.
     expect(list.queryAllByRole('checkbox')).toHaveLength(0);
     expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Previous', 'Next']);
 
     await user.click(list.getByRole('button', { name: 'Next' }));
+    await list.findByText('26 to 50 of 60');
     await user.click(list.getByRole('button', { name: 'Next' }));
-    expect(list.getByText('51 to 60 of 60')).toBeTruthy();
+    expect(await list.findByText('51 to 60 of 60')).toBeTruthy();
     expect(names()).toHaveLength(10);
+    // Who they are, and nothing worked out for them.
+    expect(server.previewPage.mock.calls.map(([p]) => [p.names, p.status, p.after])).toEqual([[true, null, 'e-25'], [true, null, 'e-50']]);
 
     await user.type(list.getByRole('searchbox', { name: G.search }), 'emp9037');
-    expect(names()).toEqual(['Fictional 37EMP-9037 · Technician']);
+    await waitFor(() => expect(names()).toEqual(['Fictional 37EMP-9037 · Technician']));
     await user.type(list.getByRole('searchbox', { name: G.search }), 'x');
-    expect(names()).toEqual(['No employee matches “emp9037x”.']);
+    await waitFor(() => expect(names()).toEqual(['No employee matches “emp9037x”.']));
   });
 });
 
@@ -129,11 +134,11 @@ describe('30c294cc · the sequence guard', () => {
     await settled();
     waiting[0].resolve(answerOf([1, 2, 3, 4, 5].map((n) => person(n, 'granted'))));
     await new Promise((r) => setTimeout(r, 50));
-    expect(employeeCount()).toEqual({ matched: '2', granted: '2', already: '0', review: '0' });
+    expect(employeeCount()).toEqual({ matched: '2', ready: '2', granted: '0', not_eligible: '0', needs_review: '0' });
 
     await openStep(user, 'validate');
-    expect(figures(screen.getByTestId('generate-cards')).all).toBe('2');
-    expect(section('validate').textContent).toContain('Department: Finance');
+    expect(statusFigures().total).toBe('2');
+    expect(screen.getByTestId('generate-choices').textContent).toContain('Department: Finance');
   });
 });
 

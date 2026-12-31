@@ -3,8 +3,8 @@
  *
  *   · No step buttons on either tab: no "tabs" list, no aria-current="step"; every section is on the page, in the plan's
  *     order (Leave Type: Basic Information, Visual Appearance, Who is eligible, Approval; Leave Policy since boards
- *     4a310717 and 54667f1a: the five boxes Leave Cycle, Earning Method, Entitlement Rounding, Negative Balance and UPL
- *     Rules).
+ *     4a310717 and 54667f1a: the five boxes Leave Cycle, Earning Method, Entitlement Rounding, Negative Balance and Unpaid
+ *     Leave; d5444f97: a sixth, When an employee resigns, on Annual Leave: test/leave-pay-items-d5444f97.dom.test.tsx).
  *   · 565e61c4: the application rules are a tab of their own, Application Rules, with its own Save. Every application field is
  *     drawn once, there; neither tab posts anything of the other. 54667f1a: three of them stand open and four are folded;
  *     Balance Deduction Source, Allowed Durations, Duplicate Applications and Override Leave Application are on neither tab.
@@ -42,6 +42,7 @@ import zh from '../messages/zh.json';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import { nothingChanges, workflowField } from './helpers/approval-workflow-field';
+import { payItems, UNPAID } from './helpers/leave-pay-item-screens';
 import type { LeaveWorkspaceSection } from '../lib/leave-configuration-tabs';
 
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
@@ -144,6 +145,7 @@ function mount(
         checkWorkflowAction={nothingChanges}
         openTab={opts.openTab}
         view={view}
+        payItems={payItems()}
         updateTypeAction={noop}
         setTypeRulesAction={noop}
         saveTabAction={opts.saveTab ?? saveSpy()}
@@ -183,7 +185,7 @@ const APPLICATION_BOXES = ['step1-application-limits', 'step1-minimum-notice', '
 const APPLICATION_FOLDS = ['step1-backdated-leave', 'step1-application-fields', 'step1-cancellation'] as const;
 const APPLICATION_SECTIONS = [...APPLICATION_BOXES, ...APPLICATION_FOLDS] as const;
 /** The marker of every card on each tab, in screen order: what one Save may write. */
-const POLICY_CARDS = ['yearCycle', 'earningRendered', 'negativeBalance', 'allowUpl'] as const;
+const POLICY_CARDS = ['yearCycle', 'earningRendered', 'negativeBalance', 'paidSetting'] as const;
 const APPLICATION_CARDS = [
   'minDays', 'minAdvance', 'counting', 'halfShift', 'dayTypeInclusion',
   'backdating', 'applicationFields', 'document', 'applyNotice', 'cancelApproved',
@@ -192,6 +194,9 @@ const APPLICATION_CARDS = [
 const cardOf = (form: HTMLFormElement) =>
   [...POLICY_CARDS, ...APPLICATION_CARDS].find((name) => form.querySelector(`input[type="hidden"][name="${name}"][value="1"]`))
   ?? (form.querySelector('input[type="radio"][name="leaveReasonSetting"]') ? 'reason' : undefined);
+/** d5444f97 — Allow Unpaid Leave shares the card of the leave type's own Paid setting, with a marker of its own. */
+const WITH_UNPAID = 'allowUpl';
+const allowUnpaid = () => screen.getByRole('checkbox', { name: T.payrollItems.unpaidAllowLabel });
 const APPLICATION_FORMS = [...APPLICATION_CARDS.slice(0, 8), 'reason', ...APPLICATION_CARDS.slice(8)];
 /** 54667f1a — the two maximums share the form of the minimum, each with its marker. */
 const WITH_THE_MINIMUM = ['minDaysDurations', 'maxConsecutive', 'applicationLimits'] as const;
@@ -285,7 +290,7 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
   it('every setting has exactly one form, on one of the two tabs, and no read-only copy or "Edit in Step 1" is left', () => {
     const drawn = { policy: mount('policy').container, application: mount('application').container };
     const count = (view: keyof typeof drawn, name: string) => drawn[view].querySelectorAll(`form[data-tab-card] input[type="hidden"][name="${name}"][value="1"]`).length;
-    for (const name of POLICY_CARDS) expect([count('policy', name), count('application', name)], name).toEqual([1, 0]);
+    for (const name of [...POLICY_CARDS, WITH_UNPAID]) expect([count('policy', name), count('application', name)], name).toEqual([1, 0]);
     for (const name of [...APPLICATION_CARDS, ...WITH_THE_MINIMUM]) expect([count('policy', name), count('application', name)], name).toEqual([0, 1]);
     for (const container of Object.values(drawn)) {
       for (const name of [...REMOVED.cards, ...REMOVED.fields]) expect(container.querySelector(`[name="${name}"]`), name).toBeNull();
@@ -326,16 +331,20 @@ describe('69d66f90 · one Save for the whole tab', () => {
     await user.click(negative.querySelector('input[type="checkbox"]') as HTMLInputElement);
     // A negative balance needs its limit: the field is required once it is allowed, as before.
     await user.type(negative.querySelector('input[type="number"][name="maxNegativeBalance"]') as HTMLInputElement, '2');
-    await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
+    await user.click(allowUnpaid());
+    // Its pay item is needed with it (d5444f97).
+    await user.click(within(screen.getByTestId('pay-item-unpaid')).getByRole('button'));
+    await user.type(await screen.findByRole('combobox', { name: T.payrollItems.search }), UNPAID.code);
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(bar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const input = saveTab.mock.calls[0][0];
     expect(input.tab).toBe('policy');
     expect(input.leaveTypeId).toBe(LEAVE_TYPE);
-    expect(input.cards.map((c) => c.kind)).toEqual(['type', 'type']);
+    expect(input.cards.map((c) => c.kind)).toEqual(['negativeBalance', 'unpaidLeave']);
     expect(fieldsOf(input.cards[0])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes', maxNegativeBalance: '2' });
-    expect(fieldsOf(input.cards[1])).toMatchObject({ allowUpl: '1', allowUnpaidLeaveValue: 'yes' });
+    expect(fieldsOf(input.cards[1])).toMatchObject({ allowUpl: '1', allowUnpaidLeaveValue: 'yes', unpaidPayItemId: UNPAID.id });
     await waitFor(() => expect(bar().textContent).toContain(BAR.saved));
   });
 
@@ -365,7 +374,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
     const user = userEvent.setup();
     const { container } = mount('policy');
     expect(marker(container, 'unsaved', 'entitlement')).toBeNull();
-    await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
+    await user.click(allowUnpaid());
     await waitFor(() => expect(marker(container, 'unsaved', 'entitlement')).not.toBeNull());
     expect(marker(container, 'unsaved', 'entitlement')!.textContent).toBe(T.stepUnsaved);
     cleanup();

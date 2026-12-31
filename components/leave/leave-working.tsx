@@ -497,6 +497,7 @@ export function useLeaveWorking({ data, summary, asOf, applyEssConfig = false, e
                       {r.failsOnCombination && (
                         <span className="block opacity-90">{t('eligibilityWhyCombination')}</span>
                       )}
+                      {r.takenOut && <span className="block opacity-90">{t('eligibilityWhyTakenOut')}</span>}
                     </li>
                   ))}
                 </ul>

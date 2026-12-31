@@ -12,6 +12,7 @@ import { DescribedSelect } from '@/components/ui/described-select';
 import { tableDateCls } from '@/components/ui';
 import { formatDmy } from '@/lib/date-display';
 import { dayPluralCategory, formatDays } from '@/lib/day-format';
+import { useSayAboutEmployee } from './applying-for';
 import { orderLeaveTypesByOffer, type LeaveTypeOffer, type ReplacementCreditLines } from '@/lib/leave-type-offer';
 
 type OfferedType = { id: string; label: string; groupName?: string | null; offer?: LeaveTypeOffer | null };
@@ -27,6 +28,7 @@ const useDays = () => {
 
 function useOfferText() {
   const offerText = useTranslations('leave.typeOffer');
+  const aboutEmployee = useSayAboutEmployee();
   const days = useDays();
   return (offer: LeaveTypeOffer | null | undefined): string | undefined => {
     switch (offer?.kind) {
@@ -35,7 +37,7 @@ function useOfferText() {
       case 'none': return offerText('days', days(offer.days));
       case 'advance': return offerText('advance', days(offer.days));
       case 'unpaid': return offerText(offer.paid ? 'asUnpaid' : 'unpaid');
-      case 'other_leave': return offerText('otherLeave');
+      case 'other_leave': return aboutEmployee ? aboutEmployee('otherLeave') : offerText('otherLeave');
       default: return undefined;
     }
   };
@@ -73,13 +75,15 @@ export function LeaveTypeOfferField({ types, value, onChange, placeholder, figur
 /** Under the dates, for a chosen type with no days left. It stops nothing: the submission's own check answers. */
 export function NoLeaveDaysLine() {
   const offerText = useTranslations('leave.typeOffer');
-  return <p data-testid="leave-no-days" className="text-xs text-foreground">{offerText('noDays')}</p>;
+  const aboutEmployee = useSayAboutEmployee();
+  return <p data-testid="leave-no-days" className="text-xs text-foreground">{aboutEmployee ? aboutEmployee('noDays') : offerText('noDays')}</p>;
 }
 
 /** The approved credits behind Replacement Leave: what each has left, what expires first, what is not counted yet. */
 export function ReplacementCreditList({ lines }: { lines: ReplacementCreditLines }) {
   const credits = useTranslations('leave.typeOffer.credits');
   const nav = useTranslations('nav');
+  const aboutEmployee = useSayAboutEmployee();
   const days = useDays();
   const total = Math.round(lines.credits.reduce((sum, credit) => sum + credit.remaining, 0) * 100) / 100;
   return (
@@ -113,7 +117,8 @@ export function ReplacementCreditList({ lines }: { lines: ReplacementCreditLines
         </>
       ) : (
         <p>
-          {credits.rich('none', {
+          {/* 8c6b510b — Replacement Credit Request is the reader's own, so somebody who applies for another is not sent there. */}
+          {aboutEmployee ? aboutEmployee('credits.none') : credits.rich('none', {
             screen: nav('leaveCreditHistory'),
             link: (chunks) => <Link href="/leave/credit" className="font-medium text-primary underline-offset-2 hover:underline">{chunks}</Link>,
           })}
@@ -121,7 +126,7 @@ export function ReplacementCreditList({ lines }: { lines: ReplacementCreditLines
       )}
       {lines.otherDays !== 0 && <p data-testid="leave-credits-other">{credits('otherDays', { days: formatDays(lines.otherDays) })}</p>}
       {lines.waitingDays > 0 && <p data-testid="leave-credits-waiting">{credits('waiting', days(lines.waitingDays))}</p>}
-      {lines.credits.length > 0 && <p>{credits('validOnApproval')}</p>}
+      {lines.credits.length > 0 && <p>{aboutEmployee ? aboutEmployee('credits.validOnApproval') : credits('validOnApproval')}</p>}
     </div>
   );
 }

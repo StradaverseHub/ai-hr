@@ -89,6 +89,8 @@ const view = (ctx: SessionContext, params: Record<string, string> = {}) => leave
 const names = (ctx: SessionContext, requests: string[]) => withTenant(ctx, async (tx) => (await tx.execute<{ leave_request_id: string; employment_id: string; full_name: string; employee_code: string | null }>(
   sql`select * from app.leave_request_approver_names(${uuidArrayParam(requests)}) order by leave_request_id,full_name`)).map((r) => ({ ...r })));
 const some = (n: number) => ({ count: n, capped: false });
+/** What waits, in the two lists that hold it: the applications under Pending, and under Approved the leave waiting to be cancelled. */
+const waiting = async (ctx: SessionContext, params: Record<string, string> = {}) => ({ pending: await view(ctx, params), cancelling: await view(ctx, { ...params, cancelling: '1' }) });
 
 describe('one application and one cancellation at each level above the first', () => {
   it('the sixteen cases are real: each waits at its own level, and the superior works where it says', async () => {
@@ -105,9 +107,10 @@ describe('one application and one cancellation at each level above the first', (
   });
 
   it('the list names exactly the superior asked, with their Employee ID', async () => {
-    const { rows, totals } = await view(firstHr);
-    expect(totals).toEqual({ waiting: some(16), not_started: some(8), in_progress: some(0), cancellation: some(8) });
-    const byId = new Map(rows.map((r) => [r.id, r]));
+    const { pending, cancelling } = await waiting(firstHr);
+    expect(pending.totals).toEqual({ pending: some(8), approved: some(8), rejected: some(0), cancelled: some(0) });
+    expect([pending.rows.length, cancelling.rows.length]).toEqual([8, 8]);
+    const byId = new Map([...pending.rows, ...cancelling.rows].map((r) => [r.id, r]));
     expect(byId.size).toBe(16);
     for (const [name, c] of EACH) {
       const row = byId.get(idOf(c))!, asked = superior(c.line, c.depth);
@@ -128,12 +131,14 @@ describe('one application and one cancellation at each level above the first', (
   it('the Current approver filter finds what waits for each superior, and only that, at every level', async () => {
     for (const line of ['same', 'other'] as const) {
       for (const depth of DEPTHS) {
-        const asked = superior(line, depth), screen = await view(firstHr, { approver: who[asked]!.employmentId });
-        expect(screen.rows.map((r) => r.id).sort(), asked).toEqual([idOf({ line, waits: 'application', depth }), idOf({ line, waits: 'cancellation', depth })].sort());
-        expect([screen.totals, screen.read.total, screen.approverName], asked).toEqual([{ waiting: some(2), not_started: some(1), in_progress: some(0), cancellation: some(1) }, some(2), asked]);
+        const asked = superior(line, depth), { pending, cancelling } = await waiting(firstHr, { approver: who[asked]!.employmentId });
+        expect([pending.rows.map((r) => r.id), cancelling.rows.map((r) => r.id)], asked).toEqual([[idOf({ line, waits: 'application', depth })], [idOf({ line, waits: 'cancellation', depth })]]);
+        for (const screen of [pending, cancelling])
+          expect([screen.totals, screen.read.total, screen.approverName], asked).toEqual([{ pending: some(1), approved: some(1), rejected: some(0), cancelled: some(0) }, some(1), asked]);
       }
       // The first superior stands on the way to all of them, and nothing waits for them.
-      expect((await view(firstHr, { approver: who[superior(line, 1)]!.employmentId, status: 'all' })).rows).toEqual([]);
+      const { totals } = await view(firstHr, { approver: who[superior(line, 1)]!.employmentId });
+      expect(totals).toEqual({ pending: some(0), approved: some(0), rejected: some(0), cancelled: some(0) });
     }
   }, 120_000);
 
@@ -182,11 +187,11 @@ describe('who gets no name', () => {
 
   it.each(REFUSED)('%s: from the page', async (_who, ctx) => {
     for (const depth of DEPTHS) for (const line of ['same', 'other'] as const) {
-      const params = { approver: who[superior(line, depth)]!.employmentId, status: 'all', request: idOf({ line, waits: 'application', depth }) };
+      const params = { approver: who[superior(line, depth)]!.employmentId, request: idOf({ line, waits: 'application', depth }) };
       if (ctx().userId !== secondHr.userId) { await expect(view(ctx(), params)).rejects.toBeInstanceOf(InquiryQueryError); continue; }
       // They may open the page for their own company: nothing of the first is on it, whoever they ask for.
       const screen = await view(secondHr, params);
-      expect([screen.rows, screen.totals.waiting, screen.read.total, screen.details]).toEqual([[], some(0), some(0), null]);
+      expect([screen.rows, screen.totals.pending, screen.totals.approved, screen.details]).toEqual([[], some(0), some(0), null]);
       expect(JSON.stringify(screen)).not.toMatch(/Applicant|Canceller/);
     }
     if (ctx().userId === secondHr.userId) expect(await leaveApplicationApprovers(secondHr, both())).toEqual({ people: [], more: false });

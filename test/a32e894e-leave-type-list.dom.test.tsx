@@ -407,7 +407,7 @@ describe('§F + Add Leave', () => {
 describe('§G an older link', () => {
   it.each([
     ['', `#type-${idOf(3)}`, `${ADDRESS}?leaveType=${idOf(3)}`],
-    ['?view=payroll', `#type-${idOf(3)}`, `${ADDRESS}?view=payroll&leaveType=${idOf(3)}`],
+    ['?view=application', `#type-${idOf(3)}`, `${ADDRESS}?view=application&leaveType=${idOf(3)}`],
   ])('%s%s opens %s', (search, hash, expected) => {
     window.history.replaceState(null, '', `${ADDRESS}${search}${hash}`);
     render(view(ROWS()));

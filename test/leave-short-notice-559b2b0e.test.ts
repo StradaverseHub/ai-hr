@@ -248,8 +248,15 @@ describe('Emergency Leave that is divided into paid and unpaid days (D4)', () =>
     expect(await owner.db.select({ on: schema.leaveRequestAttachment.leaveRequestId }).from(schema.leaveRequestAttachment)).toEqual([{ on: rows[0]!.id }]);
     // Application Status says beside each part that it is Emergency Leave, and beside an ordinary application nothing.
     const ordinary = await f.apply(f.manager, 1);
-    const listed = await leaveApplicationStatus(f.hr, [f.b.companyId], parseApplicationStatusQuery({ status: 'all' }), 'en');
-    expect(Object.fromEntries(listed.rows.map((row) => [row.id, row.emergencyPart]))).toEqual({ [rows[0]!.id]: true, [rows[1]!.id]: true, [ordinary]: false });
+    const status = async (params = {}) => (await leaveApplicationStatus(f.hr, [f.b.companyId], parseApplicationStatusQuery(params), 'en')).rows;
+    expect(Object.fromEntries((await status()).map((row) => [row.id, row.emergencyPart]))).toEqual({ [rows[0]!.id]: true, [rows[1]!.id]: true, [ordinary]: false });
+    // Its Leave Type filter finds a row by each name the row shows (46df174c).
+    const found = async (...type: string[]) => (await status({ type })).map((row) => row.id).sort();
+    expect(await found(emergency)).toEqual([rows[0]!.id, rows[1]!.id].sort());
+    expect(await found(unpaid)).toEqual([rows[1]!.id]);
+    expect(await found(annual())).toEqual([rows[0]!.id, ordinary].sort());
+    expect(await found(planned)).toEqual([]);
+    expect(await found(planned, emergency)).toEqual([rows[0]!.id, rows[1]!.id].sort());
   });
 
   it('is sent by the web form with the two answers it now asks for', async () => {

@@ -27,6 +27,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
@@ -54,7 +55,7 @@ const MY_LEAVE = 'app/leave/page.tsx';
 const cells = read(CELLS);
 const approvals = read(APPROVALS);
 const tables = read(TABLES);
-const myLeave = read(MY_LEAVE);
+const myLeave = leaveRequestSource();
 
 /** The leave request table only, so a `<th>` in a neighbouring table can never satisfy (or break) a column assertion. */
 function approvalsLeaveSection(): string {

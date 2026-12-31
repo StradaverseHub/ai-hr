@@ -9,8 +9,8 @@
  *     cases in test/leave-minimum-table-54667f1a.dom.test.tsx).
  *   · Leave Duration Calculation: calendar days or working days, the ticks only for working days, a note when stored
  *     ticks are not applied, read-only once the type has applications, the statutory note for Annual and Sick.
- *   · Application Fields: Required / Optional for the attachment, and the Reason setting (df384f3d: Required, Optional or
- *     Not shown; its own cases are in test/leave-type-reasons-df384f3d.dom.test.tsx).
+ *   · Application Fields: Required / Optional for the attachment, and the Reason setting (df384f3d: Required or Optional, and
+ *     the reasons ticked; its own cases are in test/leave-type-reasons-df384f3d.dom.test.tsx).
  * Harness copied from test/3ac01b97-leave-type-tab-save-bar.dom.test.tsx (shipping catalogues, onError collected).
  * Fictional data only.
  */
@@ -322,9 +322,9 @@ describe('0a9934e0 stage 1 · Application Fields', () => {
     ]);
     await user.click(view.container.querySelector('input[name="leaveReasonSetting"][value="optional"]') as HTMLInputElement);
     await user.click(view.container.querySelector('input[name="leaveReasonSetting"][value="required"]') as HTMLInputElement);
-    await user.click(view.container.querySelector('input[name="leaveReasonSetting"][value="hidden"]') as HTMLInputElement);
+    await user.click(view.container.querySelector('input[name="leaveReasonSetting"][value="optional"]') as HTMLInputElement);
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(2));
-    expect(saveTab.mock.calls[1][0].cards.map(fieldsOf)).toEqual([{ id: LEAVE_TYPE, name: 'Compassionate Leave', leaveReasonSetting: 'hidden' }]);
+    expect(saveTab.mock.calls[1][0].cards.map(fieldsOf)).toEqual([{ id: LEAVE_TYPE, name: 'Compassionate Leave', leaveReasonSetting: 'optional', leaveTypeReasonIds: reason.id }]);
   });
 });

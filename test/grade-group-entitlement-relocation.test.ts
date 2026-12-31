@@ -219,8 +219,9 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     // a32e894e Stage 1 — `typeCategories` LEFT, with the rail's category groups it fed (one A–Z list now). Same guard.
     // ea12f4c1 — `profileOptionsAll` LEFT, with Who is eligible, which it fed. The page reads those options outside this list now,
     // and only for a No Balance type that still has saved conditions. Same guard.
+    // 54667f1a — `companies` LEFT, with the choice of companies for half-day shifts, which it fed. Same guard.
     const { names, calls } = destructuredAwaitAll(entitlementsCode, 'const [types,');
-    expect(names).toEqual(['types', 'companies', 'applicationRules']);
+    expect(names).toEqual(['types', 'applicationRules']);
     expect(calls).toHaveLength(names.length);
     expect(calls[0]).toMatch(/^listLeaveTypes\(/);
     expect(calls.join('\n')).not.toContain('listAllProfileOptions(');

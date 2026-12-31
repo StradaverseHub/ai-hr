@@ -4,7 +4,7 @@
  * The rendered forms are pinned in test/a32e894e-leave-type-list.dom.test.tsx and test/leave-config-types-tabs.test.ts; this file sends exactly the FormData those forms now submit and asserts the
  * stored result:
  *
- *  §1 Paid moved to Payroll Impact as "Unpaid leave" (its own `paidSetting` marker). Ticking it stores paid=false and
+ *  §1 Paid left Basic Information (d5444f97: "This leave type is unpaid" on Leave Policy) (its own `paidSetting` marker). Ticking it stores paid=false and
  *     payroll's unpaidDaysByEmployment then counts the type's approved days — the business rule is unchanged, only
  *     where the setting is drawn. The Basic Information save no longer posts Paid or Description, so it leaves both
  *     exactly as stored.
@@ -116,7 +116,7 @@ async function grant(employmentId: string, leaveTypeId: string, days: number) {
   });
 }
 
-/** Exactly what the Payroll Impact tab's "Unpaid leave" card posts. */
+/** What the Paid half of the Unpaid Leave card posts. */
 const unpaidCard = (id: string, name: string, unpaid: boolean): FormData =>
   fd([['id', id], ['name', name], ['paidSetting', '1'], ...(unpaid ? ([['unpaid', 'on']] as [string, string][]) : [])]);
 
@@ -136,7 +136,7 @@ beforeEach(async () => {
   actionCtx = adminCtx(b);
 });
 
-describe('§1 a32e894e · Unpaid leave on Payroll Impact still drives payroll’s unpaid days', () => {
+describe('§1 a32e894e · Unpaid leave still drives payroll’s unpaid days', () => {
   it('ticking Unpaid leave stores paid=false and payroll counts the approved days; unticking counts none', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
     const lt = await leaveType(true);
