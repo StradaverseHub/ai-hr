@@ -339,7 +339,7 @@ it('one list, one screen per leave type, and controls that stay where they are',
     });
     expect(room.page, `${at}: the page itself stays`).toBe(0);
     if (room.long) expect(room.form, `${at}: the form scrolls`).toBe(60);
-    if (/entitlement-tables|leave-config\/policy|view=application/.test(at)) expect(room.long, `${at} is long enough to scroll`).toBe(true);
+    if (/view=(?:tables|policy|application)/.test(at)) expect(room.long, `${at} is long enough to scroll`).toBe(true);
     expect(await fixed(), at).toEqual(before);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });

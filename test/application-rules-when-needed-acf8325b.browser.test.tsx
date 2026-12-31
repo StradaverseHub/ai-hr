@@ -40,7 +40,8 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
-import { LeaveTypeStepBar } from '../app/admin/leave-config/types/leave-type-steps';
+import { LeaveTypeStepBar } from '../app/admin/leave-config/types/leave-type-step-bar';
+import { leaveTypeStepsOf } from '../app/admin/leave-config/types/leave-type-steps';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_CLS } from '../app/admin/leave-config/types/leave-type-workspace';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
@@ -64,9 +65,8 @@ async function mount(width: Width, { locale = 'en', theme = 'atelier', over = {}
   edge.locale = locale;
   document.documentElement.setAttribute('data-ui-theme', theme);
   document.body.style.margin = '0';
-  const type = { id: ID, name: 'Fictional Family Leave', code: 'FAMILY_FIC', noBalance: false, completedSteps: { basic: true, policy: true, application: true, tables: false } };
-  const at = { type, current: 'leaveApplicationRules' } as unknown as Parameters<typeof LeaveTypeStepBar>[0];
-  const stepBar = await LeaveTypeStepBar(at);
+  const type = { id: ID, name: 'Fictional Family Leave', code: 'FAMILY_FIC', noBalance: false, completedSteps: { basic: true, policy: true, application: true, tables: false } } as unknown as Parameters<typeof leaveTypeStepsOf>[0];
+  const stepBar = <LeaveTypeStepBar steps={await leaveTypeStepsOf(type, 'application')} view="application" />;
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={words(locale) as never}>
       <div className={theme === 'atelier' ? 'h-dvh overflow-hidden' : 'h-dvh overflow-hidden bg-canvas p-3 lg:p-4 monolith:bg-background! monolith:p-0!'}>
