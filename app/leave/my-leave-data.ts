@@ -10,11 +10,10 @@
  *
  * ── THE DEPENDENCY GRAPH (every edge is a value one read hands the next) ──────────────────────────────────────
  *
- *   catalogue = listEmployees ∥ listLeaveTypes ∥ listEligibleLeaveTypesFor     (already concurrent before r397)
+ *   catalogue = listEmployees ∥ settings (listLeaveTypes ∥ listEligibleLeaveTypesFor ∥ listActiveLeaveReasons, one snapshot)
  *     ├─ employees → myCompanyId → canApplyLeaveOnBehalf(myCompanyId)
- *     ├─ leaveTypes, eligibleTypeIds → (the page's pure derivations only)
- *     └─ leaveTypes, eligibleTypeIds → leaveTypeApplySummaries               (the days beside each type, one read for all)
- *   myLeaveDashboard(leaveYear)
+ *     └─ leaveTypes, eligibleTypeIds → (the page's pure derivations only: which of the days below are shown among them)
+ *   the figures, in ONE shared read (8c6b510b, below) = myLeaveDashboard(leaveYear) ∥ activeLeaveTypeApplySummaries
  *     ├─ .cards has a Replacement Leave card → replacementLeaveLedger ∥ listReplacementLeaveRequests
  *     │    (with no such card, but the type in the apply list: the same two reads, after both chains answered)
  *     └─ .selectedYear → leaveYearAsOf → sharedLeaveGroupBalances(asOf)   (see SPECULATION below)
@@ -28,8 +27,17 @@
  * not made: no employee list, and Upcoming Leave reads that employment alone, never the caller's own ones. A caller who may
  * apply for the employee but not read their leave records gets no figure at all, because row security would answer 0 for each.
  *
- * Three independent chains, started together; inside each, the edges above are kept. Each read keeps its OWN
- * transaction — no two are merged — so what each one sees, and its RLS context, is exactly what it was.
+ * Three independent chains, started together; inside each, the edges above are kept.
+ *
+ * ── ONE READ OF THE EMPLOYEE'S LEAVE ROWS (8c6b510b) ──────────────────────────────────────────────
+ * The balances, the days beside each leave type and the shared groups are all worked out from the same rows: one
+ * employment's leave ledger and applications, and the leave types and entitlement tables. Each read them for itself, a
+ * few statements per leave type, so a page cost more with every leave type. They now share one snapshot
+ * (withSharedReadSnapshot) in which the rows are read ONCE (core/own-leave-inputs.ts). Each reader still asks for a
+ * transaction of `session` and is given that one, so its RLS context is exactly what it was; a reader that cannot share
+ * it, or a failed statement, falls back to a transaction of its own.
+ * The chains stay on connections of their own. One snapshot for the whole page would be fewer statements and a SLOWER
+ * page, because a connection answers one statement after another (measured on 71 companies: 86 → 123 ms).
  *
  * ── SPECULATION, AND WHY IT CANNOT CHANGE A FIGURE ─────────────────────────────────────────────────────────────
  * `sharedLeaveGroupBalances` needs `leaveYearAsOf`, which is `${selectedYear}-12-31` when the dashboard selected a
@@ -41,23 +49,19 @@
  * with the dashboard's asOf, exactly as before. A visit that picked an earlier year waits for the dashboard.
  *
  * ── FAN-OUT ───────────────────────────────────────────────────────────────────────────────────────────────────
- * At most five transactions start at once from here (the three catalogue reads, the dashboard, the shared-group read)
- * plus the Upcoming chain; the app pool is 10 (db/client.ts). The reads that wait for one of these take its place: the days
- * beside each leave type start when the catalogue has answered. The page starts the Leave Application History beside
- * them (c507f512), in the place of the replacement-leave availability read that moved to /leave/credit, and streams
- * it in its own boundary: this loader does not wait for it. The dashboard's own per-type
- * work is batched inside its read (core/my-leave.ts), so it no longer opens a transaction per leave type. That
- * includes the rows dated after the leave year (`ledgerAfterCycles`): one read for every card that itemises them,
- * shared by a type that borrows another's balance. Until 15 Dec 2026 it was one transaction per card.
+ * At most three transactions start at once from here (the employee list, the settings and the figures) plus the
+ * Upcoming chain; the app pool is 10 (db/client.ts). Reads that wait for one of these take its place. The number of leave
+ * types adds neither a transaction nor a statement (core/my-leave.ts).
  */
-import type { SessionContext } from '@/db/client';
+import { withSharedReadSnapshot, type SessionContext } from '@/db/client';
 import { listEmployees, listLeaveTypes, listEligibleLeaveTypesFor, myEmployment } from '@/core/read';
 import { canApplyLeaveOnBehalf } from '@/core/leave';
+import { listActiveLeaveReasons } from '@/packs/leave/service';
 import { myLeaveDashboard } from '@/core/my-leave';
 import { sharedLeaveGroupBalances } from '@/core/leave-shared-group';
 import { loadOwnUpcomingLeave } from '@/components/leave/own-leave-history';
 import { isReplacementLeaveType } from '@/core/ess-view';
-import { creditedLeaveType, leaveOfferFacts, ownCreditLines, readCreditRegister, readCreditRegisterForForm, readLeaveTypePositions } from './own-leave-offers';
+import { creditedLeaveType, leaveOfferFacts, offeredPositions, ownCreditLines, readActiveLeaveTypePositions, readCreditRegister, readCreditRegisterForForm } from './own-leave-offers';
 
 type Me = Pick<NonNullable<Awaited<ReturnType<typeof myEmployment>>>,'employmentId'>;
 
@@ -76,6 +80,15 @@ function leaveYearAsOfWithoutReading(rawYear: string | undefined, today: string)
   const resolvesToCurrentUnread = rawYear == null || !/^\d{4}$/.test(rawYear) || Number(rawYear) === currentYear;
   return resolvesToCurrentUnread ? today : null;
 }
+
+type LeaveFigures = {
+  dashboard: Awaited<ReturnType<typeof myLeaveDashboard>> | null;
+  positions: Awaited<ReturnType<typeof readActiveLeaveTypePositions>>;
+  cardRegister: Awaited<ReturnType<typeof readCreditRegister>> | null;
+  sharedGroupBalances: Awaited<ReturnType<typeof sharedLeaveGroupBalances>>;
+};
+/** For a caller who may apply for the employee but not read their leave: nothing is read, so there is no figure to show. */
+const NO_FIGURES: LeaveFigures = { dashboard: null, positions: null, cardRegister: null, sharedGroupBalances: [] };
 
 export async function loadMyLeave(p: {
   session: SessionContext;
@@ -96,8 +109,9 @@ export async function loadMyLeave(p: {
 
   // Chain 1 — the catalogue, then the on-behalf question that needs the viewer's company from it.
   // MOVED FROM app/leave/page.tsx with the read (r397), comments and all.
-  const catalogueP = Promise.all([
-    ownOnly ? ([] as Awaited<ReturnType<typeof listEmployees>>) : listEmployees(session, scopeIds),
+  // 8c6b510b — the leave types, the ones this person may apply for and the reasons they may give are three small reads of
+  // settings: one snapshot answers them, beside the employee list. The reasons were read after everything else on the page.
+  const settingsP = withSharedReadSnapshot(session, () => Promise.all([
     // Employee apply-popup enhancement: pass the viewer's locale so listLeaveTypes localizes `name` through
     // pickName. Without it the list is always English, which also makes an alphabetical sort meaningless
     // outside English. Admin master screens deliberately keep passing no locale (they edit the English name).
@@ -119,7 +133,13 @@ export async function loadMyLeave(p: {
     // gate in core/read.ts (conditions + employee_can_apply + hidden placement). An ineligible type is
     // ABSENT — no message, no greyed row, no badge, no count. requestLeave still refuses the submission.
     listEligibleLeaveTypesFor(session, me.employmentId, locale),
-  ]).then(([employees, leaveTypes, eligibleLeaveTypes]) => {
+    // f03e1456 — the apply form's reason choices (Leave Settings > Leave Reasons), empty until HR adds the first reason.
+    listActiveLeaveReasons(session),
+  ]));
+  const catalogueP = Promise.all([
+    ownOnly ? ([] as Awaited<ReturnType<typeof listEmployees>>) : listEmployees(session, scopeIds),
+    settingsP,
+  ]).then(([employees, [leaveTypes, eligibleLeaveTypes]]) => {
     // Sort ONCE, at the source (app/leave/page.tsx explains why), before anything reads them.
     const byName = (a: { name: string }, b: { name: string }) =>
       a.name.localeCompare(b.name, locale, { sensitivity: 'base' });
@@ -134,40 +154,47 @@ export async function loadMyLeave(p: {
     return canApplyLeaveOnBehalf(session, myCompanyId);
   });
 
-  // c507f512 revision 5 — the figure beside each type the person may apply for, one read for all of them. Its own failure
-  // leaves the names without figures (own-leave-offers.ts); it never fails the page.
-  const positionsP = catalogueP.then(({ eligibleLeaveTypes }) => readable ? readLeaveTypePositions(session, me.employmentId, eligibleLeaveTypes.map((lt) => lt.id)) : null);
-
-  // Chain 2 — the dashboard, then what its cards and its selected year decide.
-  // 12fbab87 — A FAILED DASHBOARD READ NO LONGER FAILS THE PAGE. It answers null: the balance card says its figures could
-  // not be read, and its heading row, with the Apply Leave button, is still drawn. What the dashboard would have decided
-  // falls back to what no dashboard means: no Replacement Leave card (the apply form then reads its credits itself, as
-  // for a type with no card) and the shared groups as of today, which name the apply list's pool headings.
-  const dashboardP = !readable ? Promise.resolve(null) : myLeaveDashboard(session, me.employmentId, { today, year: sp.leaveYear, locale })
-    .catch((error: unknown) => {
-      console.error('[leave] the leave balance dashboard could not be read', error);
-      return null;
+  // Chain 2 — every figure that comes from the employee's own leave rows, in one snapshot (8c6b510b): the dashboard, then
+  // what its cards and its selected year decide, and beside it the days for each leave type. Each reader below opens its
+  // transaction for `session` as it always did and joins the one snapshot, where the rows are read once.
+  const knownAsOf = leaveYearAsOfWithoutReading(sp.leaveYear, today);
+  const figuresP: Promise<LeaveFigures> = !readable ? Promise.resolve(NO_FIGURES) : withSharedReadSnapshot(session, async () => {
+    // 12fbab87 — A FAILED DASHBOARD READ NO LONGER FAILS THE PAGE. It answers null: the balance card says its figures could
+    // not be read, and its heading row, with the Apply Leave button, is still drawn. What the dashboard would have decided
+    // falls back to what no dashboard means: no Replacement Leave card (the apply form then reads its credits itself, as
+    // for a type with no card) and the shared groups as of today, which name the apply list's pool headings.
+    const dashboardP = myLeaveDashboard(session, me.employmentId, { today, year: sp.leaveYear, locale })
+      .catch((error: unknown) => {
+        console.error('[leave] the leave balance dashboard could not be read', error);
+        return null;
+      });
+    const cardRegisterP = dashboardP.then((dashboard) =>
+      dashboard?.cards.some((c) => isReplacementLeaveType(c)) ? readCreditRegister(session, me.employmentId) : null);
+    const sharedFor = (asOf: string) => sharedLeaveGroupBalances(session, me.employmentId, { locale, asOf });
+    const earlySharedP = knownAsOf != null ? sharedFor(knownAsOf) : null;
+    // Should the early read be discarded below, its failure must not surface as an unhandled rejection; when it
+    // IS used, it is awaited through `sharedP` and fails the page exactly as the sequential read did.
+    earlySharedP?.catch(() => undefined);
+    const sharedP = dashboardP.then((dashboard) => {
+      const asOf = dashboard ? leaveYearAsOfFor(dashboard, today) : today;
+      // The early read is used only when it was asked for the very asOf the dashboard now names.
+      return earlySharedP != null && asOf === knownAsOf ? earlySharedP : sharedFor(asOf);
     });
-  const cardRegisterP = dashboardP.then((dashboard) =>
-    dashboard?.cards.some((c) => isReplacementLeaveType(c)) ? readCreditRegister(session, me.employmentId) : null);
+    // c507f512 revision 5 — the figure beside each type the person may apply for, one read for all of them. Its own failure
+    // leaves the names without figures (own-leave-offers.ts); it never fails the page.
+    const [dashboard, positions, cardRegister, sharedGroupBalances] = await Promise.all([
+      dashboardP, readActiveLeaveTypePositions(session, me.employmentId, today), cardRegisterP, sharedP]);
+    return { dashboard, positions, cardRegister, sharedGroupBalances };
+  });
+  const positionsP = Promise.all([catalogueP, figuresP]).then(([{ eligibleLeaveTypes }, { positions }]) =>
+    offeredPositions(positions, eligibleLeaveTypes.map((lt) => lt.id)));
   // The credits the apply form lists under Replacement Leave: the card's own rows, or, where the type is offered and has
   // no card, the same two reads made for the form.
-  const creditLinesP = Promise.all([catalogueP, positionsP, cardRegisterP]).then(async ([{ leaveTypes, eligibleLeaveTypes }, positions, cardRegister]) => {
+  const creditLinesP = Promise.all([catalogueP, positionsP, figuresP]).then(async ([{ leaveTypes, eligibleLeaveTypes }, positions, { cardRegister }]) => {
     const type = positions && creditedLeaveType(session, leaveTypes.filter((lt) => lt.archivedAt == null), new Set(eligibleLeaveTypes.map((lt) => lt.id)));
     if (!type) return null;
     const register = cardRegister ?? await readCreditRegisterForForm(session, me.employmentId);
     return ownCreditLines(type, positions, register, today);
-  });
-  const sharedFor = async (asOf: string) => (readable ? sharedLeaveGroupBalances(session, me.employmentId, { locale, asOf }) : []);
-  const knownAsOf = leaveYearAsOfWithoutReading(sp.leaveYear, today);
-  const earlySharedP = knownAsOf != null ? sharedFor(knownAsOf) : null;
-  // Should the early read be discarded below, its failure must not surface as an unhandled rejection; when it
-  // IS used, it is awaited through `sharedP` and fails the page exactly as the sequential read did.
-  earlySharedP?.catch(() => undefined);
-  const sharedP = dashboardP.then((dashboard) => {
-    const asOf = dashboard ? leaveYearAsOfFor(dashboard, today) : today;
-    // The early read is used only when it was asked for the very asOf the dashboard now names.
-    return earlySharedP != null && asOf === knownAsOf ? earlySharedP : sharedFor(asOf);
   });
 
   // Chain 3 — Upcoming Leave (no input from the chains above).
@@ -175,13 +202,12 @@ export async function loadMyLeave(p: {
     : onBehalf ? loadOwnUpcomingLeave({ session, me, employmentIds: [me.employmentId] })
       : loadOwnUpcomingLeave({ session, me });
 
-  const [catalogue, canApplyOnBehalf, dashboard, cardRegister, sharedGroupBalances, upcoming, positions, replacementCredits] =
+  const [catalogue, [, , leaveReasons], canApplyOnBehalf, { dashboard, cardRegister, sharedGroupBalances }, upcoming, positions, replacementCredits] =
     await Promise.all([
       catalogueP,
+      settingsP,
       canApplyOnBehalfP,
-      dashboardP,
-      cardRegisterP,
-      sharedP,
+      figuresP,
       upcomingP,
       positionsP,
       creditLinesP,
@@ -190,6 +216,7 @@ export async function loadMyLeave(p: {
     employees: catalogue.employees,
     leaveTypes: catalogue.leaveTypes,
     eligibleLeaveTypes: catalogue.eligibleLeaveTypes,
+    leaveReasons,
     canApplyOnBehalf,
     dashboard,
     leaveYearAsOf: dashboard ? leaveYearAsOfFor(dashboard, today) : today,

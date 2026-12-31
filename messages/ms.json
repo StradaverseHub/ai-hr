@@ -17124,7 +17124,6 @@
       "manageInTables": "Urus dalam Jadual kelayakan →",
       "newTableElsewhere": "+ Jadual baharu",
       "cancel": "Batal",
-      "newTemplateTitle": "Jadual kelayakan baharu",
       "editTemplateTitle": "Sunting jadual kelayakan",
       "templateName": "Nama jadual",
       "templateLeaveType": "Jenis cuti",
@@ -17456,9 +17455,7 @@
           "help": "Pilih bila tetapan ini bermula."
         },
         "employeesToday": "{count, plural, other {# pekerja hari ini}}",
-        "ownSave": "Membuka panel dengan butang Simpan Pilihan sendiri.",
-        "saveFirst": "Simpan jadual dahulu. Pekerja boleh dipilih selepas ia disimpan.",
-        "carryFromType": "Jadual baharu bermula dengan tetapan bawa ke hadapan jenis cutinya. Ia boleh diubah selepas jadual disimpan."
+        "ownSave": "Membuka panel dengan butang Simpan Pilihan sendiri."
       }
     },
     "entitlementSelection": {
@@ -17653,7 +17650,20 @@
         "keepOut": "Kekal di luar",
         "putBackName": "Masukkan semula {name} ke dalam jadual ini",
         "keepOutName": "Kekalkan {name} di luar jadual ini",
-        "outFrom": "Di luar mulai {date}."
+        "outFrom": "Di luar mulai {date}.",
+        "draft": {
+          "use": "Guna Pilihan Ini",
+          "conflict": "Sebelum mencipta jadual, anda memilih jadual yang mereka ikut.",
+          "note": "Pekerja dalam jadual lain juga boleh dipilih. Sebelum mencipta jadual ini, anda memilih jadual yang mereka ikut.",
+          "off": {
+            "failed": "Angka tidak dapat dibaca.",
+            "company": "Pilih [[legalEntity.one]] dahulu. Anda hanya boleh memilih pekerja dalam [[legalEntity.otherLower]] yang anda urus.",
+            "scope": "Pilihan ini mempunyai pekerja dalam [[legalEntity.otherLower]] yang tidak anda urus.",
+            "nothing": "Pilih penapis, atau tanda Semua pekerja aktif.",
+            "nobody": "Tiada sesiapa sepadan dengan kumpulan ini.",
+            "noName": "Tiada pekerja ditanda."
+          }
+        }
       },
       "overlap": {
         "mark": "Jadual Bertindih: {count, number} pekerja",
@@ -17707,7 +17717,109 @@
         },
         "notByItself": "Hari yang telah diberikan untuk tahun itu tidak berubah dengan sendirinya pada hari tersebut.",
         "bringUpToDate": "Untuk mengemas kini baki mereka, buka “{open}” bagi {table} pada atau selepas hari tersebut dan tekan “{save}”.",
-        "errorStale": "Jadual kelayakan bagi {leaveType} telah diubah semasa panel ini dibuka. Senarai kini menunjukkan keadaan semasa. Semak semula, kemudian cuba lagi."
+        "errorStale": "Jadual kelayakan bagi {leaveType} telah diubah semasa panel ini dibuka. Senarai kini menunjukkan keadaan semasa. Semak semula, kemudian cuba lagi.",
+        "draft": {
+          "intro": "{count, number} pekerja berada dalam jadual baharu dan satu jadual lain.",
+          "full": "Tiada lagi pilihan boleh disimpan. Tekan “Pilih semula” pada halaman, kemudian selesaikan pertindihan dalam langkah yang lebih sedikit.",
+          "emptied": "Tiada sesiapa akan tinggal dalam {tables}. Tinggalkan sekurang-kurangnya seorang pekerja di dalamnya."
+        }
+      },
+      "create": {
+        "title": "Cipta Jadual Kelayakan",
+        "chooseType": "Teruskan",
+        "newTable": "Jadual baharu",
+        "discard": "Buang jadual baharu ini? Apa yang anda masukkan akan hilang.",
+        "basic": "Maklumat Asas",
+        "name": "Nama Jadual",
+        "from": "Tarikh Kuat Kuasa",
+        "tiers": "Peringkat Kelayakan",
+        "tierBox": "Peringkat {tier}: {box}",
+        "removeTier": "Buang peringkat {tier}",
+        "addTier": "Tambah Peringkat",
+        "tiersHelp": "Biarkan kotak hingga pada peringkat terakhir kosong jika tiada had atas. Sehingga {max} peringkat.",
+        "tierProblem": {
+          "whole": "Masukkan tahun penuh, 0 atau lebih.",
+          "above": "Masukkan tahun penuh melebihi {years}.",
+          "days": "Masukkan 0 hari atau lebih, dalam gandaan setengah hari.",
+          "firstNotZero": "Peringkat pertama bermula pada 0. Masukkan 0.",
+          "overlap": "Bermula sebelum peringkat di atas tamat. Masukkan {years}.",
+          "gap": "Meninggalkan jurang selepas peringkat di atas. Masukkan {years}.",
+          "lastNotOpen": "Biarkan kosong, atau tambah peringkat seterusnya."
+        },
+        "employees": "Kelayakan Pekerja",
+        "nobodyChosen": "Belum ada pekerja dipilih.",
+        "reach": {
+          "default": "Selagi anda tidak memilih pekerja, tiada sesiapa dalam jadual ini. Semua orang kekal dalam {table}.",
+          "ends": "Jenis cuti ini mempunyai satu jadual yang terpakai kepada semua orang. Jadual kedua menamatkannya: pilih pekerja untuk jadual ini, dan jadual lalai untuk yang lain.",
+          "none": "Selagi anda tidak memilih pekerja, tiada sesiapa menerima jadual ini. Pilih pekerja, atau jadikannya jadual lalai."
+        },
+        "joinersAdded": "Pekerja baharu yang sepadan ditambah secara automatik.",
+        "joinersNotAdded": "Pekerja baharu tidak ditambah sehingga anda menandanya.",
+        "matching": "Pekerja sepadan",
+        "alsoIn": "Juga dalam {table}",
+        "alsoInOthers": "{count, plural, =0 {Juga dalam jadual lain} other {Juga dalam # jadual lain}}",
+        "only": "Hanya dalam jadual ini",
+        "overlap": "<b>{count, number} pekerja bertindih.</b> Pilih jadual yang mereka ikut sebelum mencipta jadual ini.",
+        "overlapChanged": "<b>{count, number} pekerja bertindih.</b> Pekerja atau tarikh telah berubah, jadi pilih semula jadual yang mereka ikut.",
+        "resolve": "Lihat dan selesaikan",
+        "chooseAgain": "Pilih semula",
+        "settledHere": "{count, number} pekerja mengikut jadual ini.",
+        "settledOther": "{count, number} pekerja mengikut {table}.",
+        "losing": "{count, number} pekerja yang mempunyai cuti ini hari ini tidak akan mempunyai jadual kelayakan. Pilih mereka untuk jadual ini, atau pilih jadual lalai.",
+        "refusal": {
+          "nobody": "Tiada sesiapa sepadan dengan pilihan ini. Ubah atau kosongkannya.",
+          "company": "Pilih [[legalEntity.one]] dalam pilihan ini dahulu. Anda hanya boleh memilih pekerja dalam [[legalEntity.otherLower]] yang anda urus.",
+          "scope": "Pilihan ini mempunyai pekerja dalam [[legalEntity.otherLower]] yang tidak anda urus.",
+          "scopeOther": "{tables} mempunyai pekerja dalam [[legalEntity.otherLower]] yang tidak anda urus, jadi anda tidak boleh mengeluarkan pekerja daripadanya.",
+          "emptied": "Semua pekerja ini mengikut jadual lain, jadi tiada sesiapa akan berada dalam jadual ini.",
+          "emptiedOther": "Tiada sesiapa akan tinggal dalam {tables}. Tinggalkan sekurang-kurangnya seorang pekerja di dalamnya, atau hentikan penggunaan jadual itu dahulu."
+        },
+        "carry": "Bawa ke Hadapan dan Baki Maksimum",
+        "sameAsType": "Sama seperti jenis cuti: {settings}",
+        "carryUpTo": "sehingga {days} hari",
+        "carryPerTier": "bawa ke hadapan ditetapkan bagi setiap peringkat",
+        "maxPerTier": "baki maksimum ditetapkan bagi setiap peringkat",
+        "maxOfType": "baki maksimum {days} hari",
+        "carryWrong": "Ada perkara dalam bahagian ini yang perlu dibetulkan.",
+        "off": {
+          "sentence": "Cipta dimatikan: {reasons}.",
+          "name": "masukkan nama jadual",
+          "date": "pilih tarikh kuat kuasa",
+          "tiers": "betulkan peringkat {tiers}",
+          "tiersOpen": "lengkapkan peringkat {tiers}",
+          "overlap": "pilih jadual untuk {count, number} pekerja",
+          "employees": "ubah pilihan pekerja",
+          "carry": "betulkan Bawa ke Hadapan dan Baki Maksimum",
+          "unread": "baca semula senarai pekerja"
+        },
+        "review": {
+          "open": "Semak dan Cipta",
+          "title": "Semak dan Cipta",
+          "create": "Cipta Jadual",
+          "creating": "Mencipta…",
+          "colService": "Tahun Perkhidmatan",
+          "colOther": "Jadual lain",
+          "inTable": "<b>{count, number} pekerja</b> akan berada dalam jadual ini.",
+          "byEarlierGrade": "{count, number} pekerja berpindah ke sini dari jadual lain, kerana sehingga tarikh kuat kuasa faedah cuti mereka mengikut Gred Jawatan terdahulu.",
+          "nobody": "Tiada pekerja dipilih untuk jadual ini.",
+          "later": "Jadual bermula pada {date}. Sehingga itu tiada apa-apa berubah.",
+          "balances": "Baki cuti dikira semula selepas jadual dicipta."
+        },
+        "refused": {
+          "stale": "Tiada apa-apa dicipta. Jadual kelayakan atau pekerjanya telah berubah sementara itu. Halaman ini kini menunjukkan keadaan semasa. Semak, kemudian cipta jadual sekali lagi.",
+          "unsettled": "Tiada apa-apa dicipta. Sesetengah pekerja juga berada dalam {tables}. Pilih jadual yang mereka ikut.",
+          "unknown": "Jawapan tidak diterima, jadi tidak diketahui sama ada jadual telah dicipta. Lihat senarai jadual sebelum mencuba lagi.",
+          "busy": "Belum dicipta.",
+          "again": "Apa yang anda masukkan masih disimpan. Cuba lagi dalam kira-kira satu minit."
+        },
+        "done": {
+          "now": "{table} telah dicipta dengan {count, number} pekerja.",
+          "nowEmpty": "{table} telah dicipta. Tiada pekerja dipilih untuknya.",
+          "later": "{table} telah dicipta. Mulai {date}, jadual ini mempunyai {count, number} pekerja.",
+          "laterEmpty": "{table} telah dicipta dan bermula pada {date}. Tiada pekerja dipilih untuknya.",
+          "see": "Lihat dalam senarai",
+          "notStarted": "Jadual telah dicipta, tetapi pengiraan semula baki cuti tidak bermula. Pengiraan semula seterusnya bagi jenis cuti ini merangkumi pekerjanya."
+        }
       }
     },
     "entitlementCoverage": {

@@ -6,6 +6,7 @@
  *    for a list where every leave type has two tables and for one where three have. It does not read the report of every selection;
  *  - a read that failed is not "no overlap": where the shared employees, today's figures or the days ahead cannot be read, the page still
  *    draws its tables and says that overlaps could not be checked. It says nothing of the kind when they were read.
+ *  - the step of one leave type, where a new table is created with its employees: its time as one `CREATE_PAGE_1472380D {json}` line.
  * What the line looks like and that it reads the page again: test/entitlement-overlap-panel-1472380d.dom.test.tsx. Every name is
  * invented.
  */
@@ -208,6 +209,24 @@ describe('1472380d: the pages with the label', () => {
     expect(rows.map((r) => r.name)).toEqual(['Now', 'Soon']);
     if (says && 'ahead' in failing) expect(rows.every((r) => r.overlap === null), 'which is why it has to say so').toBe(true);
     if (!says) expect(rows.map((r) => r.overlap?.asOf)).toEqual([SOON, SOON]);
+  }, 600_000);
+
+  it('one leave type\'s step, where a table is created: its time, with the form on it', async () => {
+    for (const administrator of ['group', 'multi'] as const) {
+      state.session = { ...fixture.personas[administrator] };
+      const times: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        const started = performance.now();
+        const page = await draw(shared.id);
+        if (i > 0) times.push(performance.now() - started);
+        const [form] = of(page, 'CreateTable');
+        expect(form.leaveType).toMatchObject({ id: shared.id });
+      }
+      state.session = { ...fixture.personas.group };
+      const medianMs = Math.round([...times].sort((x, y) => x - y)[2]);
+      console.log('CREATE_PAGE_1472380D ' + JSON.stringify({ administrator, companies: fixture.companyIds.length, employments: 5000, medianMs, all: times.map(Math.round) }));
+      expect(medianMs, 'a page can wait for it').toBeLessThan(5000);
+    }
   }, 600_000);
 
   it('a step whose tables all started has no day ahead to read, so nothing of it can fail', async () => {

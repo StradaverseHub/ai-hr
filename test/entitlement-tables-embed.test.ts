@@ -282,12 +282,13 @@ describe('§5 ee6b7c69 · a save from the embedded form returns to the step it w
     expect(blockSrc).toMatch(/const returnField = embedded \? <input type="hidden" name="embeddedLeaveTypeId"/);
   });
 
-  it('all eight writes honour it, so none of them can bounce HR onto the standalone screen', () => {
+  it('all seven writes honour it, so none of them can bounce HR onto the standalone screen', () => {
     // Named individually rather than counted: a new action added without the return would be exactly the
     // regression this catches, and a count silently absorbs it. r210 added the two deletes, which are
-    // pressed from a ROW on either mount and so need the same return as the six saves.
+    // pressed from a ROW on either mount and so need the same return as the other saves. 1472380d: a new table
+    // is created without leaving the page at all (./create-actions.ts), so it has no return to get wrong.
+    expect(actionsSrc).not.toContain('createEntitlementTemplate(');
     for (const action of [
-      'createEntitlementTemplateAction',
       'updateEntitlementTemplateAction',
       'retireEntitlementTemplateAction',
       'deleteEntitlementTemplateAction',
