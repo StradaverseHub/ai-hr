@@ -18,7 +18,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { asOfForLeaveYear } from '../core/leave';
-import { createLeaveGenerationJob } from '../core/leave-cohort-job';
+import { createLeaveGenerationJob, leaveGenerationJobInput, leaveGenerationRequestOf } from '../core/leave-cohort-job';
 import { leaveGenerationSelectionTx, planLeaveGeneration, runLeaveGeneration, type LeaveGenerationRequest } from '../core/leave-generation';
 import { leaveGenerationRunAgain, leaveGenerationRunFailed } from '../core/leave-generation-failed';
 import { leaveGenerationRunEmployees, leaveGenerationSelectionPage } from '../core/leave-generation-list';
@@ -151,9 +151,12 @@ describe('A: the employees of a run for the tables are the resolver’s own', ()
     for (const persona of PERSONAS) expect(await asked(persona, some, 2026), persona).toEqual(await judged(persona, some, 2026));
     const plain = await leaveTypeWith(b, 'Leave without a balance', [{ name: 'Only' }]);
     expect((await asked('group', [plain.id], 2026)).employmentIds.length).toBeGreaterThan(900);
-    await owner.client`update leave_type set entitlement_type = 'none', paid = false where id = ${plain.id}::uuid`;
-    expect((await asked('group', [plain.id], 2026)).employmentIds).toEqual([]);
-    expect(await asked('group', [plain.id, some[1]], 2026)).toEqual(await judged('group', [some[1]], 2026));
+    // Unpaid and paid (d5444f97 revision 5): neither gives days from a table.
+    for (const paid of [false, true]) {
+      await owner.client`update leave_type set entitlement_type = 'none', paid = ${paid}, allow_unpaid_leave = ${!paid} where id = ${plain.id}::uuid`;
+      expect((await asked('group', [plain.id], 2026)).employmentIds).toEqual([]);
+      expect(await asked('group', [plain.id, some[1]], 2026)).toEqual(await judged('group', [some[1]], 2026));
+    }
   }, 240_000);
 
   it('the pages of step 2 hold the same employees, and lead to a leave type whose list shows the others', async () => {
@@ -312,11 +315,10 @@ describe('the run', () => {
     const hr = await w.hrOf(b.companyId);
     const posted = { ...inTables([care]), employmentIds: [chitra], criteria: { companyIds: [second.id] } };
     const job = await createLeaveGenerationJob(hr, posted);
-    // What is queued names nobody, and the same choices are the same run. A worker of the version before this one, which would read it
-    // as filters with none chosen, takes no run of the year 0.
+    // What is queued names nobody, and the same choices are the same run.
     const [{ input }] = await owner.client<{ input: Record<string, unknown> }[]>`select input from bulk_job where id = ${job.id}::uuid`;
     expect(JSON.stringify(input)).not.toMatch(new RegExp(`${chitra}|${second.id}`));
-    expect(input).toEqual({ year: 0, untilYear: 2026, leaveTypeIds: [care], targetMode: 'tables' });
+    expect(input).toEqual({ year: -2026, leaveTypeIds: [care], targetMode: 'tables' });
     expect((await createLeaveGenerationJob(hr, inTables([care]))).id).toBe(job.id);
     await w.hire('Fictional Badrul');
     expect(await w.finish(job.id)).toBe('completed');
@@ -326,6 +328,23 @@ describe('the run', () => {
       .from(schema.leaveGenerationRun).where(eq(schema.leaveGenerationRun.id, job.id));
     expect(run).toEqual({ mode: 'tables', criteria: {}, picked: [] });
   }, 300_000);
+
+  it('a worker from before this version refuses such a run, and writes nothing: it would read it as everybody', async () => {
+    const care = await typeFor('Care Leave', 3, b.companyId);
+    await w.hire('Fictional Aina');
+    const before = await w.stored();
+    for (const request of [inTables([care]), { ...inTables([care]), untilMonth: 9 }]) {
+      const input = leaveGenerationJobInput(request);
+      expect(leaveGenerationRequestOf(input)).toEqual(request);
+      // The worker of before Generate Until Month hands on what is queued; the one after it takes the year from `untilYear` when there
+      // is one. Both read any word but 'individual' as filters, and here none is chosen.
+      const { untilYear, ...rest } = input;
+      for (const read of [input, untilYear === undefined ? rest : { ...rest, year: untilYear }]) {
+        await expect(runLeaveGeneration(w.ctx, { ...read, targetMode: 'criteria', criteria: {} })).rejects.toThrow('Choose an entitlement year between 2020 and 2100.');
+      }
+    }
+    expect(await w.stored()).toEqual(before);
+  });
 
   it('F: an employee added to a table today is told that Leave Adjustments gives the days, because another run does not', async () => {
     const second = await w.secondCompany();
