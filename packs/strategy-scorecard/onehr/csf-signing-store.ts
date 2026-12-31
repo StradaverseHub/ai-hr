@@ -1,5 +1,5 @@
-// OneHR CSF port: the database behind the signing rules (csf-signing.ts), and the calls that agree, sign, save a signature and set the window.
-// Source: OneHR, source_module_commit (tick, sign), source_module_admin (admin_csf_commit_window) and sign_open_set.
+// OneHR CSF port: the database behind the signing rules (csf-signing.ts), and the calls that agree, sign and set the window.
+// Source: OneHR, source_module_commit (tick, sign), source_module_commit_routes (the sign route), source_module_admin (admin_csf_commit_window) and sign_open_set.
 // The rules run first on one read of the group's year and give the words. Then only the agree or the signature is written: migrations 19802
 // and 19804 check it again, write the audit row, stamp the plans and freeze them. What the rules expected and what the database did must agree.
 // A co-signer agrees and signs with their own company's id; a branch's manager with the branch unit's. A branch's manager reads only their own
@@ -16,6 +16,7 @@ import {
   type OwedRow, type PlanRow, type SigningStore, type SignRow, type TickRow,
 } from "./csf-signing";
 import { signAny, tickAny, type BmStore } from "./csf-signing-bm";
+import { NO_PICTURE, screenSignature, type SignaturePicture } from "./csf-signature-picture";
 import type { ReopenStore } from "./csf-signing-reopen";
 import { bmCard, bmDone, type BmRow } from "./csf-signing-read";
 
@@ -53,8 +54,7 @@ export const NOT_IN_GROUP = "You are not the BG CEO of this group or the Group a
 export const SIGN_IN_AS_SIGNER = "Only the person in the seat agrees or signs, in their own session.";
 const WINDOW_ADMIN = "Only the super admin, or an admin whose role covers the whole company, sets the signing window.";
 const DISAGREE = "CSF signing: the plans' state after the write is not what the rules worked out.";
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const SIGNATURE_MAX = 2 * 1024 * 1024;
+const NEW_PICTURE = -1; // the picture being signed with, before it is saved
 
 export async function readWorld(tx: Tx, groupId: string, fy: number): Promise<DbWorld | null> {
   return [...await tx.execute<{ w: DbWorld | null }>(sql`SELECT app.onehr_csf_sign_world(${groupId}::uuid, ${fy}::integer) AS w`)][0]?.w ?? null;
@@ -206,17 +206,39 @@ export async function write(session: SessionContext, fn: (tx: Tx) => Promise<str
 
 /** Where someone agrees or signs: a unit for its BU CEO (a co-signer: their own company) or a branch's manager, else the whole business group. */
 export interface SignScope { groupId: string; companyId: string | null; fy: number }
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+/** What a page sent, as a place to sign; null when it is not one. */
+export function signScopeOf(sent: unknown): SignScope | null {
+  if (typeof sent !== "object" || sent === null) return null;
+  const { groupId, companyId, fy } = sent as Record<string, unknown>;
+  if (typeof groupId !== "string" || !UUID.test(groupId) || typeof fy !== "number" || !Number.isInteger(fy) || fy < 2000 || fy > 2200) return null;
+  if (companyId !== null && (typeof companyId !== "string" || !UUID.test(companyId))) return null;
+  return { groupId, companyId, fy };
+}
 
-async function act<T>(tx: Tx, at: SignScope, rule: (s: BmStore, me: CsfUserRow, bg: string, company: string, today: string) => T): Promise<{ out: T; final: number }> {
-  // one agree or signature in a group's year at a time, read after the wait (the database takes the same lock)
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(format('onehr_csf_sign:%s:%s:%s', app.current_tenant_id(), ${at.groupId}::uuid, ${at.fy}::integer), 0))`);
+type Rule<T> = (s: BmStore, me: CsfUserRow, bg: string, company: string, today: string) => T;
+/** One read of the group's year and the rules over it; what is to be written is left in `writes`. */
+async function decide<T>(tx: Tx, at: SignScope, rule: Rule<T>): Promise<{ out: T; d: DbWorld; store: CsfStore; writes: Write[] }> {
   const d = await readWorld(tx, at.groupId, at.fy);
   if (!d) throw new Refuse(NOT_IN_GROUP);
+  d.signatures.push(NEW_PICTURE);
   const { store, writes, me } = storeOf(d);
   if (!me) throw new Refuse(SIGN_IN_AS_SIGNER);
   const unit = at.companyId === null ? "" : d.units.find((u) => u.id === at.companyId)?.name;
   if (unit === undefined) throw new Refuse("You do not hold the BU CEO seat of this unit.");
-  const out = rule(store, me, d.group, unit, d.today);
+  return { out: rule(store, me, d.group, unit, d.today), d, store, writes };
+}
+
+async function act<T>(tx: Tx, at: SignScope, rule: Rule<T>, picture: SignaturePicture | null = null): Promise<{ out: T; final: number }> {
+  // one agree or signature in a group's year at a time, read after the wait (the database takes the same lock)
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(format('onehr_csf_sign:%s:%s:%s', app.current_tenant_id(), ${at.groupId}::uuid, ${at.fy}::integer), 0))`);
+  const { out, d, store, writes } = await decide(tx, at, rule);
+  // the rules have passed: the picture goes in with the signature, and a refusal after this takes both back
+  if (picture) {
+    const { id } = [...await tx.execute<{ id: number }>(sql`INSERT INTO public.onehr_csf_signature (tenant_id, person_id, kind, image)
+      VALUES (app.current_tenant_id(), app.onehr_csf_signer(), ${picture.kind}, decode(${Buffer.from(picture.image).toString("hex")}, 'hex')) RETURNING id`)][0]!;
+    for (const w of writes) if ("signatureId" in w) w.signatureId = id;
+  }
   // one signature for every unit owed again goes in as one statement: all of them or none
   const signs = writes.filter((w) => w.kind === "sign");
   if (signs.length) {
@@ -247,30 +269,32 @@ export const agreePlan = (session: SessionContext, at: SignScope, words: string)
   const { out } = await act(tx, at, (s, me, bg, company, today) => tickAny(s, me, bg, company, at.fy, "csf", today, needWords(words)));
   return `Agreed as ${ROLE_LABEL[out.role]}.`;
 });
-/** Sign with one of the signer's own saved signatures. With no unit, a BG CEO or approver who owes units after a Reset signs again for all of them. */
-export const signPlans = (session: SessionContext, at: SignScope, signatureId: number, words: string): Promise<RoleResult> => write(session, async (tx) => {
-  const { out, final } = await act(tx, at, (s, me, bg, company, today) => signAny(s, me, bg, company, at.fy, signatureId, today, needWords(words)));
-  const left = out.waiting_on_cosigners;
-  const again = out.resigned?.length ? ` again for ${out.resigned.join(", ")}` : "";
-  return `Signed${again} as ${ROLE_LABEL[out.role]}.${left > 0 ? ` The plan still waits for ${left} co-signer${left === 1 ? "" : "s"}.` : ""}${final > 0 ? ` ${final} plan${final === 1 ? " is" : "s are"} now final.` : ""}`;
-});
+/** Sign with a drawn or uploaded picture. The rules come first, so a refused signer's picture is never opened; it is then screened with no lock held, and
+ * the rules, the picture and the signature go in one transaction. With no unit, a BG CEO or approver who owes units after a Reset signs again for all. */
+export async function signPlans(session: SessionContext, at: SignScope, picture: SignaturePicture, words: string): Promise<RoleResult> {
+  const rule: Rule<ReturnType<typeof signAny>> = (s, me, bg, company, today) => signAny(s, me, bg, company, at.fy, NEW_PICTURE, today, needWords(words));
+  let kept: SignaturePicture;
+  const checked = await write(session, async (tx) => { await decide(tx, at, rule); return ""; });
+  if (!checked.ok) return checked;
+  try {
+    if (picture.kind !== "draw" && picture.kind !== "upload") throw new Refuse(NO_PICTURE);
+    kept = { kind: picture.kind, image: await screenSignature(picture.image) };
+  } catch (error) {
+    if (error instanceof Refuse) return { ok: false, message: error.message };
+    throw error;
+  }
+  return write(session, async (tx) => {
+    const { out, final } = await act(tx, at, rule, kept);
+    const left = out.waiting_on_cosigners;
+    const again = out.resigned?.length ? ` again for ${out.resigned.join(", ")}` : "";
+    return `Signed${again} as ${ROLE_LABEL[out.role]}.${left > 0 ? ` The plan still waits for ${left} co-signer${left === 1 ? "" : "s"}.` : ""}${final > 0 ? ` ${final} plan${final === 1 ? " is" : "s are"} now final.` : ""}`;
+  });
+}
 function needWords(words: string): string {
   if (!words.trim()) throw new Refuse("Reload the page and read the wording again.");
   return words;
 }
 
-/** Save the signer's own signature, a PNG. Returns its id. */
-export async function saveSignature(session: SessionContext, kind: "draw" | "upload", image: Uint8Array): Promise<{ ok: true; id: number } | { ok: false; message: string }> {
-  if (image.length > SIGNATURE_MAX) return { ok: false, message: "The signature must be 2 MB or smaller." };
-  if (image.length < 9 || PNG.some((b, i) => image[i] !== b)) return { ok: false, message: "The signature must be a PNG picture." };
-  return withTenant(session, async (tx) => {
-    const may = [...await tx.execute<{ me: number | null; may: boolean }>(sql`SELECT app.onehr_csf_signer() AS me, cardinality(app.onehr_csf_sign_groups() || app.onehr_csf_branch_groups()) > 0 AS may`)][0];
-    if (!may?.me || !may.may) return { ok: false as const, message: SIGN_IN_AS_SIGNER };
-    const row = [...await tx.execute<{ id: number }>(sql`INSERT INTO public.onehr_csf_signature (tenant_id, person_id, kind, image)
-      VALUES (app.current_tenant_id(), app.onehr_csf_signer(), ${kind}, decode(${Buffer.from(image).toString("hex")}, 'hex')) RETURNING id`)][0]!;
-    return { ok: true as const, id: row.id };
-  });
-}
 /** A saved signature's picture, or null when the reader may not see it (the row rule is mayReadSignature's). */
 export const readSignature = (session: SessionContext, id: number): Promise<Uint8Array | null> => withTenant(session, async (tx) => {
   const hex = [...await tx.execute<{ hex: string }>(sql`SELECT encode(image, 'hex') AS hex FROM public.onehr_csf_signature WHERE id = ${id}`)][0]?.hex;

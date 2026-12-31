@@ -39,7 +39,7 @@ export interface SigningScope {
   branches: BranchLine[] | null;
   progress: { signed: number; total: number; units: UnitLine[]; groupCeoOn: string; approverOn: string; groupCeoAgain: string[]; approverAgain: string[] } | null;
 }
-export interface SigningPage { fy: number; scopes: SigningScope[]; signatureId: number | null; name: string }
+export interface SigningPage { fy: number; scopes: SigningScope[]; name: string }
 
 const ids = (values: readonly number[]) => sql`ANY(ARRAY[${sql.join(values.map((v) => sql`${v}`), sql`, `)}]::integer[])`;
 
@@ -82,7 +82,6 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
     // the newest year that has something for this person to do
     for (const fy of [head.year + 1, head.year, head.year - 1, head.year - 2]) {
       const found: Array<Omit<SigningScope, "plans" | "readable" | "canAgree" | "canSign"> & { planIds: Array<[number, string]>; signOnly: boolean }> = [];
-      let signatureId: number | null = null;
       for (const groupId of groups) {
         const d = await readWorld(tx, groupId, fy);
         if (!d || d.plans.length === 0) continue;
@@ -96,7 +95,6 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
         const store: ReadStore = { ...base, read: dated, isSuper: () => false, latestFy: () => fy, jobTitle: (uid) => (uid === d.me ? title : null), properName: (t) => String(properName(t)) };
         const roles = myScopeStates(store, me, fy, d.today, { planBgs: [d.group] });
         if (roles.length === 0) continue;
-        signatureId = d.signatures.length ? Math.max(...d.signatures) : signatureId;
         const rw = readAll(store, d.group, fy);
         const gs = groupState(store, d.group, fy, d.today, rw);
         const owedRows = await tx.execute<{ unit: string; role: string }>(sql`SELECT company_id AS unit, role FROM public.onehr_csf_owed
@@ -162,7 +160,7 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
           canAgree: open && !signOnly && readable && toAgree,
           canSign: open && f.state.missing.length === 0 && !toAgree && (signOnly || readable) };
       });
-      return { fy, scopes, signatureId, name: own ? String(properName(own.n)) : "" };
+      return { fy, scopes, name: own ? String(properName(own.n)) : "" };
     }
     return null;
   });

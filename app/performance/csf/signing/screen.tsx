@@ -11,17 +11,17 @@ import { BranchCard, CosignerCard, ProgressCard } from './cards';
 import { PlanBody } from './plan-lines';
 import { SignaturePad } from './signature-pad';
 
-export function SigningScreen({ view, saved }: { view: SigningPage; saved: string | null }) {
+export function SigningScreen({ view }: { view: SigningPage }) {
   const t = useTranslations('csfSigning');
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">{t('title', { fy: view.fy })}</h1>
-      {view.scopes.map((s) => <Scope key={s.key} view={view} scope={s} saved={saved} />)}
+      {view.scopes.map((s) => <Scope key={s.key} view={view} scope={s} />)}
     </div>
   );
 }
 
-function Scope({ view, scope, saved }: { view: SigningPage; scope: SigningScope; saved: string | null }) {
+function Scope({ view, scope }: { view: SigningPage; scope: SigningScope }) {
   const t = useTranslations('csfSigning');
   const st = scope.state;
   const unit = st.unit_name || st.group_name;
@@ -63,7 +63,7 @@ function Scope({ view, scope, saved }: { view: SigningPage; scope: SigningScope;
           {scope.canSign && (
             <>
               <p className="rounded-lg border border-border p-3 text-sm">{scope.signWords}</p>
-              <SignaturePad saved={saved} savedId={view.signatureId} disabled={busy} onChange={setSignature} />
+              <SignaturePad disabled={busy} onChange={setSignature} />
               <p className="text-sm text-muted-foreground">{t('signingAs', names)}</p>
             </>
           )}
