@@ -9,6 +9,7 @@
 import { act } from '@testing-library/react';
 import { useMemo, useSyncExternalStore } from 'react';
 import { vi } from 'vitest';
+import { listenBeforeTheRouter } from '../../lib/back-gate';
 
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
@@ -19,6 +20,8 @@ for (const name of ['pushState', 'replaceState'] as const) {
     tell();
   };
 }
+// As in the app (instrumentation-client.ts): a screen that holds Back is asked before the router, which listens from the start.
+listenBeforeTheRouter();
 window.addEventListener('popstate', tell);
 
 const subscribe = (l: () => void) => {

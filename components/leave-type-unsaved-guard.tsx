@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { holdBack } from '@/lib/back-gate';
 import { leaveTypeStepOfAddress } from '@/lib/leave-configuration-tabs';
 import { UNSAVED_GUARD_IGNORE_SELECTOR } from '@/lib/unsaved-changes';
 import { LeaveTypeUnsavedContext, NEW_TABLE_DRAFT, OPEN_TABLE, type LeaveTypeUnsavedReporter, type SaveLeaveType } from './leave-type-unsaved';
@@ -211,11 +212,11 @@ function useLastEntry(): { readonly current: Entry } {
 }
 
 /**
- * THE BROWSER'S BACK BUTTON. A page cannot refuse it: when `popstate` fires the address has already moved. So this listener puts the
+ * THE BROWSER'S BACK BUTTON. A page cannot refuse it: when `popstate` fires the address has already moved. So this puts the
  * entry HR was on back on top and asks; going on goes back once more. A Back to another step, or to another view of the list of
  * employees, loses nothing and goes to the router as always.
  *
- * It runs in the capture phase and stops the event, so the router never sees a step that does not change the page.
+ * It is asked before the router and stops the event (lib/back-gate.ts), so the router never hears of a Back that HR has not answered.
  */
 function useBackGuard(
   entry: { readonly current: Entry },
@@ -232,7 +233,6 @@ function useBackGuard(
       window.history.pushState(entry.current.state, '', entry.current.href);
       question({ go: () => window.history.go(-1), loses: lost });
     };
-    window.addEventListener('popstate', onPopState, true);
-    return () => window.removeEventListener('popstate', onPopState, true);
+    return holdBack(onPopState);
   }, [entry, loses, leaving, question]);
 }

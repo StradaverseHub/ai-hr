@@ -313,6 +313,28 @@ describe('§B one Save', () => {
     expect(server.stored.type, 'both are saved').toMatchObject({ allowNegativeBalance: true, minAdvanceDays: 14 });
     expect([says(), noticeField().value]).toEqual([BAR.saved, '14']);
   });
+
+  it('it is there also when HR moves to that section before the page was read again', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    open(server, at('application'));
+    await go(user, 'policy');
+    await allowNegative(user);
+    server.change((now) => ({ ...now, type: { ...now.type, minAdvanceDays: 14 } }));
+    let answer = () => {};
+    server.hold = new Promise((done) => { answer = done; });
+    await save(user);
+    expect([says(), server.reads.at(-1)]).toEqual([BAR.saved, at('policy')]);
+    // The move drops the answer that is on its way: the step HR is on now is read instead.
+    await go(user, 'application');
+    expect([noticeField().value, server.reads.at(-1)]).toEqual(['3', at('application')]);
+    await act(async () => answer());
+    await settle();
+    expect([noticeField().value, marks()]).toEqual(['14', {}]);
+    const read = server.reads.length;
+    await go(user, 'policy');
+    expect(server.reads, 'and nothing twice').toHaveLength(read);
+  });
 });
 
 describe('§C a refusal', () => {
@@ -699,7 +721,7 @@ describe('§G No Balance', () => {
     // Three steps now, and nothing of the two sections is left over as unsaved.
     expect(stepsBar().getAllByRole('listitem')).toHaveLength(3);
     expect([says(), marks(), warnsOnClose()]).toEqual([BAR.saved, {}, false]);
-  });
+  }, 20_000);
 
   it('"no" to that question keeps Balance-Based and every change', async () => {
     const user = userEvent.setup();

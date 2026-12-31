@@ -422,7 +422,9 @@ test and not a Save. The default table and the table open for editing are two of
 **What HR sees.** The top bar names the steps with changes ("Not saved yet: Leave Policy, Application Rules"), and each has a dot in the
 steps bar. A refused Save says how many fields to correct and on which step, opens that step at the field, and its dot is red. Leaving
 the leave type with changes asks once, for all steps, with Stay, Leave without saving and Save; a Save that is refused there keeps HR on
-the page. Closing or reloading the tab asks in the browser's own words. Moving between steps never asks.
+the page. The browser's Back asks the same: the screen hears it before the router does (`lib/back-gate.ts`, started in
+`instrumentation-client.ts`), since the router's own listener is there first and would already be on its way to the other page. Closing or
+reloading the tab asks in the browser's own words. Moving between steps never asks.
 
 **Four actions keep their own confirmation (D2):** creating a table, choosing its employees, stopping or deleting a table, and switching
 carry forward to the tables. While other changes are unsaved they ask HR to save first. A new table that is not created yet is not such

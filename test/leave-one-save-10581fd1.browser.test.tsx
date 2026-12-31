@@ -8,7 +8,8 @@
  *   · a step that is not shown is not on the screen, and no key reaches it; a problem on it opens it and shows the field;
  *   · Enter in a field saves, once, on every step and in the table that is open for editing;
  *   · the reminder: its words and its three buttons fit the window in the six languages, the page behind it does not move, and Escape is
- *     Stay, with the focus back where it was.
+ *     Stay, with the focus back where it was;
+ *   · the browser's Back off the leave type asks before the router hears of it.
  *
  * What is sent and kept: test/leave-one-save-10581fd1.dom.test.tsx. The bar on one step: test/leave-config-workspace-10581fd1.browser.test.tsx.
  * The real pages: test/leave-one-save-10581fd1-rendered.test.ts. Fictional values only.
@@ -292,6 +293,30 @@ describe('10581fd1 · Enter saves', () => {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(says()).toHaveTextContent(BAR.saved));
     expect(host.saves.map((sent) => sent.cards.map((card) => card.kind))).toEqual([['negativeBalance', 'type']]);
+  });
+});
+
+describe('10581fd1 · the browser\'s Back', () => {
+  it('off a leave type with unsaved changes: HR is asked before the router hears of it, and goes where it leads only when leaving', async () => {
+    const LIST = '/admin/leave-config/types';
+    window.history.pushState(null, '', LIST);
+    window.history.pushState(null, '', addressOf('policy'));
+    // As the router does, it listens before the screen is there, and not in the capture phase.
+    const router = vi.fn();
+    window.addEventListener('popstate', router);
+    await mount({ href: addressOf('policy') });
+    await press(negativeBox());
+    await userEvent.fill(negativeMax(), '5');
+    for (const answer of [en.admin.leave.workspaceLeaveUnsavedStay, en.admin.leave.workspaceLeaveUnsavedLeave]) {
+      window.history.back();
+      const dialog = await screen.findByRole('alertdialog');
+      await settle();
+      expect([router.mock.calls.length, window.location.pathname + window.location.search, negativeMax().value]).toEqual([0, addressOf('policy'), '5']);
+      await press(within(dialog).getByRole('button', { name: answer }));
+    }
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe(LIST));
+    expect(router).toHaveBeenCalledTimes(1);
+    window.removeEventListener('popstate', router);
   });
 });
 
