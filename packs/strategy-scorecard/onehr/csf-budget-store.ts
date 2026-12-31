@@ -76,7 +76,7 @@ async function readBudgetPdf(name: string, data: Uint8Array): Promise<PdfPages> 
 }
 
 /** Uploads a Budget, or replaces the one the page showed (`seen`; null = none). The file is read before anything is written, and no transaction waits for it. */
-export async function uploadBudget(session: SessionContext, at: SignScope, member: boolean, seen: string | null, sentName: string, data: Uint8Array): Promise<RoleResult> {
+export async function uploadBudget(session: SessionContext, at: SignScope, member: boolean, seen: string | null, version: number, sentName: string, data: Uint8Array): Promise<RoleResult> {
   const place = sql`${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}::integer, ${member}::boolean`;
   const may = await write(session, async (tx) => {
     await tx.execute(sql`SELECT app.onehr_csf_budget_slot(${place})`);
@@ -93,7 +93,7 @@ export async function uploadBudget(session: SessionContext, at: SignScope, membe
   }
   const [rev, pat, note] = budgetFiguresOf(read, at.companyId === null);
   const done = await write(session, async (tx) => {
-    await tx.execute(sql`SELECT app.onehr_csf_budget_put(${place}, ${seen}::text, ${Array.from(name).slice(0, 200).join("")}::text, ${read.total}::integer, ${Buffer.from(data)}::bytea,
+    await tx.execute(sql`SELECT app.onehr_csf_budget_put(${place}, ${seen}::text, ${version}::integer, ${Array.from(name).slice(0, 200).join("")}::text, ${read.total}::integer, ${Buffer.from(data)}::bytea,
       ${rev === null ? null : String(rev)}::numeric, ${pat === null ? null : String(pat)}::numeric, ${note}::text)`);
     const [n] = [...await tx.execute<{ name: string }>(sql`SELECT legal_name AS name FROM company WHERE id = ${at.companyId ?? at.groupId}::uuid`)];
     return `Done: the ${at.companyId === null ? "group book" : "Budget PDF"} (${read.total} page${read.total === 1 ? "" : "s"}) is on file${n ? ` for ${n.name}` : ""}. `

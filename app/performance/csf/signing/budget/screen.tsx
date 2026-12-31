@@ -15,6 +15,7 @@ import { BUDGET_MAX_BYTES, LINES_FILE_MAX_BYTES } from '@/packs/strategy-scoreca
 import type { BudgetPage, BudgetSlot } from '@/packs/strategy-scorecard/onehr/csf-budget-store';
 import type { Answer } from '../actions';
 import { uploadCsfBudget, uploadCsfBudgetLines } from './actions';
+import { scopeQuery } from './links';
 
 export function BudgetScreen({ view, history }: { view: BudgetPage; history: boolean }) {
   const t = useTranslations('csfSigning');
@@ -38,7 +39,7 @@ function Slot({ fy, slot: s, history }: { fy: number; slot: BudgetSlot; history:
   const t = useTranslations('csfSigning');
   const [file, setFile] = useState<File | null>(null);
   const [round, setRound] = useState(0); // a new input after an upload: the browser keeps the old choice otherwise
-  const [asking, setAsking] = useState<{ file: File; seen: string | null } | null>(null); // while the confirm box is open: what it names is what is sent
+  const [asking, setAsking] = useState<{ file: File; seen: string | null; version: number } | null>(null); // while the confirm box is open: what it names is what is sent
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [busy, start] = useTransition();
   const name = s.companyId === null ? t('wholeGroup', { group: s.group }) : s.member ? t('budgetOwnPage', { unit: s.unit ?? '' }) : s.unit ?? '';
@@ -47,7 +48,7 @@ function Slot({ fy, slot: s, history }: { fy: number; slot: BudgetSlot; history:
     if (!file) return;
     if (file.size > BUDGET_MAX_BYTES) return setAnswer({ ok: false, message: t('budgetTooLarge') });
     setAnswer(null);
-    setAsking({ file, seen: s.file?.seen ?? null });
+    setAsking({ file, seen: s.file?.seen ?? null, version: s.version });
   };
   const run = () => {
     if (!asking) return;
@@ -55,7 +56,7 @@ function Slot({ fy, slot: s, history }: { fy: number; slot: BudgetSlot; history:
     const sent = new FormData();
     sent.set('file', asking.file);
     start(async () => {
-      const res = await uploadCsfBudget({ groupId: s.groupId, companyId: s.companyId, fy }, s.member, asking.seen, sent);
+      const res = await uploadCsfBudget({ groupId: s.groupId, companyId: s.companyId, fy }, s.member, asking.seen, asking.version, sent);
       setAnswer(res);
       if (res.ok) {
         setFile(null);
@@ -88,8 +89,8 @@ function Slot({ fy, slot: s, history }: { fy: number; slot: BudgetSlot; history:
         {s.file && <LinesFile fy={fy} slot={s} name={name} />}
         {(s.file && s.reads || history && s.version > 0) && (
           <div className="flex flex-wrap justify-end gap-2">
-            {history && s.version > 0 && <Link className={LINK} href={`/performance/csf/signing/budget/history?${where(fy, s)}`}><History className="size-4" aria-hidden />{t('budgetHistory')}</Link>}
-            {s.file && s.reads && <Link className={LINK} href={`/performance/csf/signing/budget/lines?${where(fy, s)}`}><Eye className="size-4" aria-hidden />{t('budgetView')}</Link>}
+            {history && s.version > 0 && <Link className={LINK} href={`/performance/csf/signing/budget/history?${scopeQuery({ ...s, fy })}`}><History className="size-4" aria-hidden />{t('budgetHistory')}</Link>}
+            {s.file && s.reads && <Link className={LINK} href={`/performance/csf/signing/budget/lines?${scopeQuery({ ...s, fy })}`}><Eye className="size-4" aria-hidden />{t('budgetView')}</Link>}
           </div>
         )}
       </div>
@@ -102,7 +103,6 @@ function Slot({ fy, slot: s, history }: { fy: number; slot: BudgetSlot; history:
 }
 
 const LINK = buttonVariants({ variant: 'outline', className: 'min-w-28 gap-2' });
-const where = (fy: number, s: BudgetSlot) => new URLSearchParams({ fy: String(fy), group: s.groupId, ...(s.companyId ? { unit: s.companyId } : {}) }).toString();
 
 /** The figures file that goes beside the PDF: what the signers' one-page Budget is made from. */
 function LinesFile({ fy, slot: s, name }: { fy: number; slot: BudgetSlot; name: string }) {

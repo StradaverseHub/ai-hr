@@ -1,5 +1,5 @@
-import { signScopeOf, type SignScope } from '@/packs/strategy-scorecard/onehr/csf-signing-store';
+import type { SignScope } from '@/packs/strategy-scorecard/onehr/csf-signing-store';
 
-type Asked = { fy?: string | string[]; group?: string | string[]; unit?: string | string[] };
-/** The Budget an address names; null when it names none. No unit = the group's own. */
-export const budgetScopeOf = ({ fy, group, unit }: Asked): SignScope | null => signScopeOf({ groupId: group, companyId: unit ?? null, fy: Number(fy) });
+/** A unit's or a group's year as an address carries it; budget/scope.ts reads it back. */
+export const scopeQuery = (at: SignScope): string =>
+  new URLSearchParams({ fy: String(at.fy), group: at.groupId, ...(at.companyId ? { unit: at.companyId } : {}) }).toString();

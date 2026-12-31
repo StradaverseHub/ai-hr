@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { requireModule } from '@/lib/authz';
 import { isSuperSession } from '@/packs/performance/onehr/role-admin-service';
 import { loadBudgetLines } from '@/packs/strategy-scorecard/onehr/csf-budget-lines-store';
-import { budgetScopeOf } from '../links';
+import { budgetScopeOf } from '../scope';
 import { LinesScreen } from './screen';
 
 /** One Budget's one-page figures. Not found for anyone who doesn't read that Budget. */

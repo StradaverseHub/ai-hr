@@ -13,6 +13,7 @@ import type { BudgetEdit, BudgetLine, BudgetLinesView } from '@/packs/strategy-s
 import type { SignScope } from '@/packs/strategy-scorecard/onehr/csf-signing-store';
 import type { Answer } from '../../actions';
 import { editCsfBudgetLines } from '../actions';
+import { scopeQuery } from '../links';
 
 type T = ReturnType<typeof useTranslations<'csfSigning'>>;
 const kindOf = (t: T, r: { key: string; kind: string; block: string }) =>
@@ -41,7 +42,7 @@ export function LinesScreen({ at, view, history }: { at: SignScope; view: Budget
           {(history || view.locked === null) && (
             <div className="flex flex-wrap justify-end gap-2">
               {history && (
-                <Link className={buttonVariants({ variant: 'outline', className: BTN })} href={`/performance/csf/signing/budget/history?${new URLSearchParams({ fy: String(at.fy), group: at.groupId, ...(at.companyId ? { unit: at.companyId } : {}) })}`}>
+                <Link className={buttonVariants({ variant: 'outline', className: BTN })} href={`/performance/csf/signing/budget/history?${scopeQuery(at)}`}>
                   <History className="size-4" aria-hidden />{t('budgetHistory')}
                 </Link>
               )}
