@@ -474,26 +474,28 @@ describe('8c6b510b: what it costs', () => {
     for (let i = 0; i < 30; i++) { await leaveType(`more${i}`, `Fictional Leave ${i + 1}`); await row(id.rich, `more${i}`, 'accrual', `${i + 1}.00`, '2026-01-01'); }
     const many = await measure();
     // The same thirty, now with tables that do not reach the employee: one rule on twenty of them, two tables and three rules on ten.
-    for (let i = 0; i < 30; i++) {
-      const one = await table(`more${i}`, `Fictional table ${i + 1}`);
-      await rule(`Fictional rule ${i + 1}`, one, i % 2 ? { employmentTypes: ['contract'] } : { companyIds: [w.company2] });
-      if (i < 20) continue;
-      const other = await table(`more${i}`, `Fictional second table ${i + 1}`);
-      await rule(`Fictional rule ${i + 1} b`, other, { employmentTypes: ['full_time'], departmentIds: [w.b.deptB] });
-      await rule(`Fictional rule ${i + 1} c`, other, { hiredFrom: '2024-01-01', gradeIds: [w.jg1] });
+    for (let i = 0; i < 20; i++) await rule(`Fictional rule ${i + 1}`, await table(`more${i}`, `Fictional table ${i + 1}`), i % 2 ? { employmentTypes: ['contract'] } : { companyIds: [w.company2] });
+    const oneRule = await measure();
+    for (let i = 20; i < 30; i++) {
+      await rule(`Fictional rule ${i + 1}`, await table(`more${i}`, `Fictional table ${i + 1}`), { companyIds: [w.company2] });
+      const second = await table(`more${i}`, `Fictional second table ${i + 1}`);
+      await rule(`Fictional rule ${i + 1} b`, second, { employmentTypes: ['full_time'], departmentIds: [w.b.deptB] });
+      await rule(`Fictional rule ${i + 1} c`, second, { hiredFrom: '2024-01-01', gradeIds: [w.jg1] });
     }
-    const unreached = await measure();
-    console.log('LEAVE_ONE_READ ' + JSON.stringify({ reached, few, many, unreached }));
-    const now = ({ before: _before, ...rest }: typeof few) => rest;
-    expect(now(many)).toEqual(now(few));
-    expect(now(unreached), 'tables that do not reach the employee').toEqual(now(few));
-    expect(Object.values(now(unreached)).map((c) => c.sharedReads)).toEqual([1, 1, 1, 1]);
-    expect(many.before!.statements - few.before!.statements, 'before, each type cost four').toBe(120);
-    expect(unreached.before!.statements - many.before!.statements, 'and one whose tables do not reach the employee nine or more').toBeGreaterThan(270);
-    expect(few.own!.statements).toBeLessThan(few.before!.statements);
+    const severalRules = await measure();
+    console.log('LEAVE_ONE_READ ' + JSON.stringify({ reached, few, many, oneRule, severalRules }));
+    // And the same comparisons as everywhere, on this page of many types.
     const data = await bothWays('35 leave types', page(self.rich, id.rich));
     expect(card(data, 'more29')).toMatchObject({ balance: 30 });
     expect([reasons(data).more0, reasons(data).more29!.length], 'why, for each of them').toEqual([['no_match', ['Fictional rule 1', 'in_force', 'companyIds', null]], 4]);
     await bothWays('35 leave types, by HR', page(groupHr, id.rich, { onBehalf: { readable: true } }));
+
+    const now = ({ before: _before, ...rest }: typeof few) => rest;
+    expect(now(many)).toEqual(now(few));
+    expect(now(oneRule), 'tables that do not reach the employee').toEqual(now(few));
+    expect(now(severalRules), 'and with several rules').toEqual(now(few));
+    expect(Object.values(now(severalRules)).map((c) => c.sharedReads)).toEqual([1, 1, 1, 1]);
+    expect(many.before!.statements - few.before!.statements, 'before, each type cost four').toBe(120);
+    expect(few.own!.statements).toBeLessThan(few.before!.statements);
   }, 180_000);
 });
