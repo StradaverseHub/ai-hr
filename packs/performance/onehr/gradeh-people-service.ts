@@ -78,10 +78,12 @@ export async function pastTx(tx: Tx, a: Access) {
     .from(T).innerJoin(reviewCycle, eq(reviewCycle.id, T.cycleId)).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
     .where(closed);
   // Those rated on paper are the super admin's alone; row security gives anyone else nobody.
-  const paper = a.isSuper ? await tx.select({ id: R.employmentId, cycleId: reviewCycle.id, name: reviewCycle.name, end: reviewCycle.periodEnd, made: reviewCycle.createdAt, final: final(R) })
+  const paper = a.isSuper ? await tx.selectDistinctOn([R.cycleId, R.employmentId], { id: R.employmentId, cycleId: reviewCycle.id, name: reviewCycle.name, end: reviewCycle.periodEnd, made: reviewCycle.createdAt, final: final(R) })
     .from(R).innerJoin(reviewCycle, eq(reviewCycle.id, R.cycleId)).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id)).where(closed) : [];
+  const key = (cycleId: string, id: string) => `${cycleId}|${id}`, onPaper = new Set(paper.map((r) => key(r.cycleId, r.id)));
   const mine = [
-    ...found.map((r) => ({ ...r, row: r.final ? rowOf(a, r.stored) : null as GradehRow | null })),
+    // Listed, held out and then rated on paper: once, as the paper result.
+    ...found.filter((r) => !onPaper.has(key(r.cycleId, r.stored.employmentId))).map((r) => ({ ...r, row: r.final ? rowOf(a, r.stored) : null as GradehRow | null })),
     ...paper.map((r) => ({ ...r, row: r.final ? offlineRow(a, r.id) : null })),
   ].flatMap((r) => (r.row && r.final ? [{ cycle: { id: r.cycleId, name: r.name }, end: r.end, made: r.made.getTime(), row: r.row, final: r.final }] : []))
     .sort((x, y) => (x.end === y.end ? y.made - x.made : x.end < y.end ? 1 : -1));

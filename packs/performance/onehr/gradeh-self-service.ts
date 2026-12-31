@@ -50,7 +50,8 @@ async function openPast(tx: Tx, ctx: SessionContext) {
     .where(and(eq(reviewCycle.status, 'closed'), gradeH, sql`app.onehr_gradeh_released_band(${reviewCycle.id}, ${me}::uuid) IS NOT NULL`))
     .orderBy(desc(reviewCycle.periodEnd), desc(reviewCycle.createdAt)).limit(1);
   if (!cycle) return null;
-  const self = await read(tx, cycle.cycleId, me), offline = self ? null : await readOffline(tx, cycle.cycleId, me);
+  // Someone the cut-off held out and who was then rated on paper has a form too: the paper result is the one that stands.
+  const offline = await readOffline(tx, cycle.cycleId, me), self = offline ? null : await read(tx, cycle.cycleId, me);
   return self || offline ? { cycle, self, offline } : null;
 }
 
