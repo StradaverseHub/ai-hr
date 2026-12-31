@@ -293,13 +293,16 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     expect.soft({ sideways, slides }, `Monolith, ${step}: nothing slides sideways`).toEqual({ sideways: 0, slides: null });
     expect.soft(places, `Monolith, ${step}: the same place as on the first step`).toEqual(monolith);
     if (step !== 'entitlementTables') continue;
-    // The window is wide and the step is not: which employees a new table has stands above its buttons, and not squeezed beside them.
-    const employees = page.getByTestId('entitlement-create-employees');
-    await employees.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    const [section, sentence] = await Promise.all([employees, page.getByTestId('entitlement-create-sentence')].map((el) => el.evaluate((x) => Math.round(x.getBoundingClientRect().width))));
-    checks['monolith ta 768, the employees of a new table'] = { section, sentence };
-    await picture('new-table-employees-768-ta-monolith');
-    expect.soft(sentence! / section!, `the sentence (${sentence}) has the width of its section (${section})`).toBeGreaterThan(0.8);
+    // The window is wide and the step is not: in a new table the employees in words and the carry forward in words stand on a row of
+    // their own, and not squeezed beside their buttons.
+    const widthOf = (id: string) => page.getByTestId(id).evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    const words = { section: await widthOf('entitlement-create-employees'), employees: await widthOf('entitlement-create-sentence'), carry: await widthOf('entitlement-create-carry-line') };
+    checks['monolith ta 768, a new table in words'] = words;
+    for (const part of ['employees', 'carry-line'] as const) {
+      await page.getByTestId(`entitlement-create-${part}`).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await picture(`new-table-${part}-768-ta-monolith`);
+    }
+    expect.soft(Math.min(words.employees, words.carry) / words.section, JSON.stringify(words)).toBeGreaterThan(0.8);
   }
   // On a phone the three buttons keep to one row in the other two looks as well: Atelier is measured above. What slides is measured
   // in <main>, all that this screen draws: the row above it also holds the switch of user that only development has
