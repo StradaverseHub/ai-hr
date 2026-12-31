@@ -51,6 +51,7 @@ import {
   sharedGroupCycleWindow,
 } from '../lib/leave-groups';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (p: string) => readFileSync(resolve(here, p), 'utf8');
@@ -415,7 +416,7 @@ describe('46afcc48 · HIDING EVERY MEMBER CHANGES NEITHER THE POT NOR THE VERDIC
 // ── THE SCREEN ─────────────────────────────────────────────────────────────────────────────────────
 
 describe('46afcc48 · the Leave tab draws the group at its placement', () => {
-  const leavePage = read('../app/leave/page.tsx');
+  const leavePage = leaveRequestSource();
   // ⚠️ r356 — THESE TWO CASES WERE READING A FILE NOTHING RENDERED. `cardsCmp` was
   // `components/leave/shared-leave-group-cards.tsx`, whose <SharedLeaveGroupCards> had no render site
   // after r302 folded both placements into the one dashboard grid — the case below this one asserts

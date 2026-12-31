@@ -31,7 +31,7 @@ the form never drew, so it could not be sent.
    why it is about a leave type the person did not choose. An unexpected database error is not worded that way.
 5. **No active Emergency Leave: refused for everyone, HR too,** with a sentence that names the box. Before, HR passed and
    employees read the ordinary refusal. An administrator keeps passing the notice only where no box is ticked.
-6. **The reason belongs to the leave type submitted.** Its Required, Optional or Not shown and its list decide. The web forms
+6. **The reason belongs to the leave type submitted.** Its Required or Optional and its list decide. The web forms
    show that list while the application will be converted; a reason chosen before that Emergency Leave does not offer is no longer
    chosen, and comes back with dates that keep the original type. Callers that type a reason keep it.
 7. **Unpaid days are still agreed to (D4).** A conversion into an Emergency Leave without a balance of its own is divided into

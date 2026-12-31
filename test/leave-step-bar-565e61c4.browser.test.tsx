@@ -42,12 +42,12 @@ const WIDTHS = [
   [1024, 928, 'one'], [768, 672, 'one'], [768, 500, 'one'],
   [375, 343, 'numbers'],
 ] as const;
-const FIVE = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact'] as const;
-const FOUR = FIVE.filter((key) => key !== 'entitlementTables');
-const THREE = FOUR.filter((key) => key !== 'leavePolicy');
-type Step = (typeof FIVE)[number];
+const FOUR = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables'] as const;
+/** Of a leave type without Entitlement Tables. */
+const THREE = FOUR.filter((key) => key !== 'entitlementTables');
+type Step = (typeof FOUR)[number];
 
-async function mount(locale: Locale, [width, room]: readonly [number, number, ...unknown[]], current: Step, steps: readonly Step[] = FIVE, finished: readonly Step[] = steps) {
+async function mount(locale: Locale, [width, room]: readonly [number, number, ...unknown[]], current: Step, steps: readonly Step[] = FOUR, finished: readonly Step[] = steps) {
   await page.viewport(width, 800);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.body.style.margin = '0';
@@ -127,7 +127,7 @@ describe('the step bar of a leave type', () => {
   it.each(cases)('%s in a window of %i with %i for the bar: nothing is cut, and nothing moves from step to step', async (locale, _window, _room, size) => {
     const words = CATALOGUES[locale].admin.leaveConfigMap;
     const drawing = size[2];
-    for (const steps of [FIVE, FOUR, THREE]) {
+    for (const steps of [FOUR, THREE]) {
       let first: unknown = null;
       for (const current of steps) {
         for (const finished of [steps, [steps[0]!]]) {
@@ -186,7 +186,7 @@ describe('the step bar of a leave type', () => {
   it.each(['light', 'dark'])('%s: the open step is blue, a completed one green, the rest grey, and every word can be read', async (mode) => {
     document.documentElement.classList.toggle('dark', mode === 'dark');
     for (const size of [WIDTHS[1], WIDTHS[4], WIDTHS[6]]) {
-      await mount('en', size, 'leaveApplicationRules', FIVE, ['leaveTypes', 'leavePolicy']);
+      await mount('en', size, 'leaveApplicationRules', FOUR, ['leaveTypes', 'leavePolicy']);
       document.body.style.background = getComputedStyle(document.documentElement).getPropertyValue('--background');
       const items = screen.getAllByRole('listitem');
       const hue = (el: Element) => {
@@ -195,8 +195,8 @@ describe('the step bar of a leave type', () => {
         return blue > green ? 'blue' : 'green';
       };
       const circles = items.map((li) => li.querySelector('.tabular-nums')!);
-      expect(circles.map(hue)).toEqual(['green', 'green', 'blue', 'grey', 'grey']);
-      expect(circles.map((el) => el.querySelector('svg') !== null || el.textContent)).toEqual([true, true, '3', '4', '5']);
+      expect(circles.map(hue)).toEqual(['green', 'green', 'blue', 'grey']);
+      expect(circles.map((el) => el.querySelector('svg') !== null || el.textContent)).toEqual([true, true, '3', '4']);
       for (const el of [...items.flatMap(texts), ...[...screen.getByTestId('step-progress').querySelectorAll(':scope > p')].filter(shown)]) {
         expect(contrast(el), `${mode}, ${size[1]}: ${el.textContent}`).toBeGreaterThanOrEqual(4.5);
       }
@@ -209,10 +209,10 @@ describe('the step bar of a leave type', () => {
     const words = en.admin.leaveConfigMap.item;
     const state = en.components.stepProgress;
     for (const size of WIDTHS) {
-      await mount('en', size, 'leaveApplicationRules', FIVE, ['leaveTypes', 'leavePayrollImpact']);
+      await mount('en', size, 'leaveApplicationRules', FOUR, ['leaveTypes', 'entitlementTables']);
       expect(document.querySelector('[aria-current="step"]')!.textContent).toContain(words.leaveApplicationRules);
       const visited: string[] = [];
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 3; i++) {
         await userEvent.tab();
         const at = document.activeElement as HTMLElement;
         expect(at.tagName).toBe('A');
@@ -222,7 +222,7 @@ describe('the step bar of a leave type', () => {
       }
       expect(visited).toEqual([
         `${words.leaveTypes}: ${state.stateCompleted}`, `${words.leavePolicy}: ${state.stateNotCompleted}`,
-        `${words.entitlementTables}: ${state.stateUpcoming}`, `${words.leavePayrollImpact}: ${state.stateCompleted}`,
+        `${words.entitlementTables}: ${state.stateCompleted}`,
       ]);
       cleanup();
     }

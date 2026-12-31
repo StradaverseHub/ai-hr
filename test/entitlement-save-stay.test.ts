@@ -53,14 +53,14 @@ vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidateSpy(p), 
 vi.mock('next-intl/server', () => ({ getTranslations: async () => (k: string) => k }));
 
 import { randomUUID } from 'node:crypto';
-import { listEntitlementTemplates } from '../core/entitlement-template';
+import { createEntitlementTemplate, listEntitlementTemplates } from '../core/entitlement-template';
 import { setLeaveTypeRulesAction } from '../app/admin/actions';
 import {
   createEligibilityRuleAction,
-  createEntitlementTemplateAction,
   retireEntitlementTemplateAction,
   updateEntitlementTemplateAction,
 } from '../app/admin/leave/entitlements/templates/actions';
+import { checkNewEntitlementTableAction, createEntitlementTableAction } from '../app/admin/leave/entitlements/templates/create-actions';
 import { adminCtx, closeAll, migrateTestDb, resetDb, seedBase, type Base } from './harness';
 
 /**
@@ -120,58 +120,36 @@ beforeEach(async () => {
   revalidateSpy.mockClear();
 });
 
-/** Create a table through the real action and hand back its lineage id (the edit/retire handle). */
+/** A stored table, and its lineage id (the edit/retire handle). */
 async function seedTemplate(name: string): Promise<{ lineageId: string; name: string }> {
-  await captureRedirect(() =>
-    createEntitlementTemplateAction(
-      fd({
-        leaveTypeId: b.annualLeaveTypeId,
-        name,
-        serviceBands: JSON.stringify(tier(12, 16, 20)),
-        validFrom: '2026-01-01',
-      }),
-    ),
-  );
-  const rows = await listEntitlementTemplates(adminCtx(b), {});
-  const row = rows.find((r) => r.name === name)!;
-  return { lineageId: row.lineageId, name };
+  const { lineageId } = await createEntitlementTemplate(adminCtx(b), { leaveTypeId: b.annualLeaveTypeId, name, serviceBands: tier(12, 16, 20), validFrom: '2026-01-01' });
+  return { lineageId, name };
 }
 
 describe('9b0503ac — entitlement saves stay on the screen they were made on', () => {
-  it('createEntitlementTemplateAction (the day table) redirects back to the Entitlement Tables screen with its toast', async () => {
+  it('1472380d: a NEW table is created without leaving the page: the action answers with the table, or with the reason', async () => {
     const name = `Stay Table ${randomUUID().slice(0, 8)}`;
-    const target = await captureRedirect(() =>
-      createEntitlementTemplateAction(
-        fd({
-          leaveTypeId: b.annualLeaveTypeId,
-          name,
-          serviceBands: JSON.stringify(tier(12, 16, 20)),
-          validFrom: '2026-01-01',
-        }),
-      ),
-    );
-    // The old bug in its current form would be a redirect to /admin/leave or to ENTITLEMENTS — either one
-    // takes the operator away from the table they were typing.
-    expect(target.startsWith(`${TEMPLATES}?toast=`)).toBe(true);
-    expect(decodeURIComponent(target)).toContain(name);
-    expect(revalidateSpy).toHaveBeenCalledWith(TEMPLATES);
+    const draft = { leaveTypeId: b.annualLeaveTypeId, name, validFrom: '2026-01-01', selection: null, settled: [] };
+    const read = await checkNewEntitlementTableAction({ draft });
+    if (!read.ok) throw new Error(read.error);
+    const post = { draft, serviceBands: tier(12, 16, 20), carry: {}, basis: read.value.check!.basis };
+    const refused = await createEntitlementTableAction({ ...post, draft: { ...draft, name: '' } });
+    expect(refused.ok ? null : refused.error, 'the reason').toBeTruthy();
+    const created = await createEntitlementTableAction(post);
+    const { lineageId } = (await listEntitlementTemplates(adminCtx(b), {})).find((r) => r.name === name)!;
+    expect(created).toMatchObject({ ok: true, value: { lineageId, name, employees: null, startsOn: null, recalculating: true } });
+    // The page redraws itself and keeps its frame (test/entitlement-table-create-1472380d.dom.test.tsx).
+    expect(redirectSpy).not.toHaveBeenCalled();
+    expect(revalidateSpy).not.toHaveBeenCalled();
   });
 
-  it('4a310717: a NEW table typed on a leave type\'s Entitlement Table step returns to that table with its selection panel open; an edit does not', async () => {
-    const name = `Panel Table ${randomUUID().slice(0, 8)}`;
-    const typed = { leaveTypeId: b.annualLeaveTypeId, tablesLeaveTypeId: b.annualLeaveTypeId, name, serviceBands: JSON.stringify(tier(12, 16, 20)), validFrom: '2026-01-01' };
-    const target = new URL(await captureRedirect(() => createEntitlementTemplateAction(fd(typed))), 'http://local.example');
-    const { lineageId } = (await listEntitlementTemplates(adminCtx(b), {})).find((r) => r.name === name)!;
-    expect(target.pathname).toBe(TEMPLATES);
-    expect(target.searchParams.get('leaveType')).toBe(b.annualLeaveTypeId);
-    expect(target.searchParams.get('editTemplate')).toBe(lineageId);
-    expect(target.searchParams.get('toast')).toContain(name);
-    expect(target.hash, 'after the query, or the toast would be lost').toBe(`#select-${lineageId}`);
-
-    const refused = new URL(await captureRedirect(() => createEntitlementTemplateAction(fd({ ...typed, name: '' }))), 'http://local.example');
-    expect([refused.searchParams.has('error'), refused.hash]).toEqual([true, '']);
-    const edited = new URL(await captureRedirect(() => updateEntitlementTemplateAction(fd({ ...typed, lineageId, validFrom: '2027-01-01' }))), 'http://local.example');
-    expect([edited.searchParams.get('leaveType'), edited.searchParams.has('editTemplate'), edited.hash]).toEqual([b.annualLeaveTypeId, false, '']);
+  it('a save typed on a leave type\'s Entitlement Table step returns to that step', async () => {
+    const { lineageId, name } = await seedTemplate(`Step Table ${randomUUID().slice(0, 8)}`);
+    const typed = { lineageId, name, tablesLeaveTypeId: b.annualLeaveTypeId, serviceBands: JSON.stringify(tier(12, 16, 20)), validFrom: '2027-01-01' };
+    const refused = new URL(await captureRedirect(() => updateEntitlementTemplateAction(fd({ ...typed, serviceBands: '[]' }))), 'http://local.example');
+    expect([refused.pathname, refused.searchParams.has('error'), refused.hash]).toEqual([TEMPLATES, true, '']);
+    const edited = new URL(await captureRedirect(() => updateEntitlementTemplateAction(fd(typed))), 'http://local.example');
+    expect([edited.pathname, edited.searchParams.get('leaveType'), edited.searchParams.has('editTemplate'), edited.hash]).toEqual([TEMPLATES, b.annualLeaveTypeId, false, '']);
   });
 
   it('updateEntitlementTemplateAction (an edit, which supersedes) stays on the same screen', async () => {

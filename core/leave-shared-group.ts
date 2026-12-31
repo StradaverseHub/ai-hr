@@ -55,7 +55,9 @@ import {
   type EssPlacement,
 } from '../lib/leave-groups';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { adminCompaniesTx, leaveBalances, pickName } from './read';
+import { adminCompaniesTx, leaveBalancesTx, pickName } from './read';
+import { stagedHomeReads } from './calendar-window-inputs';
+import { sharedOwnLeaveInputsTx } from './own-leave-inputs';
 
 /** A shared group as the config surfaces read it. `leaveTypeIds` is the tick list. */
 export type LeaveSharedGroupRow = {
@@ -768,7 +770,8 @@ export type SharedLeaveGroupBalance = {
  *
  * COST: two small queries, and the balance read only when a non-hidden group actually exists — so every
  * tenant with no groups (and every tenant whose groups are still Hidden, which is all of them on the day
- * this ships) pays two indexed lookups and nothing else.
+ * this ships) pays two indexed lookups and nothing else. 8c6b510b — that balance read takes the employee's leave rows
+ * from the one statement every figure of My Leave shares (core/own-leave-inputs.ts), so on that page it sends none.
  */
 export async function sharedLeaveGroupBalances(
   ctx: SessionContext,
@@ -852,12 +855,12 @@ export async function sharedLeaveGroupBalances(
   // more than it consults `visible_to_employee` or `archived_at`, so summing the FILTERED list would put
   // a number on screen that disagrees with the verdict the engine gives. No ineligible type's own name or
   // per-type figure reaches the employee through this path.
-  const balances = await leaveBalances(ctx, employmentId, opts.locale, {
+  const balances = await withTenant(ctx, async (tx) => leaveBalancesTx(tx, ctx, employmentId, opts.locale, {
     includeHidden: true,
     includeArchived: true,
     includeIneligible: true,
     ...(opts.asOf ? { asOf: opts.asOf } : {}),
-  });
+  }, stagedHomeReads() ? undefined : await sharedOwnLeaveInputsTx(tx, employmentId, todayInKualaLumpur())), { readOnlySnapshot: true });
   const availableByType = new Map(balances.map((b) => [b.leaveTypeId, b.available]));
   const usedByGroup = new Map(shown.usage.map((u) => [u.groupId, Number(u.used ?? 0)]));
 

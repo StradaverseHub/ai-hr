@@ -92,7 +92,7 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
 }
 
 const savedNothing: SaveLeaveTypeTab = async () => ({ ok: true, saved: 0 });
-function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab = savedNothing, openTab: 'identity' | 'payroll' = 'identity') {
+function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab = savedNothing, openTab: 'identity' | 'entitlement' = 'identity') {
   const errors: string[] = [];
   const view = render(
     <NextIntlClientProvider
@@ -140,7 +140,7 @@ const colorTrigger = (form: HTMLFormElement) => form.querySelector('button[data-
 
 describe('73cbffa1 · the fields are shown straight away, in every locale', () => {
   // a32e894e Stage 1 (owner-approved plan) — Paid and Description left this form: Paid is "Unpaid leave" on the
-  // Payroll Impact tab (below), and a stored description is kept, unshown.
+  // Unpaid Leave card of Leave Policy (below), and a stored description is kept, unshown.
   it.each(LOCALES)('%s — Code, Name and both pickers; no Paid, Description, Reason, Leave Unit or Rename', (loc) => {
     const { view, errors } = mount(loc, typeData());
     const form = identityForm(view.container);
@@ -265,16 +265,15 @@ describe('73cbffa1 · one Save / Discard, dirty-gated (in the tab\'s save bar si
     expect(sentForm(saveTab).get('icon')).toBe('plane');
   });
 
-  // a32e894e Stage 1 — the Paid setting is now the "Unpaid leave" box on the Payroll Impact tab. It keeps the
+  // a32e894e Stage 1, d5444f97 — the Paid setting is now "This leave type is unpaid" on Leave Policy. It keeps the
   // confirmation it had on tab 1.
-  it('an Unpaid leave change (Payroll Impact) asks "Save changes?" first, and Cancel sends nothing', async () => {
+  it('an "unpaid" change (Leave Policy) asks "Save changes?" first, and Cancel sends nothing', async () => {
     const user = userEvent.setup();
     const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: true, saved: 1 }));
-    mount('en', typeData(), saveTab, 'payroll');
-    const m = L('en');
-    const section = screen.getByTestId('payroll-unpaid-section');
-    const unpaid = within(section).getByRole('checkbox', { name: m.unpaidLeaveLabel }) as HTMLInputElement;
-    expect(unpaid.checked, 'a paid type shows Unpaid leave unticked').toBe(false);
+    mount('en', typeData(), saveTab, 'entitlement');
+    const section = screen.getByTestId('policy-unpaid-leave');
+    const unpaid = within(section).getByRole('checkbox', { name: en.admin.leaveConfigTypes.payrollItems.unpaidTypeLabel }) as HTMLInputElement;
+    expect(unpaid.checked, 'a paid type is unticked').toBe(false);
     await user.click(unpaid);
     await waitFor(() => expect(saveBtn('en').disabled).toBe(false));
     await user.click(saveBtn('en'));

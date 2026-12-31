@@ -1,11 +1,11 @@
 /**
  * Board c3d7050f: the checkbox "Allow Full-Day Deduction for Half-Day Shifts" (Leave Configuration, Application Rules),
- * RENDERED. 54667f1a (D7) moved it from Allowed Durations, which is gone, to Leave Duration Calculation, and changed nothing else:
- *   · under the Count choice, off by default, with one help line; the tab's one Save sends it under its own marker;
- *   · a leave type that counts calendar days: greyed out with the reason, and saving the tab sends neither marker nor box;
+ * RENDERED. 54667f1a moved it from Allowed Durations, which is gone, to Leave Duration Calculation, and (revision 2) made it the
+ * one setting of every company:
+ *   · under the Count choice, off by default: its heading and the tick, and no other words; no company is named;
+ *   · shown only while working days count, also before that choice is saved; hidden, the tab sends neither marker nor box, so what
+ *     is stored stays, and it is there again when the choice is changed back;
  *   · the card is open, so the box itself says whether it is ticked; no summary repeats it.
- * a708233b: the company setting stands under the box as a line with a Change button, which took the place of the note and its
- * link to Special Setting (test/half-day-companies-a708233b.dom.test.tsx).
  * The harness follows test/69d66f90-leave-policy-one-page.dom.test.tsx. Fictional data only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -33,7 +33,6 @@ const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
 const LOCALES = Object.keys(RAW) as Locale[];
 const LABEL = 'Allow Full-Day Deduction for Half-Day Shifts';
-const COMPANIES = [{ id: 'c-1', name: 'Fictional Alpha Sdn Bhd', on: true }, { id: 'c-2', name: 'Fictional Beta Sdn Bhd', on: true }];
 
 afterEach(cleanup);
 
@@ -51,17 +50,14 @@ function mount(over: Partial<LeaveTypeTabsData> = {}, locale: Locale = 'en') {
         updateTypeAction={() => {}}
         setTypeRulesAction={() => {}}
         saveTabAction={saveTab}
-        halfDayCompanies={COMPANIES}
-        saveHalfDayCompaniesAction={async () => ({ ok: true })}
       />
     </NextIntlClientProvider>,
   );
   const section = screen.getByTestId('step1-duration-calculation');
   const box = section.querySelector('input[name="halfShiftFullDeduction"]') as HTMLInputElement;
   const form = box.closest('form') as HTMLFormElement;
-  /** What the box is explained by: the line that is read out. The other sentence only holds its room, hidden (54667f1a). */
-  const help = () => [...document.getElementById(box.getAttribute('aria-describedby')!)!.querySelectorAll('span span')]
-    .filter((el) => el.getAttribute('aria-hidden') !== 'true').map((el) => el.textContent);
+  /** The heading and the tick, with everything they are drawn in. */
+  const group = box.closest('fieldset') as HTMLFieldSetElement;
   const posts = () => [...new FormData(form).entries()].map(([k, v]) => `${k}=${String(v)}`);
   const save = async (user: ReturnType<typeof userEvent.setup>) => {
     const button = within(screen.getByTestId('tab-save-bar')).getByRole('button', { name: en.admin.leave.save }) as HTMLButtonElement;
@@ -73,20 +69,23 @@ function mount(over: Partial<LeaveTypeTabsData> = {}, locale: Locale = 'en') {
     expect(cards).toHaveLength(1);
     return 'entries' in cards[0] ? cards[0].entries.map(([k, v]) => `${k}=${v}`) : [];
   };
-  return { section, form, box, help, posts, save, errors };
+  return { section, form, box, group, posts, save, errors };
 }
 
 describe('c3d7050f · a leave type that counts working days', () => {
-  it('the box stands under the Count choice in an open card, off, named by its label and explained by its help line', () => {
-    const { section, form, box, help, errors } = mount();
+  it('the box stands under the Count choice in an open card, off, named by its label, under its heading and nothing else', () => {
+    const { section, form, box, group, errors } = mount();
     expect([...form.querySelectorAll('input[type="checkbox"]')].map((el) => el.closest('label')!.textContent)).toEqual([LABEL]);
     expect(section.closest('details'), 'not folded away').toBeNull();
     const count = section.querySelector('select[name="countingValue"]') as HTMLSelectElement;
     expect(count.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING, 'after the choice it follows').toBeTruthy();
     expect(screen.queryByTestId('step1-allowed-durations'), 'the card it stood in').toBeNull();
-    expect(box.checked).toBe(false);
-    expect(box.disabled).toBe(false);
-    expect(help()).toEqual(['Full-day leave on a half-day shift deducts 1 day instead of 0.5.']);
+    expect([box.checked, box.disabled, group.hidden]).toEqual([false, false, false]);
+    expect(group.textContent).toBe(`${en.admin.leave.halfShiftHeading}${LABEL}`);
+    expect(screen.getByRole('group', { name: en.admin.leave.halfShiftHeading })).toBe(group);
+    // "Company Holiday", one of the days below it, is the only company on the card: no choice of companies.
+    expect(section.textContent!.replace('Company Holiday', '')).not.toMatch(/compan/i);
+    expect(within(section).queryByRole('button', { name: /change/i })).toBeNull();
     expect(errors).toEqual([]);
   });
 
@@ -106,49 +105,50 @@ describe('c3d7050f · a leave type that counts working days', () => {
     expect((await save(user)).slice(2)).toEqual(['halfShift=1']);
   });
 
-  it('54667f1a · it follows the choice above it, now in the same card, before that is saved: greyed out for calendar days, and back again', async () => {
+  it('54667f1a · it follows the choice above it, before that is saved: gone for calendar days, and back as it was', async () => {
     const user = userEvent.setup();
-    const { box, help, section, posts } = mount({ halfShiftFullDeduction: true });
+    const { box, group, section, posts } = mount({ halfShiftFullDeduction: true });
     const count = section.querySelector('select[name="countingValue"]') as HTMLSelectElement;
     await user.selectOptions(count, 'calendar_days');
-    expect(box.disabled).toBe(true);
-    expect(help()).toEqual([en.admin.leave.halfShiftNotNeeded]);
-    expect(box.checked, 'what is stored stays on view').toBe(true);
-    expect(posts().filter((entry) => entry.startsWith('halfShift')), 'and is kept: nothing is sent').toEqual([]);
+    expect(group.hidden).toBe(true);
+    expect(posts().filter((entry) => entry.startsWith('halfShift')), 'nothing is sent, so what is stored stays').toEqual([]);
     await user.selectOptions(count, 'working_days');
-    expect(box.disabled).toBe(false);
-    expect(help()).toEqual([en.admin.leave.halfShiftHelp]);
-    expect(box.checked).toBe(true);
+    expect(group.hidden).toBe(false);
+    expect([box.checked, box.matches(':disabled')]).toEqual([true, false]);
+    expect(posts().filter((entry) => entry.startsWith('halfShift'))).toEqual(['halfShift=1', 'halfShiftFullDeduction=on']);
   });
 });
 
 describe('c3d7050f · a leave type that counts calendar days', () => {
-  it.each([true, false])('greyed out with the reason (stored: %s); saving the tab sends neither the marker nor the box', async (stored) => {
+  it.each([true, false])('54667f1a · it is not on the page (stored: %s); saving the tab sends neither the marker nor the box', async (stored) => {
     const user = userEvent.setup();
-    const { box, help, posts, save } = mount({ counting: 'calendar_days', halfShiftFullDeduction: stored });
-    expect(box.disabled).toBe(true);
+    const { box, group, posts, save } = mount({ counting: 'calendar_days', halfShiftFullDeduction: stored });
+    expect(group.hidden).toBe(true);
     expect(box.checked).toBe(stored);
-    expect(help()).toEqual(['Not needed: this leave type counts calendar days, so every date already deducts 1 day.']);
+    expect(screen.queryByRole('checkbox', { name: LABEL })).toBeNull();
     expect(posts().filter((entry) => entry.startsWith('halfShift'))).toEqual([]);
     await user.type(document.querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '3');
     expect((await save(user)).filter((entry) => entry.startsWith('halfShift'))).toEqual([]);
   });
+
+  it('54667f1a · changed to working days, the box comes as it is stored and is saved with the choice', async () => {
+    const user = userEvent.setup();
+    const { box, section, posts } = mount({ counting: 'calendar_days', halfShiftFullDeduction: false });
+    await user.selectOptions(section.querySelector('select[name="countingValue"]') as HTMLSelectElement, 'working_days');
+    expect(box.checked).toBe(false);
+    await user.click(box);
+    expect(posts().slice(2)).toEqual(['halfShift=1', 'halfShiftFullDeduction=on']);
+  });
 });
 
 describe('c3d7050f · six languages', () => {
-  it.each(LOCALES)('%s: every sentence is there in its own words', (locale) => {
+  it.each(LOCALES)('%s: the heading and the tick are there in its own words', (locale) => {
     const m = RAW[locale].admin.leave;
     const working = mount({ halfShiftFullDeduction: true }, locale);
-    expect(working.section.textContent).toContain(m.halfShiftLabel);
-    expect(working.help()).toEqual([m.halfShiftHelp]);
-    expect(working.section.textContent).toContain(m.halfShiftHeading);
+    expect(working.group.textContent).toBe(`${m.halfShiftHeading}${m.halfShiftLabel}`);
     expect(working.errors).toEqual([]);
-    cleanup();
-    const calendar = mount({ counting: 'calendar_days' }, locale);
-    expect(calendar.help()).toEqual([m.halfShiftNotNeeded]);
-    expect(calendar.errors).toEqual([]);
     if (locale !== 'en') {
-      for (const key of ['halfShiftLabel', 'halfShiftHelp', 'halfShiftNotNeeded', 'halfShiftHeading'] as const) expect(m[key], key).not.toBe(en.admin.leave[key]);
+      for (const key of ['halfShiftLabel', 'halfShiftHeading'] as const) expect(m[key], key).not.toBe(en.admin.leave[key]);
     }
   });
 });

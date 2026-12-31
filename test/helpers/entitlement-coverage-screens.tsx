@@ -52,7 +52,7 @@ export const detailOf = (row: EntitlementCoverageRow, over: Partial<EntitlementC
 
 const range = (fromYears: number, toYears: number | null, days: number, over: Partial<EntitlementTableRow['bands'][number]> = {}) => ({ fromYears, toYears, days, carryForwardDays: null, maxBalanceDays: null, employees: 7, ...over });
 export const tableRow = (over: Partial<EntitlementTableRow> = {}): EntitlementTableRow => ({
-  id: 'v1', lineageId: EXECUTIVES.lineageId, name: EXECUTIVES.name, isDefault: false, status: 'current', validFrom: '2026-01-01', until: null, eligibility: 'Job Grade: Fictional Executive', employees: 21,
+  id: 'v1', lineageId: EXECUTIVES.lineageId, name: EXECUTIVES.name, isDefault: false, overlap: null, status: 'current', validFrom: '2026-01-01', until: null, eligibility: 'Job Grade: Fictional Executive', employees: 21,
   bands: [range(0, 2, 14), range(2, 5, 18), range(5, null, 22)], carry: null, actions: <button type="button">Edit</button>, note: null, anchor: true, ...over,
 });
 export { range as serviceRange };

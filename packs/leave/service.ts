@@ -136,6 +136,15 @@ export {
   type RequestSelectionView,
   type SavedRequestSelection,
 } from '../../core/replacement-credit-settings';
+export {
+  declaredCreditDayTx,
+  grantDeclaredLeaveCredits,
+  grantDeclaredLeaveCreditsTx,
+  leaveCreditDates,
+  replacementCreditDaysFrom,
+  type DeclaredLeaveCreditsInput,
+  type DeclaredLeaveCreditsResult,
+} from '../../core/leave-credit-declared';
 export { replacementCreditDetails, type ReplacementCreditDetails, type ReplacementCreditExpiry, type ReplacementCreditRule } from '../../core/replacement-credit-details';
 // r343 cbfa8b0b — the SINGLE-TABLE Leave Credit request: the four-option Day Type, the roster adjudication
 // that refuses a row whose chosen type is not what the roster holds, and the submit that composes
@@ -188,6 +197,7 @@ export {
   type EntitlementSelectionPage,
   type OverlapConflict,
   type OverlapTable,
+  type PutBack,
   type SavedSelection,
   type SelectionCandidate,
   type SelectionCheckRow,
@@ -208,6 +218,20 @@ export {
 // ef42c78b — the Entitlement Table step's coverage: the counts, one page of employees, one employee. Reads only; the types are
 // lib/entitlement-coverage.ts.
 export { entitlementCoverageDetail, entitlementCoveragePage, entitlementCoverageSummary } from '../../core/entitlement-coverage';
+// 1472380d — the employees in more than one entitlement table of a leave type, and the one confirmed write that settles it. The
+// types are lib/entitlement-overlap.ts.
+export {
+  EntitlementOverlapError,
+  entitlementOverlapsAhead,
+  entitlementOverlapsToday,
+  resolveEntitlementOverlap,
+  searchEntitlementOverlap,
+  takenOutOfSelections,
+} from '../../core/entitlement-overlap';
+export type { TakenOutRow } from '../../core/entitlement-rule-people';
+// 1472380d — a table created with its employees and the overlaps HR settled, in one transaction. The types are
+// lib/entitlement-table-draft.ts.
+export { NewEntitlementTableError, checkNewEntitlementTable, createEntitlementTableWithSelection, type CreatedEntitlementTable } from '../../core/entitlement-table-create';
 // c8052ae3 — the read-only record of the leave_ledger rows the Medical / Hospitalization reset removes.
 // Same registration discipline as the two lines above (BOUNDARIES + ALWAYS_ALLOWED in
 // test/leave-pack-drift.test.ts, no allowlist entry): the only outside reader is app/admin/leave/, which
@@ -217,6 +241,14 @@ export * from '../../core/leave-ledger-archive';
 // 93249794 — the Generate Entitlement service. Outside callers reach it HERE, never through core/,
 // which is what keeps it inside the pack boundary declared in test/leave-pack-drift.test.ts.
 export * from '../../core/leave-generation';
+// fed8129b: its employees a page at a time, before a run and of a past one.
+export {
+  leaveGenerationPreviewPage,
+  leaveGenerationRunEmployees,
+  previewLeaveGenerationSummary,
+  type LeaveGenerationPeoplePage,
+  type LeaveGenerationPreview,
+} from '../../core/leave-generation-list';
 // dea9ee30 — what the Automatic Entitlement Scheduler leaves to the monthly run (scripts/accrue-earned.ts). Named: the settings
 // themselves are saved and read by the leave type's own page.
 export { monthlyRunScope } from '../../core/leave-type-schedule';

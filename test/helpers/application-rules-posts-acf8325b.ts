@@ -2,6 +2,10 @@
  * acf8325b — WHAT HR DOES ON APPLICATION RULES, as lists of steps, and what each made the page send before the change: the fixture
  * test/fixtures/application-rules-before-acf8325b.json, recorded from 6369fb05c5104031a51461b7e0f5b0e4f24a67b1.
  *
+ * df384f3d, revision 3 (31 December 2026), changed the Reason setting itself: Not shown is gone, and Optional posts the ticked reasons
+ * too. The recorded posts were brought in line by hand, as the fixture says; what a page from before gets now is in
+ * test/leave-type-reasons-df384f3d-actions.test.ts.
+ *
  * The page's test (application-rules-when-needed-acf8325b.dom) asks that the page sends `postedNow` of it, and the database test
  * (application-rules-save-acf8325b) that both store the same row. Plain data, so both can read it. Fictional data only.
  */
@@ -63,7 +67,7 @@ export type Step =
   | ['year', Limit]
   | ['attachment', 'required' | 'optional']
   | ['document', { after?: string | null; size?: string; types?: string[]; hrRemark?: boolean }]
-  | ['reason', 'required' | 'optional' | 'hidden']
+  | ['reason', 'required' | 'optional']
   | ['apply', string | true | null]
   | ['cancel', { notice?: string; approval?: 'auto' | 'reapproval'; notify?: boolean } | null]
   | ['notice', { days: string; counts?: string }]
@@ -90,9 +94,8 @@ export const CASES: Record<string, Case> = {
   'every limit': { base: 'off', steps: EVERY_LIMIT },
   'attachment required': { base: 'off', steps: [['attachment', 'required']] },
   'attachment required, with its rules': { base: 'off', steps: [['attachment', 'required'], ['document', { after: '3', size: '8', types: ['image/png'], hrRemark: true }]] },
-  'reason not shown': { base: 'off', steps: [['reason', 'hidden']] },
   'reason required': { base: 'off', steps: [['reason', 'required']] },
-  'attachment and reason': { base: 'off', steps: [['attachment', 'required'], ['reason', 'hidden']] },
+  'attachment and reason': { base: 'off', steps: [['attachment', 'required'], ['reason', 'required']] },
   'an apply message': { base: 'off', steps: [['apply', 'Tell your manager first (fictional).']] },
   'an apply message without words': { base: 'off', steps: [['apply', true]] },
   'cancellation on': { base: 'off', steps: [['cancel', {}]] },
@@ -117,7 +120,7 @@ export const CASES: Record<string, Case> = {
   'other cancellation settings': { base: 'on', steps: [['cancel', { notice: '0', approval: 'reapproval', notify: false }]] },
   'everything off': {
     base: 'on',
-    steps: [['minimum', null], ['consecutive', null], ['year', null], ['attachment', 'optional'], ['reason', 'hidden'], ['apply', null], ['cancel', null]],
+    steps: [['minimum', null], ['consecutive', null], ['year', null], ['attachment', 'optional'], ['reason', 'optional'], ['apply', null], ['cancel', null]],
   },
   'other timing': { base: 'on', steps: [['notice', { days: '9', counts: 'calendar_days' }], ['backdating', '1'], ['dayType', 'offDay']] },
 

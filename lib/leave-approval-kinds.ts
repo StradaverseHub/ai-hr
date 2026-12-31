@@ -228,6 +228,45 @@ export function approvalSourcesOf(level: ApprovalLevel): ApprovalApprover[][] {
   return out;
 }
 
+/**
+ * bf9cab9e, revision 3 — THE SOURCES THAT ARE NO LONGER OFFERED. A new source is a Direct Superior or Selected Employees, as in
+ * Attendance. A workflow saved with one of these keeps it and works as before; nobody can choose it again.
+ *
+ * Only the list of choices and the writers ask this. Every reader goes on understanding all of LEVEL_KINDS, because stored workflows and
+ * submitted requests hold them.
+ */
+export const OLDER_SOURCE_KINDS = ['hr_admin', 'hr_manager', 'payroll', 'custom_role', 'department_head', 'business_unit_head'] as const;
+export type OlderSourceKind = (typeof OLDER_SOURCE_KINDS)[number];
+export function isOlderSourceKind(kind: string): kind is OlderSourceKind {
+  return (OLDER_SOURCE_KINDS as readonly string[]).includes(kind);
+}
+
+/**
+ * bf9cab9e, revision 3 — "HR can approve instead of this superior": one Direct Superior, then HR, either of them enough. Stored as such a
+ * level always was, so one saved earlier shows the tick and nothing about it changes. HR first and the superior second is not this level:
+ * there HR is a source of its own.
+ */
+export function hasHrAlternative(level: ApprovalLevel): boolean {
+  return !level.sequentialSources && superiorDepthOf(level.kind) !== null && level.alternates.length === 1 && level.alternates[0].kind === 'hr_admin';
+}
+
+/** One older source, and the approval level it stands in, counted from 1. */
+export type OlderSource = { level: number; kind: OlderSourceKind };
+export function olderSourcesOf(levels: readonly ApprovalLevel[]): OlderSource[] {
+  return levels.flatMap((level, i) => (hasHrAlternative(level) ? [] : approversOf(level).flatMap(({ kind }) => (isOlderSourceKind(kind) ? [{ level: i + 1, kind }] : []))));
+}
+/** The older sources of `next` that the stored workflow does not have (`held` null: a new workflow or a copy, which has none). To keep one,
+ *  move it to another level, replace it or remove it adds none. */
+export function olderSourcesAdded(next: readonly ApprovalLevel[], held: readonly ApprovalLevel[] | null): OlderSource[] {
+  const stored = olderSourcesOf(held ?? []).map(({ kind }) => kind);
+  return olderSourcesOf(next).filter(({ kind }) => {
+    const at = stored.indexOf(kind);
+    if (at < 0) return true;
+    stored.splice(at, 1);
+    return false;
+  });
+}
+
 /** fda51b37 — the most steps a chain with a sequential level may compile to. The CC message carries the step's number
  *  and refuses one above 20 (lib/leave-approval-cc.ts `leaveCcMessage`). */
 export const MAX_APPROVAL_STEPS = 20;
