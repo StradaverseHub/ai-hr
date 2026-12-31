@@ -3,12 +3,12 @@
  * Behaviour, refusals and read budgets against the real database, all names invented:
  *  - Request on Behalf files through requestLeave (same chain, never auto-approved) and records who filed it;
  *  - Approve on Behalf decides only the current step, for a named approver of that step, through the one decision
- *    path, with a required note; the step and the request record how it was decided and for whom; the approver gets
- *    an information-only event; approval history and the employee's own trail read the stored facts;
+ *    path; the step and the request record how it was decided, for whom, by whom and when, and not why (8c6b510b revision 2);
+ *    the approver gets an information-only event; approval history and the employee's own trail read the stored facts;
  *  - ordinary decisions record their acting mode (assigned / administrator) without changing who may decide;
- *  - the ten refusals: no key, another company (same answer as a missing application), the caller is the employee,
+ *  - the nine refusals: no key, another company (same answer as a missing application), the caller is the employee,
  *    the caller is the named approver, the named person is not an approver of the current step, a stale step, not
- *    pending, the caller filed it on the employee's behalf, a rejection without a reason, and no note;
+ *    pending, the caller filed it on the employee's behalf, and a rejection without a reason;
  *  - both pages and both actions stay within a recorded read budget, and the queue does not grow with its rows.
  * BUDGETS are first-measurement ceilings (see the LEAVE_ON_BEHALF_BUDGET log lines on CI). */
 import { createElement } from 'react';
@@ -124,7 +124,7 @@ const requestRow = async (leaveRequestId: string) =>
 const events = (leaveRequestId: string, eventType: string) => owner.db.select().from(schema.domainEvent)
   .where(and(eq(schema.domainEvent.aggregateId, leaveRequestId), eq(schema.domainEvent.eventType, eventType)));
 const onBehalf = (ctx: SessionContext, leaveRequestId: string, approver: Hired, extra: Partial<Parameters<typeof decideLeaveOnBehalf>[1]> = {}) =>
-  decideLeaveOnBehalf(ctx, { leaveRequestId, onBehalfOfEmploymentId: approver.employmentId, decision: 'approved', note: 'Approver on annual leave', expectedStepIndex: 0, ...extra });
+  decideLeaveOnBehalf(ctx, { leaveRequestId, onBehalfOfEmploymentId: approver.employmentId, decision: 'approved', expectedStepIndex: 0, ...extra });
 const refusal = async (work: Promise<unknown>) => {
   try { await work; } catch (e) { return e instanceof LeaveOnBehalfError ? e.code : e instanceof LeaveStaleStepError ? 'stale' : e instanceof MissingRejectReasonError ? 'rejectReason' : String(e); }
   return 'no refusal';
@@ -202,15 +202,16 @@ describe('60c7dca0 Approve on Behalf', () => {
     const out = await onBehalf(ivanCtx, leaveRequestId, manager);
     expect(out).toMatchObject({ status: 'pending' });
     const [first, second] = await steps(leaveRequestId);
-    expect(first).toMatchObject({ status: 'approved', actingMode: 'on_behalf', onBehalfOfEmploymentId: manager.employmentId, decidedByUserId: ivanCtx.userId });
+    expect(first).toMatchObject({ status: 'approved', actingMode: 'on_behalf', onBehalfOfEmploymentId: manager.employmentId, decidedByUserId: ivanCtx.userId, decidedAt: expect.any(Date) });
     expect(second).toMatchObject({ status: 'pending', actingMode: null });
     expect((await requestRow(leaveRequestId)).status).toBe('pending');
     // The step event carries the acting record; the approver's information-only event names them.
     const [stepEvent] = await events(leaveRequestId, 'leave-request.step.approved');
-    expect(stepEvent.payload).toMatchObject({ actingMode: 'on_behalf', onBehalfOfEmploymentId: manager.employmentId, actingNote: 'Approver on annual leave' });
+    expect(stepEvent.payload).toMatchObject({ actingMode: 'on_behalf', onBehalfOfEmploymentId: manager.employmentId });
     const [notice] = await events(leaveRequestId, 'leave-request.on-behalf-decided');
     expect(notice.subjectEmploymentId).toBe(manager.employmentId);
-    expect(notice.payload).toMatchObject({ decision: 'approved', step: 0, deciderEmploymentId: ivan.employmentId, actingNote: 'Approver on annual leave' });
+    expect(notice.payload).toMatchObject({ decision: 'approved', step: 0, deciderEmploymentId: ivan.employmentId });
+    for (const event of [stepEvent, notice]) expect(event.payload, 'why is not recorded').not.toHaveProperty('actingNote');
     // The HR step is not the manager's: it cannot be decided on his behalf, and stays the ordinary HR decision.
     expect(await refusal(onBehalf(ivanCtx, leaveRequestId, manager, { expectedStepIndex: 1 }))).toBe('notApprover');
     await decideLeave(hanaCtx, { leaveRequestId, decision: 'approved' });
@@ -249,7 +250,7 @@ describe('60c7dca0 Approve on Behalf', () => {
     expect((await steps(byHr.leaveRequestId))[0]).toMatchObject({ actingMode: 'administrator', onBehalfOfEmploymentId: manager.employmentId });
   });
 
-  it('refuses each of the ten cases and changes nothing', async () => {
+  it('refuses each of the nine cases and changes nothing', async () => {
     const { leaveRequestId } = await fileFor(subjectCtx, subject);
     expect(await refusal(onBehalf(emmaCtx, leaveRequestId, manager))).toBe('notAllowed');
     // Another company: the same answer as an application that does not exist.
@@ -263,9 +264,8 @@ describe('60c7dca0 Approve on Behalf', () => {
     expect(await refusal(onBehalf(ivanCtx, leaveRequestId, hana))).toBe('notApprover');
     // A stale step.
     expect(await refusal(onBehalf(ivanCtx, leaveRequestId, manager, { expectedStepIndex: 1 }))).toBe('stale');
-    // A rejection without a reason, and no note.
+    // A rejection without a reason.
     expect(await refusal(onBehalf(ivanCtx, leaveRequestId, manager, { decision: 'rejected' }))).toBe('rejectReason');
-    expect(await refusal(onBehalf(ivanCtx, leaveRequestId, manager, { note: '   ' }))).toBe('noteRequired');
     // The caller filed it on the employee's behalf.
     const filedByHana = await fileFor(hanaCtx, subject);
     expect(await refusal(onBehalf(hanaCtx, filedByHana.leaveRequestId, manager))).toBe('submitter');
@@ -340,7 +340,7 @@ describe('60c7dca0 read budgets', () => {
     expect(refused.error).toBe('leaveOnBehalf.errors.notAllowed');
 
     const decide = new FormData();
-    for (const [k, v] of Object.entries({ approver: manager.employmentId, id: created.id, decision: 'approved', expectedStep: '0', note: 'Manager travelling', sort: 'oldest' })) decide.set(k, v);
+    for (const [k, v] of Object.entries({ approver: manager.employmentId, id: created.id, decision: 'approved', expectedStep: '0', sort: 'oldest' })) decide.set(k, v);
     const run = await measure('decideAction', ivanCtx, () => decideLeaveOnBehalfAction(decide));
     // 8c6b510b — back to the same approver, in the same order; the page draws itself again inside the app frame.
     expect(run.result).toEqual({ navigate: `/leave/on-behalf/approve?approver=${manager.employmentId}&sort=oldest&toast=leaveOnBehalf.stepRecorded`, refreshShellApprovals: true });

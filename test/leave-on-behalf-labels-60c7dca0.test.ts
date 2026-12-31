@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { actingDeciderName, approvalProgress, approverLine, type ApprovalTrailFull, type HistoryLineDeps } from '../lib/my-leave-history';
 import { actingModeOf, shapeApprovalHistoryItems } from '../lib/approval-history';
+import { createNotificationRegistry, type NotificationRecipientReaders, type NotificationSpec } from '../core/notification-registry';
 
 const t = (key: string, values?: Record<string, string | number>) => `${key}${values ? JSON.stringify(values) : ''}`;
 const deps: HistoryLineDeps = { t, kindLabel: (k) => (k ? `kind:${k}` : null), fmtInstant: (d) => (d ? d.toISOString().slice(0, 10) : null), listNames: (n) => n.join(' or ') };
@@ -47,6 +48,34 @@ describe('60c7dca0 acting labels', () => {
     const base = { id: 'e1', aggregateType: 'leave-request', eventType: 'leave-request.step.approved', occurredAt: at, subjectName: 'Aina', deciderName: 'Ivan', isAuto: false, onBehalfOfName: 'Bakri' };
     expect(shapeApprovalHistoryItems([{ ...base, payload: { actingMode: 'on_behalf' } }])[0]).toMatchObject({ actingMode: 'on_behalf', onBehalfOfName: 'Bakri' });
     expect(shapeApprovalHistoryItems([{ ...base, payload: {} }])[0]).not.toHaveProperty('actingMode');
+  });
+
+  // 8c6b510b revision 2: the note is not asked for any more, but an event from before may still be waiting to be sent.
+  it.each([
+    ['leave-request.on-behalf-decided', { startDate: '2027-03-01', endDate: '2027-03-02' }, 'a leave application (2027-03-01 → 2027-03-02)'],
+    ['leave-cancellation.on-behalf-decided', { cancelDates: ['2027-03-02'] }, 'a request to cancel leave on 2027-03-02'],
+  ])('%s: the approver’s notice ends with the note it has, and with nothing when it has none', (eventType, about, what) => {
+    // Every recipient port answers nobody; only what the notice says is read here.
+    const nobody: () => unknown = () => nobody;
+    const readers = new Proxy({}, { get: () => nobody, getOwnPropertyDescriptor: () => ({ value: nobody, configurable: true, enumerable: true, writable: true }) }) as NotificationRecipientReaders<unknown>;
+    const { render } = createNotificationRegistry(readers)[eventType] as NotificationSpec<unknown>;
+    const body = (decision: string, note: Record<string, unknown>) => render({ decision, ...about, ...note }, { aggregateId: '8c6b510b-0000-4000-8000-000000000001', subjectEmploymentId: null }).body;
+    for (const decision of ['approved', 'rejected']) {
+      const sentence = `HR ${decision} ${what} that was waiting for you, on your behalf.`;
+      for (const none of [{}, { actingNote: '' }, { actingNote: null }]) expect(body(decision, none), JSON.stringify(none)).toBe(sentence);
+      expect(body(decision, { actingNote: 'Away until Monday' })).toBe(`${sentence} Note: Away until Monday`);
+    }
+  });
+
+  it('asks for no reason for acting in any language, and says so where permissions are explained', () => {
+    const words = { en: 'note', ms: 'nota', ta: 'குறிப்பு', th: 'หมายเหตุ', vi: 'ghi chú', zh: '备注' };
+    for (const [locale, note] of Object.entries(words)) {
+      const messages = JSON.parse(readFileSync(join(__dirname, '..', 'messages', `${locale}.json`), 'utf8'));
+      expect(Object.keys({ ...messages.leaveOnBehalf, ...messages.leaveOnBehalf.errors }).filter((key) => key.startsWith('note')), locale).toEqual([]);
+      expect(messages.admin.users.scope.leaveApproveOnBehalf, locale).not.toContain(note);
+      // The label of a note that was stored before stays, in the same words.
+      expect(messages.admin.leaveManagement.history.actingNote.toLowerCase(), locale).toContain(note);
+    }
   });
 
   it('has every new message in all six locales', () => {
