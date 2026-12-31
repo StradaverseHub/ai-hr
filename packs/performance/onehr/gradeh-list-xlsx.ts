@@ -47,7 +47,7 @@ export function buildGradehListWorkbook(v: { cycle: string; isSuper: boolean; fi
     textColumns: [0],
     extraSheets: [{ name: 'About', rows: [['Item', 'Detail'], ['Report', 'Grade H Appraisal: people and progress'], ['Cycle', cell(v.cycle)],
       ['Scope', v.isSuper ? 'All business groups and units' : 'Your business group or units'],
-      ['Route', v.filter.route ? ROUTE_LABEL[v.filter.route] : 'All'], ['Company', cell(v.filter.company ?? 'All')], ['Search', cell(v.filter.q ?? '')],
+      ['Route', v.filter.route && v.filter.route !== 'offline' ? ROUTE_LABEL[v.filter.route] : 'All'], ['Company', cell(v.filter.company ?? 'All')], ['Search', cell(v.filter.q ?? '')],
       ['Generated (MYT)', when], ['Rows', String(v.rows.length)],
       ['What this is', 'One row a person on the Grade H list: who appraises them, their HOD and BU CEO, where the appraisal is and how it was acknowledged. For people who run Grade H: never share it with staff.']] }],
   });

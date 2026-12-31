@@ -76,15 +76,16 @@ export interface GradehListedRow extends GradehRow { route: GradehRoute }
 export const routeWords = (route: GradehRoute | null): string => (route ? ROUTE_LABEL[route] : 'Offline');
 export const SEARCH_FIELDS = { name: 'Name', employeeNo: 'Employee ID', company: 'Company', department: 'Department', appraiser: 'Appraiser', hod: 'HOD' } as const;
 export type SearchField = keyof typeof SEARCH_FIELDS;
-export interface GradehFilter { q?: string; in?: SearchField | 'all'; route?: GradehRoute; company?: string }
+export interface GradehFilter { q?: string; in?: SearchField | 'all'; route?: GradehRoute | 'offline'; company?: string }
 
 /** A row's HOD column: one name, or both with their shares. */
 export const hodWords = (r: Pick<GradehRow, 'hod' | 'hod2' | 'split'>): string | null =>
   (r.hod && r.hod2 && r.split !== null ? `${r.hod} ${r.split}% · ${r.hod2} ${100 - r.split}%` : r.hod);
+/** By name, those rated on paper after everyone else. */
 export function filterRows<R extends GradehRow>(rows: readonly R[], f: GradehFilter): R[] {
   const q = (f.q ?? '').trim().toLowerCase();
   const fields = f.in && f.in !== 'all' ? [f.in] : (Object.keys(SEARCH_FIELDS) as SearchField[]);
-  return rows.filter((r) => (!f.route || r.route === f.route) && (!f.company || r.company === f.company)
+  return rows.filter((r) => (!f.route || (f.route === 'offline' ? !r.route : r.route === f.route)) && (!f.company || r.company === f.company)
     && (!q || fields.some((k) => ((k === 'hod' ? `${r.hod ?? ''} ${r.hod2 ?? ''}` : r[k]) ?? '').toLowerCase().includes(q))))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.employeeNo.localeCompare(b.employeeNo));
+    .sort((a, b) => Number(!a.route) - Number(!b.route) || a.name.localeCompare(b.name) || a.employeeNo.localeCompare(b.employeeNo));
 }

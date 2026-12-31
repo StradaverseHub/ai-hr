@@ -2,7 +2,7 @@ import { requireOnehrAdminAccess } from '@/lib/authz';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Card, PageHeader, btnGhost, btnPrimary, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
-import { ROUTE_LABEL, SEARCH_FIELDS } from '@/packs/performance/onehr/gradeh-people-model';
+import { ROUTE_LABEL, SEARCH_FIELDS, routeWords } from '@/packs/performance/onehr/gradeh-people-model';
 import { listGradehAction, offlineResultsAction } from './actions';
 import { AddGradehPerson } from './add-person';
 import { GradehPeopleTable } from './people-table';
@@ -37,6 +37,7 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
               <select name="route" defaultValue={q.route ?? ''} className={inputCls}>
                 <option value="">All routes</option>
                 {Object.entries(ROUTE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                {v.isSuper && <option value="offline">{routeWords(null)}</option>}
               </select>
             </label>
             <label className="space-y-1 text-sm">
@@ -49,7 +50,11 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
             <div className="ml-auto"><button type="submit" className={btnPrimary}>Search</button></div>
           </form>
           <div className="flex items-center justify-between gap-3 text-sm">
-            <p className="text-muted-foreground">{v.rows.length} of {v.total}</p>
+            <p className="text-muted-foreground">{v.rows.length} of {v.total}
+              {v.isSuper && v.offline > 0 && (
+                <> · <Link className="text-primary" href={`/performance/gradeh?${new URLSearchParams({ ...q, route: 'offline' })}`}>{t('count', { count: v.offline })}</Link></>
+              )}
+            </p>
             <div className="flex flex-wrap items-center justify-end gap-3">
               <Link href="/performance/gradeh/results" className="text-primary">{tr('link')}</Link>
               {!v.past && <a className={btnGhost} href={`/performance/gradeh/list/download?${new URLSearchParams(q)}`}>{tr('listDownload')}</a>}

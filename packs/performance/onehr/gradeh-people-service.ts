@@ -61,7 +61,7 @@ export function rowOf(a: Access, r: typeof T.$inferSelect, item: 'gradeh.read' |
 }
 
 /** Someone rated on paper: no route, appraiser or HOD. */
-function offlineRow(a: Access, id: string): GradehRow | null {
+export function offlineRow(a: Access, id: string): GradehRow | null {
   const p = a.link.person(id);
   return p && !a.adminRefusal('gradeh.read', id) ? {
     employmentId: p.employmentId, employeeNo: p.employeeNo, name: p.name, businessGroup: p.businessGroup, company: p.company,
@@ -91,9 +91,20 @@ export async function pastTx(tx: Tx, a: Access) {
   return cycle ? { cycle, people: mine.filter((r) => r.cycle.id === cycle.id) } : null;
 }
 
-async function rowsTx(tx: Tx, a: Access, cycleId: string): Promise<GradehListedRow[]> {
+export interface OfflinePersonRow {
+  employment_id: string; perf: string; pot: string; title: string | null; remark: string | null; rater: string | null; rater_name: string | null;
+  rated_on: string | null; here: boolean;
+}
+/** Those rated on paper this cycle, as their result stands. The database answers the super admin only; anyone else gets nobody. */
+export const offlinePeopleTx = async (tx: Tx, cycleId: string): Promise<OfflinePersonRow[]> => [...await tx.execute<OfflinePersonRow & Record<string, unknown>>(
+  sql`SELECT employment_id, perf, pot, title, remark, rater, rater_name, rated_on::text AS rated_on, here FROM app.onehr_gradeh_offline_people(${cycleId}::uuid)`)];
+
+/** The running cycle's list. Someone listed, held out and then rated on paper is there once, as the paper result. */
+async function rowsTx(tx: Tx, a: Access, cycleId: string): Promise<GradehRow[]> {
   const stored = await tx.select().from(T).where(eq(T.cycleId, cycleId));
-  return stored.map((r) => rowOf(a, r)).filter((r): r is GradehListedRow => r !== null);
+  const paper = await offlinePeopleTx(tx, cycleId), onPaper = new Set(paper.map((r) => r.employment_id));
+  return [...stored.filter((r) => !onPaper.has(r.employmentId)).map((r) => rowOf(a, r)), ...paper.filter((r) => r.here).map((r) => offlineRow(a, r.employment_id))]
+    .filter((r): r is GradehRow => r !== null);
 }
 
 /** Who has a result rated on paper for this cycle. Row security answers the super admin only; anyone else gets nobody. */
@@ -121,25 +132,28 @@ async function candidatesTx(tx: Tx, a: Access, cycleId: string) {
   }).sort((x, y) => x.label.localeCompare(y.label));
 }
 
-export async function gradehPeople(ctx: SessionContext, filter: GradehFilter = {}) {
+export async function gradehPeople(ctx: SessionContext, want: GradehFilter = {}) {
   return withPerformanceTenant(ctx, async (tx) => {
     const a = await open(tx, ctx);
     const canRead = a.admin('gradeh.read'), canDownload = a.admin('gradeh.download');
     if (!canRead && !canDownload) throw new Error('Not found.');
     const cycle = await yearEnd(tx);
+    // Only the super admin sees those rated on paper, so for anyone else that pick is everyone.
+    const filter: GradehFilter = want.route === 'offline' && !a.isSuper ? { ...want, route: undefined } : want;
+    const offline = (rows: GradehRow[]) => filterRows(rows, { ...filter, route: 'offline' }).length;
     const past = cycle ? null : await pastTx(tx, a);
     const may = { canAdd: !a.adminRefusal('gradeh.people'), isSuper: a.isSuper, canRead, canDownload };
     if (past) {
       const all = past.people.map((p) => p.row);
       return {
-        ...may, canAdd: false, past: true, cycle: past.cycle, rows: filterRows(all, filter), total: all.length,
+        ...may, canAdd: false, past: true, cycle: past.cycle, rows: filterRows(all, filter), total: all.length, offline: offline(all),
         companies: [...new Set(all.flatMap((r) => (r.company ? [r.company] : [])))].sort(), candidates: [], hodOptions: [],
       };
     }
-    if (!cycle) return { ...may, past: false, cycle: null, rows: [] as GradehRow[], total: 0, companies: [] as string[], candidates: [], hodOptions: [] as { value: string; label: string }[] };
+    if (!cycle) return { ...may, past: false, cycle: null, rows: [] as GradehRow[], total: 0, offline: 0, companies: [] as string[], candidates: [], hodOptions: [] as { value: string; label: string }[] };
     const all = await rowsTx(tx, a, cycle.cycleId);
     return {
-      ...may, past: false, cycle: { id: cycle.cycleId, name: cycle.name }, rows: filterRows(all, filter), total: all.length,
+      ...may, past: false, cycle: { id: cycle.cycleId, name: cycle.name }, rows: filterRows(all, filter), total: all.length, offline: offline(all),
       companies: [...new Set(all.flatMap((r) => (r.company ? [r.company] : [])))].sort(),
       hodOptions: await hodOptionsTx(tx, a),
       candidates: await candidatesTx(tx, a, cycle.cycleId),

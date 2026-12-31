@@ -19,7 +19,9 @@ export function GradehPeopleTable({ cycleId, rows, options, canSet }: {
   const [state, action, pending] = useActionState<HodsState, FormData>(setHodsBulkAction, {});
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [picks, setPicks] = useState({ hod: '', second: '', split: '', clear: false });
-  const chosen = rows.filter((r) => ticked.has(r.employmentId));
+  // Someone rated on paper has no HOD to set.
+  const settable = rows.filter((r) => r.route);
+  const chosen = settable.filter((r) => ticked.has(r.employmentId));
   const toggle = (id: string) => setTicked((now) => { const next = new Set(now); if (!next.delete(id)) next.add(id); return next; });
   const label = (id: string) => options.find((o) => o.value === id)?.label ?? '-';
   const names = chosen.slice(0, 8).map((r) => r.name).join(', ') + (chosen.length > 8 ? `, ${t('more', { count: chosen.length - 8 })}` : '');
@@ -35,8 +37,8 @@ export function GradehPeopleTable({ cycleId, rows, options, canSet }: {
             <tr>
               {canSet && (
                 <th className={thCls}>
-                  <input type="checkbox" aria-label={t('tickAll')} checked={rows.length > 0 && chosen.length === rows.length}
-                    onChange={(e) => setTicked(new Set(e.target.checked ? rows.map((r) => r.employmentId) : []))} />
+                  <input type="checkbox" aria-label={t('tickAll')} checked={settable.length > 0 && chosen.length === settable.length}
+                    onChange={(e) => setTicked(new Set(e.target.checked ? settable.map((r) => r.employmentId) : []))} />
                 </th>
               )}
               {COLUMNS.map((c) => <th key={c} className={thCls}>{c}</th>)}
@@ -47,7 +49,7 @@ export function GradehPeopleTable({ cycleId, rows, options, canSet }: {
               <tr key={r.employmentId}>
                 {canSet && (
                   <td className="px-3 py-2">
-                    <input type="checkbox" aria-label={t('tick', { name: r.name })} checked={ticked.has(r.employmentId)} onChange={() => toggle(r.employmentId)} />
+                    {r.route && <input type="checkbox" aria-label={t('tick', { name: r.name })} checked={ticked.has(r.employmentId)} onChange={() => toggle(r.employmentId)} />}
                   </td>
                 )}
                 <td className="px-3 py-2">{r.employeeNo}</td>
@@ -64,7 +66,7 @@ export function GradehPeopleTable({ cycleId, rows, options, canSet }: {
         </table>
       </div>
       {state.message && <p role="status" className="text-sm">{state.message}</p>}
-      {canSet && rows.length > 0 && (
+      {canSet && settable.length > 0 && (
         <form action={action} className="space-y-3">
           <input type="hidden" name="cycleId" value={cycleId} />
           <input type="hidden" name="people" value={JSON.stringify(chosen.map((r) => ({ employmentId: r.employmentId, seen: { hod: r.seenHod, hod2: r.hod2Id, split: r.split } })))} />

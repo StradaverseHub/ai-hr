@@ -1,6 +1,6 @@
 /** Grade H results: what each level set, the band that stands, and a person's result row, the same for the page and the file. No database. */
 import { gradehDeemedDeadline, gradehTalentLabel, type GradehDeemedSettings } from './gradeh-model';
-import type { GradehListedRow } from './gradeh-people-model';
+import type { GradehListedRow, GradehRow } from './gradeh-people-model';
 
 type Pair = { perf: string | null; pot: string | null };
 type Move = { stage: 'hod' | 'bu' | 'final'; axis: 'perf' | 'pot'; from: string | null; to: string; remark: string | null; by: string | null };
@@ -78,7 +78,12 @@ export function resultRow(p: GradehResultPerson, f: GradehFacts, deemed: GradehD
 export type GradehResultRow = ReturnType<typeof resultRow>;
 
 export interface GradehResultFilter { group?: string; company?: string }
-export const filterResults = (rows: readonly GradehResultRow[], f: GradehResultFilter) =>
+/** Someone rated on paper: the bands that stand, who rated them and when. No level, release or acknowledgement. */
+export interface GradehOfflineResultRow extends GradehRow {
+  jobGrade: string | null; title: string | null; manager: { name: string; employeeNo: string } | null;
+  final: { perf: string; pot: string }; talent: string | null; remark: string | null; ratedBy: string | null; ratedOn: string | null;
+}
+export const filterResults = <R extends GradehRow>(rows: readonly R[], f: GradehResultFilter) =>
   rows.filter((r) => (!f.group || r.businessGroup === f.group) && (!f.company || r.company === f.company));
 
 /** The figures above the list, counted from the same rows as the file. */

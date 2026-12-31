@@ -61579,6 +61579,7 @@
     "confirm": "{clears} Reason: {reason}"
   },
   "gradehOffline": {
+    "count": "{count} offline",
     "title": "Offline result",
     "list": "Offline results",
     "eid": "Employee ID",

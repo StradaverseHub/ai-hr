@@ -20,7 +20,7 @@ const searchIn = ['all', ...Object.keys(SEARCH_FIELDS)] as [SearchField | 'all',
 const filterSchema = z.object({
   q: z.string().max(200).optional().catch(undefined),
   in: z.enum(searchIn).optional().catch(undefined),
-  route: z.enum(['A', 'B']).optional().catch(undefined),
+  route: z.enum(['A', 'B', 'offline']).optional().catch(undefined),
   company: z.string().max(300).optional().catch(undefined),
 });
 
