@@ -1550,6 +1550,13 @@
       "breakpoints": true
     },
     {
+      "idx": 225,
+      "version": "7",
+      "when": 1781862224000,
+      "tag": "0225_leave_type_probation_eligibility",
+      "breakpoints": true
+    },
+    {
       "idx": 230,
       "version": "7",
       "when": 1781862229000,
@@ -1561,13 +1568,6 @@
       "version": "7",
       "when": 1781862219000,
       "tag": "0240_employment_blacklist",
-      "breakpoints": true
-    },
-    {
-      "idx": 225,
-      "version": "7",
-      "when": 1781862224000,
-      "tag": "0225_leave_type_probation_eligibility",
       "breakpoints": true
     },
     {
