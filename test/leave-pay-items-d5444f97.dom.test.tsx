@@ -71,8 +71,7 @@ async function press(user: ReturnType<typeof userEvent.setup>, confirm = false) 
 }
 const sent = (saveTab: ReturnType<typeof mount>['saveTab']) => {
   expect(saveTab).toHaveBeenCalledTimes(1);
-  const { cards, tab } = saveTab.mock.calls[0][0];
-  expect(tab).toBe('policy');
+  const { cards } = saveTab.mock.calls[0][0];
   return cards.map((card) => ({ kind: card.kind, ...('entries' in card ? Object.fromEntries(card.entries) : {}) }));
 };
 

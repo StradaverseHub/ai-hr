@@ -121,7 +121,7 @@ describe('§1 · every step in one Save', () => {
       c.backdating('7'), c.notice('3'), // Application Rules
       c.defaultTable(executive.lineageId), c.table(clerk.lineageId, { name: 'Fictional Clerk', days: 16, from: '2020-01-01', carryDays: '4' }), // Entitlement Table
     ));
-    expect(observed.result).toEqual({ ok: true, saved: 8, drawn: expect.any(Object) });
+    expect(observed.result).toEqual({ ok: true, saved: 8, drawn: expect.any(Object), at: expect.any(Number) });
     expect(await type(id)).toMatchObject({
       name: 'Fictional New Name', accrualMethod: 'earned_monthly', accrualUnconfigured: null, allowNegativeBalance: true, backdatingLimitDays: 7, minAdvanceDays: 3,
       defaultEntitlementTemplateLineageId: executive.lineageId,

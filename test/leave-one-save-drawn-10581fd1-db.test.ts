@@ -35,7 +35,7 @@ import { createStoredTemplate } from './helpers/older-approval-sources';
 import { cardsOf, drawnPage, from } from './helpers/leave-one-save-10581fd1';
 
 const BEFORE = (JSON.parse(readFileSync(new URL('./fixtures/application-rules-before-acf8325b.json', import.meta.url), 'utf8')) as { sent: Record<string, Sent> }).sent;
-const HALVES = JSON.stringify([{ from: 0, to: 0.5, result: 0.5 }, { from: 0.5, to: 1, result: 1 }]);
+const HALVES = JSON.stringify([{ from: 0, to: 0.5, result: 0.5 }, { from: 0.51, to: 1, result: 1 }]);
 /** Columns a Save moves that are no setting: they count the saves, or say when something was changed. */
 const NO_SETTING = ['rule_version', 'created_at', 'updated_at', 'earning_changed_at', 'accrual_unconfigured'];
 /** Stored under another name in what a page is drawn with. */
