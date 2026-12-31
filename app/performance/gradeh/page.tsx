@@ -56,6 +56,12 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
             options={v.hodOptions} canSet={!v.past && v.canAdd} />
         </Card>
       )}
+      {v.cycle && v.canDownload && !v.canRead && (
+        <Card className="flex flex-wrap items-center gap-3 p-5">
+          <h2 className="text-base font-semibold">{tr('link')}</h2>
+          <a className={`${btnPrimary} ml-auto`} href="/performance/gradeh/results/download">{tr('download')}</a>
+        </Card>
+      )}
       {v.cycle && !v.past && v.canDownload && (
         <Card className="flex flex-wrap items-center gap-3 p-5">
           <h2 className="text-base font-semibold">Who is missing</h2>
