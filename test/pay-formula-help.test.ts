@@ -30,7 +30,7 @@ describe('reference templates',()=>{
  it.each(PAY_FORMULA_TEMPLATE_KEYS.map(key=>[key]))('%s validates and round-trips through the Condition Builder printer',key=>{
   const source=payFormulaTemplateSource(key,note),program=parsePayFormula(source),printed=printPayFormula(program),again=parsePayFormula(printed);
   expect(printPayFormula(again)).toBe(printed);expect(diagnosePayFormula(source).filter(d=>d.severity==='error')).toEqual([]);
-  for(const basic of ['3100','3500','4000','4500'])expect(evaluatePayFormula(again,{resolve:facts({Basic:basic,FixedAllowances:'300',CalendarDays:'31',Input:'10'})}).amount).toBe(evaluatePayFormula(program,{resolve:facts({Basic:basic,FixedAllowances:'300',CalendarDays:'31',Input:'10'})}).amount);
+  for(const basic of ['3100','3500','4000','4500'])expect(evaluatePayFormula(again,{resolve:facts({Basic:basic,FixedAllowances:'300',UnpaidLeaveORP:basic,OvertimeORP:basic,CalendarDays:'31',Input:'10'})}).amount).toBe(evaluatePayFormula(program,{resolve:facts({Basic:basic,FixedAllowances:'300',UnpaidLeaveORP:basic,OvertimeORP:basic,CalendarDays:'31',Input:'10'})}).amount);
  });
  it('unpaid leave and absent: Basic 3,100, 31 days, 2 days = 200.00',()=>{
   for(const key of ['UNPAID_LEAVE','ABSENT'] as const){const result=evaluatePayFormula(parsePayFormula(payFormulaTemplateSource(key,note)),{resolve:facts({Basic:'3100',CalendarDays:'31',Input:'2'})});expect(applyFormulaAmount(result.amount)).toBe('200');}
@@ -45,6 +45,12 @@ describe('reference templates',()=>{
   expect(evaluatePayFormula(program,{resolve:facts({Basic:'4500',FixedAllowances:'300',Input:'10'})}).amount).toBe('0');
  });
  it('OT 1.5 gives 274.04 for Basic 3,500, allowances 300 and 10 hours',()=>{expect(applyFormulaAmount(evaluatePayFormula(parsePayFormula(payFormulaTemplateSource('OT_1_5',note)),{resolve:facts({Basic:'3500',FixedAllowances:'300',Input:'10'})}).amount)).toBe('274.04');});
+ it('the two ORP templates divide the ORP total, not Basic Salary: 3,410 / 31 x 2 = 220.00, and 3,744 / 26 / 8 x 1.5 x 10 = 270.00',()=>{
+  const values={Basic:'3100',UnpaidLeaveORP:'3410',OvertimeORP:'3744',CalendarDays:'31'};
+  expect(applyFormulaAmount(evaluatePayFormula(parsePayFormula(payFormulaTemplateSource('UNPAID_LEAVE_ORP',note)),{resolve:facts({...values,Input:'2'})}).amount)).toBe('220');
+  const overtime=evaluatePayFormula(parsePayFormula(payFormulaTemplateSource('OT_1_5_ORP',note)),{resolve:facts({...values,Input:'10'})});
+  expect(applyFormulaAmount(overtime.amount)).toBe('270');expect(overtime.explanations[0]).toBe('Hourly rate: 18');
+ });
  it('escapes a translated note and only accepts known keys',()=>{expect(parsePayFormula(payFormulaTemplateSource('OT_2_0','Say "hi"\n'))).toBeTruthy();expect(isPayFormulaTemplateKey('OT_1_5')).toBe(true);expect(isPayFormulaTemplateKey('constructor')).toBe(false);});
 });
 
