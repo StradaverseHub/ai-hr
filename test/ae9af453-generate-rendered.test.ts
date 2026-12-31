@@ -17,7 +17,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import { hireEmployee } from '../core/org';
@@ -699,7 +699,8 @@ it('the three steps, the History Log and View Results, holding still on a deskto
     expect(await days(), 'and no row was written').toEqual(settled);
     await answered(page);
     await shot(page, '54-nothing-new', true);
-    expect((await jobs()).map((job) => (job.input as { targetMode: string }).targetMode).sort()).toEqual(['criteria', 'individual', 'tables']);
+    // A job that is over keeps no input; the record of the run says how its employees were chosen.
+    expect((await owner.db.select({ mode: s.leaveGenerationRun.targetMode }).from(s.leaveGenerationRun).orderBy(desc(s.leaveGenerationRun.createdAt)).limit(3)).map((run) => run.mode)).toEqual(['tables', 'individual', 'criteria']);
     await open(page, GENERATION_RUNS_HREF);
     const lines = page.getByTestId('generate-records').locator('tr[data-run]');
     const counts = (n: number) => lines.nth(n).locator('td').allInnerTexts().then((cells) => cells.slice(4, 9));

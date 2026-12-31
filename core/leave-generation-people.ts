@@ -23,7 +23,7 @@ import {
   type GenerationResults,
   type GenerationStoredPeople,
 } from '../lib/leave-generation-status';
-import { administersCompanyWhere, administersEveryCompany } from './approvals';
+import { administersCompanyWhere, administersEveryCompany, callerAdministeredCompaniesSql } from './approvals';
 
 export type RunPerson = {
   employmentId: string;
@@ -68,7 +68,8 @@ export const storedVerdictSql: SQL = sql`(case
 /** The columns `shownCounts` reads, for the rows `r` of leave_generation_run. A run made before the counts were kept has none of
  *  them; the employees it gave leave to are in its own log, and are counted there. Its log holding none of them, while the record says
  *  leave was given, is not nobody: it is not known. 470dbc9d — a run that kept everybody and not yet its results has them in its lines:
- *  `counted`, of the employees this reader may see. */
+ *  `counted`, of the employees this reader may see: for an administrator of some companies the employees of those are looked up once for
+ *  the whole page, by company, never one by one for every line of every run. */
 export const peopleColumns = (ctx: SessionContext): SQL => sql`,
     (r.summary -> 'people') - 'statuses' - 'companies' as people, r.actor_user_id is not distinct from ${ctx.userId ?? null}::uuid as mine,
     ${
@@ -85,7 +86,7 @@ export const peopleColumns = (ctx: SessionContext): SQL => sql`,
       select jsonb_build_object('given', count(*) filter (where not e.failed and e.given), 'already', count(*) filter (where not e.failed and not e.given and e.has), 'failed', count(*) filter (where e.failed))
       from (select x.employment_id, bool_or(x.code = any(${textArray(GENERATION_CORRECTABLE)}) and not (r.leave_type_ids = '[]'::jsonb and x.code = any(${textArray(NOT_SET_UP)}))) as failed, bool_or(x.code = 'added') as given, bool_or(x.code = 'up_to_date') as has
         from (select i.employment_id, ${storedVerdictSql} as code from leave_generation_run_item i ${
-          administersEveryCompany(ctx) ? sql`` : sql`join employment ie on ie.id = i.employment_id and ${administersCompanyWhere(ctx, sql`ie.company_id`)}`
+          administersEveryCompany(ctx) ? sql`` : sql`join unnest(array(select ie.id from employment ie where ie.company_id = any(${callerAdministeredCompaniesSql(ctx) ?? sql`array[]::uuid[]`}))) own_employee(id) on own_employee.id = i.employment_id`
         } where i.tenant_id = r.tenant_id and i.run_id = r.id) x group by x.employment_id) e) end as counted`;
 export type PeopleRow = { people: unknown; mine: boolean; own: number[] | null; others: number; given: number | null; counted: Omit<GenerationResults, 'notApplicable'> | null };
 
