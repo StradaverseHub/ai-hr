@@ -64,10 +64,14 @@ async function enqueue(ctx: SessionContext, kind: LeaveCohortJobKind, input: unk
  * 790f6fbc — a run until a month, as the queue carries it: the year moves to `untilYear` and `year` is 0. A worker from before
  * the month would drop an unknown `untilMonth` in silence and give every month to today, which HR did not choose; no worker
  * accepts the year 0, so that worker refuses the run and writes nothing. A run without a month is queued exactly as before.
+ * 470dbc9d — the same for a run over the entitlement tables: an earlier worker would read 'tables' as filters with none chosen, which is
+ * everybody. It carries no filter and no employee: who they are is worked out when the run starts.
  */
 export function leaveGenerationJobInput(request: LeaveGenerationRequest): LeaveGenerationRequest & {untilYear?: number} {
-  const {untilMonth, ...rest} = structuredClone(request);
-  return untilMonth === undefined ? rest : {...rest, year: 0, untilMonth, untilYear: request.year};
+  const {untilMonth, ...asked} = structuredClone(request);
+  const tables = asked.targetMode === 'tables';
+  const rest = tables ? {year: asked.year, ...(asked.leaveTypeIds ? {leaveTypeIds: asked.leaveTypeIds} : {}), targetMode: asked.targetMode} : asked;
+  return untilMonth === undefined && !tables ? rest : {...rest, year: 0, ...(untilMonth === undefined ? {} : {untilMonth}), untilYear: request.year};
 }
 /** The request a queued run was made from: the worker's side of `leaveGenerationJobInput`. */
 export function leaveGenerationRequestOf(input: unknown): LeaveGenerationRequest {
@@ -78,7 +82,7 @@ export function leaveGenerationRequestOf(input: unknown): LeaveGenerationRequest
 function askedOf(input: unknown): string {
   const {year, untilMonth, leaveTypeIds, targetMode, criteria, employmentIds} = leaveGenerationRequestOf(input);
   const list = (value: unknown) => (Array.isArray(value) ? [...new Set(value.map(String))].sort() : value);
-  const filters = targetMode === 'individual' ? [] : Object.entries(criteria ?? {}).map(([axis, value]) => [axis, list(value)] as const)
+  const filters = targetMode !== 'criteria' ? [] : Object.entries(criteria ?? {}).map(([axis, value]) => [axis, list(value)] as const)
     .filter(([, value]) => value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && value.length === 0))
     .sort(([a], [b]) => (a < b ? -1 : 1));
   return JSON.stringify([year, untilMonth ?? null, list(leaveTypeIds ?? []), targetMode, filters, targetMode === 'individual' ? list(employmentIds ?? []) : null]);

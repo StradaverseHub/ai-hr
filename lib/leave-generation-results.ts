@@ -45,6 +45,12 @@ export function generationLineVerdict(l: Parameters<typeof notGrantedCode>[0] & 
   return (l.outcome === 'granted' && l.days > 0) || l.earnedAccrual === 'topped_up' ? 'added' : 'up_to_date';
 }
 
+/** 470dbc9d — the same, as `generationResultGroup` reads it: where no days were due because of a table, which of its causes it was. */
+export function generationResultVerdict(l: Parameters<typeof generationLineVerdict>[0] & Pick<LeaveGenerationLine, 'noEntitlementReason'>): string {
+  const verdict = generationLineVerdict(l);
+  return verdict === 'no_band' || verdict === 'no_entitlement' ? (l.noEntitlementReason?.kind ?? verdict) : verdict;
+}
+
 /**
  * fed8129b — WHAT A RUN KEEPS OF ONE LINE, as its outcome: the engine's, or, where the engine's stands for more than one reason, the
  * reason itself (an earning method that is not in use, a share that works out to 0 days). A record says what was so when it was

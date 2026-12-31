@@ -1,3 +1,18 @@
+# Generate Entitlement for the employees in the entitlement tables (board 470dbc9d, revision 2), 31 December 2026
+
+Reserve `11160_leave_generation_tables_run`, journal index `14560`, timestamp `1795495011160`, SQL SHA-256
+`0cf998b2b4929ccce1915fd0fbf925554480acfbe7ddbbc972065829326c23c5`. PROVISIONAL: allocated by the release
+coordinator on 31 December 2026. Follows `11150_entitlement_selection_exclusions` (index `14550`). A lower number arriving after a
+higher one is applied would be silently skipped, so nothing below 11160 may be installed after it. It needs
+`11070_leave_generation_execution_records` and none of its neighbours. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+Additive. `leave_generation_run.target_mode` also takes `tables` (its CHECK, `leave_generation_run_mode_check`, is replaced), and
+`leave_generation_run_item` gets one nullable column, `reason_detail jsonb`, whose CHECK takes an object only and is added NOT VALID,
+then validated. No row is written or changed; no policy, grant, function, trigger or index changes. The previous build does not name
+the column, and reads a run made for the tables as one made by filters. `lock_timeout` is 5 seconds. Populated-table evidence:
+`test/leave-generation-11160-upgrade.test.ts`. This record carries no deployment authority.
+
 # The employees taken out of an entitlement table (board 1472380d, revision 1), 31 December 2026
 
 Reserve `11150_entitlement_selection_exclusions`, journal index `14550`, timestamp `1795495011150`, SQL SHA-256

@@ -34,6 +34,7 @@ import {calendarWindowDates} from '../lib/calendar-window';
 import { LEAVE_TYPE_ROLES, leaveTypeIs, type LeaveTypeRole } from '../lib/leave-type-role';
 import { leaveMinimumOf, leaveTypeAllowsDuration, meetsLeaveMinimum, type LeaveDurationSource } from '../lib/leave-durations';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
+import { noEntitlementReason, type GenerationReasonDetail } from '../lib/leave-generation-status';
 import { EARNED_METHODS, creditRunCovers, daysGivenBeforeEarning, earningNotInUse, earnsOverYear, isEarnedMethod, type GivenDays, type LeaveEarningRow } from '../lib/leave-earning';
 import {
   approversOf,
@@ -10762,6 +10763,11 @@ export type LeaveYearGrantRow = {
    */
   noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
   /**
+   * 470dbc9d — WHAT STANDS BEHIND 'no_band', from the same resolver and the same day: no table, or which table and why it gives
+   * nothing. Present only beside that detail. A label for HR, like the ones above: no branch reads it. A run keeps it with the line.
+   */
+  noEntitlementReason?: GenerationReasonDetail;
+  /**
    * a4c7243d stage 3 — THE WORKING BEHIND THIS LINE, as this pass resolved it. Present only on a DRY RUN
    * (Generate Entitlement's preview) and only on lines that reached the composition (granted, unconfigured,
    * no_entitlement, earned_method). Display only, NOT stored: the run item, the downloadable log, the event and
@@ -11394,6 +11400,16 @@ export async function openLeaveYear(
           rows.push({
             ...logRow(e.employmentId, t.id, 'no_entitlement'),
             noEntitlementDetail: fullYearDays <= 0 ? 'no_band' : 'prorated_to_zero',
+            ...(fullYearDays <= 0
+              ? {
+                  // The table `templateBand` was asked of: today's Job Grade's own, or else the one still in force that day.
+                  noEntitlementReason: noEntitlementReason(templates.winnerFor(e.employmentId, t.id, null) ?? templates.winnerFor(e.employmentId, t.id, splitOn), {
+                    on: effectiveOn,
+                    years,
+                    typeHasTables: templates.hasTemplatesFor(t.id),
+                  }),
+                }
+              : {}),
             ...(figuresBase ? { figures: leaveYearGrantFigures(figuresBase) } : {}),
           });
           continue;

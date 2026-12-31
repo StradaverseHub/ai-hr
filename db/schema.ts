@@ -10216,7 +10216,8 @@ export const leaveGenerationRun = pgTable(
     /** The selected leave types, as posted. EMPTY = "every type this sweep grants" — a real, different
      *  value, and what the unscoped run has always done. */
     leaveTypeIds: jsonb('leave_type_ids').notNull().default(sql`'[]'::jsonb`),
-    /** 'criteria' | 'individual'. The same resolved set means different things. */
+    /** 'criteria' | 'individual' | 'tables' (470dbc9d, 11160). The same resolved set means different things. 'tables' keeps no
+     *  filter and no list: it is everybody the entitlement tables of the leave types hold, worked out when the run starts. */
     targetMode: text('target_mode').notNull(),
     /** core/org-criteria.ts `OrgCriteria`. `{}` means EVERYONE and is a legitimate, deliberate value. */
     criteria: jsonb('criteria').notNull().default(sql`'{}'::jsonb`),
@@ -10299,6 +10300,9 @@ export const leaveGenerationRunItem = pgTable(
     /** a90db304 (11070): why this employee and leave type failed, as a code. NULL = nothing went wrong. An automatic run writes a
      *  line for a failure only, with the outcome 'failed'. */
     failureReason: text('failure_reason'),
+    /** 470dbc9d (11160): `GenerationReasonDetail`, what stands behind the outcome 'no_entitlement'. NULL for every other outcome and
+     *  for every line written before it. */
+    reasonDetail: jsonb('reason_detail'),
     createdAt: createdAt(),
   },
   (t) => [
