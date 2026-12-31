@@ -298,7 +298,7 @@ it('creates a table with its employees and the overlap settled, all at once, on 
   await settledIn(form.locator('[data-block="figures"]'));
   expect(await stored()).toEqual(nothingNew);
   expect(await form.locator('input[name="name"]').inputValue()).toBe(JG1);
-  expect(await Promise.all([1, 2, 3].map((n) => tier(n).evaluateAll((boxes) => boxes.map((x) => (x as HTMLInputElement).value))))).toEqual([['0', '2', '8'], ['2', '5', '12'], ['5', '', '16']]);
+  expect(await Promise.all([1, 2, 3].map((n) => tier(n).evaluateAll((boxes) => boxes.map((x) => (x as HTMLInputElement).value))))).toEqual([['0', '2', '8.00'], ['2', '5', '12.00'], ['5', '', '16.00']]);
   expect(await figures()).toEqual(['29', '6', '23']);
   expect(await at('entitlement-create-notice').innerText()).toContain('The employees or the date changed, so choose again which table they follow.');
   await shot('08-refused-1280-en');
