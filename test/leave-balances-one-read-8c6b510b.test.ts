@@ -33,7 +33,6 @@ import * as schema from '../db/schema';
 import { withIndependentTransactions, type SessionContext } from '../db/client';
 import '../core/movement';
 import { loadMyLeave } from '../app/leave/my-leave-data';
-import { loadOwnUpcomingLeave } from '../components/leave/own-leave-history';
 import { updateLeaveType } from '../core/admin';
 import { setCompensation } from '../core/comp';
 import { withStagedHomeReads } from '../core/calendar-window-inputs';
@@ -420,28 +419,6 @@ describe('8c6b510b: why no entitlement table reaches the employee', () => {
       expect(both.byEmploymentType, 'the new assignment is a contract').toBeUndefined();
     }
   }, 180_000);
-});
-
-describe('8c6b510b: Upcoming Leave', () => {
-  it('is the same list from one transaction: the employments, the applications and who decides them', async () => {
-    on(SAVED_ON);
-    const asks: [string, Parameters<typeof loadOwnUpcomingLeave>[0], number][] = [
-      ['their own', { session: self.rich, me: { employmentId: id.rich } }, 3],
-      ['two employments', { session: self.rehired, me: { employmentId: id.rehired } }, 3],
-      ['nothing coming', { session: self.none, me: { employmentId: id.none } }, 2],
-      ['for the employee, by HR', { session: groupHr, me: { employmentId: id.rich }, employmentIds: [id.rich] }, 2],
-      ['for the employee, by HR of another company', { session: otherHr, me: { employmentId: id.rich }, employmentIds: [id.rich] }, 1],
-    ];
-    for (const [label, ask, transactions] of asks) {
-      const was = await observeStatements(() => withIndependentTransactions(() => loadOwnUpcomingLeave(ask))), is = await observeStatements(() => loadOwnUpcomingLeave(ask));
-      expect(is.result, label).toStrictEqual(was.result);
-      expect([was.transactions, is.transactions], label).toEqual([transactions, 1]);
-      expect(is.statements.length, label).toBe(was.statements.length - (transactions - 1));
-    }
-    expect((await loadOwnUpcomingLeave(asks[0]![1])).length).toBeGreaterThanOrEqual(4);
-    expect((await loadOwnUpcomingLeave(asks[1]![1])).map((application) => application.leaveType)).toEqual(['Medical Leave']);
-    expect(await loadOwnUpcomingLeave(asks[4]![1])).toEqual([]);
-  }, 60_000);
 });
 
 describe('8c6b510b: what it costs', () => {

@@ -5,7 +5,6 @@
  */
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { withSharedReadSnapshot } from '@/db/client';
 import { scopedSession } from '@/lib/scope';
 import { leaveRequestDateBreakdowns, myEmployment, myEmploymentIdsAll, listLeaveTypes, employeeCancelOffers, pendingCancellationProgress } from '@/core/read';
 import { leaveResubmissionRefusal, listActiveLeaveReasons, todayInKualaLumpur } from '@/packs/leave/service';
@@ -106,14 +105,11 @@ async function ownUpcomingView(
  */
 export async function loadOwnUpcomingLeave({ session, me, employmentIds }: { session: OwnSession; me: OwnMe; employmentIds?: string[] }) {
   const today = todayInKualaLumpur();
-  // 8c6b510b — each read needs the answer of the one before it, so they share one snapshot: one transaction, not two or three.
-  return withSharedReadSnapshot(session, async () => {
-    const historyEmploymentIds = employmentIds ?? await ownHistoryEmploymentIds(session, me);
-    const upcomingRows = await myUpcomingLeave(session, historyEmploymentIds, today);
-    // No rows ⇒ no trail can be read for any of them; ownLeaveApprovalTrails answers an empty Map for an empty list.
-    const approvalTrails = upcomingRows.length > 0 ? await ownLeaveApprovalTrails(session, upcomingRows.map((r) => r.id)) : new Map();
-    return ownUpcomingView(upcomingRows, approvalTrails);
-  });
+  const historyEmploymentIds = employmentIds ?? await ownHistoryEmploymentIds(session, me);
+  const upcomingRows = await myUpcomingLeave(session, historyEmploymentIds, today);
+  // No rows ⇒ no trail can be read for any of them; ownLeaveApprovalTrails answers an empty Map for an empty list.
+  const approvalTrails = upcomingRows.length > 0 ? await ownLeaveApprovalTrails(session, upcomingRows.map((r) => r.id)) : new Map();
+  return ownUpcomingView(upcomingRows, approvalTrails);
 }
 
 /**
