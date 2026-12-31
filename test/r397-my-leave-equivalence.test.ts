@@ -54,11 +54,8 @@ import { leaveEntitlementBreakdown, leaveEntitlementBreakdowns } from '../core/r
 import { leaveTypeApplySummary, leaveTypeApplySummaries } from '../core/leave';
 import { loadMyLeaveBefore } from './fixtures/r397-leave-before';
 import { loadMyLeave } from '../app/leave/my-leave-data';
-<<<<<<< ours
 import { withStagedHomeReads } from '../core/calendar-window-inputs';
-=======
 import { listActiveLeaveReasons } from '../core/leave-reason';
->>>>>>> theirs
 import {
   adminCtx,
   closeAll,
@@ -436,7 +433,7 @@ describe('r397 · statement budget for one My Leave load', () => {
       fs.writeFileSync(`${process.env.R397_PROFILE_OUT}/before.txt`, `${before.statements.length}\n${tally(before.statements)}\n`);
       fs.writeFileSync(`${process.env.R397_PROFILE_OUT}/after.txt`, `${after.statements.length}\n${tally(after.statements)}\n`);
     }
-    const { offerFacts, replacementCredits: _credits, ...figures } = after.result;
+    const { offerFacts, replacementCredits: _credits, leaveReasons: _reasons, ...figures } = after.result;
     expect(figures).toEqual(before.result);
     expect(offerFacts.size).toBe(before.result.eligibleLeaveTypes.length);
     const txCount = (xs: string[]) => xs.filter((x) => x.startsWith("select set_config('app.tenant_id'")).length;
