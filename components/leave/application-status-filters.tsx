@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Board 46df174c — the head of the list on Leave > HR > Application Status: which rows are shown, the Filters button, and the
+ * Board 46df174c — the head of the list on Leave > HR > Application History: which rows are shown, the Filters button, and the
  * one line of filters it opens between the head and the table.
  *
  * The line is closed every time the page opens and stays as HR leaves it until they leave the page: that is state of this page,

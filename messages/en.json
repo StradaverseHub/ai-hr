@@ -664,7 +664,7 @@
     "searchErrorId": "Search Error ID",
     "organisationNames": "Organisation names",
     "leaveManagement": "Leave Management",
-    "leaveApplicationStatus": "Application Status",
+    "leaveApplicationStatus": "Application History",
     "leaveRequestOnBehalf": "Request on Behalf",
     "leaveApproveOnBehalf": "Approve on Behalf",
     "supportTickets": "Support Tickets",
@@ -15604,7 +15604,7 @@
         "rewardsDataCentre": "Reward Desk Data Centre",
         "rewardsMatrices": "Reward Desk Matrices",
         "leaveManagement": "Leave Management",
-        "leaveApplicationStatus": "Application Status",
+        "leaveApplicationStatus": "Application History",
         "supportDesk": "Answer support tickets"
       },
       "screenColumn": "Screen",
@@ -58836,8 +58836,8 @@
     }
   },
   "leaveApplicationStatus": {
-    "title": "Application Status",
-    "description": "Every leave request in your [[legalEntity.otherLower]], and who it is waiting for. View only.",
+    "title": "Application History",
+    "description": "Every leave request in your [[legalEntity.otherLower]], and who it is waiting for.",
     "totals": "Totals",
     "total": "{capped, select, yes {{count, number}+} other {{count, number}}}",
     "notStarted": "Not started",
@@ -58953,9 +58953,69 @@
       "cancelledAutomatically": "Cancellation approved automatically",
       "cancelled": "Cancelled",
       "originUnknown": "This is part of an earlier leave request. Its approval levels were not recorded here.",
-      "viewOnly": "View only. Approving, rejecting and cancelling stay where they are today.",
       "unavailable": "This leave request is not available to you, or the link is out of date.",
       "close": "Close details"
+    },
+    "decide": {
+      "selected": "{count, number} selected",
+      "approveSelected": "Approve Selected",
+      "rejectSelected": "Reject Selected",
+      "selectPage": "Select all on this page",
+      "selectOne": "Select: {name}, {type}, {dates}",
+      "barred": {
+        "own": "Your own leave",
+        "filed": "You applied for this leave",
+        "notHr": "Not in your HR role",
+        "byDate": "Approved date by date"
+      },
+      "approveTitle": "{count, plural, one {Approve # request?} other {Approve # requests?}}",
+      "rejectTitle": "{count, plural, one {Reject # request?} other {Reject # requests?}}",
+      "insteadOfSuperior": "{count, plural, one {# of these waits for its} other {# of these wait for their}} Direct Superior. It is recorded that HR decided for that person.",
+      "insteadOf": "{count, plural, one {# of these waits} other {# of these wait}} for another approver: {kinds}. It is recorded that HR decided for that approver.",
+      "eachChecked": "Each request is checked on its own. This approves the current level only.",
+      "reason": "Reason for rejection",
+      "reasonHint": "Every employee listed here sees this reason.",
+      "cancel": "Cancel",
+      "approve": "Approve",
+      "reject": "Reject",
+      "deciding": "Deciding: {done, number} of {total, number}",
+      "results": "Decision Results",
+      "next": "Next approver: {kind}",
+      "notDecided": "Not decided",
+      "notConfirmed": "Not confirmed",
+      "notSent": "Not sent",
+      "close": "Close",
+      "unconfirmed": "The result could not be confirmed. The list was read again. Check it before you try again.",
+      "lost": "The result of {count, plural, one {# request} other {# requests}} could not be confirmed. The list was read again. Check it before you try again.",
+      "unsent": "{count, plural, one {# request was} other {# requests were}} not sent. Nothing was decided for {count, plural, one {it} other {them}}.",
+      "panel": {
+        "own": "This is your own leave, so somebody else decides it.",
+        "filed": "You applied for this leave for the employee, so somebody else decides it.",
+        "notHr": "Your HR role does not cover the employee's [[legalEntity.oneLower]], so you cannot decide this here.",
+        "insteadOf": "Waiting for: {kind}. It is recorded that HR decided for that approver.",
+        "approveCancellation": "Approve Cancellation",
+        "rejectCancellation": "Reject Cancellation"
+      },
+      "said": {
+        "level": "Level approved. The request moves to the next approver.",
+        "approved": "Leave approved.",
+        "rejected": "Leave rejected.",
+        "dates": "Leave dates decided.",
+        "cancellationApproved": "Leave cancellation approved.",
+        "cancellationRejected": "Leave cancellation rejected."
+      },
+      "errors": {
+        "invalid": "Check the details and try again.",
+        "selection": "Select between 1 and {max, number} requests.",
+        "notFound": "This request was not found.",
+        "own": "This is your own leave, so somebody else decides it.",
+        "filed": "You applied for this leave for the employee, so somebody else decides it.",
+        "notHr": "Your HR role does not cover the employee's [[legalEntity.oneLower]], so you cannot decide this here.",
+        "accessChanged": "Your access has changed. Sign in again before deciding.",
+        "byDate": "This leave is decided date by date. Open View Details and use Review dates.",
+        "balance": "The leave balance is not enough.",
+        "busy": "This request is being changed at the moment. Try again."
+      }
     }
   },
   "leaveCalendar": {

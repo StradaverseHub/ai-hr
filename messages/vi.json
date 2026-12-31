@@ -664,7 +664,7 @@
     "searchErrorId": "Tra cứu mã lỗi",
     "organisationNames": "Tên tổ chức",
     "leaveManagement": "Quản lý nghỉ phép",
-    "leaveApplicationStatus": "Tình trạng đơn nghỉ phép",
+    "leaveApplicationStatus": "Lịch sử đơn",
     "leaveRequestOnBehalf": "Đăng ký thay",
     "leaveApproveOnBehalf": "Duyệt thay",
     "supportTickets": "Phiếu hỗ trợ",
@@ -15604,7 +15604,7 @@
         "rewardsDataCentre": "Trung tâm dữ liệu Reward Desk",
         "rewardsMatrices": "Ma trận Reward Desk",
         "leaveManagement": "Quản lý nghỉ phép",
-        "leaveApplicationStatus": "Tình trạng đơn nghỉ phép",
+        "leaveApplicationStatus": "Lịch sử đơn",
         "supportDesk": "Trả lời phiếu hỗ trợ"
       },
       "screenColumn": "Màn hình",
@@ -58836,8 +58836,8 @@
     }
   },
   "leaveApplicationStatus": {
-    "title": "Tình trạng đơn nghỉ phép",
-    "description": "Mọi đơn nghỉ phép trong [[legalEntity.otherLower]] của bạn và đơn đang chờ ai. Chỉ xem.",
+    "title": "Lịch sử đơn",
+    "description": "Mọi đơn nghỉ phép trong [[legalEntity.otherLower]] của bạn và đơn đang chờ ai.",
     "totals": "Tổng số",
     "total": "{capped, select, yes {{count, number}+} other {{count, number}}}",
     "notStarted": "Chưa bắt đầu",
@@ -58953,9 +58953,69 @@
       "cancelledAutomatically": "Việc hủy được duyệt tự động",
       "cancelled": "Đã hủy",
       "originUnknown": "Đây là một phần của đơn nghỉ phép trước đó. Các cấp phê duyệt không được ghi lại ở đây.",
-      "viewOnly": "Chỉ xem. Việc phê duyệt, từ chối và hủy vẫn ở chỗ như hiện nay.",
       "unavailable": "Bạn không xem được đơn nghỉ phép này hoặc liên kết đã cũ.",
       "close": "Đóng chi tiết"
+    },
+    "decide": {
+      "selected": "Đã chọn {count, number}",
+      "approveSelected": "Duyệt mục đã chọn",
+      "rejectSelected": "Từ chối mục đã chọn",
+      "selectPage": "Chọn tất cả trên trang này",
+      "selectOne": "Chọn: {name}, {type}, {dates}",
+      "barred": {
+        "own": "Nghỉ phép của chính bạn",
+        "filed": "Bạn đã xin nghỉ phép này",
+        "notHr": "Ngoài vai trò HR của bạn",
+        "byDate": "Duyệt theo từng ngày"
+      },
+      "approveTitle": "Duyệt {count, number} đơn?",
+      "rejectTitle": "Từ chối {count, number} đơn?",
+      "insteadOfSuperior": "{count, number} đơn trong số này đang chờ cấp trên trực tiếp. Hệ thống ghi nhận HR đã quyết định thay người đó.",
+      "insteadOf": "{count, number} đơn trong số này đang chờ người duyệt khác: {kinds}. Hệ thống ghi nhận HR đã quyết định thay người duyệt đó.",
+      "eachChecked": "Mỗi đơn được kiểm tra riêng. Thao tác này chỉ duyệt cấp hiện tại.",
+      "reason": "Lý do từ chối",
+      "reasonHint": "Mọi nhân viên có tên ở đây đều thấy lý do này.",
+      "cancel": "Hủy",
+      "approve": "Phê duyệt",
+      "reject": "Từ chối",
+      "deciding": "Đang quyết định: {done, number} trên {total, number}",
+      "results": "Kết quả xử lý",
+      "next": "Người duyệt tiếp theo: {kind}",
+      "notDecided": "Chưa được quyết định",
+      "notConfirmed": "Chưa xác nhận",
+      "notSent": "Chưa gửi",
+      "close": "Đóng",
+      "unconfirmed": "Không thể xác nhận kết quả. Danh sách đã được đọc lại. Hãy kiểm tra trước khi thử lại.",
+      "lost": "Không thể xác nhận kết quả của {count, number} đơn. Danh sách đã được đọc lại. Hãy kiểm tra trước khi thử lại.",
+      "unsent": "{count, number} đơn chưa được gửi. Chưa có quyết định nào cho các đơn này.",
+      "panel": {
+        "own": "Đây là nghỉ phép của chính bạn, nên người khác sẽ quyết định.",
+        "filed": "Bạn đã xin nghỉ phép này thay nhân viên, nên người khác sẽ quyết định.",
+        "notHr": "Vai trò HR của bạn không bao gồm [[legalEntity.oneLower]] của nhân viên này, nên bạn không thể quyết định tại đây.",
+        "insteadOf": "Đang chờ: {kind}. Hệ thống ghi nhận HR đã quyết định thay người duyệt đó.",
+        "approveCancellation": "Duyệt hủy",
+        "rejectCancellation": "Từ chối hủy"
+      },
+      "said": {
+        "level": "Đã duyệt cấp này. Đơn chuyển sang người duyệt tiếp theo.",
+        "approved": "Đã duyệt nghỉ phép.",
+        "rejected": "Đã từ chối nghỉ phép.",
+        "dates": "Đã quyết định các ngày nghỉ.",
+        "cancellationApproved": "Đã duyệt hủy nghỉ phép.",
+        "cancellationRejected": "Đã từ chối hủy nghỉ phép."
+      },
+      "errors": {
+        "invalid": "Hãy kiểm tra thông tin và thử lại.",
+        "selection": "Hãy chọn từ 1 đến {max, number} đơn.",
+        "notFound": "Không tìm thấy yêu cầu này.",
+        "own": "Đây là nghỉ phép của chính bạn, nên người khác sẽ quyết định.",
+        "filed": "Bạn đã xin nghỉ phép này thay nhân viên, nên người khác sẽ quyết định.",
+        "notHr": "Vai trò HR của bạn không bao gồm [[legalEntity.oneLower]] của nhân viên này, nên bạn không thể quyết định tại đây.",
+        "accessChanged": "Quyền truy cập của bạn đã thay đổi. Hãy đăng nhập lại trước khi quyết định.",
+        "byDate": "Đơn nghỉ này được quyết định theo từng ngày. Hãy mở Xem chi tiết và dùng Xem lại ngày.",
+        "balance": "Số ngày phép còn lại không đủ.",
+        "busy": "Đơn này đang được thay đổi. Hãy thử lại."
+      }
     }
   },
   "leaveCalendar": {

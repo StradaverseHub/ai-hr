@@ -270,9 +270,12 @@ export * from '../../core/leave-on-behalf';
 // 8c6b510b — what Approve on Behalf shows for the chosen approver, read once through the approvals page's own readers. In BOTH
 // drift lists.
 export * from '../../core/leave-on-behalf-approvals';
-// 40efe4ea — HR > Application Status: every leave application in HR's companies and who it waits for, read only. In BOTH
+// 40efe4ea — HR > Application History: every leave application in HR's companies and who it waits for, read only. In BOTH
 // drift lists.
 export * from '../../core/leave-application-status';
+// 46df174c — what HR decides on that screen, one application or up to 200 together, through decideLeave and its siblings. Human
+// actions only. In BOTH drift lists.
+export * from '../../core/leave-application-decisions';
 // ff39792c — Leave > Leave Calendar: approved leave by day, inside the one relation that says who sees whom, read only. In BOTH
 // drift lists.
 export * from '../../core/leave-calendar';

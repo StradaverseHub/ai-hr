@@ -664,7 +664,7 @@
     "searchErrorId": "搜索错误编号",
     "organisationNames": "组织名称",
     "leaveManagement": "假期管理",
-    "leaveApplicationStatus": "申请状态",
+    "leaveApplicationStatus": "申请历史",
     "leaveRequestOnBehalf": "代为申请",
     "leaveApproveOnBehalf": "代为审批",
     "supportTickets": "支持工单",
@@ -15604,7 +15604,7 @@
         "rewardsDataCentre": "Reward Desk 数据中心",
         "rewardsMatrices": "Reward Desk 矩阵",
         "leaveManagement": "假期管理",
-        "leaveApplicationStatus": "申请状态",
+        "leaveApplicationStatus": "申请历史",
         "supportDesk": "回复支持工单"
       },
       "screenColumn": "屏幕",
@@ -58836,8 +58836,8 @@
     }
   },
   "leaveApplicationStatus": {
-    "title": "申请状态",
-    "description": "您所管[[legalEntity.otherLower]]的每一份假期申请，以及正在等待谁审批。仅供查看。",
+    "title": "申请历史",
+    "description": "您所管[[legalEntity.otherLower]]的每一份假期申请，以及正在等待谁审批。",
     "totals": "合计",
     "total": "{capped, select, yes {{count, number}+} other {{count, number}}}",
     "notStarted": "未开始",
@@ -58953,9 +58953,69 @@
       "cancelledAutomatically": "取消已自动批准",
       "cancelled": "已取消",
       "originUnknown": "这是较早假期申请的一部分，此处未记录其审批级别。",
-      "viewOnly": "仅供查看。批准、驳回和取消仍在原来的位置进行。",
       "unavailable": "您无法查看此假期申请，或者链接已过期。",
       "close": "关闭详情"
+    },
+    "decide": {
+      "selected": "已选择 {count, number} 项",
+      "approveSelected": "批准所选",
+      "rejectSelected": "驳回所选",
+      "selectPage": "选择本页全部",
+      "selectOne": "选择：{name}，{type}，{dates}",
+      "barred": {
+        "own": "您自己的休假",
+        "filed": "由您代为申请",
+        "notHr": "不在您的人力资源角色范围内",
+        "byDate": "按日期逐一批准"
+      },
+      "approveTitle": "批准 {count, number} 份申请？",
+      "rejectTitle": "驳回 {count, number} 份申请？",
+      "insteadOfSuperior": "其中 {count, number} 份正在等待直属上级。系统会记录由人力资源代该人作出决定。",
+      "insteadOf": "其中 {count, number} 份正在等待其他审批人：{kinds}。系统会记录由人力资源代该审批人作出决定。",
+      "eachChecked": "每份申请单独检查。此操作只批准当前级别。",
+      "reason": "驳回原因",
+      "reasonHint": "此处列出的每位员工都会看到此原因。",
+      "cancel": "取消",
+      "approve": "批准",
+      "reject": "驳回",
+      "deciding": "正在处理：{done, number}/{total, number}",
+      "results": "处理结果",
+      "next": "下一位审批人：{kind}",
+      "notDecided": "未处理",
+      "notConfirmed": "未确认",
+      "notSent": "未发送",
+      "close": "关闭",
+      "unconfirmed": "无法确认处理结果。列表已重新读取，请先查看再重试。",
+      "lost": "无法确认 {count, number} 份申请的处理结果。列表已重新读取，请先查看再重试。",
+      "unsent": "{count, number} 份申请未发送，也未作任何决定。",
+      "panel": {
+        "own": "这是您自己的休假，须由其他人决定。",
+        "filed": "此休假由您代员工申请，须由其他人决定。",
+        "notHr": "您的人力资源角色不包括该员工所属的[[legalEntity.oneLower]]，因此不能在此决定。",
+        "insteadOf": "正在等待：{kind}。系统会记录由人力资源代该审批人作出决定。",
+        "approveCancellation": "批准取消",
+        "rejectCancellation": "驳回取消"
+      },
+      "said": {
+        "level": "此级别已批准。申请将转到下一位审批人。",
+        "approved": "休假已批准。",
+        "rejected": "休假已驳回。",
+        "dates": "休假日期已决定。",
+        "cancellationApproved": "休假取消已批准。",
+        "cancellationRejected": "休假取消已驳回。"
+      },
+      "errors": {
+        "invalid": "请检查信息后重试。",
+        "selection": "请选择 1 至 {max, number} 份申请。",
+        "notFound": "未找到此申请。",
+        "own": "这是您自己的休假，须由其他人决定。",
+        "filed": "此休假由您代员工申请，须由其他人决定。",
+        "notHr": "您的人力资源角色不包括该员工所属的[[legalEntity.oneLower]]，因此不能在此决定。",
+        "accessChanged": "您的访问权限已更改。请重新登录后再作决定。",
+        "byDate": "此休假按日期逐一决定。请打开“查看详情”并使用“查看日期”。",
+        "balance": "假期余额不足。",
+        "busy": "此申请正在被更改，请重试。"
+      }
     }
   },
   "leaveCalendar": {
