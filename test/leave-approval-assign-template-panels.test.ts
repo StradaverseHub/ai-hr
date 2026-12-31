@@ -41,11 +41,11 @@ import { withTenant } from '../db/client';
 import { resolveApprovalChain, setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import {
   assignApprovalTemplate,
-  createApprovalTemplate,
   listTemplateAssignments,
 } from '../core/leave-approval-template';
 import { createEligibilityRule, createEntitlementTemplate } from '../core/entitlement-template';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 const ROOT = path.resolve(__dirname, '..');
 const MANAGER = path.join(ROOT, 'app/admin/leave-approval/template-manager.tsx');
@@ -200,7 +200,7 @@ afterAll(async () => {
 
 describe('bb3938b9 — an assignment made the old way keeps covering exactly the same employees', () => {
   it('writes the identical fully-wildcard row when no rule and no condition are chosen', async () => {
-    const tpl = await createApprovalTemplate(ctx(), { name: 'Standard', levels: ['hr_admin'] });
+    const tpl = await createStoredTemplate(ctx(), { name: 'Standard', levels: ['hr_admin'] });
     await assignApprovalTemplate(ctx(), {
       templateId: tpl.id,
       companyIds: [b.companyId],
@@ -220,8 +220,8 @@ describe('bb3938b9 — an assignment made the old way keeps covering exactly the
   });
 
   it('re-assigning the same combination upserts the SAME row — it never forks a duplicate', async () => {
-    const a = await createApprovalTemplate(ctx(), { name: 'A', levels: ['hr_admin'] });
-    const c = await createApprovalTemplate(ctx(), { name: 'C', levels: ['payroll'] });
+    const a = await createStoredTemplate(ctx(), { name: 'A', levels: ['hr_admin'] });
+    const c = await createStoredTemplate(ctx(), { name: 'C', levels: ['payroll'] });
     const first = await assignApprovalTemplate(ctx(), {
       templateId: a.id,
       companyIds: [b.companyId],
@@ -239,8 +239,8 @@ describe('bb3938b9 — an assignment made the old way keeps covering exactly the
   });
 
   it('re-assigning the same rule upserts that rule’s row, not a second one', async () => {
-    const a = await createApprovalTemplate(ctx(), { name: 'A', levels: ['hr_admin'] });
-    const c = await createApprovalTemplate(ctx(), { name: 'C', levels: ['payroll'] });
+    const a = await createStoredTemplate(ctx(), { name: 'A', levels: ['hr_admin'] });
+    const c = await createStoredTemplate(ctx(), { name: 'C', levels: ['payroll'] });
     const p = {
       companyIds: [b.companyId],
       leaveTypeIds: [b.annualLeaveTypeId],
@@ -255,7 +255,7 @@ describe('bb3938b9 — an assignment made the old way keeps covering exactly the
   });
 
   it('adding a rule- and a duration-scoped assignment leaves the pre-existing one resolving unchanged', async () => {
-    const wide = await createApprovalTemplate(ctx(), { name: 'Wide', levels: ['hr_admin'] });
+    const wide = await createStoredTemplate(ctx(), { name: 'Wide', levels: ['hr_admin'] });
     const { ruleIds: wideRuleIds } = await assignApprovalTemplate(ctx(), {
       templateId: wide.id,
       companyIds: [b.companyId],
@@ -268,14 +268,14 @@ describe('bb3938b9 — an assignment made the old way keeps covering exactly the
       mgr: await resolve(b.annualLeaveTypeId, { gradeGroupId: groupMgr, employmentType: 'full_time', days: 9 }),
     };
 
-    const execOnly = await createApprovalTemplate(ctx(), { name: 'Exec only', levels: ['payroll'] });
+    const execOnly = await createStoredTemplate(ctx(), { name: 'Exec only', levels: ['payroll'] });
     await assignApprovalTemplate(ctx(), {
       templateId: execOnly.id,
       companyIds: [b.companyId],
       leaveTypeIds: [b.annualLeaveTypeId],
       eligibilityRuleIds: [ruleExec],
     });
-    const longLeave = await createApprovalTemplate(ctx(), { name: 'Long leave', levels: ['hr_manager'] });
+    const longLeave = await createStoredTemplate(ctx(), { name: 'Long leave', levels: ['hr_manager'] });
     await assignApprovalTemplate(ctx(), {
       templateId: longLeave.id,
       companyIds: [b.companyId],
@@ -306,7 +306,7 @@ describe('bb3938b9 — an assignment made the old way keeps covering exactly the
 
 describe('22de47c4 — an employee inherits the template of the population they are in', () => {
   it('assigns to the rule’s grade group + employment type, the two axes approval routing can scope on', async () => {
-    const tpl = await createApprovalTemplate(ctx(), { name: 'Leadership flow', levels: ['payroll'] });
+    const tpl = await createStoredTemplate(ctx(), { name: 'Leadership flow', levels: ['payroll'] });
     const { ruleIds } = await assignApprovalTemplate(ctx(), {
       templateId: tpl.id,
       companyIds: [b.companyId],
@@ -321,7 +321,7 @@ describe('22de47c4 — an employee inherits the template of the population they 
   });
 
   it('routes an employee of that population, and NOT one of another population or employment type', async () => {
-    const leadership = await createApprovalTemplate(ctx(), { name: 'Leadership flow', levels: ['payroll'] });
+    const leadership = await createStoredTemplate(ctx(), { name: 'Leadership flow', levels: ['payroll'] });
     await assignApprovalTemplate(ctx(), {
       templateId: leadership.id,
       companyIds: [b.companyId],
@@ -345,7 +345,7 @@ describe('22de47c4 — an employee inherits the template of the population they 
   });
 
   it('assigns the cross product of companies × leave types × eligibility rules', async () => {
-    const tpl = await createApprovalTemplate(ctx(), { name: 'Cross', levels: ['hr_admin'] });
+    const tpl = await createStoredTemplate(ctx(), { name: 'Cross', levels: ['hr_admin'] });
     const { ruleIds } = await assignApprovalTemplate(ctx(), {
       templateId: tpl.id,
       companyIds: [b.companyId],
@@ -365,7 +365,7 @@ describe('22de47c4 — an employee inherits the template of the population they 
     // Approval routing scopes by grade GROUP, so an ungrouped grade has nothing to write. The only pair
     // available would be (null, contract) — and a null grade group on a rule is a WILDCARD, which would hand
     // the template to every contract employee rather than the one grade the eligibility rule names.
-    const tpl = await createApprovalTemplate(ctx(), { name: 'Contractors', levels: ['hr_admin'] });
+    const tpl = await createStoredTemplate(ctx(), { name: 'Contractors', levels: ['hr_admin'] });
     await expect(
       assignApprovalTemplate(ctx(), {
         templateId: tpl.id,
@@ -383,7 +383,7 @@ describe('22de47c4 — an employee inherits the template of the population they 
     // row carries grade group and employment type. "Department A only" would have to be written as no
     // narrowing at all, i.e. the whole company — the widening this refusal exists to stop. The message names
     // the offending axis so the operator can see which box made it unassignable.
-    const tpl = await createApprovalTemplate(ctx(), { name: 'Dept flow', levels: ['hr_admin'] });
+    const tpl = await createStoredTemplate(ctx(), { name: 'Dept flow', levels: ['hr_admin'] });
     await expect(
       assignApprovalTemplate(ctx(), {
         templateId: tpl.id,
@@ -413,7 +413,7 @@ describe('22de47c4 — an employee inherits the template of the population they 
         validFrom: '2026-01-01',
       })
     ).lineageId;
-    const tpl = await createApprovalTemplate(ctx(), { name: 'Any company flow', levels: ['payroll'] });
+    const tpl = await createStoredTemplate(ctx(), { name: 'Any company flow', levels: ['payroll'] });
     const { ruleIds } = await assignApprovalTemplate(ctx(), {
       templateId: tpl.id,
       companyIds: [b.companyId],
@@ -427,7 +427,7 @@ describe('22de47c4 — an employee inherits the template of the population they 
 
   it('a legacy grade-scoped assignment is never upserted onto — it stays listed, and keeps routing', async () => {
     // The shape a pre-22de47c4 assignment left behind.
-    const legacyTpl = await createApprovalTemplate(ctx(), { name: 'Legacy', levels: ['payroll'] });
+    const legacyTpl = await createStoredTemplate(ctx(), { name: 'Legacy', levels: ['payroll'] });
     const [legacy] = await owner.db
       .insert(schema.leaveApprovalPolicy)
       .values({
@@ -441,7 +441,7 @@ describe('22de47c4 — an employee inherits the template of the population they 
       })
       .returning({ id: schema.leaveApprovalPolicy.id });
 
-    const fresh = await createApprovalTemplate(ctx(), { name: 'Fresh', levels: ['hr_manager'] });
+    const fresh = await createStoredTemplate(ctx(), { name: 'Fresh', levels: ['hr_manager'] });
     const { ruleIds } = await assignApprovalTemplate(ctx(), {
       templateId: fresh.id,
       companyIds: [b.companyId],
@@ -472,7 +472,7 @@ describe('22de47c4 — an employee inherits the template of the population they 
   });
 
   it('surfaces the condition bounds through listTemplateAssignments so the list can show the scope', async () => {
-    const tpl = await createApprovalTemplate(ctx(), { name: 'Between', levels: ['hr_admin'] });
+    const tpl = await createStoredTemplate(ctx(), { name: 'Between', levels: ['hr_admin'] });
     const { ruleIds } = await assignApprovalTemplate(ctx(), {
       templateId: tpl.id,
       companyIds: [b.companyId],
@@ -488,8 +488,8 @@ describe('22de47c4 — an employee inherits the template of the population they 
   });
 
   it('a duration-scoped assignment applies only inside its range', async () => {
-    const base = await createApprovalTemplate(ctx(), { name: 'Base', levels: ['hr_admin'] });
-    const long = await createApprovalTemplate(ctx(), { name: 'Long', levels: ['payroll'] });
+    const base = await createStoredTemplate(ctx(), { name: 'Base', levels: ['hr_admin'] });
+    const long = await createStoredTemplate(ctx(), { name: 'Long', levels: ['payroll'] });
     await assignApprovalTemplate(ctx(), {
       templateId: base.id,
       companyIds: [b.companyId],
@@ -506,7 +506,7 @@ describe('22de47c4 — an employee inherits the template of the population they 
   });
 
   it('rejects a condition range that starts after it ends, and a negative bound', async () => {
-    const tpl = await createApprovalTemplate(ctx(), { name: 'Bad', levels: ['hr_admin'] });
+    const tpl = await createStoredTemplate(ctx(), { name: 'Bad', levels: ['hr_admin'] });
     const p = { templateId: tpl.id, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId] };
     await expect(assignApprovalTemplate(ctx(), { ...p, minDays: 9, maxDays: 2 })).rejects.toThrow(
       /starts after it ends/i,

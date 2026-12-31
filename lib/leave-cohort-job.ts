@@ -12,6 +12,8 @@ export type LeaveCohortJobState = 'queued' | 'running' | 'completed' | 'failed';
 export type EarnedAccrualJobResult = {granted: number; forfeits: number};
 /** What a recalculation (entitlement or A2C) reports: employees whose figures moved. */
 export type LeaveRecalcJobResult = {employees?: number; affected: number; totalDelta: number};
+/** What the browser is told of a finished Generate Entitlement: what its one message says. The employees are on the run's record. */
+export type LeaveGenerationJobResult = Pick<LeaveGenerationResult, 'year' | 'forfeits' | 'accrual' | 'untilMonth' | 'people'>;
 export type LeaveCohortJobProgress = {
   id: string;
   kind: LeaveCohortJobKind;
@@ -27,6 +29,16 @@ export type LeaveCohortJobProgress = {
   result: (LeaveGenerationResult & {runId?: string}) | EarnedAccrualJobResult | LeaveRecalcJobResult | null;
   worker: 'running' | 'unavailable';
 };
+/**
+ * fed8129b — a job as a screen gets it. The stored result of a Generate Entitlement holds a line for each employee and leave type
+ * (10,000 lines for 5,000 employees and two leave types), which no screen reads: they are left out.
+ */
+export function leaveCohortJobForScreen(job: LeaveCohortJobProgress): Omit<LeaveCohortJobProgress, 'result'> & {result: LeaveCohortJobProgress['result'] | LeaveGenerationJobResult} {
+  if (job.kind !== LEAVE_GENERATION_JOB_KIND || !job.result) return job;
+  const {year, forfeits, accrual, untilMonth, people} = job.result as LeaveGenerationResult;
+  return {...job, result: {year, forfeits, accrual, people, ...(untilMonth === undefined ? {} : {untilMonth})}};
+}
+export type LeaveCohortScreenJob = ReturnType<typeof leaveCohortJobForScreen>;
 export const leaveCohortJobActive = (state: LeaveCohortJobState) => state === 'queued' || state === 'running';
 export const leaveCohortJobPercent = (job: Pick<LeaveCohortJobProgress, 'state' | 'done' | 'total'>) =>
   job.state === 'completed' ? 100 : job.total > 0 ? Math.min(99, Math.floor((job.done / job.total) * 100)) : 0;

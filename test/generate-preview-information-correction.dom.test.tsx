@@ -2,14 +2,15 @@
  * Generate Entitlement — the screen side of an employee whose records had an information-only correction dated after
  * 1 January. The preview names them (reason 'information_correction_review') instead of failing; the screen must:
  *   · list the rest of the selection in step 2 (never "We could not work out who this covers");
- *   · say in step 3 who needs review and why, and give the reason on their line;
- *   · keep the run off in step 4 with the same sentence, because the run would refuse the whole selection. Since ae9af453 the
- *     button has one place on that step whatever it can do, so it is switched off there rather than left out.
+ *   · say in step 3 who needs review and why, on their line, with the way to put it right;
+ *   · fed8129b, UPDATED ON PURPOSE: keep the run ON for everybody else, and say in step 4 how many are left out. It was
+ *     switched off for the whole selection before.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import {
-  L, answerOf, employeeCount, form, generateButton, line, mountGenerate, openStep, person, settled, stubServer, type StubServer,
+  G, L, answerOf, beside, employeeCount, form, generateButton, inReview, line, mountGenerate, openStep, peopleList, person, personRows, settled,
+  statusFigures, statusFilter, stubServer, type StubServer,
 } from './helpers/generate-form';
 
 const ALICE = '11111111-1111-4111-8111-111111111111';
@@ -21,7 +22,7 @@ const answer = answerOf(
       employmentId: BOB,
       name: 'Bob Corrected',
       employeeCode: 'EMP-0002',
-      notIncluded: { reason: 'information_correction_review', hiredOn: '2020-01-01', terminatedOn: null },
+      notIncluded: inReview,
     }),
   ],
   { lines: [line({ employmentId: ALICE, employeeName: 'Alice Clean' })] },
@@ -33,34 +34,52 @@ beforeEach(() => {
   server = stubServer(answer);
 });
 
-const notice =
-  '1 employee needs review before 2026 entitlement can be generated: Bob Corrected (EMP-0002). Their records were corrected with an effective date after 1 January 2026.';
-
 describe('Generate Entitlement · an employee needing review after an information-only correction', () => {
   it('step 2 lists the selection instead of the generic failure sentence', async () => {
     const { user } = mountGenerate(server);
     await openStep(user, 'employees');
     await settled();
-    expect(employeeCount()).toEqual({ matched: '2', granted: '1', already: '0', review: '1' });
+    expect(employeeCount()).toEqual({ matched: '2', ready: '1', granted: '0', not_eligible: '0', needs_review: '1' });
     expect(within(screen.getByTestId('generate-matched')).getAllByRole('listitem').map((li) => li.querySelector('span')?.textContent)).toEqual([
       'Alice Clean', 'Bob Corrected',
     ]);
     expect(form().textContent).not.toContain(L.generateMatchedUnknown);
   });
 
-  it('step 3 names who needs review and why; step 4 keeps the run off with the same sentence', async () => {
+  it('step 3 names who needs review and why, and the run goes on without them', async () => {
+    server.knowing({ corrected: new Map([[BOB, { on: '2026-03-01', fields: ['gradeId'] }]]) });
     const { user } = mountGenerate(server);
     await settled();
     await openStep(user, 'validate');
-    expect(screen.getByTestId('generate-needs-review').textContent).toContain(notice);
-    const bob = screen.getByTestId('generate-results').querySelector<HTMLElement>(`tr[data-employee="${BOB}"]`)!;
-    expect(bob.dataset.status).toBe('not_included');
-    expect(bob.textContent).toContain(L.generateNotIncluded_information_correction_review.replaceAll('{year}', '2026'));
+    expect(statusFigures()).toEqual({ ready: '1', granted: '0', not_eligible: '0', needs_review: '1', total: '2' });
+    await user.click(statusFilter('needs_review'));
+    await waitFor(() => expect(personRows().map((r) => r.dataset.employee)).toEqual([BOB]));
+    const [bob] = personRows();
+    expect(bob.dataset.status).toBe('needs_review');
+    expect(bob.textContent).toContain('Job Grade was corrected from 01-Mar-2026. Check the days, then add them in Leave Adjustments.');
+    expect(within(bob).getByRole('link', { name: L.generateResultFix }).getAttribute('href')).toBe('/admin/leave-config/adjustments/new');
+    expect(beside()).toBe('1 employee will receive entitlement');
 
     await openStep(user, 'process');
-    expect(screen.getByTestId('generate-process-needs-review').textContent).toContain(notice);
-    expect(generateButton()!.disabled).toBe(true);
+    expect(screen.getByTestId('generate-confirm-who').textContent).toContain('Needs Review1');
+    await user.click(within(screen.getByTestId('generate-confirm-who')).getByRole('button', { name: G.confirm.showThem }));
+    await waitFor(() => expect(within(peopleList()).getByText('Bob Corrected')).toBeTruthy());
+    expect(statusFilter('needs_review').getAttribute('aria-pressed')).toBe('true');
+
+    await openStep(user, 'process');
+    expect(generateButton()!.disabled).toBe(false);
     await user.click(generateButton()!);
-    await waitFor(() => expect(server.action).not.toHaveBeenCalled());
+    await waitFor(() => expect(server.action).toHaveBeenCalledTimes(1));
+  });
+
+  it('when everybody needs review the button is off, and says why beside it', async () => {
+    server.answerWith(answerOf([person(2, 'not_included', { employmentId: BOB, name: 'Bob Corrected', notIncluded: inReview })]));
+    const { user } = mountGenerate(server);
+    await settled();
+    await openStep(user, 'process');
+    expect(generateButton()!.disabled).toBe(true);
+    expect(beside()).toBe(G.people.nobody);
+    await user.click(generateButton()!);
+    expect(server.action).not.toHaveBeenCalled();
   });
 });

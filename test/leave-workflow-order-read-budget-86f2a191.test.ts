@@ -149,7 +149,7 @@ function islands(tree: unknown, type: string): Record<string, unknown>[] {
   walk(tree); return out;
 }
 const value = <T,>(answer: { ok: true; value: T } | { ok: false; error?: string }): T => { if (!answer.ok) throw new Error(`refused: ${answer.error}`); return answer.value; };
-const input = (name: string, over: Partial<LeaveWorkflowInput> = {}): LeaveWorkflowInput => ({ code: name.replace(/\W+/g, '-'), name, description: '', levels: ['hr_admin'], cc: [], allCompanies: false,
+const input = (name: string, over: Partial<LeaveWorkflowInput> = {}): LeaveWorkflowInput => ({ code: name.replace(/\W+/g, '-'), name, description: '', levels: ['direct_manager'], cc: [], allCompanies: false,
   companyIds: [fixture.singleCompanyId], eligibility: { groups: [{ departmentIds: [department] }] }, ...over });
 const orderNow = async () => {
   const active = await owner.db.select({ id: schema.leaveApprovalTemplate.id }).from(schema.leaveApprovalTemplate).where(eq(schema.leaveApprovalTemplate.active, true)).orderBy(asc(schema.leaveApprovalTemplate.priority));

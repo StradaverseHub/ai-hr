@@ -1,18 +1,20 @@
 /**
- * df384f3d (migration 10930) — THE REASONS AN ADMINISTRATOR TICKED FOR A LEAVE TYPE (leave_type_reason), and the rule they
- * carry: a leave type whose Reason is Required has at least one active reason ticked.
+ * df384f3d (migration 10930) — THE REASONS AN ADMINISTRATOR TICKED FOR A LEAVE TYPE (leave_type_reason), Required or Optional,
+ * and the rules they carry: a leave type whose Reason is Required has at least one active reason ticked, and one that has an
+ * active reason ticked does not lose its last one behind HR's back.
  *
  * The one owner of the ticks: what a leave type's save may store, the write itself, the copy a duplicate gets, and what
  * Settings > Leave Reasons refuses to switch off. What the setting means to a form is lib/leave-reason-choice.ts; what an
  * application may record is core/leave-reason.ts.
  *
  *  · SAVING (D1). updateLeaveType makes a type Required, or changes its ticks, only when an active reason stays ticked. A
- *    type that was Required before any could be ticked keeps saving its other cards (D3): the rule is asked only of a save
- *    that touches it.
- *  · SWITCHING OFF (D4). The last active reason ticked for a Required type, active or not, is not switched off.
+ *    type that was Required before any could be ticked keeps saving its other cards: the rule is asked only of a save that
+ *    touches it. An Optional type may have none ticked and then offers every active reason.
+ *  · SWITCHING OFF (D3). The last active reason ticked for a leave type, active or not, is not switched off: its form would
+ *    offer every active reason from one moment to the next.
  *  · BOTH SIDES take the leave configuration lock FIRST (core/leave-dependency-lock.ts, exclusive) and read under it, so of
  *    two administrators saving at the same moment one is refused and neither can pass the other's check.
- *  · Ticks are kept, unread, while a type is Optional or Not shown.
+ *  · Ticks are kept when a type changes between Required and Optional.
  *
  * Only reasons of the leave type's own account can be ticked: every read names the tenant and the two foreign keys do too.
  * Applications already submitted are never read or changed here.
@@ -29,14 +31,11 @@ import {
 
 /**
  * What a list of leave types reads beside employee_remark_required for lib/leave-reason-choice.ts leaveReasonRuleOf: each
- * type's ticked reasons come with the type, in the list's own statement. Asked only of a type that is Required, by the
- * primary key; null for the others. For a select whose only table is leave_type (the subselect names it).
+ * type's ticked reasons come with the type, in the list's own statement, by the primary key. For a select whose only table is
+ * leave_type (the subselect names it).
  */
 export const leaveReasonRuleColumns = {
-  reasonShown: leaveType.reasonShown,
-  tickedReasonIds: sql<string[] | null>`case when leave_type.employee_remark_required and leave_type.reason_shown
-    then (select coalesce(jsonb_agg(ticked.leave_reason_id), '[]'::jsonb) from public.leave_type_reason ticked where ticked.leave_type_id = leave_type.id)
-    end`,
+  tickedReasonIds: sql<string[]>`(select coalesce(jsonb_agg(ticked.leave_reason_id), '[]'::jsonb) from public.leave_type_reason ticked where ticked.leave_type_id = leave_type.id)`,
 };
 
 const isTickedFor = (leaveTypeId: string): SQL<boolean> => sql<boolean>`exists(select 1 from public.leave_type_reason ticked
@@ -69,11 +68,8 @@ export const leaveTypeReasonOptionsSql = (leaveTypeId: string | null): SQL<Leave
 
 // ──────────────────────────── saving ────────────────────────────
 
-/** What a save asks of the Reason field. `reasonIds` is the whole list ticked for a Required type; left out, the ticks stay
- *  as stored, as they do for every other setting. */
-export type LeaveTypeReasonChoice =
-  | { setting: 'required'; reasonIds?: readonly string[] }
-  | { setting: 'optional' | 'hidden' };
+/** What a save asks of the Reason field. `reasonIds` is the whole list ticked; left out, the ticks stay as stored. */
+export type LeaveTypeReasonChoice = { setting: LeaveReasonSetting; reasonIds?: readonly string[] };
 
 /**
  * Why a choice was refused. `chooseOne`: Required with no active reason ticked. `noneToChoose`: the same, and the account has
@@ -105,7 +101,7 @@ export async function checkLeaveTypeReasonChoiceTx(
 ): Promise<LeaveTypeReasonChange> {
   const options = await reasonOptionsTx(tx, p.tenantId, p.leaveTypeId);
   const byId = new Map(options.map((option) => [option.id.toLowerCase(), option]));
-  const asked = p.choice.setting === 'required' && p.choice.reasonIds !== undefined
+  const asked = p.choice.reasonIds !== undefined
     ? new Set(p.choice.reasonIds.map((id) => id.trim().toLowerCase()))
     : null;
   for (const id of asked ?? []) {
@@ -159,7 +155,7 @@ export async function copyLeaveTypeReasonsTx(tx: Tx, ctx: SessionContext, p: { f
 
 export type LeaveTypeNeedingReason = { id: string; name: string; inactive: boolean };
 
-/** D4 — the last active reason of a Required leave type is not switched off. Carries the leave types, for the message. */
+/** D3 — the last active reason ticked for a leave type is not switched off. Carries the leave types, for the message. */
 export class LeaveReasonNeededError extends Error {
   constructor(readonly reasonName: string, readonly leaveTypes: readonly LeaveTypeNeedingReason[]) {
     super(`leave-reason-needed:${leaveTypes.length}`);
@@ -167,8 +163,8 @@ export class LeaveReasonNeededError extends Error {
   }
 }
 
-/** Refuses while a Required leave type, active or not, would be left with no active reason ticked. Runs under the leave
- *  configuration lock. One statement. */
+/** Refuses while a leave type that has this reason ticked, Required or Optional, active or not, would be left with no active one
+ *  ticked. A type with nothing ticked is never named. Runs under the leave configuration lock. One statement. */
 export async function assertLeaveReasonNotNeededTx(tx: Tx, p: { tenantId: string; reason: { id: string; name: string } }): Promise<void> {
   const rows = await tx
     .select({ id: leaveType.id, name: leaveType.name, inactive: sql<boolean>`${leaveType.archivedAt} is not null` })
@@ -177,8 +173,6 @@ export async function assertLeaveReasonNotNeededTx(tx: Tx, p: { tenantId: string
     .where(and(
       eq(leaveTypeReason.tenantId, p.tenantId),
       eq(leaveTypeReason.leaveReasonId, p.reason.id),
-      eq(leaveType.employeeRemarkRequired, true),
-      eq(leaveType.reasonShown, true),
       sql`not exists(select 1 from public.leave_type_reason other join public.leave_reason still on still.id = other.leave_reason_id and still.active
         where other.leave_type_id = ${leaveType.id} and other.leave_reason_id <> ${p.reason.id}::uuid)`,
     ))

@@ -3,11 +3,12 @@
  * would. The rules themselves are in test/leave-type-reasons-df384f3d-db.test.ts (settings) and
  * test/leave-type-reasons-df384f3d-applications.test.ts (applications); here:
  *
- *   · the Application Fields card saves the setting and the ticks, by the tab's Save and by the single card's own;
+ *   · the card saves the setting and the ticks, for Required and for Optional, by the tab's Save and by the single card's own;
  *   · refusals name the card and say what is wrong in words; nothing on the tab is saved with one;
- *   · a page opened before the setting existed, and a card about something else, leave both as stored;
+ *   · a page opened before the setting existed, and a card about something else, leave both as stored; a page opened before revision
+ *     3 that posts Not shown, or Optional without its list, is refused whole and asked to reload;
  *   · someone who is not an HR administrator is sent away before anything runs;
- *   · switching off the last reason a Required leave type has: the message names the leave types (D4);
+ *   · switching off the last reason a leave type has: the message names the leave types (D4);
  *   · each of the six actions that send an application asks for a reason and refuses one that is not offered, whatever the
  *     post claims about the form it came from.
  *
@@ -77,7 +78,7 @@ beforeEach(async () => {
 const choose = (leaveReason: LeaveTypeReasonChoice) => updateLeaveType(f.hr, { id: type(), name: 'Annual Leave', leaveReason });
 /** The setting and the ticks as stored. */
 const stored = async () => {
-  const [row] = await owner.db.select({ required: schema.leaveType.employeeRemarkRequired, shown: schema.leaveType.reasonShown }).from(schema.leaveType).where(eq(schema.leaveType.id, type()));
+  const [row] = await owner.db.select({ required: schema.leaveType.employeeRemarkRequired }).from(schema.leaveType).where(eq(schema.leaveType.id, type()));
   const ticks = await owner.db.select({ name: schema.leaveReason.name }).from(schema.leaveTypeReason).innerJoin(schema.leaveReason, eq(schema.leaveReason.id, schema.leaveTypeReason.leaveReasonId))
     .where(eq(schema.leaveTypeReason.leaveTypeId, type())).orderBy(schema.leaveReason.name);
   return { ...row!, ticked: ticks.map(({ name }) => name) };
@@ -100,13 +101,13 @@ describe('the Application Fields card', () => {
   const maxDays = (): LeaveTypeTabCard => ({ kind: 'type', entries: [['id', type()], ['name', 'Annual Leave'], ['maxConsecutive', '1'], ['maxConsecutiveDays', '6'], ['maxConsecutiveUnit', 'working_days']] });
   const save = (...cards: LeaveTypeTabCard[]) => saveLeaveTypeTabAction({ leaveTypeId: type(), cards, tab: 'application' });
 
-  it('saves Required with the ticked reasons, Optional and Not shown', async () => {
+  it('saves Required and Optional, each with the ticked reasons, and Optional with none', async () => {
     expect(await save(fields('required', [r.Wedding, r.Funeral]))).toMatchObject({ ok: true });
-    expect(await stored()).toEqual({ required: true, shown: true, ticked: ['Funeral', 'Wedding'] });
-    expect(await save(fields('hidden', [r.Wedding, r.Funeral]))).toMatchObject({ ok: true });
-    expect(await stored()).toEqual({ required: false, shown: false, ticked: ['Funeral', 'Wedding'] });
+    expect(await stored()).toEqual({ required: true, ticked: ['Funeral', 'Wedding'] });
+    expect(await save(fields('optional', [r.Wedding, r['Family matters']]))).toMatchObject({ ok: true });
+    expect(await stored()).toEqual({ required: false, ticked: ['Family matters', 'Wedding'] });
     expect(await save(fields('optional', []))).toMatchObject({ ok: true });
-    expect(await stored(), 'ticks are changed only while it is Required').toEqual({ required: false, shown: true, ticked: ['Funeral', 'Wedding'] });
+    expect(await stored()).toEqual({ required: false, ticked: [] });
   });
 
   it.each([
@@ -114,6 +115,7 @@ describe('the Application Fields card', () => {
     ['only separators', () => fields('required', ['', '']), 'chooseOne', 'Choose at least one reason.'],
     ['a made-up reason', () => fields('required', [r.Wedding, randomUUID()]), 'unavailable', 'A chosen reason is no longer active. Refresh the page and choose again.'],
     ['a malformed reason', () => fields('required', ["x' or true --"]), 'unavailable', 'A chosen reason is no longer active. Refresh the page and choose again.'],
+    ['a made-up reason, Optional', () => fields('optional', [randomUUID()]), 'unavailable', 'A chosen reason is no longer active. Refresh the page and choose again.'],
   ])('refuses %s, on its card, and saves nothing of the tab', async (_name, card, code, error) => {
     const before = await wholeType();
     expect(await save(maxDays(), card())).toEqual({ ok: false, errors: [{ index: 1, code, error }] });
@@ -121,32 +123,49 @@ describe('the Application Fields card', () => {
     expect((await stored()).ticked).toEqual([]);
   });
 
-  it('a page opened before the setting existed, an unknown setting and another card leave the setting and the ticks', async () => {
+  it.each([
+    ['Not shown', () => fields('hidden')],
+    ['Not shown, with a list', () => fields('hidden', [r.Wedding])],
+    ['Optional without its list', () => fields('optional')],
+    ['a setting there never was', () => fields('anything', [r.Funeral])],
+  ])('a page opened before revision 3 that posts %s is refused by both saves, and nothing of the tab is saved', async (_name, card) => {
+    const reload = 'This page has changed since you opened it. Nothing was saved. Reload the page and try again.';
+    await choose({ setting: 'required', reasonIds: [r.Wedding] });
+    const [before, kept] = [await wholeType(), await stored()];
+    expect(await save(maxDays(), card())).toEqual({ ok: false, errors: [{ index: 1, code: 'pageChanged', error: reload }] });
+    const form = new FormData();
+    for (const [name, value] of (card().entries as [string, string][])) form.set(name, value);
+    expect(await destination(updateLeaveTypeAction(form))).toContain(reload);
+    expect(await wholeType()).toEqual(before);
+    expect(await stored()).toEqual(kept);
+  });
+
+  it('a page opened before the setting existed, a list without the setting and another card leave the setting and the ticks', async () => {
     await choose({ setting: 'required', reasonIds: [r.Wedding] });
     const kept = await stored();
     // The older card posted its own Required / Optional; which reasons apply is not known to it.
-    for (const card of [fields(undefined, undefined, [['employeeRemarkRequiredValue', 'optional']]), fields(), fields('anything', [r.Funeral]), fields(undefined, [r.Funeral]), maxDays()]) {
+    for (const card of [fields(undefined, undefined, [['employeeRemarkRequiredValue', 'optional']]), fields(), fields(undefined, [r.Funeral]), maxDays()]) {
       expect(await save(card), JSON.stringify(card.entries)).toMatchObject({ ok: true });
       expect(await stored()).toEqual(kept);
     }
     // D3: the same for a leave type that was Required before any reason could be ticked.
     await owner.db.delete(schema.leaveTypeReason).where(eq(schema.leaveTypeReason.leaveTypeId, type()));
     expect(await save(fields('required', []))).toMatchObject({ ok: true });
-    expect(await stored()).toEqual({ required: true, shown: true, ticked: [] });
+    expect(await stored()).toEqual({ required: true, ticked: [] });
   });
 
   it('the single card\'s own Save refuses in the same words', async () => {
     const form = new FormData();
     for (const [name, value] of (fields('required', []).entries as [string, string][])) form.set(name, value);
     expect(await destination(updateLeaveTypeAction(form))).toContain('Choose at least one reason.');
-    expect(await stored()).toEqual({ required: false, shown: true, ticked: [] });
+    expect(await stored()).toEqual({ required: false, ticked: [] });
   });
 
   it('an employee and a manager are sent away before anything runs', async () => {
     const before = await wholeType();
     for (const who of [f.nurul, f.manager]) {
       state.session = who.ctx;
-      expect(await destination(save(fields('hidden', [])))).toBe('/');
+      expect(await destination(save(fields('optional', [r.Wedding])))).toBe('/');
       const off = new FormData();
       off.set('id', r.Wedding); off.set('active', 'false');
       expect(await destination(setLeaveReasonActiveAction(off))).toBe('/');
@@ -155,10 +174,10 @@ describe('the Application Fields card', () => {
     expect(await owner.db.select({ id: schema.leaveReason.id }).from(schema.leaveReason).where(eq(schema.leaveReason.active, false))).toEqual([]);
   });
 
-  it('D4: the last reason of a Required leave type stays on, and the message names every leave type that needs it', async () => {
+  it('D4: the last reason of a leave type stays on, Required or Optional, and the message names every leave type that needs it', async () => {
     const [old] = await owner.db.insert(schema.leaveType).values({ tenantId: f.b.tenantId, code: 'FICT_OLD', name: 'Fictional Old Leave', paid: true, employeeRemarkRequired: true, archivedAt: new Date('2026-01-05T00:00:00Z') }).returning({ id: schema.leaveType.id });
     await owner.db.insert(schema.leaveTypeReason).values({ tenantId: f.b.tenantId, leaveTypeId: old!.id, leaveReasonId: r.Wedding });
-    await choose({ setting: 'required', reasonIds: [r.Wedding] });
+    await choose({ setting: 'optional', reasonIds: [r.Wedding] });
     const switchOff = (id: string) => { const form = new FormData(); form.set('id', id); form.set('active', 'false'); return destination(setLeaveReasonActiveAction(form)); };
     expect(await switchOff(r.Wedding)).toContain('"Wedding" is the last active reason employees can choose for Annual Leave, Fictional Old Leave (inactive). Choose another reason there first.');
     expect(await switchOff(r.Funeral)).toContain('Reason deactivated.');
@@ -213,15 +232,17 @@ describe('the six actions that send an application', () => {
     expect(await applications()).toEqual([{ reason: 'Wedding', id: r.Wedding, remark: 'Back on Thursday' }]);
   });
 
-  it.each(Object.keys(ACTIONS))('%s: Not shown records no reason; Optional takes none', async (name) => {
+  it.each(Object.keys(ACTIONS))('%s: Optional may be left empty, takes a ticked reason and refuses any other', async (name) => {
     const send = (given: Sent) => { state.session = f.nurul.ctx; return ACTIONS[name]!(given); };
-    await choose({ setting: 'hidden' });
-    await send({ leaveReasonId: r.Wedding });
-    await send({ reason: 'Typed by hand' });
-    await choose({ setting: 'optional' });
+    await choose({ setting: 'optional', reasonIds: [r.Wedding] });
+    expect(await send({ leaveReasonId: r.Funeral })).toContain('The selected reason is no longer available. Choose another reason.');
+    expect(await send({ reason: 'Typed by hand', listedReasonOnly: 'false' })).toContain('Choose a reason from the list.');
+    expect(await applications(), 'nothing was recorded').toEqual([]);
     await send({ leaveReasonId: 'none' });
     await send({ leaveReasonId: '' });
-    expect(await applications()).toEqual(Array.from({ length: 4 }, () => ({ reason: null, id: null, remark: null })));
+    expect(await applications()).toEqual(Array.from({ length: 2 }, () => ({ reason: null, id: null, remark: null })));
+    await send({ leaveReasonId: r.Wedding });
+    expect((await applications()).filter((one) => one.id !== null)).toEqual([{ reason: 'Wedding', id: r.Wedding, remark: null }]);
   });
 
   it('the resubmit form opens with each leave type\'s rule, read with the leave types', async () => {

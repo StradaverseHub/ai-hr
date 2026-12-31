@@ -4,7 +4,7 @@
  *
  *  §1 the choice on Basic Information: two choices, keyboard, what is asked before No Balance and what is sent;
  *  §2 a leave type that must stay Balance-Based;
- *  §3 Payroll Impact of a No Balance type: ticked, locked, and said why;
+ *  §3 Unpaid Leave on Leave Policy (d5444f97; Payroll Impact before) of a No Balance type: ticked, locked, and said why;
  *  §4 "Who is eligible" is gone, and the saved conditions are read, not set.
  *
  * That choosing moves nothing, and the steps before and after a save, are measured in a browser:
@@ -208,12 +208,12 @@ describe('§2 a leave type that must stay Balance-Based', () => {
   });
 });
 
-describe('§3 Payroll Impact', () => {
-  const box = () => screen.getByRole('checkbox', { name: LEAVE.unpaidLeaveLabel }) as HTMLInputElement;
+describe('§3 Unpaid Leave on Leave Policy', () => {
+  const box = () => screen.getByRole('checkbox', { name: W.payrollItems.unpaidTypeLabel }) as HTMLInputElement;
   const values = (container: HTMLElement) => new FormData(container.querySelector('input[type="hidden"][name="paidSetting"]')!.closest('form')!).getAll('unpaid');
 
   it('No Balance: Unpaid leave is ticked and locked, the reason is beside it, and a save still says unpaid', () => {
-    const { view, errors } = mount({ entitlementType: 'none', paid: false }, { view: 'payroll' });
+    const { view, errors } = mount({ entitlementType: 'none', paid: false }, { view: 'policy' });
     expect(box()).toBeChecked();
     expect(box()).toBeDisabled();
     expect(box()).toHaveAccessibleDescription('This leave type is always unpaid, because its Entitlement Type is No Balance.');
@@ -224,7 +224,7 @@ describe('§3 Payroll Impact', () => {
 
   it('Balance-Based: the box is HR\'s own choice, as before', async () => {
     const user = userEvent.setup();
-    const { view } = mount({ paid: true }, { view: 'payroll' });
+    const { view } = mount({ paid: true }, { view: 'policy' });
     expect(box()).toBeEnabled();
     expect(box()).not.toBeChecked();
     expect(screen.queryByTestId('unpaid-always')).toBeNull();

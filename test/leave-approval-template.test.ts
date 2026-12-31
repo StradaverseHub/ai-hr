@@ -24,6 +24,7 @@ import {
   updateApprovalTemplate,
 } from '../core/leave-approval-template';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 let b: Base;
 let sickLeaveTypeId: string;
@@ -52,8 +53,8 @@ describe('approval templates — CRUD', () => {
   it('creates, lists, updates and duplicates a template', async () => {
     const { id } = await createApprovalTemplate(ctx(), {
       name: 'Standard Leave Approval',
-      description: 'Manager then HR',
-      levels: ['direct_manager', 'hr_admin'],
+      description: 'Superior, then the next one',
+      levels: ['direct_manager', 'manager_manager'],
     });
     let list = await listApprovalTemplates(ctx());
     expect(list).toHaveLength(1);
@@ -61,16 +62,16 @@ describe('approval templates — CRUD', () => {
     // A chain of relationship-resolved kinds names nobody, which is what the null half asserts.
     expect(list[0].levels).toEqual([
       { kind: 'direct_manager', employmentId: null, alternates: [] },
-      { kind: 'hr_admin', employmentId: null, alternates: [] },
+      { kind: 'manager_manager', employmentId: null, alternates: [] },
     ]);
     expect(list[0].assignedCount).toBe(0);
 
-    await updateApprovalTemplate(ctx(), id, { name: 'Standard', levels: ['hr_admin'] });
+    await updateApprovalTemplate(ctx(), id, { name: 'Standard', levels: ['manager_manager'] });
     list = await listApprovalTemplates(ctx());
     expect(list[0].name).toBe('Standard');
     // r293 phase 4 — `alternates` is the any-one list; empty is the sequential behaviour this test has
     // always asserted, spelled out rather than ignored.
-    expect(list[0].levels).toEqual([{ kind: 'hr_admin', employmentId: null, alternates: [] }]);
+    expect(list[0].levels).toEqual([{ kind: 'manager_manager', employmentId: null, alternates: [] }]);
 
     await duplicateApprovalTemplate(ctx(), id);
     list = await listApprovalTemplates(ctx());
@@ -78,15 +79,15 @@ describe('approval templates — CRUD', () => {
   });
 
   it('rejects a duplicate (case-insensitive) name and an empty chain', async () => {
-    await createApprovalTemplate(ctx(), { name: 'Payroll Approval', levels: ['hr_admin'] });
+    await createApprovalTemplate(ctx(), { name: 'Payroll Approval', levels: ['manager_manager'] });
     await expect(
-      createApprovalTemplate(ctx(), { name: 'payroll approval', levels: ['hr_admin'] }),
+      createApprovalTemplate(ctx(), { name: 'payroll approval', levels: ['manager_manager'] }),
     ).rejects.toThrow(/already exists/i);
     await expect(createApprovalTemplate(ctx(), { name: 'Empty', levels: [] })).rejects.toThrow(/at least one/i);
   });
 
   it('appends a domain event on create', async () => {
-    const { id } = await createApprovalTemplate(ctx(), { name: 'T', levels: ['hr_admin'] });
+    const { id } = await createApprovalTemplate(ctx(), { name: 'T', levels: ['manager_manager'] });
     const ev = await owner.db
       .select()
       .from(schema.domainEvent)
@@ -102,7 +103,7 @@ describe('approval templates — CRUD', () => {
 
 describe('approval templates — assignment resolves the template chain', () => {
   it('bulk-assigns across leave types and resolution reads the template levels', async () => {
-    const { id } = await createApprovalTemplate(ctx(), { name: 'Std', levels: ['direct_manager', 'hr_admin'] });
+    const { id } = await createStoredTemplate(ctx(), { name: 'Std', levels: ['direct_manager', 'hr_admin'] });
     const { ruleIds } = await assignApprovalTemplate(ctx(), {
       templateId: id,
       companyIds: [b.companyId],
@@ -122,8 +123,8 @@ describe('approval templates — assignment resolves the template chain', () => 
   });
 
   it('re-assigning REPOINTS the existing wildcard-bucket row (no duplicate, no unique-index violation)', async () => {
-    const a = await createApprovalTemplate(ctx(), { name: 'A', levels: ['direct_manager'] });
-    const c = await createApprovalTemplate(ctx(), { name: 'C', levels: ['hr_admin'] });
+    const a = await createStoredTemplate(ctx(), { name: 'A', levels: ['direct_manager'] });
+    const c = await createStoredTemplate(ctx(), { name: 'C', levels: ['hr_admin'] });
     await assignApprovalTemplate(ctx(), { templateId: a.id, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId] });
     await assignApprovalTemplate(ctx(), { templateId: c.id, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId] });
     const rows = await owner.db
@@ -136,7 +137,7 @@ describe('approval templates — assignment resolves the template chain', () => 
   });
 
   it('unassign archives the row and resolution falls back to the built-in chain', async () => {
-    const { id } = await createApprovalTemplate(ctx(), { name: 'Std', levels: ['hr_admin'] });
+    const { id } = await createStoredTemplate(ctx(), { name: 'Std', levels: ['hr_admin'] });
     const { ruleIds } = await assignApprovalTemplate(ctx(), {
       templateId: id,
       companyIds: [b.companyId],
@@ -149,12 +150,12 @@ describe('approval templates — assignment resolves the template chain', () => 
 
 describe('approval templates — tenant default + precedence + guards', () => {
   it('the tenant default applies when no rule matches, and a scoped assignment wins over it', async () => {
-    const def = await createApprovalTemplate(ctx(), { name: 'Default', levels: ['hr_admin'] });
+    const def = await createStoredTemplate(ctx(), { name: 'Default', levels: ['hr_admin'] });
     await setTenantDefaultTemplate(ctx(), def.id);
     // No rule for sick leave → tenant default.
     expect(await resolve(sickLeaveTypeId)).toEqual(['hr_admin']);
 
-    const std = await createApprovalTemplate(ctx(), { name: 'Std', levels: ['direct_manager', 'hr_admin'] });
+    const std = await createStoredTemplate(ctx(), { name: 'Std', levels: ['direct_manager', 'hr_admin'] });
     await assignApprovalTemplate(ctx(), { templateId: std.id, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId] });
     // Annual has a specific assignment → wins; sick still uses the tenant default.
     expect(await resolve(b.annualLeaveTypeId)).toEqual(['direct_manager', 'hr_admin']);
@@ -162,27 +163,27 @@ describe('approval templates — tenant default + precedence + guards', () => {
   });
 
   it('company default rule wins over the tenant default template', async () => {
-    const def = await createApprovalTemplate(ctx(), { name: 'Default', levels: ['hr_admin'] });
+    const def = await createStoredTemplate(ctx(), { name: 'Default', levels: ['hr_admin'] });
     await setTenantDefaultTemplate(ctx(), def.id);
     await setLeaveApprovalPolicy(ctx(), { companyId: b.companyId, levels: ['direct_manager'] });
     expect(await resolve(sickLeaveTypeId)).toEqual(['direct_manager']);
   });
 
   it('only one tenant default at a time; an inactive template cannot be the default', async () => {
-    const a = await createApprovalTemplate(ctx(), { name: 'A', levels: ['hr_admin'] });
-    const c = await createApprovalTemplate(ctx(), { name: 'C', levels: ['direct_manager'] });
+    const a = await createStoredTemplate(ctx(), { name: 'A', levels: ['hr_admin'] });
+    const c = await createStoredTemplate(ctx(), { name: 'C', levels: ['direct_manager'] });
     await setTenantDefaultTemplate(ctx(), a.id);
     await setTenantDefaultTemplate(ctx(), c.id);
     const list = await listApprovalTemplates(ctx());
     expect(list.filter((t) => t.isTenantDefault).map((t) => t.name)).toEqual(['C']);
 
-    const inactive = await createApprovalTemplate(ctx(), { name: 'Z', levels: ['hr_admin'] });
+    const inactive = await createStoredTemplate(ctx(), { name: 'Z', levels: ['hr_admin'] });
     await setApprovalTemplateActive(ctx(), inactive.id, false);
     await expect(setTenantDefaultTemplate(ctx(), inactive.id)).rejects.toThrow(/activate/i);
   });
 
   it('blocks deactivation while an active rule references the template, and blocks delete while referenced', async () => {
-    const { id } = await createApprovalTemplate(ctx(), { name: 'Std', levels: ['hr_admin'] });
+    const { id } = await createStoredTemplate(ctx(), { name: 'Std', levels: ['hr_admin'] });
     const { ruleIds } = await assignApprovalTemplate(ctx(), {
       templateId: id,
       companyIds: [b.companyId],

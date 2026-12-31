@@ -2,24 +2,24 @@ import {afterEach,describe,expect,it,vi} from 'vitest';
 import {act,cleanup,render,screen} from '@testing-library/react';
 import {NextIntlClientProvider,type IntlError} from 'next-intl';
 import en from '../messages/en.json';
-import type {LeaveCohortJobProgress} from '../lib/leave-cohort-job';
+import type {LeaveCohortScreenJob} from '../lib/leave-cohort-job';
 
-const refresh=vi.fn();
-vi.mock('next/navigation',()=>({useRouter:()=>({refresh,push:vi.fn(),replace:vi.fn()})}));
+const refresh=vi.fn(),replace=vi.fn();
+vi.mock('next/navigation',()=>({useRouter:()=>({refresh,push:vi.fn(),replace})}));
 const success=vi.fn(),failure=vi.fn();
 vi.mock('sonner',()=>({toast:{success:(m:string)=>success(m),error:(m:string)=>failure(m)}}));
 import {LeaveCohortJobPanel} from '../components/leave-cohort-job-panel';
 
-afterEach(()=>{cleanup();vi.unstubAllGlobals();success.mockReset();failure.mockReset();refresh.mockReset();});
-const running:LeaveCohortJobProgress={id:'00000000-0000-4000-8000-000000000002',kind:'leave_accrual',state:'running',total:3000,done:600,failedEmployees:0,error:null,
+afterEach(()=>{cleanup();vi.unstubAllGlobals();success.mockReset();failure.mockReset();refresh.mockReset();replace.mockReset();});
+const running:LeaveCohortScreenJob={id:'00000000-0000-4000-8000-000000000002',kind:'leave_accrual',state:'running',total:3000,done:600,failedEmployees:0,error:null,
  updatedAt:new Date().toISOString(),result:null,worker:'running'};
-function panel(job:LeaveCohortJobProgress,onDone=vi.fn()){
+function panel(job:LeaveCohortScreenJob,onDone=vi.fn(),finishedAt?:string){
  const errors:string[]=[];
- render(<NextIntlClientProvider locale="en" messages={en} onError={(e:IntlError)=>errors.push(e.message)}><LeaveCohortJobPanel job={job} onDone={onDone}/></NextIntlClientProvider>);
+ render(<NextIntlClientProvider locale="en" messages={en} onError={(e:IntlError)=>errors.push(e.message)}><LeaveCohortJobPanel job={job} onDone={onDone} finishedAt={finishedAt}/></NextIntlClientProvider>);
  expect(errors).toEqual([]);
  return onDone;
 }
-const respond=(job:LeaveCohortJobProgress)=>vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({job}),{status:200})));
+const respond=(job:LeaveCohortScreenJob)=>vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({job}),{status:200})));
 
 describe('background leave processing panel',()=>{
  it('shows the run and its progress in the viewer language',async()=>{
@@ -40,12 +40,22 @@ describe('background leave processing panel',()=>{
   expect(screen.queryByRole('status')).toBeNull();
  });
  it('ends Generate Entitlement with the generation message composed from the job result',async()=>{
-  const result={year:2027,employeesSelected:2,employeesReached:2,employeesPassed:2,employeesFailed:0,granted:4,skipped:0,forfeits:1,lines:[],decidedBy:[],accrual:null};
+  // fed8129b — UPDATED ON PURPOSE: employees, where it said 4 records of two employees; and who is left to look at.
+  const result={year:2027,forfeits:1,accrual:null,people:{total:4,ready:2,granted:1,notEligible:0,needsReview:1}};
   respond({...running,kind:'leave_generation',state:'completed',done:2,total:2,result});
   panel({...running,kind:'leave_generation'});
   await vi.waitFor(()=>expect(success).toHaveBeenCalled());
-  expect(success.mock.calls[0][0]).toContain('Leave year 2027: 4 entitlement record(s) granted');
+  expect(success.mock.calls[0][0]).toBe('Leave year 2027: 2 employees received new entitlement. 1 employee still needs review. 1 carry-forward forfeit was posted.');
   expect(failure).not.toHaveBeenCalled();
+  expect(refresh).toHaveBeenCalled();expect(replace).not.toHaveBeenCalled();
+ });
+ it('fed8129b: a finished Generate Entitlement opens the address that shows its result; a run nobody needed says so',async()=>{
+  const result={year:2027,forfeits:0,accrual:null,people:{total:4,ready:0,granted:4,notEligible:0,needsReview:0}};
+  respond({...running,kind:'leave_generation',state:'completed',done:4,total:4,result});
+  panel({...running,kind:'leave_generation'},vi.fn(),'/admin/leave-config/generate?job=x');
+  await vi.waitFor(()=>expect(replace).toHaveBeenCalledWith('/admin/leave-config/generate?job=x',{scroll:false}));
+  expect(success).toHaveBeenCalledWith('Leave year 2027: no new entitlement was needed.');
+  expect(refresh).not.toHaveBeenCalled();
  });
  it('a stopped Generate Entitlement or A2C correction says nothing was changed (they are all-or-nothing); a stopped accrual keeps its wording',async()=>{
   respond({...running,kind:'leave_generation',state:'failed',error:'Leave generation was stopped.'});

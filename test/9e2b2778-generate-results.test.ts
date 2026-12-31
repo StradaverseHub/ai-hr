@@ -27,7 +27,7 @@ import {
   runLeaveGeneration,
   type LeaveGenerationResult,
 } from '../core/leave-generation';
-import { previewResultRows } from '../lib/leave-generation-results';
+import { rehearsalRows } from '../lib/leave-generation-people';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 let b: Base;
@@ -110,11 +110,13 @@ describe('9e2b2778 r2 · step ③ results by employee, from the service', () => 
     expect(studyLine.noEntitlementDetail).toBe('no_band');
     expect(res.lines.find((l) => l.leaveTypeId === maternity)!.outcome).toBe('not_eligible');
 
-    const [row] = previewResultRows(res);
-    expect(row.status).toBe('granted');
-    expect(row.reasons.map((r) => [r.leaveTypeName, r.reason.key])).toEqual([
-      ['Maternity Leave', 'generateOutcome_not_eligible'],
-      ['Study Leave', 'generateReason_no_band'],
+    // fed8129b — UPDATED ON PURPOSE: the row says each leave type, the one that decided the status first, then what HR can act on.
+    const [row] = rehearsalRows(res);
+    expect(row.status).toBe('ready');
+    expect(row.why.map((w) => [w.leaveTypeName, w.code])).toEqual([
+      ['Annual Leave', 'added'],
+      ['Study Leave', 'no_band'],
+      ['Maternity Leave', 'not_eligible'],
     ]);
   });
 
@@ -131,10 +133,7 @@ describe('9e2b2778 r2 · step ③ results by employee, from the service', () => 
     tilesAddUp(res);
     expect(res.employeesFailed).toBe(1);
     expect(res.employees.map((e) => [e.employmentId, e.status])).toEqual([[farah, 'not_granted']]);
-    expect(previewResultRows(res)[0].reasons.map((r) => r.reason.key)).toEqual([
-      'generateOutcome_not_eligible',
-      'generateReason_no_band',
-    ]);
+    expect(rehearsalRows(res)[0].why.map((w) => w.code)).toEqual(['no_band', 'not_eligible']);
   });
 
   it('PICKED employees the year leaves out are Not included, with the selection’s own reason', async () => {
@@ -225,7 +224,9 @@ describe('9e2b2778 r2 · the committed run writes what it always wrote', () => {
         'Earning Method', 'Generated Until', 'Earned Days Added',
         // a90db304: why a line failed, and the run the line belongs to, at the end again.
         'Failure Reason', 'Execution Type', 'Execution Date and Time', 'Leave Year', 'Month', 'Employee Group', 'Status', 'Employees Processed',
-        'Successful', 'Not Granted', 'Failed', 'Not Included', 'Records Granted', 'Forfeits']
+        'Successful', 'Not Granted', 'Failed', 'Not Included', 'Records Granted', 'Forfeits',
+        // fed8129b: the employee's status and why, and the counts by status, at the end once more.
+        'Employee Status', 'Reason', 'Employees Selected', 'New Entitlement', 'Already Granted', 'Not Eligible', 'Needs Review']
         .map((h) => `"${h}"`)
         .join(','),
     );

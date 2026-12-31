@@ -80,7 +80,7 @@ async function mount(locale: Locale, width: Width) {
     render(
       <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
         <ActionFeedbackProvider><main style={{ boxSizing: 'border-box', width, padding: width === 375 ? '0 16px' : '0 32px' }}>
-          <GenerateForm action={server.action} previewAction={server.preview} searchEmployees={server.search} readPasted={server.readPasted}
+          <GenerateForm action={server.action} previewAction={server.preview} previewPageAction={server.previewPage} searchEmployees={server.search} readPasted={server.readPasted}
             years={[2025, 2026, 2027]} defaultYear={2026} today={TODAY} criteriaSections={criteriaSections}
             leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave', usesMonthlyAccrual: true }, { value: 'lt-medical', label: 'Medical Leave', usesMonthlyAccrual: false }]} />
           <GenerateRecords rows={[record('7f4a1c2e-0000-4000-8000-000000000001', {}), record('3b9d22e1-0000-4000-8000-000000000002', { createdAt: '2026-01-02T01:10:00.000Z', untilMonth: null, leaveTypes: null, employeesSelected: 41, employeesPassed: 41, employeesFailed: 0 })]}

@@ -15,6 +15,8 @@ export type CoverageReason =
   | { kind: 'several_tables'; tables: number }
   | { kind: 'default_with_missing_details'; fields: string[] }
   | { kind: 'missing_details'; fields: string[] }
+  /** HR took them out of a table, and no other table has them. */
+  | { kind: 'taken_out' }
   | { kind: 'no_matching_criteria' };
 
 /** `stopped`: a default table is named, but no version of it is in force. */
@@ -35,8 +37,9 @@ export type EntitlementCoverageSummary = {
   defaultTableLineageId: string | null;
   /** The leave type has its own "Who is eligible" rule. The counts are about tables only, and the page says so. */
   hasOwnEligibility: boolean;
-  /** Everyone who receives the table, those requiring review included. `bands` follows the table's service ranges in order. */
-  perTable: { lineageId: string; employees: number; bands: { fromYears: number; employees: number }[] }[];
+  /** Everyone who receives the table, those requiring review included. `overlapping`: the employees this table shares with another
+   *  one (never the default table), whichever of them they receive. `bands` follows the table's service ranges in order. */
+  perTable: { lineageId: string; employees: number; overlapping: number; bands: { fromYears: number; employees: number }[] }[];
 };
 
 export type EntitlementCoverageFilter = {

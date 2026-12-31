@@ -125,7 +125,7 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
 
   const TALL: Record<Size, number> = { 1280: 2600, 768: 3000, 375: 4600 };
   // ── 1. The box ────────────────────────────────────────────────────────────────────────────────────────────────────
-  const edit = `/admin/leave-config/approval-chains/${template!.id}/edit`, BOX = '#template-levels section:first-of-type label input[type="checkbox"]';
+  const edit = `/admin/leave-config/approval-chains/${template!.id}/edit`, BOX = '#template-levels section:first-of-type label input[type="checkbox"][aria-describedby*="-sequential"]';
   for (const [locale, size] of LOOKS) {
     const page = await as(hr, size, locale), words = WORDS[locale].leaveApprovalTemplates.level;
     await open(page, edit, '#template-levels');
@@ -215,7 +215,7 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
   await preview.start();
   for (const [locale, size] of LOOKS) {
     const page = await as(hr, size, locale);
-    await open(page, '/leave/application-status', '[data-testid="application-status-filter"]');
+    await open(page, '/leave/application-status', '[data-testid="application-status-totals"]');
     const both = new Intl.ListFormat(locale, { type: 'conjunction' }).format(['Marcus Manager', 'Grace Contoh']);
     checks[`application status ${locale} ${size}`] = await mainText(page);
     save();

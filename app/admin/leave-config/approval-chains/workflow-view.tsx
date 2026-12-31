@@ -21,6 +21,8 @@ export async function WorkflowView({ s, detail, workflow, notice }: { s: Session
   const p = await getTranslations('leaveApprovalTemplates');
   const w = await getTranslations('leaveApprovalTemplates.workflows');
   const field = await getTranslations('attendanceWorkflow');
+  // bf9cab9e — the groups in Attendance's words, as on the form.
+  const groupWords = await getTranslations('attendanceWorkflow.groups');
   const types = await getTranslations('org.types');
   const [people, shared, { nameOf, namesOf }] = await Promise.all([readEmployeePicks(s, namedInTemplates([workflow])), approvalTemplateLabels(), choosingLeaveTypeWords()]);
   const employeeName = new Map(people.map((e) => [e.id, e.name]));
@@ -71,14 +73,14 @@ export async function WorkflowView({ s, detail, workflow, notice }: { s: Session
               {!workflow.mine && <span className="block text-xs text-muted-foreground">{w('notYours')}</span>}
             </>
           ))}
-          {row(w('who.eligibility'), groups.length === 0 ? w('who.everyone') : (
+          {row(w('who.eligibility'), groups.length === 0 ? groupWords('everyone') : (
             <ul className="space-y-3">
-              {groups.map((group, index) => (
+              {groups.map((values, index) => (
                 <li key={index}>
-                  {index > 0 && <p className="mb-3 text-muted-foreground">{w('who.or')}</p>}
-                  <p className="font-medium">{w('who.group', { number: index + 1 })}</p>
-                  {[...WHO_MAIN_FIELDS, ...WHO_MORE_FIELDS].flatMap(([key, word]) => (group[key]?.length ? [(
-                    <p key={key}>{word ? field(word) : w('who.employees')}: {group[key].map((value) => valueName(key, value)).join(', ')}</p>
+                  {index > 0 && <p className="mb-3 text-muted-foreground">{groupWords('or')}</p>}
+                  <p className="font-medium">{groupWords('groupNumber', { number: index + 1 })}</p>
+                  {[...WHO_MAIN_FIELDS, ...WHO_MORE_FIELDS].flatMap(([key, word]) => (values[key]?.length ? [(
+                    <p key={key}>{word ? field(word) : w('who.employees')}: {values[key].map((value) => valueName(key, value)).join(', ')}</p>
                   )] : []))}
                 </li>
               ))}

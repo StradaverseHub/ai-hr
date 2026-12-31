@@ -2285,7 +2285,7 @@ export async function unpaidDaysByEmployment(
 /**
  * a32e894e Stage 3 — THE UNPAID-LEAVE DAYS EACH NAMED PAY ITEM COVERS, by employment, for the same window and the
  * same rows `unpaidDaysByEmployment` counts (the identical predicate, restated through `unpaidLeaveRowsWhere`), limited
- * to leave types whose Payroll Impact tab names a deduction pay item. The item's code and name are read here, as they
+ * to leave types whose Leave Policy names a deduction pay item. The item's code and name are read here, as they
  * are now, and recorded on the payslip so a later rename never rewrites an issued slip.
  *
  * A LABEL, NEVER AN AMOUNT: the caller shares the unpaid-leave amount it already computed across these days; nothing
@@ -5397,7 +5397,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const leaveWindowByEmp = new Map<string, { start: string; end: string }>();
     const unpaidByEmp = new Map<string, number>();
     // a32e894e Stage 3 — the unpaid days each named deduction pay item covers, by employment (empty unless a leave
-    // type's Payroll Impact tab names one). A LABEL for the payslip: it never reaches an amount.
+    // type's Leave Policy names one). A LABEL for the payslip: it never reaches an amount.
     const unpaidPayItemDaysByEmp = new Map<string, Array<{ payItemId: string; code: string; name: string; days: number }>>();
     // f3148da1 Step 5 (R17 gap-fix reinstatement) — the PARTIAL-DAY (time-off) subset of unpaidByEmp, populated
     // ONLY for employments whose policy configures a distinct unpaidTimeOffDivisor (see the group query below).
@@ -9393,7 +9393,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           // stamped now keeps its named lines for ever even if the switch is later turned off — which is
           // correct, and another reason not to stamp before the employer has asked for it.
           // a32e894e Stage 3 — AND WHEN HR HAS NAMED A DEDUCTION PAY ITEM for a leave type's unpaid leave (its
-          // Payroll Impact tab), that is the employer asking for the line, so it is stamped whether or not the
+          // Leave Policy), that is the employer asking for the line, so it is stamped whether or not the
           // absence switch is on, with `parts` naming the share each item covers (shared by days, never more than
           // the line). The amount is `unpaidLeaveAmount`, already inside `unpaidDeduction` above: the statutory
           // bases, net pay and every total are exactly what they are without the item. No item ⇒ `unpaidParts` is

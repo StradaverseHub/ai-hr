@@ -202,6 +202,9 @@ export function EligibilityRulesTable({
                     ) : r.notNamed ? (
                       // 16282297 — a named table lists its employees; not being on the list is the reason.
                       t('explainWhyNotNamed')
+                    ) : r.takenOut ? (
+                      // 1472380d — HR chose another table for this employee.
+                      t('explainWhyTakenOut')
                     ) : r.failingAxis ? (
                       (() => {
                         // Labelled through the SAME vocabulary the inherited-conditions block on this

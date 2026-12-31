@@ -4,7 +4,7 @@
  *   · nothing runs over the edge of the screen or out of its card, with every folded rule open as well;
  *   · Application Limits comes first and as wide as the page, with the three limits side by side on a desktop and one under the
  *     other on a phone, and the table under them; Minimum Advance Notice holds the Emergency Leave box; Leave Duration Calculation
- *     holds the two half-day shift settings;
+ *     holds the half-day shift tick;
  *   · on Leave Policy the four cards of the mock-up stand two by two on a desktop and in one column on a phone;
  *   · the pictures of both steps are printed once (Chromium's), in English and Tamil, for whoever compares them with the mock-ups.
  * That nothing moves while a minimum is typed is in test/leave-policy-holds-still-4a310717.browser.test.tsx. Fictional only.
@@ -63,8 +63,6 @@ async function mount(width: Width, locale: Locale, view: View) {
           updateTypeAction={noop}
           setTypeRulesAction={noop}
           saveTabAction={async (input) => ({ ok: true, saved: input.cards.length })}
-          halfDayCompanies={[{ id: 'c-1', name: 'Fictional Alpha Sdn Bhd', on: true }, { id: 'c-2', name: 'Fictional Beta Sdn Bhd', on: false }]}
-          saveHalfDayCompaniesAction={async () => ({ ok: true })}
         />
       </main>
     </NextIntlClientProvider>,
@@ -114,7 +112,7 @@ describe('54667f1a · Application Rules', () => {
     expect(tooWide).toEqual([]);
     table.style.overflowWrap = '';
     expect(notice.querySelector('input[type="checkbox"][name="offerEmergencyLeave"]')).toBeTruthy();
-    for (const testId of ['half-shift-deduction', 'half-day-companies']) expect(duration.contains(card(testId)), testId).toBe(true);
+    expect(duration.contains(card('half-shift-deduction'))).toBe(true);
     for (const inside of [main, limits, notice, duration]) expect(overruns(inside)).toEqual([]);
     for (const fold of main.querySelectorAll('details')) fold.open = true;
     expect(overruns(main), 'every rule open').toEqual([]);
