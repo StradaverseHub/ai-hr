@@ -23,7 +23,7 @@ import {columnRefSql,decodeJsonColumns,decodeJsonRow,jsonColumnsSql,jsonRowSql,p
 import {sharedSnapshotValue} from '../db/shared-read';
 import {stagedHomeReads} from './calendar-window-inputs';
 import type {LeaveBenefitDate} from './leave-benefit-date-row';
-import type {RuleSelect,TakenOutRow,TemplateResolverInputs,TemplateSelect} from '../packs/leave/service';
+import type {EligibilityExplanationInputs,RuleSelect,TakenOutRow,TemplateResolverInputs,TemplateSelect} from '../packs/leave/service';
 import {coalescedNegatedSumText,coalescedSumText,compareNumeric,NUMERIC_ZERO,numericText,parseNumeric,sqlLike,subtractNumeric,
  sumNumeric,type PgNumeric} from '../lib/pg-numeric';
 import {A2C_RECALC_REASON_PREFIX,AGED_FORFEIT_REASON,POLICY_RECALC_REASON_PREFIX,PROFILE_RECALC_REASON_PREFIX,
@@ -66,7 +66,7 @@ function groupBy<T>(rows:readonly T[],key:(row:T)=>string){
  return groups;
 }
 
-export class OwnLeaveInputs implements TemplateResolverInputs{
+export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplanationInputs{
  readonly types:LeaveTypeRow[];
  /** Every entitlement table version and eligibility rule this login may read; rules in (created_at, id) order. */
  private readonly templates:TemplateSelect[];
@@ -164,6 +164,15 @@ export class OwnLeaveInputs implements TemplateResolverInputs{
  /** The rules in force on `asOf`, `order by created_at, id`: the statement's order is the rows' order here. */
  rulesAt(asOf:string):RuleSelect[]{
   return this.rules.filter(rule=>rule.validFrom<=asOf&&(rule.validTo===null||rule.validTo>asOf)).map(rule=>structuredClone(rule));
+ }
+ /** explainEntitlementEligibility: `select * from entitlement_template where leave_type_id = $1`, any date. */
+ templateVersions(leaveTypeId:string):TemplateSelect[]{
+  return this.templates.filter(row=>row.leaveTypeId===leaveTypeId).map(row=>structuredClone(row));
+ }
+ /** explainEntitlementEligibility: every version of these table lineages' rules, `order by created_at, id`. */
+ ruleVersions(templateLineageIds:readonly string[]):RuleSelect[]{
+  const lineages=new Set(templateLineageIds);
+  return this.rules.filter(rule=>lineages.has(rule.templateLineageId)).map(rule=>structuredClone(rule));
  }
  /** takenOutIn (core/entitlement-rule-people.ts): the rule versions HR took this employment out of by `asOf`. */
  takenOut(employmentIds:readonly string[],asOf:string):TakenOutRow[]{

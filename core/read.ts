@@ -150,6 +150,7 @@ import {
   emptyTemplateEntitlementResolver,
   type TemplateEntitlementResolver,
   eligibilityNoticeFrom,
+  explainEntitlementEligibilitiesTx,
   explainEntitlementEligibility,
 } from './entitlement-template';
 import type { OwnLeaveInputs } from './own-leave-inputs';
@@ -5648,6 +5649,8 @@ type BreakdownPreloaded = {
   /** Bundled own leave inputs, already checked to answer this employment in this transaction: the four
    *  ledger/request statements below are answered from them. */
   own?: OwnLeaveInputs;
+  /** 8c6b510b — the batch adds the reasons why no table applies itself, for all its leave types at once. */
+  reasonsLater?: boolean;
 };
 
 type BreakdownOptions = {
@@ -6083,7 +6086,7 @@ export async function leaveEntitlementBreakdownTx(
      * the resolver decides with; there is no second matcher anywhere on this path.
      */
     const eligibility: EligibilityNotice | undefined =
-      entitlementStatus === 'no_eligibility_match'
+      entitlementStatus === 'no_eligibility_match' && !pre?.reasonsLater
         ? eligibilityNoticeFrom(
             await explainEntitlementEligibility(tx, {
               employmentId,
@@ -6430,16 +6433,25 @@ export async function leaveEntitlementBreakdownsTx(
         ? emptyTemplateEntitlementResolver()
         : await buildTemplateEntitlementResolver(tx, { employmentIds: [employmentId], leaveTypeIds: ids, asOf }, own && !stagedHomeReads() ? own : undefined));
     }
-    return Promise.all(
+    const reasonsLater = own !== undefined && !stagedHomeReads();
+    const breakdowns = await Promise.all(
       items.map((i) =>
         leaveEntitlementBreakdownTx(tx, ctx, employmentId, i.leaveTypeId, i.asOf, locale, { on: i.on }, {
           type: typeById.get(i.leaveTypeId),
           emp,
           templates: resolverByAsOf.get(i.asOf)!,
           own,
+          reasonsLater,
         }),
       ),
     );
+    if (reasonsLater) {
+      // The status says that nothing won, so `winner` is the null the single read hands over.
+      const unmatched = breakdowns.filter((b) => b !== null && b.entitlementStatus === 'no_eligibility_match') as LeaveEntitlementBreakdown[];
+      const reasons = await explainEntitlementEligibilitiesTx(tx, employmentId, unmatched.map((b) => ({ leaveTypeId: b.leaveTypeId, asOf: b.asOf, winner: null })), own);
+      unmatched.forEach((b, index) => { b.eligibility = eligibilityNoticeFrom(reasons[index], {}); });
+    }
+    return breakdowns;
   }
 }
 

@@ -75,6 +75,7 @@
  "eventQuotaRefusal",
  "eventQuotaStatus",
  "expiryAnchor",
+ "explainEntitlementEligibilitiesTx",
  "extendedHoursDayForEmploymentTx",
  "extendedHoursPolicyForCompanyTx",
  "findReplacementLeaveTypeIdTx",
