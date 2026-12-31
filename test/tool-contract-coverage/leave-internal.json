@@ -138,6 +138,7 @@
  "leaveManagementLeaveYearsTx",
  "leaveManagementTakenTx",
  "leaveManagementYearInputsTx",
+ "leaveOnBehalfApplicant",
  "leaveOnBehalfApprovals",
  "leaveOnBehalfApproverTx",
  "leaveOnBehalfCompaniesTx",

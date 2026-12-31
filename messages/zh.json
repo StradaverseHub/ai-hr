@@ -14261,13 +14261,10 @@
         "yearTypeMore": "每个假期类型都有自己的休假周期。显示“请选择休假周期”的类型在您选择并保存之前，仍跟随其[[legalEntity.oneLower]]已保存的休假周期。",
         "yearTypeOptionsLabel": "各休假周期的含义",
         "earningMethodLabel": "方式",
-        "earningNone": "全额享有（预先发放）",
-        "earningNoneHelp": "在休假周期开始时发放全部应享假期。",
-        "earningFull": "全额享有",
-        "earningFullHelp": "在休假年度开始时获得全部天数。",
+        "earningYearlyStartName": "按年累积（每年第一天入账）",
         "earningByMonth": "按月累积",
         "earningByMonthHelp": "每月获得一部分天数。",
-        "earningMappingHelp": "全额享有：休假周期开始时入账全年天数。对于年假，年中入职的员工获得当年剩余月份的部分。其他假期类型全额入账。按年累积：相同的天数，于休假年度第一天或休假年度结束时入账。按月累积：每月十二分之一，从入职当月起计算。按日累积：额度 × 已完成天数 ÷ 休假年度天数，因此每年 16 天在 180 天后为 7.89 天（取整前）。",
+        "earningMappingHelp": "按年累积（每年第一天入账）：休假周期开始时入账全年天数。对于年假，年中入职的员工获得当年剩余月份的部分。其他假期类型全额入账。每年最后一天入账：相同的天数，于休假年度结束时入账。按月累积：每月十二分之一，从入职当月起计算。按日累积：额度 × 已完成天数 ÷ 休假年度天数，因此每年 16 天在 180 天后为 7.89 天（取整前）。",
         "earningOptionsLabel": "各获取方式的含义",
         "earningHelp": "选择员工获得此假期的方式。",
         "earningMore": "此选择适用于该假期类型的所有额度表。更改会在下一次发放、累积运行或重新计算时生效。当前休假年度已发放的天数会计入新的方式。",
@@ -14342,14 +14339,14 @@
           "replacement_credit": "跟随替假额度的假期，其天数来自已批准的额度，因此不能在全年中逐步累积。",
           "balance_source": "使用其他假期类型余额的假期没有自己的天数，因此不能在全年中逐步累积。"
         },
-        "earningSettingRefused": "{type}在全年中逐步累积天数。{reason}请先将其获取方式改为“全额享有”，然后重新保存。",
+        "earningSettingRefused": "{type}在全年中逐步累积天数。{reason}请先将其获取方式改为“按年累积”，并选择每年第一天入账，然后重新保存。",
         "earningWarning": "逐月累积会使年初的可用天数较少。使用前，请先与您的劳动法顾问确认法定最低天数。",
         "earningWarningConfirm": "我已阅读并希望使用此方式。",
         "earningNotConfirmed": "此假期类型在全年中逐步累积时，年初的可用天数较少。请阅读“获取方式”下的提示并勾选方框，然后重新保存。如果看不到提示，请重新加载页面。",
         "entitlementRoundingMethodLabel": "额度取整",
         "entitlementRoundingTitle": "额度取整",
         "entitlementRoundingHelp": "设置带小数的额度如何取整。",
-        "entitlementRoundingMore": "在按比例折算后应用于为休假年度中途入职员工显示的额度，以及预先发放的休假（全额享有）所入账的天数。不会改变按月、按日或按年累积的“至今累计”取整方式。"
+        "entitlementRoundingMore": "在按比例折算后应用于为休假年度中途入职员工显示的额度，以及预先发放的休假（按年累积，每年第一天入账）所入账的天数。不会改变其他获取方式的“至今累计”取整方式。"
       },
       "conditionStep": {
         "criteria": "资格条件",
@@ -14529,9 +14526,6 @@
       "eligibilitySummaryProbationOnly": "仅限试用期",
       "halfShiftLabel": "允许半天班次按全天扣除",
       "halfShiftHeading": "半天班次",
-      "halfShiftHelp": "在半天班次请全天假时扣除 1 天，而不是 0.5 天。",
-      "halfShiftNotNeeded": "无需设置：此假期类型按日历日计算，每个日期已扣除 1 天。",
-      "halfShiftCompanies": "已在 {count, plural, other {# 家[[legalEntity.otherLower]]}}中对所有假期类型开启。",
       "duration_full_day": "全天",
       "duration_half_day_am": "上半天",
       "duration_half_day_pm": "下半天",
@@ -14547,12 +14541,8 @@
       "employeeRemarkRequiredLabel": "要求员工备注",
       "hrRemarkRequiredLabel": "要求人力资源备注（将在后续版本中执行）",
       "saveDocumentRule": "保存文件设置",
-      "payrollImpactSectionTitle": "薪资影响",
       "affectsPayrollDeductionLabel": "影响薪资扣减",
       "affectsPayrollDeductionHelp": "自动设定：无薪假会扣减薪资，带薪假则不会。此项反映该假期类型是否带薪，无法在此编辑。",
-      "unpaidLeaveTitle": "无薪假",
-      "unpaidLeaveLabel": "无薪假：薪资从工资中扣除所休天数",
-      "unpaidLeaveHelp": "勾选：薪资将所休天数计为无薪，并在计算 EPF、SOCSO、EIS 和 PCB 之前从工资中扣除。不勾选：工资照常发放。这是此假期类型的“带薪”设置，原先位于基本信息；从现在起的假期适用。",
       "payrollImpactHelp": "假期模块仅在批准时标记影响；实际扣减由薪资模块计算。",
       "backdatingSectionTitle": "回溯休假",
       "backdatingLimitDaysLabel": "回溯天数上限（天）",
@@ -14566,8 +14556,6 @@
       "perDateApprovalNoteCounting": "此设置仅对按工作日计算的整日假期类型生效。此类型的计算方式不同，因此设置无效。",
       "customMessagePlaceholder": "留空则使用默认消息",
       "customMessageHelp": "当此假期类型因回溯天数过多被拦截时向员工显示。最多 500 个字符。留空则保留标准消息。仅适用于此假期类型。",
-      "halfDayDeductionTitle": "半天扣除",
-      "halfDayDeductionFrozenNote": "仅适用于新申请 — 已提交或已批准的请假将保留提交时显示的扣除金额。",
       "runAccrualAction": "运行累积",
       "close": "关闭",
       "import": {
@@ -14760,12 +14748,8 @@
       "negativeBalanceNo": "否 — 阻止超过可用余额的申请",
       "negativeBalanceHelp": "允许员工申请超出其可用余额的假期。",
       "negativeBalanceMore": "未勾选：超出可用余额的申请在提交或编辑时会被拒绝，尚待批准的假期也计算在内。勾选：余额可以低于零，但不超过最大值。",
-      "allowUplSectionTitle": "UPL 规则",
-      "allowUplLabel": "允许无薪假（UPL）",
       "allowUplYes": "是 — 允许提交申请，余额未覆盖的天数按无薪假处理",
       "allowUplNo": "否 — 照常校验可用余额",
-      "allowUplHelp": "设置余额不足以覆盖的天数如何处理。",
-      "allowUplMore": "否：由余额和“负余额”设置决定。是：申请作为一份申请通过。余额可覆盖的天数从本假期类型或其扣减来源中扣除，仅超出部分为无薪假并传递给薪资。",
       "eligibilityChipAddPlaceholder": "添加…",
       "eligibilityInactiveChoice": "{label}（已停用）",
       "categoryGeneral": "常规",
@@ -14895,14 +14879,6 @@
         }
       },
       "carryPercentLabel": "结转百分比 (%)",
-      "halfDayDeductionSelectAll": "全选",
-      "halfDayDeductionClearAll": "全部清除",
-      "halfDayDeductionEmptyNote": "若不选择任何[[legalEntity.oneLower]]，此规则将在所有[[legalEntity.one]]停用：半天将重新按 0.5 天扣除。",
-      "halfDayDeductionNone": "尚未对任何[[legalEntity.oneLower]]开启。",
-      "halfDayDeductionChange": "更改",
-      "halfDayDeductionDialogHelp": "在此处勾选的[[legalEntity.otherLower]]中，在半天班次请全天假时扣除 1 天，适用于所有假期类型。",
-      "halfDayDeductionSearch": "搜索[[legalEntity.otherLower]]",
-      "halfDayDeductionTicked": "已勾选 {count}",
       "maxNegativeBalanceLabel": "最大负余额（天）",
       "maxNegativeBalanceHelp": "余额最多可以低于零多少天。勾选后必填。",
       "maxNegativeBalanceMore": "员工申请时会检查最大值，审批时再次检查。超出的申请会被拒绝，提示信息会说明上限。",
@@ -16199,7 +16175,7 @@
       "save": "保存政策",
       "lateHint": "在“迟到时间”之后打卡标记为迟到；在“半天界限”之前下班记为半天。",
       "rosterNote": "员工的常规班次在其个人档案中设置为默认班次（人事 → 任职信息标签页）；排班表页面用于特定日期的例外安排。已排班的日期优先于默认班次；两者都没有的员工回退到此默认排班。",
-      "dayTypeHint": "全天 = 正常工作日。半天 = 较短的工作日（例如周六 9:00–12:00）— 在该日请假默认扣除 0.5 天，若开启半天扣除设置则扣除 1.0 天。休息 = 非工作日。",
+      "dayTypeHint": "全天 = 正常工作日。半天 = 较短的工作日（例如周六 9:00–12:00）— 在该日请假默认扣除 0.5 天；若该假期类型勾选了“允许半天班次按全天扣除”，则扣除 1.0 天。休息 = 非工作日。",
       "dayTypeFull": "全天",
       "dayTypeHalf": "半天",
       "dayTypeRest": "休息",
@@ -18007,16 +17983,14 @@
         "leaveBfImport": "导入休假结转",
         "leaveDataImport": "导入休假历史",
         "leavePolicy": "假期政策",
-        "leaveApplicationRules": "申请规则",
-        "leavePayrollImpact": "薪资影响"
+        "leaveApplicationRules": "申请规则"
       },
       "stepsLabel": "此假期类型的步骤",
       "stepDescription": {
         "leaveTypes": "定义假期类型和基本设置。",
         "leavePolicy": "配置额度和政策规则。",
         "leaveApplicationRules": "定义请假申请的要求与限制。",
-        "entitlementTables": "配置员工资格与假期额度。",
-        "leavePayrollImpact": "配置此假期类型对薪资的影响。"
+        "entitlementTables": "配置员工资格与假期额度。"
       },
       "stepLinksLabel": "上一步和下一步",
       "previousStep": "上一步",
@@ -18036,14 +18010,12 @@
         "identity": "休假类型",
         "entitlement": "可享有多少",
         "application": "如何申请",
-        "approvers": "审批",
-        "payroll": "薪资影响"
+        "approvers": "审批"
       },
       "tabHint": {
         "identity": "此休假类型的名称及其行为方式。",
         "entitlement": "多少天，以及谁适用哪张额度表。",
-        "application": "此类休假的申请必须满足的条件。“保存”会一并保存此标签页上所有已更改的卡片。",
-        "payroll": "薪资如何处理此假期类型。保存会保存此标签页上所有更改的卡片。"
+        "application": "此类休假的申请必须满足的条件。“保存”会一并保存此标签页上所有已更改的卡片。"
       },
       "entitlementType": {
         "title": "额度类型",
@@ -18212,7 +18184,11 @@
         }
       },
       "payrollItems": {
-        "unpaidLabel": "薪资项目",
+        "unpaidTypeLabel": "此假期类型为无薪假",
+        "unpaidTypeMore": "此假期类型为无薪假。勾选：薪资将所休的每一天计为无薪，并在计算 EPF、SOCSO、EIS 和 PCB 之前从工资中扣除。不勾选：工资照常发放。更改适用于从现在起的假期。",
+        "unpaidAllowLabel": "余额不足时允许无薪假",
+        "unpaidAllowMore": "允许无薪假。勾选：超出余额的申请作为一份申请通过。余额可覆盖的天数从本假期类型或其扣减来源中扣除，仅超出部分为无薪假并传递给薪资。不勾选：由余额和“负余额”设置决定。",
+        "payItemLabel": "薪资项目",
         "unpaidHint": "以此名称显示在工资单上。金额不变。",
         "resignTitle": "员工离职时",
         "resignHelp": "薪资会在每位离职员工旁显示这些薪资项目，但不会自动添加金额。",
@@ -18234,11 +18210,7 @@
         "inactive": "{item} 已在薪资中停用。请为{use}选择其他薪资项目。",
         "notUsable": "该薪资项目不能用于{use}。请从列表中选择。",
         "annualOnly": "这些薪资项目只能在年假上设置。",
-        "negativeTitle": "负余额",
         "negativeNotAllowed": "此假期类型不允许负余额。",
-        "negativeNoBalance": "此假期类型没有可能低于零的余额。",
-        "notNeeded": "不需要",
-        "openLeavePolicy": "打开假期政策",
         "noEarnings": "尚无收入类薪资项目。请先在薪资中添加。",
         "noDeductions": "尚无扣除类薪资项目。请先在薪资中添加。"
       }
@@ -18323,10 +18295,10 @@
       }
     },
     "leaveTypeReason": {
-      "notShown": "不显示",
       "requiredSummary": "必填，{count, number} 个原因",
-      "optionalHint": "员工会看到所有启用的原因，也可以留空。",
-      "hiddenHint": "员工申请此假期类型时看不到“原因”字段。",
+      "optionalSummary": "选填，{count, number} 个原因",
+      "optionalAll": "员工会看到所有启用的原因，也可以留空。",
+      "optionalChosen": "员工只会看到所选的原因，也可以留空。",
       "choices": "员工可选择的原因",
       "search": "搜索原因",
       "count": "已选 {chosen} 个，共 {total} 个。在<link>{place}</link>中管理列表。",
@@ -20248,7 +20220,7 @@
       "enable": "启用自动计划",
       "daily": "每天在以下时间运行。",
       "dailyMonthEnd": "天数在每月最后一天入账。",
-      "dailyToFull": "如要在月中把此假期类型改为全额享有，请先运行<link>生成假期额度</link>。否则，自上个月末以来获得的天数不会入账。",
+      "dailyToFull": "如要在月中把此假期类型改为按年累积（每年第一天入账），请先运行<link>生成假期额度</link>。否则，自上个月末以来获得的天数不会入账。",
       "time": "执行时间",
       "timeHint": "马来西亚时间。可选择 {first} 至 {last} 之间的任一整点。",
       "groups": "员工组别",
@@ -58739,6 +58711,26 @@
     "noteHint": "会随您在此页面作出的每项决定一并保存。审批人会在通知中看到。",
     "newestOf": "显示最新的 {shown} 项，共 {total} 项。处理这些后会显示较早的申请。",
     "byDate": "按日期逐一决定",
+    "balanceTitle": "{name} 的假期余额",
+    "balanceUnavailable": "暂时无法加载 {name} 的假期余额。您仍可申请休假；请刷新页面重试。",
+    "balanceNotVisible": "您的角色不能查看 {name} 的假期余额。",
+    "noBalances": "暂时没有可为 {name} 显示的假期类型。",
+    "noUpcoming": "{name} 没有即将到来的假期。",
+    "statusLine": "要查看 {name} 的休假申请进度，请打开<link>{screen}</link>。",
+    "form": {
+      "otherLeave": "从该员工的其他假期中扣除",
+      "noDays": "{name} 没有此类假期的天数。申请前请先核对其天数。",
+      "validOnApproval": "额度在休假获批当天必须仍然有效。",
+      "noCredits": "{name} 尚无已批准的额度。"
+    },
+    "why": {
+      "linkLabel": "为什么 {name} 的{leaveType}余额是这个数字？",
+      "title": "{name} 的{leaveType}余额",
+      "canApplyFor": "{name} 可申请",
+      "prorated": "{name} 并未在整个假期年度在职，因此全年 {annual} 按比例折算为 {display}。",
+      "withheld": "人力资源部未向员工显示其中部分数字。",
+      "takenOnly": "此假期类型没有应享额度，仅统计 {name} 已休的天数。"
+    },
     "submittedToast": "已代表 {name} 提交假期申请。",
     "stepRecorded": "已代为批准此级别。申请将转到下一位审批人。",
     "approvedToast": "已代表审批人批准假期。",

@@ -27,7 +27,7 @@ export type Locale = keyof typeof CATALOGUES;
 export const LOCALES = Object.keys(CATALOGUES) as Locale[];
 
 export const ruleType = (over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData =>
-  replacementLeaveType({ id: ID, name: NAME, code: 'FICTIONAL', role: null, reasonShown: true, reasonOptions: REASONS, ...over });
+  replacementLeaveType({ id: ID, name: NAME, code: 'FICTIONAL', role: null, reasonOptions: REASONS, ...over });
 
 export function mountRules(data: LeaveTypeTabsData, { locale = 'en', saveTab }: { locale?: Locale; saveTab?: SaveLeaveTypeTab } = {}) {
   const errors: string[] = [];
@@ -42,8 +42,6 @@ export function mountRules(data: LeaveTypeTabsData, { locale = 'en', saveTab }: 
         checkWorkflowAction={nothingChanges}
         view="application"
         leaveReasonsHref="/admin/leave-config/reasons"
-        halfDayCompanies={[{ id: '0aaaaaaa-0000-4000-8000-0000000000c1', name: 'Fictional One', on: true }, { id: '0aaaaaaa-0000-4000-8000-0000000000c2', name: 'Fictional Two', on: false }]}
-        saveHalfDayCompaniesAction={async () => ({ ok: true })}
         updateTypeAction={() => {}}
         setTypeRulesAction={() => {}}
         saveTabAction={save}
@@ -131,8 +129,9 @@ export async function sentFor(c: Case): Promise<{ sent: Sent; errors: string[] }
   return { sent: await pressSave(user, save), errors };
 }
 
-/** The sections acf8325b leaves as they were, and the leave types they are drawn for. */
-export const UNTOUCHED = ['step1-minimum-notice', 'step1-emergency-timing', 'step1-duration-calculation', 'step1-backdated-leave'] as const;
+/** The sections acf8325b leaves as they were, and the leave types they are drawn for. Leave Duration Calculation was one of them until
+ *  54667f1a (revision 2) took its company line and its help lines away (test/half-shift-deduction-card-c3d7050f.dom.test.tsx). */
+export const UNTOUCHED = ['step1-minimum-notice', 'step1-emergency-timing', 'step1-backdated-leave'] as const;
 export const DRAWN_FOR: Record<string, Partial<LeaveTypeTabsData>> = {
   'nothing set': { offersEmergencyLeave: false },
   'everything set': { ...BASES.on, offersEmergencyLeave: true },

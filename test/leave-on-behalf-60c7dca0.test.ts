@@ -68,7 +68,9 @@ const BUDGETS = {
   requestPicker: { transactions: 3, statements: 11 },
   // f03e1456 — UPDATED: the same Request Leave form now offers the tenant's active leave reasons, one more read
   // (listActiveLeaveReasons, its own transaction) when the form is shown. Measured on CI (run 50336469032): 5/16.
-  requestForm: { transactions: 5, statements: 16 },
+  // 8c6b510b — RAISED from 5/16: the page draws the employee's own Leave Request screen, with their balances, credits and upcoming
+  // leave. test/request-on-behalf-same-screen-8c6b510b-db.test.ts holds it to the cost of the employee's own page.
+  requestForm: { transactions: 14, statements: 60 },
   approvePicker: { transactions: 3, statements: 11 },
   // 8c6b510b — LOWERED from 3/14: the approver's requests and cancellations, with their dates and the words of the table, in one
   // transaction that also asks whether the caller holds the key.

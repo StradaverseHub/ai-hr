@@ -27,6 +27,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
@@ -120,7 +121,7 @@ describe('r355 · the details screen and its route are gone, and nothing points 
   it('no employee surface links to /leave/shared any more', () => {
     // r356 — the third file was `shared-leave-group-cards.tsx`; it is `shared-leave-group-entry.ts` now
     // and holds only the type, the dead component beside it having rendered nowhere since r302.
-    for (const f of ['app/leave/page.tsx', 'components/leave/my-leave-dashboard.tsx', 'components/leave/shared-leave-group-entry.ts']) {
+    for (const f of ['app/leave/page.tsx', 'app/leave/leave-request-screen.tsx', 'components/leave/my-leave-dashboard.tsx', 'components/leave/shared-leave-group-entry.ts']) {
       expect(codeOnly(read(f)), `${f} must not build a /leave/shared href`).not.toContain('/leave/shared');
     }
     // The card's link was the ONE runtime entry point, so the two fields that carried it are off the type.
@@ -134,8 +135,8 @@ describe('r355 · the details screen and its route are gone, and nothing points 
     // `usedThisYear` was unique to that page: `sharedLeaveGroupBalances` has exactly two callers and the
     // surviving one never read `usedDays`. Losing it was the only real cost of the deletion, so the move is
     // pinned across BOTH files in the contract — the RSC that builds the line and the card that draws it.
-    expect(codeOnly(read('app/leave/page.tsx'))).toContain("tMe('sharedLeaveGroups.usedThisYear'");
-    expect(codeOnly(read('app/leave/page.tsx')), 'the group cycle figure, not a card figure').toContain(
+    expect(codeOnly(leaveRequestSource())).toContain("tMe('sharedLeaveGroups.usedThisYear'");
+    expect(codeOnly(leaveRequestSource()), 'the group cycle figure, not a card figure').toContain(
       'merged.usedDays',
     );
     expect(codeOnly(read('components/leave/my-leave-dashboard.tsx'))).toContain('c.pooledCeiling.usedLine');

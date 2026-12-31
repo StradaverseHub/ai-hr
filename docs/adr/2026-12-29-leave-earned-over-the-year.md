@@ -41,7 +41,7 @@ Duration, Override, notice, Application Limits, D3 to D8) is a second pull reque
      a profile change can take back days given ahead.
 6. **Saving starts no run.** The next Generate Entitlement, Run Earned Accrual or recalculation uses the method.
 7. **The card.** The four methods of the mock-up are offered on every leave type. Full Entitlement and Yearly Accrual on the 1st day
-   of the leave year are the same thing and store the same value, which opens as Full Entitlement. The Annual Leave switch no longer
+   of the leave year are the same thing and store the same value, which opens as Full Entitlement (until 31 December 2026, see the amendment). The Annual Leave switch no longer
    decides which methods are offered, and switching it off keeps an earned method where D1 and D2 allow it.
 8. **Duplicate** copies the earning method. One that is not in use is left to choose, as before.
 
@@ -88,3 +88,11 @@ These follow Annual Leave unless a line says otherwise.
 
   Zero asks for nothing more. Otherwise HR is told that these leave types stay "not in use" until HR chooses a method on the Earning
   Method card. Run it as a role that sees every account: under row security it counts one account only.
+
+## Amendment, 31 December 2026 (board 54667f1a, revision 2): three methods
+
+Full Entitlement was a second name for Yearly Accrual on the 1st day of the leave year. The card offers Monthly, Daily and Yearly
+Accrual, in that order. Leave given up front opens as Yearly Accrual with Credit on "1st day of the year", and a save re-posts the
+stored value verbatim (NULL, `none` or `grant_on_hire_prorated`), so no stored value, calculation or balance changes and there is no
+migration. Where days are not earned over a year, Yearly Accrual on the 1st day is the one choice left. The generation lists and the
+run log say "Yearly Accrual on the 1st day of the year". "Full Entitlement" on Employee Balances is a figure, not a method, and stays.

@@ -11,10 +11,10 @@ import { Note, TitleWithNote } from './policy-box';
 import { LIST_ROOM_CLS } from './leave-type-workspace';
 import { TabCardForm } from './tab-save';
 
-type LeaveTypeName = { id: string; name: string };
+export type LeaveTypeName = { id: string; name: string };
 
 /** The id and the name every card of a leave type posts; the name is posted as it is, no form here edits it. */
-function OfLeaveType({ leaveType }: { leaveType: LeaveTypeName }) {
+export function OfLeaveType({ leaveType }: { leaveType: LeaveTypeName }) {
   return (
     <>
       <input type="hidden" name="id" value={leaveType.id} />

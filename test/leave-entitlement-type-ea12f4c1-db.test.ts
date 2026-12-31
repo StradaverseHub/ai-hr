@@ -182,7 +182,7 @@ describe('§2 · what the save writes', () => {
     expect(await save(id, await identityCard(id))).toEqual({ ok: true, saved: 1 });
     expect((await row(id)).entitlementType).toBe('none');
     expect(JSON.stringify((await events(id))[0]!.payload)).not.toContain('entitlementType');
-    // What Payroll Impact's ticked, locked box saves: still unpaid, no refusal. (Its pay item question is board d5444f97's.)
+    // What the ticked, locked box on Leave Policy saves: still unpaid, no refusal. (Its pay item question is board d5444f97's.)
     await updateLeaveType(hr, { id, name: String(rest.name), paid: false });
     expect(await row(id)).toMatchObject({ entitlementType: 'none', paid: false });
 
@@ -252,7 +252,7 @@ describe('§2 · what the save writes', () => {
     expect(await checkNoBalanceAction(id)).toEqual({ ok: true, employees: 3 });
   });
 
-  it('No Balance is switched on without the Leave Policy it does not have; its Application Rules are still checked', async () => {
+  it('No Balance is switched on without the earning and balance rules it does not have; its Application Rules are still checked', async () => {
     const id = await addType({ entitlementType: 'none', archivedAt: new Date('2026-01-01T00:00:00Z'), yearCycleOverride: null, accrualMethod: 'earned_monthly',
       roundingMethod: 'custom', roundingBands: [{ from: '0.50', to: '0.20', roundTo: 'up' }] as never, minDaysPerApplication: '3.00', maxConsecutiveDays: '2.00', maxConsecutiveUnit: 'calendar_days' });
     const post = (archived: 'true' | 'false') => { const f = new FormData(); f.set('id', id); f.set('archived', archived); return archiveLeaveTypeAction(f); };
@@ -262,7 +262,13 @@ describe('§2 · what the save writes', () => {
     expect(JSON.stringify(stopped)).not.toMatch(/roundingInvalid|earnedMethodNotAnnual/);
     await owner.db.update(schema.leaveType).set({ maxConsecutiveDays: '3.00' }).where(eq(schema.leaveType.id, id));
     expect(await post('false')).toEqual({ ok: true });
-    expect((await leaveTypeScreenIdentity(hr, { leaveTypeId: id }))!).toMatchObject({ noBalance: true, completedSteps: { basic: true, application: true, tables: true, payroll: true } });
+    // d5444f97 — its Leave Policy has one thing to settle, the pay item of its unpaid days. It never kept the type from being switched on.
+    const steps = async () => (await leaveTypeScreenIdentity(hr, { leaveTypeId: id }))!;
+    expect(await steps()).toMatchObject({ noBalance: true, completedSteps: { basic: true, policy: false, application: true, tables: true } });
+    const [item] = await owner.db.insert(schema.payComponent).values({ tenantId: b.tenantId, code: 'FUPL', name: 'Fictional unpaid leave', kind: 'deduction' } as typeof schema.payComponent.$inferInsert)
+      .returning({ id: schema.payComponent.id });
+    await owner.db.update(schema.leaveType).set({ unpaidPayItemId: item!.id }).where(eq(schema.leaveType.id, id));
+    expect((await steps()).completedSteps).toEqual({ basic: true, policy: true, application: true, tables: true });
   });
 });
 

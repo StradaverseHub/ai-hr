@@ -30,6 +30,7 @@ import type { SessionContext } from '../db/client';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 
@@ -391,7 +392,7 @@ describe('the key is grantable, and the screen that grants it says so', () => {
 });
 
 describe('the screen and the service read ONE permission (AGENTS rule 17)', () => {
-  const page = read('app/leave/page.tsx');
+  const page = leaveRequestSource();
   const core = read('core/leave.ts');
   const actions = read('app/leave/actions.ts');
 
@@ -401,9 +402,9 @@ describe('the screen and the service read ONE permission (AGENTS rule 17)', () =
     const loader = read('app/leave/my-leave-data.ts');
     expect(loader).toContain('return canApplyLeaveOnBehalf(session, myCompanyId);');
     expect(loader).toContain('.find((e) => e.employmentId === me.employmentId)?.companyId ?? null;');
-    expect(page).toContain('canApplyOnBehalf,'); // destructured off the loader's result
+    expect(page).toContain('canApplyOnBehalf } = data;'); // taken off the loader's result
     expect(loader, 'the reporting-lines read is back').not.toContain('reportingLinesFor');
-    expect(page).toContain('employeeOptions={canApplyOnBehalf ? requestLeaveEmployeeOptions : undefined}');
+    expect(page).toContain('employeeOptions: canApplyOnBehalf ? requestLeaveEmployeeOptions : undefined,');
     // THE ONE-EDIT-APART CASE. The old rule and the new one differ by a single expression, so the absence of
     // the old read is asserted as flatly as the presence of the new one — a page that asks BOTH questions
     // would satisfy every other assertion in this file.

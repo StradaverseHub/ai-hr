@@ -16,13 +16,14 @@ import {
   sortInquiryEmployees,
   type InquiryEmployee,
 } from '../lib/leave-inquiry';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 const msgs = (loc: string) => JSON.parse(read(`messages/${loc}.json`)) as Record<string, never>;
 
-const leavePage = read('app/leave/page.tsx');
+const leavePage = leaveRequestSource();
 const balancesPage = read('app/leave/employee-balances/page.tsx');
 const recordsPage = read('app/leave/employee-records/page.tsx');
 const panel = read('components/filter-panel.tsx');
@@ -83,7 +84,7 @@ describe('8ec63139, as c507f512 revision 5 leaves it: own leave is on this page 
     // Same server actions, same on-behalf-of options. r302 (6c9802c9): the balance figures are picked off the
     // SAME owners — leaveEntitlementBreakdown per year, and the Apply popup's own leaveTypeApplySummary for
     // "You can apply for" — in core/my-leave.ts; the page no longer derives a row itself.
-    for (const kept of ['submitAction={requestLeaveAction}', 'previewAction={previewLeaveDeductionAction}']) {
+    for (const kept of ['submitAction: requestLeaveAction,', '{...form}', 'previewAction={previewLeaveDeductionAction}']) {
       expect(leavePage.includes(kept), kept).toBe(true);
     }
     const myLeave = read('core/my-leave.ts');
