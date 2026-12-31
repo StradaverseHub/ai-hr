@@ -41,11 +41,12 @@ vi.mock('next-intl/server', () => ({
 
 import * as leaveActions from '../app/leave/actions';
 import * as coreLeave from '../core/leave';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
-const leavePage = read('app/leave/page.tsx');
+const leavePage = leaveRequestSource();
 const ownHistory = read('components/leave/own-leave-history.tsx');
 const ownRead = read('core/own-leave-screens.ts');
 const balancesPage = read('app/leave/employee-balances/page.tsx');

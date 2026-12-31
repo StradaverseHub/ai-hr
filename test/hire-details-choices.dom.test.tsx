@@ -15,12 +15,14 @@ vi.mock('../components/derived-organisation-fields', () => ({ useDerivedOrganisa
 import { HireCorrectionForm, type HireCorrectionFormField } from '../app/admin/personnel/[employmentId]/hire-correction-form';
 
 const H = en.people.detail.movement.hireCorrection;
-const PROMOTION = 'Promotion 01-Mar-2025', TRANSFER = 'Transfer 01-Jun-2025', CHANGE = 'Organisation Assignment Change 01-Sep-2025';
+const CONFIRMATION = 'Confirmation 01-Feb-2025', PROMOTION = 'Promotion 01-Mar-2025', TRANSFER = 'Transfer 01-Jun-2025', CHANGE = 'Organisation Assignment Change 01-Sep-2025';
+const ON: Record<string, string> = { [CONFIRMATION]: '2025-02-01', [PROMOTION]: '2025-03-01', [TRANSFER]: '2025-06-01', [CHANGE]: '2025-09-01' };
+const lines = (labels: string[]) => labels.map((label) => ({ label, on: ON[label] }));
 type Props = ComponentProps<typeof HireCorrectionForm>;
 afterEach(cleanup);
 
 const field = (name: HireCorrectionFormField['field'], id: string, carriesInto: string[] = [], stoppedBy: string | null = null): HireCorrectionFormField =>
-  ({ field: name, label: name, required: false, currentId: `${id}-1`, currentLabel: `${id} one`, originalLabel: null, options: [{ id: `${id}-1`, name: `${id} one` }, { id: `${id}-2`, name: `${id} two` }], carriesInto, stoppedBy, reachesCurrent: !stoppedBy });
+  ({ field: name, label: name, required: false, currentId: `${id}-1`, currentLabel: `${id} one`, originalLabel: null, options: [{ id: `${id}-1`, name: `${id} one` }, { id: `${id}-2`, name: `${id} two` }], carriesInto: lines(carriesInto), stoppedBy, reachesCurrent: !stoppedBy });
 const mount = (props: Partial<Props>) => {
   const { container } = render(
     <NextIntlClientProvider locale="en" messages={en} onError={(error) => { throw error; }}>
@@ -58,9 +60,21 @@ describe('Correct hire details: the later records of a choice', () => {
     expect(says(form), 'a field no later record has anything to do with').toEqual([H.laterNone]);
   });
 
+  it('stay in date order when the fields name different records', () => {
+    // A Confirmation is on no Cost Centre list, so the field that names it comes second.
+    const form = mount({ fields: [field('costCenterId', 'cc', [PROMOTION, CHANGE]), field('managerEmploymentId', 'mg', [CONFIRMATION, PROMOTION, TRANSFER])] });
+    for (const [i, value] of ['cc-2', 'mg-2'].entries()) fireEvent.change(within(form).getAllByRole('combobox')[i], { target: { value } });
+    expect(says(form).slice(1).map((line) => line!.split(' — ')[0])).toEqual([CONFIRMATION, PROMOTION, TRANSFER, CHANGE]);
+    fireEvent.change(form.querySelector('textarea')!, { target: { value: 'Fictional correction' } });
+    fireEvent.click(screen.getByRole('button', { name: H.review }));
+    const review = screen.getByRole('alertdialog').textContent!;
+    expect([CONFIRMATION, PROMOTION, TRANSFER, CHANGE].map((record) => review.indexOf(record))).toEqual([CONFIRMATION, PROMOTION, TRANSFER, CHANGE].map((record) => review.indexOf(record)).sort((x, y) => x - y));
+    expect(review).toContain(CONFIRMATION);
+  });
+
   it('names them for Company and Employment Type too, in the box and in Review', () => {
     const select = (name: 'companyId' | 'employmentType', label: string, carriesInto: string[], stoppedBy: string | null) =>
-      ({ field: name, label, value: 'a', display: 'a', type: 'select' as const, required: true, options: [{ id: 'a', name: 'a' }, { id: 'b', name: 'b' }], carriesInto, stoppedBy });
+      ({ field: name, label, value: 'a', display: 'a', type: 'select' as const, required: true, options: [{ id: 'a', name: 'a' }, { id: 'b', name: 'b' }], carriesInto: lines(carriesInto), stoppedBy });
     const form = mount({ fields: [field('departmentId', 'dp', [], PROMOTION)], information: [select('companyId', 'Company', [PROMOTION, TRANSFER], null), select('employmentType', 'Employment Type', [PROMOTION], TRANSFER)] });
     expect(says(form)).toEqual([H.laterHint]);
     fireEvent.change(form.querySelector('#hire-information-companyId')!, { target: { value: 'b' } });

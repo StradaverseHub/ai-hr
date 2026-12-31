@@ -49,39 +49,33 @@
  */
 import Link from '@/components/intent-link';
 import { LeaveConfigTabLink } from '@/components/leave-config-tab-link';
-import { LEAVE_APPLICATION_RULES_HREF, LEAVE_PAYROLL_IMPACT_HREF } from '@/lib/leave-configuration-tabs';
+import { LEAVE_APPLICATION_RULES_HREF } from '@/lib/leave-configuration-tabs';
 import { LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF } from '@/packs/leave';
 import { getTranslations } from 'next-intl/server';
 
 /** Every screen in the area. The id is also its label key and its page heading. */
 export type LeaveConfigScreenId =
   // a708233b — `companyRules` and `specialSetting` STOOD HERE, with `replacementLeave` and `payrollImpact`, the headings of
-  // the settings Company Rules had absorbed. Both pages are gone: the half-day deduction is on Leave Duration Calculation
-  // (types/half-day-companies.tsx), the encashment policy and the minimum people present no longer exist, and both
-  // addresses are redirect stubs.
+  // the settings Company Rules had absorbed. Both pages are gone, and their addresses are redirect stubs: the half-day
+  // deduction is a leave type's own tick in Leave Duration Calculation (54667f1a), and the encashment policy and the minimum
+  // people present no longer exist.
   | 'leaveTypes'
   /**
-   * 9fc1a7ab (Stage 1) / ef42c78b / 565e61c4 — LEAVE CONFIGURATION'S FIVE STEPS, in the reporter's order: Basic
-   * Information · Leave Policy · Application Rules · Entitlement Table · Payroll Impact.
+   * 9fc1a7ab (Stage 1) / ef42c78b / 565e61c4 — LEAVE CONFIGURATION'S FOUR STEPS, in the reporter's order: Basic
+   * Information · Leave Policy · Application Rules · Entitlement Table. (d5444f97: `leavePayrollImpact` was a fifth; its pay
+   * items are on Leave Policy.)
    *   · `leavePolicy` (`/admin/leave-config/policy`) — the same leave type workspace as `leaveTypes`, showing the
-   *     leave type's RULE cards (cycle and earning, rounding, balance). Same writers (`saveLeaveTypeTabAction` cards,
+   *     leave type's RULE cards (cycle and earning, rounding, balance, unpaid leave, pay items). Same writers (`saveLeaveTypeTabAction` cards,
    *     `setLeaveTypeRules`).
    *   · `leaveApplicationRules` (`/admin/leave-config/types?view=application`, LEAVE_APPLICATION_RULES_HREF) — what an
-   *     application must meet. It stood below the policy rules; the same cards, on a view of the leave types page like
-   *     `leavePayrollImpact` below (no new route).
+   *     application must meet. It stood below the policy rules; the same cards, on a view of the leave types page (no new
+   *     route: the same guard, reads and writers as the Basic Information tab).
    *   · `entitlementTables` — the leave type's tables, who receives each, and the employee coverage. ef42c78b folded
    *     `employeeAssignment` (`/admin/leave-config/assignment`) into it; that address is a redirect to this one.
    */
   | 'leavePolicy'
   | 'leaveApplicationRules'
   | 'entitlementTables'
-  /**
-   * a32e894e Stage 1 — `leavePayrollImpact`, the last step (Payroll Impact). Not a new
-   * route: it is the leave types page drawn in its payroll view (`/admin/leave-config/types?view=payroll`,
-   * lib/leave-configuration-tabs.ts LEAVE_PAYROLL_IMPACT_HREF), so it has the same guard, reads and writers as the
-   * Basic Information tab.
-   */
-  | 'leavePayrollImpact'
   /**
    * 50d9b809 — `sharedGroups` (`/admin/leave-config/shared-groups`), the Shared Leave Groups page: the
    * group catalogue that was a pop-up on the Entitlements screen, given a Leave Settings card and a page of
@@ -274,8 +268,6 @@ export const LEAVE_CONFIG_MAP: Group[] = [
       // 565e61c4 — Application Rules: the types page's application view (no new route).
       { id: 'leaveApplicationRules', href: LEAVE_APPLICATION_RULES_HREF },
       { id: 'entitlementTables', href: '/admin/leave-config/entitlement-tables' },
-      // a32e894e Stage 1 — Payroll Impact, the last step: the types page's payroll view (no new route).
-      { id: 'leavePayrollImpact', href: LEAVE_PAYROLL_IMPACT_HREF },
       // 7f69bd71 — `{ id: 'entitlementArchive', href: '/admin/leave-config/records/entitlement' }` STOOD
       // HERE (10b59703's third tab) and is DELIBERATELY GONE: the reporter's complaint was that a
       // read-only record has no business sitting beside the two tabs somebody uses every day. The record

@@ -254,7 +254,7 @@ describe('one request at each level', () => {
     const filed = (await requestLeave(hana.ctx, { employmentId: f.nurul.employmentId, leaveTypeId: f.b.annualLeaveTypeId, startDate: addDays(MON, 7), endDate: addDays(MON, 9), reason: 'Filed by HR', today: APPLY_ON })).leaveRequestId;
     expect(await inbox(holder)).toEqual([filed]);
     const original = await f.apply(f.nurul);
-    const behalf = (approver: Person) => decideLeaveOnBehalf(hana.ctx, { leaveRequestId: original, onBehalfOfEmploymentId: approver.employmentId, decision: 'rejected', rejectReason: 'Stock count', note: 'On leave this week', expectedStepIndex: 0 });
+    const behalf = (approver: Person) => decideLeaveOnBehalf(hana.ctx, { leaveRequestId: original, onBehalfOfEmploymentId: approver.employmentId, decision: 'rejected', rejectReason: 'Stock count', expectedStepIndex: 0 });
     for (const who of others) await expect(behalf(who), who.name).rejects.toMatchObject({ code: 'notApprover' });
     expect(await behalf(holder)).toMatchObject({ status: 'rejected' });
     const again = (await resubmitLeave(f.nurul.ctx, { originalId: original, leaveTypeId: f.b.annualLeaveTypeId, startDate: MON, endDate: addDays(MON, 2), reason: 'Once more', attachment: 'none', today: APPLY_ON })).leaveRequestId;

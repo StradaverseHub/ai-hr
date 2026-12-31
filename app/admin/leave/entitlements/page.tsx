@@ -15,9 +15,9 @@ import { redirect } from 'next/navigation';
  *   · the four steps and six sub-steps are FIVE TABS on the leave type itself, in the order the decisions
  *     are made — what it is · who is eligible · what they are entitled to · how it is applied for · who
  *     approves it (IA §2). `app/admin/leave-config/types/`.
- *   · Half-day deduction, a COMPANY rule, and Shared Leave Groups, a TENANT rule, are not properties of one leave
- *     type, which is why one of them was being drawn twenty-five times. The first is set in Application Rules > Leave
- *     Duration Calculation (a708233b, 54667f1a), the second on Leave Settings > Shared Leave Groups.
+ *   · Half-day deduction, then a COMPANY rule, and Shared Leave Groups, a TENANT rule, were not properties of one leave
+ *     type, which is why one of them was being drawn twenty-five times. The first is a tick of each leave type now, in
+ *     Application Rules > Leave Duration Calculation (54667f1a); the second is on Leave Settings > Shared Leave Groups.
  *   · the embedded Entitlement Tables block, Run Earned Accrual, the health card, the left rail, the Add
  *     Leave Type dialog, the header's four links and the negative-balance list are all on the new screen,
  *     MOUNTED from the same components (IA §2.3) rather than re-typed.

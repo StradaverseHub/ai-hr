@@ -2,9 +2,9 @@
  * Board 10581fd1 — THE FRAME OF A LEAVE TYPE'S SCREEN HOLDS STILL, measured in a real engine (jsdom computes no layout), in the
  * application's own shell, with the pieces the pages draw (the header, the bar with the four buttons, the steps, the cards):
  *
- *   · Previous Step, Next Step, Discard Changes, Save, the steps and the first card stand at the same place on all five steps,
- *     whatever is completed, in the three themes, at 1440, 1280, 768 and 375 pixels, in English and Tamil; and with the four
- *     steps of Replacement Leave and the three of a No Balance leave type;
+ *   · Previous Step, Next Step, Discard Changes, Save, the steps and the first card stand at the same place on every step,
+ *     whatever is completed, in the three themes, at 1440, 1280, 768 and 375 pixels, in English and Tamil; and with the three
+ *     steps of Replacement Leave and of a No Balance leave type;
  *   · on each step that saves, they and the first field stay to half a pixel while HR changes something, is refused, saves, and
  *     discards; what HR typed is still there after a refusal;
  *   · a card that the server refuses is brought into view only when it is not on the screen already;
@@ -60,15 +60,15 @@ const words = (locale: Locale) => fillOrganisationCatalog(RAW[locale], ORGANISAT
 const noop = () => {};
 const saved = <T extends object>(item: T) => ({ ...item, active: true });
 
-const STEPS = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact'] as const;
+const STEPS = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables'] as const;
 type Step = (typeof STEPS)[number];
-const VIEW: Partial<Record<Step, LeaveWorkspaceView>> = { leaveTypes: 'type', leavePolicy: 'policy', leaveApplicationRules: 'application', leavePayrollImpact: 'payroll' };
+const VIEW: Partial<Record<Step, LeaveWorkspaceView>> = { leaveTypes: 'type', leavePolicy: 'policy', leaveApplicationRules: 'application' };
 const SAVING = STEPS.filter((step) => VIEW[step]);
 const SIZES = [[1440, 900], [1280, 900], [768, 1024], [375, 812]] as const;
 type Size = (typeof SIZES)[number];
 type Completed = Parameters<typeof LeaveTypeStepBar>[0]['type']['completedSteps'];
-const ALL: Completed = { basic: true, policy: true, application: true, tables: true, payroll: true };
-/** Basic Information and Payroll Impact count as completed from the start. */
+const ALL: Completed = { basic: true, policy: true, application: true, tables: true };
+/** Basic Information counts as completed from the start. */
 const LEAST: Completed = { ...ALL, policy: false, application: false, tables: false };
 const ID = '0aaaaaaa-0000-4000-8000-000010581fd1';
 type Identity = Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
@@ -242,16 +242,16 @@ describe('10581fd1 · the same place on every step', () => {
   }, 120_000);
 
   it.each(SIZES)('at %i by %i pixels: with four steps and with three', async (width, height) => {
-    /** The bar with the buttons and where the steps begin. The steps themselves are wider with four or three, so their names may
+    /** The bar with the buttons and where the steps begin. The steps themselves are wider with three, so their names may
      *  need fewer lines: from there on, a leave type is compared with itself. */
     const upToTheSteps = ({ step: _step, steps, ...rest }: ReturnType<typeof frame>) => ({ ...rest, steps: steps.split(' ').slice(0, 3) });
     await mount('leaveTypes', [width, height]);
-    const five = frame();
-    expect(five.step).toHaveLength(5);
+    const four = frame();
+    expect(four.step).toHaveLength(4);
     cleanup();
     for (const [steps, type, replacement] of [
       [STEPS.filter((s) => s !== 'entitlementTables'), identity(), { follows: false, tables: [] }],
-      [STEPS.filter((s) => s !== 'entitlementTables' && s !== 'leavePolicy'), identity({ noBalance: true }), null],
+      [STEPS.filter((s) => s !== 'entitlementTables'), identity({ noBalance: true }), null],
     ] as const) {
       edge.replacement = replacement;
       let first: unknown = null;
@@ -261,7 +261,7 @@ describe('10581fd1 · the same place on every step', () => {
         expect(now.step, step).toHaveLength(steps.length);
         first ??= places;
         expect(places, `${steps.length} steps, ${step}`).toEqual(first);
-        expect(upToTheSteps(now), `${steps.length} steps, ${step}`).toEqual(upToTheSteps(five));
+        expect(upToTheSteps(now), `${steps.length} steps, ${step}`).toEqual(upToTheSteps(four));
         cleanup();
       }
       edge.replacement = null;
@@ -292,7 +292,7 @@ describe('10581fd1 · no choice in a list makes the page wider', () => {
       }
       cleanup();
     }
-    expect(choices, 'lists were found').toBeGreaterThan(10);
+    expect(choices, 'lists were found').toBeGreaterThan(5);
     expect(wider).toEqual([]);
   }, 60_000);
 });
@@ -301,9 +301,9 @@ const field = <T extends HTMLElement>(selector: string) => [...body()!.querySele
 /** The setting each step's test changes: what is stored, then two other values. */
 const SETTING: Partial<Record<Step, { selector: string; values: [string, string, string] }>> = {
   leaveTypes: { selector: 'input[name="name"]:not([type="hidden"])', values: ['Annual Leave', 'Fictional Renamed Leave', 'Fictional Third Name'] },
-  leavePolicy: { selector: 'select[name="allowUnpaidLeaveValue"]', values: ['no', 'yes', 'no'] },
+  // d5444f97 — it asks "Save changes?" and opens its pay item under it.
+  leavePolicy: { selector: 'input[name="unpaid"]:not([type="hidden"])', values: ['off', 'on', 'off'] },
   leaveApplicationRules: { selector: 'input[name="minAdvanceDays"]', values: ['', '7', '9'] },
-  leavePayrollImpact: { selector: 'input[name="unpaid"]:not([type="hidden"])', values: ['off', 'on', 'off'] },
 };
 const shows = (step: Step) => {
   const el = field<HTMLInputElement>(SETTING[step]!.selector);

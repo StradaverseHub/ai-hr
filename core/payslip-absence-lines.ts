@@ -46,7 +46,7 @@ export type PayslipAbsenceLine = {
   /** Ringgit amount, already rounded once to 2dp by the kernel. */
   amount: number;
   /**
-   * a32e894e Stage 3 — the part of the unpaid-leave line HR named on a leave type's Payroll Impact tab, by deduction
+   * a32e894e Stage 3 — the part of the unpaid-leave line HR named on a leave type's Leave Policy, by deduction
    * pay item (code and name as they were when the payslip was computed). Present only on a slip that recorded it:
    * every other slip, and the absence line, has no `parts`. The parts never exceed the line; what they leave is the
    * unnamed "Unpaid leave" row (`unpaidLeaveRows`).

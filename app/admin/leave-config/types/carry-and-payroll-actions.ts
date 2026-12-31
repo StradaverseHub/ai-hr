@@ -13,7 +13,7 @@ import { leaveLockRefusal } from '../leave-busy-text';
  *  · confirmTableCarryAction — Entitlement tables, after the comparison: carry forward from the tables from the
  *    next leave year that has not opened for the type;
  *  · cancelTableCarryAction — take that back while the year has not opened.
- * (d5444f97: Payroll Impact's pay items are saved by the tab's one Save, `saveLeaveTypeTabAction`.)
+ * (d5444f97: the pay items on Leave Policy are saved by the tab's one Save, `saveLeaveTypeTabAction`.)
  *
  * The leave type id is interpolated only into fixed internal paths after a UUID check, never used as a URL.
  * `redirect()` throws, so every success redirect is outside the try/catch.

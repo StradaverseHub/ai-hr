@@ -30,8 +30,6 @@ import { isHigherSuperiorSql, superiorDepthSql } from './leave-superiors';
 export type LeaveOnBehalfPurpose = 'request' | 'approve';
 export const LEAVE_ON_BEHALF_KEYS = { request: 'leave.apply_on_behalf', approve: 'leave.approve_on_behalf' } as const;
 export const LEAVE_ON_BEHALF_PAGE_SIZE = 25;
-/** The longest acting note an on-behalf decision keeps. */
-export const LEAVE_ON_BEHALF_NOTE_MAX = 500;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const today = sql`(now() at time zone 'Asia/Kuala_Lumpur')::date`;
 
@@ -43,24 +41,23 @@ export type LeaveActing = {
   onBehalfOfEmploymentId: string | null;
   /** The acting user. */
   userId: string | null;
-  /** Approve on Behalf only: the acting note (required there). */
-  note?: string | null;
 };
 
-/** The event payload part that records how a decision was taken (approval history reads `actingMode`). */
+/** The event payload part that records how a decision was taken (approval history reads `actingMode`). Before revision 2 of
+ *  8c6b510b Approve on Behalf also asked why, and the answer went here as `actingNote`. Nothing writes that now; Leave History and
+ *  the approver's notice still show it from the events that have it. */
 export function leaveActingPayload(acting: LeaveActing | undefined): Record<string, unknown> {
   if (!acting) return {};
   return {
     actingMode: acting.mode,
     onBehalfOfEmploymentId: acting.onBehalfOfEmploymentId,
-    ...(acting.note ? { actingNote: acting.note } : {}),
   };
 }
 
 /** Typed refusals so the screens can translate each one; `notFound` is deliberately the answer for an application
  *  or employee in a company the caller may not act for, so the two are indistinguishable. */
 export type LeaveOnBehalfRefusal =
-  | 'notAllowed' | 'notFound' | 'invalid' | 'self' | 'isApprover' | 'notApprover' | 'notPending' | 'submitter' | 'noteRequired';
+  | 'notAllowed' | 'notFound' | 'invalid' | 'self' | 'isApprover' | 'notApprover' | 'notPending' | 'submitter';
 export class LeaveOnBehalfError extends Error {
   constructor(readonly code: LeaveOnBehalfRefusal) {
     super(`leave.on_behalf:${code}`);
@@ -162,6 +159,22 @@ export async function leaveOnBehalfPersonTx(tx: Tx, ctx: SessionContext, purpose
 }
 export function leaveOnBehalfPerson(ctx: SessionContext, purpose: LeaveOnBehalfPurpose, employmentId: string) {
   return withTenant(ctx, (tx) => leaveOnBehalfPersonTx(tx, ctx, purpose, employmentId), { readOnlySnapshot: true });
+}
+/**
+ * 8c6b510b — the employee whose Leave Request screen Request on Behalf draws: the same question, and whether the caller may read
+ * that employee's leave (`leaveVisible`). Payroll or performance rights show the employee without their leave, and row security
+ * would then answer every balance with 0. Who may read leave: HR of the employee's company (7760), or somebody related to the
+ * employee (7240), as packs/attendance/deduction-days.ts asks it; row security stays the control.
+ */
+export function leaveOnBehalfApplicant(ctx: SessionContext, employmentId: string): Promise<(LeaveOnBehalfPerson & { leaveVisible: boolean }) | null> {
+  return withTenant(ctx, async (tx) => {
+    const person = await leaveOnBehalfPersonTx(tx, ctx, 'request', employmentId);
+    if (!person) return null;
+    const [leave] = await tx.execute<{ visible: boolean }>(sql`with administered as materialized (select app.employment_admin_maps(true)->'a' as companies)
+      select (administered.companies->'all' is not null or administered.companies->'ids'->${person.companyId}::text is not null
+        or ${person.employmentId}::uuid=any((select app.access_visible_employment_ids())::uuid[])) as visible from administered`);
+    return { ...person, leaveVisible: leave?.visible === true };
+  }, { readOnlySnapshot: true });
 }
 
 /** Whose steps: a leave application's, or a request to cancel approved leave (its own copy of the steps, 0471). */

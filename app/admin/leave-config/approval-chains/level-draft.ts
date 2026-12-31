@@ -1,5 +1,6 @@
 import {
-  LEVEL_KINDS, MAX_APPROVAL_STEPS, SUPERIOR_LEVEL_KINDS, approvalSourcesOf, expandApprovalChain, isAskedTogether, isFixedLevelKind, superiorDepthOf,
+  MAX_APPROVAL_STEPS, SUPERIOR_LEVEL_KINDS, approvalSourcesOf, approversOf, expandApprovalChain, hasHrAlternative, isAskedTogether, isFixedLevelKind,
+  isOlderSourceKind, superiorDepthOf,
   type ApprovalApprover, type ApprovalLevel, type LeaveLevelKind, type SuperiorLevelKind,
 } from '@/lib/leave-approval-kinds';
 
@@ -17,26 +18,32 @@ import {
  *
  * Whether the approvers are asked one after another is the tick box and nothing else, with either mode. A template saved
  * before the box could be unticked for Everyone Needs to Approve opens with it ticked, and stays so until HR unticks it.
+ *
+ * Revision 3 — a new source is a Direct Superior or Selected Employees. A source of an older kind is a card like any other and is stored
+ * as it was, but nothing here starts on one. "Direct Superior or HR" is one card with the HR box ticked (`hrAlternative`).
  */
 export type LevelMode = 'any_one' | 'all_required';
 export type SourceDraft = { id: string; kind: LeaveLevelKind; employmentIds: string[] };
-/** `sequential` is what the administrator ticked. What applies is `isSequential`. */
-export type LevelDraft = { id: string; mode: LevelMode; sequential: boolean; sources: SourceDraft[] };
+/** `sequential` and `hrAlternative` are what the administrator ticked. What applies is `isSequential` and `isHrAlternative`. */
+export type LevelDraft = { id: string; mode: LevelMode; sequential: boolean; hrAlternative: boolean; sources: SourceDraft[] };
 
 /** Why a level cannot be saved yet. `source` is the index of the card the message belongs to. */
 export type LevelIssue =
   | { code: 'no_source'; source: null }
-  | { code: 'incomplete'; source: number };
+  | { code: 'incomplete'; source: number }
+  | { code: 'older_source'; source: number };
 
 /** Stored levels as cards. Ids come from the position, so the server and the browser render the same ones. */
 export function draftsFromLevels(levels: readonly ApprovalLevel[]): LevelDraft[] {
   return levels.map((level, i) => {
-    const stored = approvalSourcesOf(level);
+    const hrAlternative = hasHrAlternative(level);
+    const stored = hrAlternative ? [approversOf(level).slice(0, 1)] : approvalSourcesOf(level);
     const everyoneNamed = level.mode === 'all_required' && stored.every((source) => source.length === 1 && isFixedLevelKind(source[0].kind));
     return {
       id: `level-${i}`,
       mode: level.mode ?? 'any_one',
       sequential: !!level.sequentialSources && !isAskedTogether(level),
+      hrAlternative,
       sources: (everyoneNamed ? [stored.flat()] : stored).map((source, j) => ({
         id: `level-${i}-source-${j}`,
         kind: source[0].kind,
@@ -53,6 +60,14 @@ export const offersSequential = (draft: LevelDraft): boolean =>
 /** Whether the level's approvers are asked one after another. */
 export const isSequential = (draft: LevelDraft): boolean => offersSequential(draft) && draft.sequential;
 
+/** Attendance's rule: HR can stand beside one Direct Superior, where any one approver is enough. */
+const oneSuperior = (sources: readonly SourceDraft[]): boolean => sources.length === 1 && superiorDepthOf(sources[0].kind) !== null;
+export const offersHrAlternative = (draft: LevelDraft): boolean => draft.mode === 'any_one' && oneSuperior(draft.sources);
+/** Whether HR can approve instead of the level's superior. */
+export const isHrAlternative = (draft: LevelDraft): boolean => offersHrAlternative(draft) && draft.hrAlternative;
+/** The level with these sources. Other sources than one Direct Superior take the HR tick away, and it does not come back by itself. */
+export const withSources = (draft: LevelDraft, sources: SourceDraft[]): LevelDraft => ({ ...draft, sources, hrAlternative: draft.hrAlternative && oneSuperior(sources) });
+
 const approversOfSource = (source: SourceDraft): ApprovalApprover[] =>
   isFixedLevelKind(source.kind)
     ? source.employmentIds.map((employmentId) => ({ kind: source.kind, employmentId }))
@@ -67,7 +82,7 @@ export function levelFromDraft(draft: LevelDraft): ApprovalLevel | null {
   const sources = everyone && draft.sources.length === 1 ? cards[0].map((approver) => [approver]) : cards;
   if (sources.length < 2 || !(everyone || isSequential(draft))) {
     const [first, ...others] = sources.flat();
-    return { ...first, alternates: others };
+    return { ...first, alternates: isHrAlternative(draft) ? [{ kind: 'hr_admin', employmentId: null }] : others };
   }
   const [first, ...others] = sources.flatMap((approvers, i) => approvers.map((a) => ({ ...a, source: i + 1 })));
   return {
@@ -80,11 +95,14 @@ export function levelsFromDrafts(drafts: readonly LevelDraft[]): ApprovalLevel[]
   return drafts.flatMap((draft) => levelFromDraft(draft) ?? []);
 }
 
-/** The first thing that stops this level from being saved, or null. */
-export function levelIssue(draft: LevelDraft): LevelIssue | null {
+/** The first thing that stops this level from being saved, or null. `keepsOlder`: the form changes a stored workflow, so the older sources
+ *  it opened with may stay. A new workflow and a copy have none to keep; the server holds to the same (olderSourcesAdded). */
+export function levelIssue(draft: LevelDraft, keepsOlder: boolean): LevelIssue | null {
   if (draft.sources.length === 0) return { code: 'no_source', source: null };
   const incomplete = draft.sources.findIndex((source) => approversOfSource(source).length === 0);
-  return incomplete >= 0 ? { code: 'incomplete', source: incomplete } : null;
+  if (incomplete >= 0) return { code: 'incomplete', source: incomplete };
+  const older = keepsOlder ? -1 : draft.sources.findIndex((source) => isOlderSourceKind(source.kind));
+  return older >= 0 ? { code: 'older_source', source: older } : null;
 }
 
 /** The number of steps the levels add to a request when that is more than a request can carry, else null. Only a level
@@ -95,13 +113,6 @@ export function tooManySteps(drafts: readonly LevelDraft[]): number | null {
   return levels.some((level) => level.sequentialSources) && steps > MAX_APPROVAL_STEPS ? steps : null;
 }
 
-/** The kind a new source starts on: HR as before, else the first kind this level does not use yet. */
-export function nextSourceKind(draft: LevelDraft | null, offered: readonly LeaveLevelKind[] = LEVEL_KINDS): LeaveLevelKind {
-  const used = new Set(draft?.sources.map((source) => source.kind));
-  const order: LeaveLevelKind[] = ['hr_admin', ...offered];
-  return order.find((kind) => !used.has(kind)) ?? offered[offered.length - 1] ?? 'hr_admin';
-}
-
 /** The superior levels the other sources of this level use. The same level twice would ask the same person twice. */
 export const usedSuperiorKinds = (draft: LevelDraft, exceptId: string | null = null): ReadonlySet<LeaveLevelKind> =>
   new Set(draft.sources.filter((source) => source.id !== exceptId && superiorDepthOf(source.kind) !== null).map((source) => source.kind));
@@ -109,6 +120,14 @@ export const usedSuperiorKinds = (draft: LevelDraft, exceptId: string | null = n
 export function nextSuperiorKind(draft: LevelDraft, exceptId: string | null = null): SuperiorLevelKind | null {
   const used = usedSuperiorKinds(draft, exceptId);
   return SUPERIOR_LEVEL_KINDS.find((kind) => !used.has(kind)) ?? null;
+}
+
+/** The kind a new source of this level starts on: the lowest superior level the others do not ask. */
+export const nextSourceKind = (draft: LevelDraft): LeaveLevelKind => nextSuperiorKind(draft) ?? 'specific_employee';
+/** The kind a new level starts on: the lowest superior level that no level asks yet. */
+export function nextLevelKind(drafts: readonly LevelDraft[]): LeaveLevelKind {
+  const used = new Set(drafts.flatMap((draft) => draft.sources.map((source) => source.kind)));
+  return SUPERIOR_LEVEL_KINDS.find((kind) => !used.has(kind)) ?? 'specific_employee';
 }
 
 export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {

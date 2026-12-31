@@ -106,7 +106,7 @@ async function latestUpdatedPayload(id: string): Promise<Record<string, unknown>
 }
 
 /** Exactly what the identity form on tab 1 posts now: identity + visual markers, no leaveUnit, no reason, no AI box.
- *  a32e894e Stage 1 — and no Paid or Description (Paid moved to Payroll Impact; stored descriptions are kept). */
+ *  a32e894e Stage 1 — and no Paid or Description (Paid moved to Leave Policy; stored descriptions are kept). */
 const identityPost = (id: string, c: string, name: string): FormData =>
   fd([
     ['id', id],

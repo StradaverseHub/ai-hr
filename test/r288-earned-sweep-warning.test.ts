@@ -127,7 +127,7 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
     expect(form).toContain("{ value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: refusal !== null }");
     // Yearly Accrual credited on the 1st day of the year is leave given up front, so it is never disabled; its LAST-day
     // credit earns, and is.
-    expect(form).toContain("{ value: 'full', label: t('subStep.earningFull'), description: t('subStep.earningFullHelp') }");
+    expect(form, '54667f1a revision 2: leave given up front has one name').not.toContain("value: 'full'");
     expect(form).toContain('const refusal = annualOn ? null : sweep.refusal;');
     expect(form).toContain("{ value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') }");
     expect(form).toContain("{ value: 'end', label: t('subStep.yearEnd'), description: t('subStep.yearEndHelp'), disabled: refusal !== null }");
@@ -192,8 +192,6 @@ describe('§4 the catalogue keys', () => {
     'annualLeaveSwitchByCodeHelp',
     'annualLeaveSwitchOtherRoleHelp',
     // 54667f1a — the card's own words. Why a type may not earn stands behind the "i" of the heading.
-    'earningFull',
-    'earningFullHelp',
     'earningNotInUse',
     'earningWarning',
     'earningWarningConfirm',
@@ -201,9 +199,10 @@ describe('§4 the catalogue keys', () => {
     'earningSettingRefused',
     'earningStrandedNote',
     'earningYearlyEndName',
+    'earningYearlyStartName',
   ];
 
-  const RETIRED = ['earningNotSwept', 'earningNotSweptNoneActive', 'earningEntitlementBasedNote', 'annualLeaveSwitchHeldHelp', 'earningYearlyStartName'];
+  const RETIRED = ['earningNotSwept', 'earningNotSweptNoneActive', 'earningEntitlementBasedNote', 'annualLeaveSwitchHeldHelp', 'earningFull', 'earningFullHelp', 'earningNone'];
 
   it('exist, are non-empty, and carry the right placeholders in all six locales', () => {
     for (const loc of LOCALES) {

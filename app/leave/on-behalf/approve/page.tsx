@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { BulkSelectAllToggle, BulkSelectionProvider } from '@/app/approvals/bulk-selection';
 import { DecideButtons, type NavParams } from '@/app/approvals/decide-buttons';
+import { SteadyDecisions } from '@/app/approvals/decision-gate';
 import { LeaveCancellationsTable, LeaveRequestDecision, LeaveRequestsTable, leaveTableTexts } from '@/app/approvals/leave-tables';
 import { ApprovalsSortControl } from '@/app/approvals/sort-control';
 import { Card, PageHeader, pageWideCls, SectionHeader } from '@/components/ui';
@@ -9,12 +10,11 @@ import type { BulkRow } from '@/lib/approvals-bulk';
 import { parseApprovalSort, sortApprovalRows } from '@/lib/approvals-sort';
 import { formatDmy } from '@/lib/date-display';
 import { scopedSession } from '@/lib/scope';
-import { leaveOnBehalfApprovals, leaveOnBehalfPurposesHeld, LEAVE_ON_BEHALF_NOTE_MAX } from '@/packs/leave/service';
+import { leaveOnBehalfApprovals, leaveOnBehalfPurposesHeld } from '@/packs/leave/service';
 import {
   bulkDecideLeaveOnBehalfAction, decideLeaveCancellationOnBehalfAction, decideLeaveDatesOnBehalfAction, decideLeaveOnBehalfAction,
 } from '../actions';
 import { LeaveOnBehalfBanner, LeaveOnBehalfPicker, parseAfter, parseQuery } from '../picker';
-import { ActingNoteField, ActingNoteProvider } from './acting-note';
 
 const PAGE = '/leave/on-behalf/approve';
 
@@ -22,8 +22,8 @@ const PAGE = '/leave/on-behalf/approve';
  * Board 60c7dca0 — Leave › HR › Approve on Behalf. Step one: choose the unavailable approver. Step two (board 8c6b510b): the
  * leave tables of that approver's own Approvals screen (app/approvals/leave-tables.tsx), with the requests and cancellations
  * whose OPEN step names them, in the companies where the caller holds `leave.approve_on_behalf`. Each is decided for the
- * approver through the approver's own decision path, one at a time, date by date or several at once, with the reason for
- * acting that is typed once above the tables. Left out, because they are the approver's own: other people's steps, steps that
+ * approver through the approver's own decision path, one at a time, date by date or several at once, and asks for what the
+ * approver's own screen asks for, nothing more. Left out, because they are the approver's own: other people's steps, steps that
  * wait for a role, and the AI recommendation.
  */
 export default async function LeaveApproveOnBehalfPage({ searchParams }: { searchParams: Promise<{ q?: string; after?: string; approver?: string; sort?: string | string[] }> }) {
@@ -46,7 +46,7 @@ export default async function LeaveApproveOnBehalfPage({ searchParams }: { searc
   const requests = sortApprovalRows(waiting.requests, sort, { id: (r) => r.id, name: (r) => r.employee, createdAt: (r) => r.appliedOn });
   const cancellations = sortApprovalRows(waiting.cancellations, sort, { id: (r) => r.id, name: (r) => r.employee, createdAt: (r) => r.createdAt });
 
-  /** For whom a decision is, and the step it is for; the reason for acting joins them from the field above the tables. */
+  /** For whom a decision is, and the step it is for. */
   const turnOf = new Map([...requests, ...cancellations].map((r) => [r.id, r.turn]));
   const fieldsOf = (id: string) => ({ approver: approver.employmentId, expectedStep: String(turnOf.get(id)?.stepIndex ?? '') });
   const nav: NavParams = { category: '', sort: sort === parseApprovalSort(undefined) ? '' : sort };
@@ -68,7 +68,7 @@ export default async function LeaveApproveOnBehalfPage({ searchParams }: { searc
   );
 
   return (
-    <ActingNoteProvider key={approver.employmentId}>
+    <SteadyDecisions key={approver.employmentId}>
       <BulkSelectionProvider rows={bulkRows} sort={nav.sort} behalf={{
         action: bulkDecideLeaveOnBehalfAction, fields: { approver: approver.employmentId },
         texts: { excluded: t('bulkExcluded'), refusedTitle: t('bulkRefusedTitle'), refusedBody: t('bulkRefusedBody'), close: tApprovals('closeDialog') },
@@ -83,7 +83,6 @@ export default async function LeaveApproveOnBehalfPage({ searchParams }: { searc
             </div>
           } />
           <LeaveOnBehalfBanner name={approver.name} employeeCode={approver.employeeCode} company={approver.company} changeHref={PAGE} kind="approver" />
-          <ActingNoteField label={t('noteLabel')} hint={t('noteHint')} missingText={t('errors.noteRequired')} maxLength={LEAVE_ON_BEHALF_NOTE_MAX} />
           <Card className="overflow-hidden" data-leave-on-behalf="requests">
             <SectionHeader title={tApprovals('leaveRequests')} count={waiting.requestTotal} />
             {newest(requests.length, waiting.requestTotal)}
@@ -116,6 +115,6 @@ export default async function LeaveApproveOnBehalfPage({ searchParams }: { searc
           </Card>
         </div>
       </BulkSelectionProvider>
-    </ActingNoteProvider>
+    </SteadyDecisions>
   );
 }

@@ -25,6 +25,7 @@ import {
   listEntitlementTemplates,
   listGradeGroups,
   MAX_SERVICE_BANDS,
+  takenOutOfSelections,
   type EligibilityRuleRow,
   type EntitlementTemplateRow,
   type EntitlementUsageBlock,
@@ -72,7 +73,7 @@ import { EligibilityRuleForm } from '@/components/leave/eligibility-rule-form';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 // 3a4efe9f — the ONE address that edits entitlement tables, named where every save already returns to it.
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
-import { BELOW_LEAVE_TYPE_HEADER, LEAVE_TYPE_PARAM } from '@/lib/leave-configuration-tabs';
+import { BELOW_LEAVE_TYPE_HEADER, LEAVE_TABLES_HREF, LEAVE_TYPE_PARAM, leaveConfigTabHref } from '@/lib/leave-configuration-tabs';
 // ee6b7c69 — "which tables and rules are this leave type's", pure and tested on its own.
 // 3a4efe9f — and "which leave type is in view", host-bound or operator-chosen, decided in the same pure
 // module so the two kinds of scope cannot come to mean two different slices.
@@ -95,8 +96,13 @@ import { TabCardForm } from '@/app/admin/leave-config/types/tab-save';
 import { EntitlementTableCards, selectionFilterFields, selectionLimitFields } from './entitlement-table-cards';
 import { EntitlementTableSelection } from './entitlement-selection-panel';
 // ef42c78b — one leave type's Entitlement Table step: the list of its tables and the default table row.
+import { CreateTable, type NewTableReach } from '@/app/admin/leave-config/entitlement-tables/create-table';
 import { DefaultTableRow } from '@/app/admin/leave-config/entitlement-tables/default-table-row';
 import { EntitlementTableList, type EntitlementTableRow } from '@/app/admin/leave-config/entitlement-tables/entitlement-table-list';
+// 1472380d — the label of a table that shares employees with another one.
+import { OverlapMark } from '@/app/admin/leave-config/entitlement-tables/overlap-mark';
+import { OverlapsUnread } from '@/app/admin/leave-config/entitlement-tables/overlap-unread';
+import { overlapHash, type OverlapLabel, type TakenOutCount } from '@/lib/entitlement-overlap';
 import type { EntitlementCoverageSummary } from '@/lib/entitlement-coverage';
 import { formatDmy } from '@/lib/date-display';
 // a4c7243d stage 1 — the tier wording, warnings and "not used yet" notice, shared with the cards and the editor.
@@ -107,7 +113,6 @@ import { DAY_DASH, formatDayInput, formatDays } from '@/lib/day-format';
 import {
   countEligibilityTargetsAction,
   createEligibilityRuleAction,
-  createEntitlementTemplateAction,
   deleteEligibilityRuleAction,
   deleteEntitlementTemplateAction,
   retireEligibilityRuleAction,
@@ -223,6 +228,8 @@ export type EntitlementTablesData = {
    * its own summary (core/entitlement-coverage.ts), so it does not measure every other leave type as well.
    */
   selection: EntitlementSelectionData | null;
+  /** 1472380d — the employees HR took out of a selection ("except 5 employees"), read only when a selection has any. */
+  takenOut: TakenOutCount[];
 };
 /** What the Leave Policy step reads: every leave type's selection measured too. */
 export type MeasuredEntitlementTablesData = EntitlementTablesData & { selection: EntitlementSelectionData };
@@ -316,11 +323,12 @@ export async function loadEntitlementTablesData(s: SessionContext, opts?: { sele
   // 16282297 — read APART from the destructure above (see its warning): the work locations for the Location axis, and
   // every table's selection as at today (the cards, the conflict list and the health finding all read this one report),
   // when the page draws them.
-  const [locations, overlap] = await Promise.all([
+  const [locations, overlap, takenOut] = await Promise.all([
     listLocationChoices(s),
     opts?.selection === false
       ? null
       : checkEntitlementTableOverlap(s, { leaveTypeIds: leaveTypes.filter((x) => !x.archivedAt).map((x) => x.id), asOf: today }),
+    rules.some((r) => r.takenOut) ? takenOutOfSelections(s, { today }) : [],
   ]);
 
   // The OFFER is unchanged: the Job Grade criteria field lists the ACTIVE catalogue and nothing else, so
@@ -368,6 +376,7 @@ export async function loadEntitlementTablesData(s: SessionContext, opts?: { sele
     activeGrades: activeGrades.map((g) => ({ id: g.id, name: g.name })),
     today,
     selection: overlap && selectionDataFrom(overlap),
+    takenOut,
   };
 }
 
@@ -570,8 +579,12 @@ export async function EntitlementTablesBlock({
   tablesReadOnly = false,
   embeddedReturnView,
   step,
+  overlaps,
 }: {
   data: EntitlementTablesData;
+  /** 1472380d — the list of every leave type's tables: how many employees each table shares with another one today, by table, for the
+   *  "Overlapped Tables" label. Null: they could not be read, which the list then says. */
+  overlaps?: ReadonlyMap<string, number> | null;
   /** Absent ⇒ the standalone screen: every leave type, with the Leave type column and the type picker.
    *  Present ⇒ the Entitlement step of that type: its own tables only, and the type filled in for HR. */
   leaveTypeId?: string;
@@ -712,6 +725,10 @@ export async function EntitlementTablesBlock({
     /** Days given per event: any stored table is kept but folded, and there is nothing to add or to default to. */
     eventCycle: boolean;
     afterList: ReactNode;
+    /** 1472380d — the "Overlapped Tables" label of each table that shares an employee with another, by table. */
+    overlaps: ReadonlyMap<string, OverlapLabel>;
+    /** They could not be read for every day looked at. */
+    overlapsUnread: boolean;
   };
 }) {
   const t = await getTranslations('admin.entitlementTemplates');
@@ -1174,9 +1191,25 @@ export async function EntitlementTablesBlock({
   // 16282297 — a NAMED selection's criteria are only its employees' companies; printing them would claim the table
   // covers everyone in those companies, so the cell says what it is instead.
   const namedCell = <span className="block">{t('coversNamed')}</span>;
+  // 1472380d — a group keeps its conditions and says how many employees HR took out of it. Of a list of names whoever was taken out is
+  // simply not on it, so only a leaving still to come is said.
+  const exceptCell = (ruleId: string, named: boolean | undefined) => {
+    const starts = runningRules.find((r) => r.id === ruleId)?.validFrom ?? today;
+    const firstDay = starts > today ? starts : today;
+    return data.takenOut
+      .filter((x) => x.ruleId === ruleId && !(named && x.from <= firstDay))
+      .map((x) => (
+        <span key={x.from} className="block font-medium" data-testid="entitlement-table-except">
+          {x.from <= firstDay ? t('exceptEmployees', { count: x.employees }) : t('exceptEmployeesFrom', { count: x.employees, date: formatDmy(x.from) })}
+        </span>
+      ));
+  };
   const gridGradeCell = (reach: EntitlementGridReach) =>
     reach.kind === 'scheme' ? (
-      reach.named ? namedCell : coversOfScheme(reach.criteria)
+      <>
+        {reach.named ? namedCell : coversOfScheme(reach.criteria)}
+        {exceptCell(reach.ruleId, reach.named)}
+      </>
     ) : reach.kind === 'default' ? (
       // r271 — `coversDefaultTable` ("Anyone no benefit scheme covers — this leave type's default table"),
       // NOT the sketch's "Everyone else". A default table whose leave type has no schemes at all produces
@@ -1236,6 +1269,11 @@ export async function EntitlementTablesBlock({
       );
   };
   const employeesByTable = step?.figures ? new Map(step.figures.perTable.map((x) => [x.lineageId, x])) : null;
+  /** The label stands on the version in force on the day it is about. */
+  const overlapOf = (x: EntitlementTemplateRow): OverlapLabel | null => {
+    const label = step?.overlaps.get(x.lineageId);
+    return label && x.validFrom <= label.asOf && (x.validTo == null || x.validTo > label.asOf) ? label : null;
+  };
   /** One row per version, in the list's order: by table name, then by the day it starts. */
   const stepRows = (): { rows: EntitlementTableRow[]; earlier: EntitlementTableRow[] } => {
     const anchored = new Set<string>();
@@ -1250,6 +1288,7 @@ export async function EntitlementTablesBlock({
         lineageId: x.lineageId,
         name: x.name,
         isDefault: status !== 'historical' && defaultLineageByType.get(x.leaveTypeId) === x.lineageId,
+        overlap: overlapOf(x),
         status,
         validFrom: x.validFrom,
         // Stored as the first day it no longer applies; read as the last day it does.
@@ -1298,6 +1337,25 @@ export async function EntitlementTablesBlock({
       {body}
     </section>
   );
+  /**
+   * r224 · WHAT A NEW TABLE WITHOUT EMPLOYEES DOES, said at the moment it is typed and not afterwards.
+   *
+   * ⚠️ TWO DIFFERENT WARNINGS, because the answer for the FIRST table is the opposite of the answer for the second. A leave
+   * type with ONE table in force and no rule hands that table to everybody (the r193 fault-3 fallback, mirrored in
+   * `soleTableApplies`), so creating the first table is healthy and is not warned about. Creating a SECOND one ENDS that
+   * fallback: from the save, neither table resolves for anyone until a rule points at them.
+   *
+   * 76ffdcf2 — A THIRD ANSWER: with a DEFAULT table in force everybody no selection covers still resolves, and the new table is
+   * simply one more table nobody is pointed at yet.
+   */
+  const newTableReach: NewTableReach | null =
+    !editingTemplate && scoped && scopedHealth && newTableReachesNobody(scopedHealth)
+      ? scopedHealth.defaultTableApplies
+        ? { kind: 'default', table: scopedHealth.defaultTableName ?? '', full: t('createWithDefaultTableNote', { type: scopedTypeName, table: scopedHealth.defaultTableName ?? '' }) }
+        : scopedHealth.soleTableApplies
+          ? { kind: 'ends', table: '', full: t('createEndsSoleTableWarning', { type: scopedTypeName }) }
+          : { kind: 'none', table: '', full: t('createNoRuleWarning', { type: scopedTypeName }) }
+      : null;
   const drawStep = step != null && scopedType != null;
   const stepList = drawStep ? stepRows() : null;
   const storedDefault = scopedType ? defaultLineageByType.get(scopedType.id) : undefined;
@@ -1345,7 +1403,7 @@ export async function EntitlementTablesBlock({
               <details className="rounded-lg border border-border bg-card p-4" open={editingTemplate != null || highlightTable != null || undefined} data-testid="entitlement-stored-tables">
                 <summary className="cursor-pointer text-sm font-medium">{t('list.stored', { count: stepList.rows.length + stepList.earlier.length })}</summary>
                 <div className="mt-3">
-                  <EntitlementTableList leaveTypeId={scopedType.id} {...stepList} ownTierRules={scopedType.ownTierRules} highlight={highlightTable} addHref={null} />
+                  <EntitlementTableList leaveTypeId={scopedType.id} today={today} {...stepList} ownTierRules={scopedType.ownTierRules} highlight={highlightTable} addHref={null} />
                 </div>
               </details>
             ) : null
@@ -1368,10 +1426,13 @@ export async function EntitlementTablesBlock({
               />
               <EntitlementTableList
                 leaveTypeId={scopedType.id}
+                today={today}
                 {...stepList}
                 ownTierRules={scopedType.ownTierRules}
                 highlight={highlightTable}
                 addHref={editingTemplate ? href('?') + '#new-entitlement-table' : '#new-entitlement-table'}
+                overlapsOf={scopedType.name}
+                overlapsUnread={step.overlapsUnread}
               />
             </>
           )}
@@ -1388,6 +1449,7 @@ export async function EntitlementTablesBlock({
         />
         {/* What this table cannot show, said before it rather than after (r270 D4). */}
         <p className="px-3 pb-2 text-xs text-muted-foreground">{t('gridOverlapNote')}</p>
+        {overlaps === null && gridRows.length > 0 ? <OverlapsUnread className="px-3 pb-2" /> : null}
         {/* ── 3a4efe9f · THE WAY TO ADD A TABLE, ON THE SCREEN THAT ADDS THEM ──────────────────────────
             At the TOP of the list, where the create form used to begin, so an operator looking for "New
             entitlement table" finds the route to it in the place the form stood. The link carries this leave
@@ -1480,6 +1542,13 @@ export async function EntitlementTablesBlock({
                               {t('defaultTableBadge')}
                             </span>
                           ) : null}
+                          {x && r.reach.kind !== 'stopped' && overlaps?.has(x.lineageId) ? (
+                            <OverlapMark
+                              employees={overlaps.get(x.lineageId)!}
+                              table={r.tableName}
+                              href={`${leaveConfigTabHref(LEAVE_TABLES_HREF, x.leaveTypeId)}${overlapHash(today)}`}
+                            />
+                          ) : null}
                         </>
                       ) : null}
                     </td>
@@ -1521,26 +1590,66 @@ export async function EntitlementTablesBlock({
           {/* 3a4efe9f — the anchor the "+ New table" link on every read-only mount scrolls to. On the id, not
               on the h3's text, so the fragment survives the heading being reworded or translated. */}
           <h3 id="new-entitlement-table" className={`${BELOW_LEAVE_TYPE_HEADER} text-base font-semibold`}>
-            {editingTemplate ? t('editTemplateTitle') : t('newTemplateTitle')}
+            {editingTemplate ? t('editTemplateTitle') : tSelection('create.title')}
             {editingTemplate ? `: ${editingTemplate.name}` : null}
           </h3>
           {formType ? <p className="text-sm text-muted-foreground">{formType.name}</p> : null}
+          {/* 1472380d — A NEW TABLE IS CREATED WITH ITS EMPLOYEES, on one page and in one save
+              (app/admin/leave-config/entitlement-tables/create-table.tsx). The form below edits a table that exists. */}
+          {editingTemplate ? null : formType ? (
+            <CreateTable
+              key={formType.id}
+              leaveType={{ id: formType.id, name: formType.name }}
+              today={today}
+              maxTiers={MAX_SERVICE_BANDS}
+              ownTierRules={formType.ownTierRules}
+              seedCarry={formType.seedCarry}
+              carryFromYear={formType.carryFromYear}
+              filterFields={selectionFilterFields(criteriaSections)}
+              limitFields={selectionLimitFields(criteriaSections)}
+              tables={(stepList?.rows ?? []).map(({ lineageId, validFrom, until, eligibility }) => ({ lineageId, validFrom, until, eligibility }))}
+              reach={newTableReach}
+            />
+          ) : (
+            // Which employees a table can have, and which other tables they are in, is a question about one leave type, so it is
+            // chosen first. A plain GET form: the leave type's own step opens at its form.
+            <form method="get" action="#new-entitlement-table" className="mt-4 flex flex-wrap items-end gap-3" data-testid="entitlement-table-choose-type">
+              <Field label={t('templateLeaveType')}>
+                <select className={inputCls} name={LEAVE_TYPE_PARAM} required defaultValue="">
+                  <option value="">{t('pickLeaveType')}</option>
+                  {/* b3a88b4c — a type that follows Replacement Credit takes no table (the service refuses it).
+                      ea12f4c1 — a No Balance type gives no days, so a table for it would reach nobody. */}
+                  {leaveTypes
+                    .filter((x) => !x.archived && !x.followsReplacementCredit && !x.noBalance)
+                    .map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+              <button type="submit" className={btnGhost}>
+                {tSelection('create.chooseType')}
+              </button>
+            </form>
+          )}
           {/* r224 — THE DATE BOX, THE NOTE AND THE SUBMIT SHARE ONE PIECE OF STATE, so they sit under one
               provider even though the form's layout puts them in three different places. Keyed on the
               record being edited for the same reason `EntitlementBandsEditor` below is: reaching this form
               is a client-side navigation, and `useState` reads its initial value once per instance. */}
+          {editingTemplate ? (
           <EntitlementSaveModeProvider
-            key={editingTemplate?.lineageId ?? 'new'}
-            openValidFrom={editingTemplate?.validFrom ?? null}
+            key={editingTemplate.lineageId}
+            openValidFrom={editingTemplate.validFrom}
             today={today}
           >
             <form
-              action={editingTemplate ? updateEntitlementTemplateAction : createEntitlementTemplateAction}
+              action={updateEntitlementTemplateAction}
               className="mt-4 space-y-4"
               data-testid="entitlement-table-form"
             >
               {formReturnField}
-              {editingTemplate ? <input type="hidden" name="lineageId" value={editingTemplate.lineageId} /> : null}
+              <input type="hidden" name="lineageId" value={editingTemplate.lineageId} />
               {/* ⚠️ THE `key` IS THE FIX FOR A DATA-LOSS DEFECT, NOT A LIST-RENDERING HABIT (4a1abc4a).
                   `EntitlementBandsEditor` seeds its rows with `useState(initial)`, and useState reads its
                   argument ONLY on the first mount. The Edit control above is a next/link `Link`, so reaching
@@ -1548,9 +1657,8 @@ export async function EntitlementTablesBlock({
                   `initial` is discarded, and the blank new-table row stays on screen over a saved template.
                   Saving from there posted days 0 with a green toast — an 18-day table became 0. Keying on the
                   template being edited makes a different target a different instance, so it remounts and
-                  re-reads `initial`; 'new' keeps the create form its own instance. Loading the URL directly
-                  always worked (a fresh mount), which is why this survived a page-level check. `EligibilityRuleForm`
-                  below has carried the same key since it was written — the two forms had drifted apart, and
+                  re-reads `initial`. Loading the URL directly always worked (a fresh mount), which is why this
+                  survived a page-level check. `EligibilityRuleForm` below has carried the same key since it was written — the two forms had drifted apart, and
                   only the one without it could lose a table.
                   ⚠️ ee6b7c69 — EMBEDDING MAKES THIS KEY MATTER MORE, NOT LESS. The Entitlement step is
                   conditionally mounted (`activeStep === 'entitlement'`), so changing type or step remounts the
@@ -1560,12 +1668,10 @@ export async function EntitlementTablesBlock({
                   ef42c78b — it now stands AROUND the six sections: the ranges are one state, drawn in sections 3, 4 and
                   5, and still posted as the one `serviceBands` field. */}
               <EntitlementBandsEditor
-                key={editingTemplate?.lineageId ?? 'new'}
-                initial={editingTemplate ? toEditable(editingTemplate.serviceBands) : []}
+                key={editingTemplate.lineageId}
+                initial={toEditable(editingTemplate.serviceBands)}
                 maxBands={MAX_SERVICE_BANDS}
-                // a4c7243d stage 1 — the "Not used yet" notice needs the type the table belongs to: the edited
-                // table's own, or the scoped type a new one is created for. The unfiltered create form does not
-                // know it until the picker is chosen, so it shows no notice (the list says it after the save).
+                // a4c7243d stage 1 — the "Not used yet" notice needs the type the table belongs to.
                 ownTierRules={formType?.ownTierRules ?? null}
               >
                 <div className="grid gap-4 lg:grid-cols-2">
@@ -1574,127 +1680,51 @@ export async function EntitlementTablesBlock({
                     'table',
                     <div className="grid gap-3 sm:grid-cols-2">
                       <Field label={t('templateName')}>
-                        <input className={inputCls} name="name" defaultValue={editingTemplate?.name ?? ''} required />
+                        <input className={inputCls} name="name" defaultValue={editingTemplate.name} required />
                       </Field>
                       <Field label={t('templateLeaveType')}>
                         {/* Not editable on an existing lineage: a rule pointing at "the Executive ANNUAL table"
-                            that quietly started handing out SICK days is not an edit anybody would spot.
-                            ee6b7c69 — and not CHOOSABLE on the embedded mount either: the step already knows which
-                            type HR is on, so the id is posted hidden and the name shown read-only. Asking somebody
-                            standing inside Annual Leave which leave type they mean is a question with one right
-                            answer and one way to get it wrong. */}
-                        {editingTemplate ? (
-                          <input
-                            className={readOnlyCls}
-                            value={typeNameById.get(editingTemplate.leaveTypeId) ?? ''}
-                            readOnly
-                            aria-label={t('templateLeaveType')}
-                          />
-                        ) : scoped ? (
-                          /* 3a4efe9f — `viewTypeId`, NOT `leaveTypeId`, and this is the create path's whole point.
-                             Filtered by the operator on the Entitlement tables tab there IS no `leaveTypeId`: it
-                             is undefined, so posting it would submit a create with no leave type and the action
-                             would refuse a form whose visible field said "Annual Leave". `viewTypeId` is the type
-                             the reader is looking at, host-bound or filtered, which is the one the read-only field
-                             beside it names. */
-                          <>
-                            <input type="hidden" name="leaveTypeId" value={viewTypeId} />
-                            <input className={readOnlyCls} value={scopedTypeName} readOnly aria-label={t('templateLeaveType')} />
-                          </>
-                        ) : (
-                          <select className={inputCls} name="leaveTypeId" required defaultValue="">
-                            <option value="">{t('pickLeaveType')}</option>
-                            {/* b3a88b4c — a type that follows Replacement Credit takes no table (the service refuses it).
-                                ea12f4c1 — a No Balance type gives no days, so a table for it would reach nobody. */}
-                            {leaveTypes
-                              .filter((x) => !x.archived && !x.followsReplacementCredit && !x.noBalance)
-                              .map((x) => (
-                                <option key={x.id} value={x.id}>
-                                  {x.name}
-                                </option>
-                              ))}
-                          </select>
-                        )}
+                            that quietly started handing out SICK days is not an edit anybody would spot. */}
+                        <input
+                          className={readOnlyCls}
+                          value={typeNameById.get(editingTemplate.leaveTypeId) ?? ''}
+                          readOnly
+                          aria-label={t('templateLeaveType')}
+                        />
                       </Field>
                     </div>,
                   )}
                   {formSection(
                     2,
                     'eligibility',
-                    editingTemplate ? (
-                      <>
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1 basis-52 text-sm [overflow-wrap:anywhere]">
-                            {tableSelection(editingTemplate)}
-                            {formEmployees != null ? (
-                              <p className="mt-1 text-xs text-muted-foreground">{t('form.employeesToday', { count: formEmployees })}</p>
-                            ) : null}
-                          </div>
-                          {/* D4 — today's panel, with its own save. It is portalled out of this form, and none of its
-                              fields is posted by it. */}
-                          <EntitlementTableSelection
-                            key={editingTemplate.lineageId}
-                            templateLineageId={editingTemplate.lineageId}
-                            tableName={editingTemplate.name}
-                            leaveTypeName={formType?.name}
-                            mode={formRules.length ? (formRules[0].selectionMode === 'named' ? 'named' : 'criteria') : null}
-                            criteria={formRules.length ? (formRules[0].criteria as Record<string, unknown>) : null}
-                            filterFields={selectionFilterFields(criteriaSections)}
-                            limitFields={selectionLimitFields(criteriaSections)}
-                            legacyRuleCount={formRules.length}
-                            stopped={editingTemplate.validTo !== null && editingTemplate.validTo <= today}
-                          />
+                    <>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1 basis-52 text-sm [overflow-wrap:anywhere]">
+                          {tableSelection(editingTemplate)}
+                          {formEmployees != null ? (
+                            <p className="mt-1 text-xs text-muted-foreground">{t('form.employeesToday', { count: formEmployees })}</p>
+                          ) : null}
                         </div>
-                        <p className="text-xs text-muted-foreground">{t('form.ownSave')}</p>
-                      </>
-                    ) : (
-                      <>
-                        <button type="button" disabled className={`${btnGhost} opacity-50`} aria-describedby="entitlement-save-first">
-                          {tSelection('selectButton')}
-                        </button>
-                        <p id="entitlement-save-first" className="text-xs text-muted-foreground">
-                          {t('form.saveFirst')}
-                        </p>
-                        {/* ── r224 · CREATE-TIME REACH WARNING ──────────────────────────────────────────────────────
-                            Said AT THE MOMENT the table is typed, not afterwards. Until now the only notice that a
-                            table reaches nobody was the health panel above, which is read once a whole set of tables
-                            has already been built — the reporter's nine leave types are exactly that shape.
-
-                            ⚠️ TWO DIFFERENT WARNINGS, because the answer for the FIRST table is the opposite of the
-                            answer for the second. A leave type with ONE table in force and no rule hands that table to
-                            everybody (the r193 fault-3 fallback, mirrored in `soleTableApplies`), so creating the first
-                            table is healthy and is not warned about. Creating a SECOND one ENDS that fallback: from the
-                            save, neither table resolves for anyone until a rule points at them. Flattening the two into
-                            one sentence would either cry wolf over the commonest healthy shape in the product or stay
-                            silent on the change that quietly switches a working leave type off.
-
-                            Scoped mount only — the unfiltered screen cannot know which leave type the picker below is
-                            about to name. */}
-                        {/* 76ffdcf2 — A THIRD ANSWER, and it is the one that makes the other two honest. Both
-                            sentences above end "…reaches nobody until a benefit scheme names it", which stopped
-                            being the whole truth the moment a leave type could name a DEFAULT table: with one in
-                            force, everybody no scheme covers still resolves, and the new table is simply one more
-                            table nobody is pointed at yet. Said in its own words rather than by amending a warning
-                            whose premise no longer holds. */}
-                        {!editingTemplate && scoped && scopedHealth && newTableReachesNobody(scopedHealth) ? (
-                          <p className="text-xs font-medium text-amber-700 dark:text-amber-500">
-                            {scopedHealth.defaultTableApplies
-                              ? t('createWithDefaultTableNote', {
-                                  type: scopedTypeName,
-                                  table: scopedHealth.defaultTableName ?? '',
-                                })
-                              : scopedHealth.soleTableApplies
-                                ? t('createEndsSoleTableWarning', { type: scopedTypeName })
-                                : t('createNoRuleWarning', { type: scopedTypeName })}
-                          </p>
-                        ) : null}
-                      </>
-                    ),
+                        {/* D4 — today's panel, with its own save. It is portalled out of this form, and none of its
+                            fields is posted by it. */}
+                        <EntitlementTableSelection
+                          key={editingTemplate.lineageId}
+                          templateLineageId={editingTemplate.lineageId}
+                          tableName={editingTemplate.name}
+                          leaveTypeName={formType?.name}
+                          mode={formRules.length ? (formRules[0].selectionMode === 'named' ? 'named' : 'criteria') : null}
+                          criteria={formRules.length ? (formRules[0].criteria as Record<string, unknown>) : null}
+                          filterFields={selectionFilterFields(criteriaSections)}
+                          limitFields={selectionLimitFields(criteriaSections)}
+                          legacyRuleCount={formRules.length}
+                          stopped={editingTemplate.validTo !== null && editingTemplate.validTo <= today}
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground">{t('form.ownSave')}</p>
+                    </>,
                   )}
                   {formSection(3, 'ranges', <EntitlementRangeDays />)}
-                  {/* a32e894e Stage 2 — the table's own Carry Forward. Shown where the form knows the leave type (an edit,
-                      or a create for the type in view); the unfiltered create form posts none and the new table starts
-                      with its leave type's carry, as every existing table did. Keyed like the editor above. The days a
+                  {/* a32e894e Stage 2 — the table's own Carry Forward. Keyed like the editor above. The days a
                       range carries instead stay on screen under every method: they are stored with the range, and a leave
                       type HR has not switched yet still carries forward by them. */}
                   {formSection(
@@ -1702,18 +1732,13 @@ export async function EntitlementTablesBlock({
                     'carry',
                     formType ? (
                       <TableCarryFields
-                        key={`carry-${editingTemplate?.lineageId ?? 'new'}`}
-                        initial={editingTemplate ? (editingTemplate.carry ?? formType.seedCarry) : formType.seedCarry}
+                        key={`carry-${editingTemplate.lineageId}`}
+                        initial={editingTemplate.carry ?? formType.seedCarry}
                         usedFromYear={formType.carryFromYear}
                       >
                         <EntitlementRangeCarry />
                       </TableCarryFields>
-                    ) : (
-                      <>
-                        <p className="text-xs text-muted-foreground">{t('form.carryFromType')}</p>
-                        <EntitlementRangeCarry />
-                      </>
-                    ),
+                    ) : null,
                   )}
                   {formSection(5, 'maximum', <EntitlementRangeMaximum />)}
                   {/* r224 — THE BOX OPENS ON THE VERSION'S OWN START DATE, WHICH IS THE WHOLE DEFECT.
@@ -1723,8 +1748,7 @@ export async function EntitlementTablesBlock({
                       the submit below labels itself from what is in it. See entitlement-save-mode.tsx.
 
                       The note and the button both read `entitlementEditMode`, the same function the service takes the
-                      decision with, over the CURRENT contents of the field. On the CREATE form no note is shown: there
-                      is no running version to close.
+                      decision with, over the CURRENT contents of the field.
                       ⚠️ r224 also added the warning the note renders when an in-force version is overwritten. See
                       `entitlementInPlaceChangesThePast` — three readers answer for a past date, so that save changes
                       what a closed leave year reports. It is allowed and it is said out loud. */}
@@ -1733,21 +1757,20 @@ export async function EntitlementTablesBlock({
                     'effective',
                     <>
                       <EntitlementEffectiveFromField />
-                      {editingTemplate ? <EntitlementSaveModeNote /> : null}
+                      <EntitlementSaveModeNote />
                     </>,
                   )}
                 </div>
               </EntitlementBandsEditor>
               <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
-                {editingTemplate ? (
-                  <Link href={href('?')} className={btnGhost}>
-                    {t('cancel')}
-                  </Link>
-                ) : null}
+                <Link href={href('?')} className={btnGhost}>
+                  {t('cancel')}
+                </Link>
                 <EntitlementSaveModeSubmit createLabel={t('createTemplate')} />
               </div>
             </form>
           </EntitlementSaveModeProvider>
+          ) : null}
 
           {/* r210 — THE STOP FORM THAT STOOD HERE IS ON THE ROW NOW, and is not also left here. Two copies
               of one destructive control drift the first time either is touched, and the copy that lives

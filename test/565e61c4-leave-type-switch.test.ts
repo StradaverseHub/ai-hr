@@ -121,7 +121,7 @@ describe('565e61c4 · the Active / Inactive switch refuses what cannot work, wit
       expect(await switchOn(id), locale).toEqual({ ok: false, error: reason.notReady.replace('{checks}', words) });
       expect(await inactive(id), `${locale}: still inactive`).toBe(true);
     }
-    expect(await steps(id)).toMatchObject({ basic: true, policy: tab !== 'policy', application: tab !== 'application', payroll: true });
+    expect(await steps(id)).toMatchObject({ basic: true, policy: tab !== 'policy', application: tab !== 'application' });
 
     await set(id, fixed as unknown as Columns);
     state.locale = 'en';

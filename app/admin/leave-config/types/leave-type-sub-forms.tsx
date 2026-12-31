@@ -295,19 +295,19 @@ function RoundingBandsEditor({
 
 /* ── Earning method + rounding (TAB 3) ─────────────────────────────────────────────────────────── */
 
-/** 54667f1a — Full Entitlement, Monthly, Daily and Yearly Accrual, for every leave type. Full Entitlement and Yearly Accrual on
- *  the 1st day are the same thing and store the same value (leave given up front), which opens as Full Entitlement.
+/** 54667f1a — Monthly, Daily and Yearly Accrual, for every leave type. Leave given up front is Yearly Accrual credited on the 1st
+ *  day of the year; it had a second name here, Full Entitlement, until revision 2.
  *  `legacy` is a STORED earned method that is kept as it is until HR picks another: one no longer offered ('earned_quarterly',
  *  and 'earned_yearly' on the joining anniversary), or one that is not in use on this leave type. It maps to no fixed engine
  *  value; `methodToStore` re-posts the stored one. */
-type EarningChoice = '' | 'full' | 'monthly' | 'daily' | 'yearly' | 'legacy';
+type EarningChoice = '' | 'monthly' | 'daily' | 'yearly' | 'legacy';
 /** 2e1666ba rev 4 — WHEN Monthly and Yearly Accrual credit: the 1st or the last day of the month (accrual_day 1 or 31,
  *  which `effectiveAccrualDay` clamps to the month's last day) or of the leave year (leave given up front, or
  *  'earned_yearly_end'). `current` is a Monthly credit day saved before this choice existed (accrual_day 2..30),
  *  shown as "Day N (current setting)" and re-posted unchanged until HR picks 1st or last day. */
 type CreditOn = 'start' | 'end' | 'current';
-/** The stored methods of leave given up front, which the dropdown names "Full Entitlement". A save that keeps that
- *  choice re-posts the stored one VERBATIM (null, 'none' or 'grant_on_hire_prorated'). */
+/** The stored methods of leave given up front: Yearly Accrual on the 1st day of the year. A save that keeps that choice
+ *  re-posts the stored one VERBATIM (null, 'none' or 'grant_on_hire_prorated'). */
 const UP_FRONT_METHODS = ['', 'none', 'grant_on_hire_prorated'];
 const YEARLY_END_METHOD = 'earned_yearly_end';
 /** A stored value outside this set (a legacy 'earned_quarterly' or 'earned_yearly', or anything a hand-crafted POST
@@ -316,7 +316,7 @@ const YEARLY_END_METHOD = 'earned_yearly_end';
 const KNOWN_EARNING_METHODS = [...UP_FRONT_METHODS, 'earned_monthly', 'earned_daily', YEARLY_END_METHOD];
 const isKnownEarningMethod = (m?: string | null) => KNOWN_EARNING_METHODS.includes(m ?? '');
 const earningChoiceOf = (m?: string, unconfigured?: boolean): EarningChoice =>
-  unconfigured ? '' : m === 'earned_monthly' ? 'monthly' : m === 'earned_daily' ? 'daily' : m === YEARLY_END_METHOD ? 'yearly' : 'full';
+  unconfigured ? '' : m === 'earned_monthly' ? 'monthly' : m === 'earned_daily' ? 'daily' : 'yearly';
 
 /**
  * WHAT THIS FORM NEEDS TO KNOW ABOUT EARNING OVER THE YEAR, DECIDED ON THE SERVER by lib/leave-earning.ts and the
@@ -436,8 +436,8 @@ export function EarningMethodForm({
   const [annualOn, setAnnualOn] = useState<boolean>(sweep.annualSwitch === 'on' || sweep.annualSwitch === 'by_code');
   /** 2e1666ba rev 4 — Yearly Accrual on the 1st day of the year IS leave given up front: a type already stored on an
    *  up-front method re-posts it VERBATIM (null, 'none' or 'grant_on_hire_prorated'), so no stored value changes; a
-   *  type moving onto it (or out of Not configured) stores 'grant_on_hire_prorated', as "Full Entitlement (Upfront)"
-   *  did. On the last day of the year it stores 'earned_yearly_end'. */
+   *  type moving onto it (or out of Not configured) stores 'grant_on_hire_prorated'. On the last day of the year it stores
+   *  'earned_yearly_end'. */
   const upFrontToStore = !unconfigured && UP_FRONT_METHODS.includes(storedMethod) ? storedMethod : 'grant_on_hire_prorated';
   const methodToStore =
     legacyReadOnly || choice === 'legacy'
@@ -500,7 +500,6 @@ export function EarningMethodForm({
   const methodSentence: Record<EarningChoice, string> = {
     '': t('subStep.earningHelp'),
     legacy: t('subStep.earningHelp'),
-    full: t('subStep.earningFullHelp'),
     monthly: t('subStep.earningByMonthHelp'),
     daily: t('subStep.earningDailyHelp'),
     yearly: t('subStep.earningYearlyHelp'),
@@ -545,9 +544,9 @@ export function EarningMethodForm({
                 re-posted VERBATIM until the administrator picks something else. */}
             <input type="hidden" name="method" value={methodToStore} />
             {startsEarning && <input type="hidden" name="earningChosen" value="1" />}
-            {/* 54667f1a — the four methods, each described inside the list and open to every leave type. Where the days are
-                not earned over a year, those that earn are greyed out; the reporter asked for no reason beside them
-                (2e1666ba), so it is behind the "i" of the heading, and the save says it too. */}
+            {/* 54667f1a — the three methods, each described inside the list and open to every leave type. Where the days are
+                not earned over a year, Monthly and Daily are greyed out here and the last day of the year under Yearly; the
+                reporter asked for no reason beside them (2e1666ba), so it is behind the "i" of the heading, and the save says it too. */}
             <DescribedSelect
               label={t('subStep.earningMethodLabel')}
               value={choice}
@@ -570,7 +569,6 @@ export function EarningMethodForm({
                       },
                     ]
                   : []),
-                { value: 'full', label: t('subStep.earningFull'), description: t('subStep.earningFullHelp') },
                 { value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: refusal !== null },
                 { value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: refusal !== null },
                 { value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') },
@@ -1020,72 +1018,6 @@ export function CarryPolicyForm({
         </>
       )}
       <p className="text-xs text-muted-foreground">{t('subStep.carryHelp')}</p>
-    </TabCardForm>
-  );
-}
-
-/* ── Balance rules (TAB 3) ─────────────────────────────────────────────────────────────────────── */
-
-/**
- * Negative balance + its floor — IA §3.1 F20, on TAB 3 because it is a BALANCE rule, not an application
- * rule. MARKER: `negativeBalance=1`. Both controls live in ONE form: the switch and the floor are one
- * decision, and splitting them would let a save of one silently clear the other.
- */
-export function NegativeBalanceForm({
-  t,
-  id,
-  name,
-  allowNegativeBalance,
-  maxNegativeBalance,
-  action,
-}: {
-  t: ReturnType<typeof useTranslations>;
-  id: string;
-  name: string;
-  allowNegativeBalance: boolean;
-  /** Positive magnitude — 2.5 means the balance may not pass -2.5. NULL ⇒ unbounded. */
-  maxNegativeBalance: number | null;
-  action: Action;
-}) {
-  const [allowed, setAllowed] = useState<boolean>(allowNegativeBalance);
-  return (
-    <TabCardForm kind="type" action={action} className="space-y-2 rounded-lg">
-      <input type="hidden" name="id" value={id} />
-      {/* preserve the name — this form does not edit it */}
-      <input type="hidden" name="name" value={name} />
-      {/* marker: tells the action to touch the allow_negative_balance column (tri-state guard) */}
-      <input type="hidden" name="negativeBalance" value="1" />
-      {/* The action reads yes or no from this field; an unticked box alone would post nothing. */}
-      <input type="hidden" name="allowNegativeBalanceValue" value={allowed ? 'yes' : 'no'} />
-      {allowed ? null : <input type="hidden" name="maxNegativeBalance" value="" />}
-      <label className="flex items-start gap-2 text-sm text-foreground">
-        <input
-          type="checkbox"
-          checked={allowed}
-          onChange={(e) => setAllowed(e.target.checked)}
-          className="mt-0.5 size-4 rounded border-border"
-        />
-        <span>{t('negativeBalanceHelp')}</span>
-      </label>
-      {/* 4a310717: the limit is always here, greyed out while a negative balance is not allowed. A disabled field posts
-          nothing, and the blank above clears any floor: a floor with no permission to go negative is refused by the
-          database. */}
-      <Field label={t('maxNegativeBalanceLabel')}>
-        <input
-          name="maxNegativeBalance"
-          type="number"
-          min="0.5"
-          step="0.5"
-          // REQUIRED: "Yes with no figure" would mean "may go arbitrarily far below zero", which
-          // nobody should be able to set by leaving a box empty.
-          required
-          disabled={!allowed}
-          defaultValue={formatDayInput(maxNegativeBalance)}
-          onBlur={normalizeDayFieldOnBlur}
-          className={cn(inputCls, 'max-w-md disabled:cursor-not-allowed disabled:opacity-50 lg:max-w-none')}
-        />
-      </Field>
-      <p className="text-xs text-muted-foreground">{t('maxNegativeBalanceHelp')}</p>
     </TabCardForm>
   );
 }

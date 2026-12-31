@@ -5,6 +5,8 @@
  * both deducts 1.50 days while the box is not ticked and 2.00 once it is, and the same figure stands in the preview, its
  * day-by-day rows, the stored application, its per-date rows and the balance. Each application keeps the rule it was charged
  * under (leave_request.half_shift_full_deduction), so a cancellation gives back exactly what was charged.
+ * 54667f1a: the box covers every company. What a company still has stored in company.leave_half_day_full_deduction decides only for
+ * applications from before the rule was kept with them; no screen writes it any more, so these tests write it as the database owner.
  * The setting itself (who may save it, its audit entry, the card) is in test/half-shift-setting-c3d7050f.test.ts.
  *
  * Fixed dates; "today" is passed in, except in the rotation case, whose cycle must start after the real today. All fictional.
@@ -14,7 +16,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
-import { setLeaveHalfDayFullDeduction, updateLeaveType } from '../core/admin';
+import { updateLeaveType } from '../core/admin';
 import { setAttendancePolicy } from '../core/attendance';
 import { createAttendanceRule } from '../core/attendance-rule';
 import { getScheduleRotation, saveScheduleRotation } from '../core/attendance-rotation';
@@ -68,7 +70,10 @@ async function tick(id: string, on = true) {
   const [row] = await owner.db.select({ name: schema.leaveType.name }).from(schema.leaveType).where(eq(schema.leaveType.id, id));
   await updateLeaveType(adminCtx(b), { id, name: row.name, halfShiftFullDeduction: on });
 }
-const company = (enabled: boolean) => setLeaveHalfDayFullDeduction(adminCtx(b), { companyId: b.companyId, enabled });
+/** What the company had stored before 54667f1a. */
+const company = (enabled: boolean) => owner.db.update(schema.company).set({ leaveHalfDayFullDeduction: enabled }).where(eq(schema.company.id, b.companyId));
+/** Makes an application one from before 10850, which kept no rule of its own. */
+const withoutRule = (leaveRequestId: string) => owner.db.update(schema.leaveRequest).set({ halfShiftFullDeduction: null }).where(eq(schema.leaveRequest.id, leaveRequestId));
 
 type Dates = { startDate: string; endDate: string };
 const preview = (leaveTypeId: string, dates: Dates, more: Partial<Parameters<typeof previewLeaveDeduction>[1]> = {}) =>
@@ -118,9 +123,9 @@ describe('c3d7050f · one figure everywhere', () => {
   it.each([
     { companyOn: false, ticked: false, saturday: 0.5 },
     { companyOn: false, ticked: true, saturday: 1 },
-    { companyOn: true, ticked: false, saturday: 1 },
+    { companyOn: true, ticked: false, saturday: 0.5 },
     { companyOn: true, ticked: true, saturday: 1 },
-  ])('company setting $companyOn, box $ticked: Saturday deducts $saturday', async ({ companyOn, ticked, saturday }) => {
+  ])('box $ticked: Saturday deducts $saturday, whatever the company has stored ($companyOn)', async ({ companyOn, ticked, saturday }) => {
     const total = 1 + saturday;
     const type = await leaveTypeOf('Fictional Study Leave');
     if (ticked) await tick(type);
@@ -133,7 +138,7 @@ describe('c3d7050f · one figure everywhere', () => {
 
     const filed = await apply(type, { startDate: FRI, endDate: SAT });
     expect(filed.days).toBe(total);
-    expect(await stored(filed.leaveRequestId)).toMatchObject({ days: total, rule: companyOn || ticked });
+    expect(await stored(filed.leaveRequestId)).toMatchObject({ days: total, rule: ticked });
     await approve(filed.leaveRequestId);
     expect(await balance(type)).toBe(10 - total);
   });
@@ -264,13 +269,13 @@ describe('c3d7050f · an application keeps the rule it was charged under', () =>
     expect((await parts(group)).map((p) => [p.start, p.days, p.status, p.rule])).toEqual([[FRI, 1, 'approved', ticked], [SAT, saturday, 'cancelled', ticked]]);
   });
 
-  it('the company setting switched off after the application gives back the full day too', async () => {
+  it('what the company has stored never reaches an application that keeps its own rule: 0.5 charged, 0.5 given back', async () => {
     const type = await leaveTypeOf('Fictional Study Leave');
     await company(true);
     const filed = await apply(type, { startDate: FRI, endDate: SAT });
+    expect(await stored(filed.leaveRequestId)).toMatchObject({ days: 1.5, rule: false });
     await approve(filed.leaveRequestId);
-    await company(false);
-    expect(await giveBack(filed.leaveRequestId, type, [SAT])).toEqual({ requestedDays: 1, restored: 1 });
+    expect(await giveBack(filed.leaveRequestId, type, [SAT])).toEqual({ requestedDays: 0.5, restored: 0.5 });
   });
 
   it('the parts left by a cancellation keep the rule: cancelling again gives back what remains charged', async () => {
@@ -293,16 +298,48 @@ describe('c3d7050f · an application keeps the rule it was charged under', () =>
     expect(standing.reduce((n, r) => n + Number(r.days), 0)).toBe(2);
   });
 
-  it.each([[false, 0.5], [true, 1]] as const)('an application with no stored rule (made before 10850) follows the company setting, %s: %d', async (companyOn, saturday) => {
+  it.each([[false, 0.5], [true, 1]] as const)('an application with no stored rule (made before 10850) was charged under the company, %s, and still is: %d', async (companyOn, saturday) => {
     const type = await leaveTypeOf('Fictional Study Leave');
-    if (companyOn) await company(true);
+    await company(companyOn);
+    await tick(type, companyOn);
     const filed = await apply(type, { startDate: FRI, endDate: SAT });
+    await withoutRule(filed.leaveRequestId);
+    await tick(type, !companyOn); // the leave type's box never reaches back to it
+    // It was waiting when the rule changed: approving it charges what was asked for.
     await approve(filed.leaveRequestId);
-    await owner.db.update(schema.leaveRequest).set({ halfShiftFullDeduction: null }).where(eq(schema.leaveRequest.id, filed.leaveRequestId));
-    await tick(type); // the leave type's box never reaches back to it
+    expect(await balance(type)).toBe(10 - 1 - saturday);
     const [row] = await myTeamLeaveProjection(adminCtx(b), { employmentIds: [emp.employmentId], from: FRI, to: SUN, today: TODAY });
     expect(row.dates.map((d) => d.days)).toEqual([1, saturday]);
     expect(await giveBack(filed.leaveRequestId, type, [SAT])).toEqual({ requestedDays: saturday, restored: saturday });
+  });
+
+  it('an application with no stored rule, charged 1 under the company: a part of it cancelled, then another, gives back 1 each', async () => {
+    const type = await leaveTypeOf('Fictional Study Leave');
+    await company(true);
+    await tick(type);
+    const filed = await apply(type, { startDate: THU, endDate: MON });
+    await approve(filed.leaveRequestId);
+    await withoutRule(filed.leaveRequestId);
+    await tick(type, false);
+    expect(await giveBack(filed.leaveRequestId, type, [FRI])).toEqual({ requestedDays: 1, restored: 1 });
+    const left = await parts((await stored(filed.leaveRequestId)).group!);
+    expect(left.map((p) => [p.start, p.days, p.status])).toEqual([[THU, 1, 'approved'], [FRI, 1, 'cancelled'], [SAT, 2, 'approved']]);
+    expect(await giveBack(left[2].id, type, [SAT])).toEqual({ requestedDays: 1, restored: 1 });
+    expect(await balance(type)).toBe(8);
+  });
+
+  it('editing one with no stored rule, charged 1 under the company, counts it by the box now and records the change', async () => {
+    const type = await leaveTypeOf('Fictional Study Leave');
+    await company(true);
+    await tick(type);
+    const filed = await apply(type, { startDate: FRI, endDate: SAT });
+    await withoutRule(filed.leaveRequestId);
+    await tick(type, false);
+    const edited = await editLeaveRequest(self, { leaveRequestId: filed.leaveRequestId, leaveTypeId: type, startDate: FRI, endDate: SAT, today: TODAY });
+    expect(edited.days).toBe(1.5);
+    expect(await stored(filed.leaveRequestId)).toMatchObject({ days: 1.5, rule: false });
+    const event = await latestEventPayload(b.tenantId, filed.leaveRequestId, 'leave-request.edited') as { diff: Record<string, unknown> };
+    expect(event.diff).toEqual({ days: { before: 2, after: 1.5 }, halfShiftFullDeduction: { before: true, after: false } });
   });
 
   it('editing a waiting application after the box is ticked counts the days again and stores the new rule', async () => {
