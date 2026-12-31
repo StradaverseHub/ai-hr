@@ -1,4 +1,4 @@
-// OneHR's one email shape (app.py `onehr_email`): navy head, brand "AI+ OneHR by Chin Hin", white boxes, light only
+// OneHR's one email shape (app.py `onehr_email`): navy head, brand "AI+ OneHR", white boxes, light only
 // (bgcolor as well as CSS, for clients that drop styles). Text passed in is escaped here.
 import type { EmailCatalogueEntry } from './email-catalogue';
 
@@ -32,7 +32,7 @@ export function onehrEmail({ heading, bodyHtml, button, sub = '', cycle = '', fo
       + `color:#ffffff;white-space:nowrap">${emEsc(cycle)}</span>`
     : '';
   const brand = '<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#D61923;vertical-align:-1px">'
-    + '</span>&nbsp; <span style="color:#ff6b72">AI+</span> OneHR by Chin Hin';
+    + '</span>&nbsp; <span style="color:#ff6b72">AI+</span> OneHR';
   const cell = 'role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -49,7 +49,7 @@ export function onehrEmail({ heading, bodyHtml, button, sub = '', cycle = '', fo
     + `${bodyHtml}${btn}${afterHtml}</td></tr>`
     + '<tr><td bgcolor="#ffffff" style="padding:16px 28px 20px;border-top:1px solid #eceef3;background:#ffffff;'
     + `font:12px/1.55 ${FONT};color:#5f6678;border-radius:0 0 12px 12px">${footer ? `${emEsc(footer)}<br>` : ''}`
-    + '<span style="font-weight:600;color:#3a4157"><span style="color:#D61923">AI+</span> OneHR by Chin Hin</span></td></tr></table></td></tr></table></body></html>';
+    + '<span style="font-weight:600;color:#3a4157"><span style="color:#D61923">AI+</span> OneHR</span></td></tr></table></td></tr></table></body></html>';
 }
 
 const NOT_BODY = new Set(['subject', 'heading', 'greeting', 'sub', 'footer', 'closing']);

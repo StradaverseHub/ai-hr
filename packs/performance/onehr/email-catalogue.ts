@@ -1185,7 +1185,7 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "button": "Start your {part}",
    "note": "Each part opens on its own: the others follow when everyone you wait on has finished those too.",
    "sub": "Open early, for you only",
-   "footer": "Sent once by AI+ OneHR by Chin Hin for Group People."
+   "footer": "Sent once by AI+ OneHR for Group People."
   }
  },
  {
@@ -1278,7 +1278,7 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "done": "When you press Done for someone, their KPIs are final and they get their {last_year}/{year} report card.",
    "button": "Open AI+ OneHR",
    "sub": "Window: {opens} to {closes}",
-   "footer": "Sent once by AI+ OneHR by Chin Hin for Group People."
+   "footer": "Sent once by AI+ OneHR for Group People."
   }
  },
  {
@@ -1369,7 +1369,7 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "card": "Your {last_year}/{year} report card is in Your history on your dashboard: your {last_year} recap, your {year} KPIs and {manager_first}'s remark for the year.",
    "button": "Open my report card",
    "sub": "A copy goes to {manager}",
-   "footer": "Sent once by AI+ OneHR by Chin Hin for Group People."
+   "footer": "Sent once by AI+ OneHR for Group People."
   }
  },
  {
@@ -1521,7 +1521,7 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "manager_line": "To your line manager: there is no KPI check-in to do for {person} this round.",
    "button": "Open AI+ OneHR",
    "sub": "A copy goes to {manager}",
-   "footer": "Sent once by AI+ OneHR by Chin Hin for Group People."
+   "footer": "Sent once by AI+ OneHR for Group People."
   }
  },
  {
