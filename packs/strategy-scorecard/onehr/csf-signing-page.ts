@@ -96,9 +96,12 @@ async function readGroup(tx: Tx, groupId: string, fy: number, title: string | nu
   return { d, groupId, fy, store, me, roles: myScopeStates(store, me, fy, d.today, { planBgs: [d.group] }) };
 }
 
-/** Whether a role here still has a signature to make: not signed yet, or owed again after a Reset. */
-const toSign = ({ d, roles }: Found): boolean => roles.some((st) => !st.signed
-  || d.owed.some((o) => o.role === st.role && (!st.company || d.units.find((u) => u.id === o.unit)?.name === st.company)));
+/** Why this role can't agree or sign now, in the page's own words; null when it can. */
+const whyNot = ({ d, fy, store, me }: Found, st: ScopeState): string | null => refusal(() => checkReadyAny(store, me, d.group, st.company, fy, d.today));
+
+/** Whether a role here has a signature to make: one it can give now, or one owed again after a Reset. */
+const toSign = (f: Found): boolean => f.roles.some((st) => (!st.signed && st.my_turn && whyNot(f, st) === null)
+  || f.d.owed.some((o) => o.role === st.role && (!st.company || f.d.units.find((u) => u.id === o.unit)?.name === st.company)));
 
 /** The group's signing as its cards show it. */
 async function signingOf(tx: Tx, { d, groupId, fy, store }: Found) {
@@ -154,7 +157,7 @@ async function scopesOf(tx: Tx, f: Found): Promise<SigningScope[]> {
     }
     // the unit's branches: its BU CEO sees them all, a branch's manager their own
     const branches = company ? branchesOf(company, st.role === BM ? sc.slice(sc.indexOf(BM_SEP) + BM_SEP.length) : null) : null;
-    const why = st.signed ? null : refusal(() => checkReadyAny(store, me, d.group, company, fy, d.today));
+    const why = st.signed ? null : whyNot(f, st);
     const shown = shownIn(company);
     const plans = shown.flatMap((u) => { const p = lines.get(u.plan_id); return p ? [{ ...p, unit: u.company }] : []; });
     const readable = shown.length > 0 && plans.length === shown.length;
@@ -209,7 +212,7 @@ export async function loadSigningPage(session: SessionContext, want: { fy?: numb
       }
       if (found.length > 0) mine.set(fy, found);
     }
-    // newest first: the year asked for, else the newest with a signature still to make, else the newest
+    // newest first: the year asked for, else the newest with a signature to make now, else the newest
     const years = [...mine.keys()];
     const fy = years.find((y) => y === want.fy) ?? years.find((y) => mine.get(y)!.some(toSign)) ?? years[0];
     if (fy === undefined) return null;
