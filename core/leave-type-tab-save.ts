@@ -53,7 +53,7 @@ import {
 } from './leave-unpaid-pay-item';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { LeavePayrollBusyError, LeavePayrollClosedError } from '../packs/payroll/service';
-import { leaveTypeAllowsUnpaid, leaveTypeHasNoBalance, leaveTypeUnpaidWithBalance } from '../lib/leave-entitlement-type';
+import { allowsUnpaidAfterEntitlementChange, leaveTypeAllowsUnpaid, leaveTypeHasNoBalance, leaveTypeUnpaidWithBalance } from '../lib/leave-entitlement-type';
 import { cardStillAsDrawn, tableField, type LeaveTypeDrawn } from '../lib/leave-type-card-fields';
 
 /**
@@ -127,14 +127,39 @@ class TabRolledBack extends Error {}
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** The details card that changes the Entitlement Type together with the Unpaid Leave card, and whether HR changed the box. */
-type OneWrite = { details: LeaveTypeTabCommand; box: Extract<LeaveTypeTabCommand, { kind: 'unpaidLeave' }>; boxChanged: boolean };
+/**
+ * The details card that changes the Entitlement Type together with the Unpaid Leave card.
+ *  · `ticked`: the box HR set, undefined where HR did not touch it and it is carried over as it always was
+ *    (`allowsUnpaidAfterEntitlementChange`). The card says for which Entitlement Type its box was read (`under`): the chosen one, or
+ *    the stored one, and then a box that is as stored is one nobody touched;
+ *  · `endsTicked`: the box as this Save leaves it;
+ *  · `boxDecides`: whether HR's box is what makes the leave paid or unpaid. It is for a leave type that becomes No Balance; one that
+ *    becomes Balance-Based is paid.
+ */
+type OneWrite = {
+  details: LeaveTypeTabCommand;
+  box: Extract<LeaveTypeTabCommand, { kind: 'unpaidLeave' }>;
+  ticked: boolean | undefined;
+  endsTicked: boolean;
+  boxDecides: boolean;
+};
+function oneWriteOf(commands: readonly LeaveTypeTabCommand[], type: { paid: boolean; allowUnpaidLeave: boolean; entitlementType: string }): OneWrite | null {
+  const before = leaveTypeHasNoBalance(type);
+  const details = commands.find((c) => c.kind === 'type' && c.identity && c.params.entitlementType !== undefined && leaveTypeHasNoBalance(c.params) !== before);
+  const box = commands.find((c): c is OneWrite['box'] => c.kind === 'unpaidLeave');
+  if (!details || !box) return null;
+  const set = box.params.allowUnpaid;
+  const forChosen = set !== undefined && (set.under === 'none') !== before;
+  const ticked = set !== undefined && (forChosen || set.ticked !== leaveTypeAllowsUnpaid(type)) ? set.ticked : undefined;
+  const carried = allowsUnpaidAfterEntitlementChange(type);
+  return { details, box, ticked, endsTicked: ticked ?? carried, boxDecides: !before && ticked !== undefined && ticked !== carried };
+}
 
-/** Which of the two cards a refusal of their one write is about: the box where HR changed it or its page is out of date, else
- *  the Entitlement Type. */
-function refusesTheBox(error: unknown, boxChanged: boolean): boolean {
-  if (error instanceof LeaveTypeNoBalanceError) return error.reason === 'page_changed' || (error.reason === 'emergency_unpaid' && boxChanged);
-  return boxChanged && (error instanceof LeavePayrollBusyError || error instanceof LeavePayrollClosedError);
+/** Which of the two cards a refusal of their one write is about: the box where its page is out of date, and where it decides what was
+ *  refused; else the Entitlement Type. */
+function refusesTheBox(error: unknown, boxDecides: boolean): boolean {
+  if (error instanceof LeaveTypeNoBalanceError) return error.reason === 'page_changed' || (error.reason === 'emergency_unpaid' && boxDecides);
+  return boxDecides && (error instanceof LeavePayrollBusyError || error instanceof LeavePayrollClosedError);
 }
 
 export async function saveLeaveTypeTab(
@@ -215,9 +240,7 @@ export async function saveLeaveTypeTab(
       const noBalanceNow = leaveTypeHasNoBalance(type);
       // 10581fd1 — the Entitlement Type and the box that says what it means for pay, changed together, are one write: between two
       // writes the leave type would be something nobody asked for, and be refused, or hold payroll, for it.
-      const details = commands.find((c) => c.kind === 'type' && c.identity && c.params.entitlementType !== undefined && leaveTypeHasNoBalance(c.params) !== noBalanceNow);
-      const box = commands.find((c): c is OneWrite['box'] => c.kind === 'unpaidLeave');
-      const oneWrite: OneWrite | null = details && box ? { details, box, boxChanged: box.params.allowUnpaid !== undefined && box.params.allowUnpaid.ticked !== leaveTypeAllowsUnpaid(type) } : null;
+      const oneWrite = oneWriteOf(commands, type);
       // Card order is the order on screen, step after step. Bounded by LEAVE_TYPE_TAB_MAX_CARDS: one step per changed card, never
       // per employee or per company.
       for (const [index, command] of inOrder) {
@@ -226,7 +249,10 @@ export async function saveLeaveTypeTab(
             switch (command.kind) {
               case 'type': {
                 const withBox = oneWrite?.details === command
-                  ? { allowUnpaid: oneWrite.box.params.allowUnpaid, paidOnPage: oneWrite.box.params.paidOnPage ?? command.params.paidOnPage } : {};
+                  ? {
+                    ...(oneWrite.ticked === undefined ? {} : { allowUnpaid: { ticked: oneWrite.ticked, under: noBalanceNow ? 'none' as const : 'balance' as const } }),
+                    paidOnPage: oneWrite.box.params.paidOnPage ?? command.params.paidOnPage,
+                  } : {};
                 await updateLeaveType(
                   ctx,
                   {
@@ -254,14 +280,16 @@ export async function saveLeaveTypeTab(
                 // The box is written, locked and recorded only when it changed, or when the page may be out of date: the service
                 // then refuses it (`page_changed`). While no day may be unpaid, the pay item is not on the screen and stays as saved.
                 const { allowUnpaid, paidOnPage } = command.params;
-                const ticked = allowUnpaid?.ticked ?? leaveTypeAllowsUnpaid(type);
-                const together = oneWrite?.box === command;
+                const together = oneWrite?.box === command ? oneWrite : null;
+                const ticked = together ? together.endsTicked : allowUnpaid?.ticked ?? leaveTypeAllowsUnpaid(type);
                 const outdated = (allowUnpaid !== undefined && allowUnpaid.under !== (noBalanceNow ? 'none' : 'balance'))
                   || (paidOnPage !== undefined && paidOnPage !== type.paid);
                 if (!together && (ticked !== leaveTypeAllowsUnpaid(type) || outdated)) {
                   await updateLeaveType(ctx, { ...command.params, id: leaveTypeId, name: nameToWrite, sameSave, scheduleAskedLater: true }, savepoint);
                 }
-                if (command.payItemId !== undefined && !failures.some((f) => f.index === index) && (ticked || (!together && leaveTypeUnpaidWithBalance(type)))) {
+                // Their one write was refused: the leave type is not what the pay item would be asked of.
+                if (together && failures.some((f) => f.index === index || commands[f.index] === together.details)) return;
+                if (command.payItemId !== undefined && (ticked || (!together && leaveTypeUnpaidWithBalance(type)))) {
                   await setLeaveTypeUnpaidPayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
                 }
                 return;
@@ -295,7 +323,7 @@ export async function saveLeaveTypeTab(
             }
           });
         } catch (error) {
-          failures.push({ index: oneWrite?.details === command && refusesTheBox(error, oneWrite.boxChanged) ? commands.indexOf(oneWrite.box) : index, error });
+          failures.push({ index: oneWrite?.details === command && refusesTheBox(error, oneWrite.boxDecides) ? commands.indexOf(oneWrite.box) : index, error });
         }
       }
       // 16282297 — THE OVERLAP CHECK the selection save runs, after the cards and inside the same transaction, so it reads what
