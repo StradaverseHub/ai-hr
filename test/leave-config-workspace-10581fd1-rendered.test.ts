@@ -488,7 +488,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     const places = await frameAtTop(), sideways = await slidesInMain();
     checks[where] = { ...places, sideways, judged: locale === 'en' || canDraw(locale) };
     expect(places, `${where}: the bar and the steps stand where they were`).toEqual(before);
-    expect([await page.getByTestId('tab-save-says').innerText(), await save.isDisabled()], `${where}: the Save at the top is not for it`).toEqual(['', true]);
+    expect([await page.getByTestId('tab-save-says').innerText(), await saveBar.getByRole('button', { name: words.save, exact: true }).isDisabled()], `${where}: the Save at the top is not for it`).toEqual(['', true]);
     if (locale === 'en' || canDraw(locale)) {
       expect.soft(sideways, `${where}: nothing slides sideways`).toBe(0);
       expect.soft(offOneRow(places), `${where}: the three buttons on one row`).toBeLessThanOrEqual(1);
