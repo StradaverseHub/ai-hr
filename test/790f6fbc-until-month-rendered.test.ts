@@ -242,7 +242,8 @@ it('the month field, Process and the record, at three widths and in six language
     await page.getByTestId('generate-footer').getByRole('button', { name: L.generateButton, exact: true }).click();
     await page.waitForURL((url) => url.searchParams.has('job'));
     const [job] = await owner.db.select({ id: s.bulkJob.id, input: s.bulkJob.input }).from(s.bulkJob);
-    expect(job.input).toMatchObject({ untilYear: YEAR, untilMonth: 9 });
+    // The employees in the entitlement tables, as the form opens (470dbc9d): their run keeps its year below zero in the queue.
+    expect(job.input).toMatchObject({ targetMode: 'tables', year: -YEAR, untilMonth: 9 });
     for (let i = 0; i < 500; i += 1) if (!(await runBulkJobTick(owner.client, { handlers: [leaveGenerationJobHandler] }))) break;
     await page.getByText(L.generateToastMonth.replace('{month}', `September ${YEAR}`)).first().waitFor();
     await shot(page, '07-finished');
