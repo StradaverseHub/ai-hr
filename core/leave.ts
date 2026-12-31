@@ -2299,9 +2299,27 @@ export async function leaveTypeApplySummaries(
    *  employment and transaction they were read for; every figure is the same `round2` of the same numbers. */
   inputs?: OwnLeaveInputs,
 ): Promise<Map<string, LeaveTypeApplySummary>> {
+  if (leaveTypeIds.length === 0) return new Map();
+  const read = (tx: Tx) => leaveTypeApplySummariesTx(tx, ctx, employmentId, leaveTypeIds, inputs);
+  if (existingTx) {
+    await assertReadCompositionPrincipalTx(existingTx, ctx);
+    return read(existingTx);
+  }
+  return withTenant(ctx, read);
+}
+
+/** `leaveTypeApplySummaries` inside a transaction the caller opened for `ctx` itself (8c6b510b: the My Leave dashboard's own). A
+ *  caller that was HANDED a transaction goes through the function above, which proves the login on it first. */
+export async function leaveTypeApplySummariesTx(
+  tx: Tx,
+  ctx: SessionContext,
+  employmentId: string,
+  leaveTypeIds: readonly string[],
+  inputs?: OwnLeaveInputs,
+): Promise<Map<string, LeaveTypeApplySummary>> {
   const ids = [...new Set(leaveTypeIds)];
   if (ids.length === 0) return new Map();
-  const read = async (tx: Tx) => {
+  {
     const own = inputs?.answers(tx, employmentId) ? inputs : undefined;
     const typeColumns = {
       id: leaveType.id, src: leaveType.balanceSourceTypeId, essViewConfig: leaveType.essViewConfig, role: leaveType.role, code: leaveType.code,
@@ -2394,12 +2412,7 @@ export async function leaveTypeApplySummaries(
       });
     }
     return out;
-  };
-  if (existingTx) {
-    await assertReadCompositionPrincipalTx(existingTx, ctx);
-    return read(existingTx);
   }
-  return withTenant(ctx, read);
 }
 
 // ── Shared Leave Group enforcement (r88, feedback 1ef1cf95; the rules themselves R44 4c48fd1f + r82a) ──

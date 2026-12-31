@@ -6392,7 +6392,20 @@ export function leaveEntitlementBreakdowns(
   inputs?: OwnLeaveInputs,
 ): Promise<(LeaveEntitlementBreakdown | null)[]> {
   if (items.length === 0) return Promise.resolve([]);
-  const read = async (tx: Tx) => {
+  return withReadTx(ctx, existingTx, (tx) => leaveEntitlementBreakdownsTx(tx, ctx, employmentId, items, locale, inputs), {presentationSnapshot:true});
+}
+/** The same inside a transaction the caller opened for `ctx` itself (8c6b510b: the My Leave dashboard's own). A caller that was
+ *  HANDED a transaction goes through the function above, which proves the login on it first. */
+export async function leaveEntitlementBreakdownsTx(
+  tx: Tx,
+  ctx: SessionContext,
+  employmentId: string,
+  items: readonly { leaveTypeId: string; asOf: string; on?: string }[],
+  locale?: string,
+  inputs?: OwnLeaveInputs,
+): Promise<(LeaveEntitlementBreakdown | null)[]> {
+  if (items.length === 0) return [];
+  {
     const typeIds = [...new Set(items.map((i) => i.leaveTypeId))];
     // Bundled own leave inputs answer the type and employment selects, the four per-item statements and the
     // entitlement resolver's table, rule and default reads; the rules' organisation matches are one statement per
@@ -6426,8 +6439,7 @@ export function leaveEntitlementBreakdowns(
         }),
       ),
     );
-  };
-  return withReadTx(ctx, existingTx, read,{presentationSnapshot:true});
+  }
 }
 
 // RL Control Engine (0113): the active-vs-expired replacement-leave split, sourced from the toil_accrual
