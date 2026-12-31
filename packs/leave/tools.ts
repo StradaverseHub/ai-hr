@@ -525,11 +525,11 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'one page asked for again while one is running. For the HR administrator on that screen, like the two above. Classified by the '
   +'a90db304 build (29 December 2026).',
   names:['leaveGenerationRunAdded','readLeaveGenerationRuns']},
- {reason:'Generate Entitlement, employee by employee (board fed8129b): the check before a run with its first page of employees, another '
-  +'page of it, who a selection is, and everybody of one past run with the reason. For the HR administrator on that screen, like '
-  +'previewLeaveGeneration, which works the figures out and is on the conversion backlog. Classified by the fed8129b build (30 '
-  +'December 2026).',
-  names:['leaveGenerationPreviewPage','leaveGenerationRunEmployees','leaveGenerationSelection','previewLeaveGenerationSummary']},
+ {reason:'Generate Entitlement, employee by employee (boards fed8129b and 470dbc9d): who a run would be for with one page of them, '
+  +'everybody of one past run with the reason, whom that run failed for, and the choices "Generate Again" opens the form with. For the '
+  +'HR administrator on that screen; they work nothing out. Classified by the fed8129b build (30 December 2026) and the 470dbc9d build '
+  +'(31 December 2026).',
+  names:['leaveGenerationRunAgain','leaveGenerationRunEmployees','leaveGenerationRunFailed','leaveGenerationSelectionPage','leaveGenerationSelectionTx']},
  {reason:'The one leave request or cancellation that waits for an approver outside the reporting line (migration 10420). The owner '
   +'decided on 22 December 2026 who sees it (that approver, in their turn, on the web and the phone) and which fields; an AI helper '
   +'is not that approver, and the database refuses the read while one is acting. A contract is the owner\'s decision, not the '

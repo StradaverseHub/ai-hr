@@ -146,6 +146,7 @@ import {
   employeesProcessed,
   generationFailureReason,
   generationPersonStatus,
+  generationResultGroup,
   generationRunChoice,
   generationRunStatus,
   generationTargetMode,
@@ -162,6 +163,7 @@ import {
   type GenerationPeople,
   type GenerationPersonStatus,
   type GenerationReasonDetail,
+  type GenerationResultGroup,
   type GenerationResults,
   type GenerationRunStatus,
   type GenerationTargetMode,
@@ -1857,9 +1859,12 @@ type LogLine = {
   status: GenerationPersonStatus | null; why: GenerationWhy | null;
 };
 
+/** 470dbc9d — what the run came to for the employee, in the same words as the counts beside it. */
+const RESULT_IN_LOG: Readonly<Record<GenerationResultGroup, string>> = { successful: 'Successful', failed: 'Failed', not_applicable: 'Not applicable' };
 /** fed8129b — the four statuses as the log says them of a run that has ended. */
 const PERSON_IN_LOG: Readonly<Record<GenerationPersonStatus, string>> = { ready: 'New entitlement', granted: 'Already granted', not_eligible: 'Not eligible', needs_review: 'Needs review' };
 const NOT_RECORDED_IN_LOG = 'Not recorded';
+const GROUP_IN_LOG: Readonly<Record<GenerationTargetMode, string>> = { criteria: 'By criteria', individual: 'Picked individually', tables: 'Entitlement tables' };
 
 /** A manual run's lines, as they were stored: one for each employee and leave type, those it left out included. */
 async function manualLogLines(
@@ -1879,6 +1884,7 @@ async function manualLogLines(
       earningMethod: leaveGenerationRunItem.earningMethod,
       earnedDays: leaveGenerationRunItem.earnedDays,
       failureReason: leaveGenerationRunItem.failureReason,
+      reasonDetail: leaveGenerationRunItem.reasonDetail,
       employeeName: person.fullName,
       hiredOn: employment.hiredOn,
       terminatedOn: employment.terminatedOn,
@@ -2015,6 +2021,11 @@ export async function leaveGenerationRunCsv(
       'Already Granted',
       'Not Eligible',
       'Needs Review',
+      // 470dbc9d — the employee's result, and the counts of employees by result, the same on every line.
+      'Employee Result',
+      'Given Now',
+      'Already There',
+      'Not Applicable',
     ];
     const until = record.untilMonth === null ? '' : formatPayPeriodMonth(generationMonthKey(record.leaveYear, record.untilMonth), 'en');
     const counted = record.employeesProcessed !== null;
@@ -2023,7 +2034,7 @@ export async function leaveGenerationRunCsv(
       formatDmyTime(record.createdAt),
       record.leaveYear,
       until,
-      automatic ? (record.employeeGroup === 'new_joiner' ? 'New Joiner' : 'Existing Employee') : record.targetMode === 'individual' ? 'Picked individually' : 'By criteria',
+      automatic ? (record.employeeGroup === 'new_joiner' ? 'New Joiner' : 'Existing Employee') : GROUP_IN_LOG[record.targetMode],
       STATUS_IN_LOG[record.status] ?? record.status,
       record.employeesProcessed ?? '',
       record.employeesPassed ?? '',
@@ -2042,6 +2053,13 @@ export async function leaveGenerationRunCsv(
           record.employeesGiven ?? NOT_RECORDED_IN_LOG,
           ...(people ? [people.granted, people.notEligible, people.needsReview] : [NOT_RECORDED_IN_LOG, NOT_RECORDED_IN_LOG, NOT_RECORDED_IN_LOG]),
         ];
+    const results = record.results;
+    const byResult = !counted ? ['', '', ''] : results ? [results.given, results.already, results.notApplicable] : [NOT_RECORDED_IN_LOG, NOT_RECORDED_IN_LOG, NOT_RECORDED_IN_LOG];
+    // Every line of an employee is here, so their own lines say their result, by the one rule.
+    const choice = generationRunChoice({ automatic, targetMode: record.targetMode, leaveTypes: run.every_type ? 0 : 1 });
+    const cameTo = new Map<string, string[]>();
+    for (const i of items) if (i.why) cameTo.set(i.employmentId, [...(cameTo.get(i.employmentId) ?? []), i.why.code]);
+    const resultOf = (id: string) => (results && cameTo.has(id) ? RESULT_IN_LOG[generationResultGroup(cameTo.get(id)!, choice)] : '');
     const failureOf = (code: string | null) => (code === null ? '' : FAILURE_IN_LOG[generationFailureReason(code) ?? 'engine_error']);
     const body = items.map((i) => [
       i.employeeName,
@@ -2060,9 +2078,11 @@ export async function leaveGenerationRunCsv(
       i.status === null ? '' : PERSON_IN_LOG[i.status],
       i.why === null ? '' : whyInLog(i.why, record.leaveYear),
       ...byStatus,
+      resultOf(i.employmentId),
+      ...byResult,
     ]);
     // A run with no line still says what it did: it stopped before any employee, or nothing was due that day.
-    if (!body.length) body.push([...Array.from({ length: 11 }, () => ''), failureOf(record.failureReason), ...ofTheRun, '', '', ...byStatus]);
+    if (!body.length) body.push([...Array.from({ length: 11 }, () => ''), failureOf(record.failureReason), ...ofTheRun, '', '', ...byStatus, '', ...byResult]);
     const stamp = record.createdAt.slice(0, 10);
     const group = automatic ? (record.employeeGroup === 'new_joiner' ? '-new-joiner' : '-existing-employee') : '';
     return {

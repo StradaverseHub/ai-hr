@@ -8,6 +8,7 @@ import type { SessionContext } from '../db/client';
 import {
   GENERATION_CORRECTABLE,
   GENERATION_FAILURE_REASONS,
+  NOT_SET_UP,
   countPeople,
   countResults,
   employeesProcessed,
@@ -81,7 +82,7 @@ export const peopleColumns = (ctx: SessionContext): SQL => sql`,
       where i.tenant_id = r.tenant_id and i.run_id = r.id and ((i.outcome = 'granted' and i.days > 0) or i.earned_days > 0)), case when r.granted > 0 then 0 end) end as given,
     case when r.execution_type = 'manual' and r.summary -> 'people' is not null and r.summary #> '{people,results}' is null then (
       select jsonb_build_object('given', count(*) filter (where not e.failed and e.given), 'already', count(*) filter (where not e.failed and not e.given and e.has), 'failed', count(*) filter (where e.failed))
-      from (select x.employment_id, bool_or(x.code = any(${textArray(GENERATION_CORRECTABLE)})) as failed, bool_or(x.code = 'added') as given, bool_or(x.code = 'up_to_date') as has
+      from (select x.employment_id, bool_or(x.code = any(${textArray(GENERATION_CORRECTABLE)}) and not (r.leave_type_ids = '[]'::jsonb and x.code = any(${textArray(NOT_SET_UP)}))) as failed, bool_or(x.code = 'added') as given, bool_or(x.code = 'up_to_date') as has
         from (select i.employment_id, ${storedVerdictSql} as code from leave_generation_run_item i ${
           administersEveryCompany(ctx) ? sql`` : sql`join employment ie on ie.id = i.employment_id and ${administersCompanyWhere(ctx, sql`ie.company_id`)}`
         } where i.tenant_id = r.tenant_id and i.run_id = r.id) x group by x.employment_id) e) end as counted`;

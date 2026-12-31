@@ -284,11 +284,13 @@ export const GENERATION_CORRECTABLE = [
 ] as const;
 export type GenerationCorrectable = (typeof GENERATION_CORRECTABLE)[number];
 
+/** What a leave type nobody set up gives, for certain or because the run kept no more than that nothing was given. */
+export const NOT_SET_UP: readonly string[] = ['no_tables', 'no_entitlement', 'no_band'];
 /** Is this reason something HR has to correct in this run? In a run for the tables, being in no table of ONE of the leave types is
  *  not; and a leave type nobody has set up is not, unless HR asked for it by name. */
 export function isCorrectable(reason: string, run: GenerationRunChoice): boolean {
   if (reason === 'no_table' && run.forTables) return false;
-  if (reason === 'no_tables' && (run.forTables || !run.typesChosen)) return false;
+  if (NOT_SET_UP.includes(reason) && (run.forTables || !run.typesChosen)) return false;
   return (GENERATION_CORRECTABLE as readonly string[]).includes(reason);
 }
 

@@ -163,6 +163,9 @@ const BOUNDARIES = [
   // every note above gives. No allowlist entry: outside the leave files, everybody goes through packs/leave/service.
   'core/entitlement-overlap',
   'core/entitlement-rule-people',
+  // 470dbc9d (31 December 2026): everybody the entitlement tables of some leave types hold, for a Generate Entitlement run over them.
+  // In BOTH lists for the reason every note above gives. No allowlist entry: only core/leave-generation imports it.
+  'core/entitlement-table-people',
   // 60c7dca0 — Request on Behalf / Approve on Behalf (permission, picker, approver queue, acting label). In BOTH lists
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
@@ -275,6 +278,7 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
   'core/entitlement-overlap.ts', // 1472380d: see the BOUNDARIES note above
   'core/entitlement-rule-people.ts', // 1472380d: see the BOUNDARIES note above
+  'core/entitlement-table-people.ts', // 470dbc9d: see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-on-behalf-approvals.ts', // 8c6b510b — see the BOUNDARIES note above
   'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above
@@ -308,6 +312,8 @@ const ALWAYS_ALLOWED = [
   // page at a time. Implementation, like the file they were written beside.
   'core/leave-generation-log.ts',
   'core/leave-generation-list.ts',
+  // 470dbc9d: whom a run failed for, and the choices to generate again with. The same.
+  'core/leave-generation-failed.ts',
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',

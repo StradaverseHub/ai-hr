@@ -475,18 +475,17 @@ export async function searchEmployeePicks(
 export async function readEmployeePicks(ctx: SessionContext, ids: readonly string[]): Promise<EmployeePick[]> {
   const wanted = [...new Set(ids)].filter((id) => SELECTION_UUID.test(id));
   if (!wanted.length) return [];
-  return withTenant(
-    ctx,
-    async (tx) =>
-      Array.from(
-        await tx.execute<PickRow>(
-          withPosition(sql`select employment.id, pp.full_name as name, employment.employee_code as code
-            from employment join person pp on pp.id = employment.person_id join company pc on pc.id = employment.company_id and pc.archived_at is null
-            where employment.id = any(${uuidArrayParam(wanted)})`, true),
-        ),
-      ).map(pickOf),
-    { readOnlySnapshot: true },
-  );
+  return withTenant(ctx, (tx) => readEmployeePicksTx(tx, wanted), { readOnlySnapshot: true });
+}
+/** The same inside a transaction the caller holds. `ids` are ids. */
+export async function readEmployeePicksTx(tx: Tx, ids: readonly string[]): Promise<EmployeePick[]> {
+  return Array.from(
+    await tx.execute<PickRow>(
+      withPosition(sql`select employment.id, pp.full_name as name, employment.employee_code as code
+        from employment join person pp on pp.id = employment.person_id join company pc on pc.id = employment.company_id and pc.archived_at is null
+        where employment.id = any(${uuidArrayParam([...ids])})`, true),
+    ),
+  ).map(pickOf);
 }
 
 /**
