@@ -22,3 +22,8 @@ export async function skipEmailAction(input: Parameters<typeof perf.skipEmail>[1
 export async function restoreEmailAction(id: string): Promise<Result> {
   return run(async () => perf.restoreEmail(await getSession(), id));
 }
+
+/** The super admin's alone: the writer refuses anyone else. */
+export async function saveTimingAction(input: Parameters<typeof perf.saveReminderTiming>[1]): Promise<Result> {
+  return run(async () => perf.saveReminderTiming(await getSession(), input));
+}

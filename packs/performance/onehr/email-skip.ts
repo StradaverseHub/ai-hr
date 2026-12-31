@@ -9,8 +9,8 @@ import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
-import { DATED_EMAIL_KINDS, DATED_EMAILS, DEFAULT_SEND_TIME, type DatedEmail } from './email-days';
-import { progressSchedule } from './email-schedule';
+import { DATED_EMAIL_KINDS, DATED_EMAILS, sendTimeOf, type DatedEmail } from './email-days';
+import { datedSchedule } from './email-timing';
 import { storedTextRefusal } from './source-screen';
 import { requireYearendSuper } from './yearend-super-gate';
 
@@ -37,7 +37,7 @@ export const datedEmailOf = (kind: string): DatedEmail | null => DATED_EMAILS.fi
 export const beforeSendTime = (day: string, time: string, now: Date) => now.getTime() < Date.parse(`${day}T${time}:00+08:00`);
 
 async function sendTime(tx: Tx, tenantId: string, email: DatedEmail): Promise<string> {
-  return email === 'lp' ? (await progressSchedule(tx, tenantId)).sendTime : DEFAULT_SEND_TIME;
+  return sendTimeOf(await datedSchedule(tx, tenantId), email);
 }
 
 const skipInput = z.object({ email: z.enum(DATED_EMAILS), day: z.iso.date(), reason: z.string() });

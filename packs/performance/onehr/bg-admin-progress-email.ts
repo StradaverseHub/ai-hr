@@ -9,8 +9,8 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import messages from '../../../messages/en.json';
 import { businessGroupOf } from './business-group';
 import { emailsOn, stillToGo } from './email-days';
+import { datedSchedule } from './email-timing';
 import { renderTemplate } from './email-layout';
-import { progressSchedule } from './email-schedule';
 import { skipReason } from './email-skip';
 import { catalogueEntry, emailSettings, queueEmails, type EmailToQueue } from './email-service';
 import {
@@ -87,7 +87,7 @@ export async function bgAdminMailSweep(tx: Tx, tenantId: string, actorId: string
   const setting = (await emailSettings(tx, tenantId)).find((s) => s.kind === BG_ADMIN_KIND);
   if (!setting?.on) return { queued: 0 };
   const today = todayInKualaLumpur(now);
-  const schedule = await progressSchedule(tx, tenantId);
+  const schedule = await datedSchedule(tx, tenantId);
   const had = new Set([...await tx.execute<{ key: string }>(sql`SELECT recipient_user_id || ':' || coalesce(to_address, '') || ':'
       || coalesce(detail->>'cycleId', '') || ':' || coalesce(detail->>'groupId', '') AS key
     FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND kind = ${BG_ADMIN_KIND} AND detail->>'day' = ${today}`)].map((r) => r.key));

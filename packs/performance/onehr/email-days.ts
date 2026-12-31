@@ -11,9 +11,14 @@ export type DatedEmail = typeof DATED_EMAILS[number];
 export const DATED_EMAIL_KINDS: Record<DatedEmail, readonly string[]> = {
   reminder: ['reminder'], lp: ['lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod'], bga: ['lp_bgadmin'],
 };
-/** OneHR's defaults; no saved reminder rules or BG admin send time here yet. */
-export const REMINDER_DAYS_BEFORE: readonly number[] = [7, 3, 1];
+/** When Everyone's reminder goes: the super admin's saved timing (email-timing.ts), else OneHR's defaults. */
+export type ReminderTiming = { daysBefore: readonly number[]; sendTime: string };
+export type DatedSchedule = { lp: ProgressSchedule; reminder: ReminderTiming };
+export const DEFAULT_REMINDER: ReminderTiming = { daysBefore: [7, 3, 1], sendTime: '09:00' };
+/** The BG admin status email: no saved send time here. */
 export const DEFAULT_SEND_TIME = '09:00';
+export const sendTimeOf = (s: DatedSchedule, email: DatedEmail) =>
+  email === 'lp' ? s.lp.sendTime : email === 'reminder' ? s.reminder.sendTime : DEFAULT_SEND_TIME;
 const LATE_HOURS = 3;
 
 type Module = 'pm' | 'tm' | 'idp' | 'calibration';
@@ -36,14 +41,14 @@ export const addDays = (day: string, n: number) => new Date((dayNumber(day) + n)
 /** Monday is 0. */
 export const weekdayOf = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
 
-/** Everyone's reminder: a part opens that day, or closes in 7, 3 or 1 days. Grade H's own emails are not here. */
-export function reminderGoes(c: EmailDayCycle, day: string): boolean {
+/** Everyone's reminder: a part opens that day, or closes in one of the saved numbers of days. Grade H's own emails are not here. */
+export function reminderGoes(c: EmailDayCycle, day: string, daysBefore: readonly number[]): boolean {
   return windowCells.some((cell) => {
     if (cell.startsWith('gradeh_') || !moduleOn(c, cell)) return false;
     const o = klDay(c.windows[cell]?.opensAt), x = klDay(c.windows[cell]?.closesAt);
     if (o === day) return true;
     const open = (o !== null || !c.opensByDate) && (o === null || o <= day) && (x === null || x >= day);
-    return open && x !== null && REMINDER_DAYS_BEFORE.includes(dayNumber(x) - dayNumber(day));
+    return open && x !== null && daysBefore.includes(dayNumber(x) - dayNumber(day));
   });
 }
 
@@ -69,11 +74,11 @@ export const progressGoes = (c: EmailDayCycle, s: ProgressSchedule, day: string)
 export const bgAdminGoes = (c: EmailDayCycle, day: string) => counted(c, ALL_PARTS, day);
 
 /** The dated emails of one day, each with its send time. */
-export function emailsOn(c: EmailDayCycle, schedule: ProgressSchedule, day: string): { email: DatedEmail; time: string }[] {
+export function emailsOn(c: EmailDayCycle, s: DatedSchedule, day: string): { email: DatedEmail; time: string }[] {
   const goes: Record<DatedEmail, boolean> = {
-    reminder: reminderGoes(c, day), lp: progressGoes(c, schedule, day), bga: bgAdminGoes(c, day),
+    reminder: reminderGoes(c, day, s.reminder.daysBefore), lp: progressGoes(c, s.lp, day), bga: bgAdminGoes(c, day),
   };
-  return DATED_EMAILS.filter((e) => goes[e]).map((email) => ({ email, time: email === 'lp' ? schedule.sendTime : DEFAULT_SEND_TIME }));
+  return DATED_EMAILS.filter((e) => goes[e]).map((email) => ({ email, time: sendTimeOf(s, email) }));
 }
 
 /** Can an email still go on `day`: a later day, or today within 3 hours of its send time (Malaysia). */

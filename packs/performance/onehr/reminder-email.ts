@@ -11,7 +11,8 @@ import { hodHasRole } from './core-seats';
 import { emailsOn, stillToGo } from './email-days';
 import { emEsc, para, renderTemplate, whiteBox } from './email-layout';
 import { optedOutUsers } from './email-optout';
-import { progressSchedule, reminderCopiesManager } from './email-schedule';
+import { reminderCopiesManager } from './email-schedule';
+import { datedSchedule } from './email-timing';
 import { skipReason } from './email-skip';
 import { departmentsOf, loadLpWorld, openNow, tables, type Cycle, type LpWorld } from './leader-progress-email';
 import { catalogueEntry, emailKindOn, emailSettings, queueEmails, recheckQueued, type EmailToQueue } from './email-service';
@@ -180,19 +181,24 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
     noHeadFigures: !!review && !figures, noCopy: !copy };
 }
 
+/** `userId:cycleId` of everyone the run passes over: once a day, whatever became of the day's row; and never on top of one
+ * waiting or sent within the cooldown. */
+export async function remindedAlready(tx: Tx, tenantId: string, today: string, now: Date): Promise<Set<string>> {
+  return new Set([...await tx.execute<{ key: string }>(sql`SELECT recipient_user_id || ':' || coalesce(detail->>'cycleId', '') AS key
+    FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND kind = ${KIND} AND (detail->>'day' = ${today}
+      OR status IN ('queued', 'sending') OR (status = 'sent' AND created_at > ${new Date(now.getTime() - COOLDOWN_MS).toISOString()}::timestamptz))`)]
+    .map((r) => r.key));
+}
+
 export async function reminderMailSweep(tx: Tx, tenantId: string, actorId: string, now: Date) {
   const none = { queued: 0, noHeadFigures: 0, noCopy: 0, notWritten: 0 };
   let noHeadFigures = 0, noCopy = 0, notWritten = 0;
   if (!(await emailKindOn(tx, tenantId, KIND))) return none;
   const today = todayInKualaLumpur(now);
-  const schedule = await progressSchedule(tx, tenantId);
+  const schedule = await datedSchedule(tx, tenantId);
   const cycles = await tx.execute<{ id: string }>(sql`SELECT c.id FROM public.review_cycle c
     JOIN public.performance_onehr_cycle o ON o.cycle_id = c.id WHERE c.status IN ('open', 'calibration') ORDER BY c.id`);
-  // Once a day, whatever became of the day's row; and never on top of one waiting or sent within the cooldown.
-  const had = new Set([...await tx.execute<{ key: string }>(sql`SELECT recipient_user_id || ':' || coalesce(detail->>'cycleId', '') AS key
-    FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND kind = ${KIND} AND (detail->>'day' = ${today}
-      OR status IN ('queued', 'sending') OR (status = 'sent' AND created_at > ${new Date(now.getTime() - COOLDOWN_MS).toISOString()}::timestamptz))`)]
-    .map((r) => r.key));
+  const had = await remindedAlready(tx, tenantId, today, now);
   const out: EmailToQueue[] = [];
   for (const cycle of cycles) {
     const waiting = await assessmentReminderWaitingTx(tx, tenantId, cycle.id, now);

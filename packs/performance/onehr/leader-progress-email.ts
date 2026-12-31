@@ -13,9 +13,10 @@ import { hodHasRole } from './core-seats';
 import { optedOutUsers } from './email-optout';
 import { loadAudienceWorld, type AudienceWorld, type Leader, type LeaderRole } from './email-audience';
 import { counted, emailsOn, stillToGo } from './email-days';
+import { datedSchedule } from './email-timing';
 import { queueLeaderProgress } from './email-events';
 import { emEsc, para, renderTemplate } from './email-layout';
-import { progressSchedule } from './email-schedule';
+import type { progressSchedule } from './email-schedule';
 import { skipReason } from './email-skip';
 import { catalogueEntry, emailSettings } from './email-service';
 import { LP_PARTS, loadLpCounts, type LpCounts, type LpPart, type LpPerson, type Tally } from './leader-progress-counts';
@@ -306,7 +307,7 @@ export async function leaderProgressMailSweep(tx: Tx, tenantId: string, actorId:
   const settings = await wordsOf(tx, tenantId);
   if (!(['lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod'] as const).some((k) => settings.get(k)?.on)) return { queued };
   const today = todayInKualaLumpur(now);
-  const schedule = await progressSchedule(tx, tenantId);
+  const schedule = await datedSchedule(tx, tenantId);
   // Once a day for each cycle, whatever became of the day's row.
   const had = new Set([...await tx.execute<{ key: string }>(sql`SELECT recipient_user_id || ':' || coalesce(detail->>'cycleId', '') AS key
     FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND kind IN ('lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod') AND detail->>'day' = ${today}`)]
@@ -327,7 +328,7 @@ export async function leaderProgressMailSweep(tx: Tx, tenantId: string, actorId:
     };
     const run = await queueLeaderProgress({ tx, tenantId, actorId, now }, facts, async (leader) => {
       if (facts.demoIds.has(leader.person.id) || had.has(`${leader.person.appUserId}:${cycle.id}`)) return null;
-      const mail = render(world, leader, settings.get(`lp_${leader.role}`)!.words, cycle, parts, schedule, now);
+      const mail = render(world, leader, settings.get(`lp_${leader.role}`)!.words, cycle, parts, schedule.lp, now);
       return mail && { ...mail, detail: { cycleId: cycle.id, day: today, personId: leader.person.id } };
     });
     queued += run.queued;

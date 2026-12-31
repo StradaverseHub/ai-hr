@@ -3,10 +3,10 @@ import { sql } from 'drizzle-orm';
 import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
-import { DATED_EMAIL_KINDS, DATED_EMAILS, DEFAULT_SEND_TIME, addDays, emailsOn, stillToGo, type DatedEmail } from './email-days';
-import { progressSchedule } from './email-schedule';
+import { DATED_EMAIL_KINDS, DATED_EMAILS, addDays, emailsOn, sendTimeOf, stillToGo, type DatedEmail, type ReminderTiming } from './email-days';
 import { emailSettings } from './email-service';
 import { beforeSendTime, emailSkips } from './email-skip';
+import { datedSchedule } from './email-timing';
 import { loadCycle } from './review-access';
 import { requireYearendSuper } from './yearend-super-gate';
 
@@ -16,7 +16,7 @@ export type CalendarEntry = {
   email: DatedEmail; state: 'to_go' | 'off' | 'went' | 'skipped'; time: string; n: number | null; open: boolean;
   skip?: { id: string; reason: string };
 };
-export type EmailCalendar = { today: string; from: string; to: string; days: Record<string, CalendarEntry[]> };
+export type EmailCalendar = { today: string; from: string; to: string; days: Record<string, CalendarEntry[]>; timing: ReminderTiming };
 
 const MONTHS_AHEAD = 12;
 const monthStart = (day: string, add: number) => {
@@ -33,7 +33,7 @@ export async function emailCalendar(session: SessionContext, cycleId: string, no
     const today = todayInKualaLumpur(now);
     const from = monthStart(today, -1), to = addDays(monthStart(today, MONTHS_AHEAD), -1);
     const on = new Set((await emailSettings(tx, session.tenantId)).filter((s) => s.on).map((s) => s.kind));
-    const schedule = await progressSchedule(tx, session.tenantId);
+    const schedule = await datedSchedule(tx, session.tenantId);
     const days: EmailCalendar['days'] = {};
 
     const kinds = DATED_EMAILS.flatMap((e) => DATED_EMAIL_KINDS[e]);
@@ -68,13 +68,13 @@ export async function emailCalendar(session: SessionContext, cycleId: string, no
       const list = (days[s.day] ??= []);
       const had = list.find((x) => x.email === s.email);
       if (had?.state === 'went') continue;
-      const time = s.email === 'lp' ? schedule.sendTime : DEFAULT_SEND_TIME;
+      const time = sendTimeOf(schedule, s.email);
       const entry: CalendarEntry = { email: s.email, state: 'skipped', time, n: null, open: beforeSendTime(s.day, time, now),
         skip: { id: s.id, reason: s.reason } };
       if (had) Object.assign(had, entry);
       else list.push(entry);
     }
     for (const list of Object.values(days)) list.sort((a, b) => DATED_EMAILS.indexOf(a.email) - DATED_EMAILS.indexOf(b.email));
-    return { today, from, to, days };
+    return { today, from, to, days, timing: schedule.reminder };
   });
 }

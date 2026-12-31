@@ -32406,7 +32406,21 @@
     },
     "groupAdminHelp": "只有集团管理员可更改整个组织的类别设置。",
     "assessmentReminder": {
-      "mail": {"closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
+      "mail": {
+        "closesFirst": "Closes first",
+        "daysLeft": "days left",
+        "lastDay": "last day",
+        "today": "Today",
+        "readyForYou": "Ready for you",
+        "beforeYouStart": "Before you start",
+        "allDoneTitle": "Every line manager has finished",
+        "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.",
+        "teamsDoneTitle": "Your line managers: {done} of {teams} teams done",
+        "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.",
+        "until": " until {day}",
+        "allDoneSuffix": "every line manager is done",
+        "teamsDoneSuffix": "{done} of {teams} line managers' teams done"
+      },
       "subject": "评估：您有 {count} 项待办任务",
       "opening": "以下评估任务目前等待您处理。",
       "count": "{count} 项待处理",
@@ -32852,7 +32866,14 @@
       "skipTitle": "Skip {name} on {day}?",
       "skipConfirm": "Nobody gets this email that day. It goes again on its next day. The reason shows on the calendar and in the audit log.",
       "restoreTitle": "Restore {name} on {day}?",
-      "restoreConfirm": "This email goes that day again, if it is switched on."
+      "restoreConfirm": "This email goes that day again, if it is switched on.",
+      "timing": "Reminder timing",
+      "sendTime": "Send time",
+      "daysBefore": "Days before a part closes",
+      "daysHelp": "Whole numbers from 0 to 365, with commas between. The reminder also goes on the day a part opens. A time between quarter hours moves to the next one, at most 23:45.",
+      "save": "Save",
+      "saveTitle": "Save the reminder timing?",
+      "saveConfirm": "Everyone's reminder goes at {time}, on the day a part opens and these days before it closes: {days}."
     },
     "partDates": {
       "opens": "Opens",
