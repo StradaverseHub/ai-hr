@@ -91,8 +91,8 @@ describe('db45b286 — what the ORP totals cost', () => {
     const run = async (count: number, rule: PayRule, expected: number) => {
       const people = await staff(count);
       await upsertPayComponent(ctx, item('OT15', { rule }));
-      for (const employmentId of people)
-        await createIndividualTxnsBulk(ctx, { companyId: base.companyId, payPeriod: PERIOD, employmentIds: [employmentId], intendedCycleId: cycle, rows: [{ kind: 'earning', componentId: overtime, txnDate: `${PERIOD}-15`, amount: 1, quantity: 10, unit: 'hours' }] });
+      for (const employmentIds of chunk(people, 100))
+        await createIndividualTxnsBulk(ctx, { companyId: base.companyId, payPeriod: PERIOD, employmentIds, intendedCycleId: cycle, rows: [{ kind: 'earning', componentId: overtime, txnDate: `${PERIOD}-15`, amount: 1, quantity: 10, unit: 'hours' }] });
       const { batchId } = await createBatch(ctx, { companyId: base.companyId, payPeriod: PERIOD, payrollCycleId: cycle });
       const seen = await observeStatements(() => generatePayslips(ctx, { batchId }));
       const slips = await owner.db.select({ employmentId: schema.payslip.employmentId, statutory: schema.payslip.statutory }).from(schema.payslip).where(eq(schema.payslip.batchId, batchId));
