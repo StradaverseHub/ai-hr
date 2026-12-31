@@ -1,5 +1,5 @@
-/** Board 274894d1 — fictional employees, shifts and public holidays for the replacement public holiday tests. Every date is fixed:
- * November 2026 has its Sundays on 01, 08, 15, 22 and 29. A rule may start on 1 January of last year, so these hold until the end of 2027. */
+/** Board 274894d1 — fictional employees, shifts and public holidays for the replacement public holiday tests. Their dates are written for
+ * 2026 and 2027 and stay valid afterwards: ./replacement-holiday-dates. November 2026 has its Sundays on 01, 08, 15, 22 and 29. */
 import {randomUUID} from 'node:crypto';
 import type {TransactionSql} from 'postgres';
 import {eq} from 'drizzle-orm';
@@ -10,8 +10,8 @@ import {assignDefaultShift,createShift} from '../../core/roster';
 import {saveReplacementHolidayPolicy,type ReplacementPolicyInput} from '../../core/holiday-replacements';
 import {setAttendancePolicy} from '../../packs/attendance/service';
 import {adminCtx,createAppUser,owner,type Base} from '../harness';
+import {RULE_START} from './replacement-holiday-dates';
 
-export const RULE_START='2026-01-01';
 /** The company calendar decides public holidays here; the state only has to be known. */
 export async function replacementBase(b:Base){
  await owner.db.update(schema.company).set({defaultWorkState:'Selangor'}).where(eq(schema.company.id,b.companyId));

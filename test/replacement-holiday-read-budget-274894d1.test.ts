@@ -20,6 +20,7 @@ import {replacementCasesPage} from '../core/replacement-holiday-cases';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {saveRule,scaleAssignments,weekShift} from './helpers/replacement-holiday-fixture';
+import {YEAR,on} from './helpers/replacement-holiday-dates';
 import {explainStatements,observeStatements,type Captured,type ExplainedStatement} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
@@ -29,7 +30,7 @@ const ACTION={effect:{transactions:1,statements:6},stay:{transactions:1,statemen
 /** Pages one opening reads (the same on any runner) and its time, each statement at the best of three. */
 const DB_PAGES=120_000,DB_MS=600;
 let b:Base,fixture:ScaleFixture;
-const DAYS=['2026-08-30','2026-11-08'];
+const DAYS=[on('2026-08-30'),on('2026-11-08')];
 
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();fixture=await buildScaleFixture(b,{employments:5000,events:200});
@@ -67,7 +68,7 @@ it('the page costs the same few statements for one company and for all of them, 
   const who=fixture.personas[persona] as SessionContext;state.session=who;
   const own=await replacementCasesPage(who,{companyIds:null},{size:25,limit:25,last:false,exactCount:true});
   expect(own.rows).toHaveLength(25);if(persona!=='single')expect(own.total.count).toBeGreaterThan(9_000);
-  for(const [step,query] of [['list',{}],['search',{q:own.rows[3].code!,result:'assigned',year:'2026',size:'100'}],['history',{history:own.rows[0].id}]] as const){
+  for(const [step,query] of [['list',{}],['search',{q:own.rows[3].code!,result:'assigned',year:YEAR,size:'100'}],['history',{history:own.rows[0].id}]] as const){
    const render=()=>serverTreeSnapshot(createElement(ReplacementHolidayPage,{searchParams:Promise.resolve({...query} as Record<string,string>)}));
    await render();
    const observed=await observeStatements(render),{ms,pages}=await databaseCost(`${persona} ${step}`,observed.statements);
@@ -93,14 +94,14 @@ it('each action costs a fixed number of statements, whatever the size of the org
   expect(observed.transactions,`${persona} ${step} transactions`).toBeLessThanOrEqual(ACTION[step].transactions);expect(observed.statements.length,`${persona} ${step} statements`).toBeLessThanOrEqual(ACTION[step].statements);
   return observed.statements.length;
  };
- const rule=(over:Record<string,string>)=>()=>saveReplacementPolicyAction(form({companyId:'',action:'off',effectiveFrom:'2027-01-01',restMode:'',jobId:'',...over}));
+ const rule=(over:Record<string,string>)=>()=>saveReplacementPolicyAction(form({companyId:'',action:'off',effectiveFrom:on('2027-01-01'),restMode:'',jobId:'',...over}));
  for(const persona of PERSONAS){
   const who=fixture.personas[persona] as SessionContext;state.session=who;
   const companyId=persona==='group'?'':fixture.singleCompanyId;
-  await measure('stay',persona,rule({intent:'stay',companyId,effectiveFrom:'2026-02-01'}));
+  await measure('stay',persona,rule({intent:'stay',companyId,effectiveFrom:on('2026-02-01')}));
   const [row]=(await replacementCasesPage(who,{companyIds:[fixture.singleCompanyId]},{size:25,limit:25,last:false,exactCount:false})).rows;
   const decide=(intent:string,date:string)=>()=>adjustReplacementAction(form({intent,allocationId:row.id,date,reason:`Fictional decision of ${persona}.`}));
-  await measure('adjust',persona,decide('adjust','2026-09-03'));await measure('waive',persona,decide('waive',''));await measure('release',persona,decide('release',''));
+  await measure('adjust',persona,decide('adjust',on('2026-09-03')));await measure('waive',persona,decide('waive',''));await measure('release',persona,decide('release',''));
  }
  state.session=fixture.personas.group;
  await measure('effect','group',rule({intent:'effect',action:'on',restMode:'scheduled_rest'}));

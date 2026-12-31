@@ -12,6 +12,7 @@ import {rosterBrushDays,rosterReplacementAnswer,type RosterDaysInput} from '../c
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {saveRule,scaleAssignments,weekShift} from './helpers/replacement-holiday-fixture';
+import {on} from './helpers/replacement-holiday-dates';
 import {observeStatements} from './helpers/statement-observer';
 
 let b:Base,fixture:ScaleFixture,seven:string,five:string,thousand:string[],largest:string[],companies:number;
@@ -22,7 +23,7 @@ beforeAll(async()=>{
   await tx`set local session_replication_role = replica`;
   await scaleAssignments(tx,b.tenantId);
   await tx`update employment set default_shift_id = ${seven}::uuid where tenant_id = ${b.tenantId}::uuid`;
-  for(const day of ['2026-11-01','2026-11-08','2026-11-09','2026-11-22','2026-12-25'])await tx`insert into holiday (tenant_id, country, company_id, holiday_date, name) values (${b.tenantId}::uuid, 'MY', ${b.companyId}::uuid, ${day}, 'Fictional Holiday')`;
+  for(const day of [on('2026-11-01'),on('2026-11-08'),on('2026-11-09'),on('2026-11-22'),on('2026-12-25')])await tx`insert into holiday (tenant_id, country, company_id, holiday_date, name) values (${b.tenantId}::uuid, 'MY', ${b.companyId}::uuid, ${day}, 'Fictional Holiday')`;
   await tx`insert into payslip (tenant_id, batch_id, employment_id, basic_salary, gross_pay, total_deductions, net_pay, employer_cost, statutory)
    select b.tenant_id, b.id, e.id, 5000, 5000, 500, 4500, 5600, '{"epfEmployee":500,"epfEmployer":600}'::jsonb from payroll_batch b join employment e on e.company_id = b.company_id where b.tenant_id = ${b.tenantId}::uuid`;
  });
@@ -37,7 +38,7 @@ beforeAll(async()=>{
 },600_000);
 afterAll(closeAll);
 
-const month=Array.from({length:30},(_,n)=>`2026-11-${String(n+1).padStart(2,'0')}`);
+const month=Array.from({length:30},(_,n)=>on(`2026-11-${String(n+1).padStart(2,'0')}`));
 /** What Generate asks: the days of the week pattern worked, the others rest days. */
 const generated=(ids:readonly string[],from:string,to:string):RosterDaysInput=>({employmentIds:ids,span:new Map(ids.map(id=>[id,[from,to] as const])),
  changes:{shiftIds:[five],on:(_id,date)=>date<from||date>to?undefined:[0,6].includes(new Date(date+'T00:00:00Z').getUTCDay())?{kind:'rest'}:{kind:'shift',shiftId:five}}});
@@ -52,9 +53,9 @@ describe('the question about many employees',()=>{
  it('one rest day, a generated month and a generated year cost the same statements for 100 and for 400 employees, and 1,000 of every company stay inside a request',async()=>{
   const measured=[];
   for(const [label,make,limit] of [
-   ['one public holiday becomes a rest day',(ids:string[])=>rosterBrushDays({employmentIds:ids,shiftDates:['2026-11-22'],brush:'rest'}),2_000],
+   ['one public holiday becomes a rest day',(ids:string[])=>rosterBrushDays({employmentIds:ids,shiftDates:[on('2026-11-22')],brush:'rest'}),2_000],
    ['a generated month',(ids:string[])=>generated(ids,month[0],month[29]),3_500],
-   ['a generated year',(ids:string[])=>generated(ids,'2026-01-01','2026-12-31'),4_500],
+   ['a generated year',(ids:string[])=>generated(ids,on('2026-01-01'),on('2026-12-31')),4_500],
   ] as const)measured.push({label,limit,small:await measure(`${label}, one company`,make(largest.slice(0,100))),same:await measure(`${label}, one company`,make(largest)),large:await measure(`${label}, ${companies} companies`,make(thousand))});
   for(const {label,limit,small,same,large} of measured){
    expect(same.question.rows.length+same.question.notes.length,label).toBeGreaterThanOrEqual(400);

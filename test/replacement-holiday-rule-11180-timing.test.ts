@@ -23,6 +23,7 @@ import { runProvisionPass } from '../scripts/provision-runner';
 import { REPLACEMENT_SWEEP_BUDGET_MS, sweepReplacementHolidayQueue } from '../scripts/replacement-holiday-sweep';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
+import { on } from './helpers/replacement-holiday-dates';
 import { saveRule, scaleAssignments, weekShift } from './helpers/replacement-holiday-fixture';
 import { explainStatements, isIdentityStatement, observeStatements, type Captured } from './helpers/statement-observer';
 import { explainSteady } from './helpers/steady-explain';
@@ -37,7 +38,7 @@ const PLAN_LIMITS: Record<'versions' | 'cases' | 'page' | 'payroll', { execution
 };
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: readonly Persona[] = ['group', 'multi', 'single'];
-const HOLIDAYS = ['2026-08-30', '2026-11-08'];
+const HOLIDAYS = [on('2026-08-30'), on('2026-11-08')];
 
 let b: Base;
 let fixture: ScaleFixture;
@@ -97,7 +98,7 @@ describe('11180 at group scale (71 companies, 5,000 employments)', () => {
       return ms;
     };
     // The exclusive lock is the transaction's first statement: the whole call is the longest it can be held.
-    const saves = [await save('all companies, first version', {}), await save('all companies, next version', { effectiveFrom: '2026-02-01' }), await save('one company', { companyId: fixture.singleCompanyId })];
+    const saves = [await save('all companies, first version', {}), await save('all companies, next version', { effectiveFrom: on('2026-02-01') }), await save('one company', { companyId: fixture.singleCompanyId })];
     for (const ms of saves) expect(ms).toBeLessThanOrEqual(2_500);
 
     // What one employee costs, statement by statement: a new one, and the same one again when nothing changed.
@@ -147,7 +148,7 @@ describe('11180 at group scale (71 companies, 5,000 employments)', () => {
     const thousand = [...companyOf.keys()].slice(0, 1000);
     const array = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
     const page = (over: { search?: string; from?: string; result?: string; back?: boolean; anchor?: string | null; limit?: number | null }) =>
-      sql`select id, employment_id from app.replacement_holiday_cases(${over.search ?? null}, null, ${over.result ?? null}, ${over.from ?? '2026-01-01'}::date, ${'2026-12-31'}::date, ${over.anchor ?? null}::uuid, ${over.back ?? false}, ${over.limit === undefined ? 26 : over.limit}::integer)`;
+      sql`select id, employment_id from app.replacement_holiday_cases(${over.search ?? null}, null, ${over.result ?? null}, ${over.from ?? on('2026-01-01')}::date, ${on('2026-12-31')}::date, ${over.anchor ?? null}::uuid, ${over.back ?? false}, ${over.limit === undefined ? 26 : over.limit}::integer)`;
     for (const persona of PERSONAS) {
       const mine = persona === 'single' ? [...companyOf].filter(([, company]) => company === fixture.singleCompanyId).map(([id]) => id) : [...companyOf.keys()];
       expect(mine.length).toBeGreaterThan(persona === 'single' ? 0 : 4900);
@@ -172,7 +173,7 @@ describe('11180 at group scale (71 companies, 5,000 employments)', () => {
       const last = await ask<{ id: string }>(persona, page({ back: true }));
       expect(last.rows.length).toBe(26);
       await expectBounded(`last page | ${persona}`, 'page', last.statements, /replacement_holiday_cases/);
-      const assigned = await ask<{ n: number }>(persona, sql`select count(*)::int as n from (${page({ result: 'assigned', from: '2026-11-01', limit: null })}) x`);
+      const assigned = await ask<{ n: number }>(persona, sql`select count(*)::int as n from (${page({ result: 'assigned', from: on('2026-11-01'), limit: null })}) x`);
       expect(assigned.rows[0].n).toBeGreaterThan(0);
       expect(assigned.rows[0].n).toBeLessThanOrEqual(mine.length);
       await expectBounded(`assigned from a date | ${persona}`, 'page', assigned.statements, /replacement_holiday_cases/);

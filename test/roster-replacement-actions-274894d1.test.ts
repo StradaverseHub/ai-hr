@@ -4,7 +4,7 @@
  *  - a supervisor, an employee and an administrator of another company are refused with a digest that is right;
  *  - a brush over several employees asks once and is saved by the background job; without a public holiday it is saved as before;
  *  - the form of the Edit screen without scripts saves nothing it could not ask about.
- * Fixed dates: 08 Nov 2027 is a Monday. */
+ * Dates: 08 Nov 2027 is a Monday. */
 import {eq} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
@@ -14,6 +14,7 @@ import {rosterBulkJobHandler} from '../core/roster-bulk-worker';
 import {readRosterBulkJob} from '../core/roster-bulk-job';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {companyAdmin,employeeSession,publicHoliday,replacementBase,rosteredEmployee,saveRule,secondCompany,storedCases,weekShift} from './helpers/replacement-holiday-fixture';
+import {on} from './helpers/replacement-holiday-dates';
 
 let session:SessionContext;
 vi.mock('@/lib/session',()=>({getSession:async()=>session}));
@@ -23,7 +24,7 @@ vi.mock('next-intl/server',()=>({getTranslations:async()=>(key:string)=>key,getL
 vi.mock('next/navigation',()=>({redirect:(url:string)=>{throw new Error('REDIRECT '+url);}}));
 import {assignCellAction,bulkAssignAction,rowAssignAction,saveRosterRowAction} from '../app/roster/actions';
 
-const HOLIDAY='2027-11-08',NEXT='2027-11-09';
+const HOLIDAY=on('2027-11-08'),NEXT=on('2027-11-09');
 let b:Base,admin:SessionContext,people:string[],hired:{personId:string},shiftId:string;
 beforeAll(migrateTestDb);afterAll(closeAll);
 beforeEach(async()=>{
@@ -35,7 +36,7 @@ const cells=async()=>(await owner.db.select().from(schema.rosterAssignment).wher
 const digestOf=(reply:object)=>{expect(reply).toMatchObject({ok:false,question:{rows:[{holidayDate:HOLIDAY}]}});return (reply as {question:{digest:string}}).question.digest;};
 
 it('one cell and the Edit screen: asked first, saved with the answer, refused for everybody else',async()=>{
- const post=(confirmed?:string)=>assignCellAction({employmentId:people[0],shiftDate:HOLIDAY,brush:'rest',confirmed}),row=(confirmed?:string)=>rowAssignAction({employmentId:people[1],shiftDates:[HOLIDAY,'2027-11-15'],brush:'rest',confirmed});
+ const post=(confirmed?:string)=>assignCellAction({employmentId:people[0],shiftDate:HOLIDAY,brush:'rest',confirmed}),row=(confirmed?:string)=>rowAssignAction({employmentId:people[1],shiftDates:[HOLIDAY,on('2027-11-15')],brush:'rest',confirmed});
  const cell=digestOf(await post()),edit=digestOf(await row());expect(await cells()).toEqual([]);
  const other=await secondCompany(b);
  for(const who of [await companyAdmin(b,other.companyId),await employeeSession(b,hired),{...admin,roles:['manager'],grants:[{role:'manager',companyId:null}]} as SessionContext]){
@@ -60,10 +61,10 @@ it('a brush over several employees asks once, then the job saves the days and th
  expect(job).toMatchObject({state:'completed',replacements:{saved:2,review:0,differingTotal:0}});
  for(const id of people)expect((await storedCases(id)).map(one=>one.replacementDate)).toEqual([NEXT]);
  // Away from every public holiday a small brush is saved in the request, as before, and answers as before.
- expect(await post({shiftDates:['2027-11-24']})).toEqual({ok:true});expect(await cells()).toHaveLength(4);
+ expect(await post({shiftDates:[on('2027-11-24')]})).toEqual({ok:true});expect(await cells()).toHaveLength(4);
 });
 it('the Edit form without scripts saves nothing it could not ask about, and keeps what was ticked',async()=>{
- const data=new FormData();for(const [key,value] of [['employmentId',people[0]],['brush','rest'],['shiftDates',HOLIDAY],['shiftDates','2027-11-15'],['listQuery','view=month&month=2027-11']])data.append(key,value);
- await expect(saveRosterRowAction(data)).rejects.toThrow(/REDIRECT \/roster\/edit\/.*error=again.*picked=2027-11-08&picked=2027-11-15/);expect(await cells()).toEqual([]);
- data.delete('shiftDates');data.append('shiftDates','2027-11-24');await expect(saveRosterRowAction(data)).rejects.toThrow('REDIRECT /roster?view=month&month=2027-11&rowSaved=1');expect(await cells()).toHaveLength(1);
+ const data=new FormData();for(const [key,value] of [['employmentId',people[0]],['brush','rest'],['shiftDates',HOLIDAY],['shiftDates',on('2027-11-15')],['listQuery',`view=month&month=${HOLIDAY.slice(0,7)}`]])data.append(key,value);
+ await expect(saveRosterRowAction(data)).rejects.toThrow(new RegExp(`REDIRECT /roster/edit/.*error=again.*picked=${HOLIDAY}&picked=${on('2027-11-15')}`));expect(await cells()).toEqual([]);
+ data.delete('shiftDates');data.append('shiftDates',on('2027-11-24'));await expect(saveRosterRowAction(data)).rejects.toThrow(`REDIRECT /roster?view=month&month=${HOLIDAY.slice(0,7)}&rowSaved=1`);expect(await cells()).toHaveLength(1);
 });
