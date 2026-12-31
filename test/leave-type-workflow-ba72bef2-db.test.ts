@@ -59,7 +59,7 @@ import {
 import { createLeaveApprovalRule, setLeaveApprovalPolicy, type LeaveApprovalRuleInput } from '../core/leave-approval-policy';
 import { convertLeaveApprovalRules, saveLeaveApprovalRules } from '../core/leave-approval-rules';
 import {
-  assignApprovalTemplate, createApprovalTemplate, deleteApprovalTemplate, listApprovalTemplates, setApprovalTemplateActive, setTenantDefaultTemplate, updateApprovalTemplate,
+  assignApprovalTemplate, deleteApprovalTemplate, listApprovalTemplates, setApprovalTemplateActive, setTenantDefaultTemplate, updateApprovalTemplate,
 } from '../core/leave-approval-template';
 import { lockLeaveDependencyConfigurationTx } from '../core/leave-dependency-lock';
 import { LeaveTypeWorkflowError, LeaveWorkflowChosenError, type LeaveTypeWorkflowRefusal } from '../core/leave-type-workflow';
@@ -68,6 +68,7 @@ import { submitMobileLeave } from '../core/mobile-leave-command';
 import { APPLY_STEPS } from '../packs/leave/changes';
 import { resubmitLeave } from '../packs/leave/service';
 import { adminCtx, closeAll, latestEventPayload, migrateTestDb, owner, resetDb, seedBase } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 import { buildWorld, credit, FRAME } from './helpers/follow-rl-credit';
 import { addDays, APPLY_ON, MON, outsideApproverFixture, TODAY, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 
@@ -90,7 +91,7 @@ beforeEach(async () => {
 
 const companyAdmin = (companyId = f.b.companyId): SessionContext => ({ ...f.hr, grants: [{ role: 'hr_admin', companyId }] });
 const workflow = async (levels: unknown[] = OWN, cc: unknown[] = [], name = `Fictional ${randomUUID().slice(0, 6)}`) =>
-  (await createApprovalTemplate(f.hr, { name, description: null, levels, cc })).id;
+  (await createStoredTemplate(f.hr, { name, description: null, levels, cc })).id;
 const typeRow = async (id = annual()) => (await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id, id)))[0]!;
 /** The choice as the screen's service saves it; null clears it. */
 const choose = async (approvalTemplateId: string | null, leaveTypeId = annual(), ctx: SessionContext = f.hr) =>
@@ -291,7 +292,7 @@ describe('it can only choose', () => {
     ['an id that does not exist', 'unknown', async () => randomUUID()],
     ['another customer’s workflow', 'unknown', async () => {
       const other = await seedBase();
-      return (await createApprovalTemplate(adminCtx(other), { name: 'Elsewhere', description: null, levels: OWN })).id;
+      return (await createStoredTemplate(adminCtx(other), { name: 'Elsewhere', description: null, levels: OWN })).id;
     }],
     ['an inactive workflow', 'unavailable', async () => { const id = await workflow(); await setApprovalTemplateActive(f.hr, id, false); return id; }],
     ['a workflow without levels', 'unavailable', async () => {
@@ -386,8 +387,8 @@ describe('a workflow a leave type has chosen stays', () => {
     expect(await workflowRow(own)).toEqual(before);
     expect(await events()).toBe(written);
     // Its name and steps can still be changed, and requests follow the change.
-    await updateApprovalTemplate(f.hr, own, { name: 'Management Approval', levels: ['department_head', 'payroll'] });
-    expect(await stepsOf(await f.apply(f.nurul))).toEqual(['department_head', 'payroll']);
+    await updateApprovalTemplate(f.hr, own, { name: 'Management Approval', levels: ['department_head', f.named(f.daniel)] });
+    expect(await stepsOf(await f.apply(f.nurul))).toEqual(['department_head', 'specific_employee']);
 
     await owner.db.update(schema.leaveType).set({ approvalTemplateId: null }).where(eq(schema.leaveType.id, retired));
     await expect(setApprovalTemplateActive(f.hr, own, false)).rejects.toMatchObject({ leaveTypes: [{ name: 'Annual Leave' }] });
@@ -484,7 +485,7 @@ describe('the rest of the leave type', () => {
   it('Replacement Leave follows its own choice', async () => {
     const w = await buildWorld();
     await credit(w, 'cho');
-    const own = (await createApprovalTemplate(w.ctx, { name: 'Fictional replacement', description: null, levels: ['hr_manager', 'hr_admin'] })).id;
+    const own = (await createStoredTemplate(w.ctx, { name: 'Fictional replacement', description: null, levels: ['hr_manager', 'hr_admin'] })).id;
     await updateLeaveType(w.ctx, { id: w.rl, name: (await typeRow(w.rl)).name, approvalTemplateId: own });
     const { leaveRequestId } = await requestLeave(w.self.cho, { employmentId: w.id.cho, leaveTypeId: w.rl, startDate: FRAME.monday, endDate: FRAME.monday, today: FRAME.applyOn });
     expect(await stepsOf(leaveRequestId)).toEqual(['hr_manager', 'hr_admin']);

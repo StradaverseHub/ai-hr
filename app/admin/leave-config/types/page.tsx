@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
-import { listLeaveTypes, listCompanies, listLeaveTypeApplicationRules } from '@/core/read';
+import { listLeaveTypes, listLeaveTypeApplicationRules } from '@/core/read';
 // r288, r299, 54667f1a — what the Earning Method card is decided on: the earned-method family, the ONE predicate for
 // "is this the Annual Leave", and the owner of "may this type earn over the year" (lib/leave-earning.ts). Asked on the
 // SERVER and handed across as plain data — the editor is a client island and the engine module pulls the
@@ -25,13 +25,13 @@ import { leaveConfigScreenHref, type MappedLeaveConfigScreenId } from '@/compone
 // below follows `view`.
 import { LEAVE_POLICY_VIEW } from './leave-configuration-view';
 import {
-  LEAVE_PAYROLL_VIEW_PARAM,
+  LEAVE_VIEW_PARAM,
   entitlementSelectionHref,
   leaveConfigTabHref,
+  leavePayrollMovedHref,
   leaveReviewMovedHref,
   leaveTypeDuplicateHref,
   leaveTypeIdFrom,
-  leaveTypeScreenHref,
   leaveTypeSetupMovedHref,
   leaveTypeViewFrom,
   leaveWorkspaceMovedHref,
@@ -59,7 +59,6 @@ import { scheduleHidden } from '@/lib/leave-schedule';
 import { tableCarryCardHref } from '../entitlement-tables/table-carry-card';
 import {
   saveLeaveTypeTabAction,
-  setLeaveHalfDayFullDeductionCompaniesAction,
   setLeaveTypeRulesAction,
   updateLeaveTypeAction,
 } from '../../actions';
@@ -87,7 +86,7 @@ import {
  * that listed every leave type beside the tabs, and loaded all their panels, is gone.
  *
  * ⚠️ A SAVE MADE HERE LANDS HERE. The actions return to this leave type by its id in the address
- * (`leaveTypeScreenHref`; `okEntitlements` / `failEntitlements` in app/admin/_redirects.ts), so the screen that was being
+ * (lib/leave-configuration-tabs.ts `leaveTypeScreenHref`; `okEntitlements` / `failEntitlements` in app/admin/_redirects.ts), so the screen that was being
  * configured is drawn again, with its message.
  *
  * ⚠️ TWO PAGE-LEVEL SURFACES IA §3.1's TABLE NEVER LISTED, AND THIS SCREEN NEARLY LOST (r258 fix pass).
@@ -99,9 +98,8 @@ import {
  * The area map and the tour anchor came across with them, for the reasons at their sites below.
  *
  * WHAT IS NOT HERE, and where it IS (IA §3.1, none of it dropped):
- *   · nothing company-wide but Half-day deduction, which is a COMPANY rule and not a property of a leave type. It had a
- *     page of its own (Special Setting, r281) until a708233b put it under the half-day shift box, now in Leave Duration
- *     Calculation (54667f1a), beside that card's forms and with its own Save (half-day-companies.tsx).
+ *   · nothing company-wide. Half-day deduction, the last company rule here, is gone (54667f1a): the tick in Leave Duration
+ *     Calculation decides for every company.
  *
  * ⚠️ WHAT CAME BACK, AND WHY IT IS DRAWN WHERE IT IS (r281, cdd7500b). SHARED LEAVE GROUPS is on this
  * screen again, at PAGE level, above the per-type workspace. It was taken off this screen at the cutover
@@ -116,7 +114,6 @@ const STEP_OF_VIEW: Record<LeaveWorkspaceView, MappedLeaveConfigScreenId> = {
   type: 'leaveTypes',
   policy: 'leavePolicy',
   application: 'leaveApplicationRules',
-  payroll: 'leavePayrollImpact',
 };
 
 export const generateMetadata = ({ searchParams }: { searchParams: Promise<{ leaveType?: string }> }) => leaveTypeMetadata(searchParams);
@@ -140,17 +137,17 @@ export default async function LeaveConfigTypesPage({
     /** 9fc1a7ab — open this section of this leave type: older saved addresses. */
     openStep?: string;
     openType?: string;
-    /** a32e894e Stage 1 — `?view=payroll` draws Payroll Impact from the same page; 565e61c4 — `?view=application` draws
-     *  Application Rules. */
+    /** 565e61c4 — `?view=application` draws Application Rules from the same page. d5444f97 — `?view=payroll` is a saved address
+     *  of the removed Payroll Impact step. */
     view?: string;
     [LEAVE_POLICY_VIEW]?: true;
   }>;
 }) {
   const s = await requireAdmin();
   const sp = await searchParams;
-  // a32e894e Stage 1 / 565e61c4 — Payroll Impact and Application Rules are views of this page, picked by `?view=` (no new
-  // route: the same requireAdmin above, the same leaveConfig permission). It only chooses what is drawn; it grants nothing.
-  const view: LeaveWorkspaceView = sp[LEAVE_POLICY_VIEW] ? 'policy' : leaveTypeViewFrom(sp[LEAVE_PAYROLL_VIEW_PARAM]);
+  // 565e61c4 — Application Rules is a view of this page, picked by `?view=` (no new route: the same requireAdmin above, the
+  // same leaveConfig permission). It only chooses what is drawn; it grants nothing.
+  const view: LeaveWorkspaceView = sp[LEAVE_POLICY_VIEW] ? 'policy' : leaveTypeViewFrom(sp[LEAVE_VIEW_PARAM]);
   /*
    * 9fc1a7ab — OLD ADDRESSES KEPT AS REDIRECTS. `?editTemplate=` / `?editRule=` opened a table, and a benefit scheme, where
    * the tables were drawn on the leave type (its "What they are entitled to" step, then Leave Policy). 4a310717: the tables
@@ -177,8 +174,11 @@ export default async function LeaveConfigTypesPage({
   const moved = leaveWorkspaceMovedHref(view, placeType, sp.openStep);
   if (moved) redirect(moved);
   // 565e61c4 — Review & Activate is gone: its saved addresses open Basic Information.
-  const reviewMoved = leaveReviewMovedHref({ view: sp[LEAVE_PAYROLL_VIEW_PARAM], leaveType: placeType, error: sp.error });
+  const reviewMoved = leaveReviewMovedHref({ view: sp[LEAVE_VIEW_PARAM], leaveType: placeType, error: sp.error });
   if (reviewMoved) redirect(reviewMoved);
+  // d5444f97 — so is Payroll Impact: its saved addresses open Unpaid Leave on Leave Policy.
+  const payrollMoved = leavePayrollMovedHref({ view: sp[LEAVE_VIEW_PARAM], leaveType: placeType, error: sp.error });
+  if (payrollMoved) redirect(payrollMoved);
   // ef42c78b — the three-step set-up of a new leave type (16282297 phase B) is retired: a new leave type opens on these
   // same screens. An address of the old set-up opens the screen that holds its step now.
   const setupMoved = view === 'type' ? leaveTypeSetupMovedHref(sp) : null;
@@ -192,21 +192,17 @@ export default async function LeaveConfigTypesPage({
   if (duplicate) return <LeaveTypeListScreen s={s} error={sp.error} duplicateNow={duplicate} />;
   const type = await leaveTypeOfAddress(asked);
   if (!type) return <LeaveTypeListScreen s={s} error={sp.error} notFound={!!(sp.leaveType || asked)} />;
-  // ea12f4c1 — a No Balance leave type has no Leave Policy: the address opens Basic Information.
-  if (view === 'policy' && type.noBalance) redirect(leaveTypeScreenHref(type.id, 'type', { error: sp.error }));
 
   const { error } = sp;
   const t = await getTranslations('admin.leave');
 
   // 10b59703 — the job-grade list LEFT this read with Run earned accrual, whose scope selector was its
   // only consumer here; Generate Entitlement reads it for the dialog now (generate/page.tsx).
-  // a708233b — Application Rules sets Half-day deduction, the company setting, so it reads the companies this administrator
-  // manages (what the save may change). No other view names a company (ba72bef2, ea12f4c1), so none of them reads one.
+  // 54667f1a — no view names a company (ba72bef2, ea12f4c1), so none of them reads one.
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
-  const [types, companies, applicationRules] = await Promise.all([
+  const [types, applicationRules] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
-    view === 'application' ? listCompanies(s, { adminOnly: true }) : [],
     // 0a9934e0 stage 1 — each type's minimum days per application and whether it has applications (one statement).
     // df384f3d — and, for the Reason setting on Application Rules, the account's leave reasons with the ones this type has ticked.
     // dea9ee30 — and, for Basic Information, what is stored of this one's Automatic Entitlement Scheduler.
@@ -217,8 +213,8 @@ export default async function LeaveConfigTypesPage({
   const lt = types.find((x) => x.id === type.id);
   if (!lt) return <LeaveTypeListScreen s={s} notFound />;
   const applicationRule = applicationRules.find((r) => r.id === lt.id);
-  // d5444f97 — the Payroll Impact tab's pay items: what this leave type names and what may be chosen. Payroll view only.
-  const payItems = view === 'payroll' ? await leaveTypePayItems(s, lt.id) : undefined;
+  // d5444f97 — the pay items on Leave Policy: what this leave type names and what may be chosen. That tab only.
+  const payItems = view === 'policy' ? await leaveTypePayItems(s, lt.id) : undefined;
   // e0a606e2 — no AI name mark read here: "Keep this type's name from the AI" left this screen (the mark stays stored).
 
   /**
@@ -322,7 +318,6 @@ export default async function LeaveConfigTypesPage({
     allowedMimeTypes: (lt.allowedMimeTypes as string[] | null) ?? null,
     maxDocBytes: lt.maxDocBytes,
     employeeRemarkRequired: lt.employeeRemarkRequired,
-    reasonShown: lt.reasonRule.setting !== 'hidden',
     reasonOptions: applicationRule?.reasonOptions ?? null,
     hrRemarkRequired: lt.hrRemarkRequired,
     backdatingLimitDays: lt.backdatingLimitDays ?? null,
@@ -436,10 +431,6 @@ export default async function LeaveConfigTypesPage({
           approvalWorkflow={approvalWorkflow}
           checkWorkflowAction={checkLeaveTypeWorkflowAction}
           leaveReasonsHref={leaveConfigScreenHref('leaveReasons')}
-          halfDayCompanies={view === 'application'
-            ? companies.map((c) => ({ id: c.id, name: c.name, on: c.leaveHalfDayFullDeduction }))
-            : undefined}
-          saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}
           payItems={payItems}
           isAnnualLeave={annualLeaveTypeOf(types)?.id === lt.id}
           replacement={replacement}

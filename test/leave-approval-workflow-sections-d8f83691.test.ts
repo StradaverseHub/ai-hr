@@ -71,10 +71,11 @@ import { hireEmployee, setReportingLine } from '../core/org';
 import { previewLeaveTypeApproval, requestLeave } from '../core/leave';
 import { createLeaveApprovalRule } from '../core/leave-approval-policy';
 import { convertLeaveApprovalRules } from '../core/leave-approval-rules';
-import { assignApprovalTemplate, createApprovalTemplate, listTemplateAssignments, setApprovalTemplateActive, setTenantDefaultTemplate, unassignApprovalTemplate } from '../core/leave-approval-template';
+import { assignApprovalTemplate, listTemplateAssignments, setApprovalTemplateActive, setTenantDefaultTemplate, unassignApprovalTemplate } from '../core/leave-approval-template';
 import type { LeaveCcSource } from '../lib/leave-approval-cc';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 
 const SECTION = 'Assignment Template';
@@ -100,7 +101,7 @@ const reportsTo = (subordinateEmploymentId: string, managerEmploymentId: string)
 type Level = { kind: string; employmentId: string | null; alternates: { kind: string; employmentId: string | null }[] };
 const level = (kind: string, employmentId: string | null = null, alternates: Level['alternates'] = []): Level => ({ kind, employmentId, alternates });
 const template = async (name: string, levels: Level[], cc: LeaveCcSource[] = []) =>
-  (await createApprovalTemplate(admin, { name, description: null, levels: levels as never, cc })).id;
+  (await createStoredTemplate(admin, { name, description: null, levels: levels as never, cc })).id;
 const leaveTypeRow = async (code: string, name: string) =>
   (await owner.db.insert(schema.leaveType)
     .values({ tenantId: b.tenantId, code, name, paid: true, allowNegativeBalance: true, employeeCancelApproved: true, aiSensitive: false })

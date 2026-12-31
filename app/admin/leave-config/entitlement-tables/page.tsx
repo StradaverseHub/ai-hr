@@ -11,12 +11,13 @@ import type { SessionContext } from '@/db/client';
 import { resolveViewLeaveTypeId } from '@/lib/entitlement-tables-scope';
 import { isCalendarDate } from '@/lib/calendar-date';
 import type { EntitlementCoverageSummary } from '@/lib/entitlement-coverage';
+import { overlapDays, overlapLabels } from '@/lib/entitlement-overlap';
 import { leaveAssignmentForwardHref, leaveConfigTabHref, leaveTypeScreenHref, LEAVE_TABLES_HREF } from '@/lib/leave-configuration-tabs';
 import { REQUEST_SELECTION_AXES } from '@/lib/replacement-request-selection';
 import { getScopeIds } from '@/lib/scope';
 import { cn } from '@/lib/utils';
 import type { CriteriaSection } from '@/core/org-criteria-form';
-import { entitlementCoverageSummary, replacementCreditCompanies, type ReplacementCreditCompany } from '@/packs/leave/service';
+import { entitlementCoverageSummary, entitlementOverlapsAhead, entitlementOverlapsToday, replacementCreditCompanies, type ReplacementCreditCompany } from '@/packs/leave/service';
 import type { SelectionFilterField } from '@/components/employee-selection-drawer';
 import { Card, ErrorBanner, Field, PageHeader, btnPrimary, inputCls } from '@/components/ui';
 import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
@@ -83,7 +84,7 @@ type Search = {
   carryCompare?: string;
   /**
    * 3a4efe9f — the leave type to put the operator back on after a save, set by "+ New table" on that leave type's own
-   * screen. It becomes the `embeddedLeaveTypeId` the create form posts. An id, never a URL: `returnFor`'s header records
+   * screen. It becomes the `embeddedLeaveTypeId` the edit form posts. An id, never a URL: `returnFor`'s header records
    * that it is interpolated into a fixed internal path, so nothing hand-crafted can open a redirect through it.
    */
   returnTo?: string;
@@ -117,8 +118,18 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
   // ea12f4c1 — a No Balance leave type has no Entitlement Table step: the address opens Basic Information, before the tables
   // are read.
   if (screenType?.noBalance) redirect(leaveTypeScreenHref(screenType.id, 'type', { error: sp.error }));
-  // ef42c78b — without the selection report of every leave type: this page counts one leave type, with its own summary.
-  const data = await loadEntitlementTablesData(s, { selection: false });
+  const [data, overlaps]: [EntitlementTablesData, ReadonlyMap<string, number> | null] = await Promise.all([
+    // ef42c78b — one leave type's page counts it with its own summary, so it reads no selection report; nor does the list of every one.
+    loadEntitlementTablesData(s, { selection: false }),
+    // 1472380d — that list marks the tables that share employees, by a narrow read of its own. If it cannot be read, the list stands
+    // without the label and says so.
+    screenType
+      ? null
+      : entitlementOverlapsToday(s).catch((e: unknown) => {
+          console.error('entitlement tables: employees in more than one table', e);
+          return null;
+        }),
+  ]);
   // 10b59703 — this is a TAB of Entitlements: the heading and the description are the row's, and the
   // tab row below says which tab.
   const header = await leaveConfigPageHeader('entitlementTables');
@@ -198,7 +209,7 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
           ⚠️ THIS IS NOT THE HARDCODED FILTER RETURNING. The default — "All leave types", the empty value —
           is this screen's every-type view, unchanged, and it is what an operator who never touches the
           control sees. What the filter buys is a screen that KNOWS which leave type it is about, which is
-          the only condition under which the create form's reach warning can be worded at all. Choosing one
+          the only condition under which a new table can be typed at all (1472380d). Choosing one
           opens that leave type's own screen, whose header names it and whose list is the way to another. */}
       <Card>
         <form className="flex flex-wrap items-end gap-3 p-4" method="get">
@@ -225,8 +236,8 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
           <div className="ml-auto flex flex-wrap items-center gap-3">
             {/* ef42c78b — the question the Employee Assignment page answered for every leave type at once. */}
             <EmployeeLookUp today={data.today} following={followingTypes} />
-            {/* "+ New entitlement table" at the top right, opposite the filter. The create form is still at the
-                foot of the list, so this is a jump to it rather than a second form. One definition, two ways in. */}
+            {/* "+ New entitlement table" at the top right, opposite the filter: a jump to the foot of the list, where HR
+                chooses the leave type whose step creates it (1472380d). */}
             <Link href="#new-entitlement-table" className="h-9 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
               {t('newTableJump')}
             </Link>
@@ -242,7 +253,7 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
       </Card>
 
       {/* F33 — unfiltered BY DEFAULT: no `leaveTypeId`, so with no filter chosen the Leave type column stays
-          and the create form keeps its type picker.
+          and a new table starts with the choice of its leave type.
 
           r270 — and two surfaces of the block are switched OFF here, both because this screen was drawing
           a second copy of something that already has one home:
@@ -251,7 +262,7 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
             · `showBenefitSchemes={false}` (995387c6) — who a table selects is chosen on the table.
           No prop here names `leaveTypeId`, and two guards read the mount text to prove it: this mount carries NO
           HARDCODED leave type. What `typeFilter` adds is the operator's own choice, read from the URL. */}
-      <EntitlementTablesBlock data={data} typeFilter={sp.leaveType} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
+      <EntitlementTablesBlock data={data} overlaps={overlaps} typeFilter={sp.leaveType} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
       <OpenSelectionFromHash tables={openTables(data)} />
       <GoToLinkedPart />
 
@@ -293,13 +304,32 @@ async function oneLeaveType({
   conditions: ReactNode;
 }): Promise<ReactNode> {
   const t = await getTranslations('admin.entitlementTemplates');
-  // The figures are one statement. If it cannot be read, the page still works: the cards say so and offer another try.
-  const summary: EntitlementCoverageSummary | null = eventCycle
-    ? null
-    : await entitlementCoverageSummary(s, { leaveTypeId: type.id }).catch((e: unknown) => {
-        console.error('entitlement coverage summary', e);
-        return null;
-      });
+  // 1472380d — employees two tables will share are looked for as well on the days still to come on which a table or a selection of
+  // this leave type starts; without such a day nothing more is read.
+  const lineages = new Set(data.templates.filter((x) => x.leaveTypeId === type.id).map((x) => x.lineageId));
+  const startsLater =
+    overlapDays({
+      today: data.today,
+      defaultLineageId: type.defaultEntitlementTemplateLineageId,
+      tables: data.templates.filter((x) => x.leaveTypeId === type.id),
+      selections: data.rules.filter((x) => lineages.has(x.templateLineageId)),
+    }).length > 1;
+  // The figures are one statement. If it cannot be read, the page still works: the cards say so and offer another try. So does the
+  // list where an overlap may be missing.
+  const [summary, ahead] = eventCycle
+    ? [null, []]
+    : await Promise.all([
+        entitlementCoverageSummary(s, { leaveTypeId: type.id }).catch((e: unknown): EntitlementCoverageSummary | null => {
+          console.error('entitlement coverage summary', e);
+          return null;
+        }),
+        startsLater
+          ? entitlementOverlapsAhead(s, { leaveTypeId: type.id }).catch((e: unknown) => {
+              console.error('entitlement overlaps ahead', e);
+              return null;
+            })
+          : [],
+      ]);
   // This type's tables in force today (one version per table), for the list's filter and the carry card.
   const inForce = data.templates
     .filter((x) => x.leaveTypeId === type.id && x.validFrom <= data.today && (x.validTo == null || x.validTo > data.today))
@@ -319,6 +349,8 @@ async function oneLeaveType({
   const step = {
     figures: summary,
     eventCycle,
+    overlaps: overlapLabels([...(summary ? [{ asOf: summary.asOf, employees: summary.severalTables, perTable: summary.perTable }] : []), ...(ahead ?? [])]),
+    overlapsUnread: !eventCycle && (summary === null || ahead === null),
     afterList: eventCycle ? null : (
       <>
         <EmployeeCoverage

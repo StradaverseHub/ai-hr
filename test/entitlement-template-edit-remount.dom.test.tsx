@@ -128,7 +128,9 @@ describe('§1 4a1abc4a · clicking Edit is a client-side navigation, and the edi
 
   it('the real block passes that key — the harness above is not the thing being shipped', () => {
     const page = read(PAGE);
-    expect(page).toMatch(/<EntitlementBandsEditor\s+key=\{editingTemplate\?\.lineageId \?\? 'new'\}/);
+    expect(page).toMatch(/<EntitlementBandsEditor\s+key=\{editingTemplate\.lineageId\}/);
+    // 1472380d — a new table is typed on a page of its own, which starts blank for every leave type.
+    expect(page).toMatch(/<CreateTable\s+key=\{formType\.id\}/);
   });
 
   it('…and there is exactly ONE definition of that editor mount, so neither surface can drift', () => {

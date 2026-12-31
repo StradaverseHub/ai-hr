@@ -40,8 +40,9 @@ import * as schema from '../db/schema';
 import LeaveConfigApprovalChainsPage from '../app/admin/leave-config/approval-chains/page';
 import {createLeaveApprovalRule} from '../core/leave-approval-policy';
 import {convertLeaveApprovalRules} from '../core/leave-approval-rules';
-import {assignApprovalTemplate,createApprovalTemplate} from '../core/leave-approval-template';
+import {assignApprovalTemplate} from '../core/leave-approval-template';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
@@ -65,7 +66,7 @@ beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();
  fixture=await buildScaleFixture(b,{employments:1000,events:200});
  const root=adminCtx(b);
- const templateId=(await createApprovalTemplate(root,{name:'Fictional Superior then HR',description:null,
+ const templateId=(await createStoredTemplate(root,{name:'Fictional Superior then HR',description:null,
   levels:[{kind:'direct_manager',employmentId:null,alternates:[]},{kind:'hr_admin',employmentId:null,alternates:[]}]})).id;
  await assignApprovalTemplate(root,{templateId,companyIds:[...fixture.companyIds],leaveTypeIds:[b.annualLeaveTypeId]});
  // One rule narrowed by position in the one-company administrator's company, so every persona's page also draws the

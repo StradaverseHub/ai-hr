@@ -62,6 +62,7 @@ import { and, gt, gte, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { withTenant, type SessionContext } from '../db/client';
 import { assignment, employment, person } from '../db/schema';
+import { anyUuid } from '../db/sql-arrays';
 import { EMPLOYMENT_STATUSES } from './employment-status';
 import { employmentStatusSql, onProbationSql } from './employment-status-sql';
 import { ORG_ASSIGNMENT_CRITERIA, type OrgAssignmentCriterionKey } from './leave-org-criteria';
@@ -385,6 +386,9 @@ export type OrgCriteriaResolution = {
      * object would let a saved rule pin itself to a hardcoded list of people.
      */
     employmentIds?: string[];
+    /** fed8129b — only employments of these companies, on top of the criteria: for an administrator whose role was given for some
+     *  companies. Absent means no restriction. ⚠️ Unlike every other list here, an EMPTY one selects NOBODY. */
+    withinCompanies?: readonly string[];
 };
 
 /**
@@ -409,6 +413,7 @@ export function orgCriteriaConditions(p: OrgCriteriaResolution): (SQL | undefine
 
   const scopeIds = nonEmpty(p.employmentIds);
   if (scopeIds.length) conds.push(inArray(employment.id, scopeIds));
+  if (p.withinCompanies) conds.push(anyUuid(employment.companyId, p.withinCompanies));
 
   const companyIds = nonEmpty(c.companyIds);
   if (companyIds.length) conds.push(inArray(employment.companyId, companyIds));

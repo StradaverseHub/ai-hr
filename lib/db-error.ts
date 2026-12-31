@@ -44,6 +44,17 @@ export function isStatementTimeout(e: unknown): boolean {
   return detail.sqlState === '57014' && detail.message === 'canceling statement due to statement timeout';
 }
 
+/**
+ * 3f49a779 · did the database fail to READ, as opposed to refuse? Only these mean "attendance could not be read": broken or
+ * undecodable data, no room or a limit reached, a system or internal fault, a lock wait or a statement that ran out of time.
+ * Everything else (no permission, a rule, a missing table, a deadlock, a cancelled request, a lost connection, any error that is
+ * not the database's) is not an answer about attendance, so the caller must let it through and the credit is refused.
+ */
+export function isStorageReadFailure(error: unknown): boolean {
+  const state = pgSqlState(error);
+  return state !== undefined && (/^(22|53|54|58|XX)/.test(state) || state === '55P03' || isStatementTimeout(error));
+}
+
 /** True when `e` is, or wraps, a database or driver failure: a SQLSTATE anywhere in the chain, drizzle's own
  *  wrapper (which is also what a dropped connection arrives as, with no SQLSTATE at all), or a Node network
  *  error such as ECONNREFUSED from a pool that never reached a query — whose message names the host and port. */

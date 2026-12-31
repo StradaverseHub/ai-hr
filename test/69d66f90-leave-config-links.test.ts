@@ -21,7 +21,7 @@ import {
   LEAVE_WORKSPACE_STEPS,
   LEAVE_APPLICATION_PLACES,
   LEAVE_APPLICATION_RULES_HREF,
-  LEAVE_PAYROLL_IMPACT_HREF,
+  leavePayrollMovedHref,
   leaveReviewMovedHref,
   leaveTypeScreenHref,
   leaveTypeSectionHref,
@@ -37,15 +37,14 @@ const ID = '7c1d2e3f-4a5b-4c6d-8e7f-69d66f90aa01';
 const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('69d66f90 · sections and places', () => {
-  it('Leave Policy names its section and three places; Application Rules its section and one; Leave Type its two sections (ea12f4c1: Who is eligible is gone)', () => {
+  it('Leave Policy names its section and five places (d5444f97: Unpaid Leave and the pay items for a resignation); Application Rules its section and one; Leave Type its two sections (ea12f4c1: Who is eligible is gone)', () => {
     expect(leaveWorkspaceSectionsFor('type')).toEqual(['identity', 'approvers']);
-    expect(leaveWorkspaceSectionsFor('policy')).toEqual(['entitlement', 'cycle', 'earning', 'balance']);
+    expect(leaveWorkspaceSectionsFor('policy')).toEqual(['entitlement', 'cycle', 'earning', 'balance', 'unpaid', 'resignation']);
     expect(leaveWorkspaceSectionsFor('application')).toEqual(['application', 'applicationLimits']);
-    expect(leaveWorkspaceSectionsFor('payroll')).toEqual(['payroll']);
-    for (const gone of ['tables', 'carry', 'review', 'eligibility', 'general', '', null, undefined]) expect(leaveWorkspaceViewOf(gone), String(gone)).toBeNull();
+    for (const gone of ['tables', 'carry', 'review', 'eligibility', 'payroll', 'general', '', null, undefined]) expect(leaveWorkspaceViewOf(gone), String(gone)).toBeNull();
     for (const place of LEAVE_POLICY_PLACES) expect(leaveWorkspaceViewOf(place), place).toBe('policy');
     for (const place of LEAVE_APPLICATION_PLACES) expect(leaveWorkspaceViewOf(place), place).toBe('application');
-    for (const view of ['type', 'policy', 'application', 'payroll'] as const)
+    for (const view of ['type', 'policy', 'application'] as const)
       for (const step of LEAVE_WORKSPACE_STEPS[view]) expect(leaveWorkspaceViewOf(step), step).toBe(view);
     expect(leaveWorkspaceSectionId('applicationLimits', ID)).toBe(`section-applicationLimits-${ID}`);
   });
@@ -53,6 +52,7 @@ describe('69d66f90 · sections and places', () => {
   it('a link to a place opens the tab that draws it', () => {
     expect(leaveTypeSectionHref(ID, 'earning')).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=earning`);
     expect(leaveTypeSectionHref(ID, 'applicationLimits')).toBe(`${LEAVE_TYPE_HREF}?view=application&leaveType=${ID}&openStep=applicationLimits`);
+    expect(leaveTypeSectionHref(ID, 'resignation'), 'the leaver list on a draft payroll links here').toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=resignation`);
     expect(leaveTypeSectionHref(ID, 'approvers')).toBe(`${LEAVE_TYPE_HREF}?leaveType=${ID}&openStep=approvers`);
   });
 
@@ -60,9 +60,7 @@ describe('69d66f90 · sections and places', () => {
     expect(LEAVE_APPLICATION_RULES_HREF).toBe('/admin/leave-config/types?view=application');
     expect(leaveTypeScreenHref(ID, 'application')).toBe(APPLICATION);
     expect(leaveTypeViewFrom('application')).toBe('application');
-    expect(leaveTypeViewFrom('payroll')).toBe('payroll');
-    expect(leaveTypeScreenHref(ID, 'payroll')).toBe(`${LEAVE_PAYROLL_IMPACT_HREF}&leaveType=${ID}`);
-    for (const other of ['review', 'policy', 'type', 'APPLICATION', '', undefined, null]) expect(leaveTypeViewFrom(other), String(other)).toBe('type');
+    for (const other of ['payroll', 'review', 'policy', 'type', 'APPLICATION', '', undefined, null]) expect(leaveTypeViewFrom(other), String(other)).toBe('type');
   });
 
   it('a table and a benefit scheme open on the Entitlement Table step', () => {
@@ -72,17 +70,20 @@ describe('69d66f90 · sections and places', () => {
 
 const BASIC = `${LEAVE_TYPE_HREF}?leaveType=${ID}`;
 const APPLICATION = `${LEAVE_TYPE_HREF}?view=application&leaveType=${ID}`;
+const UNPAID = `${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=unpaid`;
 
 describe('69d66f90 · old step addresses open the tab that draws the step now', () => {
   it.each([
     ['type', 'application', `${APPLICATION}&openStep=application`],
     ['policy', 'application', `${APPLICATION}&openStep=application`],
-    ['payroll', 'application', `${APPLICATION}&openStep=application`],
     ['policy', 'applicationLimits', `${APPLICATION}&openStep=applicationLimits`],
     ['type', 'entitlement', `${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=entitlement`],
     ['policy', 'review', BASIC],
     ['application', 'review', BASIC],
-    ['payroll', 'review', BASIC],
+    // d5444f97 — a saved address of the removed Payroll Impact step opens Unpaid Leave on Leave Policy.
+    ['type', 'payroll', UNPAID],
+    ['policy', 'payroll', UNPAID],
+    ['application', 'payroll', UNPAID],
     ['type', 'tables', `${LEAVE_TABLES_HREF}?leaveType=${ID}`],
     ['policy', 'tables', `${LEAVE_TABLES_HREF}?leaveType=${ID}`],
     ['application', 'tables', `${LEAVE_TABLES_HREF}?leaveType=${ID}`],
@@ -92,14 +93,13 @@ describe('69d66f90 · old step addresses open the tab that draws the step now', 
     // ea12f4c1 — a saved address of the removed "Who is eligible" section opens Basic Information.
     ['policy', 'eligibility', BASIC],
     ['application', 'eligibility', BASIC],
-    ['payroll', 'eligibility', BASIC],
     ['policy', 'approvers', `${LEAVE_TYPE_HREF}?leaveType=${ID}&openStep=approvers`],
     ['policy', 'identity', `${LEAVE_TYPE_HREF}?leaveType=${ID}&openStep=identity`],
   ] as const)('%s tab, ?openStep=%s', (view, step, href) => {
     expect(leaveWorkspaceMovedHref(view, ID, step)).toBe(href);
   });
 
-  it('nothing moves for a step this tab draws, Payroll Impact, an unknown step or a bad id', () => {
+  it('nothing moves for a step this tab draws, an unknown step or a bad id', () => {
     expect(leaveWorkspaceMovedHref('type', ID, 'identity')).toBeNull();
     expect(leaveWorkspaceMovedHref('policy', ID, 'earning')).toBeNull();
     expect(leaveWorkspaceMovedHref('application', ID, 'application')).toBeNull();
@@ -109,13 +109,24 @@ describe('69d66f90 · old step addresses open the tab that draws the step now', 
     expect(leaveWorkspaceMovedHref('type', ID, 'eligibility')).toBeNull();
     // Carry forward's place on the Entitlement Table step has its own owner, which the page asks first (table-carry-card.tsx).
     expect(leaveWorkspaceMovedHref('policy', ID, 'carry')).toBeNull();
-    expect(leaveWorkspaceMovedHref('type', ID, 'payroll')).toBeNull();
-    expect(leaveWorkspaceMovedHref('payroll', ID, 'identity')).toBe(`${LEAVE_TYPE_HREF}?leaveType=${ID}&openStep=identity`);
+    expect(leaveWorkspaceMovedHref('policy', ID, 'unpaid'), 'where the removed step opens').toBeNull();
+    expect(leaveWorkspaceMovedHref('policy', ID, 'resignation')).toBeNull();
     expect(leaveWorkspaceMovedHref('type', ID, 'general')).toBeNull();
     expect(leaveWorkspaceMovedHref('type', ID, null)).toBeNull();
     expect(leaveWorkspaceMovedHref('type', null, 'application')).toBeNull();
     expect(leaveWorkspaceMovedHref('type', '../../x', 'application')).toBeNull();
     expect(leaveWorkspaceMovedHref('type', 'javascript:alert(1)', 'application')).toBeNull();
+  });
+});
+
+describe('d5444f97 · a saved address of the removed Payroll Impact step opens Unpaid Leave on Leave Policy', () => {
+  it('its own address, with a message kept, once and only for a leave type', () => {
+    expect(leavePayrollMovedHref({ view: 'payroll', leaveType: ID })).toBe(UNPAID);
+    expect(leavePayrollMovedHref({ view: 'payroll', leaveType: ID, error: 'A & B' })).toBe(`${UNPAID}&error=A+%26+B`);
+    for (const [view, leaveType] of [['payroll', null], ['payroll', '../../x'], ['application', ID], ['review', ID], ['', ID], [undefined, ID]] as const) {
+      expect(leavePayrollMovedHref({ view, leaveType }), `${view} ${leaveType}`).toBeNull();
+    }
+    expect(leavePayrollMovedHref({ view: new URL(UNPAID, 'http://app.test').searchParams.get('view') ?? undefined, leaveType: ID }), 'it is not moved again').toBeNull();
   });
 });
 

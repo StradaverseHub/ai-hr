@@ -28,7 +28,8 @@ import { leaveTypeIs, type LeaveTypeRole } from './leave-type-role';
 /** Lump-sum policies (the default) grant at hire + year-open; these earn through the year instead. core/leave.ts re-exports both
  *  names; 'earned_quarterly' and 'earned_yearly' are no longer offered and keep computing what they always computed. */
 export const EARNED_METHODS = ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'] as const;
-/** An earning method in the words of the Earning Method step, as an `admin.leave` key. Any other method gives its leave up front. */
+/** An earning method in the words of the Earning Method step, as an `admin.leave` key. Any other method gives its leave up front,
+ *  which HR knows as Yearly Accrual on the 1st day of the year. */
 const EARNING_METHOD_KEYS = {
   earned_monthly: 'subStep.earningByMonth',
   earned_daily: 'subStep.earningDaily',
@@ -36,7 +37,7 @@ const EARNING_METHOD_KEYS = {
   earned_yearly: 'subStep.earningYearlyLegacy',
   earned_yearly_end: 'subStep.earningYearlyEndName',
 } as const;
-export const earningMethodKey = (method: string | null) => EARNING_METHOD_KEYS[method as keyof typeof EARNING_METHOD_KEYS] ?? 'subStep.earningNone';
+export const earningMethodKey = (method: string | null) => EARNING_METHOD_KEYS[method as keyof typeof EARNING_METHOD_KEYS] ?? 'subStep.earningYearlyStartName';
 
 export function isEarnedMethod(m: unknown): m is (typeof EARNED_METHODS)[number] {
   return typeof m === 'string' && (EARNED_METHODS as readonly string[]).includes(m);
@@ -171,8 +172,8 @@ export function earningRefusedError(name: string, reason: EarningRefusal, direct
     direction,
     name,
     direction === 'method'
-      ? `${name} cannot earn its days over the year, because ${SETTING[reason]}. Choose “Full Entitlement”.`
-      : `${name} earns its days over the year, so this cannot be saved: ${SETTING[reason]} after this change. Change its Earning Method to “Full Entitlement” first.`,
+      ? `${name} cannot earn its days over the year, because ${SETTING[reason]}. Choose “Yearly Accrual” on the 1st day of the year.`
+      : `${name} earns its days over the year, so this cannot be saved: ${SETTING[reason]} after this change. Change its Earning Method to “Yearly Accrual” on the 1st day of the year first.`,
   );
 }
 export function earningNotConfirmedError(name: string): LeaveTypeEarningError {

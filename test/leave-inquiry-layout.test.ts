@@ -24,6 +24,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
@@ -215,7 +216,7 @@ describe('026e16b9 · the three inquiry tabs use the page width, consistently', 
     // The failure this replaces the old DETAILS entry with. A half-move that leaves the rail, the table or
     // the ed* params on /leave gives an administrator two Employee Details screens, one of which relights
     // "My Leave" — the exact complaint the item was raised about.
-    const leavePage = read('/app/leave/page.tsx');
+    const leavePage = leaveRequestSource();
     for (const gone of ['<LeaveInquiryNav', 'listEmployeesPage', 'inquiryPageWindow', 'edPage', 'edStatus']) {
       expect(leavePage.includes(gone), `still on /leave: ${gone}`).toBe(false);
     }

@@ -100,10 +100,12 @@ async function ownUpcomingView(
 /**
  * r397 — Upcoming Leave, and only that: the approved and pending rows from today onwards, and the approval trails of
  * those rows alone (a split survivor is "Partially approved" by its application's outcome).
+ *
+ * 8c6b510b — `employmentIds`: Request on Behalf names the chosen employment, and the signed-in person's own are not asked for.
  */
-export async function loadOwnUpcomingLeave({ session, me }: { session: OwnSession; me: OwnMe }) {
+export async function loadOwnUpcomingLeave({ session, me, employmentIds }: { session: OwnSession; me: OwnMe; employmentIds?: string[] }) {
   const today = todayInKualaLumpur();
-  const historyEmploymentIds = await ownHistoryEmploymentIds(session, me);
+  const historyEmploymentIds = employmentIds ?? await ownHistoryEmploymentIds(session, me);
   const upcomingRows = await myUpcomingLeave(session, historyEmploymentIds, today);
   // No rows ⇒ no trail can be read for any of them; ownLeaveApprovalTrails answers an empty Map for an empty list.
   const approvalTrails = upcomingRows.length > 0 ? await ownLeaveApprovalTrails(session, upcomingRows.map((r) => r.id)) : new Map();

@@ -41,7 +41,7 @@ import { createAttendanceRule, deleteAttendanceRule } from '../core/attendance-r
 import { createShift, deleteShift, replaceShiftOtWindows, saveShiftPay } from '../core/roster';
 import { acceptShiftWindowCompanies, acceptShiftWindowDifferences, endShiftWindows, startShiftWindowComparison } from '../core/shift-ot-window-retirement';
 import { createCard, deleteCard } from '../core/dashboard-card-config';
-import { createApprovalTemplate, deleteApprovalTemplate } from '../core/leave-approval-template';
+import { deleteApprovalTemplate } from '../core/leave-approval-template';
 import {
   ADMIN_DELETE_MESSAGE,
   AdminDeleteForbiddenError,
@@ -60,6 +60,7 @@ import {
   seedBase,
   type Base,
 } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 import { seedShiftOtWindows, shiftOtWindowRows } from './helpers/shift-ot-windows';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -223,7 +224,7 @@ const cases: Case[] = [
   {
     name: 'A10 leave approval template',
     table: schema.leaveApprovalTemplate,
-    make: async (a) => (await createApprovalTemplate(a, { name: `Fictional Tier A template ${tag()}`, levels: ['hr_admin'] })).id,
+    make: async (a) => (await createStoredTemplate(a, { name: `Fictional Tier A template ${tag()}`, levels: ['hr_admin'] })).id,
     remove: (ctx, id) => deleteApprovalTemplate(ctx, id),
   },
 ];

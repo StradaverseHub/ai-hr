@@ -28,7 +28,7 @@ import { GenerateRecords } from '../components/leave/generate-records';
 import type { LeaveGenerationLine } from '../core/leave-generation';
 import { generationResults, generationRun, noReads } from './helpers/generation-run';
 import {
-  G, L, answerOf, choose, form, generateButton, line, messages, mountGenerate, openStep, person, posted, section, settled, stepButton, stubServer, type StubServer, type User,
+  G, L, answerOf, choose, form, generateButton, line, messages, mountGenerate, openStep, person, posted, section, settled, stubServer, type StubServer, type User,
 } from './helpers/generate-form';
 
 const M = G.month, S = G.summary;
@@ -72,8 +72,9 @@ describe('the field', () => {
     await user.selectOptions(month(), 'September');
     await settled();
     expect(server.last()).toMatchObject({ year: 2026, untilMonth: 9, leaveTypeIds: [] });
-    await openStep(user, 'employees');
-    expect(stepButton('types').closest('[data-step]')!.textContent).toContain('2026, until September');
+    // fed8129b: the choices are named in step 3, and no longer under the step bar.
+    await openStep(user, 'validate');
+    expect(screen.getByTestId('generate-choices').textContent).toContain('Leave year 2026, until September');
     expect(await generate(user)).toEqual([
       ['year', '2026'], ['untilMonth', '9'], ['targetMode', 'criteria'], ['targetModeRadio', 'on'], ['hiredFrom', ''], ['minYearsOfService', ''],
     ]);
@@ -164,7 +165,7 @@ describe('the preview', () => {
     expect(tableRows(table)).toEqual([
       ['Leave Type', 'Earning Method', 'Selected Month', 'Entitlement Earned to Date', 'Existing Entitlement', 'Additional Entitlement to Be Generated'],
       ['Annual Leave', 'Monthly Accrual', 'September 2026', '12.00', '10.67', '1.33'],
-      ['Medical Leave', 'Full Entitlement (Upfront)', 'Not used', '14.00', '14.00', '0.00'],
+      ['Medical Leave', 'Yearly Accrual on the 1st day of the year', 'Not used', '14.00', '14.00', '0.00'],
     ]);
     expect(within(panel).getByText('Annual Leave: 16.00 days a year ÷ 12 × 9 months = 12.00.')).toBeTruthy();
     // A table wider than a phone can be reached and scrolled with the keyboard.
@@ -184,9 +185,10 @@ describe('the preview', () => {
   it('the month is among the choices, on this step and in the confirmation', async () => {
     server.answerWith(answer());
     const { user } = mount();
+    await user.selectOptions(month(), 'September');
     await settled();
     await openStep(user, 'validate');
-    expect(section('validate').textContent).toContain('until September');
+    expect(screen.getByTestId('generate-choices').textContent).toContain('until September');
     await openStep(user, 'process');
     const label = within(section('process')).getByText(M.label);
     expect(label.parentElement!.textContent).toBe(`${M.label}September 2026`);
@@ -217,8 +219,9 @@ describe('the records', () => {
   const run = (id: string, untilMonth: number | null) => generationRun({ id, createdAt: '2026-10-20T02:32:00.000Z', untilMonth });
   const NEW = '7f4a1c2e-0000-4000-8000-000000000001', OLD = '3b9d22e1-0000-4000-8000-000000000002';
 
-  // a90db304 — UPDATED ON PURPOSE: the month has a column of its own, and View Results says it among the run's facts.
-  it('say the month in a column of its own and in View Results; an older run has a dash for it', async () => {
+  // a90db304 — UPDATED ON PURPOSE: View Results says the month among the run's facts. fed8129b: in the list it stands beside the year,
+  // in the column of the year and the leave types.
+  it('say the month beside the year and in View Results; an older run has none', async () => {
     const rows = [run(NEW, 9), run(OLD, null)];
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">
@@ -226,8 +229,8 @@ describe('the records', () => {
           {...noReads} readRun={async ({ runId }) => ({ ok: true, value: generationResults(rows.find((r) => r.id === runId)!) })} />
       </NextIntlClientProvider>,
     );
-    const cells = (id: string) => [...document.querySelector(`tr[data-run="${id}"]`)!.children].slice(2, 4).map((c) => c.textContent);
-    expect([cells(NEW), cells(OLD)]).toEqual([['2026', 'September'], ['2026', '–']]);
+    const cells = (id: string) => [...document.querySelector(`tr[data-run="${id}"]`)!.children].slice(2, 3).map((c) => c.textContent);
+    expect([cells(NEW), cells(OLD)]).toEqual([['2026 · SeptemberAnnual Leave'], ['2026Annual Leave']]);
     const user = userEvent.setup();
     const monthOf = async (id: string) => {
       await user.click(within(document.querySelector<HTMLElement>(`tr[data-run="${id}"]`)!).getByRole('button', { name: new RegExp(`^${L.generateRunsViewResults}`) }));

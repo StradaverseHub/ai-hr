@@ -194,23 +194,24 @@ describe.each(HOW)('everybody failed for everything, in a run made %s', (how) =>
 });
 
 describe('a background run that failed before it added anything', () => {
-  const correct = (employmentId: string) => owner.client`insert into domain_event (tenant_id, aggregate_type, aggregate_id, event_type, actor_type, subject_employment_id, payload)
-    values (${b.tenantId}::uuid, 'employment', ${employmentId}::uuid, 'employment.information.corrected', 'system', ${employmentId}::uuid, ${JSON.stringify({ effectiveOn: '2026-12-01' })}::jsonb)`;
   const stopped = { executionType: 'manual', status: 'failed', stopped: true, employeesProcessed: null, employeesPassed: null, employeesFailed: null, employeesErrored: null, employeesNotIncluded: 0 };
 
   it('is in the list once, with the reason, and the next one is listed beside it', async () => {
     const { sick, aina } = await three();
-    await correct(aina);
-    const { id } = await createLeaveGenerationJob(w.ctx, everyone(undefined, { leaveTypeIds: [sick] }));
-    expect(await finish(id)).toBe('failed');
+    const stop = () => refusing(`new.employment_id = '${aina}'`, async () => {
+      const job = await createLeaveGenerationJob(w.ctx, everyone(undefined, { leaveTypeIds: [sick] }));
+      expect(await finish(job.id)).toBe('failed');
+      return job.id;
+    });
+    const id = await stop();
     for (let i = 0; i < 5; i += 1) await runBulkJobTick(owner.client, { handlers: [leaveGenerationJobHandler] });
     const { row, results, log } = await read(id);
-    expect(row).toMatchObject({ ...stopped, failureReason: 'information_correction', leaveTypes: ['Sick Leave'], leaveYear: 2026 });
-    expect(results).toMatchObject({ failures: [], totals: null, reference: null });
+    expect(row).toMatchObject({ ...stopped, failureReason: 'engine_error', leaveTypes: ['Sick Leave'], leaveYear: 2026 });
+    expect(results).toMatchObject({ failures: [], totals: null });
     expect(log).toHaveLength(1);
-    expect(log[0]).toMatchObject({ Status: 'Failed', 'Employees Processed': '', 'Failure Reason': 'A correction to the employee record must be reviewed first' });
+    expect(log[0]).toMatchObject({ Status: 'Failed', 'Employees Processed': '', 'Failure Reason': 'The calculation stopped with an error' });
     expect((await owner.client`select 1 from leave_ledger where leave_type_id = ${sick}::uuid`).length).toBe(0);
-    expect(await finish((await createLeaveGenerationJob(w.ctx, everyone(undefined, { leaveTypeIds: [sick] }))).id)).toBe('failed');
+    await stop();
     expect((await listLeaveGenerationRunsPage(w.ctx, { })).rows).toHaveLength(2);
   }, 240_000);
 

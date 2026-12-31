@@ -165,7 +165,7 @@ describe('fda51b37 — a posted level that would be stored differently is named,
 describe('fda51b37 — the level cards\' working copy', () => {
   const source = (id: string, kind: SourceDraft['kind'], employmentIds: string[] = []): SourceDraft => ({ id, kind, employmentIds });
   const card = (over: Partial<LevelDraft> = {}): LevelDraft =>
-    ({ id: 'l', mode: 'any_one', sequential: false, sources: [source('a', 'direct_manager'), source('b', 'specific_employee', [A, B])], ...over });
+    ({ id: 'l', mode: 'any_one', sequential: false, hrAlternative: false, sources: [source('a', 'direct_manager'), source('b', 'specific_employee', [A, B])], ...over });
   const saved = (draft: LevelDraft) => serializeApprovalLevels(sanitizeApprovalLevels(levelsFromDrafts([draft])));
 
   it('opening any stored template and saving it unchanged stores the same bytes', () => {
@@ -193,12 +193,12 @@ describe('fda51b37 — the level cards\' working copy', () => {
     expect([offersSequential(card({ mode: 'all_required' })), isSequential(card({ mode: 'all_required' })), isSequential(card({ mode: 'all_required', sequential: true }))]).toEqual([true, false, true]);
   });
   it('names what stops a save, on the source it belongs to', () => {
-    expect(levelIssue(card())).toBeNull();
-    expect(levelIssue(card({ sources: [] }))).toEqual({ code: 'no_source', source: null });
-    expect(levelIssue(card({ sources: [source('a', 'hr_admin'), source('b', 'specific_employee')] }))).toEqual({ code: 'incomplete', source: 1 });
+    expect(levelIssue(card(), true)).toBeNull();
+    expect(levelIssue(card({ sources: [] }), true)).toEqual({ code: 'no_source', source: null });
+    expect(levelIssue(card({ sources: [source('a', 'hr_admin'), source('b', 'specific_employee')] }), true)).toEqual({ code: 'incomplete', source: 1 });
     // bf9cab9e: one source of several people is stored as one source each, so every one of them approves.
-    expect(levelIssue(card({ mode: 'all_required', sources: [source('b', 'specific_employee', [A, B])] }))).toBeNull();
-    expect(levelIssue(card({ mode: 'all_required', sources: [source('b', 'specific_employee', [A])] }))).toBeNull();
+    expect(levelIssue(card({ mode: 'all_required', sources: [source('b', 'specific_employee', [A, B])] }), true)).toBeNull();
+    expect(levelIssue(card({ mode: 'all_required', sources: [source('b', 'specific_employee', [A])] }), true)).toBeNull();
     expect(levelFromDraft(card({ sources: [source('b', 'specific_employee')] }))).toBeNull();
   });
   it('counts the steps a request would carry when a level runs in order or everyone must approve', () => {
@@ -208,8 +208,8 @@ describe('fda51b37 — the level cards\' working copy', () => {
     expect(tooManySteps([{ ...many, sequential: true }])).toBeNull();
     for (const sequential of [true, false]) expect(tooManySteps([{ ...many, mode: 'all_required', sequential }])).toBe(22);
   });
-  it('a new source starts on a kind the level does not use, and moving keeps every item', () => {
-    expect(nextSourceKind(card())).toBe('hr_admin');
+  it('a new source starts on the lowest superior the level does not ask, and moving keeps every item', () => {
+    expect(nextSourceKind(card())).toBe('manager_manager');
     expect(nextSourceKind(card({ sources: [source('a', 'hr_admin')] }))).toBe('direct_manager');
     expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
     expect(moveItem(['a', 'b'], 0, 2)).toEqual(['a', 'b']);

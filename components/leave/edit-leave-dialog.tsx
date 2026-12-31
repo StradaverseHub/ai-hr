@@ -21,7 +21,7 @@ export type EditLeaveTypeOption = {
   /** c507f512 revision 5 — the days beside the name, with this application's own days given back. Absent on every type ⇒
    *  the plain list of names. */
   offer?: LeaveTypeOffer | null;
-  /** df384f3d — whether this type's Reason field is Required, Optional or Not shown, and which reasons it offers. */
+  /** df384f3d — whether this type's Reason field is Required or Optional, and which reasons it offers. */
   reasonRule?: LeaveReasonRule;
 };
 

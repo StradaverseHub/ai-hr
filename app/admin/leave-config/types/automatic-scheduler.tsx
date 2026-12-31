@@ -70,7 +70,7 @@ export function AutomaticSchedulerCard({ id, method, annualLeave, schedule }: { 
             {schedule.monthlyRun ? ` ${t('monthlyRun')}` : null}
           </p>
         )}
-        {/* D5: Annual Leave with Full Entitlement counts a leave year that has days as opened, so days that wait for the month end would be lost. */}
+        {/* D5: Annual Leave given up front counts a leave year that has days as opened, so days that wait for the month end would be lost. */}
         {schedule.enabled && annualLeave && method === 'earned_daily' ? (
           <p data-testid="automatic-scheduler-to-full" className="rounded-md bg-muted px-3 py-2 text-xs text-foreground">{t.rich('dailyToFull', { link: generateLink })}</p>
         ) : null}

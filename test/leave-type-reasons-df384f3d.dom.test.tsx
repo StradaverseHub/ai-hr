@@ -3,9 +3,9 @@
  * collected. What is saved and refused is in test/leave-type-reasons-df384f3d-{db,actions,applications}.test.ts; where things
  * stand on the page is measured in test/leave-type-reasons-df384f3d.browser.test.tsx.
  *
- *  §A the Reason setting on Application Rules: three choices, what each says and posts, what is ticked, the message in the
- *     place of the count, what stays when HR looks at another setting, the leave type nobody ticked a reason for (D3), a reason
- *     that is switched off, an account with none.
+ *  §A the Reason setting on Application Rules: Required and Optional, the same list for both, what each says and posts, what is
+ *     ticked, the message in the place of the count, what stays when HR looks at the other setting, the leave type nobody ticked a
+ *     reason for (D3), a reason that is switched off, an account with none.
  *  §B the searchable list by keyboard and by pointer, and with many reasons.
  *  §C the application forms: what the field asks for each setting, what happens when the leave type changes, and that a
  *     choice the new leave type does not offer is never posted. Apply, edit, resubmit.
@@ -63,12 +63,12 @@ const typeData = (over: Partial<LeaveTypeTabsData>): LeaveTypeTabsData => ({
   counting: 'working_days', perDateApproval: false, allowNegativeBalance: false, maxNegativeBalance: null,
   allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false, cancelNotify: false, rules: {}, ...over,
 });
-type Setting = 'required' | 'optional' | 'hidden';
+type Setting = LeaveReasonRule['setting'];
 /** The Application Rules tab with the Reason setting stored as given. */
 function mountCard(setting: Setting, options = reasons(), over: { locale?: Locale; data?: Partial<LeaveTypeTabsData> } = {}) {
   const save = vi.fn<SaveLeaveTypeTab>(async (input) => ({ ok: true, saved: input.cards.length }));
   const { container } = render(said(over.locale ?? 'en',
-    <LeaveTypeTabs type={typeData({ employeeRemarkRequired: setting === 'required', reasonShown: setting !== 'hidden', reasonOptions: options, ...over.data })}
+    <LeaveTypeTabs type={typeData({ employeeRemarkRequired: setting === 'required', reasonOptions: options, ...over.data })}
       sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }} checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
       approvalWorkflow={workflowField()} checkWorkflowAction={nothingChanges} openTab="application" view="application" leaveReasonsHref="/admin/leave-config/reasons"
       updateTypeAction={() => {}} setTypeRulesAction={() => {}} saveTabAction={save} />));
@@ -83,8 +83,10 @@ const pressSave = async () => {
 const setting = () => within(screen.getByTestId('leave-reason-setting'));
 const radio = (name: string) => setting().getByRole<HTMLInputElement>('radio', { name });
 const search = () => setting().getByRole<HTMLInputElement>('combobox');
-const tags = () => [...screen.getByTestId('leave-reason-tags').querySelectorAll('li')].map((tag) => tag.textContent);
-const statusText = () => [...screen.getByTestId('leave-reason-status').querySelectorAll('p')].filter((p) => !p.classList.contains('invisible')).map((p) => p.textContent);
+/** With none ticked there is no list of tags at all, so nothing stands empty. */
+const tags = () => [...(screen.queryByTestId('leave-reason-tags')?.querySelectorAll('li') ?? [])].map((tag) => tag.textContent);
+/** What the line under the box says. The unseen paragraphs only hold its room. */
+const statusText = () => [...screen.getByTestId('leave-reason-status').querySelectorAll('p')].filter((p) => !p.classList.contains('invisible')).map((p) => p.textContent!.trim());
 const listed = () => within(setting().getByRole('listbox')).getAllByRole('option').map((option) => [option.textContent, option.getAttribute('aria-selected')]);
 const tick = async (name: string) => { if (!setting().queryByRole('listbox')) await userEvent.click(search()); await userEvent.click(within(setting().getByRole('listbox')).getByRole('option', { name })); };
 /** What the one card that changed posts of the setting. */
@@ -98,24 +100,45 @@ const postedBy = async (save: ReturnType<typeof mountCard>['save']) => {
 };
 
 describe('§A the setting', () => {
-  it('offers Required, Optional and Not shown, says what employees will see, and posts the choice', async () => {
+  it('offers Required and Optional, with the same list for both, and says what employees will see', async () => {
     const { save } = mountCard('optional');
-    expect(setting().getAllByRole('radio').map((input) => [input.closest('label')!.textContent, (input as HTMLInputElement).checked])).toEqual([['Required', false], ['Optional', true], ['Not shown', false]]);
+    expect(setting().getAllByRole('radio').map((input) => [input.closest('label')!.textContent, (input as HTMLInputElement).checked])).toEqual([['Required', false], ['Optional', true]]);
     expect(setting().getByRole('radiogroup', { name: 'Reason' })).toBeTruthy();
-    expect(screen.getByTestId('leave-reason-hint').textContent).toBe('Employees see all active reasons and may leave it empty.');
-    expect(screen.queryByTestId('leave-reason-picker')).toBeNull();
-    await userEvent.click(radio('Not shown'));
-    expect(screen.getByTestId('leave-reason-hint').textContent).toBe('Employees do not see the Reason field for this leave type.');
-    expect(document.activeElement, 'the focus stays on the choice').toBe(radio('Not shown'));
+    const box = search();
+    expect(statusText()).toEqual(['0 of 6 chosen. Manage the list in Leave Reasons. Employees see all active reasons and may leave it empty.']);
+    expect(screen.queryByTestId('leave-reason-tags'), 'no empty room for tags').toBeNull();
+    await tick('Wedding');
+    expect(statusText()).toEqual(['1 of 6 chosen. Manage the list in Leave Reasons. Employees see only the chosen reasons and may leave it empty.']);
+    expect(tags()).toEqual(['Wedding']);
+    await userEvent.click(radio('Required'));
+    expect(document.activeElement, 'the focus stays on the choice').toBe(radio('Required'));
+    expect(search(), 'the very same box').toBe(box);
+    expect([tags(), statusText()]).toEqual([['Wedding'], ['1 of 6 chosen. Manage the list in Leave Reasons.']]);
+    await userEvent.click(radio('Optional'));
     await pressSave();
-    expect(await postedBy(save)).toEqual({ attachment: undefined, setting: 'hidden', ids: undefined });
+    expect(await postedBy(save)).toEqual({ attachment: undefined, setting: 'optional', ids: idOf('Wedding') });
+  });
+
+  it('the list stands straight under its label, and the tags under the box', async () => {
+    mountCard('optional', reasons(['Funeral']));
+    const picker = screen.getByTestId('leave-reason-picker');
+    const seen = [...picker.children].filter((child) => !(child instanceof HTMLInputElement && child.type === 'hidden'));
+    expect(seen.map((child) => child.tagName === 'LABEL' ? 'label' : child.contains(search()) ? 'box' : child.getAttribute('data-testid'))).toEqual(['label', 'box', 'leave-reason-status', 'leave-reason-tags']);
+    expect(setting().getByRole('list', { name: 'Reasons employees can choose' })).toBe(screen.getByTestId('leave-reason-tags'));
+  });
+
+  it('Optional is saved with every tick taken away, and the whole list is posted as none', async () => {
+    const { save } = mountCard('optional', reasons(['Wedding']));
+    await userEvent.click(setting().getByRole('button', { name: 'Remove Wedding' }));
+    expect(statusText()[0]).toContain('Employees see all active reasons and may leave it empty.');
+    await pressSave();
+    expect(await postedBy(save)).toEqual({ attachment: undefined, setting: 'optional', ids: '' });
   });
 
   it('Required draws the list of active reasons with the ticked ones as tags, counts them and links to Leave Reasons', async () => {
     const { save } = mountCard('optional');
     await userEvent.click(radio('Required'));
     expect(document.activeElement).toBe(radio('Required'));
-    expect(screen.queryByTestId('leave-reason-hint')).toBeNull();
     expect(search().getAttribute('placeholder')).toBe('Search reasons');
     expect(setting().getByText('Reasons employees can choose').getAttribute('for')).toBe(search().id);
     expect(statusText()).toEqual(['0 of 6 chosen. Manage the list in Leave Reasons.']);
@@ -147,7 +170,7 @@ describe('§A the setting', () => {
     expect((await postedBy(save)).ids).toBe(idOf('Wedding'));
   });
 
-  it('keeps the ticks while HR looks at another setting, and Discard brings back what is stored', async () => {
+  it('keeps the ticks while HR looks at the other setting, and Discard brings back what is stored', async () => {
     mountCard('required', reasons(['Funeral', 'Wedding']));
     expect(tags()).toEqual(['Funeral', 'Wedding']);
     await tick('Moving house');
@@ -187,6 +210,7 @@ describe('§A the setting', () => {
 
   it('an account with no active reason is told where to add one, and cannot be made Required', async () => {
     const { save } = mountCard('optional', reasons([], ['Funeral'], ['Funeral']));
+    expect(statusText()).toEqual(['There are no active reasons. Add one in Leave Reasons first.']);
     await userEvent.click(radio('Required'));
     expect(statusText()).toEqual(['There are no active reasons. Add one in Leave Reasons first.']);
     await pressSave();
@@ -206,9 +230,7 @@ describe('§B the searchable list', () => {
     const user = userEvent.setup();
     await user.click(radio('Required'));
     await user.tab();
-    // The tag's own button first, then the search box.
-    expect(document.activeElement).toBe(setting().getByRole('button', { name: 'Remove Funeral' }));
-    await user.tab();
+    // As it is read: the box, the link in the line under it, then the tags.
     expect(document.activeElement).toBe(search());
     expect([search().getAttribute('aria-expanded'), setting().queryByRole('listbox')], 'the focus alone does not open it').toEqual(['false', null]);
     const onIt = () => document.getElementById(search().getAttribute('aria-activedescendant') ?? '')?.textContent ?? null;
@@ -236,6 +258,8 @@ describe('§B the searchable list', () => {
     await user.tab();
     expect(document.activeElement).toBe(setting().getByRole('link', { name: 'Leave Reasons' }));
     expect(setting().queryByRole('listbox'), 'leaving the box closes the list, which would cover the link').toBeNull();
+    await user.tab();
+    expect(document.activeElement).toBe(setting().getByRole('button', { name: 'Remove Funeral' }));
   });
 
   it('a tag taken away by keyboard hands the focus to the next, then the one before, then the search box', async () => {
@@ -273,7 +297,7 @@ const TYPES: LeaveTypeOption[] = [
   { id: 'annual', label: 'Annual Leave', code: 'ANNUAL', durations: null, reasonRule: rule('optional') },
   { id: 'compassionate', label: 'Compassionate Leave', code: 'CPL', durations: null, reasonRule: rule('required', 'Funeral', 'Family emergency') },
   { id: 'training', label: 'Training Leave', code: 'TRN', durations: null, reasonRule: rule('required', 'Study or exam', 'Funeral') },
-  { id: 'sick', label: 'Sick Leave', code: 'SICK', durations: null, reasonRule: rule('hidden') },
+  { id: 'sick', label: 'Sick Leave', code: 'SICK', durations: null, reasonRule: rule('optional', 'Medical appointment') },
 ];
 const reasonSelect = () => screen.queryByTestId<HTMLSelectElement>('leave-reason-select');
 const optionsOf = (select: HTMLSelectElement) => [...select.options].map((option) => option.textContent);
@@ -322,10 +346,13 @@ describe('§C the application forms', () => {
     expect([reasonSelect()!.value, optionsOf(reasonSelect()!)]).toEqual([idOf('Funeral'), ['Choose a reason', 'Funeral', 'Study or exam']]);
     expect((await send(submit)).get('leaveReasonId')).toBe(idOf('Funeral'));
 
+    // Optional with a reason ticked: only that one, and it may be left empty.
     await chooseType('sick');
-    expect(reasonSelect()).toBeNull();
-    expect(screen.queryByText(/^Reason/)).toBeNull();
-    expect((await send(submit)).has('leaveReasonId'), 'and nothing is posted').toBe(false);
+    expect([reasonSelect()!.required, reasonSelect()!.value, optionsOf(reasonSelect()!)]).toEqual([false, '', ['Choose a reason', 'No reason', 'Medical appointment']]);
+    expect(screen.getByText('Reason (optional)')).toBeTruthy();
+    expect((await send(submit)).get('leaveReasonId'), 'the reason of the leave type before is not posted').toBe('');
+    await userEvent.selectOptions(reasonSelect()!, idOf('Medical appointment'));
+    expect((await send(submit)).get('leaveReasonId')).toBe(idOf('Medical appointment'));
   });
 
   it('a choice the leave type does not offer is never posted, and is back when the person goes back', async () => {
@@ -339,7 +366,7 @@ describe('§C the application forms', () => {
     expect((await send(submit)).get('leaveReasonId')).toBe(idOf('Wedding'));
   });
 
-  it('an account with no reasons has the typed box: required, optional or not there', async () => {
+  it('an account with no reasons has the typed box, required or optional', async () => {
     const submit = await openApply([]);
     const typed = () => screen.getByRole('dialog').querySelector<HTMLInputElement>('input[name="reason"]');
     await chooseType('annual');
@@ -348,14 +375,14 @@ describe('§C the application forms', () => {
     await chooseType('compassionate');
     expect([typed()!.required, typed()!.value]).toEqual([true, 'Typed by hand']);
     await chooseType('sick');
-    expect(typed()).toBeNull();
-    expect((await send(submit)).has('reason')).toBe(false);
+    expect([typed()!.required, typed()!.value], 'also where reasons were ticked once').toEqual([false, 'Typed by hand']);
+    expect((await send(submit)).get('reason')).toBe('Typed by hand');
   });
 
-  it('D3: a leave type that is Required with none ticked, or with none of them active, offers every active reason', () => {
-    for (const reasonIds of [[], ['r-switched-off']]) {
-      render(said('en', <LeaveReasonField reasons={ACTIVE} rule={{ setting: 'required', reasonIds }} />));
-      expect(optionsOf(reasonSelect()!)).toEqual(['Choose a reason', ...NAMES]);
+  it('D3: a leave type with none ticked, or with none of them active, offers every active reason', () => {
+    for (const kind of ['required', 'optional'] as const) for (const reasonIds of [[], ['r-switched-off']]) {
+      render(said('en', <LeaveReasonField reasons={ACTIVE} rule={{ setting: kind, reasonIds }} />));
+      expect(optionsOf(reasonSelect()!)).toEqual(['Choose a reason', ...(kind === 'optional' ? ['No reason'] : []), ...NAMES]);
       cleanup();
     }
   });
@@ -371,7 +398,7 @@ describe('§C the application forms', () => {
     await chooseType('annual');
     expect(reasonSelect()!.value, 'offered there under its own name').toBe(idOf('Moving house'));
     await chooseType('sick');
-    expect(reasonSelect()).toBeNull();
+    expect([reasonSelect()!.value, optionsOf(reasonSelect()!)], 'Optional, and not among its reasons').toEqual(['', ['Choose a reason', 'No reason', 'Medical appointment']]);
     await chooseType('compassionate');
     expect(reasonSelect()!.value).toBe('keep');
   });
@@ -392,7 +419,7 @@ describe('§C the application forms', () => {
     expect(shows('Funeral', rule('required', 'Funeral'))).toEqual([idOf('Funeral'), false]);
     expect(shows('Moving house', rule('optional'))).toEqual([idOf('Moving house'), false]);
     expect(shows('Typed earlier', rule('optional'))).toEqual(['', true]);
-    expect(shows('Moving house', rule('hidden'))).toEqual([null, false]);
+    expect(shows('Moving house', rule('optional', 'Funeral'))).toEqual(['', true]);
   });
 });
 
@@ -400,12 +427,14 @@ describe('§D six languages', () => {
   it.each(LOCALES)('%s: every setting, message and field has its words', async (locale) => {
     const words = CATALOGUES[locale] as typeof en, r = words.admin.leaveTypeReason;
     mountCard('optional', reasons(['Wedding'], ['Moving house']), { locale });
-    expect(screen.getByTestId('leave-reason-hint').textContent).toBe(r.optionalHint);
-    await userEvent.click(radio(r.notShown));
-    expect(screen.getByTestId('leave-reason-hint').textContent).toBe(r.hiddenHint);
+    expect(statusText()[0]).toContain(r.optionalChosen);
+    await userEvent.click(setting().getByRole('button', { name: r.remove.replace('{name}', 'Wedding') }));
+    expect(statusText()[0]).toContain(r.optionalAll);
+    await tick('Wedding');
     await userEvent.click(radio(words.admin.leaveConfigTypes.step1Rules.required));
     expect(statusText()[0]).toContain(words.nav.leaveReasons);
     expect(statusText()[0]).toMatch(/1.*5|5.*1/);
+    expect(statusText()[0]).not.toContain(r.optionalChosen);
     cleanup();
     for (const kind of [rule('required', 'Funeral'), rule('optional')]) {
       render(said(locale, <LeaveReasonField reasons={ACTIVE} rule={kind} />));
