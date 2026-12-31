@@ -31,6 +31,8 @@ export interface SigningScope {
   why: string | null;
   canAgree: boolean; canSign: boolean;
   agreeWords: string; agreeToken: string; signWords: string; signToken: string;
+  /** the units whose signature this person, as BG CEO or Group approver, owes again after a Reset, with the reason given */
+  owed: Array<{ unit: string; reason: string }>;
   cosign: CosignCard | null;
   branches: BranchLine[] | null;
   progress: { signed: number; total: number; units: UnitLine[]; groupCeoOn: string; approverOn: string } | null;
@@ -95,6 +97,8 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
         signatureId = d.signatures.length ? Math.max(...d.signatures) : signatureId;
         const rw = readAll(store, d.group, fy);
         const gs = groupState(store, d.group, fy, d.today, rw);
+        const owedRows = await tx.execute<{ unit: string; role: string; reason: string }>(sql`SELECT company_id AS unit, role, reason FROM public.onehr_csf_owed
+          WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND closed_at IS NULL ORDER BY id`);
         for (const st of roles) {
           const company = st.company;
           const companyId = company ? d.units.find((u) => u.name === company)?.id ?? null : null;
@@ -128,6 +132,7 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
             windowDay: mytDay(st.window.state === "before" ? st.window.opens_on : st.window.closes_on),
             why: st.signed ? null : refusal(() => checkReadyAny(store, me, d.group, company, fy, d.today)),
             agreeWords: agree, agreeToken: wordsToken(agree), signWords: sign, signToken: wordsToken(sign), cosign, branches, progress,
+            owed: [...owedRows].filter((o) => o.role === st.role).map((o) => ({ unit: d.units.find((u) => u.id === o.unit)?.name ?? "", reason: o.reason })),
             planIds: shown.map((u) => [u.plan_id, u.company]), signOnly: st.sign_only,
           });
         }

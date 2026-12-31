@@ -60721,6 +60721,9 @@
     "reset": "Reset",
     "resetAsk": "Reset the signing of {unit}?",
     "resetConfirm": "Removed from {unit}: the signatures and agreements of {people}. They sign again. A BG CEO or Group approver signature is removed from this unit only. A final plan may go back to draft.",
-    "resetConfirmGroup": "Removed from {unit}: the signature of {people}, for every unit. That person signs again, and final plans may go back to draft."
+    "resetConfirmGroup": "Removed from {unit}: the signature of {people}, for every unit. That person signs again, and final plans may go back to draft.",
+    "owedNotice": "The super admin reset these signatures. One signature signs them all again.",
+    "owedLine": "{unit}: {reason}",
+    "signOwedConfirm": "{name}, you sign the FY{fy} CSF plan again as {role}, for: {units}. A signature is final."
   }
 }

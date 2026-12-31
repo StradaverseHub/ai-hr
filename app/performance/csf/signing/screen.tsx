@@ -1,4 +1,5 @@
 'use client';
+import { PenLine } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
@@ -48,6 +49,12 @@ function Scope({ view, scope, saved }: { view: SigningPage; scope: SigningScope;
       <SectionCard title={st.branch ? `${unit} · ${st.branch}` : unit} aside={`${st.role_label} · ${chip}`}>
         <div className="space-y-3">
           {!st.signed && st.docs.csf?.agreed && <p className="text-sm">{t('agreed')}</p>}
+          {scope.owed.length > 0 && (
+            <div className="rounded-lg border border-border p-3 text-sm">
+              <p className="font-medium">{t('owedNotice')}</p>
+              <ul className="list-disc pl-5">{scope.owed.map((o) => <li key={o.unit}>{t('owedLine', { unit: o.unit, reason: o.reason })}</li>)}</ul>
+            </div>
+          )}
           {scope.why && <p className="text-sm text-muted-foreground">{scope.why}</p>}
           {!scope.readable && !st.signed && <p className="text-sm text-muted-foreground">{st.sign_only ? t('cannotRead') : t('cannotReadNoSign')}</p>}
           {scope.plans.map((p) => <PlanBody key={p.id} plan={p} />)}
@@ -63,12 +70,12 @@ function Scope({ view, scope, saved }: { view: SigningPage; scope: SigningScope;
           {(scope.canAgree || scope.canSign) && (
             <div className="flex justify-end gap-2">
               {scope.canAgree && <Button type="button" className="min-w-28" disabled={busy} onClick={() => setBox('agree')}>{t('agree')}</Button>}
-              {scope.canSign && <Button type="button" className="min-w-28" disabled={busy || !signature} onClick={() => setBox('sign')}>{t('sign')}</Button>}
+              {scope.canSign && <Button type="button" className="min-w-28 gap-2" disabled={busy || !signature} onClick={() => setBox('sign')}><PenLine className="size-4" aria-hidden />{t('sign')}</Button>}
             </div>
           )}
         </div>
         {box && (
-          <ConfirmDialog title={box === 'agree' ? t('agreeTitle') : t('signTitle')} description={box === 'agree' ? t('agreeConfirm', names) : t('signConfirm', names)}
+          <ConfirmDialog title={box === 'agree' ? t('agreeTitle') : t('signTitle')} description={box === 'agree' ? t('agreeConfirm', names) : scope.owed.length ? t('signOwedConfirm', { ...names, units: scope.owed.map((o) => o.unit).join(', ') }) : t('signConfirm', names)}
             confirmLabel={box === 'agree' ? t('agree') : t('sign')} variant="default" onConfirm={run} onCancel={() => setBox(null)} />
         )}
       </SectionCard>
