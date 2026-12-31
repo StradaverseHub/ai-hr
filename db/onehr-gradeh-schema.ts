@@ -195,6 +195,9 @@ export const onehrGradehBuMove = pgTable('onehr_gradeh_bu_move', {
   remark: text('remark'),
   movedBy: uuid('moved_by').notNull(),
   movedAt: at('moved_at').notNull().defaultNow(),
+  /** Made by the super admin for the unit's BU CEO, and who that was (empty: no BU CEO in the seat). */
+  onBehalf: boolean('on_behalf').notNull().default(false),
+  forUser: uuid('for_user'),
 });
 
 /** One row per unit signed off. */
@@ -230,4 +233,7 @@ export const onehrGradehOfflineMove = pgTable('onehr_gradeh_offline_move', {
   remark: text('remark'),
   movedBy: uuid('moved_by').notNull(),
   movedAt: at('moved_at').notNull().defaultNow(),
+  /** Made by the super admin for the unit's BU CEO, and who that was (empty: no BU CEO in the seat). */
+  onBehalf: boolean('on_behalf').notNull().default(false),
+  forUser: uuid('for_user'),
 });
