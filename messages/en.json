@@ -58599,6 +58599,26 @@
     "noteHint": "Saved with every decision you make on this page. The approver sees it in the notice.",
     "newestOf": "Showing the newest {shown} of {total}. The older ones appear as you decide these.",
     "byDate": "Decided date by date",
+    "balanceTitle": "Leave Balance of {name}",
+    "balanceUnavailable": "The leave balances of {name} could not be loaded just now. You can still apply for leave; refresh the page to try again.",
+    "balanceNotVisible": "Your role does not let you see the leave balances of {name}.",
+    "noBalances": "There are no leave types to show for {name} yet.",
+    "noUpcoming": "{name} has no upcoming leave.",
+    "statusLine": "To see where the leave applications of {name} stand, open <link>{screen}</link>.",
+    "form": {
+      "otherLeave": "Taken from the employee’s other leave",
+      "noDays": "{name} has no days of this leave type. Check their days before you apply.",
+      "validOnApproval": "A credit must still be valid on the day the leave is approved.",
+      "noCredits": "{name} has no approved credits yet."
+    },
+    "why": {
+      "linkLabel": "Why is the {leaveType} balance of {name} this figure?",
+      "title": "{leaveType} balance of {name}",
+      "canApplyFor": "{name} can apply for",
+      "prorated": "{name} was not employed for the whole leave year, so the full-year {annual} was prorated to {display}.",
+      "withheld": "HR does not show some of these figures to employees.",
+      "takenOnly": "This leave type has no entitlement; only what {name} has taken is counted."
+    },
     "submittedToast": "Leave application submitted on behalf of {name}.",
     "stepRecorded": "Level approved on behalf. The request moves to the next approver.",
     "approvedToast": "Leave approved on behalf of the approver.",

@@ -23,6 +23,11 @@
  * AN HR ADMINISTRATOR (`ownOnly`, c507f512 revision 5) reads their own records alone: the employee list and the on-behalf
  * question are not asked, so the page never holds another employee's name. Applying for somebody else is Request on Behalf.
  *
+ * SOMEBODY ELSE'S PAGE (`onBehalf`, 8c6b510b): Request on Behalf draws this screen for the employee the caller was allowed to
+ * apply for. `me` is then that employee's employment, every read above is keyed by it, and the two that ask who is signed in are
+ * not made: no employee list, and Upcoming Leave reads that employment alone, never the caller's own ones. A caller who may
+ * apply for the employee but not read their leave records gets no figure at all, because row security would answer 0 for each.
+ *
  * Three independent chains, started together; inside each, the edges above are kept. Each read keeps its OWN
  * transaction — no two are merged — so what each one sees, and its RLS context, is exactly what it was.
  *
@@ -81,8 +86,13 @@ export async function loadMyLeave(p: {
   today: string;
   /** An HR administrator's page: their own records, and no employee list. */
   ownOnly?: boolean;
+  /** Request on Behalf: `me` is the chosen employee's employment, already authorised by the page. `readable`: the caller may
+   *  read that employee's leave records. */
+  onBehalf?: { readable: boolean };
 }) {
-  const { session, scopeIds, me, sp, locale, today, ownOnly = false } = p;
+  const { session, scopeIds, me, sp, locale, today, onBehalf } = p;
+  const ownOnly = p.ownOnly === true || onBehalf != null;
+  const readable = onBehalf?.readable ?? true;
 
   // Chain 1 — the catalogue, then the on-behalf question that needs the viewer's company from it.
   // MOVED FROM app/leave/page.tsx with the read (r397), comments and all.
@@ -126,14 +136,14 @@ export async function loadMyLeave(p: {
 
   // c507f512 revision 5 — the figure beside each type the person may apply for, one read for all of them. Its own failure
   // leaves the names without figures (own-leave-offers.ts); it never fails the page.
-  const positionsP = catalogueP.then(({ eligibleLeaveTypes }) => readLeaveTypePositions(session, me.employmentId, eligibleLeaveTypes.map((lt) => lt.id)));
+  const positionsP = catalogueP.then(({ eligibleLeaveTypes }) => readable ? readLeaveTypePositions(session, me.employmentId, eligibleLeaveTypes.map((lt) => lt.id)) : null);
 
   // Chain 2 — the dashboard, then what its cards and its selected year decide.
   // 12fbab87 — A FAILED DASHBOARD READ NO LONGER FAILS THE PAGE. It answers null: the balance card says its figures could
   // not be read, and its heading row, with the Apply Leave button, is still drawn. What the dashboard would have decided
   // falls back to what no dashboard means: no Replacement Leave card (the apply form then reads its credits itself, as
   // for a type with no card) and the shared groups as of today, which name the apply list's pool headings.
-  const dashboardP = myLeaveDashboard(session, me.employmentId, { today, year: sp.leaveYear, locale })
+  const dashboardP = !readable ? Promise.resolve(null) : myLeaveDashboard(session, me.employmentId, { today, year: sp.leaveYear, locale })
     .catch((error: unknown) => {
       console.error('[leave] the leave balance dashboard could not be read', error);
       return null;
@@ -148,7 +158,7 @@ export async function loadMyLeave(p: {
     const register = cardRegister ?? await readCreditRegisterForForm(session, me.employmentId);
     return ownCreditLines(type, positions, register, today);
   });
-  const sharedFor = (asOf: string) => sharedLeaveGroupBalances(session, me.employmentId, { locale, asOf });
+  const sharedFor = async (asOf: string) => (readable ? sharedLeaveGroupBalances(session, me.employmentId, { locale, asOf }) : []);
   const knownAsOf = leaveYearAsOfWithoutReading(sp.leaveYear, today);
   const earlySharedP = knownAsOf != null ? sharedFor(knownAsOf) : null;
   // Should the early read be discarded below, its failure must not surface as an unhandled rejection; when it
@@ -161,7 +171,9 @@ export async function loadMyLeave(p: {
   });
 
   // Chain 3 — Upcoming Leave (no input from the chains above).
-  const upcomingP = loadOwnUpcomingLeave({ session, me });
+  const upcomingP = !readable ? Promise.resolve(null)
+    : onBehalf ? loadOwnUpcomingLeave({ session, me, employmentIds: [me.employmentId] })
+      : loadOwnUpcomingLeave({ session, me });
 
   const [catalogue, canApplyOnBehalf, dashboard, cardRegister, sharedGroupBalances, upcoming, positions, replacementCredits] =
     await Promise.all([

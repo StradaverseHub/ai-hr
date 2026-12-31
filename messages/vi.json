@@ -58599,6 +58599,26 @@
     "noteHint": "Được lưu cùng mỗi quyết định bạn đưa ra trên trang này. Người duyệt sẽ thấy trong thông báo.",
     "newestOf": "Đang hiển thị {shown} yêu cầu mới nhất trong số {total}. Các yêu cầu cũ hơn sẽ hiện ra khi bạn quyết định những yêu cầu này.",
     "byDate": "Quyết định theo từng ngày",
+    "balanceTitle": "Số dư phép của {name}",
+    "balanceUnavailable": "Hiện không thể tải số dư phép của {name}. Bạn vẫn có thể xin nghỉ phép; hãy tải lại trang để thử lại.",
+    "balanceNotVisible": "Vai trò của bạn không cho phép xem số dư phép của {name}.",
+    "noBalances": "Chưa có loại nghỉ phép nào để hiển thị cho {name}.",
+    "noUpcoming": "{name} không có kỳ nghỉ phép sắp tới.",
+    "statusLine": "Để xem tình trạng các đơn xin nghỉ phép của {name}, hãy mở <link>{screen}</link>.",
+    "form": {
+      "otherLeave": "Trừ vào các loại phép khác của nhân viên",
+      "noDays": "{name} không có ngày nào của loại phép này. Hãy kiểm tra số ngày của họ trước khi gửi đơn.",
+      "validOnApproval": "Tín dụng phải còn hiệu lực vào ngày đơn nghỉ được duyệt.",
+      "noCredits": "{name} chưa có tín dụng nào được duyệt."
+    },
+    "why": {
+      "linkLabel": "Vì sao số dư {leaveType} của {name} là con số này?",
+      "title": "Số dư {leaveType} của {name}",
+      "canApplyFor": "{name} có thể xin",
+      "prorated": "{name} không làm việc trọn năm phép, nên {annual} cả năm được tính theo tỷ lệ thành {display}.",
+      "withheld": "Bộ phận Nhân sự không hiển thị một số số liệu này cho nhân viên.",
+      "takenOnly": "Loại phép này không có định mức; chỉ tính số ngày {name} đã nghỉ."
+    },
     "submittedToast": "Đã gửi đơn nghỉ phép thay cho {name}.",
     "stepRecorded": "Đã duyệt thay cấp này. Yêu cầu chuyển sang người duyệt tiếp theo.",
     "approvedToast": "Đã duyệt nghỉ phép thay người duyệt.",

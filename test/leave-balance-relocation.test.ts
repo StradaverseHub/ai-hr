@@ -14,11 +14,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
-const leavePage = read('/app/leave/page.tsx');
+const leavePage = leaveRequestSource();
 const mePage = read('/app/me/page.tsx');
 // r302 (6c9802c9) — the per-year dashboard read the page now calls, and the island that renders it.
 const myLeave = read('/core/my-leave.ts');

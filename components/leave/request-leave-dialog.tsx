@@ -8,6 +8,7 @@ import { Plus } from 'lucide-react';
 import { Button, btnPrimary } from '../ui';
 import { LeaveDurationFields, type LeaveTypeOption } from '../leave-duration-fields';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
+import { ApplyingFor } from './applying-for';
 import { SubmitWords, sizeOf, submissionLabels, submitWordsCls } from './submitted-as';
 
 type Action = (fd: FormData, inlineErrors?: boolean) => void | Promise<void | {error?:string;redirectTo?:string}>;
@@ -34,6 +35,8 @@ export function RequestLeaveDialog({
   replacementCredits,
   approvalFlowAction,
   triggerLabel,
+  path = '/leave',
+  forEmployee,
 }: {
   types: LeaveTypeOption[];
   startDefault?: string;
@@ -65,6 +68,10 @@ export function RequestLeaveDialog({
   /** 12fbab87 — the button's own words ("Apply Leave" on My Leave Balance). The form's title stays `leave.requestLeave`,
    *  which is also the button's words where none are given (Request on Behalf). */
   triggerLabel?: string;
+  /** 8c6b510b — the page this form stands on, which stays when `?apply=1` has opened it. */
+  path?: string;
+  /** 8c6b510b — the employee somebody else applies for: what the form says to the applicant is then said about them. */
+  forEmployee?: string;
 }) {
   const t = useTranslations('leave');
   const [open, setOpen] = useState(false);
@@ -73,7 +80,9 @@ export function RequestLeaveDialog({
   // 559b2b0e — the leave type the application will be submitted as, when that is not the one chosen: the button says it.
   const [submitAs,setSubmitAs]=useState<string|null>(null);
   const submitNames=submissionLabels(types);
-  const steadyButton=submitNames.length>0||submitAs!==null;
+  // 8c6b510b — on behalf the button always has the room of "Submitting…", so Cancel beside it holds still while it is sent.
+  const onBehalf=forEmployee!==undefined;
+  const steadyButton=onBehalf||submitNames.length>0||submitAs!==null;
   const sendButton=useRef<HTMLButtonElement>(null);
   const [sendSize,setSendSize]=useState<ReturnType<typeof sizeOf>>();
   const [pending,startSubmit]=useTransition();
@@ -103,9 +112,29 @@ export function RequestLeaveDialog({
     const next = new URLSearchParams(params.toString());
     next.delete('apply');
     const qs = next.toString();
-    router.replace(qs ? `/leave?${qs}` : '/leave', { scroll: false });
-  }, [params, router]);
+    router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
+  }, [params, router, path]);
 
+  const fields = (
+    <LeaveDurationFields
+      types={types}
+      startDefault={startDefault}
+      endDefault={endDefault}
+      durationDefault={durationDefault}
+      defaultTypeId={defaultTypeId}
+      showDocumentFields
+      employeeOptions={employeeOptions}
+      ownEmploymentId={ownEmploymentId}
+      eligibleTypeIdsByEmployment={eligibleTypeIdsByEmployment}
+      action={previewAction}
+      summaryAction={summaryAction}
+      onZeroDaysChange={setZeroDays}
+      replacementCredits={replacementCredits}
+      approvalFlowAction={approvalFlowAction}
+      onSubmittedAsChange={setSubmitAs}
+      reasonField={(_leaveType, rule) => <LeaveReasonField reasons={reasons} rule={rule} />}
+    />
+  );
   return (
     <Dialog.Root open={open} onOpenChange={next=>{if(!pending){setOpen(next);if(!next)setError('');}}}>
       <Dialog.Trigger asChild>
@@ -146,24 +175,7 @@ export function RequestLeaveDialog({
             className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2"
           >
             <fieldset disabled={pending} className="contents">
-            <LeaveDurationFields
-              types={types}
-              startDefault={startDefault}
-              endDefault={endDefault}
-              durationDefault={durationDefault}
-              defaultTypeId={defaultTypeId}
-              showDocumentFields
-              employeeOptions={employeeOptions}
-              ownEmploymentId={ownEmploymentId}
-              eligibleTypeIdsByEmployment={eligibleTypeIdsByEmployment}
-              action={previewAction}
-              summaryAction={summaryAction}
-              onZeroDaysChange={setZeroDays}
-              replacementCredits={replacementCredits}
-              approvalFlowAction={approvalFlowAction}
-              onSubmittedAsChange={setSubmitAs}
-              reasonField={(_leaveType, rule) => <LeaveReasonField reasons={reasons} rule={rule} />}
-            />
+            {forEmployee ? <ApplyingFor name={forEmployee}>{fields}</ApplyingFor> : fields}
             {error&&<p ref={errorRef} role="alert" tabIndex={-1} className="rounded-md border border-destructive p-3 text-sm text-destructive sm:col-span-2">{error}</p>}
             {zeroDays&&<p role="status" className="text-sm text-muted-foreground sm:col-span-2">{t('zeroDaysHint')}</p>}
             <div className="flex items-end justify-end gap-3 sm:col-span-2">
@@ -174,7 +186,7 @@ export function RequestLeaveDialog({
               </Dialog.Close>
               {steadyButton ? (
                 <Button ref={sendButton} type="submit" disabled={pending||zeroDays} aria-busy={pending} pendingLabel={t('submittingRequest')} className={submitWordsCls} style={pending?sendSize:undefined}>
-                  <SubmitWords words={t('submitRequest')} sending={t('submittingRequest')} submitAs={submitAs} possible={submitNames} />
+                  <SubmitWords words={t('submitRequest')} sending={t('submittingRequest')} submitAs={submitAs} possible={submitNames} steady={onBehalf} />
                 </Button>
               ) : (
                 <Button type="submit" disabled={pending||zeroDays}>{pending?t('submittingRequest'):t('submitRequest')}</Button>

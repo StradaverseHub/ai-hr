@@ -31,6 +31,7 @@ import {
 } from '../components/leave/entitlement-panel-config';
 import { ESS_VIEW_COMPONENT_KEYS } from '../core/ess-view';
 import { LEAVE_SUMMARY_EXPLAIN_KEYS } from '../lib/leave-summary-explain';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
@@ -358,13 +359,14 @@ describe('Leave Details panel: the employee and HR inquiry owners feed summary +
   // and pending leave from today onwards". Pinned here beside the no-upcoming pins so the two decisions are
   // read together: the page has an Upcoming Leave section; the panel still has no upcoming list.
   it('r302: /leave renders an Upcoming Leave section of its own, fed by the approved+pending read', () => {
-    const page = read('/app/leave/page.tsx');
-    expect(page).toContain('<UpcomingLeave rows={upcoming} locale={locale} />');
+    const page = leaveRequestSource();
+    expect(page).toContain('<UpcomingLeave rows={upcoming} locale={locale} ');
     // r378 shares the owned History/upcoming projection; Overview retains the upcoming renderer.
     // UPDATED BY r397 and c507f512: the page takes `upcoming` from loadOwnUpcomingLeave (via its loader,
     // app/leave/my-leave-data.ts); the application list has a loader of its own and does not carry it.
-    expect(page).toContain('upcoming,');
-    expect(read('/app/leave/my-leave-data.ts')).toContain('const upcomingP = loadOwnUpcomingLeave({ session, me });');
+    expect(page).toContain('sharedGroupBalances, upcoming, offerFacts');
+    // 8c6b510b: only Request on Behalf names the employment it is for; the employee's own page passes nothing but the two.
+    expect(read('/app/leave/my-leave-data.ts')).toMatch(/: onBehalf \? loadOwnUpcomingLeave\(\{ session, me, employmentIds: \[me\.employmentId\] \}\)\s+: loadOwnUpcomingLeave\(\{ session, me \}\);/);
     const history = read('/components/leave/own-leave-history.tsx');
     const idsStart = history.indexOf('async function ownHistoryEmploymentIds(');
     const idsEnd = history.indexOf('return historyEmploymentIds;', idsStart);
@@ -376,7 +378,7 @@ describe('Leave Details panel: the employee and HR inquiry owners feed summary +
     expect(loaderStart).toBeGreaterThan(-1);
     expect(loaderEnd).toBeGreaterThan(loaderStart);
     const projection = history.slice(loaderStart, loaderEnd);
-    expect(projection).toContain('const historyEmploymentIds = await ownHistoryEmploymentIds(session, me);');
+    expect(projection).toContain('const historyEmploymentIds = employmentIds ?? await ownHistoryEmploymentIds(session, me);');
     expect(projection).toContain('myUpcomingLeave(session, historyEmploymentIds, today)');
     const service = read('/core/my-leave.ts');
     const serviceStart = service.indexOf('export async function myUpcomingLeave(');

@@ -46,6 +46,7 @@ import {
   submitReplacementLeaveRequest,
 } from '../core/replacement-request';
 import { REPLACEMENT_CONSENT_NOTICE, REPLACEMENT_NOTICE_COPY, REPLACEMENT_UNAVAILABLE_COPY } from '../lib/replacement-availability';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const TODAY = '2026-07-20';
 const WORKED = '2026-07-04';
@@ -281,7 +282,7 @@ describe('r219: the employee and the admin looking that employee up are told the
   it('the employee page renders the notice for the SELF audience', () => {
     const src = read(EMPLOYEE_PAGE);
     expect(src).toMatch(/<ReplacementAvailabilityNotice\s+availability=\{notice\}\s+audience="self"/);
-    expect(read('app/leave/page.tsx')).not.toContain('ReplacementAvailabilityNotice');
+    expect(leaveRequestSource()).not.toContain('ReplacementAvailabilityNotice');
     // …and the button gate is untouched: this item ADDED an explanation, it did not change who may submit.
     //
     // UPDATED BY 2a237f5f (AGENTS rule 18). `availability.allowed` — the half r219 is about, and the

@@ -18,6 +18,7 @@ import {
   type BreakdownInput,
   type LeaveBalanceRow,
 } from '../components/leave/leave-balance-row';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
@@ -310,7 +311,7 @@ describe('Leave Balance table source: responsive DB-free client island', () => {
 // replacement keeping R22's two promises — each type still opens its breakdown side-sheet, ESS-gated, and the
 // balances are still the VIEWER's own — and that the table does not quietly come back beside the dashboard.
 describe('Leave Balance table: /leave no longer composes it; the dashboard keeps R22 (side-sheet, viewer scope)', () => {
-  const page = read('/app/leave/page.tsx');
+  const page = leaveRequestSource();
   const dashboard = read('/components/leave/my-leave-dashboard.tsx');
   const myLeave = read('/core/my-leave.ts');
 
@@ -329,7 +330,8 @@ describe('Leave Balance table: /leave no longer composes it; the dashboard keeps
   it('the As-at form is replaced by the Year GET form (posts back to /leave); the panel hides its own', () => {
     expect(page).toMatch(/method="GET"/);
     expect(page).toMatch(/name="leaveYear"/);
-    expect(page).toMatch(/action="\/leave"/);
+    expect(page).toMatch(/action=\{address\.path\}/);
+    expect(page).toMatch(/address: \{ path: '\/leave',/);
     expect(page).not.toMatch(/name="asOf"/);
     expect(dashboard).toContain('hideAsOfForm');
   });
