@@ -1,5 +1,5 @@
 /**
- * Board 46df174c — THE FILTERS OF LEAVE › HR › APPLICATION STATUS RENDERED in a real browser against the real page (Turbopack
+ * Board 46df174c — THE FILTERS OF LEAVE › HR › APPLICATION HISTORY RENDERED in a real browser against the real page (Turbopack
  * preview, test database, fictional people). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
  *
  *  · The page opens on Pending with the filters closed; opening and closing them moves the table, once, and nothing else.
@@ -8,7 +8,7 @@
  *  · More Filters opens over the table, whole inside the window, also when the list is empty.
  *  · Choosing, applying, closing, another box, the tick, Clear All, a reload and the companies chosen at the top.
  *  · The keyboard: the button, the fields in order, Escape in More Filters.
- *  · Nothing HR does on it sends anything but a read.
+ *  · Filtering sends nothing but reads.
  *
  * What is measured is collected and judged at the end, so one run says everything that does not fit. The list, the
  * panel and who may open the page are test/leave-application-status-40efe4ea-rendered.test.ts.

@@ -1,8 +1,9 @@
 /** Overtime Pattern cash inputs and retained Attendance Formula cash evidence. */
 import {allowanceCents} from '../lib/attendance-allowance-rules';
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lte, ne, notInArray, sql } from 'drizzle-orm';
 import { type SessionContext, type Tx } from '../db/client';
-import { attendance, attendanceOvertimeSource, company, compensation, employment, payComponent, payrollBatch, payrollCycle, type PayrollPolicyConfig } from '../db/schema';
+import { attendance, attendanceOvertimeSource, company, compensation, employment, payComponent, payrollBatch, payrollCycle, toilAccrual, type PayrollPolicyConfig } from '../db/schema';
+import { daysEnteredByHr } from '../db/toil-accrual-sql';
 import { withPayrollTenant } from './module-gate';
 import { assertModuleGate } from './module-gate';
 import { appendEvent, actorOf } from '../db/events';
@@ -18,7 +19,7 @@ import { compensationEffectiveOn } from './comp';
 import { packFor } from '../localization/registry';
 import { assertStatutory } from './company-tier';
 import { resolveAssignedPolicy } from './payroll-policy';
-import { deriveIndividualTxnAmountTx } from './pay-components';
+import { deriveIndividualTxnAmountTx, preloadOrpTotalsTx } from './pay-components';
 import { isDatabaseError } from '../lib/db-error';
 import { overtimeFormulaAmountCents, overtimeFormulaInputText, overtimeFormulaPostedQuantity, overtimePayItemPricing, overtimePayItemTreatmentMatches, overtimePostedQuantity } from './overtime-pattern-pay-item';
 import { priceOvertimeFormulaQuantityTx } from '../packs/payroll/individual-calculation';
@@ -108,6 +109,17 @@ export async function assertNoHeldOvertimeDaysTx(tx:Tx,ctx:SessionContext,days:r
  throw new OvertimePayrollError('unavailable',overtimeHeldMessage(held),held);
 }
 
+/** 08baa4ba — which of these days have a Replacement Credit whose days HR entered. Such a day pays no overtime, whatever the overtime is,
+ * and its attendance cannot change while the credit stands: holding the run for it would leave nothing HR could do. Any other
+ * credited day holds the run as it did. One statement, and none where no held day has a credit. */
+async function daysCreditedByHrTx(tx:Tx,days:readonly {employmentId:string;date:string}[]):Promise<Set<string>>{
+ if(!days.length)return new Set();
+ const rows=await tx.select({employmentId:toilAccrual.employmentId,date:toilAccrual.workedDate}).from(toilAccrual).where(and(
+  sql`(${toilAccrual.employmentId},${toilAccrual.workedDate}) in (select * from unnest(${`{${days.map(d=>uuid(d.employmentId)).join(',')}}`}::uuid[],${`{${days.map(d=>date(d.date)).join(',')}}`}::date[]))`,
+  notInArray(toilAccrual.status,['lapsed','reversed']),daysEnteredByHr));
+ return new Set(rows.map(row=>row.employmentId+'|'+row.date));
+}
+
 /** All selected formula outcomes exclude legacy payment. Missing source identity is a durable refusal.
  * `refuseUnresolved` refuses the held days inside each employee's own overtime cut-off, by name; 'collect' returns them in
  * `held` instead, for a caller that asks in groups and names them all at once (assertNoHeldOvertimeDaysTx). */
@@ -118,8 +130,10 @@ export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{
  const ids=[...new Set(days.map(r=>r.employmentId))];
  const covered=ids.length?await listCoveredOvertimeDaysTx(tx,ctx,{employmentIds:ids,from:p.from,to:p.to}):[];
  const keys=new Set(covered.filter(r=>r.companyId===p.companyId).map(r=>r.employmentId+'|'+r.date));
- const unresolved:{employmentId:string;date:string}[]=[];
- for(const day of days){const marker=record(record(day.trace)?.overtimePattern);if(marker?.status==='refused'&&marker.reason==='sourceUnavailable'){keys.add(day.employmentId+'|'+day.date);unresolved.push(day);}}
+ const refused:typeof days=[];
+ for(const day of days){const marker=record(record(day.trace)?.overtimePattern);if(marker?.status==='refused'&&marker.reason==='sourceUnavailable'){keys.add(day.employmentId+'|'+day.date);refused.push(day);}}
+ const enteredByHr=await daysCreditedByHrTx(tx,refused.filter(day=>!day.cashEligible));
+ const unresolved:{employmentId:string;date:string}[]=refused.filter(day=>!enteredByHr.has(day.employmentId+'|'+day.date));
  const held:HeldOvertimeDay[]=[];
  if(p.refuseUnresolved&&unresolved.length){
   const windows=await resolveEmploymentOvertimeWindowsTx(tx,{companyId:p.companyId,employmentIds:unresolved.map(day=>day.employmentId),payPeriod:p.payPeriod??p.to.slice(0,7)});
@@ -189,6 +203,10 @@ async function priceQuantityLinesTx(tx:Tx,ctx:SessionContext,batch:typeof payrol
   const group=groups.get(key)??{employmentId:line.employmentId,earningItemId:line.earningItemId,pricing:priced.pricing,unit:priced.unit,total:{n:BigInt(0),d:BigInt(1)},members:[]};
   group.total=radd(group.total,priced.value);group.members.push({line,value:priced.value});groups.set(key,group);
  }
+ // db45b286 — the ORP totals of every employee whose overtime is priced at a rate from one, read once. An overtime line of a
+ // pattern is never itself part of a total: it is not a Fixed or an Individual Transaction.
+ const orpTotals=await preloadOrpTotalsTx(tx,ctx,{companyId:batch.companyId,payPeriod:batch.payPeriod,batchId:batch.id,
+  rows:[...groups.values()].filter(group=>group.pricing!=='formula_builder').map(group=>({componentId:group.earningItemId,employmentId:group.employmentId}))});
  for(const group of [...groups.values()].sort((a,b)=>a.employmentId.localeCompare(b.employmentId)||a.earningItemId.localeCompare(b.earningItemId)||a.unit.localeCompare(b.unit))){
   if(group.total.n<=BigInt(0))continue;
   let cents:bigint;
@@ -196,7 +214,7 @@ async function priceQuantityLinesTx(tx:Tx,ctx:SessionContext,batch:typeof payrol
   else{
    if(group.unit==='minutes')fail('mapping');
    let priced;
-   try{priced=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:group.earningItemId,employmentId:group.employmentId,companyId:batch.companyId,payPeriod:batch.payPeriod,quantity:Number(group.total.n)/Number(group.total.d),unit:group.unit});}
+   try{priced=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:group.earningItemId,employmentId:group.employmentId,companyId:batch.companyId,payPeriod:batch.payPeriod,quantity:Number(group.total.n)/Number(group.total.d),unit:group.unit,batchId:batch.id,orpTotals});}
    catch(error){if(isDatabaseError(error))throw error;fail('mapping');}
    if(!priced.derived||priced.zeroDivisor||priced.inputUnit!==group.unit||!Number.isFinite(priced.amount)||priced.amount<0)fail('mapping');
    cents=BigInt(Math.round(priced.amount*100));
@@ -445,6 +463,12 @@ export function composePayrollOvertime(p:{config:PayrollPolicyConfig|null;legacy
  return {capped:capped.capped,excess:capped.excess,preCap:capped.preCap,allocations,minutes,evidence:{order:'legacy-policy-then-formula-filter-then-hours-then-amount',allocation:'proportional-minor-floor-stable-capacity-residual',hourBasis:'all-evidenced-ot-minutes-before-day-type-money-filter',sourceLines:p.lines,allocations,...(p.monthlyLimit?{monthlyLimit:p.monthlyLimit}:{})}};
 }
 
+/** 08baa4ba — does a Replacement Credit stand on this day? Its days take the place of the day's overtime pay, with or without a reservation
+ * (days entered by HR reserve none). The database refuses the cash too (0551); this refuses it in words. */
+async function dayHasCreditTx(tx:Tx,p:{employmentId:string;date:string}):Promise<boolean>{
+ const [credit]=await tx.select({id:toilAccrual.id}).from(toilAccrual).where(and(eq(toilAccrual.employmentId,p.employmentId),eq(toilAccrual.workedDate,p.date),ne(toilAccrual.status,'reversed'))).limit(1);
+ return credit!==undefined;
+}
 export async function overtimePatternTransferOptions(ctx:SessionContext,p:{employmentId:string;date:string}){
  assertModuleGate(ctx,'attendance');uuid(p.employmentId);date(p.date);
  return withPayrollTenant(ctx,async tx=>{
@@ -462,7 +486,9 @@ export async function overtimePatternTransferOptions(ctx:SessionContext,p:{emplo
   const batches=await tx.select({batch:payrollBatch,cycleName:payrollCycle.name}).from(payrollBatch).leftJoin(payrollCycle,eq(payrollCycle.id,payrollBatch.payrollCycleId)).where(and(eq(payrollBatch.companyId,read.source.companyId),eq(payrollBatch.status,'draft'),eq(payrollBatch.runType,'regular'))).orderBy(asc(payrollBatch.payPeriod),asc(payrollBatch.id)).limit(1001);if(batches.length>1000)fail('unavailable');
   for(const r of batches){try{await targetTx(tx,ctx,{batchId:r.batch.id,...p,dates:calculationDates(read),companyId:read.source.companyId,status:'draft'});runs.push({id:r.batch.id,payPeriod:r.batch.payPeriod,runType:r.batch.runType,batchDate:r.batch.batchDate,cycleName:r.cycleName,status:'draft',transferable:false,refusal:'unavailable'});}catch(error){if(!(error instanceof OvertimePayrollError)||error.code!=='coverage')throw error;}}
   let transferable=false;
+  const credited=runs.length>0&&!claim?.settlement&&await dayHasCreditTx(tx,p);
   for(const run of runs){
+   if(credited){run.refusal='conflict';continue;}
    if(claim?.settlement&&(claim.settlement.mode==='toil'||claim.settlement.payrollBatchId!==run.id)){run.refusal='conflict';continue;}
    try{
     const candidate=batches.find(r=>r.batch.id===run.id)!.batch;
@@ -483,6 +509,7 @@ export async function transferOvertimePatternToPayroll(ctx:SessionContext,p:{emp
   // This owner helper takes employee advisory then existing source; only then may the batch lock be taken.
   const available=await assertOvertimeSettlementAvailableTx(tx,ctx,{employmentId:p.employmentId,date:p.date,mode:'cash'});
   if(available.source.revision!==p.expectedSourceRevision||available.source.currentCalculationId!==p.expectedCalculationId)fail('stale');
+  if(!available.existing&&await dayHasCreditTx(tx,p))fail('conflict');
   const read=await readOvertimeCalculationTx(tx,ctx,p);if(!read)fail('unavailable');
   // Employee/source precede the policy epoch; the fresh binding must finish before batch.
   await boundCalculationTx(tx,ctx,read);

@@ -664,7 +664,7 @@
     "searchErrorId": "Cari ID Ralat",
     "organisationNames": "Nama organisasi",
     "leaveManagement": "Pengurusan Cuti",
-    "leaveApplicationStatus": "Status Permohonan",
+    "leaveApplicationStatus": "Sejarah Permohonan",
     "leaveRequestOnBehalf": "Mohon Bagi Pihak",
     "leaveApproveOnBehalf": "Lulus Bagi Pihak",
     "supportTickets": "Tiket Sokongan",
@@ -4743,7 +4743,8 @@
     },
     "typeOffer": {
       "days": "{cat, select, other {{v} hari}} tersedia",
-      "unpaid": "Tidak memerlukan baki (tanpa gaji)",
+      "unpaid": "Tanpa gaji, tidak memerlukan baki",
+      "paid": "Bergaji, tidak memerlukan baki",
       "asUnpaid": "Diambil sebagai cuti tanpa gaji",
       "otherLeave": "Diambil daripada cuti anda yang lain",
       "advance": "{cat, select, other {{v} hari}} boleh diambil terlebih dahulu",
@@ -4916,7 +4917,8 @@
         "approvedLabel": "Cuti Gantian",
         "approvedHint": "Diluluskan dan boleh digunakan",
         "cardPending": "{days} dalam proses",
-        "statusReversed": "Dibatalkan"
+        "statusReversed": "Dibatalkan",
+        "enteredByHr": "Dimasukkan oleh HR"
       },
       "statusNotGeneratedTitle": "Telah dikonfigurasi, tetapi belum dijana",
       "statusNotGeneratedBody": "Jadual kelayakan terpakai untuk jenis cuti ini bagi tahun cuti ini. Kelayakan belum dijana, jadi angka di bawah bukan jumlah kelayakan anda. Jalankan Jana Kelayakan untuk memberikannya. Jika angka tidak berubah selepas itu, baki ini mungkin dibekukan untuk penunaian, atau pakej negara bagi [[legalEntity.oneLower]] ini mungkin tidak aktif.",
@@ -14353,6 +14355,7 @@
         "rules": "Peraturan Permohonan Cuti",
         "applicationLimitsTitle": "Had Permohonan",
         "applicationLimitYearLabel": "Hari maksimum setiap tahun cuti",
+        "applicationLimitPaidNoBalance": "Cuti ini bergaji dan tiada baki. Tanpa had, pekerja boleh mengambil seberapa banyak hari.",
         "applicationLimitMaxLabel": "Maksimum (hari)",
         "applicationLimitHelp": "Mengehadkan jumlah hari yang boleh DIPOHON oleh pekerja bagi jenis ini dalam satu tahun cuti, sama ada baki kelayakan wujud atau tidak — peraturan untuk jenis seperti Cuti Tanpa Gaji. Ia disemak semasa permohonan dihantar dan sekali lagi semasa diluluskan. Kelayakan, terakru dan baki dalam Ringkasan Cuti tidak berubah. Pilih Tanpa had jika tidak mahu mengehadkannya.",
         "maxConsecutiveLabel": "Cuti berturut-turut maksimum",
@@ -15508,7 +15511,7 @@
         "loginActivation": "Pentadbir seluruh kumpulan sahaja, untuk orang yang belum mempunyai log masuk.",
         "organisationNames": "Pentadbir boleh melihat nama ini. Hanya pentadbir seluruh kumpulan boleh mengubahnya, kerana nama dipaparkan pada skrin setiap [[legalEntity.oneLower]].",
         "leaveRequestOnBehalf": "Hanya menyenaraikan pekerja aktif [[legalEntity.otherLower]] di mana anda memegang leave.apply_on_behalf (HR Admin dan Super Admin secara lalai). Permohonan mengikut peraturan cuti, baki dan rantaian kelulusan pekerja itu sendiri.",
-        "leaveApproveOnBehalf": "Hanya menyenaraikan pelulus dalam [[legalEntity.otherLower]] di mana anda memegang leave.approve_on_behalf (HR Admin dan Super Admin secara lalai). Setiap keputusan memerlukan nota dan direkodkan sebagai dibuat bagi pihak pelulus.",
+        "leaveApproveOnBehalf": "Hanya menyenaraikan pelulus dalam [[legalEntity.otherLower]] di mana anda memegang leave.approve_on_behalf (HR Admin dan Super Admin secara lalai). Setiap keputusan direkodkan sebagai dibuat bagi pihak pelulus.",
         "supportTickets": "Setiap akaun yang log masuk boleh menghantar tiket dan hanya melihat tiket serta drafnya sendiri. Meja Sokongan adalah untuk mereka yang peranannya mempunyai Jawab tiket sokongan (Peranan dan Kumpulan Pengguna), bagi [[legalEntity.otherLower]] yang diliputinya; secara lalai pentadbir HR dan Pentadbir Sistem.",
         "supportDesk": "Memerlukan Jawab tiket sokongan (Peranan dan Kumpulan Pengguna), yang diberikan secara lalai kepada pentadbir HR dan Pentadbir Sistem. Hanya menunjukkan tiket [[legalEntity.otherLower]] yang diliputi oleh kebenaran itu.",
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
@@ -15531,7 +15534,7 @@
         "rewardsDataCentre": "Pusat Data Reward Desk",
         "rewardsMatrices": "Matriks Reward Desk",
         "leaveManagement": "Pengurusan Cuti",
-        "leaveApplicationStatus": "Status Permohonan",
+        "leaveApplicationStatus": "Sejarah Permohonan",
         "supportDesk": "Jawab tiket sokongan"
       },
       "screenColumn": "Skrin",
@@ -17921,10 +17924,7 @@
         "leavePolicy": "Konfigurasikan kelayakan dan peraturan polisi.",
         "leaveApplicationRules": "Tentukan keperluan dan sekatan permohonan cuti.",
         "entitlementTables": "Konfigurasikan pekerja yang layak dan kelayakan cuti."
-      },
-      "stepLinksLabel": "Langkah sebelumnya dan seterusnya",
-      "previousStep": "Langkah Sebelumnya",
-      "nextStep": "Langkah Seterusnya"
+      }
     },
     "leaveConfigRecords": {
       "pageTitle": "Rekod set semula",
@@ -17952,19 +17952,28 @@
         "balance": "Berasaskan Baki",
         "balanceHelp": "Pekerja diberi hari cuti, dan setiap permohonan menggunakannya.",
         "none": "Tiada Baki",
-        "noneHelp": "Tiada hari cuti diberikan. Setiap hari yang diambil ialah cuti tanpa gaji.",
+        "noneHelp": "Tiada hari cuti diberikan, dan tiada baki disemak.",
         "checkFailed": "Pekerja tidak dapat dikira. Cuba lagi.",
         "refusedTitle": "Tiada Baki tidak boleh dipilih",
         "close": "Tutup",
         "confirmTitle": "Pilih Tiada Baki?",
-        "confirmBody": "{count, plural, other {# pekerja masih mempunyai}} baki {name}. Hari itu kekal dalam rekod, tetapi permohonan tidak lagi menggunakannya: setiap hari yang diambil menjadi cuti tanpa gaji.",
+        "confirmBody": "{count, plural, other {# pekerja masih mempunyai}} baki {name}. Hari itu kekal dalam rekod, tetapi permohonan tidak lagi menggunakannya.",
         "confirmButton": "Pilih Tiada Baki",
-        "alwaysUnpaid": "Jenis cuti ini sentiasa tanpa gaji, kerana Jenis Kelayakannya ialah Tiada Baki.",
+        "result": {
+          "balance": {
+            "ticked": "Hanya hari yang melebihi baki {name} akan menjadi tanpa gaji.",
+            "notTicked": "{name} akan menjadi cuti bergaji, dan setiap permohonan menggunakan bakinya."
+          },
+          "none": {
+            "ticked": "Setiap hari {name} akan menjadi tanpa gaji.",
+            "notTicked": "Setiap hari {name} akan bergaji, dan tiada baki disemak."
+          }
+        },
         "refused": {
           "statutory": "Jenis cuti ini memberi pekerja hari cuti, jadi ia kekal Berasaskan Baki.",
           "balance_used": "Jenis cuti lain mengambil hari daripada jenis cuti ini: {names}. Selagi begitu, ia mesti mengekalkan bakinya.",
           "follows_credit": "Jenis cuti ini mengikut Kredit Ganti. Nyahtanda “Follow RL Credit” di Polisi Cuti dahulu.",
-          "always_unpaid": "Jenis Kelayakan jenis cuti ini ialah Tiada Baki, jadi ia sentiasa tanpa gaji. Pilih Berasaskan Baki di Maklumat Asas dahulu.",
+          "emergency_unpaid": "{names} mengambil hari yang tidak dilindungi baki sebagai jenis cuti ini, jadi setiap harinya mesti kekal tanpa gaji.",
           "source_has_no_balance": "{names} tiada baki untuk dikongsi. Pilih jenis cuti lain.",
           "balance_held": "{count, plural, other {# pekerja mempunyai}} baki jenis cuti ini. Pilih Berasaskan Baki, kemudian Tiada Baki sekali lagi, untuk mengesahkannya."
         }
@@ -18114,10 +18123,15 @@
         }
       },
       "payrollItems": {
-        "unpaidTypeLabel": "Jenis cuti ini tanpa gaji",
-        "unpaidTypeMore": "Jenis cuti ini tanpa gaji. Ditanda: modul gaji mengira setiap hari yang diambil sebagai tanpa gaji dan menolaknya daripada gaji sebelum KWSP, PERKESO, SIP dan PCB dikira. Tidak ditanda: gaji diteruskan seperti biasa. Perubahan terpakai kepada cuti mulai sekarang.",
-        "unpaidAllowLabel": "Benarkan Cuti Tanpa Gaji apabila baki tidak mencukupi",
+        "unpaidAllowLabel": "Benarkan Cuti Tanpa Gaji",
         "unpaidAllowMore": "Benarkan Cuti Tanpa Gaji. Ditanda: permohonan yang melebihi baki diteruskan sebagai satu permohonan. Hari yang dilindungi baki dipotong daripada jenis cuti ini, atau daripada sumber potongannya. Hanya lebihan menjadi cuti tanpa gaji dan dihantar ke penggajian. Tidak ditanda: baki dan tetapan Baki Negatif menentukan.",
+        "unpaidAllowMoreNone": "Benarkan Cuti Tanpa Gaji. Jenis cuti ini tiada baki, jadi tanda ini menentukan setiap hari. Ditanda: modul gaji menolak setiap hari yang diambil daripada gaji sebelum KWSP, PERKESO, SIP dan PCB dikira. Tidak ditanda: gaji diteruskan seperti biasa. Perubahan terpakai kepada permohonan yang dihantar selepas itu.",
+        "unpaidHelp": {
+          "balance": "Apabila ditanda, hari yang melebihi baki adalah tanpa gaji.",
+          "none": "Apabila ditanda, setiap hari adalah tanpa gaji. Apabila tidak ditanda, setiap hari adalah bergaji.",
+          "older": "Setiap hari jenis cuti ini adalah tanpa gaji, termasuk hari dalam baki. Apabila ditanda, pekerja boleh memohon lebih banyak hari daripada baki mereka."
+        },
+        "unpaidSentStay": "Permohonan yang telah dihantar tidak berubah.",
         "payItemLabel": "Item gaji",
         "unpaidHint": "Dipaparkan pada slip gaji di bawah nama ini. Jumlahnya tidak berubah.",
         "resignTitle": "Apabila pekerja meletak jawatan",
@@ -18260,6 +18274,8 @@
       "appliedToast": "{written} daripada {targeted} dilaraskan",
       "reversedToast": "{count} dibalikkan",
       "filters": {
+        "button": "Penapis",
+        "buttonCount": "Penapis ({count, number})",
         "label": "Tapis pelarasan cuti",
         "company": "[[legalEntity.one]]",
         "allCompanies": "Semua [[legalEntity.otherLower]]",
@@ -18926,6 +18942,7 @@
         "fixRows": "Lengkapkan atau buang tarikh yang perlu diperhatikan untuk meneruskan.",
         "notAdded": "Kredit tidak ditambah.",
         "figuresChanged": "Kredit yang dikira sekarang berbeza daripada yang dipaparkan. Kredit baharu ada di halaman ini. Semak, kemudian tekan Tambah kredit sekali lagi.",
+        "formChanged": "Borang ini telah berubah sejak anda membuka halaman. Buka semula halaman dan masukkan kredit di sana.",
         "figure": "{date}: {days} hari",
         "uncertain": "Kami tidak dapat mengesahkan sama ada kredit telah ditambah. Cari kredit itu dalam senarai Kredit Ganti sebelum menambahnya semula.",
         "employeeFailed": "Pekerja ini tidak dapat disemak.",
@@ -19019,6 +19036,33 @@
         "kindRestDay": "Hari rehat",
         "kindOffDay": "Hari cuti",
         "kindHoliday": "Cuti umum"
+      },
+      "declared": {
+        "dates": "Tarikh Bekerja",
+        "help": "Masa mula dan masa tamat datang daripada kehadiran, untuk rujukan sahaja. Anda yang menentukan bilangan hari.",
+        "dateWorked": "Tarikh Bekerja",
+        "dayType": "Jenis Hari",
+        "fromAttendance": "Daripada kehadiran",
+        "creditedDays": "Hari Dikreditkan",
+        "youEnter": "Anda masukkan",
+        "addDate": "+ Tambah Tarikh",
+        "viewRecords": "Lihat rekod",
+        "checking": "Menyemak kehadiran… Anda boleh menambah kredit tanpa menunggunya.",
+        "noRecords": "Tiada rekod kehadiran ditemui untuk tarikh ini. Anda boleh memasukkan hari dikreditkan secara manual.",
+        "noClockIn": "Tiada waktu masuk direkodkan untuk tarikh ini.",
+        "noClockOut": "Tiada waktu keluar direkodkan untuk tarikh ini.",
+        "notLoaded": "Kehadiran tidak dapat dimuatkan, jadi kerja lebih masa tidak dapat disemak. Anda masih boleh menambah kredit ini.",
+        "moreThanOne": "Lebih daripada 1 hari untuk satu tarikh. Pastikan {days} memang yang anda maksudkan.",
+        "overtime": "Kerja lebih masa direkodkan untuk tarikh ini; kredit ini menggantikan bayaran kerja lebih masa tersebut.",
+        "overtimeUnknown": "Kerja lebih masa untuk tarikh ini belum dikira; kredit ini menggantikan sebarang bayaran kerja lebih masa untuknya.",
+        "overtimeClaimed": "Kerja lebih masa untuk tarikh ini sudah ditempah untuk bayaran, jadi kredit tidak boleh ditambah untuknya.",
+        "invalidDays": "Masukkan hari dalam gandaan 0.5, dari 0.5 hingga 31.",
+        "needDates": "Tambah setiap tarikh dengan hari dikreditkannya untuk meneruskan.",
+        "total": "Jumlah hari dikreditkan",
+        "totalValue": "<b>{days} hari</b> untuk {count} tarikh",
+        "submit": "Tambah Kredit",
+        "changeBody": "Tarikh dan hari dikreditkan yang dimasukkan adalah untuk pekerja ini dan akan dikosongkan. Sebab dikekalkan.",
+        "recordsFailedBody": "Jenis hari datang daripada roster, dan bilangan hari daripada anda. Jika kehadiran masih tidak dapat dibaca semasa anda menambah kredit, rekod kredit akan menyatakannya."
       }
     },
     "systemTesting": {
@@ -21096,13 +21140,15 @@
     "aiSensitiveHelp": "Jika ditanda, AI tidak diberitahu nama item gaji ini. Item gaji baharu bermula dengan tanda ini.",
     "displayCategory_bik": "Manfaat Berbentuk Barangan (BIK)",
     "sectionOrp": "Pengiraan Kadar Gaji Biasa (ORP)",
-    "sectionOrpHint": "Pilih sama ada item gaji ini dimasukkan semasa kadar gaji biasa dikira. Kedua-dua kotak adalah bebas — tandakan salah satu, kedua-duanya atau tiada. Formula ORP itu sendiri tidak berubah; kotak ini hanya menentukan item gaji mana yang menyuapnya.",
+    "sectionOrpHint": "Pilih jumlah mana yang merangkumi item gaji ini. Kedua-dua kotak adalah bebas: tandakan salah satu, kedua-duanya atau tiada. Potongan, manfaat yang tidak dibayar secara tunai, serta KWSP, PERKESO, SIP dan PCB tidak sekali-kali dikira, walaupun ditandakan.",
     "orpUnpaidLeaveLabel": "Tambah ke Pengiraan ORP Cuti Tanpa Gaji",
-    "orpUnpaidLeaveHint": "Pada hari ini kadar harian cuti tanpa gaji dan ketidakhadiran dikira daripada gaji pokok sahaja. Tandakan ini untuk menambah item gaji ini ke dalam asas tersebut. Ia juga merendahkan asas KWSP, PERKESO, SIP, PCB dan HRDF, kerana potongan cuti tanpa gaji diambil sebelum semua itu dikira.",
+    "orpUnpaidLeaveHint": "Mengira item gaji ini dalam jumlah \"ORP Cuti Tanpa Gaji (dengan Gaji Pokok)\": Gaji Pokok campur amaun dalam penggajian, sama ada tetap atau dimasukkan untuk satu bulan. Penggajian menggunakan jumlah ini untuk potongan cuti tanpa gaji dan ketidakhadiran, jadi jumlah yang lebih tinggi bermakna potongan yang lebih besar. Ia juga merendahkan asas KWSP, PERKESO, SIP, PCB dan HRDF, kerana potongan itu diambil dahulu.",
     "orpOvertimeLabel": "Tambah ke Pengiraan ORP Kerja Lebih Masa",
-    "orpOvertimeHint": "Mengira item gaji ini ke dalam jumlah \"Semua elaun tetap\" yang dibaca oleh formula kerja lebih masa anda. Sebelum ini perkara itu ditentukan oleh Kategori item; setiap item ditandakan pada hari pelancaran supaya kerja lebih masa sesiapa pun tidak berubah.",
-    "orpDeductionWarning": "Item gaji ini ialah Potongan. Undang-undang pekerjaan Malaysia mengira kerja lebih masa daripada kadar gaji biasa yang berasaskan upah, jadi potongan tidak ditolak daripada asas itu. Pilihan anda disimpan, tetapi ia tidak merendahkan kadar kerja lebih masa atau cuti tanpa gaji sesiapa pun. Beritahu kami jika ini perlu diubah.",
+    "orpOvertimeHint": "Mengira item gaji ini dalam jumlah \"ORP Kerja Lebih Masa (dengan Gaji Pokok)\": Gaji Pokok campur amaun dalam penggajian, sama ada tetap atau dimasukkan untuk satu bulan. Amaun tetap juga dikira dalam \"Semua elaun tetap\", seperti sebelum ini. Formula kerja lebih masa anda menentukan yang mana satu digunakan.",
+    "orpDeductionWarning": "Item gaji ini ialah potongan, manfaat yang tidak dibayar secara tunai atau caruman berkanun, jadi kedua-dua jumlah tidak mengiranya. Undang-undang pekerjaan Malaysia mengira kerja lebih masa daripada upah. Pilihan anda disimpan, tetapi ia tidak mengubah kadar kerja lebih masa atau cuti tanpa gaji sesiapa pun.",
     "orpStatutoryNote": "Kerja lebih masa berkanun yang dikira daripada kehadiran tidak terjejas oleh kotak ini. Ia berasaskan Gaji Pokok dan Elaun Bulanan pada rekod Personel pekerja.",
+    "orpOwnTotalOvertime": "Item gaji ini dikira daripada ORP Kerja Lebih Masa, jadi jumlah itu tidak mengiranya. Jika tidak, ia akan menaikkan kadarnya sendiri. Pilihan anda disimpan.",
+    "orpOwnTotalUnpaidLeave": "Item gaji ini dikira daripada ORP Cuti Tanpa Gaji, jadi jumlah itu tidak mengiranya. Jika tidak, ia akan menaikkan kadarnya sendiri. Pilihan anda disimpan.",
     "eaLine_EA_B1A": "B1 (a) Gross salary, wages or leave pay (including overtime pay)",
     "eaLine_EA_B1B": "B1 (b) Fees (including director fees), commission or bonus",
     "eaLine_EA_B1C": "B1 (c) Gross tips, perquisites, awards / rewards or other allowances",
@@ -22970,6 +23016,16 @@
     "previewNote": "Ditunjukkan untuk tempoh PENUH, sebelum pembahagian pro rata dan pembundaran — payroll menggunakannya semasa proses dijalankan.",
     "previewFailed": "Tidak dapat mengira hasil untuk pekerja itu.",
     "operand_fixed_allowances": "Semua elaun tetap",
+    "operand_unpaid_leave_orp": "ORP Cuti Tanpa Gaji (dengan Gaji Pokok)",
+    "operand_overtime_orp": "ORP Kerja Lebih Masa (dengan Gaji Pokok)",
+    "orpItemsTitle": "Apa yang dikira dalam {total}",
+    "orpItemsHint": "Jumlah ini ialah Gaji Pokok campur amaun item gaji ini dalam penggajian, sama ada tetap atau dimasukkan untuk satu bulan. Item gaji tanpa amaun dikira sebagai RM 0.00.",
+    "orpItemsNone": "Belum ada item gaji yang dikira, jadi jumlah ini sama dengan Gaji Pokok. Tandakan item gaji di Item Gaji, di bawah Pengiraan Kadar Gaji Biasa (ORP).",
+    "orpItemsLeftOut": "Ditandakan tetapi tidak dikira, kerana ia dikira daripada jumlah ini: {items}.",
+    "orpPartsTitle": "Bagaimana {total} diperoleh",
+    "orpPartsNote": "Item gaji yang dikira tetapi tiada amaun bulan ini menambah RM 0.00.",
+    "cycleNamed": "Item gaji ini bergantung antara satu sama lain dalam gelung: {items}. Ubah salah satunya supaya rantaian itu mempunyai penghujung.",
+    "orpTotalUnavailable": "Jumlah ORP tidak tersedia untuk pekerja ini, jadi tiada hasil dipaparkan. Anda mungkin tidak mempunyai akses kepada semua gajinya, atau satu angka yang diperlukan tiada.",
     "formulaDivisionNote": "Untuk makluman sahaja — formula ini sah dan boleh disimpan. Ia membahagi dengan nilai yang berbeza bagi setiap pekerja atau tarikh, seperti hari kalendar dalam bulan, hari bekerja atau jam bekerja. Jika nilai itu sifar bagi seseorang pekerja, item gaji ini tidak membayar apa-apa untuk pekerja itu dan proses gaji tetap selesai. Semak angkanya terhadap seorang pekerja di bawah.",
     "previewZeroDivisor": "Ini membayar RM 0.00 untuk pekerja ini kerana \"{divisor}\" adalah sifar pada langkah {step}. Proses gaji tetap akan selesai.",
     "formulaLine": "Formula ini berbunyi",
@@ -24869,6 +24925,7 @@
         "taken": "diambil",
         "share": "digunakan oleh jenis cuti lain",
         "unpaid": "diambil tanpa gaji",
+        "withoutBalance": "diambil tanpa menggunakan baki",
         "earlierYears": "diambil pada tahun cuti terdahulu",
         "approved": "diluluskan",
         "used": "digunakan",
@@ -27558,7 +27615,9 @@
           "title": "Beri Kredit Ganti untuk hari bekerja",
           "description": "Kreditkan seorang pekerja untuk satu tarikh mereka bekerja. Anda masukkan tarikh, waktu dan sebab; peraturan Kredit Ganti menentukan kredit.",
           "intro": "Cari pekerja, kemudian masukkan tarikh bekerja serta waktu mula dan tamat, sama seperti di skrin Kredit Ganti.",
-          "consequence": "Apabila anda mengesahkan, kredit disimpan mengikut peraturan Kredit Ganti [[legalEntity.oneLower]]. Kerja lebih masa yang direkodkan pada tarikh itu tidak lagi dibayar."
+          "consequence": "Apabila anda mengesahkan, kredit disimpan mengikut peraturan Kredit Ganti [[legalEntity.oneLower]]. Kerja lebih masa yang direkodkan pada tarikh itu tidak lagi dibayar.",
+          "descriptionDays": "Kreditkan seorang pekerja untuk satu tarikh dia bekerja. Anda memasukkan tarikh, bilangan hari dan sebab.",
+          "introDays": "Cari pekerja, kemudian masukkan tarikh bekerja dan bilangan hari, seperti pada skrin Kredit Ganti."
         },
         "workedDate": "Tarikh bekerja",
         "claimStart": "Waktu mula",
@@ -27579,7 +27638,12 @@
         "firstScheduleConsent": "Pekerja bersetuju mengambil cuti ganti dan bukan bayaran lebih masa (Jadual Pertama)",
         "yes": "Ya",
         "no": "Tidak",
-        "doneCredit": "{days} hari Kredit Ganti disimpan untuk {date}."
+        "doneCredit": "{days} hari Kredit Ganti disimpan untuk {date}.",
+        "creditedDays": "Hari dikreditkan (dimasukkan oleh anda)",
+        "creditedDaysHelp": "Hari penuh atau separuh hari, dari 0.5 hingga 31.",
+        "overtimeUnknown": "Tidak diketahui",
+        "overtimeUnknownWarning": "Kerja lebih masa untuk tarikh ini tidak diketahui. Kredit ini menggantikan sebarang bayaran kerja lebih masa untuknya.",
+        "moreThanOneDay": "Lebih daripada 1 hari untuk satu tarikh. Pastikan {days} memang yang anda maksudkan."
       },
       "chat": {
         "activity": "Yang saya semak ({n})",
@@ -42410,7 +42474,9 @@
       "ResignedThisMonth": "Berhenti bulan ini",
       "Date": "Tarikh kalendar",
       "CalendarDays": "Hari kalendar",
-      "FixedAllowances": "Elaun tetap"
+      "FixedAllowances": "Elaun tetap",
+      "UnpaidLeaveORP": "ORP Cuti Tanpa Gaji (dengan Gaji Pokok)",
+      "OvertimeORP": "ORP Kerja Lebih Masa (dengan Gaji Pokok)"
     },
     "functionHelp": {
       "PayItem": "Amaun Item Gaji lain yang dikira dalam larian gaji ini, selepas prorata. Jika pekerja tidak mempunyainya dalam larian ini, ia dikira sebagai 0.",
@@ -42437,7 +42503,9 @@
       "ResignedThisMonth": "Benar apabila tarikh peletakan jawatan pekerja jatuh dalam bulan gaji ini.",
       "Date": "Tarikh kalendar tetap untuk perbandingan.",
       "CalendarDays": "Bilangan hari dalam bulan gaji (28 hingga 31).",
-      "FixedAllowances": "Jumlah elaun tetap pekerja: Item Gaji yang ditanda untuk dikira dalam kadar kerja lebih masa."
+      "FixedAllowances": "Jumlah elaun tetap pekerja: Item Gaji yang ditanda untuk dikira dalam kadar kerja lebih masa.",
+      "UnpaidLeaveORP": "Gaji Pokok campur amaun, dalam penggajian ini, bagi Item Gaji yang ditanda untuk kadar cuti tanpa gaji: tetap, dimasukkan untuk satu bulan, atau dikira oleh formula. Tiada kemasukan dikira sebagai 0.",
+      "OvertimeORP": "Gaji Pokok campur amaun, dalam penggajian ini, bagi Item Gaji yang ditanda untuk kadar kerja lebih masa: tetap, dimasukkan untuk satu bulan, atau dikira oleh formula. Tiada kemasukan dikira sebagai 0."
     },
     "fields": {
       "joinDate": "Tarikh mula [[legalEntity.oneLower]]",
@@ -42599,6 +42667,16 @@
         "name": "Tidak Hadir",
         "summary": "Gaji Pokok ÷ hari kalendar × hari tidak hadir",
         "explanation": "Bahagikan Gaji Pokok pekerja dengan bilangan hari kalendar dalam bulan gaji untuk mendapatkan kadar harian, kemudian darab dengan bilangan hari tidak hadir yang dimasukkan pada Item Gaji."
+      },
+      "UNPAID_LEAVE_ORP": {
+        "name": "Cuti Tanpa Gaji daripada jumlah ORP",
+        "summary": "ORP Cuti Tanpa Gaji ÷ hari kalendar × hari tanpa gaji",
+        "explanation": "Bahagikan ORP Cuti Tanpa Gaji (Gaji Pokok campur Item Gaji yang ditanda) dengan bilangan hari kalendar dalam bulan gaji untuk mendapatkan kadar harian, kemudian darab dengan bilangan hari cuti tanpa gaji yang dimasukkan pada Item Gaji."
+      },
+      "OT_1_5_ORP": {
+        "name": "Kerja Lebih Masa 1.5 daripada jumlah ORP",
+        "summary": "ORP Kerja Lebih Masa ÷ 26 ÷ 8 × 1.5 × jam",
+        "explanation": "Bahagikan ORP Kerja Lebih Masa (Gaji Pokok campur Item Gaji yang ditanda) dengan 26 hari dan 8 jam untuk mendapatkan kadar sejam, catat kadar sejam, kemudian darab dengan 1.5 dan dengan jam kerja lebih masa yang dimasukkan."
       }
     },
     "copiedFrom": "Draf baharu · disalin daripada contoh \"{name}\"",
@@ -42645,6 +42723,8 @@
       "fields": {
         "Basic": "Gaji Pokok",
         "FixedAllowances": "Elaun Tetap",
+        "UnpaidLeaveORP": "ORP Cuti Tanpa Gaji (dengan Gaji Pokok)",
+        "OvertimeORP": "ORP Kerja Lebih Masa (dengan Gaji Pokok)",
         "CalendarDays": "Hari kalendar dalam bulan",
         "Input": "Input (contohnya jam atau hari)",
         "Rate": "Kadar (pendarab)",
@@ -42673,7 +42753,7 @@
         "invalid_formula": "Formula mempunyai masalah pada baris {line}, lajur {column}. Betulkannya di bawah Semakan sebelum menyimpan.",
         "sample_missing": "Masukkan nilai contoh untuk {variable}.",
         "sample_invalid": "Masukkan nombor yang sah untuk {variable}. Hari kalendar mesti antara 28 hingga 31.",
-        "needs_employee_test": "{variable} memerlukan ujian dengan pekerja sebenar. Nilai contoh hanya meliputi Gaji Pokok, Elaun Tetap, Hari Kalendar, Input dan kadar Item Gaji.",
+        "needs_employee_test": "{variable} memerlukan ujian dengan pekerja sebenar. Nilai contoh hanya meliputi Gaji Pokok, Elaun Tetap, dua jumlah ORP, Hari Kalendar, Input dan kadar Item Gaji.",
         "division_by_zero": "Baris {line} membahagi dengan 0. Gaji akan berhenti dengan ralat pengiraan bagi pekerja ini.",
         "out_of_range": "Hasilnya di luar amaun yang boleh dibayar oleh Item Gaji (0 hingga 100,000,000)."
       }
@@ -58675,8 +58755,6 @@
     "changeEmployee": "Tukar pekerja",
     "changeApprover": "Tukar pelulus",
     "submittedOnBehalfBy": "Dihantar bagi pihak oleh {name}",
-    "noteLabel": "Mengapa anda membuat keputusan untuk pelulus ini (wajib)",
-    "noteHint": "Disimpan bersama setiap keputusan yang anda buat di halaman ini. Pelulus melihatnya dalam notis.",
     "newestOf": "Menunjukkan {shown} yang terbaharu daripada {total}. Yang lebih lama muncul selepas anda memutuskan yang ini.",
     "byDate": "Diputuskan mengikut tarikh",
     "balanceTitle": "Baki Cuti {name}",
@@ -58721,14 +58799,13 @@
       "notApprover": "Orang yang dipilih bukan pelulus peringkat semasa permohonan ini.",
       "notPending": "Permohonan ini tidak lagi menunggu keputusan.",
       "submitter": "Anda memohon cuti ini bagi pihak pekerja, jadi anda tidak boleh juga membuat keputusan bagi pihak pelulus.",
-      "noteRequired": "Tambah nota mengapa anda membuat keputusan untuk pelulus.",
       "stale": "Permohonan ini telah berubah sejak anda membukanya. Muat semula halaman sebelum membuat keputusan.",
       "rejectReason": "Berikan sebab penolakan."
     }
   },
   "leaveApplicationStatus": {
-    "title": "Status Permohonan",
-    "description": "Setiap permohonan cuti dalam [[legalEntity.otherLower]] anda, dan siapa yang ditunggu. Lihat sahaja.",
+    "title": "Sejarah Permohonan",
+    "description": "Setiap permohonan cuti dalam [[legalEntity.otherLower]] anda, dan siapa yang ditunggu.",
     "totals": "Jumlah",
     "total": "{capped, select, yes {{count, number}+} other {{count, number}}}",
     "notStarted": "Belum bermula",
@@ -58844,9 +58921,69 @@
       "cancelledAutomatically": "Pembatalan diluluskan secara automatik",
       "cancelled": "Dibatalkan",
       "originUnknown": "Ini sebahagian daripada permohonan cuti terdahulu. Peringkat kelulusannya tidak direkodkan di sini.",
-      "viewOnly": "Lihat sahaja. Kelulusan, penolakan dan pembatalan kekal di tempat asalnya.",
       "unavailable": "Permohonan cuti ini tidak tersedia untuk anda, atau pautan sudah lapuk.",
       "close": "Tutup butiran"
+    },
+    "decide": {
+      "selected": "{count, number} dipilih",
+      "approveSelected": "Luluskan Pilihan",
+      "rejectSelected": "Tolak Pilihan",
+      "selectPage": "Pilih semua di halaman ini",
+      "selectOne": "Pilih: {name}, {type}, {dates}",
+      "barred": {
+        "own": "Cuti anda sendiri",
+        "filed": "Anda memohon cuti ini",
+        "notHr": "Di luar peranan HR anda",
+        "byDate": "Diluluskan mengikut tarikh"
+      },
+      "approveTitle": "Luluskan {count, number} permohonan?",
+      "rejectTitle": "Tolak {count, number} permohonan?",
+      "insteadOfSuperior": "{count, number} daripada permohonan ini menunggu Penyelia Langsung. Direkodkan bahawa HR membuat keputusan bagi pihak orang itu.",
+      "insteadOf": "{count, number} daripada permohonan ini menunggu pelulus lain: {kinds}. Direkodkan bahawa HR membuat keputusan bagi pihak pelulus itu.",
+      "eachChecked": "Setiap permohonan disemak secara berasingan. Ini meluluskan peringkat semasa sahaja.",
+      "reason": "Sebab penolakan",
+      "reasonHint": "Setiap pekerja yang disenaraikan di sini melihat sebab ini.",
+      "cancel": "Batal",
+      "approve": "Lulus",
+      "reject": "Tolak",
+      "deciding": "Sedang diputuskan: {done, number} daripada {total, number}",
+      "results": "Keputusan Tindakan",
+      "next": "Pelulus seterusnya: {kind}",
+      "notDecided": "Tidak diputuskan",
+      "notConfirmed": "Tidak disahkan",
+      "notSent": "Tidak dihantar",
+      "close": "Tutup",
+      "unconfirmed": "Keputusan tidak dapat disahkan. Senarai telah dibaca semula. Semak senarai itu sebelum mencuba lagi.",
+      "lost": "Keputusan bagi {count, number} permohonan tidak dapat disahkan. Senarai telah dibaca semula. Semak senarai itu sebelum mencuba lagi.",
+      "unsent": "{count, number} permohonan tidak dihantar. Tiada keputusan dibuat untuk permohonan itu.",
+      "panel": {
+        "own": "Ini cuti anda sendiri, jadi orang lain yang memutuskannya.",
+        "filed": "Anda memohon cuti ini bagi pihak pekerja, jadi orang lain yang memutuskannya.",
+        "notHr": "Peranan HR anda tidak merangkumi [[legalEntity.oneLower]] pekerja ini, jadi anda tidak boleh memutuskannya di sini.",
+        "insteadOf": "Menunggu: {kind}. Direkodkan bahawa HR membuat keputusan bagi pihak pelulus itu.",
+        "approveCancellation": "Luluskan Pembatalan",
+        "rejectCancellation": "Tolak Pembatalan"
+      },
+      "said": {
+        "level": "Peringkat diluluskan. Permohonan bergerak ke pelulus seterusnya.",
+        "approved": "Cuti diluluskan.",
+        "rejected": "Cuti ditolak.",
+        "dates": "Tarikh cuti telah diputuskan.",
+        "cancellationApproved": "Pembatalan cuti diluluskan.",
+        "cancellationRejected": "Pembatalan cuti ditolak."
+      },
+      "errors": {
+        "invalid": "Semak butiran dan cuba lagi.",
+        "selection": "Pilih antara 1 hingga {max, number} permohonan.",
+        "notFound": "Permohonan ini tidak ditemui.",
+        "own": "Ini cuti anda sendiri, jadi orang lain yang memutuskannya.",
+        "filed": "Anda memohon cuti ini bagi pihak pekerja, jadi orang lain yang memutuskannya.",
+        "notHr": "Peranan HR anda tidak merangkumi [[legalEntity.oneLower]] pekerja ini, jadi anda tidak boleh memutuskannya di sini.",
+        "accessChanged": "Akses anda telah berubah. Log masuk semula sebelum membuat keputusan.",
+        "byDate": "Cuti ini diputuskan mengikut tarikh. Buka Lihat Butiran dan gunakan Semak tarikh.",
+        "balance": "Baki cuti tidak mencukupi.",
+        "busy": "Permohonan ini sedang diubah sekarang. Cuba lagi."
+      }
     }
   },
   "leaveCalendar": {

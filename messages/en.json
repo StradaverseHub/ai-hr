@@ -664,7 +664,7 @@
     "searchErrorId": "Search Error ID",
     "organisationNames": "Organisation names",
     "leaveManagement": "Leave Management",
-    "leaveApplicationStatus": "Application Status",
+    "leaveApplicationStatus": "Application History",
     "leaveRequestOnBehalf": "Request on Behalf",
     "leaveApproveOnBehalf": "Approve on Behalf",
     "supportTickets": "Support Tickets",
@@ -4743,7 +4743,8 @@
     },
     "typeOffer": {
       "days": "{cat, select, one {{v} day} other {{v} days}} available",
-      "unpaid": "No balance needed (unpaid)",
+      "unpaid": "Unpaid, no balance needed",
+      "paid": "Paid, no balance needed",
       "asUnpaid": "Taken as unpaid leave",
       "otherLeave": "Taken from your other leave",
       "advance": "{cat, select, one {{v} day} other {{v} days}} can be taken in advance",
@@ -4916,7 +4917,8 @@
         "approvedLabel": "Replacement Leave",
         "approvedHint": "Approved and ready to use",
         "cardPending": "{days} in lieu",
-        "statusReversed": "Reversed"
+        "statusReversed": "Reversed",
+        "enteredByHr": "Entered by HR"
       },
       "statusNotGeneratedTitle": "Configured, but not yet generated",
       "statusNotGeneratedBody": "An entitlement table applies to this leave type for this leave year. The entitlement has not been generated yet, so the figures below are not the amount you are entitled to. Running Generate Entitlement grants it. If the figures do not change afterwards, this balance may be frozen for an encashment, or the country pack for this [[legalEntity.oneLower]] may not be active.",
@@ -14353,6 +14355,7 @@
         "rules": "Leave Application Rules",
         "applicationLimitsTitle": "Application Limits",
         "applicationLimitYearLabel": "Maximum days per leave year",
+        "applicationLimitPaidNoBalance": "This leave is paid and has no balance. Without a limit, an employee can take any number of days.",
         "applicationLimitMaxLabel": "Maximum (days)",
         "applicationLimitHelp": "Caps the total days an employee may APPLY for of this type in one leave year, whether or not any entitlement balance exists — the rule for types such as Unpaid Leave. It is checked when the application is submitted and again when it is approved. Entitlement, accrual and the balance shown in Leave Summary are untouched. Choose Unlimited for no limit.",
         "maxConsecutiveLabel": "Maximum consecutive leave",
@@ -15508,7 +15511,7 @@
         "loginActivation": "Group-wide administrators only, for a person who has no login yet.",
         "organisationNames": "Administrators can view the names. Only a full-group administrator can change them, because a name shows on every [[legalEntity.oneLower]]’s screens.",
         "leaveRequestOnBehalf": "Lists only active employees of [[legalEntity.otherLower]] where you hold leave.apply_on_behalf (HR Admin and Super Admin by default). The application follows the employee's own leave rules, balance and approval chain.",
-        "leaveApproveOnBehalf": "Lists only approvers in [[legalEntity.otherLower]] where you hold leave.approve_on_behalf (HR Admin and Super Admin by default). Each decision needs a note and is recorded as taken on behalf of the approver.",
+        "leaveApproveOnBehalf": "Lists only approvers in [[legalEntity.otherLower]] where you hold leave.approve_on_behalf (HR Admin and Super Admin by default). Each decision is recorded as taken on behalf of the approver.",
         "supportTickets": "Every signed-in account can submit tickets and sees only its own tickets and drafts. The Support Desk is for people whose role has Answer support tickets (Roles and User Groups), for the [[legalEntity.otherLower]] it covers; by default HR administrators and System administrators.",
         "supportDesk": "Needs Answer support tickets (Roles and User Groups), given by default to HR administrators and System administrators. Shows only the tickets of the [[legalEntity.otherLower]] that permission covers.",
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
@@ -15531,7 +15534,7 @@
         "rewardsDataCentre": "Reward Desk Data Centre",
         "rewardsMatrices": "Reward Desk Matrices",
         "leaveManagement": "Leave Management",
-        "leaveApplicationStatus": "Application Status",
+        "leaveApplicationStatus": "Application History",
         "supportDesk": "Answer support tickets"
       },
       "screenColumn": "Screen",
@@ -17921,10 +17924,7 @@
         "leavePolicy": "Configure entitlement and policy rules.",
         "leaveApplicationRules": "Define leave application requirements and restrictions.",
         "entitlementTables": "Configure employee eligibility and leave entitlements."
-      },
-      "stepLinksLabel": "Previous and next step",
-      "previousStep": "Previous Step",
-      "nextStep": "Next Step"
+      }
     },
     "leaveConfigRecords": {
       "pageTitle": "Reset records",
@@ -17952,19 +17952,28 @@
         "balance": "Balance-Based",
         "balanceHelp": "Employees are given days, and each application uses them.",
         "none": "No Balance",
-        "noneHelp": "No days are given. Every day taken is unpaid leave.",
+        "noneHelp": "No days are given, and no balance is checked.",
         "checkFailed": "The employees could not be counted. Try again.",
         "refusedTitle": "No Balance cannot be chosen",
         "close": "Close",
         "confirmTitle": "Choose No Balance?",
-        "confirmBody": "{count, plural, one {# employee still has} other {# employees still have}} a balance of {name}. The days stay on record, but applications no longer use them: every day taken becomes unpaid leave.",
+        "confirmBody": "{count, plural, one {# employee still has} other {# employees still have}} a balance of {name}. The days stay on record, but applications no longer use them.",
         "confirmButton": "Choose No Balance",
-        "alwaysUnpaid": "This leave type is always unpaid, because its Entitlement Type is No Balance.",
+        "result": {
+          "balance": {
+            "ticked": "Only the days above the balance of {name} will be unpaid.",
+            "notTicked": "{name} will be paid leave, and each application uses the balance."
+          },
+          "none": {
+            "ticked": "Every day of {name} will be unpaid.",
+            "notTicked": "Every day of {name} will be paid, and no balance is checked."
+          }
+        },
         "refused": {
           "statutory": "This leave type gives employees days, so it stays Balance-Based.",
           "balance_used": "Other leave types take their days from this one: {names}. While they do, it must keep its balance.",
           "follows_credit": "This leave type follows Replacement Credit. Untick “Follow RL Credit” on Leave Policy first.",
-          "always_unpaid": "The Entitlement Type of this leave type is No Balance, so it is always unpaid. Choose Balance-Based on Basic Information first.",
+          "emergency_unpaid": "{names} takes the days no balance covers as this leave type, so every day of it must stay unpaid.",
           "source_has_no_balance": "{names} has no balance to share. Choose another leave type.",
           "balance_held": "{count, plural, one {# employee has} other {# employees have}} a balance of this leave type. Choose Balance-Based, then No Balance again, to confirm it."
         }
@@ -18114,10 +18123,15 @@
         }
       },
       "payrollItems": {
-        "unpaidTypeLabel": "This leave type is unpaid",
-        "unpaidTypeMore": "This leave type is unpaid. Ticked: payroll counts every day taken as unpaid and deducts it from pay before EPF, SOCSO, EIS and PCB are worked out. Not ticked: salary continues as normal. A change applies to leave from now on.",
-        "unpaidAllowLabel": "Allow Unpaid Leave when the balance is not enough",
+        "unpaidAllowLabel": "Allow Unpaid Leave",
         "unpaidAllowMore": "Allow Unpaid Leave. Ticked: an application above the balance goes through as one request. The days the balance covers are deducted from this leave type, or from its deduction source. Only the excess is unpaid leave and passed to payroll. Not ticked: the balance and the Negative Balance setting decide.",
+        "unpaidAllowMoreNone": "Allow Unpaid Leave. This leave type has no balance, so the tick decides for every day. Ticked: payroll deducts every day taken from pay before EPF, SOCSO, EIS and PCB are worked out. Not ticked: salary continues as normal. A change applies to applications sent after it.",
+        "unpaidHelp": {
+          "balance": "When ticked, the days above the balance are unpaid.",
+          "none": "When ticked, every day is unpaid. When not ticked, every day is paid.",
+          "older": "Every day of this leave type is unpaid, also the days within the balance. When ticked, employees can apply for more days than their balance."
+        },
+        "unpaidSentStay": "Applications already sent do not change.",
         "payItemLabel": "Pay item",
         "unpaidHint": "Shown on the payslip under this name. The amount does not change.",
         "resignTitle": "When an employee resigns",
@@ -18260,6 +18274,8 @@
       "appliedToast": "Adjusted {written} of {targeted}",
       "reversedToast": "Reversed {count}",
       "filters": {
+        "button": "Filters",
+        "buttonCount": "Filters ({count, number})",
         "label": "Filter leave adjustments",
         "company": "[[legalEntity.one]]",
         "allCompanies": "All [[legalEntity.otherLower]]",
@@ -18926,6 +18942,7 @@
         "fixRows": "Complete or remove the dates that need attention to continue.",
         "notAdded": "The credit was not added.",
         "figuresChanged": "The credit worked out now is not the one that was shown. The new credit is on the page. Check it, then press Add credit again.",
+        "formChanged": "This form has changed since you opened the page. Open the page again and enter the credit there.",
         "figure": "{date}: {days} day(s)",
         "uncertain": "We could not confirm whether the credit was added. Look for it in the Replacement Credit list before you add it again.",
         "employeeFailed": "This employee could not be checked.",
@@ -19019,6 +19036,33 @@
         "kindRestDay": "Rest day",
         "kindOffDay": "Off day",
         "kindHoliday": "Public holiday"
+      },
+      "declared": {
+        "dates": "Dates Worked",
+        "help": "Start and end times come from attendance, for reference only. You decide the number of days.",
+        "dateWorked": "Date Worked",
+        "dayType": "Day Type",
+        "fromAttendance": "From attendance",
+        "creditedDays": "Credited Days",
+        "youEnter": "You enter this",
+        "addDate": "+ Add Date",
+        "viewRecords": "View records",
+        "checking": "Checking attendance… You can add the credit without waiting for it.",
+        "noRecords": "No attendance records found for this date. You can manually enter the credited days.",
+        "noClockIn": "No clock-in is on record for this date.",
+        "noClockOut": "No clock-out is on record for this date.",
+        "notLoaded": "Attendance could not be loaded, so overtime could not be checked. You can still add this credit.",
+        "moreThanOne": "More than 1 day for one date. Check that {days} is what you mean.",
+        "overtime": "Overtime is recorded for this date; this credit takes the place of that overtime pay.",
+        "overtimeUnknown": "The overtime for this date is not worked out yet; this credit takes the place of any overtime pay for it.",
+        "overtimeClaimed": "The overtime for this date is already reserved for pay, so no credit can be added for it.",
+        "invalidDays": "Enter the days in steps of 0.5, from 0.5 to 31.",
+        "needDates": "Add each date with its credited days to continue.",
+        "total": "Total credited days",
+        "totalValue": "<b>{days} days</b> for {count, plural, one {# date} other {# dates}}",
+        "submit": "Add Credit",
+        "changeBody": "The dates and credited days entered are for this employee and will be cleared. The reason stays.",
+        "recordsFailedBody": "The day type comes from the roster, and the number of days from you. If attendance still cannot be read when you add the credit, the credit record says so."
       }
     },
     "systemTesting": {
@@ -21096,13 +21140,15 @@
     "aiSensitiveHelp": "When ticked, the AI is not told what this pay item is called. New pay items start ticked.",
     "displayCategory_bik": "Benefit in Kind (BIK)",
     "sectionOrp": "Ordinary Rate of Pay (ORP) Calculation",
-    "sectionOrpHint": "Choose whether this pay item is included when the ordinary rate of pay is worked out. The two boxes are independent — tick either, both or neither. The ORP formula itself is unchanged; these boxes only decide which pay items feed it.",
+    "sectionOrpHint": "Choose which totals this pay item is part of. The two boxes are independent: tick either, both or neither. Deductions, benefits that are not paid in cash, and EPF, SOCSO, EIS and PCB are never counted, even when ticked.",
     "orpUnpaidLeaveLabel": "Add to Unpaid Leave ORP Calculation",
-    "orpUnpaidLeaveHint": "Today the unpaid-leave and absence daily rate is worked out from basic salary alone. Tick this to add this pay item to that base. It also lowers the EPF, SOCSO, EIS, PCB and HRDF bases, because the unpaid-leave deduction is taken before those are worked out.",
+    "orpUnpaidLeaveHint": "Counts this pay item in the total \"Unpaid Leave ORP (with Basic Salary)\": Basic Salary plus the amounts in the payroll, whether fixed or entered for one month. Payroll uses this total for its unpaid leave and absence deduction, so a higher total means a larger deduction. It also lowers the EPF, SOCSO, EIS, PCB and HRDF bases, because the deduction is taken off first.",
     "orpOvertimeLabel": "Add to Overtime ORP Calculation",
-    "orpOvertimeHint": "Counts this pay item towards the \"All fixed allowances\" total your overtime formula reads. Until now that was decided by the item’s Category instead; every item was ticked on release day so nobody’s overtime changed.",
-    "orpDeductionWarning": "This pay item is a Deduction. Malaysian employment law works overtime out from the ordinary rate of pay derived from wages, so a deduction is not taken off that base. Your choice is saved, but it does not lower anyone’s overtime or unpaid-leave rate. Tell us if you need this to change.",
+    "orpOvertimeHint": "Counts this pay item in the total \"Overtime ORP (with Basic Salary)\": Basic Salary plus the amounts in the payroll, whether fixed or entered for one month. A fixed amount also counts in \"All fixed allowances\", as before. Your overtime formula decides which of the two is used.",
+    "orpDeductionWarning": "This pay item is a deduction, a benefit that is not paid in cash, or a statutory contribution, so neither total counts it. Malaysian employment law works overtime out from wages. Your choice is saved, but it does not change anyone’s overtime or unpaid leave rate.",
     "orpStatutoryNote": "Statutory overtime worked out from attendance is not affected by these boxes. It is based on the Basic Salary and Monthly Allowance on the employee’s Personnel record.",
+    "orpOwnTotalOvertime": "This pay item is worked out from the Overtime ORP, so that total does not count it. Otherwise it would raise its own rate. Your choice is saved.",
+    "orpOwnTotalUnpaidLeave": "This pay item is worked out from the Unpaid Leave ORP, so that total does not count it. Otherwise it would raise its own rate. Your choice is saved.",
     "eaLine_EA_B1A": "B1 (a) Gross salary, wages or leave pay (including overtime pay)",
     "eaLine_EA_B1B": "B1 (b) Fees (including director fees), commission or bonus",
     "eaLine_EA_B1C": "B1 (c) Gross tips, perquisites, awards / rewards or other allowances",
@@ -22970,6 +23016,16 @@
     "previewNote": "Shown for a FULL period, before proration and rounding — payroll applies those when the run happens.",
     "previewFailed": "Could not work out a result for that employee.",
     "operand_fixed_allowances": "All fixed allowances",
+    "operand_unpaid_leave_orp": "Unpaid Leave ORP (with Basic Salary)",
+    "operand_overtime_orp": "Overtime ORP (with Basic Salary)",
+    "orpItemsTitle": "What {total} counts",
+    "orpItemsHint": "The total is Basic Salary plus the amounts these pay items have in the payroll, whether fixed or entered for one month. A pay item with no amount counts as RM 0.00.",
+    "orpItemsNone": "No pay item is counted yet, so the total equals Basic Salary. Tick pay items on Pay Items, under Ordinary Rate of Pay (ORP) Calculation.",
+    "orpItemsLeftOut": "Ticked but not counted, because they are worked out from this total: {items}.",
+    "orpPartsTitle": "How {total} was reached",
+    "orpPartsNote": "A counted pay item with no amount this month adds RM 0.00.",
+    "cycleNamed": "These pay items depend on each other in a loop: {items}. Change one of them so the chain has an end.",
+    "orpTotalUnavailable": "The ORP total is not available for this employee, so no result is shown. You may not have access to all of their pay, or a figure the total needs is missing.",
     "formulaDivisionNote": "For information only — this formula is valid and can be saved. It divides by a value that differs per employee or per date, such as calendar days in the month, days worked or hours worked. If that value is zero for an employee, this pay item pays nothing for that employee and the payroll run still completes. Check the figure against an employee below.",
     "previewZeroDivisor": "This pays RM 0.00 for this employee because \"{divisor}\" is zero at step {step}. The payroll run will still complete.",
     "formulaLine": "This formula reads",
@@ -24869,6 +24925,7 @@
         "taken": "taken",
         "share": "used by other leave types",
         "unpaid": "taken as unpaid",
+        "withoutBalance": "taken without using a balance",
         "earlierYears": "taken in earlier leave years",
         "approved": "approved",
         "used": "used",
@@ -27558,7 +27615,9 @@
           "title": "Grant Replacement Credit for a day worked",
           "description": "Credit one employee for one date they worked. You enter the date, the hours and the reason; the Replacement Credit rules decide the credit.",
           "intro": "Find the employee, then enter the date worked and the start and end time, as on the Replacement Credit screen.",
-          "consequence": "When you confirm, the credit is banked under the [[legalEntity.oneLower]]'s Replacement Credit rules. Any overtime recorded on that date will no longer be paid."
+          "consequence": "When you confirm, the credit is banked under the [[legalEntity.oneLower]]'s Replacement Credit rules. Any overtime recorded on that date will no longer be paid.",
+          "descriptionDays": "Credit one employee for one date they worked. You enter the date, the number of days and the reason.",
+          "introDays": "Find the employee, then enter the date worked and the number of days, as on the Replacement Credit screen."
         },
         "workedDate": "Date worked",
         "claimStart": "Start time",
@@ -27579,7 +27638,12 @@
         "firstScheduleConsent": "The employee agreed to take time off instead of overtime pay (First Schedule)",
         "yes": "Yes",
         "no": "No",
-        "doneCredit": "{days} day(s) of Replacement Credit banked for {date}."
+        "doneCredit": "{days} day(s) of Replacement Credit banked for {date}.",
+        "creditedDays": "Credited days (entered by you)",
+        "creditedDaysHelp": "Whole or half days, from 0.5 to 31.",
+        "overtimeUnknown": "Not known",
+        "overtimeUnknownWarning": "The overtime for this date is not known. This credit takes the place of any overtime pay for it.",
+        "moreThanOneDay": "More than 1 day for one date. Check that {days} is what you mean."
       },
       "chat": {
         "activity": "What I checked ({n})",
@@ -42410,7 +42474,9 @@
       "ResignedThisMonth": "Resigned this month",
       "Date": "Calendar date",
       "CalendarDays": "Calendar days",
-      "FixedAllowances": "Fixed allowances"
+      "FixedAllowances": "Fixed allowances",
+      "UnpaidLeaveORP": "Unpaid Leave ORP (with Basic Salary)",
+      "OvertimeORP": "Overtime ORP (with Basic Salary)"
     },
     "functionHelp": {
       "PayItem": "Amount of another Pay Item calculated in this payroll run, after proration. If the employee does not have it in this run, it counts as 0.",
@@ -42437,7 +42503,9 @@
       "ResignedThisMonth": "True when the employee's resignation date falls in this payroll month.",
       "Date": "A fixed calendar date for comparisons.",
       "CalendarDays": "Number of days in the payroll month (28 to 31).",
-      "FixedAllowances": "Total of the employee's fixed allowances: the Pay Items ticked to count towards the overtime rate."
+      "FixedAllowances": "Total of the employee's fixed allowances: the Pay Items ticked to count towards the overtime rate.",
+      "UnpaidLeaveORP": "Basic Salary plus the amounts, in this payroll, of the Pay Items ticked for the unpaid leave rate: fixed, entered for one month, or worked out by a formula. No entry counts as 0.",
+      "OvertimeORP": "Basic Salary plus the amounts, in this payroll, of the Pay Items ticked for the overtime rate: fixed, entered for one month, or worked out by a formula. No entry counts as 0."
     },
     "fields": {
       "joinDate": "[[legalEntity.one]] join date",
@@ -42599,6 +42667,16 @@
         "name": "Absent",
         "summary": "Basic ÷ calendar days × absent days",
         "explanation": "Divide the employee's Basic Salary by the number of calendar days in the payroll month to get a daily rate, then multiply by the number of absent days entered on the Pay Item."
+      },
+      "UNPAID_LEAVE_ORP": {
+        "name": "Unpaid Leave from the ORP total",
+        "summary": "Unpaid Leave ORP ÷ calendar days × unpaid days",
+        "explanation": "Divide the Unpaid Leave ORP (Basic Salary plus the ticked Pay Items) by the number of calendar days in the payroll month to get a daily rate, then multiply by the number of unpaid leave days entered on the Pay Item."
+      },
+      "OT_1_5_ORP": {
+        "name": "Overtime 1.5 from the ORP total",
+        "summary": "Overtime ORP ÷ 26 ÷ 8 × 1.5 × hours",
+        "explanation": "Divide the Overtime ORP (Basic Salary plus the ticked Pay Items) by 26 days and 8 hours to get an hourly rate, note the hourly rate, then multiply by 1.5 and by the overtime hours entered."
       }
     },
     "copiedFrom": "New draft · copied from example \"{name}\"",
@@ -42645,6 +42723,8 @@
       "fields": {
         "Basic": "Basic Salary",
         "FixedAllowances": "Fixed Allowances",
+        "UnpaidLeaveORP": "Unpaid Leave ORP (with Basic Salary)",
+        "OvertimeORP": "Overtime ORP (with Basic Salary)",
         "CalendarDays": "Calendar days in the month",
         "Input": "Input (for example hours or days)",
         "Rate": "Rate (multiplier)",
@@ -42673,7 +42753,7 @@
         "invalid_formula": "The formula has a problem at line {line}, column {column}. Fix it under Checks before saving.",
         "sample_missing": "Enter a sample value for {variable}.",
         "sample_invalid": "Enter a valid number for {variable}. Calendar days must be 28 to 31.",
-        "needs_employee_test": "{variable} needs a real employee test. Sample values cover only Basic Salary, Fixed Allowances, Calendar Days, Input and the Pay Item rates.",
+        "needs_employee_test": "{variable} needs a real employee test. Sample values cover only Basic Salary, Fixed Allowances, the two ORP totals, Calendar Days, Input and the Pay Item rates.",
         "division_by_zero": "Line {line} divides by 0. Payroll would stop with a calculation error for this employee.",
         "out_of_range": "The result is outside the amounts a Pay Item can pay (0 to 100,000,000)."
       }
@@ -58675,8 +58755,6 @@
     "changeEmployee": "Change employee",
     "changeApprover": "Change approver",
     "submittedOnBehalfBy": "Submitted on behalf by {name}",
-    "noteLabel": "Why you are deciding for this approver (required)",
-    "noteHint": "Saved with every decision you make on this page. The approver sees it in the notice.",
     "newestOf": "Showing the newest {shown} of {total}. The older ones appear as you decide these.",
     "byDate": "Decided date by date",
     "balanceTitle": "Leave Balance of {name}",
@@ -58721,14 +58799,13 @@
       "notApprover": "The chosen person is not an approver of this request's current level.",
       "notPending": "This request is no longer waiting for a decision.",
       "submitter": "You applied for this leave on the employee's behalf, so you cannot also decide on behalf of the approver.",
-      "noteRequired": "Add a note saying why you are deciding for the approver.",
       "stale": "This request has moved on since you opened it. Reload the page before deciding.",
       "rejectReason": "Give a reason for rejecting."
     }
   },
   "leaveApplicationStatus": {
-    "title": "Application Status",
-    "description": "Every leave request in your [[legalEntity.otherLower]], and who it is waiting for. View only.",
+    "title": "Application History",
+    "description": "Every leave request in your [[legalEntity.otherLower]], and who it is waiting for.",
     "totals": "Totals",
     "total": "{capped, select, yes {{count, number}+} other {{count, number}}}",
     "notStarted": "Not started",
@@ -58844,9 +58921,69 @@
       "cancelledAutomatically": "Cancellation approved automatically",
       "cancelled": "Cancelled",
       "originUnknown": "This is part of an earlier leave request. Its approval levels were not recorded here.",
-      "viewOnly": "View only. Approving, rejecting and cancelling stay where they are today.",
       "unavailable": "This leave request is not available to you, or the link is out of date.",
       "close": "Close details"
+    },
+    "decide": {
+      "selected": "{count, number} selected",
+      "approveSelected": "Approve Selected",
+      "rejectSelected": "Reject Selected",
+      "selectPage": "Select all on this page",
+      "selectOne": "Select: {name}, {type}, {dates}",
+      "barred": {
+        "own": "Your own leave",
+        "filed": "You applied for this leave",
+        "notHr": "Not in your HR role",
+        "byDate": "Approved date by date"
+      },
+      "approveTitle": "{count, plural, one {Approve # request?} other {Approve # requests?}}",
+      "rejectTitle": "{count, plural, one {Reject # request?} other {Reject # requests?}}",
+      "insteadOfSuperior": "{count, plural, one {# of these waits for its} other {# of these wait for their}} Direct Superior. It is recorded that HR decided for that person.",
+      "insteadOf": "{count, plural, one {# of these waits} other {# of these wait}} for another approver: {kinds}. It is recorded that HR decided for that approver.",
+      "eachChecked": "Each request is checked on its own. This approves the current level only.",
+      "reason": "Reason for rejection",
+      "reasonHint": "Every employee listed here sees this reason.",
+      "cancel": "Cancel",
+      "approve": "Approve",
+      "reject": "Reject",
+      "deciding": "Deciding: {done, number} of {total, number}",
+      "results": "Decision Results",
+      "next": "Next approver: {kind}",
+      "notDecided": "Not decided",
+      "notConfirmed": "Not confirmed",
+      "notSent": "Not sent",
+      "close": "Close",
+      "unconfirmed": "The result could not be confirmed. The list was read again. Check it before you try again.",
+      "lost": "The result of {count, plural, one {# request} other {# requests}} could not be confirmed. The list was read again. Check it before you try again.",
+      "unsent": "{count, plural, one {# request was} other {# requests were}} not sent. Nothing was decided for {count, plural, one {it} other {them}}.",
+      "panel": {
+        "own": "This is your own leave, so somebody else decides it.",
+        "filed": "You applied for this leave for the employee, so somebody else decides it.",
+        "notHr": "Your HR role does not cover the employee's [[legalEntity.oneLower]], so you cannot decide this here.",
+        "insteadOf": "Waiting for: {kind}. It is recorded that HR decided for that approver.",
+        "approveCancellation": "Approve Cancellation",
+        "rejectCancellation": "Reject Cancellation"
+      },
+      "said": {
+        "level": "Level approved. The request moves to the next approver.",
+        "approved": "Leave approved.",
+        "rejected": "Leave rejected.",
+        "dates": "Leave dates decided.",
+        "cancellationApproved": "Leave cancellation approved.",
+        "cancellationRejected": "Leave cancellation rejected."
+      },
+      "errors": {
+        "invalid": "Check the details and try again.",
+        "selection": "Select between 1 and {max, number} requests.",
+        "notFound": "This request was not found.",
+        "own": "This is your own leave, so somebody else decides it.",
+        "filed": "You applied for this leave for the employee, so somebody else decides it.",
+        "notHr": "Your HR role does not cover the employee's [[legalEntity.oneLower]], so you cannot decide this here.",
+        "accessChanged": "Your access has changed. Sign in again before deciding.",
+        "byDate": "This leave is decided date by date. Open View Details and use Review dates.",
+        "balance": "The leave balance is not enough.",
+        "busy": "This request is being changed at the moment. Try again."
+      }
     }
   },
   "leaveCalendar": {

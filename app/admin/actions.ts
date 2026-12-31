@@ -72,7 +72,7 @@ import {
 } from '@/core/leave';
 import { LeaveTypeNoBalanceError } from '@/core/leave-no-balance';
 import { LeaveTypeEarningError } from '@/lib/leave-earning';
-import { isLeaveEntitlementType } from '@/lib/leave-entitlement-type';
+import { isLeaveEntitlementType, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
 // 93249794 — the Generate Entitlement run. `openLeaveYear` is no longer imported here: this file reaches
 // the grant sweep THROUGH core/leave-generation.ts, which calls it and writes the processing log, so the
 // engine has one entry point from the app layer instead of two.
@@ -1926,8 +1926,8 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // a32e894e Stage 1 (owner-approved plan) — Basic Information no longer shows Description or Paid:
   //   · description is forwarded only when the form CARRIES the field, so the details card (which no longer has it)
   //     leaves every saved description exactly as it is; a form that still posts it (blank ⇒ cleared) works as before;
-  //   · paid LEFT this marker. It is "This leave type is unpaid" on Leave Policy, on its own card with its own
-  //     `paidSetting=1` marker (below), so an identity save can never read a missing checkbox as "unpaid".
+  //   · paid LEFT this marker. It is written with "Allow Unpaid Leave" on Leave Policy, whose card has a marker of its own
+  //     (below), so an identity save can never read a missing checkbox as "unpaid".
   const rawCode = fd.get('code');
   const identityFields = touchIdentity
     ? {
@@ -1937,11 +1937,9 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
         ...(rawCode !== null ? { newCode: String(rawCode) } : {}),
       }
     : {};
-  // a32e894e Stage 1 — "This leave type is unpaid" (Leave Policy): the SAME paid column,
-  // shown the way round the reporter asked for. Its card posts `paidSetting=1`, so an unticked box is a real "paid"
-  // choice and any other card leaves the column untouched (tri-state). Ticked ⇒ paid = false ⇒ payroll counts the days
-  // as unpaid exactly as before (core/payroll.ts unpaidDaysByEmployment); the service's payroll lock checks still run.
-  const paidFields = fd.get('paidSetting') === '1' ? { paid: fd.get('unpaid') !== 'on' } : {};
+  // d5444f97 revision 5 — "This leave type is unpaid" is gone from Leave Policy. A page opened before that still posts it
+  // (`paidSetting=1`): it is never written, and the service refuses the save when it no longer says what is stored.
+  const paidFields = fd.get('paidSetting') === '1' ? { paidOnPage: fd.get('unpaid') !== 'on' } : {};
   // ea12f4c1 — "Who is eligible" is no longer set on a leave type, so its conditions are never read here: what is saved stays
   // as it is and stays in force. A page opened before that still posts them; the actions refuse it (`postsRemovedCard`).
   // 54667f1a — "Allowed Durations" is gone: "Minimum days per application" decides the durations (lib/leave-durations.ts), so
@@ -2102,12 +2100,15 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // ANNOTATED with an OPTIONAL-property type rather than left to inference, as the field objects around it are: an
   // un-annotated `cond ? {k: v} : {}` is a two-member union, and enough of them spread into one literal is TS2590
   // ("union type too complex"). One declared type per field object keeps the spread a single shape.
-  // Allow Unpaid Leave (a7fab30b): its own sub-form posts `allowUpl=1` (marker) plus a Yes/No radio
-  // (`allowUnpaidLeaveValue`). Forwarded as a concrete boolean; mirrors negativeBalance exactly.
-  const touchAllowUpl = fd.get('allowUpl') === '1';
-  const allowUplFields: { allowUnpaidLeave?: boolean } = touchAllowUpl
-    ? { allowUnpaidLeave: fd.get('allowUnpaidLeaveValue') === 'yes' }
-    : {};
+  // Allow Unpaid Leave (a7fab30b, d5444f97): its card posts `allowUnpaid` as yes or no, and `allowUnpaidUnder`, the Entitlement
+  // Type the page was drawn for, which is the marker too: the box means something else for each, and the service refuses a page
+  // that is out of date. A page opened before that posts `allowUpl=1` with `allowUnpaidLeaveValue`, for a Balance-Based type only.
+  const unpaidUnder = fd.get('allowUnpaidUnder');
+  const allowUnpaidFields: { allowUnpaid?: { ticked: boolean; under: LeaveEntitlementType } } = isLeaveEntitlementType(unpaidUnder)
+    ? { allowUnpaid: { ticked: fd.get('allowUnpaid') === 'yes', under: unpaidUnder } }
+    : fd.get('allowUpl') === '1'
+      ? { allowUnpaid: { ticked: fd.get('allowUnpaidLeaveValue') === 'yes', under: 'balance' } }
+      : {};
   // bcf3c0ce (owner-approved plan): the `essView=1`, `formula=1`, `visibility=1` and `placement=1` markers are
   // IGNORED. Employee Leave View Configuration, Employee Visibility and Employee Tab Placement left the leave
   // type screen and the service no longer accepts those settings, so a stale form or hand-made POST that still
@@ -2264,7 +2265,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ...requestRuleFields,
       ...partialFields,
       ...negativeBalanceFields,
-      ...allowUplFields,
+      ...allowUnpaidFields,
       ...dayTypeInclusionFields,
       // 0a9934e0 stage 1 — the minimum (blank ⇒ null) and the Leave Duration Calculation choice, each on its marker.
       ...(touchMinDays
@@ -2418,11 +2419,11 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
   if (card.kind === 'unpaidLeave') {
     form.set('id', leaveTypeId);
     const { params } = leaveTypeUpdateFromForm(form);
-    // Only the Paid setting, Allow Unpaid Leave and the pay item are this card's: anything else it might have posted is not read.
-    if (params.paid === undefined) return null;
+    // Only Allow Unpaid Leave and the pay item are this card's: anything else it might have posted is not read.
+    if (params.allowUnpaid === undefined && params.paidOnPage === undefined) return null;
     return {
       kind: 'unpaidLeave',
-      params: { id: leaveTypeId, name: params.name, paid: params.paid, allowUnpaidLeave: params.allowUnpaidLeave, a2cInBackground: true },
+      params: { id: leaveTypeId, name: params.name, allowUnpaid: params.allowUnpaid, paidOnPage: params.paidOnPage, a2cInBackground: true },
       ...onPage('unpaidPayItemId'),
     };
   }

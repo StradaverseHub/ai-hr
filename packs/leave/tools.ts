@@ -361,13 +361,13 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'a2cReprojectionCandidatesTx','accrueExtendedWorkdayToilTx','accrueSelfDeclaredToilTx','accrueToilTx',
   'allowanceLeaveTypesTx','annualLeaveTypeIdTx','appendLeaveImportCompletedTx','appendReplacementYearClosedMarkersTx',
   'applyLeaveAdjustmentBatchTx','applyLeaveImportGroupTx','applyLeaveImportRowTx','approvedLeaveMeasurementsTx',
-  'approvedLeavePresenceByEmploymentTx','assertInformationLeavePeriodTx','informationLeaveCorrectionsTx','informationLeaveReviewEmploymentIdsTx','assertNoDependentAttendanceCreditTx',
+  'approvedLeavePresenceByEmploymentTx','assertAdminForEmploymentTx','assertInformationLeavePeriodTx','informationLeaveCorrectionsTx','informationLeaveReviewEmploymentIdsTx','assertNoDependentAttendanceCreditTx',
   'assertLeaveDependenciesOwnedTx','assertReplacementLeaveRestorableTx','bankToilCreditTx','benefitSchemeViewTx','cancelOwnLeaveTx',
   'closeReplacementLeaveYearBatchTx','consumeReplacementLeaveTx','consumptionRootRequestIdTx','copyEntitlementTablesTx','createEntitlementTemplateTx',
-  'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','editLeaveRequestTx','elapsedWorkingDaysTx',
+  'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','declaredCreditDayTx','editLeaveRequestTx','elapsedWorkingDaysTx',
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
   'ensureReplacementLeaveTypeForSweepTx','explainEntitlementEligibilitiesTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
-  'findReplacementLeaveTypeIdTx','grantLeaveCreditRowsTx',
+  'findReplacementLeaveTypeIdTx','grantDeclaredLeaveCreditsTx','grantLeaveCreditRowsTx',
   'isReplacementRequestEligibleTx','lockedToilPoliciesTx','mayAskForReplacementCreditTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
   'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
   'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
@@ -376,7 +376,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'lockLeaveDependencyReadConfigurationTx','lockLeaveReadOnlySourceConfigurationTx',
   'lockLeaveReadOnlySourceDependenciesTx','lockLeaveRequestDependenciesTx','lockPersonLeaveDependenciesWaitTx',
   'lockReviewedLeaveDecisionSourceTx','maybeAutoAccrueOnApprovalTx','nextApprovedLeavePresenceTx',
-  'ownBenefitSchemeViewTx','pendingLeaveDecisionChoiceMetadataTx','planReplacementYearCloseTx','planToilExpiryTx',
+  'ownBenefitSchemeViewTx','payrollStartedForDatesTx','pendingLeaveDecisionChoiceMetadataTx','planReplacementYearCloseTx','planToilExpiryTx',
   'prepareLeaveCreditRequestTx','prepareReplacementLeaveRequestTx','prepareReviewedLeaveDecisionTx',
   'prepareReviewedReplacementLeaveRequestTx','readEarnedAccrualRunInputsTx','readEntitlementPlanTx','readLeaveInquiryPickerTx',
   'readOwnReplacementSubmissionTx','readReviewedLeaveDecisionReferenceTx','replacementExpiringSoonTx',
@@ -500,15 +500,20 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['callerOpenLeaveStep']},
  {reason:'Builds a SQL fragment for an owner\'s statement (board 60c7dca0, the current step\'s approvers); it reads nothing by itself.',
   names:['leaveStepApproversSql']},
- {reason:'The two reads of HR > Application Status (board 40efe4ea): the screen, in one snapshot, and the people its Current '
+ {reason:'The two reads of HR > Application History (board 40efe4ea): the screen, in one snapshot, and the people its Current '
   +'approver filter offers. For an HR administrator on that screen; it changes nothing. Whether an AI helper may list who holds '
   +'each application is the owner\'s decision, not the build\'s. Classified by the 40efe4ea build (28 December 2026).',
   names:['leaveApplicationApprovers','leaveApplicationStatus']},
+ {reason:'What HR decides on HR > Application History (board 46df174c): one application, its dates, a request to cancel, or the '
+  +'ticked applications together, through decideLeave and its siblings. Human actions only: the server actions are on the backlog '
+  +'in lib/ai/agent-capability-inventory.ts (approve), and a contract is the owner\'s decision, not the build\'s. Classified by '
+  +'the 46df174c build (31 December 2026).',
+  names:['decideLeaveApplication','decideLeaveApplicationCancellation','decideLeaveApplicationDates','decideLeaveApplicationSelection']},
  {reason:'The reads of Leave > Leave Calendar (board ff39792c): the whole screen in one snapshot, its search for an employee, and the '
   +'employments the signed-in person sees on it, which its tests hold against each role. They change nothing. Whether an AI helper may say who is away is the '
   +'owner\'s decision, not the build\'s. Classified by the ff39792c build (28 December 2026).',
   names:['leaveCalendar','leaveCalendarPeople','leaveCalendarScope']},
- {reason:'Composition variants the Application Status reader shares with the leave screens (board 40efe4ea): the companies an HR '
+ {reason:'Composition variants the Application History reader shares with the leave screens (board 40efe4ea): the companies an HR '
   +'administrator is admitted for, read inside a snapshot its caller already holds, so no tool call can run it on its own.',
   names:['admittedInquiryCompaniesTx']},
  {reason:'Pure shaping of an acting record its caller already holds into event payload keys (board 60c7dca0); it reads nothing.',
@@ -550,6 +555,13 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'day\'s clock records for the View Attendance Records panel. For reference beside a form a person fills in (both server '
   +'actions are on the backlog in lib/ai/agent-capability-inventory.ts); a contract is the owner\'s decision, not the build\'s. '
   +'Classified by the 3f49a779 build (24 December 2026).',names:['leaveCreditAttendanceRecords','leaveCreditGrantDay']},
+ {reason:'HR\'s Add Replacement Credit where HR enters the days (board 08baa4ba): the save, and what attendance holds for the dates of '
+  +'the form. The number of days is a person\'s decision, typed on a screen (both server actions are on the backlog in '
+  +'lib/ai/agent-capability-inventory.ts); a contract is the owner\'s decision, not the build\'s. Classified by the 08baa4ba build '
+  +'(30 December 2026).',names:['grantDeclaredLeaveCredits','leaveCreditDates']},
+ {reason:'Three small rules of Replacement Credit (board 08baa4ba) that read nothing by themselves: whether HR enters the days or the '
+  +'times, that nobody credits their own record, and the wording of one refusal. Classified by the 08baa4ba build (30 December 2026).',
+  names:['assertNotOwnRecord','overtimeClaimedForPayMessage','replacementCreditDaysFrom']},
  {reason:'The writes behind Replacement Credit Configuration (board cc6006e7): the page\'s Save, for one company or several, Start or Stop using Replacement '
   +'Credit, and Save Selection for who may ask. Each is configuration a person confirms on the screen (its server actions are on the '
   +'backlog in lib/ai/agent-capability-inventory.ts). A contract is the owner\'s decision, not the build\'s. Classified by the '

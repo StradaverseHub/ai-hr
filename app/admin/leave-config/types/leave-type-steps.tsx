@@ -4,7 +4,6 @@ import { StepProgress } from '@/components/ui/step-progress';
 import type { LeaveTypeScreenIdentity } from '@/core/read';
 import { leaveConfigTabHref } from '@/lib/leave-configuration-tabs';
 import { replacementSetupOf } from './leave-type-identity';
-import { LeaveTypeStepButtons, type StepLink } from './leave-type-step-buttons';
 
 /**
  * ef42c78b — THE STEPS OF A LEAVE TYPE: Basic Information, Leave Policy, Application Rules (565e61c4) and Entitlement Table
@@ -55,15 +54,4 @@ export async function LeaveTypeStepBar({ type, current }: { type: LeaveTypeScree
       steps={steps.map((s) => ({ key: s.id, label: t(`item.${s.id}`), description: t(`stepDescription.${s.id}`), href: s.href }))}
     />
   );
-}
-
-/**
- * 10581fd1 — Previous Step and Next Step for the bar at the top of every step (leave-type-step-buttons.tsx draws them). They
- * follow the steps of the bar below them, so a leave type with fewer steps passes over the missing ones.
- */
-export async function LeaveTypeStepLinks({ type, current }: { type: LeaveTypeScreenIdentity; current: MappedLeaveConfigScreenId }) {
-  const [t, steps] = await Promise.all([getTranslations('admin.leaveConfigMap'), stepsOf(type, current)]);
-  const at = steps.findIndex((s) => s.id === current);
-  const link = (step: (typeof steps)[number] | undefined): StepLink | null => (step ? { href: step.href, name: t(`item.${step.id}`) } : null);
-  return <LeaveTypeStepButtons previous={link(steps[at - 1])} next={link(steps[at + 1])} />;
 }

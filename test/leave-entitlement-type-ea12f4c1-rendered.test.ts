@@ -7,8 +7,8 @@
  *     768 and 375).
  *   · The steps change after Save, not while choosing: four before, three after, numbered again, with Next following.
  *   · Created, edited and opened again, both types keep their steps; the address of the hidden tab opens Basic Information.
- *   · Leave Policy of a No Balance type (d5444f97): Unpaid Leave alone, ticked and locked, and why. Entitlement Table: the saved conditions, to
- *     read, with a table and without one.
+ *   · Leave Policy of a No Balance type (d5444f97): Unpaid Leave alone, HR's own choice. Entitlement Table: the saved conditions, to read,
+ *     with a table and without one.
  *   · By keyboard alone: choose, confirm, save.
  *   · In all six languages at 1280, 768 and 390 no word is missing and nothing slides sideways or is cut off.
  *
@@ -65,7 +65,7 @@ const places = (page: Page) => page.evaluate(() => {
 /** How far anything slides sideways, and which of the parts this item adds has words wider than itself. */
 const cutOff = (page: Page) => page.evaluate(() => {
   const main = document.querySelector('main')!, doc = document.documentElement;
-  const parts = [...main.querySelectorAll<HTMLElement>('[data-testid="entitlement-type"] label, [data-testid="entitlement-type"] label > span, [data-testid="entitlement-type-refused"], [data-testid="saved-conditions"], [data-testid="saved-conditions-line"], [data-testid="unpaid-always"], [data-testid="employee-access-note"], [data-testid="step-progress"] li')];
+  const parts = [...main.querySelectorAll<HTMLElement>('[data-testid="entitlement-type"] label, [data-testid="entitlement-type"] label > span, [data-testid="entitlement-type-refused"], [data-testid="saved-conditions"], [data-testid="saved-conditions-line"], [data-testid="unpaid-help"], [data-testid="employee-access-note"], [data-testid="step-progress"] li')];
   return { page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), parts: parts.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.dataset.testid ?? el.dataset.step ?? (el.textContent ?? '').trim().slice(0, 40)) };
 });
 
@@ -112,8 +112,6 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
 
   const address = () => { const url = new URL(page.url()); return url.pathname + url.search; };
   const steps = () => page.getByTestId('step-progress').locator('li').evaluateAll((els) => els.map((el) => el.getAttribute('data-step')));
-  /** The step Next Step opens: its name is in the button's title (10581fd1). */
-  const next = () => page.getByTestId('leave-type-step-links').locator('a').last().getAttribute('title');
   const arrived = async (path: string, part: string) => {
     await page.getByTestId(part).filter({ visible: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
@@ -157,7 +155,6 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
   // ── Choosing holds still; the steps follow the save ────────────────────────────────────────────────────────────────
   for (const locale of ['en', 'ta'] as const) {
     const words = CATALOGUES[locale].admin.leaveConfigTypes, leave = CATALOGUES[locale].admin.leave;
-    const names = CATALOGUES[locale].admin.leaveConfigMap.item;
     await cookie(LOCALE_COOKIE, locale);
     for (const [width, height] of [[1280, 900], [768, 1024], [375, 812]] as const) {
       const where = `${locale} ${width}`;
@@ -173,7 +170,7 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       await page.getByTestId('entitlement-type').evaluate((el) => el.scrollIntoView({ block: 'center' }));
       const before = await places(page);
       expect(before.length, where).toBeGreaterThan(20);
-      for (const part of ['step-progress', 'entitlement-type', 'step1-visual', 'tab-save-bar', 'leave-type-step-links']) expect(before.some((line) => line.includes(part)), `${where}: ${part} is measured`).toBe(true);
+      for (const part of ['step-progress', 'entitlement-type', 'step1-visual', 'tab-save-bar', 'leave-settings-back']) expect(before.some((line) => line.includes(part)), `${where}: ${part} is measured`).toBe(true);
       expect(await steps(), where).toEqual(FOUR);
       // The server takes its time: the choice is marked at once and nothing waits or moves.
       await page.route((url) => url.pathname === TYPES, async (route) => {
@@ -189,7 +186,6 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       expect([await field('entitlementType'), await field('noBalanceEmployees')], where).toEqual(['none', '1']);
       expect(await places(page), `${where}: No Balance chosen, not saved`).toEqual(before);
       expect(await steps(), `${where}: the steps wait for the save`).toEqual(FOUR);
-      expect(await next(), where).toContain(names.leavePolicy);
       await card('balance').click();
       expect(await places(page), `${where}: back to Balance-Based`).toEqual(before);
       expect(await stored(study), `${where}: nothing is saved by choosing`).toEqual({ type: 'balance', paid: true });
@@ -201,11 +197,13 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       await picture(`before-save-${width}-${locale}`, 1500, true);
       await saveButton(locale).click();
       await dialog.waitFor();
+      // d5444f97 revision 5: Allow Unpaid Leave is not ticked, so it stays paid, and HR reads that before it is saved.
+      expect(await dialog.innerText(), where).toContain(words.entitlementType.result.none.notTicked.replace('{name}', 'Fictional Study Leave'));
       await press(leave.saveConfirmConfirm);
-      await expect.poll(() => stored(study), soon).toEqual({ type: 'none', paid: false });
+      await expect.poll(() => stored(study), soon).toEqual({ type: 'none', paid: true });
       await bar.getByText(words.saveBar.saved, { exact: true }).waitFor();
       await expect.poll(steps, { ...soon, message: `${where}: after Save` }).toEqual(THREE);
-      expect(await next(), `${where}: Next still opens Leave Policy (d5444f97)`).toContain(names.leavePolicy);
+      expect(await page.locator('[data-testid="step-progress"] li[data-step="leavePolicy"] a').getAttribute('href'), `${where}: Leave Policy still opens (d5444f97)`).toBe(`/admin/leave-config/policy?leaveType=${study}`);
       expect(address(), `${where}: the page stays`).toBe(`${TYPES}?leaveType=${study}`);
       expect(await radio('none').isChecked(), where).toBe(true);
       await picture(`after-save-${width}-${locale}`, 1500, true);
@@ -240,8 +238,8 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
   await tabTo(() => dialog.getByRole('button', { name: en.admin.leave.saveConfirmConfirm, exact: true }).evaluate((el) => el === document.activeElement), 'Save changes', 4);
   await page.keyboard.press('Enter');
   await expect.poll(steps, soon).toEqual(THREE);
-  expect(await stored(created)).toEqual({ type: 'none', paid: false });
-  // Opened again from the list, it is still No Balance; changed back, its four steps return and it stays unpaid.
+  expect(await stored(created)).toEqual({ type: 'none', paid: true });
+  // Opened again from the list, it is still No Balance; changed back, its four steps return and it stays paid.
   await open(TYPES, 'leave-type-add');
   await page.getByTestId(`leave-type-open-${created}`).click();
   await page.waitForURL((url) => url.searchParams.get('leaveType') === created);
@@ -252,7 +250,7 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
   await dialog.waitFor();
   await press(en.admin.leave.saveConfirmConfirm);
   await expect.poll(steps, soon).toEqual(FOUR);
-  expect(await stored(created)).toEqual({ type: 'balance', paid: false });
+  expect(await stored(created)).toEqual({ type: 'balance', paid: true });
 
   // ── The addresses of the hidden tab ──────────────────────────────────────────────────────────────────────────
   for (const old of [`/admin/leave-config/policy?leaveType=${unpaid}&openStep=tables`, `/admin/leave-config/entitlement-tables?leaveType=${unpaid}`]) {
@@ -277,7 +275,7 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
     ['balance', `${TYPES}?leaveType=${maternity}`, FOUR, (l) => [CATALOGUES[l].admin.leaveConfigTypes.entitlementType.refused.statutory, CATALOGUES[l].admin.leaveConfigTypes.employeeAccessNote]],
     ['none', `${TYPES}?leaveType=${unpaid}`, THREE, (l) => [CATALOGUES[l].admin.leaveConfigTypes.entitlementType.none, CATALOGUES[l].admin.leaveConfigTypes.employeeAccessNoteNone]],
     ['none-conditions', `${TYPES}?leaveType=${volunteer}`, THREE, (l) => [CATALOGUES[l].admin.leaveConfigTypes.employeeAccessNoteConditions, CATALOGUES[l].admin.entitlementTemplates.inheritedTitle]],
-    ['policy-locked', `/admin/leave-config/policy?leaveType=${unpaid}`, THREE, (l) => [CATALOGUES[l].admin.leaveConfigTypes.entitlementType.alwaysUnpaid]],
+    ['policy-unpaid', `/admin/leave-config/policy?leaveType=${unpaid}`, THREE, (l) => [CATALOGUES[l].admin.leaveConfigTypes.payrollItems.unpaidHelp.none]],
     ['conditions', `/admin/leave-config/entitlement-tables?leaveType=${maternity}`, FOUR, (l) => [CATALOGUES[l].admin.entitlementTemplates.inheritedTitle, CATALOGUES[l].admin.entitlementTemplates.inheritedReadOnly]],
     ['conditions-no-table', `/admin/leave-config/entitlement-tables?leaveType=${noTable}`, FOUR, (l) => [CATALOGUES[l].admin.entitlementTemplates.inheritedTitle, CATALOGUES[l].admin.entitlementTemplates.inheritedReadOnly]],
   ];
@@ -306,8 +304,8 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
   await cookie(LOCALE_COOKIE, 'en');
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(`/admin/leave-config/policy?leaveType=${unpaid}`);
-  const box = page.getByTestId('policy-unpaid-leave').getByRole('checkbox', { name: en.admin.leaveConfigTypes.payrollItems.unpaidTypeLabel, exact: true });
-  expect([await box.isChecked(), await box.isDisabled()], 'ticked and locked').toEqual([true, true]);
+  const box = page.getByTestId('policy-unpaid-leave').getByRole('checkbox', { name: en.admin.leaveConfigTypes.payrollItems.unpaidAllowLabel, exact: true });
+  expect([await box.isChecked(), await box.isDisabled()], 'ticked, and HR decides').toEqual([true, false]);
   // The conditions stand above the tables, and there is nothing in them to change.
   await open(`/admin/leave-config/entitlement-tables?leaveType=${maternity}`);
   const conditions = page.getByTestId('saved-conditions');

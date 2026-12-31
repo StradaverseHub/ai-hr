@@ -185,17 +185,17 @@ const APPLICATION_BOXES = ['step1-application-limits', 'step1-minimum-notice', '
 const APPLICATION_FOLDS = ['step1-backdated-leave', 'step1-application-fields', 'step1-cancellation'] as const;
 const APPLICATION_SECTIONS = [...APPLICATION_BOXES, ...APPLICATION_FOLDS] as const;
 /** The marker of every card on each tab, in screen order: what one Save may write. */
-const POLICY_CARDS = ['yearCycle', 'earningRendered', 'negativeBalance', 'paidSetting'] as const;
+const POLICY_CARDS = ['yearCycle', 'earningRendered', 'negativeBalance', 'allowUnpaidUnder'] as const;
+/** d5444f97 — the marker of Unpaid Leave says which Entitlement Type its box was drawn for; every other marker is 1. */
+const MARKED = (name: string) => (name === 'allowUnpaidUnder' ? 'balance' : '1');
 const APPLICATION_CARDS = [
   'minDays', 'minAdvance', 'counting', 'halfShift', 'dayTypeInclusion',
   'backdating', 'applicationFields', 'document', 'applyNotice', 'cancelApproved',
 ] as const;
 /** acf8325b — every card form in screen order: the reason has one of its own, whose marker is the setting itself (df384f3d). */
 const cardOf = (form: HTMLFormElement) =>
-  [...POLICY_CARDS, ...APPLICATION_CARDS].find((name) => form.querySelector(`input[type="hidden"][name="${name}"][value="1"]`))
+  [...POLICY_CARDS, ...APPLICATION_CARDS].find((name) => form.querySelector(`input[type="hidden"][name="${name}"][value="${MARKED(name)}"]`))
   ?? (form.querySelector('input[type="radio"][name="leaveReasonSetting"]') ? 'reason' : undefined);
-/** d5444f97 — Allow Unpaid Leave shares the card of the leave type's own Paid setting, with a marker of its own. */
-const WITH_UNPAID = 'allowUpl';
 const allowUnpaid = () => screen.getByRole('checkbox', { name: T.payrollItems.unpaidAllowLabel });
 const APPLICATION_FORMS = [...APPLICATION_CARDS.slice(0, 8), 'reason', ...APPLICATION_CARDS.slice(8)];
 /** 54667f1a — the two maximums share the form of the minimum, each with its marker. */
@@ -289,8 +289,8 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
 
   it('every setting has exactly one form, on one of the two tabs, and no read-only copy or "Edit in Step 1" is left', () => {
     const drawn = { policy: mount('policy').container, application: mount('application').container };
-    const count = (view: keyof typeof drawn, name: string) => drawn[view].querySelectorAll(`form[data-tab-card] input[type="hidden"][name="${name}"][value="1"]`).length;
-    for (const name of [...POLICY_CARDS, WITH_UNPAID]) expect([count('policy', name), count('application', name)], name).toEqual([1, 0]);
+    const count = (view: keyof typeof drawn, name: string) => drawn[view].querySelectorAll(`form[data-tab-card] input[type="hidden"][name="${name}"][value="${MARKED(name)}"]`).length;
+    for (const name of POLICY_CARDS) expect([count('policy', name), count('application', name)], name).toEqual([1, 0]);
     for (const name of [...APPLICATION_CARDS, ...WITH_THE_MINIMUM]) expect([count('policy', name), count('application', name)], name).toEqual([0, 1]);
     for (const container of Object.values(drawn)) {
       for (const name of [...REMOVED.cards, ...REMOVED.fields]) expect(container.querySelector(`[name="${name}"]`), name).toBeNull();
@@ -344,7 +344,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
     expect(input.leaveTypeId).toBe(LEAVE_TYPE);
     expect(input.cards.map((c) => c.kind)).toEqual(['negativeBalance', 'unpaidLeave']);
     expect(fieldsOf(input.cards[0])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes', maxNegativeBalance: '2' });
-    expect(fieldsOf(input.cards[1])).toMatchObject({ allowUpl: '1', allowUnpaidLeaveValue: 'yes', unpaidPayItemId: UNPAID.id });
+    expect(fieldsOf(input.cards[1])).toMatchObject({ allowUnpaidUnder: 'balance', allowUnpaid: 'yes', unpaidPayItemId: UNPAID.id });
     await waitFor(() => expect(bar().textContent).toContain(BAR.saved));
   });
 
@@ -366,7 +366,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
     expect(fieldsOf(input.cards[0])).toMatchObject({ minAdvance: '1', minAdvanceDays: '5', minAdvanceDayType: 'calendar_days' });
     expect(fieldsOf(input.cards[1])).toMatchObject({ backdating: '1', backdatingLimitDays: '7' });
     // Only the marker of the card itself: nothing of Leave Policy, and no unchanged rule.
-    for (const card of input.cards) expect([...POLICY_CARDS, ...APPLICATION_CARDS].filter((name) => fieldsOf(card)[name] === '1')).toHaveLength(1);
+    for (const card of input.cards) expect([...POLICY_CARDS, ...APPLICATION_CARDS].filter((name) => fieldsOf(card)[name] === MARKED(name))).toHaveLength(1);
     await waitFor(() => expect(bar().textContent).toContain(BAR.saved));
   });
 

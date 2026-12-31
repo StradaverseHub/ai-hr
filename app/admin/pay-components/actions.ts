@@ -31,7 +31,7 @@ import {
   type PcbRemunerationType,
 } from '@/core/pay-components';
 import { draftPayRule, PayRuleDraftError } from '@/core/pay-rule-ai';
-import { EmployeeDailyRateRuleInUseError, type PayRule, type PayRuleTraceStep } from '@/core/pay-rule';
+import { EmployeeDailyRateRuleInUseError, type OrpTotal, type OrpTotalRef, type PayRule, type PayRuleErrorCode, type PayRuleTraceStep } from '@/core/pay-rule';
 import { payItemIssueMessage } from '@/lib/pay-item-import-messages';
 import { PAY_ITEM_COLUMNS } from '@/lib/pay-component-import';
 
@@ -120,6 +120,11 @@ function componentFields(formData: FormData, normalizeCode = true): PayComponent
   };
 }
 
+/** db45b286 — a circle names its pay items, because the one at fault may not be the one on this screen: ticking an item
+ *  for one ORP total can close a circle through an item that reads the other. */
+const payRuleErrorText = (code: PayRuleErrorCode, path: readonly string[] | undefined, tr: Awaited<ReturnType<typeof getTranslations<'payRule'>>>) =>
+  code === 'CYCLE' && path && path.length > 1 ? tr('cycleNamed', { items: path.join(', ') }) : tr(`errors.${code}`);
+
 /** Map a service rejection to a LOCALISED message (no raw English error codes on screen). */
 async function messageOf(e: unknown, t: Awaited<ReturnType<typeof getTranslations>>): Promise<string> {
   if (e instanceof PayComponentNotFoundError) return t('errorComponentUnavailable');
@@ -130,7 +135,7 @@ async function messageOf(e: unknown, t: Awaited<ReturnType<typeof getTranslation
   // A bad rule ⇒ map the stable error CODE to a localised payRule.errors.* message.
   if (e instanceof PayRuleInvalidError) {
     const tr = await getTranslations('payRule');
-    return tr(`errors.${e.code}`);
+    return payRuleErrorText(e.code, e.path, tr);
   }
   // Duplicate code on create ⇒ one message for an active hit, another for "deactivated — reactivate it".
   if (e instanceof PayComponentCodeExistsError) {
@@ -305,6 +310,8 @@ export async function previewPayRuleAction(p: {
        *  operand, with the same formatPayRuleOperand and the same `payRule.operand_*` catalog entries the
        *  live formula line uses — so the working and the formula above it are worded identically. */
       steps: PayRuleTraceStep[];
+      /** db45b286 — each ORP total the formula reads, with the Basic Salary and the item amounts that make it up. */
+      orpTotals: Partial<Record<OrpTotalRef, OrpTotal>>;
     }
   | { ok: false; message: string }
 > {
@@ -321,7 +328,7 @@ export async function previewPayRuleAction(p: {
       prorates: p.prorates,
       employmentId: p.employmentId,
     });
-    if (!res.ok) return { ok: false, message: tr(`errors.${res.code}`) };
+    if (!res.ok) return { ok: false, message: res.code === 'ORP_TOTAL_UNAVAILABLE' ? tr('orpTotalUnavailable') : payRuleErrorText(res.code, res.path, tr) };
     return {
       ok: true,
       amount: res.amount,
@@ -331,6 +338,7 @@ export async function previewPayRuleAction(p: {
         ? tr('previewZeroDivisor', { divisor: tr(`operand_${res.zeroDivisor.divisor}`), step: res.zeroDivisor.step })
         : null,
       steps: res.steps,
+      orpTotals: res.orpTotals,
     };
   } catch {
     return { ok: false, message: tr('previewFailed') };

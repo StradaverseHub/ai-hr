@@ -37,6 +37,7 @@ function useOfferText() {
       case 'none': return offerText('days', days(offer.days));
       case 'advance': return offerText('advance', days(offer.days));
       case 'unpaid': return offerText(offer.paid ? 'asUnpaid' : 'unpaid');
+      case 'paid': return offerText('paid');
       case 'other_leave': return aboutEmployee ? aboutEmployee('otherLeave') : offerText('otherLeave');
       default: return undefined;
     }

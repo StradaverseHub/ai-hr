@@ -10,6 +10,7 @@ import { useTranslations } from 'next-intl';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { COVERAGE_STATUSES, type CoverageStatus } from '@/lib/entitlement-coverage';
 import { EMPLOYEE_COVERAGE_ID, employeeCoverageHref } from '@/lib/leave-configuration-tabs';
+import { UNSAVED_GUARD_ATTR } from '@/lib/unsaved-changes';
 import { cn } from '@/lib/utils';
 import { addressWith, coverageViewFrom } from './coverage-address';
 import { STATUS_LOOK } from './coverage-words';
@@ -33,7 +34,8 @@ export const isPlainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKe
 
 /**
  * A figure that opens its own records in Employee Coverage. A plain click sets the filter in the address without drawing the
- * page again, so nothing on it moves; a new tab or a copied link opens the same list.
+ * page again, so nothing on it moves and nothing typed on it is lost (the unsaved-changes question lets it through); a new tab
+ * or a copied link opens the same list.
  */
 export function CoverageLink({
   leaveTypeId,
@@ -44,6 +46,7 @@ export function CoverageLink({
   return (
     <a
       {...props}
+      {...{ [UNSAVED_GUARD_ATTR]: 'ignore' }}
       href={employeeCoverageHref(leaveTypeId, filter)}
       onClick={(e) => {
         if (!isPlainClick(e)) return;

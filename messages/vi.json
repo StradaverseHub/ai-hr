@@ -664,7 +664,7 @@
     "searchErrorId": "Tra cứu mã lỗi",
     "organisationNames": "Tên tổ chức",
     "leaveManagement": "Quản lý nghỉ phép",
-    "leaveApplicationStatus": "Tình trạng đơn nghỉ phép",
+    "leaveApplicationStatus": "Lịch sử đơn",
     "leaveRequestOnBehalf": "Đăng ký thay",
     "leaveApproveOnBehalf": "Duyệt thay",
     "supportTickets": "Phiếu hỗ trợ",
@@ -4743,7 +4743,8 @@
     },
     "typeOffer": {
       "days": "Còn {cat, select, other {{v} ngày}}",
-      "unpaid": "Không cần số dư (không lương)",
+      "unpaid": "Không lương, không cần số dư",
+      "paid": "Có lương, không cần số dư",
       "asUnpaid": "Được tính là nghỉ không lương",
       "otherLeave": "Trừ vào các loại phép khác của bạn",
       "advance": "Có thể nghỉ ứng trước {cat, select, other {{v} ngày}}",
@@ -4916,7 +4917,8 @@
         "approvedLabel": "Nghỉ Bù",
         "approvedHint": "Đã duyệt và sẵn sàng sử dụng",
         "cardPending": "{days} chờ duyệt",
-        "statusReversed": "Đã hủy bỏ"
+        "statusReversed": "Đã hủy bỏ",
+        "enteredByHr": "Do HR nhập"
       },
       "statusNotGeneratedTitle": "Đã cấu hình, nhưng chưa được tạo",
       "statusNotGeneratedBody": "Có một bảng định mức áp dụng cho loại nghỉ phép này trong năm nghỉ phép này. Định mức chưa được tạo, nên các con số bên dưới không phải là số ngày bạn được hưởng. Hãy chạy Tạo định mức để cấp. Nếu sau đó các con số vẫn không thay đổi, số dư này có thể đang bị đóng băng để quy đổi thành tiền, hoặc gói quốc gia của [[legalEntity.oneLower]] này có thể chưa được kích hoạt.",
@@ -14353,6 +14355,7 @@
         "rules": "Quy tắc xin nghỉ phép",
         "applicationLimitsTitle": "Giới hạn đơn xin nghỉ",
         "applicationLimitYearLabel": "Số ngày tối đa mỗi năm nghỉ phép",
+        "applicationLimitPaidNoBalance": "Loại nghỉ này có lương và không có số dư. Nếu không giới hạn, nhân viên có thể nghỉ bao nhiêu ngày cũng được.",
         "applicationLimitMaxLabel": "Tối đa (ngày)",
         "applicationLimitHelp": "Giới hạn tổng số ngày nhân viên được PHÉP XIN nghỉ loại này trong một năm nghỉ phép, bất kể có số dư quyền lợi hay không — quy tắc dành cho các loại như Nghỉ không lương. Được kiểm tra khi nộp đơn và kiểm tra lại khi phê duyệt. Quyền lợi, tích lũy và số dư hiển thị trong Tổng hợp phép đều không đổi. Chọn “Không giới hạn” nếu không muốn giới hạn.",
         "maxConsecutiveLabel": "Số ngày nghỉ liên tục tối đa",
@@ -15508,7 +15511,7 @@
         "loginActivation": "Chỉ quản trị viên cấp tập đoàn, cho người chưa có tài khoản đăng nhập.",
         "organisationNames": "Quản trị viên có thể xem các tên này. Chỉ quản trị viên toàn tập đoàn mới có thể thay đổi, vì tên hiển thị trên màn hình của mọi [[legalEntity.oneLower]].",
         "leaveRequestOnBehalf": "Chỉ liệt kê nhân viên đang làm việc của [[legalEntity.otherLower]] mà bạn có quyền leave.apply_on_behalf (mặc định HR Admin và Super Admin). Đơn tuân theo quy định nghỉ phép, số dư và chuỗi phê duyệt của chính nhân viên.",
-        "leaveApproveOnBehalf": "Chỉ liệt kê người duyệt trong [[legalEntity.otherLower]] mà bạn có quyền leave.approve_on_behalf (mặc định HR Admin và Super Admin). Mỗi quyết định cần ghi chú và được ghi nhận là thực hiện thay người duyệt.",
+        "leaveApproveOnBehalf": "Chỉ liệt kê người duyệt trong [[legalEntity.otherLower]] mà bạn có quyền leave.approve_on_behalf (mặc định HR Admin và Super Admin). Mỗi quyết định được ghi nhận là thực hiện thay người duyệt.",
         "supportTickets": "Mọi tài khoản đã đăng nhập đều có thể gửi phiếu và chỉ thấy phiếu cùng bản nháp của chính mình. Bộ phận hỗ trợ dành cho người có vai trò mang quyền Trả lời phiếu hỗ trợ (Vai trò và Nhóm người dùng), cho các [[legalEntity.otherLower]] mà quyền đó bao phủ; mặc định là quản trị viên HR và Quản trị viên hệ thống.",
         "supportDesk": "Cần quyền Trả lời phiếu hỗ trợ (Vai trò và Nhóm người dùng), mặc định được cấp cho quản trị viên HR và Quản trị viên hệ thống. Chỉ hiển thị phiếu của các [[legalEntity.otherLower]] mà quyền đó bao phủ.",
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
@@ -15531,7 +15534,7 @@
         "rewardsDataCentre": "Trung tâm dữ liệu Reward Desk",
         "rewardsMatrices": "Ma trận Reward Desk",
         "leaveManagement": "Quản lý nghỉ phép",
-        "leaveApplicationStatus": "Tình trạng đơn nghỉ phép",
+        "leaveApplicationStatus": "Lịch sử đơn",
         "supportDesk": "Trả lời phiếu hỗ trợ"
       },
       "screenColumn": "Màn hình",
@@ -17921,10 +17924,7 @@
         "leavePolicy": "Cấu hình định mức và quy tắc chính sách.",
         "leaveApplicationRules": "Xác định yêu cầu và giới hạn khi đăng ký nghỉ phép.",
         "entitlementTables": "Cấu hình điều kiện của nhân viên và định mức nghỉ phép."
-      },
-      "stepLinksLabel": "Bước trước và bước sau",
-      "previousStep": "Bước trước",
-      "nextStep": "Bước sau"
+      }
     },
     "leaveConfigRecords": {
       "pageTitle": "Bản ghi đặt lại",
@@ -17952,19 +17952,28 @@
         "balance": "Theo số dư",
         "balanceHelp": "Nhân viên được cấp ngày phép và mỗi đơn sẽ dùng số ngày đó.",
         "none": "Không có số dư",
-        "noneHelp": "Không cấp ngày phép. Mỗi ngày nghỉ là nghỉ không lương.",
+        "noneHelp": "Không cấp ngày phép và không kiểm tra số dư.",
         "checkFailed": "Không đếm được số nhân viên. Hãy thử lại.",
         "refusedTitle": "Không thể chọn “Không có số dư”",
         "close": "Đóng",
         "confirmTitle": "Chọn “Không có số dư”?",
-        "confirmBody": "{count, plural, other {# nhân viên vẫn còn}} số dư {name}. Số ngày đó vẫn được lưu, nhưng đơn nghỉ không còn dùng nữa: mỗi ngày nghỉ sẽ là nghỉ không lương.",
+        "confirmBody": "{count, plural, other {# nhân viên vẫn còn}} số dư {name}. Số ngày đó vẫn được lưu, nhưng đơn nghỉ không còn dùng nữa.",
         "confirmButton": "Chọn “Không có số dư”",
-        "alwaysUnpaid": "Loại nghỉ phép này luôn không lương, vì loại định mức là “Không có số dư”.",
+        "result": {
+          "balance": {
+            "ticked": "Chỉ những ngày vượt quá số dư {name} là không lương.",
+            "notTicked": "{name} sẽ là nghỉ có lương, và mỗi đơn dùng số dư."
+          },
+          "none": {
+            "ticked": "Mọi ngày {name} sẽ không lương.",
+            "notTicked": "Mọi ngày {name} sẽ có lương, và không kiểm tra số dư."
+          }
+        },
         "refused": {
           "statutory": "Loại nghỉ phép này cấp ngày phép cho nhân viên, nên vẫn phải theo số dư.",
           "balance_used": "Loại nghỉ phép khác lấy ngày phép từ loại này: {names}. Khi còn như vậy, loại này phải giữ số dư.",
           "follows_credit": "Loại nghỉ phép này theo Tín dụng nghỉ bù. Hãy bỏ chọn “Follow RL Credit” ở Chính sách nghỉ phép trước.",
-          "always_unpaid": "Loại định mức của loại nghỉ phép này là “Không có số dư”, nên luôn không lương. Hãy chọn “Theo số dư” ở Thông tin cơ bản trước.",
+          "emergency_unpaid": "{names} tính những ngày số dư không đủ vào loại nghỉ phép này, nên mọi ngày của loại này phải giữ là không lương.",
           "source_has_no_balance": "{names} không có số dư để dùng chung. Hãy chọn loại nghỉ phép khác.",
           "balance_held": "{count, plural, other {# nhân viên có}} số dư của loại nghỉ phép này. Hãy chọn “Theo số dư”, rồi chọn lại “Không có số dư” để xác nhận."
         }
@@ -18114,10 +18123,15 @@
         }
       },
       "payrollItems": {
-        "unpaidTypeLabel": "Loại nghỉ phép này không lương",
-        "unpaidTypeMore": "Loại nghỉ phép này không lương. Đánh dấu: bảng lương tính mọi ngày nghỉ là không lương và trừ vào lương trước khi tính EPF, SOCSO, EIS và PCB. Không đánh dấu: lương vẫn trả như bình thường. Thay đổi áp dụng cho nghỉ phép từ nay về sau.",
-        "unpaidAllowLabel": "Cho phép nghỉ không lương khi số dư không đủ",
+        "unpaidAllowLabel": "Cho phép nghỉ không lương",
         "unpaidAllowMore": "Cho phép nghỉ không lương. Đánh dấu: đơn vượt quá số dư được chấp nhận như một đơn duy nhất. Những ngày số dư đủ được trừ từ loại nghỉ phép này hoặc từ nguồn khấu trừ của nó. Chỉ phần vượt là nghỉ không lương và được chuyển sang bảng lương. Không đánh dấu: số dư và thiết lập Số dư âm quyết định.",
+        "unpaidAllowMoreNone": "Cho phép nghỉ không lương. Loại nghỉ phép này không có số dư, nên ô này quyết định cho mọi ngày. Đánh dấu: bảng lương trừ mọi ngày nghỉ vào lương trước khi tính EPF, SOCSO, EIS và PCB. Không đánh dấu: lương vẫn trả như bình thường. Thay đổi áp dụng cho các đơn gửi sau đó.",
+        "unpaidHelp": {
+          "balance": "Khi đánh dấu, những ngày vượt quá số dư là không lương.",
+          "none": "Khi đánh dấu, mọi ngày đều không lương. Khi không đánh dấu, mọi ngày đều có lương.",
+          "older": "Mọi ngày của loại nghỉ phép này đều không lương, kể cả những ngày trong số dư. Khi đánh dấu, nhân viên có thể xin nghỉ nhiều ngày hơn số dư."
+        },
+        "unpaidSentStay": "Các đơn đã gửi không thay đổi.",
         "payItemLabel": "Khoản lương",
         "unpaidHint": "Hiển thị trên phiếu lương theo tên này. Số tiền không thay đổi.",
         "resignTitle": "Khi nhân viên nghỉ việc",
@@ -18260,6 +18274,8 @@
       "appliedToast": "Đã điều chỉnh {written} trên {targeted}",
       "reversedToast": "Đã hoàn tác {count}",
       "filters": {
+        "button": "Bộ lọc",
+        "buttonCount": "Bộ lọc ({count, number})",
         "label": "Lọc điều chỉnh nghỉ phép",
         "company": "[[legalEntity.one]]",
         "allCompanies": "Tất cả [[legalEntity.otherLower]]",
@@ -18926,6 +18942,7 @@
         "fixRows": "Hoàn thành hoặc xóa các ngày cần chú ý để tiếp tục.",
         "notAdded": "Tín dụng chưa được thêm.",
         "figuresChanged": "Tín dụng được tính lúc này khác với số đã hiển thị. Trang đã hiển thị tín dụng mới. Hãy kiểm tra rồi nhấn Thêm tín dụng lần nữa.",
+        "formChanged": "Biểu mẫu này đã thay đổi kể từ khi bạn mở trang. Hãy mở lại trang và nhập tín dụng tại đó.",
         "figure": "{date}: {days} ngày",
         "uncertain": "Không thể xác nhận tín dụng đã được thêm hay chưa. Hãy tìm trong danh sách Tín dụng nghỉ bù trước khi thêm lại.",
         "employeeFailed": "Không thể kiểm tra nhân viên này.",
@@ -19019,6 +19036,33 @@
         "kindRestDay": "Ngày nghỉ hằng tuần",
         "kindOffDay": "Ngày nghỉ",
         "kindHoliday": "Ngày lễ"
+      },
+      "declared": {
+        "dates": "Các ngày làm việc",
+        "help": "Giờ bắt đầu và giờ kết thúc lấy từ chấm công, chỉ để tham khảo. Bạn quyết định số ngày.",
+        "dateWorked": "Ngày làm việc",
+        "dayType": "Loại ngày",
+        "fromAttendance": "Từ chấm công",
+        "creditedDays": "Số ngày tín dụng",
+        "youEnter": "Bạn nhập ô này",
+        "addDate": "+ Thêm ngày",
+        "viewRecords": "Xem bản ghi",
+        "checking": "Đang kiểm tra chấm công… Bạn có thể thêm tín dụng mà không cần chờ.",
+        "noRecords": "Không tìm thấy bản ghi chấm công cho ngày này. Bạn có thể tự nhập số ngày tín dụng.",
+        "noClockIn": "Không có giờ vào được ghi nhận cho ngày này.",
+        "noClockOut": "Không có giờ ra được ghi nhận cho ngày này.",
+        "notLoaded": "Không thể tải chấm công nên không kiểm tra được giờ làm thêm. Bạn vẫn có thể thêm tín dụng này.",
+        "moreThanOne": "Hơn 1 ngày cho một ngày làm việc. Hãy kiểm tra {days} có đúng là số bạn muốn nhập không.",
+        "overtime": "Ngày này có ghi nhận giờ làm thêm; tín dụng này thay cho tiền làm thêm giờ đó.",
+        "overtimeUnknown": "Giờ làm thêm của ngày này chưa được tính; tín dụng này thay cho mọi khoản tiền làm thêm giờ của ngày đó.",
+        "overtimeClaimed": "Giờ làm thêm của ngày này đã được giữ để trả lương nên không thể thêm tín dụng.",
+        "invalidDays": "Nhập số ngày theo bước 0.5, từ 0.5 đến 31.",
+        "needDates": "Thêm từng ngày cùng số ngày tín dụng để tiếp tục.",
+        "total": "Tổng số ngày tín dụng",
+        "totalValue": "<b>{days} ngày</b> cho {count} ngày làm việc",
+        "submit": "Thêm tín dụng",
+        "changeBody": "Các ngày và số ngày tín dụng đã nhập là của nhân viên này và sẽ bị xóa. Lý do được giữ lại.",
+        "recordsFailedBody": "Loại ngày lấy từ lịch trực và số ngày do bạn nhập. Nếu khi thêm tín dụng vẫn không đọc được chấm công, bản ghi tín dụng sẽ nêu rõ điều đó."
       }
     },
     "systemTesting": {
@@ -21096,13 +21140,15 @@
     "aiSensitiveHelp": "Khi được chọn, AI không được biết tên của khoản mục lương này. Các khoản mục lương mới mặc định được chọn.",
     "displayCategory_bik": "Phúc lợi bằng hiện vật (BIK)",
     "sectionOrp": "Tính Mức lương thông thường (ORP)",
-    "sectionOrpHint": "Chọn xem khoản lương này có được tính vào mức lương thông thường hay không. Hai ô là độc lập — chọn một, cả hai hoặc không ô nào. Bản thân công thức ORP không thay đổi; các ô này chỉ quyết định khoản nào đi vào công thức đó.",
+    "sectionOrpHint": "Chọn những tổng có tính khoản lương này. Hai ô là độc lập: chọn một, cả hai hoặc không ô nào. Khoản khấu trừ, phúc lợi không trả bằng tiền mặt, cùng EPF, SOCSO, EIS và PCB không bao giờ được tính, kể cả khi đã đánh dấu.",
     "orpUnpaidLeaveLabel": "Thêm vào cách tính ORP cho Nghỉ không lương",
-    "orpUnpaidLeaveHint": "Hiện nay mức ngày cho nghỉ không lương và vắng mặt chỉ được tính từ lương cơ bản. Chọn ô này để thêm khoản lương này vào cơ sở đó. Vì khoản khấu trừ nghỉ không lương được trừ trước khi tính theo luật định, việc này cũng làm giảm cơ sở EPF, SOCSO, EIS, PCB và HRDF.",
+    "orpUnpaidLeaveHint": "Tính khoản lương này vào tổng \"ORP Nghỉ không lương (gồm Lương cơ bản)\": Lương cơ bản cộng với các số tiền trong kỳ lương, dù cố định hay chỉ nhập cho một tháng. Bảng lương dùng tổng này để khấu trừ nghỉ không lương và vắng mặt, nên tổng càng cao thì khấu trừ càng lớn. Việc này cũng làm giảm cơ sở EPF, SOCSO, EIS, PCB và HRDF, vì khoản khấu trừ được trừ trước.",
     "orpOvertimeLabel": "Thêm vào cách tính ORP cho Làm thêm giờ",
-    "orpOvertimeHint": "Tính khoản lương này vào tổng \"Tất cả phụ cấp cố định\" mà công thức làm thêm giờ của bạn đọc. Trước đây điều đó do Danh mục của khoản mục quyết định; vào ngày phát hành mọi khoản đều được đặt đúng như cũ nên tiền làm thêm giờ của không ai thay đổi.",
-    "orpDeductionWarning": "Khoản lương này là một khoản Khấu trừ. Luật lao động Malaysia tính làm thêm giờ theo mức lương thông thường lấy từ tiền lương, nên khoản khấu trừ không bị trừ khỏi cơ sở đó. Lựa chọn của bạn được lưu lại, nhưng nó không làm giảm mức làm thêm giờ hay nghỉ không lương của bất kỳ ai. Hãy cho chúng tôi biết nếu bạn cần thay đổi điều này.",
+    "orpOvertimeHint": "Tính khoản lương này vào tổng \"ORP Làm thêm giờ (gồm Lương cơ bản)\": Lương cơ bản cộng với các số tiền trong kỳ lương, dù cố định hay chỉ nhập cho một tháng. Số tiền cố định vẫn được tính vào \"Tất cả phụ cấp cố định\" như trước. Công thức làm thêm giờ của bạn quyết định dùng tổng nào.",
+    "orpDeductionWarning": "Khoản lương này là khoản khấu trừ, phúc lợi không trả bằng tiền mặt hoặc khoản đóng góp theo luật định, nên cả hai tổng đều không tính nó. Luật lao động Malaysia tính làm thêm giờ từ tiền lương. Lựa chọn của bạn được lưu lại, nhưng nó không thay đổi mức làm thêm giờ hay nghỉ không lương của bất kỳ ai.",
     "orpStatutoryNote": "Tiền làm thêm giờ theo luật định tính từ chấm công không bị ảnh hưởng bởi các ô này. Nó dựa trên Lương cơ bản và Phụ cấp hàng tháng trong hồ sơ Nhân sự của nhân viên.",
+    "orpOwnTotalOvertime": "Khoản lương này được tính từ ORP Làm thêm giờ, nên tổng đó không tính nó. Nếu không, nó sẽ tự làm tăng mức của chính mình. Lựa chọn của bạn được lưu lại.",
+    "orpOwnTotalUnpaidLeave": "Khoản lương này được tính từ ORP Nghỉ không lương, nên tổng đó không tính nó. Nếu không, nó sẽ tự làm tăng mức của chính mình. Lựa chọn của bạn được lưu lại.",
     "eaLine_EA_B1A": "B1 (a) Gross salary, wages or leave pay (including overtime pay)",
     "eaLine_EA_B1B": "B1 (b) Fees (including director fees), commission or bonus",
     "eaLine_EA_B1C": "B1 (c) Gross tips, perquisites, awards / rewards or other allowances",
@@ -22970,6 +23016,16 @@
     "previewNote": "Hiển thị cho một kỳ ĐẦY ĐỦ, trước khi chia theo tỷ lệ và làm tròn — bảng lương áp dụng những bước đó khi chạy.",
     "previewFailed": "Không thể tính kết quả cho nhân viên đó.",
     "operand_fixed_allowances": "Tất cả phụ cấp cố định",
+    "operand_unpaid_leave_orp": "ORP Nghỉ không lương (gồm Lương cơ bản)",
+    "operand_overtime_orp": "ORP Làm thêm giờ (gồm Lương cơ bản)",
+    "orpItemsTitle": "{total} gồm những gì",
+    "orpItemsHint": "Tổng này là Lương cơ bản cộng với số tiền của các khoản lương này trong kỳ lương, dù cố định hay chỉ nhập cho một tháng. Khoản lương không có số tiền được tính là RM 0.00.",
+    "orpItemsNone": "Chưa có khoản lương nào được tính, nên tổng này bằng Lương cơ bản. Hãy đánh dấu các khoản lương ở trang Khoản lương, mục Tính Mức lương thông thường (ORP).",
+    "orpItemsLeftOut": "Đã đánh dấu nhưng không được tính, vì chính chúng được tính từ tổng này: {items}.",
+    "orpPartsTitle": "{total} được tính ra sao",
+    "orpPartsNote": "Khoản lương được tính nhưng không có số tiền trong tháng này cộng RM 0.00.",
+    "cycleNamed": "Các mục lương này phụ thuộc lẫn nhau thành vòng lặp: {items}. Hãy sửa một mục để chuỗi có điểm kết thúc.",
+    "orpTotalUnavailable": "Không có tổng ORP cho nhân viên này nên không hiển thị kết quả. Có thể bạn không được xem toàn bộ lương của họ, hoặc thiếu một con số mà tổng này cần.",
     "formulaDivisionNote": "Chỉ để tham khảo — công thức này hợp lệ và có thể lưu. Công thức chia cho một giá trị thay đổi theo nhân viên hoặc theo ngày, như số ngày theo lịch trong tháng, số ngày làm việc hoặc số giờ làm việc. Nếu giá trị đó bằng 0 với một nhân viên, mục lương này không trả gì cho nhân viên đó và kỳ lương vẫn hoàn tất. Hãy kiểm tra số tiền với một nhân viên bên dưới.",
     "previewZeroDivisor": "Mục này trả RM 0.00 cho nhân viên này vì \"{divisor}\" bằng 0 ở bước {step}. Kỳ lương vẫn sẽ hoàn tất.",
     "formulaLine": "Công thức này đọc là",
@@ -24869,6 +24925,7 @@
         "taken": "đã dùng",
         "share": "loại nghỉ khác đã dùng",
         "unpaid": "nghỉ không lương",
+        "withoutBalance": "nghỉ không dùng số dư",
         "earlierYears": "đã dùng trong các năm trước",
         "approved": "đã duyệt",
         "used": "đã dùng",
@@ -27558,7 +27615,9 @@
           "title": "Cấp tín dụng nghỉ bù cho ngày đã làm việc",
           "description": "Cấp tín dụng nghỉ bù cho một nhân viên cho một ngày họ đã làm việc. Bạn nhập ngày, giờ và lý do; quy tắc tín dụng nghỉ bù quyết định số ngày.",
           "intro": "Tìm nhân viên, sau đó nhập ngày làm việc cùng giờ bắt đầu và kết thúc, giống trên màn hình Tín dụng nghỉ bù.",
-          "consequence": "Khi bạn xác nhận, tín dụng nghỉ bù được ghi theo quy tắc tín dụng nghỉ bù của [[legalEntity.oneLower]]. Giờ làm thêm đã ghi nhận trong ngày đó sẽ không còn được trả lương."
+          "consequence": "Khi bạn xác nhận, tín dụng nghỉ bù được ghi theo quy tắc tín dụng nghỉ bù của [[legalEntity.oneLower]]. Giờ làm thêm đã ghi nhận trong ngày đó sẽ không còn được trả lương.",
+          "descriptionDays": "Ghi tín dụng cho một nhân viên cho một ngày họ đã làm việc. Bạn nhập ngày, số ngày và lý do.",
+          "introDays": "Tìm nhân viên, rồi nhập ngày làm việc và số ngày, như trên màn hình Tín dụng nghỉ bù."
         },
         "workedDate": "Ngày làm việc",
         "claimStart": "Giờ bắt đầu",
@@ -27579,7 +27638,12 @@
         "firstScheduleConsent": "Nhân viên đồng ý nghỉ bù thay cho tiền làm thêm (Phụ lục Thứ nhất)",
         "yes": "Có",
         "no": "Không",
-        "doneCredit": "Đã ghi {days} ngày tín dụng nghỉ bù cho {date}."
+        "doneCredit": "Đã ghi {days} ngày tín dụng nghỉ bù cho {date}.",
+        "creditedDays": "Số ngày tín dụng (do bạn nhập)",
+        "creditedDaysHelp": "Cả ngày hoặc nửa ngày, từ 0.5 đến 31.",
+        "overtimeUnknown": "Không rõ",
+        "overtimeUnknownWarning": "Chưa rõ giờ làm thêm của ngày này. Tín dụng này thay cho mọi khoản tiền làm thêm giờ của ngày đó.",
+        "moreThanOneDay": "Hơn 1 ngày cho một ngày làm việc. Hãy kiểm tra {days} có đúng là số bạn muốn nhập không."
       },
       "chat": {
         "activity": "Những gì tôi đã kiểm tra ({n})",
@@ -42410,7 +42474,9 @@
       "ResignedThisMonth": "Nghỉ việc tháng này",
       "Date": "Ngày lịch",
       "CalendarDays": "Số ngày theo lịch",
-      "FixedAllowances": "Phụ cấp cố định"
+      "FixedAllowances": "Phụ cấp cố định",
+      "UnpaidLeaveORP": "ORP Nghỉ không lương (gồm Lương cơ bản)",
+      "OvertimeORP": "ORP Làm thêm giờ (gồm Lương cơ bản)"
     },
     "functionHelp": {
       "PayItem": "Số tiền của một Khoản lương khác được tính trong kỳ chạy lương này, sau khi chia theo tỷ lệ. Nếu nhân viên không có khoản này trong kỳ chạy này, khoản đó được tính là 0.",
@@ -42437,7 +42503,9 @@
       "ResignedThisMonth": "Đúng khi ngày nghỉ việc của nhân viên rơi vào tháng lương này.",
       "Date": "Một ngày cố định theo lịch để so sánh.",
       "CalendarDays": "Số ngày trong tháng lương (từ 28 đến 31).",
-      "FixedAllowances": "Tổng phụ cấp cố định của nhân viên: các Khoản lương được đánh dấu để tính vào mức lương làm thêm giờ."
+      "FixedAllowances": "Tổng phụ cấp cố định của nhân viên: các Khoản lương được đánh dấu để tính vào mức lương làm thêm giờ.",
+      "UnpaidLeaveORP": "Lương cơ bản cộng với số tiền, trong kỳ lương này, của các Khoản lương được đánh dấu cho mức nghỉ không lương: cố định, nhập cho một tháng hoặc tính bằng công thức. Không nhập thì tính là 0.",
+      "OvertimeORP": "Lương cơ bản cộng với số tiền, trong kỳ lương này, của các Khoản lương được đánh dấu cho mức làm thêm giờ: cố định, nhập cho một tháng hoặc tính bằng công thức. Không nhập thì tính là 0."
     },
     "fields": {
       "joinDate": "Ngày vào [[legalEntity.oneLower]]",
@@ -42599,6 +42667,16 @@
         "name": "Vắng mặt",
         "summary": "Lương cơ bản ÷ số ngày theo lịch × số ngày vắng mặt",
         "explanation": "Chia Lương cơ bản của nhân viên cho số ngày theo lịch trong tháng lương để có mức lương ngày, rồi nhân với số ngày vắng mặt đã nhập trên Khoản lương."
+      },
+      "UNPAID_LEAVE_ORP": {
+        "name": "Nghỉ không lương từ tổng ORP",
+        "summary": "ORP Nghỉ không lương ÷ số ngày theo lịch × số ngày không lương",
+        "explanation": "Chia ORP Nghỉ không lương (Lương cơ bản cộng các Khoản lương đã đánh dấu) cho số ngày theo lịch trong tháng lương để có mức lương ngày, rồi nhân với số ngày nghỉ không lương đã nhập trên Khoản lương."
+      },
+      "OT_1_5_ORP": {
+        "name": "Làm thêm giờ 1.5 từ tổng ORP",
+        "summary": "ORP Làm thêm giờ ÷ 26 ÷ 8 × 1.5 × số giờ",
+        "explanation": "Chia ORP Làm thêm giờ (Lương cơ bản cộng các Khoản lương đã đánh dấu) cho 26 ngày và 8 giờ để có mức lương theo giờ, ghi chú mức lương theo giờ, rồi nhân với 1.5 và với số giờ làm thêm đã nhập."
       }
     },
     "copiedFrom": "Bản nháp mới · sao chép từ ví dụ \"{name}\"",
@@ -42645,6 +42723,8 @@
       "fields": {
         "Basic": "Lương cơ bản",
         "FixedAllowances": "Phụ cấp cố định",
+        "UnpaidLeaveORP": "ORP Nghỉ không lương (gồm Lương cơ bản)",
+        "OvertimeORP": "ORP Làm thêm giờ (gồm Lương cơ bản)",
         "CalendarDays": "Số ngày theo lịch trong tháng",
         "Input": "Input (ví dụ số giờ hoặc số ngày)",
         "Rate": "Hệ số (nhân)",
@@ -42673,7 +42753,7 @@
         "invalid_formula": "Công thức có vấn đề ở dòng {line}, cột {column}. Hãy sửa trong Kiểm tra trước khi lưu.",
         "sample_missing": "Nhập giá trị mẫu cho {variable}.",
         "sample_invalid": "Nhập số hợp lệ cho {variable}. Số ngày theo lịch phải từ 28 đến 31.",
-        "needs_employee_test": "{variable} cần kiểm thử với nhân viên thực. Giá trị mẫu chỉ bao gồm Lương cơ bản, Phụ cấp cố định, Số ngày theo lịch, Input và các hệ số của Khoản lương.",
+        "needs_employee_test": "{variable} cần kiểm thử với nhân viên thực. Giá trị mẫu chỉ bao gồm Lương cơ bản, Phụ cấp cố định, hai tổng ORP, Số ngày theo lịch, Input và các hệ số của Khoản lương.",
         "division_by_zero": "Dòng {line} chia cho 0. Việc tính lương sẽ dừng với lỗi tính toán cho nhân viên này.",
         "out_of_range": "Kết quả nằm ngoài số tiền mà Khoản lương có thể trả (0 đến 100,000,000)."
       }
@@ -58675,8 +58755,6 @@
     "changeEmployee": "Đổi nhân viên",
     "changeApprover": "Đổi người duyệt",
     "submittedOnBehalfBy": "Được {name} gửi thay",
-    "noteLabel": "Lý do bạn quyết định thay người duyệt này (bắt buộc)",
-    "noteHint": "Được lưu cùng mỗi quyết định bạn đưa ra trên trang này. Người duyệt sẽ thấy trong thông báo.",
     "newestOf": "Đang hiển thị {shown} yêu cầu mới nhất trong số {total}. Các yêu cầu cũ hơn sẽ hiện ra khi bạn quyết định những yêu cầu này.",
     "byDate": "Quyết định theo từng ngày",
     "balanceTitle": "Số dư phép của {name}",
@@ -58721,14 +58799,13 @@
       "notApprover": "Người được chọn không phải là người duyệt cấp hiện tại của yêu cầu này.",
       "notPending": "Yêu cầu này không còn chờ quyết định.",
       "submitter": "Bạn đã xin nghỉ phép này thay nhân viên, nên không thể đồng thời quyết định thay người duyệt.",
-      "noteRequired": "Thêm ghi chú về lý do bạn quyết định thay người duyệt.",
       "stale": "Yêu cầu này đã thay đổi kể từ khi bạn mở. Hãy tải lại trang trước khi quyết định.",
       "rejectReason": "Hãy nêu lý do từ chối."
     }
   },
   "leaveApplicationStatus": {
-    "title": "Tình trạng đơn nghỉ phép",
-    "description": "Mọi đơn nghỉ phép trong [[legalEntity.otherLower]] của bạn và đơn đang chờ ai. Chỉ xem.",
+    "title": "Lịch sử đơn",
+    "description": "Mọi đơn nghỉ phép trong [[legalEntity.otherLower]] của bạn và đơn đang chờ ai.",
     "totals": "Tổng số",
     "total": "{capped, select, yes {{count, number}+} other {{count, number}}}",
     "notStarted": "Chưa bắt đầu",
@@ -58844,9 +58921,69 @@
       "cancelledAutomatically": "Việc hủy được duyệt tự động",
       "cancelled": "Đã hủy",
       "originUnknown": "Đây là một phần của đơn nghỉ phép trước đó. Các cấp phê duyệt không được ghi lại ở đây.",
-      "viewOnly": "Chỉ xem. Việc phê duyệt, từ chối và hủy vẫn ở chỗ như hiện nay.",
       "unavailable": "Bạn không xem được đơn nghỉ phép này hoặc liên kết đã cũ.",
       "close": "Đóng chi tiết"
+    },
+    "decide": {
+      "selected": "Đã chọn {count, number}",
+      "approveSelected": "Duyệt mục đã chọn",
+      "rejectSelected": "Từ chối mục đã chọn",
+      "selectPage": "Chọn tất cả trên trang này",
+      "selectOne": "Chọn: {name}, {type}, {dates}",
+      "barred": {
+        "own": "Nghỉ phép của chính bạn",
+        "filed": "Bạn đã xin nghỉ phép này",
+        "notHr": "Ngoài vai trò HR của bạn",
+        "byDate": "Duyệt theo từng ngày"
+      },
+      "approveTitle": "Duyệt {count, number} đơn?",
+      "rejectTitle": "Từ chối {count, number} đơn?",
+      "insteadOfSuperior": "{count, number} đơn trong số này đang chờ cấp trên trực tiếp. Hệ thống ghi nhận HR đã quyết định thay người đó.",
+      "insteadOf": "{count, number} đơn trong số này đang chờ người duyệt khác: {kinds}. Hệ thống ghi nhận HR đã quyết định thay người duyệt đó.",
+      "eachChecked": "Mỗi đơn được kiểm tra riêng. Thao tác này chỉ duyệt cấp hiện tại.",
+      "reason": "Lý do từ chối",
+      "reasonHint": "Mọi nhân viên có tên ở đây đều thấy lý do này.",
+      "cancel": "Hủy",
+      "approve": "Phê duyệt",
+      "reject": "Từ chối",
+      "deciding": "Đang quyết định: {done, number} trên {total, number}",
+      "results": "Kết quả xử lý",
+      "next": "Người duyệt tiếp theo: {kind}",
+      "notDecided": "Chưa được quyết định",
+      "notConfirmed": "Chưa xác nhận",
+      "notSent": "Chưa gửi",
+      "close": "Đóng",
+      "unconfirmed": "Không thể xác nhận kết quả. Danh sách đã được đọc lại. Hãy kiểm tra trước khi thử lại.",
+      "lost": "Không thể xác nhận kết quả của {count, number} đơn. Danh sách đã được đọc lại. Hãy kiểm tra trước khi thử lại.",
+      "unsent": "{count, number} đơn chưa được gửi. Chưa có quyết định nào cho các đơn này.",
+      "panel": {
+        "own": "Đây là nghỉ phép của chính bạn, nên người khác sẽ quyết định.",
+        "filed": "Bạn đã xin nghỉ phép này thay nhân viên, nên người khác sẽ quyết định.",
+        "notHr": "Vai trò HR của bạn không bao gồm [[legalEntity.oneLower]] của nhân viên này, nên bạn không thể quyết định tại đây.",
+        "insteadOf": "Đang chờ: {kind}. Hệ thống ghi nhận HR đã quyết định thay người duyệt đó.",
+        "approveCancellation": "Duyệt hủy",
+        "rejectCancellation": "Từ chối hủy"
+      },
+      "said": {
+        "level": "Đã duyệt cấp này. Đơn chuyển sang người duyệt tiếp theo.",
+        "approved": "Đã duyệt nghỉ phép.",
+        "rejected": "Đã từ chối nghỉ phép.",
+        "dates": "Đã quyết định các ngày nghỉ.",
+        "cancellationApproved": "Đã duyệt hủy nghỉ phép.",
+        "cancellationRejected": "Đã từ chối hủy nghỉ phép."
+      },
+      "errors": {
+        "invalid": "Hãy kiểm tra thông tin và thử lại.",
+        "selection": "Hãy chọn từ 1 đến {max, number} đơn.",
+        "notFound": "Không tìm thấy yêu cầu này.",
+        "own": "Đây là nghỉ phép của chính bạn, nên người khác sẽ quyết định.",
+        "filed": "Bạn đã xin nghỉ phép này thay nhân viên, nên người khác sẽ quyết định.",
+        "notHr": "Vai trò HR của bạn không bao gồm [[legalEntity.oneLower]] của nhân viên này, nên bạn không thể quyết định tại đây.",
+        "accessChanged": "Quyền truy cập của bạn đã thay đổi. Hãy đăng nhập lại trước khi quyết định.",
+        "byDate": "Đơn nghỉ này được quyết định theo từng ngày. Hãy mở Xem chi tiết và dùng Xem lại ngày.",
+        "balance": "Số ngày phép còn lại không đủ.",
+        "busy": "Đơn này đang được thay đổi. Hãy thử lại."
+      }
     }
   },
   "leaveCalendar": {

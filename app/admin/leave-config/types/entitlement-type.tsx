@@ -1,10 +1,11 @@
 'use client';
 /**
- * ea12f4c1 — ENTITLEMENT TYPE, on Basic Information: Balance-Based (employees are given days) or No Balance (no days are given,
- * every day taken is unpaid leave).
+ * ea12f4c1 — ENTITLEMENT TYPE, on Basic Information: Balance-Based (employees are given days) or No Balance (no days are given and
+ * no balance is checked). Whether the days are paid is not decided here: that is Allow Unpaid Leave, on Leave Policy (d5444f97).
  *
- * It is part of the details card, so the tab's one Save sends it with the name and the code, and it asks "Save changes?" like
- * they do. The value travels in one hidden field, `entitlementType`; a form without it leaves the setting as stored.
+ * It is part of the details card, so the tab's one Save sends it with the name and the code. A change keeps Allow Unpaid Leave as
+ * it is, and the Save says what the two mean together, paid or unpaid, and asks (`useUnpaidResult`, `onChoice`). The value
+ * travels in one hidden field, `entitlementType`; a form without it leaves the setting as stored.
  *
  * CHOOSING NO BALANCE ASKS THE SERVER FIRST (`checkNoBalanceAction`): refused, the reason is said and the choice goes back;
  * employees who still have a balance are counted, and HR confirms the number, which is sent with the save. Nothing here
@@ -19,6 +20,12 @@ import { ConfirmDialog, NoticeDialog } from '@/components/ui/confirm-submit';
 import { LEAVE_ENTITLEMENT_TYPES, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
 import { cn } from '@/lib/utils';
 import type { NoBalanceCheck } from './leave-type-check-actions';
+
+/** d5444f97 — what an Entitlement Type and Allow Unpaid Leave mean together, in one sentence: said before either is saved. */
+export function useUnpaidResult(name: string): (type: LeaveEntitlementType, allowsUnpaid: boolean) => string {
+  const t = useTranslations('admin.leaveConfigTypes.entitlementType.result');
+  return (type, allowsUnpaid) => t(`${type}.${allowsUnpaid ? 'ticked' : 'notTicked'}`, { name });
+}
 
 export type CheckNoBalance = (leaveTypeId: string) => Promise<NoBalanceCheck>;
 
@@ -35,6 +42,7 @@ export function EntitlementTypeChoice({
   stored,
   refused,
   check,
+  onChoice,
 }: {
   id: string;
   /** The leave type's saved name, for the question about balances. */
@@ -43,9 +51,15 @@ export function EntitlementTypeChoice({
   /** Why No Balance cannot be chosen for this leave type, in words, or null. Decided on the server. */
   refused: string | null;
   check: CheckNoBalance;
+  /** Told of every change of the choice, so the card's question is about what is chosen now. */
+  onChoice: (choice: LeaveEntitlementType) => void;
 }) {
   const t = useTranslations('admin.leaveConfigTypes.entitlementType');
-  const [choice, setChoice] = useState<LeaveEntitlementType>(stored);
+  const [choice, setChoiceHere] = useState<LeaveEntitlementType>(stored);
+  const setChoice = (next: LeaveEntitlementType) => {
+    setChoiceHere(next);
+    onChoice(next);
+  };
   /** The number of employees with a balance HR has confirmed, sent with the save. */
   const [confirmed, setConfirmed] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);

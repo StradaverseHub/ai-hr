@@ -381,7 +381,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/admin/leave-config/leave-management'],
     hasScopeNote: false,
   },
-  // 40efe4ea — Leave > HR > Application Status: every leave application in the companies an HR administrator may see, and who
+  // 40efe4ea — Leave > HR > Application History: every leave application in the companies an HR administrator may see, and who
   // it waits for. View only. The same people as Employee Leave Inquiry and Leave Management, so the same guard; its own row
   // so Function Access names it.
   {

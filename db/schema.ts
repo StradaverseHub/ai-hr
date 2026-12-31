@@ -5531,6 +5531,9 @@ export type FormulaOperand =
   //                                      isFixedAllowanceComponent: kind 'allowance', non-statutory, paid as
   //                                      a stored amount). Ranks strictly below the item reading it, so it
   //                                      can never include a rule-driven item and cannot reintroduce a cycle.
+  | { ref: 'unpaid_leave_orp' } //        db45b286 — Basic Salary + the amounts entered in this payroll for the items
+  //                                      ticked "Add to Unpaid Leave ORP Calculation" (core/pay-rule.ts planOrpTotals).
+  | { ref: 'overtime_orp' } //            db45b286 — the same, for "Add to Overtime ORP Calculation".
   | { ref: 'calendar_days' } //           e318eaec — days in the payroll month (31 in August, 30 in September).
   //                                      NOT `days`, which is the TENURE-PRORATED count. See PayRuleScope.
   | { ref: 'prorated_basic' } //          e318eaec — basic AFTER the EA-1955 joiner/leaver factor the kernel

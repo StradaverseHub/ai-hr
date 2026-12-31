@@ -180,6 +180,7 @@ describe('e0a606e2 (was 5dce39eb + bcf3c0ce + 808b50ea) · no More settings and 
     expect(note.textContent).toBe(m.leaveConfigTypes.employeeAccessNote);
     expect(m.leaveConfigTypes.employeeAccessNote.trim()).not.toBe('');
     // a32e894e Stage 1 — the payroll card left tab 1; d5444f97: Unpaid Leave is on Leave Policy, which is not drawn here.
+    expect(view.container.querySelector('[name="allowUnpaidUnder"], [name="allowUnpaid"]')).toBeNull();
     for (const marker of ['payrollImpact', 'paidSetting']) expect(formWithMarker(view.container, marker), marker).toBeFalsy();
     // The other tab-1 settings keep their own forms; none of them carries the AI box. 69d66f90 — the Leave Cycle is on
     // Leave Policy now, so the identity card is the one left here.

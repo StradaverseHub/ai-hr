@@ -729,8 +729,9 @@ type MemberRow = {
 const decisionRemarkSql = (payload: SQL) =>
   sql`coalesce(nullif(btrim(${payload} ->> 'rejectReason'), ''), nullif(btrim(${payload} ->> 'comment'), ''), nullif(btrim(${payload} ->> 'remark'), ''))`;
 
-/** The note of the person who decided on behalf of the approver. Approve on Behalf requires it and records it on the decision's
- *  own event: the level's, or the approval of the whole application at the last level (leaveActingPayload, core/leave-on-behalf.ts). */
+/** The note of the person who decided on behalf of the approver. Only decisions from before revision 2 of 8c6b510b have one: Approve
+ *  on Behalf asked for it until then. It is on the decision's own event: the level's, or the approval of the whole application at the
+ *  last level (leaveActingPayload, core/leave-on-behalf.ts). */
 const actingNoteSql = (payload: SQL) => sql`nullif(btrim(${payload} ->> 'actingNote'), '')`;
 
 /** One part of an application (`r` leave_request, `lt` its leave type), as the list and the open application read it. Every
@@ -954,7 +955,7 @@ type PartRow = MemberRow & {
  * of its supporting documents (the file opens through the existing protected download).
  *
  * acb42d8f — WHO DECIDED, never guessed: the approver of the step, by the person under row security or, for an approver who
- * works only in another company of the group, by app.leave_request_approver_names (10840, the same names Application Status
+ * works only in another company of the group, by app.leave_request_approver_names (10840, the same names Application History
  * shows the same administrator); then the step's login; then, in lib/leave-history-view.ts, the login of the step's own
  * event. The same order for a decision on the application itself. Nothing is written back.
  */

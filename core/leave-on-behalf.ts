@@ -30,8 +30,6 @@ import { isHigherSuperiorSql, superiorDepthSql } from './leave-superiors';
 export type LeaveOnBehalfPurpose = 'request' | 'approve';
 export const LEAVE_ON_BEHALF_KEYS = { request: 'leave.apply_on_behalf', approve: 'leave.approve_on_behalf' } as const;
 export const LEAVE_ON_BEHALF_PAGE_SIZE = 25;
-/** The longest acting note an on-behalf decision keeps. */
-export const LEAVE_ON_BEHALF_NOTE_MAX = 500;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const today = sql`(now() at time zone 'Asia/Kuala_Lumpur')::date`;
 
@@ -43,24 +41,23 @@ export type LeaveActing = {
   onBehalfOfEmploymentId: string | null;
   /** The acting user. */
   userId: string | null;
-  /** Approve on Behalf only: the acting note (required there). */
-  note?: string | null;
 };
 
-/** The event payload part that records how a decision was taken (approval history reads `actingMode`). */
+/** The event payload part that records how a decision was taken (approval history reads `actingMode`). Before revision 2 of
+ *  8c6b510b Approve on Behalf also asked why, and the answer went here as `actingNote`. Nothing writes that now; Leave History and
+ *  the approver's notice still show it from the events that have it. */
 export function leaveActingPayload(acting: LeaveActing | undefined): Record<string, unknown> {
   if (!acting) return {};
   return {
     actingMode: acting.mode,
     onBehalfOfEmploymentId: acting.onBehalfOfEmploymentId,
-    ...(acting.note ? { actingNote: acting.note } : {}),
   };
 }
 
 /** Typed refusals so the screens can translate each one; `notFound` is deliberately the answer for an application
  *  or employee in a company the caller may not act for, so the two are indistinguishable. */
 export type LeaveOnBehalfRefusal =
-  | 'notAllowed' | 'notFound' | 'invalid' | 'self' | 'isApprover' | 'notApprover' | 'notPending' | 'submitter' | 'noteRequired';
+  | 'notAllowed' | 'notFound' | 'invalid' | 'self' | 'isApprover' | 'notApprover' | 'notPending' | 'submitter';
 export class LeaveOnBehalfError extends Error {
   constructor(readonly code: LeaveOnBehalfRefusal) {
     super(`leave.on_behalf:${code}`);
@@ -196,7 +193,7 @@ const STEP_TABLES = {
  * business unit head through app.subject_head. Role steps (HR, payroll, custom role) name nobody and yield no row. One
  * statement; dates are the decision gate's own `current_date`, so this always agrees with who may decide.
  *
- * 40efe4ea — for either kind of request, so HR's Application Status and the decision screens cannot disagree on who an
+ * 40efe4ea — for either kind of request, so HR's Application History and the decision screens cannot disagree on who an
  * approver is. `requests` narrows `lr` (leave_request or leave_cancellation_request); `leave_request_id` is that row's own id.
  *   levels 'current' (default): the steps that are open now. 'waiting': every step still to come, for a progress view.
  *   roles: also one row per approver that names nobody (HR, Payroll, or a superior who is not set), with a null employment.

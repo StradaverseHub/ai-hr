@@ -754,7 +754,7 @@ async function currentPerDateOutcomes(
 
 /**
  * The per-date outcome, as it stands now, of the applications (root rows) whose approval rejected a date; the others are
- * absent. Read under the caller's own row security: the employee's history and HR's Application Status (40efe4ea) both ask
+ * absent. Read under the caller's own row security: the employee's history and HR's Application History (40efe4ea) both ask
  * here, so "Partially approved" is one rule.
  */
 export async function applicationPerDateOutcomesTx(tx: Tx, ctx: SessionContext, applicationIds: readonly string[]): Promise<Map<string, OwnPerDateOutcome>> {
