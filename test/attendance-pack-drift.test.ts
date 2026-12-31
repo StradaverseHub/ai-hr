@@ -66,6 +66,8 @@ const BOUNDARIES = [
   // callers use the facade. Importing the facade from inside a module the facade re-exports would be a cycle.
   'core/attendance-on-behalf',
   'core/attendance-on-behalf-permission',
+  // 1d8bcf8e — who has requests waiting, for the Approve On Behalf page: published the same way, for the same reason.
+  'core/attendance-on-behalf-pending',
 ];
 
 /** The pack surface (see packs/attendance/index.ts header): wiring/facade, implementation, routes. */
@@ -97,6 +99,7 @@ const ALWAYS_ALLOWED = [
   'core/attendance-auto-overtime-worker.ts', // cd72cebb — the job; reads the schedule and writes through core/attendance directly
   'core/attendance-on-behalf.ts', // 96a54ed2 — pack implementation re-exported by the facade; imports attendance/workflow directly
   'core/attendance-on-behalf-permission.ts', // 96a54ed2 — the on-behalf permission keys, read by attendance-workflow
+  'core/attendance-on-behalf-pending.ts', // 1d8bcf8e — the page's reader, beside the two above
   'app/attendance/', // module routes: records/daily/individual/import/ot-report + R63–R65 clock portal
   'app/admin/attendance/', // shift-settings screen (shared shift library page under the Attendance nav)
   'app/admin/attendance-policy/', // policy + rule library + device admin
