@@ -21,7 +21,7 @@ export const FIG_WHY: Readonly<Record<string, string>> = {
   no_pl: "the Profit and loss by category page was not found", no_row: "the total row on page 1 could not be read",
   no_figure: "page 1 gives no budget figure", no_pl_row: "the Profit and loss page's line could not be read",
   no_tie: "page 1 and the Profit and loss page do not agree", unreadable: "the PDF could not be read",
-  too_big: "the PDF is too long to read the figures from", reopened: "cleared by the Reopen: upload the file again to read them",
+  too_big: "the PDF is too long to read the figures from", reopened: "cleared by the Reset: upload the file again to read them",
 };
 
 /** RM million from a page 1 cell ('1,234.5', '(0.3)'); null for '–' (S 565). */

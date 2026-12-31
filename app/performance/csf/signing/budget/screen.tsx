@@ -28,6 +28,7 @@ export function BudgetScreen({ view }: { view: BudgetPage }) {
             onChange={(y) => router.push(`/performance/csf/signing/budget?fy=${y}`)} />
         )}
       </div>
+      {view.slots.length === 0 && <p className="text-sm text-muted-foreground">{t('budgetNoneInYear', { fy: view.fy })}</p>}
       {view.slots.map((s) => <Slot key={`${view.fy}:${s.groupId}:${s.companyId ?? ''}`} fy={view.fy} slot={s} />)}
     </div>
   );
@@ -67,7 +68,7 @@ function Slot({ fy, slot: s }: { fy: number; slot: BudgetSlot }) {
       <div className="space-y-3 text-sm">
         {s.file ? (
           <div>
-            {s.opens ? <a className="text-primary" href={`/performance/csf/signing/budget/${s.file.seen}`} target="_blank" rel="noreferrer">{s.file.name}</a> : <span>{s.file.name}</span>}
+            <span>{s.file.name}</span>
             <span className="block text-muted-foreground">{t('budgetFacts', { pages: s.file.pages, kb: Math.max(1, Math.round(s.file.size / 1024)), day: s.file.on, by: s.file.by ?? t('gone') })}</span>
             <span className="block text-muted-foreground">{s.file.why === null ? t('budgetRead') : t('budgetNotRead', { why: s.file.why })}</span>
           </div>

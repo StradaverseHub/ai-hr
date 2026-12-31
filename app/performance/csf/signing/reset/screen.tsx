@@ -42,7 +42,7 @@ function Unit({ fy, unit: u }: { fy: number; unit: ResetUnit }) {
   const t = useTranslations('csfSigning');
   const [keys, setKeys] = useState<string[]>([]);
   const [reason, setReason] = useState('');
-  const [asking, setAsking] = useState<{ keys: string[]; reason: string; budgets: string[] } | null>(null); // while the confirm box is open: what it names is what is sent; `budgets` lose their figures
+  const [asking, setAsking] = useState<{ keys: string[]; reason: string; seen: string; budgets: string[] } | null>(null); // while the confirm box is open: what it names is what is sent; `budgets` lose their figures
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [busy, start] = useTransition();
   const whole = u.companyId === null;
@@ -52,14 +52,15 @@ function Unit({ fy, unit: u }: { fy: number; unit: ResetUnit }) {
   const label = (p: ResetPick) => `${t(ROLE_KEY[p.role] ?? 'signer')}${p.company ?? p.branch ? `, ${p.company ?? p.branch}` : ''}: ${p.name}`;
   const at = { groupId: u.groupId, companyId: u.companyId, fy };
   const ask = () => start(async () => {
-    const res = await askResetCsf(at, keys, u.seen, reason);
+    const seen = u.seen;
+    const res = await askResetCsf(at, keys, seen, reason);
     setAnswer(res.ok ? null : res);
-    if (res.ok) setAsking({ keys, reason, budgets: res.budgets });
+    if (res.ok) setAsking({ keys, reason, seen, budgets: res.budgets });
   });
   const run = () => {
     if (!asking) return;
     setAsking(null);
-    start(async () => setAnswer(await resetCsf(at, asking.keys, u.seen, asking.reason)));
+    start(async () => setAnswer(await resetCsf(at, asking.keys, asking.seen, asking.reason)));
   };
   return (
     <SectionCard title={name} aside={u.owed.length ? t('signsAgain') : whole ? undefined : u.group}>

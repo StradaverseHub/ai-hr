@@ -1,6 +1,6 @@
-// OneHR CSF port: uploading Finance's Budget PDF of a unit or a group, and opening it.
+// OneHR CSF port: uploading Finance's Budget PDF of a unit or a group. The file is kept as the source of the figures and nobody opens it.
 // Source: OneHR, source_module_admin (read_budget_pdf_bytes, admin_csf_commit_budget), source_module_commit (budget_figures_read). Migration 19826 checks who,
-// which place, the size and the agreed Budget again and writes; 19827 says who opens one.
+// which place, the size and the agreed Budget again and writes.
 import { sql } from "drizzle-orm";
 import { withTenant, type SessionContext } from "../../../db/client";
 import { extractPdfPages, type PdfPages } from "../../performance/onehr/evidence-extraction";
@@ -13,23 +13,28 @@ import { Refuse } from "./csf-signing";
 import { write, type SignScope } from "./csf-signing-store";
 
 const AGREED = "This Budget has already been agreed";
-const AGREED_MEANWHILE = "This Budget was agreed while the file was being read, so it can't be uploaded or replaced now. The super admin's Reopen clears it.";
+const AGREED_MEANWHILE = "This Budget was agreed while the file was being read, so it can't be uploaded or replaced now. The super admin's Reset clears it.";
 
 /** One Budget this person may upload. `companyId` null = the group's own; `member` = a co-signing company's own page. `why` = why the file gave no figures. */
 export interface BudgetSlot {
-  groupId: string; companyId: string | null; member: boolean; group: string; unit: string | null; agreed: boolean; opens: boolean;
+  groupId: string; companyId: string | null; member: boolean; group: string; unit: string | null; agreed: boolean;
   file: { seen: string; name: string; size: number; pages: number; on: string; by: string | null; why: string | null } | null;
 }
 export interface BudgetPage { fy: number; years: number[]; slots: BudgetSlot[] }
 
-/** The Budgets this person may upload for a year, the latest with a plan when none is asked for. Null when there are none: no page. */
+/** The Budgets this person may upload for a year, the latest with a plan when none is asked for: that year may have none while another does. Null when no year has any: no page. */
 export const loadBudgetPage = (session: SessionContext, asked?: number): Promise<BudgetPage | null> => withTenant(session, async (tx) => {
   const years = [...await tx.execute<{ fy: number }>(sql`SELECT DISTINCT fy FROM onehr_csf_plan ORDER BY fy DESC`)].map((r) => r.fy);
   const fy = asked !== undefined && years.includes(asked) ? asked : years[0];
   if (fy === undefined) return null;
   type Row = Omit<BudgetSlot, "file"> & { file: (Omit<NonNullable<BudgetSlot["file"]>, "why"> & { note: string | null }) | null };
-  const rows = [...await tx.execute<{ page: Row[] }>(sql`SELECT app.onehr_csf_budget_page(${fy}::integer) AS page`)][0]?.page ?? [];
-  if (rows.length === 0) return null;
+  const slotsOf = async (year: number) => [...await tx.execute<{ page: Row[] }>(sql`SELECT app.onehr_csf_budget_page(${year}::integer) AS page`)][0]?.page ?? [];
+  const rows = await slotsOf(fy);
+  if (rows.length === 0) {
+    let elsewhere = false;
+    for (const year of years) if (year !== fy && !elsewhere) elsewhere = (await slotsOf(year)).length > 0;
+    if (!elsewhere) return null;
+  }
   return { fy, years, slots: rows.map(({ file, ...r }) => {
     if (!file) return { ...r, file: null };
     const { note, ...facts } = file;
@@ -95,9 +100,3 @@ export async function uploadBudget(session: SessionContext, at: SignScope, membe
   if (!done.ok && done.message.startsWith(AGREED)) return { ok: false, message: AGREED_MEANWHILE };
   return done;
 }
-
-/** A Budget PDF for someone who reads that Budget, asked of the database each time; null for anyone else and for a file that is gone. */
-export const openBudget = (session: SessionContext, file: string): Promise<{ name: string; content: Uint8Array } | null> => withTenant(session, async (tx) => {
-  const [row] = [...await tx.execute<{ original_name: string | null; content: Uint8Array }>(sql`SELECT original_name, content FROM app.onehr_csf_budget_open(${file}::text)`)];
-  return row ? { name: row.original_name ?? "Budget.pdf", content: new Uint8Array(row.content) } : null;
-});
