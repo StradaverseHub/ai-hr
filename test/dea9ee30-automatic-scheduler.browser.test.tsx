@@ -238,11 +238,13 @@ describe('the form holds still', () => {
     const why = () => screen.getByTestId('allow-proration-why').dataset.why;
     const choose = async (field: string, value: string) => {
       const trigger = screen.getByTestId(field).querySelector<HTMLElement>('[role="combobox"]')!;
-      // HR sees the list they open. One that is out of sight is brought into view by opening it, which is not what is measured here.
+      // HR sees the list they open: opening it brings its options into view, which may scroll the page. What is measured is what
+      // choosing one of them moves.
       trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
       await settled();
-      const before = places(main, true), scrolled = scroller.scrollTop;
       await act(async () => { trigger.click(); });
+      await settled();
+      const before = places(main, true), scrolled = scroller.scrollTop;
       const option = document.getElementById(trigger.getAttribute('aria-controls')!)!.querySelector<HTMLElement>(`[role="option"][data-value="${value}"]`)!;
       await act(async () => { option.click(); });
       await settled();
