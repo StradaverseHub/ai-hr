@@ -88,12 +88,14 @@ async function hire(p: { basic?: number; hiredOn?: string; travel?: number | nul
   if (p.travel !== null) await setEmploymentPayComponent(ctx, { employmentId: e.employmentId, componentId: ids.TRAVEL, amount: p.travel ?? 500, effectiveFrom: hiredOn });
   return e.employmentId;
 }
-type Entry = { amount?: number; hours?: number; date?: string; period?: string; cycleId?: string };
+/** `run`: the payroll the entry is added to, as the screen sends it when that month has one. `builder`: an item of Pay Formula Builder. */
+type Entry = { amount?: number; hours?: number; date?: string; period?: string; cycleId?: string; run?: string; builder?: boolean };
 async function enter(employmentId: string, code: string, e: Entry): Promise<string> {
   const before = new Set((await ledger(employmentId)).map((r) => r.id));
   const result = await createIndividualTxnAction({
-    employmentId, companyId: base.companyId, payPeriod: e.period ?? PERIOD, batchId: '', intendedCycleId: e.cycleId ?? monthly, kind: 'earning', componentId: ids[code],
+    employmentId, companyId: base.companyId, payPeriod: e.period ?? PERIOD, batchId: e.run ?? '', intendedCycleId: e.cycleId ?? monthly, kind: 'earning', componentId: ids[code],
     txnDate: e.date ?? `${e.period ?? PERIOD}-15`, notes: null, amount: e.amount ?? 0, quantity: e.hours ?? null, unit: e.hours == null ? 'amount' : 'hours',
+    ...(e.builder ? { calculationMethod: 'formula' as const } : {}),
   } as Parameters<typeof createIndividualTxnAction>[0]);
   expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
   return (await ledger(employmentId)).find((r) => !before.has(r.id))!.id;
@@ -201,7 +203,7 @@ describe('db45b286 — entries, ticks and reprocessing (D7)', () => {
     expect(await line(batchId, e, 'OT15')).toEqual([252.4]);
     const pay = async () => { expect(await marked(batchId, e)).toBe(true); expect((await reprocess(batchId, e)).status).toBe('reprocessed'); expect(await marked(batchId, e)).toBe(false); return (await line(batchId, e, 'OT15'))[0]; };
 
-    const telephone = await enter(e, 'TELEPHONE', { amount: 100 });
+    const telephone = await enter(e, 'TELEPHONE', { amount: 100, run: batchId });
     expect(await pay()).toBe(259.62);
     await updateIndividualTxn(ctx, { id: telephone, amount: 200 });
     expect(await pay()).toBe(266.83);
@@ -275,12 +277,13 @@ describe('db45b286 — the deduction for unpaid leave (D2)', () => {
     expect(a.otherDeductions).toBe('400.00');
     expect(b.otherDeductions).toBe('393.55');
     // Wage for the contributions: 6,100 + 100 − 400 = 5,800. The twin earns exactly 5,800 and took no leave.
-    const contributions = (s: typeof a) => [s.epfEmployee, s.epfEmployer, s.socsoEmployee, s.socsoEmployer, s.eisEmployee, s.eisEmployer, s.pcb, s.hrdfEmployer];
+    const statutory = (s: typeof a) => s.statutory as Record<'epfEmployee' | 'epfEmployer' | 'socsoEmployee' | 'socsoEmployer' | 'eisEmployee' | 'eisEmployer' | 'pcb' | 'hrdf', number>;
+    const contributions = (s: typeof a) => { const c = statutory(s); return [c.epfEmployee, c.epfEmployer, c.socsoEmployee, c.socsoEmployer, c.eisEmployee, c.eisEmployer, c.pcb, c.hrdf]; };
     expect(contributions(a)).toEqual(contributions(t));
     // EPF on the band up to 5,800: 11 % = 638 and 12 % = 696. The band above it, up to 5,900: 649 and 708. HRDF 1 % of 5,800.
-    expect([a.epfEmployee, a.epfEmployer, a.hrdfEmployer].map(Number)).toEqual([638, 696, 58]);
-    expect([b.epfEmployee, b.epfEmployer].map(Number)).toEqual([649, 708]);
-    expect(Number(a.pcb)).toBeGreaterThan(0);
+    expect([statutory(a).epfEmployee, statutory(a).epfEmployer, statutory(a).hrdf].map(Number)).toEqual([638, 696, 58]);
+    expect([statutory(b).epfEmployee, statutory(b).epfEmployer].map(Number)).toEqual([649, 708]);
+    expect(statutory(a).pcb).toBeGreaterThan(0);
   }, 180_000);
 });
 
@@ -358,7 +361,7 @@ describe('db45b286 — Pay Formula Builder', () => {
     const saved = await savePayFormula(ctx, { formulaId: 'OT_ORP', description: 'Fictional overtime', method: 'write', source: 'Return {#OvertimeORP} / 26 / 8 * 1.5 * {#Input}' });
     await save('FB_READER', { rule: { kind: 'formula_builder', formulaId: 'OT_ORP', dependencies: [] }, orpOvertime: true });
     await enter(e, 'TELEPHONE', { amount: 100 });
-    const ot = await enter(e, 'FB_READER', { hours: 10 });
+    const ot = await enter(e, 'FB_READER', { hours: 10, builder: true });
     expect(await amountOf(ot)).toBe('259.62');
     // Tick Commission for overtime as well, with 100 entered: 3,700.
     await enter(e, 'COMMISSION_X', { amount: 100 });
