@@ -187,6 +187,7 @@
  "overtimeDateStandingsTx",
  "overtimeDayEmployersTx",
  "overtimeMonthlyLimitRulesTx",
+ "overtimeOnDatesTx",
  "overtimePlanChecklistBundleSql",
  "overtimePlanChecklistFromBundle",
  "overtimeRulesSwitchView",

@@ -101,6 +101,8 @@ const BOUNDARIES = [
   'core/pay-formula',
   'core/pay-formula-personnel',
   'core/pay-formula-runtime',
+  // Board db45b286 — the two ORP totals outside a payroll run, read by the pack's own entry, import and preview owners.
+  'core/payroll-orp-totals',
   'core/payroll-formula-inputs',
   'core/pay-rule',
   'core/pay-rule-ai',
@@ -162,6 +164,7 @@ const ALWAYS_ALLOWED = [
   'core/pay-formula.ts',
   'core/pay-formula-personnel.ts',
   'core/pay-formula-runtime.ts',
+  'core/payroll-orp-totals.ts', // Board db45b286 — see the BOUNDARIES note above
   'core/payroll-formula-inputs.ts',
   'core/pay-rule.ts',
   // 948d1662 — which Pay Items an Overtime Settings range may post to (pack implementation over pay-rule; outsiders use the service).

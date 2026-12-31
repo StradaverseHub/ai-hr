@@ -34,6 +34,7 @@ import { hireEmployee } from '../core/org';
 import { openLeaveYear } from '../core/leave';
 import { previewLeaveGeneration, runLeaveGeneration, listLeaveGenerationRuns, leaveGenerationRunCsv } from '../core/leave-generation';
 import { ORG_CRITERIA_FIELDS, ORG_CRITERIA_RANGE_FIELDS } from '../core/org-criteria';
+import { whySentence } from '../lib/leave-generation-people';
 import { adminCtx, closeAll, ledgerBalance, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -505,13 +506,15 @@ describe('93249794 · E. every computed message key resolves in all six locales'
     ]);
   });
 
-  it('generateOutcome_<value> exists for every outcome, in every locale', () => {
-    // `t(`generateOutcome_${l.outcome}`)` is a COMPUTED key. test/i18n-coverage.test.ts check C only
-    // matches literal keys, so a missing one renders the raw key path on screen behind a green suite.
-    for (const loc of LOCALES) {
-      const leave = msgs(loc)?.admin?.leave ?? {};
-      for (const o of outcomes) {
-        expect(typeof leave[`generateOutcome_${o}`], `${loc} admin.leave.generateOutcome_${o}`).toBe('string');
+  it('every outcome has its sentence in every locale', () => {
+    // The key is COMPUTED (`whySentence`), so test/i18n-coverage.test.ts check C does not see it: a missing one renders the raw key path
+    // behind a green suite. 470dbc9d — UPDATED ON PURPOSE: `generateOutcome_<value>` was the preview step's own copy and went with it;
+    // View Results says an outcome in admin.leaveGenerate.why.
+    for (const o of outcomes) {
+      const { key } = whySentence({ leaveTypeId: 't', leaveTypeName: 'Annual Leave', code: o === 'granted' ? 'added' : o });
+      expect(key, `${o} has no sentence of its own`).not.toBe('not_reached');
+      for (const loc of LOCALES) {
+        expect(typeof msgs(loc)?.admin?.leaveGenerate?.why?.[key], `${loc} admin.leaveGenerate.why.${key}`).toBe('string');
       }
     }
   });
@@ -528,12 +531,12 @@ describe('93249794 · E. every computed message key resolves in all six locales'
     const retired = [
       'generateStepSettings', 'generateSettingsIntro', 'generateSettingProrate', 'generateSettingProrateNote',
       'generateSettingUntilMonth', 'generateSettingUntilMonthNote', 'generateSettingRecalc', 'generateSettingRecalcNote',
+      // 470dbc9d — the preview step's.
+      'generateStepValidate', 'generateReviewCriteria', 'generateReviewCriteriaNone', 'generateReviewEmployeesChosen', 'generateReviewEmployeesNone', 'generateNothingToProcess', 'generateWhatTitle',
     ];
     const panel = [
-      'generateWhatTitle', 'generateTreatmentTitle', 'generateTreatmentJoiners', 'generateTreatmentJoinersNote',
+      'generateTreatmentTitle', 'generateTreatmentJoiners', 'generateTreatmentJoinersNote',
       'generateTreatmentLeavers', 'generateTreatmentLeaversNote', 'generateTreatmentNotYet', 'generateTreatmentNotYetNote',
-      'generateReviewCriteria',
-      'generateReviewCriteriaNone', 'generateReviewEmployeesChosen', 'generateReviewEmployeesNone',
     ];
     const en = msgs('en')?.admin?.leave ?? {};
     for (const loc of LOCALES) {
@@ -551,9 +554,7 @@ describe('93249794 · E. every computed message key resolves in all six locales'
     // FORMATTING_ERROR at render while the route still returns 200 — the r140 hole. These are called
     // WITH arguments; a locale that dropped a placeholder would silently print the wrong sentence.
     const contracts: Record<string, string[]> = {
-      generateDecidedByLine: ['rule', 'template', 'also'],
-      // 9e2b2778 — step ③'s summary: one criterion per line, and the "more" count after ten named people.
-      generateReviewCriterion: ['label', 'values'],
+      // 9e2b2778 — the "more" count after the first named people (470dbc9d: in Process, and beside the first reason of an employee).
       generateReviewMore: ['count'],
     };
     for (const loc of LOCALES) {
@@ -572,12 +573,13 @@ describe('93249794 · E. every computed message key resolves in all six locales'
     const keys = [
       // 9e2b2778 — 'generateStepSettings' and 'generateSettingsIntro' left with the Generation Settings step.
       'generateFlowAria', 'generateStepTypes', 'generateStepWho',
-      'generateStepValidate', 'generateStepProcess', 'generateAllTypesNote',
-      'generateAsAtNote', 'generateEveryoneWarning', 'generateValidationHelp',
+      'generateStepProcess', 'generateAllTypesNote',
+      'generateAsAtNote', 'generateEveryoneWarning',
+      // 470dbc9d — 'generateStepValidate', 'generateValidationHelp', 'generateDecidedByNote' and 'generateNothingToProcess' left with the preview step.
       // ae9af453 — 'generateValidationPassed' and 'generateValidationFailed' left with the tiles that said them; fed8129b — so did
       // 'generateValidationSelected', 'generateIssuesNone', 'generateDecidedByTitle' and 'generateProcessNote'.
-      'generateIssuesEmployee', 'generateIssuesType', 'generateIssuesReason', 'generateDecidedByNote',
-      'generateReviewAllTypes', 'generateNothingToProcess', 'generateRunsTitle',
+      'generateIssuesEmployee', 'generateIssuesType', 'generateIssuesReason',
+      'generateReviewAllTypes', 'generateRunsTitle',
       'generateRunsNone', 'generateRunsDownload',
     ];
     for (const loc of LOCALES) {

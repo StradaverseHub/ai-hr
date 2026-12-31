@@ -133,6 +133,7 @@ import { LeaveTypeCardChangedError, LeaveTypeTabError, saveLeaveTypeTab, type Le
 import { EntitlementTableEditError } from '@/core/entitlement-template';
 import { leaveTypeCardFields, type LeaveTypeCardKind, type LeaveTypeDrawn } from '@/lib/leave-type-card-fields';
 import { entitlementTableFrom } from './leave/entitlements/templates/table-form';
+import { generationTargetMode } from '@/lib/leave-generation-status';
 import { LeavePayItemError, NegativeBalanceNotAllowedError, NotAnnualLeaveError } from '@/core/leave-unpaid-pay-item';
 import {
   createGradeGroup,
@@ -1465,7 +1466,9 @@ export async function openLeaveYearAction(formData: FormData) {
   const s = await requireAdmin();
   const t = await getTranslations('admin.leave');
   const year = Number(formData.get('year'));
-  const targetMode = formData.get('targetMode') === 'individual' ? 'individual' : 'criteria';
+  // 470dbc9d — 'tables' posts neither filters nor people, and what is posted with it is not read: the server works out who the
+  // entitlement tables hold when the run starts.
+  const targetMode = generationTargetMode(formData.get('targetMode'));
   let job: LeaveCohortJobProgress;
   try {
     if (!Number.isInteger(year) || year < 2020 || year > 2100) throw new Error('Invalid year');

@@ -36,6 +36,7 @@ import { leaveMinimumOf, leaveTypeAllowsDuration, meetsLeaveMinimum, type LeaveD
 import { leaveTypeEveryDayUnpaid, leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { leaveRecordedPaidWithoutBalance } from '../lib/leave-recorded-days';
 import { daysFromBalanceSql } from './leave-recorded-days';
+import { noEntitlementReason, type GenerationReasonDetail } from '../lib/leave-generation-status';
 import { EARNED_METHODS, creditRunCovers, daysGivenBeforeEarning, earningNotInUse, earnsOverYear, isEarnedMethod, type GivenDays, type LeaveEarningRow } from '../lib/leave-earning';
 import {
   approversOf,
@@ -61,7 +62,7 @@ import { leaveReasonSettingOf } from '../lib/leave-reason-choice';
 // 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
 import { inLeaveDecisionTurnTx, inStandInTurn, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
-import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, leaveOnBehalfPersonTx, LEAVE_ON_BEHALF_NOTE_MAX, leaveStepApproversSql, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
+import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, leaveOnBehalfPersonTx, leaveStepApproversSql, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
 // bf9cab9e — whose turn it is, and which of the open steps one decision closes: the application's one definition of both.
 import { leaveStepLevels, openLeaveSteps, stepsOfOneDecision, type LeaveStepState, type OpenStepApprover } from '../lib/leave-open-steps';
 // r293 phase 3 — "no longer an active employment" is the SAME predicate every screen's status badge
@@ -7629,10 +7630,9 @@ function actingColumnsOfRequest(acting: LeaveActing | undefined) {
   return acting ? { decidedActingMode: acting.mode, decidedOnBehalfOfEmploymentId: acting.onBehalfOfEmploymentId, decidedByUserId: acting.userId } : {};
 }
 
-/** What every on-behalf decision says: for whom, why, and which step the caller saw. */
+/** What every on-behalf decision says: for whom, and which step the caller saw. */
 type LeaveOnBehalfAct = {
   onBehalfOfEmploymentId: string;
-  note: string;
   /** The pending step the caller saw (null: no step rows). Required: an on-behalf decision is always for a step. */
   expectedStepIndex: number | null;
 };
@@ -7660,7 +7660,7 @@ type LeaveOnBehalfTurn = { approverSteps: (number | null)[]; acting: LeaveActing
  * person's decision, named as such.
  *
  * Refused, writing nothing (typed, so each screen can say why):
- *   - noteRequired: no acting note; MissingRejectReasonError: a rejection without its reason (both before any read);
+ *   - MissingRejectReasonError: a leave application, or one of its dates, rejected without its reason (before any read);
  *   - notFound: the request is invisible, does not exist, or is in a company where the caller lacks the key
  *     (one answer, so a company the caller may not act for is not revealed);
  *   - notPending: it is no longer pending; LeaveStaleStepError: the step the caller saw is no longer open;
@@ -7669,7 +7669,8 @@ type LeaveOnBehalfTurn = { approverSteps: (number | null)[]; acting: LeaveActing
  *   - notApprover: the named employment is not an approver of an open step;
  *   - isApprover: the caller is that approver (decide it from Approvals as yourself).
  * The step (or the request, without steps) records acting_mode 'on_behalf', the approver it was decided for and the
- * acting user; the decision events carry the same and the note; the approver gets an information-only notice.
+ * acting user; the decision events carry the same; the approver gets an information-only notice. Why the person decides for the
+ * approver is neither asked nor recorded (8c6b510b, revision 2).
  */
 async function inLeaveOnBehalfTurn<S extends LeaveOnBehalfSubject, T>(
   supplied: SessionContext, input: LeaveOnBehalfAct,
@@ -7682,11 +7683,8 @@ async function inLeaveOnBehalfTurn<S extends LeaveOnBehalfSubject, T>(
     decide: (tx: Tx, ctx: SessionContext, subject: S, turn: LeaveOnBehalfTurn) => Promise<T>;
   },
 ): Promise<T> {
-  const act = { onBehalfOfEmploymentId: input.onBehalfOfEmploymentId, note: input.note, expectedStepIndex: input.expectedStepIndex }, ctx = captureLeaveDecisionContext(supplied);
+  const act = { onBehalfOfEmploymentId: input.onBehalfOfEmploymentId, expectedStepIndex: input.expectedStepIndex }, ctx = captureLeaveDecisionContext(supplied);
   if (!ctx.userId) throw new LeaveOnBehalfError('notAllowed');
-  const note = typeof act.note === 'string' ? act.note.trim() : '';
-  if (!note) throw new LeaveOnBehalfError('noteRequired');
-  if (note.length > LEAVE_ON_BEHALF_NOTE_MAX) throw new LeaveOnBehalfError('invalid');
   if (p.reasonAsked && p.answers.some((d) => d.decision === 'rejected' && !d.rejectReason)) throw new MissingRejectReasonError();
   if (!p.answers.length || p.answers.some((d) => d.decision !== 'approved' && d.decision !== 'rejected')) throw new LeaveOnBehalfError('invalid');
   return withTenant(ctx, async (tx) => {
@@ -7717,10 +7715,10 @@ async function inLeaveOnBehalfTurn<S extends LeaveOnBehalfSubject, T>(
       : [];
     const result = await p.decide(tx, ctx, locked, {
       approverSteps: approvers.filter((a) => a.personId === named.personId).map((a) => a.stepIndex),
-      acting: { mode: 'on_behalf', onBehalfOfEmploymentId: named.approverEmploymentId, userId: ctx.userId ?? null, note },
+      acting: { mode: 'on_behalf', onBehalfOfEmploymentId: named.approverEmploymentId, userId: ctx.userId ?? null },
       deciderEmploymentId: me?.id,
     });
-    // Information only: the approver it was decided for learns that it was, by whom and why. The employee's own
+    // Information only: the approver it was decided for learns that it was, and by whom. The employee's own
     // notices (approved / rejected) are the ordinary ones, unchanged.
     const [first] = p.answers;
     await appendEvent(tx, {
@@ -7738,7 +7736,6 @@ async function inLeaveOnBehalfTurn<S extends LeaveOnBehalfSubject, T>(
         actingMode: 'on_behalf',
         onBehalfOfEmploymentId: named.approverEmploymentId,
         deciderEmploymentId: me?.id ?? null,
-        actingNote: note,
         ...locked.notice.payload,
       },
     });
@@ -7783,7 +7780,7 @@ export function decideLeaveDatesOnBehalf(ctx: SessionContext, input: LeaveOnBeha
 }
 
 /** 8c6b510b — decide a request to cancel approved leave for its approver: the checks above, then decideLeaveCancellation's own
- * effect. As in Approvals, a rejection asks for no reason; the note is recorded with either answer. */
+ * effect. As in Approvals, a rejection asks for no reason, so none is recorded. */
 export function decideLeaveCancellationOnBehalf(ctx: SessionContext, input: LeaveOnBehalfAct & { cancellationRequestId: string; decision: 'approved' | 'rejected' }) {
   const p = structuredClone(input);
   return inLeaveOnBehalfTurn(ctx, p, { of: 'cancellation', answers: [{ decision: p.decision }], reasonAsked: false,
@@ -10699,7 +10696,7 @@ export type PackBlockedEmployment = {
  * 93249794 — WHAT THIS SWEEP DECIDED ABOUT ONE (employment, leave type) PAIR.
  *
  * ⚠️ EVERY VALUE HERE IS A LABEL ON A BRANCH THAT ALREADY EXISTED. Not one of them changes what the sweep
- * does, and that is the entire design: the Generate Entitlement screen's "Validation & Preview" step is a
+ * does, and that is the entire design: a preview (Generate Entitlement had one as a step until 470dbc9d) is a
  * DRY RUN OF THIS FUNCTION, so its verdict for an employee is — by construction, not by agreement — the
  * verdict the real run will reach. The plan's own words: "build it as a DRY RUN over the same resolver the
  * real run uses, not a separate list of checks. Anything else drifts."
@@ -10793,6 +10790,11 @@ export type LeaveYearGrantRow = {
    * keeps 'prorated_to_zero' as the outcome of the line.
    */
   noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
+  /**
+   * 470dbc9d — WHAT STANDS BEHIND 'no_band', from the same resolver and the same day: no table, or which table and why it gives
+   * nothing. Present only beside that detail. A label for HR, like the ones above: no branch reads it. A run keeps it with the line.
+   */
+  noEntitlementReason?: GenerationReasonDetail;
   /**
    * a4c7243d stage 3 — THE WORKING BEHIND THIS LINE, as this pass resolved it. Present only on a DRY RUN
    * (Generate Entitlement's preview) and only on lines that reached the composition (granted, unconfigured,
@@ -11426,6 +11428,16 @@ export async function openLeaveYear(
           rows.push({
             ...logRow(e.employmentId, t.id, 'no_entitlement'),
             noEntitlementDetail: fullYearDays <= 0 ? 'no_band' : 'prorated_to_zero',
+            ...(fullYearDays <= 0
+              ? {
+                  // The table `templateBand` was asked of: today's Job Grade's own, or else the one still in force that day.
+                  noEntitlementReason: noEntitlementReason(templates.winnerFor(e.employmentId, t.id, null) ?? templates.winnerFor(e.employmentId, t.id, splitOn), {
+                    on: effectiveOn,
+                    years,
+                    typeHasTables: templates.hasTemplatesFor(t.id),
+                  }),
+                }
+              : {}),
             ...(figuresBase ? { figures: leaveYearGrantFigures(figuresBase) } : {}),
           });
           continue;

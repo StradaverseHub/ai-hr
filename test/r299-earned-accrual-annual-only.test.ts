@@ -796,14 +796,14 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
       tip: m.me.leaveBalanceTable.statusEarnedMethodNotAnnualLeaveTip,
       title: m.leave.breakdown.statusEarnedMethodNotAnnualLeaveTitle,
       body: m.leave.breakdown.statusEarnedMethodNotAnnualLeaveBody,
-      gen: m.admin.leave.generateOutcomeEarnedMethodNotAnnualLeave,
+      // 470dbc9d: the preview step's own copy of it went with the step. A run's line says it in admin.leaveGenerate.why.
+      gen: m.admin.leaveGenerate.why.unconfigured_method,
     });
     const base = pick(en);
     // ANNUAL LEAVE'S OWN STRINGS ARE UNTOUCHED, byte for byte.
     expect(en.me.leaveBalanceTable.statusEarnedAccrual).toBe('Accrues through the year');
-    expect(en.admin.leave.generateOutcome_earned_method).toBe(
-      'Earned monthly, so it accrues through the year instead of being granted now',
-    );
+    // 470dbc9d: Generate Entitlement says it in the sentence of a run's line, under the leave type's own name.
+    expect(en.admin.leaveGenerate.why.earned_method).toBe('{type} is earned over the year, and nothing is due yet');
     // …and the stranded copy never borrows the accruing promise.
     for (const v of Object.values(base)) {
       expect(v).not.toContain('accrues through the year');
@@ -826,35 +826,29 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
     expect(readSrc).toContain('earnedMethodNotAnnualLeave: earned && earningNotInUse(type),');
     const engine = read('core/leave.ts');
     expect(engine).toContain("rows.push(logRow(e.employmentId, t.id, 'earned_method', earningNotInUse(t)));");
-    // 9e2b2778 r2: the Generate screen's issues table became the per-employee results list. The r299 wording
-    // now comes from ONE display rule (generationLineReason) that reads the server's flag; the form feeds it
-    // the preview, the run history feeds it the server's flag from leaveGenerationRunResults, and the list
-    // renders whatever key the rule returns.
+    // 470dbc9d — UPDATED ON PURPOSE: the preview step went, and `generationLineReason` with it. What a line came to is read from the
+    // server's flag in ONE place (`notGrantedCode`), a run keeps it as the line's own outcome (`storedOutcome`), and the status of an
+    // employee, the counts and the sentence in View Results all read that.
     const rule = read('lib/leave-generation-results.ts');
-    expect(rule).toMatch(
-      /case 'earned_method':\s*return l\.earnedMethodNotAnnualLeave\s*\?\s*\{ key: 'generateOutcomeEarnedMethodNotAnnualLeave'/,
-    );
-    // fed8129b: the status of an employee and the sentence in their row read the same flag, each in one place.
     expect(rule).toContain("l.noEntitlementDetail ?? (l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome)");
-    expect(read('lib/leave-generation-people.ts')).toContain("code: l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome");
     expect(rule).not.toContain('earnedMethodNotAnnualLeave: false');
     const history = read('core/leave-generation.ts');
     expect(history).toContain(
       "i.outcome === 'earned_method' && !creditRunCovers(i.type),",
     );
-    // fed8129b: the rows are built on the server (rehearsalRows, and olderRunRows for a run that kept only its lines), by the same
-    // rule, and the list prints the sentence they came with.
-    expect(read('core/leave-generation-list.ts')).toContain('rehearsalRows(res, facts)');
+    // fed8129b: a run that kept only its lines (olderRunRows) is read by the same rule, and the list prints the sentence.
     expect(read('components/leave/generate-run-results.tsx')).toContain('olderRunRows(results.employees)');
     expect(read('lib/leave-generation-people.ts')).toContain("code: l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome");
-    expect(read('components/leave/generate-people.tsx')).toContain('t(reason.key');
+    expect(read('components/leave/generate-people.tsx')).toContain('whySentence(why)');
     for (const rel of [
       'components/leave/generate-form.tsx',
-      'components/leave/generate-validation.tsx',
+      'components/leave/generate-selection.tsx',
+      'components/leave/generate-choices.tsx',
+      'components/leave/generate-result.tsx',
+      'components/leave/generate-run-card.tsx',
       'components/leave/generate-records.tsx',
       'components/leave/generate-run-results.tsx',
       'components/leave/generate-people.tsx',
-      'components/leave/generate-employee-panes.tsx',
       'lib/leave-generation-results.ts',
       'lib/leave-generation-people.ts',
       'components/leave/LeaveDetailsPanel.tsx',

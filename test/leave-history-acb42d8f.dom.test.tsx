@@ -337,6 +337,21 @@ describe('the approval history', () => {
     expect(text(section('approval'))).not.toMatch(/leave-request|a_kind_from_later/);
   });
 
+  // 8c6b510b revision 2: Approve on Behalf asks for no note any more.
+  it('a decision on behalf without a note names both people and when, and leaves no empty label', async () => {
+    const behalf = { level: 1, approverKind: 'direct_manager', who: 'Siti Aminah', actingMode: 'on_behalf', onBehalfOf: 'Daniel Wong' } as const;
+    await panel({ history: { entries: [entry({ ...behalf, outcome: 'approved' }), entry({ ...behalf, outcome: 'rejected', remark: 'Stock count that week' }),
+      entry({ kind: 'cancellation', who: 'Aina Rahman', dates: ['2026-08-12'], decided: { outcome: 'rejected', who: 'Siti Aminah', at: '2026-08-07T00:00:00.000Z', automatic: false, actingMode: 'on_behalf', onBehalfOf: 'Daniel Wong' } })], imported: false } });
+    const both = 'Siti Aminah, on behalf of Daniel Wong (Approve on Behalf)', at = '21 Jul 2026, 09:05';
+    expect(timeline()).toEqual([
+      ['Level 1, Direct Superior: Approved', `${both} · ${at}`, 'No remark recorded'],
+      ['Level 1, Direct Superior: Rejected', `${both} · ${at}`, 'Stock count that week'],
+      ['Request to cancel 12 Aug 2026: rejected', `Aina Rahman · ${at}`, `Rejected by ${both} · 07 Aug 2026, 08:00`],
+    ]);
+    expect(document.querySelector('[data-part="acting-note"]')).toBeNull();
+    expect(text(section('approval'))).not.toContain('Note (on behalf)');
+  });
+
   it.each(locales.filter((locale) => locale !== 'en'))('and the whole tab are complete in %s', async (locale) => {
     const words = (d: HTMLElement) => text(d)!;
     const balance = { leaveType: 'Annual Leave', unit: 'day', kind: 'shared', pool: 'Annual Leave', available: 13, period: { cycleStart: '2026-01-01', cycleEnd: '2026-12-31', asOf: '2026-08-20', ended: false } } as const;

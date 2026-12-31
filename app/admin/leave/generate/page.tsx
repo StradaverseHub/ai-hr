@@ -6,9 +6,9 @@ import { redirect } from 'next/navigation';
  *
  * The page that stood here (4b0e76ae, grown into the five-step flow by 93249794) mounted `GenerateForm`
  * and the generation-run log. Both are unchanged and unmoved: the new page mounts the SAME client
- * component, driven by the SAME two server actions — `openLeaveYearAction`, which is still the ONE route
- * from a browser to the grant sweep (the r106 lesson, pinned by test/leave-generate-page.test.ts), and
- * `previewLeaveGenerationAction`, which still lives in `./actions.ts` right beside this file.
+ * component, driven by `openLeaveYearAction`, which is still the ONE route
+ * from a browser to the grant sweep (the r106 lesson, pinned by test/leave-generate-page.test.ts). The reads the page asks for from
+ * the browser live in `./actions.ts` right beside this file (470dbc9d: the preview action went with the preview step).
  *
  * ⚠️ `./export/route.ts` IS NOT MOVED AND IS NOT A STUB. The per-run processing-log CSV stays at
  * `/admin/leave/generate/export?run=…` and the new page links to it there. A route handler has no screen

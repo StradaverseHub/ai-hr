@@ -16,7 +16,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
 vi.mock('next/navigation', () => ({
@@ -51,7 +51,7 @@ type Tab = 'policy' | 'application';
 /** acf8325b — every choice that shows settings under it is made, so they are all there to be used. */
 const IN_USE = {
   counting: 'working_days', // 54667f1a: shows the tick for half-day shifts
-  // d5444f97: the furthest a balance may drop, and the pay item of unpaid leave, which either of its two ticks keeps on the page
+  // d5444f97: the furthest a balance may drop, and the pay item of unpaid leave
   allowNegativeBalance: true, maxNegativeBalance: 5, allowUnpaidLeave: true,
   minDaysPerApplication: 3, maxConsecutiveDays: 14, maxConsecutiveUnit: 'calendar_days', maxDaysPerLeaveYear: 20, maxDaysPeriod: 'leave_year', requiresDocument: true,
   customMessages: { minDaysPerApplication: 'Three days or more (fictional).', applyNotice: 'Hand over your work first (fictional).' }, employeeCancelApproved: true,
@@ -59,7 +59,7 @@ const IN_USE = {
 /** Those choices: opening or closing moves what stands below the choice, which is measured in
  *  test/application-rules-when-needed-acf8325b.browser.test.tsx, test/half-shift-deduction-card-c3d7050f.browser.test.tsx and
  *  test/leave-pay-items-d5444f97.browser.test.tsx. */
-const CHOICES = '[name="countingValue"],[name="requiresDocumentValue"],[name$="-choice"],[name="enableApplyNotice"],[name="employeeCancelApproved"],[data-testid="policy-negative-balance"] input[type="checkbox"]';
+const CHOICES = '[name="countingValue"],[name="requiresDocumentValue"],[name$="-choice"],[name="enableApplyNotice"],[name="employeeCancelApproved"],[data-testid="policy-negative-balance"] input[type="checkbox"],[data-testid="policy-unpaid-leave"] input[type="checkbox"]';
 async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, saveTab: SaveLeaveTypeTab) {
   await page.viewport(width, 900);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
@@ -213,8 +213,8 @@ describe('Leave Policy and Application Rules hold still', () => {
     for (const el of main.querySelectorAll('input:not([type="hidden"]),select,textarea')) {
       if (await use(el)) { used++; check(nameOf(el)); }
     }
-    // Leave Policy has two left beside its lists: the furthest a balance may drop, and the one tick of Unpaid Leave (d5444f97).
-    expect(used, 'the controls were used').toBeGreaterThan(tab === 'application' ? 20 : 1);
+    // Leave Policy has one left beside its lists: the furthest a balance may drop.
+    expect(used, 'the controls were used').toBeGreaterThan(tab === 'application' ? 20 : 0);
     expect(jumps).toEqual([]);
 
     // One Save: while it saves, and once it has.
@@ -223,11 +223,6 @@ describe('Leave Policy and Application Rules hold still', () => {
     const refused = [...main.querySelectorAll<HTMLInputElement>('input,select,textarea')].filter((el) => !el.checkValidity()).map(nameOf);
     expect(refused, 'the figures typed are ones the page accepts').toEqual([]);
     await act(async () => { save.click(); });
-    // "Allow Unpaid Leave" was ticked on a leave type without a balance, which is asked about before it is saved.
-    if (tab === 'policy') {
-      const asked = within(await screen.findByRole('alertdialog')).getByRole('button', { name: RAW[locale].admin.leave.saveConfirmConfirm });
-      await act(async () => { asked.click(); });
-    }
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     expect(save.getAttribute('aria-busy')).toBe('true');
     expect(save.querySelector('.action-spinner')!.getBoundingClientRect().width, 'measured with its spinner').toBeGreaterThan(5);

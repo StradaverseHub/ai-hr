@@ -107,6 +107,8 @@ const BOUNDARIES = [
   // 939767d3 — HR's Replacement Credit screen: whose credits it may show, and its Audit History. In BOTH lists, same reasoning.
   'core/replacement-credit-scope',
   'core/leave-credit-movements',
+  // 08baa4ba — the credits whose days HR enters. In BOTH lists, same reasoning; outside callers reach it through packs/leave/service.
+  'core/leave-credit-declared',
   // 296fc027 Step 2 — the employee replacement-leave request path. In BOTH lists, same reasoning.
   'core/replacement-request',
   // r343 cbfa8b0b — the single-table Leave Credit request (Day Type as an input, adjudicated against the
@@ -165,6 +167,9 @@ const BOUNDARIES = [
   'core/entitlement-rule-people',
   // The same item: a table created with its employees. Its only outside caller is its server action, through packs/leave/service.
   'core/entitlement-table-create',
+  // 470dbc9d (31 December 2026): everybody the entitlement tables of some leave types hold, for a Generate Entitlement run over them.
+  // In BOTH lists for the reason every note above gives. No allowlist entry: only core/leave-generation imports it.
+  'core/entitlement-table-people',
   // 60c7dca0 — Request on Behalf / Approve on Behalf (permission, picker, approver queue, acting label). In BOTH lists
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
@@ -172,10 +177,13 @@ const BOUNDARIES = [
   // 8c6b510b — what Approve on Behalf shows for the chosen approver (read only). In BOTH lists for the reason every note above
   // gives. No allowlist entry: its one outside caller, app/leave/on-behalf/approve, reaches it through packs/leave/service.
   'core/leave-on-behalf-approvals',
-  // 40efe4ea — HR > Application Status (the applications of HR's companies and who each one waits for, read only). In BOTH
+  // 40efe4ea — HR > Application History (the applications of HR's companies and who each one waits for, read only). In BOTH
   // lists for the reason every note above gives. No allowlist entry: its outside callers (app/leave/application-status and
   // app/api/leave/application-status) reach it through packs/leave/service.
   'core/leave-application-status',
+  // 46df174c — what HR decides on Leave > HR > Application History. In BOTH lists for the reason every note above gives. No
+  // allowlist entry: its one outside caller, app/leave/application-status, reaches it through packs/leave/service.
+  'core/leave-application-decisions',
   // ff39792c — Leave > Leave Calendar (approved leave by day and who sees whom, read only). In BOTH lists for the reason every
   // note above gives. No allowlist entry: its one outside caller, app/leave/calendar, reaches it through packs/leave/service.
   'core/leave-calendar',
@@ -266,6 +274,7 @@ const ALWAYS_ALLOWED = [
   'core/replacement-credit-details.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-credit-scope.ts', // 939767d3 — see the BOUNDARIES note above
   'core/leave-credit-movements.ts', // 939767d3 — see the BOUNDARIES note above
+  'core/leave-credit-declared.ts', // 08baa4ba — see the BOUNDARIES note above
   'core/replacement-request.ts', // 296fc027 Step 2 — see the BOUNDARIES note above
   'core/leave-credit-request.ts', // r343 cbfa8b0b — see the BOUNDARIES note above
   'core/leave-inquiry.ts',
@@ -285,9 +294,11 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-overlap.ts', // 1472380d: see the BOUNDARIES note above
   'core/entitlement-rule-people.ts', // 1472380d: see the BOUNDARIES note above
   'core/entitlement-table-create.ts', // 1472380d: see the BOUNDARIES note above
+  'core/entitlement-table-people.ts', // 470dbc9d: see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-on-behalf-approvals.ts', // 8c6b510b — see the BOUNDARIES note above
   'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above
+  'core/leave-application-decisions.ts', // 46df174c — see the BOUNDARIES note above
   'core/leave-calendar.ts', // ff39792c — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
@@ -320,6 +331,8 @@ const ALWAYS_ALLOWED = [
   // page at a time. Implementation, like the file they were written beside.
   'core/leave-generation-log.ts',
   'core/leave-generation-list.ts',
+  // 470dbc9d: whom a run failed for, and the choices to generate again with. The same.
+  'core/leave-generation-failed.ts',
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',

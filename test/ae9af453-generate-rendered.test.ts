@@ -3,19 +3,21 @@
  * fictional company). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
  *
  * MEASURED HERE, NOT JUDGED:
- *  - Enter in any box of the four steps starts nothing, and the button on step 4 starts one run with what the form holds;
+ *  - Enter in any box of the three steps starts nothing, and the button on step 3 starts one run with what the form holds;
  *  - the form holds still: every box, button and heading is where it was before HR chose, searched, picked, pasted or turned a
  *    page, at desktop and phone width, in every frame drawn on the way;
- *  - step 3 names every employee by status, the counts add up, and a filter or a search moves neither the figures nor the list;
+ *  - 470dbc9d: step 2 names who is selected, by the tables, by filters and one by one, and nothing moves when that changes; the result
+ *    names each employee the run failed for, with why and the link that puts it right, and generates again for them alone;
  *  - View Results is two thirds of a desktop window and all of a tablet's or a phone's; the page behind it does not move, in
- *    every theme, light and dark; Escape closes it and gives the focus back; the four steps keep what HR entered;
+ *    every theme, light and dark; Escape closes it and gives the focus back; over the steps, they keep what HR entered;
+ *  - fed8129b revision 2: the list of runs is on the History Log, one button from the steps and one link back, and an old address
+ *    leads there;
  *  - the figures on the screen are the ones the service's own rehearsal returns;
- *  - the 14 columns scroll sideways while the leave type and the employee stay in view;
  *  - in all six languages every step draws, with no missing words, nothing wider than the window and no words out of their box.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import { hireEmployee } from '../core/org';
@@ -25,7 +27,9 @@ import { previewLeaveGeneration, runLeaveGeneration } from '../core/leave-genera
 import * as s from '../db/schema';
 import { LOCALE_COOKIE, locales } from '../i18n/config';
 import { formatDmyTime } from '../lib/date-display';
-import { GENERATE_HREF, GENERATION_RUN_PARAM } from '../lib/leave-generation-results';
+import { adjustmentForHref } from '../lib/leave-adjustment-list';
+import { employeeCoverageHref, employeeEntitlementHref } from '../lib/leave-configuration-tabs';
+import { GENERATE_AGAIN_PARAM, GENERATE_HREF, GENERATION_RUN_PARAM, GENERATION_RUNS_HREF } from '../lib/leave-generation-results';
 import { UI_THEME_COOKIE, UI_THEMES } from '../lib/ui-theme';
 import en from '../messages/en.json';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, seedEntitlement } from './harness';
@@ -179,12 +183,14 @@ const FORM: Watch = { root: '[data-testid="generate-form"]', within: true, leave
 const LISTS: Watch = { ...FORM, leaveOut: 'li, tbody' };
 const STEPS: Watch = { root: '[data-testid="step-progress"]', within: true, leaveOut: '' };
 /** The choice of method changes what is under it, and never where it is itself. */
-const METHOD: Watch = { ...FORM, leaveOut: 'fieldset, input[type="search"], [data-testid="generate-employee-count"], [data-testid="generate-matched"], [data-testid="generate-footer"]' };
+const METHOD: Watch = { ...FORM, leaveOut: 'fieldset, input[type="search"], [data-testid="generate-selected"], [data-testid="generate-footer"]' };
+/** People picked one by one make a list that grows, at the end of the step: what is above it stays where it is. */
+const PICKS: Watch = { ...FORM, leaveOut: 'li, tbody, [data-testid="generate-selected"], [data-testid="generate-footer"]' };
 /** The whole page, in the window. */
 const PAGE: Watch = { root: 'main', within: false, leaveOut: 'tbody' };
 const DRAWER: Watch = { root: '[role="dialog"]', within: true, leaveOut: 'tbody' };
 
-it('the four steps, the records and View Results, holding still on a desktop, a tablet and a phone', async ({ signal }) => {
+it('the three steps, the History Log and View Results, holding still on a desktop, a tablet and a phone', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
   expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
   expect(database.pathname).toMatch(/test/);
@@ -207,7 +213,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
   const NAMES = ['Fictional Annual Leave', 'Fictional Study Leave', 'Fictional Compassionate Leave', 'Fictional Hospitalisation Leave', 'Fictional Marriage Leave'];
   const types = (await owner.db.insert(s.leaveType).values(NAMES.map((name, i) => ({ tenantId: b.tenantId, code: `FICT${i}`, name, paid: true }))).returning({ id: s.leaveType.id })).map((r) => r.id);
   const [annual, study] = types;
-  // Only the first company has this table, so the three of the second company are not granted; five hold it already.
+  // Only the first company has this table, so the run fails for the three of the second company; five hold it already.
   await seedEntitlement(ctx, { leaveTypeId: annual, annualDays: 12, companyId: b.companyId, validFrom: '2020-01-01' });
   const YEAR = new Date().getUTCFullYear();
   await runLeaveGeneration(ctx, { year: YEAR, leaveTypeIds: [annual], targetMode: 'individual', employmentIds: people.slice(0, 5).map((p) => p.employmentId) });
@@ -233,6 +239,8 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
   const expected = (await previewLeaveGeneration(ctx, { year: YEAR, leaveTypeIds: [annual], targetMode: 'criteria', criteria: {} })).people;
   expect(expected).toEqual({ total: 30, ready: 21, granted: 5, notEligible: 3, needsReview: 1 });
   const statuses = [expected.ready, expected.granted, expected.notEligible, expected.needsReview].map(String);
+  /** 470dbc9d: the three in no table and the one HR looks at first are the ones it fails for. */
+  const failing = expected.notEligible + expected.needsReview;
   const jobs = () => owner.db.select({ kind: s.bulkJob.kind, input: s.bulkJob.input }).from(s.bulkJob);
   const runs = async () => (await owner.db.select({ id: s.leaveGenerationRun.id }).from(s.leaveGenerationRun)).length;
   expect(await runs()).toBe(23);
@@ -280,7 +288,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
   const drawerOf = (page: Page) => page.getByRole('dialog');
   const centre = (el: Locator) => el.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'nearest' }));
   const focused = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
-  /** The rehearsal has answered what the form holds. */
+  /** Who is selected by what the form holds now has been answered. */
   const answered = async (page: Page) => {
     await page.waitForFunction(() => document.querySelector('[data-testid="generate-form"]')?.getAttribute('aria-busy') === 'false');
   };
@@ -304,13 +312,13 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
   };
   const typeField = (page: Page) => sectionOf(page, 'types').getByRole('button', { name: G.types.label, exact: true });
   const company = (page: Page) => page.locator('[data-criteria-field="companyIds"]');
-  const matched = async (page: Page, n: number) => {
-    await expect.poll(() => page.getByTestId('generate-employee-count').locator('[data-figure="matched"]').innerText(), { timeout: 60_000 }).toBe(String(n));
+  /** Step 2 says how many employees are selected, and it is the answer to what the form holds. */
+  const selected = async (page: Page, n: number) => {
+    await expect.poll(() => page.getByTestId('generate-selected').locator('[data-figure="selected"]').innerText(), { timeout: 60_000 }).toBe(String(n));
     await answered(page);
   };
-  const countIn = (page: Page, figure: string) => page.getByTestId('generate-employee-count').locator(`[data-figure="${figure}"]`).innerText();
 
-  // ── The four steps, start to finish, at two widths ───────────────────────────────────────────────────────────────────
+  // ── The three steps, start to finish, at two widths ───────────────────────────────────────────────────────────────────
   for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 844]] as const) {
     const { context, page } = await session(width, height);
     const still = async (label: string, act: () => Promise<unknown>, watch = FORM) => { movements[`${device}: ${label}`] = await movement(page, act, watch); };
@@ -331,117 +339,76 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await still('next, to step 2', async () => { await next.click(); await page.locator('[data-step="employees"][data-state="current"]').waitFor(); }, STEPS);
     await inSight(page, page.getByTestId('generate-form').locator('h2[tabindex="-1"]').first(), `${device}: the heading of step 2`);
 
-    // Step 2: everyone, until a filter says otherwise.
-    await matched(page, 30);
+    // Step 2 opens with everybody in the tables of the chosen leave type, and says who is in none.
+    const list = page.getByTestId('generate-selected');
+    await selected(page, 27);
+    expect(await page.getByTestId('generate-outside').innerText()).toBe(`3 employees are in no entitlement table of these leave types, so this run leaves them out. ${G.selected.outsideLink.replace('{type}', NAMES[0])}`);
+    expect(await page.getByTestId('generate-outside').getByRole('link').getAttribute('href')).toBe(employeeCoverageHref(annual, { status: 'uncovered' }));
+    await shot(page, `03-step2-tables-${device}`, true);
+    const method = (name: string) => page.getByRole('radiogroup', { name: L.adjustmentsSelectionMethod }).getByText(name, { exact: true });
+
+    // By filters: everyone, until a filter says otherwise.
+    await still('choose by filters', async () => { await method(G.who.byFilters).click(); await selected(page, 30); }, METHOD);
     expect(await page.getByTestId('criteria-everyone').isVisible(), 'the warning').toBe(true);
-    expect(await Promise.all(['ready', 'granted', 'not_eligible', 'needs_review'].map((k) => countIn(page, k))), 'the figures add up to everyone matched').toEqual(statuses);
     await shot(page, `03-step2-everyone-${device}`, true);
     await still('choose a company', async () => {
       await tick(page, company(page).locator('button').first(), company(page), 'Fictional Services Sdn Bhd');
-      await matched(page, 3);
+      await selected(page, 3);
     }, LISTS);
     expect(await page.getByTestId('criteria-everyone').isVisible(), 'no warning while a filter is in use').toBe(false);
+    expect(await list.locator('tr[data-employee]').allInnerTexts().then((rows) => rows.map((row) => row.includes('Fictional Services Sdn Bhd') && row.includes('Fictional Person')))).toEqual([true, true, true]);
     await shot(page, `04-step2-company-${device}`, true);
     await still('remove the filter by its tag', async () => {
       await sectionOf(page, 'employees').getByRole('list', { name: en.components.criteriaFilter.tagsLabel }).getByRole('button').first().click();
-      await matched(page, 30);
+      await selected(page, 30);
     }, LISTS);
     expect(await page.getByTestId('criteria-everyone').isVisible(), 'the warning is back with the last filter gone').toBe(true);
-    const list = page.getByTestId('generate-matched');
-    await still('search the matched employees', async () => { await list.getByRole('searchbox').fill('Person 2'); await list.getByText(/1 to 10 of 10/).waitFor(); }, LISTS);
+    await still('search the selected employees', async () => { await list.getByRole('searchbox').fill('Person 2'); await list.getByText(/1 to 10 of 10/).waitFor(); }, LISTS);
     await still('and clear it', async () => { await list.getByRole('searchbox').fill(''); await list.getByText(/1 to 25 of 30/).waitFor(); }, LISTS);
-    await still('the next page of them', async () => { await list.getByRole('button', { name: PAGED.next, exact: true }).click(); await list.getByText(/26 to 30 of 30/).waitFor(); }, LISTS);
+    await still('the next page of them', async () => { await list.getByRole('button', { name: en.pagination.nextPage, exact: true }).click(); await list.getByText(/26 to 30 of 30/).waitFor(); }, LISTS);
 
     // One by one, and a pasted list with a mistake in it. The filter survives the way there and back.
     await tick(page, company(page).locator('button').first(), company(page), 'Acme Sdn Bhd');
-    await matched(page, 27);
-    const method = (name: string) => page.getByRole('radiogroup', { name: L.adjustmentsSelectionMethod }).getByText(name, { exact: true });
-    await still('pick individually', async () => { await method(L.adjustmentsByIndividual).click(); await answered(page); }, METHOD);
+    await selected(page, 27);
+    await still('pick one by one', async () => { await method(G.who.byPicks).click(); await answered(page); }, METHOD);
     const picker = page.getByTestId('employee-picker');
     const choices = picker.getByRole('list', { name: PICKER.chooseTitle });
     await choices.getByRole('checkbox').first().waitFor();
     expect(await next.isDisabled(), 'nobody is chosen yet').toBe(true);
     await shot(page, `05-step2-pick-${device}`, true);
-    await still('tick a person', async () => { await choices.getByRole('checkbox').first().click(); await matched(page, 1); }, LISTS);
+    await still('tick a person', async () => { await choices.getByRole('checkbox').first().click(); await selected(page, 1); }, PICKS);
     await still('search for a person', async () => {
       await picker.getByRole('searchbox', { name: PICKER.search, exact: true }).fill('Person 29');
       await expect.poll(() => choices.getByRole('checkbox').count(), { timeout: 30_000 }).toBe(1);
-    }, LISTS);
-    await still('and tick them', async () => { await choices.getByRole('checkbox').first().click(); await matched(page, 2); }, LISTS);
+    }, PICKS);
+    await still('and tick them', async () => { await choices.getByRole('checkbox').first().click(); await selected(page, 2); }, PICKS);
     // The engine refuses a run that names somebody who is not an employee; the screen says which, and what to do.
     await still('paste three, one wrong', async () => {
       await picker.locator('textarea').fill(`${codes.join(', ')}, NOBODY-1`);
       await picker.getByText(PICKER.pasteUnmatched.replace('{list}', 'NOBODY-1')).waitFor();
-      await page.getByTestId('generate-employee-count').getByText('1 pasted Employee ID is not recognised.').waitFor();
-    }, LISTS);
+      await selected(page, 4);
+    }, PICKS);
     await shot(page, `06-step2-pasted-wrong-${device}`, true);
-    await still('correct the pasted list', async () => { await picker.locator('textarea').fill(codes.join(', ')); await matched(page, 4); }, LISTS);
+    const generate = footer.getByRole('button', { name: L.generateButton, exact: true });
+    await goTo(page, 'process');
+    expect(await generate.isDisabled(), 'a pasted Employee ID nobody has').toBe(true);
+    expect(await footer.getByTestId('generate-beside').innerText()).toBe('1 pasted Employee ID is not recognised. Correct or remove it in step 2 to go on.');
+    await page.getByTestId('generate-choices').getByRole('button', { name: G.confirm.change, exact: true }).click();
+    await page.locator('[data-step="employees"][data-state="current"]').waitFor();
+    await still('correct the pasted list', async () => { await picker.locator('textarea').fill(codes.join(', ')); await selected(page, 4); }, PICKS);
     await shot(page, `07-step2-picked-${device}`, true);
-    await still('back to the filters', async () => { await method(L.adjustmentsByCriteria).click(); await matched(page, 27); }, METHOD);
+    await still('back to the filters', async () => { await method(G.who.byFilters).click(); await selected(page, 27); }, METHOD);
     await tick(page, company(page).locator('button').first(), company(page), 'Acme Sdn Bhd');
-    await matched(page, 30);
-    await still('next, to step 3', async () => { await next.click(); await page.locator('[data-step="validate"][data-state="current"]').waitFor(); }, STEPS);
+    await selected(page, 30);
+    await still('next, to step 3', async () => { await next.click(); await page.locator('[data-step="process"][data-state="current"]').waitFor(); }, STEPS);
     await inSight(page, page.getByTestId('generate-form').locator('h2[tabindex="-1"]').first(), `${device}: the heading of step 3`);
 
-    // Step 3 (fed8129b): five figures, one line for each employee, and an employee's calculation under the line.
-    const figures = page.getByTestId('generate-figures');
-    const results = page.getByTestId('generate-people').last();
-    const rows = results.locator('tr[data-employee]');
-    expect(await figures.locator('[data-figure]').evaluateAll((els) => els.map((el) => [(el as HTMLElement).dataset.figure, el.textContent])), 'the five figures, Ready to Generate first')
-      .toEqual([['ready', statuses[0]], ['granted', statuses[1]], ['not_eligible', statuses[2]], ['needs_review', statuses[3]], ['total', '30']]);
-    expect(await results.locator('button[data-filter]').evaluateAll((els) => els.map((el) => el.textContent!.trim())))
-      .toEqual([`${G.people.all} 30`, `${G.people.readyShort} ${statuses[0]}`, `${G.people.granted} ${statuses[1]}`, `${G.people.not_eligible} ${statuses[2]}`, `${G.people.needs_review} ${statuses[3]}`]);
-    expect(await footer.getByTestId('generate-beside').innerText()).toBe(`${statuses[0]} employees will receive entitlement`);
-    expect(await rows.count()).toBe(25);
-    await shot(page, `07-step3-${device}`, true);
-    const filterTo = (key: string, n: number) => async () => { await results.locator(`button[data-filter="${key}"]`).click(); await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(n); };
-    await still('the employees who need review', filterTo('needs_review', 1), LISTS);
-    expect(await rows.first().innerText()).toContain('Fictional Person 06');
-    expect(await rows.first().innerText()).toContain(`Job Grade was corrected from 01-Mar-${YEAR}. Check the days, then add them in Leave Adjustments.`);
-    await shot(page, `08-step3-needs-review-${device}`, true);
-    await still('those who are not eligible', filterTo('not_eligible', 3), LISTS);
-    await still('and all of them again', filterTo('all', 25), LISTS);
-    await still('search by name', async () => { await results.getByRole('searchbox').fill('Person 10'); await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(1); }, LISTS);
-    await still('and clear it', async () => { await results.getByRole('searchbox').fill(''); await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(25); }, LISTS);
-    await still('the next page of results', async () => { await results.getByRole('button', { name: PAGED.next, exact: true }).click(); await results.getByText(/26 to 30 of 30/).waitFor(); }, LISTS);
-    expect(await rows.count()).toBe(5);
-    const last = rows.last();
-    const name = (await last.locator('td').first().locator('span').first().innerText()).trim();
-    await last.getByRole('button', { name: G.results.showDetailsOf.replace('{name}', name), exact: true }).click();
-    const details = results.locator('tr[data-details]');
-    await details.waitFor();
-    await centre(details);
-    const scrolled = await details.evaluate((row) => {
-      // The calculation is the second table: the six columns of what the run gives are above it (790f6fbc).
-      const box = [...row.querySelectorAll<HTMLElement>('div[tabindex="0"]')].at(-1)!;
-      const type = box.querySelector<HTMLElement>('tbody th')!;
-      const who = row.querySelector<HTMLElement>('p')!;
-      const at = () => ({ type: Math.round(type.getBoundingClientRect().left), who: Math.round(who.getBoundingClientRect().left) });
-      const before = at();
-      const room = box.scrollWidth - box.clientWidth;
-      box.scrollLeft = room;
-      const lastCell = box.querySelector<HTMLElement>('tbody td:last-child')!.getBoundingClientRect();
-      const frame = box.getBoundingClientRect();
-      return { columns: box.querySelectorAll('thead th').length, room, before, after: at(), lastInView: lastCell.right <= frame.right + 1, frameInWindow: frame.left >= 0 && frame.right <= window.innerWidth, who: who.textContent };
-    });
-    expect(scrolled.columns, 'the fourteen columns').toBe(14);
-    expect(scrolled.room, 'more than fits, so it scrolls').toBeGreaterThan(0);
-    expect(scrolled.after, 'the leave type and the employee stay in view').toEqual(scrolled.before);
-    expect(scrolled).toMatchObject({ lastInView: true, frameInWindow: true });
-    expect(scrolled.who).toContain(name);
-    await shot(page, `09-step3-details-${device}`);
+    // Step 3: what will be posted, and a button that waits for nothing.
+    expect(await generate.isEnabled()).toBe(true);
+    await expect.poll(() => page.getByTestId('generate-choices').locator('[data-figure="selected"]').innerText(), { timeout: 30_000 }).toBe('30 employees');
+    expect(await page.getByTestId('generate-choices').locator('[data-choice]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.choice))).toEqual(['year', 'types', 'employees']);
+    await shot(page, `10-step3-${device}`, true);
     checks[`sideways ${device} step 3`] = await sideways(page);
-    await still('next, to step 4', async () => { await next.click(); await page.locator('[data-step="process"][data-state="current"]').waitFor(); }, STEPS);
-    await inSight(page, page.getByTestId('generate-form').locator('h2[tabindex="-1"]').first(), `${device}: the heading of step 4`);
-
-    // Step 4: the summary, and "Show them".
-    await expect.poll(() => footer.getByRole('button', { name: L.generateButton, exact: true }).isEnabled(), { timeout: 30_000 }).toBe(true);
-    await shot(page, `10-step4-${device}`, true);
-    expect(await page.getByTestId('generate-will-receive').innerText()).toBe(`${statuses[0]} employees will receive entitlement`);
-    await page.getByTestId('generate-confirm-who').getByRole('button', { name: G.confirm.showThem, exact: true }).click();
-    await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(1);
-    expect(await focused(page), 'the reader is brought to the results').toBe(L.generateResultsTitle);
-    await shot(page, `11-show-them-${device}`);
 
     // Enter in every box, in a real browser. Nothing is started and nobody is sent anywhere.
     const address = page.url();
@@ -450,7 +417,6 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
       else await field.focus();
       await page.keyboard.press('Enter');
     };
-    await enterIn(results.getByRole('searchbox'), 'Person');
     await goTo(page, 'types');
     await enterIn(typesStep.locator('select[name="year"]'));
     await page.keyboard.press('Escape');
@@ -463,7 +429,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await enterIn(page.getByRole('searchbox', { name: en.components.criteriaFilter.find }), 'date');
     for (const box of await criteria.locator('input[type="date"]:visible, input[type="number"]:visible').all()) await enterIn(box);
     await page.getByRole('searchbox', { name: en.components.criteriaFilter.find }).fill('');
-    await method(L.adjustmentsByIndividual).click();
+    await method(G.who.byPicks).click();
     await enterIn(picker.getByRole('searchbox', { name: PICKER.search, exact: true }), 'Person');
     await enterIn(picker.getByRole('searchbox', { name: PICKER.searchSelected, exact: true }), 'Person');
     await answered(page);
@@ -473,7 +439,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await context.close();
   }
 
-  // ── The records and View Results, at three widths ────────────────────────────────────────────────────────────────────
+  // ── The History Log and View Results, at three widths ────────────────────────────────────────────────────────────────
   const targetTitle = `${en.admin.leaveGenerate.records.manual}, ${formatDmyTime(target.createdAt.toISOString())}`;
   const viewButton = (page: Page) => page.locator(`tr[data-run="${target.id}"]`).getByRole('button', { name: `${L.generateRunsViewResults}: ${targetTitle}`, exact: true });
   const loaded = async (page: Page) => {
@@ -485,12 +451,18 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
   for (const [device, width, height] of [['desktop', 1440, 900], ['tablet', 820, 1180], ['phone', 390, 844]] as const) {
     const { context, page } = await session(width, height);
     const still = async (label: string, act: () => Promise<unknown>, watch = PAGE) => { movements[`${device} records: ${label}`] = await movement(page, act, watch); };
+    // From the button at the top right of the steps, as HR goes there.
     await open(page);
-    // Something entered in step 1, to be kept whatever is done below.
-    await sectionOf(page, 'types').locator('select[name="year"]').selectOption(String(YEAR + 1));
-    await tick(page, typeField(page), sectionOf(page, 'types'), NAMES[1]);
-    await answered(page);
+    expect(await page.getByTestId('generate-records').count(), 'the steps have the page to themselves').toBe(0);
+    await shot(page, `19-history-button-${device}`);
+    await page.locator('[data-page-header]').getByRole('link', { name: L.generateRunsTitle, exact: true }).click();
+    await page.waitForURL((url) => url.pathname === GENERATION_RUNS_HREF);
     const records = page.getByTestId('generate-records');
+    await records.waitFor();
+    await page.waitForLoadState('networkidle');
+    expect(await page.locator('h1').innerText()).toBe('History Log');
+    expect(await page.locator('[data-page-header]').innerText()).toContain('Every run, by hand or by the scheduler.');
+    await shot(page, `19-history-log-${device}`, true);
     await centre(records.locator('nav'));
     const range = page.getByTestId('generate-records-range');
     for (const [direction, says] of [['next', '11–20 of 23'], ['next', '21–23 of 23'], ['previous', '11–20 of 23'], ['previous', '1–10 of 23']] as const) {
@@ -520,10 +492,21 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await still('close it with Escape', async () => { await page.keyboard.press('Escape'); await drawerOf(page).waitFor({ state: 'detached' }); });
     expect(await focused(page), `${device}: the focus`).toBe(`${L.generateRunsViewResults}: ${targetTitle}`);
     expect(new URL(page.url()).search).not.toContain(GENERATION_RUN_PARAM);
-    // The four steps are where HR left them.
-    expect(await page.locator('select[name="year"]').inputValue()).toBe(String(YEAR + 1));
-    expect(await page.locator('input[name="leaveTypeIds"]').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual([study]);
     checks[`sideways ${device} records`] = await sideways(page);
+    // Back closes the panel first, and only then leaves the page.
+    await button.click();
+    await loaded(page);
+    await page.goBack();
+    await drawerOf(page).waitFor({ state: 'detached' });
+    expect(new URL(page.url()).pathname).toBe(GENERATION_RUNS_HREF);
+    await page.locator('[data-page-header]').getByRole('link', { name: '← Back to Generate Entitlement', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === GENERATE_HREF);
+    await page.getByTestId('generate-form').waitFor();
+    // An address from when the list stood below the steps.
+    await page.goto(`${origin}${GENERATE_HREF}?runsStatus=completed&${GENERATION_RUN_PARAM}=${target.id}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => url.pathname === GENERATION_RUNS_HREF);
+    expect(new URL(page.url()).search).toBe(`?runsStatus=completed&${GENERATION_RUN_PARAM}=${target.id}`);
+    await loaded(page);
     await context.close();
   }
 
@@ -532,16 +515,19 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     const { context, cookie, page } = await session(1440, 900);
     for (const theme of UI_THEMES) {
       await cookie(UI_THEME_COOKIE, theme);
-      await open(page);
       for (const dark of [false, true]) {
         const where = `${theme}-${dark ? 'dark' : 'light'}`;
-        await page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark);
-        for (const key of ['types', 'employees', 'validate', 'process']) {
+        const inTheDark = () => page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark);
+        await open(page);
+        await inTheDark();
+        for (const key of ['types', 'employees', 'process']) {
           await goTo(page, key);
           await answered(page);
           await shot(page, `30-${where}-${key}`, true);
           spills[`${where} ${key}`] = await outOfTheirBox(page, 'main');
         }
+        await open(page, GENERATION_RUNS_HREF);
+        await inTheDark();
         // Every button of a run is in view without scrolling the table sideways.
         checks[`records at 1440 px, ${where}`] = await recordsTooWide(page, where);
         spills[`records at 1440 px, ${where}`] = await brokenRecords(page, 'en');
@@ -561,7 +547,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
       // in Tamil: its whole words make the table about 1190 pixels wide, where the looks have room for 1116 to 1158, so it scrolls.
       for (const locale of locales.filter((l) => l !== 'en')) {
         await cookie(LOCALE_COOKIE, locale);
-        await open(page);
+        await open(page, GENERATION_RUNS_HREF);
         const by = await recordsTooWide(page, `${theme} ${locale}`);
         if (locale !== 'ta') checks[`records at 1440 px, ${theme} ${locale}`] = by;
         spills[`records at 1440 px, ${theme} ${locale}`] = await brokenRecords(page, locale);
@@ -579,9 +565,9 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
       await cookie(LOCALE_COOKIE, locale);
       const catalog = JSON.parse(readFileSync(resolve(`messages/${locale}.json`), 'utf8')) as typeof en;
       const words = catalog.admin.leaveGenerate;
-      const position = (step: number, label: string) => catalog.components.stepProgress.position.replace('{step}', String(step)).replace('{total}', '4').replace('{label}', label);
+      const position = (step: number, label: string) => catalog.components.stepProgress.position.replace('{step}', String(step)).replace('{total}', '3').replace('{label}', label);
       await open(page);
-      for (const [i, [key, title]] of ([['types', words.types.title], ['employees', words.who.title], ['validate', catalog.admin.leave.generateStepValidate], ['process', words.confirm.title]] as const).entries()) {
+      for (const [i, [key, title]] of ([['types', words.types.title], ['employees', words.who.title], ['process', words.confirm.title]] as const).entries()) {
         await goTo(page, key);
         await answered(page);
         expect(await page.getByTestId('generate-form').locator('h2').innerText(), `${locale} ${key}`).toBe(position(i + 1, title));
@@ -590,7 +576,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
         spills[`${device} ${locale} ${key}`] = await outOfTheirBox(page, 'main');
         await shot(page, `40-${device}-${locale}-${key}`, true);
       }
-      await open(page, `${GENERATE_HREF}?${GENERATION_RUN_PARAM}=${target.id}`);
+      await open(page, `${GENERATION_RUNS_HREF}?${GENERATION_RUN_PARAM}=${target.id}`);
       await loaded(page);
       expect(await drawerOf(page).innerText(), locale).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
       spills[`${device} ${locale} View Results`] = await outOfTheirBox(page, '[role="dialog"]');
@@ -599,14 +585,15 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await context.close();
   }
 
-  // ── The button on step 4 starts the run, once, with what the form holds ──────────────────────────────────────────────
+  // ── The button on step 3 starts the run, once, with what the form holds ──────────────────────────────────────────────
   {
     const { context, page } = await session(1440, 900);
     await open(page);
     await tick(page, typeField(page), sectionOf(page, 'types'), NAMES[0]);
     await goTo(page, 'employees');
+    await page.getByRole('radiogroup', { name: L.adjustmentsSelectionMethod }).getByText(G.who.byFilters, { exact: true }).click();
     await tick(page, company(page).locator('button').first(), company(page), 'Fictional Services Sdn Bhd', 'Acme Sdn Bhd');
-    await matched(page, 30);
+    await selected(page, 30);
     await goTo(page, 'process');
     await answered(page);
     await page.getByTestId('generate-footer').getByRole('button', { name: L.generateButton, exact: true }).click();
@@ -631,13 +618,22 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     };
     const card = page.getByTestId('generate-run-card');
     const cardFigures = () => card.locator('[data-figure]').evaluateAll((els) => els.map((el) => el.textContent));
+    const failedRows = card.locator('tr[data-failed]');
     const before = await days();
     const first = new URL(page.url()).searchParams.get('job')!;
     await work(first);
+    await page.getByText(`Leave year ${YEAR}: ${expected.ready} employees received new entitlement. ${failing} employees failed. The result shows why.`).first().waitFor();
     await card.waitFor();
     expect(await card.locator('h2').innerText()).toBe(`Entitlement generated for ${expected.ready} employees`);
-    expect(await cardFigures()).toEqual(['30', ...statuses]);
-    expect(await card.innerText()).toContain('1 employee still needs review.');
+    expect(await cardFigures()).toEqual(['30', String(expected.ready + expected.granted), `${expected.ready} given now, ${expected.granted} already had it`, String(failing)]);
+    // 470dbc9d: each of them with why, what to do, and the link that puts it right.
+    await expect.poll(() => failedRows.count(), { timeout: 30_000 }).toBe(failing);
+    const inNoTable = people.slice(27).map((p, i) => ({ employmentId: p.employmentId, name: `Fictional Person ${28 + i}` }));
+    expect(await failedRows.evaluateAll((els) => els.map((el) => [(el as HTMLElement).dataset.failed, el.querySelector('td span')!.textContent, el.querySelector('a')!.getAttribute('href')]))).toEqual([
+      ...inNoTable.map((p) => ['no_table', p.name, employeeEntitlementHref(p.employmentId, { leaveTypeId: annual })]),
+      ['information_correction', 'Fictional Person 06', adjustmentForHref(people[5].employmentId)],
+    ]);
+    expect(await failedRows.first().innerText()).toContain(`Not in any ${NAMES[0]} table`);
     await answered(page);
     await shot(page, '51-result', true);
     const after = await days();
@@ -650,28 +646,71 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await shot(page, '52-result-employees');
     await page.keyboard.press('Escape');
     await drawerOf(page).waitFor({ state: 'detached' });
+    // Starting a run opens the page again, as it always did: the steps stand at the first one, with nothing chosen.
+    expect(await page.locator('[data-step="types"]').getAttribute('data-state')).toBe('current');
+    expect(await page.locator('input[name="leaveTypeIds"]').count()).toBe(0);
 
+    // The link of the one who waits for a review opens Add Adjustment with them chosen.
+    const adjust = await context.newPage();
+    await open(adjust, (await failedRows.last().getByRole('link').getAttribute('href'))!);
+    const form = adjust.getByTestId('adjustment-form');
+    const adjusted = form.locator('[data-problem-field="leaveTypes"]');
+    await tick(adjust, adjusted.locator('button').first(), adjusted, NAMES[0]);
+    await adjust.getByTestId('adjustment-actions').getByRole('button', { name: L.adjustmentsNext, exact: true }).click();
+    await form.locator('[data-step="employees"][data-state="current"]').waitFor();
+    await form.getByText('Fictional Person 06', { exact: true }).first().waitFor();
+    expect(await form.locator('input[name="employmentIds"]').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual([people[5].employmentId]);
+    await shot(adjust, '52-add-adjustment', true);
+    await adjust.close();
+
+    // HR gives the second company a table, and generates again for the ones the run failed for: those another run can help.
+    await seedEntitlement(ctx, { leaveTypeId: annual, annualDays: 10, companyId: second.id, validFrom: '2020-01-01', name: 'Fictional table of the second company' });
+    await card.getByRole('link', { name: 'Generate Again for Failed Employees (3)', exact: true }).click();
+    await page.waitForURL((url) => url.searchParams.has(GENERATE_AGAIN_PARAM));
+    await page.locator('[data-step="employees"][data-state="current"]').waitFor();
+    await selected(page, 3);
+    expect(await page.getByTestId('generate-selected').locator('tr[data-employee]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.employee))).toEqual(inNoTable.map((p) => p.employmentId));
+    await shot(page, '53-generate-again', true);
     await goTo(page, 'process');
-    await answered(page);
-    expect(await page.getByTestId('generate-will-receive').innerText()).toBe('No employee will receive new entitlement');
     await page.getByTestId('generate-footer').getByRole('button', { name: L.generateButton, exact: true }).click();
     await page.waitForURL((url) => ![null, first].includes(url.searchParams.get('job')));
+    const secondJob = new URL(page.url()).searchParams.get('job')!;
+    await work(secondJob);
+    await card.getByText('Entitlement generated for 3 employees', { exact: true }).waitFor();
+    expect(await cardFigures()).toEqual(['3', '3', '3 given now, 0 already had it', '0']);
+    expect(await card.getByTestId('generate-failed').count(), 'nobody is left to correct').toBe(0);
+    expect((await days()).length).toBe(after.length + 3);
+
+    // And once more for everybody in the tables, from a new page: nobody is given the same leave twice.
+    const settled = await days();
+    await open(page);
+    await goTo(page, 'types');
+    await tick(page, typeField(page), sectionOf(page, 'types'), NAMES[0]);
+    await goTo(page, 'employees');
+    await selected(page, 30);
+    expect(await page.getByTestId('generate-outside').innerText()).toBe(G.selected.outsideNone);
+    await goTo(page, 'process');
+    await page.getByTestId('generate-footer').getByRole('button', { name: L.generateButton, exact: true }).click();
+    await page.waitForURL((url) => ![null, first, secondJob].includes(url.searchParams.get('job')));
     await work(new URL(page.url()).searchParams.get('job')!);
     await card.getByText(G.result.nothingNew, { exact: true }).waitFor();
-    expect(await cardFigures()).toEqual(['30', '0', String(expected.granted + expected.ready), statuses[2], statuses[3]]);
+    expect(await cardFigures()).toEqual(['30', '29', '0 given now, 29 already had it', '1']);
     expect(await card.innerText()).toContain(G.records.status_completed);
-    expect(await days(), 'and no row was written').toEqual(after);
+    expect(await days(), 'and no row was written').toEqual(settled);
     await answered(page);
-    await shot(page, '53-nothing-new', true);
+    await shot(page, '54-nothing-new', true);
+    // A job that is over keeps no input; the record of the run says how its employees were chosen.
+    expect((await owner.db.select({ mode: s.leaveGenerationRun.targetMode }).from(s.leaveGenerationRun).orderBy(desc(s.leaveGenerationRun.createdAt)).limit(3)).map((run) => run.mode)).toEqual(['tables', 'individual', 'criteria']);
+    await open(page, GENERATION_RUNS_HREF);
     const lines = page.getByTestId('generate-records').locator('tr[data-run]');
-    expect(await lines.nth(0).locator('td').allInnerTexts().then((cells) => cells.slice(4, 9))).toEqual(['30', '0', '26', '3', '1']);
-    expect(await lines.nth(1).locator('td').allInnerTexts().then((cells) => cells.slice(4, 9))).toEqual(['30', ...statuses]);
+    const counts = (n: number) => lines.nth(n).locator('td').allInnerTexts().then((cells) => cells.slice(4, 9));
+    expect([await counts(0), await counts(1), await counts(2)]).toEqual([['30', '0', '29', '0', '1'], ['3', '3', '0', '0', '0'], ['30', ...statuses]]);
     await context.close();
   }
   await preview.stop();
 
   expect.soft(seen(movements), 'nothing moved').toEqual({});
-  expect(Object.keys(movements).length).toBeGreaterThan(80);
+  expect(Object.keys(movements).length).toBeGreaterThan(70);
   expect.soft(tooWide(), 'nothing wider than its place').toEqual({});
   expect.soft(seen(spills), 'no words out of their box').toEqual({});
   // A dialog hides the app frame behind it (aria-hidden). When that reaches the frame's status line before React has started
@@ -680,7 +719,6 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     const differences = m.split('\n').filter((line) => /^[-+]\s{4,}\S/.test(line));
     return /hydrat/.test(m) && m.includes('action-navigation-feedback') && differences.length > 0 && differences.every((line) => /aria-hidden=/.test(line));
   };
-  const refused = browserErrors.filter((m) => m.startsWith('Failed to load resource'));
-  expect(refused, 'the one wrong Employee ID, at desktop and at phone width').toHaveLength(2);
-  expect(browserErrors.filter((m) => !refused.includes(m) && !ofTheFrame(m)), 'no error in the browser').toEqual([]);
+  // 470dbc9d: a wrong Employee ID is no longer sent, so the server refuses nothing.
+  expect(browserErrors.filter((m) => !ofTheFrame(m)), 'no error in the browser').toEqual([]);
 }, 1_100_000);

@@ -456,10 +456,16 @@ describe('a6fe37fc R3 · nothing the six unchanged screens do was dropped in the
     // 93249794's request: "Allow HR to download the processing log". F41 named only the wizard, so a
     // table-keyed guard could not have seen this whole Card go. Now it can.
     // ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: every run, ten at a time, in a table of its own component.
-    expect(src.generate).toContain('listLeaveGenerationRunsPage(s, at, narrowed)');
-    expect(src.generate).toContain('<GenerateRecords');
+    // fed8129b revision 2 (owner-approved plan) — UPDATED ON PURPOSE: the log is a page of its own, the History Log, behind the button at the
+    // top right of the screen; the screen reads the one run that has just ended.
+    expect(src.generate).toContain('<Link href={GENERATION_RUNS_HREF}');
+    expect(src.generate).toContain('readLeaveGenerationRuns(s, endedId ? [endedId] : [])');
+    expect(src.generate).not.toContain('listLeaveGenerationRunsPage');
+    const history = read('app/admin/leave-config/generate/history/page.tsx');
+    expect(history).toContain('listLeaveGenerationRunsPage(s, at, narrowed)');
+    expect(history).toContain('<GenerateRecords');
     const records = read('components/leave/generate-records.tsx');
-    expect(records).toContain("t('generateRunsTitle')");
+    expect(records).toContain("aria-label={t('generateRunsTitle')}");
     // The stored counts, not recomputed: recomputing would answer a question about last March with
     // this morning's configuration.
     // a90db304 (owner-approved plan) — UPDATED ON PURPOSE: four counts of employees in the table; the records granted, the

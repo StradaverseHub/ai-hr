@@ -1,5 +1,5 @@
 /**
- * Board 40efe4ea — LEAVE › HR › APPLICATION STATUS RENDERED in a real browser against the real page (Turbopack preview, test
+ * Board 40efe4ea — LEAVE › HR › APPLICATION HISTORY RENDERED in a real browser against the real page (Turbopack preview, test
  * database, fictional people). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
  *
  *  · At 1440, 1280 and 375 wide nothing is cut off in any of the six languages: the page and the list do not slide sideways, and
@@ -8,7 +8,7 @@
  *  · The totals and the Filters button HOLD STILL while another total is opened.
  *  · A total, the pages and the panel each work, and the panel gives the focus back to its row. The filters are board 46df174c's:
  *    test/leave-application-status-filters-46df174c-rendered.test.ts.
- *  · Nothing HR does on it sends anything but a read.
+ *  · Looking around on it sends nothing but reads. Deciding (46df174c) is test/leave-application-history-46df174c-rendered.test.ts.
  *  · All six languages fit, with no missing words.
  *  · An employee, a manager and a payroll partner do not get the page or the approvers' names.
  */
@@ -183,9 +183,9 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     await shot(page, `${size}-3-panel`);
     expect(at(page)).toEqual({ request: second });
     const words = await page.getByRole('dialog').innerText();
-    for (const want of ['Muhammad Hafizuddin bin Abdul Rahman', 'FIC-103', 'Submitted', 'Direct Superior: Marcus Manager', 'HR: Any HR administrator', 'Waiting for approval, since today', 'View only.']) expect(words).toContain(want);
+    for (const want of ['Muhammad Hafizuddin bin Abdul Rahman', 'FIC-103', 'Submitted', 'Direct Superior: Marcus Manager', 'HR: Any HR administrator', 'Waiting for approval, since today']) expect(words).toContain(want);
     expect(words).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
-    expect(await page.getByRole('dialog').getByRole('button').count(), 'only Close').toBe(1);
+    expect(await page.getByRole('dialog').getByRole('button').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? one.textContent!.trim())), 'Close, and the decision on this one').toEqual(['Close details', 'Approve', 'Reject']);
     expect(await page.getByRole('dialog').evaluate((el) => ({ left: el.getBoundingClientRect().left >= 0, right: el.getBoundingClientRect().right <= window.innerWidth, sideways: el.scrollWidth <= el.clientWidth }))).toEqual({ left: true, right: true, sideways: true });
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -251,7 +251,7 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
   }
   checks.sent = sent;
   save();
-  expect(sent.filter((r) => r.includes(' action') || r.includes('/leave')), 'nothing HR did sent anything but a read').toEqual([]);
+  expect(sent.filter((r) => r.includes(' action') || r.includes('/leave')), 'nothing HR looked at sent anything but a read').toEqual([]);
   expect(errors).toEqual([]);
 
   for (const locale of locales) for (const [size, viewport] of Object.entries(SIZES)) {

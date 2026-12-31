@@ -66,6 +66,7 @@ export * from '../../core/leave-adjustment';
 export {
   listAdjustmentAudience,
   listLeaveAdjustmentsPage,
+  readAdjustmentStart,
   readLeaveAdjustmentDetails,
   reviewAdjustmentBalances,
   type AdjustmentAudience,
@@ -136,6 +137,15 @@ export {
   type RequestSelectionView,
   type SavedRequestSelection,
 } from '../../core/replacement-credit-settings';
+export {
+  declaredCreditDayTx,
+  grantDeclaredLeaveCredits,
+  grantDeclaredLeaveCreditsTx,
+  leaveCreditDates,
+  replacementCreditDaysFrom,
+  type DeclaredLeaveCreditsInput,
+  type DeclaredLeaveCreditsResult,
+} from '../../core/leave-credit-declared';
 export { replacementCreditDetails, type ReplacementCreditDetails, type ReplacementCreditExpiry, type ReplacementCreditRule } from '../../core/replacement-credit-details';
 // r343 cbfa8b0b — the SINGLE-TABLE Leave Credit request: the four-option Day Type, the roster adjudication
 // that refuses a row whose chosen type is not what the roster holds, and the submit that composes
@@ -233,14 +243,19 @@ export * from '../../core/leave-ledger-archive';
 // 93249794 — the Generate Entitlement service. Outside callers reach it HERE, never through core/,
 // which is what keeps it inside the pack boundary declared in test/leave-pack-drift.test.ts.
 export * from '../../core/leave-generation';
-// fed8129b: its employees a page at a time, before a run and of a past one.
+// fed8129b, 470dbc9d: its employees a page at a time: who a run would be for, everybody of a past one, and whom it failed for.
 export {
-  leaveGenerationPreviewPage,
   leaveGenerationRunEmployees,
-  previewLeaveGenerationSummary,
+  leaveGenerationSelectionPage,
   type LeaveGenerationPeoplePage,
-  type LeaveGenerationPreview,
+  type LeaveGenerationSelectionPage,
 } from '../../core/leave-generation-list';
+export {
+  leaveGenerationRunAgain,
+  leaveGenerationRunFailed,
+  type LeaveGenerationAgain,
+  type LeaveGenerationFailedPage,
+} from '../../core/leave-generation-failed';
 // dea9ee30 — what the Automatic Entitlement Scheduler leaves to the monthly run (scripts/accrue-earned.ts). Named: the settings
 // themselves are saved and read by the leave type's own page.
 export { monthlyRunScope } from '../../core/leave-type-schedule';
@@ -262,9 +277,12 @@ export * from '../../core/leave-on-behalf';
 // 8c6b510b — what Approve on Behalf shows for the chosen approver, read once through the approvals page's own readers. In BOTH
 // drift lists.
 export * from '../../core/leave-on-behalf-approvals';
-// 40efe4ea — HR > Application Status: every leave application in HR's companies and who it waits for, read only. In BOTH
+// 40efe4ea — HR > Application History: every leave application in HR's companies and who it waits for, read only. In BOTH
 // drift lists.
 export * from '../../core/leave-application-status';
+// 46df174c — what HR decides on that screen, one application or up to 200 together, through decideLeave and its siblings. Human
+// actions only. In BOTH drift lists.
+export * from '../../core/leave-application-decisions';
 // ff39792c — Leave > Leave Calendar: approved leave by day, inside the one relation that says who sees whom, read only. In BOTH
 // drift lists.
 export * from '../../core/leave-calendar';

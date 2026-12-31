@@ -5531,6 +5531,9 @@ export type FormulaOperand =
   //                                      isFixedAllowanceComponent: kind 'allowance', non-statutory, paid as
   //                                      a stored amount). Ranks strictly below the item reading it, so it
   //                                      can never include a rule-driven item and cannot reintroduce a cycle.
+  | { ref: 'unpaid_leave_orp' } //        db45b286 — Basic Salary + the amounts entered in this payroll for the items
+  //                                      ticked "Add to Unpaid Leave ORP Calculation" (core/pay-rule.ts planOrpTotals).
+  | { ref: 'overtime_orp' } //            db45b286 — the same, for "Add to Overtime ORP Calculation".
   | { ref: 'calendar_days' } //           e318eaec — days in the payroll month (31 in August, 30 in September).
   //                                      NOT `days`, which is the TENURE-PRORATED count. See PayRuleScope.
   | { ref: 'prorated_basic' } //          e318eaec — basic AFTER the EA-1955 joiner/leaver factor the kernel
@@ -10216,11 +10219,12 @@ export const leaveGenerationRun = pgTable(
     /** The selected leave types, as posted. EMPTY = "every type this sweep grants" — a real, different
      *  value, and what the unscoped run has always done. */
     leaveTypeIds: jsonb('leave_type_ids').notNull().default(sql`'[]'::jsonb`),
-    /** 'criteria' | 'individual'. The same resolved set means different things. */
+    /** 'criteria' | 'individual' | 'tables' (470dbc9d, 11160). The same resolved set means different things. 'tables' keeps no
+     *  filter and no list: it is everybody the entitlement tables of the leave types hold, worked out when the run starts. */
     targetMode: text('target_mode').notNull(),
     /** core/org-criteria.ts `OrgCriteria`. `{}` means EVERYONE and is a legitimate, deliberate value. */
     criteria: jsonb('criteria').notNull().default(sql`'{}'::jsonb`),
-    /** The ids given directly in 'individual' mode; empty in criteria mode. */
+    /** The ids given directly in 'individual' mode; empty in the other two. */
     employmentIds: jsonb('employment_ids').notNull().default(sql`'[]'::jsonb`),
     /** How many employments the SELECTION resolved to, before the sweep's own year-boundary eligibility. */
     employeesSelected: integer('employees_selected').notNull().default(0),
@@ -10299,6 +10303,9 @@ export const leaveGenerationRunItem = pgTable(
     /** a90db304 (11070): why this employee and leave type failed, as a code. NULL = nothing went wrong. An automatic run writes a
      *  line for a failure only, with the outcome 'failed'. */
     failureReason: text('failure_reason'),
+    /** 470dbc9d (11160): `GenerationReasonDetail`, what stands behind the outcome 'no_entitlement'. NULL for every other outcome and
+     *  for every line written before it. */
+    reasonDetail: jsonb('reason_detail'),
     createdAt: createdAt(),
   },
   (t) => [

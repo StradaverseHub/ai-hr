@@ -116,6 +116,8 @@ const DAYS = 5;
 /** The approver's own row, written as Approve on Behalf writes it. */
 const agreed = (cells: ReturnType<typeof read>, note: string | null) => cells.map((cell, i) => ({ ...cell,
   words: cell.words.replace(/\d{4}-\d{2}-\d{2}/g, (iso) => formatDmy(iso)) + (i === DAYS && note ? note : '') }));
+/** The fields a person can type in. */
+const typed = (page: Document) => [...page.querySelectorAll('textarea, input:not([type="hidden"]):not([type="checkbox"])')].map((field) => field.getAttribute('name') ?? field.id);
 const headings = (row: Element) => [...row.closest('table')!.querySelectorAll('thead th')].map(words);
 /** The forms of a row, each with its action and its hidden fields. */
 const formsOf = (row: Element) => [...row.querySelectorAll('form')].map((form) => ({ action: form.getAttribute('data-action'),
@@ -175,8 +177,10 @@ describe('the approver’s own rows', () => {
       for (const row of rowsOf(page)) {
         const id = row.id.slice(ROW.length), forms = formsOf(row);
         expect(forms.length, 'both buttons post').toBeGreaterThan(0);
-        for (const form of forms) expect(form).toMatchObject({ action: 'decideLeaveOnBehalfAction', id, approver: f.manager.employmentId, expectedStep: '0', note: '', sort: params.sort ?? '' });
+        for (const form of forms) expect(form).toEqual({ action: 'decideLeaveOnBehalfAction', id, decision: 'approved', category: '', approver: f.manager.employmentId, expectedStep: '0', sort: params.sort ?? '' });
       }
+      // The approver's own screen asks for nothing before a decision, and so does this one.
+      expect(typed(page), 'nothing to type').toEqual([]);
     }
   });
 
@@ -214,7 +218,9 @@ describe('the approver’s own rows', () => {
     expect(read(row)).toEqual(agreed(read(before), T.byDate));
     expect(read(row)[0]!.ticks).toBe(0);
     expect(words(row)).toContain('Review dates');
-    expect(formsOf(row)).toEqual([expect.objectContaining({ action: 'decideLeaveDatesOnBehalfAction', id, approver: f.manager.employmentId, note: '' })]);
+    expect(formsOf(row)).toEqual([expect.objectContaining({ action: 'decideLeaveDatesOnBehalfAction', id, approver: f.manager.employmentId })]);
+    expect(formsOf(row)[0]).not.toHaveProperty('note');
+    expect(typed(page), 'nothing to type').toEqual([]);
   });
 
   it('cancellations: one level and several, all days and some', async () => {
@@ -284,7 +290,7 @@ describe('what is listed, and for whom', () => {
 
   it('nothing waits: both tables say so', async () => {
     const page = words((await onBehalf(f.manager.employmentId)).body);
-    for (const text of ['No pending leave.', 'No pending cancellations.', T.noteLabel, T.noteHint, T.approveWaiting]) expect(page).toContain(text);
+    for (const text of ['No pending leave.', 'No pending cancellations.', T.approveWaiting]) expect(page).toContain(text);
   });
 });
 
@@ -358,7 +364,7 @@ describe('read cost', () => {
   }, 300_000);
 
   it('each action', async () => {
-    const post = (fields: Record<string, string>) => { const data = new FormData(); for (const [name, value] of Object.entries({ approver: f.manager.employmentId, note: 'Away this week', sort: '', ...fields })) data.set(name, value); return data; };
+    const post = (fields: Record<string, string>) => { const data = new FormData(); for (const [name, value] of Object.entries({ approver: f.manager.employmentId, sort: '', ...fields })) data.set(name, value); return data; };
     const done = (answer: { navigate: string }) => new URLSearchParams(answer.navigate.split('?')[1]).get('toast');
     await f.levels(['direct_manager', 'hr_admin']);
     const taken = await f.apply(f.nurul, 0);

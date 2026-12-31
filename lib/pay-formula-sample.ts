@@ -6,7 +6,7 @@ import {applyFormulaAmount,evaluatePayFormula,normalizeFormulaDecimal,parsePayFo
 import {PAY_FORMULA_FIELD_TYPES,type FormulaType} from './pay-formula-registry';
 import {isCalendarDate} from './calendar-date';
 
-export const PAY_FORMULA_SAMPLE_VARIABLES=['Basic','FixedAllowances','CalendarDays','Input','Rate','OrdinaryRate','HoursPerDay'] as const;
+export const PAY_FORMULA_SAMPLE_VARIABLES=['Basic','FixedAllowances','UnpaidLeaveORP','OvertimeORP','CalendarDays','Input','Rate','OrdinaryRate','HoursPerDay'] as const;
 export type PayFormulaSampleVariable=typeof PAY_FORMULA_SAMPLE_VARIABLES[number];
 export type PayFormulaSampleValues=Partial<Record<PayFormulaSampleVariable,string>>&{fields?:Record<string,string>};
 export type PayFormulaSampleField={key:string;code:string;field:string;type:FormulaType};

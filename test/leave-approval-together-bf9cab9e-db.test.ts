@@ -537,7 +537,7 @@ describe('every reader', () => {
       return waiting.requests.map((r) => [r.id, r.turn.stepIndex]);
     };
     expect([await queue(f.manager), await queue(f.daniel)]).toEqual([[[id, 0]], [[id, 1]]]);
-    const behalf = (who: Person, expectedStepIndex: number) => decideLeaveOnBehalf(hana.ctx, { leaveRequestId: id, onBehalfOfEmploymentId: who.employmentId, decision: 'approved', note: 'Away this week', expectedStepIndex });
+    const behalf = (who: Person, expectedStepIndex: number) => decideLeaveOnBehalf(hana.ctx, { leaveRequestId: id, onBehalfOfEmploymentId: who.employmentId, decision: 'approved', expectedStepIndex });
     await expect(behalf(evan, 1)).rejects.toMatchObject({ code: 'notApprover' });
     expect(await behalf(f.daniel, 1)).toMatchObject({ status: 'pending' });
     expect((await stepsOf(id)).map((s) => [s.status, s.acting, s.behalf])).toEqual([['pending', null, null], ['approved', 'on_behalf', 'Daniel Lim']]);
