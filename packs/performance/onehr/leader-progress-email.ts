@@ -16,6 +16,7 @@ import { counted, emailsOn, stillToGo } from './email-days';
 import { queueLeaderProgress } from './email-events';
 import { emEsc, para, renderTemplate } from './email-layout';
 import { progressSchedule } from './email-schedule';
+import { skipReason } from './email-skip';
 import { catalogueEntry, emailSettings } from './email-service';
 import { LP_PARTS, loadLpCounts, type LpCounts, type LpPart, type LpPerson, type Tally } from './leader-progress-counts';
 import { policySchema, type Policy, type WindowCell } from './model';
@@ -313,6 +314,7 @@ export async function leaderProgressMailSweep(tx: Tx, tenantId: string, actorId:
   for (const cycle of await lpCycles(tx)) {
     const goes = emailsOn(cycle.policy, schedule, today).find((e) => e.email === 'lp');
     if (!goes || now.getTime() < Date.parse(`${today}T${goes.time}:00+08:00`) || !stillToGo(today, goes.time, now)) continue;
+    if (await skipReason(tx, tenantId, 'lp', today)) continue;
     const parts = liveParts(cycle.policy, LEADER_PARTS, today);
     const world = await loadLpWorld(tx, tenantId, cycle.id, today);
     const people = [...world.counts.people.values()];

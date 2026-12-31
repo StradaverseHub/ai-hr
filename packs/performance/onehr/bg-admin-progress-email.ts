@@ -11,6 +11,7 @@ import { businessGroupOf } from './business-group';
 import { emailsOn, stillToGo } from './email-days';
 import { renderTemplate } from './email-layout';
 import { progressSchedule } from './email-schedule';
+import { skipReason } from './email-skip';
 import { catalogueEntry, emailSettings, queueEmails, type EmailToQueue } from './email-service';
 import {
   aheadLines, inCounts, liveParts, loadLpWorld, lpCycles, percentOf, placeSection, tables, type Cycle, type LpWorld,
@@ -96,6 +97,7 @@ export async function bgAdminMailSweep(tx: Tx, tenantId: string, actorId: string
   for (const cycle of admins.length ? await lpCycles(tx) : []) {
     const goes = emailsOn(cycle.policy, schedule, today).find((e) => e.email === 'bga');
     if (!goes || now.getTime() < Date.parse(`${today}T${goes.time}:00+08:00`) || !stillToGo(today, goes.time, now)) continue;
+    if (await skipReason(tx, tenantId, 'bga', today)) continue;
     const world = await loadLpWorld(tx, tenantId, cycle.id, today);
     for (const a of admins) {
       if (had.has(`${a.userId}:${a.address}:${cycle.id}:${a.groupId}`)) continue;

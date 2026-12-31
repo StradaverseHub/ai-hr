@@ -8,6 +8,7 @@ import { withPerformanceTenant } from '@/core/module-gate';
 import type { SessionContext, Tx } from '@/db/client';
 import { isCanonicalEmailAddress } from '@/lib/email-address';
 import type { OnehrMail, OnehrMailSender } from '@/lib/onehr-mail-ipc';
+import { datedEmailOf, skipReason } from './email-skip';
 import { recheckBeforeSending } from './email-before-send';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { optedOutSql, stoppedBy } from './email-optout';
@@ -115,6 +116,10 @@ async function claimNext(tx: Tx, tenantId: string, now: Date): Promise<Picked> {
       WHERE tenant_id = ${tenantId} AND id = ${due.id}`);
     return { kind: status === 'failed' ? 'failed' : 'dropped' };
   };
+  // A dated email skipped for today is dropped, whenever it was queued.
+  const dated = datedEmailOf(due.kind);
+  const skipped = dated && await skipReason(tx, tenantId, dated, todayInKualaLumpur(now));
+  if (skipped) return end('cancelled', `Skipped today: ${skipped.replace(/\.+$/, '')}.`);
   // An opt-out made since it was queued drops it. Unlike the check below this one holds the email back when it cannot be
   // read, as live OneHR does.
   const stops = stoppedBy(due.kind, 'atSend');

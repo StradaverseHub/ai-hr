@@ -12,6 +12,7 @@ import { emailsOn, stillToGo } from './email-days';
 import { emEsc, para, renderTemplate, whiteBox } from './email-layout';
 import { optedOutUsers } from './email-optout';
 import { progressSchedule, reminderCopiesManager } from './email-schedule';
+import { skipReason } from './email-skip';
 import { departmentsOf, loadLpWorld, openNow, tables, type Cycle, type LpWorld } from './leader-progress-email';
 import { catalogueEntry, emailKindOn, emailSettings, queueEmails, recheckQueued, type EmailToQueue } from './email-service';
 import { assessmentReminderWaitingTx } from './reminder-service';
@@ -198,6 +199,7 @@ export async function reminderMailSweep(tx: Tx, tenantId: string, actorId: strin
     if (!waiting) continue;
     const goes = emailsOn(waiting.graph.cycle.policy as Parameters<typeof emailsOn>[0], schedule, today).find((e) => e.email === 'reminder');
     if (!goes || now.getTime() < Date.parse(`${today}T${goes.time}:00+08:00`) || !stillToGo(today, goes.time, now)) continue;
+    if (await skipReason(tx, tenantId, 'reminder', today)) continue;
     const reads = cycleReads(tenantId, cycle.id, now);
     for (const r of waiting.recipients) {
       if (!r.tasks.length || had.has(`${r.userId}:${cycle.id}`)) continue;
