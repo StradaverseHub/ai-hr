@@ -299,7 +299,7 @@ it('one list, one screen per leave type, and controls that stay where they are',
     await page.getByTestId('leave-type-header').waitFor();
     const at = href ?? `${LIST}?leaveType=${annual}`;
     expect(await page.locator('main h1').allInnerTexts(), at).toEqual([name]);
-    // Basic Information and Leave Policy have switches of their own; the one that sets the status is on the list alone.
+    // Leave Policy has a switch of its own, its scheduler's (dea9ee30); the one that sets the status is on the list alone.
     expect(await page.locator('main [data-switch="status"], main [data-testid^="leave-type-status-"]').count(), at).toBe(0);
     headerBoxes[at] = await page.evaluate(() => {
       const box = (el: Element) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((n) => Math.round(n)); };

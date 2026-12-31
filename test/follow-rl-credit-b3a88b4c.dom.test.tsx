@@ -71,7 +71,7 @@ type Tab = { replacement?: ReplacementLeaveCardData | null; check?: CheckFollowR
 const tab = ({ replacement = setup(), check, save, view = 'policy' }: Tab = {}) => (
   <LeaveTypeTabs
     type={replacementLeaveType()}
-    sweep={{ leaveTypeName: 'Replacement Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+    sweep={{ leaveTypeName: 'Replacement Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
     checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
     view={view}
     updateTypeAction={() => {}}

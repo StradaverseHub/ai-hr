@@ -1,10 +1,10 @@
 /**
- * Board dea9ee30: THE AUTOMATIC ENTITLEMENT SCHEDULER, measured on Basic Information in a real engine (jsdom computes no layout), in
+ * Board dea9ee30: THE AUTOMATIC ENTITLEMENT SCHEDULER with Allow proration (80f9d462), measured on Leave Policy in a real engine (jsdom computes no layout), in
  * the frame of a leave type's screen (10581fd1: the bar with the buttons at the top, only the cards scroll; on a phone the page
  * scrolls under the bar), at 1440, 768 and 375 pixels, in six languages, light and dark:
- *   · the form holds still: turning it on, opening the times and choosing one, ticking and unticking, the sentence that asks for a
- *     group, and the whole time from pressing Save until it is saved move nothing on the page and scroll nothing;
- *   · Save without a group, pressed from the top of the page, shows the boxes and the sentence, and the bar covers neither;
+ *   · the form holds still: turning it on, the line about a missing group, opening the times and choosing one, ticking and unticking,
+ *     another Earning Method beside it, and the whole time from pressing Save until it is saved move nothing on the page and scroll
+ *     nothing;
  *   · nothing runs over the edge of the screen or out of its box, and nothing slides sideways, in any state the section has;
  *   · everything is reached and set from the keyboard;
  *   · every word can be read against its colour.
@@ -42,10 +42,12 @@ import { LeaveTypeStepBar, LeaveTypeStepLinks } from '../app/admin/leave-config/
 import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_CLS } from '../app/admin/leave-config/types/leave-type-workspace';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
+import type { LeaveTypeProrationView } from '../core/leave-type-proration';
 import type { LeaveTypeScheduleView } from '../core/leave-type-schedule';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
-import { SCHEDULED_TYPE, scheduleOn, scheduleView } from './helpers/automatic-scheduler-screens';
+import { SCHEDULED_TYPE, prorationView, scheduleOn, scheduleView } from './helpers/automatic-scheduler-screens';
 import { replacementLeaveType } from './helpers/follow-rl-credit-screens';
+import { payItems } from './helpers/leave-pay-item-screens';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
@@ -66,6 +68,8 @@ const STATES: Record<string, LeaveTypeScheduleView> = {
   'no earning method': scheduleView({ block: 'no_method' }),
   // D5: the longest the section gets. The leave type is Annual Leave with Daily Accrual here, and Monthly Accrual in every other state.
   'daily accrual': scheduleOn(),
+  // 80f9d462: a legal minimum shows both ticks of Allow proration off and grey.
+  'legal minimum': scheduleView(),
 };
 
 const frames = () => act(async () => { await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
@@ -73,14 +77,14 @@ const settled = async () => {
   await act(async () => { await new Promise((done) => setTimeout(done, 0)); await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))); });
   await frames();
 };
-async function mount(width: Width, locale: Locale, schedule: LeaveTypeScheduleView, o: { dark?: boolean; save?: SaveLeaveTypeTab; height?: number } = {}) {
-  const daily = schedule === STATES['daily accrual'];
+async function mount(width: Width, locale: Locale, schedule: LeaveTypeScheduleView, o: { dark?: boolean; save?: SaveLeaveTypeTab; height?: number; proration?: LeaveTypeProrationView; upFront?: boolean } = {}) {
+  const daily = schedule === STATES['daily accrual'], unset = schedule === STATES['no earning method'];
   await page.viewport(width, o.height ?? HEIGHT[width]);
   edge.locale = locale;
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.documentElement.classList.toggle('dark', !!o.dark);
   document.body.style.margin = '0';
-  const at = { type: IDENTITY, current: 'leaveTypes' as const };
+  const at = { type: IDENTITY, current: 'leavePolicy' as const };
   const [header, stepBar, stepButtons] = [await LeaveTypeScreenHeader({ type: IDENTITY }), await LeaveTypeStepBar(at), await LeaveTypeStepLinks(at)];
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={words(locale) as never}>
@@ -96,10 +100,13 @@ async function mount(width: Width, locale: Locale, schedule: LeaveTypeScheduleVi
                 <LeaveTypeTabs
                   stepButtons={stepButtons}
                   stepBar={stepBar}
-                  type={replacementLeaveType({ id: SCHEDULED_TYPE, name: 'Fictional Annual Leave', code: 'ANNUAL_FIC', role: 'annual', rules: { accrualMethod: daily ? 'earned_daily' : 'earned_monthly', accrualDay: 1 } })}
-                  sweep={{ leaveTypeName: 'Fictional Annual Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+                  type={replacementLeaveType({ id: SCHEDULED_TYPE, name: 'Fictional Annual Leave', code: 'ANNUAL_FIC', role: 'annual', yearCycleOverride: 'c2c', rules: { accrualMethod: unset ? null : daily ? 'earned_daily' : o.upFront ? 'grant_on_hire_prorated' : 'earned_monthly', accrualDay: 1, accrualUnconfigured: unset ? '2026-01-01T00:00:00.000Z' : null } })}
+                  sweep={{ leaveTypeName: 'Fictional Annual Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
                   checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
+                  view="policy"
+                  payItems={payItems()}
                   schedule={schedule}
+                  proration={o.proration ?? prorationView(schedule === STATES['legal minimum'] ? { joiners: false, leavers: false, keepsFullDays: true } : {})}
                   isAnnualLeave={daily}
                   updateTypeAction={() => {}}
                   setTypeRulesAction={() => {}}
@@ -124,7 +131,10 @@ async function mount(width: Width, locale: Locale, schedule: LeaveTypeScheduleVi
     scroller: width < 640 ? main : body,
     toggle: () => within(card).getByRole<HTMLInputElement>('switch'),
     time: () => within(card).getByLabelText<HTMLButtonElement>(said.time),
-    boxes: () => within(card).getAllByRole<HTMLInputElement>('checkbox'),
+    /** The two employee groups. */
+    boxes: () => within(within(card).getByRole('group', { name: said.groups })).getAllByRole<HTMLInputElement>('checkbox'),
+    /** The two ticks of Allow proration (80f9d462). */
+    ticks: () => within(screen.getByTestId('allow-proration')).getAllByRole<HTMLInputElement>('checkbox'),
     saveButton: () => within(screen.getByTestId('tab-save-bar')).getAllByRole('button').at(-1)! as HTMLButtonElement,
   };
 }
@@ -143,11 +153,11 @@ const nameOf = (el: Element) => `${el.tagName.toLowerCase()} ${el.getAttribute('
 /** Every box, heading, sentence, field and button of the page as it stands in the window, the four buttons of the bar too. A heading
  *  gets its unsaved dot after its words, so its width is not asked for. What the bar says comes and goes, in a place of its own. */
 function places(main: HTMLElement) {
-  return [...main.querySelectorAll('section,h1,h3,legend,label,p,input:not([type="hidden"]),button,a')]
-    .filter((el) => !el.closest('.sr-only, [data-testid="tab-save-says"]') && !el.closest('[role="listbox"]') && !el.parentElement?.closest('div.absolute'))
+  return [...main.querySelectorAll('section,h1,h3,h4,legend,label,p,input:not([type="hidden"]),button,a')]
+    .filter((el) => !el.closest('.sr-only, [data-testid="tab-save-says"], [aria-hidden="true"]') && !el.closest('[role="listbox"]') && !el.parentElement?.closest('div.absolute'))
     .map((el) => {
       const r = el.getBoundingClientRect();
-      return { what: nameOf(el), at: [r.left, r.top, /^H3$/.test(el.tagName) ? 0 : r.width, r.height].map(half) };
+      return { what: nameOf(el), at: [r.left, r.top, /^H[34]$/.test(el.tagName) ? 0 : r.width, r.height].map(half) };
     });
 }
 type Place = ReturnType<typeof places>[number];
@@ -171,8 +181,7 @@ describe('the form holds still', () => {
   it.each(cases)('%s at %i pixels: turned on, set and saved, and nothing moves or scrolls', async (locale, width) => {
     let answer: () => void = () => undefined;
     const save = vi.fn<SaveLeaveTypeTab>(() => new Promise((resolve) => { answer = () => resolve({ ok: true, saved: 1 }); }));
-    const { main, card, said, scroller, toggle, time, boxes, saveButton } = await mount(width, locale, scheduleView(), { save });
-    // HR has scrolled to the groups, so a Save that asks for one has nothing to bring into view.
+    const { main, card, said, scroller, toggle, time, boxes, ticks, saveButton } = await mount(width, locale, scheduleView(), { save, upFront: true });
     boxes()[0]!.scrollIntoView({ block: 'center', behavior: 'instant' });
     await settled();
     const before = places(main), scrolled = scroller.scrollTop;
@@ -184,13 +193,10 @@ describe('the form holds still', () => {
       expect(sideways(), when).toEqual([0, 0, 0]);
     };
 
+    // On without a group: the line about it appears in the room it has had from the start.
     await click(toggle());
-    still('turned on');
-    // Save without a group: the sentence appears in the room it has had from the start.
-    await click(saveButton());
-    expect(within(card).getByRole('alert').textContent).toBe(said.refused.group);
-    await waitFor(() => expect(document.activeElement).toBe(boxes()[0]));
-    still('asked for a group');
+    expect(within(card).getByRole('status').textContent).toBe(said.noGroup);
+    still('turned on, no group');
     await click(time());
     expect(within(card).getAllByRole('option')).toHaveLength(24);
     // The list ends where the cards do: neither the bar nor the window's edge covers a part of it.
@@ -201,8 +207,9 @@ describe('the form holds still', () => {
     await settled();
     expect(time().textContent).toBe('6:00 AM');
     still('a time is chosen');
-    for (const box of boxes()) await click(box);
-    still('both groups are ticked');
+    for (const box of [...boxes(), ...ticks()]) await click(box);
+    expect(boxes().map((box) => box.checked).concat(ticks().map((tick) => tick.checked))).toEqual([true, true, false, false]);
+    still('both groups are ticked, and both ticks of Allow proration taken off');
 
     await click(saveButton());
     expect(save).toHaveBeenCalledOnce();
@@ -214,22 +221,32 @@ describe('the form holds still', () => {
     still('saved');
   }, 30_000);
 
-  it.each([['en', 768], ['ta', 768], ['en', 375], ['ta', 375]] as const)('%s at %i pixels: Save without a group, from the top of the page, shows the boxes and the sentence', async (locale, width) => {
-    const save = vi.fn<SaveLeaveTypeTab>();
-    const { card, said, scroller, toggle, boxes, saveButton } = await mount(width, locale, scheduleView(), { save, height: 700 });
-    await click(toggle());
-    scroller.scrollTop = 0;
+  it.each(cases)('%s at %i pixels: 80f9d462: another cycle or earning method changes what the box says and greys its ticks, and nothing moves', async (locale, width) => {
+    const { main, card, scroller, ticks } = await mount(width, locale, scheduleView(), { upFront: true });
+    card.scrollIntoView({ block: 'center', behavior: 'instant' });
     await settled();
-    expect(boxes()[0]!.getBoundingClientRect().bottom, 'the boxes are further down').toBeGreaterThan(band(scroller).to);
-    await click(saveButton());
-    const inView = () => {
-      const seen = band(scroller);
-      return [boxes()[0]!.getBoundingClientRect().top >= seen.from, within(card).getByRole('alert').getBoundingClientRect().bottom <= seen.to];
+    const before = places(main), scrolled = scroller.scrollTop;
+    const why = () => screen.getByTestId('allow-proration-why').dataset.why;
+    const choose = async (field: string, value: string) => {
+      const trigger = screen.getByTestId(field).querySelector<HTMLElement>('[role="combobox"]')!;
+      await act(async () => { trigger.click(); });
+      const option = document.getElementById(trigger.getAttribute('aria-controls')!)!.querySelector<HTMLElement>(`[role="option"][data-value="${value}"]`)!;
+      await act(async () => { option.click(); });
+      await settled();
+      expect(scroller.scrollTop, value).toBe(scrolled);
+      expect(moved(before, places(main)), value).toEqual([]);
     };
-    await waitFor(() => expect(inView()).toEqual([true, true]), { timeout: 5_000 });
-    await waitFor(() => expect(document.activeElement).toBe(boxes()[0]));
-    expect(within(card).getByRole('alert').textContent).toBe(said.refused.group);
-    expect(save, 'nothing is sent').not.toHaveBeenCalled();
+    const seen: Record<string, unknown> = {};
+    for (const [field, value] of [['leave-cycle-field', 'a2a'], ['leave-cycle-field', 'c2c'], ['earning-method-field', 'monthly'], ['earning-method-field', 'daily'], ['earning-method-field', 'yearly']] as const) {
+      await choose(field, value);
+      seen[value] = [why(), ...ticks().map((tick) => tick.disabled)];
+    }
+    expect(seen).toEqual({
+      a2a: ['anniversary', true, true], c2c: [undefined, false, false],
+      monthly: ['earned', true, true], daily: ['earned', true, true], yearly: [undefined, false, false],
+    });
+    expect(overruns(main)).toEqual([]);
+    expect(sideways()).toEqual([0, 0, 0]);
   }, 30_000);
 });
 
@@ -259,7 +276,7 @@ describe('every state', () => {
 
 it('from the keyboard: turned on, a time found by typing, a group ticked, and saved', async () => {
   const save = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: true, saved: 1 }));
-  const { toggle, time, boxes, saveButton } = await mount(1440, 'en', scheduleView(), { save });
+  const { toggle, time, boxes, ticks, saveButton } = await mount(1440, 'en', scheduleView(), { save });
   act(() => toggle().focus());
   await userEvent.keyboard(' ');
   await userEvent.tab();
@@ -274,6 +291,9 @@ it('from the keyboard: turned on, a time found by typing, a group ticked, and sa
   await userEvent.tab();
   expect(document.activeElement).toBe(boxes()[1]);
   await userEvent.keyboard(' ');
+  // 80f9d462: Allow proration is next, and grey with Monthly Accrual, so the key passes it by.
+  await userEvent.tab();
+  expect(ticks()).not.toContain(document.activeElement);
   await settled();
   // Back up over the fields before it and the steps, to the bar's Save.
   for (let i = 0; i < 60 && document.activeElement !== saveButton(); i += 1) await userEvent.tab({ shift: true });
@@ -307,7 +327,7 @@ function contrast(el: HTMLElement): number {
 describe('the pictures', () => {
   const pictures = [
     ['on', 1440, 'light', 'en'], ['on', 1440, 'light', 'ta'], ['on', 375, 'light', 'en'], ['on', 375, 'light', 'ta'], ['on', 1440, 'dark', 'en'],
-    ['never saved', 1440, 'light', 'en'], ['never saved', 375, 'light', 'ta'], ['no earning method', 375, 'dark', 'en'],
+    ['never saved', 1440, 'light', 'en'], ['never saved', 375, 'light', 'ta'], ['no earning method', 375, 'dark', 'en'], ['legal minimum', 1440, 'light', 'en'], ['legal minimum', 375, 'dark', 'ta'],
     ['daily accrual', 1440, 'light', 'en'], ['daily accrual', 375, 'light', 'en'], ['daily accrual', 1440, 'light', 'ta'], ['daily accrual', 375, 'light', 'ta'],
   ] as const;
   it.each(pictures)('%s at %i px, %s, %s', async (state, width, mode, locale) => {
@@ -317,8 +337,7 @@ describe('the pictures', () => {
     screen.getByTestId('tab-save-bar').style.visibility = 'hidden';
     const name = `dea9ee30-${state.replace(/ /g, '-')}-${width}-${mode}-${locale}`;
     const image = await page.screenshot({ element: card, path: `../.vitest-attachments/${name}.png`, animations: 'disabled', scale: 'css', base64: true });
-    // The smallest card says one line.
-    expect(image.base64.length).toBeGreaterThan(2_000);
+      expect(image.base64.length).toBeGreaterThan(2_000);
     console.info('AUTOMATIC_SCHEDULER ' + JSON.stringify({ name, png: image.base64 }));
   });
 });

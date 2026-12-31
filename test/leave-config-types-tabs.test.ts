@@ -173,9 +173,9 @@ const MARKERS = [
   // force and are read, not edited. The action no longer reads its fields and refuses an older page that still posts them
   // (pinned below).
   // TAB 3 — what they are entitled to
-  // r299 (3de1453a) — "This is our Annual Leave", on the Earning Method form. A NEW marker, not a merge:
-  // the switch is its own tri-state (the role column), posted only while the switch is editable.
-  'annualLeaveRendered',
+  // 80f9d462: `annualLeaveRendered` (r299) is DELIBERATELY GONE with the "Annual Leave" switch of the Earning Method form. The action
+  // does not read it, so every leave type keeps the mark it has. The scheduler and Allow proration, beside that form, have no marker:
+  // each is a card of a kind of its own in the tab's one Save (core/leave-type-tab-save.ts).
   'earningRendered',
   // 54667f1a — HR chose, on this card, that the leave type earns over the year. A NEW marker, not a merge: posted only then, so a
   // save that merely shows a method nobody chose does not put it in use (test/leave-earning-method-card-54667f1a.dom.test.tsx).
@@ -216,7 +216,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity, c3d7050f added halfShift, ea12f4c1 removed eligibility, 54667f1a added earningChosen, minDaysDurations and offerEmergencyShown and removed durations, balanceSource, overrideRules and duplicatePolicy, d5444f97 removed payrollImpact)', () => {
+  it('renders the listed markers and no more — nothing was merged into a neighbour (80f9d462 removed annualLeaveRendered, r301 added cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity, c3d7050f added halfShift, ea12f4c1 removed eligibility, 54667f1a added earningChosen, minDaysDurations and offerEmergencyShown and removed durations, balanceSource, overrideRules and duplicatePolicy, d5444f97 removed payrollImpact)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -323,8 +323,6 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   yearCycle: [posted('yearCycleValue')],
   visual: [posted('color'), posted('icon')],
   // setLeaveTypeRulesAction — the earning half and the rounding half ride two markers on ONE form.
-  // r299 — and the Annual Leave switch rides a third, on the same form: its value is a hidden '1'/'0'.
-  annualLeaveRendered: [posted('isAnnualLeave')],
   earningRendered: [posted('method'), posted('accrualDay')],
   // 54667f1a — that HR chose a method which earns over the year, and the method HR confirmed the legal minimum warning for.
   earningChosen: [posted('earningConfirmed')],

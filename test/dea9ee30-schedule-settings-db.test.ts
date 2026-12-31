@@ -3,7 +3,8 @@
  *
  *  - The tab's one Save writes the section with an audit event that has both sides, once, and never a ledger row, however often it
  *    is saved. The same settings again write nothing, and a run that is due is not put off by them.
- *  - The server decides: no employee group, an hour that is not on the list, a leave type that cannot be on a schedule, another
+ *  - 80f9d462: the section never stops Save for a missing employee group: on without one is stored as off.
+ *  - The server decides: an hour that is not on the list, a leave type that cannot be on a schedule, another
  *    tenant's leave type and a forged post are refused with their reason, and the card beside it is not saved either.
  *  - Whoever is not an HR administrator is sent away by the action, refused by the service and stopped by the table itself.
  *  - The schedule stops by itself, with its reason, when the leave type can no longer be on one. It does not start again by itself.
@@ -107,10 +108,24 @@ describe('the tab\'s one Save', () => {
     const id = await addType();
     const { name } = await type(id);
     const details: LeaveTypeTabCard = { kind: 'type', entries: [['id', id], ['name', name], ['backdating', '1'], ['backdatingLimitDays', '9']] };
-    expect(await save(id, details, card(id, { existing: '0', newJoiners: '0' }))).toEqual({ ok: false, errors: [{ index: 1, error: 'Choose at least one employee group, or turn the scheduler off.', code: 'group' }] });
+    expect(await save(id, details, card(id, { hour: '24' }))).toEqual({ ok: false, errors: [{ index: 1, error: 'Choose a time from the list.', code: 'hour' }] });
     expect([(await type(id)).backdatingLimitDays, await stored(id)]).toEqual([null, undefined]);
     expect(await save(id, details, card(id))).toEqual({ ok: true, saved: 2 });
     expect([(await type(id)).backdatingLimitDays, (await stored(id))!.enabled]).toEqual([9, true]);
+  });
+
+  it('80f9d462: on without an employee group is saved as off, with the card beside it; the last group taken away turns the schedule off', async () => {
+    const id = await addType();
+    const { name } = await type(id);
+    const details: LeaveTypeTabCard = { kind: 'type', entries: [['id', id], ['name', name], ['backdating', '1'], ['backdatingLimitDays', '9']] };
+    expect(await save(id, details, card(id, { existing: '0', newJoiners: '0' }))).toEqual({ ok: true, saved: 2 });
+    expect((await type(id)).backdatingLimitDays).toBe(9);
+    expect(await stored(id)).toMatchObject({ enabled: false, existingSince: null, newJoinersSince: null, stoppedReason: null });
+    await on(id);
+    expect((await stored(id))!.enabled).toBe(true);
+    expect(await save(id, card(id, { hour: '6', existing: '0', newJoiners: '0' }))).toEqual({ ok: true, saved: 1 });
+    expect(await stored(id)).toMatchObject({ enabled: false, runHour: 6, includeExisting: false, includeNewJoiners: false, existingSince: null, newJoinersSince: null });
+    expect(await latestEventPayload(b.tenantId, id, 'leave-type.schedule-set')).toMatchObject({ before: { enabled: true }, after: { enabled: false } });
   });
 
   it.each(['', '24', '-1', '7.5', '07:00', 'x'])('refuses "%s" as a time, on or off', async (hour) => {
@@ -376,5 +391,5 @@ describe('what the section shows', () => {
 });
 
 it('the refusal keeps its reason for the screen', () => {
-  expect(new LeaveTypeScheduleError('group')).toMatchObject({ name: 'LeaveTypeScheduleError', reason: 'group' });
+  expect(new LeaveTypeScheduleError('no_method')).toMatchObject({ name: 'LeaveTypeScheduleError', reason: 'no_method' });
 });

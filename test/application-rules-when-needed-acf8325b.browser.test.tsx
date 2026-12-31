@@ -80,7 +80,7 @@ async function mount(width: Width, { locale = 'en', theme = 'atelier', over = {}
                   stepButtons={stepButtons}
                   stepBar={stepBar}
                   type={replacementLeaveType({ id: ID, name: type.name, code: type.code, role: null, reasonOptions: REASONS, offersEmergencyLeave: true, ...over })}
-                  sweep={{ leaveTypeName: type.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+                  sweep={{ leaveTypeName: type.name, annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
                   checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
                   view="application"
                   leaveReasonsHref="/admin/leave-config/reasons"
