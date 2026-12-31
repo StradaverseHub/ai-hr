@@ -14,7 +14,8 @@ import {assertAiActionUnpausedTx} from '../ai-governance';
 import {resolveEntitlementsTx,assertModuleEnabled} from '../entitlements';
 import {isAdmin} from '../../lib/authz-model';
 import {todayInKualaLumpur} from '../../lib/hr-date';
-import {applyLeaveAdjustmentBatchTx,grantLeaveCreditRowsTx,leaveCreditGrantDayFactsTx,leaveCreditGrantContextTx,leaveCreditClaimReviewTx} from '../../packs/leave/service';
+import {creditedDaysFrom} from '../../lib/leave-credit-grant';
+import {applyLeaveAdjustmentBatchTx,declaredCreditDayTx,grantDeclaredLeaveCreditsTx,grantLeaveCreditRowsTx,replacementCreditDaysFrom,leaveCreditGrantDayFactsTx,leaveCreditGrantContextTx,leaveCreditClaimReviewTx} from '../../packs/leave/service';
 import {createMovementEventTx} from '../movement';
 import {assertWorkforceEmploymentTx} from '../workforce-access';
 import type {AssignedSubject} from './generic-assigned-review-store';
@@ -152,17 +153,28 @@ export async function reconcileHrMovementSourceTx(tx:Tx,fresh:SessionContext,ref
 const creditAuthority=(tx:Tx,fresh:SessionContext,employmentId:string)=>leaveCreditGrantContextTx(tx,fresh,{employmentId,today:todayInKualaLumpur()});
 export async function readHrLeaveCreditChoicesTx(tx:Tx,supplied:SessionContext,selection?:unknown){
  const fresh=await actor(tx,supplied,'toil'),{query}=HrChoicesSelection.parse(selection??{query:''});
- return HrLeaveCredit.Choices.parse({kind:'choices',...await searchSubjects(tx,fresh,query)});
+ return HrLeaveCredit.Choices.parse({kind:'choices',...await searchSubjects(tx,fresh,query),...(replacementCreditDaysFrom(fresh)==='hr'?{daysByHr:true}:{})});
 }
 export async function withHrLeaveCreditSubjectTx<T>(tx:Tx,supplied:SessionContext,subjectId:string,mode:'pending'|'recorded',work:(fresh:SessionContext,subject:AssignedSubject)=>Promise<T>):Promise<T>{
  const fresh=await actor(tx,supplied,'toil'),row=await subjectRow(tx,fresh,subjectId);if(!row)return fail();notSelf(fresh,row.subjectPersonId);
  if(mode==='pending'){const context=await creditAuthority(tx,fresh,row.employmentId);if(context.ownRecord||!context.policyEnabled)return fail();}
  return work(fresh,subjectOf(row));
 }
+/** 08baa4ba: whether HR enters times or the days is the server's to say. A review of the other kind is refused. */
+const assertAskedKind=(fresh:SessionContext,human:HrLeaveCreditHuman)=>{if(('creditedDays' in human)!==(replacementCreditDaysFrom(fresh)==='hr'))return fail();};
 /** Every figure is the engine's: the roster's day type, the credit preview and the overtime already recorded. */
 async function leaveCreditReview(tx:Tx,fresh:SessionContext,human:HrLeaveCreditHuman){
  const row=await subjectRow(tx,fresh,human.subjectId);if(!row||row.employmentId!==human.employmentId)return fail();notSelf(fresh,row.subjectPersonId);
  if(human.workedDate>todayInKualaLumpur())return fail();
+ assertAskedKind(fresh,human);
+ if('creditedDays' in human){
+  const context=await creditAuthority(tx,fresh,row.employmentId),day=await declaredCreditDayTx(tx,fresh,{employmentId:row.employmentId,workedDate:human.workedDate});
+  if(context.ownRecord||!context.policyEnabled||context.salaryMissing||day.alreadyCredited||day.dayType==='workday'&&!context.ordinaryDayAllowed)return fail();
+  if(context.firstSchedule&&human.firstScheduleConsent&&!context.allowFirstSchedule)return fail();
+  return HrLeaveCredit.Item.parse({employmentId:row.employmentId,subjectId:row.employmentId,employeeName:row.employeeName,employeeCode:row.employeeCode,companyName:row.companyName,
+   workedDate:human.workedDate,dayType:day.dayType,creditedDays:creditedDaysFrom(human.creditedDays),overtimeMinutes:day.overtimeMinutes,
+   firstScheduleEligible:context.firstSchedule,firstScheduleConsent:human.firstScheduleConsent,reason:human.reason.trim()});
+ }
  const context=await creditAuthority(tx,fresh,row.employmentId),facts=await leaveCreditGrantDayFactsTx(tx,fresh,{employmentId:row.employmentId,workedDate:human.workedDate});
  if(context.ownRecord||!context.policyEnabled||context.salaryMissing||facts.alreadyCredited)return fail();
  if(context.firstSchedule&&human.firstScheduleConsent&&!context.allowFirstSchedule)return fail();
@@ -177,8 +189,10 @@ export async function confirmHrLeaveCreditSourceTx(tx:Tx,fresh:SessionContext,hu
  const review=await leaveCreditReview(tx,fresh,human);if(digestOf(review)!==reviewedDigest)return fail();
  // The native grant re-checks admin authority and own record, locks the dependencies, adjudicates the posted
  // day type against the roster, derives the credit, refuses a credited date and records one accrual and event.
- const done=await grantLeaveCreditRowsTx(tx,fresh,{employmentId:human.employmentId,rows:[{workedDate:human.workedDate,dayType:review.dayType,claimStart:human.claimStart,claimEnd:human.claimEnd}],
-  reason:human.reason.trim(),firstScheduleConsent:human.firstScheduleConsent,today:todayInKualaLumpur()});
+ const grant={employmentId:human.employmentId,reason:human.reason.trim(),firstScheduleConsent:human.firstScheduleConsent,today:todayInKualaLumpur()},day={workedDate:human.workedDate,dayType:review.dayType};
+ const done='creditedDays' in human
+  ?await grantDeclaredLeaveCreditsTx(tx,fresh,{...grant,rows:[{...day,creditedDays:human.creditedDays}]})
+  :await grantLeaveCreditRowsTx(tx,fresh,{...grant,rows:[{...day,claimStart:human.claimStart,claimEnd:human.claimEnd}]});
  if(done.rows.length!==1||done.rows[0].workedDate!==human.workedDate)return fail();
  const [event]=rowsOf<{id:string}>(await tx.execute(sql`select d.id from public.domain_event d where d.tenant_id=${fresh.tenantId}::uuid and d.aggregate_type='toil-accrual'
   and d.aggregate_id=${done.rows[0].accrualId}::uuid and d.event_type='toil.accrued' and d.actor_id=${fresh.userId}::uuid and d.subject_employment_id=${human.employmentId}::uuid and ${currentEvent} limit 1`));

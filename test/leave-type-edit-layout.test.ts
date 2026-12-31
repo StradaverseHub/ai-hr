@@ -83,8 +83,8 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
   });
 
   // a32e894e Stage 1 (owner-approved plan) — Description and Paid left Basic Information. Saved descriptions are
-  // kept (no form posts the field, and the action forwards it only when posted); Paid is "Unpaid leave" on the
-  // Payroll Impact tab (test/leave-config-types-tabs.test.ts, test/a32e894e-leave-type-stage1-saves.test.ts).
+  // kept (no form posts the field, and the action forwards it only when posted); Paid is "This leave type is
+  // unpaid" on Leave Policy (test/leave-config-types-tabs.test.ts, test/a32e894e-leave-type-stage1-saves.test.ts).
   it('has no Description and no Paid switch (a32e894e)', () => {
     expect(form).not.toContain("t('descriptionLabel')");
     expect(form).not.toContain('name="description"');

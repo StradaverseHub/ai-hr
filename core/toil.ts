@@ -17,6 +17,7 @@ import {remainingDatedToilCredit,calculateDatedToilCredit,toilMeasuredCreditDays
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
+import { daysEnteredByHr } from '../db/toil-accrual-sql';
 import { actorOf, appendEvent, appendEvents } from '../db/events';
 import { assertCanDecide } from './approvals';
 import { earnedCycleStart } from './leave';
@@ -76,7 +77,7 @@ import {OvertimePatternError} from '../lib/overtime-pattern-model';
 import type {LeaveCreditDayFactsUnavailable} from '../lib/leave-credit-day-facts-result';
 import type {LeaveCreditClaimReview,LeaveCreditFormulaReason} from '../lib/leave-credit-claim-review';
 import { seededLeaveTypeAiSensitive } from './ai-sensitive-names';
-import { isStatementTimeout, pgSqlState } from '../lib/db-error';
+import { isStorageReadFailure } from '../lib/db-error';
 import type { AttendanceDayRecords, WorkedDaySchedule } from '../packs/attendance/service';
 
 /** Translate formula evidence refusals into the existing TOIL eligibility contract. */
@@ -96,17 +97,6 @@ async function provenDatedToilQualificationTx(tx:Tx,ctx:SessionContext,p:{employ
     throw new ToilNotEligibleError(error.message,error instanceof OvertimeToilEligibilityError?error.code:error instanceof OvertimeOwnerError&&error.code==='stale'?'stale':'unavailable');throw error;}
 }
 
-
-/**
- * 3f49a779 · did the database fail to READ, as opposed to refuse? Only these mean "attendance could not be read": broken or
- * undecodable data, no room or a limit reached, a system or internal fault, a lock wait or a statement that ran out of time.
- * Everything else (no permission, a rule, a missing table, a deadlock, a cancelled request, a lost connection, any error that is
- * not the database's) is not an answer about attendance, so the caller must let it through and the credit is refused.
- */
-function isStorageReadFailure(error: unknown): boolean {
-  const state = pgSqlState(error);
-  return state !== undefined && (/^(22|53|54|58|XX)/.test(state) || state === '55P03' || isStatementTimeout(error));
-}
 
 /** Whether a current overtime calculation, or a live reservation for cash or for leave, stands behind this day. */
 async function overtimeBoundTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; date: string }): Promise<boolean> {
@@ -1349,11 +1339,21 @@ export async function bankToilCreditTx(
      * 3f49a779: overtime that could not be read is NULL, never 0, and `attendanceChecked: false` says why. A credit whose
      * attendance was read carries neither, so events written before this read as they did.
      */
-    auditDetail?: { claimStart: string; claimEnd: string; eligibleMinutes: number }
-      & ({ overtimeSuppressedMinutes: number } | { overtimeSuppressedMinutes: null; attendanceChecked: false });
+    auditDetail?: ({ claimStart: string; claimEnd: string; eligibleMinutes: number }
+      & ({ overtimeSuppressedMinutes: number } | { overtimeSuppressedMinutes: null; attendanceChecked: false })) | DeclaredCreditAudit;
     /** 3f49a779 · HR's row-grant ONLY: `attendanceUnreadableTx` found, in this transaction and under the lock taken below, that
      *  this day's attendance row cannot be read. Never a value a request carried. */
     attendanceUnreadable?: boolean;
+    /**
+     * 08baa4ba · core/leave-credit-declared.ts ONLY: `declaredDays` is the number HR entered. No time and no overtime is behind it,
+     * so none is proven here and the event records the days as `declared`. `otMinutes` is those days in standard-day minutes
+     * (480 a day), which the row must hold; it is not time worked, and no screen shows it.
+     *
+     * NO OVERTIME IS RESERVED FOR IT. A reservation takes a calculation's own minutes, and these are not. The credit alone keeps
+     * the day's overtime out of pay: payroll leaves out a credited day (core/payroll.ts EXCLUDE_TOIL_BANKED_DAYS), and the
+     * database refuses a cash reservation on one (0551). A day already reserved is refused.
+     */
+    declaredByHr?: boolean;
   },
 ): Promise<AccrueToilResult> {
   // Same lock order as Attendance calculation and Payroll source reservation, before any ledger write.
@@ -1362,6 +1362,14 @@ export async function bankToilCreditTx(
   const dated=p.datedPolicyElection?await provenDatedToilQualificationTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate,claimWindow:p.datedPolicyElection==='claim'?p.formulaClaimWindow:undefined}):null;
   if(p.datedPolicyElection==='claim'&&!p.formulaClaimWindow)throw new ToilNotEligibleError('The dated claim requires its complete submitted window.');
   if(p.datedPolicyElection&&!dated)throw new ToilNotEligibleError('Complete current dated policy credit is required.');
+  if (p.declaredByHr) {
+    const days = p.declaredDays;
+    if (p.source !== 'hr_manual_grant' || days === undefined || p.otMinutes !== days * STD_DAY_MINUTES || p.dayType !== null || !p.workedDayKind || p.datedPolicyElection || p.formulaClaimWindow)
+      throw new ToilNotEligibleError('Days entered by HR cannot be combined with measured time.');
+    const { readOvertimeSettlementForDayTx } = await import('../packs/attendance/service');
+    if ((await readOvertimeSettlementForDayTx(tx, ctx, { employmentId: p.employmentId, date: p.workedDate }))?.settlement)
+      throw new LeaveCreditError(overtimeClaimedForPayMessage([p.workedDate]));
+  }
   if(dated&&(p.companyId!==dated.companyId||p.otMinutes!==dated.minutes||p.dayType!==null||p.workedDayKind!=null||p.declaredDays!==undefined))
     throw new ToilNotEligibleError('A dated credit election must use its complete proven source and independently calculated credit.');
   if(dated){const [entity]=await tx.select({country:company.country}).from(company).where(eq(company.id,dated.companyId)).limit(1);
@@ -1369,7 +1377,7 @@ export async function bankToilCreditTx(
   // A day with a calculation or a reservation behind it is proven, whatever the caller found: never banked unread.
   if(p.attendanceUnreadable&&(dated||await overtimeBoundTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate})))
     throw new ToilNotEligibleError('This day has calculated overtime, which must be read before a Replacement Credit is added.');
-  const formula=dated||p.attendanceUnreadable?{kind:'legacy' as const}:await provenToilDurationTx(tx,ctx,p.employmentId,p.workedDate,p.formulaClaimWindow);
+  const formula=dated||p.attendanceUnreadable||p.declaredByHr?{kind:'legacy' as const}:await provenToilDurationTx(tx,ctx,p.employmentId,p.workedDate,p.formulaClaimWindow);
   if(formula.kind==='formula'&&p.workedDayKind!==formula.recordedWorkedDayKind)throw new ToilNotEligibleError('Replacement Credit day classification must match the recorded Attendance calculation.');
   if(formula.kind==='formula'&&(p.companyId!==formula.companyId||!Number.isSafeInteger(p.otMinutes)||p.otMinutes<0||p.otMinutes>formula.minutes))throw new ToilNotEligibleError('The Replacement Credit must use the proven source company and a reviewed subset of its current formula duration.');
   if(formula.kind==='formula'&&p.workedDayKind==='workday'&&(formula.afterShiftMinutes===null||p.otMinutes>formula.afterShiftMinutes))throw new ToilNotEligibleError('Extended Replacement Credit must be a reviewed subset of the recorded post-shift formula duration.');
@@ -1549,7 +1557,7 @@ export async function bankToilCreditTx(
     .returning({ id: toilAccrual.id });
 
   const {readOvertimeSettlementForDayTx,reserveOvertimeSettlementTx}=await import('../packs/attendance/service');
-  const recordedSource=await readOvertimeSettlementForDayTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate});
+  const recordedSource=p.declaredByHr?null:await readOvertimeSettlementForDayTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate});
   if(recordedSource)await reserveOvertimeSettlementTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate,mode:'toil',toilAccrualId:acc.id});
 
   await appendEvent(tx, {
@@ -1572,7 +1580,7 @@ export async function bankToilCreditTx(
       // and the panel says "Not recorded" for them.
       conversionRule: {
         v: 1,
-        days: assessed ? 'dated' : p.declaredDays != null ? 'given' : 'measured',
+        days: assessed ? 'dated' : p.declaredByHr ? 'declared' : p.declaredDays != null ? 'given' : 'measured',
         halfDayMinutes: policy.extendedHalfDayMinutes,
         fullDayMinutes: policy.extendedFullDayMinutes,
         breakMinutes: policy.extendedBreakMinutes,
@@ -2466,6 +2474,13 @@ export class LeaveCreditError extends Error {
   }
 }
 
+/** 08baa4ba · what the event of a credit whose days HR entered records beside them: the overtime it takes the place of. Null when that
+ *  is not known, and `attendanceChecked: false` when that is because the day's attendance could not be read at all. */
+export type DeclaredCreditAudit = { declaredDays: number } & ({ overtimeSuppressedMinutes: number | null } | { overtimeSuppressedMinutes: null; attendanceChecked: false });
+
+export const overtimeClaimedForPayMessage = (dates: readonly string[]) =>
+  `The overtime for ${dates.join(', ')} is already reserved for pay in Payroll, so a Replacement Credit cannot be added for ${dates.length === 1 ? 'that date' : 'those dates'}. Release it from the unfinalized Payroll run first.`;
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -2478,7 +2493,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
  * company, so they are refused here in the service rather than left to a policy that now answers a different
  * question.
  */
-async function assertAdminForEmploymentTx(tx: Tx, employmentId: string, action: string): Promise<void> {
+export async function assertAdminForEmploymentTx(tx: Tx, employmentId: string, action: string): Promise<void> {
   const res = await tx.execute(sql`SELECT app.can_admin_employment(${employmentId}::uuid) AS ok`);
   if (!(res as unknown as { ok: boolean }[])[0]?.ok) {
     throw new ToilSweepForbiddenError(`Only an HR administrator for this employee's company may ${action}.`);
@@ -2509,7 +2524,7 @@ async function payrollStartedForDateTx(tx: Tx, workedDate: string): Promise<bool
 /** Each proven dated quantity can fall in its own month or the following cutoff run.
  * Ask the existing tenant-wide owner once for their union; the source label alone can
  * miss a next-month allocation carried into the run after that. No Payroll rows leak. */
-async function payrollStartedForDatesTx(tx:Tx,dates:readonly string[]):Promise<boolean>{
+export async function payrollStartedForDatesTx(tx:Tx,dates:readonly string[]):Promise<boolean>{
   const periods=new Set<string>();
   for(const date of dates){
     const [year,month]=date.slice(0,7).split('-').map(Number);
@@ -2528,7 +2543,7 @@ async function payrollStartedForDatesTx(tx:Tx,dates:readonly string[]):Promise<b
  * Schedule it becomes cash on expiry and the HR form ticks the consent box. Refused in the service, whatever
  * RLS would allow.
  */
-function assertNotOwnRecord(ctx: SessionContext, employeePersonId: string | null | undefined, action: string): void {
+export function assertNotOwnRecord(ctx: SessionContext, employeePersonId: string | null | undefined, action: string): void {
   if (ctx.personId && employeePersonId && ctx.personId === employeePersonId) {
     throw new ToilSweepForbiddenError(`You cannot ${action} on your own record. Another HR administrator must do it.`);
   }
@@ -3419,6 +3434,15 @@ export type ReverseLeaveCreditResult = {
   overtimeRestoredMinutes: number;
 };
 
+/** 08baa4ba · the overtime behind a credit whose days HR entered, for its reversal. Null for every other credit, which reserved its own. */
+async function overtimeBehindDeclaredCreditTx(tx: Tx, ctx: SessionContext, credit: { id: string; employmentId: string; workedDate: string }) {
+  const [declared] = await tx.select({ id: toilAccrual.id }).from(toilAccrual).where(and(eq(toilAccrual.id, credit.id), daysEnteredByHr)).limit(1);
+  if (!declared) return null;
+  const { overtimeOnDatesTx } = await import('../packs/attendance/service');
+  const day = (await overtimeOnDatesTx(tx, ctx, { employmentId: credit.employmentId, dates: [credit.workedDate] })).get(credit.workedDate);
+  return day ?? { overtime: 'unknown' as const, dates: [credit.workedDate] };
+}
+
 /**
  * 3fb1a611 (r299) · REVERSE A CREDIT — WITHOUT DELETING ANYTHING.
  *
@@ -3484,9 +3508,17 @@ export async function reverseLeaveCredit(
     // without it. See payrollRunHoldingOvertimeTx.
     const {readOvertimeSettlementForDayTx,readOvertimeToilSettlementDatesTx,releaseOvertimeSettlementTx}=await import('../packs/attendance/service');
     const recordedSource=await readOvertimeSettlementForDayTx(tx,ctx,{employmentId:acc.employmentId,date:acc.workedDate});
+    // 08baa4ba · days entered by HR hold no reservation, so the dates to protect are the ones the day's own calculation falls on.
+    const unreserved=recordedSource?.settlement?null:await overtimeBehindDeclaredCreditTx(tx,ctx,acc);
     const protectedDates=recordedSource?.settlement?.coverageKind==='policyPhysical'
       ?await readOvertimeToilSettlementDatesTx(tx,ctx,{employmentId:acc.employmentId,date:acc.workedDate,toilAccrualId:acc.id})
-      :[acc.workedDate];
+      :unreserved?.dates??[acc.workedDate];
+    // Payroll goes past a credited day whose overtime was never worked out, because of the credit.
+    if (unreserved?.overtime === 'unknown' && (await payrollStartedForDatesTx(tx, protectedDates))) {
+      throw new LeaveCreditError(
+        `The overtime for ${acc.workedDate} is not worked out yet, and payroll for that month has already been started without it. Reversing the credit now could leave overtime unpaid. If that payroll is still a draft, delete it, reverse the credit, then start the payroll again.`,
+      );
+    }
     if (((await overtimeMinutesOnTx(tx, acc.employmentId, acc.workedDate)) > 0||recordedSource?.source.currentCalculationId||recordedSource?.settlement) && (await payrollStartedForDatesTx(tx, protectedDates))) {
       throw new LeaveCreditError(
         `${acc.workedDate} has overtime recorded, and payroll for that month has already been started without it. Reversing the credit now could leave that overtime unpaid. If that payroll is still a draft, delete it, reverse the credit, then start the payroll again.`,

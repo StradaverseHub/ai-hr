@@ -15,7 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { previewLeaveGeneration, runLeaveGeneration } from '../core/leave-generation';
-import { previewResultRows } from '../lib/leave-generation-results';
+import { rehearsalRows } from '../lib/leave-generation-people';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 let b: Base;
@@ -123,7 +123,7 @@ describe('a4c7243d stage 3 · the preview carries the engine figures', () => {
     expect(j.figures!.warnings).toContain('prorated_first_year');
 
     // The results list reads them per employee, one table row per leave type.
-    const rows = previewResultRows(res);
+    const rows = rehearsalRows(res);
     expect(rows.find((r) => r.employmentId === veteran)!.lines!.map((l) => [l.leaveTypeId, l.reason])).toEqual([[b.annualLeaveTypeId, null]]);
   });
 

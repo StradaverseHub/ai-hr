@@ -30,7 +30,7 @@ import {
 import { foreignLeaveWorkflowValues, searchLeaveWorkflowCompanies, searchLeaveWorkflowValues } from '../core/leave-workflow-values';
 import { LEAVE_WORKFLOW_FIELDS, type LeaveWorkflowField } from '../lib/leave-workflow-order';
 import { closeAll, latestEventPayload, migrateTestDb, owner, resetDb } from './harness';
-import { BUILT_IN, leaveWorkflowListFixture, refusalOf, type LeaveWorkflowListFixture } from './helpers/leave-workflow-list-fixture';
+import { BUILT_IN, leaveWorkflowListFixture, OFFERED, refusalOf, type LeaveWorkflowListFixture } from './helpers/leave-workflow-list-fixture';
 import { addDays, TODAY, type Person } from './helpers/outside-approver-fixture';
 
 let f: LeaveWorkflowListFixture;
@@ -128,14 +128,14 @@ describe('a workflow is added, edited and read', () => {
   it('the writers and pages of before stop once the list decides, and an account with assignments has no list', async () => {
     const id = await f.add('Standard');
     const before = await everything();
-    for (const act of [() => createApprovalTemplate(f.hr, { name: 'Old way', levels: BUILT_IN }), () => updateApprovalTemplate(f.hr, id, { name: 'Old way', levels: BUILT_IN }), () => setApprovalTemplateActive(f.hr, id, false),
+    for (const act of [() => createApprovalTemplate(f.hr, { name: 'Old way', levels: OFFERED }), () => updateApprovalTemplate(f.hr, id, { name: 'Old way', levels: OFFERED }), () => setApprovalTemplateActive(f.hr, id, false),
       () => setTenantDefaultTemplate(f.hr, id), () => createLeaveApprovalRule(f.hr, { companyId: f.b.companyId, templateId: id, levels: [] })]) {
       await expect(act()).rejects.toBeInstanceOf(LeaveWorkflowOrderInUseError);
     }
     expect(await everything()).toEqual(before);
 
     const other = await leaveWorkflowListFixture();
-    const { id: template } = await createApprovalTemplate(other.hr, { name: 'Unconverted', levels: BUILT_IN });
+    const { id: template } = await createApprovalTemplate(other.hr, { name: 'Unconverted', levels: OFFERED });
     expect(await readLeaveWorkflowPage(other.hr)).toMatchObject({ inUse: false, templates: [{ id: template, name: 'Unconverted' }] });
     expect(await readLeaveWorkflowDetail(other.hr, template)).toMatchObject({ inUse: false, template: { id: template } });
     for (const act of [() => other.add('New way'), () => archiveLeaveWorkflow(other.hr, template), () => saveLeaveWorkflowOrder(other.hr, { version: 0, ids: [template] }), () => leaveWorkflowArchiveCheck(other.hr, template)]) {

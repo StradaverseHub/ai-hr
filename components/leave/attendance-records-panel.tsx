@@ -14,6 +14,8 @@ import type { GrantRowView } from './leave-credit-grant-rows';
 import { useAnswers, useRetryFocus } from './use-answers';
 
 type RecordsAction = (workedDate: string, employmentId: string) => Promise<AttendanceRecordsView>;
+/** What the panel needs to know of a date in the form. */
+type RecordsRow = Pick<GrantRowView, 'key' | 'workedDate' | 'dayType' | 'attendance' | 'concern' | 'claimStart' | 'claimEnd'>;
 
 const DAY_KIND = { rest_day: 'dayKind.restDay', off_day: 'dayKind.offDay', holiday: 'dayKind.holiday', workday: 'dayKind.workday' } as const satisfies Record<LeaveCreditDayType, string>;
 
@@ -31,14 +33,17 @@ export function AttendanceRecordsPanel({
   employmentId,
   employee,
   recordsAction,
+  daysByHr = false,
 }: {
-  rows: readonly GrantRowView[];
+  rows: readonly RecordsRow[];
   /** The row shown, or null while the panel is closed. */
   showing: number | null;
   onShow: (key: number | null) => void;
   employmentId: string;
   employee: AttendanceRecordsView['employee'] | null;
   recordsAction: RecordsAction;
+  /** 08baa4ba · HR enters the days on this form, so there are no entered times to compare the records with. */
+  daysByHr?: boolean;
 }) {
   const t = useTranslations('admin.leaveCredit.page');
   // The date stays on the panel while it slides out.
@@ -78,7 +83,7 @@ export function AttendanceRecordsPanel({
         )
       }
     >
-      {row && <Records rows={rows} row={row} onShow={onShow} employmentId={employmentId} recordsAction={recordsAction} />}
+      {row && <Records rows={rows} row={row} onShow={onShow} employmentId={employmentId} recordsAction={recordsAction} daysByHr={daysByHr} />}
     </Drawer>
   );
 }
@@ -90,14 +95,17 @@ function Records({
   onShow,
   employmentId,
   recordsAction,
+  daysByHr,
 }: {
-  rows: readonly GrantRowView[];
-  row: GrantRowView;
+  rows: readonly RecordsRow[];
+  row: RecordsRow;
   onShow: (key: number) => void;
   employmentId: string;
   recordsAction: RecordsAction;
+  daysByHr: boolean;
 }) {
   const t = useTranslations('admin.leaveCredit.page');
+  const td = useTranslations('admin.leaveCredit.declared');
   const tr = useTranslations('replacementRequest');
   const locale = useLocale();
   const { answers, askAgain } = useAnswers([row.workedDate], useCallback((date: string) => recordsAction(date, employmentId), [recordsAction, employmentId]));
@@ -108,7 +116,7 @@ function Records({
   const dayName = (date: string) =>
     `${new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))} ${formatDmy(date)}`;
   /** What the form already knows about a date, so the dates that need a look can be told apart before they are opened. */
-  const known = (other: GrantRowView) => {
+  const known = (other: RecordsRow) => {
     if (other.attendance === 'unavailable') return t('records.notLoaded');
     if (other.concern === 'noClockIn' || other.concern === 'noClockOut') return t(`records.${other.concern}`);
     return other.dayType === '' ? '' : tr(DAY_KIND[other.dayType]);
@@ -157,7 +165,7 @@ function Records({
               {/* Only where it is true: a date the server refused is not saved by this. */}
               {row.attendance !== 'refused' && (
                 <p className="text-muted-foreground">
-                  <strong className="font-medium text-foreground">{t('records.stillAdd')}</strong> {t('records.failedBody')}
+                  <strong className="font-medium text-foreground">{t('records.stillAdd')}</strong> {daysByHr ? td('recordsFailedBody') : t('records.failedBody')}
                 </p>
               )}
             </div>
@@ -165,14 +173,14 @@ function Records({
             <DayState day={answer.value} row={row} />
           )}
         </div>
-        {answer && !answer.failed && <Day day={answer.value} row={row} />}
+        {answer && !answer.failed && <Day day={answer.value} row={row} daysByHr={daysByHr} />}
       </section>
     </div>
   );
 }
 
 /** What to look at on this day, in words: the same check and the same sentences as under the date on the page. */
-function DayState({ day, row }: { day: AttendanceRecordsView; row: GrantRowView }) {
+function DayState({ day, row }: { day: AttendanceRecordsView; row: RecordsRow }) {
   const t = useTranslations('admin.leaveCredit.page');
   const concern = attendanceConcern(day, { start: row.claimStart, end: row.claimEnd });
   if (concern === 'noRecords' && day.records.length === 0)
@@ -185,7 +193,7 @@ function DayState({ day, row }: { day: AttendanceRecordsView; row: GrantRowView 
   );
 }
 
-function Day({ day, row }: { day: AttendanceRecordsView; row: GrantRowView }) {
+function Day({ day, row, daysByHr }: { day: AttendanceRecordsView; row: RecordsRow; daysByHr: boolean }) {
   const t = useTranslations('admin.leaveCredit.page');
   const tr = useTranslations('replacementRequest');
   const nextDay = (time: string) => t('nextDay', { time });
@@ -204,7 +212,7 @@ function Day({ day, row }: { day: AttendanceRecordsView; row: GrantRowView }) {
 
   return (
     <>
-      {(hasTimes || entered.clockIn || entered.clockOut) && (
+      {!daysByHr && (hasTimes || entered.clockIn || entered.clockOut) && (
         <section aria-labelledby="attendance-records-compare">
           <h4 id="attendance-records-compare" className="mb-2 font-semibold text-foreground">{t('records.compare')}</h4>
           <table className="w-full text-sm" data-testid="attendance-records-compare">

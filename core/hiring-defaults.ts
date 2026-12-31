@@ -21,7 +21,7 @@
  *
  * RLS: `company` is tenant-scoped for read; the UPDATE path is admin-gated by the caller (requireAdmin on
  * the screen) exactly as setCompanyDefaultPayrollCycle and setLeaveEscalationPolicy are. Every write
- * appends a DomainEvent with a before → after payload (the setLeaveHalfDayFullDeduction audit precedent).
+ * appends a DomainEvent with a before → after payload.
  */
 import { eq, inArray } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';

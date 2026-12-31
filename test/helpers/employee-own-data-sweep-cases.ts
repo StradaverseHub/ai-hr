@@ -60,7 +60,7 @@ export const SCREEN_SWEEP_CASES:Readonly<Record<string,string>>={
  leave:'myOwnEmploymentSubjects + myEmployment for own and colleague employment + listEligibleLeaveTypesFor (core/read)',
  leaveTracker:'plannedAbsences + reportingLinesFor for the colleague (core/read)',
  leaveCalendar:'leaveCalendar: Month, List, a day and the colleague\'s typed leave (core/leave-calendar)',
- leaveRequestOnBehalf:'leaveOnBehalfPurposesHeld + leaveOnBehalfPerson for the colleague (core/leave-on-behalf)',
+ leaveRequestOnBehalf:'leaveOnBehalfPurposesHeld + leaveOnBehalfPerson and leaveOnBehalfApplicant for the colleague (core/leave-on-behalf)',
  leaveApproveOnBehalf:'leaveOnBehalfApprovals naming the colleague as approver (core/leave-on-behalf-approvals)',
  attendance:'attendanceMonthSummaryKeysetPage (core/attendance)',
  myAttendanceRecords:'ownAttendanceRecordSubject for own and colleague employment (app/attendance/my-records/subject)',

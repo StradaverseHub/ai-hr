@@ -7,7 +7,7 @@
  *             "Day N (current setting)" and re-posted unchanged until HR picks one of the two.
  *   Yearly  — 1st day of the year (leave given up front: the stored up-front method re-posted VERBATIM) or last day of
  *             the year ('earned_yearly_end'; 54667f1a: any leave type, greyed out only where days are not earned over a year).
- *             A type stored on the up-front method opens as Full Entitlement, which stores the same value.
+ *             A type stored on the up-front method opens as this (54667f1a revision 2: it has no second name any more).
  *   Daily   — no credit day.
  *   The earlier Yearly Accrual ('earned_yearly', on each joining anniversary) is kept exactly as stored, shown as the
  *   chosen option, until HR picks another method.
@@ -139,8 +139,7 @@ describe('Yearly Accrual — Credit on the 1st or the last day of the year', () 
   it('on Annual Leave: the 1st re-posts the up-front method, the last day stores earned_yearly_end', async () => {
     const user = userEvent.setup();
     const { form } = mount({ accrualMethod: 'grant_on_hire_prorated' });
-    expect(methodField()).toHaveTextContent('Full Entitlement');
-    await choose(user, methodField(), 'yearly');
+    expect(methodField()).toHaveTextContent('Yearly Accrual');
     expect(creditField()).toHaveTextContent('1st day of the year');
     expect(await listOf(user, creditField())).toEqual([
       ['start', '1st day of the year', false],
@@ -168,7 +167,7 @@ describe('Yearly Accrual — Credit on the 1st or the last day of the year', () 
     expect(sent(form)).toEqual({ method: 'earned_yearly_end', accrualDay: 'absent' });
   });
 
-  it('from Monthly to Yearly (1st day) stores grant_on_hire_prorated, as Full Entitlement (Upfront) did', async () => {
+  it('from Monthly to Yearly (1st day) stores grant_on_hire_prorated, the stored value of leave given up front', async () => {
     const user = userEvent.setup();
     const { form } = mount({ accrualMethod: 'earned_monthly', accrualDay: 1 });
     await choose(user, methodField(), 'yearly');
@@ -179,7 +178,6 @@ describe('Yearly Accrual — Credit on the 1st or the last day of the year', () 
   it('on any other type the last day can be picked too', async () => {
     const user = userEvent.setup();
     const { form } = mount({ accrualMethod: null }, OTHER);
-    await choose(user, methodField(), 'yearly');
     await choose(user, creditField(), 'end');
     expect(sent(form)).toEqual({ method: 'earned_yearly_end', accrualDay: 'absent' });
   });
@@ -187,7 +185,6 @@ describe('Yearly Accrual — Credit on the 1st or the last day of the year', () 
   it('where days are not earned over a year the last day is greyed out, with no reason, and cannot be picked', async () => {
     const user = userEvent.setup();
     const { form } = mount({ accrualMethod: null }, REFUSED);
-    await choose(user, methodField(), 'yearly');
     expect(await listOf(user, creditField())).toEqual([
       ['start', '1st day of the year', false],
       ['end', 'Last day of the year', true],
@@ -220,7 +217,6 @@ describe('the earlier Yearly Accrual (earned_yearly, on each joining anniversary
     expect(sent(form)).toEqual({ method: 'earned_yearly', accrualDay: 'absent' });
     expect(await listOf(user, methodField())).toEqual([
       ['legacy', S.earningYearlyLegacy, false],
-      ['full', S.earningFull, false],
       ['monthly', S.earningByMonth, false],
       ['daily', S.earningDaily, false],
       ['yearly', S.earningYearly, false],

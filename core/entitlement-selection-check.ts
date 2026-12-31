@@ -16,11 +16,12 @@
  * beside them, so the rules are asked of those few rows and of no table. The next pages of the list skip the figures.
  */
 import { createHash } from 'node:crypto';
-import { asc, getTableColumns, sql, type SQL } from 'drizzle-orm';
+import { asc, sql, type SQL } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
-import { uuidArrayParam } from '../db/sql-arrays';
+import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { entitlementEligibilityRule, leaveType } from '../db/schema';
 import { entitlementEditMode } from '../lib/entitlement-edit-mode';
+import { NEW_TABLE_ID } from '../lib/entitlement-table-draft';
 import {
   EmployeeSelectionError,
   IN_WORKFORCE_SCOPE,
@@ -37,24 +38,25 @@ import {
   carriedPersonal,
   carriedPlacements,
   coverageConfigOf,
+  eligibilityRuleColumns,
   eligibilityRuleOf,
   isSelecting,
   keptGradeJoin,
-  namedBy,
   ownRows,
   readsPlacement,
   selectedByGrade,
   type CoverageConfig,
   type CoverageTypeRow,
 } from './entitlement-coverage';
+import { heldByRule, takenOutOf } from './entitlement-rule-people';
 import { listEntitlementTemplatesTx, type EligibilityRuleRow, type EntitlementTemplateRow } from './entitlement-template';
 import { narrowedOrgCriteriaAxes, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 
 // ── The answer ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Which employees the panel's list shows. 'matching': everyone the filters and the search leave. The others are the figures;
- *  'losing' is the part of 'noTable' that has a table today. */
-export const SELECTION_VIEWS = ['matching', 'chosen', 'inOther', 'joining', 'leaving', 'noTable', 'losing'] as const;
+ *  'losing' is the part of 'noTable' that has a table today; 'takenOut': the employees HR took out of this table (1472380d). */
+export const SELECTION_VIEWS = ['matching', 'chosen', 'inOther', 'joining', 'leaving', 'noTable', 'losing', 'takenOut'] as const;
 export type SelectionView = (typeof SELECTION_VIEWS)[number];
 
 /** Employees one read lists at most: after a tick the panel asks again for as many rows as it shows, so the list keeps its place. */
@@ -75,6 +77,8 @@ export type SelectionCheckRow = {
   tableAfter: SelectionTableRef | null;
   /** Another table, not the default one, whose selection holds them: chosen here as well, they would be in two tables. */
   other: SelectionTableRef | null;
+  /** 1472380d — HR took them out of this table, from that day on, and the choice puts them back or not. Absent for everybody else. */
+  takenOut?: { from: string; puttingBack: boolean };
 };
 
 export type SelectionCheckTable = SelectionTableRef & { before: number; after: number; joining: number; leaving: number };
@@ -95,6 +99,9 @@ export type EntitlementSelectionCheck = {
   tables: SelectionCheckTable[];
   /** Another table that starts after `asOf` (the latest), and how many employees would then be in two tables. */
   later: (SelectionTableRef & { startsOn: string; employees: number }) | null;
+  /** 1472380d — of the employees HR took out of this table: how many stay out with the choice, and how many it puts back. For a
+   *  group only (a list of names shows them without a tick), and absent when nobody was. */
+  takenOut?: { staying: number; puttingBack: number };
   /** Why this administrator cannot save it whatever is chosen: no company named by an administrator of some companies only, or
    *  employees or companies they do not manage. */
   refusal: 'company_needed' | 'out_of_scope' | null;
@@ -110,12 +117,17 @@ export type EntitlementSelectionPage = {
   check: EntitlementSelectionCheck | null;
 };
 
+/** 1472380d — who of the employees HR took out of this table comes back into its group: everybody, or these. */
+export type PutBack = 'all' | string[];
+
 /** The choice in the panel, checked and cleaned. */
-export type SelectionProposal = { mode: 'criteria'; criteria: OrgCriteria; everyone: boolean } | { mode: 'named'; ops: SelectionOp[] };
+export type SelectionProposal =
+  | { mode: 'criteria'; criteria: OrgCriteria; everyone: boolean; putBack?: PutBack }
+  | { mode: 'named'; ops: SelectionOp[] };
 
 // ── The leave type's configuration ───────────────────────────────────────────────────────────────────────────────────
 
-type SetupRule = EligibilityRuleRow & { members: string | null };
+type SetupRule = EligibilityRuleRow & { members: string | null; excluded: string | null };
 export type SelectionSetup = {
   templateLineageId: string;
   leaveTypeId: string;
@@ -127,12 +139,34 @@ export type SelectionSetup = {
   /** Versions of every table of the type, and rules naming one, that have not ended by today. */
   versions: EntitlementTemplateRow[];
   rules: SetupRule[];
+  /** 1472380d — the table is being created: this is what it will be, and `versions` does not have it. */
+  unsaved?: EntitlementTemplateRow;
 };
 
 const inForceOn = (day: string) => (x: { validFrom: string; validTo: string | null }) => x.validFrom <= day && (x.validTo === null || x.validTo > day);
 
 /** Three reads: the leave type, its tables, their selections. Null when the table does not exist. */
 export async function selectionSetupTx(tx: Tx, ctx: SessionContext, p: { templateLineageId: string; today: string }): Promise<SelectionSetup | null> {
+  const setup = await leaveTypeSelectionsTx(tx, ctx, {
+    leaveType: sql`${leaveType.id} = (select t.leave_type_id from entitlement_template t where t.lineage_id = ${p.templateLineageId}::uuid limit 1)`,
+    today: p.today,
+  });
+  return setup && { ...setup, templateLineageId: p.templateLineageId };
+}
+
+/** The same reads for a whole leave type (the overlap panel, core/entitlement-overlap.ts). */
+export type LeaveTypeSelections = Omit<SelectionSetup, 'templateLineageId' | 'unsaved'>;
+
+/** The same for a table that is being created (1472380d): nobody is in it, and it is no table of the leave type yet. */
+export function newTableSetup(setup: LeaveTypeSelections, p: { name: string; validFrom: string }): SelectionSetup & { unsaved: EntitlementTemplateRow } {
+  const unsaved = { id: NEW_TABLE_ID, lineageId: NEW_TABLE_ID, leaveTypeId: setup.leaveTypeId, name: p.name, serviceBands: [], carry: null, validFrom: p.validFrom, validTo: null, createdAt: new Date() };
+  return { ...setup, templateLineageId: NEW_TABLE_ID, unsaved };
+}
+
+/** The leave type with the table that is being created in it. */
+export const withUnsaved = (setup: SelectionSetup): SelectionSetup => (setup.unsaved ? { ...setup, versions: [...setup.versions, setup.unsaved], unsaved: undefined } : setup);
+
+export async function leaveTypeSelectionsTx(tx: Tx, ctx: SessionContext, p: { leaveType: SQL; today: string }): Promise<LeaveTypeSelections | null> {
   const [type] = await tx
     .select({
       id: leaveType.id,
@@ -143,15 +177,17 @@ export async function selectionSetupTx(tx: Tx, ctx: SessionContext, p: { templat
       groupAdmin: sql<boolean>`(select app.is_group_admin())`,
     })
     .from(leaveType)
-    .where(sql`${leaveType.id} = (select t.leave_type_id from entitlement_template t where t.lineage_id = ${p.templateLineageId}::uuid limit 1)`)
+    .where(p.leaveType)
     .limit(1);
   if (!type) return null;
   const versions = await listEntitlementTemplatesTx(tx, ctx, { leaveTypeId: type.id });
   const rules = await tx
     .select({
-      ...getTableColumns(entitlementEligibilityRule),
+      ...eligibilityRuleColumns,
       members: sql<string | null>`(select md5(string_agg(m.employment_id::text, ',' order by m.employment_id))
         from entitlement_eligibility_member m where m.rule_id = entitlement_eligibility_rule.id)`,
+      excluded: sql<string | null>`(select md5(string_agg(x.employment_id::text || x.valid_from, ',' order by x.employment_id))
+        from entitlement_eligibility_exclusion x where x.rule_id = entitlement_eligibility_rule.id)`,
     })
     .from(entitlementEligibilityRule)
     .where(
@@ -160,28 +196,28 @@ export async function selectionSetupTx(tx: Tx, ctx: SessionContext, p: { templat
     )
     .orderBy(asc(entitlementEligibilityRule.createdAt), asc(entitlementEligibilityRule.id));
   return {
-    ...p,
+    today: p.today,
     leaveTypeId: type.id,
     leaveTypeName: type.name,
     type,
     groupAdmin: type.groupAdmin === true,
     versions: versions.filter((v) => v.validTo === null || v.validTo > p.today),
-    rules: rules.map((r) => ({ ...eligibilityRuleOf(r), members: r.members })),
+    rules: rules.map((r) => ({ ...eligibilityRuleOf(r), members: r.members, excluded: r.excluded })),
   };
 }
 
-const configOn = (setup: SelectionSetup, asOf: string, rules: readonly EligibilityRuleRow[] = setup.rules): CoverageConfig =>
+export const configOn = (setup: LeaveTypeSelections, asOf: string, rules: readonly EligibilityRuleRow[] = setup.rules): CoverageConfig =>
   coverageConfigOf({ leaveTypeId: setup.leaveTypeId, asOf }, setup.type, setup.versions.filter(inForceOn(asOf)), rules.filter(inForceOn(asOf)));
 
 /**
  * WHAT THE PANEL'S FIGURES REST ON, as one short text: the leave type's tables, its default table, and every selection with the
- * employees it names. The panel sends it back with Save Selection, and a save on another basis is refused.
+ * employees it names or leaves out. The panel sends it back with Save Selection, and a save on another basis is refused.
  */
-export function selectionBasis(setup: SelectionSetup): string {
+export function selectionBasis(setup: LeaveTypeSelections): string {
   const parts = {
     fallback: setup.type.defaultLineageId,
     tables: setup.versions.map((v) => [v.lineageId, v.validFrom, v.validTo]).sort((a, b) => (String(a) < String(b) ? -1 : 1)),
-    selections: setup.rules.map((r) => [r.id, r.templateLineageId, r.selectionMode, r.validFrom, r.validTo, r.criteria, r.members]),
+    selections: setup.rules.map((r) => [r.id, r.templateLineageId, r.selectionMode, r.validFrom, r.validTo, r.criteria, r.members, r.excluded]),
   };
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 32);
 }
@@ -199,7 +235,9 @@ export type SelectionMoment = {
 /** When a save of this table's selection takes effect and what it replaces. Null: the table is stopped. */
 export function selectionMoment(setup: SelectionSetup): SelectionMoment | null {
   const { today } = setup;
-  const versions = setup.versions.filter((v) => v.lineageId === setup.templateLineageId).sort((a, b) => (a.validFrom < b.validFrom ? -1 : 1));
+  const versions = withUnsaved(setup)
+    .versions.filter((v) => v.lineageId === setup.templateLineageId)
+    .sort((a, b) => (a.validFrom < b.validFrom ? -1 : 1));
   if (versions.length === 0) return null;
   const opens = versions[0].validFrom > today ? versions[0].validFrom : today;
   const [primary = null, ...extras] = setup.rules.filter((r) => r.templateLineageId === setup.templateLineageId && r.validTo === null);
@@ -215,18 +253,21 @@ export function selectionMoment(setup: SelectionSetup): SelectionMoment | null {
 
 // ── Conditions over the unaliased `employment` ───────────────────────────────────────────────────────────────────────
 
-/** The employees a table names today: members of its open named rule version(s). */
-export function tableMembersCondition(templateLineageId: string): SQL {
+/** The employees a table names: members of its open named rule version(s), without the ones HR took out by `asOf`. */
+export function tableMembersCondition(templateLineageId: string, asOf: string): SQL {
   return sql`exists (
     select 1 from entitlement_eligibility_member sm
       join entitlement_eligibility_rule sr on sr.id = sm.rule_id
      where sr.template_lineage_id = ${templateLineageId}::uuid and sr.valid_to is null and sr.selection_mode = 'named'
-       and sm.employment_id = employment.id)`;
+       and sm.employment_id = employment.id
+       and not exists (select 1 from entitlement_eligibility_exclusion sx
+         where sx.rule_id = sm.rule_id and sx.employment_id = sm.employment_id and sx.valid_from <= ${asOf}::date))`;
 }
 
 /** Ticked, after the panel's pending changes. `takenElsewhere`: what "tick all matching" passes over. */
 export function selectedCondition(templateLineageId: string, ops: readonly SelectionOp[], asOf: string, takenElsewhere?: SQL): SQL {
-  return selectionTickedCondition(tableMembersCondition(templateLineageId), ops, asOf, { takenElsewhere, membersOf: tableMembersCondition });
+  const membersOf = (lineageId: string) => tableMembersCondition(lineageId, asOf);
+  return selectionTickedCondition(membersOf(templateLineageId), ops, asOf, { takenElsewhere, membersOf });
 }
 
 /** One of these tables names an employee outside the companies this administrator may view. */
@@ -243,11 +284,14 @@ export const copiedTables = (ops: readonly SelectionOp[]): string[] => ops.flatM
  * A company of these, or of `chosen` (a query giving company ids), that this administrator does not manage: the rule table's own
  * write policy (0409) would refuse it. The companies of the administrator's role are read once (7760), whatever the number asked.
  */
-export function outsideCompanies(companyIds: readonly string[], chosen?: SQL): SQL<boolean> {
+export const outsideCompanies = (companyIds: readonly string[], chosen?: SQL): SQL<boolean> => sql<boolean>`exists (${companiesOutside(companyIds, chosen)})`;
+
+/** The same companies as a list, for a caller that has to say which selections they belong to. */
+export function companiesOutside(companyIds: readonly string[], chosen?: SQL): SQL {
   if (companyIds.some((id) => !SELECTION_UUID.test(id))) throw new EmployeeSelectionError('invalid', 'Choose valid companies.');
-  return sql<boolean>`exists (with managed as materialized (select app.employment_admin_maps(true) -> 'a' as companies)
-    select 1 from managed, (select unnest(${uuidArrayParam(companyIds)}) as id${chosen ? sql` union ${chosen}` : sql``}) c
-     where managed.companies -> 'all' is null and managed.companies -> 'ids' -> c.id::text is null)`;
+  return sql`with managed as materialized (select app.employment_admin_maps(true) -> 'a' as companies)
+    select c.id from managed, (select unnest(${uuidArrayParam(companyIds)}) as id${chosen ? sql` union ${chosen}` : sql``}) c
+     where managed.companies -> 'all' is null and managed.companies -> 'ids' -> c.id::text is null`;
 }
 
 /**
@@ -267,15 +311,35 @@ function otherSelections(config: CoverageConfig, templateLineageId: string): Eli
   return config.ranked.filter((r) => r.templateLineageId !== templateLineageId && isSelecting(config, r));
 }
 
-/** In another table on the save's day, over the unaliased `employment`; undefined when there is no such table. */
+/** 1472380d — "Tick all matching" passes over the employees another table has, because the save would refuse them. A table that is
+ *  being created takes them as well: before the creation HR chooses, for each of them, which table they follow. */
+const passesOver = (templateLineageId: string): boolean => templateLineageId !== NEW_TABLE_ID;
+
+/** What "Tick all matching" passes over: in another table on the save's day, over the unaliased `employment`; undefined when that is
+ *  nobody. */
 export function takenElsewhereCondition(setup: SelectionSetup, asOf: string): SQL | undefined {
+  if (!passesOver(setup.templateLineageId)) return undefined;
   const others = otherSelections(configOn(setup, asOf), setup.templateLineageId);
   // A rule asking for a detail an employee does not have answers null, which is not "taken".
   return others.length ? sql`coalesce(${sql.join(others.map((r) => holds(r, asOf)), sql` or `)}, false)` : undefined;
 }
 
-const holds = (r: EligibilityRuleRow, asOf: string): SQL =>
-  sql`(${orgCriteriaPredicate({ criteria: r.criteria, asOf })}${r.selectionMode === 'named' ? sql` and ${namedBy(r.id)}` : sql``})`;
+const holds = (r: EligibilityRuleRow, asOf: string): SQL => sql`(${orgCriteriaPredicate({ criteria: r.criteria, asOf })}${heldByRule(r, asOf)})`;
+
+/** The selections a save replaces that HR took employees out of. Of an older table with several, all of them count: HR took the
+ *  employee out of the TABLE, and the save leaves it one selection. */
+export const replacedTakingOut = (moment: SelectionMoment): string[] => [moment.primary, ...moment.extras].flatMap((r) => (r?.takenOut ? [r.id] : []));
+
+/**
+ * 1472380d — STAYS OUT OF THIS TABLE'S GROUP WITH THE SAVE, over the unaliased `employment`: taken out by HR by `asOf` and not put
+ * back. Null when that is nobody.
+ */
+export function staysOut(moment: SelectionMoment, putBack: PutBack | undefined, asOf: string): SQL | null {
+  if (putBack === 'all') return null;
+  const ruleIds = replacedTakingOut(moment);
+  if (ruleIds.length === 0) return null;
+  return sql`(${takenOutOf(ruleIds, asOf)}${putBack?.length ? sql` and not ${anyUuid(sql`employment.id`, putBack)}` : sql``})`;
+}
 
 // ── The check ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -283,7 +347,7 @@ const NEW_RULE = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
 
 /** The rules after the save, in the resolver's input order: this table's open ones give way to the choice. A selection saved in
  *  place keeps its row, so it keeps its place in that order; a new version is the newest row. */
-function rulesAfter(setup: SelectionSetup, moment: SelectionMoment, proposal: SelectionProposal): { rules: EligibilityRuleRow[]; proposed: EligibilityRuleRow } {
+export function rulesAfter(setup: SelectionSetup, moment: SelectionMoment, proposal: SelectionProposal): { rules: EligibilityRuleRow[]; proposed: EligibilityRuleRow } {
   const { primary } = moment;
   const choice = {
     name: moment.name,
@@ -337,6 +401,7 @@ type CheckRead = {
   chosen: number | null;
   others: { table: string; n: number }[] | null;
   later: number | null;
+  taken_out: { staying: number; puttingBack: number } | null;
   refused: boolean | null;
   copies_outside: boolean;
   rows: {
@@ -349,6 +414,8 @@ type CheckRead = {
     now: string | null;
     after: string | null;
     other: string | null;
+    out_from?: string | null;
+    back?: boolean;
   }[];
 };
 
@@ -368,9 +435,11 @@ export async function selectionCheckTx(
   const first = cursor === null;
   const config = configOn(setup, asOf);
   const next = nothingChosen(moment, proposal) ? null : rulesAfter(setup, moment, proposal);
-  const configAfter = next && configOn(setup, asOf, next.rules);
+  const configAfter = next && configOn(withUnsaved(setup), asOf, next.rules);
   const laterOne = first && next ? laterTable(setup, moment) : null;
-  const laterConfig = laterOne && configOn(setup, laterOne.startsOn);
+  const laterConfig = laterOne && configOn(withUnsaved(setup), laterOne.startsOn);
+  /** Every table there is before or after the save: a table that is being created is one only after it. */
+  const tables = (configAfter ?? config).tables;
   const laterOthers = laterConfig?.tables.has(templateLineageId) ? otherSelections(laterConfig, templateLineageId) : [];
 
   const ops = proposal.mode === 'named' ? proposal.ops : [];
@@ -410,11 +479,10 @@ export async function selectionCheckTx(
     sql`select null::int, null::int, null::uuid, null::boolean, null::boolean, null::boolean where false`,
     ...config.ranked.map((r, place) => {
       const placeAfter = replaced.has(r.id) ? null : (placesAfter.get(r.id) ?? null);
-      const named = r.selectionMode === 'named' ? sql` and ${namedBy(r.id)}` : sql``;
       const { today, kept } = byGrade ? selectedByGrade(r.criteria) : { today: sql`true`, kept: sql`true` };
       const criteria = byGrade ? { ...r.criteria, gradeIds: undefined } : r.criteria;
       return sql`select ${place}::int, ${placeAfter}::int, ${r.templateLineageId}::uuid, ${others.has(r.id)}::boolean, ${today}, ${kept}
-        where (${today} or ${kept}) and ${orgCriteriaPredicate({ criteria, asOf })}${named}`;
+        where (${today} or ${kept}) and ${orgCriteriaPredicate({ criteria, asOf })}${heldByRule(r, asOf)}`;
     }),
   ];
   const winner = (place: SQL, when: SQL) => sql`(array_agg(b.lineage_id order by ${place}) filter (where ${place} is not null and ${when}))[1]`;
@@ -422,16 +490,25 @@ export async function selectionCheckTx(
   const then = sql`b.place_after`;
 
   const listed = selectionFilterCondition(filter, asOf);
+  // 1472380d — a group is chosen without the employees HR took out of it, but for the ones the choice puts back.
+  const takingOut = proposal.mode === 'criteria' ? replacedTakingOut(moment) : [];
+  const putBack = proposal.mode === 'criteria' ? proposal.putBack : undefined;
+  const without = (day: string) => {
+    const stays = proposal.mode === 'criteria' ? staysOut(moment, putBack, day) : null;
+    return stays ? sql` and not ${stays}` : sql``;
+  };
+  const back = putBack === 'all' ? sql`true` : putBack?.length ? anyUuid(sql`employment.id`, putBack) : sql`false`;
   const chosen = !next
     ? sql`false`
     : proposal.mode === 'criteria'
-      ? orgCriteriaPredicate({ criteria: proposal.criteria, asOf })
-      : sql`(${activeOn(asOf)} and ${selectedCondition(templateLineageId, ops, asOf, others.size ? sql`(s.other is not null)` : undefined)})`;
+      ? sql`(${orgCriteriaPredicate({ criteria: proposal.criteria, asOf })}${without(asOf)})`
+      : sql`(${activeOn(asOf)} and ${selectedCondition(templateLineageId, ops, asOf, others.size && passesOver(templateLineageId) ? sql`(s.other is not null)` : undefined)})`;
   const chosenKept =
     next && byGrade && proposal.mode === 'criteria'
-      ? sql`(${selectedByGrade(proposal.criteria).kept} and ${orgCriteriaPredicate({ criteria: { ...proposal.criteria, gradeIds: undefined }, asOf })})`
+      ? sql`(${selectedByGrade(proposal.criteria).kept} and ${orgCriteriaPredicate({ criteria: { ...proposal.criteria, gradeIds: undefined }, asOf })}${without(asOf)})`
       : null;
-  const chosenLater = laterOne && proposal.mode === 'criteria' ? orgCriteriaPredicate({ criteria: proposal.criteria, asOf: laterOne.startsOn }) : null;
+  const chosenLater =
+    laterOne && proposal.mode === 'criteria' ? sql`(${orgCriteriaPredicate({ criteria: proposal.criteria, asOf: laterOne.startsOn })}${without(laterOne.startsOn)})` : null;
 
   const self = sql`${templateLineageId}::uuid`;
   const place = next ? (placesAfter.get(next.proposed.id) ?? null) : null;
@@ -460,6 +537,7 @@ export async function selectionCheckTx(
     leaving: sql`j.table_now = ${self} and j.table_after is distinct from ${self}`,
     noTable: sql`j.table_after is null`,
     losing: sql`j.table_after is null and j.table_now is not null`,
+    takenOut: takingOut.length ? sql`j.out_from is not null` : sql`false`,
   };
   const shown = sql`j.listed and ${views[view]}`;
   const companyIds = proposal.mode === 'criteria' ? (proposal.criteria.companyIds ?? []).filter(Boolean) : [];
@@ -482,8 +560,9 @@ export async function selectionCheckTx(
           from (${own}${sql.join(branches, sql` union all `)}) as b(place_now, place_after, lineage_id, other, today, kept)) s
         cross join lateral (${own}select ${activeOn(asOf)} as present, coalesce(${chosen}, false) as chosen, coalesce(${listed}, false) as listed
           ${chosenKept ? sql`, coalesce(${chosenKept}, false) as chosen_kept` : sql``}${chosenLater ? sql`, coalesce(${chosenLater}, false) as chosen_later` : sql``}
+          ${takingOut.length ? sql`, (select min(ox.valid_from) from entitlement_eligibility_exclusion ox where ${anyUuid(sql`ox.rule_id`, takingOut)} and ox.employment_id = employment.id) as out_from, ${back} as back` : sql``}
           ${laterOne ? sql`, coalesce(${laterOthers.length ? sql.join(laterOthers.map((r) => holds(r, laterOne.startsOn)), sql` or `) : sql`false`}, false) as other_later` : sql``}) c),
-      judged as materialized (select t.id, t.name, t.chosen, t.listed, t.other, ${tableNow} as table_now, ${tableAfter} as table_after from told t where t.present)
+      judged as materialized (select t.id, t.name, t.chosen, t.listed, t.other, ${takingOut.length ? sql`t.out_from, t.back, ` : sql``}${tableNow} as table_now, ${tableAfter} as table_after from told t where t.present)
       select ${
         first
           ? sql`(select count(*)::int from judged j where ${shown}) as matching,
@@ -491,17 +570,18 @@ export async function selectionCheckTx(
         (select count(*)::int from judged j where j.chosen) as chosen,
         (select jsonb_agg(jsonb_build_object('table', o.other, 'n', o.n)) from (select j.other, count(*)::int as n from judged j where j.chosen and j.other is not null group by 1) o) as others,
         ${laterOne ? sql`(select count(*)::int from told t where ${chosenLater ? sql`t.chosen_later` : sql`t.chosen`} and t.other_later)` : sql`null::int`} as later,
+        ${takingOut.length ? sql`(select jsonb_build_object('staying', count(*) filter (where not j.back), 'puttingBack', count(*) filter (where j.back)) from judged j where j.out_from is not null)` : sql`null::jsonb`} as taken_out,
         ${refused} as refused,`
-          : sql`null::int as matching, null::jsonb as flows, null::int as chosen, null::jsonb as others, null::int as later, null::boolean as refused,`
+          : sql`null::int as matching, null::jsonb as flows, null::int as chosen, null::jsonb as others, null::int as later, null::jsonb as taken_out, null::boolean as refused,`
       }
         ${copies.length ? namesOutsideScope(copies) : sql`false`} as copies_outside,
         (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'code', e.employee_code, 'company', rc.legal_name, 'grade', rg.name, 'chosen', r.chosen,
-            'now', r.table_now, 'after', r.table_after, 'other', r.other) order by r.name, r.id), '[]'::jsonb)
+            'now', r.table_now, 'after', r.table_after, 'other', r.other${takingOut.length ? sql`, 'out_from', r.out_from, 'back', r.back` : sql``}) order by r.name, r.id), '[]'::jsonb)
           from (select j.* from judged j where ${shown} order by j.name, j.id limit ${size + 1}) r
             join emp e on e.id = r.id join company rc on rc.id = e.company_id left join job_grade rg on rg.id = e.grade_id) as rows`),
   );
 
-  const refOf = (lineageId: string | null): SelectionTableRef | null => (lineageId ? { lineageId, name: config.tables.get(lineageId)?.name ?? '' } : null);
+  const refOf = (lineageId: string | null): SelectionTableRef | null => (lineageId ? { lineageId, name: tables.get(lineageId)?.name ?? '' } : null);
   const rows = read.rows.slice(0, size).map((r): SelectionCheckRow => ({
     employmentId: r.id,
     name: r.name,
@@ -512,6 +592,7 @@ export async function selectionCheckTx(
     tableNow: refOf(r.now),
     tableAfter: refOf(r.after),
     other: refOf(r.other),
+    ...(r.out_from ? { takenOut: { from: r.out_from, puttingBack: r.back === true } } : {}),
   }));
   const page: EntitlementSelectionPage = { rows, more: read.rows.length > size, matching: read.matching, check: null };
   if (first) {
@@ -540,8 +621,9 @@ export async function selectionCheckTx(
           .sort((a, b) => b.employees - a.employees),
       },
       withoutTable: counted(null),
-      tables: [...config.tables.values()].map((t) => ({ lineageId: t.lineageId, name: t.name, ...counted(t.lineageId) })),
+      tables: [...tables.values()].map((t) => ({ lineageId: t.lineageId, name: t.name, ...counted(t.lineageId) })),
       later: laterOne && { ...laterOne, employees: read.later ?? 0 },
+      ...(read.taken_out && read.taken_out.staying + read.taken_out.puttingBack > 0 ? { takenOut: read.taken_out } : {}),
       refusal:
         read.refused || (replacedCompanies.everywhere && !setup.groupAdmin)
           ? 'out_of_scope'

@@ -42,7 +42,21 @@ export const STORIES: { name: string; values: TypeValues; then: Method; by?: 'so
   { name: 'on each joining anniversary, no longer offered', values: { accrualMethod: 'earned_yearly', yearCycleOverride: 'a2a' }, then: 'earned_yearly_end' },
 ];
 
-export type Step = { step: string; statements: number; answer: string };
+export type Step = { step: string; statements: number; answer: string; since?: Since };
+
+/** What a preview and a run answer since board fed8129b, beside all they answered then: one status for each employee (`person`), and
+ *  the employees counted by it (`people`). Taken off by name and kept apart for the test to look at, so the recording still speaks for
+ *  everything else a run answers: any other field that came, went or changed is a difference. */
+export type Since = { people: unknown; statuses: unknown[] };
+function apart(answer: unknown): { then: unknown; since?: Since } {
+  if (typeof answer !== 'object' || answer === null) return { then: answer };
+  const run = answer as { people?: unknown; employees?: unknown };
+  if (!('people' in run) || !Array.isArray(run.employees)) return { then: answer };
+  const { people, ...then } = run;
+  const statuses: unknown[] = [];
+  const employees = (run.employees as Record<string, unknown>[]).map(({ person, ...e }) => { statuses.push(person); return e; });
+  return { then: { ...then, employees }, since: { people, statuses } };
+}
 
 /** Tells one story on an empty database. The caller restores the clock. */
 export async function tellStory(b: Base, story: (typeof STORIES)[number]): Promise<Step[]> {
@@ -71,7 +85,8 @@ export async function tellStory(b: Base, story: (typeof STORIES)[number]): Promi
   const step = async (name: string, day: string, work: () => Promise<unknown>) => {
     at(day);
     const seen = await observeStatements(() => work().catch((e: unknown) => ({ refused: e instanceof Error ? `${e.name}: ${e.message}` : String(e) })));
-    steps.push({ step: `${day} ${name}`, statements: seen.statements.length, answer: JSON.stringify(plain(seen.result)) ?? 'undefined' });
+    const { then, since } = apart(seen.result);
+    steps.push({ step: `${day} ${name}`, statements: seen.statements.length, answer: JSON.stringify(plain(then)) ?? 'undefined', since });
   };
 
   at('2026-01-05');

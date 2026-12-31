@@ -12,6 +12,7 @@ import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { leaveBalances } from '../core/read';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 let b: Base;
 
@@ -170,7 +171,7 @@ describe('994a5287 — a type hidden from self-service still appears on the ADMI
     expect(personnel.includes('personnelLeaveBreakdowns')).toBe(false);
     expect(personnel.includes('leaveBalances(')).toBe(false);
     // …and the self-service page must NOT, or hiding a leave type would stop meaning anything.
-    const leavePage = readFileSync(new URL('../app/leave/page.tsx', import.meta.url), 'utf8');
+    const leavePage = leaveRequestSource();
     expect(leavePage.includes('includeHidden')).toBe(false);
   });
 });

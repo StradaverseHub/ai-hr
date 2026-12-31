@@ -7,7 +7,8 @@
  *  - insert, delete: the same AND `(SELECT app.is_admin())`. No update rule and no UPDATE grant: a tick is added or removed.
  * No answer takes a column of the row, so each runs once per statement as an InitPlan, never once per row.
  *
- * THE DATA: 40 leave types and 60 reasons in the fixture's tenant, 30 of the types Required with 20 reasons ticked each, and
+ * THE DATA: 40 leave types and 60 reasons in the fixture's tenant, 30 of the types with 20 reasons ticked each (20 of them
+ * Required, 10 Optional, whose ticks count too since revision 3 of the plan), and
  * a second tenant with as many, written as the owner.
  *
  * Checked, for the group administrator, an administrator granted all 71 companies one by one, and a company-scoped
@@ -39,7 +40,7 @@ const PLAN_LIMITS:Record<'read'|'write',{executionMs:number;planningMs:number;bu
  write:{executionMs:50,planningMs:50,buffers:500},
 };
 const TABLE='leave_type_reason';
-const TYPES=40,REQUIRED=30,REASONS=60,TICKED=20;
+const TYPES=40,TICKED_TYPES=30,REQUIRED=20,REASONS=60,TICKED=20;
 type Persona='group'|'multi'|'single';
 const PERSONAS:readonly Persona[]=['group','multi','single'];
 
@@ -57,7 +58,7 @@ async function seedTicks(tenantId:string):Promise<Seeded>{
  const reasons=await owner.db.insert(schema.leaveReason).values(Array.from({length:REASONS},(_,i)=>({tenantId,name:`Fictional reason ${String(i).padStart(3,'0')}`})))
   .returning({id:schema.leaveReason.id,name:schema.leaveReason.name});
  types.sort((x,y)=>x.name<y.name?-1:1);reasons.sort((x,y)=>x.name<y.name?-1:1);
- await owner.db.insert(schema.leaveTypeReason).values(types.slice(0,REQUIRED).flatMap((type,i)=>Array.from({length:TICKED},(_,k)=>
+ await owner.db.insert(schema.leaveTypeReason).values(types.slice(0,TICKED_TYPES).flatMap((type,i)=>Array.from({length:TICKED},(_,k)=>
   ({leaveTypeId:type.id,leaveReasonId:reasons[(i+k)%REASONS].id,tenantId}))));
  return {types,reasons};
 }
@@ -144,8 +145,8 @@ describe('10930 leave_type_reason at group scale (71 companies, 3,000 employment
 
  it('each list of leave types brings every type\'s ticked reasons in its own statement, exactly this tenant\'s, for every persona and an employee',async()=>{
   const expected=await ticksOf(b.tenantId);
-  expect([...expected.values()].map(ids=>ids.length),'non-vacuous: 30 leave types with 20 reasons each').toEqual(Array.from({length:REQUIRED},()=>TICKED));
-  expect((await ticksOf(other.tenantId)).size,'non-vacuous: another tenant has as many').toBe(REQUIRED);
+  expect([...expected.values()].map(ids=>ids.length),'non-vacuous: 30 leave types with 20 reasons each').toEqual(Array.from({length:TICKED_TYPES},()=>TICKED));
+  expect((await ticksOf(other.tenantId)).size,'non-vacuous: another tenant has as many').toBe(TICKED_TYPES);
   const lists=[
    ['leave types',(ctx:SessionContext)=>listLeaveTypes(ctx,{includeArchived:true})],
    ['application form',(ctx:SessionContext)=>listEligibleLeaveTypesFor(ctx,employmentId)],
@@ -153,8 +154,8 @@ describe('10930 leave_type_reason at group scale (71 companies, 3,000 employment
   for(const [name,read] of lists)for(const [persona,ctx] of [...PERSONAS.map(p=>[p,personaCtx(p)] as const),['employee',employee] as const]){
    const label=`${name} | ${persona}`,observed=await observeStatements(()=>read(ctx));
    const rules=new Map(observed.result.map(type=>[type.id,type.reasonRule]));
-   for(const type of mine.types)expect({...rules.get(type.id),reasonIds:sorted(rules.get(type.id)?.reasonIds??[])},`${label}: ${type.name}`)
-    .toEqual(expected.has(type.id)?{setting:'required',reasonIds:expected.get(type.id)}:{setting:'optional',reasonIds:[]});
+   for(const [i,type] of mine.types.entries())expect({...rules.get(type.id),reasonIds:sorted(rules.get(type.id)?.reasonIds??[])},`${label}: ${type.name}`)
+    .toEqual({setting:i<REQUIRED?'required':'optional',reasonIds:expected.get(type.id)??[]});
    for(const type of theirs.types)expect(rules.has(type.id),`${label}: nothing of another tenant`).toBe(false);
    expect(observed.statements.filter(s=>/leave_type_reason/.test(s.sql)),`${label}: one statement reads the ticks, not one for each type`).toHaveLength(1);
    await expectBounded(label,'read',statementOf(observed,/leave_type_reason/));
@@ -179,7 +180,7 @@ describe('10930 leave_type_reason at group scale (71 companies, 3,000 employment
  },300_000);
 
  it('saving the ticks answers the write rules once per statement, and adds at most three statements to the save',async()=>{
-  // Types of one shape: Required, 20 ticked. `spare` stays as it is; the measured statements are asked again of it.
+  // Types of one shape: 20 ticked. `spare` stays as it is; the measured statements are asked again of it.
   const spare=mine.types[29],unticked=mine.types[39];
   for(const [i,persona] of PERSONAS.entries()){
    const ctx=personaCtx(persona),type=mine.types[10+i],before=(await ticksOf(b.tenantId)).get(type.id)!;

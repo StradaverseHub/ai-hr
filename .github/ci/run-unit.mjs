@@ -1,5 +1,5 @@
 /** One exact CI partition; every DB batch gets a fresh, job-owned PostgreSQL container. */
-import {spawnSync,execFileSync} from 'node:child_process';
+import {spawn,spawnSync,execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {mkdirSync, readFileSync, writeFileSync, existsSync, realpathSync, lstatSync, openSync, fstatSync, closeSync, constants} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -134,7 +134,20 @@ function actualFullCiRoleContext(plan,unit,offset,batchSize,files,dir,resetStatu
  return {binding,sourceHashes,env:fullCiRoleMigrationEnvironment(env,binding,dir)};
 }
 
-export function main(){
+/** How many batches of a unit run at once. Firefox draws one test file at a time (vitest.browser.config.ts: a raised window takes the
+ * focus from the others of the same browser), so its 101 files took 29.8 of the 30 minutes a unit has (gate 52889398325), beside 19.9
+ * for Chromium. Two processes are two browsers, which take no focus from each other, and each still draws one file at a time. Every
+ * file, its batch and the unit's limit stay the same. */
+export const batchProcesses=unit=>unit.kind==='browser'&&unit.engine==='firefox'?2:1;
+const finished=child=>new Promise(done=>{child.on('error',()=>done(1));child.on('close',code=>done(code??1));});
+/** Runs every task, `limit` at a time, and gives the results in the order of the tasks. */
+export async function inOrder(tasks,limit){
+ const results=Array(tasks.length);let next=0;
+ await Promise.all(Array.from({length:Math.min(limit,tasks.length)},async()=>{for(let i=next++;i<tasks.length;i=next++)results[i]=await tasks[i]();}));
+ return results;
+}
+
+export async function main(){
 if (process.env.GITHUB_ACTIONS !== 'true' || process.env.CI !== 'true' || process.platform !== 'linux') throw Error('GitHub runners only; never the shared developer cluster');
 assertNoFullCiRoleHints(process.env);
 const [id, destination] = process.argv.slice(2), plan = createPlan(), unit = plan.units.find(u => u.id === id);
@@ -153,6 +166,7 @@ try {
   if (!report.healthBefore.ok) throw Error('Runner disk headroom too low: '+JSON.stringify(report.healthBefore));
   if(unit.kind==='db')assert.deepEqual(postgresProfileFromEnv(process.env),plan.execution.postgres,'Full CI requires the exact versioned PostgreSQL execution profile');
   const batchSize = unit.kind === 'db' ? DB_BATCH_FILES : unit.kind === 'browser' ? BROWSER_BATCH_FILES : Math.max(1, unit.files.length);
+  const processes = batchProcesses(unit), started = [];
   for (let offset = 0; offset < unit.files.length; offset += batchSize) {
     const files = unit.files.slice(offset, offset + batchSize), path = join(dir, `${id}-batch-${offset}.json`);
     let rolePrerequisites=null;
@@ -171,13 +185,15 @@ try {
     if (unit.kind === 'browser') {
       // A runner-owned ignored config selects the actual engine without changing the candidate.
       mkdirSync('.vitest-attachments', {recursive:true});
-      const config = '.vitest-attachments/ci-browser.config.mts';
-      writeFileSync(config, `import base from '../vitest.browser.config';\nexport default {...base,test:{...base.test,browser:{...base.test.browser,instances:[{browser:${JSON.stringify(unit.engine)}}]}}};\n`);
+      // Its own cache per batch: two processes may run at once, and each bundles the shared packages before its first file.
+      const config = `.vitest-attachments/ci-browser-${offset}.config.mts`;
+      writeFileSync(config, `import base from '../vitest.browser.config';\nexport default {...base,cacheDir:'node_modules/.vite-ci-${offset}',test:{...base.test,browser:{...base.test.browser,instances:[{browser:${JSON.stringify(unit.engine)}}]}}};\n`);
       args.push('--config', config);
     }
     args.push(...files, '--reporter=default', '--reporter=json', '--outputFile.json=' + path);
     const env = {...process.env, VITEST_MAX_WORKERS: String(plan.execution.workers), VITEST_MAX_WORKERS_NODB: String(plan.execution.workers), AIHR_BROWSER_ENGINE: unit.engine ?? '', AIHR_TEST_DURATION_ORDER: unit.kind==='db'?'true':'false'};
     if (unit.kind !== 'db') for (const key of ['DATABASE_URL', 'MIGRATION_DATABASE_URL', 'TEST_DATABASE_URL', 'TEST_MIGRATION_DATABASE_URL']) env[key] = closed;
+    if (processes > 1) { started.push({path, run: () => finished(spawn('pnpm', args, {stdio: 'inherit', env}))}); continue; }
     const child = spawnSync('pnpm', args, {stdio: 'inherit', env});
     const exitCode = child.status ?? 1;
     const stats = unit.kind === 'db' ? spawnSync('bash', [postgres, 'stats'], {encoding:'utf8', env:{...process.env, AIHR_CI_UNIT:id}}) : null;
@@ -185,6 +201,11 @@ try {
     report.batches.push({exitCode,databaseEvidence,...(rolePrerequisites?{rolePrerequisites}:{}), databaseResourceSnapshot: stats?.status === 0 ? JSON.parse(stats.stdout) : null, result: JSON.parse(readFileSync(path, 'utf8'))});
     if(databaseEvidence)validatePostgresEvidence(databaseEvidence,plan.execution);
     failure ||= exitCode !== 0;
+  }
+  if (started.length) {
+    const exitCodes = await inOrder(started.map(batch => batch.run), processes);
+    started.forEach(({path}, i) => report.batches.push({exitCode: exitCodes[i], databaseEvidence: null, databaseResourceSnapshot: null, result: JSON.parse(readFileSync(path, 'utf8'))}));
+    failure ||= exitCodes.some(code => code !== 0);
   }
   if(createPlan().fingerprint!==plan.fingerprint)throw Error('Candidate changed during CI execution');
   report.exitCode = failure ? 1 : 0;

@@ -13,8 +13,9 @@ import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { decideLeave, decideLeaveDates, previewApprovalChain, requestLeave, requiresApprovalSteps } from '../core/leave';
-import { assignApprovalTemplate, createApprovalTemplate, updateApprovalTemplate } from '../core/leave-approval-template';
+import { assignApprovalTemplate, updateApprovalTemplate } from '../core/leave-approval-template';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 let b: Base;
 let subject: { personId: string; employmentId: string };
@@ -33,7 +34,7 @@ const hire = (name: string) =>
   });
 
 const useTemplate = async (levels: unknown[]) => {
-  const { id } = await createApprovalTemplate(ctx(), { name: `T ${randomUUID().slice(0, 6)}`, description: null, levels });
+  const { id } = await createStoredTemplate(ctx(), { name: `T ${randomUUID().slice(0, 6)}`, description: null, levels });
   await assignApprovalTemplate(ctx(), { templateId: id, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId] });
   return id;
 };
@@ -129,13 +130,13 @@ describe('d2736b4c — a one-level template is enforced as written', () => {
   it('a request already pending keeps its own shape when the template is changed under it', async () => {
     const id = await useTemplate(['direct_manager']);
     const { leaveRequestId } = await request('2026-07-24');
-    await updateApprovalTemplate(ctx(), id, { name: `Renamed ${randomUUID().slice(0, 4)}`, description: null, levels: ['hr_admin'] });
+    await updateApprovalTemplate(ctx(), id, { name: `Renamed ${randomUUID().slice(0, 4)}`, description: null, levels: [{ kind: 'specific_employee', employmentId: other.employmentId }] });
     // The pending request was submitted with no step; the superior still decides it.
     expect(await stepsFor(leaveRequestId)).toEqual([]);
     expect(await decideLeave(mgrCtx, { leaveRequestId, decision: 'approved' })).toEqual({ status: 'approved' });
     // A NEW request follows the edited template.
     const next = await request('2026-07-27');
-    expect((await stepsFor(next.leaveRequestId)).map((s) => s.kind)).toEqual(['hr_admin']);
+    expect((await stepsFor(next.leaveRequestId)).map((s) => s.kind)).toEqual(['specific_employee']);
   });
 
   it('per-date approval keeps working and asks the configured approver, closing the one step', async () => {

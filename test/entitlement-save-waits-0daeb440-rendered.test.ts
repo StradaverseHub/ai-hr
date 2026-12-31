@@ -155,14 +155,18 @@ it('a table is created and its employees saved at once: the panel waits, says wh
     return said;
   };
 
-  // ── The table is created, and its panel opens by itself. ──
+  // ── The table is created without employees (1472380d), and its panel is opened by its address. ──
   expect((await page.goto(`${origin}/admin/leave-config/entitlement-tables?leaveType=${type.id}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
   await ready('[data-testid="add-entitlement-table"]');
   await page.getByTestId('add-entitlement-table').click();
-  const form = page.getByTestId('entitlement-table-form');
-  await form.locator('input[name="name"]').fill('Office Staff');
-  await page.getByTestId('entitlement-range-days').getByLabel(en.admin.entitlementTemplates.entitledDays, { exact: true }).fill('14');
-  await form.locator('button[type="submit"]').last().click();
+  await page.getByTestId('entitlement-table-create').locator('input[name="name"]').fill('Office Staff');
+  await page.getByLabel(`Tier 1: ${en.admin.entitlementTemplates.entitledDays}`, { exact: true }).fill('14');
+  await page.getByTestId('entitlement-create-review').click();
+  await page.getByTestId('entitlement-create-confirm').click();
+  const created = page.getByTestId('entitlement-table-created');
+  await created.waitFor();
+  const lineage = (await created.getByRole('link').getAttribute('href'))!.replace('#table-', '');
+  await page.goto(`${origin}/admin/leave-config/entitlement-tables?leaveType=${type.id}&editTemplate=${lineage}#select-${lineage}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
   await opened();
   expect(await dialog.innerText()).toContain('Select Eligible Employees: Office Staff');
 
