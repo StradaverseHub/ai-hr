@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import { SectionCard } from '@/components/ui/section-card';
 import type { SigningPage, SigningScope } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
 import { agreeCsf, signCsf, type Answer, type Signature } from './actions';
+import { BranchCard, CosignerCard } from './cards';
 import { PlanBody } from './plan-lines';
 import { SignaturePad } from './signature-pad';
 
@@ -43,32 +44,36 @@ function Scope({ view, scope, saved }: { view: SigningPage; scope: SigningScope;
           : st.window.closes_on ? t('signBy', { day: scope.windowDay }) : t('open');
   const names = { name: view.name, role: st.role_label, unit, fy: view.fy };
   return (
-    <SectionCard title={st.branch ? `${unit} · ${st.branch}` : unit} aside={`${st.role_label} · ${chip}`}>
-      <div className="space-y-3">
-        {!st.signed && st.docs.csf?.agreed && <p className="text-sm">{t('agreed')}</p>}
-        {scope.why && <p className="text-sm text-muted-foreground">{scope.why}</p>}
-        {!scope.readable && !st.signed && <p className="text-sm text-muted-foreground">{st.sign_only ? t('cannotRead') : t('cannotReadNoSign')}</p>}
-        {scope.plans.map((p) => <PlanBody key={p.id} plan={p} />)}
-        {scope.canAgree && <p className="rounded-lg border border-border p-3 text-sm">{scope.agreeWords}</p>}
-        {scope.canSign && (
-          <>
-            <p className="rounded-lg border border-border p-3 text-sm">{scope.signWords}</p>
-            <SignaturePad saved={saved} savedId={view.signatureId} disabled={busy} onChange={setSignature} />
-            <p className="text-sm text-muted-foreground">{t('signingAs', names)}</p>
-          </>
+    <>
+      <SectionCard title={st.branch ? `${unit} · ${st.branch}` : unit} aside={`${st.role_label} · ${chip}`}>
+        <div className="space-y-3">
+          {!st.signed && st.docs.csf?.agreed && <p className="text-sm">{t('agreed')}</p>}
+          {scope.why && <p className="text-sm text-muted-foreground">{scope.why}</p>}
+          {!scope.readable && !st.signed && <p className="text-sm text-muted-foreground">{st.sign_only ? t('cannotRead') : t('cannotReadNoSign')}</p>}
+          {scope.plans.map((p) => <PlanBody key={p.id} plan={p} />)}
+          {scope.canAgree && <p className="rounded-lg border border-border p-3 text-sm">{scope.agreeWords}</p>}
+          {scope.canSign && (
+            <>
+              <p className="rounded-lg border border-border p-3 text-sm">{scope.signWords}</p>
+              <SignaturePad saved={saved} savedId={view.signatureId} disabled={busy} onChange={setSignature} />
+              <p className="text-sm text-muted-foreground">{t('signingAs', names)}</p>
+            </>
+          )}
+          {answer && <p role="status" className="text-sm">{answer.message}</p>}
+          {(scope.canAgree || scope.canSign) && (
+            <div className="flex justify-end gap-2">
+              {scope.canAgree && <Button type="button" className="min-w-28" disabled={busy} onClick={() => setBox('agree')}>{t('agree')}</Button>}
+              {scope.canSign && <Button type="button" className="min-w-28" disabled={busy || !signature} onClick={() => setBox('sign')}>{t('sign')}</Button>}
+            </div>
+          )}
+        </div>
+        {box && (
+          <ConfirmDialog title={box === 'agree' ? t('agreeTitle') : t('signTitle')} description={box === 'agree' ? t('agreeConfirm', names) : t('signConfirm', names)}
+            confirmLabel={box === 'agree' ? t('agree') : t('sign')} variant="default" onConfirm={run} onCancel={() => setBox(null)} />
         )}
-        {answer && <p role="status" className="text-sm">{answer.message}</p>}
-        {(scope.canAgree || scope.canSign) && (
-          <div className="flex justify-end gap-2">
-            {scope.canAgree && <Button type="button" className="min-w-28" disabled={busy} onClick={() => setBox('agree')}>{t('agree')}</Button>}
-            {scope.canSign && <Button type="button" className="min-w-28" disabled={busy || !signature} onClick={() => setBox('sign')}>{t('sign')}</Button>}
-          </div>
-        )}
-      </div>
-      {box && (
-        <ConfirmDialog title={box === 'agree' ? t('agreeTitle') : t('signTitle')} description={box === 'agree' ? t('agreeConfirm', names) : t('signConfirm', names)}
-          confirmLabel={box === 'agree' ? t('agree') : t('sign')} variant="default" onConfirm={run} onCancel={() => setBox(null)} />
-      )}
-    </SectionCard>
+      </SectionCard>
+      {scope.cosign && <CosignerCard cosign={scope.cosign} />}
+      {scope.branches && <BranchCard branches={scope.branches} />}
+    </>
   );
 }

@@ -60691,6 +60691,17 @@
     "target": "Sasaran",
     "stretch": "Sasaran mencabar",
     "weight": "Wajaran",
-    "actions": "Pelan tindakan"
+    "actions": "Pelan tindakan",
+    "coTitle": "Pelan ditandatangani bersama",
+    "coCount": "{plan} memerlukan {of} CEO BU menandatangani: {signed} daripada {of} telah menandatangani.",
+    "coYou": "Anda belum menandatangani.",
+    "coWaiting": "Belum menandatangani: {names}",
+    "branches": "Pengurus cawangan",
+    "branchSigned": "Ditandatangani {day}",
+    "branchDue": "Belum ditandatangani",
+    "branchUnnamed": "Tiada pengurus cawangan dinamakan",
+    "branchNote": "Tandatangan cawangan tidak dikira dalam tandatangan kumpulan.",
+    "branch": "Cawangan",
+    "status": "Tandatangan"
   }
 }

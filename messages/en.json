@@ -60691,6 +60691,17 @@
     "target": "Target",
     "stretch": "Stretch",
     "weight": "Weight",
-    "actions": "Action plans"
+    "actions": "Action plans",
+    "coTitle": "Co-signed plan",
+    "coCount": "{plan} needs {of} BU CEOs to sign: {signed} of {of} signed.",
+    "coYou": "You have not signed yet.",
+    "coWaiting": "Still to sign: {names}",
+    "branches": "Branch managers",
+    "branchSigned": "Signed {day}",
+    "branchDue": "Not signed",
+    "branchUnnamed": "No branch manager named",
+    "branchNote": "Branch signatures are not counted in the group's signing.",
+    "branch": "Branch",
+    "status": "Signature"
   }
 }
