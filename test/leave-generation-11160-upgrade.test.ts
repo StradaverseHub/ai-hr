@@ -42,7 +42,7 @@ it('keeps every stored run and line, and lets a run be made for the entitlement 
     const column = async () => (await db.client`select data_type, is_nullable, column_default from information_schema.columns where table_name = 'leave_generation_run_item' and column_name = 'reason_detail'`).map((r) => ({ ...r }));
     expect(await column()).toEqual([]);
 
-    const groups: { session: SessionContext; employment: string; leaveType: string; run: string }[] = [];
+    const groups: { session: SessionContext; employment: string; leaveType: string }[] = [];
     for (const n of [1, 2]) {
       const tenant = randomUUID(), company = randomUUID(), hr = randomUUID(), user = randomUUID(), worker = randomUUID();
       await db.client`insert into tenant (id, workos_org_id, name) values (${tenant}::uuid, ${`org_${randomUUID()}`}, ${`Fictional Group ${n}`})`;
@@ -52,14 +52,12 @@ it('keeps every stored run and line, and lets a run be made for the entitlement 
       await db.client`insert into role_assignment (tenant_id, app_user_id, role) values (${tenant}::uuid, ${user}::uuid, 'hr_admin')`;
       const [employment] = await db.client<{ id: string }[]>`insert into employment (tenant_id, company_id, person_id, hired_on, employee_code) values (${tenant}::uuid, ${company}::uuid, ${worker}::uuid, '2024-01-01', 'FX-1') returning id`;
       const [type] = await db.client<{ id: string }[]>`insert into leave_type (tenant_id, code, name, paid) values (${tenant}::uuid, 'ANNUAL', 'Annual Leave', true) returning id`;
-      let last = '';
       for (const [mode, outcome] of [['criteria', 'granted'], ['individual', 'no_entitlement'], ['criteria', 'no_entitlement']] as const) {
         const [run] = await db.client<{ id: string }[]>`insert into leave_generation_run (tenant_id, actor_user_id, leave_year, leave_type_ids, target_mode, criteria, employment_ids, employees_selected, employees_passed)
           values (${tenant}::uuid, ${user}::uuid, 2026, ${`["${type.id}"]`}::text::jsonb, ${mode}, '{}'::jsonb, ${mode === 'individual' ? `["${employment.id}"]` : '[]'}::text::jsonb, 1, 1) returning id`;
         await db.client`insert into leave_generation_run_item (tenant_id, run_id, employment_id, leave_type_id, outcome, days) values (${tenant}::uuid, ${run.id}::uuid, ${employment.id}::uuid, ${type.id}::uuid, ${outcome}, ${outcome === 'granted' ? 12 : 0})`;
-        last = run.id;
       }
-      groups.push({ session: { tenantId: tenant, userId: user, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: null }] } as unknown as SessionContext, employment: employment.id, leaveType: type.id, run: last });
+      groups.push({ session: { tenantId: tenant, userId: user, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: null }] } as unknown as SessionContext, employment: employment.id, leaveType: type.id });
     }
     const code = (work: Promise<unknown>) => work.then(() => 'ok', (e: { code?: string }) => e.code);
     const made = (g: (typeof groups)[number], mode: string) => code(db.client`insert into leave_generation_run (tenant_id, leave_year, target_mode) values (${g.session.tenantId}::uuid, 2027, ${mode})`);
@@ -84,12 +82,18 @@ it('keeps every stored run and line, and lets a run be made for the entitlement 
 
     // 3. What stands behind a reason, in each group's own session: an object or nothing. Each sees its own rows only.
     const asApp = <T,>(session: SessionContext, work: (tx: Tx) => Promise<T>) => db.withTenant(session, async (tx) => { await tx.execute(sql`set local role ai_hr_app`); return work(tx); });
-    const line = (g: (typeof groups)[number], detail: string | null) => code(asApp(g.session, (tx) => tx.execute(sql`insert into leave_generation_run_item (tenant_id, run_id, employment_id, leave_type_id, outcome, reason_detail)
-      values (${g.session.tenantId}::uuid, ${g.run}::uuid, ${g.employment}::uuid, ${g.leaveType}::uuid, 'no_entitlement', ${detail}::text::jsonb)`)).catch((e: { cause?: { code?: string }; code?: string }) => { throw e.cause ?? e; }));
+    // A run has one line for an employee and a leave type, so each of these is of a run of its own.
+    const runOf = async (g: (typeof groups)[number]) => (await db.client<{ id: string }[]>`insert into leave_generation_run (tenant_id, leave_year, target_mode) values (${g.session.tenantId}::uuid, 2028, 'tables') returning id`)[0].id;
+    const line = async (g: (typeof groups)[number], detail: string | null) => {
+      const run = await runOf(g);
+      return code(asApp(g.session, (tx) => tx.execute(sql`insert into leave_generation_run_item (tenant_id, run_id, employment_id, leave_type_id, outcome, reason_detail)
+        values (${g.session.tenantId}::uuid, ${run}::uuid, ${g.employment}::uuid, ${g.leaveType}::uuid, 'no_entitlement', ${detail}::text::jsonb)`)).catch((e: { cause?: { code?: string }; code?: string }) => { throw e.cause ?? e; }));
+    };
     for (const g of groups) {
       expect([await line(g, JSON.stringify({ kind: 'no_table', on: '2026-01-01' })), await line(g, null), await line(g, '"no_table"'), await line(g, '[]')]).toEqual(['ok', 'ok', '23514', '23514']);
       // The web version before this one names neither.
-      await asApp(g.session, (tx) => tx.execute(sql`insert into leave_generation_run_item (tenant_id, run_id, employment_id, leave_type_id, outcome) values (${g.session.tenantId}::uuid, ${g.run}::uuid, ${g.employment}::uuid, ${g.leaveType}::uuid, 'already_open')`));
+      const bare = await runOf(g);
+      await asApp(g.session, (tx) => tx.execute(sql`insert into leave_generation_run_item (tenant_id, run_id, employment_id, leave_type_id, outcome) values (${g.session.tenantId}::uuid, ${bare}::uuid, ${g.employment}::uuid, ${g.leaveType}::uuid, 'already_open')`));
       expect((await asApp(g.session, (tx) => tx.execute<{ n: number; other: number }>(sql`select count(*)::int as n, count(*) filter (where tenant_id <> ${g.session.tenantId}::uuid)::int as other from leave_generation_run_item`)))[0]).toEqual({ n: 6, other: 0 });
     }
 

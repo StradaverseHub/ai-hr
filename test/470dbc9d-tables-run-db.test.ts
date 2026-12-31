@@ -69,19 +69,20 @@ describe('A: the employees of a run for the tables are the resolver’s own', ()
     where tenant_id = ${b.tenantId}::uuid and hired_on <= ${on}::date and (terminated_on is null or terminated_on >= ${on}::date) order by id`)
     .filter((e) => persona !== 'single' || e.company_id === fixture.singleCompanyId).map((e) => e.id);
 
-  /** The judge: every employee of both dates, one after the other. */
+  /** The judge: every employee of both dates, one after the other. Whoever is in no table is employed on the last date and in the run
+   *  on neither: somebody a table held on 1 January only is in the run. */
   async function judged(persona: Persona, leaveTypeIds: string[], year: number) {
     const last = asOfForLeaveYear(year, COVERAGE_DAY);
     const inside = new Set<string>();
-    let outside = 0;
+    let atTheEnd: string[] = [];
     for (const on of [`${year}-01-01`, last]) {
       const ids = await employed(persona, on);
       const resolver = await withTenant(ctxOf(persona), (tx) => buildTemplateEntitlementResolver(tx, { employmentIds: ids, leaveTypeIds, asOf: on }));
       const held = ids.filter((id) => leaveTypeIds.some((type) => resolver.winnerFor(id, type, null) !== null || resolver.winnerFor(id, type) !== null));
       for (const id of held) inside.add(id);
-      if (on === last) outside = ids.length - held.length;
+      if (on === last) atTheEnd = ids;
     }
-    return { employmentIds: [...inside].sort(), outside };
+    return { employmentIds: [...inside].sort(), outside: atTheEnd.filter((id) => !inside.has(id)).length };
   }
   async function asked(persona: Persona, leaveTypeIds: string[], year: number) {
     const { employmentIds, tables } = await withTenant(ctxOf(persona), (tx) => leaveGenerationSelectionTx(tx, ctxOf(persona), inTables(leaveTypeIds, year), COVERAGE_DAY));
@@ -89,8 +90,8 @@ describe('A: the employees of a run for the tables are the resolver’s own', ()
   }
 
   const executives = (more: Partial<TableSpec> = {}): TableSpec => ({ name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [details.executive] } }], ...more });
-  /** `some`: in 2026 there are employees in a table and employees in none, so the case says something. `most`: all but a few. */
-  const CASES: Record<string, { tables: () => TableSpec[]; in2026: 'some' | 'most' | 'everybody' | 'nobody' }> = {
+  /** `some`: in 2026 there are employees in a table and employees in none, so the case says something. */
+  const CASES: Record<string, { tables: () => TableSpec[]; in2026: 'some' | 'everybody' | 'nobody' }> = {
     'no table at all': { tables: () => [], in2026: 'nobody' },
     'its only table, for nobody in particular': { tables: () => [{ name: 'Only' }], in2026: 'everybody' },
     'one chosen by Job Grade, one by name': { tables: () => [executives(), { name: 'Chosen', rules: [{ name: 'Chosen', criteria: {}, named: every(7) }] }], in2026: 'some' },
@@ -113,7 +114,7 @@ describe('A: the employees of a run for the tables are the resolver’s own', ()
       in2026: 'some',
     },
     'one between the two dates of the year': { tables: () => [{ name: 'Spring', validFrom: '2026-02-01', validTo: '2026-06-01' }], in2026: 'nobody' },
-    'its only table, whose selection has stopped': { tables: () => [executives({ rules: [{ name: 'Executives', criteria: { gradeIds: [details.executive] }, validTo: '2026-03-01' }] })], in2026: 'most' },
+    'its only table, whose selection has stopped': { tables: () => [executives({ rules: [{ name: 'Executives', criteria: { gradeIds: [details.executive] }, validTo: '2026-03-01' }] })], in2026: 'everybody' },
     'its only table left, beside a stopped one whose selection has not': { tables: () => [executives({ validTo: '2026-06-01' }), { name: 'New', validFrom: '2026-06-01' }], in2026: 'some' },
     'a group without the employees HR took out, some from June': {
       tables: () => [{ name: 'All staff', rules: [{ name: 'All staff', criteria: { companyIds: [...fixture.companyIds] }, takenOut: [{ employmentIds: every(5) }, { employmentIds: every(5, 1), from: '2026-06-01' }] }] }],
@@ -142,7 +143,6 @@ describe('A: the employees of a run for the tables are the resolver’s own', ()
     }
     const [n, everybody] = [(await asked('group', [id], 2026)).employmentIds.length, new Set([...(await employed('group', '2026-01-01')), ...(await employed('group', COVERAGE_DAY))]).size];
     if (CASES[name].in2026 === 'some') expect([n > 20, everybody - n > 20], `${n} of ${everybody}`).toEqual([true, true]);
-    else if (CASES[name].in2026 === 'most') expect([n > 900, n < everybody], `${n} of ${everybody}`).toEqual([true, true]);
     else expect(n).toBe(CASES[name].in2026 === 'nobody' ? 0 : everybody);
   }, 240_000);
 
@@ -247,9 +247,10 @@ describe('the run', () => {
         }
       }
     }
-    // Each of them holds the leave once for each year, however often the runs above were made.
+    // Each of them holds the leave once for each year, however often the runs above were made. What is left of 2026 lapses when the
+    // days of 2027 are given, as it always did.
     expect(await Promise.all([id.aina, id.dayang, id.chitra, id.emir].map((e) => w.rows(e, care)))).toEqual([
-      ['3 on 2026-01-01 accrual', '3 on 2027-01-01 accrual'], [expect.stringMatching(/ on 2026-05-04 accrual$/), '3 on 2027-01-01 accrual'], [], [],
+      ['3 on 2026-01-01 accrual', '-3 on 2027-01-01 adjustment', '3 on 2027-01-01 accrual'], ['3 on 2026-05-04 accrual', '-3 on 2027-01-01 adjustment', '3 on 2027-01-01 accrual'], [], [],
     ]);
   }, 600_000);
 

@@ -41,7 +41,8 @@ afterAll(closeAll);
 const HOW = ['at once', 'in the background'] as const;
 
 /**
- * Care Leave has a table for three of four companies: 14 days; from year 5 of service on; and 0 days. Badrul has his days already,
+ * Care Leave has a table for three of four companies: 14 days; from year 5 of service on, as only a table stored by other means than the
+ * editor can be (`validateServiceBands` asks for a tier from year 0); and 0 days. Badrul has his days already,
  * and Dayang's record was corrected. Bare Leave has no table at all.
  */
 async function world() {
@@ -50,7 +51,8 @@ async function world() {
   const [later, zero, none] = [await w.secondCompany(), await w.secondCompany(), await w.secondCompany()];
   const from = { leaveTypeId: care, validFrom: '2020-01-01' };
   await seedEntitlement(w.ctx, { ...from, annualDays: 14, companyId: b.companyId, name: 'Office' });
-  const service = await seedEntitlement(w.ctx, { ...from, serviceBands: [{ fromYears: 5, toYears: null, days: 20 }], companyId: later.id, name: 'Long Service' });
+  const service = await seedEntitlement(w.ctx, { ...from, annualDays: 20, companyId: later.id, name: 'Long Service' });
+  await owner.db.update(schema.entitlementTemplate).set({ serviceBands: [{ fromYears: 5, toYears: null, days: 20 }] }).where(eq(schema.entitlementTemplate.id, service.id));
   const zeroDays = await seedEntitlement(w.ctx, { ...from, annualDays: 0, companyId: zero.id, name: 'Zero Days' });
   const badrul = await w.hire('Fictional Badrul');
   await w.by['at once'](everyone(undefined, { leaveTypeIds: [care] }));
