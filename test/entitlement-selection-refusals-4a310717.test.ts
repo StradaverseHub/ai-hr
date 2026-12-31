@@ -278,9 +278,9 @@ describe('4a310717 D: copy from another table', () => {
     };
     const all = await list();
     expect(all.filter((x) => x.leaveType === 'Fictional Copy Source Leave')).toEqual([
-      { lineageId: source.tables['By filters'], name: 'By filters', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'criteria', criteria: { companyIds: [mine], hiredFrom: '2011-01-01' }, employees: null, outsideScope: false },
-      { lineageId: source.tables['By name'], name: 'By name', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'named', criteria: null, employees: 30, outsideScope: false },
-      { lineageId: source.tables['By name, one company'], name: 'By name, one company', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'named', criteria: null, employees: own.length, outsideScope: false },
+      { lineageId: source.tables['By filters'], name: 'By filters', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'criteria', criteria: { companyIds: [mine], hiredFrom: '2011-01-01' }, employees: null, outsideScope: false, takesOut: false },
+      { lineageId: source.tables['By name'], name: 'By name', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'named', criteria: null, employees: 30, outsideScope: false, takesOut: false },
+      { lineageId: source.tables['By name, one company'], name: 'By name, one company', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'named', criteria: null, employees: own.length, outsideScope: false, takesOut: false },
     ]);
     expect(all.some((x) => x.leaveType === 'Fictional Copy Retired Leave'), 'an archived leave type is not offered').toBe(false);
     expect(all.some((x) => x.lineageId === lineage), 'nor the table itself').toBe(false);

@@ -35,6 +35,15 @@ export function leaveTypeAllowsNegativeBalance(
   return lt?.allowNegativeBalance === true && !leaveTypeHasNoBalance(lt);
 }
 
+/** d5444f97 — whether payroll may have days of this leave type to deduct, so a pay item names the deduction: every day of an
+ *  unpaid one, and with Allow Unpaid Leave the days the balance does not cover. (A No Balance type is always unpaid; its stored
+ *  Allow Unpaid Leave is unread.) */
+export function leaveTypeMayBeUnpaid(
+  lt: { paid?: boolean | null; allowUnpaidLeave?: boolean | null; entitlementType?: string | null } | null | undefined,
+): boolean {
+  return lt?.paid === false || leaveTypeHasNoBalance(lt) || lt?.allowUnpaidLeave === true;
+}
+
 /** Owner decision D5: the leave types whose days the law, a balance or a credit gives. No Balance is refused for them. */
 export const NO_BALANCE_REFUSED_ROLES = [
   'annual', 'sick', 'hospitalization', 'maternity', 'paternity', 'emergency', 'replacement',

@@ -433,9 +433,9 @@ describe('what is kept of a run', () => {
     expect(head.slice(0, 11)).toEqual(['Employee', 'Employment ID', 'Leave Type', 'Outcome', 'Days Granted', 'Carried Forward', 'Forfeited', 'Below Statutory Floor', 'Earning Method', 'Generated Until', 'Earned Days Added']);
     expect(lines.map((l) => [l[0], l[2], ...l.slice(8, 11)])).toEqual([
       ['Fictional Aina', 'Annual Leave', 'Monthly Accrual', 'September 2026', '9.00'],
-      ['Fictional Aina', 'Sick Leave', 'Full Entitlement (Upfront)', '', ''],
+      ['Fictional Aina', 'Sick Leave', 'Yearly Accrual on the 1st day of the year', '', ''],
       ['Fictional Late', 'Annual Leave', 'Monthly Accrual', 'September 2026', ''],
-      ['Fictional Late', 'Sick Leave', 'Full Entitlement (Upfront)', '', ''],
+      ['Fictional Late', 'Sick Leave', 'Yearly Accrual on the 1st day of the year', '', ''],
     ]);
     expect((await log(old.id))[1].slice(8, 11)).toEqual(['', '', '']);
     const [event] = await owner.db.select({ payload: schema.domainEvent.payload }).from(schema.domainEvent)

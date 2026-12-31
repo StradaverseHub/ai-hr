@@ -3,15 +3,16 @@
  *
  * Staging (build ANRNGEbqmTZyEBxy-VNK3): the default selection (every employee, by criteria) made the preview throw
  * the engine's review refusal, recorded as an unexpected server error, and steps ② and ③ only said "We could not
- * work out who this covers". The engine's guard is right to refuse a RUN over that employee; the PREVIEW must
- * instead name them, leave them out, and preview everybody else.
+ * work out who this covers". The engine's guard is right to refuse an employee whose earlier leave HR has not reviewed;
+ * the PREVIEW must instead name them, leave them out, and preview everybody else. Since fed8129b the RUN does the same.
  *
  * Proved here, against a real database:
  *   · the preview no longer throws; the corrected employee is 'not_included' with reason
  *     'information_correction_review', and the others preview exactly as they do without the correction;
  *   · a correction of a field leave does not read (Direct Superior) still leaves them in;
  *   · when every selected employee needs review the engine is never asked (an empty list means EVERYONE to it);
- *   · the real run is unchanged: it still refuses the whole selection with the same sentence and writes nothing;
+ *   · the real run leaves them out as the preview said, and gives everybody else theirs; the engine asked for them by itself
+ *     still refuses with the same sentence and writes nothing (fed8129b);
  *   · the guard and the preview's reader answer from the one predicate.
  */
 import { randomUUID } from 'node:crypto';
@@ -24,6 +25,7 @@ import {
   LeaveInformationCorrectionReviewError,
   assertInformationLeavePeriodTx,
   informationLeaveReviewEmploymentIdsTx,
+  openLeaveYear,
 } from '../core/leave';
 import { withTenant } from '../db/client';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
@@ -121,16 +123,24 @@ describe('Generate Entitlement preview with an information-only correction', () 
     ]);
   }, 120_000);
 
-  it('leaves the real run unchanged: it refuses the whole selection and writes nothing', async () => {
+  it('the real run leaves out the same employee and gives everybody else theirs; the engine still refuses them', async () => {
     await seedEntitlement(adminCtx(b), { leaveTypeId: b.annualLeaveTypeId, annualDays: 12, validFrom: '2020-01-01' });
-    await hire('Gina Clean');
+    const gina = await hire('Gina Clean');
     const hank = await hire('Hank Corrected');
     await correct(hank, { effectiveOn: `${YEAR}-06-01` });
     const before = await ledgerRows();
-    const run = runLeaveGeneration(adminCtx(b), request);
-    await expect(run).rejects.toBeInstanceOf(LeaveInformationCorrectionReviewError);
-    await expect(runLeaveGeneration(adminCtx(b), request)).rejects.toThrow(INFORMATION_LEAVE_REVIEW_MESSAGE);
+    for (const employmentIds of [[hank], [gina, hank]]) {
+      const asked = openLeaveYear(adminCtx(b), { year: YEAR, employmentIds });
+      await expect(asked).rejects.toBeInstanceOf(LeaveInformationCorrectionReviewError);
+      await expect(asked).rejects.toThrow(INFORMATION_LEAVE_REVIEW_MESSAGE);
+    }
     expect(await ledgerRows()).toBe(before);
+    const preview = await previewLeaveGeneration(adminCtx(b), request);
+    const run = await runLeaveGeneration(adminCtx(b), request);
+    expect(run.people).toEqual({ total: 2, ready: 1, granted: 0, notEligible: 0, needsReview: 1 });
+    expect(run.people).toEqual(preview.people);
+    const given = await owner.client`select employment_id, days::float8 as days from leave_ledger where tenant_id = ${b.tenantId}::uuid and entry_type = 'accrual'`;
+    expect([...given]).toEqual([{ employment_id: gina, days: 12 }]);
   }, 120_000);
 
   it('the guard and the reader agree, from one predicate', async () => {

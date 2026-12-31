@@ -22,7 +22,6 @@ import { hireEmployee, setReportingLine } from '../core/org';
 import { previewApprovalChain, previewLeaveTypeApproval, requestLeave } from '../core/leave';
 import {
   assignApprovalTemplate,
-  createApprovalTemplate,
   setApprovalTemplateActive,
   setTenantDefaultTemplate,
 } from '../core/leave-approval-template';
@@ -31,6 +30,7 @@ import { ASSIGNMENTS_MOVED_MESSAGE } from '../core/leave-approval-cutover';
 import { LeaveRuleError, convertLeaveApprovalRules, saveLeaveApprovalRules } from '../core/leave-approval-rules';
 import type { LeaveRuleDraft } from '../lib/leave-approval-rules';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 let b: Base;
 let companyB: string, deptB1: string;
@@ -43,7 +43,7 @@ const hire = (name: string, companyId: string, departmentId: string, gradeId: st
     companyId, departmentId, employmentType: 'full_time', hiredOn: '2024-01-01', gradeId,
   });
 const template = async (name: string, kinds: string[]) =>
-  (await createApprovalTemplate(ctx(), { name, description: null,
+  (await createStoredTemplate(ctx(), { name, description: null,
     levels: kinds.map((kind) => ({ kind, employmentId: null, alternates: [] })) })).id;
 const kindsOf = async (employmentId: string, days: number) =>
   (await previewApprovalChain(ctx(), { employmentId, leaveTypeId: b.annualLeaveTypeId, days }))!.levels.map((l) => l.kind);

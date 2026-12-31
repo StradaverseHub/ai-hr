@@ -40,7 +40,7 @@ import { previewLeaveGeneration, runLeaveGeneration, type LeaveGenerationRequest
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
-import { NOW, TODAY, agreed, everyone, lineOf, untilMonthWorld, type UntilMonthWorld } from './helpers/until-month-world';
+import { NOW, TODAY, agreed, everyone, untilMonthWorld, type UntilMonthWorld } from './helpers/until-month-world';
 
 let b: Base;
 let w: UntilMonthWorld;
@@ -243,7 +243,10 @@ describe('the page’s own actions', () => {
   it('queue the month HR chose, and nothing for a blank one', async () => {
     await w.monthlyAnnual();
     const aina = await w.hire('Fictional Aina');
-    expect(lineOf(await asked(9), aina, w.annual).summary).toMatchObject({ untilMonth: 9, additional: 9 });
+    // fed8129b: the screen is given the counts and one page of employees.
+    const { people, first } = await asked(9);
+    expect(people).toEqual({ total: 1, ready: 1, granted: 0, notEligible: 0, needsReview: 0 });
+    expect(first.rows.find((r) => r.employmentId === aina)?.summary?.find((l) => l.leaveTypeId === w.annual)?.summary).toMatchObject({ untilMonth: 9, additional: 9 });
     expect(await sentTo(openLeaveYearAction(form({ untilMonth: '9' })))).toMatch(/^NEXT_REDIRECT \/admin\/leave-config\/generate\?job=/);
     const [job] = await owner.db.select({ id: schema.bulkJob.id, input: schema.bulkJob.input }).from(schema.bulkJob);
     expect(job.input).toMatchObject({ year: 0, untilYear: 2026, untilMonth: 9 });

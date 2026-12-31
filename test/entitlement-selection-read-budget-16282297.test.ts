@@ -201,7 +201,7 @@ describe('16282297 selection actions at group scale (71 companies, 5,000 employm
   for(const persona of PERSONAS){
    const observed=await measure('listEntitlementSelectionSourcesAction','opened',persona,()=>listEntitlementSelectionSourcesAction({templateLineageId:tables.byName}));
    expect(ok(observed.result)).toEqual([{lineageId:tables.byCriteria,name:'First thirty companies',leaveType:'Fictional Budget Leave',sameLeaveType:true,
-    mode:'criteria',criteria:{companyIds:fixture.companyIds.slice(0,30)},employees:null,outsideScope:false}]);
+    mode:'criteria',criteria:{companyIds:fixture.companyIds.slice(0,30)},employees:null,outsideScope:false,takesOut:false}]);
   }
  },300_000);
 

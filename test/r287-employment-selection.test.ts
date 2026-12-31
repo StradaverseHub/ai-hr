@@ -239,10 +239,16 @@ describe('r287 §C · both callers go through the one rule', () => {
   it('no second multi-select was written, and the search rule is the house one', () => {
     // 9e2b2778 revision 2 (owner-approved plan): Pick individually is a searchable tick-box list with the chosen
     // employees on the right, replacing the popover and its chip row. Since ae9af453 it is the shared picker.
-    for (const src of [form, panes]) expect(src).not.toMatch(/function\s+\w*MultiSelect\w*\s*\(/);
-    // The search rule is the house one, not a second substring filter written in the panes.
-    expect(panes).toContain("import { matchesEmployeeSearch } from '@/lib/employee-search'");
-    expect(panes).not.toMatch(/\.toLowerCase\(\)\.includes\(/);
+    // fed8129b — UPDATED ON PURPOSE: the employees of a check and of a run are read a page at a time, so the server searches them, by
+    // the same rule in SQL. The browser still searches the lines of a run made before that.
+    const people = read('components/leave/generate-people.tsx');
+    const list = read('core/leave-generation-list.ts');
+    for (const src of [form, panes, people]) expect(src).not.toMatch(/function\s+\w*MultiSelect\w*\s*\(/);
+    // The search rule is the house one, not a second substring filter.
+    expect(people).toContain("import { matchesEmployeeSearch } from '@/lib/employee-search'");
+    expect(list).toContain("import { employeeSearchSql } from './employee-selection';");
+    expect(list).not.toMatch(/ilike/);
+    for (const src of [panes, people]) expect(src).not.toMatch(/\.toLowerCase\(\)\.includes\(/);
   });
 
   /**

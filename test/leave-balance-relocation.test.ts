@@ -14,11 +14,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
-const leavePage = read('/app/leave/page.tsx');
+const leavePage = leaveRequestSource();
 const mePage = read('/app/me/page.tsx');
 // r302 (6c9802c9) — the per-year dashboard read the page now calls, and the island that renders it.
 const myLeave = read('/core/my-leave.ts');
@@ -68,7 +69,11 @@ describe('R37 e5a158d3: same source, scoped to the viewer (no data change)', () 
     expect(myLeave).toMatch(/leaveBalances\(ctx, employmentId, locale, \{ includeArchived: false \}, existingTx, own\)/);
     // UPDATED BY r397: one BATCHED read for every card (leaveEntitlementBreakdowns, core/read.ts), whose items
     // run leaveEntitlementBreakdown's own body — the same source, per card and per year.
-    expect(myLeave).toMatch(/leaveEntitlementBreakdowns\(ctx, employmentId, shownPlans\.map\(\(p\) => \(\{ leaveTypeId: p\.storyId, asOf: p\.asOf, on: today \}\)\), locale, existingTx, own\)/);
+    expect(myLeave).toContain('const yearItems = shownPlans.map((p) => ({ leaveTypeId: p.storyId, asOf: p.asOf, on: today }));');
+    expect(myLeave).toMatch(/leaveEntitlementBreakdowns\(ctx, employmentId, yearItems, locale, existingTx, own\)/);
+    // 8c6b510b: on the dashboard's own transaction, the same two reads' own bodies, from the rows read once.
+    expect(myLeave).toMatch(/leaveBalancesTx\(ownTx, ctx, employmentId, locale, \{ includeArchived: false \}, own\)/);
+    expect(myLeave).toMatch(/leaveEntitlementBreakdownsTx\(ownTx, ctx, employmentId, yearItems, locale, own\)/);
     // a7cbd895 (My Absence): the ENTIRE /me Leave tab has since moved to /leave, so /me reads no leave
     // sources at all anymore.
     expect(mePage.includes('leaveBalances(')).toBe(false);

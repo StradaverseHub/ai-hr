@@ -226,3 +226,13 @@ test('full namespace is only absent or empty; every nonempty namespace refuses',
 test('receipt PG16 versionText requires a real string, never coercion',()=>{
  const c=roleContext(),b=fullCiRoleBinding(c),receipt=roleReceipt(c);assert.doesNotThrow(()=>validateFullCiRoleReceipt(receipt,b,c.sourceHashes));for(const value of [['PostgreSQL 16.15 on fixture'],{toString:'PostgreSQL 16.15 on fixture'},null,16,true]){const wrong=structuredClone(receipt);wrong.fixture.postgres.versionText=value;assert.throws(()=>validateFullCiRoleReceipt(wrong,b,c.sourceHashes));}
 });
+test('Firefox runs two batches at once, every other unit one, and results keep the order of the batches',async()=>{
+ const {batchProcesses,inOrder}=await import('./run-unit.mjs');
+ assert.deepEqual([{kind:'browser',engine:'firefox'},{kind:'browser',engine:'chromium'},{kind:'browser',engine:'webkit'},{kind:'db'},{kind:'nodb'}].map(batchProcesses),[2,1,1,1,1]);
+ let running=0,most=0;const ran=[];
+ const task=(i,ms)=>async()=>{running++;most=Math.max(most,running);ran.push(i);await new Promise(done=>setTimeout(done,ms));running--;return i;};
+ assert.deepEqual(await inOrder([40,5,20,1,10].map((ms,i)=>task(i,ms)),2),[0,1,2,3,4]);
+ assert.equal(most,2);assert.deepEqual(ran.slice().sort(),[0,1,2,3,4]);
+ assert.deepEqual(await inOrder([],2),[]);
+ await assert.rejects(inOrder([async()=>1,async()=>{throw Error('lost');}],2),/lost/);
+});

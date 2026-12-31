@@ -1,7 +1,7 @@
 /** ADR 0181 read budgets for board a32e894e revision 4 (docs/architecture/FUTURE-BUILD-CONTRACT.md "Database read
  * cost"; docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3):
  *  - app/admin/leave-config/types/page.tsx, as the list of leave types (no leave type in the address) and as one leave
- *    type's screen on its Basic Information, Leave Policy, Application Rules (565e61c4) and Payroll Impact tabs;
+ *    type's screen on its Basic Information, Leave Policy and Application Rules (565e61c4) tabs;
  *  - checkLeaveTypeInactiveAction and checkLeaveTypeDeleteAction (app/admin/leave-config/types/leave-type-check-actions.ts),
  *    what the two prompts ask for one leave type when they open;
  *  - archiveLeaveTypeAction and deleteLeaveTypeAction (app/admin/actions.ts), the switch and Delete.
@@ -55,7 +55,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 import {observeStatements} from './helpers/statement-observer';
 
-type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'payrollScreen'|'inactiveCheck'|'deleteCheck'|'archive'|'delete';
+type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'inactiveCheck'|'deleteCheck'|'archive'|'delete';
 /** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising one
  * needs an ADR note (ADR 0181 or ADR-0057). Measured in CI runs 51256660620 and 51268151694 (the two for Delete), the same
  * for all three personas. 4a310717: Leave Policy reads no table and no employee any more (it was 23 / 49), measured in CI
@@ -64,13 +64,14 @@ type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'payrollScreen'|
  * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2.
  * ba72bef2: the approval read-out and the priority rules left Basic Information (it was 10 / 22), measured in CI run 52320353380.
  * ea12f4c1: "Who is eligible" left Basic Information, so no tab reads the organisation choices any more, and only Application
- * Rules reads the companies (each one tenant transaction of two statements); measured in CI run 52363613178. */
+ * Rules reads the companies (each one tenant transaction of two statements); measured in CI run 52363613178.
+ * d5444f97: Payroll Impact and its budget (6 / 12) are gone. Leave Policy shows the pay items and reads what that tab read for them, one
+ * tenant transaction of two statements, so it costs what Payroll Impact cost (docs/adr/2026-12-18-leave-configuration-tabs.md). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
  typeScreen:{transactions:6,statements:12},
- policyScreen:{transactions:5,statements:10},
+ policyScreen:{transactions:6,statements:12},
  applicationScreen:{transactions:6,statements:12},
- payrollScreen:{transactions:6,statements:12},
  inactiveCheck:{transactions:1,statements:3},
  deleteCheck:{transactions:1,statements:10},
  archive:{transactions:1,statements:5},
@@ -164,15 +165,13 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   expect(cost.group,'71 companies cost no more than one').toBeLessThanOrEqual(cost.single);
  },600_000);
 
- // ea12f4c1 — a tab reads no organisation choices any more. Basic Information costs what the list costs, and Leave Policy costs
- // less, so the list is held against the screen an opened leave type starts on, and each tab against its own budget.
- it('one leave type\'s screen, on the four tabs this page draws; the list makes no more reads than an opened leave type',async()=>{
+ // ea12f4c1 — a tab reads no organisation choices any more. Basic Information costs what the list costs, so the list is held against the screen an opened leave type starts on, and each tab against its own budget.
+ it('one leave type\'s screen, on the three tabs this page draws; the list makes no more reads than an opened leave type',async()=>{
   const list=await measure('list','before a leave type is opened','group',()=>draw({}));
   const views:[Key,Search][]=[
    ['typeScreen',{leaveType:b.annualLeaveTypeId}],
    ['policyScreen',{leaveType:b.annualLeaveTypeId,[LEAVE_POLICY_VIEW]:true}],
    ['applicationScreen',{leaveType:b.annualLeaveTypeId,view:'application'}],
-   ['payrollScreen',{leaveType:b.annualLeaveTypeId,view:'payroll'}],
   ];
   for(const [key,search] of views){
    const cost:Record<Persona,number>={} as never;
@@ -208,7 +207,9 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   const id=b.annualLeaveTypeId;
   expect(await landing(()=>draw({openType:id,openStep:'application'}))).toBe(`/admin/leave-config/types?view=application&leaveType=${id}&openStep=application`);
   // ea12f4c1: "Who is eligible" is gone, and a saved address of it opens Basic Information.
-  for(const view of [{[LEAVE_POLICY_VIEW]:true as const},{view:'application'},{view:'payroll'}])expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',...view}))).toBe(`/admin/leave-config/types?leaveType=${id}`);
+  for(const view of [{[LEAVE_POLICY_VIEW]:true as const},{view:'application'}])expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',...view}))).toBe(`/admin/leave-config/types?leaveType=${id}`);
+  // d5444f97: Payroll Impact is gone, and every saved address of it opens Unpaid Leave on Leave Policy.
+  for(const step of [{},{openStep:'eligibility'},{openStep:'review'}])expect(await landing(()=>draw({leaveType:id,view:'payroll',...step}))).toBe(`/admin/leave-config/policy?leaveType=${id}&openStep=unpaid`);
   expect(JSON.stringify(await draw({leaveType:id,openStep:'eligibility'}))).toContain('"leave-type-header"');
   const lineageId=randomUUID(),scheme=randomUUID();
   await owner.db.insert(schema.entitlementTemplate).values({id:lineageId,tenantId:b.tenantId,lineageId,leaveTypeId:id,name:'Fictional scheme table',serviceBands:[{fromYears:0,toYears:null,days:10}],validFrom:'2026-01-01'});
@@ -229,7 +230,7 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   const basic=`/admin/leave-config/types?leaveType=${id}`;
   for(const [search,opens] of [
    [{leaveType:id,view:'review'},basic],[{leaveType:id,view:'review',error:'Fictional'},`${basic}&error=Fictional`],[{setup:id,step:'review'},basic],
-   [{leaveType:id,openStep:'review',[LEAVE_POLICY_VIEW]:true as const},basic],[{leaveType:id,openStep:'review',view:'payroll'},basic],
+   [{leaveType:id,openStep:'review',[LEAVE_POLICY_VIEW]:true as const},basic],[{leaveType:id,openStep:'review',view:'application'},basic],
   ] as [Search,string][]){
    const sent=await observeStatements(()=>landing(()=>draw(search)));
    expect(sent.result,JSON.stringify(search)).toBe(opens);
@@ -244,10 +245,12 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   const prompt=await draw({duplicate:id});
   expect(rowsOf(prompt).length).toBeGreaterThan(0);
   expect([...new Set(asked(prompt))]).toEqual([id]);
+  // d5444f97: a step that is gone is no step, so this one is the list with its prompt already.
+  expect([...new Set(asked(await draw({duplicate:id,view:'payroll'})))]).toEqual([id]);
   expect(JSON.stringify(prompt)).not.toContain('admin.leaveTypeList.notFound');
   expect(JSON.stringify(await draw({duplicate:randomUUID()})),'one that is gone says so').toContain('admin.leaveTypeList.notFound');
   expect(asked(await draw({duplicate:'../../x'})),'a malformed one opens nothing').not.toContain('../../x');
-  for(const search of [{leaveType:id,duplicate:id},{openType:id,duplicate:id},{duplicate:id,view:'payroll'},{duplicate:id,[LEAVE_POLICY_VIEW]:true as const}] as Search[]){
+  for(const search of [{leaveType:id,duplicate:id},{openType:id,duplicate:id},{duplicate:id,view:'application'},{duplicate:id,[LEAVE_POLICY_VIEW]:true as const}] as Search[]){
    const sent=await observeStatements(()=>landing(()=>draw(search)));
    expect(sent.result,JSON.stringify(search)).toBe(`/admin/leave-config/types?duplicate=${id}`);
    expect(sent.statements,JSON.stringify(search)).toEqual([]);

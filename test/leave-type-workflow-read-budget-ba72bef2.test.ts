@@ -30,9 +30,9 @@ vi.mock('../lib/session', async (importOriginal) => ({ ...(await importOriginal<
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { checkLeaveTypeWorkflowAction } from '../app/admin/leave-config/types/leave-type-check-actions';
-import { createApprovalTemplate } from '../core/leave-approval-template';
 import { convertLeaveApprovalRules } from '../core/leave-approval-rules';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { observeStatements } from './helpers/statement-observer';
 
@@ -49,7 +49,7 @@ beforeAll(async () => {
   b = await seedBase();
   fixture = await buildScaleFixture(b, { employments: 2000, events: 200 });
   [{ id: named }] = await owner.db.select({ id: schema.employment.id }).from(schema.employment).where(eq(schema.employment.companyId, fixture.companyIds[1]!)).limit(1);
-  const make = async (name: string, levels: unknown[]) => (await createApprovalTemplate(group(), { name, description: null, levels })).id;
+  const make = async (name: string, levels: unknown[]) => (await createStoredTemplate(group(), { name, description: null, levels })).id;
   chosen = await make('Fictional chosen', ['direct_manager', 'department_head', { kind: 'specific_employee', employmentId: named }]);
   assigned = [await make('Fictional short', ['direct_manager']), await make('Fictional long', ['department_head', 'payroll'])];
 }, 600_000);

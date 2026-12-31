@@ -235,16 +235,19 @@ describe('a leave type without the setting', () => {
 });
 
 describe('a leave type whose Reason field is not the one of Emergency Leave', () => {
-  it('Emergency Leave shows none: nothing is posted, and the field’s place stays', async () => {
-    const { submit } = await openForm({ to: { ...EL, reasonRule: { setting: 'hidden', reasonIds: [] } } });
+  it('Optional for Emergency Leave, Required for the one that was chosen: the list and the need for one follow the submission', async () => {
+    const to: ShortNoticeSubmission = { ...EL, reasonRule: { setting: 'optional', reasonIds: ['r-emergency'] } };
+    const [annual, ...others] = typesWith(to);
+    const { submit } = await openForm({ to, types: [{ ...annual!, reasonRule: { setting: 'required', reasonIds: ['r-holiday'] } }, ...others] });
+    const needed = () => document.querySelector<HTMLSelectElement>('select[name="leaveReasonId"]')!.required;
     await becomes('converted');
-    expect(screen.getByTestId('leave-reason-place').getAttribute('aria-hidden')).toBe('true');
-    expect([field('leaveReasonId'), field('reason')]).toEqual([null, null]);
+    expect([offered(), needed()]).toEqual([['Family emergency'], false]);
     await act(async () => { fireEvent.submit(document.querySelector('form')!); });
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect((submit.mock.calls[0]![0] as FormData).get('leaveReasonId'), 'no reason was chosen, and none is made up').toBe('');
     await setDate(ENOUGH);
     await becomes('chosen');
-    expect(offered()).toEqual(['Family emergency', 'Holiday']);
+    expect([offered(), needed()]).toEqual([['Holiday'], true]);
   });
 });
 

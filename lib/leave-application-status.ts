@@ -4,6 +4,9 @@
  * A CLIENT-SAFE LEAF (no db, no core imports). The reader is core/leave-application-status.ts; the page is
  * app/leave/application-status. A malformed filter is refused, never ignored: a filter that is dropped shows more than was
  * asked for. The employee's own list is lib/own-leave-list.ts (Leave > Approval Status), a different screen.
+ *
+ * Board 46df174c — four statuses, each the status of the application itself, and filters that take several choices. How far an
+ * approval has got is said on each row, not chosen; approved leave the employee asked to cancel is a filter within Approved.
  */
 import { formatDmy, formatDmyTime } from './date-display';
 import { todayInKualaLumpur } from './hr-date';
@@ -17,14 +20,16 @@ export const APPLICATION_STATUS_PATH = '/leave/application-status';
 /** The longest page this screen reads. "All rows" is not offered: HR narrows with the filters instead. */
 export const APPLICATION_STATUS_MAX_PAGE = 200;
 
-/** The four totals, in the order of the cards. "Waiting" is the other three together. */
-export const APPLICATION_STATUS_CARDS = ['waiting', 'not_started', 'in_progress', 'cancellation'] as const;
-export type ApplicationStatusCard = (typeof APPLICATION_STATUS_CARDS)[number];
-/** Every choice of Request status, the four totals first. The screen opens on `waiting`. */
-export const APPLICATION_STATUSES = [...APPLICATION_STATUS_CARDS, 'approved', 'rejected', 'cancelled', 'all'] as const;
+/** The four boxes, in their order. The screen opens on `pending`: nobody has approved yet, or not everybody has. */
+export const APPLICATION_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'] as const;
 export type ApplicationStatusChoice = (typeof APPLICATION_STATUSES)[number];
-export const isWaitingChoice = (status: ApplicationStatusChoice): status is ApplicationStatusCard =>
-  (APPLICATION_STATUS_CARDS as readonly string[]).includes(status);
+/** What an address written before 46df174c asked for, in today's words. */
+const EARLIER_STATUS: Readonly<Record<string, ApplicationStatusChoice>> = {
+  waiting: 'pending', not_started: 'pending', in_progress: 'pending', all: 'pending', cancellation: 'approved',
+};
+/** The most companies, departments or leave types one address names, of each. Their ids travel in the address, and twice in
+ *  every request (its first line and its Referer) beside the sign-in cookies, inside the 16 KB a server accepts. */
+export const APPLICATION_STATUS_MAX_CHOICES = 30;
 
 /** The approvers a level can name without naming a person. */
 export const APPROVER_ROLES = ['hr_admin', 'hr_manager', 'payroll', 'custom_role'] as const;
@@ -33,9 +38,12 @@ export type ApproverFilter = { employmentId: string } | { role: ApproverRole };
 
 export type ApplicationStatusFilters = {
   q?: string;
-  companyId?: string;
-  departmentId?: string;
-  leaveTypeId?: string;
+  /** Any of these. Never an empty list: absent is "All". */
+  companyIds?: string[];
+  departmentIds?: string[];
+  leaveTypeIds?: string[];
+  /** Only approved leave the employee asked to cancel, not decided yet. Belongs to the status Approved. */
+  cancelling?: true;
   approver?: ApproverFilter;
   appliedFrom?: string;
   appliedTo?: string;
@@ -53,8 +61,18 @@ export type ApplicationStatusQuery = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROLE_PREFIX = 'role:';
 
+/** What waits for a decision is listed oldest application first; the others, newest first. */
+export const oldestFirst = ({ status, filters }: Pick<ApplicationStatusQuery, 'status' | 'filters'>): boolean => status === 'pending' || filters.cancelling === true;
+
+/** The filters in use, each counted once: all of them, and those that stand under More Filters. */
+export function applicationFiltersInUse(f: ApplicationStatusFilters): { all: number; more: number } {
+  const used = (...values: unknown[]) => values.filter((value) => value !== undefined).length;
+  const more = used(f.appliedFrom ?? f.appliedTo, f.approver, f.cancelling);
+  return { all: used(f.from ?? f.to, f.companyIds, f.departmentIds, f.leaveTypeIds, f.q) + more, more };
+}
+
 /** Reads `?approver=`: an employment, or `role:hr_admin` and its like. */
-function approverFilter(value: string | undefined): ApproverFilter | undefined {
+export function approverFilter(value: string | undefined): ApproverFilter | undefined {
   if (value === undefined) return undefined;
   if (UUID.test(value)) return { employmentId: value.toLowerCase() };
   const role = value.startsWith(ROLE_PREFIX) ? value.slice(ROLE_PREFIX.length) : '';
@@ -75,28 +93,43 @@ export function parseApplicationStatusQuery(sp: InquiryParams): ApplicationStatu
     if (value !== undefined && !UUID.test(value)) throw new InquiryQueryError(`Invalid ${key}`);
     return value?.toLowerCase();
   };
+  const ids = (key: string) => {
+    const raw = sp[key];
+    const values = (Array.isArray(raw) ? raw : [raw]).flatMap((value) => value?.trim() || []);
+    if (values.some((value) => !UUID.test(value))) throw new InquiryQueryError(`Invalid ${key}`);
+    const unique = [...new Set(values.map((value) => value.toLowerCase()))];
+    if (unique.length > APPLICATION_STATUS_MAX_CHOICES) throw new InquiryQueryError(`Too many ${key}`);
+    return unique.length > 0 ? unique : undefined;
+  };
   const range = (fromKey: string, toKey: string) => {
     const from = one(fromKey), to = one(toKey);
     if ([from, to].some((v) => v !== undefined && !inquiryDate(v)) || (from && to && from > to)) throw new InquiryQueryError('Invalid date range');
     return [from, to] as const;
   };
-  const status = one('status') ?? 'waiting';
-  if (!(APPLICATION_STATUSES as readonly string[]).includes(status)) throw new InquiryQueryError('Invalid status');
+  const asked = one('status') ?? 'pending', tick = one('cancelling');
+  if (!(APPLICATION_STATUSES as readonly string[]).includes(asked) && !Object.hasOwn(EARLIER_STATUS, asked)) throw new InquiryQueryError('Invalid status');
+  if (tick !== undefined && tick !== '1') throw new InquiryQueryError('Invalid cancelling');
+  const cancelling = tick === '1' || asked === 'cancellation' ? true : undefined;
+  const status = cancelling ? 'approved' : EARLIER_STATUS[asked] ?? asked;
   const q = one('q');
   if (q && q.length > 100) throw new InquiryQueryError('Search is too long');
   const [appliedFrom, appliedTo] = range('appliedFrom', 'appliedTo');
   const [from, to] = range('from', 'to');
   const size = one('size');
+  // "All" was listed newest first and Pending is listed oldest first, so a place in that list is no place in this one.
+  const place = asked === 'all' ? {} : { page: one('page'), after: one('after'), before: one('before'), last: one('last') };
   return {
     status: status as ApplicationStatusChoice,
-    filters: { q, companyId: id('company'), departmentId: id('department'), leaveTypeId: id('type'), approver: approverFilter(one('approver')), appliedFrom, appliedTo, from, to },
-    page: parseKeysetPageQuery({ page: one('page'), size: size === 'all' ? undefined : size, after: one('after'), before: one('before'), last: one('last'), count: one('count') }),
+    filters: { q, companyIds: ids('company'), departmentIds: ids('department'), leaveTypeIds: ids('type'), cancelling, approver: approverFilter(one('approver')), appliedFrom, appliedTo, from, to },
+    page: parseKeysetPageQuery({ ...place, size: size === 'all' ? undefined : size, count: one('count') }),
     requestId: id('request'),
   };
 }
 
 type AddressOver = { status?: ApplicationStatusChoice; page?: Partial<KeysetHrefOver> | null; requestId?: string | null };
-/** This view's address with something changed. `page: null` starts from the first row again; `requestId: null` closes the panel. */
+/** This view's address with something changed. `page: null` starts from the first row again; `requestId: null` closes the panel.
+ *  "Only leave waiting to be cancelled" is a choice within Approved: the address of another status leaves it out, so that no
+ *  status opens on a list it empties. */
 export function applicationStatusHref(query: ApplicationStatusQuery, over: AddressOver = {}): string {
   const { filters: f, page: p } = query;
   const status = over.status ?? query.status;
@@ -105,11 +138,13 @@ export function applicationStatusHref(query: ApplicationStatusQuery, over: Addre
   const requestId = over.requestId === undefined ? query.requestId : over.requestId;
   const out = new URLSearchParams();
   const set = (key: string, value: string | undefined | null) => { if (value) out.set(key, value); };
+  const each = (key: string, values: readonly string[] | undefined) => { for (const value of values ?? []) out.append(key, value); };
   set('q', f.q);
-  set('company', f.companyId);
-  set('department', f.departmentId);
-  set('type', f.leaveTypeId);
-  set('status', status === 'waiting' ? undefined : status);
+  each('company', f.companyIds);
+  each('department', f.departmentIds);
+  each('type', f.leaveTypeIds);
+  set('status', status === 'pending' ? undefined : status);
+  set('cancelling', status === 'approved' && f.cancelling ? '1' : undefined);
   set('approver', approverFilterValue(f.approver));
   set('appliedFrom', f.appliedFrom);
   set('appliedTo', f.appliedTo);

@@ -78,7 +78,7 @@ it('no choice on Correct hire details moves another field, at 1440 and 390 wide'
   await createLocation(ctx, { companyId, code: 'KL', name: 'Kuala Lumpur Office', country: 'MY' });
   await createLocation(ctx, { companyId, code: 'PG', name: 'Penang Office', country: 'MY' });
   await createJobGrade(ctx, { code: 'G1', name: 'Grade One' });
-  await createJobGrade(ctx, { code: 'G2', name: 'Grade Two' });
+  const { id: gradeTwo } = await createJobGrade(ctx, { code: 'G2', name: 'Grade Two' });
   const { id: consumer } = await createBusinessUnit(ctx, { companyId, code: 'CONS', name: 'Fictional Consumer Group' });
   const { id: marine } = await createBusinessUnit(ctx, { companyId, code: 'MARI', name: 'Fictional Marine Group' });
   for (const labelId of [consumer, marine]) await setLabelGlobal(ctx, { kind: 'business_unit', labelId, isGlobal: true });
@@ -93,12 +93,16 @@ it('no choice on Correct hire details moves another field, at 1440 and 390 wide'
   const hr = await hire('Fictional Officer Amir', 'FIC00001', day(-900));
   await owner.db.update(s.appUser).set({ personId: hr.personId, onboardedAt: new Date() }).where(eq(s.appUser.id, b.adminUserId));
   await hire('Fictional Manager Mei', 'FIC00002', day(-900));
-  // Several later records: the Promotion and the last change take a corrected department or not, as each was recorded.
+  // Several later records: the Promotion and the last change take a corrected department or not, as each was recorded. The
+  // Confirmation and the Job Grade change have no job details of their own: they show the ones in force on their date.
   const { employmentId: nadia } = await hire('Fictional Nadia Rahman', 'FIC00142', day(-600));
-  const promoted = day(-500), transferred = day(-400), changedOn = day(-300);
+  const confirmed = day(-550), promoted = day(-500), graded = day(-450), transferred = day(-400), changedOn = day(-300);
+  await createMovementEvent(ctx, { employmentId: nadia, kind: 'confirmation', effectiveDate: confirmed });
   await createMovementEvent(ctx, { employmentId: nadia, kind: 'promotion', effectiveDate: promoted, positionId: senior });
+  await createMovementEvent(ctx, { employmentId: nadia, kind: 'transfer', effectiveDate: graded, gradeId: gradeTwo });
   await createMovementEvent(ctx, { employmentId: nadia, kind: 'transfer', effectiveDate: transferred, departmentId: b.deptB });
   await createMovementEvent(ctx, { employmentId: nadia, kind: 'orgAssignmentChange', effectiveDate: changedOn, positionId: lead });
+  const takesDepartment = [`Confirmation ${formatDmy(confirmed)}`, `Promotion ${formatDmy(promoted)}`, `Transfer ${formatDmy(graded)}`];
   // Hired on a contract, and nothing recorded since.
   const { employmentId: farid } = await hire('Fictional Farid Hassan', 'FIC00143', day(-200), { employmentType: 'contract', provisionalEndOn: day(165) });
   // Company is on the form once the employee has any activity.
@@ -233,7 +237,7 @@ it('no choice on Correct hire details moves another field, at 1440 and 390 wide'
         if (name === 'Department' && who === 'later records') {
           const lines = await later(page);
           checks[at('later records named')] = lines;
-          expect.soft(lines.join(' | '), 'the Promotion takes the department').toContain(`Promotion ${formatDmy(promoted)} — Department`);
+          expect.soft(lines.slice(0, 3).map((line) => line!.split(' (')[0]), at('these take the department, by date')).toEqual(takesDepartment.map((record) => `${record} — Department`));
           expect.soft(lines.join(' | '), 'the Transfer set its own').toContain(`Transfer ${formatDmy(transferred)} — not changed (Department`);
         }
         await stands(at(`${name}, back again`), page, () => choose(page, one, was));
@@ -246,8 +250,8 @@ it('no choice on Correct hire details moves another field, at 1440 and 390 wide'
         await stands(at(`Employment Type ${value}`), page, () => choose(page, type, value));
         if (who === 'later records' && value === 'contract') {
           const lines = (await later(page)).join(' | ');
-          for (const [record, on] of [['Promotion', promoted], ['Transfer', transferred]] as const)
-            expect.soft(lines, at('a later record takes the Employment Type')).toContain(`${record} ${formatDmy(on)} — Employment Type`);
+          for (const record of [...takesDepartment, `Transfer ${formatDmy(transferred)}`])
+            expect.soft(lines, at('a later record takes the Employment Type')).toContain(`${record} — Employment Type`);
         }
         const ends = (await controlsOf(page)).map((one) => one.name).filter((name) => name === CONTRACT || name === INTERNSHIP);
         expect.soft(ends, at(`${value}: the end date that counts can be entered, and no other`)).toEqual(field ? [field] : []);
@@ -281,8 +285,8 @@ it('no choice on Correct hire details moves another field, at 1440 and 390 wide'
           return el.contains(document.elementFromPoint(r.left + 10, r.bottom - 4));
         });
         expect.soft(reach, at('the last line can be read')).toBe(true);
-        for (const [record, on] of [['Promotion', promoted], ['Transfer', transferred], ['', changedOn]] as const)
-          expect.soft(lines.join(' | '), at('every later record is named')).toContain(`${record} ${formatDmy(on)}`.trim());
+        for (const record of [...takesDepartment, `Transfer ${formatDmy(transferred)}`, formatDmy(changedOn)])
+          expect.soft(lines.join(' | '), at('every later record is named')).toContain(record);
       } else expect.soft(lines, at('no later record')).toEqual([]);
       await page.locator(FORM).getByRole('button', { name: H.review, exact: true }).click();
       const dialog = page.getByRole('alertdialog');
@@ -290,7 +294,7 @@ it('no choice on Correct hire details moves another field, at 1440 and 390 wide'
       const reviewed = await dialog.innerText();
       checks[at('Review')] = reviewed.split('\n').filter(Boolean);
       expect.soft(reviewed, at('Review')).toContain('Human Resources');
-      if (who === 'later records') expect.soft(reviewed, at('Review')).toContain(`Promotion ${formatDmy(promoted)}`);
+      if (who === 'later records') for (const record of takesDepartment) expect.soft(reviewed, at('Review names it too')).toContain(record);
       await dialog.getByRole('button', { name: H.cancel, exact: true }).click();
 
       // The recording sees a row that is pushed down.

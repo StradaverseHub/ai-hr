@@ -128,7 +128,7 @@ const form = (fields: Record<string, string>) => {
 const post = (fields: Record<string, string>) => form({ [ACTION_NAVIGATION_FIELD]: 'client', ...fields });
 /** What a decision on the Approve on Behalf page answers with: where the page goes and what it says. */
 const said = (answer: { navigate: string }) => decodeURIComponent(answer.navigate.replaceAll('+', ' '));
-const FOR_MANAGER = () => ({ approver: manager.employmentId, expectedStep: '', note: 'Away today' });
+const FOR_MANAGER = () => ({ approver: manager.employmentId, expectedStep: '' });
 /** The Review dates window on the Approve on Behalf page: one answer for every date that still waits. */
 async function pressOnBehalf(id: string, decision: 'approved' | 'rejected', extra: { rejectReason?: string; expectedStep?: string } = {}) {
   state.session = hrCtx;
@@ -207,13 +207,14 @@ describe('8c6b510b — the two ways that decide a leave date by date leave the s
     await pressOnBehalf(id, 'approved');
     const { request } = await written(id);
     expect(request).toMatchObject({ decidedActingMode: 'on_behalf', decidedOnBehalfOfEmploymentId: manager.employmentId, decidedByUserId: hrCtx.userId, decidedByEmploymentId: hr.employmentId });
-    const acting = { actingMode: 'on_behalf', onBehalfOfEmploymentId: manager.employmentId, actingNote: 'Away today' };
+    const acting = { actingMode: 'on_behalf', onBehalfOfEmploymentId: manager.employmentId };
     const perDate = await events(id, 'leave-request.date.decided');
     expect(perDate).toHaveLength(3);
     for (const event of [...perDate, ...await events(id, 'leave-request.approved')]) expect(event.payload).toMatchObject(acting);
     const [notice] = await events(id, 'leave-request.on-behalf-decided');
     expect(notice.subjectEmploymentId).toBe(manager.employmentId);
     expect(notice.payload).toMatchObject({ ...acting, decision: 'approved', deciderEmploymentId: hr.employmentId, startDate: MON, endDate: WED });
+    for (const event of [...perDate, notice]) expect(event.payload, 'why is not recorded').not.toHaveProperty('actingNote');
     const { rows } = await approvalHistoryPage(hrCtx, { module: 'leave' }, parseKeysetPageQuery({ size: '50' }));
     const items = shapeApprovalHistoryItems(rows.filter((r) => r.aggregateId === id));
     expect(items.length).toBeGreaterThan(0);
@@ -244,7 +245,7 @@ describe('8c6b510b — decided as a whole, it is refused and nothing is written'
     const id = await apply(), before = await written(id);
     await expect(decideLeave(managerCtx, { leaveRequestId: id, decision, rejectReason })).rejects.toBeInstanceOf(LeaveDecidedByDateError);
     await expect(decideLeave(managerCtx, { leaveRequestId: id, decision, rejectReason, expectedStepIndex: null })).rejects.toBeInstanceOf(LeaveDecidedByDateError);
-    await expect(decideLeaveOnBehalf(hrCtx, { leaveRequestId: id, onBehalfOfEmploymentId: manager.employmentId, decision, rejectReason, note: 'Away today', expectedStepIndex: null }))
+    await expect(decideLeaveOnBehalf(hrCtx, { leaveRequestId: id, onBehalfOfEmploymentId: manager.employmentId, decision, rejectReason, expectedStepIndex: null }))
       .rejects.toBeInstanceOf(LeaveDecidedByDateError);
     expect(await written(id)).toEqual(before);
   });
@@ -284,7 +285,7 @@ describe('8c6b510b — decided as a whole, it is refused and nothing is written'
     const { leaveRequestId: id } = await requestLeave(subjectCtx, { employmentId: subject.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: WED, today: APPLY_ON });
     const before = await written(id);
     expect(before.dates).toEqual([]);
-    const asked = { leaveRequestId: id, onBehalfOfEmploymentId: manager.employmentId, decision: 'approved' as const, note: 'Away today', expectedStepIndex: null };
+    const asked = { leaveRequestId: id, onBehalfOfEmploymentId: manager.employmentId, decision: 'approved' as const, expectedStepIndex: null };
     await expect(decideLeaveDatesOnBehalf(hrCtx, { ...asked, decisions: everyDate('approved') })).rejects.toMatchObject({ code: 'invalid' });
     expect(await written(id)).toEqual(before);
     // Decided whole, as before.
@@ -296,7 +297,7 @@ describe('8c6b510b — decided as a whole, it is refused and nothing is written'
 describe('8c6b510b — who may decide the dates for somebody else', () => {
   it('is asked by the same checks as a whole decision, and a refusal writes nothing', async () => {
     const id = await apply(), before = await written(id);
-    const base = { leaveRequestId: id, onBehalfOfEmploymentId: manager.employmentId, decisions: everyDate('approved'), note: 'Away today', expectedStepIndex: null };
+    const base = { leaveRequestId: id, onBehalfOfEmploymentId: manager.employmentId, decisions: everyDate('approved'), expectedStepIndex: null };
     const code = (ctx: SessionContext, over: Partial<Parameters<typeof decideLeaveDatesOnBehalf>[1]> = {}) => decideLeaveDatesOnBehalf(ctx, { ...base, ...over })
       .then(() => 'decided', (e: unknown) => (e instanceof LeaveOnBehalfError ? e.code : (e as Error).name));
     const stranger = await hire('Chong Fictional'), strangerCtx = await ctxOf(stranger, 'employee');
@@ -306,7 +307,6 @@ describe('8c6b510b — who may decide the dates for somebody else', () => {
     expect(await code({ ...hrCtx, personId: manager.personId }), 'the approver, with the key').toBe('isApprover');
     expect(await code(hrCtx, { onBehalfOfEmploymentId: stranger.employmentId }), 'not an approver of it').toBe('notApprover');
     expect(await code(hrCtx, { leaveRequestId: randomUUID() }), 'no such leave').toBe('notFound');
-    expect(await code(hrCtx, { note: ' ' }), 'no reason for acting').toBe('noteRequired');
     expect(await code(hrCtx, { decisions: [...everyDate('approved').slice(1), { leaveDate: MON, decision: 'rejected' }] }), 'a date rejected without a reason').toBe('MissingRejectReasonError');
     expect(await code(hrCtx, { decisions: [] }), 'no date').toBe('invalid');
     expect(await code(hrCtx, { decisions: [...everyDate('approved'), { leaveDate: MON, decision: 'approved' }] }), 'a date named twice').toBe('invalid');

@@ -222,7 +222,7 @@ describe('§C the Daily Accrual warning sits beside the line it is about', () =>
 });
 
 describe('§D the line follows the earning method live, before anything is saved', () => {
-  // 2e1666ba rev 4 — "None" / Full Entitlement (Upfront) is Yearly Accrual credited on the 1st day of the year, and the
+  // 2e1666ba rev 4 — leave given up front is Yearly Accrual credited on the 1st day of the year, and the
   // method is the shared DescribedSelect (a listbox): open it and click the row.
   it('choosing Yearly on the 1st day (given up front) hides it; choosing Daily again shows it with the warning', async () => {
     const user = userEvent.setup();

@@ -110,7 +110,7 @@ describe('§5 what a refused save says', () => {
     for (const reason of REFUSALS) {
       const method = earningRefusedError('Study Leave', reason, 'method'), setting = earningRefusedError('Study Leave', reason, 'setting');
       expect([method.reason, method.direction, setting.direction]).toEqual([reason, 'method', 'setting']);
-      for (const { message } of [method, setting]) { expect(message).toContain('Study Leave'); expect(message).toContain('Full Entitlement'); }
+      for (const { message } of [method, setting]) { expect(message).toContain('Study Leave'); expect(message).toContain('“Yearly Accrual” on the 1st day of the year'); expect(message).not.toContain('Full Entitlement'); }
     }
     expect(earningNotConfirmedError('Medical Leave').reason).toBe('not_confirmed');
   });

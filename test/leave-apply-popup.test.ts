@@ -19,11 +19,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
-const page = read('app/leave/page.tsx');
+const page = leaveRequestSource();
 const actions = read('app/leave/actions.ts');
 const fields = read('components/leave-duration-fields.tsx');
 const dialog = read('components/leave/request-leave-dialog.tsx');
