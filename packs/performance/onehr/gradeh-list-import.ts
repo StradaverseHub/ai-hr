@@ -42,7 +42,7 @@ const seatHolders = async (tx: Tx, ids: string[]): Promise<Set<string>> => new S
 /** The person's HODs as stored now, in the shape the second HOD's writer checks the page against. */
 const hodsNow = async (tx: Tx, cycleId: string, employmentId: string) => [...await tx.execute<{ hod: string | null; hod2: string | null; split: number | null }>(sql`
   SELECT COALESCE(p.hod_employment_id, (SELECT h.hod_employment_id FROM performance_hod_assignment h
-      WHERE h.subject_employment_id = p.employment_id AND h.ended_at IS NULL AND h.valid_from <= ${todayInKualaLumpur()}::date
+      WHERE h.subject_employment_id = p.employment_id AND h.valid_from <= ${todayInKualaLumpur()}::date
         AND (h.valid_to IS NULL OR h.valid_to > ${todayInKualaLumpur()}::date) ORDER BY h.valid_from DESC LIMIT 1))::text AS hod,
     p.hod2_employment_id::text AS hod2, p.hod_split::integer AS split
   FROM onehr_gradeh_person p WHERE p.cycle_id = ${cycleId}::uuid AND p.employment_id = ${employmentId}::uuid`)][0]!;
