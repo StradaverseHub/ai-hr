@@ -1,0 +1,24 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { getSession } from '@/lib/session';
+import * as perf from '@/packs/performance/service';
+
+type Result = { done: true } | { error: string };
+async function run(write: () => Promise<void>): Promise<Result> {
+  try {
+    await write();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'That did not save.' };
+  }
+  revalidatePath('/performance', 'layout');
+  return { done: true };
+}
+
+/** The super admin's alone: the writer refuses anyone else. */
+export async function skipEmailAction(input: Parameters<typeof perf.skipEmail>[1]): Promise<Result> {
+  return run(async () => perf.skipEmail(await getSession(), input));
+}
+
+export async function restoreEmailAction(id: string): Promise<Result> {
+  return run(async () => perf.restoreEmail(await getSession(), id));
+}

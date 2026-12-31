@@ -4,7 +4,8 @@ import { getSession } from '@/lib/session';
 import { emailCalendar } from '@/packs/performance/onehr/email-calendar';
 import { EmailCalendarMonth } from './email-calendar-month';
 
-const keys = ['previous', 'next', 'reminder', 'lp', 'bga', 'off', 'queued', 'count', 'none'] as const;
+const keys = ['previous', 'next', 'reminder', 'lp', 'bga', 'off', 'queued', 'count', 'none',
+  'skip', 'restore', 'skipped', 'reason', 'skipTitle', 'skipConfirm', 'restoreTitle', 'restoreConfirm'] as const;
 
 /** The super admin's alone: the loader refuses anyone else. */
 export async function EmailCalendarCard({ cycleId }: { cycleId: string }) {

@@ -32844,7 +32844,15 @@
       "off": "Off",
       "queued": "Queued: {count}",
       "count": "{name}: {count}",
-      "none": "No dated email this month."
+      "none": "No dated email this month.",
+      "skip": "Langkau",
+      "restore": "Pulihkan",
+      "skipped": "Dilangkau",
+      "reason": "Sebab",
+      "skipTitle": "Langkau {name} pada {day}?",
+      "skipConfirm": "Tiada sesiapa menerima e-mel ini pada hari itu. Ia dihantar semula pada hari seterusnya. Sebab dipaparkan pada kalendar dan dalam log audit.",
+      "restoreTitle": "Pulihkan {name} pada {day}?",
+      "restoreConfirm": "E-mel ini dihantar semula pada hari itu, jika ia dihidupkan."
     },
     "partDates": {
       "opens": "Opens",

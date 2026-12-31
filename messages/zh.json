@@ -32844,7 +32844,15 @@
       "off": "Off",
       "queued": "Queued: {count}",
       "count": "{name}: {count}",
-      "none": "No dated email this month."
+      "none": "No dated email this month.",
+      "skip": "Skip",
+      "restore": "Restore",
+      "skipped": "Skipped",
+      "reason": "Reason",
+      "skipTitle": "Skip {name} on {day}?",
+      "skipConfirm": "Nobody gets this email that day. It goes again on its next day. The reason shows on the calendar and in the audit log.",
+      "restoreTitle": "Restore {name} on {day}?",
+      "restoreConfirm": "This email goes that day again, if it is switched on."
     },
     "partDates": {
       "opens": "Opens",

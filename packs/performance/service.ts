@@ -124,3 +124,4 @@ export {readDataCheck,exportDataCheck,clearEmptyPanelPlaces,type DataCheck} from
 export {findPersonCompetencies,addPersonCompetency,type CompetencyFinds} from './onehr/competency-add-service';
 export {personKpiCard,findPersonKpis,addPersonKpi,takeOffPersonKpi,type PersonKpiCard,type KpiFinds} from './onehr/person-kpi-service';
 export {readOptOuts,setOptOut,endOptOut,type OptOut} from './onehr/email-optout';
+export {skipEmail,restoreEmail} from './onehr/email-skip';
