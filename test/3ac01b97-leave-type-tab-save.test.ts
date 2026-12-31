@@ -63,9 +63,10 @@ import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { createLeaveType } from '../core/admin';
 import { createEntitlementTemplate } from '../core/entitlement-template';
-import { createApprovalTemplate, setApprovalTemplateActive } from '../core/leave-approval-template';
+import { setApprovalTemplateActive } from '../core/leave-approval-template';
 import { saveLeaveTypeTabAction, type LeaveTypeTabCard } from '../app/admin/actions';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 import { observeStatements } from './helpers/statement-observer';
 
 /** First CI measurement (run 49738608120: 10 and 22 statements) plus room; budgets only go down. Statements grow with
@@ -329,8 +330,8 @@ describe('3ac01b97 · cards of different services share the one transaction', ()
   it('Approval: the chosen workflow and the per-date approval card are refused together, then saved together', async () => {
     const id = b.annualLeaveTypeId;
     const levels = [{ kind: 'hr_admin' as const, employmentId: null, alternates: [] }];
-    const usable = (await createApprovalTemplate(ctx(), { name: 'Fictional HR only', description: null, levels })).id;
-    const inactive = (await createApprovalTemplate(ctx(), { name: 'Fictional retired', description: null, levels })).id;
+    const usable = (await createStoredTemplate(ctx(), { name: 'Fictional HR only', description: null, levels })).id;
+    const inactive = (await createStoredTemplate(ctx(), { name: 'Fictional retired', description: null, levels })).id;
     await setApprovalTemplateActive(ctx(), inactive, false);
     const name = (await row(id)).name;
     const workflow = (templateId: string) =>

@@ -46,7 +46,8 @@ async function mount(size: Screen, locale: Locale, stored: unknown[], employees 
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.body.style.margin = '0';
   const mounted = mountTemplateForm({
-    initial: { name: 'Fictional template', levels: sanitizeApprovalLevels(stored) }, employees, language: { locale, messages: CATALOGUES[locale] as unknown as typeof en },
+    // A stored workflow: only such a one may hold a source of an older kind (HR, the second level below).
+    templateId: 'tpl-1', initial: { name: 'Fictional template', levels: sanitizeApprovalLevels(stored) }, employees, language: { locale, messages: CATALOGUES[locale] as unknown as typeof en },
     frame: (form) => <main data-testid="main" style={{ boxSizing: 'border-box', width: column, padding: `0 ${side}px` }}>{form}</main>,
   });
   await document.fonts.ready;
@@ -97,8 +98,8 @@ const cutLists = () => [...levels().querySelectorAll('select')].flatMap((select)
   return needs <= has + 0.5 ? [] : [`${describeControl(select)} needs ${Math.ceil(needs)} and has ${Math.floor(has)}`];
 });
 const radio = (mode: 0 | 1) => levels().querySelectorAll<HTMLInputElement>('input[type="radio"]')[mode]!;
-/** The first level's own box. */
-const sequential = () => [...levels().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((box) => !box.closest('table'))!;
+/** The first level's Sequential Approval, whatever the language; the box above it is HR's (revision 3). */
+const sequential = () => levels().querySelector<HTMLInputElement>('label input[type="checkbox"][aria-describedby*="-sequential"]')!;
 const cards = () => [...levels().querySelectorAll<HTMLElement>('ol[aria-label] > li[tabindex="-1"]')];
 const edit = (card: HTMLElement) => card.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
 const superiorSelect = () => levels().querySelector<HTMLSelectElement>('select[id$="-superior"]')!;

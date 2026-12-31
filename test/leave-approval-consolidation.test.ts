@@ -21,7 +21,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { withTenant } from '../db/client';
 import { resolveApprovalChain, setLeaveApprovalPolicy } from '../core/leave-approval-policy';
-import { createApprovalTemplate, listTemplateAssignments } from '../core/leave-approval-template';
+import { listTemplateAssignments } from '../core/leave-approval-template';
 import {
   ApprovalRoutingChangedError,
   convertLegacyApprovalRules,
@@ -29,6 +29,7 @@ import {
 } from '../core/leave-approval-consolidation';
 import { hireEmployee } from '../core/org';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 let b: Base;
 let sickTypeId: string;
@@ -87,7 +88,7 @@ describe('241817ef — enumerating what the Assignment Template screen cannot ow
     // The per-company base chain: fully wildcard, its own levels, no template.
     await setLeaveApprovalPolicy(ctx(), { companyId: b.companyId, levels: ['direct_manager', 'hr_admin'] });
     // An ordinary template assignment — the shape the screen already owns.
-    const tpl = await createApprovalTemplate(ctx(), { name: 'HR only', levels: ['hr_admin'] });
+    const tpl = await createStoredTemplate(ctx(), { name: 'HR only', levels: ['hr_admin'] });
     await owner.db.insert(schema.leaveApprovalPolicy).values({
       tenantId: b.tenantId,
       companyId: b.companyId,
@@ -145,7 +146,7 @@ describe('241817ef — converting the per-company base chain', () => {
 
   it('leaves a leave type alone when an identically-scoped rule already covers it', async () => {
     await setLeaveApprovalPolicy(ctx(), { companyId: b.companyId, levels: ['direct_manager', 'hr_admin'] });
-    const tpl = await createApprovalTemplate(ctx(), { name: 'HR only', levels: ['hr_admin'] });
+    const tpl = await createStoredTemplate(ctx(), { name: 'HR only', levels: ['hr_admin'] });
     await owner.db.insert(schema.leaveApprovalPolicy).values({
       tenantId: b.tenantId,
       companyId: b.companyId,
@@ -186,7 +187,7 @@ describe('241817ef — converting a rule that carries its own chain', () => {
   });
 
   it('REUSES an existing active template whose chain already matches, instead of minting a duplicate', async () => {
-    const existing = await createApprovalTemplate(ctx(), { name: 'Payroll sign-off', levels: ['hr_admin', 'payroll'] });
+    const existing = await createStoredTemplate(ctx(), { name: 'Payroll sign-off', levels: ['hr_admin', 'payroll'] });
     await owner.db.insert(schema.leaveApprovalPolicy).values({
       tenantId: b.tenantId,
       companyId: b.companyId,
@@ -237,8 +238,8 @@ describe('241817ef — the dry run and the proof', () => {
     // the pair a comfortable distance apart on the term this test is actually about: RECENCY. The tie
     // case itself is pinned on purpose in test/r281-approval-tie-order.test.ts.
     const now = Date.now();
-    const deptTpl = await createApprovalTemplate(ctx(), { name: 'Dept chain', levels: ['department_head'] });
-    const typeTpl = await createApprovalTemplate(ctx(), { name: 'Type chain', levels: ['payroll'] });
+    const deptTpl = await createStoredTemplate(ctx(), { name: 'Dept chain', levels: ['department_head'] });
+    const typeTpl = await createStoredTemplate(ctx(), { name: 'Type chain', levels: ['payroll'] });
     await owner.db.insert(schema.leaveApprovalPolicy).values({
       tenantId: b.tenantId,
       companyId: b.companyId,

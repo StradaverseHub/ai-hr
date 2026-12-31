@@ -1,5 +1,5 @@
 /** Board 40efe4ea — Leave > HR > Application Status: what it lists, what it counts, who each application waits for, and who
- * may read it.
+ * may read it. Board 46df174c — four statuses, filters with several choices each, and the addresses written before it.
  *
  * One fictional tenant with two companies (test/helpers/outside-approver-fixture.ts). Every application of the first company
  * is made and decided through the real leave services, in one known state each:
@@ -16,8 +16,8 @@ import { leaveApplicationApprovers, leaveApplicationStatus } from '../core/leave
 import { cancelOwnLeave, decideLeave, decideLeaveDates } from '../core/leave';
 import { ownLeaveApprovalTrails } from '../core/my-leave';
 import { ownLeaveRequestList } from '../core/own-leave-screens';
-import { APPLICATION_STATUSES, isWaitingChoice, parseApplicationStatusQuery, type ApplicationStatusChoice } from '../lib/leave-application-status';
-import { InquiryQueryError } from '../lib/leave-inquiry-query';
+import { APPLICATION_STATUSES, parseApplicationStatusQuery, type ApplicationStatusChoice } from '../lib/leave-application-status';
+import { InquiryQueryError, type InquiryParams } from '../lib/leave-inquiry-query';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
 import { MON, addDays, outsideApproverFixture, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 
@@ -146,24 +146,36 @@ beforeAll(async () => {
 afterAll(closeAll);
 
 const both = () => [f.b.companyId, f.secondCompanyId];
-function view(ctx: SessionContext, params: Record<string, string> = {}, limit?: number, scope = both()) {
+function view(ctx: SessionContext, params: InquiryParams = {}, limit?: number, scope = both()) {
   const query = parseApplicationStatusQuery(params);
   return leaveApplicationStatus(ctx, scope, limit ? { ...query, page: { ...query.page, limit } } : query, 'en');
 }
-const inGroup = (c: Case, status: ApplicationStatusChoice) => status === 'all' || (status === 'waiting' ? isWaitingChoice(of(c).group as ApplicationStatusChoice)
-  // Leave waiting to be cancelled is approved leave.
-  : status === of(c).group || (status === 'approved' && of(c).group === 'cancellation'));
+/** Every application, as somebody who presses each of the four boxes reads them. */
+async function everyStatus(ctx: SessionContext, params: InquiryParams = {}, scope = both()) {
+  const screens = [];
+  for (const status of APPLICATION_STATUSES) screens.push(await view(ctx, { ...params, status }, undefined, scope));
+  return { companies: screens[0]!.companies, departments: screens[0]!.departments, totals: screens[0]!.totals, rows: screens.flatMap((s) => s.rows), count: screens.reduce((sum, s) => sum + s.read.total.count, 0) };
+}
+/** The status of the case's application. How far its approval has got makes no difference to it, nor a request to cancel it. */
+const statusOf = (c: Case): ApplicationStatusChoice => {
+  const { group } = of(c);
+  return group === 'not_started' || group === 'in_progress' ? 'pending' : group === 'cancellation' ? 'approved' : group;
+};
+const exactly = (count: number) => ({ count, capped: false });
+/** The four totals that go with these cases. */
+const totalsOf = (kept: readonly Case[]) => Object.fromEntries(APPLICATION_STATUSES.map((status) => [status, exactly(kept.filter((c) => statusOf(c) === status).length)]));
 
 describe('what the screen lists', () => {
-  it('opens on every application that waits, oldest first, with how far it is and who it waits for', async () => {
+  it('opens on every application nobody or not everybody has approved, oldest first, with how far it is and who it waits for', async () => {
     const screen = await view(firstHr);
-    const waiting = CASES.filter((c) => inGroup(c, 'waiting'));
-    expect(waiting.length).toBe(12);
-    expect(screen.rows.map((r) => nameOf(r.id))).toEqual(waiting);
+    const pending = CASES.filter((c) => statusOf(c) === 'pending');
+    expect(pending.length).toBe(11);
+    expect(screen.rows.map((r) => nameOf(r.id))).toEqual(pending);
+    expect(new Set(screen.rows.map((r) => r.approvedLevels))).toEqual(new Set([0, 1]));
     for (const row of screen.rows) {
       const c = nameOf(row.id) as Case, want = of(c);
       expect([row.employee, [row.approvedLevels, row.levels], row.approvers.map((a) => [a.kind, a.name]), row.cancelling], c)
-        .toEqual([want.who, want.levels, want.waitsFor, want.group === 'cancellation']);
+        .toEqual([want.who, want.levels, want.waitsFor, false]);
       expect(row.approvers.every((a) => (a.name === null) === (a.code === null)), c).toBe(true);
       expect(row.employeeCode, c).toMatch(/^FIC-10[0-6]$/);
       expect(row).toMatchObject({ company: 'Contoh Retail Sdn Bhd', leaveType: 'Annual Leave', days: 3, durationType: 'full_day' });
@@ -172,11 +184,39 @@ describe('what the screen lists', () => {
     }
   });
 
-  it.each(APPLICATION_STATUSES)('status %s: exactly its applications, waiting ones oldest first and decided ones newest first', async (status) => {
+  it.each(APPLICATION_STATUSES)('status %s: exactly its applications, pending ones oldest first and decided ones newest first', async (status) => {
     const { rows } = await view(firstHr, { status });
-    const want = CASES.filter((c) => inGroup(c, status));
+    const want = CASES.filter((c) => statusOf(c) === status);
     expect(want.length).toBeGreaterThan(0);
-    expect(rows.map((r) => nameOf(r.id))).toEqual(isWaitingChoice(status) ? want : [...want].reverse());
+    expect(rows.map((r) => nameOf(r.id))).toEqual(status === 'pending' ? want : [...want].reverse());
+  });
+
+  it('counts every application once: the four totals are all of them, and the same whichever box is pressed', async () => {
+    const { totals, rows, count } = await everyStatus(firstHr);
+    expect(totals).toEqual({ pending: exactly(11), approved: exactly(3), rejected: exactly(1), cancelled: exactly(1) });
+    expect(rows.map((r) => nameOf(r.id)).sort()).toEqual([...CASES].sort());
+    expect(count).toBe(CASES.length);
+  });
+
+  it('leave waiting to be cancelled stays under Approved and says who it waits for; the filter lists it alone', async () => {
+    const approved = await view(firstHr, { status: 'approved' });
+    expect(approved.rows.map((r) => [nameOf(r.id), r.cancelling, r.approvers.map((a) => a.name)])).toEqual([['partial', false, []], ['cancelling', true, ['Marcus Manager']], ['approved', false, []]]);
+    // Whatever status stands beside it in the address: it is a choice within Approved.
+    for (const params of [{ status: 'approved', cancelling: '1' }, { cancelling: '1' }, { status: 'rejected', cancelling: '1' }]) {
+      const only = await view(firstHr, params);
+      expect(only.rows.map((r) => nameOf(r.id))).toEqual(['cancelling']);
+      // Each total is the number of rows its own box opens: the others open without this filter.
+      expect(only.totals).toEqual({ pending: exactly(11), approved: exactly(1), rejected: exactly(1), cancelled: exactly(1) });
+      expect(only.read.total).toEqual(exactly(1));
+    }
+  });
+
+  it('an address from before the four statuses still opens what it can', async () => {
+    const list = async (params: InquiryParams) => (await view(firstHr, params)).rows.map((r) => nameOf(r.id));
+    const pending = CASES.filter((c) => statusOf(c) === 'pending');
+    for (const status of ['waiting', 'not_started', 'in_progress', 'all']) expect(await list({ status }), status).toEqual(pending);
+    expect(await list({ status: 'cancellation' })).toEqual(['cancelling']);
+    expect(await list({ status: 'waiting', company: f.b.companyId, department: f.b.deptA, type: f.b.annualLeaveTypeId, q: 'nurul' })).toEqual(['noLevels', 'firstLevel', 'secondLevel']);
   });
 
   it('says so when only some dates were approved', async () => {
@@ -187,7 +227,7 @@ describe('what the screen lists', () => {
 
 /** Every filter with the cases it must leave, worked out from EXPECTED alone. */
 const waitsFor = (name: string) => (c: Case) => of(c).waitsFor.some(([, who]) => who === name);
-const FILTERS: [string, () => Record<string, string>, (c: Case, n: number) => boolean][] = [
+const FILTERS: [string, () => InquiryParams, (c: Case, n: number) => boolean][] = [
   ['no filter', () => ({}), () => true],
   ['an employee\'s name, any case', () => ({ q: 'bEN con' }), (c) => of(c).who === 'Ben Contoh'],
   ['an Employee ID', () => ({ q: 'fic-104' }), (c) => of(c).who === 'Ben Contoh'],
@@ -195,8 +235,10 @@ const FILTERS: [string, () => Record<string, string>, (c: Case, n: number) => bo
   ['company', () => ({ company: f.b.companyId }), () => true],
   ['department', () => ({ department: f.b.deptA }), () => true],
   ['a department nobody is in', () => ({ department: f.b.deptB }), () => false],
+  ['either of two departments', () => ({ department: [f.b.deptB, f.b.deptA] }), () => true],
   ['leave type', () => ({ type: f.b.annualLeaveTypeId }), () => true],
   ['a leave type nobody applied for', () => ({ type: otherLeaveTypeId }), () => false],
+  ['either of two leave types, one of them twice', () => ({ type: [otherLeaveTypeId, f.b.annualLeaveTypeId, otherLeaveTypeId.toUpperCase()] }), () => true],
   ['approver: the direct superior', () => ({ approver: f.manager.employmentId }), waitsFor('Marcus Manager')],
   ['approver: the second of any one', () => ({ approver: people.jason!.employmentId }), waitsFor('Jason Contoh')],
   ['approver: the head of the department', () => ({ approver: people.devi!.employmentId }), waitsFor('Devi Head')],
@@ -216,26 +258,24 @@ const FILTERS: [string, () => Record<string, string>, (c: Case, n: number) => bo
 describe('the totals equal the list under each filter', () => {
   it.each(FILTERS)('%s', async (_name, params, keep) => {
     const kept = CASES.filter((c, n) => keep(c, n));
-    const cards = Object.fromEntries((['waiting', 'not_started', 'in_progress', 'cancellation'] as const)
-      .map((card) => [card, { count: kept.filter((c) => inGroup(c, card)).length, capped: false }]));
     for (const status of APPLICATION_STATUSES) {
       const screen = await view(firstHr, { ...params(), status });
-      const want = kept.filter((c) => inGroup(c, status));
+      const want = kept.filter((c) => statusOf(c) === status);
       expect(screen.rows.map((r) => nameOf(r.id)).sort(), status).toEqual([...want].sort());
-      expect(screen.read.total, status).toEqual({ count: want.length, capped: false });
+      expect(screen.read.total, status).toEqual(exactly(want.length));
       // The four totals follow every filter except the status, so they are the same whichever is chosen.
-      expect(screen.totals, status).toEqual(cards);
+      expect(screen.totals, status).toEqual(totalsOf(kept));
     }
   }, 120_000);
 
-  it('the filters are not all alike: several leave some waiting applications and not others', () => {
-    const waiting = CASES.filter((c) => inGroup(c, 'waiting'));
-    const partly = FILTERS.filter(([, , keep]) => { const n = CASES.filter((c, i) => keep(c, i) && inGroup(c, 'waiting')).length; return n > 0 && n < waiting.length; });
+  it('the filters are not all alike: several leave some pending applications and not others', () => {
+    const pending = CASES.filter((c) => statusOf(c) === 'pending');
+    const partly = FILTERS.filter(([, , keep]) => { const n = CASES.filter((c, i) => keep(c, i) && statusOf(c) === 'pending').length; return n > 0 && n < pending.length; });
     expect(partly.length).toBeGreaterThan(10);
   });
 
   it('pages forwards, backwards and to the end without missing or repeating an application', async () => {
-    for (const params of [{}, { status: 'all' }, { approver: f.manager.employmentId }] as Record<string, string>[]) {
+    for (const params of [{}, { status: 'approved' }, { approver: f.manager.employmentId }] as InquiryParams[]) {
       const whole = (await view(firstHr, params)).rows.map((r) => r.id);
       const seen: string[] = [];
       let after: string | undefined, page = 0;
@@ -262,36 +302,54 @@ describe('the totals equal the list under each filter', () => {
 
 describe('who may read it', () => {
   it('HR of one company never sees the other company\'s application: list, totals, filters, address or panel', async () => {
-    const all = await view(firstHr, { status: 'all' });
+    const all = await everyStatus(firstHr);
     expect(all.companies.map((c) => c.id)).toEqual([f.b.companyId]);
     expect(all.rows.map((r) => r.id)).not.toContain(inSecond);
     expect(all.departments.map((d) => d.id)).not.toContain(secondDepartmentId);
-    expect((await view(firstHr, { q: 'Daniel', status: 'all' })).read.total.count).toBe(0);
+    expect((await everyStatus(firstHr, { q: 'Daniel' })).count).toBe(0);
     // The panel of an application outside the companies, and of one that does not exist, read alike: nothing.
     for (const request of [inSecond, randomUUID()]) expect((await view(firstHr, { request })).details).toBeNull();
     expect(JSON.stringify([all, await view(firstHr, { request: inSecond })])).not.toContain('Private to the second company');
-    for (const params of [{ company: f.secondCompanyId }, { department: secondDepartmentId }, { type: randomUUID() }, { company: randomUUID() }] as Record<string, string>[])
+    for (const params of [{ company: f.secondCompanyId }, { department: secondDepartmentId }, { type: randomUUID() }, { company: randomUUID() }] as InquiryParams[])
       await expect(view(firstHr, params)).rejects.toBeInstanceOf(InquiryQueryError);
   });
 
+  it('a forged address: one id from outside among allowed ones refuses the whole list, in every status', async () => {
+    const own = { company: f.b.companyId, department: f.b.deptA, type: f.b.annualLeaveTypeId };
+    const outside = { company: [f.secondCompanyId, randomUUID()], department: [secondDepartmentId, randomUUID()], type: [randomUUID()] };
+    for (const key of ['company', 'department', 'type'] as const) {
+      expect((await view(firstHr, { [key]: [own[key], own[key]] })).read.total.count, key).toBe(11);
+      for (const id of outside[key]) for (const list of [[own[key], id], [id, own[key]], [id]]) for (const status of ['pending', 'approved'])
+        await expect(view(firstHr, { [key]: list, status, request: inSecond }), `${key} ${list.indexOf(id)} of ${list.length}`).rejects.toBeInstanceOf(InquiryQueryError);
+    }
+    // The companies chosen in the header are the most a group administrator can choose here as well.
+    await expect(view(f.hr, { company: [f.secondCompanyId, f.b.companyId] }, undefined, [f.secondCompanyId])).rejects.toBeInstanceOf(InquiryQueryError);
+    await expect(view(f.hr, { department: [secondDepartmentId, f.b.deptA] }, undefined, [f.secondCompanyId])).rejects.toBeInstanceOf(InquiryQueryError);
+  });
+
   it('and the other way round: the second company\'s HR sees its own application and nobody of the first', async () => {
-    const screen = await view(secondHr, { status: 'all' });
+    const screen = await everyStatus(secondHr);
     expect(screen.rows.map((r) => r.id)).toEqual([inSecond]);
-    expect(screen.totals).toEqual({ waiting: { count: 1, capped: false }, not_started: { count: 1, capped: false }, in_progress: { count: 0, capped: false }, cancellation: { count: 0, capped: false } });
+    expect(screen.totals).toEqual({ pending: exactly(1), approved: exactly(0), rejected: exactly(0), cancelled: exactly(0) });
     for (const c of CASES) expect((await view(secondHr, { request: ids[c] })).details, c).toBeNull();
     // Marcus holds applications in the first company; asking for them from the second finds none, and does not name him.
-    const asked = await view(secondHr, { approver: f.manager.employmentId, status: 'all' });
+    const asked = await view(secondHr, { approver: f.manager.employmentId });
     expect([asked.rows, asked.read.total.count, asked.approverName]).toEqual([[], 0, null]);
     expect(await leaveApplicationApprovers(secondHr, both())).toEqual({ people: [], more: false });
   });
 
   it('a group administrator sees both companies, and only the ones chosen in the header', async () => {
-    expect((await view(f.hr)).read.total.count).toBe(13);
-    const one = await view(f.hr, { status: 'all' }, undefined, [f.secondCompanyId]);
+    expect((await view(f.hr)).read.total.count).toBe(12);
+    const one = await everyStatus(f.hr, {}, [f.secondCompanyId]);
     expect(one.rows.map((r) => r.id)).toEqual([inSecond]);
+    // Several companies and departments at once: together, each alone, and the ones that do not go together.
+    const count = async (params: InquiryParams) => (await view(f.hr, params)).read.total.count;
+    expect(await count({ company: both() })).toBe(12);
+    expect([await count({ company: f.b.companyId }), await count({ company: f.secondCompanyId })]).toEqual([11, 1]);
+    expect([await count({ department: [f.b.deptA, secondDepartmentId] }), await count({ department: secondDepartmentId }), await count({ company: f.b.companyId, department: secondDepartmentId })]).toEqual([12, 1, 0]);
     expect((await view(f.hr, { request: ids.noLevels }, undefined, [f.secondCompanyId])).details).toBeNull();
-    const none = await view(f.hr, { status: 'all', request: ids.noLevels }, undefined, []);
-    expect([none.companies, none.rows, none.details, none.totals.waiting.count]).toEqual([[], [], null, 0]);
+    const none = await view(f.hr, { request: ids.noLevels }, undefined, []);
+    expect([none.companies, none.rows, none.details, none.totals.pending.count]).toEqual([[], [], null, 0]);
     expect(await leaveApplicationApprovers(f.hr, [])).toEqual({ people: [], more: false });
   });
 
@@ -299,7 +357,7 @@ describe('who may read it', () => {
     const forged: SessionContext = { ...f.nurul.ctx, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: null }] };
     const callers: [string, SessionContext][] = [['employee', f.nurul.ctx], ['manager', f.manager.ctx], ['payroll partner', partner], ['forged role', forged]];
     for (const [who, ctx] of callers) {
-      await expect(view(ctx, { status: 'all' }), who).rejects.toBeInstanceOf(InquiryQueryError);
+      await expect(view(ctx), who).rejects.toBeInstanceOf(InquiryQueryError);
       await expect(view(ctx, { request: ids.noLevels }), who).rejects.toBeInstanceOf(InquiryQueryError);
       await expect(leaveApplicationApprovers(ctx, both()), who).rejects.toBeInstanceOf(InquiryQueryError);
     }
@@ -307,8 +365,8 @@ describe('who may read it', () => {
 
   it('another customer\'s HR administrator reads nothing of this one, by the companies or by the application', async () => {
     const elsewhere = adminCtx(await seedBase());
-    const screen = await view(elsewhere, { status: 'all', request: ids.noLevels });
-    expect([screen.companies, screen.rows, screen.details, screen.totals.waiting.count]).toEqual([[], [], null, 0]);
+    const screen = await view(elsewhere, { request: ids.noLevels });
+    expect([screen.companies, screen.rows, screen.details, screen.totals.pending.count]).toEqual([[], [], null, 0]);
     expect(await leaveApplicationApprovers(elsewhere, both())).toEqual({ people: [], more: false });
   });
 
@@ -324,7 +382,7 @@ describe('who may read it', () => {
 describe('the employee and HR read the same thing', () => {
   it('the same status and the same current approver, for every application', async () => {
     const who: Record<string, Person> = { 'Nurul Aina': f.nurul, 'Aina Contoh': people.aina!, 'Ben Contoh': people.ben!, 'Chen Contoh': people.chen!, 'Dara Contoh': people.dara! };
-    const hr = new Map((await view(firstHr, { status: 'all' })).rows.map((r) => [r.id, r]));
+    const hr = new Map((await everyStatus(firstHr)).rows.map((r) => [r.id, r]));
     const compared: string[] = [];
     for (const person of Object.values(who)) {
       const own = await ownLeaveRequestList(person.ctx, { status: null, leaveTypeIds: [], oldestFirst: true, locale: 'en' });

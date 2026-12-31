@@ -23,6 +23,7 @@ import { sweepLeaveApprovalEscalations } from '../core/leave-escalation';
 import { sanitizeApprovalLevels } from '../lib/leave-approval-kinds';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 let SESSION: SessionContext;
 vi.mock('@/lib/session', () => ({ getSession: async () => SESSION }));
@@ -51,7 +52,7 @@ const inOrder = (mode?: 'all_required') => ({
   kind: 'direct_manager', employmentId: null, source: 1, alternates: [person(aina, 2), person(daniel, 2)], sequentialSources: true, ...(mode ? { mode } : {}),
 });
 const useTemplate = async (levels: unknown[], cc: unknown[] = []) => {
-  const { id } = await createApprovalTemplate(ctx(), { name: `T ${randomUUID().slice(0, 6)}`, description: null, levels, cc });
+  const { id } = await createStoredTemplate(ctx(), { name: `T ${randomUUID().slice(0, 6)}`, description: null, levels, cc });
   await assignApprovalTemplate(ctx(), { templateId: id, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId] });
   return id;
 };
@@ -209,8 +210,8 @@ describe('fda51b37 — what already works on steps works on compiled ones', () =
     const both = (flags: object) => [{ kind: 'direct_manager', employmentId: null, source: 1, alternates: [{ kind: 'hr_admin', source: 2 }], ...flags }];
     const lookalikes = [
       await createApprovalTemplate(ctx(), { name: 'Either of them', levels: [{ kind: 'direct_manager', employmentId: null, alternates: ['hr_admin'] }] }),
-      await createApprovalTemplate(ctx(), { name: 'One of each, in order', levels: both({ sequentialSources: true }) }),
-      await createApprovalTemplate(ctx(), { name: 'Everyone, in order', levels: both({ sequentialSources: true, mode: 'all_required' }) }),
+      await createStoredTemplate(ctx(), { name: 'One of each, in order', levels: both({ sequentialSources: true }) }),
+      await createStoredTemplate(ctx(), { name: 'Everyone, in order', levels: both({ sequentialSources: true, mode: 'all_required' }) }),
     ];
     await owner.db.insert(schema.leaveApprovalPolicy).values({ tenantId: b.tenantId, companyId: b.companyId, leaveTypeId: b.annualLeaveTypeId, levels });
     const report = await convertLegacyApprovalRules(ctx(), { apply: true });
