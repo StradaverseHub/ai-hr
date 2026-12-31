@@ -288,6 +288,7 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
 
   // ── Closing and reloading ask in the browser's words ─────────────────────────────────────────────────────────────
   await a.notice.fill('6');
+  await expect.poll(() => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), { ...soon, message: 'the page knows of the change' }).toBe(true);
   closing.length = 0;
   await page.reload({ waitUntil: 'domcontentloaded' });
   await a.shown('application');
