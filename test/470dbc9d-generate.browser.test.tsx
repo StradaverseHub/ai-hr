@@ -150,6 +150,12 @@ describe('the three steps and the result', () => {
     expect(new Set(lines().map((el) => Math.round(at(el).height))).size, 'even lines').toBe(1);
     fits(failures().querySelector('table')!, width);
     expect([...overruns(card()), ...spills(card())]).toEqual([]);
+    // What to do begins with a link that looks like one, in every look, and stands above its own sentence.
+    for (const line of lines()) {
+      const link = line.querySelector('a')!;
+      expect(getComputedStyle(link).textDecorationLine).toBe('underline');
+      expect(Math.abs(at(link).left - at(link.nextElementSibling!).left), 'one left edge').toBeLessThanOrEqual(0.5);
+    }
 
     // Step 2: one column. The filters and the employees are as wide as the step, whichever way they are chosen.
     await goTo('employees');
@@ -183,7 +189,7 @@ describe('the three steps and the result', () => {
   it.each(UI_THEMES.flatMap((look) => ([1280, 390] as const).map((width) => [look, width] as const)))('%s at %i pixels: a filter, a search, another page and a reason move nothing', async (look, width) => {
     await mount(width, 'en', { look, all: true });
     const moved: Record<string, string[]> = {};
-    const inForm = (what: () => Promise<unknown>) => movedIn(step, what, 20);
+    const inForm = (what: () => Promise<unknown>) => movedIn(step, what, 10);
     const inCard = (what: () => Promise<unknown>) => movedIn(card, what, 10);
     await goTo('employees');
     const next = (inside: HTMLElement, name: string) => async () => {

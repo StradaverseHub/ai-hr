@@ -148,7 +148,9 @@ export function FailedEmployees({
                   <td className="px-3 align-top"><span className="line-clamp-3 [overflow-wrap:anywhere]">{row.leaveTypeName ?? tFailed('everyType')}</span></td>
                   <td className="px-3 align-top"><span className="line-clamp-3 [overflow-wrap:anywhere]" title={why}>{why}</span></td>
                   <td className="px-3 align-top">
-                    <Link href={generationFixHref(row)} title={tFailed(`link_${row.reason}`, values)} className="block truncate font-medium text-primary underline underline-offset-4 hover:no-underline">
+                    {/* Not the class `underline`: Atelier draws such a link in a table as a small button, which here would neither look
+                        like a link nor stand above its sentence, and would let a long name out of the column. */}
+                    <Link href={generationFixHref(row)} title={tFailed(`link_${row.reason}`, values)} className="block truncate font-medium text-primary underline-offset-4 [text-decoration-line:underline] hover:[text-decoration-line:none]">
                       {tFailed(`link_${row.reason}`, values)}
                     </Link>
                     <span className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]" title={what}>{what}</span>

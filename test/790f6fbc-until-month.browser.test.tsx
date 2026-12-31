@@ -120,6 +120,8 @@ describe('the month field', () => {
     expect([field.left >= 0, field.right <= width]).toEqual([true, true]);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
 
+    // A year that has not started has no month, so September is chosen again.
+    await choose('untilMonth', '9'); check('September again');
     await open('process');
     const line = screen.getByTestId('generate-choices').querySelector<HTMLElement>('[data-choice="month"]')!;
     expect(line.querySelector('dd')!.textContent).toBe(formatPayPeriodMonth('2026-09', locale));
