@@ -16,7 +16,7 @@ CREATE OR REPLACE FUNCTION app.onehr_gradeh_reminder_people(wanted_cycle uuid, w
   JOIN employment e ON e.tenant_id = p.tenant_id AND e.id = p.employment_id AND e.voided_at IS NULL
     AND (e.terminated_on IS NULL OR e.terminated_on > (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)
   JOIN person n ON n.tenant_id = e.tenant_id AND n.id = e.person_id AND n.voided_at IS NULL
-  JOIN app_user u ON u.tenant_id = n.tenant_id AND u.person_id = n.id AND u.archived_at IS NULL
+  JOIN app_user u ON u.tenant_id = n.tenant_id AND u.person_id = n.id AND u.archived_at IS NULL AND NOT app.login_blocked(u.id)
   LEFT JOIN onehr_gradeh_record r ON r.tenant_id = p.tenant_id AND r.cycle_id = p.cycle_id AND r.employment_id = p.employment_id
   WHERE app.onehr_ye_super() AND p.tenant_id = app.current_tenant_id() AND p.cycle_id = wanted_cycle
     AND (wanted_user IS NULL OR u.id = wanted_user)

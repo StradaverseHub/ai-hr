@@ -2008,7 +2008,7 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
   "title": "Grade H · staff reminder",
   "first": "Grade H reminder",
   "who": "A Grade H staff member with KPI achievement to enter or an appraisal to acknowledge",
-  "lists": "OneHR sends a link only, never a result. Someone also due Everyone's reminder that day gets their Grade H item inside it instead. Once a unit is signed off or released, nobody in it is reminded. The Bahasa Malaysia words go to anyone whose email language is not recorded.",
+  "lists": "OneHR sends a link only, never a result. Someone also due Everyone's reminder that day gets their Grade H item inside it instead. A submitted appraisal can still be acknowledged, and is still reminded, after its unit is signed off or released; KPI achievement stops at the release. The language is the one on the Grade H list, and Bahasa Malaysia when none is recorded there.",
   "fields": [
    [
     "subject",

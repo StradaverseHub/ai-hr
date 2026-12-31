@@ -35,6 +35,9 @@ CREATE FUNCTION app.onehr_gradeh_progress_hods(wanted_cycle uuid, wanted_user uu
     SELECT DISTINCT l.user_id, l.person_id, k.employment_id
     FROM leader l JOIN app.onehr_gradeh_hods(wanted_cycle) k ON k.hod_person_id = l.person_id
     JOIN review_cycle c ON c.tenant_id = app.current_tenant_id() AND c.id = wanted_cycle AND c.status IN ('open', 'calibration')
+    -- Someone who has left is off the list, as in app.onehr_gradeh_lines.
+    JOIN employment e ON e.tenant_id = c.tenant_id AND e.id = k.employment_id AND e.voided_at IS NULL
+      AND (e.terminated_on IS NULL OR e.terminated_on > (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)
     WHERE NOT EXISTS (SELECT 1 FROM onehr_gradeh_held x WHERE x.tenant_id = c.tenant_id AND x.cycle_id = c.id AND x.employment_id = k.employment_id)
   ), signed AS MATERIALIZED (
     SELECT DISTINCT u.person_id, s.stage FROM onehr_gradeh_hod_signoff s JOIN app_user u ON u.tenant_id = s.tenant_id AND u.id = s.signed_by
