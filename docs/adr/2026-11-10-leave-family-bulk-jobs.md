@@ -279,8 +279,10 @@ of statements for 3 employees and for 5,000, where the rehearsal worked everybod
 - The server works the employees out when the run starts. The browser sends no list, and one that is posted is ignored.
 - **An empty list means everyone to `openLeaveYear`**, so tables that hold nobody end the run before the engine is asked, like filters
   nobody matches.
-- A queued run for the tables carries the year 0 and the real year beside it, as a run until a month does (790f6fbc). A worker of the
-  version before, which would read the mode as filters with none chosen, refuses it.
+- A queued run for the tables carries its year below zero (2026 as -2026), which every worker from before this version refuses. They
+  would read the mode as filters with none chosen, which is everybody; and the one just before knows `untilYear` (790f6fbc), so moving
+  the year there would not stop it. A run that such a worker had started is finished by this one with what was worked out: the days and
+  the counts are the same, and a line it stored without what stands behind it keeps the general reason.
 
 **Successful, Failed, Not applicable** (D2, D3). `generationResultGroup` (`lib/leave-generation-status.ts`) decides it for the result on
 the page, View Results, the History Log, Download Log and automatic runs. Failed is a reason HR can correct; not applicable is a rule or
