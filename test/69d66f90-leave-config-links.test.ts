@@ -209,9 +209,10 @@ describe('69d66f90 · permissions unchanged', () => {
     const body = actions.slice(start, actions.indexOf('\n}\n', start));
     expect(body.indexOf('const s = await requireAdmin();')).toBeGreaterThan(-1);
     expect(body.indexOf('const s = await requireAdmin();')).toBeLessThan(body.indexOf('saveLeaveTypeTab(s'));
-    // The tab only decides whether the overlap check runs; every card still goes through its own writer under `s`.
+    // What the batch holds decides whether the overlap check runs, and a tab name (10581fd1: sent only by a page opened before)
+    // only adds to it; every card still goes through its own writer under `s`.
     const core = read('core/leave-type-tab-save.ts');
-    expect(core).toContain("p.tab === 'entitlement' || (p.tab === 'policy' && tablesTouched)");
+    expect(core).toContain("p.tab === 'entitlement' || commands.some((c) => c.kind === 'rules' || (c.kind === 'defaultTable' && p.tab === 'policy'))");
     expect(core).not.toContain("p.tab === 'application'");
   });
 

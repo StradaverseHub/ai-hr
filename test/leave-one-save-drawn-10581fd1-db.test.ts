@@ -69,13 +69,14 @@ async function start(row: Row = {}) {
 const columns = async () => (await owner.db.execute<{ j: Record<string, unknown> }>(sql`select to_jsonb(t) as j from public.leave_type t where t.id = ${ID}::uuid`))[0]!.j;
 const differing = (a: Record<string, unknown>, z: Record<string, unknown>) => [...new Set([...Object.keys(a), ...Object.keys(z)])].filter((name) => JSON.stringify(a[name]) !== JSON.stringify(z[name]));
 
-/** Saves one card alone and answers the settings it says it writes, having checked that it wrote no other. */
-async function alone(card: LeaveTypeTabCard, label: string): Promise<{ fields: string[]; changed: string[] }> {
+/** Saves one card alone and answers the settings it says it writes, having checked that it wrote no other. `turnsOff`: what the rules
+ *  turn off because of it, which is no choice of the card. */
+async function alone(card: LeaveTypeTabCard, label: string, turnsOff: string[] = []): Promise<{ fields: string[]; changed: string[] }> {
   const page = await drawnPage(hr, ID), before = await columns();
   const fields = leaveTypeCardFields(card.kind, (name) => card.entries.find(([field]) => field === name)?.[1], page);
   expect(await saveLeaveTypeTabAction({ leaveTypeId: ID, cards: [from(page, card)] }), label).toMatchObject({ ok: true, saved: 1 });
   const changed = differing(page, await drawnPage(hr, ID));
-  expect(changed.filter((name) => !fields.includes(name)), `${label}: written, and not compared`).toEqual([]);
+  expect(changed.filter((name) => !fields.includes(name)), `${label}: written, and not compared`).toEqual(turnsOff);
   for (const column of differing(before, await columns()).filter((name) => !NO_SETTING.includes(name))) {
     expect(fields.some(ELSEWHERE[column] ?? ((field) => field === column)), `${label}: ${column} was written, and is not compared`).toBe(true);
   }
@@ -126,7 +127,8 @@ describe('10581fd1 · every card compares what it writes', () => {
       ['No Balance', c.details({ code: 'FICTIONAL_TWO', entitlementType: 'balance' })],
     ];
     for (const [label, card] of steps) {
-      const done = await alone(card, label);
+      // Days given per event have no yearly entitlement to add, so the running scheduler goes off, whoever set it last.
+      const done = await alone(card, label, label === 'a quota' ? ['schedule'] : []);
       if (label !== 'No Balance') expect(done.changed.length, `${label}: non-vacuous, it changed something`).toBeGreaterThan(0);
       note(done);
     }
