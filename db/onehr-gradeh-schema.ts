@@ -13,6 +13,8 @@ export const onehrGradehPerson = pgTable('onehr_gradeh_person', {
   /** A second head of department, and the first one's share in tens (10 to 90). Both blank with one head. */
   hod2EmploymentId: uuid('hod2_employment_id'),
   hodSplit: smallint('hod_split'),
+  /** The language this person's Grade H emails are written in; blank reads as Bahasa Malaysia. */
+  language: text('language').$type<'en' | 'bm'>(),
   addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
   addedBy: uuid('added_by').notNull(),
   addedReason: text('added_reason').notNull(),

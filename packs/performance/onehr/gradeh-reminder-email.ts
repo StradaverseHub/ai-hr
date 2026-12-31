@@ -18,8 +18,8 @@ const KIND = GRADEH_REMINDER_KIND;
 /** The page a Grade H staff member does all of this on. */
 export const GRADEH_STAFF_PATH = '/me/performance';
 
-/** English only for someone whose emails are set to it; Bahasa Malaysia when nothing is recorded, as live OneHR does. */
-const isMalay = (language: string | null) => language === null || language === 'ms';
+/** English only for someone whose Grade H language is English; else Bahasa Malaysia, as live OneHR does. */
+const isMalay = (language: string | null) => language !== 'en';
 const dateIn = (malay: boolean, at: Date, time: boolean) => new Intl.DateTimeFormat(malay ? 'ms-MY' : 'en-GB', {
   day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur',
   ...(time ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const : {}),
