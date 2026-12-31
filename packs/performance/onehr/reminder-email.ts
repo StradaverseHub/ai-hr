@@ -116,7 +116,10 @@ async function hodBlock(tx: Tx, userId: string, policy: Cycle['policy'], now: Da
 
 /** Where each item is done. */
 function pathOf(key: string, cycleId: string): string {
-  if (sectionOf(key) !== 'sec_own' && sectionOf(key) !== 'sec_team') return '/performance';
+  // Ratings to give are listed on the person's own performance page; a leader's items are calibration sessions.
+  if (key === 'feedback') return '/me/performance';
+  if (key === 'bg_talent') return '/performance/calibration/talent-box';
+  if (sectionOf(key) === 'sec_lead') return `/performance/calibration?axis=${key.endsWith('potential') ? 'potential' : 'performance'}`;
   const view = key.startsWith('own_') ? 'mine' : 'team';
   const module = key.endsWith('competency') ? 'tm' : key.endsWith('plan') || key.endsWith('career') ? 'idp' : 'pm';
   return `/performance/workspace?${new URLSearchParams({ cycle: cycleId, view, module })}`;
