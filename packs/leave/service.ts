@@ -136,6 +136,15 @@ export {
   type RequestSelectionView,
   type SavedRequestSelection,
 } from '../../core/replacement-credit-settings';
+export {
+  declaredCreditDayTx,
+  grantDeclaredLeaveCredits,
+  grantDeclaredLeaveCreditsTx,
+  leaveCreditDates,
+  replacementCreditDaysFrom,
+  type DeclaredLeaveCreditsInput,
+  type DeclaredLeaveCreditsResult,
+} from '../../core/leave-credit-declared';
 export { replacementCreditDetails, type ReplacementCreditDetails, type ReplacementCreditExpiry, type ReplacementCreditRule } from '../../core/replacement-credit-details';
 // r343 cbfa8b0b — the SINGLE-TABLE Leave Credit request: the four-option Day Type, the roster adjudication
 // that refuses a row whose chosen type is not what the roster holds, and the submit that composes

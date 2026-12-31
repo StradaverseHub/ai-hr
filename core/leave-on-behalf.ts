@@ -30,8 +30,6 @@ import { isHigherSuperiorSql, superiorDepthSql } from './leave-superiors';
 export type LeaveOnBehalfPurpose = 'request' | 'approve';
 export const LEAVE_ON_BEHALF_KEYS = { request: 'leave.apply_on_behalf', approve: 'leave.approve_on_behalf' } as const;
 export const LEAVE_ON_BEHALF_PAGE_SIZE = 25;
-/** The longest acting note an on-behalf decision keeps. */
-export const LEAVE_ON_BEHALF_NOTE_MAX = 500;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const today = sql`(now() at time zone 'Asia/Kuala_Lumpur')::date`;
 
@@ -43,24 +41,23 @@ export type LeaveActing = {
   onBehalfOfEmploymentId: string | null;
   /** The acting user. */
   userId: string | null;
-  /** Approve on Behalf only: the acting note (required there). */
-  note?: string | null;
 };
 
-/** The event payload part that records how a decision was taken (approval history reads `actingMode`). */
+/** The event payload part that records how a decision was taken (approval history reads `actingMode`). Before revision 2 of
+ *  8c6b510b Approve on Behalf also asked why, and the answer went here as `actingNote`. Nothing writes that now; Leave History and
+ *  the approver's notice still show it from the events that have it. */
 export function leaveActingPayload(acting: LeaveActing | undefined): Record<string, unknown> {
   if (!acting) return {};
   return {
     actingMode: acting.mode,
     onBehalfOfEmploymentId: acting.onBehalfOfEmploymentId,
-    ...(acting.note ? { actingNote: acting.note } : {}),
   };
 }
 
 /** Typed refusals so the screens can translate each one; `notFound` is deliberately the answer for an application
  *  or employee in a company the caller may not act for, so the two are indistinguishable. */
 export type LeaveOnBehalfRefusal =
-  | 'notAllowed' | 'notFound' | 'invalid' | 'self' | 'isApprover' | 'notApprover' | 'notPending' | 'submitter' | 'noteRequired';
+  | 'notAllowed' | 'notFound' | 'invalid' | 'self' | 'isApprover' | 'notApprover' | 'notPending' | 'submitter';
 export class LeaveOnBehalfError extends Error {
   constructor(readonly code: LeaveOnBehalfRefusal) {
     super(`leave.on_behalf:${code}`);

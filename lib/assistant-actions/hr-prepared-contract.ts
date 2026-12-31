@@ -4,6 +4,7 @@
  * Days, dates, reasons and destinations are HR's own inputs on the review card; the model never chooses
  * them, and nothing here computes a balance or money. */
 import {z} from 'zod';
+import {CREDITED_DAYS_MAX,creditedDaysFrom} from '../leave-credit-grant';
 export const HR_LEAVE_ADJUSTMENT_ACTION='leave.adjustment.apply' as const;
 export const HR_MOVEMENT_TRANSFER_ACTION='employees.movement.transfer' as const;
 export const HR_LEAVE_CREDIT_ACTION='toil.credit.grant' as const;
@@ -43,20 +44,32 @@ const MovementReceipt=z.object({kind:z.literal('moved'),subjectId:uuid,eventId:u
 // Leave Credit: one date the employee worked and the window HR enters. The engine names the day type from the
 // roster, derives the credit and its expiry, and refuses an already-credited date; nothing here is a figure.
 const time=z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
-const LeaveCreditHuman=z.object({action:z.literal(HR_LEAVE_CREDIT_ACTION),contractVersion:z.literal(1),employmentId:uuid,subjectId:uuid,
+const LeaveCreditTimesHuman=z.object({action:z.literal(HR_LEAVE_CREDIT_ACTION),contractVersion:z.literal(1),employmentId:uuid,subjectId:uuid,
  workedDate:date,claimStart:time,claimEnd:time,reason,firstScheduleConsent:z.boolean()}).strict()
  .refine(v=>v.subjectId===v.employmentId&&v.claimStart!==v.claimEnd);
-const LeaveCreditItem=z.object({employmentId:uuid,subjectId:uuid,employeeName:name,employeeCode:code,companyName:name,workedDate:date,
+/** 08baa4ba: where HR enters the days instead of times, as the text HR typed. The server says which of the two it takes. */
+const LeaveCreditDaysHuman=z.object({action:z.literal(HR_LEAVE_CREDIT_ACTION),contractVersion:z.literal(1),employmentId:uuid,subjectId:uuid,
+ workedDate:date,creditedDays:z.string().max(5).refine(v=>creditedDaysFrom(v)!==null),reason,firstScheduleConsent:z.boolean()}).strict()
+ .refine(v=>v.subjectId===v.employmentId);
+const LeaveCreditHuman=z.union([LeaveCreditTimesHuman,LeaveCreditDaysHuman]);
+const LeaveCreditTimesItem=z.object({employmentId:uuid,subjectId:uuid,employeeName:name,employeeCode:code,companyName:name,workedDate:date,
  dayType:z.enum(['rest_day','off_day','holiday','workday']),claimStart:time,claimEnd:time,
  /** The engine's preview; null when the company's legacy rule decides at grant time. */
  creditDays:z.number().positive().max(2).nullable(),
  /** ⚠️ MONEY: overtime minutes already recorded on the date, whose pay the credit would suppress. */
  overtimeMinutes:z.number().int().nonnegative(),
  firstScheduleEligible:z.boolean(),firstScheduleConsent:z.boolean(),reason:z.string().max(500)}).strict();
-const LeaveCreditChoices=z.discriminatedUnion('kind',[z.object({kind:z.literal('choices'),employees:z.array(HrSubject).max(25),truncated:z.boolean()}).strict(),z.object({kind:z.literal('unavailable')}).strict()]);
+/** The days are HR's own, not a preview; the overtime is null when it is not known, which is never shown as none. */
+const LeaveCreditDaysItem=z.object({employmentId:uuid,subjectId:uuid,employeeName:name,employeeCode:code,companyName:name,workedDate:date,
+ dayType:z.enum(['rest_day','off_day','holiday','workday']),creditedDays:z.number().positive().max(CREDITED_DAYS_MAX),overtimeMinutes:z.number().int().nonnegative().nullable(),
+ firstScheduleEligible:z.boolean(),firstScheduleConsent:z.boolean(),reason:z.string().max(500)}).strict();
+const LeaveCreditItem=z.union([LeaveCreditTimesItem,LeaveCreditDaysItem]);
+const LeaveCreditChoices=z.discriminatedUnion('kind',[z.object({kind:z.literal('choices'),employees:z.array(HrSubject).max(25),truncated:z.boolean(),
+ /** Present where HR enters the days instead of times. */
+ daysByHr:z.literal(true).optional()}).strict(),z.object({kind:z.literal('unavailable')}).strict()]);
 const LeaveCreditReceipt=z.object({kind:z.literal('credited'),subjectId:uuid,eventId:uuid,employmentId:uuid,accrualId:uuid,workedDate:date,daysCredited:z.number().positive(),expiresOn:date.nullable()}).strict();
 
-function contract<A extends HrPreparedAction,H extends z.ZodType<{employmentId:string;subjectId:string}>,I extends z.ZodObject,C extends z.ZodType,R extends z.ZodObject>(action:A,human:H,item:I,choices:C,receipt:R,consequence:string,indexKind:string){
+function contract<A extends HrPreparedAction,H extends z.ZodType<{employmentId:string;subjectId:string}>,I extends z.ZodType,C extends z.ZodType,R extends z.ZodObject>(action:A,human:H,item:I,choices:C,receipt:R,consequence:string,indexKind:string){
  const base={action:z.literal(action),contractVersion:z.literal(1)};
  return {
   action,Human:human,Item:item,Choices:choices,Receipt:receipt,
