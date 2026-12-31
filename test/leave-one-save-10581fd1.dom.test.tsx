@@ -886,7 +886,7 @@ describe('§H no answer', () => {
     await settle();
     session = 'offline';
     await save(user);
-    expect(saysOn(inStep('type', '[name="approvalTemplateId"]'))).toBe(BAR.offline);
+    expect(saysOn(inStep('type', '[name="approvalTemplateId"]'))).toBe(en.admin.leaveTypeWorkflow.confirm.failed);
     expect([bar().getByRole('alert').textContent, server.saves.length]).toEqual([BAR.failed.replace('{steps}', STEP.type), 0]);
   });
 
