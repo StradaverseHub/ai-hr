@@ -13,7 +13,7 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { asc, eq } from 'drizzle-orm';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type Page, type WebSocketRoute } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import { checkIn, checkOut } from '../core/attendance';
 import { setRestDay } from '../core/roster';
@@ -79,17 +79,29 @@ it('HR enters the days once the setting lists the customer, and a form left open
   const session = async (userId: string) => {
     const context = await browser!.newContext({ viewport: { width: 1440, height: 1000 } });
     await context.addCookies([{ name: 'dev_user', value: userId, url: origin }, { name: LOCALE_COOKIE, value: 'en', url: origin }]);
-    // The development server tells an open page when it was restarted, and the page then loads itself again. An installed server tells it
-    // nothing, so here the page does not learn that this connection closed.
-    await context.routeWebSocket(/\/_next\//, (socket) => { socket.connectToServer().onClose(() => {}); });
     return context;
   };
+  /** The connection the development server has with each open page, once that server has answered on it. */
+  const connections = new Map<Page, WebSocketRoute>();
   const [hr, employee] = [await session(b.adminUserId), await session(employeeUser)];
   /** Opens a page of the application and waits until `control` answers to a press. */
   const open = async (context: typeof hr, path: string, control: string): Promise<Page> => {
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
     page.on('pageerror', (error) => pageErrors.push(`${path}: ${String(error).slice(0, 400)}`));
+    page.on('close', () => connections.delete(page));
+    // The development server tells an open page when it was restarted, and the page then loads itself again. An installed server tells it
+    // nothing, so neither does this: the page does not learn that its connection closed, and from the restarted server it gets the data
+    // messages only. It needs those: in development, and only there, a part of every answer to a save comes this way.
+    await page.routeWebSocket(/\/_next\//, (socket) => {
+      const restarted = connections.has(page);
+      const server = socket.connectToServer();
+      server.onClose(() => {});
+      server.onMessage((message) => {
+        connections.set(page, socket);
+        if (!restarted || typeof message !== 'string') socket.send(message);
+      });
+    });
     expect((await preview!.goto(page, path, { waitUntil: 'domcontentloaded' }))?.status(), path).toBe(200);
     await page.waitForFunction((selector) => {
       const element = document.querySelector(selector);
@@ -104,6 +116,10 @@ it('HR enters the days once the setting lists the customer, and a form left open
     if (on) process.env[SETTING] = b.tenantId;
     else delete process.env[SETTING];
     await preview!.start();
+    for (const [page, before] of [...connections]) {
+      await before.close();
+      await expect.poll(() => connections.get(page) !== before, { timeout: 60_000 }).toBe(true);
+    }
   };
   /** Opens Add Replacement Credit for Chong. Which of the two forms it is, is what HR sees on it. */
   const openForm = async () => {

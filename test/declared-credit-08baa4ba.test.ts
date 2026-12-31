@@ -15,7 +15,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gt } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
 
@@ -314,7 +314,9 @@ describe('whether HR enters days or times is the server setting’s to say', () 
   it('switched off again, the credits HR added count, read and keep that overtime out of payroll as before', async () => {
     await setToilPolicy(ctx, policy({ allowFirstScheduleEligible: true }));
     const [credited, paid] = [await hire('Credited Worker', 3000), await hire('Paid Worker', 3000)];
-    expect(await save(credited.employmentId, [[WORKED, '0.5'], [NO_RECORDS, '1.5'], [OFF_DAY, '1', 'off_day']], [['firstScheduleConsent', 'on']])).toHaveProperty('navigate');
+    // Every day either of them worked outside the shift is credited, and one without attendance.
+    const entered: Entry[] = [[WORKED, '0.5'], [NO_RECORDS, '1.5'], [UNREADABLE, '1'], [OFF_DAY, '1', 'off_day']];
+    expect(await save(credited.employmentId, entered, [['firstScheduleConsent', 'on']])).toHaveProperty('navigate');
     const ids = (await credits(credited.employmentId)).map((c) => c.id);
     const self = await selfOf(credited);
     const { batchId } = await createBatch(ctx, { companyId: b.companyId, payPeriod: PERIOD });
@@ -330,8 +332,8 @@ describe('whether HR enters days or times is the server setting’s to say', () 
       };
     };
     const on = await everything();
-    // There is something to compare: three days, said to be HR's, and overtime that is cash only where no credit was added.
-    expect(on.card).toMatchObject({ active: 3, rows: [1, 2, 3].map(() => ({ enteredByHr: true })) });
+    // There is something to compare: four days, said to be HR's, and overtime that is cash only where no credit was added.
+    expect(on.card).toMatchObject({ active: entered.length, rows: entered.map(() => ({ enteredByHr: true })) });
     expect(on.balances.length).toBeGreaterThan(0);
     expect(on.details).toMatchObject(ids.map(() => ({ ok: true, value: { countedMinutes: null, rule: { kind: 'entered' } } })));
     const cash = (id: string) => Number(on.payroll.find((row) => row.employmentId === id)?.overtime ?? 0);
@@ -346,6 +348,50 @@ describe('whether HR enters days or times is the server setting’s to say', () 
     vi.stubEnv(SETTING, undefined);
     expect(replacementCreditDaysFrom(ctx)).toBe('times');
     expect(await everything()).toEqual(on);
+  });
+
+  it('payroll, date by date: a credited date pays nothing, and the one left out pays exactly its own overtime', async () => {
+    await setToilPolicy(ctx, policy({ allowFirstScheduleEligible: true }));
+    // RM 3,000 a month: a day's pay is a 26th of it, RM 115.38, and an hour's an eighth of that, RM 14.42. Each of the three days worked
+    // was 08:00 to 17:00 with an hour's break, so 8 hours: a rest day pays one day's pay, and the off day 8 hours at 1.5, RM 173.04.
+    const SALARY = 3000;
+    const HOURS = 17 - 8 - 1;
+    const sen = (amount: number) => Number(amount.toFixed(2));
+    const REST = sen(SALARY / 26);
+    const OFF = sen(HOURS * 1.5 * sen(REST / 8));
+    expect([REST, OFF]).toEqual([115.38, 173.04]);
+    const entered: Entry[] = [[WORKED, '0.5'], [NO_RECORDS, '1.5'], [UNREADABLE, '1'], [OFF_DAY, '1', 'off_day']];
+    const dates = entered.map(([date]) => date);
+    // Everybody worked the same days. One has a credit for every date, four for all but one, and one has none.
+    const people: { employmentId: string; left: string[] }[] = [];
+    for (const left of [[], ...dates.map((date) => [date]), dates]) {
+      const { employmentId } = await hire(`Fictional Worker ${people.length}`, SALARY);
+      const rows = entered.filter(([date]) => !left.includes(date));
+      if (rows.length > 0) expect(await save(employmentId, rows, [['firstScheduleConsent', 'on']])).toHaveProperty('navigate');
+      people.push({ employmentId, left });
+    }
+    const recorded = await owner.db.select().from(schema.attendance).where(gt(schema.attendance.otMinutes, 0));
+    for (const { employmentId } of people)
+      expect(recorded.filter((day) => day.employmentId === employmentId).map((day) => [day.attendanceDate, day.dayType, day.otMinutes]).sort())
+        .toEqual([[WORKED, 'rest_day', HOURS * 60], [UNREADABLE, 'rest_day', HOURS * 60], [OFF_DAY, 'workday', HOURS * 60]].sort());
+
+    const expected = people.map(({ left }) => {
+      const [rests, off] = [left.filter((date) => date === WORKED || date === UNREADABLE).length, left.includes(OFF_DAY)];
+      return {
+        left, overtime: sen(rests * REST + (off ? OFF : 0)),
+        paidFor: [...(off ? [['workday', HOURS, OFF]] : []), ...(rests > 0 ? [['rest_day', rests, sen(rests * REST)]] : [])],
+      };
+    });
+    const { batchId } = await createBatch(ctx, { companyId: b.companyId, payPeriod: PERIOD });
+    for (const listed of [b.tenantId, undefined]) {
+      vi.stubEnv(SETTING, listed);
+      await prefillOvertimeFromAttendance(ctx, { batchId });
+      const inputs = await owner.db.select().from(schema.payrollInput).where(eq(schema.payrollInput.batchId, batchId));
+      expect(people.map(({ employmentId, left }) => {
+        const input = inputs.find((row) => row.employmentId === employmentId);
+        return { left, overtime: Number(input?.overtimeAmount ?? 0), paidFor: (input?.otDerivation?.lines ?? []).map((line) => [line.kind, line.qty, line.amount]) };
+      }), listed ? 'setting on' : 'setting off').toEqual(expected);
+    }
   });
 });
 
