@@ -86,23 +86,25 @@ async function dependencySnapshotTx(tx:Tx,ctx:SessionContext,program:FormulaProg
   for(const raw of dependencies){const dependency=raw.toUpperCase();if(!outputCodes.has(dependency)){outputCodes.add(dependency);codes.add(dependency);queue.push(dependency);}}
  }
  const catalog=rows.filter(r=>codes.has(r.code.toUpperCase())).map(r=>({...r,rule:r.rule?.kind==='formula_builder'&&r.rule.formulaId===selfId?{...r.rule,dependencies:undefined}:r.rule}));
- const orpTotalBasis=await orpTotalBasisTx();
  const active=await tx.execute<{code:string;revisionId:string;hash:string}>(sql`select a.code,a.revision_id as "revisionId",a.content_hash as hash from pay_formula f join lateral app.pay_formula_saved(f.formula_id) a on true where f.tenant_id=${ctx.tenantId}::uuid and f.formula_id<>${selfId??''} order by f.formula_id`);
- const personnel=await personnelFormulaDependencyTx(tx,program,ctx);
+ const personnel=await personnelFormulaDependencyTx(tx,program,ctx),orpTotalBasis=await orpTotalBasisTx();
  return {...(personnel?{personnel}:{}),catalog,groups:selectedGroups,active:active.filter(r=>relevantFormulas.has(r.code)),registry:PAY_FORMULA_REGISTRY_VERSION,provider:PAY_FORMULA_PROVIDER_VERSION,evaluator:PAY_FORMULA_EVALUATOR_VERSION,...(fixedAllowanceBasis?{fixedAllowanceBasis}:{}),...(orpTotalBasis?{orpTotalBasis}:{})};
  // db45b286 — the items of each ORP total this formula reads, itself or through another item, and the calculation of every
- // item in them. It is kept with a test, so a test says what the total was made of. A formula that reads no total gets no
- // extra key and no extra read, so its snapshot and fingerprint are unchanged.
+ // item in them. It is kept with a test, so a test says what the total was made of, and never with the saved formula
+ // (savedDependencies). A formula that reads no total gets no extra key and no extra read, so nothing it keeps has changed.
  async function orpTotalBasisTx(){
   const direct=analysis.functions.flatMap(name=>ORP_TOTAL_FUNCTIONS[name]??[]);
   if(!direct.length&&!rows.some(r=>outputCodes.has(r.code.toUpperCase())&&payRuleOrpTotals(r.rule as PayRule|null).length))return undefined;
   const nodes=await payCatalogNodesTx(tx,ctx.tenantId),{codes:needed,totals}=orpTotalClosure(nodes,{codes:outputCodes,totals:direct}),{members}=planOrpTotals(nodes);
-  const own=rows.filter(r=>r.rule?.kind==='formula_builder'&&r.rule.formulaId===selfId).map(r=>r.code.toUpperCase());
-  for(const r of rows){const rule=r.rule as PayRule|null;if(needed.has(r.code.toUpperCase())&&rule?.kind==='formula_builder'&&rule.formulaId!==selfId)relevantFormulas.add(rule.formulaId);}
-  return {members:Object.fromEntries([...totals].sort().map(total=>[total,[...members[total]].filter(item=>!own.includes(item)).sort()])),
+  const own=rows.filter(r=>r.rule?.kind==='formula_builder'&&r.rule.formulaId===selfId).map(r=>r.code.toUpperCase()),formulas=new Set<string>();
+  for(const r of rows){const rule=r.rule as PayRule|null;if(needed.has(r.code.toUpperCase())&&rule?.kind==='formula_builder'&&rule.formulaId!==selfId)formulas.add(rule.formulaId);}
+  return {active:active.filter(r=>formulas.has(r.code)),members:Object.fromEntries([...totals].sort().map(total=>[total,[...members[total]].filter(item=>!own.includes(item)).sort()])),
    items:rows.filter(r=>needed.has(r.code.toUpperCase())&&!own.includes(r.code.toUpperCase())).map(r=>({code:r.code.toUpperCase(),kind:r.kind,rule:r.rule,roundingMode:r.roundingMode}))};
  }
 }
+/** What a saved formula keeps of what it depends on. The items of an ORP total are not in it: they follow the ticks on Pay
+ * Items, so a changed tick never asks HR to save a formula again. A test keeps them (its dependency fingerprint). */
+const savedDependencies=(snapshot:Awaited<ReturnType<typeof dependencySnapshotTx>>)=>{const {orpTotalBasis:_totals,...saved}=snapshot;return saved;};
 export async function formulaDependencyFingerprintTx(tx:Tx,ctx:SessionContext,program:FormulaProgram,selfId?:string){return digest(await dependencySnapshotTx(tx,ctx,program,selfId));}
 async function graph(tx:Tx,ctx:SessionContext,formulaId:string,dependencies:string[]){
  const rows=await tx.execute<{id:string;code:string;kind:string;rule:PayRuleCatalogNode['rule'];archived:boolean;orpOvertime:boolean;orpUnpaidLeave:boolean;nonPayable:boolean}>(sql`select id,code,kind,rule as rule,archived_at is not null as archived,orp_overtime as "orpOvertime",orp_unpaid_leave as "orpUnpaidLeave",is_non_payable as "nonPayable" from pay_component where tenant_id=${ctx.tenantId}::uuid order by code`);
@@ -138,7 +140,7 @@ export async function savePayFormula(ctx:SessionContext,input:{id?:string;expect
  const dependencies=await dependenciesTx(tx,ctx,program);let id=input.id;
  if(!id)refuseConstantZeroDivisor();
  if(id){const f=await identity(tx,ctx,id),before=await latest(tx,id);if(!before||before.id!==input.expectedRevisionId)throw new PayFormulaError('The saved formula changed. Reopen it before saving.');if(before.source!==source)refuseConstantZeroDivisor();if(f.formulaId!==formulaId)await tx.execute(sql`update pay_formula set formula_id=${formulaId} where id=${id}::uuid`);}else{id=randomUUID();await tx.execute(sql`insert into pay_formula(id,tenant_id,formula_id,created_by) values(${id}::uuid,${ctx.tenantId}::uuid,${formulaId},${ctx.userId!}::uuid)`);await event(tx,ctx,{id,kind:'created'});}
- await graph(tx,ctx,formulaId,dependencies);const dependencySnapshot=await dependencySnapshotTx(tx,ctx,program,formulaId),old=await latest(tx,id),revisionId=randomUUID(),contentHash=digest({source,program,description,method:input.method,dependencySnapshot,registry:analysis.registryVersion,evaluator:analysis.evaluatorVersion});
+ await graph(tx,ctx,formulaId,dependencies);const dependencySnapshot=savedDependencies(await dependencySnapshotTx(tx,ctx,program,formulaId)),old=await latest(tx,id),revisionId=randomUUID(),contentHash=digest({source,program,description,method:input.method,dependencySnapshot,registry:analysis.registryVersion,evaluator:analysis.evaluatorVersion});
  if(old?.contentHash===contentHash)return {id,revisionId:old.id};
  await tx.execute(sql`insert into pay_formula_revision(id,tenant_id,formula_id,ordinal,description,method,source,program,content_hash,dependencies,dependency_snapshot,created_by) values(${revisionId}::uuid,${ctx.tenantId}::uuid,${id}::uuid,${(old?.ordinal??0)+1},${description},${input.method},${source},${JSON.stringify(program)}::jsonb,${contentHash},${JSON.stringify(dependencies)}::jsonb,${JSON.stringify(dependencySnapshot)}::jsonb,${ctx.userId!}::uuid)`);await event(tx,ctx,{id,kind:'saved',revisionId});
  // The new immutable revision and every linked dependency plan become visible atomically.
@@ -157,7 +159,7 @@ export async function samplePayFormula(ctx:SessionContext,input:{source:string;v
  return withTenant(ctx,async tx=>{await authority(tx,ctx);return runPayFormulaSample(input.source,input.values??{});});
 }
 export async function testPayFormula(ctx:SessionContext,p:{id:string;revisionId:string;context:PayFormulaContext}):Promise<PayFormulaTest>{return locked(ctx,async tx=>{
- const f=await identity(tx,ctx,p.id),r=await latest(tx,p.id);if(!r||r.id!==p.revisionId)throw new PayFormulaError('Save the current formula before testing.');assertPayFormulaCompleteSource(r.source);const dependencyFingerprint=await formulaDependencyFingerprintTx(tx,ctx,r.program,f.formulaId);if(digest(r.dependencySnapshot)!==dependencyFingerprint)throw new PayFormulaError('Dependencies changed. Save a new formula revision before testing.');
+ const f=await identity(tx,ctx,p.id),r=await latest(tx,p.id);if(!r||r.id!==p.revisionId)throw new PayFormulaError('Save the current formula before testing.');assertPayFormulaCompleteSource(r.source);const snapshot=await dependencySnapshotTx(tx,ctx,r.program,f.formulaId),dependencyFingerprint=digest(snapshot);if(digest(r.dependencySnapshot)!==digest(savedDependencies(snapshot)))throw new PayFormulaError('Dependencies changed. Save a new formula revision before testing.');
  const result=await simulatePayFormulaTx(tx,ctx,{...r,id:f.id,revisionId:r.id,formulaId:f.formulaId,evaluatorVersion:PAY_FORMULA_EVALUATOR_VERSION,registryVersion:PAY_FORMULA_REGISTRY_VERSION,dependencyFingerprint},p.context);
  const id=randomUUID();await tx.execute(sql`insert into pay_formula_test(id,tenant_id,revision_id,company_id,employment_id,actor_id,context,source_fingerprint,dependency_fingerprint,evaluator_version,registry_version,passed,amount,explanations,error,read_requirements) values(${id}::uuid,${ctx.tenantId}::uuid,${r.id}::uuid,${p.context.companyId}::uuid,${p.context.employmentId}::uuid,${ctx.userId!}::uuid,${JSON.stringify(p.context)}::jsonb,${result.sourceFingerprint},${dependencyFingerprint},${PAY_FORMULA_EVALUATOR_VERSION},${PAY_FORMULA_REGISTRY_VERSION},${result.passed},${result.amount},${JSON.stringify(result.explanations)}::jsonb,${result.error},${JSON.stringify(result.readRequirements)}::jsonb)`);
  // Pay Items counted as 0 (owner rule 13 Nov 2026) ride on the tested event: codes only, no amount or private value.

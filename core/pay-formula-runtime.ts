@@ -42,8 +42,13 @@ const requirements=(fields:string[],workforce?:boolean):FormulaReadRequirements=
 async function financialSubjectTx(tx:Tx,ctx:SessionContext,companyId:string,employmentId:string){
  if(!uuid.test(companyId)||!uuid.test(employmentId)||!ctx.userId)throw new PayFormulaError('The payroll employee or permission is unavailable.','FORMULA_SOURCE_DENIED');
  await lockAccessConfigurationTx(tx,ctx.tenantId);
- const [row]=await tx.execute<{companyId:string;allowed:boolean}>(sql`select e.company_id as "companyId",app.principal_snapshot_current() and app.can_admin_payroll_for(${companyId}::uuid) and app.can_admin_payroll_employment(e.id) as allowed from public.employment e join public.company paying on paying.id=${companyId}::uuid and paying.tenant_id=${ctx.tenantId}::uuid where e.id=${employmentId}::uuid and e.tenant_id=${ctx.tenantId}::uuid`);
+ const [row]=await financialSubjectsTx(tx,ctx,companyId,[employmentId]);
  if(!row?.allowed)throw new PayFormulaError('The payroll employee or permission is unavailable.','FORMULA_SOURCE_DENIED');return row;
+}
+/** db45b286 — the same question for many employees in one statement, with the last day payroll counts for each. The part about
+ * the company is asked once, not for every employee. The caller has checked the ids and holds the shared Access lock. */
+export async function financialSubjectsTx(tx:Tx,ctx:SessionContext,companyId:string,employmentIds:readonly string[]){
+ return tx.execute<{id:string;companyId:string;leftOn:string|null;allowed:boolean}>(sql`select employment.id,employment.company_id as "companyId",${payrollEmploymentEnd}::text as "leftOn",app.principal_snapshot_current() and (select app.can_admin_payroll_for(${companyId}::uuid)) and app.can_admin_payroll_employment(employment.id) as allowed from public.employment join public.company paying on paying.id=${companyId}::uuid and paying.tenant_id=${ctx.tenantId}::uuid where employment.id=any(${`{${employmentIds.join(',')}}`}::uuid[]) and employment.tenant_id=${ctx.tenantId}::uuid`);
 }
 export async function formulaReadRequirementsAllowedTx(tx:Tx,ctx:SessionContext,companyId:string,employmentId:string,r:FormulaReadRequirements){
  let subject:{companyId:string};try{subject=await financialSubjectTx(tx,ctx,companyId,employmentId);}catch{return false;}

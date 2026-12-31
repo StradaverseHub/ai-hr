@@ -26,7 +26,7 @@ import { hireEmployee, terminateEmployment } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setCompanyStatutoryMY } from '../localization/my/company-statutory';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
-import { PayRuleInvalidError, previewPayRule, seedPayComponentCatalog, setEmploymentPayComponent, upsertPayComponent, type PayComponentInput } from '../core/pay-components';
+import { PayRuleInvalidError, previewPayRule, seedPayComponentCatalog, setEmploymentPayComponent, updatePayComponent, upsertPayComponent, type PayComponentInput } from '../core/pay-components';
 import type { PayRule } from '../core/pay-rule';
 import { payFormulaOptions, savePayFormula, testPayFormula } from '../core/pay-formula';
 import { seedPayrollCycleCatalog, listPayrollCycles } from '../core/payroll-cycle';
@@ -53,6 +53,8 @@ const item = (code: string, extra: Partial<PayComponentInput> = {}): PayComponen
 let base: Base, ctx: SessionContext, monthly: string, otherCycle: string;
 const ids: Record<string, string> = {};
 const save = async (code: string, extra: Partial<PayComponentInput> = {}) => (ids[code] = (await upsertPayComponent(ctx, item(code, extra))).id);
+/** An edit of a saved item, through the service the Pay Items form uses: it marks the open payrolls the change makes stale. */
+const edit = (code: string, extra: Partial<PayComponentInput> = {}) => updatePayComponent(ctx, item(code, extra));
 
 beforeAll(migrateTestDb);
 afterAll(closeAll);
@@ -210,7 +212,7 @@ describe('db45b286 — entries, ticks and reprocessing (D7)', () => {
     await deleteIndividualTxn(ctx, { id: telephone });
     expect(await pay()).toBe(252.4);
     // Untick Travel for overtime: Basic Salary alone.
-    await save('TRAVEL', { orpUnpaidLeave: true });
+    await edit('TRAVEL', { orpUnpaidLeave: true });
     expect(await pay()).toBe(216.35);
   }, 180_000);
 
@@ -240,8 +242,8 @@ describe('db45b286 — entries, ticks and reprocessing (D7)', () => {
     await closeBatch(ctx, { batchId });
     const state = async () => JSON.stringify([await slipOf(batchId, e), await runOf(batchId), await ledger(e)]);
     const before = await state();
-    await save('TRAVEL');
-    await save('COMMISSION_X', { orpOvertime: true, orpUnpaidLeave: true });
+    await edit('TRAVEL');
+    await edit('COMMISSION_X', { orpOvertime: true, orpUnpaidLeave: true });
     await setCompensation(ctx, { employmentId: e, basicSalary: 9000, monthlyAllowance: 0, effectiveFrom: '2026-11-01' });
     await createBatch(ctx, { companyId: base.companyId, payPeriod: '2026-11', payrollCycleId: monthly }).then((r) => generatePayslips(ctx, { batchId: r.batchId }));
     expect(await state()).toBe(before);
@@ -268,10 +270,11 @@ describe('db45b286 — the deduction for unpaid leave (D2)', () => {
     await save('INCENTIVE', { ...all, orpUnpaidLeave: true });
     await save('INCENTIVE_OUT', all);
     const counted = await hire({ basic: 6100, travel: null }), notTicked = await hire({ basic: 6100, travel: null }), twin = await hire({ basic: 5800, travel: null });
-    for (const e of [counted, notTicked]) await unpaidLeave(e, '2026-10-05', '2026-10-06', 2);
-    await enter(counted, 'INCENTIVE', { amount: 100 });
-    await enter(notTicked, 'INCENTIVE_OUT', { amount: 100 });
-    const batchId = await processed();
+    // January, so that the whole year's pay is in front of the income tax: with October alone it would come to nothing.
+    for (const e of [counted, notTicked]) await unpaidLeave(e, '2026-01-05', '2026-01-06', 2);
+    await enter(counted, 'INCENTIVE', { amount: 100, period: '2026-01' });
+    await enter(notTicked, 'INCENTIVE_OUT', { amount: 100, period: '2026-01' });
+    const batchId = await processed('2026-01');
     // (6,100 + 100) / 31 × 2 = 400.00. Without the tick: 6,100 / 31 × 2 = 393.55.
     const a = await slipOf(batchId, counted), b = await slipOf(batchId, notTicked), t = await slipOf(batchId, twin);
     expect(a.otherDeductions).toBe('400.00');
@@ -356,16 +359,19 @@ describe('db45b286 — an item worked out from a total, and circles (D4)', () =>
 });
 
 describe('db45b286 — Pay Formula Builder', () => {
+  const ORP_SOURCE = 'Return {#OvertimeORP} / 26 / 8 * 1.5 * {#Input}';
   it('a saved formula still works after a tick changes, pays in the run, and leaves its own item out', async () => {
     const e = await hire();
-    const saved = await savePayFormula(ctx, { formulaId: 'OT_ORP', description: 'Fictional overtime', method: 'write', source: 'Return {#OvertimeORP} / 26 / 8 * 1.5 * {#Input}' });
+    const saved = await savePayFormula(ctx, { formulaId: 'OT_ORP', description: 'Fictional overtime', method: 'write', source: ORP_SOURCE });
     await save('FB_READER', { rule: { kind: 'formula_builder', formulaId: 'OT_ORP', dependencies: [] }, orpOvertime: true });
     await enter(e, 'TELEPHONE', { amount: 100 });
     const ot = await enter(e, 'FB_READER', { hours: 10, builder: true });
     expect(await amountOf(ot)).toBe('259.62');
     // Tick Commission for overtime as well, with 100 entered: 3,700.
     await enter(e, 'COMMISSION_X', { amount: 100 });
-    await save('COMMISSION_X', { orpOvertime: true, orpUnpaidLeave: true });
+    await edit('COMMISSION_X', { orpOvertime: true, orpUnpaidLeave: true });
+    // The formula is not asked to be saved again: its text did not change, and saving it writes no second version.
+    expect(await savePayFormula(ctx, { id: saved.id, expectedRevisionId: saved.revisionId, formulaId: 'OT_ORP', description: 'Fictional overtime', method: 'write', source: ORP_SOURCE })).toEqual(saved);
     const test = await testPayFormula(ctx, { ...saved, context: context(e) });
     expect(test.error).toBeNull();
     expect(test.orpTotals!.overtime_orp).toEqual(total(3000, [['COMMISSION_X', 100], ['TELEPHONE', 100], ['TRAVEL', 500]], 3700));

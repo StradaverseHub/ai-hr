@@ -10,7 +10,7 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'completeFullGenerationTx','completePayrollProcessingTx','confirmPayrollHistoryUploadTx','consumeClosedRunChangesTx','consumeRecalcPendingTx',
   'createAdditionalRunTx','createIndividualTxnsBulkTx','createPayComponentTx','createReviewedAdditionalRunTx','createReviewedPayComponentTx',
   'deleteImportedIndividualTxnsTx','deleteIndividualTxnTx','deriveIndividualTxnAmountTx','employeeDailyRateBasisTx','employeeDailyRateFactsTx','employeeOrpTotalsTx',
-  'forgetRunOutstandingTx','formulaDependencyFingerprintTx','formulaReadRequirementsAllowedTx','historyAnalyzeBatchTx','historyAnalyzeFactsTx',
+  'financialSubjectsTx','forgetRunOutstandingTx','formulaDependencyFingerprintTx','formulaReadRequirementsAllowedTx','historyAnalyzeBatchTx','historyAnalyzeFactsTx',
   'historyPlanFactsDigestTx','insertIndividualTxnsTx','joinPayrollHistoryStageTx','latestListedBatchPeriodTx','latestProcessedPayslipPeriodTx',
   'loadActiveFormulaProgramTx','loadFormulaAccumulationGroupsTx','loadSavedFormulaProgramTx','lockFixedItemArchiveIntervalTx','lockLoansForLedgerTx',
   'lockNativePayrollPeriodsTx','lockPayrollForHolidayCalendarTx','lockPayrollForLeaveChangeTx','lockPayrollForLeavePaidSettingTx',

@@ -7,7 +7,7 @@
  *
  * Hand-worked: employee i has Basic Salary 3,000 + i, Travel 500 recurring and Telephone 100 this month, so the Overtime
  * ORP is 3,600 + i. Ten hours at 1.5 for Basic Salary 3,000: 3,600 × 15 / 208 = 259.62 with the total, 3,500 × 15 / 208 =
- * 252.40 with "All fixed allowances".
+ * 252.40 with "All fixed allowances". Where payroll is processed, everybody's Basic Salary is 3,000, so one amount fits all.
  */
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -54,7 +54,7 @@ async function setUp() {
 beforeEach(setUp, 120_000);
 
 /** Employees written straight to the tables, in blocks: hiring thousands one at a time is not what is measured here. */
-async function staff(count: number): Promise<string[]> {
+async function staff(count: number, step = 1): Promise<string[]> {
   const out: string[] = [];
   for (const part of chunk(Array.from({ length: count }, (_, i) => i), 500)) {
     const people = await owner.db.insert(schema.person).values(part.map((i) => ({ tenantId: base.tenantId, fullName: `Fictional Person ${i}`, primaryEmail: `orp-cost-${i}@fixture.test` }))).returning({ id: schema.person.id });
@@ -63,7 +63,7 @@ async function staff(count: number): Promise<string[]> {
     // Payroll refuses anybody whose tax scheme HR has not confirmed.
     await owner.db.insert(schema.employmentTaxSelectionMy).values(jobs.map((j) => ({ tenantId: base.tenantId, employmentId: j.id, companyId: base.companyId,
       scheme: 'resident' as const, transitionState: 'resolved' as const, source: 'explicit' as const, provenance: { reason: 'fixture', declarationIds: [] }, updatedByUserId: base.adminUserId })));
-    await owner.db.insert(schema.compensation).values(jobs.map((j, k) => ({ tenantId: base.tenantId, employmentId: j.id, basicSalary: String(3000 + part[k]), validFrom: '2024-01-01' })));
+    await owner.db.insert(schema.compensation).values(jobs.map((j, k) => ({ tenantId: base.tenantId, employmentId: j.id, basicSalary: String(3000 + step * part[k]), validFrom: '2024-01-01' })));
     await owner.db.insert(schema.employmentPayComponent).values(jobs.map((j) => ({ tenantId: base.tenantId, employmentId: j.id, componentId: travel, amount: '500', validFrom: '2024-01-01' })));
     await owner.db.insert(schema.payrollIndividualTxn).values(jobs.map((j) => ({ tenantId: base.tenantId, companyId: base.companyId, payPeriod: PERIOD, employmentId: j.id, kind: 'earning' as const, componentId: telephone, txnDate: `${PERIOD}-10`, amount: '100', intendedCycleId: cycle })));
     out.push(...jobs.map((j) => j.id));
@@ -92,10 +92,10 @@ describe('db45b286 — what the ORP totals cost', () => {
 
   it('processing sends a fixed number of statements more than today, for 5 employees and for 50', async () => {
     const run = async (count: number, rule: PayRule, expected: number) => {
-      const people = await staff(count);
+      const people = await staff(count, 0);
       await upsertPayComponent(ctx, item('OT15', { rule }));
       for (const employmentIds of chunk(people, 100))
-        await createIndividualTxnsBulk(ctx, { companyId: base.companyId, payPeriod: PERIOD, employmentIds, intendedCycleId: cycle, rows: [{ kind: 'earning', componentId: overtime, txnDate: `${PERIOD}-15`, amount: 1, quantity: 10, unit: 'hours' }] });
+        await createIndividualTxnsBulk(ctx, { companyId: base.companyId, payPeriod: PERIOD, employmentIds, intendedCycleId: cycle, rows: [{ kind: 'earning', componentId: overtime, txnDate: `${PERIOD}-15`, amount: expected, quantity: 10, unit: 'hours' }] });
       const { batchId } = await createBatch(ctx, { companyId: base.companyId, payPeriod: PERIOD, payrollCycleId: cycle });
       const seen = await observeStatements(() => generatePayslips(ctx, { batchId }));
       const slips = await owner.db.select({ employmentId: schema.payslip.employmentId, statutory: schema.payslip.statutory }).from(schema.payslip).where(eq(schema.payslip.batchId, batchId));

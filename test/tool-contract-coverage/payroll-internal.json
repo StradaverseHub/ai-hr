@@ -70,6 +70,7 @@
  "encashmentDivisorDays",
  "encodeRunGroupResult",
  "figuresOf",
+ "financialSubjectsTx",
  "finishSubmissionCheck",
  "forgetRunOutstandingTx",
  "formatPayRule",

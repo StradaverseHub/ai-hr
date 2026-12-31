@@ -13,13 +13,12 @@
  */
 import {and,eq,inArray,isNull,sql} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../db/client';
-import {compensation,employment,payrollBatch,payrollCycle} from '../db/schema';
+import {compensation,payrollBatch,payrollCycle} from '../db/schema';
 import {isDatabaseError} from '../lib/db-error';
 import {PayFormulaError} from '../lib/pay-formula-model';
 import {lockAccessConfigurationTx} from './access-configuration-lock';
 import {settingEnabled} from './entitlements';
-import {employeeOrpTotalsTx,payrollComponentRows,type PayrollRowsRun} from './pay-formula-runtime';
-import {payrollEmploymentEnd} from './payroll-employment-eligibility';
+import {employeeOrpTotalsTx,financialSubjectsTx,payrollComponentRows,type PayrollRowsRun} from './pay-formula-runtime';
 import {readPayrollComponentInputsTx,readPayrollIndividualLedgerTx} from './payroll-formula-inputs';
 import {orpTotalClosure,payRuleReadsOperand,planOrpTotals,resolvePayComponentSet,sumOrpTotal,type OrpTotal,type OrpTotalRef,type PayRule,type PayRuleCatalogNode,type ResolvablePayComponent} from './pay-rule';
 
@@ -67,9 +66,7 @@ export async function loadOrpTotalsTx(tx:Tx,ctx:SessionContext,p:{companyId:stri
  // The payroll authority of the formula test, asked once for every employee. Row security alone would hand somebody
  // without it a smaller total instead of a refusal.
  await lockAccessConfigurationTx(tx,ctx.tenantId);
- const people=await tx.select({id:employment.id,leftOn:sql<string|null>`${payrollEmploymentEnd}::text`,
-   allowed:sql<boolean>`app.principal_snapshot_current() and app.can_admin_payroll_for(${p.companyId}::uuid) and app.can_admin_payroll_employment(${employment.id})`})
-  .from(employment).where(and(eq(employment.tenantId,ctx.tenantId),inArray(employment.id,ids)));
+ const people=await financialSubjectsTx(tx,ctx,p.companyId,ids);
  const person=new Map(people.map(r=>[r.id,r])),allowed=ids.filter(id=>person.get(id)?.allowed);
  const start=p.payPeriod+'-01',[year,month]=p.payPeriod.split('-').map(Number),dim=new Date(Date.UTC(year,month,0)).getUTCDate(),end=p.payPeriod+'-'+String(dim).padStart(2,'0');
  const run=await rowsRunTx(tx,ctx,p),needed=orpTotalClosure(p.nodes,{totals:p.refs}).codes,{members}=planOrpTotals(p.nodes);
