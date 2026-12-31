@@ -60,27 +60,36 @@ The approval page reads the queue, its rows, their dates and the earlier applica
 number of rows. The recorded budget of the queue went down from 3 transactions with 14 statements to 2 with 11. Several decisions
 at once cost one transaction for each ticked row, as on Approvals: each is checked and recorded on its own.
 
-**The budget of the Request on Behalf form is raised, from 5 transactions with 16 statements to 14 with 60**, because the approved
-plan puts the employee's balances, credits and upcoming leave on that page, which had none of them. It may not cost more than the
-employee's own Leave Request page for the same employee, and its test holds it to that. Measured side by side
-(transactions/statements):
+**The budget of the Request on Behalf form was raised for the first version, from 5 transactions with 16 statements to 14 with 60**,
+because the approved plan puts the employee's balances, credits and upcoming leave on that page, which had none of them. The
+balances were read type by type, as on the employee's own Leave Request. The owner accepted that for the test installation only,
+until the balances of both pages are read in one go. They are now, and the recorded budget is what is measured: @FORM@.
 
-| Employee | Their own Leave Request | Request on Behalf |
-|---|---|---|
-| Few records | 20/94 | 17/90 |
-| 200 applications and 50 credits | 20/89 | 17/85 |
-| The same, with 30 more leave types | 20/209 | 17/205 |
-| Nobody chosen yet | | 3/11, and no leave record is read |
+**One read for both pages.** One read-only transaction reads the employee's leave types, ledger, applications, tables, rules and
+exclusions once (`core/own-leave-inputs.ts`, the read of Employee Home). The cards, the days beside each type of the apply form,
+the shared groups, the years to choose from and the rows after the leave year are all worked out from those rows, by the functions
+that worked them out before. Row security answers as the signed-in person, table by table, so nobody sees more than before; for
+somebody who may apply but not read, the statement is not sent. The leave types, the reasons of the form and the credits join the
+same transaction, and Upcoming Leave has one of its own.
 
-Who may be applied for is asked once, in one transaction, and the services after it are the ones of the employee's own page. The
-number does not grow with applications, credits or employees.
+**Why no table reaches an employee** (the reasons on a card) is worked out for all such leave types together
+(`explainEntitlementEligibilitiesTx`, `core/entitlement-template.ts`): one code path with the single explanation, every question
+to the criteria in the table resolver's own statement (`resolveOrgCriteriaTargetsBatch`). The first such type costs @FIRST@, a
+further one nothing, however many tables and rules it has.
+
+The page on behalf may not cost more than the employee's own page for the same employee, and its test holds it to that. Measured
+side by side (transactions/statements):
+
+| Employee | Own page, before | Own page, now | On behalf, before | On behalf, now |
+|---|---|---|---|---|
+@ROWS@
+| Nobody chosen yet | | | 3/11 | 3/11, and no leave record is read |
+
+Who may be applied for is asked once, in one transaction. The number does not grow with leave types, tables, applications, credits
+or employees.
 
 ## Known limits
 
-- Each leave type with days costs four statements more, on both pages alike and in the same transaction:
-  `leaveEntitlementBreakdowns` (`core/read.ts`) reads the ledger and the applications for one type at a time. The employee's own
-  page did so before this change. Request on Behalf did not: it showed no balances, and cost the same for any number of leave
-  types. The repair is separate work for both pages, through the inputs of `core/own-leave-inputs.ts`.
 - The queue shows the newest 200 of each kind and says how many there are.
 - The approver a cancellation was decided for is named only to a reader who may open that person's record. For applications,
   `app.leave_request_approver_names` (10840) also names an approver who works only in another company; for the levels of a
