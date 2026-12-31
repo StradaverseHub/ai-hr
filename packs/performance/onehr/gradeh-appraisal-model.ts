@@ -21,7 +21,7 @@ export interface Draft {
   route: 'A' | 'B'; lines: DraftLine[]; ratings: Record<string, number>; answers: Record<string, 'yes' | 'not_yet'>; record: DraftRecord;
 }
 
-export const gradehLineInput = (l: DraftLine): GradehLine => ({
+export const gradehLineInput = (l: Omit<DraftLine, 'id' | 'targetText' | 'lmReason' | 'checkedAt'>): GradehLine => ({
   kpiName: l.kpiName, weight: l.weight, groupScale: l.groupScale, multiple: l.multiple, buKpiId: l.shared ? 1 : null,
   buPct: l.buPct, buRating: l.buRating, staffPct: l.staffPct, lmPct: l.lmPct, lmRating: l.lmRating,
 });
