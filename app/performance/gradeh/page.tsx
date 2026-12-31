@@ -50,7 +50,10 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
           </form>
           <div className="flex items-center justify-between gap-3 text-sm">
             <p className="text-muted-foreground">{v.rows.length} of {v.total}</p>
-            <Link href="/performance/gradeh/results" className="text-primary">{tr('link')}</Link>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <Link href="/performance/gradeh/results" className="text-primary">{tr('link')}</Link>
+              {!v.past && <a className={btnGhost} href={`/performance/gradeh/list/download?${new URLSearchParams(q)}`}>{tr('listDownload')}</a>}
+            </div>
           </div>
           <GradehPeopleTable key={`${q.in}|${q.q}|${q.route}|${q.company}`} cycleId={v.cycle.id} rows={v.rows}
             options={v.hodOptions} canSet={!v.past && v.canAdd} />

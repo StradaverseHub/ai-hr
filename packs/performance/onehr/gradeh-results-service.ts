@@ -9,9 +9,10 @@ import { onehrGradehPerson as T, onehrGradehSetting as S } from '../../../db/one
 import { withPerformanceTenant } from '../../../core/module-gate';
 import type { Access } from './access';
 import { gradehSetting, type GradehDeemedSettings } from './gradeh-model';
-import { PERSON_NOT_FOUND } from './gradeh-people-model';
+import { buildGradehListWorkbook, LIST_ACK_WORDS, whereItIs, type GradehListRow, type GradehProgress } from './gradeh-list-xlsx';
+import { filterRows, PERSON_NOT_FOUND, type GradehFilter } from './gradeh-people-model';
 import { open, pastTx, rowOf, yearEnd } from './gradeh-people-service';
-import { filterResults, personLevels, resultRow, resultTotals, type GradehFacts, type GradehResultFilter, type GradehResultRow } from './gradeh-results-model';
+import { ackOf, filterResults, mytStamp, personLevels, resultRow, resultTotals, type GradehFacts, type GradehResultFilter, type GradehResultRow } from './gradeh-results-model';
 import { buildGradehResultsWorkbook, gradehResultsFileName } from './gradeh-results-xlsx';
 
 type Item = 'gradeh.read' | 'gradeh.download';
@@ -92,5 +93,39 @@ export async function downloadGradehResults(ctx: SessionContext, want: GradehRes
       payload: { cycleId: v.cycle.id, fileName, rows: v.totals.people },
     });
     return { fileName, body: buildGradehResultsWorkbook(file) };
+  });
+}
+
+/** The people list as a file: the page's own rows and filters under the read item, as OneHR has it. Running year-end only. */
+export async function downloadGradehList(ctx: SessionContext, want: GradehFilter = {}, now = new Date()) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    const a = await open(tx, ctx);
+    if (!a.admin('gradeh.read')) throw new Error('Not found.');
+    const cycle = await yearEnd(tx);
+    if (!cycle) throw new Error('Not found.');
+    const facts = new Map([...await tx.execute<{ employment_id: string; facts: GradehProgress }>(
+      sql`SELECT employment_id, facts FROM app.onehr_gradeh_list_progress(${cycle.cycleId}::uuid)`)].map((r) => [r.employment_id, r.facts]));
+    const stored = await tx.select().from(T).where(eq(T.cycleId, cycle.cycleId));
+    const deemed = await deemedTx(tx, cycle.cycleId);
+    const rows = stored.flatMap((r): GradehListRow[] => {
+      const f = facts.get(r.employmentId), row = f ? rowOf(a, r) : null;
+      if (!f || !row) return [];
+      const [first, second] = f.hods, ack = ackOf(f, deemed, now);
+      return [{
+        ...row, appraiserWords: f.appraiser || 'Needs an appraiser',
+        hodWords: first ? first.who : 'No HOD (BU CEO covers)', hod2Words: second ? second.who : '', share: second ? first!.share : null,
+        buCeoWords: f.buCeo || 'No BU CEO seated', where: whereItIs(r.route, f),
+        ackWords: ack ? `${LIST_ACK_WORDS[ack.state]}${ack.on ? ` · ${ack.on}` : ''}` : '',
+        signIn: f.hasEmail ? 'Yes' : 'No work email',
+      }];
+    });
+    // The page's own filters and order.
+    const picked = filterRows(rows, want) as GradehListRow[];
+    const fileName = `AI+OneHR_${a.isSuper ? 'AllBGs_AllBUs' : 'MyScope'}_GradeH_People_${mytStamp(now)!.slice(0, 10)}.xlsx`;
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: cycle.cycleId, eventType: 'onehr.gradeh_list_downloaded', actor: actorOf(ctx),
+      payload: { cycleId: cycle.cycleId, fileName, rows: picked.length },
+    });
+    return { fileName, body: await buildGradehListWorkbook({ cycle: cycle.name, isSuper: a.isSuper, filter: want, rows: picked, at: now }) };
   });
 }

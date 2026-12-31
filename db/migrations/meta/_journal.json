@@ -10620,6 +10620,13 @@
       "when": 1795495019910,
       "tag": "19910_onehr_gradeh_self_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 23311,
+      "version": "7",
+      "when": 1795495019911,
+      "tag": "19911_onehr_gradeh_list_progress",
+      "breakpoints": true
     }
   ]
 }
