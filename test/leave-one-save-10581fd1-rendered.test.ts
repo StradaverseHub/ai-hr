@@ -168,7 +168,7 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   await a.floor.fill('5');
   await a.go('type');
   await a.name.fill('Fictional Annual Leave');
-  expect(await a.says()).toBe(BAR.notSaved.replace('{steps}', VIEWS.map((view) => NAMES[view]).join(', ')));
+  await expect.poll(a.says, soon).toBe(BAR.notSaved.replace('{steps}', VIEWS.map((view) => NAMES[view]).join(', ')));
   expect(await a.marks()).toEqual(VIEWS.map((view) => `${ITEM[view]} unsaved`));
   await a.picture('changed');
   // Back and Forward go through the steps, and nothing asks or is lost.

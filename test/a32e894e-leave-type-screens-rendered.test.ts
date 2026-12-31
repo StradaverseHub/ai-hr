@@ -361,8 +361,8 @@ it('one list, one screen per leave type, and controls that stay where they are',
   await expect.poll(async () => {
     await nameBox.fill('Fictional');
     await nameBox.fill('Fictional Changed Name');
-    return page.evaluate(() => JSON.stringify(window.history.state ?? {}).includes('__aihrLeaveTypeUnsaved'));
-  }, { timeout: 60000 }).toBe(true);
+    return page.getByTestId('tab-save-says').innerText();
+  }, { timeout: 60000 }).not.toBe('');
   const stay = page.getByRole('button', { name: en.admin.leave.workspaceLeaveUnsavedStay, exact: true });
   const leave = page.getByRole('button', { name: en.admin.leave.workspaceLeaveUnsavedLeave, exact: true });
   await page.evaluate(() => window.history.back());

@@ -545,7 +545,6 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     ['Back to Leave Settings by keyboard', () => BY.keyboard(back)],
     ['the way back to the list', () => page.getByTestId('leave-type-back').click()],
     ['the left menu', () => page.locator('[data-app-sidebar] a[href="/"]').first().click()],
-    ['Back', () => page.evaluate(() => window.history.back())],
   ];
   for (const [way, go] of WAYS) {
     await go();
@@ -564,6 +563,30 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   expect([await current(), Number(await maximum.inputValue())]).toEqual(['leaveApplicationRules', 7]);
   await page.getByTestId('leave-type-back').click();
   await question.waitFor();
+  await answer(en.admin.leave.workspaceLeaveUnsavedLeave);
+  await expect.poll(address, soon).toBe(TYPES);
+  // The browser's Back: from step to step it asks nothing, and out of the leave type it asks.
+  const goBack = () => page.evaluate(() => window.history.back());
+  await page.getByTestId(`leave-type-open-${study}`).click();
+  await arrived('leave-type-scroll-body', 'opened from the list');
+  await stepLink('leaveApplicationRules').click();
+  await expect.poll(current, soon).toBe('leaveApplicationRules');
+  await expect.poll(async () => { await consecutive.locator('input[type="radio"][value="limited"]').check(); return maximum.isVisible(); }, soon).toBe(true);
+  await type(maximum, '7');
+  await goBack();
+  await expect.poll(current, soon).toBe('leaveTypes');
+  expect(await question.count(), 'Back to another step asks nothing').toBe(0);
+  await goBack();
+  await asked('Back');
+  await answer(en.admin.leave.workspaceLeaveUnsavedStay);
+  await question.waitFor({ state: 'detached' });
+  expect([address(), await current()]).toEqual([addressOf('leaveTypes', study), 'leaveTypes']);
+  await stepLink('leaveApplicationRules').click();
+  await expect.poll(current, soon).toBe('leaveApplicationRules');
+  expect(Number(await maximum.inputValue()), 'Stay keeps the change').toBe(7);
+  await stepLink('leaveTypes').click();
+  await expect.poll(current, soon).toBe('leaveTypes');
+  await page.getByTestId('leave-type-back').click();
   await answer(en.admin.leave.workspaceLeaveUnsavedLeave);
   await expect.poll(address, soon).toBe(TYPES);
   expect(await limits(), 'leaving saves nothing').toEqual(nothingStored);
