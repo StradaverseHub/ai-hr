@@ -619,7 +619,7 @@ function Figure({ n, label, dim, warn = false, testId, children }: { n: string; 
     <div
       data-testid={testId}
       className={cn(
-        'flex h-17 gap-3 overflow-y-auto rounded-md border px-3 py-2 [overflow-wrap:anywhere] sm:block sm:h-24',
+        'flex h-18 gap-3 overflow-y-auto rounded-md border px-3 py-2 [overflow-wrap:anywhere] sm:block sm:h-24',
         warn ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100' : 'border-border',
       )}
     >

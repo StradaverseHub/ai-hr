@@ -404,7 +404,7 @@ export function EntitlementTiers() {
                   <td className="border-0! align-top">{years('fromYears', (v) => set(i, 'fromYears', v))}</td>
                   <td className="border-0! align-top">{years('toYears', (v) => setEnd(i, v))}</td>
                   <td className="border-0! align-top">
-                    <DayBox i={i} column="days" label={tCreate('tierBox', { tier: i + 1, box: t('entitledDays') })} invalid={wrong('days')} describedBy={wrong('days') ? said : undefined} className="block px-1.5 sm:px-3" />
+                    <DayBox i={i} column="days" label={tCreate('tierBox', { tier: i + 1, box: t('entitledDays') })} invalid={wrong('days')} describedBy={wrong('days') ? said : undefined} className="block px-1 sm:px-3" />
                   </td>
                   <td className="relative w-0 border-0! p-0! text-right align-top sm:w-auto sm:p-1!">
                     {/* The last tier left cannot be removed: a table without one gives nobody any days. */}
