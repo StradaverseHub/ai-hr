@@ -49,9 +49,13 @@ export function planStartGate(start: "new" | "replace_draft", isSuper: boolean):
   return start === "new" ? SUPER_NEW_PLAN : SUPER_REPLACES_DRAFT;
 }
 
-/** clear_draft's own guard, for everyone: a file never replaces what was signed. */
-export function clearDraftGate(status: string | null): string | null {
-  return status === "signed" || status === "frozen" ? SIGNED_NOT_REPLACED : null;
+/** clear_draft's own guard, for everyone: a file never replaces what was signed, nor KPI parts that already hold a month's actual figure.
+ *  `held` is source parts_with_actuals: "KPI <number> <name>" of each such part, in the plan's order. */
+export function clearDraftGate(status: string | null, held: readonly string[]): string | null {
+  if (status === "signed" || status === "frozen") return SIGNED_NOT_REPLACED;
+  if (held.length === 0) return null;
+  const more = held.length > 6 ? ` and ${held.length - 6} more` : "";
+  return `These KPI parts already hold a month's figures, and bringing the file in again would remove them: ${held.slice(0, 6).join(", ")}${more}.`;
 }
 
 /** do_group_save: what one save of the Group CSF does to the year's DRAFT plans. A save that would remove or add a KPI there is the super
