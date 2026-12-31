@@ -472,6 +472,8 @@ function BackToLeaveSettings() {
       className={cn(
         buttonVariants({ variant: 'outline', size: 'sm' }),
         'min-w-8 shrink-0 max-[641px]:min-h-11 max-[641px]:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+        // Monolith's small button names a height of its own, which would win over the one for a finger.
+        'monolith:max-[641px]:min-h-11 monolith:pointer-coarse:min-h-11',
       )}
     >
       <span aria-hidden className="@max-xl:text-base">←</span>

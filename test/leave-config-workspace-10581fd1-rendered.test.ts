@@ -5,6 +5,7 @@
  *   · Back to Leave Settings, Discard Changes, Save, the steps and the part with the cards stand at the same place on all four
  *     steps, at 1920, 1440, 1280, 1024, 768 and 375 pixels, in English and Tamil; nothing slides sideways.
  *   · In Monolith, whose left menu cannot be narrowed, the same at 768 pixels in Tamil.
+ *   · The three buttons stand on one row at every one of those widths, on a phone in the three looks.
  *   · How wide the cards are, beside the room a page has with the menu open and its usual margins, as these pages had.
  *   · By mouse and by keyboard, the steps in the bar go through every step, first to last and back, and Back to Leave Settings opens
  *     Leave Settings from each of them; Replacement Leave and a No Balance leave type have three.
@@ -78,6 +79,11 @@ const frame = (page: Page) => page.evaluate(() => {
     sideways: Math.max(0, cards.scrollWidth - cards.clientWidth, main.scrollWidth - main.clientWidth, root.scrollWidth - root.clientWidth),
   };
 });
+/** How far apart the middles of the bar's three buttons stand: on one row, next to nothing. */
+const offOneRow = ({ buttons }: { buttons: number[][] }) => {
+  const middles = buttons.map((b) => b[1]! + b[3]! / 2);
+  return Math.max(...middles) - Math.min(...middles);
+};
 /** Every field of the card that holds `name`, and how far the page is scrolled. */
 const fieldsOf = (page: Page, name: string) => page.evaluate((field) => {
   const body = document.querySelector('[data-testid="leave-type-scroll-body"]')!;
@@ -211,6 +217,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
         first[width] ??= places;
         if (judged) {
           expect.soft(sideways, `${where}: nothing slides sideways`).toBe(0);
+          expect.soft(offOneRow(places), `${where}: the three buttons on one row`).toBeLessThanOrEqual(1);
           expect.soft(places, `${where}: the same place as on the first step`).toEqual(first[width]);
         }
         if (locale === 'en' && step === 'leaveTypes') cards[width] = await page.locator('[data-testid="leave-type-scroll-body"] [data-ui-card]').first().evaluate((el) => el.getBoundingClientRect().width);
@@ -257,6 +264,19 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     monolith ??= places;
     expect.soft(sideways, `Monolith, ${step}: nothing slides sideways`).toBe(0);
     expect.soft(places, `Monolith, ${step}: the same place as on the first step`).toEqual(monolith);
+  }
+  // On a phone the three buttons keep to one row in the other two looks as well: Atelier is measured above.
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const theme of ['monolith', 'classic'] as const) {
+    await cookie(UI_THEME_COOKIE, theme);
+    await openStep('leavePolicy');
+    expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe(theme);
+    const { sideways, ...places } = await frame(page);
+    checks[`${theme} ta 375 leavePolicy`] = { ...places, sideways, judged: canDraw('ta') };
+    await picture(`leavePolicy-375-ta-${theme}`);
+    if (!canDraw('ta')) continue;
+    expect.soft(sideways, `${theme}, a phone: nothing slides sideways`).toBe(0);
+    expect.soft(offOneRow(places), `${theme}, a phone: the three buttons on one row`).toBeLessThanOrEqual(1);
   }
   await context.clearCookies({ name: UI_THEME_COOKIE });
   await cookie(LOCALE_COOKIE, 'en');
