@@ -348,7 +348,8 @@ describe('db45b286 — an item worked out from a total, and circles (D4)', () =>
     // Half of Overtime 1.5, ticked for overtime. The overtime item decides whether it may count, and it reads the total.
     await save('HALF_OT', { orpOvertime: true, orpUnpaidLeave: true, rule: { kind: 'percent_of', base: 'component', componentCode: 'OT15', pct: 50 } });
     const withRow = await hire(), without = await hire();
-    for (const e of [withRow, without]) await setEmploymentPayComponent(ctx, { employmentId: e, componentId: ids.HALF_OT, amount: 0, effectiveFrom: '2024-01-01' });
+    // The saved amount is never paid: the rule replaces it.
+    for (const e of [withRow, without]) await setEmploymentPayComponent(ctx, { employmentId: e, componentId: ids.HALF_OT, amount: 1, effectiveFrom: '2024-01-01' });
     await enter(withRow, 'OT15', { hours: 10 });
     const batchId = await processed();
     // 3,500 / 26 / 8 × 1.5 × 10 = 252.40, and half of it 126.20.
