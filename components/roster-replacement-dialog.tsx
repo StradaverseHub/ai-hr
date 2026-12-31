@@ -69,7 +69,7 @@ function RosterReplacementDialog({open,end,again}:{open:Open|null;end:(id:number
   {open&&<div className="flex max-h-[min(92dvh,56rem)] flex-col">
    <Question key={open.id} open={open} titleId={titleId} wide={wide}/>
    <div className="flex shrink-0 flex-wrap justify-end gap-2 px-5 pb-5 pt-4">
-    <button type="button" className={`${btnGhost} aria-disabled:opacity-50`} aria-disabled={busy||undefined} onClick={cancel}>{t('cancel')}</button>
+    <button type="button" data-first-focus="" className={`${btnGhost} aria-disabled:opacity-50`} aria-disabled={busy||undefined} onClick={cancel}>{t('cancel')}</button>
     <SteadyButton busy={busy} className={btnPrimary} onClick={()=>void confirm()}>{t('confirm')}</SteadyButton>
    </div>
   </div>}
@@ -83,7 +83,7 @@ function Question({open:{question,rest,past},titleId,wide}:{open:Open;titleId:st
  const title=!rows.length?t('titlePast'):wide?t(given?'titleMany':'titleChanges',{count:rows.length,review:notes.length}):t(rows[0].kind==='move'?'titleMove':rows[0].kind==='takeBack'?'titleBack':'title');
  return <>
   <h2 id={titleId} className="shrink-0 px-5 pt-5 text-base font-semibold">{title}</h2>
-  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pt-2 text-sm leading-relaxed" tabIndex={wide?0:undefined} role={wide?'group':undefined} aria-labelledby={wide?titleId:undefined}>
+  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pt-2 text-sm leading-relaxed -outline-offset-2" tabIndex={wide?0:undefined} role={wide?'group':undefined} aria-labelledby={wide?titleId:undefined}>
    {question.changed&&<p role="alert" className="font-medium">{t('changed')}</p>}
    {!wide&&rows.length>0&&<OneAnswer row={rows[0]}/>}
    {past>0&&<p>{rows.length?t('past',{count:past}):tr('pastConfirm',{count:past})}</p>}
@@ -129,7 +129,7 @@ function AnswerList({rows}:{rows:readonly RosterReplacementRow[]}){
     <StackedTd role="title" label={t('colEmployee')}><span className="font-medium">{row.name}</span> <EmployeeCode code={row.code}/></StackedTd>
     <StackedTd label={t('colHoliday')}><span className="whitespace-nowrap tabular-nums">{formatDmy(row.holidayDate)}</span><span className="block text-xs text-muted-foreground">{row.holidayName}</span></StackedTd>
     <StackedTd label={t('colReplacement')}><span className="whitespace-nowrap font-semibold tabular-nums">{row.to?formatDmy(row.to):row.kind==='takeBack'?t('takenBack'):t('none')}</span></StackedTd>
-    <StackedTd role="full" label={t('colNote')}><span className="text-xs text-muted-foreground">{note(row)}</span></StackedTd>
+    <StackedTd role="full" label={t('colNote')} className={note(row)?undefined:'@max-3xl:hidden'}><span className="text-xs text-muted-foreground">{note(row)}</span></StackedTd>
    </StackedRow>)}</StackedBody>
   </StackedTable>
   {pages>1&&<nav className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span className="tabular-nums">{pt('range',{from:at*PAGE+1,to:Math.min(rows.length,(at+1)*PAGE),total:rows.length})}</span>

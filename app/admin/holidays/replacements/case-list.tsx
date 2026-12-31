@@ -51,7 +51,7 @@ export function ReplacementCases({rows,filters,companies,years,size,history,adju
   {children}
   <StackedTable label={t('title')} wrapHeadings className={cn('transition-opacity',busy&&'opacity-60')}>
    <StackedHead><StackedTh>{t('employee')}</StackedTh><StackedTh>{t('holiday')}</StackedTh><StackedTh>{t('replacement')}</StackedTh><StackedTh>{t('result')}</StackedTh><StackedTh>{t('reason')}</StackedTh><StackedTh>{t('at')}</StackedTh><StackedTh><span className="sr-only">{t('actions')}</span></StackedTh></StackedHead>
-   <StackedBody>{rows.map(row=><StackedRow key={row.id} id={`case-${row.id}`}>
+   <StackedBody>{rows.map(row=><StackedRow key={row.id} id={`case-${row.id}`} className="@max-3xl:px-4">
     <StackedTd role="title" label={t('employee')}><span className="block font-medium [overflow-wrap:anywhere]">{row.name}</span><EmployeeCode code={row.code}/></StackedTd>
     <StackedTd label={t('holiday')}><span className={tableDateCls}>{formatDmy(row.sourceDate)}</span><span className="block text-xs text-muted-foreground">{row.sourceName}</span></StackedTd>
     <StackedTd label={t('replacement')}>{row.replacementDate?<span className={cn('font-medium',tableDateCls)}>{formatDmy(row.replacementDate)}</span>:null}

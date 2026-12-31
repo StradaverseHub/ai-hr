@@ -6,7 +6,9 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {act,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import {NextIntlClientProvider} from 'next-intl';
-const router=vi.hoisted(()=>({push:vi.fn(),replace:vi.fn(),refresh:vi.fn()})),said=vi.hoisted(()=>Object.assign(vi.fn(),{error:vi.fn(),success:vi.fn()})),address=vi.hoisted(()=>({query:''}));
+const router=vi.hoisted(()=>({push:vi.fn(),replace:vi.fn(),refresh:vi.fn()}));
+const said=vi.hoisted(()=>Object.assign(vi.fn(),{error:vi.fn(),success:vi.fn()}));
+const address=vi.hoisted(()=>({query:''}));
 vi.mock('next/navigation',()=>({useRouter:()=>router,usePathname:()=>'/admin/holidays/replacements',useSearchParams:()=>new URLSearchParams(address.query)}));
 vi.mock('sonner',()=>({toast:said}));
 import en from '../messages/en.json';

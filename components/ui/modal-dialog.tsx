@@ -3,14 +3,14 @@ import {useEffect,useRef,type ReactNode} from 'react';
 import {cn} from '@/lib/utils';
 
 /** 274894d1 — a native modal <dialog>: the page behind it keeps its place, the browser holds the focus inside, and the focus goes back to
- *  what opened it. Escape asks the caller; nothing closes by itself. `children` are drawn by the caller only while it is open. */
+ *  what opened it. Escape asks the caller; nothing closes by itself. The focus starts on `data-first-focus`, or else on the first control. `children` are drawn by the caller only while it is open. */
 export function ModalDialog({open,opener,onCancel,labelledBy,className,children,...data}:{open:boolean;/** Where the focus goes back to. */opener:Element|null;onCancel:()=>void;labelledBy:string;className?:string;children:ReactNode}&{[key:`data-${string}`]:string|boolean|undefined}){
  const dialog=useRef<HTMLDialogElement>(null),back=useRef<Element|null>(null);
  useEffect(()=>{
   const element=dialog.current;if(!element)return;
   if(open){
    back.current=opener;
-   if(!element.open){if(typeof element.showModal==='function')element.showModal();else element.setAttribute('open','');}
+   if(!element.open){if(typeof element.showModal==='function')element.showModal();else element.setAttribute('open','');element.querySelector<HTMLElement>('[data-first-focus]')?.focus({preventScroll:true});}
   }else if(element.open){
    if(typeof element.close==='function')element.close();else element.removeAttribute('open');
    // A button that was waiting (disabled) when the dialog opened had lost the focus by then, so the browser cannot give it back itself.

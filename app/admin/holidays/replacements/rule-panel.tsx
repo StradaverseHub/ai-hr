@@ -37,12 +37,12 @@ export function ReplacementRulePanel({view,companies,save}:{view:ReplacementRule
  const [one,setOne]=useState<string|null>(view.effect&&(view.effect.active||view.effect.current)?view.effect.choice?.companyId??null:null);
  const names=new Map(companies.map(company=>[company.value,company.label]));
  const stateOf=(companyId:string):ReplacementRuleState=>view.own.find(own=>own.companyId===companyId)?.state??{current:null,next:null,versions:[]};
+ const different=companies.length>0?<button type="button" className={linkCls} aria-expanded={one!==null} aria-controls={panel} onClick={()=>setOne(one===null?'':null)}>{t('different')}</button>:null;
  return <>
   <Card role="region" className="p-4" aria-labelledby={title} data-replacement-rule="all">
    <h2 id={title} className="text-base font-semibold">{t('title')}</h2>
    <CurrentRule t={t} state={view.organisation} none={t('none')}/>
-   {view.mayEditAll?<RuleForm key="all" view={view} companyId={null} state={view.organisation} save={save}/>:<p className="mt-2 text-sm text-muted-foreground">{t('noEditAll')}</p>}
-   {companies.length>0&&<p className="mt-4"><button type="button" className={linkCls} aria-expanded={one!==null} aria-controls={panel} onClick={()=>setOne(one===null?'':null)}>{t('different')}</button></p>}
+   {view.mayEditAll?<RuleForm key="all" view={view} companyId={null} state={view.organisation} save={save} aside={different}/>:<><p className="mb-4 mt-2 text-sm text-muted-foreground">{t('noEditAll')}</p>{different}</>}
    {view.own.length>0&&<div className="mt-4 border-t border-border pt-4" data-own-rules="">
     <h3 className="text-sm font-semibold">{t('ownTitle')}</h3><p className="text-xs text-muted-foreground">{t('ownHint')}</p>
     <ul className="mt-2 divide-y divide-border text-sm">{view.own.map(own=><li key={own.companyId} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
@@ -80,7 +80,7 @@ function CurrentRule({t,state,none}:{t:Texts;state:ReplacementRuleState;none:str
  </div>;
 }
 
-function RuleForm({view,companyId,state,save}:{view:ReplacementRuleView;companyId:string|null;state:ReplacementRuleState;save:Save}){
+function RuleForm({view,companyId,state,save,aside}:{view:ReplacementRuleView;companyId:string|null;state:ReplacementRuleState;save:Save;/** Stands left of the buttons. */aside?:ReactNode}){
  const t=useTranslations('replacementHoliday.rule'),labels=useActionFeedbackLabels(),errorText=useDatabaseErrorText(),router=useRouter(),group=useId();
  // An effect that is running, or still good, is the one HR was working on before the page was opened again.
  const kept=view.effect&&(view.effect.active||view.effect.current)&&view.effect.choice?.companyId===companyId?view.effect.choice:null;
@@ -147,7 +147,7 @@ function RuleForm({view,companyId,state,save}:{view:ReplacementRuleView;companyI
    :<fieldset><legend className="mb-1.5 text-sm font-semibold">{t('applies')}</legend><div className="space-y-1.5 text-sm">
      {(['on',...(state.versions.length?['follow' as const]:[]),'off'] as const).map(value=><label key={value} className="flex w-fit cursor-pointer items-start gap-2"><input type="radio" name={`${group}-applies`} value={value} checked={action===value} onChange={()=>setAction(value)} className="mt-0.5 size-4 shrink-0 accent-primary"/>{t(value==='on'?'appliesOwn':value==='follow'?'appliesAll':'appliesNone')}</label>)}
     </div></fieldset>}
-  {(action!=='off'||isOn||state.next?.confirmed||companyId!==null)&&<>
+  {action==='off'&&!isOn&&!state.next?.confirmed&&companyId===null?aside:<>
    <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
     <div className="w-56 max-w-full"><span className="mb-1.5 block text-xs font-semibold">{t(action==='off'?'offFrom':'startDate')}</span>
      <DateField value={date} min={from} max={view.latest} label={t(action==='off'?'offFrom':'startDate')} emptyText={t('chooseDate')} onChange={event=>setDate(event.target.value)} className={cn(inputCls,'max-sm:h-11 pointer-coarse:h-11')}/></div>
@@ -158,10 +158,10 @@ function RuleForm({view,companyId,state,save}:{view:ReplacementRuleView;companyI
    <p role="status" className="text-sm" data-rule-status={action==='off'?undefined:status}>{action==='off'
     ?<SameSpace show={!dateOk?'choose':!counted?'counting':counted.days===null?'uncounted':'stay'} options={[{key:'choose',text:t('chooseBetween',range)},{key:'counting',text:t('stayCounting')},{key:'uncounted',text:t('stayUnknown')},{key:'stay',text:t('stay',{count:counted?.days??0,date:formatDmy(date||from)})},room(t('stay',{count:88888,date:formatDmy(date||from)}))]}/>
     :<SameSpace show={status} options={[{key:'choose',text:t('chooseBetween',range)},{key:'idle',text:t('effectFirst')},{key:'running',text:t('effectRunning',{percent:effect?.percent??0})},{key:'ready',text:t('effectReady')},{key:'old',text:t('effectOld')},{key:'failed',text:t('effectFailed')},room(t('effectRunning',{percent:100}))]}/>}</p>
-   <div className="flex flex-wrap justify-end gap-2">
+   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">{aside}<div className="ml-auto flex flex-wrap justify-end gap-2">
     {action!=='off'&&<SteadyButton busy={busy==='effect'} kind="processing" disabled={!dateOk||running||ready||busy==='save'} className={cn(btnGhost,'disabled:opacity-50')} onClick={()=>void press('effect')}>{t('showEffect')}</SteadyButton>}
     <SteadyButton busy={busy==='save'} disabled={!dateOk||busy==='effect'||(action==='off'?counted?.days==null:!ready)} className={btnPrimary} onClick={()=>void press('save')}>{button}</SteadyButton>
-   </div>
+   </div></div>
   </>}
  </div>;
 }
