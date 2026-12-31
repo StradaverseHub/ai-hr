@@ -28,9 +28,11 @@ import {
 } from '@/packs/leave/service';
 import { recalculateLeaveType, selectionFailure as failure, type SelectionFailure as Failure } from './selection-answer';
 
-/** One page of the panel for the choice as it stands (nothing is stored), and on the first page what saving it would do. */
+/** One page of the panel for the choice as it stands (nothing is stored), and on the first page what saving it would do. `newTable`:
+ *  the table is being created (1472380d). */
 export async function searchEntitlementSelectionAction(input: {
-  templateLineageId: string;
+  templateLineageId?: string;
+  newTable?: { leaveTypeId: string; name: string; validFrom: string };
   selection: unknown;
   filter?: unknown;
   view?: unknown;
@@ -42,7 +44,9 @@ export async function searchEntitlementSelectionAction(input: {
     return {
       ok: true,
       value: await searchEntitlementSelection(s, {
-        templateLineageId: String(input?.templateLineageId ?? ''),
+        ...(input?.newTable
+          ? { newTable: { leaveTypeId: String(input.newTable.leaveTypeId), name: String(input.newTable.name), validFrom: String(input.newTable.validFrom) } }
+          : { templateLineageId: String(input?.templateLineageId ?? '') }),
         selection: input?.selection,
         filter: input?.filter,
         view: input?.view,
@@ -58,10 +62,17 @@ export async function searchEntitlementSelectionAction(input: {
 /** "Copy from another table": the tables of every leave type whose selection can be copied into the panel. */
 export async function listEntitlementSelectionSourcesAction(input: {
   templateLineageId: string;
+  leaveTypeId?: string;
 }): Promise<{ ok: true; value: SelectionSource[] } | Failure> {
   const s = await requireAdmin();
   try {
-    return { ok: true, value: await listEntitlementSelectionSources(s, { templateLineageId: String(input?.templateLineageId ?? '') }) };
+    return {
+      ok: true,
+      value: await listEntitlementSelectionSources(s, {
+        templateLineageId: String(input?.templateLineageId ?? ''),
+        leaveTypeId: input?.leaveTypeId === undefined ? undefined : String(input.leaveTypeId),
+      }),
+    };
   } catch (e) {
     return failure(e);
   }

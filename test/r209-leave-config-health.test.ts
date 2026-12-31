@@ -634,13 +634,12 @@ describe('r209 · recalculate on save, instead of remembering to press Generate 
    *
    * And it must sit BEFORE `saved(...)`: `redirect()` works by throwing, so anything after it never runs.
    */
-  it('all eight entitlement writers recompute — after the service call, before the redirect', () => {
+  it('every entitlement writer recomputes — after the service call, before the redirect', () => {
     const src = read('app/admin/leave/entitlements/templates/actions.ts');
     // r210 added the two deletes. They recompute for the same reason a retire does: the employees the
     // removed lineage reached resolve to NO OPINION afterwards, which the kernel posts as a delta of 0
     // rather than clawing days back — and it is the read that re-derives the health card.
     const writers = [
-      ['createEntitlementTemplateAction', 'createEntitlementTemplate('],
       ['updateEntitlementTemplateAction', 'updateEntitlementTemplate('],
       ['retireEntitlementTemplateAction', 'retireEntitlementTemplate('],
       ['deleteEntitlementTemplateAction', 'deleteEntitlementTemplate('],
@@ -661,6 +660,11 @@ describe('r209 · recalculate on save, instead of remembering to press Generate 
       expect(recompute, `${action}: recompute AFTER the write`).toBeGreaterThan(write);
       expect(recompute, `${action}: recompute BEFORE the redirect`).toBeLessThan(redirect);
     }
+    // 1472380d — a table is created with its employees by an action that answers instead of redirecting. The same order holds.
+    const create = read('app/admin/leave/entitlements/templates/create-actions.ts');
+    const written = create.indexOf('created = await createEntitlementTableWithSelection(');
+    expect(written, 'the creation calls its service').toBeGreaterThan(-1);
+    expect(create.indexOf('await recalculateLeaveType('), 'and recomputes AFTER it').toBeGreaterThan(written);
     // Best effort: a recompute hiccup must never turn a successful save into an error banner.
     const helper = src.slice(src.indexOf('async function recomputeAfterSave'));
     expect(helper).toContain('try {');

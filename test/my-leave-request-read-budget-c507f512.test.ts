@@ -79,11 +79,15 @@ import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, se
  *     administrator with as many). The three more transactions are the cancelled and rejected rows' sets (one each) and the
  *     Edit form's leave reasons, read once when a row on the page can still be edited. Leave Request used to read the reasons
  *     for its apply form and hand them to the list; on a screen of its own the list reads them itself, and only then.
+ *  8c6b510b LOWERED Leave Request from 19 and 78: the balances, the days beside each leave type and the shared groups come from
+ *  one read, and the settings of the page from another. Measured on 31 December 2026: 8 and 21 for one application, for sixty and
+ *  for a manager of forty (6 and 17 for an HR administrator); 8 and 26 with credits behind Replacement Leave, for 5 records as for
+ *  250. Approval Status and Replacement Credit Request do not use these reads and cost what they did.
  *  Each ceiling is the highest measured plus the same room as before: one more holiday-calendar year, which a leave period
  *  across 31 December reads (one transaction, six statements). */
 const BEFORE_C7655244 = { leave: { transactions: 23, statements: 91 } };
 const BUDGETS = {
-  leave: { transactions: 19, statements: 78 },
+  leave: { transactions: 9, statements: 32 },
   status: { transactions: 13, statements: 48 },
   credit: { transactions: 7, statements: 23 },
 };
