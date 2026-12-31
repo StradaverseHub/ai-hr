@@ -18,7 +18,7 @@ import {
 import { signAny, tickAny, type BmStore } from "./csf-signing-bm";
 import { bmCard, bmDone, type BmRow } from "./csf-signing-read";
 
-interface DbWorld {
+export interface DbWorld {
   group: string;
   own: boolean; // a branch's manager with no seat: their own unit, branch and rows only
   units: Array<{ id: string; name: string; holders: number[] }>;
@@ -46,13 +46,13 @@ const DISAGREE = "CSF signing: the plans' state after the write is not what the 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const SIGNATURE_MAX = 2 * 1024 * 1024;
 
-async function readWorld(tx: Tx, groupId: string, fy: number): Promise<DbWorld | null> {
+export async function readWorld(tx: Tx, groupId: string, fy: number): Promise<DbWorld | null> {
   return [...await tx.execute<{ w: DbWorld | null }>(sql`SELECT app.onehr_csf_sign_world(${groupId}::uuid, ${fy}::integer) AS w`)][0]?.w ?? null;
 }
 
 /** The store the signing rules expect, over one read. Names are the keys, as in OneHR; its writes stay in memory, and the one agree or
  * signature to save is left in `writes`. */
-function storeOf(d: DbWorld): { store: BmStore; writes: Write[]; me: CsfUserRow | null } {
+export function storeOf(d: DbWorld): { store: BmStore; writes: Write[]; me: CsfUserRow | null } {
   const nameOf = new Map(d.units.map((u) => [u.id, u.name]));
   if (new Set(nameOf.values()).size !== nameOf.size) throw new Refuse("Two units of this group have the same name. Rename one before anyone signs.");
   const unit = (id: string | null): string => (id === null ? "" : nameOf.get(id) ?? id);

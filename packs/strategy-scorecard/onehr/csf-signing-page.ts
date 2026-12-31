@@ -1,0 +1,142 @@
+// What the CSF signing page shows one person. Read only: the states and the reasons come from the signing service (csf-signing-read.ts,
+// csf-signing-bm.ts), the people and the plan lines from what the database lets this login read. Where it gives no plan lines, the page
+// offers no agree or signature that needs them read first.
+import { sql } from "drizzle-orm";
+import { withTenant, type SessionContext, type Tx } from "../../../db/client";
+import { isSuperSession } from "../../performance/onehr/role-admin-service";
+import { properName } from "../../performance/onehr/source-guards";
+import { Refuse, commitWording, signWording, unitPlan, planCompanyOf, unitBuSigners, cosignerMembers, wordsToken } from "./csf-signing";
+import { checkReadyAny, commitWordingBm, signWordingBm } from "./csf-signing-bm";
+import { BM, BM_SEP } from "./csf-signing";
+import { bmCard, groupState, mytDay, myScopeStates, readAll, roleScAny, type ReadStore, type ScopeState } from "./csf-signing-read";
+import { readWorld, storeOf } from "./csf-signing-store";
+
+export interface PlanLines {
+  id: number; unit: string; version: number; status: string; title: string | null;
+  factors: Array<{ id: number; number: string; name: string; definition: string | null; weight: string | null;
+    kpis: Array<{ id: number; number: string; name: string; unit: string | null; baseline: string | null; target: string | null; stretch: string | null; weight: string | null }>;
+    actions: Array<{ id: number; number: string; name: string; start: string | null; end: string | null }> }>;
+}
+export interface CosignCard { plan: string; of: number; signed: number; meSigned: boolean; waiting: string[] }
+export interface BranchLine { code: string; name: string; named: boolean; signedOn: string; mine: boolean }
+export interface UnitLine { unit: string; signers: Array<{ company: string; signedOn: string; signed: boolean }> }
+export interface SigningScope {
+  key: string; groupId: string; companyId: string | null; state: ScopeState;
+  plans: PlanLines[];
+  /** every plan this signature is about is one the database lets this person read */
+  readable: boolean;
+  /** the service's own words for why nothing can be done now; null when it can, or once signed */
+  why: string | null;
+  canAgree: boolean; canSign: boolean;
+  agreeWords: string; agreeToken: string; signWords: string; signToken: string;
+  cosign: CosignCard | null;
+  branches: BranchLine[] | null;
+  progress: { signed: number; total: number; units: UnitLine[]; groupCeoOn: string; approverOn: string } | null;
+}
+export interface SigningPage { fy: number; scopes: SigningScope[]; signatureId: number | null }
+
+const ids = (values: readonly number[]) => sql`ANY(ARRAY[${sql.join(values.map((v) => sql`${v}`), sql`, `)}]::integer[])`;
+
+async function planLines(tx: Tx, planIds: number[]): Promise<Map<number, Omit<PlanLines, "unit">>> {
+  const out = new Map<number, Omit<PlanLines, "unit">>();
+  if (planIds.length === 0) return out;
+  const plans = await tx.execute<{ id: number; version: number; status: string; title: string | null }>(sql`SELECT id, version, status, title FROM public.onehr_csf_plan WHERE id = ${ids(planIds)}`);
+  for (const p of plans) out.set(p.id, { ...p, factors: [] });
+  const factors = await tx.execute<{ id: number; plan: number; number: string; name: string; definition: string | null; weight: string | null }>(sql`SELECT id, plan_id AS plan, number::text AS number, name, definition, weight::text AS weight
+    FROM public.onehr_csf_factor WHERE plan_id = ${ids(planIds)} AND archived_at IS NULL ORDER BY plan_id, sort, id`);
+  const byId = new Map<number, PlanLines["factors"][number]>();
+  for (const { plan, ...f } of factors) {
+    const row = { ...f, kpis: [], actions: [] };
+    byId.set(f.id, row);
+    out.get(plan)?.factors.push(row);
+  }
+  const kpis = await tx.execute<PlanLines["factors"][number]["kpis"][number] & { factor: number }>(sql`SELECT id, factor_id AS factor, number::text AS number, name, unit, baseline::text AS baseline, target::text AS target, stretch::text AS stretch, weight::text AS weight
+    FROM public.onehr_csf_kpi WHERE plan_id = ${ids(planIds)} AND archived_at IS NULL ORDER BY factor_id, number, id`);
+  for (const { factor, ...k } of kpis) byId.get(factor)?.kpis.push(k);
+  const actions = await tx.execute<PlanLines["factors"][number]["actions"][number] & { factor: number }>(sql`SELECT id, factor_id AS factor, number::text AS number, name, start_on::text AS start, end_on::text AS "end"
+    FROM public.onehr_csf_action WHERE plan_id = ${ids(planIds)} AND archived_at IS NULL ORDER BY factor_id, number, id`);
+  for (const { factor, ...a } of actions) byId.get(factor)?.actions.push(a);
+  return out;
+}
+
+const refusal = (fn: () => unknown): string | null => {
+  try { fn(); return null; } catch (e) { if (e instanceof Refuse) return e.message; throw e; }
+};
+
+/** Null for someone with no part in any signing (and while CSF is off): the page is then not found. */
+export async function loadSigningPage(session: SessionContext): Promise<SigningPage | null> {
+  if (isSuperSession(session)) return null; // as in OneHR: the super admin signs nothing
+  return withTenant(session, async (tx) => {
+    const head = [...await tx.execute<{ on: boolean; me: number | null; groups: string[] | null; year: number }>(sql`SELECT app.onehr_csf_flag('onehr_csf') AS "on", app.onehr_csf_signer() AS me,
+      to_json(app.onehr_csf_sign_groups() || app.onehr_csf_branch_groups()) AS groups, extract(year FROM now() AT TIME ZONE 'Asia/Kuala_Lumpur')::integer AS year`)][0]!;
+    if (!head.on || head.me === null || !head.groups?.length) return null;
+    const title = [...await tx.execute<{ t: string | null }>(sql`SELECT job_title AS t FROM public.onehr_ye_person WHERE id = ${head.me}`)][0]?.t ?? null;
+    const groups = [...new Set(head.groups)];
+    // the newest year that has something for this person to do
+    for (const fy of [head.year + 1, head.year, head.year - 1, head.year - 2]) {
+      const found: Array<Omit<SigningScope, "plans" | "readable" | "canAgree" | "canSign"> & { planIds: Array<[number, string]>; signOnly: boolean }> = [];
+      let signatureId: number | null = null;
+      for (const groupId of groups) {
+        const d = await readWorld(tx, groupId, fy);
+        if (!d || d.plans.length === 0) continue;
+        const { store: base, me } = storeOf(d);
+        if (!me) continue;
+        const store: ReadStore = { ...base, isSuper: () => false, latestFy: () => fy, jobTitle: (uid) => (uid === d.me ? title : null), properName: (t) => String(properName(t)) };
+        const roles = myScopeStates(store, me, fy, d.today, { planBgs: [d.group] });
+        if (roles.length === 0) continue;
+        signatureId = d.signatures.length ? Math.max(...d.signatures) : signatureId;
+        const rw = readAll(store, d.group, fy);
+        const gs = groupState(store, d.group, fy, d.today, rw);
+        for (const st of roles) {
+          const company = st.company;
+          const companyId = company ? d.units.find((u) => u.name === company)?.id ?? null : null;
+          const sc = roleScAny(store, me, st.role, company);
+          const planCompany = company ? planCompanyOf(rw.w, company) ?? company : "";
+          const shown = company ? gs.units.filter((u) => u.company === planCompany) : gs.units;
+          const agree = st.role === BM ? commitWordingBm(store, d.group, sc, fy, "csf") : commitWording(st.role, d.group, company, fy, "csf");
+          const sign = st.role === BM ? signWordingBm(d.group, fy) : signWording(store, st.role, d.group, fy);
+
+          let cosign: CosignCard | null = null;
+          const plan = company ? unitPlan(rw.w, planCompany) : null;
+          if (st.role === "bu" && plan && cosignerMembers(rw.w, plan.company).length > 0) {
+            const signers = gs.units.find((u) => u.company === plan.company)?.signers ?? [];
+            const mine = new Set(unitBuSigners(store, d.group, rw.w, plan).filter(([, holder]) => holder?.id === me.id).map(([m]) => m));
+            cosign = { plan: plan.company, of: signers.length, signed: signers.filter((x) => x.signed).length,
+              meSigned: signers.some((x) => mine.has(x.company) && x.signed), waiting: signers.filter((x) => !x.signed && !mine.has(x.company)).map((x) => x.company) };
+          }
+          // the unit's branches: its BU CEO sees them all, a branch's manager their own
+          const card = company ? bmCard(store, d.group, company, fy, rw) : null;
+          const own = st.role === BM ? sc.slice(sc.indexOf(BM_SEP) + BM_SEP.length) : null;
+          const branches = card === null ? null : card.branches.filter((b) => own === null || b.code === own)
+            .map((b) => ({ code: b.code, name: b.name, named: b.named, signedOn: b.signed ? mytDay(b.signed.signed_at) : "", mine: b.code === own }));
+          // the group's signing as a whole: its BG CEO and the Group approver
+          const progress = company ? null : {
+            signed: gs.signed, total: gs.total,
+            units: gs.units.map((u) => ({ unit: u.company, signers: u.signers.map((x) => ({ company: x.company, signed: x.signed, signedOn: x.sign ? mytDay(x.sign.signed_at) : "" })) })),
+            groupCeoOn: gs.gceo.sign ? mytDay(gs.gceo.sign.signed_at) : "", approverOn: gs.ec.sign ? mytDay(gs.ec.sign.signed_at) : "",
+          };
+          found.push({
+            key: `${groupId}:${companyId ?? ""}:${st.role}`, groupId, companyId, state: st,
+            why: st.signed ? null : refusal(() => checkReadyAny(store, me, d.group, company, fy, d.today)),
+            agreeWords: agree, agreeToken: wordsToken(agree), signWords: sign, signToken: wordsToken(sign), cosign, branches, progress,
+            planIds: shown.map((u) => [u.plan_id, u.company]), signOnly: st.sign_only,
+          });
+        }
+      }
+      if (found.length === 0) continue;
+      const lines = await planLines(tx, [...new Set(found.flatMap((f) => f.planIds.map(([id]) => id)))]);
+      const scopes = found.map(({ planIds, signOnly, ...f }): SigningScope => {
+        const plans = planIds.flatMap(([id, unit]) => { const p = lines.get(id); return p ? [{ ...p, unit }] : []; });
+        const readable = planIds.length > 0 && plans.length === planIds.length;
+        const open = !f.state.signed && f.why === null && f.state.my_turn;
+        const toAgree = f.state.todo.includes("csf");
+        // a sign-only signer need not read first; everyone else agrees to what they have read, then signs
+        return { ...f, plans, readable,
+          canAgree: open && !signOnly && readable && toAgree,
+          canSign: open && f.state.missing.length === 0 && !toAgree && (signOnly || readable) };
+      });
+      return { fy, scopes, signatureId };
+    }
+    return null;
+  });
+}
