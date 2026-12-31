@@ -22,7 +22,7 @@ export function EmailCalendarMonth({ cycleId, calendar, labels }: { cycleId: str
   const load = async (day: string) => {
     setPicked({ day });
     const result = await emailDayAction(cycleId, day);
-    setError('error' in result ? result.error : '');
+    setError('error' in result ? (result.error ?? '') : '');
     setPicked((now) => (now?.day === day && 'emails' in result ? { day, emails: result.emails } : now));
   };
   const first = `${month}-01`;
