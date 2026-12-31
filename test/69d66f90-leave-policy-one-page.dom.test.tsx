@@ -301,7 +301,7 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
   });
 
   it.each([['policy', [...POLICY_CARDS], 4], ['application', APPLICATION_FORMS, 11]] as const)(
-    'draws the card forms of %s in screen order; the server accepts 20 in one Save (LEAVE_TYPE_TAB_MAX_CARDS)',
+    'draws the card forms of %s in screen order; the server accepts 22 in one Save (LEAVE_TYPE_TAB_MAX_CARDS)',
     (view, cards, count) => {
       const { container } = mount(view);
       const forms = [...container.querySelectorAll<HTMLFormElement>('form[data-tab-card]')];
