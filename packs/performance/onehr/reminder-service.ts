@@ -216,6 +216,10 @@ export async function assessmentReminderRecipientsTx(tx:Tx,recipientId:string){
  return [recipient.recipient.employmentId];
 }
 
+/** Who has what waiting in a cycle right now: the reader the OneHR 'reminder' email queues and rechecks with. */
+export async function assessmentReminderWaitingTx(tx:Tx,tenantId:string,cycleId:string,now:Date){
+ return work(tx,cycleId,await fresh(tx,tenantId),now);
+}
 export async function sweepAssessmentReminders(ctx:SessionContext){
  if(ctx.userId)throw Error('The scheduled Performance dispatcher has no human user ID.');
  const cycles=await withTenant(ctx,tx=>tx.select({id:reviewCycle.id}).from(reviewCycle).innerJoin(onehrCycle,eq(onehrCycle.cycleId,reviewCycle.id)).where(sql`${reviewCycle.status} in ('open','calibration')`).orderBy(asc(reviewCycle.id)));
