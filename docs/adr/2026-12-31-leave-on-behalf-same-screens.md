@@ -1,8 +1,8 @@
 # Leave: the on-behalf pages show the screens of the person
 
 Date: 31 December 2026. Status: built for review (board 8c6b510b). Not installed. The owner approved the plan with its decisions
-D1 to D6. Migration: `11090_leave_cancellation_on_behalf` (journal index 14490, given by the release coordinator). This record
-grants no deployment authority.
+D1 to D6, and withdrew D2 the same day (revision 2 of the plan, decision 3 below). Migration: `11090_leave_cancellation_on_behalf`
+(journal index 14490, given by the release coordinator); revision 2 has none. This record grants no deployment authority.
 
 ## Context
 
@@ -17,8 +17,15 @@ for one task drift apart, and the person who helps out sees less than the approv
 2. **Only what waits for the chosen approver by name** (D1). A level that waits for HR is not listed: HR decides it in Approvals.
    `leaveStepApproversSql` (core/leave-on-behalf.ts) stays the one answer to "whom does this wait for"; the rows are read by the
    readers of Approvals, under the caller's own row security.
-3. **The reason for acting is asked once, above the tables** (D2), and goes with every decision of the page. It is the one field
-   the approver's own screen does not have. A decision without it is not sent.
+3. **The reason for acting is not asked** (revision 2 of the plan, 31 December 2026). The first version asked it once, above the
+   tables, and refused a decision without it (D2). The owner withdrew that: the page has the fields of the approver's own screen
+   and nothing more. The field is removed, not made optional.
+   - The record says who decided, for which approver and when. It no longer says why HR decided for the approver.
+   - Rejecting an application, or a date of one, still needs its reason, because the employee reads it. Rejecting a cancellation
+     asks for none, as in Approvals, so nothing is recorded there but the decision.
+   - A page that was open during an installation still posts the note. It is not read: the decision goes through and nothing of the
+     note is stored.
+   - Notes from before stay in their events (`actingNote`). Leave History and the approver's notice still show them.
 4. **Cancellations of approved leave are included** (D3). `decideLeaveCancellationOnBehalf` passes the same checks as the other
    two decisions, in one function (`inLeaveOnBehalfTurn`, core/leave.ts): the key for the employee's company, not one's own
    leave, not an application one filed, still waiting, the step the screen showed, the chosen person still its approver, and not

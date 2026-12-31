@@ -189,7 +189,7 @@ export type HistoryEntry = {
   onBehalfOf: string | null;
   /** Set only when the parts of an Emergency Leave application did not go the same way. */
   leaveType: string | null;
-  /** What the decision says: the reason of a rejection or, on an approval on behalf of the approver, the note of whoever took it. */
+  /** What the decision says: the reason of a rejection or, on an older approval on behalf of the approver, the note of whoever took it. */
   remark: string | null;
   /** The note of whoever decided on behalf of the approver, when the decision has a reason of its own next to it. */
   actingNote: string | null;
@@ -263,8 +263,9 @@ function rejectedDates(chain: Chain, event: LeaveHistoryEvent | undefined): Hist
 }
 
 /**
- * The words of a decision, from its own event. An approver's own approval has none. Approve on Behalf asks for a note: on an
- * approval it is the remark; next to the reason of a rejection, or to dates with their own reasons, it stays a text of its own.
+ * The words of a decision, from its own event. An approval has none, unless it was taken on behalf of the approver while Approve
+ * on Behalf still asked for a note (before revision 2 of 8c6b510b). On an approval that note is the remark; next to the reason of a
+ * rejection, or to dates with their own reasons, it stays a text of its own.
  */
 function wordsOf(event: LeaveHistoryEvent | undefined, approved: boolean, byDate = false): Pick<HistoryEntry, 'remark' | 'actingNote'> {
   const remark = byDate ? null : event?.remark ?? null, note = event?.actingNote ?? null;

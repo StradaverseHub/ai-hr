@@ -15578,7 +15578,7 @@
         "loginActivation": "Group-wide administrators only, for a person who has no login yet.",
         "organisationNames": "Administrators can view the names. Only a full-group administrator can change them, because a name shows on every [[legalEntity.oneLower]]’s screens.",
         "leaveRequestOnBehalf": "Lists only active employees of [[legalEntity.otherLower]] where you hold leave.apply_on_behalf (HR Admin and Super Admin by default). The application follows the employee's own leave rules, balance and approval chain.",
-        "leaveApproveOnBehalf": "Lists only approvers in [[legalEntity.otherLower]] where you hold leave.approve_on_behalf (HR Admin and Super Admin by default). Each decision needs a note and is recorded as taken on behalf of the approver.",
+        "leaveApproveOnBehalf": "Lists only approvers in [[legalEntity.otherLower]] where you hold leave.approve_on_behalf (HR Admin and Super Admin by default). Each decision is recorded as taken on behalf of the approver.",
         "supportTickets": "Every signed-in account can submit tickets and sees only its own tickets and drafts. The Support Desk is for people whose role has Answer support tickets (Roles and User Groups), for the [[legalEntity.otherLower]] it covers; by default HR administrators and System administrators.",
         "supportDesk": "Needs Answer support tickets (Roles and User Groups), given by default to HR administrators and System administrators. Shows only the tickets of the [[legalEntity.otherLower]] that permission covers.",
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
@@ -58595,8 +58595,6 @@
     "changeEmployee": "Change employee",
     "changeApprover": "Change approver",
     "submittedOnBehalfBy": "Submitted on behalf by {name}",
-    "noteLabel": "Why you are deciding for this approver (required)",
-    "noteHint": "Saved with every decision you make on this page. The approver sees it in the notice.",
     "newestOf": "Showing the newest {shown} of {total}. The older ones appear as you decide these.",
     "byDate": "Decided date by date",
     "balanceTitle": "Leave Balance of {name}",
@@ -58641,7 +58639,6 @@
       "notApprover": "The chosen person is not an approver of this request's current level.",
       "notPending": "This request is no longer waiting for a decision.",
       "submitter": "You applied for this leave on the employee's behalf, so you cannot also decide on behalf of the approver.",
-      "noteRequired": "Add a note saying why you are deciding for the approver.",
       "stale": "This request has moved on since you opened it. Reload the page before deciding.",
       "rejectReason": "Give a reason for rejecting."
     }
