@@ -5,6 +5,7 @@ import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
 import { GRADEH_ATTRIBUTES, GRADEH_PERF_BANDS } from '@/packs/performance/onehr/gradeh-model';
 import { gradehSelf } from '@/packs/performance/onehr/gradeh-self-service';
+import { OfflineResult } from './offline-result';
 import { Acknowledge, Ask, KpiForm } from './self-form';
 
 /** A Grade H staff member's own appraisal. Nothing the line manager wrote is in the data until they submit it. */
@@ -15,6 +16,7 @@ export default async function MyGradehPage() {
     if (error instanceof Error && error.message === 'Not found.') notFound();
     throw error;
   });
+  if (v.offline) return <OfflineResult v={v} />;
   const t = await getTranslations('gradehSelf'), format = await getFormatter();
   const day = (at: string | null) => (at ? format.dateTime(new Date(at), { dateStyle: 'medium', timeZone: 'Asia/Kuala_Lumpur' }) : '');
   const { self, step } = v, r = self.result, words = v.text ?? {};

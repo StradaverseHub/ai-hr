@@ -33,6 +33,10 @@ async function own(tx: Tx, ctx: SessionContext): Promise<string> {
 const read = async (tx: Tx, cycleId: string, me: string) =>
   (await tx.select({ self: sql<SelfStored | null>`app.onehr_gradeh_self(${cycleId}::uuid, ${me}::uuid)` }).from(sql`(SELECT 1) one`))[0]?.self ?? null;
 
+/** Someone rated on paper has no form: only their final bands, and only once released. Null for everyone else. */
+const readOffline = async (tx: Tx, cycleId: string, me: string) =>
+  (await tx.select({ self: sql<{ final: SelfStored['final'] } | null>`app.onehr_gradeh_offline_self(${cycleId}::uuid, ${me}::uuid)` }).from(sql`(SELECT 1) one`))[0]?.self ?? null;
+
 /** Their newest closed year-end with a released result, read only, and only while no running year-end has Grade H. No write opens it. */
 async function openPast(tx: Tx, ctx: SessionContext) {
   if (process.env.ONEHR_GRADEH !== '1') return null;
@@ -45,11 +49,13 @@ async function openPast(tx: Tx, ctx: SessionContext) {
     .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
     .where(and(eq(reviewCycle.status, 'closed'), gradeH, sql`app.onehr_gradeh_released_band(${reviewCycle.id}, ${me}::uuid) IS NOT NULL`))
     .orderBy(desc(reviewCycle.periodEnd), desc(reviewCycle.createdAt)).limit(1);
-  const self = cycle ? await read(tx, cycle.cycleId, me) : null;
-  return cycle && self ? { cycle, self } : null;
+  if (!cycle) return null;
+  const self = await read(tx, cycle.cycleId, me), offline = self ? null : await readOffline(tx, cycle.cycleId, me);
+  return self || offline ? { cycle, self, offline } : null;
 }
 
-async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
+/** The signed-in person and the running year-end with Grade H on. */
+async function running(tx: Tx, ctx: SessionContext) {
   const me = await own(tx, ctx);
   const [cycle] = await tx.select({ cycleId: reviewCycle.id, name: reviewCycle.name, policy: onehrCycle.policy })
     .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
@@ -58,6 +64,17 @@ async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
   if (!cycle) throw new Error(NOT_FOUND);
   const policy = policySchema.parse(cycle.policy);
   if (!policy.modules.gradeh) throw new Error(NOT_FOUND);
+  return { me, cycle, policy };
+}
+
+async function openOffline(tx: Tx, ctx: SessionContext) {
+  const { me, cycle } = await running(tx, ctx), offline = await readOffline(tx, cycle.cycleId, me);
+  return offline ? { cycle, offline } : null;
+}
+
+/** Their own form. Every write goes through here, so someone rated on paper reaches none of them. */
+async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
+  const { me, cycle, policy } = await running(tx, ctx);
   if (cycleId && cycleId !== cycle.cycleId) throw new Error(STALE);
   const self = await read(tx, cycle.cycleId, me);
   if (!self) throw new Error(NOT_FOUND);
@@ -83,11 +100,12 @@ const helpHere = async (tx: Tx, o: Opened, locale?: string) => helpItems(await g
   (x.id !== 'deadline' || o.deemedOn) && (x.id !== 'kpi_shared' || o.self.lines.some((l) => l.shared)));
 
 /** Whether the signed-in person has this page at all, and whether it is a closed year's. */
-export async function gradehSelfOpen(ctx: SessionContext): Promise<'now' | 'past' | false> {
+export async function gradehSelfOpen(ctx: SessionContext): Promise<'now' | 'past' | 'offline' | false> {
   if (process.env.ONEHR_GRADEH !== '1') return false;
   try {
     return await withPerformanceTenant(ctx, async (tx) => {
       if (await openPast(tx, ctx)) return 'past';
+      if (await openOffline(tx, ctx)) return 'offline';
       await open(tx, ctx);
       return 'now';
     });
@@ -101,9 +119,16 @@ export async function gradehSelfOpen(ctx: SessionContext): Promise<'now' | 'past
 export async function gradehSelf(ctx: SessionContext, locale?: string) {
   return withPerformanceTenant(ctx, async (tx) => {
     const past = await openPast(tx, ctx);
-    if (past) {
+    const offline = past ? past.offline && { cycle: past.cycle, offline: past.offline } : await openOffline(tx, ctx);
+    if (offline) {
       return {
-        past: true, cycleId: past.cycle.cycleId, cycleName: past.cycle.name, step: 'done' as const, kind: null, self: past.self,
+        offline: true as const, past: Boolean(past), cycleName: offline.cycle.name, final: offline.offline.final,
+        text: offline.offline.final ? await gradehFormText(tx, locale) : null,
+      };
+    }
+    if (past?.self) {
+      return {
+        offline: false as const, past: true, cycleId: past.cycle.cycleId, cycleName: past.cycle.name, step: 'done' as const, kind: null, self: past.self,
         lines: past.self.lines.map((l) => ({ ...l, countedAs: countedAs(l) })), weighted: selfWeighted(past.self.lines),
         statements: GRADEH_STATEMENTS.length, shut: null, closesAt: null, deadline: null, text: await gradehFormText(tx, locale), questions: [],
       };
@@ -111,7 +136,7 @@ export async function gradehSelf(ctx: SessionContext, locale?: string) {
     const o = await open(tx, ctx);
     const kpiShut = o.step === 'kpi' ? gradehWindowShut(o.policy, 'gradeh_kpi') : null, ackShut = o.step === 'ack' ? gradehWindowShut(o.policy, 'gradeh_ack') : null;
     return {
-      past: false, cycleId: o.cycle.cycleId, cycleName: o.cycle.name, step: o.step, kind: o.kind, self: o.self,
+      offline: false as const, past: false, cycleId: o.cycle.cycleId, cycleName: o.cycle.name, step: o.step, kind: o.kind, self: o.self,
       lines: o.self.lines.map((l) => ({ ...l, countedAs: countedAs(l) })), weighted: selfWeighted(o.self.lines),
       statements: GRADEH_STATEMENTS.length, shut: kpiShut ?? ackShut,
       closesAt: o.policy.windows[o.step === 'ack' ? 'gradeh_ack' : 'gradeh_kpi']?.closesAt ?? null,
