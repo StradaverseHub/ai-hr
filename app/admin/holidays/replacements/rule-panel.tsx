@@ -4,7 +4,7 @@
  * Nothing is saved before its effect is shown: "Show the effect" starts the background job (core/replacement-holiday-effect-job.ts), and
  * the button that saves waits for the answer to exactly these choices. Switching off says how many assigned days stay. Every sentence that
  * can change keeps the room of the longest, so the panel holds still while the job runs. */
-import {useEffect,useId,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import {useRouter} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {toast} from 'sonner';
@@ -58,6 +58,9 @@ export function ReplacementRulePanel({view,companies,save}:{view:ReplacementRule
   </Card>}
  </>;
 }
+
+/** The longest a text can become: never shown, it only keeps the room, so that a shorter number does not pull the page up. */
+const room=(text:ReactNode)=>({key:'room' as const,text});
 
 /** "On from 01-Jan-2026. Every rest day counts." */
 function versionText(t:Texts,version:ReplacementRuleVersion):string{
@@ -132,7 +135,7 @@ function RuleForm({view,companyId,state,save}:{view:ReplacementRuleView;companyI
   return <label className="flex cursor-pointer gap-3 rounded-lg border border-border p-3.5 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40">
    <input type="radio" name={group} value={value} checked={mode===value} onChange={()=>setMode(value)} className="mt-0.5 size-4 shrink-0 accent-primary"/>
    <span className="min-w-0 text-sm"><span className="block font-semibold">{label}</span><span className="block text-xs text-muted-foreground">{hint}</span>
-    <span className="mt-2 block tabular-nums"><SameSpace show={year?'known':'none'} options={[{key:'none',text:<span className="text-muted-foreground">{t('effectNone')}</span>},{key:'known',text:words(year??{employees:88888,days:88888})}]}/></span></span>
+    <span className="mt-2 block tabular-nums"><SameSpace show={year?'known':'none'} options={[{key:'none',text:<span className="text-muted-foreground">{t('effectNone')}</span>},{key:'known',text:year?words(year):null},room(words({employees:88888,days:88888}))]}/></span></span>
   </label>;
  };
  const button=action==='follow'?t('saveFollow'):companyId===null?t(action==='off'?'switchOffAll':isOn?'changeAll':'switchOnAll'):t(action==='off'?'switchOffOne':isOn?'changeOne':'switchOnOne');
@@ -153,8 +156,8 @@ function RuleForm({view,companyId,state,save}:{view:ReplacementRuleView;companyI
    {action==='on'&&<fieldset><legend className="mb-1.5 text-xs font-semibold">{t('restDays')}</legend><div className="grid gap-3 lg:grid-cols-2">{card('scheduled_rest',t('every'),t('everyHint'))}{card('last_weekly_rest',t('last'),t('lastHint'))}</div></fieldset>}
    {action!=='off'&&<EffectTable t={t} years={years} from={date} effect={shown}/>}
    <p role="status" className="text-sm" data-rule-status={action==='off'?undefined:status}>{action==='off'
-    ?<SameSpace show={!dateOk?'choose':!counted?'counting':counted.days===null?'uncounted':'stay'} options={[{key:'choose',text:t('chooseBetween',range)},{key:'counting',text:t('stayCounting')},{key:'uncounted',text:t('stayUnknown')},{key:'stay',text:t('stay',{count:counted?.days??88888,date:formatDmy(date||from)})}]}/>
-    :<SameSpace show={status} options={[{key:'choose',text:t('chooseBetween',range)},{key:'idle',text:t('effectFirst')},{key:'running',text:t('effectRunning',{percent:effect?.percent??0})},{key:'ready',text:t('effectReady')},{key:'old',text:t('effectOld')},{key:'failed',text:t('effectFailed')}]}/>}</p>
+    ?<SameSpace show={!dateOk?'choose':!counted?'counting':counted.days===null?'uncounted':'stay'} options={[{key:'choose',text:t('chooseBetween',range)},{key:'counting',text:t('stayCounting')},{key:'uncounted',text:t('stayUnknown')},{key:'stay',text:t('stay',{count:counted?.days??0,date:formatDmy(date||from)})},room(t('stay',{count:88888,date:formatDmy(date||from)}))]}/>
+    :<SameSpace show={status} options={[{key:'choose',text:t('chooseBetween',range)},{key:'idle',text:t('effectFirst')},{key:'running',text:t('effectRunning',{percent:effect?.percent??0})},{key:'ready',text:t('effectReady')},{key:'old',text:t('effectOld')},{key:'failed',text:t('effectFailed')},room(t('effectRunning',{percent:100}))]}/>}</p>
    <div className="flex flex-wrap justify-end gap-2">
     {action!=='off'&&<SteadyButton busy={busy==='effect'} kind="processing" disabled={!dateOk||running||ready||busy==='save'} className={cn(btnGhost,'disabled:opacity-50')} onClick={()=>void press('effect')}>{t('showEffect')}</SteadyButton>}
     <SteadyButton busy={busy==='save'} disabled={!dateOk||busy==='effect'||(action==='off'?counted?.days==null:!ready)} className={btnPrimary} onClick={()=>void press('save')}>{button}</SteadyButton>
