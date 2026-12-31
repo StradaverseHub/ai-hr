@@ -621,6 +621,7 @@ describe('§5 the screens derive from the predicate — they do not restate it',
     for (const rel of [
       'app/admin/leave-config/earned-accrual/page.tsx',
       'app/admin/leave-config/types/page.tsx',
+      'app/admin/leave-config/types/leave-type-settings.tsx',
       'app/admin/leave-config/types/leave-type-sub-forms.tsx',
       'components/earned-accrual-card.tsx',
       'components/leave/earned-accrual-dialog.tsx',
@@ -636,7 +637,8 @@ describe('§5 the screens derive from the predicate — they do not restate it',
   });
 
   it('the leave type editor: the switch state and the other Annual Leave names, from the server', () => {
-    const page = read('app/admin/leave-config/types/page.tsx');
+    // 10581fd1 — what the page hands its three steps of settings is prepared in this file of its own.
+    const page = read('app/admin/leave-config/types/leave-type-settings.tsx');
     expect(page).toContain('annualSwitch: annualLeaveSwitchState(lt),');
     expect(page).toContain('.filter((x) => !x.archivedAt && isEarnedAccrualType(x))');
     expect(page).toContain('otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),');

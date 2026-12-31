@@ -23,7 +23,8 @@ import { EARNED_METHODS, STANDING_LEAVE_CODES, isEarnedAccrualType, isEarnedMeth
 const here = __dirname;
 const read = (rel: string) => readFileSync(resolve(here, '..', rel), 'utf8');
 
-const PAGE = 'app/admin/leave-config/types/page.tsx';
+// 10581fd1 — what the page hands its three steps of settings is prepared in this file of its own.
+const PAGE = 'app/admin/leave-config/types/leave-type-settings.tsx';
 const TABS = 'app/admin/leave-config/types/leave-type-tabs.tsx';
 const FORMS = 'app/admin/leave-config/types/leave-type-sub-forms.tsx';
 const DOM_TEST = 'test/r288-earned-sweep-warning.dom.test.tsx';
@@ -75,7 +76,7 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
   const page = read(PAGE);
 
   it('reads the engine’s predicate and family instead of spelling either out again', () => {
-    expect(page).toContain("import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';");
+    expect(page).toMatch(/import \{ (?=[^}]*\bEARNED_METHODS\b)(?=[^}]*\bannualLeaveSwitchState\b)(?=[^}]*\bisEarnedAccrualType\b)[^}]*\} from '@\/core\/leave';/);
     expect(page).toContain('const earnedMethods = [...EARNED_METHODS];');
     // 54667f1a — which types may earn, which ask HR to confirm, and whether a stored method is in use: one owner.
     expect(page).toContain("import { earningNeedsConfirming, earningNotInUse, earningRefusedFor } from '@/lib/leave-earning';");
