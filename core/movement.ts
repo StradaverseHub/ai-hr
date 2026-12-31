@@ -1968,7 +1968,7 @@ export function hireCorrectionFormView(ctx: SessionContext, employmentId: string
       const exit = ended && { sequence: ended.sequence, events: versionEvents };
       return [{ id: row.id, kind: row.kind, effectiveDate: row.effectiveDate, sets: status === 'pending' ? row.fields : [], reads: (versions) => versionShownOn(versions, row.effectiveDate, exit) }];
     });
-    return hireCorrectionViewTx(tx, ctx, employmentId, records);
+    return hireCorrectionViewTx(tx, ctx, employmentId, records.slice(0, 0));
   });
 }
 
