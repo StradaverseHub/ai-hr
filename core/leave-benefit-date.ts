@@ -57,6 +57,7 @@ import {
   earnedCycleStart,
   isEarnedMethod,
   leaveCycleEnd,
+  leaveEmploymentEndColumns,
   leaveYearsAheadTx,
   readEntitlementPlanTx,
   reprojectEntitlementForEmployment,
@@ -75,7 +76,6 @@ import {
   type LiveLeaveBenefitDate,
 } from './leave-benefit-date-row';
 import { lockLeaveDependenciesWaitTx } from './leave-dependency-lock';
-import { leaveEmploymentEndColumns } from './leave-proration-rules';
 import { withPersonnelRead } from './personnel-read-bounds';
 import { pickName, type LeaveTypeI18n } from './read';
 import { WorkforceAccessError, assertWorkforceEmploymentTx, workforceEmploymentPredicate } from './workforce-access';

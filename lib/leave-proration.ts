@@ -18,7 +18,7 @@
  * Dependency-free, like lib/leave-earning.ts, so the Leave Policy tab greys the ticks by the question the server asks.
  */
 
-/** One row, as `leaveProrationRulesSql` (core/leave-type-proration.ts) reads them with the leave type. */
+/** One row, as `leaveProrationRulesSql` (core/leave-proration-rules.ts) reads them with the leave type. */
 export type LeaveProrationRule = {
   /** The Leave Cycle stored then; null: the company's own. */
   cycle: string | null;

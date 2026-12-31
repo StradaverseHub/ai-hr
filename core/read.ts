@@ -125,7 +125,10 @@ import {
   leaveCycleEnd,
   applyLeaveTypeRules,
   leaveEarningColumns,
+  leaveEmploymentEndColumns,
+  leaveServiceEnd,
   leaveTypeRuleColumns,
+  leaveYearShare,
   serviceYearsAt,
   // 6e9a126e RELEASE TWO — the entitlement TEMPLATE overlay, for the balance breakdown's past-date read.
   policyForDatedReader,
@@ -5622,12 +5625,12 @@ const breakdownTypeColumns = () => ({
   // must read it identically, and this read gets it from the same map.
   ...leaveTypeRuleColumns,
 });
-/** The employment basics the breakdown reads — likewise one definition for both. */
-const breakdownEmploymentColumns = { hiredOn: employment.hiredOn, terminatedOn: employment.terminatedOn, gradeId: employment.gradeId, companyId: employment.companyId, leaveCycle: company.leaveCycle, country: company.country };
+/** The employment basics the breakdown reads — likewise one definition for both, and a function for the same reason. */
+const breakdownEmploymentColumns = () => ({ hiredOn: employment.hiredOn, terminatedOn: employment.terminatedOn, gradeId: employment.gradeId, companyId: employment.companyId, leaveCycle: company.leaveCycle, country: company.country, ...leaveEmploymentEndColumns() });
 const selectBreakdownTypes = (tx: Tx) => tx.select(breakdownTypeColumns()).from(leaveType);
 const selectBreakdownEmployment = (tx: Tx, employmentId: string) =>
   tx
-    .select(breakdownEmploymentColumns)
+    .select(breakdownEmploymentColumns())
     .from(employment)
     .innerJoin(company, eq(company.id, employment.companyId))
     .where(eq(employment.id, employmentId))
@@ -6002,13 +6005,22 @@ export async function leaveEntitlementBreakdownTx(
      */
     // 54667f1a — a type that is not Annual Leave and earns over the year, by the question the credit run asks.
     const earnsAsOther = !isEarnedAccrualType(type) && earnsOverYear(type);
+    // 80f9d462 — the last day leave is given for, and the part of the year the ticks New Joiners and Resignees of the leave type
+    // leave to this employee: the questions the engines ask, so the figure and its words are the ones that are given.
+    const serviceEnd = leaveServiceEnd(emp);
+    const share = leaveYearShare({
+      type, rules: type, method: policy?.method,
+      employee: { hiredOn: emp.hiredOn, companyCycle: emp.leaveCycle, employmentEnd: emp.employmentEnd, endRecordedAt: emp.endRecordedAt },
+      yearStart: cycleStart,
+    });
     const unsplitEntitlementView = displayEntitlementFor({
       type,
       annualEntitlementDays: gradeDays,
       hiredOn: emp.hiredOn,
       cycleStart,
       asOf,
-      serviceEnd: emp.terminatedOn,
+      serviceEnd,
+      share,
       rounding: {
         method: type.entitlementRoundingMethod,
         threshold: type.entitlementRoundingThreshold,
@@ -6023,7 +6035,7 @@ export async function leaveEntitlementBreakdownTx(
     const keptBand = templates.keptBandFor(employmentId, leaveTypeId, serviceYearsAtCycleStart);
     const benefitDateParts = {
       kept: gradeBand ? keptBand : null, type, floor: legalMinimumFor(emp.country), years: serviceYearsAtCycleStart, hiredOn: emp.hiredOn, cycleStart,
-      leaveCycle: effectiveCycle, yearCycleOverride: type.yearCycleOverride, serviceEnd: emp.terminatedOn,
+      leaveCycle: effectiveCycle, yearCycleOverride: type.yearCycleOverride, serviceEnd, share,
     };
     // Annual Leave, and a type that earns over the year, shows the whole year's figure; any other type steps from one table to
     // the other on the date.
@@ -6181,8 +6193,9 @@ export async function leaveEntitlementBreakdownTx(
         // figure the credit run will not reach. The records below still list every credit.
         const startedOn = earnsAsOther && type.earningChangedAt ? todayInKualaLumpur(type.earningChangedAt) : null;
         if (startedOn?.slice(0, 4) === cycleStart.slice(0, 4) && !cycleStart.endsWith('-01-01')) return null;
-        // Nobody earns other leave after the last day of service, as the credit run counts it.
-        const lastDay = earnsAsOther ? emp.terminatedOn : null;
+        // Nobody earns other leave after the last day of service, nor Annual Leave for a last day recorded since migration 11160
+        // (80f9d462), as the credit run counts it.
+        const lastDay = earnsAsOther || emp.endRecordedAt != null ? serviceEnd : null;
         const until = lastDay !== null && lastDay < asOf ? lastDay : asOf;
         const input = {
           method: policy.method,
@@ -6194,7 +6207,8 @@ export async function leaveEntitlementBreakdownTx(
           asOf: until,
           typeCode: type.code,
           yearCycleOverride: override ?? null,
-          serviceEnd: emp.terminatedOn ?? null,
+          serviceEnd,
+          share,
         };
         const { raw, figure, nextChangeOn, split } = earnedByRuleAt(input, creditRounding, (untickedRaw, on) => benefitDateSplit({
           ...benefitDateParts, overYear, rules: type, policy, untickedRaw, currentDays: gradeDays, asOf: on,
@@ -6212,7 +6226,7 @@ export async function leaveEntitlementBreakdownTx(
         const schedule = policy.method === 'earned_daily' ? type.dailySchedule : undefined;
         const room = policy.maxBalanceDays == null ? figure : Math.max(0, r2(policy.maxBalanceDays - Math.min(carried, policy.maxBalanceDays)));
         const waiting = schedule && asOf <= todayInKualaLumpur() ? Math.max(0, r2(Math.min(figure, room) - cycleAccrual)) : 0;
-        const addedOn = schedule ? nextDailyCreditOn(schedule, { hiredOn: emp.hiredOn, lastDay: emp.terminatedOn, day: asOf, waiting: waiting > 0, yearEnd: cycleEnd }) : undefined;
+        const addedOn = schedule ? nextDailyCreditOn(schedule, { hiredOn: emp.hiredOn, lastDay: serviceEnd, day: asOf, waiting: waiting > 0, yearEnd: cycleEnd }) : undefined;
         return {
           asOf: until,
           annualDays: eligibleDays,
@@ -6244,6 +6258,7 @@ export async function leaveEntitlementBreakdownTx(
           band: band ? { fromYears: band.fromYears, toYears: band.toYears } : null,
           days: eligibleDays,
           ...(displaySplit ? { benefitDate: { parts: displaySplit.split.parts, legalMinimumUsed: displaySplit.split.legalMinimumUsed } } : {}),
+          ...(share?.leaverPart ? { yearPart: { from: share.from, to: share.to, joined: share.joinerPart } } : {}),
         },
         earned: {
           method: policy == null ? null : isEarnedMethod(policy.method) ? policy.method : 'up_front',
@@ -6261,7 +6276,10 @@ export async function leaveEntitlementBreakdownTx(
           // a2c kernel projects the up-front figure). There is no single join-year rule to name, so none is
           // named; the credits listed below are still exactly what was posted.
           joinYear:
-            joinedThisLeaveYear &&
+            // 80f9d462 — the tick New Joiners decided it, whatever the leave cycle is.
+            share && !share.joinedBeforeRules && emp.hiredOn > cycleStart && joinedThisLeaveYear
+              ? { hiredOn: emp.hiredOn, rule: share.joinerPart ? 'part_of_year' : 'full', earnedFrom: null }
+              : joinedThisLeaveYear &&
             policy != null &&
             !(
               isEarnedMethod(policy.method) &&
@@ -6406,7 +6424,7 @@ export function leaveEntitlementBreakdowns(
     const own = inputs?.answers(tx, employmentId) ? inputs : undefined;
     const [types, [emp]] = own
       ? ([own.typeRows<BreakdownTypeRow>(breakdownTypeColumns(), (type) => typeIds.includes(type.id)),
-          own.employmentRows<BreakdownEmploymentRow>(breakdownEmploymentColumns)] as const)
+          own.employmentRows<BreakdownEmploymentRow>(breakdownEmploymentColumns())] as const)
       : await Promise.all([
       selectBreakdownTypes(tx).where(inArray(leaveType.id, typeIds)),
       selectBreakdownEmployment(tx, employmentId),

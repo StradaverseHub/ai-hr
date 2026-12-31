@@ -115,6 +115,7 @@
  "leaveCreditGrantDay",
  "leaveCreditGrantDayFactsTx",
  "leaveCreditRosterKindsTx",
+ "leaveEmploymentEndColumns",
  "leaveEntitlementBreakdownTx",
  "leaveGenerationPreviewPage",
  "leaveGenerationRunAdded",

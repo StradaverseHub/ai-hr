@@ -384,7 +384,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'restoreReplacementLeaveTx','runToilExpiryBatchTx','submitReviewedReplacementLeaveRequestTx',
   'updateEntitlementTemplateTx','writeToilPoliciesTx']},
  {reason:'Builds a SQL fragment for an owner\'s statement; it reads nothing by itself.',names:[
-  'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveStepDecisionSql','leaveSubjectFactsSql',
+  'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveEmploymentEndColumns','leaveStepDecisionSql','leaveSubjectFactsSql',
   'legacyReplacementEligibilityCondition','mayAskCondition','savedRequestMembersCondition',
   'nextApprovedLeavePresenceSql','ownReplacementChecklistBundleSql','pendingLeaveCancellationCandidatesExistSql',
   'pendingLeaveDecisionCandidatesSql','pendingLeaveDecisionTasksBundleSql','pendingReplacementLeaveTaskBundleSql']},
