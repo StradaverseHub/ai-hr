@@ -176,7 +176,8 @@ describe('a post of HR’s decision',()=>{
   const e=await person('Fictional Paid','FX-0009');await publicHoliday(b,'2026-05-31');await setCompensation(admin,{employmentId:e.employmentId,basicSalary:4000,monthlyAllowance:0,effectiveFrom:'2025-01-01'});
   await saveRule(b);await check();const [row]=await storedCases(e.employmentId);expect(row.replacementDate).toBe('2026-06-01');
   const {batchId}=await createBatch(admin,{companyId:b.companyId,payPeriod:'2026-06'});await generatePayslips(admin,{batchId});
-  for(const over of [{date:'2026-07-01'},{intent:'waive',date:''}])expect(await post(row.id,over)).toEqual({ok:false,message:'Payroll is already processed for 01-Jun-2026, the replacement public holiday that was given, so this day stays. Correct a difference in pay in a later pay period.'});
+  const refused:Record<string,string>[]=[{date:'2026-07-01'},{intent:'waive',date:''}];
+  for(const over of refused)expect(await post(row.id,over)).toEqual({ok:false,message:'Payroll is already processed for 01-Jun-2026, the replacement public holiday that was given, so this day stays. Correct a difference in pay in a later pay period.'});
   expect((await storedCases(e.employmentId))[0]).toEqual(row);
  });
 });
