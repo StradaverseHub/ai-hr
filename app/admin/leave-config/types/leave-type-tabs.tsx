@@ -626,7 +626,7 @@ export function LeaveTypeStep({
               {/* Two columns on a wide screen: the cycle and under it the scheduler, beside the earning method with its rounding (one
                   form, one save), then the negative balance beside unpaid leave, then the pay items for a resignation across both. In
                   one column they stand in the order they are decided: cycle, earning, rounding, scheduler, negative balance, unpaid
-                  leave, resignation. The cards are saved in that order too, so the scheduler is judged against the two above it. */}
+                  leave, resignation. The Save writes the scheduler last, whatever its place, so it is judged against all of them. */}
               {noBalance ? null : (
               <div className="grid items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
               {/* F8 — the leave year cycle. Its own form and its own `yearCycle=1` marker: the cycle is

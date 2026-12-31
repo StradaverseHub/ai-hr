@@ -20,6 +20,7 @@ import { hireEmployee } from '../core/org';
 import * as s from '../db/schema';
 import { LOCALE_COOKIE } from '../i18n/config';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { leaveTypeScreenHref } from '../lib/leave-configuration-tabs';
 import { slotOn } from '../lib/leave-schedule';
 import en from '../messages/en.json';
 import ta from '../messages/ta.json';
