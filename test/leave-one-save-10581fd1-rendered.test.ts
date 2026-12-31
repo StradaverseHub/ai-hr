@@ -10,6 +10,8 @@
  *   · two administrators: the same section is refused, also after another step was read meanwhile; different sections are both saved;
  *   · the reminder's Save: refused, HR stays; saved, HR is where the link leads;
  *   · without a connection nothing is lost, and the same Save goes through once it is back;
+ *   · the switch of carry forward to the tables asks HR to save first, then its own question;
+ *   · Entitlement Tables without a leave type: a table keeps its own Save there, and a new one starts with its leave type;
  *   · No Balance chosen with unsaved settings it does not use: they are named, and not saved;
  *   · the old addresses of the steps, with their place on the page, open the step on the one address;
  *   · how long the steps take to open and how much memory they hold with sixteen tables, one step and all four.
@@ -287,6 +289,45 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await a.shown('application');
   expect([closing, await a.notice.inputValue()]).toEqual([['beforeunload'], '5']);
+
+  // ── The switch of carry forward keeps its own question, after what is unsaved ────────────────────────────────────
+  await a.open(addressOf('tables', annual, '&carryCompare=1'), 'tables');
+  const carrySwitch = page.getByTestId('table-carry-confirm');
+  await a.go('application');
+  await a.notice.fill('8');
+  await a.go('tables');
+  await carrySwitch.click();
+  expect(await a.question.innerText()).toContain(BAR.saveFirst.title);
+  await a.answer(LEAVE.save);
+  await a.saved();
+  expect([(await typeRow()).minAdvanceDays, (await typeRow()).carryByTableFromYear], 'saved first; the switch waits to be pressed again').toEqual([8, null]);
+  await carrySwitch.click();
+  await a.question.getByText(en.admin.entitlementTemplates.tableCarryConfirmTitle).waitFor();
+  await a.answer(en.components.confirmSubmit.confirm);
+  await expect.poll(async () => (await typeRow()).carryByTableFromYear, soon).toBeGreaterThan(2026);
+  await a.shown('tables');
+  expect(a.address(), 'it comes back to its step').toContain(`view=tables&leaveType=${annual}`);
+
+  // ── Entitlement Tables without a leave type ──────────────────────────────────────────────────────────────────────
+  const ALL = '/admin/leave-config/entitlement-tables';
+  const visit = async (path: string) => {
+    expect((await preview!.goto(page, path, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), path).toBe(200);
+    await page.getByTestId('entitlement-table-form').or(page.getByTestId('entitlement-table-choose-type')).first().waitFor();
+    await page.waitForLoadState('networkidle');
+  };
+  await visit(`${ALL}?editTemplate=${clerk}`);
+  expect(await a.saveBar.count(), 'no Save for all steps where there are no steps').toBe(0);
+  await expect.poll(() => a.tableName.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber'))), soon).toBe(true);
+  await a.tableName.fill('Fictional Clerk Table Two');
+  await page.getByTestId('entitlement-table-form').getByRole('button', { name: en.admin.entitlementTemplates.saveThisVersion, exact: true }).click();
+  await expect.poll(async () => (await version(clerk)).map((v) => v.name), soon).toEqual(['Fictional Clerk Table Two']);
+  await visit(ALL);
+  const choose = page.getByTestId('entitlement-table-choose-type');
+  await choose.locator('select').selectOption(annual);
+  await choose.getByRole('button').click();
+  await a.shown('tables');
+  await expect.poll(a.address, soon).toBe(addressOf('tables', annual));
+  await page.getByTestId('entitlement-table-create').waitFor();
 
   // ── No Balance ───────────────────────────────────────────────────────────────────────────────────────────────────
   await a.open(addressOf('policy', study), 'policy');
