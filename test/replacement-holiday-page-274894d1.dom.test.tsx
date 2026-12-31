@@ -45,7 +45,7 @@ describe('the list',()=>{
    caseRow({id:'b5',name:'Moved Person',movedTo:'2026-11-15',result:'hr',reason:'source_date_changed'})]));
   expect(cells('Ahmad')[4]).toBe('Rest day on a public holidayApproved leave covers this day (09-Nov-2026). The system does not change leave. HR decides. Open the leave request');
   expect(cells('Pending')[4]).toContain('A leave request that waits for approval covers this day (09-Nov-2026 to 11-Nov-2026) and still counts it.');
-  expect(within(screen.getByRole('row',{name:/Pending/})).getByRole('link',{name:'Open the leave request'})).toHaveAttribute('href','/leave/application-status?q=A0009&status=pending&request=c0000000-0000-4000-8000-000000000001');
+  expect(within(screen.getByRole('row',{name:/Pending/})).getByRole('link',{name:'Open the leave request'})).toHaveAttribute('href','/leave/application-status?q=A0009&request=c0000000-0000-4000-8000-000000000001');
   expect(cells('Stays').slice(2,5)).toEqual(['09-Nov-2026','Assigned','The rule is off for this date. The day stays.']);
   expect(cells('Waived').slice(2,5)).toEqual(['None','Not required','Decided by HRAgreed with the employee.']);
   expect(cells('Moved')[4]).toBe('The public holiday moved to another dateThe public holiday is now on 15-Nov-2026.');
@@ -130,7 +130,7 @@ describe('the rule',()=>{
  it('starts off, and saves only after the effect of the same choice was shown',async()=>{
   save.mockResolvedValue({ok:true});const view=render(panel());
   expect(document.querySelector('[data-current-rule]')).toHaveTextContent('No rule is switched on.');
-  const toggle=all().getByRole('checkbox',{name:'Move a public holiday that falls on a rest day to the next working day'});expect(toggle).not.toBeChecked();expect(all().queryByRole('button',{name:/Switch on/})).toBeNull();
+  const toggle=all().getByRole('switch',{name:'Move a public holiday that falls on a rest day to the next working day'});expect(toggle).not.toBeChecked();expect(all().queryByRole('button',{name:/Switch on/})).toBeNull();
   fireEvent.click(toggle);
   const on=()=>all().getByRole('button',{name:'Switch on for all companies'}),show=()=>all().getByRole('button',{name:'Show the effect'}),status=()=>document.querySelector('[data-rule-status]')!.getAttribute('data-rule-status');
   // The start date is HR's to choose: nothing is filled in.
@@ -163,7 +163,7 @@ describe('the rule',()=>{
   const counting=deferred<object>();save.mockReturnValueOnce(counting.promise);
   render(panel(ruleView({organisation:stateOf(version()),lastSaved:{'':'2026-01-01'}})));
   expect(document.querySelector('[data-current-rule]')).toHaveTextContent('On from 01-Jan-2026. Every rest day counts.');
-  fireEvent.click(all().getByRole('checkbox',{name:/^Move a public holiday/}));const off=all().getByRole('button',{name:'Switch off for all companies'});
+  fireEvent.click(all().getByRole('switch',{name:/^Move a public holiday/}));const off=all().getByRole('button',{name:'Switch off for all companies'});
   expect(all().getByLabelText(/^Switch off from/)).toHaveAttribute('min','2026-01-02');expect(off).toBeDisabled();
   pick(all(),'2027-01-01');expect(posted(save)).toEqual([{intent:'stay',companyId:'',action:'off',effectiveFrom:'2027-01-01',restMode:'',jobId:''}]);expect(off).toBeDisabled();
   await act(async()=>counting.resolve({ok:true,days:42}));
@@ -188,7 +188,7 @@ describe('the rule',()=>{
  });
  it('an administrator of some companies reads the common rule and cannot change it',()=>{
   render(panel(ruleView({mayEditAll:false,organisation:stateOf(version({restMode:'last_weekly_rest'}))})));
-  expect(all().queryByRole('checkbox')).toBeNull();expect(document.querySelector('[data-replacement-rule=all]')).toHaveTextContent('On from 01-Jan-2026. Only the last rest day of the week counts.Only an administrator of all companies can change this rule.');
+  expect(all().queryByRole('switch')).toBeNull();expect(document.querySelector('[data-replacement-rule=all]')).toHaveTextContent('On from 01-Jan-2026. Only the last rest day of the week counts.Only an administrator of all companies can change this rule.');
   expect(all().getByRole('button',{name:'Set a different rule for one company'})).toBeEnabled();
  });
  it('a refusal and a lost connection are said, and the choices stay',async()=>{
