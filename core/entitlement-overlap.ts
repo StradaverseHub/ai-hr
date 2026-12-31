@@ -149,6 +149,8 @@ type OverlapRead = {
   outside: string[] | null;
   /** Of a table being created: the employees who receive no table once it is there. */
   no_table: number | null;
+  /** Of a table being created: the employees who keep an earlier Job Grade that only the new table has, by the selections of today's. */
+  by_earlier_grade: HeldGroup[] | null;
   moving: { id: string; ordinals: number[]; decided?: number | null }[] | null;
   rows: { id: string; name: string; code: string | null; company: string; grade: string | null; ordinals: number[]; ticked: boolean }[];
 };
@@ -186,6 +188,8 @@ export async function overlapReadTx(tx: Tx, setup: LeaveTypeSelections, config: 
   /** On the list: everybody told, or of a table being created the ones no decision is for yet. */
   const open = draft ? sql`t.decided is null` : sql`true`;
   const figures = p.want !== 'rows';
+  // As in `coverageCtes`: only then does it tell the kept Job Grade from today's.
+  const byGrade = config.ranked.some((r) => narrowedOrgCriteriaAxes(r.criteria).includes('gradeIds'));
   // Of each table: the employees HR took out of its selections in force, and the companies of all it has from the day on.
   const takingOut = config.ranked.filter((r) => r.takenOut);
   const takenOut = [...new Set(takingOut.map((r) => r.templateLineageId))].map(
@@ -218,9 +222,16 @@ export async function overlapReadTx(tx: Tx, setup: LeaveTypeSelections, config: 
         (select count(*)::int from told t where ${shown} and t.ticked) as matching_selected,
         (select md5(string_agg(t.id::text || ':' || array_to_string(t.ordinals, '.')${draft ? sql` || ':' || coalesce(t.decided::text, '')` : sql``}, ',' order by t.id)) from told t) as digest,
         ${draft ? sql`(select count(*)::int from coverage c where c.lineage_id is null)` : sql`null::int`} as no_table,
+        ${
+          draft && byGrade
+            ? sql`(select jsonb_agg(jsonb_build_object('ordinals', g.ordinals, 'n', g.n)) from (select w.ordinals, count(*)::int as n
+                    from won w join emp e on e.id = w.employment_id
+                   where e.coverage_kept_grade is not null and w.kept_ordinals <@ ${placesOf(config, draft.lineageId)} and not w.ordinals <@ ${placesOf(config, draft.lineageId)} group by 1) g)`
+            : sql`null::jsonb`
+        } as by_earlier_grade,
         ${takenOut.length ? sql`jsonb_build_object(${sql.join(takenOut, sql`, `)})` : sql`null::jsonb`} as taken_out,
         ${companies.length ? sql`(select coalesce(jsonb_agg(o.id), '[]'::jsonb) from (${companiesOutside(companies)}) o)` : sql`null::jsonb`} as outside,`
-          : sql`null::jsonb as held, null::jsonb as shared, null::int as matching, null::int as matching_selected, null::text as digest, null::int as no_table, null::jsonb as taken_out, null::jsonb as outside,`
+          : sql`null::jsonb as held, null::jsonb as shared, null::int as matching, null::int as matching_selected, null::text as digest, null::int as no_table, null::jsonb as by_earlier_grade, null::jsonb as taken_out, null::jsonb as outside,`
       }
         ${p.want === 'move' ? sql`(select jsonb_agg(jsonb_build_object('id', t.id, 'ordinals', t.ordinals${draft ? sql`, 'decided', t.decided` : sql``}) order by t.id) from told t where ${toMove})` : sql`null::jsonb`} as moving,
         ${

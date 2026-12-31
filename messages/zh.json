@@ -17824,6 +17824,7 @@
           "colService": "服务年资",
           "colOther": "其他表",
           "inTable": "<b>{count, number} 名员工</b>将在此表中。",
+          "byEarlierGrade": "{count, number} 名员工从其他表转到此表，因为在福利生效日期之前，他们的休假按原职级计算。",
           "nobody": "没有为此表选择员工。",
           "later": "此表自 {date} 起生效。在此之前没有任何变化。",
           "balances": "创建额度表后将重新计算假期余额。"

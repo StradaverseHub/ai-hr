@@ -17824,6 +17824,7 @@
           "colService": "Tahun Perkhidmatan",
           "colOther": "Jadual lain",
           "inTable": "<b>{count, number} pekerja</b> akan berada dalam jadual ini.",
+          "byEarlierGrade": "{count, number} pekerja berpindah ke sini dari jadual lain, kerana sehingga tarikh kuat kuasa faedah cuti mereka mengikut Gred Jawatan terdahulu.",
           "nobody": "Tiada pekerja dipilih untuk jadual ini.",
           "later": "Jadual bermula pada {date}. Sehingga itu tiada apa-apa berubah.",
           "balances": "Baki cuti dikira semula selepas jadual dicipta."

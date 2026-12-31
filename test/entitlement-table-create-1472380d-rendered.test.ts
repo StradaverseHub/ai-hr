@@ -243,7 +243,7 @@ it('creates a table with its employees and the overlap settled, all at once, on 
     await followed();
   });
   expect(await figures()).toEqual(['28', '0', '28']);
-  expect(await at('entitlement-create-notice').innerText()).toBe('5 employees follow this table.');
+  expect(await at('entitlement-create-notice').innerText()).toMatch(/^5 employees follow this table\.\s+Choose again$/);
   expect(await off()).toBe('');
   const review = async () => {
     await soon(() => at('entitlement-create-review').isEnabled()).toBe(true);

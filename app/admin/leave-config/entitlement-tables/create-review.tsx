@@ -163,11 +163,12 @@ export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees,
               ))}
             </ul>
           ) : null}
+          {check?.byEarlierGrade ? <p>{t('review.byEarlierGrade', { count: check.byEarlierGrade })}</p> : null}
           {check?.leaving.length ? (
             <Table>
-              <thead className="bg-muted text-left text-xs text-muted-foreground">
+              <thead className="bg-muted text-left text-xs text-muted-foreground [overflow-wrap:normal]">
                 <tr>
-                  <th className="w-1/2 p-2 font-medium">{t('review.colOther')}</th>
+                  <th className="w-[36%] p-2 font-medium sm:w-1/2">{t('review.colOther')}</th>
                   <th className="p-2 text-right font-medium">{tOverlap('confirm.colNow')}</th>
                   <th className="p-2 text-right font-medium">{tOverlap('confirm.colAfter')}</th>
                 </tr>

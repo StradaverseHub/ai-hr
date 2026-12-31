@@ -443,6 +443,20 @@ describe('the review and the creation', () => {
     expect(byId<HTMLButtonElement>('entitlement-create-confirm').disabled).toBe(false);
   });
 
+  it('employees who move by an earlier Job Grade are said in the review, with the table they leave', async () => {
+    const leaving = [{ lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name, employees: 3, before: 262, after: 259 }];
+    const server = createServer({ names: [], check: { byEarlierGrade: 3, leaving } });
+    actions.checkNewEntitlementTableAction.mockImplementation(async (ask: CreateAsk) => server(ask));
+    draw();
+    await fill();
+    await choose();
+    await press(reviewButton());
+    await settle();
+    const said = text('entitlement-create-review-step');
+    expect(said).toContain('3 employees move here from another table, because until the Benefit Effective Date their leave follows the earlier Job Grade.');
+    expect(said).toContain(`${ALL_STAFF.name}262259`);
+  });
+
   it('Cancel asks before it throws away what was typed, and asks nothing on a blank form', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     draw();

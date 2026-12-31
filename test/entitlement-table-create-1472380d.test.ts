@@ -271,6 +271,15 @@ describe('1472380d A: the table holds the employees HR confirmed, and nobody els
       expect({ before: x.before, after: x.after }, x.name).toEqual({ before: holds(before, x.name), after: holds(after, x.name) });
       expect(x.before - x.after).toBe(x.employees);
     }
+    for (const name of Object.keys(type.tables)) {
+      if (!check.leaving.some((x) => x.name === name)) expect(holds(after, name), `${name} is as it was`).toBe(holds(before, name));
+    }
+    // Somebody promoted keeps the earlier Job Grade's table until a Leave Benefit Date. When no table had that grade they followed today's,
+    // and now they follow the new one: nothing to choose, and the review counts them.
+    const byEarlierGrade = [...held].filter(([id, m]) => m.length === 1 && m[0] === NEW && before.get(id)!.matches.length > 0);
+    expect(check.byEarlierGrade).toBe(byEarlierGrade.length);
+    for (const [id] of byEarlierGrade) expect(after.get(id)!.table).toBe(NEW);
+    if (title === 'two other tables, three choices' || title === 'nobody is in another table') expect(byEarlierGrade.length, 'non-vacuous').toBeGreaterThan(0);
 
     // The other readers.
     type.tables[NEW] = created.lineageId;

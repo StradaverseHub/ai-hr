@@ -473,7 +473,7 @@ function CreateForm({
           data-block="notice"
           data-testid="entitlement-create-notice"
           className={cn(
-            'flex min-h-40 flex-col justify-between gap-2 rounded-md border px-3 py-2 text-sm leading-5 sm:min-h-20 sm:flex-row sm:items-center sm:gap-4',
+            'flex min-h-43 flex-col justify-between gap-2 rounded-md border px-3 py-2 text-sm leading-5 sm:min-h-20 sm:flex-row sm:items-center sm:gap-4',
             !notice
               ? 'border-transparent'
               : notice.look === 'fault'
@@ -619,11 +619,11 @@ function Figure({ n, label, dim, warn = false, testId, children }: { n: string; 
     <div
       data-testid={testId}
       className={cn(
-        'h-38 overflow-y-auto rounded-md border px-3 py-2 [overflow-wrap:anywhere] sm:h-24',
+        'h-32 overflow-y-auto rounded-md border px-2 py-2 [overflow-wrap:anywhere] sm:h-24 sm:px-3',
         warn ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100' : 'border-border',
       )}
     >
-      <p className={cn('text-2xl font-semibold leading-7 tabular-nums', dim)}>{n}</p>
+      <p className={cn('whitespace-nowrap text-xl font-semibold leading-7 tabular-nums sm:text-2xl', dim)}>{n}</p>
       <p className={cn('text-xs leading-4', !warn && 'text-muted-foreground')}>{label}</p>
       {children}
     </div>

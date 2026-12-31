@@ -98,7 +98,7 @@ export function createServer(over: { matching?: number; names?: string[]; other?
       settledChanged: decided.some((d) => d.employees !== d.was),
       employees: chosen ? matching - open.length - following(other.lineageId) : 0,
       leaving: joining ? [{ lineageId: other.lineageId, name: other.name, employees: joining, before: other.employees, after: other.employees - joining }] : [],
-      losing: 0, refusal: null, refusedTables: [],
+      byEarlierGrade: 0, losing: 0, refusal: null, refusedTables: [],
       ...over.check,
     };
     return { ok: true, value: { page, check: ask.after ? null : check } };

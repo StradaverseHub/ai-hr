@@ -17824,6 +17824,7 @@
           "colService": "Số năm làm việc",
           "colOther": "Các bảng khác",
           "inTable": "<b>{count, number} nhân viên</b> sẽ thuộc bảng này.",
+          "byEarlierGrade": "{count, number} nhân viên chuyển từ bảng khác sang đây, vì cho đến ngày hiệu lực phúc lợi, nghỉ phép của họ theo Cấp bậc trước.",
           "nobody": "Chưa chọn nhân viên nào cho bảng này.",
           "later": "Bảng bắt đầu từ {date}. Trước ngày đó không có gì thay đổi.",
           "balances": "Số dư nghỉ phép được tính lại sau khi tạo bảng."

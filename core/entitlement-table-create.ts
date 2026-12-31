@@ -163,15 +163,20 @@ function checkOf(p: {
   const matching = sum(chosen);
   const elsewhere = sum(chosen.filter((g) => tablesLeft(config, draft, g).includes(NEW_TABLE_ID)));
   const settled = draft.settled.map((s, i) => ({ table: { lineageId: s.keepLineageId, name: nameOf(s.keepLineageId) }, employees: sum(groups.filter((g) => g.decided === i)) }));
-  const leaving = perTable(chosen, (g) => tablesLeft(config, draft, g)).map((t) => {
-    const before = sum(groups.filter((g) => tablesHolding(config, g.ordinals).includes(t.lineageId)));
+  const sole = configOn(stored, asOf).soleLineageId;
+  // Whoever keeps an earlier Job Grade that no table has follows the table of today's (`coverageCtes`), unless a table everybody falls
+  // back on is there. Once the new table has the earlier one they follow it, so they leave the other tables with no choice to make.
+  const byEarlierGrade = sole === null && config.defaultTable !== 'in_force' ? (read.by_earlier_grade ?? []) : [];
+  const chosenToLeave = perTable(chosen, (g) => tablesLeft(config, draft, g));
+  const leaving = perTable([...chosen, ...byEarlierGrade], (g) => (byEarlierGrade.includes(g) ? tablesHolding(config, g.ordinals) : tablesLeft(config, draft, g))).map((t) => {
+    const before = sum([...groups, ...byEarlierGrade].filter((g) => tablesHolding(config, g.ordinals).includes(t.lineageId)));
     return { ...t, before, after: before - t.employees };
   });
   const beyond = beyondReach(setup, config, read);
-  const outOfReach = leaving.filter((t) => beyond(t.lineageId)).map((t) => t.name);
+  const outOfReach = chosenToLeave.filter((t) => beyond(t.lineageId)).map((t) => t.name);
   // A list of names with nobody left on it is refused, as it is when HR saves one; a group may be left with nobody today.
   const byName = (lineageId: string) => config.ranked.find((r) => r.templateLineageId === lineageId)?.selectionMode === 'named';
-  const emptied = leaving.filter((t) => t.after <= 0 && byName(t.lineageId)).map((t) => t.name);
+  const emptied = leaving.filter((t) => t.after <= 0 && byName(t.lineageId)).map((t) => t.name); // By name is by neither Job Grade, so HR chose it.
   const { proposal } = draft;
   const [refusal, refusedTables]: [NewTableCheck['refusal'], string[]] =
     proposal === null
@@ -199,8 +204,9 @@ function checkOf(p: {
     settledChanged: settled.some((s, i) => s.employees !== draft.settled[i].employees),
     employees: matching - sum(open) - elsewhere,
     leaving,
+    byEarlierGrade: sum(byEarlierGrade),
     // Only a leave type's one table without employees of its own reaches everybody, and a second table ends that.
-    losing: configOn(stored, asOf).soleLineageId === null ? 0 : (read.no_table ?? 0),
+    losing: sole === null ? 0 : (read.no_table ?? 0),
     refusal,
     refusedTables,
   };

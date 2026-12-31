@@ -17824,6 +17824,7 @@
           "colService": "Years of Service",
           "colOther": "Other tables",
           "inTable": "<b>{count, plural, one {# employee} other {# employees}}</b> will be in this table.",
+          "byEarlierGrade": "{count, plural, one {# employee moves} other {# employees move}} here from another table, because until the Benefit Effective Date their leave follows the earlier Job Grade.",
           "nobody": "No employees are chosen for this table.",
           "later": "The table starts on {date}. Until then nothing changes.",
           "balances": "Leave balances are worked out again after the table is created."

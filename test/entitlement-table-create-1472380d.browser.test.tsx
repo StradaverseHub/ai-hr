@@ -70,7 +70,7 @@ const CASES = ([1280, 390] as const).flatMap((width) => [
 
 const LONG = { ...ALL_STAFF, name: 'Fictional Integrated Manufacturing and Logistics (Peninsular) Annual Leave for All Staff', employees: 23456 };
 const NAMES = Array.from({ length: 40 }, (_, i) => `Fictional Person ${i}`);
-const overlapping = createServer({ matching: 12345, names: NAMES, other: LONG });
+const overlapping = createServer({ matching: 12345, names: NAMES, other: LONG, check: { byEarlierGrade: 46 } });
 type Answer = ReturnType<typeof overlapping>;
 /** What the next reads answer. */
 let answer: (ask: CreateAsk) => Answer | { ok: false; error: string };

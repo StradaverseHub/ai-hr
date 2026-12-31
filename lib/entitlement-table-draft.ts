@@ -34,8 +34,11 @@ export type NewTableCheck = {
   settledChanged: boolean;
   /** Employees only in this table once it is created. */
   employees: number;
-  /** What happens to the other tables: the ones some of its employees leave. */
+  /** What happens to the other tables: the ones some of its employees leave, by HR's choice or with `byEarlierGrade`. */
   leaving: { lineageId: string; name: string; employees: number; before: number; after: number }[];
+  /** Of its employees, the ones who leave another table with nothing to choose: they keep an earlier Job Grade until a Leave Benefit
+   *  Date, follow today's grade's table only because no table has the earlier one's employees, and now one does. */
+  byEarlierGrade: number;
   /** Employees who have the leave type's only table today without being selected for it, and would have none. */
   losing: number;
   refusal: 'nobody' | 'company_needed' | 'out_of_scope' | 'emptied' | null;
