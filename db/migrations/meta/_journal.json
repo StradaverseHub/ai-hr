@@ -10571,6 +10571,13 @@
       "when": 1795495019961,
       "tag": "19961_onehr_email_reminder_once",
       "breakpoints": true
+    },
+    {
+      "idx": 23362,
+      "version": "7",
+      "when": 1795495019962,
+      "tag": "19962_onehr_email_optout",
+      "breakpoints": true
     }
   ]
 }
