@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import type { ReadFailed } from '@/components/leave/generate-result';
 import { GenerateRunResults, type ReadAdded, type ReadPeople, type ReadRun } from '@/components/leave/generate-run-results';
 import { GENERATION_RUN_PARAM } from '@/lib/leave-generation-results';
 import type { LeaveGenerationRunRecord } from '@/packs/leave/service';
@@ -36,12 +37,14 @@ export function GenerateRunPanel({
   readRun,
   readAdded,
   readPeople,
+  readFailed,
 }: {
   /** The runs the page shows: what their lines hold is drawn at once. */
   rows: readonly LeaveGenerationRunRecord[];
   readRun: ReadRun;
   readAdded: ReadAdded;
   readPeople: ReadPeople;
+  readFailed: ReadFailed;
 }) {
   const openId = useOpenGenerationRun();
   const open = openId !== null;
@@ -70,6 +73,7 @@ export function GenerateRunPanel({
       read={readRun}
       readAdded={readAdded}
       readPeople={readPeople}
+      readFailed={readFailed}
     />
   );
 }

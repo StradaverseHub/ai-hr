@@ -8,19 +8,13 @@
 import { adjustmentForHref } from './leave-adjustment-list';
 import { employeeEntitlementHref, entitlementTableHref, leaveConfigTabHref, leaveTypeSectionHref, LEAVE_TABLES_HREF } from './leave-configuration-tabs';
 import { detailValues, type GenerationFailedRow } from './leave-generation-people';
-import type { GenerationCorrectable } from './leave-generation-status';
-
-/** A reason as the list says it: two of them mean the same to HR as another one. */
-export type GenerationFailedKey = Exclude<GenerationCorrectable, 'no_band' | 'information_correction_review'>;
-export const generationFailedKey = (reason: GenerationCorrectable): GenerationFailedKey =>
-  reason === 'no_band' ? 'no_entitlement' : reason === 'information_correction_review' ? 'information_correction' : reason;
 
 export const employeeProfileHref = (employmentId: string): string => `/personnel/${employmentId}`;
 
 export function generationFixHref(row: Pick<GenerationFailedRow, 'employmentId' | 'leaveTypeId' | 'reason' | 'detail'>): string {
   const { employmentId, leaveTypeId, detail } = row;
   const employee = employeeProfileHref(employmentId);
-  switch (generationFailedKey(row.reason)) {
+  switch (row.reason) {
     case 'no_table':
     case 'no_entitlement':
       return employeeEntitlementHref(employmentId, { leaveTypeId });

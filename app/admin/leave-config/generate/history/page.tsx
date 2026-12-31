@@ -10,6 +10,7 @@ import {
   readGenerationRunAction,
   readGenerationRunAddedAction,
   readGenerationRunEmployeesAction,
+  readGenerationRunFailedAction,
   readGenerationRunsAction,
 } from '../../../leave/generate/actions';
 
@@ -65,6 +66,7 @@ export default async function LeaveGenerationHistoryPage({
         readRun={readGenerationRunAction}
         readAdded={readGenerationRunAddedAction}
         readPeople={readGenerationRunEmployeesAction}
+        readFailed={readGenerationRunFailedAction}
         readRuns={readGenerationRunsAction}
       />
     </div>

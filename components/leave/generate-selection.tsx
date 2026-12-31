@@ -1,0 +1,193 @@
+'use client';
+
+/**
+ * GENERATE ENTITLEMENT, WHO IS SELECTED (board 470dbc9d revision 2): how many employees the run is for and who they are, under the
+ * choice of step 2, whichever way they were chosen. It says who is selected and nothing about what the run will do for them.
+ *
+ * THE SERVER SELECTS. The browser sends what HR chose and gets the number and one page back, by the function the run selects with; the
+ * run selects again when it starts. A count is kept WITH the choices it belongs to: `known` is the answer to what the form holds now,
+ * and nothing else is given as its number.
+ *
+ * IT HOLDS STILL. While the next answer is read the last one of the same method stays, dimmed. The table keeps the height of a full
+ * page, the lines above and below it one height each, whatever they say, so a filter moves nothing. Only people picked one by one
+ * make a list that grows as they are picked, up to a page.
+ */
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { PagedSearchBox, PagedSearchPager, usePagedSearch, type PagedSearch, type SearchAnswer } from '@/components/paged-search';
+import { tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
+import type { CriteriaValues } from '@/lib/criteria-values';
+import { employeeCoverageHref } from '@/lib/leave-configuration-tabs';
+import { GENERATION_PEOPLE_PAGE, type GenerationSelectedRow } from '@/lib/leave-generation-people';
+import type { GenerationTargetMode } from '@/lib/leave-generation-status';
+import { cn } from '@/lib/utils';
+import type { LeaveGenerationSelectionPage } from '@/packs/leave/service';
+
+/** What decides who is selected: the values the form would post. The month is not one of them. */
+export type GenerationQuestion = {
+  year: number;
+  leaveTypeIds: string[];
+  targetMode: GenerationTargetMode;
+  criteria: CriteriaValues;
+  employmentIds: string[];
+};
+export type SelectEmployees = (p: { asked: GenerationQuestion; search: string; after: string | null }) => Promise<SearchAnswer<LeaveGenerationSelectionPage>>;
+type SelectedPage = LeaveGenerationSelectionPage & { to: GenerationQuestion };
+
+const WAIT_MS = 250;
+const ROW_HEIGHT = 48;
+
+/** The selection of what the form holds now. `active` false: it is not on screen, or there is nothing to ask yet. */
+export function useGenerationSelection(select: SelectEmployees, question: GenerationQuestion, active: boolean) {
+  const [asked, setAsked] = useState(question);
+  useEffect(() => {
+    if (asked === question) return;
+    const timer = setTimeout(() => setAsked(question), WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [asked, question]);
+  const load = useCallback(
+    async (at: { search: string; after: string | null }): Promise<SearchAnswer<SelectedPage>> => {
+      const answer = await select({ asked, ...at });
+      return answer.ok ? { ok: true, value: { ...answer.value, to: asked } } : answer;
+    },
+    [asked, select],
+  );
+  const list = usePagedSearch<GenerationSelectedRow, string, SelectedPage>(load, active);
+  const known = active && list.page?.to === question ? list.page : null;
+  const failed = active && known === null && asked === question && !list.busy && list.error !== null;
+  return { list, known, failed, busy: active && (asked !== question || list.busy) };
+}
+export type GenerationSelection = ReturnType<typeof useGenerationSelection>;
+
+/** A number that could not be read, and the way to ask again. */
+export function SelectionFailed({ onRetry }: { onRetry: () => void }) {
+  const t = useTranslations('admin.leave');
+  const tPage = useTranslations('components.pagedSearch');
+  return (
+    <span className="text-destructive">
+      {t('generateMatchedUnknown')}{' '}
+      <button type="button" onClick={onRetry} className="font-medium underline underline-offset-4">
+        {tPage('retry')}
+      </button>
+    </span>
+  );
+}
+
+export function GenerateSelection({
+  selection,
+  mode,
+  chosen,
+  filtered,
+}: {
+  selection: GenerationSelection;
+  mode: GenerationTargetMode;
+  /** Employees picked one by one. */
+  chosen: number;
+  /** At least one filter is in use. */
+  filtered: boolean;
+}) {
+  const t = useTranslations('admin.leave');
+  const tGenerate = useTranslations('admin.leaveGenerate');
+  const tSelected = useTranslations('admin.leaveGenerate.selected');
+  const tCriteria = useTranslations('admin.leave.adjustmentsCriteria');
+  const { list, busy, failed } = selection;
+  const nobodyPicked = mode === 'individual' && chosen === 0;
+  // The last answer for the same method. The people of a list that was cleared do not come back while the next is read.
+  const page = nobodyPicked || failed || list.page?.to.targetMode !== mode ? null : list.page;
+  const rows = page?.rows ?? [];
+  const query = list.search.trim();
+  const empty = nobodyPicked || (page !== null && rows.length === 0);
+  const keep = mode === 'individual' ? Math.min(Math.max(chosen, 1), GENERATION_PEOPLE_PAGE) : GENERATION_PEOPLE_PAGE;
+  const spare = Math.max(0, keep - rows.length - (empty ? 1 : 0));
+  const selected = nobodyPicked ? 0 : (page?.selected ?? null);
+  const by = mode === 'tables' ? 'byTables' : mode === 'individual' ? 'byPicks' : filtered ? 'byFilters' : 'byNoFilter';
+  const outside = mode === 'tables' ? (page?.outside ?? null) : null;
+  const pages: PagedSearch = nobodyPicked
+    ? { ...list, page: { rows: [], next: null, total: { count: 0, capped: false } }, error: null, previous: null, next: null }
+    : page === null
+      ? { ...list, page: null, previous: null, next: null }
+      : list;
+  return (
+    <section aria-label={tSelected('title')} aria-busy={busy} data-testid="generate-selected" className="min-w-0 space-y-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p role="status" className={cn('flex min-h-10 min-w-0 flex-wrap items-baseline gap-x-2 text-sm transition-opacity', busy && 'opacity-60')}>
+          {selected === null ? (
+            failed ? <SelectionFailed onRetry={list.refresh} /> : <span className="text-muted-foreground">{t('adjustmentsMatchedPending')}</span>
+          ) : (
+            <>
+              <span className="font-semibold">
+                {tSelected.rich('count', {
+                  count: selected,
+                  big: (chunks: ReactNode) => <span data-figure="selected" className="text-3xl tabular-nums">{chunks}</span>,
+                })}
+              </span>
+              <span className="text-muted-foreground">{tSelected(by)}</span>
+            </>
+          )}
+        </p>
+        <PagedSearchBox list={list} label={tGenerate('search')} placeholder={tGenerate('search')} className="w-full shrink-0 sm:w-72" />
+      </div>
+      {mode === 'tables' ? (
+        // Its place is kept while the number is read, and where nobody is left out.
+        <p className={cn('min-h-10 text-sm text-muted-foreground transition-opacity sm:min-h-5', busy && 'opacity-60')} data-testid="generate-outside">
+          {outside && outside.employees === 0 ? tSelected('outsideNone') : null}
+          {outside && outside.employees > 0 ? (
+            <>
+              {tSelected('outside', { count: outside.employees })}{' '}
+              {outside.leaveType ? (
+                <Link href={employeeCoverageHref(outside.leaveType.id, { status: 'uncovered' })} className="font-medium text-primary underline underline-offset-4 hover:no-underline">
+                  {tSelected('outsideLink', { type: outside.leaveType.name })}
+                </Link>
+              ) : null}
+            </>
+          ) : null}
+        </p>
+      ) : null}
+      <div className={tableWrapCls}>
+        <table aria-label={tSelected('title')} className="w-full min-w-[44rem] table-fixed text-sm [&_tr[data-employee]>td]:py-1!">
+          <colgroup>
+            <col className="w-[30%]" />
+            <col className="w-[28%]" />
+            <col className="w-[20%]" />
+            <col />
+          </colgroup>
+          <thead className={theadCls}>
+            <tr>
+              <th scope="col" className={thCls}>{t('generateIssuesEmployee')}</th>
+              <th scope="col" className={thCls}>{tCriteria('company')}</th>
+              <th scope="col" className={thCls}>{tCriteria('department')}</th>
+              <th scope="col" className={thCls}>{tCriteria('position')}</th>
+            </tr>
+          </thead>
+          <tbody className={cn(tbodyCls, 'transition-opacity', busy && 'opacity-60')}>
+            {rows.map((r) => (
+              <tr key={r.employmentId} data-employee={r.employmentId} style={{ height: ROW_HEIGHT }}>
+                <td className="px-3 py-1">
+                  <span className="block truncate font-medium" title={r.name}>{r.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{r.employeeCode ?? '–'}</span>
+                </td>
+                {[r.company, r.department, r.position].map((value, i) => (
+                  <td key={i} className="px-3 py-1"><span className="block truncate" title={value ?? undefined}>{value ?? '–'}</span></td>
+                ))}
+              </tr>
+            ))}
+            {empty ? (
+              <tr style={{ height: ROW_HEIGHT }}>
+                <td colSpan={4} className="px-3 py-1 text-muted-foreground">
+                  {nobodyPicked ? t('generateEmployeeNonePicked') : query ? t('generateEmployeeNoMatch', { query }) : tSelected(mode === 'tables' ? 'nobodyTables' : 'nobodyFilters')}
+                </td>
+              </tr>
+            ) : null}
+            {spare > 0 ? (
+              <tr aria-hidden>
+                <td colSpan={4} style={{ height: spare * ROW_HEIGHT }} />
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+      <PagedSearchPager list={pages} outlined />
+    </section>
+  );
+}

@@ -15,7 +15,7 @@ import {
   GENERATION_REASON_DETAILS,
   generationFailureReason,
   generationPersonStatus,
-  type GenerationCorrectable,
+  type GenerationFailedReason,
   type GenerationPersonStatus,
   type GenerationReasonDetail,
 } from './leave-generation-status';
@@ -67,7 +67,7 @@ export type GenerationFailedRow = {
   employeeCode: string | null;
   leaveTypeId: string | null;
   leaveTypeName: string | null;
-  reason: GenerationCorrectable;
+  reason: GenerationFailedReason;
   /** Which table, and what about it. Null: the run kept none. */
   detail: GenerationReasonDetail | null;
 };

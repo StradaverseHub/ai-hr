@@ -2,8 +2,9 @@
 
 /**
  * VIEW RESULTS OF ONE GENERATION RUN (boards 9e2b2778, ae9af453, a90db304 and fed8129b), manual or automatic, in the panel of
- * components/leave/generate-run-panel.tsx. In the order HR needs it: how the run ended, who failed and why, everybody it was asked for with their
- * status and the reason, and what it came to for each leave type. An automatic run lists who got leave.
+ * components/leave/generate-run-panel.tsx. In the order HR needs it: how the run ended and its counts, who failed, why and what to do
+ * (470dbc9d), everybody it was asked for with their status and the reason, and what it came to for each leave type. An automatic run
+ * lists who got leave.
  *
  * What its row holds is drawn at once; the rest is read when the panel opens, and the employees a page at a time. Every count is
  * the one stored with the run. A part the run has nothing for is left out, so a run from before those parts were recorded shows
@@ -14,6 +15,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import { GeneratePeople, OlderRunPeople, PeopleFigures, type LoadPeople } from '@/components/leave/generate-people';
+import { FailedEmployees, ResultFigures, type ReadFailed } from '@/components/leave/generate-result';
 import { RunCount, RunStatus, recordLinkCls, useRunWords } from '@/components/leave/generate-run-words';
 import { PagedSearchBox, PagedSearchPager, usePagedSearch, type SearchAnswer } from '@/components/paged-search';
 import { tableAmountCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
@@ -30,8 +32,6 @@ export type ReadRun = (input: { runId: string }) => Promise<SearchAnswer<LeaveGe
 export type ReadAdded = (input: { runId: string; search: string; after: string | null }) => Promise<SearchAnswer<LeaveGenerationAddedPage>>;
 export type ReadPeople = (input: { runId: string; status: GenerationPersonStatus | null; search: string; after: string | null }) => Promise<SearchAnswer<LeaveGenerationPeoplePage | null>>;
 
-/** Employees shown at first of the ones who failed, and brought by each "Show more". */
-const RESULTS_PAGE = 20;
 const amountHead = cn(thCls, 'text-right');
 const wrapCls = '[overflow-wrap:anywhere]';
 const tableCls = cn('w-full text-sm [&_td]:px-3 [&_td]:py-2', wrapCls);
@@ -53,6 +53,7 @@ export function GenerateRunResults({
   read,
   readAdded,
   readPeople,
+  readFailed,
 }: {
   /** From the address, so it may be anything. */
   id: string;
@@ -63,10 +64,12 @@ export function GenerateRunResults({
   read: ReadRun;
   readAdded: ReadAdded;
   readPeople: ReadPeople;
+  readFailed: ReadFailed;
 }) {
   const t = useTranslations('admin.leave');
   const tGenerate = useTranslations('admin.leaveGenerate');
   const tRecords = useTranslations('admin.leaveGenerate.records');
+  const tFailed = useTranslations('admin.leaveGenerate.failed');
   const tSearch = useTranslations('components.pagedSearch');
   const words = useRunWords();
   // Turning a page of the records gives the action a new identity; the panel was opened with this one.
@@ -113,7 +116,9 @@ export function GenerateRunResults({
           : []),
       ]
     : [];
-  const figures = run && !kept && [
+  /** 470dbc9d — an automatic run keeps them too, and has no four counts. An older run shows what it stored. */
+  const counted = run?.results ?? null;
+  const figures = run && !counted && [
     { key: 'processed', label: tRecords('processed'), value: run.employeesProcessed, look: '' },
     { key: 'successful', label: tRecords('successful'), value: run.employeesPassed, look: 'text-emerald-700 dark:text-emerald-400' },
     { key: 'not_granted', label: tRecords('notGranted'), value: run.employeesFailed, look: '' },
@@ -143,7 +148,8 @@ export function GenerateRunResults({
             ))}
           </dl>
         ) : null}
-        {kept ? <PeopleFigures people={kept} done /> : null}
+        {counted ? <ResultFigures results={counted} /> : null}
+        {kept ? <PeopleFigures people={kept} /> : null}
         {figures ? (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {figures.map((f) => (
@@ -186,7 +192,22 @@ export function GenerateRunResults({
                 {results.reference ? <p>{tRecords('reference', { reference: results.reference })}</p> : null}
               </div>
             ) : null}
-            {results.failures.length ? <Failures results={results} /> : null}
+            {results.status !== 'running' && (results.failures.length || results.results?.failed) ? (
+              <>
+                <FailedEmployees
+                  runId={results.id}
+                  employees={results.results?.failed ?? results.failures.length}
+                  read={readFailed}
+                  note={manual ? null : <p className="text-sm text-muted-foreground">{tFailed('automatic')}</p>}
+                />
+                {results.reference ? <p className="text-sm text-muted-foreground">{tRecords('reference', { reference: results.reference })}</p> : null}
+                {manual ? null : (
+                  <p className="text-sm text-muted-foreground">
+                    {tRecords.rich('afterFix', { link: (words) => <Link href={GENERATE_HREF} className="font-medium text-primary underline underline-offset-4">{words}</Link> })}
+                  </p>
+                )}
+              </>
+            ) : null}
             {kept ? <People runId={results.id} people={kept} year={results.leaveYear} read={readPeople} /> : null}
             {results.totals?.types.length ? <Totals totals={results.totals} /> : null}
             {manual && !kept && !results.stopped ? (
@@ -230,46 +251,6 @@ const Person = ({ name, code }: { name: string; code: string | null }) => (
   </>
 );
 
-/** Who failed, for which leave type and why, and what to do next. */
-function Failures({ results }: { results: LeaveGenerationRunResults }) {
-  const tRecords = useTranslations('admin.leaveGenerate.records');
-  const [shown, setShown] = useState(RESULTS_PAGE);
-  const rest = results.failures.length - shown;
-  return (
-    <Part title={tRecords('failedEmployees')} name="failures">
-      <div className={tableWrapCls}>
-        <table aria-label={tRecords('failedEmployees')} className={tableCls}>
-          <thead className={theadCls}>
-            <tr>
-              <th scope="col" className={thCls}>{tRecords('employee')}</th>
-              <th scope="col" className={thCls}>{tRecords('leaveType')}</th>
-              <th scope="col" className={thCls}>{tRecords('reason')}</th>
-            </tr>
-          </thead>
-          <tbody className={tbodyCls}>
-            {results.failures.slice(0, shown).map((f) => (
-              <tr key={`${f.employmentId}-${f.leaveTypeId}`} data-failure={f.reason}>
-                <td><Person name={f.name} code={f.employeeCode} /></td>
-                <td>{f.leaveTypeName}</td>
-                <td>{tRecords(`failure_${f.reason}`)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {rest > 0 ? (
-        <button type="button" onClick={() => setShown((n) => n + RESULTS_PAGE)} className={cn(recordLinkCls, 'text-sm')}>
-          {tRecords('showMore', { count: Math.min(rest, RESULTS_PAGE) })}
-        </button>
-      ) : null}
-      {results.reference ? <p className="text-sm text-muted-foreground">{tRecords('reference', { reference: results.reference })}</p> : null}
-      <p className="text-sm text-muted-foreground">
-        {tRecords.rich('afterFix', { link: (words) => <Link href={GENERATE_HREF} className="font-medium text-primary underline underline-offset-4">{words}</Link> })}
-      </p>
-    </Part>
-  );
-}
-
 /** Everybody the run was asked for, with their status and why: all of them, those of one status, or the ones a search finds. */
 function People({ runId, people, year, read }: { runId: string; people: GenerationPeople; year: number; read: ReadPeople }) {
   const t = useTranslations('admin.leave');
@@ -284,7 +265,7 @@ function People({ runId, people, year, read }: { runId: string; people: Generati
     },
     [ask, runId],
   );
-  return <GeneratePeople people={people} year={year} title={t('generateResultsTitle')} done filter={filter} onFilter={setFilter} load={load} />;
+  return <GeneratePeople people={people} year={year} title={t('generateResultsTitle')} filter={filter} onFilter={setFilter} load={load} />;
 }
 
 /** What the run came to for each leave type, and why nothing was due to the employees it did not grant. */

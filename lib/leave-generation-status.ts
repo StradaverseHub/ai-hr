@@ -283,6 +283,10 @@ export const GENERATION_CORRECTABLE = [
   'table_later', 'information_correction', 'information_correction_review', 'timeout', 'access_lost', 'engine_error',
 ] as const;
 export type GenerationCorrectable = (typeof GENERATION_CORRECTABLE)[number];
+/** Two of them are, to HR, the same as another one: the list of failed employees knows them under that name only. */
+export const SAME_CORRECTION = { no_band: 'no_entitlement', information_correction_review: 'information_correction' } as const satisfies Partial<Record<GenerationCorrectable, GenerationCorrectable>>;
+export type GenerationFailedReason = Exclude<GenerationCorrectable, keyof typeof SAME_CORRECTION>;
+export const GENERATION_FAILED_REASONS = GENERATION_CORRECTABLE.filter((reason): reason is GenerationFailedReason => !Object.hasOwn(SAME_CORRECTION, reason));
 
 /** What a leave type nobody set up gives, for certain or because the run kept no more than that nothing was given. */
 export const NOT_SET_UP: readonly string[] = ['no_tables', 'no_entitlement', 'no_band'];
@@ -296,7 +300,7 @@ export function isCorrectable(reason: string, run: GenerationRunChoice): boolean
 
 export const correctableIn = (run: GenerationRunChoice): GenerationCorrectable[] => GENERATION_CORRECTABLE.filter((reason) => isCorrectable(reason, run));
 /** Reasons another run does not clear, whatever HR corrects first: the days are added in Leave Adjustments. */
-export const NOT_CLEARED_BY_GENERATING: readonly GenerationCorrectable[] = ['table_later', 'information_correction', 'information_correction_review'];
+export const NOT_CLEARED_BY_GENERATING: readonly GenerationFailedReason[] = ['table_later', 'information_correction'];
 
 /** THE RULE, over what the run came to for each leave type of ONE employee: 'added', 'up_to_date', or the reason nothing was given.
  *  One count for each employee, and a failure wins. */

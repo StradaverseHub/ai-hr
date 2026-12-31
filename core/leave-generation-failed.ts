@@ -16,12 +16,15 @@ import { GENERATION_PEOPLE_PAGE, type GenerationFailedRow } from '../lib/leave-g
 import { NOT_INCLUDED_REASONS } from '../lib/leave-generation-results';
 import {
   GENERATION_FAILURE_REASONS,
+  GENERATION_FAILED_REASONS,
   NOT_CLEARED_BY_GENERATING,
+  SAME_CORRECTION,
   correctableIn,
   generationRunChoice,
   generationTargetMode,
   readReasonDetail,
   type GenerationCorrectable,
+  type GenerationFailedReason,
 } from '../lib/leave-generation-status';
 import type { ListTotal } from '../lib/pagination';
 import { administersCompanyWhere } from './approvals';
@@ -40,7 +43,7 @@ export type LeaveGenerationFailedPage = {
   total: ListTotal;
   /** Of the whole run: the employees it failed for, and for how many of them each reason stands. */
   employees: number;
-  reasons: { reason: GenerationCorrectable; employees: number }[];
+  reasons: { reason: GenerationFailedReason; employees: number }[];
   /** How many of them "Generate Again" takes: everyone with a reason another run can clear, up to what the form holds. */
   again: number;
 };
@@ -71,6 +74,11 @@ async function readRun(tx: Tx, ctx: SessionContext, runId: string): Promise<Run 
   return { id: run.id, tenantId: run.tenantId, leaveYear: run.leaveYear, untilMonth: run.untilMonth, leaveTypeIds, automatic, reasons: correctableIn(choice).filter((r) => run.kept || FAILURES.has(r)) };
 }
 
+/** The reasons of a run as the list names them, in its order, and the ones another run can clear. */
+const listedReasons = (run: Run): GenerationFailedReason[] => GENERATION_FAILED_REASONS.filter((reason) => run.reasons.includes(reason));
+const clearedByGenerating = (run: Run) => listedReasons(run).filter((reason) => !NOT_CLEARED_BY_GENERATING.includes(reason));
+const asListed: SQL = sql`case l.reason ${sql.join(Object.entries(SAME_CORRECTION).map(([reason, as]) => sql`when ${reason} then ${as}`), sql` `)} else l.reason end`;
+
 /** Each employee of this administrator and each leave type the run failed for, once. Somebody left out before processing has the same
  *  reason on the line of every leave type: it is about them, and is one row without a leave type. */
 const failedSql = (ctx: SessionContext, run: Run): SQL => sql`
@@ -79,15 +87,15 @@ const failedSql = (ctx: SessionContext, run: Run): SQL => sql`
       ${storedVerdictSql} as reason, i.reason_detail
     from leave_generation_run_item i where i.tenant_id = ${run.tenantId}::uuid and i.run_id = ${run.id}::uuid),
   failed as materialized (
-    select l.employment_id, l.leave_type_id, l.reason, min(l.reason_detail::text)::jsonb as detail
-    from lines l where l.reason = any(${textArray(run.reasons)}) group by l.employment_id, l.leave_type_id, l.reason),
+    select l.employment_id, l.leave_type_id, ${asListed} as reason, min(l.reason_detail::text)::jsonb as detail
+    from lines l where l.reason = any(${textArray(run.reasons)}) group by 1, 2, 3),
   people as materialized (
     select employment.id, person.full_name as name, employment.employee_code as code
     from employment join person on person.id = employment.person_id
     where employment.id in (select failed.employment_id from failed) and ${administersCompanyWhere(ctx, sql`employment.company_id`) ?? sql`true`})`;
 
 /**
- * The employees one run failed for, twenty-five rows at a time: by reason, in the order HR meets them (`GENERATION_CORRECTABLE`), then
+ * The employees one run failed for, twenty-five rows at a time: by reason, in the order HR meets them (`GENERATION_FAILED_REASONS`), then
  * by name; all of them, those of one reason, or those a name or an Employee ID finds. Null for a run that is not there.
  */
 export async function leaveGenerationRunFailed(
@@ -102,19 +110,19 @@ export async function leaveGenerationRunFailed(
     async (tx) => {
       const run = await readRun(tx, ctx, p.runId);
       if (!run) return null;
-      const reason = run.reasons.find((r) => r === p.reason);
-      const again = run.reasons.filter((r) => !NOT_CLEARED_BY_GENERATING.includes(r));
+      const reasons = listedReasons(run);
+      const reason = reasons.find((r) => r === p.reason);
       const order = (m: SQL) => sql`${m}.place, ${m}.name, ${m}.employment_id, ${m}.type_name, ${m}.type_key`;
       const [read] = await tx.execute<{
-        rows: { employment_id: string; name: string; code: string | null; leave_type_id: string | null; type_name: string; reason: GenerationCorrectable; detail: unknown }[];
+        rows: { employment_id: string; name: string; code: string | null; leave_type_id: string | null; type_name: string; reason: GenerationFailedReason; detail: unknown }[];
         total: number;
         employees: number;
         again: number;
-        reasons: { reason: GenerationCorrectable; employees: number }[];
+        reasons: { reason: GenerationFailedReason; employees: number }[];
       }>(sql`with ${failedSql(ctx, run)},
         listed as materialized (
           select f.employment_id, p.name, p.code, f.leave_type_id, coalesce(t.name, '') as type_name, coalesce(f.leave_type_id::text, '') as type_key,
-            f.reason, f.detail, array_position(${textArray(run.reasons)}, f.reason) as place
+            f.reason, f.detail, array_position(${textArray(reasons)}, f.reason) as place
           from failed f join people p on p.id = f.employment_id left join leave_type t on t.id = f.leave_type_id),
         matching as materialized (
           select l.* from listed l where ${reason ? sql`l.reason = ${reason}` : sql`true`}
@@ -130,7 +138,7 @@ export async function leaveGenerationRunFailed(
         select (select coalesce(json_agg(to_json(page) order by ${order(sql`page`)}), '[]'::json) from page) as rows,
           (select count(*)::int from matching) as total,
           (select count(distinct l.employment_id)::int from listed l) as employees,
-          (select count(distinct l.employment_id)::int from listed l where l.reason = any(${textArray(again)})) as again,
+          (select count(distinct l.employment_id)::int from listed l where l.reason = any(${textArray(clearedByGenerating(run))})) as again,
           (select coalesce(json_agg(json_build_object('reason', r.reason, 'employees', r.employees) order by r.place), '[]'::json)
             from (select l.reason, l.place, count(distinct l.employment_id)::int as employees from listed l group by l.reason, l.place) r) as reasons`);
       const rows = read.rows.slice(0, GENERATION_PEOPLE_PAGE).map((r): GenerationFailedRow => ({
@@ -179,9 +187,8 @@ export async function leaveGenerationRunAgain(ctx: SessionContext, p: { runId: s
     async (tx) => {
       const run = await readRun(tx, ctx, p.runId);
       if (!run || run.automatic) return null;
-      const again = run.reasons.filter((r) => !NOT_CLEARED_BY_GENERATING.includes(r));
       const found = await tx.execute<{ id: string }>(sql`with ${failedSql(ctx, run)}
-        select people.id from people where people.id in (select failed.employment_id from failed where failed.reason = any(${textArray(again)}))
+        select people.id from people where people.id in (select failed.employment_id from failed where failed.reason = any(${textArray(clearedByGenerating(run))}))
         order by people.name, people.id limit ${EMPLOYEE_PICK_PASTE_MAX}`);
       const ids = [...found].map((r) => r.id);
       if (ids.length === 0) return null;

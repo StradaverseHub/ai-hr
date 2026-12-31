@@ -16,6 +16,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { CompanyFilterSelect } from '@/components/company-filter-select';
+import type { ReadFailed } from '@/components/leave/generate-result';
 import { GenerateRunPanel, openGenerationRun, useOpenGenerationRun } from '@/components/leave/generate-run-panel';
 import { RunLog, type ReadAdded, type ReadPeople, type ReadRun } from '@/components/leave/generate-run-results';
 import { RunCount, RunStatus, recordLinkCls, useRunWords } from '@/components/leave/generate-run-words';
@@ -98,6 +99,7 @@ export function GenerateRecords({
   readRun,
   readAdded,
   readPeople,
+  readFailed,
   readRuns,
 }: {
   rows: readonly LeaveGenerationRunRecord[];
@@ -115,6 +117,7 @@ export function GenerateRecords({
   readRun: ReadRun;
   readAdded: ReadAdded;
   readPeople: ReadPeople;
+  readFailed: ReadFailed;
   readRuns: ReadRuns;
 }) {
   const t = useTranslations('admin.leave');
@@ -288,7 +291,7 @@ export function GenerateRecords({
         <Meaning word={tRecords('notGranted')}>{tRecords('notGrantedMeans')}</Meaning>
         <Meaning word={tRecords('failed')}>{tRecords('failedMeans')}</Meaning>
       </dl>
-      <GenerateRunPanel rows={rows} readRun={readRun} readAdded={readAdded} readPeople={readPeople} />
+      <GenerateRunPanel rows={rows} readRun={readRun} readAdded={readAdded} readPeople={readPeople} readFailed={readFailed} />
     </Card>
   );
 }

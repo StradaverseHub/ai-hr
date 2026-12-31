@@ -27,7 +27,10 @@ export function useRunWords() {
     types: (run: LeaveGenerationRunRecord) => (run.leaveTypes === null ? t('generateReviewAllTypes') : run.leaveTypes.join(', ') || '—'),
     /** Who the run was for: the group of an automatic run, or how the employees of a manual one were chosen. */
     group: (run: LeaveGenerationRunRecord) =>
-      run.employeeGroup ? tRecords(`group_${run.employeeGroup}`) : run.targetMode === 'individual' ? t('adjustmentsByIndividual') : run.everyone ? tRecords('everyone') : t('adjustmentsByCriteria'),
+      run.employeeGroup ? tRecords(`group_${run.employeeGroup}`)
+        : run.targetMode === 'tables' ? tRecords('group_tables')
+          : run.targetMode === 'individual' ? t('adjustmentsByIndividual')
+            : run.everyone ? tRecords('everyone') : t('adjustmentsByCriteria'),
     status: (status: GenerationRunStatus) => tRecords(`status_${status}`),
     /** What a run that reached nobody says. */
     stopped: tRecords('stopped'),
