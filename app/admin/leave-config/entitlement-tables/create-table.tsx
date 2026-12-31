@@ -453,7 +453,7 @@ function CreateForm({
             </button>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-2 sm:gap-3" aria-busy={waiting} data-block="figures">
+        <div className="grid gap-2 sm:grid-cols-3 sm:gap-3" aria-busy={waiting} data-block="figures">
           <Figure n={figure(check?.matching)} label={t('matching')} dim={dim} testId="entitlement-create-matching">
             <button type="button" className={cn('text-xs leading-4 text-primary underline underline-offset-2', !check?.matching && 'invisible')} onClick={() => setOpen('select')} data-testid="entitlement-create-names">
               {tPanel('panel.seeTakenOut')}
@@ -619,13 +619,15 @@ function Figure({ n, label, dim, warn = false, testId, children }: { n: string; 
     <div
       data-testid={testId}
       className={cn(
-        'h-32 overflow-y-auto rounded-md border px-2 py-2 [overflow-wrap:anywhere] sm:h-24 sm:px-3',
+        'flex h-17 gap-3 overflow-y-auto rounded-md border px-3 py-2 [overflow-wrap:anywhere] sm:block sm:h-24',
         warn ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100' : 'border-border',
       )}
     >
-      <p className={cn('whitespace-nowrap text-xl font-semibold leading-7 tabular-nums sm:text-2xl', dim)}>{n}</p>
-      <p className={cn('text-xs leading-4', !warn && 'text-muted-foreground')}>{label}</p>
-      {children}
+      <p className={cn('w-18 shrink-0 whitespace-nowrap text-xl font-semibold leading-7 tabular-nums sm:w-auto sm:text-2xl', dim)}>{n}</p>
+      <div className="min-w-0 flex-1">
+        <p className={cn('text-xs leading-4', !warn && 'text-muted-foreground')}>{label}</p>
+        {children}
+      </div>
     </div>
   );
 }

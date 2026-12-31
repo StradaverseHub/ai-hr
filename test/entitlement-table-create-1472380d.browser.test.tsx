@@ -145,7 +145,7 @@ const cutOff = () =>
     .flatMap((id) => screen.queryAllByTestId(id))
     .filter((e) => e.scrollHeight > e.clientHeight + 1)
     .map((e) => `cut off: ${e.dataset.testid} ${e.scrollHeight} in ${e.clientHeight}`);
-/** Every fault a tier can have is read whole in the place it is said in, and its boxes show their figures whole. */
+/** Every fault a tier can have is read whole in the place it is said in, its boxes show their figures whole, and Remove is in line. */
 const tierRoom = (problems: Record<string, string>) => {
   const place = byId('entitlement-tier-problem-1');
   const faults = Object.values(problems).flatMap((words) => {
@@ -164,7 +164,18 @@ const tierRoom = (problems: Record<string, string>) => {
     const [needs, has] = [pen.measureText(figure).width, el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)];
     return needs <= has ? [] : [`cut off: ${figure} needs ${needs} and has ${has}`];
   });
-  return [...faults, ...boxes];
+  // Remove stands in the row of the boxes, or on a phone under them and beside the fault. "No upper limit" is read whole, or left out.
+  const wide = window.innerWidth >= 640;
+  const [row, remove, fault] = [box(1, 0), byId('entitlement-tier-1').querySelector('button')!, place].map((e) => e.getBoundingClientRect());
+  const inLine = wide ? Math.abs((row.top + row.bottom) / 2 - (remove.top + remove.bottom) / 2) <= 1 : remove.top >= row.bottom - 0.5 && remove.left >= fault.right - 0.5;
+  const open = [...byId('entitlement-tiers').querySelectorAll('input')].filter((e) => e.placeholder);
+  const words = open.flatMap((el) => {
+    const { font, paddingLeft, paddingRight } = getComputedStyle(el);
+    if (!wide) return getComputedStyle(el, '::placeholder').color === 'rgba(0, 0, 0, 0)' ? [] : [`cut short: ${el.placeholder}`];
+    pen.font = font;
+    return pen.measureText(el.placeholder).width <= el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) ? [] : [`cut off: ${el.placeholder}`];
+  });
+  return [...faults, ...boxes, ...(inLine ? [] : [`Remove is out of line: ${[row.top, row.bottom, remove.top, remove.bottom, remove.left, fault.right]}`]), ...(open.length === 1 ? words : [`${open.length} last tiers`])];
 };
 /** What is wider than the part of the page it stands in. */
 const tooWide = (root: HTMLElement) => {
@@ -229,7 +240,7 @@ describe('the page holds still', () => {
     step('an overlap');
     const headings = brokenWords(form.querySelector('[data-testid="entitlement-tiers"] thead')!);
     expect(headings, 'the headings of the tiers').toEqual([]);
-    for (const id of ['entitlement-create-select', 'entitlement-create-resolve', 'entitlement-create-cancel', 'entitlement-create-review']) expect(brokenWords(byId(id)), id).toEqual([]);
+    for (const id of ['entitlement-create-matching', 'entitlement-create-overlapping', 'entitlement-create-only', 'entitlement-create-select', 'entitlement-create-resolve', 'entitlement-create-cancel', 'entitlement-create-review']) expect(brokenWords(byId(id)), id).toEqual([]);
 
     // Settled for all of them: the notice says who follows which table.
     await press(byId('entitlement-create-resolve'));

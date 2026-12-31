@@ -357,8 +357,9 @@ export function EntitlementRangeDays() {
 /**
  * 1472380d — the tiers of a table that is being created: a tier starts where the one above it ends, the last one has no upper limit
  * when its end is left empty, and what is wrong is said under the tier, with its box outlined. The line it is said on has its place
- * from the start, so nothing moves when it appears. On a phone Remove stands on that line too, so that the boxes have room for their
- * figures; from 640 px on it stands beside the boxes.
+ * from the start, so nothing moves when it appears. Remove stands beside the boxes; on a phone it hangs from the end of their row onto
+ * that line, so that the boxes have room for their figures. There an empty last box says nothing itself, as its words would be cut
+ * short; the line under the tiers says them.
  */
 export function EntitlementTiers() {
   const t = useTranslations('admin.entitlementTemplates');
@@ -376,7 +377,7 @@ export function EntitlementTiers() {
               <th className="w-1/3 py-2 font-medium sm:w-[28%]">{t('bandFrom')}</th>
               <th className="w-1/3 py-2 font-medium sm:w-[30%]">{t('bandTo')}</th>
               <th className="w-1/3 py-2 font-medium sm:w-[25%]">{t('entitledDays')}</th>
-              <th aria-hidden="true" className="hidden sm:table-cell" />
+              <th aria-hidden="true" className="w-0 p-0! sm:w-auto" />
             </tr>
           </thead>
           {rows.map((r, i) => {
@@ -385,7 +386,7 @@ export function EntitlementTiers() {
             const said = `${id}-${i}`;
             const years = (field: 'fromYears' | 'toYears', onChange: (v: string) => void) => (
               <input
-                className={cn(inputCls, 'max-w-36 px-1.5 text-ellipsis sm:px-3', wrong(field) && faultCls)}
+                className={cn(inputCls, 'block px-1.5 max-sm:placeholder:text-transparent sm:px-3', field === 'toYears' ? 'max-w-48' : 'max-w-36', wrong(field) && faultCls)}
                 type="number"
                 min={0}
                 step={1}
@@ -403,27 +404,26 @@ export function EntitlementTiers() {
                   <td className="border-0! align-top">{years('fromYears', (v) => set(i, 'fromYears', v))}</td>
                   <td className="border-0! align-top">{years('toYears', (v) => setEnd(i, v))}</td>
                   <td className="border-0! align-top">
-                    <DayBox i={i} column="days" label={tCreate('tierBox', { tier: i + 1, box: t('entitledDays') })} invalid={wrong('days')} describedBy={wrong('days') ? said : undefined} className="px-1.5 sm:px-3" />
+                    <DayBox i={i} column="days" label={tCreate('tierBox', { tier: i + 1, box: t('entitledDays') })} invalid={wrong('days')} describedBy={wrong('days') ? said : undefined} className="block px-1.5 sm:px-3" />
                   </td>
-                  <td aria-hidden="true" className="hidden border-0! sm:table-cell" />
+                  <td className="relative w-0 border-0! p-0! text-right align-top sm:w-auto sm:p-1!">
+                    {/* The last tier left cannot be removed: a table without one gives nobody any days. */}
+                    <button
+                      type="button"
+                      className="h-9 whitespace-nowrap px-2 text-sm font-medium text-primary underline underline-offset-4 disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50 max-sm:absolute max-sm:right-0 max-sm:top-full"
+                      aria-label={tCreate('removeTier', { tier: i + 1 })}
+                      disabled={rows.length <= 1}
+                      onClick={() => remove(i)}
+                    >
+                      {t('bandRemove')}
+                    </button>
+                  </td>
                 </tr>
                 <tr>
                   <td colSpan={4} className="border-0! pb-1! pt-0!">
-                    <div className="relative flex items-start gap-2">
-                      <p id={said} aria-live="polite" className="h-12 min-w-0 flex-1 overflow-y-auto text-xs leading-4 text-destructive sm:h-4" data-testid={`entitlement-tier-problem-${i + 1}`}>
-                        {problem ? tCreate(`tierProblem.${problem.code}`, { years: problem.years ?? 0 }) : null}
-                      </p>
-                      {/* The last tier left cannot be removed: a table without one gives nobody any days. */}
-                      <button
-                        type="button"
-                        className="min-h-9 shrink-0 text-sm font-medium text-primary underline underline-offset-4 disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50 sm:absolute sm:bottom-full sm:right-0 sm:mb-1"
-                        aria-label={tCreate('removeTier', { tier: i + 1 })}
-                        disabled={rows.length <= 1}
-                        onClick={() => remove(i)}
-                      >
-                        {t('bandRemove')}
-                      </button>
-                    </div>
+                    <p id={said} aria-live="polite" className="mr-20 h-12 overflow-y-auto text-xs leading-4 text-destructive sm:mr-0 sm:h-4" data-testid={`entitlement-tier-problem-${i + 1}`}>
+                      {problem ? tCreate(`tierProblem.${problem.code}`, { years: problem.years ?? 0 }) : null}
+                    </p>
                   </td>
                 </tr>
               </tbody>
