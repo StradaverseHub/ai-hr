@@ -40,7 +40,7 @@ export const ACK_LABEL: Record<AckState, string> = {
   person: 'Acknowledged in person', self: 'Acknowledged', deemed: 'Deemed acknowledged', waiting: 'Waiting',
 };
 /** Asked only once the line manager has submitted: in person, on their own page, or counted as done once the time is up. */
-export function ackOf(f: GradehFacts, deemed: GradehDeemedSettings, now: Date): { state: AckState; on: string | null } | null {
+export function ackOf(f: Pick<GradehFacts, 'submitted' | 'ackPerson' | 'ackSelf'>, deemed: GradehDeemedSettings, now: Date): { state: AckState; on: string | null } | null {
   if (!f.submitted) return null;
   if (f.ackPerson) return { state: 'person', on: dayOf(f.ackPerson) };
   if (f.ackSelf) return { state: 'self', on: dayOf(f.ackSelf) };
