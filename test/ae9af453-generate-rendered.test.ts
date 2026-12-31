@@ -664,7 +664,7 @@ it('the three steps, the History Log and View Results, holding still on a deskto
     await adjust.close();
 
     // HR gives the second company a table, and generates again for the ones the run failed for: those another run can help.
-    await seedEntitlement(ctx, { leaveTypeId: annual, annualDays: 10, companyId: second.id, validFrom: '2020-01-01' });
+    await seedEntitlement(ctx, { leaveTypeId: annual, annualDays: 10, companyId: second.id, validFrom: '2020-01-01', name: 'Fictional table of the second company' });
     await card.getByRole('link', { name: 'Generate Again for Failed Employees (3)', exact: true }).click();
     await page.waitForURL((url) => url.searchParams.has(GENERATE_AGAIN_PARAM));
     await page.locator('[data-step="employees"][data-state="current"]').waitFor();

@@ -85,13 +85,15 @@ describe('the reason of a failure', () => {
 
 describe('the words', () => {
   it.each(LOCALES)('%s has every status, group and reason', (locale) => {
-    const words = JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8')).admin.leaveGenerate.records as Record<string, string>;
+    const { records: words, failed } = JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8')).admin.leaveGenerate as Record<'records' | 'failed', Record<string, string>>;
     const keys = [
-      ...GENERATION_RUN_STATUSES.map((s) => `status_${s}`), ...GENERATION_FAILURE_REASONS.flatMap((r) => [`failure_${r}`, `stoppedReason_${r}`]),
+      ...GENERATION_RUN_STATUSES.map((s) => `status_${s}`), ...GENERATION_FAILURE_REASONS.map((r) => `stoppedReason_${r}`),
       ...GENERATION_NOT_GRANTED_REASONS.map((r) => `noDays_${r}`), 'group_existing', 'group_new_joiner', 'scheduler', 'manual', 'stopped',
     ];
     expect(keys.filter((k) => !words[k]?.trim())).toEqual([]);
-    for (const [key, placeholder] of [['reference', '{reference}'], ['onlyLeaveType', '{type}'], ['runByName', '{name}'], ['employees', '{count'], ['showMore', '{count']]) expect(words[key], key).toContain(placeholder);
+    // 470dbc9d: for an employee, a failure has why, what to do and the words of its link.
+    expect(GENERATION_FAILURE_REASONS.flatMap((r) => [`short_${r}`, `why_${r}`, `do_${r}`, `link_${r}`]).filter((k) => !failed[k]?.trim())).toEqual([]);
+    for (const [key, placeholder] of [['reference', '{reference}'], ['onlyLeaveType', '{type}'], ['runByName', '{name}'], ['employees', '{count']]) expect(words[key], key).toContain(placeholder);
     expect(words.afterFix).toMatch(/<link>[^<]+<\/link>/);
   });
 });
