@@ -7,6 +7,7 @@
  *     years already opened too, and a balance may go below zero (owner decision D5).
  *  3. The nightly pass corrects what no save did, once.
  *  4. Nobody's days move by themselves: not when a tick changes, and not for whoever joined, or resigned, before the first rule.
+ *  5. Leave Details says when the employee receives the leave, and a next date only where the scheduler will keep it (D8).
  *
  * Hand-worked: the year's days, divided by 365, times the days employed. 12 days: from 1 October 92 days, 3.02; up to 30 June 181
  * days, 5.95; up to 30 September 273 days, 8.98. The rule on its own is test/leave-proration-80f9d462.test.ts. All names are invented.
@@ -248,5 +249,57 @@ describe('§4 whose days do not move', () => {
     await resigns('2026-05-10', june, '2026-06-30');
     await w.generate('2026-10-02');
     expect([await total(october, study), await total(june, study)]).toEqual([12, 12]);
+  });
+});
+
+describe('§5 when the employee receives it', () => {
+  /** HR turned the scheduler on, and it was heard from at noon of `day`. */
+  const scheduled = async (leaveTypeId: string, day: string, over: Partial<typeof schema.leaveTypeSchedule.$inferInsert> = {}) => {
+    const since = new Date('2026-01-01T00:00:00+08:00');
+    await owner.db.insert(schema.leaveTypeSchedule).values({ leaveTypeId, tenantId: b.tenantId, enabled: true, runHour: 0, includeExisting: true, includeNewJoiners: true, existingSince: since, newJoinersSince: since, savedAt: since, checkedAt: new Date(`${day}T12:00:00+08:00`), ...over });
+  };
+  const received = async (day: string, employmentId: string, typeId: string) => (await shown(day, employmentId, typeId)).derivation!.earned.received;
+
+  it('says it for each earning method, without a date while no scheduler is on', async () => {
+    const study = await upFront('STUDY'), monthly = await upFront('MONTHLY'), monthEnd = await upFront('MONTHEND'), daily = await upFront('DAILY'), yearEnd = await upFront('YEAREND');
+    const aina = await w.hire('Fictional Aina');
+    await w.choose('2026-01-05', monthly, 'earned_monthly');
+    await w.choose('2026-01-05', monthEnd, 'earned_monthly', { accrualDay: 31 });
+    await w.choose('2026-01-05', daily, 'earned_daily');
+    await w.choose('2026-01-05', yearEnd, 'earned_yearly_end');
+    await w.generate('2026-01-06');
+    const words = [];
+    for (const id of [study, monthly, monthEnd, daily, yearEnd]) words.push(await received('2026-03-10', aina, id));
+    expect(words).toEqual(['year_start', 'month_start', 'month_end', 'day', 'year_end'].map((on) => ({ on, day: null, next: null })));
+  });
+
+  it('names the next date while the scheduler reaches this employee, and not after their last day, for another group, or when nobody heard from it', async () => {
+    const study = await upFront('STUDY');
+    const aina = await w.hire('Fictional Aina'), joiner = await w.hire('Fictional Joiner', '2026-02-02');
+    await w.generate('2026-02-03');
+    await scheduled(study, '2026-03-10');
+    const next = async (who: string) => (await received('2026-03-10', who, study))!.next;
+    expect([await next(aina), await next(joiner)]).toEqual(['2027-01-01', '2027-01-01']);
+    // On 1 January this year's joiner is an Existing Employee, so that group decides for both.
+    const set = (values: Partial<typeof schema.leaveTypeSchedule.$inferInsert>) => owner.db.update(schema.leaveTypeSchedule).set(values).where(eq(schema.leaveTypeSchedule.leaveTypeId, study));
+    await set({ includeExisting: false, existingSince: null });
+    expect([await next(aina), await next(joiner)]).toEqual([null, null]);
+    await set({ includeExisting: true, existingSince: new Date('2026-01-01T00:00:00+08:00'), checkedAt: new Date('2026-03-08T12:00:00+08:00') });
+    expect(await next(aina), 'not heard from for two days').toBeNull();
+    await set({ checkedAt: new Date('2026-03-10T12:00:00+08:00') });
+    await resigns('2026-03-10', aina, '2026-06-30');
+    expect(await next(aina), 'they have left by then').toBeNull();
+    expect((await shown('2026-07-01', aina, study)).derivation!.earned.received, 'and nothing at all after the last day').toBeNull();
+  });
+
+  it('explains the part of the year of somebody who leaves, and of somebody who joined and leaves', async () => {
+    const study = await upFront('STUDY');
+    const june = await w.hire('Fictional June'), april = await w.hire('Fictional April', '2026-04-01');
+    await w.generate('2026-04-02');
+    await resigns('2026-05-10', june, '2026-06-30');
+    await resigns('2026-05-10', april, '2026-09-30');
+    const part = async (who: string) => (await shown('2026-05-11', who, study)).derivation!.entitlement.yearPart;
+    expect([await part(june), await part(april)]).toEqual([{ from: '2026-01-01', to: '2026-06-30', joined: false }, { from: '2026-04-01', to: '2026-09-30', joined: true }]);
+    expect((await shown('2026-05-11', april, study)).entitlement).toMatchObject({ displayEntitlementDays: 6.02 });
   });
 });
