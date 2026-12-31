@@ -176,7 +176,7 @@ it('the month field, the six columns and the record, at three widths and in six 
     expect(await cells(table)).toEqual([
       ['Leave Type', L.subStep.earning, G.summary.month, G.summary.earned, G.summary.existing, G.summary.additional],
       ['Annual Leave', L.subStep.earningByMonth, monthYear, formatDays(said.earnedToDate), formatDays(said.existing), formatDays(said.additional)],
-      ['Medical Leave', L.subStep.earningNone, G.summary.notUsed, '14.00', '14.00', '0.00'],
+      ['Medical Leave', L.subStep.earningYearlyStartName, G.summary.notUsed, '14.00', '14.00', '0.00'],
     ]);
     const box = await table.evaluate((el) => {
       const frame = el.parentElement!, type = el.querySelector<HTMLElement>('tbody th')!;
@@ -190,7 +190,9 @@ it('the month field, the six columns and the record, at three widths and in six 
     });
     expect(box, `${device}: the six columns`).toMatchObject({ stays: true, lastInView: true, frameInWindow: true });
     if (device === 'desktop') expect(box.room, 'all six fit').toBe(0);
-    expect(await page.locator(`tr[data-employee="${nur}"]`).last().innerText()).toContain(`05-Oct-${YEAR}`);
+    // fed8129b: Nur still gets Medical Leave, which makes them Ready to Generate; why Annual Leave gives nothing is in the details.
+    await details(page, nur);
+    expect(await page.locator(`tr[data-details="${nur}"]`).innerText()).toContain(`05-Oct-${YEAR}`);
     await shot(page, `03-step3-${device}`);
     wide[`${device} step 3`] = await sideways(page);
     spills[`${device} step 3`] = await outOfTheirBox(page);
@@ -230,11 +232,22 @@ it('the month field, the six columns and the record, at three widths and in six 
       expect(text, locale).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
       const records = page.getByTestId('generate-records');
       expect(await records.innerText(), locale).toContain(generationMonthName(9, locale));
-      // a90db304: the month has a column of its own, and the twelve fit the screen in every language this machine can draw.
-      if (device === 'desktop' && canDraw(locale)) wide[`the records, ${locale}`] = await records.locator('table').evaluate((el) => {
-        if (el.querySelectorAll('thead th').length !== 12) throw new Error('The records table is not the one this measures.');
-        return el.parentElement!.scrollWidth - el.parentElement!.clientWidth;
-      });
+      // The month stands beside the year (fed8129b), and the fifteen columns fit the screen in every language this machine can draw,
+      // except Tamil: whole Tamil words make the table about 1190 pixels wide, so it scrolls. The two links of a run stay in sight.
+      if (device === 'desktop') {
+        const { by, hidden } = await records.locator('table').evaluate((el) => {
+          if (el.querySelectorAll('thead th').length !== 15) throw new Error('The records table is not the one this measures.');
+          const place = el.parentElement!.getBoundingClientRect();
+          const links = [...el.querySelectorAll('tr[data-run] td:last-child :is(button, a)')];
+          if (links.length === 0 || links.length !== 2 * el.querySelectorAll('tr[data-run]').length) throw new Error('A run in the records has two links.');
+          return {
+            by: el.parentElement!.scrollWidth - el.parentElement!.clientWidth,
+            hidden: links.filter((link) => link.getBoundingClientRect().right > place.right + 1 || link.getBoundingClientRect().left < place.left).map((link) => `"${link.textContent}" is out of sight`),
+          };
+        });
+        if (locale !== 'ta' && canDraw(locale)) wide[`the records, ${locale}`] = by;
+        spills[`the links of the records, ${locale}`] = hidden;
+      }
       spills[`${device} ${locale} records`] = await outOfTheirBox(page);
       if (device !== 'phone' && ['en', 'ta'].includes(locale)) {
         await records.evaluate((el) => el.scrollIntoView({ block: 'start' }));
@@ -262,8 +275,8 @@ it('the month field, the six columns and the record, at three widths and in six 
     expect(await w.rows(aina, medical)).toHaveLength(1);
     expect(await w.rows(nur)).toEqual([]);
     const records = page.getByTestId('generate-records');
-    const yearCells = () => records.locator('tr[data-run]').evaluateAll((rows) => rows.map((tr) => [2, 3].map((i) => (tr.children[i] as HTMLElement).innerText.trim())));
-    await expect.poll(yearCells, { timeout: 60_000 }).toEqual([[String(YEAR), 'September'], [String(YEAR), 'September'], [String(YEAR), 'August'], [String(YEAR), '–']]);
+    const yearCells = () => records.locator('tr[data-run]').evaluateAll((rows) => rows.map((tr) => (tr.children[2] as HTMLElement).innerText.trim().split('\n')[0]));
+    await expect.poll(yearCells, { timeout: 60_000 }).toEqual([`${YEAR} · September`, `${YEAR} · September`, `${YEAR} · August`, String(YEAR)]);
     await records.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await shot(page, '08-records');
     await records.locator('tr[data-run]').first().getByRole('button').first().click();

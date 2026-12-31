@@ -297,3 +297,42 @@ either approval mode, as it is for attendance:
 - The real pages in a browser, with the keyboard, at three widths in English and Tamil:
   `test/leave-approval-together-bf9cab9e-rendered.test.ts`.
 - Stored templates unchanged: `test/leave-approval-levels-baseline-fda51b37.test.ts`, untouched.
+
+## Addendum: the two approver sources of attendance (31 December 2026)
+
+Board bf9cab9e, revision 3. The approver sources of a leave level are the two of attendance, Direct Superior and Selected Employees, and
+"Who it applies to" says its groups in attendance's words. HR, HR Manager, Payroll, Department Head, Business Unit Head and Custom Role
+are no longer offered. There is no migration: every shape below could be stored before.
+
+### Decisions
+
+1. **An older source stays where it is stored, and nowhere else.** The card is labelled "Older source"; it can be kept, moved, replaced
+   or removed, and once it is changed it is gone from the list. `OLDER_SOURCE_KINDS` (lib/leave-approval-kinds.ts) is the only list of
+   the six. `LEVEL_KINDS` and every reader keep them, because stored workflows and submitted requests hold them.
+2. **The writers refuse what the form does not offer.** `refuseAddedOlderSources` compares the posted levels with the stored ones, under
+   the writer's lock: a workflow may hold as many sources of an older kind as it has stored, and a new workflow or a copy none. It names
+   the source and its level. `saveLeaveWorkflow`, `createApprovalTemplate`, `updateApprovalTemplate` and `duplicateApprovalTemplate` ask
+   it. Restoring an archived workflow, the change-over to the ordered list and the consolidation carry stored levels and do not.
+3. **"HR can approve instead of this superior" is one superior with HR as the only alternate.** That is what "Direct Superior or HR"
+   always was in the table, so those levels open with the box ticked and are saved byte for byte. HR listed first, or beside other
+   sources, stays a source of its own. The box can be used with Any One Approver and exactly one Direct Superior source, as in
+   attendance; other sources take the tick away. It is not ticked on a new level.
+4. **A level nobody can decide is still skipped, and a request is never approved by it.** With the box ticked HR remains when there is no
+   superior. Not ticked, the level is skipped; when no level is left the request has no steps and waits until the superior or HR
+   decides it. The text that said such a request is approved was wrong and is corrected.
+5. **Leave stays kinder than attendance.** An employee whom no workflow covers still applies, and the built-in route, Direct Superior then
+   HR, stays.
+
+### Consequences
+
+- A level that must end with HR names HR people as Selected Employees. When one of them leaves, somebody has to replace them; HR can act
+  on the request meanwhile.
+- A workflow that the change-over adds, "Direct Superior, then HR", holds an older source and shows the label.
+- Going back to a release before this one changes nothing stored: it offers the older kinds again.
+
+### Verification
+
+- The rules without a database: `test/leave-approval-sources-bf9cab9e.test.ts`.
+- Every writer, every stored shape, and what the tick does to a request: `test/leave-approval-sources-bf9cab9e-db.test.ts`.
+- The form: `test/leave-approval-sources-bf9cab9e.dom.test.tsx` and `test/leave-approval-sources-bf9cab9e.browser.test.tsx` (1280 and
+  390 pixels wide, six languages, and what moves).

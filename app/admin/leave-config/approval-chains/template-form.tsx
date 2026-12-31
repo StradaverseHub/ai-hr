@@ -166,8 +166,10 @@ export function ApprovalTemplateForm({
   const levels = levelsFromDrafts(form.drafts);
   const reach = useReach(form.reach, ordered?.names ?? NO_NAMES, ordered?.companies ?? NO_COMPANIES, ordered?.actions.check ?? nothingToCheck, ordered?.checkFirst ?? false,
     templateId === null ? null : ordered?.reach ?? null);
+  // An older source can stay in the workflow it is stored in. A new workflow, a copy too, has none to keep.
+  const keepsOlder = templateId !== null;
   const codeFits = !ordered || leaveWorkflowCodeFits(form.code);
-  const canSave = form.name.trim() !== '' && codeFits && reach.ready && form.drafts.length > 0 && !form.drafts.some(levelIssue) && tooManySteps(form.drafts) === null;
+  const canSave = form.name.trim() !== '' && codeFits && reach.ready && form.drafts.length > 0 && !form.drafts.some((draft) => levelIssue(draft, keepsOlder)) && tooManySteps(form.drafts) === null;
   useEffect(() => { if (savedTo) router.push(savedTo); }, [savedTo, router]);
 
   const save = () => {
@@ -260,14 +262,14 @@ export function ApprovalTemplateForm({
               </FormSection>
             )}
             <FormSection id="template-levels" number={number('template-levels')} title={labels.levels} help={labels.levelsHelp}>
-              <ApprovalLevelCards drafts={form.drafts} onChange={(drafts) => setForm((f) => ({ ...f, drafts }))} labels={levelLabels}
+              <ApprovalLevelCards drafts={form.drafts} keepsOlder={keepsOlder} onChange={(drafts) => setForm((f) => ({ ...f, drafts }))} labels={levelLabels}
                 people={people} search={searchAction} />
             </FormSection>
             <FormSection id="template-cc" number={number('template-cc')} title={labels.cc} help={labels.ccHelp}>
               <TemplateCcEditor value={form.cc} onChange={(cc) => setForm((f) => ({ ...f, cc }))} people={people} search={searchAction} labels={ccLabels} />
             </FormSection>
             <FormSection id="template-preview" number={number('template-preview')} title={labels.preview} help={previewLabels.help}>
-              <TemplatePreviewPanel levels={levels} checks={previewChecks(form.drafts)} cc={form.cc} search={searchAction} labels={previewLabels}
+              <TemplatePreviewPanel levels={levels} checks={previewChecks(form.drafts, keepsOlder)} cc={form.cc} search={searchAction} labels={previewLabels}
                 searchLabels={searchLabels} action={previewAction} />
               {ordered && <><p className={typeHelpCls}>{labels.saveHelp}</p>{saveNotes}</>}
             </FormSection>

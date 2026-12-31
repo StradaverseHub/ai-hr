@@ -4,11 +4,11 @@
  * (app/admin/leave-config/types/leave-type-tabs.tsx; 54667f1a: a form of its own in Leave Duration Calculation, where it shared
  * one with Allowed Durations, which is gone); what it does to a deduction is in test/half-shift-full-deduction-c3d7050f.test.ts.
  *
- *   · the box has a marker of its own (`halfShift=1`): a card that does not send it (the box greyed out, or a page opened
- *     before the box existed, which also names the tab `policy`) keeps the stored choice;
+ *   · the box has a marker of its own (`halfShift=1`): a card that does not send it (the box hidden, as calendar days count, or a page
+ *     opened before the box existed, which also names the tab `policy`) keeps the stored choice, also when how days are counted is
+ *     changed and changed back;
  *   · an employee, a manager and another customer's administrator cannot change it;
- *   · the page reads each leave type's choice in the one statement it already made (a708233b: the companies are read by the
- *     page itself, test/half-day-companies-scope-a708233b.test.ts);
+ *   · the page reads each leave type's choice in the one statement it already made, and nothing about a company (54667f1a);
  *   · employee screens, the mobile app and the AI do not receive the choice (listLeaveTypes does not carry it).
  * Module mocks mirror test/3ac01b97-leave-type-tab-save.test.ts. All names are invented.
  */
@@ -62,7 +62,7 @@ async function columnsOf(id: string) {
   const [row] = await owner.db.execute<{ j: Record<string, unknown> }>(sql`select to_jsonb(t) as j from public.leave_type t where t.id = ${id}::uuid`);
   return row.j;
 }
-/** What the card posts, with the day types that count beside it: `box` undefined is a card whose box is greyed out. */
+/** What the card posts, with the day types that count beside it: `box` undefined is a card whose box is hidden. */
 const card = (id: string, box?: boolean, dayTypes: string[] = []): LeaveTypeTabCard => ({
   kind: 'type',
   entries: [
@@ -108,7 +108,18 @@ describe('c3d7050f · saving the box', () => {
     expect(JSON.stringify(await latestEventPayload(b.tenantId, id, 'leave-type.updated'))).not.toContain('halfShiftFullDeduction');
   });
 
-  it('a leave type that counts calendar days: saving its greyed-out card keeps what is stored', async () => {
+  it('54667f1a · changing how days are counted, and back again, keeps the stored tick', async () => {
+    for (const stored of [true, false]) {
+      const id = await newType({ halfShiftFullDeduction: stored });
+      for (const counting of ['calendar_days', 'working_days']) {
+        const sent: LeaveTypeTabCard = { kind: 'type', entries: [['id', id], ['name', NAME], ['counting', '1'], ['countingValue', counting]] };
+        expect(await save(id, sent)).toEqual({ ok: true, saved: 1 });
+        expect(await columnsOf(id)).toMatchObject({ counting, half_shift_full_deduction: stored });
+      }
+    }
+  });
+
+  it('a leave type that counts calendar days: saving its card, without the hidden box, keeps what is stored', async () => {
     for (const stored of [true, false]) {
       const id = await newType({ counting: 'calendar_days', halfShiftFullDeduction: stored });
       await save(id, card(id, undefined, ['restDay']));

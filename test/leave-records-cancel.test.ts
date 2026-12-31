@@ -44,13 +44,14 @@ import { LEAVE_HISTORY_STATUS_BADGE } from '../components/leave/leave-history-ca
 import { LEVEL_KINDS } from '../lib/leave-approval-kinds';
 import { canAdminCancelLeave, LEAVE_STATUS_PILL, LEAVE_STATUS_PILL_DEFAULT } from '../lib/leave-status';
 import { approverKindLabelKey } from '../lib/my-leave-history';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
 const recordsPage = read('app/leave/employee-records/page.tsx');
 const recordsExport = read('app/leave/employee-records/export/route.ts');
-const leavePage = read('app/leave/page.tsx');
+const leavePage = leaveRequestSource();
 const ownHistory = read('components/leave/own-leave-history.tsx');
 const leaveActionsSrc = read('app/leave/actions.ts');
 const cancelDialog = read('components/leave/admin-cancel-leave-dialog.tsx');

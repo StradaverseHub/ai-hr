@@ -54,12 +54,11 @@ vi.mock('next-intl/server', () => {
 });
 
 import { hireEmployee } from '../core/org';
-import { listEntitlementTemplates } from '../core/entitlement-template';
+import { createEntitlementTemplate, listEntitlementTemplates } from '../core/entitlement-template';
 import { saveEntitlementTableSelection } from '../core/entitlement-selection';
 import { listLeaveTypes } from '../core/read';
 import { createLeaveTypeAction } from '../app/admin/actions';
 import {
-  createEntitlementTemplateAction,
   deleteEntitlementTemplateAction,
   updateEntitlementTemplateAction,
 } from '../app/admin/leave/entitlements/templates/actions';
@@ -124,19 +123,8 @@ async function addNewLeave(name: string): Promise<{ id: string; code: string; la
   return { id: landed.searchParams.get('leaveType') ?? '', code, landed };
 }
 
-const addTable = (leaveTypeId: string, name: string, bands: unknown = BANDS) =>
-  landing(() =>
-    createEntitlementTemplateAction(
-      fd({ setupLeaveTypeId: leaveTypeId, leaveTypeId, name, serviceBands: JSON.stringify(bands), validFrom: '2026-01-01' }),
-    ),
-  );
-
-async function lineageOf(leaveTypeId: string, name: string): Promise<string> {
-  const rows = await listEntitlementTemplates(ctx(), { leaveTypeId });
-  const row = rows.find((r) => r.name === name);
-  expect(row, `table ${name}`).toBeTruthy();
-  return row!.lineageId;
-}
+const addTable = async (leaveTypeId: string, name: string): Promise<string> =>
+  (await createEntitlementTemplate(ctx(), { leaveTypeId, name, serviceBands: BANDS, validFrom: '2026-01-01' })).lineageId;
 
 /** Where the leave type screen sends an address on to. */
 const movedTo = async (sp: Record<string, string>): Promise<string> => {
@@ -177,26 +165,20 @@ describe('A · a new leave type opens on its own screen', () => {
 describe('B · a table saved from a set-up page that was still open', () => {
   it('a table saved or refused returns to the Entitlement Table step of its leave type; a forged return target is ignored; an in-use table is not deleted', async () => {
     const { id } = await addNewLeave('Fictional Sabbatical');
-    const added = await addTable(id, 'Fictional Finance table');
-    expectTablesStep(added, id);
-    expect(added.searchParams.get('toast')).toContain('Fictional Finance table');
-    expect(added.searchParams.get('error')).toBeNull();
-
-    const refused = await addTable(id, 'Fictional Empty tiers', []);
+    // 1472380d — a table is created on the step itself (test/entitlement-table-create-1472380d.test.ts); these saves change one.
+    const fin = await addTable(id, 'Fictional Finance table');
+    const ops = await addTable(id, 'Fictional Ops table');
+    const unchanged = { lineageId: fin, name: 'Fictional Finance table', validFrom: '2026-01-01' };
+    const refused = await landing(() => updateEntitlementTemplateAction(fd({ ...unchanged, setupLeaveTypeId: id, serviceBands: '[]' })));
     expectTablesStep(refused, id);
     expect(refused.searchParams.get('error'), 'the refusal carries its reason').toBeTruthy();
-    expect((await listEntitlementTemplates(ctx(), { leaveTypeId: id })).map((r) => r.name)).toEqual(['Fictional Finance table']);
+    expect((await listEntitlementTemplates(ctx(), { leaveTypeId: id })).map((r) => r.serviceBands.length)).toEqual([BANDS.length, BANDS.length]);
 
-    const forged = await landing(() =>
-      createEntitlementTemplateAction(
-        fd({ setupLeaveTypeId: 'https://elsewhere.example/x', leaveTypeId: id, name: 'Fictional Ops table', serviceBands: JSON.stringify(BANDS), validFrom: '2026-01-01' }),
-      ),
-    );
+    const forged = await landing(() => updateEntitlementTemplateAction(fd({ ...unchanged, setupLeaveTypeId: 'https://elsewhere.example/x', serviceBands: JSON.stringify(BANDS) })));
     expect(forged.host).toBe('setup.test');
     expect(forged.searchParams.get('leaveType'), 'not a leave type id: the page for all leave types').toBeNull();
 
     // Rename and new tiers.
-    const fin = await lineageOf(id, 'Fictional Finance table');
     const renamed = await landing(() =>
       updateEntitlementTemplateAction(
         fd({ setupLeaveTypeId: id, lineageId: fin, name: 'Fictional Finance JG1', serviceBands: JSON.stringify([{ fromYears: 0, toYears: null, days: 18 }]), validFrom: '2026-01-01' }),
@@ -214,7 +196,6 @@ describe('B · a table saved from a set-up page that was still open', () => {
     expectTablesStep(inUse, id);
     expect(inUse.searchParams.get('error')).toMatch(/cannot be deleted/);
     // A table nothing points at is deleted, back on the step.
-    const ops = await lineageOf(id, 'Fictional Ops table');
     const gone = await landing(() => deleteEntitlementTemplateAction(fd({ setupLeaveTypeId: id, lineageId: ops, name: 'Fictional Ops table' })));
     expectTablesStep(gone, id);
     expect(gone.searchParams.get('error')).toBeNull();

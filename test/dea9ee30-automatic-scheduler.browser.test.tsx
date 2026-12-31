@@ -56,7 +56,7 @@ type Width = keyof typeof HEIGHT;
 const cases = LOCALES.flatMap((locale) => ([1440, 768, 375] as const).map((width) => [locale, width] as const));
 const IDENTITY = {
   id: SCHEDULED_TYPE, name: 'Fictional Annual Leave', code: 'ANNUAL_FIC', icon: null, color: null, archivedAt: null, balanceSourceName: null, earningNotInUse: false, noBalance: false,
-  completedSteps: { basic: true, policy: true, application: true, tables: true, payroll: true },
+  completedSteps: { basic: true, policy: true, application: true, tables: true },
 } as unknown as Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
 const STATES: Record<string, LeaveTypeScheduleView> = {
   'never saved': scheduleView({ monthlyRun: true }),

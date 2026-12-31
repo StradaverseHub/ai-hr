@@ -9,7 +9,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { formatPayPeriodMonth } from '@/lib/hr-date';
 import { formatDmy } from '@/lib/date-display';
-import { leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
+import { leaveTypeSectionHref } from '@/lib/leave-configuration-tabs';
 import { requireAdmin } from '@/lib/authz';
 import { payrollRunRegisterPage, payrollHasRetiredAttendanceFormulaInputs, listBatchRecalcPayslipIdentities, listRecalcChangeCategories, listReprocessEmployeeOutcomes, leaverAdvisory, preProcessAdvisory, type PreProcessAdvisory, type BatchScope } from '@/core/payroll';
 import { payrollReadiness, type PayrollReadiness } from '@/core/payroll-readiness';
@@ -1251,9 +1251,9 @@ export default async function BatchPage({
                           : l.payItem.item.active
                             ? <span className="font-medium">{`${l.payItem.item.name} (${l.payItem.item.code})`}</span>
                             : t('payItemInactive', { item: `${l.payItem.item.name} (${l.payItem.item.code})` })}
-                        {/* This page is for administrators, who set the pay items on Annual Leave's Payroll Impact tab. */}
+                        {/* This page is for administrators, who set these pay items on Annual Leave's Leave Policy. */}
                         {!l.payItem.item?.active && l.payItem.leaveTypeId ? (
-                          <Link href={leaveTypeScreenHref(l.payItem.leaveTypeId, 'payroll')} className="block text-primary underline-offset-4 hover:underline">
+                          <Link href={leaveTypeSectionHref(l.payItem.leaveTypeId, 'resignation')} className="block text-primary underline-offset-4 hover:underline">
                             {t('payItemChoose')}
                           </Link>
                         ) : null}

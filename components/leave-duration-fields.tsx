@@ -150,7 +150,7 @@ export type LeaveTypeOption = {
   /** c507f512 revision 5 — what stands beside the name in the list, worked out on the server for the signed-in person
    *  (lib/leave-type-offer.ts). Absent on every type ⇒ the plain list of names. */
   offer?: LeaveTypeOffer | null;
-  /** df384f3d — whether this type's Reason field is Required, Optional or Not shown, and which reasons it offers. */
+  /** df384f3d — whether this type's Reason field is Required or Optional, and which reasons it offers. */
   reasonRule?: LeaveReasonRule;
   /** 559b2b0e — what an application of this type is submitted as when the notice is too short, while HR's setting is on for
    *  it. Absent for every other type, whose form is as it was. */
@@ -310,9 +310,8 @@ export function LeaveDurationFields({
   /** 4ba2e127 — who would approve the application, shown below the dates. Given by Request and Request on Behalf only. */
   approvalFlowAction?: LeaveApprovalFlowAction;
   /** df384f3d — the Reason field for the leave type chosen on this form (undefined while none is). While the application will
-   *  be submitted as Emergency Leave, `rule` is that leave type's (559b2b0e), as the submission judges it. `keepPlace`: the
-   *  other of the two shows the field, so a rule without one leaves its place empty rather than closing it. */
-  reasonField?: (leaveType: LeaveTypeOption | undefined, rule: LeaveReasonRule | undefined, keepPlace: boolean) => ReactNode;
+   *  be submitted as Emergency Leave, `rule` is that leave type's (559b2b0e), as the submission judges it. */
+  reasonField?: (leaveType: LeaveTypeOption | undefined, rule: LeaveReasonRule | undefined) => ReactNode;
   /** 559b2b0e — the name of the leave type the application will be submitted as when it is not the one chosen, for the submit
    *  button; null while it stays as it was chosen or cannot be sent from this form. */
   onSubmittedAsChange?: (name: string | null) => void;
@@ -605,11 +604,9 @@ export function LeaveDurationFields({
   useEffect(() => {
     onSubmittedAsChange?.(submitName);
   }, [submitName, onSubmittedAsChange]);
-  // df384f3d, 559b2b0e — the Reason field asks what the leave type the application is submitted as asks. Where only one of the
-  // two shows the field, its place is kept.
+  // df384f3d, 559b2b0e — the Reason field asks what the leave type the application is submitted as asks.
   const reasonRule = to ? to.reasonRule : selected?.reasonRule;
-  const reasonPart = reasonField?.(selected, reasonRule,
-    !!shortNotice?.to && [selected?.reasonRule, shortNotice.to.reasonRule].some((rule) => rule?.setting !== 'hidden'));
+  const reasonPart = reasonField?.(selected, reasonRule);
   // "Will be submitted as": Apply shows it for a leave type with the setting. A caller's own layout keeps its place for every
   // type as soon as one of them has it, so that choosing another moves nothing.
   const shortNoticeTypes = visibleTypes.flatMap(({ id, label, shortNotice: setting }) => (setting ? [{ id, label, shortNotice: setting }] : []));

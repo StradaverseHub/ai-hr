@@ -4,10 +4,10 @@
  *
  *  1. On a desktop (1440 and 1280) and a phone (390), in all six languages: nothing runs out of the page (a table scrolls inside
  *     its own card, far enough for every button), and the bar for several at once covers no row.
- *  2. THE REASON FOR ACTING: a decision without it is not sent, one by one, date by date or several at once; the field gets the
- *     focus and says what is missing. Neither that, nor typing it, nor a decision moves anything.
- *  3. The same work with the keyboard alone, at both widths, and what each decision carries.
- *  4. Several at once: those that were not decided are listed by name with their reason.
+ *  2. A DECISION IS SENT AT THE FIRST PRESS (revision 2): the page has nothing to type in and asks for no reason for acting. While
+ *     the decision is sent and once it is answered nothing moves, in every look of the product.
+ *  3. The same work with the keyboard alone, at both widths, and what each decision carries. A rejected leave still needs its reason.
+ *  4. Several at once: the window opens at the first press, and those that were not decided are listed by name with their reason.
  *  5. The pictures, printed for whoever reviews the run.
  *
  * What the rows say is compared with the approver's own page in test/leave-on-behalf-same-screens-8c6b510b-db.test.ts.
@@ -33,7 +33,7 @@ vi.mock('next-intl/server', () => ({
 }));
 vi.mock('../lib/scope', () => ({ scopedSession: async () => ({ s: { tenantId: 'fixture', userId: 'fixture', roles: ['hr_admin'] } }) }));
 vi.mock('../packs/leave/service', () => ({
-  LEAVE_ON_BEHALF_NOTE_MAX: 500, leaveOnBehalfApprovals: async () => server.waiting, leaveOnBehalfPurposesHeld: async () => new Set(['approve']), searchLeaveOnBehalfPeople: async () => ({ rows: [], more: false }),
+  leaveOnBehalfApprovals: async () => server.waiting, leaveOnBehalfPurposesHeld: async () => new Set(['approve']), searchLeaveOnBehalfPeople: async () => ({ rows: [], more: false }),
 }));
 vi.mock('../app/leave/on-behalf/actions', () => ({
   decideLeaveOnBehalfAction: (data: FormData) => actions.whole(data), decideLeaveDatesOnBehalfAction: (data: FormData) => actions.dates(data),
@@ -57,6 +57,7 @@ import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import ApproveOnBehalfPage from '../app/leave/on-behalf/approve/page';
 import type { LeaveOnBehalfApprovals } from '../core/leave-on-behalf-approvals';
+import { ACTION_NAVIGATION_FIELD } from '../lib/action-navigation';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { resolveServerTree } from './helpers/server-tree';
 
@@ -67,6 +68,7 @@ const LOCALES = Object.keys(RAW) as Locale[];
 const SCREENS = { 1440: { column: 1176, side: 32, height: 900 }, 1280: { column: 1016, side: 32, height: 800 }, 390: { column: 390, side: 16, height: 844 } } as const;
 type Width = 1440 | 1280 | 390;
 const WIDTHS: Width[] = [1440, 1280, 390];
+const THEMES = ['atelier', 'classic', 'monolith'] as const;
 const T = en.leaveOnBehalf, A = en.approvals;
 
 const id = (n: number) => `8c6b510b-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -113,10 +115,10 @@ afterEach(async () => {
   await page.viewport(1280, 720);
 });
 
-async function mount(width: Width, locale: Locale = 'en') {
+async function mount(width: Width, locale: Locale = 'en', theme: (typeof THEMES)[number] = 'atelier') {
   const { column, side, height } = SCREENS[width];
   await page.viewport(width, height);
-  document.documentElement.setAttribute('data-ui-theme', 'atelier');
+  document.documentElement.setAttribute('data-ui-theme', theme);
   document.body.style.margin = '0';
   server.locale = locale;
   server.messages = fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]);
@@ -131,10 +133,8 @@ async function mount(width: Width, locale: Locale = 'en') {
 }
 const row = (requestId: string) => document.getElementById(`approval-row-${requestId}`)!;
 const button = (inside: Element, name: string) => within(inside as HTMLElement).getByRole('button', { name });
-const note = () => screen.getByRole<HTMLInputElement>('textbox', { name: T.noteLabel });
-const hint = () => document.getElementById(note().getAttribute('aria-describedby')!)!;
-/** The words under the field that show. */
-const hintShown = () => [...hint().querySelectorAll('span span')].filter((span) => span.getAttribute('aria-hidden') === null && getComputedStyle(span).visibility === 'visible').map((span) => span.textContent)[0];
+/** The fields of the page a person can type in. */
+const typed = (inside: Element) => [...inside.querySelectorAll('textarea, input:not([type="hidden"]):not([type="checkbox"])')];
 const press = (element: HTMLElement) => act(async () => { element.click(); });
 const describeIt = (element: Element) => `${element.tagName.toLowerCase()} ${element.getAttribute('aria-label') ?? element.textContent?.trim().slice(0, 40) ?? ''}`;
 /** Where every heading, field, button, cell and card of the page stands, from the top of the page. A hidden input stands nowhere. */
@@ -187,44 +187,49 @@ describe('it fits', () => {
   }, 60_000);
 });
 
-describe('the reason for acting', () => {
-  it.each([1280, 390] as const)('%i: asked before any decision is sent, and nothing moves', async (width) => {
-    await mount(width);
-    const before = places(), missing = T.errors.noteRequired;
-    expect([hintShown(), note().getAttribute('aria-invalid')]).toEqual([T.noteHint, null]);
-    const asks: [string, () => HTMLElement][] = [
-      ['a leave', () => button(row(MEDICAL), A.approve)], ['a cancellation', () => button(row(CANCEL), A.approve)], ['its rejection', () => button(row(CANCEL), A.reject)], ['the dates', () => button(row(BY_DATE), A.viewDateBreakdown)],
-    ];
-    for (const [what, target] of asks) {
-      window.scrollTo(0, document.documentElement.scrollHeight);
-      await press(target());
-      await waitFor(() => expect(document.activeElement, what).toBe(note()));
-      expect([hintShown(), note().getAttribute('aria-invalid')], what).toEqual([missing, 'true']);
-      const field = note().getBoundingClientRect();
-      expect(field.top >= 0 && field.bottom <= window.innerHeight, `${what}: the field is on the screen`).toBe(true);
-      expect(screen.queryByRole('dialog'), what).toBeNull();
-      expect(moved(before), what).toEqual([]);
-    }
-    await userEvent.type(note(), 'Away');
-    expect([hintShown(), note().getAttribute('aria-invalid')]).toEqual([T.noteHint, null]);
-    expect(moved(before)).toEqual([]);
-    expect(sent).toEqual([]);
-    // A decision, while it is sent and once it is answered.
+describe('a decision is sent at the first press', () => {
+  /** The next answers of this action wait until the test gives them. */
+  const answersLater = (action: keyof typeof actions) => {
     let answer!: () => void;
-    const slow = new Promise<void>((resolve) => { answer = resolve; }), whole = actions.whole;
-    actions.whole = async (data) => { const result = await whole(data); await slow; return result; };
-    await press(button(row(MEDICAL), A.approve));
-    await waitFor(() => expect(sent).toHaveLength(1));
-    expect(moved(before), 'while it is sent').toEqual([]);
-    // It turns in the place of its word, which a screen reader still finds.
-    const working = button(row(MEDICAL), A.approve), box = working.getBoundingClientRect(), turning = working.querySelector('.action-spinner')!.getBoundingClientRect();
-    expect([working.getAttribute('aria-busy'), getComputedStyle(working).webkitTextFillColor]).toEqual(['true', 'rgba(0, 0, 0, 0)']);
-    expect(Math.abs(turning.left + turning.width / 2 - (box.left + box.width / 2))).toBeLessThanOrEqual(1);
-    expect(turning.width).toBeGreaterThan(8);
-    await act(async () => { answer(); await slow; });
-    await waitFor(() => expect(server.push).toHaveBeenCalledWith(`/leave/on-behalf/approve?approver=${APPROVER}`));
-    expect(moved(before), 'once it is answered').toEqual([]);
-    expect(note().value, 'the reason stays for the next one').toBe('Away');
+    const given = new Promise<void>((done) => { answer = done; }), at = actions[action];
+    actions[action] = async (data) => { const result = await at(data); await given; return result; };
+    return async () => { await act(async () => { answer(); await given; }); actions[action] = at; };
+  };
+  const common = { approver: APPROVER, expectedStep: '0', category: '', sort: '' };
+  const DECISIONS = [
+    ['a leave', 'whole', MEDICAL, 'approve', { id: MEDICAL, decision: 'approved' }],
+    ['a cancellation', 'cancellation', CANCEL, 'approve', { id: CANCEL, decision: 'approved', workflowStage: '', workflowParticipant: '' }],
+    ['its rejection', 'cancellation', CANCEL, 'reject', { id: CANCEL, decision: 'rejected', workflowStage: '', workflowParticipant: '' }],
+  ] as const;
+
+  it.each(THEMES.flatMap((theme) => ([1280, 390] as const).map((width) => [theme, width] as const)))('%s, %i: nothing is asked for, and nothing moves', async (theme, width) => {
+    const main = await mount(width, 'en', theme), before = places();
+    expect(before.length).toBeGreaterThan(40);
+    expect(typed(main), 'nothing to type in').toEqual([]);
+    for (const [n, [what, action, about, word, fields]] of DECISIONS.entries()) {
+      const answer = answersLater(action);
+      await press(button(row(about), A[word]));
+      await waitFor(() => expect(sent, what).toHaveLength(n + 1));
+      const { [ACTION_NAVIGATION_FIELD]: _, ...posted } = sent[n]!.fields;
+      expect({ action: sent[n]!.action, posted }, 'what it carries, and no reason for acting').toEqual({ action, posted: { ...common, ...fields } });
+      expect(moved(before), `${what}, while it is sent`).toEqual([]);
+      // It turns in the place of its word, which a screen reader still finds.
+      const working = button(row(about), A[word]), box = working.getBoundingClientRect(), turning = working.querySelector('.action-spinner')!.getBoundingClientRect();
+      expect([working.getAttribute('aria-busy'), getComputedStyle(working).webkitTextFillColor], what).toEqual(['true', 'rgba(0, 0, 0, 0)']);
+      expect(Math.abs(turning.left + turning.width / 2 - (box.left + box.width / 2)), what).toBeLessThanOrEqual(1);
+      expect(turning.width).toBeGreaterThan(8);
+      await answer();
+      await waitFor(() => expect(server.push).toHaveBeenCalledTimes(n + 1));
+      expect(server.push).toHaveBeenLastCalledWith(`/leave/on-behalf/approve?approver=${APPROVER}`);
+      await waitFor(() => expect(button(row(about), A[word]).getAttribute('aria-busy')).not.toBe('true'));
+      expect(moved(before), `${what}, once it is answered`).toEqual([]);
+    }
+    // The dates of a leave are answered in their own window, which opens at once too and moves nothing behind it.
+    await press(button(row(BY_DATE), A.viewDateBreakdown));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('11-Jan-2027');
+    expect(moved(before), 'behind the window').toEqual([]);
+    expect(sent).toHaveLength(DECISIONS.length);
   }, 60_000);
 
   it('a leave the caller applied for has no button, and says why', async () => {
@@ -250,18 +255,19 @@ describe('with the keyboard alone', () => {
     }
     throw new Error('Tab never reached it');
   }
-  const carried = { approver: APPROVER, expectedStep: '0', note: 'No internet at the branch' };
+  const carried = { approver: APPROVER, expectedStep: '0' };
 
-  it.each([1280, 390] as const)('%i: the reason, a rejection, the dates and a cancellation', async (width) => {
+  it.each([1280, 390] as const)('%i: a rejection with its reason, the dates and a cancellation', async (width) => {
     await mount(width);
-    await tabTo(note);
-    await userEvent.keyboard('No internet at the branch');
-    // Enter in the field decides nothing.
-    await userEvent.keyboard('{Enter}');
-    expect(sent).toEqual([]);
     await tabTo(() => button(row(HALF), A.reject));
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(document.activeElement).toBe(row(HALF).querySelector('textarea')));
+    const reason = () => row(HALF).querySelector('textarea');
+    await waitFor(() => expect(document.activeElement).toBe(reason()));
+    // A rejected leave still needs its own reason: without one nothing is sent, and the field has the focus again.
+    await tabTo(() => row(HALF).querySelector('form:has(textarea) button'));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement).toBe(reason()));
+    expect(sent).toEqual([]);
     await userEvent.keyboard('Stock count');
     await tabTo(() => row(HALF).querySelector('form:has(textarea) button'));
     await userEvent.keyboard('{Enter}');
@@ -283,22 +289,27 @@ describe('with the keyboard alone', () => {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(sent).toHaveLength(3));
     expect(sent[2]).toMatchObject({ action: 'cancellation', fields: { id: CANCEL, decision: 'approved', ...carried } });
+    for (const { fields } of sent) expect(fields).not.toHaveProperty('note');
   }, 60_000);
 });
 
 describe('several at once', () => {
   const bar = () => document.querySelector<HTMLElement>('[data-bulk-bar]');
-  it.each([1280, 390] as const)('%i: the reason first, then the window; what was not decided is named', async (width) => {
+  it.each([1280, 390] as const)('%i: the window opens at the first press; what was not decided is named', async (width) => {
     const main = await mount(width);
     await press(within(main).getAllByRole('checkbox', { name: A.bulkSelectAll })[0]!);
     expect(bar()!.textContent).toContain('3');
-    await press(button(bar()!, A.bulkApproveSelected));
-    await waitFor(() => expect(document.activeElement).toBe(note()));
-    expect([screen.queryByRole('dialog'), hintShown()]).toEqual([null, T.errors.noteRequired]);
-    await userEvent.type(note(), 'Away');
+    // Rejecting several asks for the reason of the rejection, as on Approvals.
+    await press(button(bar()!, A.bulkRejectSelected));
+    const rejecting = await screen.findByRole('dialog');
+    expect(typed(rejecting)).toHaveLength(1);
+    expect(button(rejecting, A.bulkConfirm)).toHaveProperty('disabled', true);
+    await press(button(rejecting, A.bulkCancel));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await press(button(bar()!, A.bulkApproveSelected));
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain(T.bulkExcluded);
+    expect(typed(dialog), 'nothing to type in').toEqual([]);
     actions.bulk = async (data) => {
       sent.push({ action: 'bulk', fields: Object.fromEntries([...data.entries()].map(([name, value]) => [name, String(value)])) });
       return { navigate: `/leave/on-behalf/approve?approver=${APPROVER}&toast=Done`, refused: [{ type: 'leaveCancellation', id: CANCEL, reason: T.errors.stale }] };
@@ -306,7 +317,8 @@ describe('several at once', () => {
     await press(button(dialog, A.bulkConfirm));
     await waitFor(() => expect(document.querySelector('[data-bulk-refused]')).not.toBeNull());
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.fields).toMatchObject({ decision: 'approved', approver: APPROVER, note: 'Away' });
+    expect(sent[0]!.fields).toMatchObject({ decision: 'approved', approver: APPROVER });
+    expect(sent[0]!.fields).not.toHaveProperty('note');
     expect(JSON.parse(sent[0]!.fields.items!)).toEqual([{ type: 'leave', id: MEDICAL, expectedStageIndex: 0 }, { type: 'leave', id: HALF, expectedStageIndex: 0 }, { type: 'leaveCancellation', id: CANCEL, expectedStageIndex: 0 }]);
     const refused = document.querySelector<HTMLElement>('[data-bulk-refused]')!;
     for (const text of [T.bulkRefusedTitle, 'Farid Contoh · Annual Leave · 20-Jan-2027', T.errors.stale]) expect(refused.textContent).toContain(text);
@@ -318,12 +330,12 @@ describe('several at once', () => {
 
 /** The pictures, as the real engine draws them: one line of JSON each, for whoever reviews the run. */
 describe('the pictures', () => {
-  it.each([[1440, 'en'], [390, 'en'], [1440, 'ta']] as const)('%i, %s', async (width, locale) => {
+  it.each([[1280, 'en'], [390, 'en'], [1280, 'ta'], [390, 'ta']] as const)('%i, %s', async (width, locale) => {
     const main = await mount(width, locale);
     await page.viewport(width, Math.ceil(document.documentElement.scrollHeight) + 8);
     window.scrollTo(0, 0);
-    const image = await page.screenshot({ element: main, path: `../.vitest-attachments/8c6b510b-${width}-${locale}.png`, animations: 'disabled', scale: 'css', base64: true });
+    const image = await page.screenshot({ element: main, path: `../.vitest-attachments/8c6b510b-r2-${width}-${locale}.png`, animations: 'disabled', scale: 'css', base64: true });
     expect(image.base64.length).toBeGreaterThan(10_000);
-    console.info('ON_BEHALF_PREVIEW ' + JSON.stringify({ name: `8c6b510b-approve-${width}-${locale}`, png: image.base64 }));
+    console.info('ON_BEHALF_PREVIEW ' + JSON.stringify({ name: `r2-approve-${width}-${locale}`, png: image.base64 }));
   });
 });
