@@ -37,6 +37,7 @@ import { createEntitlementTemplate } from '../core/entitlement-template';
 import { openLeaveYear } from '../core/leave';
 import { myLeaveDashboard } from '../core/my-leave';
 import { hireEmployee, setReportingLine } from '../core/org';
+import { listEligibleLeaveTypesFor } from '../core/read';
 import { saveReplacementRequestSelection } from '../core/replacement-credit-settings';
 import { setRestDay } from '../core/roster';
 import { grantLeaveCredit, setToilPolicy } from '../core/toil';
@@ -126,6 +127,7 @@ beforeAll(async () => {
   await row(id.rich, 'annual', 'accrual', '14.00', '2027-01-01'); await taken(id.rich, 'annual', '2027-01-04', '2027-01-05', '2.00');
   await row(id.rich, 'sick', 'accrual', '14.00', '2026-01-01'); await row(id.rich, 'sick', 'adjustment', '-1.00', '2028-02-01');
   await taken(id.rich, 'unpaid', '2026-04-01', '2026-04-02', '2.00', { unpaid: '2.00' });
+  await row(id.rich, 'unpaid', 'debit', '-1.00', '2026-02-20'); // from before the type was No Balance
   await row(id.rich, 'yearly', 'accrual', '4.00', '2025-03-15'); await row(id.rich, 'yearly', 'accrual', '4.00', '2026-03-15');
   await row(id.rich, 'old', 'accrual', '2.00', '2025-01-01'); await row(id.rich, 'women', 'accrual', '98.00', '2025-01-01');
   await row(id.rich, 'sole', 'accrual', '60.00', '2026-01-01');
@@ -191,7 +193,7 @@ describe('8c6b510b: every figure is what it was', () => {
     expect(card(now, 'annual')).toMatchObject({ pending: 2.5, hasEntitlement: true });
     expect(card(now, 'borrows')!.sharedBalance).not.toBeNull();
     expect(card(now, 'sick')!.balanceIncludesLater).toMatchObject({ span: 'later', itemised: false });
-    expect(card(now, 'unpaid')).toMatchObject({ takenOnly: true, balance: null, taken: 2 });
+    expect(card(now, 'unpaid')).toMatchObject({ takenOnly: true, balance: null, taken: 1 });
     expect(card(now, 'replacement')).toMatchObject({ fromCredits: true, balance: 2 });
     expect(now.replacementLedger!.rows).toHaveLength(2);
     expect(now.replacementRequests).toHaveLength(1);
@@ -267,6 +269,10 @@ describe('8c6b510b: every figure is what it was', () => {
         expect(sharedReads(seen.statements), `${label}: the rows are read once`).toBe(1);
       }
       expect((await bothWays('its days', page(self.rich, id.rich))).sharedGroupBalances[0]).toMatchObject({ available: 6, usedDays: 0 });
+      // No leave type stands in two groups: the database keeps each in one.
+      const second = await owner.db.insert(schema.leaveSharedGroupMember).values({ tenantId: w.b.tenantId, groupId: groups['Quiet days']!, leaveTypeId: types.birthday! })
+        .then(() => 'accepted', (error: Error) => `${error.message} ${(error.cause as Error | undefined)?.message}`);
+      expect(second).toContain('leave_shared_group_member_uq');
     } finally {
       await place('Home days', 'primary'); await place('Care days', 'secondary'); await place('Quiet days', 'hidden');
     }
@@ -287,7 +293,10 @@ describe('8c6b510b: what it costs', () => {
   it('nothing at all is read of the leave of an employee the caller may not read', async () => {
     on(SAVED_ON);
     const seen = await observeStatements(() => loadMyLeave(page(groupHr, id.rich, { onBehalf: { readable: false } })));
-    expect([sharedReads(seen.statements), leaveReads(seen.statements).map((s) => s.sql.slice(0, 80))]).toEqual([0, []]);
+    expect(sharedReads(seen.statements), 'the shared read is not sent').toBe(0);
+    // Which types the employee may apply for asks, as it did, who may use Replacement Leave that follows Replacement Credit.
+    const offered = await observeStatements(() => listEligibleLeaveTypesFor(groupHr, id.rich, 'en'));
+    expect(leaveReads(seen.statements).map((s) => s.sql)).toEqual(leaveReads(offered.statements).map((s) => s.sql));
     expect(seen.result).toMatchObject({ dashboard: null, sharedGroupBalances: [], upcoming: null, replacementCredits: null, replacementLedger: null });
     expect(seen.result.offerFacts.size, 'a zero nobody measured').toBe(0);
     expect(seen.result.eligibleLeaveTypes.length).toBeGreaterThan(5);

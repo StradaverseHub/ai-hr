@@ -371,7 +371,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'isReplacementRequestEligibleTx','lockedToilPoliciesTx','mayAskForReplacementCreditTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
   'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
   'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
-  'leaveTypeCohortRecalcCandidatesTx','leaveTypeTablesReachUnselectedTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
+  'leaveTypeApplySummariesTx','leaveTypeCohortRecalcCandidatesTx','leaveTypeTablesReachUnselectedTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
   'lockLeaveDependenciesTx','lockLeaveDependenciesWaitTx','lockLeaveDependencyConfigurationTx',
   'lockLeaveDependencyReadConfigurationTx','lockLeaveReadOnlySourceConfigurationTx',
   'lockLeaveReadOnlySourceDependenciesTx','lockLeaveRequestDependenciesTx','lockPersonLeaveDependenciesWaitTx',

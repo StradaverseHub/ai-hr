@@ -54,6 +54,7 @@ import { leaveEntitlementBreakdown, leaveEntitlementBreakdowns } from '../core/r
 import { leaveTypeApplySummary, leaveTypeApplySummaries } from '../core/leave';
 import { loadMyLeaveBefore } from './fixtures/r397-leave-before';
 import { loadMyLeave } from '../app/leave/my-leave-data';
+import { withStagedHomeReads } from '../core/calendar-window-inputs';
 import {
   adminCtx,
   closeAll,
@@ -414,7 +415,8 @@ describe('r397 · statement budget for one My Leave load', () => {
       : [];
     try {
     const p = await inputs(CASES[0]);
-    const before = await captureQueries(() => loadMyLeaveBefore(p));
+    // 8c6b510b: the shared groups' balance is read by the present reader on both sides; the reference keeps its statements.
+    const before = await captureQueries(() => withStagedHomeReads(() => loadMyLeaveBefore(p)));
     const after = await captureQueries(() => loadMyLeave(p));
     const tally = (xs: string[]) => {
       const m = new Map<string, number>();

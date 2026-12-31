@@ -146,6 +146,7 @@
  "leaveStepDecisionSql",
  "leaveSubjectFactsSql",
  "leaveSubmissionApprovalFlow",
+ "leaveTypeApplySummariesTx",
  "leaveTypeCohortRecalcCandidatesTx",
  "leaveTypeOfRefusal",
  "leaveTypeTablesReachUnselectedTx",
