@@ -628,7 +628,8 @@ export const gradehForCeoSchema = z.object({
   seen: z.object({ perf: z.string().max(10), pot: z.string().max(10) }),
 }).strict();
 
-/** The super admin moves someone at the BU CEO's level for them. The remark stays with the move, never on the audit row. */
+/** The super admin moves someone at the BU CEO's level for them. The remark is kept on the move and on the audit row, which only
+ *  the super admin reads: the person is named in the payload, not as the subject. */
 export async function moveGradehForCeo(ctx: SessionContext, input: z.input<typeof gradehForCeoSchema>): Promise<{ message: string }> {
   const p = gradehForCeoSchema.parse(input);
   return withPerformanceTenant(ctx, async (tx) => {
@@ -639,7 +640,7 @@ export async function moveGradehForCeo(ctx: SessionContext, input: z.input<typeo
       ${p.employmentId}::uuid, ${p.perf || null}, ${p.pot || null}, ${why}, ${JSON.stringify(p.seen)}::jsonb) AS r`);
     const { before, after, forUser, offline } = row!.r;
     await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: cycle.cycleId, eventType: 'onehr.gradeh_buceo_move_for', actor: actorOf(ctx),
-      payload: { employmentId: p.employmentId, before, after, forUser, ...(offline && { offline }) } });
+      payload: { employmentId: p.employmentId, before, after, forUser, remark: why, ...(offline && { offline }) } });
     return { message: ['Saved.', buFullWarning(before, after, ratio ?? null)].filter(Boolean).join(' ') };
   });
 }
