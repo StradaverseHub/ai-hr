@@ -163,6 +163,8 @@ const BOUNDARIES = [
   // every note above gives. No allowlist entry: outside the leave files, everybody goes through packs/leave/service.
   'core/entitlement-overlap',
   'core/entitlement-rule-people',
+  // The same item: a table created with its employees. Its only outside caller is its server action, through packs/leave/service.
+  'core/entitlement-table-create',
   // 60c7dca0 — Request on Behalf / Approve on Behalf (permission, picker, approver queue, acting label). In BOTH lists
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
@@ -278,6 +280,7 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
   'core/entitlement-overlap.ts', // 1472380d: see the BOUNDARIES note above
   'core/entitlement-rule-people.ts', // 1472380d: see the BOUNDARIES note above
+  'core/entitlement-table-create.ts', // 1472380d: see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-on-behalf-approvals.ts', // 8c6b510b — see the BOUNDARIES note above
   'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above

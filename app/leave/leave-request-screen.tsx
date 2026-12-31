@@ -19,7 +19,6 @@ import { leaveBalanceExplanation } from '@/core/leave-balance-explain';
 import { UpcomingLeave } from '@/components/leave/upcoming-leave';
 import { Card } from '@/components/ui';
 import { RequestLeaveDialog } from '@/components/leave/request-leave-dialog';
-import { listActiveLeaveReasons } from '@/packs/leave/service';
 // Shared Leave Group display (feedback 46afcc48): the pooled allowance several leave types draw on, drawn
 // as ONE balance, independent of each member type's own placement. r302: a tile in the dashboard grid. Read
 // by the shared-group balance read in ./my-leave-data.ts (r397).
@@ -67,7 +66,7 @@ export async function leaveRequestScreen({ session, employmentId, data, locale, 
   const tOther = onBehalf && (await getTranslations('leaveOnBehalf')), who = { name: onBehalf?.name ?? '' };
   // R37 e5a158d3: the relocated detailed balance table reuses the `me` namespace's as-at-form + table labels.
   const tMe = await getTranslations('me');
-  const { leaveTypes, eligibleLeaveTypes, dashboard, replacementLedger, replacementRequests, sharedGroupBalances, upcoming, offerFacts, replacementCredits } = data;
+  const { leaveTypes, eligibleLeaveTypes, leaveReasons, dashboard, replacementLedger, replacementRequests, sharedGroupBalances, upcoming, offerFacts, replacementCredits } = data;
 
   // Request Leave (feedback 48e69709): the apply form moved from a collapsed Card at the page bottom into a
   // modal launched from a "+" primary button in the PageHeader. These are the exact props the form used to
@@ -137,9 +136,8 @@ export async function leaveRequestScreen({ session, employmentId, data, locale, 
     shortNotice: lt.shortNotice,
   }));
   // ── The leave balance dashboard (r302 · 6c9802c9) ─────────────────────────────────────────────────────
-  // f03e1456 — the apply form's reason choices (Leave Settings > Leave Reasons): one read, only when the form is
-  // offered. Empty until HR adds the first reason, and then the form keeps its typed box.
-  const leaveReasons = requestLeaveTypeOptions.length > 0 ? await listActiveLeaveReasons(session) : [];
+  // f03e1456 — the apply form's reason choices (Leave Settings > Leave Reasons) come with the leave types (`data.leaveReasons`,
+  // 8c6b510b). Empty until HR adds the first reason, and then the form keeps its typed box.
   // r302 — EVERY FIGURE ON THE DASHBOARD, PER LEAVE YEAR, from core/my-leave.ts: a pick off
   // leaveEntitlementBreakdown for the chosen year's cycle, and — for the cycle in force today — "You can apply
   // for" from leaveTypeApplySummary, the Apply popup's own figure (= the submit guard, test/r75). Hidden types

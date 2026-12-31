@@ -220,6 +220,9 @@ export {
   takenOutOfSelections,
 } from '../../core/entitlement-overlap';
 export type { TakenOutRow } from '../../core/entitlement-rule-people';
+// 1472380d — a table created with its employees and the overlaps HR settled, in one transaction. The types are
+// lib/entitlement-table-draft.ts.
+export { NewEntitlementTableError, checkNewEntitlementTable, createEntitlementTableWithSelection, type CreatedEntitlementTable } from '../../core/entitlement-table-create';
 // c8052ae3 — the read-only record of the leave_ledger rows the Medical / Hospitalization reset removes.
 // Same registration discipline as the two lines above (BOUNDARIES + ALWAYS_ALLOWED in
 // test/leave-pack-drift.test.ts, no allowlist entry): the only outside reader is app/admin/leave/, which

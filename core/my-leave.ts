@@ -65,15 +65,17 @@ import {
   isEarnedAccrualType,
   leaveCycleEnd,
   leaveTypeApplySummaries,
+  leaveTypeApplySummariesTx,
   resolveLeaveYearCycle,
 } from '../packs/leave/service';
-import { leaveBalances, leaveEntitlementBreakdowns, listLeaveRequestsPage, type LeaveEntitlementBreakdown } from './read';
+import { leaveBalances, leaveBalancesTx, leaveEntitlementBreakdowns, leaveEntitlementBreakdownsTx, listLeaveRequestsPage, type LeaveEntitlementBreakdown } from './read';
 import { yearEntitlementDays } from '../lib/leave-benefit-date';
 import { balanceStoryTypeId, type SharedLeaveBalanceInfo } from '../lib/shared-leave-balance';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { PRIMARY_CODES, SECONDARY_GROUPS, resolveSecondaryGroup } from '../lib/leave-groups';
 import type { EntitlementStatus } from '../lib/entitlement-status';
-import type { OwnLeaveInputs } from './own-leave-inputs';
+import { stagedHomeReads } from './calendar-window-inputs';
+import { sharedOwnLeaveInputsTx, type OwnLeaveInputs } from './own-leave-inputs';
 
 /** One leave type's card on the dashboard. Every figure is null when HR has hidden it (ESS view) or nothing
  *  could be read — the card renders an em dash, never a number the employee was not meant to see. */
@@ -162,12 +164,15 @@ type LaterRows = { granted: string; other: string; debits: string; last: string 
  * cycle end (its cards resolve `storyId`'s cycle for the same today and selected year), so the type alone keys the
  * answer, and a type that borrows another's balance (Balance Deduction Source) reuses its lender's entry instead of
  * reading the same rows again. A type with no such rows is absent and reads as zero sums, as the per-card aggregate did.
+ * 8c6b510b: with the employment's own leave rows read (`own`), answered from them, with no statement.
  */
 function ledgerAfterCycles(
   ctx: SessionContext,
   employmentId: string,
   asks: ReadonlyMap<string, string>,
+  own?: OwnLeaveInputs,
 ): Promise<Map<string, LaterRows>> {
+  if (own) return Promise.resolve(new Map(own.ledgerAfterByType(asks).map((r) => [r.leaveTypeId, r])));
   return withTenant(ctx, async (tx) => {
     const rows = await tx
       .select({
@@ -250,6 +255,8 @@ export async function offeredLeaveYears(
   hiredOn: string,
   cycleByType: Map<string, string | null | undefined>,
   existingTx?: Tx,
+  /** The employment's own leave rows, when the caller has read them (8c6b510b): the one statement is answered from them. */
+  own?: OwnLeaveInputs,
 ): Promise<number[]> {
   const currentYear = Number(today.slice(0, 4));
   const typeIds = [...cycleByType.keys()];
@@ -261,7 +268,7 @@ export async function offeredLeaveYears(
       .selectDistinct({ typeId: leaveLedger.leaveTypeId, d: leaveLedger.effectiveOn })
       .from(leaveLedger)
       .where(and(eq(leaveLedger.employmentId, employmentId), inArray(leaveLedger.leaveTypeId, typeIds), lt(leaveLedger.effectiveOn, today)));
-  const rows = await (existingTx ? read(existingTx) : withTenant(ctx, read));
+  const rows = own ? own.ledgerDatesBefore(typeIds, today) : await (existingTx ? read(existingTx) : withTenant(ctx, read));
   const backs = new Set<number>();
   for (const typeId of typeIds) {
     const cycle = cycleByType.get(typeId);
@@ -338,12 +345,38 @@ export async function myCurrentLeaveSnapshotCards(ctx:SessionContext,employmentI
  return projectCurrentLeaveCards(await buildMyLeaveDashboard(ctx,employmentId,{today:opts.today,locale:opts.locale},false,tx,inputs));
 }
 
+/**
+ * 8c6b510b — THE DASHBOARD READS THE EMPLOYMENT'S LEAVE ROWS ONCE, whatever the number of leave types: one read-only
+ * transaction, opened for `ctx` as each reader's own was, and one statement (core/own-leave-inputs.ts) from which every
+ * reader below takes its rows. It was five transactions and four statements more for each leave type. Every figure is
+ * worked out by the same lines, and row security decides what `ctx` may read exactly as it did: this is also the read
+ * behind Request on Behalf, where `ctx` is not the employee.
+ *
+ * `withStagedHomeReads` keeps the statements and transactions as they were, so that a test can compare the two
+ * (test/leave-balances-one-read-8c6b510b.test.ts).
+ */
 export async function myLeaveDashboard(
   ctx: SessionContext,
   employmentId: string,
   opts: { today: string; year?: string; locale?: string },
 ): Promise<MyLeaveDashboard> {
-  return buildMyLeaveDashboard(ctx, employmentId, opts, true);
+  if (stagedHomeReads()) return buildMyLeaveDashboard(ctx, employmentId, opts, true);
+  return withTenant(ctx, async (tx) =>
+    buildMyLeaveDashboard(ctx, employmentId, opts, true, tx, await sharedOwnLeaveInputsTx(tx, employmentId, opts.today)), { readOnlySnapshot: true });
+}
+
+/**
+ * 8c6b510b — `leaveTypeApplySummaries` for every ACTIVE leave type of one employment, from the leave rows the dashboard
+ * reads: beside the dashboard in one shared read (app/leave/my-leave-data.ts) it sends no statement of its own for them. It
+ * asks for no list of types, so it need not wait for the one of the types this person may apply for: a type's figures are
+ * its own whichever types are asked with it, and the caller keeps the ones that are offered.
+ */
+export function activeLeaveTypeApplySummaries(ctx: SessionContext, employmentId: string, today: string) {
+  return withTenant(ctx, async (tx) => {
+    const own = await sharedOwnLeaveInputsTx(tx, employmentId, today);
+    const active = own.typeRows<{ id: string }>({ id: leaveType.id }, (type) => type.archivedAt === null);
+    return leaveTypeApplySummariesTx(tx, ctx, employmentId, active.map((type) => type.id), own);
+  }, { readOnlySnapshot: true });
 }
 
 async function buildMyLeaveDashboard(
@@ -351,6 +384,8 @@ async function buildMyLeaveDashboard(
   employmentId: string,
   opts: { today: string; year?: string; locale?: string },
   fullDashboard: boolean,
+  /** The full dashboard's own transaction, opened for `ctx` by myLeaveDashboard; or one another owner of the current cards
+   *  handed in, on which every reader proves the login again. */
   existingTx?: Tx,
   /** Bundled own leave inputs (core/own-leave-inputs.ts): each read below is answered from them for the employment and
    *  transaction they were read for. Every figure is computed by the same lines either way. */
@@ -368,7 +403,10 @@ async function buildMyLeaveDashboard(
   // `isProfileEligible` the apply dropdown has always used, so the card and the dropdown can no longer
   // disagree about whether a type is this person's.
   const own = existingTx && inputs?.answers(existingTx, employmentId) ? inputs : undefined;
-  const balances = (await leaveBalances(ctx, employmentId, locale, { includeArchived: false }, existingTx, own)).filter(
+  const ownTx = fullDashboard ? existingTx : undefined;
+  const balances = (await (ownTx
+    ? leaveBalancesTx(ownTx, ctx, employmentId, locale, { includeArchived: false }, own)
+    : leaveBalances(ctx, employmentId, locale, { includeArchived: false }, existingTx, own))).filter(
     (b) => b.placement !== 'hidden',
   );
   if (balances.length === 0) {
@@ -418,7 +456,7 @@ async function buildMyLeaveDashboard(
   // r302 hand-fix (second verification, defect 3) — the selector offers exactly the selections whose cycles hold
   // rows, under the SAME year → cycle mapping the cards use (N years back = N cycles back from today's), so every
   // cycle with rows is reachable and no offered year maps to an empty cycle for want of a calendar-year match.
-  const years = fullDashboard ? await offeredLeaveYears(ctx, employmentId, today, hiredOn, cycleByType) : [currentYear];
+  const years = fullDashboard ? await offeredLeaveYears(ctx, employmentId, today, hiredOn, cycleByType, existingTx, own) : [currentYear];
   const selectedYear = fullDashboard ? resolveSelectedLeaveYear(opts.year, years, currentYear) : currentYear;
 
   // r397 — EACH CARD'S LEAVE YEAR IS DECIDED FIRST, WITH NO READ (it is pure date arithmetic on `hiredOn`, `today`
@@ -439,10 +477,11 @@ async function buildMyLeaveDashboard(
     return { b, storyId, cycleStart, cycleEnd, asOf, isCurrentCycle, shown: !(cycleEnd < hiredOn) };
   });
   const shownPlans = plans.filter((p) => p.shown);
-  const [breakdowns, applyByType] = await Promise.all([
-    leaveEntitlementBreakdowns(ctx, employmentId, shownPlans.map((p) => ({ leaveTypeId: p.storyId, asOf: p.asOf, on: today })), locale, existingTx, own),
-    leaveTypeApplySummaries(ctx, employmentId, shownPlans.filter((p) => p.isCurrentCycle).map((p) => p.b.leaveTypeId), existingTx, own),
-  ]);
+  const yearItems = shownPlans.map((p) => ({ leaveTypeId: p.storyId, asOf: p.asOf, on: today }));
+  const currentTypeIds = shownPlans.filter((p) => p.isCurrentCycle).map((p) => p.b.leaveTypeId);
+  const [breakdowns, applyByType] = await Promise.all(ownTx
+    ? [leaveEntitlementBreakdownsTx(ownTx, ctx, employmentId, yearItems, locale, own), leaveTypeApplySummariesTx(ownTx, ctx, employmentId, currentTypeIds, own)] as const
+    : [leaveEntitlementBreakdowns(ctx, employmentId, yearItems, locale, existingTx, own), leaveTypeApplySummaries(ctx, employmentId, currentTypeIds, existingTx, own)] as const);
   const breakdownByPlan = new Map(shownPlans.map((p, i) => [p, breakdowns[i]] as const));
 
   // Cards whose Balance includes rows dated after their leave year: itemised below, all in one read.
@@ -509,7 +548,7 @@ async function buildMyLeaveDashboard(
     })
   );
   if (needsLater.length > 0) {
-    const later = await ledgerAfterCycles(ctx, employmentId, new Map(needsLater.map((n) => [n.storyId, n.cycleEnd])));
+    const later = await ledgerAfterCycles(ctx, employmentId, new Map(needsLater.map((n) => [n.storyId, n.cycleEnd])), own);
     for (const n of needsLater) n.card.balanceIncludesLater = itemiseLater(later.get(n.storyId), n.cycleEnd, n.difference);
   }
   const cards = maybeCards.filter((c): c is MyLeaveCard => c != null);
