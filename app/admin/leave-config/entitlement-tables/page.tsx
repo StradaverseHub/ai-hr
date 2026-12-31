@@ -22,6 +22,7 @@ import type { SelectionFilterField } from '@/components/employee-selection-drawe
 import { Card, ErrorBanner, Field, PageHeader, btnPrimary, inputCls } from '@/components/ui';
 import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
+import { LeaveTypeUnsavedGuard } from '@/components/leave-type-unsaved-guard';
 import {
   EntitlementTablesBlock,
   loadEntitlementTablesData,
@@ -39,7 +40,7 @@ import { TableCarryCard } from './table-carry-card';
 import { SavedConditionsBox, savedConditions } from '../types/eligibility-conditions';
 import { leaveTypeMetadata, leaveTypeOfAddress } from '../types/leave-type-identity';
 import { LeaveTypeScreenHeader } from '../types/leave-type-screen-header';
-import { LeaveTypeStepBar, LeaveTypeStepLinks } from '../types/leave-type-steps';
+import { LeaveTypeStepBar } from '../types/leave-type-steps';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_BODY_CLS, WORKSPACE_CLS, WORKSPACE_FOOT_CLS } from '../types/leave-type-workspace';
 import { NoSaveBar } from '../types/tab-save';
 
@@ -159,26 +160,28 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
     const noTables = following || screenType.eventCycle;
     return (
       // 10581fd1 — the same frame as the other steps (types/leave-type-workspace.ts). Each table is saved in its own form, so the
-      // bar's Discard Changes and Save are greyed out and it says why.
-      <div {...{ [LEAVE_TYPE_WORKSPACE_ATTR]: '' }} className={WORKSPACE_CLS}>
-        <LeaveTypeScreenHeader type={screenType} />
-        <NoSaveBar stepButtons={await LeaveTypeStepLinks(at)} says={noTables ? undefined : tCoverage('eachTableSaves')} />
-        {await LeaveTypeStepBar(at)}
-        {banner}
-        <div data-testid="leave-type-scroll-body" className={cn(WORKSPACE_BODY_CLS, 'space-y-6')}>
-          {following ? (
-            <>
-              {conditions}
-              <FollowingReplacementCredit s={s} data={data} />
-            </>
-          ) : (
-            await oneLeaveType({ s, sp, data, type: filteredType, eventCycle: screenType.eventCycle, followingTypes, conditions })
-          )}
-          {/* No coverage list to open one employee in, so a link that names one opens that employee's tables across leave types. */}
-          {noTables ? <EmployeeLookUp today={data.today} following={followingTypes} button={false} /> : null}
+      // bar's Discard Changes and Save are greyed out and it says why; the ways out ask first when one of them is not saved.
+      <LeaveTypeUnsavedGuard key={screenType.id} browserBack={false}>
+        <div {...{ [LEAVE_TYPE_WORKSPACE_ATTR]: '' }} className={WORKSPACE_CLS}>
+          <LeaveTypeScreenHeader type={screenType} />
+          <NoSaveBar says={noTables ? undefined : tCoverage('eachTableSaves')} />
+          {await LeaveTypeStepBar(at)}
+          {banner}
+          <div data-testid="leave-type-scroll-body" className={cn(WORKSPACE_BODY_CLS, 'space-y-6')}>
+            {following ? (
+              <>
+                {conditions}
+                <FollowingReplacementCredit s={s} data={data} />
+              </>
+            ) : (
+              await oneLeaveType({ s, sp, data, type: filteredType, eventCycle: screenType.eventCycle, followingTypes, conditions })
+            )}
+            {/* No coverage list to open one employee in, so a link that names one opens that employee's tables across leave types. */}
+            {noTables ? <EmployeeLookUp today={data.today} following={followingTypes} button={false} /> : null}
+          </div>
+          <div className={WORKSPACE_FOOT_CLS}><LeaveFollowUpJobs session={s} compact /></div>
         </div>
-        <div className={WORKSPACE_FOOT_CLS}><LeaveFollowUpJobs session={s} compact /></div>
-      </div>
+      </LeaveTypeUnsavedGuard>
     );
   }
 

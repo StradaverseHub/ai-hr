@@ -1,10 +1,11 @@
 /**
  * Board 10581fd1 — THE FRAME OF A LEAVE TYPE'S SCREEN HOLDS STILL, measured in a real engine (jsdom computes no layout), in the
- * application's own shell, with the pieces the pages draw (the header, the bar with the four buttons, the steps, the cards):
+ * application's own shell, with the pieces the pages draw (the header, the bar with the three buttons, the steps, the cards):
  *
- *   · Previous Step, Next Step, Discard Changes, Save, the steps and the first card stand at the same place on every step,
- *     whatever is completed, in the three themes, at 1440, 1280, 768 and 375 pixels, in English and Tamil; and with the three
- *     steps of Replacement Leave and of a No Balance leave type;
+ *   · Back to Leave Settings (revision 4), Discard Changes, Save, the steps and the first card stand at the same place on every
+ *     step, whatever is completed, in the three themes, from 1920 to 375 pixels, in English and Tamil; and with the three steps
+ *     of Replacement Leave and of a No Balance leave type;
+ *   · on a phone Back to Leave Settings shows its arrow alone and keeps its full name, in the six languages;
  *   · on each step that saves, they and the first field stay to half a pixel while HR changes something, is refused, saves, and
  *     discards; what HR typed is still there after a refusal;
  *   · a card that the server refuses is brought into view only when it is not on the screen already;
@@ -44,13 +45,14 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { LeaveTypeScreenHeader } from '../app/admin/leave-config/types/leave-type-screen-header';
-import { LeaveTypeStepBar, LeaveTypeStepLinks } from '../app/admin/leave-config/types/leave-type-steps';
+import { LeaveTypeStepBar } from '../app/admin/leave-config/types/leave-type-steps';
 import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_BODY_CLS, WORKSPACE_CLS } from '../app/admin/leave-config/types/leave-type-workspace';
 import { NoSaveBar, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import { Card } from '../components/ui';
 import type { LeaveWorkspaceView } from '../lib/leave-configuration-tabs';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
+import { LEAVE_SETTINGS_HREF } from '../packs/leave';
 import { ENCASH, NEGATIVE, OVERTAKEN, UNPAID, payItems } from './helpers/leave-pay-item-screens';
 import { replacementLeaveType } from './helpers/follow-rl-credit-screens';
 
@@ -64,7 +66,7 @@ const STEPS = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlemen
 type Step = (typeof STEPS)[number];
 const VIEW: Partial<Record<Step, LeaveWorkspaceView>> = { leaveTypes: 'type', leavePolicy: 'policy', leaveApplicationRules: 'application' };
 const SAVING = STEPS.filter((step) => VIEW[step]);
-const SIZES = [[1440, 900], [1280, 900], [768, 1024], [375, 812]] as const;
+const SIZES = [[1920, 1080], [1440, 900], [1280, 900], [768, 1024], [375, 812]] as const;
 type Size = (typeof SIZES)[number];
 type Completed = Parameters<typeof LeaveTypeStepBar>[0]['type']['completedSteps'];
 const ALL: Completed = { basic: true, policy: true, application: true, tables: true };
@@ -83,11 +85,10 @@ async function mount(step: Step, [width, height]: Size | readonly [number, numbe
   document.documentElement.setAttribute('data-ui-theme', theme);
   document.body.style.margin = '0';
   const at = { type, current: step };
-  const [header, stepBar, stepButtons] = [await LeaveTypeScreenHeader({ type }), await LeaveTypeStepBar(at), await LeaveTypeStepLinks(at)];
+  const [header, stepBar] = [await LeaveTypeScreenHeader({ type }), await LeaveTypeStepBar(at)];
   const view = VIEW[step];
   const screenOf: ReactNode = view ? (
     <LeaveTypeTabs
-      stepButtons={stepButtons}
       stepBar={stepBar}
       type={replacementLeaveType({
         id: ID, name: type.name, code: type.code, role: 'annual', yearCycleOverride: 'c2c', offersEmergencyLeave: false,
@@ -110,7 +111,7 @@ async function mount(step: Step, [width, height]: Size | readonly [number, numbe
     />
   ) : (
     <>
-      <NoSaveBar stepButtons={stepButtons} says={RAW[locale].admin.entitlementCoverage.eachTableSaves} />
+      <NoSaveBar says={RAW[locale].admin.entitlementCoverage.eachTableSaves} />
       {stepBar}
       <div data-testid="leave-type-scroll-body" className={WORKSPACE_BODY_CLS}>
         <Card>
@@ -168,9 +169,8 @@ const at = (el: Element) => { const r = el.getBoundingClientRect(); return [r.le
 const seen = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
 const bar = () => screen.getByTestId('tab-save-bar');
 const buttons = (locale: Locale = 'en') => {
-  const [previous, next] = [...screen.getByTestId('leave-type-step-links').children];
   const own = within(bar());
-  return { previous: previous!, next: next!, discard: own.getByRole('button', { name: RAW[locale].admin.leave.discardChanges }), save: [...bar().querySelectorAll('button')].at(-1)! };
+  return { back: own.getByRole('link', { name: RAW[locale].leaveSettingsHub.back }), discard: own.getByRole('button', { name: RAW[locale].admin.leave.discardChanges }), save: [...bar().querySelectorAll('button')].at(-1)! };
 };
 const firstField = () => [...body()!.querySelectorAll<HTMLElement>('input:not([type="hidden"]),select,textarea,[role="combobox"]')].find(seen)!;
 /** What HR must never see move, from the top left corner of the window. */
@@ -201,7 +201,7 @@ const runsOver = () => {
 
 describe('10581fd1 · the same place on every step', () => {
   const cases = SIZES.flatMap((size) => (['en', 'ta'] as const).flatMap((locale) => (['atelier', 'classic', 'monolith'] as const).map((theme) => [size[0], locale, theme, size] as const)));
-  it.each(cases)('at %i pixels, %s, %s: the four buttons, the steps and the first card', async (width, locale, theme, size) => {
+  it.each(cases)('at %i pixels, %s, %s: the three buttons, the steps and the first card', async (width, locale, theme, size) => {
     let first: unknown = null;
     for (const step of STEPS) {
       for (const completedSteps of [ALL, LEAST]) {
@@ -212,13 +212,15 @@ describe('10581fd1 · the same place on every step', () => {
         first ??= places;
         expect(places, said).toEqual(first);
 
-        const { previous, next, discard, save } = buttons(locale);
+        const { back, discard, save } = buttons(locale);
         const steps = screen.getByTestId('step-progress').getBoundingClientRect();
-        // As the approved picture has them: the ways on at the left end of the bar, the two that save at its right end, the steps
+        // As the approved picture has them: the way back at the left end of the bar, the two that save at its right end, the steps
         // under the bar and the cards under the steps.
-        expect(Math.abs(previous.getBoundingClientRect().left - steps.left), said).toBeLessThanOrEqual(1);
+        expect(Math.abs(back.getBoundingClientRect().left - steps.left), said).toBeLessThanOrEqual(1);
         expect(Math.abs(save.getBoundingClientRect().right - steps.right), said).toBeLessThanOrEqual(1);
-        expect(next.getBoundingClientRect().left, said).toBeGreaterThan(previous.getBoundingClientRect().right);
+        expect(discard.getBoundingClientRect().left, `${said}: on one row`).toBeGreaterThan(back.getBoundingClientRect().right);
+        const middle = (el: Element) => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+        expect(Math.abs(middle(back) - middle(discard)), `${said}: on one row`).toBeLessThanOrEqual(1);
         expect(save.getBoundingClientRect().left, said).toBeGreaterThan(discard.getBoundingClientRect().right);
         expect(steps.top, said).toBeGreaterThanOrEqual(bar().getBoundingClientRect().bottom);
         // The bar has the page's own colour, so it is no box of its own.
@@ -230,10 +232,10 @@ describe('10581fd1 · the same place on every step', () => {
         expect(above, said).toBe(width < 640 && theme === 'atelier' ? 16 : 0);
         expect(bar().getBoundingClientRect().top - above, `${said}: the name can be read`).toBeGreaterThanOrEqual(screen.getByRole('heading', { level: 1 }).getBoundingClientRect().bottom);
         expect(body()!.getBoundingClientRect().top, said).toBeGreaterThanOrEqual(steps.bottom);
-        // Monolith draws its Save as a pill and the other three as underlined words, each at its own height.
-        if (theme !== 'monolith') expect(new Set([previous, next, discard, save].map((el) => half(el.getBoundingClientRect().height))).size, `${said}: as high as each other`).toBe(1);
-        // The first and the last step keep the button that leads nowhere, greyed out; nothing is changed, so nothing can be saved.
-        expect([previous.hasAttribute('href'), next.hasAttribute('href')], said).toEqual([step !== STEPS[0], step !== STEPS.at(-1)]);
+        // Monolith draws its Save as a pill and the other two as underlined words, each at its own height.
+        if (theme !== 'monolith') expect(new Set([back, discard, save].map((el) => half(el.getBoundingClientRect().height))).size, `${said}: as high as each other`).toBe(1);
+        // The way back leads to Leave Settings from every step; nothing is changed, so nothing can be saved.
+        expect(back.getAttribute('href'), said).toBe(LEAVE_SETTINGS_HREF);
         expect([discard, save].map((el) => (el as HTMLButtonElement).disabled), said).toEqual([true, true]);
         expect(screen.getByTestId('tab-save-says').textContent, said).toBe(step === 'entitlementTables' ? RAW[locale].admin.entitlementCoverage.eachTableSaves : '');
         cleanup();
@@ -265,6 +267,34 @@ describe('10581fd1 · the same place on every step', () => {
         cleanup();
       }
       edge.replacement = null;
+    }
+  }, 60_000);
+});
+
+describe('10581fd1 revision 4 · Back to Leave Settings on a phone', () => {
+  const cases = SIZES.flatMap((size) => (['atelier', 'classic', 'monolith'] as const).map((theme) => [size[0], theme, size] as const));
+  it.each(cases)('at %i pixels, %s: its words where there is room for them, its arrow alone on a phone, its name always, in the six languages', async (width, theme, size) => {
+    for (const locale of Object.keys(RAW) as Locale[]) {
+      await mount('leavePolicy', size, { locale, theme });
+      const { back, discard } = buttons(locale);
+      const [arrow, name] = [...back.children] as HTMLElement[];
+      expect(arrow!.textContent).toBe('←');
+      expect(arrow!.getAttribute('aria-hidden')).toBe('true');
+      expect(name!.textContent, locale).toBe(RAW[locale].leaveSettingsHub.back);
+      const arrowBox = arrow!.getBoundingClientRect(), nameBox = name!.getBoundingClientRect(), box = back.getBoundingClientRect();
+      expect(arrowBox.width, `${locale}: the arrow is drawn`).toBeGreaterThan(5);
+      if (width < 640) {
+        expect(nameBox.width, `${locale}: the arrow alone`).toBeLessThanOrEqual(1);
+        expect([box.width, box.height].map(half), `${locale}: room for a finger`).toEqual([44, 44]);
+        expect(Math.abs((arrowBox.left + arrowBox.right) / 2 - (box.left + box.right) / 2), `${locale}: in the middle`).toBeLessThanOrEqual(1);
+      } else if (width >= 1280 || theme !== 'monolith') {
+        // Monolith's side menu stays open, so its page is narrower at 768 pixels.
+        expect(nameBox.width, `${locale}: with its words`).toBeGreaterThan(40);
+        expect(nameBox.right, `${locale}: inside the button`).toBeLessThanOrEqual(box.right + 0.5);
+      }
+      expect(box.right, locale).toBeLessThan(discard.getBoundingClientRect().left);
+      expect(runsOver(), locale).toEqual([]);
+      cleanup();
     }
   }, 60_000);
 });

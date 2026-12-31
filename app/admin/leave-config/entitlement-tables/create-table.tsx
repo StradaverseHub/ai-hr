@@ -433,24 +433,27 @@ function CreateForm({
       </Section>
 
       <Section n={3} name="employees" title={t('employees')}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="max-h-48 min-h-24 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:min-h-16 sm:flex-1" data-block="sentence" data-testid="entitlement-create-sentence">
-            {choice ? (
-              <>
-                <p>{sentence}</p>
-                <p className="text-xs text-muted-foreground">{t(choice.mode === 'criteria' ? 'joinersAdded' : 'joinersNotAdded')}</p>
-              </>
-            ) : (
-              <p className="text-muted-foreground">{t('nobodyChosen')}</p>
-            )}
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <button type="button" className={cn(selectionBtn, choice === null && 'invisible')} onClick={() => { setChoice(null); setSettled([]); setChanged(false); }}>
-              {tPanel('clearSelection')}
-            </button>
-            <button type="button" className={cn(selectionBtn, 'font-medium')} disabled={validFrom === ''} onClick={() => setOpen('select')} data-testid="entitlement-create-select">
-              {tPanel('selectButton')}
-            </button>
+        {/* 10581fd1: beside each other by the room there is, not by the window (Monolith's side menu takes some of it); Carry Forward below too. */}
+        <div className="@container">
+          <div className="flex flex-col gap-3 @xl:flex-row @xl:items-start @xl:justify-between">
+            <div className="max-h-48 min-h-24 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] @xl:min-h-16 @xl:flex-1" data-block="sentence" data-testid="entitlement-create-sentence">
+              {choice ? (
+                <>
+                  <p>{sentence}</p>
+                  <p className="text-xs text-muted-foreground">{t(choice.mode === 'criteria' ? 'joinersAdded' : 'joinersNotAdded')}</p>
+                </>
+              ) : (
+                <p className="text-muted-foreground">{t('nobodyChosen')}</p>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <button type="button" className={cn(selectionBtn, choice === null && 'invisible')} onClick={() => { setChoice(null); setSettled([]); setChanged(false); }}>
+                {tPanel('clearSelection')}
+              </button>
+              <button type="button" className={cn(selectionBtn, 'font-medium')} disabled={validFrom === ''} onClick={() => setOpen('select')} data-testid="entitlement-create-select">
+                {tPanel('selectButton')}
+              </button>
+            </div>
           </div>
         </div>
         <div className="grid gap-2 sm:grid-cols-3 sm:gap-3" aria-busy={waiting} data-block="figures">
@@ -497,20 +500,22 @@ function CreateForm({
       </Section>
 
       <div className="space-y-3">
-        <div className="flex flex-col gap-x-4 gap-y-1 text-sm sm:flex-row sm:items-baseline">
-          <button
-            type="button"
-            className="shrink-0 self-start font-medium text-primary underline underline-offset-4 hover:no-underline"
-            aria-expanded={carryOpen}
-            aria-controls="entitlement-create-carry"
-            onClick={() => setCarryOpen((o) => !o)}
-            data-testid="entitlement-create-carry-open"
-          >
-            {t('carry')}
-          </button>
-          <p className={cn('min-h-15 min-w-0 leading-5 sm:min-h-10', carry?.wrong ? 'text-destructive' : 'text-muted-foreground')} data-testid="entitlement-create-carry-line">
-            {carry?.wrong ? t('carryWrong') : carryLine}
-          </p>
+        <div className="@container">
+          <div className="flex flex-col gap-x-4 gap-y-1 text-sm @xl:flex-row @xl:items-baseline">
+            <button
+              type="button"
+              className="shrink-0 self-start font-medium text-primary underline underline-offset-4 hover:no-underline"
+              aria-expanded={carryOpen}
+              aria-controls="entitlement-create-carry"
+              onClick={() => setCarryOpen((o) => !o)}
+              data-testid="entitlement-create-carry-open"
+            >
+              {t('carry')}
+            </button>
+            <p className={cn('min-h-15 min-w-0 leading-5 @xl:min-h-10', carry?.wrong ? 'text-destructive' : 'text-muted-foreground')} data-testid="entitlement-create-carry-line">
+              {carry?.wrong ? t('carryWrong') : carryLine}
+            </p>
+          </div>
         </div>
         <div
           ref={carrySection}

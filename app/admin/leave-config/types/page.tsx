@@ -50,7 +50,7 @@ import { checkFollowReplacementCreditAction, checkLeaveTypeWorkflowAction, check
 import { LeaveTypeListScreen } from './leave-type-list-screen';
 import { noBalanceRefusalText } from './leave-type-refusals';
 import { LeaveTypeScreenHeader } from './leave-type-screen-header';
-import { LeaveTypeStepBar, LeaveTypeStepLinks } from './leave-type-steps';
+import { LeaveTypeStepBar } from './leave-type-steps';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_CLS, WORKSPACE_FOOT_CLS } from './leave-type-workspace';
 import { approvalWorkflowOf } from './approval-workflow-data';
 import { leaveTypeScheduleView } from '@/core/leave-type-schedule';
@@ -398,16 +398,15 @@ export default async function LeaveConfigTypesPage({
     },
   };
 
-  // 10581fd1 — one frame on every step (leave-type-workspace.ts): the name, the bar with the four buttons and the steps stay,
-  // and only the cards scroll. a32e894e revision 4 — the guard wraps all of it, so the way back, the steps, Previous Step, Next
-  // Step and the browser's Back button all ask before unsaved changes are lost.
+  // 10581fd1 — one frame on every step (leave-type-workspace.ts): the name, the bar with the buttons and the steps stay,
+  // and only the cards scroll. a32e894e revision 4 — the guard wraps all of it, so the two ways back, the steps and the
+  // browser's Back button all ask before unsaved changes are lost.
   const at = { type, current: STEP_OF_VIEW[view] };
   return (
     <LeaveTypeUnsavedGuard key={`${view}-${lt.id}`}>
       <div {...{ [LEAVE_TYPE_WORKSPACE_ATTR]: '' }} className={WORKSPACE_CLS}>
         <LeaveTypeScreenHeader type={type} />
         <LeaveTypeTabs
-          stepButtons={await LeaveTypeStepLinks(at)}
           stepBar={await LeaveTypeStepBar(at)}
           notice={error ? <ErrorBanner message={error} /> : null}
           type={data}

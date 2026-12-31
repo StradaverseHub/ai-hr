@@ -112,8 +112,6 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
 
   const address = () => { const url = new URL(page.url()); return url.pathname + url.search; };
   const steps = () => page.getByTestId('step-progress').locator('li').evaluateAll((els) => els.map((el) => el.getAttribute('data-step')));
-  /** The step Next Step opens: its name is in the button's title (10581fd1). */
-  const next = () => page.getByTestId('leave-type-step-links').locator('a').last().getAttribute('title');
   const arrived = async (path: string, part: string) => {
     await page.getByTestId(part).filter({ visible: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
@@ -157,7 +155,6 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
   // ── Choosing holds still; the steps follow the save ────────────────────────────────────────────────────────────────
   for (const locale of ['en', 'ta'] as const) {
     const words = CATALOGUES[locale].admin.leaveConfigTypes, leave = CATALOGUES[locale].admin.leave;
-    const names = CATALOGUES[locale].admin.leaveConfigMap.item;
     await cookie(LOCALE_COOKIE, locale);
     for (const [width, height] of [[1280, 900], [768, 1024], [375, 812]] as const) {
       const where = `${locale} ${width}`;
@@ -173,7 +170,7 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       await page.getByTestId('entitlement-type').evaluate((el) => el.scrollIntoView({ block: 'center' }));
       const before = await places(page);
       expect(before.length, where).toBeGreaterThan(20);
-      for (const part of ['step-progress', 'entitlement-type', 'step1-visual', 'tab-save-bar', 'leave-type-step-links']) expect(before.some((line) => line.includes(part)), `${where}: ${part} is measured`).toBe(true);
+      for (const part of ['step-progress', 'entitlement-type', 'step1-visual', 'tab-save-bar', 'leave-settings-back']) expect(before.some((line) => line.includes(part)), `${where}: ${part} is measured`).toBe(true);
       expect(await steps(), where).toEqual(FOUR);
       // The server takes its time: the choice is marked at once and nothing waits or moves.
       await page.route((url) => url.pathname === TYPES, async (route) => {
@@ -189,7 +186,6 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       expect([await field('entitlementType'), await field('noBalanceEmployees')], where).toEqual(['none', '1']);
       expect(await places(page), `${where}: No Balance chosen, not saved`).toEqual(before);
       expect(await steps(), `${where}: the steps wait for the save`).toEqual(FOUR);
-      expect(await next(), where).toContain(names.leavePolicy);
       await card('balance').click();
       expect(await places(page), `${where}: back to Balance-Based`).toEqual(before);
       expect(await stored(study), `${where}: nothing is saved by choosing`).toEqual({ type: 'balance', paid: true });
@@ -207,7 +203,7 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       await expect.poll(() => stored(study), soon).toEqual({ type: 'none', paid: true });
       await bar.getByText(words.saveBar.saved, { exact: true }).waitFor();
       await expect.poll(steps, { ...soon, message: `${where}: after Save` }).toEqual(THREE);
-      expect(await next(), `${where}: Next still opens Leave Policy (d5444f97)`).toContain(names.leavePolicy);
+      expect(await page.locator('[data-testid="step-progress"] li[data-step="leavePolicy"] a').getAttribute('href'), `${where}: Leave Policy still opens (d5444f97)`).toBe(`/admin/leave-config/policy?leaveType=${study}`);
       expect(address(), `${where}: the page stays`).toBe(`${TYPES}?leaveType=${study}`);
       expect(await radio('none').isChecked(), where).toBe(true);
       await picture(`after-save-${width}-${locale}`, 1500, true);

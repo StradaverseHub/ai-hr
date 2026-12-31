@@ -275,7 +275,6 @@ export function LeaveTypeTabs({
   updateTypeAction,
   setTypeRulesAction,
   saveTabAction,
-  stepButtons,
   stepBar,
   notice,
 }: {
@@ -345,9 +344,8 @@ export function LeaveTypeTabs({
   setTypeRulesAction: Action;
   /** 3ac01b97 — the tab's one Save (`saveLeaveTypeTabAction`): every changed card on the tab, in one transaction. */
   saveTabAction: SaveLeaveTypeTab;
-  /** 10581fd1 — what the page draws above the part that scrolls: Previous Step and Next Step (in the save bar), the steps,
-   *  and a message the address carries. */
-  stepButtons?: ReactNode;
+  /** 10581fd1 — what the page draws above the part that scrolls, under the save bar: the steps, and a message the address
+   *  carries. */
   stepBar?: ReactNode;
   notice?: ReactNode;
 }) {
@@ -548,7 +546,7 @@ export function LeaveTypeTabs({
   };
 
   const dayTypeLabel = (k: string) => t(`dayTypeInclusion.${k}`);
-  const workspace = { stepButtons, stepBar, notice, scrolledTo };
+  const workspace = { stepBar, notice, scrolledTo };
 
   return (
     // a32e894e revision 4 — the leave type's name and code stand above, in the one header all five steps share
@@ -1154,17 +1152,15 @@ export function LeaveTypeTabs({
 type ScrolledTo = { cards: number; page: number };
 
 /**
- * 10581fd1 — what stands around a tab's cards: the bar with the four buttons, the steps and a message, which stay, and the part
+ * 10581fd1 — what stands around a tab's cards: the bar with the buttons, the steps and a message, which stay, and the part
  * that scrolls, which holds the cards.
  */
 function TabWorkspace({
-  stepButtons,
   stepBar,
   notice,
   scrolledTo,
   children,
 }: {
-  stepButtons: ReactNode;
   stepBar: ReactNode;
   notice: ReactNode;
   scrolledTo: { readonly current: ScrolledTo | null };
@@ -1180,7 +1176,7 @@ function TabWorkspace({
   }, [scrolledTo]);
   return (
     <>
-      <TabSaveBar stepButtons={stepButtons} />
+      <TabSaveBar />
       {stepBar}
       {notice}
       <div ref={putBack} data-testid="leave-type-scroll-body" className={WORKSPACE_BODY_CLS}>{children}</div>

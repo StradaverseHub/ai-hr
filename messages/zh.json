@@ -17994,10 +17994,7 @@
         "leavePolicy": "配置额度和政策规则。",
         "leaveApplicationRules": "定义请假申请的要求与限制。",
         "entitlementTables": "配置员工资格与假期额度。"
-      },
-      "stepLinksLabel": "上一步和下一步",
-      "previousStep": "上一步",
-      "nextStep": "下一步"
+      }
     },
     "leaveConfigRecords": {
       "pageTitle": "重置记录",

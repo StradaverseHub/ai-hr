@@ -38,7 +38,7 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { LeaveTypeScreenHeader } from '../app/admin/leave-config/types/leave-type-screen-header';
-import { LeaveTypeStepBar, LeaveTypeStepLinks } from '../app/admin/leave-config/types/leave-type-steps';
+import { LeaveTypeStepBar } from '../app/admin/leave-config/types/leave-type-steps';
 import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_CLS } from '../app/admin/leave-config/types/leave-type-workspace';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
@@ -81,7 +81,7 @@ async function mount(width: Width, locale: Locale, schedule: LeaveTypeScheduleVi
   document.documentElement.classList.toggle('dark', !!o.dark);
   document.body.style.margin = '0';
   const at = { type: IDENTITY, current: 'leaveTypes' as const };
-  const [header, stepBar, stepButtons] = [await LeaveTypeScreenHeader({ type: IDENTITY }), await LeaveTypeStepBar(at), await LeaveTypeStepLinks(at)];
+  const [header, stepBar] = [await LeaveTypeScreenHeader({ type: IDENTITY }), await LeaveTypeStepBar(at)];
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={words(locale) as never}>
       {/* app/layout.tsx: the shell, the side menu (an empty box here), the top row and <main>. */}
@@ -94,7 +94,6 @@ async function mount(width: Width, locale: Locale, schedule: LeaveTypeScheduleVi
               <div {...{ [LEAVE_TYPE_WORKSPACE_ATTR]: '' }} className={WORKSPACE_CLS}>
                 {header}
                 <LeaveTypeTabs
-                  stepButtons={stepButtons}
                   stepBar={stepBar}
                   type={replacementLeaveType({ id: SCHEDULED_TYPE, name: 'Fictional Annual Leave', code: 'ANNUAL_FIC', role: 'annual', rules: { accrualMethod: daily ? 'earned_daily' : 'earned_monthly', accrualDay: 1 } })}
                   sweep={{ leaveTypeName: 'Fictional Annual Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
