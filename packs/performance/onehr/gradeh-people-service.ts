@@ -6,7 +6,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
-import { onehrGradehOfflineResult as O, onehrGradehPerson as T, onehrGradehReleaseOffline as R } from '../../../db/onehr-gradeh-schema';
+import { onehrGradehOfflineResult as O, onehrGradehPerson as T } from '../../../db/onehr-gradeh-schema';
 import { employment, onehrCycle, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { AREAS_OFF } from './access-admin-items';
@@ -69,26 +69,26 @@ export function offlineRow(a: Access, id: string): GradehRow | null {
   } : null;
 }
 
-/** The newest closed year-end with released results in this admin's scope, those people only. Null while a year-end is running. */
+/**
+ * The newest closed year-end with released results in this admin's scope, those people only. Null while a year-end is running. Who is on
+ * the list and who was rated on paper is rowsTx's, as for a running cycle; a result is the database's released one, or the person is left out.
+ */
 export async function pastTx(tx: Tx, a: Access) {
   if (!a.admin('gradeh.read') || await yearEnd(tx)) return null;
-  const final = (of: typeof T | typeof R) => sql<{ perf: string; pot: string } | null>`app.onehr_gradeh_released_band(${of.cycleId}, ${of.employmentId})`;
-  const closed = and(eq(reviewCycle.status, 'closed'), sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`);
-  const found = await tx.select({ stored: T, cycleId: reviewCycle.id, name: reviewCycle.name, end: reviewCycle.periodEnd, made: reviewCycle.createdAt, final: final(T) })
-    .from(T).innerJoin(reviewCycle, eq(reviewCycle.id, T.cycleId)).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
-    .where(closed);
-  // Those rated on paper are the super admin's alone; row security gives anyone else nobody.
-  const paper = a.isSuper ? await tx.selectDistinctOn([R.cycleId, R.employmentId], { id: R.employmentId, cycleId: reviewCycle.id, name: reviewCycle.name, end: reviewCycle.periodEnd, made: reviewCycle.createdAt, final: final(R) })
-    .from(R).innerJoin(reviewCycle, eq(reviewCycle.id, R.cycleId)).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id)).where(closed) : [];
-  const key = (cycleId: string, id: string) => `${cycleId}|${id}`, onPaper = new Set(paper.map((r) => key(r.cycleId, r.id)));
-  const mine = [
-    // Listed, held out and then rated on paper: once, as the paper result.
-    ...found.filter((r) => !onPaper.has(key(r.cycleId, r.stored.employmentId))).map((r) => ({ ...r, row: r.final ? rowOf(a, r.stored) : null as GradehRow | null })),
-    ...paper.map((r) => ({ ...r, row: r.final ? offlineRow(a, r.id) : null })),
-  ].flatMap((r) => (r.row && r.final ? [{ cycle: { id: r.cycleId, name: r.name }, end: r.end, made: r.made.getTime(), row: r.row, final: r.final }] : []))
-    .sort((x, y) => (x.end === y.end ? y.made - x.made : x.end < y.end ? 1 : -1));
-  const cycle = mine[0]?.cycle;
-  return cycle ? { cycle, people: mine.filter((r) => r.cycle.id === cycle.id) } : null;
+  const cycles = await tx.select({ id: reviewCycle.id, name: reviewCycle.name })
+    .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
+    .where(and(eq(reviewCycle.status, 'closed'), sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`))
+    .orderBy(desc(reviewCycle.periodEnd), desc(reviewCycle.createdAt));
+  for (const cycle of cycles) {
+    const rows = await rowsTx(tx, a, cycle.id);
+    if (!rows.length) continue;
+    const ids = JSON.stringify(rows.map((r) => r.employmentId));
+    const bands = new Map([...await tx.execute<{ id: string; final: { perf: string; pot: string } | null }>(
+      sql`SELECT x AS id, app.onehr_gradeh_released_band(${cycle.id}::uuid, x::uuid) AS final FROM jsonb_array_elements_text(${ids}::jsonb) x`)].map((r) => [r.id, r.final]));
+    const people = rows.flatMap((row) => { const final = bands.get(row.employmentId); return final ? [{ row, final }] : []; });
+    if (people.length) return { cycle, people };
+  }
+  return null;
 }
 
 export interface OfflinePersonRow {
@@ -99,11 +99,11 @@ export interface OfflinePersonRow {
 export const offlinePeopleTx = async (tx: Tx, cycleId: string): Promise<OfflinePersonRow[]> => [...await tx.execute<OfflinePersonRow & Record<string, unknown>>(
   sql`SELECT employment_id, perf, pot, title, remark, rater, rater_name, rated_on::text AS rated_on, here FROM app.onehr_gradeh_offline_people(${cycleId}::uuid)`)];
 
-/** THE rule for who is on a cycle's list, in the database (app.onehr_gradeh_lines): still employed while it runs, and not held out by the confirmation cut-off. */
+/** THE rule for who is on a cycle's list, in the database (app.onehr_gradeh_lines): still employed, and not held out by the confirmation cut-off. */
 export const onList = (cycleId: string) => and(eq(T.cycleId, cycleId),
   sql`${T.employmentId} IN (SELECT o.employment_id FROM app.onehr_gradeh_on_list(${cycleId}::uuid) o)`);
 
-/** The running cycle's list. Someone listed, held out and then rated on paper is there once, as the paper result. */
+/** A cycle's list. Someone listed, held out and then rated on paper is there once, as the paper result. */
 async function rowsTx(tx: Tx, a: Access, cycleId: string): Promise<GradehRow[]> {
   const stored = await tx.select().from(T).where(onList(cycleId));
   const paper = await offlinePeopleTx(tx, cycleId), onPaper = new Set(paper.map((r) => r.employment_id));
