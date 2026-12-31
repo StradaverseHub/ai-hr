@@ -213,8 +213,8 @@ describe('Leave Policy and Application Rules hold still', () => {
     for (const el of main.querySelectorAll('input:not([type="hidden"]),select,textarea')) {
       if (await use(el)) { used++; check(nameOf(el)); }
     }
-    // Leave Policy has three left beside its lists: the furthest a balance may drop, and the two ticks of Unpaid Leave (d5444f97).
-    expect(used, 'the controls were used').toBeGreaterThan(tab === 'application' ? 20 : 2);
+    // Leave Policy has two left beside its lists: the furthest a balance may drop, and the one tick of Unpaid Leave (d5444f97).
+    expect(used, 'the controls were used').toBeGreaterThan(tab === 'application' ? 20 : 1);
     expect(jumps).toEqual([]);
 
     // One Save: while it saves, and once it has.
@@ -223,7 +223,7 @@ describe('Leave Policy and Application Rules hold still', () => {
     const refused = [...main.querySelectorAll<HTMLInputElement>('input,select,textarea')].filter((el) => !el.checkValidity()).map(nameOf);
     expect(refused, 'the figures typed are ones the page accepts').toEqual([]);
     await act(async () => { save.click(); });
-    // "This leave type is unpaid" was ticked, which is asked about before it is saved.
+    // "Allow Unpaid Leave" was ticked on a leave type without a balance, which is asked about before it is saved.
     if (tab === 'policy') {
       const asked = within(await screen.findByRole('alertdialog')).getByRole('button', { name: RAW[locale].admin.leave.saveConfirmConfirm });
       await act(async () => { asked.click(); });
