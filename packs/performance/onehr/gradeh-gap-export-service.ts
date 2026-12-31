@@ -1,21 +1,20 @@
 /**
  * The Grade H "who is missing" lists (OneHR's not-on-list and no-KPI-lines downloads). The first sheet holds the import's own
  * headings with only the Employee ID filled; the "Reference:" columns beside it are ignored by the import, and a row left as it
- * is is skipped. Only who may run the import gets it.
+ * is is skipped. The super admin's, and a role with the Grade H download tick's for its own group or units; running the import
+ * stays the super admin's.
  */
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { SessionContext } from '@/db/client';
-import { onehrGradehKpiLine as KL, onehrGradehPerson as P } from '@/db/onehr-gradeh-schema';
 import { withPerformanceTenant } from '@/core/module-gate';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { buildXlsx } from '@/lib/spreadsheet';
 import { auditAssessmentAdminTx } from './admin-context';
 import { peopleTx, type Person } from './gap-export-service';
-import { gradehImportCycle } from './gradeh-list-import';
-import { isGradeH } from './gradeh-people-model';
-import { offlineIds } from './gradeh-people-service';
+import { gradehCycle } from './gradeh-list-import';
+import { open } from './gradeh-people-service';
+import { ImportRefusal } from './imports-model';
 import { importSpec } from './imports-registry';
-import { offlinePeople } from './offline-result-service';
 import { ratingRecordCell } from './rating-record-model';
 
 const TAIL = [
@@ -43,24 +42,14 @@ export const isGradehGapKind = (kind: string): kind is GradehGapKind => Object.h
 
 export async function exportGradehGapList(ctx: SessionContext, kind: GradehGapKind): Promise<{ bytes: Uint8Array; filename: string }> {
   return withPerformanceTenant(ctx, async (tx) => {
-    const { cycle } = await gradehImportCycle(tx, ctx);
+    const a = await open(tx, ctx);
+    if (!a.admin('gradeh.download')) throw new ImportRefusal('Only the super admin, or an admin whose role includes Grade H downloads, takes this list.');
+    const cycle = await gradehCycle(tx);
     const list = LISTS[kind], spec = importSpec(kind)!, today = todayInKualaLumpur();
-    const listed = await tx.select({ id: P.employmentId, route: P.route }).from(P).where(eq(P.cycleId, cycle.cycleId));
-    const offline = await offlineIds(tx, cycle.cycleId);
-    const everyone = (await peopleTx(tx, today)).filter((p) => p.code);
-    // The grade as the import itself reads it.
-    const grades = new Map((await offlinePeople(tx, ctx.tenantId, cycle.cycleId, { ids: everyone.map((p) => p.id) })).map((r) => [r.employmentId, r.grade]));
-    let keep: (p: Person) => boolean;
-    if (kind === 'gradeh_list') {
-      const on = new Set(listed.map((r) => r.id));
-      keep = (p) => isGradeH(grades.get(p.id)) && !on.has(p.id) && !offline.has(p.id);
-    } else {
-      const held = new Set([...await tx.execute<{ id: string }>(sql`SELECT employment_id::text AS id FROM onehr_gradeh_held WHERE cycle_id = ${cycle.cycleId}`)].map((r) => r.id));
-      const lined = new Set((await tx.select({ id: KL.employmentId }).from(KL).where(eq(KL.cycleId, cycle.cycleId))).map((r) => r.id));
-      const wanted = new Set(listed.filter((r) => r.route === 'A' && !held.has(r.id) && !lined.has(r.id) && !offline.has(r.id)).map((r) => r.id));
-      keep = (p) => wanted.has(p.id);
-    }
-    const people = everyone.filter(keep);
+    // Who is missing, already cut to the reader's own group or units by the database.
+    const grades = new Map([...await tx.execute<{ id: string; grade: string | null }>(sql`
+      SELECT employment_id::text AS id, grade FROM app.onehr_gradeh_missing(${cycle.cycleId}::uuid, ${kind})`)].map((r) => [r.id, r.grade]));
+    const people = (await peopleTx(tx, today, [...grades.keys()])).filter((p) => p.code && !a.adminRefusal('gradeh.download', p.id));
     const reference: [string, (p: Person) => string][] = [
       ['name', (p) => p.name ?? ''], ['business group', (p) => p.group], ['business unit', (p) => p.unit ?? ''],
       ['department', (p) => p.dept ?? ''], ['job title', (p) => p.title ?? ''], ['job grade', (p) => grades.get(p.id) ?? ''], ['line manager', (p) => p.managerName],
@@ -75,11 +64,11 @@ export async function exportGradehGapList(ctx: SessionContext, kind: GradehGapKi
         textColumns: [spec.columns.findIndex((c) => c.key === 'eid')],
         extraSheets: [
           { name: 'How to fill', rows: [...list.how, ...TAIL].map((line) => [line]) },
-          { name: 'About', rows: [['Report', list.title], ['Cycle', cell(cycle.name)], ['Scope', 'All business groups and units'],
+          { name: 'About', rows: [['Report', list.title], ['Cycle', cell(cycle.name)], ['Scope', a.isSuper ? 'All business groups and units' : 'Your business group or units'],
             ['Generated (MYT)', today], ['Rows', String(people.length)], ['What this is', `${list.title}, in the columns of the import that fills them in. Never share it with staff.`]] },
         ],
       });
     await auditAssessmentAdminTx(tx, ctx, cycle.cycleId, 'gap-list-exported', { kind, people: people.length });
-    return { bytes, filename: `AI+OneHR_AllBGs_AllBUs_GradeH_${list.export}_${today}.xlsx` };
+    return { bytes, filename: `AI+OneHR_${a.isSuper ? 'AllBGs_AllBUs' : 'MyScope'}_GradeH_${list.export}_${today}.xlsx` };
   });
 }

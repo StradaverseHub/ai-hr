@@ -1,7 +1,7 @@
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Card, PageHeader, btnPrimary, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
+import { Card, PageHeader, btnGhost, btnPrimary, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { ROUTE_LABEL, SEARCH_FIELDS } from '@/packs/performance/onehr/gradeh-people-model';
 import { listGradehAction, offlineResultsAction } from './actions';
 import { AddGradehPerson } from './add-person';
@@ -17,7 +17,7 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader title="Grade H people" description={v.cycle ? v.cycle.name : 'No year-end cycle is running.'} />
-      {v.cycle && (
+      {v.cycle && v.canRead && (
         <Card className="space-y-4 p-5">
           <form method="get" className="flex flex-wrap items-end gap-3">
             <label className="space-y-1 text-sm">
@@ -68,6 +68,15 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
                 {!v.rows.length && <tr><td colSpan={COLUMNS.length} className="px-3 py-4 text-muted-foreground">Nobody to show.</td></tr>}
               </tbody>
             </table>
+          </div>
+        </Card>
+      )}
+      {v.cycle && v.canDownload && (
+        <Card className="flex flex-wrap items-center gap-3 p-5">
+          <h2 className="text-base font-semibold">Who is missing</h2>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <a className={btnGhost} href="/performance/onehr/imports/gradeh_kpi_lines/download?what=missing">No KPI lines</a>
+            <a className={btnGhost} href="/performance/onehr/imports/gradeh_list/download?what=missing">Not on the list</a>
           </div>
         </Card>
       )}

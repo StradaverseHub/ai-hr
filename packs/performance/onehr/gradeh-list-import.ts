@@ -28,14 +28,19 @@ interface Entry {
 interface Data { cycle: { cycleId: string; name: string }; entries: Entry[]; skipped: string[]; blank: number }
 type Look = 'cutoff' | 'no_appraiser' | 'company' | 'no_lines' | 'has_lines';
 
-export const gradehImportCycle = async (tx: Tx, ctx: SessionContext) => {
-  const a = await open(tx, ctx);
-  if (!a.isSuper) throw new ImportRefusal('Only the super admin imports Grade H lists.');
+/** The year-end cycle Grade H runs on now, or the refusal. */
+export const gradehCycle = async (tx: Tx) => {
   const cycle = await yearEnd(tx);
   if (!cycle) throw new ImportRefusal('There’s no active Year-End cycle to load Grade H Appraisal people into.');
   const policy = policySchema.parse(cycle.policy);
   if (!policy.modules.gradeh) throw new ImportRefusal('Grade H Appraisal is not running on the active cycle.');
-  return { a, cycle, cutoff: policy.confirmCutoff ?? null };
+  return { ...cycle, cutoff: policy.confirmCutoff ?? null };
+};
+export const gradehImportCycle = async (tx: Tx, ctx: SessionContext) => {
+  const a = await open(tx, ctx);
+  if (!a.isSuper) throw new ImportRefusal('Only the super admin imports Grade H lists.');
+  const { cutoff, ...cycle } = await gradehCycle(tx);
+  return { a, cycle, cutoff };
 };
 /** Who has started: a KPI figure, a rating or a saved appraisal. */
 export const gradehStarted = async (tx: Tx, cycleId: string): Promise<Set<string>> => new Set((await tx.execute<{ id: string }>(sql`

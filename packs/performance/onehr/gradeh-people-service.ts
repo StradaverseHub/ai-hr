@@ -24,12 +24,12 @@ export const open = async (tx: Tx, ctx: SessionContext): Promise<Access> => {
   return loadAccess(tx, ctx, { ...AREAS_OFF, gradeH: true });
 };
 
-/** Where the admin area's Grade H tab leads: the settings are the super admin's, the people list its own tick's. Null: no tab. */
+/** Where the admin area's Grade H tab leads: the settings are the super admin's, the people list its own tick's or the download tick's. Null: no tab. */
 export async function gradehAdminTab(ctx: SessionContext): Promise<'settings' | 'people' | null> {
   if (!gradehSwitchedOn()) return null;
   return withPerformanceTenant(ctx, async (tx) => {
     const a = await open(tx, ctx);
-    return a.isSuper ? 'settings' : a.admin('gradeh.read') ? 'people' : null;
+    return a.isSuper ? 'settings' : a.admin('gradeh.read') || a.admin('gradeh.download') ? 'people' : null;
   });
 }
 
@@ -79,9 +79,10 @@ async function candidatesTx(tx: Tx, a: Access, cycleId: string) {
 export async function gradehPeople(ctx: SessionContext, filter: GradehFilter = {}) {
   return withPerformanceTenant(ctx, async (tx) => {
     const a = await open(tx, ctx);
-    if (!a.admin('gradeh.read')) throw new Error('Not found.');
+    const canRead = a.admin('gradeh.read'), canDownload = a.admin('gradeh.download');
+    if (!canRead && !canDownload) throw new Error('Not found.');
     const cycle = await yearEnd(tx);
-    const may = { canAdd: !a.adminRefusal('gradeh.people'), isSuper: a.isSuper };
+    const may = { canAdd: !a.adminRefusal('gradeh.people'), isSuper: a.isSuper, canRead, canDownload };
     if (!cycle) return { ...may, cycle: null, rows: [] as GradehRow[], total: 0, companies: [] as string[], candidates: [] };
     const all = await rowsTx(tx, a, cycle.cycleId);
     return {
