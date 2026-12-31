@@ -4,7 +4,7 @@
  *
  *  §1 the choice on Basic Information: two choices, keyboard, what is asked before No Balance and what is sent;
  *  §2 a leave type that must stay Balance-Based;
- *  §3 Unpaid Leave on Leave Policy (d5444f97; Payroll Impact before) of a No Balance type: ticked, locked, and said why;
+ *  §3 Unpaid Leave on Leave Policy (d5444f97): one box, HR's own choice in both types;
  *  §4 "Who is eligible" is gone, and the saved conditions are read, not set.
  *
  * That choosing moves nothing, and the steps before and after a save, are measured in a browser:
@@ -87,16 +87,20 @@ describe('§1 the choice', () => {
     expect(field().getByText('Entitlement Type')).toBeVisible();
     expect(field().getAllByRole('radio').map((r) => [r.getAttribute('value'), (r as HTMLInputElement).checked])).toEqual([['balance', true], ['none', false]]);
     expect(radio('balance')).toHaveAccessibleDescription('Employees are given days, and each application uses them.');
-    expect(radio('none')).toHaveAccessibleDescription('No days are given. Every day taken is unpaid leave.');
+    expect(radio('none')).toHaveAccessibleDescription('No days are given, and no balance is checked.');
     expect(posted(view.container)).toEqual(['balance', '']);
     expect(saveButton()).toBeDisabled();
     expect(check).not.toHaveBeenCalled();
     expect(errors).toEqual([]);
   });
 
-  it('No Balance with no days held: one Save, after "Save changes?", sends it with the name and code', async () => {
+  it.each([
+    ['not ticked', {}, 'Every day of Fictional Study Leave will be paid, and no balance is checked.'],
+    ['ticked', { allowUnpaidLeave: true }, 'Every day of Fictional Study Leave will be unpaid.'],
+    ['an older unpaid type', { paid: false }, 'Every day of Fictional Study Leave will be unpaid.'],
+  ] as [string, Partial<LeaveTypeTabsData>, string][])('No Balance with no days held, Allow Unpaid Leave %s: "Save changes?" says paid or unpaid, and one Save sends it with the name and code', async (_name, stored, words) => {
     const user = userEvent.setup();
-    const { view, save, check } = mount();
+    const { view, save, check } = mount(stored);
     await user.click(radio('none'));
     expect(radio('none').checked).toBe(true);
     expect(check).toHaveBeenCalledExactlyOnceWith(ID);
@@ -104,6 +108,7 @@ describe('§1 the choice', () => {
     await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     const question = within(await screen.findByRole('alertdialog', { name: LEAVE.saveConfirmTitle }));
+    expect(question.getByText(words)).toBeVisible();
     expect(save).not.toHaveBeenCalled();
     await user.click(question.getByRole('button', { name: LEAVE.saveConfirmConfirm }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
@@ -130,7 +135,7 @@ describe('§1 the choice', () => {
     const { view, save } = mount({}, { checkNoBalanceAction: check });
     await user.click(radio('none'));
     let dialog = within(await screen.findByRole('alertdialog', { name: T.confirmTitle }));
-    expect(dialog.getByText(`12 employees still have a balance of ${NAME}. The days stay on record, but applications no longer use them: every day taken becomes unpaid leave.`)).toBeVisible();
+    expect(dialog.getByText(`12 employees still have a balance of ${NAME}. The days stay on record, but applications no longer use them.`)).toBeVisible();
     await user.click(dialog.getByRole('button', { name: en.components.confirmSubmit.cancel }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(radio('balance').checked).toBe(true);
@@ -176,14 +181,19 @@ describe('§1 the choice', () => {
     expect(posted(view.container)).toEqual(['balance', '']);
   });
 
-  it('a No Balance type goes back to Balance-Based without a question about days', async () => {
+  it.each([
+    [{ paid: false }, 'Only the days above the balance of Fictional Study Leave will be unpaid.'],
+    [{ paid: true }, 'Fictional Study Leave will be paid leave, and each application uses the balance.'],
+  ])('a No Balance type goes back to Balance-Based without a question about days, and HR reads what it will be: %o', async (stored, words) => {
     const user = userEvent.setup();
-    const { view, check } = mount({ entitlementType: 'none', paid: false });
+    const { view, check } = mount({ entitlementType: 'none', ...stored });
     expect(radio('none').checked).toBe(true);
     await user.click(radio('balance'));
     expect(check).not.toHaveBeenCalled();
     expect(posted(view.container)).toEqual(['balance', '']);
     await waitFor(() => expect(saveButton()).toBeEnabled());
+    await user.click(saveButton());
+    expect(within(await screen.findByRole('alertdialog', { name: LEAVE.saveConfirmTitle })).getByText(words)).toBeVisible();
   });
 
   it.each(LOCALES)('%s: every word is there', (locale) => {
@@ -209,16 +219,19 @@ describe('§2 a leave type that must stay Balance-Based', () => {
 });
 
 describe('§3 Unpaid Leave on Leave Policy', () => {
-  const box = () => screen.getByRole('checkbox', { name: W.payrollItems.unpaidTypeLabel }) as HTMLInputElement;
-  const values = (container: HTMLElement) => new FormData(container.querySelector('input[type="hidden"][name="paidSetting"]')!.closest('form')!).getAll('unpaid');
+  const box = () => screen.getByRole('checkbox', { name: W.payrollItems.unpaidAllowLabel }) as HTMLInputElement;
+  const values = (container: HTMLElement) => { const form = new FormData(container.querySelector('input[type="hidden"][name="allowUnpaidUnder"]')!.closest('form')!); return [form.get('allowUnpaidUnder'), form.get('allowUnpaid')]; };
 
-  it('No Balance: Unpaid leave is ticked and locked, the reason is beside it, and a save still says unpaid', () => {
-    const { view, errors } = mount({ entitlementType: 'none', paid: false }, { view: 'policy' });
-    expect(box()).toBeChecked();
-    expect(box()).toBeDisabled();
-    expect(box()).toHaveAccessibleDescription('This leave type is always unpaid, because its Entitlement Type is No Balance.');
-    expect(screen.getByTestId('unpaid-always')).toBeVisible();
-    expect(values(view.container)).toEqual(['on']);
+  it.each([[false, 'yes'], [true, 'no']] as const)('No Balance, paid %s: the box is HR\'s own choice for every day, and nothing says it is always unpaid', async (paid, answer) => {
+    const user = userEvent.setup();
+    const { view, errors } = mount({ entitlementType: 'none', paid }, { view: 'policy' });
+    expect(box().checked).toBe(!paid);
+    expect(box()).toBeEnabled();
+    expect(box()).toHaveAccessibleDescription('When ticked, every day is unpaid. When not ticked, every day is paid.');
+    expect(view.container.textContent).not.toMatch(/always unpaid/i);
+    expect(values(view.container)).toEqual(['none', answer]);
+    await user.click(box());
+    expect(values(view.container)).toEqual(['none', paid ? 'yes' : 'no']);
     expect(errors).toEqual([]);
   });
 
@@ -227,10 +240,10 @@ describe('§3 Unpaid Leave on Leave Policy', () => {
     const { view } = mount({ paid: true }, { view: 'policy' });
     expect(box()).toBeEnabled();
     expect(box()).not.toBeChecked();
-    expect(screen.queryByTestId('unpaid-always')).toBeNull();
-    expect(values(view.container)).toEqual([]);
+    expect(box()).toHaveAccessibleDescription('When ticked, the days above the balance are unpaid.');
+    expect(values(view.container)).toEqual(['balance', 'no']);
     await user.click(box());
-    expect(values(view.container)).toEqual(['on']);
+    expect(values(view.container)).toEqual(['balance', 'yes']);
   });
 });
 

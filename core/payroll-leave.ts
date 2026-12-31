@@ -5,6 +5,7 @@ import { leaveRequest, leaveRequestDate, leaveType } from '../db/schema';
 import { cutOffWindowFor, payrollScheduleFor, type PayrollPolicyConfig } from './payroll-policy-config';
 import { payslipSegmentOf } from './payslip-segment';
 import { attendanceDeductionLeaveHitsTx } from '../packs/payroll/leave-attendance';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { leaveRecordedPaidWithoutBalance } from '../lib/leave-recorded-days';
 import { approvedDaysSql } from './leave-recorded-days';
 
@@ -49,7 +50,7 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
   const requests = await tx.select({
     id: leaveRequest.id, tenantId: leaveRequest.tenantId, start: leaveRequest.startDate, end: leaveRequest.endDate, status: leaveRequest.status,
     duration: leaveRequest.durationType, imported: leaveRequest.importedHistory,
-    allowance: leaveRequest.allowanceEligible, unpaidDays: leaveRequest.unpaidDays, paid: leaveType.paid,
+    allowance: leaveRequest.allowanceEligible, unpaidDays: leaveRequest.unpaidDays, paid: leaveType.paid, entitlementType: leaveType.entitlementType,
     approvedDays: approvedDaysSql(leaveRequest.id, leaveRequest.days),
     charged: sql<boolean>`exists(select 1 from leave_ledger ll where ll.tenant_id=${leaveRequest.tenantId} and ll.source_request_id=${leaveRequest.id} and ll.entry_type='debit')`,
   }).from(leaveRequest).innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
@@ -82,7 +83,9 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
     if (request.imported && !request.charged) continue;
     if (p.action === 'paid_setting' && request.allowance === false) continue;
     // d5444f97 (owner decision D1) — a leave recorded as paid without a balance is paid whatever its leave type says, and one
-    // that recorded all its days as unpaid is unpaid either way: the setting moves neither, so neither holds HR back.
+    // that recorded all its days as unpaid is unpaid either way: the setting moves neither, so neither holds HR back. One that
+    // recorded a part keeps that part where the leave type keeps no balance after the change (unpaidLeaveDaysSql); it is asked
+    // about all the same, because this check is not told of the Entitlement Type.
     const paidWithoutBalance = leaveRecordedPaidWithoutBalance(request.unpaidDays);
     if (p.action === 'paid_setting' && (paidWithoutBalance || Number(request.unpaidDays ?? 0) >= Number(request.approvedDays))) continue;
     const unpaid = !paidWithoutBalance && (!request.paid || request.allowance === false || Number(request.unpaidDays ?? 0) > 0 || p.prospectivePaid === false);
@@ -98,7 +101,7 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
     // independently of the employee's leave-deduction window. Mirror that existing consumer,
     // including its distinct paid-type treatment, without changing its arithmetic.
     const schedule = payrollScheduleFor(row.run_policy_config, { cutOffDay: row.salary_cutoff_day }, row.pay_period);
-    if (request.status === 'approved' && schedule.frequency !== 'monthly' && schedule.periods.length > 1 && !paidWithoutBalance && (!request.paid || request.allowance === false || p.prospectivePaid === false)) {
+    if (request.status === 'approved' && schedule.frequency !== 'monthly' && schedule.periods.length > 1 && !paidWithoutBalance && (!request.paid || request.allowance === false || p.prospectivePaid === false || (leaveTypeHasNoBalance(request) && Number(request.unpaidDays ?? 0) > 0))) {
       for (const date of starts) if (schedule.periods.some(period => date >= period.start && date <= period.end)) affected.add(date);
     }
     if (p.action !== 'paid_setting' && request.duration === 'full_day' && row.policy_config?.leave?.deductAbsentDays === true) {

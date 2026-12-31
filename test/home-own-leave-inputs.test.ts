@@ -82,6 +82,9 @@ beforeAll(async()=>{
  types.a2a=await leaveType(b,{code:'STUDY',name:'Study Leave',yearCycleOverride:'a2a'});
  types.borrower=await leaveType(b,{code:'EMERG',name:'Emergency Leave',balanceSourceTypeId:b.annualLeaveTypeId});
  types.sole=await leaveType(b,{code:'HOSP',name:'Hospitalisation Leave'});
+ // d5444f97: No Balance leave types whose days are paid, and unpaid.
+ types.paidNone=await leaveType(b,{code:'VOL',name:'Volunteer Leave',entitlementType:'none'});
+ types.unpaidNone=await leaveType(b,{code:'NOPAY',name:'No Pay Leave',entitlementType:'none',paid:false,allowUnpaidLeave:true});
  await createEntitlementTemplate(adminCtx(b),{leaveTypeId:types.sole,name:'Hospitalisation table',serviceBands:[{fromYears:0,toYears:null,days:60}],validFrom:`${YEAR-3}-01-01`});
  await seedEntitlement(adminCtx(b),{leaveTypeId:types.sick,annualDays:14,validFrom:`${YEAR-3}-01-01`});
  // Two tables on Annual Leave with rules on the company and employment type (a dated assignment axis) that every
@@ -135,6 +138,15 @@ beforeAll(async()=>{
  await requestLeave(admin,{employmentId:r,leaveTypeId:types.working,startDate:addDays(TODAY,20),endDate:addDays(TODAY,22),today:TODAY});
  const rejected=await requestLeave(admin,{employmentId:r,leaveTypeId:types.sick,startDate:addDays(TODAY,50),endDate:addDays(TODAY,50),today:TODAY});
  await decideLeave(admin,{leaveRequestId:rejected.leaveRequestId,decision:'rejected',rejectReason:'Fictional clash'});
+ // d5444f97: paid without a balance (a recorded 0), decided as a whole, date by date (two of three days) and waiting; and unpaid.
+ for(const [type,from,dates] of [[types.paidNone,70,0],[types.paidNone,80,2],[types.unpaidNone,90,0]] as const){
+  const sent=await requestLeave(admin,{employmentId:r,leaveTypeId:type,startDate:addDays(TODAY,from),endDate:addDays(TODAY,from+2),today:TODAY});
+  await decideLeave(admin,{leaveRequestId:sent.leaveRequestId,decision:'approved'});
+  if(dates)await owner.db.insert(schema.leaveRequestDate).values([0,1,2].map(n=>({tenantId:b.tenantId,leaveRequestId:sent.leaveRequestId,subjectEmploymentId:r,leaveDate:addDays(TODAY,from+n),days:'1.00',
+   status:n<dates?'approved':'rejected'}) as never));
+ }
+ await requestLeave(admin,{employmentId:r,leaveTypeId:types.paidNone,startDate:addDays(TODAY,100),endDate:addDays(TODAY,101),today:TODAY});
+ await requestLeave(admin,{employmentId:r,leaveTypeId:types.unpaidNone,startDate:addDays(TODAY,110),endDate:addDays(TODAY,110),today:TODAY});
  subjects.push({name:'rich',employmentId:r,ctx:await employeeCtx(b,rich.personId),base:b,home:true});
 
  const first=await hire(b,'Rehired bundle employee',`${YEAR-4}-02-01`);

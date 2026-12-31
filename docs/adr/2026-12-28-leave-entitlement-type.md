@@ -89,6 +89,8 @@ and the consequence about a new account's Unpaid Leave.
    import and payroll read that record first (`lib/leave-recorded-days.ts`, `core/leave-recorded-days.ts`), so ticking or clearing
    the box moves no application that was already sent. An edit of a waiting application is a new answer and follows the leave type
    as it is then. An application that recorded neither, such as Emergency Leave's unpaid part, follows its leave type.
+   One that was partly paid from a balance, before HR chose No Balance, keeps the unpaid days it recorded; payroll used to count
+   all of its days from that moment.
 4. **The closed payroll check stays, and asks less.** A change of the box is refused only when a figure in a processed or closed
    payroll would change. Applications with a record of their own cannot change, so they hold nothing back.
 5. **Seven kinds of leave stay Balance-Based (owner decision D2)**, as decision 4 says.

@@ -18,6 +18,21 @@ export const approvedDaysSql = (requestId: SQLWrapper, days: SQLWrapper): SQL<st
     ${days}
   )`;
 
+/**
+ * The unpaid days of an approved application, for payroll (core/payroll.ts). `days` is what the leave type or a withheld allowance
+ * makes unpaid as a whole: the approved days. What the application recorded comes first where the leave type keeps no balance
+ * (owner decision D1): one that was partly paid from a balance, before HR chose No Balance, keeps the days it was told are unpaid.
+ */
+export const unpaidLeaveDaysSql = (r: {
+  requestId: SQLWrapper; days: SQLWrapper; unpaidDays: SQLWrapper; allowanceEligible: SQLWrapper; typePaid: SQLWrapper; entitlementType: SQLWrapper;
+}): SQL<string> => sql<string>`case
+    when ${paidWithoutBalanceSql(r.unpaidDays)} then 0
+    when ${r.allowanceEligible} = false then ${approvedDaysSql(r.requestId, r.days)}
+    when ${r.entitlementType} = 'none' and ${r.unpaidDays} > 0 then least(${r.unpaidDays}, ${approvedDaysSql(r.requestId, r.days)})
+    when ${r.typePaid} = false then ${approvedDaysSql(r.requestId, r.days)}
+    else coalesce(${r.unpaidDays}, 0)
+  end`;
+
 /** The days of an approved application that no balance paid for, so they are in Taken and not in the leave ledger: the unpaid
  *  ones, or every one of a paid No Balance application. */
 export const daysOutsideBalanceSql = (requestId: SQLWrapper, days: SQLWrapper, unpaidDays: SQLWrapper): SQL<string> =>

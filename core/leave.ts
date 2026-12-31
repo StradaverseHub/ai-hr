@@ -15603,7 +15603,7 @@ async function leaveProjectionTx(tx:Tx,p:{employmentIds:string[];from:string;to:
     const projected:ProjectedDate[]=stored.length ? stored.filter(d=>d.status==='approved'||d.status==='pending')
       .map(d=>({date:d.leaveDate,days:Number(d.days),status:d.status as 'approved'|'pending',...atEdge(d.leaveDate)})) : legacyDates();
     result.push({requestId:req.id,employmentId,leaveTypeId:type.id,code:type.code,name:type.name,color:type.color,
-      session,fromTime:req.fromTime,toTime:req.toTime,dates:projected,...(p.purpose==='allowance'?{paid:recordedAsPaid(req,type)??(type.paid&&Number(req.unpaidDays??0)>0?null:!type.paid||req.allowanceEligible===false?false:true),hours:req.hours==null?null:Number(req.hours),projectionSource:stored.length?'recorded-approved-dates':'recorded-legacy-approved-amount'}:{})});
+      session,fromTime:req.fromTime,toTime:req.toTime,dates:projected,...(p.purpose==='allowance'?{paid:recordedAsPaid(req,type)??((type.paid||leaveTypeHasNoBalance(type))&&Number(req.unpaidDays??0)>0?null:!type.paid||req.allowanceEligible===false?false:true),hours:req.hours==null?null:Number(req.hours),projectionSource:stored.length?'recorded-approved-dates':'recorded-legacy-approved-amount'}:{})});
    }
   }
   return result;

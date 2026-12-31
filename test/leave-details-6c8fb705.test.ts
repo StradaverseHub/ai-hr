@@ -58,13 +58,14 @@ const leaveType = async (code: string, over: Partial<typeof schema.leaveType.$in
 const entry = async (employmentId: string, leaveTypeId: string, days: number, effectiveOn: string, over: Partial<typeof schema.leaveLedger.$inferInsert> = {}, base = b) =>
   void (await owner.db.insert(schema.leaveLedger).values({ tenantId: base.tenantId, employmentId, leaveTypeId, entryType: 'accrual', days: days.toFixed(2), effectiveOn, ...over }));
 /** An application as an approval leaves it: the request, and the deduction dated on its first day (none for imported history). */
-const application = async (employmentId: string, leaveTypeId: string, startDate: string, days: number, o: { status?: 'pending' | 'approved' | 'cancelled'; unpaid?: number; deducted?: boolean; from?: string; base?: Base } = {}) => {
+const application = async (employmentId: string, leaveTypeId: string, startDate: string, days: number, o: { status?: 'pending' | 'approved' | 'cancelled'; unpaid?: number; withoutBalance?: true; deducted?: boolean; from?: string; base?: Base } = {}) => {
   const base = o.base ?? b, status = o.status ?? 'approved';
   const [r] = await owner.db.insert(schema.leaveRequest).values({
     tenantId: base.tenantId, employmentId, leaveTypeId, startDate, endDate: addDays(startDate, Math.max(0, Math.ceil(days) - 1)), days: days.toFixed(2), status,
-    unpaidDays: (o.unpaid ?? 0).toFixed(2), createdAt: noonKL(addDays(startDate, -20)),
+    // Empty when no day is unpaid, as an approval leaves it: a recorded 0 says paid without a balance (d5444f97).
+    unpaidDays: o.withoutBalance ? '0.00' : o.unpaid ? o.unpaid.toFixed(2) : null, createdAt: noonKL(addDays(startDate, -20)),
   }).returning({ id: schema.leaveRequest.id });
-  if (status === 'approved' && o.deducted !== false) await entry(employmentId, o.from ?? leaveTypeId, (o.unpaid ?? 0) - days, startDate, { entryType: 'debit', sourceRequestId: r.id }, base);
+  if (status === 'approved' && o.deducted !== false) await entry(employmentId, o.from ?? leaveTypeId, o.withoutBalance ? 0 : (o.unpaid ?? 0) - days, startDate, { entryType: 'debit', sourceRequestId: r.id }, base);
   return r.id;
 };
 const hire = async (name: string, role: 'employee' | 'manager' | 'hr_admin' = 'employee', hiredOn = '2020-01-01', base = b, companyId = base.companyId, departmentId = base.deptA): Promise<Person> => {
@@ -207,6 +208,24 @@ describe('2 · View Details adds up', () => {
     expect(shown.one('leave-details-event-note')).toContain('Given per event: up to 3.00 day(s) for each event. At most 1 event(s) over your service.');
     expect(shown.all('leave-details-sum')).toHaveLength(0);
     walk(JSON.parse(shown.text), (n) => { if (n.props?.['data-figure']) expect(n.props['data-figure'], 'Taken is the only figure').toBe('taken'); });
+  });
+
+  // d5444f97 — a No Balance leave type with Allow Unpaid Leave not ticked: its days are Taken, were paid, and came off no balance.
+  it('days that were paid without a balance are named apart from unpaid ones', async () => {
+    const NB = await leaveType('FXNB', { entitlementType: 'none' }), UP = await leaveType('FXUP', { entitlementType: 'none', paid: false, allowUnpaidLeave: true });
+    const who = await hire('Priya Fictional'), e = who.employmentId;
+    await application(e, NB, `${Y}-01-07`, 2, { withoutBalance: true });
+    await application(e, UP, `${Y}-01-12`, 3, { unpaid: 3 });
+    const paid = await sumOf(who, NB, { asOf: AS_OF }), unpaid = await sumOf(who, UP, { asOf: AS_OF });
+    expect(paid.terms).toMatchObject({ taken: -2, withoutBalance: 2 });
+    expect(paid.terms).not.toHaveProperty('unpaid');
+    expect(unpaid.terms).toMatchObject({ taken: -3, unpaid: 3 });
+    expect(unpaid.terms).not.toHaveProperty('withoutBalance');
+    expect(paid.panel.records!.taken).toMatchObject({ count: 1, days: 2 });
+    expect(rowOf(paid.screen, NB)).toMatchObject({ taken: 2, available: 0 });
+    const hr = new Map((await employeeBalanceRows(admin, e, AS_OF, 'en')).map((r) => [r.leaveTypeId, r]));
+    expect([hr.get(NB)!.taken, hr.get(UP)!.taken], 'HR sees the same').toEqual([2, 3]);
+    expect((await render(who, { asOf: AS_OF, type: NB })).one('leave-details-sum')).toMatch(/− 2\.00 taken\+ 2\.00 taken without using a balance= /);
   });
 
   it('a deduction no application made is named; what nothing explains is shown as other changes and reported', async () => {
