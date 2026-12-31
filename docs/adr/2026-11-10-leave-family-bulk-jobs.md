@@ -259,3 +259,43 @@ and who may read them are unchanged. Generate Entitlement reads only the run tha
   query. A run opened beside `job` is the one just made, and its results open over the steps.
 - View Results is one component on both pages (`components/leave/generate-run-panel.tsx`). The address decides whether it is open, and the
   history entry remembers that it was made here, so closing is one step back.
+
+### The preview step is withdrawn, and a run is made for the entitlement tables (31 December 2026, board 470dbc9d revision 2)
+
+Migration 11160. Approved plan, revision 2, decisions D1 to D5. The person who reported the item asked for the check before the run to go:
+everyone selected is processed, and the result says who failed and why. So step 3, Validation & Preview, is withdrawn, with its letters,
+its page-at-a-time recalculation and "changed since the preview". `previewLeaveGeneration` stays in the service for the tests and the
+performance rehearsal; no screen calls it. The engine, its criteria, its calculation and the order of a run are as they were.
+
+**Step 2 shows who is selected, and nothing about what they will get** (D1). `leaveGenerationSelectionPage` resolves the selection with the
+function the run itself uses (`leaveGenerationSelectionTx`), over the same two dates, and reads one page of names. It costs a fixed number
+of statements for 3 employees and for 5,000, where the rehearsal worked everybody out.
+
+**A third way to choose: `tables`.** Everyone an entitlement table of the leave types holds on one of the run's two dates.
+
+- `employmentsInEntitlementTablesTx` (`core/entitlement-table-people.ts`) asks the resolver's own conditions the other way round, in one
+  statement. It is not a second answer to who is in a table: a test holds it against `buildTemplateEntitlementResolver`, employee by
+  employee, for thirteen ways of setting tables up and three administrators.
+- The server works the employees out when the run starts. The browser sends no list, and one that is posted is ignored.
+- **An empty list means everyone to `openLeaveYear`**, so tables that hold nobody end the run before the engine is asked, like filters
+  nobody matches.
+- A queued run for the tables carries the year 0 and the real year beside it, as a run until a month does (790f6fbc). A worker of the
+  version before, which would read the mode as filters with none chosen, refuses it.
+
+**Successful, Failed, Not applicable** (D2, D3). `generationResultGroup` (`lib/leave-generation-status.ts`) decides it for the result on
+the page, View Results, the History Log, Download Log and automatic runs. Failed is a reason HR can correct; not applicable is a rule or
+a date. One count for each employee, and a failure wins. The four statuses of fed8129b and the status of a run are stored as before; the
+results are stored beside them under `people.results`, and are counted from the lines for a run made before this.
+
+- An employee in no table is Failed when HR chose them by filter or by name (D4). In a run for the tables, or an automatic one, nobody
+  chose them, so they are not.
+- A leave type that nobody set up is a failure only when HR chose that leave type.
+- `no_entitlement` is one word of the engine for several causes. The engine now says which one it was on the branch that decided it
+  (`noEntitlementReason`), for display only. The run keeps it in `leave_generation_run_item.reason_detail`. An older line has none, and
+  keeps its general sentence.
+
+**Generating again does not always help.** Leave is worked out by the table that held the employee on 1 January, on the first day of the
+leave type's tables or on their joining date. HR saves a selection from today. So an employee who is added to a table today is still in
+none on that day, and the next run gives nothing again. The run then says `table_later`, with the table, and the way there is Leave
+Adjustments. Generate Again leaves out those reasons and a corrected record, and says for how many it does not help. Whether adding
+somebody to a table should reach back to the start of the year is a question for the owner, not decided here.
