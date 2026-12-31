@@ -377,5 +377,7 @@ not in this amendment.
   other link. Entitlement Table had no such question: its page now has the same guard, and the default table and the form of a table
   report a change that is not saved (`entitlement-tables/report-unsaved-form.tsx`). They keep their own Save. The figures above the
   table list only change what the page lists, so they are let through (`data-unsaved-guard="ignore"`).
+- **A new table that is not created yet keeps its own question** (`entitlement-tables/create-table.tsx`, board 1472380d), so with
+  nothing else changed it is asked once. With an unsaved default table as well, both ask; one question for the step is part 2's.
 - **The browser's Back button is not asked about on Entitlement Table.** That step keeps the filter, the page and the open panel of
   its employee list in the address, so Back there is mostly a step inside the page. On the other steps it is asked about, as before.

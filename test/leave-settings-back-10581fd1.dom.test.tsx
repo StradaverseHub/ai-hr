@@ -5,7 +5,8 @@
  *  §A it is the first control of the bar on every step, of a leave type with a balance and of a No Balance one, in the six
  *     languages; its full name is there however little of it is drawn; Previous Step and Next Step are gone;
  *  §B with something unsaved it asks first, on every step: Stay keeps the change, and once it is put back nothing is asked;
- *  §C Entitlement Table, whose forms have a Save of their own: which changes are reported, and what is let through.
+ *  §C Entitlement Table, whose forms have a Save of their own: which changes are reported, and what is let through;
+ *  §D a new table that is not created yet (1472380d) asks with a question of its own: that one alone, and once.
  *
  * What it looks like: test/leave-config-workspace-10581fd1.browser.test.tsx. The real pages: …-rendered.test.ts.
  */
@@ -15,10 +16,13 @@ import type { ReactNode } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
 vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn() }));
+vi.mock('../app/admin/leave/entitlements/templates/create-actions', () => ({ checkNewEntitlementTableAction: vi.fn(), createEntitlementTableAction: vi.fn() }));
+vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
+vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => ({ searchEntitlementSelectionAction: vi.fn(), saveEntitlementSelectionAction: vi.fn(), listEntitlementSelectionSourcesAction: vi.fn(), listEntitlementTableEmployeesAction: vi.fn() }));
 
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
@@ -27,6 +31,7 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { CoverageCards } from '../app/admin/leave-config/entitlement-tables/coverage-cards';
+import { CreateTable } from '../app/admin/leave-config/entitlement-tables/create-table';
 import { DefaultTableRow } from '../app/admin/leave-config/entitlement-tables/default-table-row';
 import { ReportUnsavedForm } from '../app/admin/leave-config/entitlement-tables/report-unsaved-form';
 import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
@@ -37,6 +42,7 @@ import { LEAVE_SETTINGS_HREF } from '../packs/leave';
 import { employeeCoverageHref } from '../lib/leave-configuration-tabs';
 import { addressNow, openAddress } from './helpers/address-store';
 import { ANNUAL, COVERAGE_PATH, TABLES } from './helpers/entitlement-coverage-screens';
+import { createProps } from './helpers/entitlement-create-screens';
 import { replacementLeaveType } from './helpers/follow-rl-credit-screens';
 import { payItems } from './helpers/leave-pay-item-screens';
 
@@ -285,5 +291,64 @@ describe('§C Entitlement Table', () => {
     const block = read('app/admin/leave/entitlements/templates/entitlement-tables-block.tsx');
     const form = block.slice(block.indexOf('data-testid="entitlement-table-form"'));
     expect(form.slice(0, form.indexOf('</form>'))).toContain('{drawStep ? <ReportUnsavedForm name="entitlement-table" /> : null}');
+  });
+});
+
+describe('§D a new table that is not created yet', () => {
+  const createStep = () => (
+    <>
+      <NoSaveBar says={en.admin.entitlementCoverage.eachTableSaves} />
+      <DefaultTableRow leaveTypeId={ANNUAL.id} returnFields={null} tables={TABLES} saved={null} />
+      <CreateTable {...createProps()} />
+    </>
+  );
+  const newName = () => field<HTMLInputElement>('[data-testid="entitlement-create-basic"] input[name="name"]');
+  const itsQuestion = [en.admin.entitlementSelection.create.discard];
+  const typeIt = (user: User) => user.type(newName(), 'Fictional New Table');
+  const chooseDefault = (user: User) => user.selectOptions(defaultTable(), TABLES[0]!.lineageId);
+  afterEach(() => vi.restoreAllMocks());
+
+  it('a blank form asks nothing; with something typed Back to Leave Settings asks once, with the form\'s own question', async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    guarded('Entitlement Table', createStep);
+    await user.click(newName());
+    await user.click(back());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(followed.splice(0)).toEqual([LEAVE_SETTINGS_HREF]);
+
+    await typeIt(user);
+    await settle();
+    await user.click(back());
+    await settle();
+    expect(confirm.mock.calls).toEqual([itsQuestion]);
+    expect(screen.queryByRole('alertdialog'), 'and not the other question as well').toBeNull();
+    expect([followed, newName().value], 'staying keeps the page and the draft').toEqual([[], 'Fictional New Table']);
+
+    confirm.mockReturnValue(true);
+    await user.click(back());
+    await settle();
+    expect(confirm.mock.calls, 'once more, and no second time for the same press').toEqual([itsQuestion, itsQuestion]);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(followed).toEqual([LEAVE_SETTINGS_HREF]);
+  });
+
+  // How often it asks then is for part 2, where the step has one Save. Until then no answer that stays may lose either of them.
+  it.each([
+    ['the default table, then the new one', [chooseDefault, typeIt]],
+    ['the new table, then the default one', [typeIt, chooseDefault]],
+  ] as const)('with an unsaved default table too, it asks, and staying keeps both: %s', async (_order, changes) => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    guarded('Entitlement Table', createStep);
+    for (const change of changes) await change(user);
+    await settle();
+    await user.click(back());
+    await settle();
+    const dialog = screen.queryByRole('alertdialog');
+    expect(confirm.mock.calls.length + (dialog ? 1 : 0)).toBeGreaterThan(0);
+    if (dialog) await user.click(within(dialog).getByRole('button', { name: LEAVE.workspaceLeaveUnsavedStay }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect([followed, newName().value, defaultTable().value]).toEqual([[], 'Fictional New Table', TABLES[0]!.lineageId]);
   });
 });

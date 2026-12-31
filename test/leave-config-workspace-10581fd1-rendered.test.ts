@@ -11,6 +11,8 @@
  *     Leave Settings from each of them; Replacement Leave and a No Balance leave type have three.
  *   · With an unsaved change on any step, Entitlement Table too, Back to Leave Settings asks first, as a step, the way back to the
  *     list, the left menu and the browser's Back do; Stay keeps the change.
+ *   · With a new entitlement table typed and not created (1472380d) it asks once, with that form's own question, and the bar and the
+ *     steps stand where they were, on a phone and in Monolith too. What is asked with an unsaved default table as well is recorded.
  *   · A change, a save that the server refuses and one that it accepts move neither the buttons, the steps nor a field of the card.
  *   · The left menu is icons on these pages and open on the others; each remembers its own choice.
  *   · An address that asked for a copy of the leave type opens the list with that question.
@@ -23,7 +25,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
-import { chromium, type Browser, type Locator, type Page } from 'playwright';
+import { chromium, type Browser, type Dialog, type Locator, type Page } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import { createEntitlementTemplate } from '../core/entitlement-template';
 import { hireEmployee } from '../core/org';
@@ -271,18 +273,24 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   // in <main>, all that this screen draws: the row above it also holds the switch of user that only development has
   // (components/dev-identity-switcher.tsx), and in Tamil in Monolith that one is wider than a phone.
   await page.setViewportSize({ width: 375, height: 812 });
+  const slidesInMain = () => page.evaluate(() => Math.max(...[document.querySelector('main')!, document.querySelector('main [data-testid="leave-type-scroll-body"]')!].map((el) => el.scrollWidth - el.clientWidth)));
   for (const theme of ['monolith', 'classic'] as const) {
     await cookie(UI_THEME_COOKIE, theme);
-    await openStep('leavePolicy');
-    expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe(theme);
-    const { sideways: withTheTopRow, ...places } = await frame(page);
-    const sideways = await page.evaluate(() => Math.max(...[document.querySelector('main')!, document.querySelector('main [data-testid="leave-type-scroll-body"]')!].map((el) => el.scrollWidth - el.clientWidth)));
-    checks[`${theme} ta 375 leavePolicy`] = { ...places, sideways, withTheTopRow, judged: canDraw('ta') };
-    await picture(`leavePolicy-375-ta-${theme}`);
-    if (!canDraw('ta')) continue;
-    expect.soft(sideways, `${theme}, a phone: nothing slides sideways`).toBe(0);
-    expect.soft(offOneRow(places), `${theme}, a phone: the three buttons on one row`).toBeLessThanOrEqual(1);
-    expect.soft(heights(places), `${theme}, a phone: as high as each other`).toHaveLength(1);
+    let onPolicy: unknown = null;
+    for (const step of ['leavePolicy', 'entitlementTables'] as const) {
+      await openStep(step);
+      expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe(theme);
+      const { sideways: withTheTopRow, ...places } = await frame(page);
+      const sideways = await slidesInMain();
+      checks[`${theme} ta 375 ${step}`] = { ...places, sideways, withTheTopRow, judged: canDraw('ta') };
+      await picture(`${step}-375-ta-${theme}`);
+      if (!canDraw('ta')) continue;
+      onPolicy ??= places;
+      expect.soft(sideways, `${theme}, a phone, ${step}: nothing slides sideways`).toBe(0);
+      expect.soft(offOneRow(places), `${theme}, a phone, ${step}: the three buttons on one row`).toBeLessThanOrEqual(1);
+      expect.soft(heights(places), `${theme}, a phone, ${step}: as high as each other`).toHaveLength(1);
+      expect.soft(places, `${theme}, a phone, ${step}: the same place as on Leave Policy`).toEqual(onPolicy);
+    }
   }
   await context.clearCookies({ name: UI_THEME_COOKIE });
   await cookie(LOCALE_COOKIE, 'en');
@@ -405,6 +413,93 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   await defaultTable.selectOption('');
   await back.click();
   await leaveSettings('nothing is changed any more');
+
+  // A new table that is not created yet asks with its own question, the browser's: that one alone, and once.
+  const newTable = page.getByTestId('entitlement-table-create');
+  const newName = newTable.locator('input[name="name"]');
+  const native: string[] = [];
+  let leave = false;
+  const onNative = (d: Dialog) => {
+    native.push(`${d.type()}: ${d.message()}`);
+    void (leave ? d.accept() : d.dismiss());
+  };
+  page.on('dialog', onNative);
+  const tablesStep = addressOf('entitlementTables', study);
+  /** Where the frame stands with the page scrolled to its top: on a phone the page itself scrolls to a field that is typed in. */
+  const frameAtTop = async () => {
+    await page.evaluate(() => { for (const el of [document.scrollingElement!, document.querySelector('main')!, document.querySelector('[data-testid="leave-type-scroll-body"]')!]) el.scrollTop = 0; });
+    await settled();
+    const { sideways: _, ...places } = await frame(page);
+    return places;
+  };
+  for (const [theme, locale, width, height] of [['atelier', 'en', 1280, 900], ['monolith', 'ta', 1280, 900], ['atelier', 'en', 375, 812], ['monolith', 'ta', 375, 812]] as const) {
+    const where = `a new table, ${theme} ${locale} ${width}`;
+    const discardIt = `confirm: ${(locale === 'en' ? en : ta).admin.entitlementSelection.create.discard}`;
+    await cookie(UI_THEME_COOKIE, theme);
+    await cookie(LOCALE_COOKIE, locale);
+    await page.setViewportSize({ width, height });
+    await openStep('entitlementTables');
+    const before = await frameAtTop();
+    await newName.fill('Fictional New Table');
+    await newTable.getByTestId('entitlement-tier-add').click();
+    await newTable.getByTestId('entitlement-tier-2').waitFor();
+    await settled();
+    await picture(`new-table-${theme}-${locale}-${width}`);
+    const places = await frameAtTop(), sideways = await slidesInMain();
+    checks[where] = { ...places, sideways, judged: locale === 'en' || canDraw(locale) };
+    expect(places, `${where}: the bar and the steps stand where they were`).toEqual(before);
+    if (locale === 'en' || canDraw(locale)) {
+      expect.soft(sideways, `${where}: nothing slides sideways`).toBe(0);
+      expect.soft(offOneRow(places), `${where}: the three buttons on one row`).toBeLessThanOrEqual(1);
+    }
+    leave = false;
+    await back.click();
+    await page.waitForTimeout(500);
+    expect([native.splice(0), await question.count()], `${where}: asked once`).toEqual([[discardIt], 0]);
+    expect([address(), await newName.inputValue()], `${where}: staying keeps the page and the draft`).toEqual([tablesStep, 'Fictional New Table']);
+    leave = true;
+    await back.click();
+    await expect.poll(address, { ...soon, message: where }).toBe(LEAVE_SETTINGS_HREF);
+    await page.waitForLoadState('networkidle');
+    expect([native.splice(0), await question.count()], `${where}: asked once, then gone`).toEqual([[discardIt], 0]);
+  }
+  await context.clearCookies({ name: UI_THEME_COOKIE });
+  await cookie(LOCALE_COOKIE, 'en');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // With an unsaved default table as well there are two questions, one of each. How many are asked is written down for part 2; what is
+  // held here is that staying keeps both.
+  const bothUnsaved: Record<string, unknown> = {};
+  for (const order of [['default table', 'new table'], ['new table', 'default table']] as const) {
+    const what = order.join(', then ');
+    await openStep('entitlementTables');
+    for (const one of order) {
+      if (one === 'new table') await newName.fill('Fictional New Table');
+      else await defaultTable.selectOption(standard!.lineageId);
+      await settled();
+    }
+    leave = false;
+    await back.click();
+    await page.waitForTimeout(500);
+    const staying = native.splice(0);
+    if (await question.count()) {
+      staying.push(`dialog: ${en.admin.leave.workspaceLeaveUnsavedTitle}`);
+      await answer(en.admin.leave.workspaceLeaveUnsavedStay);
+      await question.waitFor({ state: 'detached' });
+    }
+    expect(staying.length, `${what}: it asks`).toBeGreaterThan(0);
+    expect([address(), await defaultTable.inputValue(), await newName.inputValue()], `${what}: staying keeps both`).toEqual([tablesStep, standard!.lineageId, 'Fictional New Table']);
+    leave = true;
+    await back.click();
+    await asked(what);
+    const leavingIt = [...native.splice(0), `dialog: ${en.admin.leave.workspaceLeaveUnsavedTitle}`];
+    await answer(en.admin.leave.workspaceLeaveUnsavedLeave);
+    await leaveSettings(what);
+    bothUnsaved[what] = { staying, leaving: [...leavingIt, ...native.splice(0)] };
+  }
+  checks.bothUnsaved = bothUnsaved;
+  console.info('LEAVE_CONFIG_WORKSPACE_BOTH_UNSAVED ' + JSON.stringify(bothUnsaved));
+  page.off('dialog', onNative);
+  expect({ settings: await savedSettings(), tables: await savedTables() }, 'nothing of it is saved').toEqual(untouched);
 
   // Every way out of a step.
   await openStep('leaveApplicationRules');
