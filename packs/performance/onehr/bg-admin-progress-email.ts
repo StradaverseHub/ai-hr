@@ -58,14 +58,19 @@ async function groupAdmins(tx: Tx, tenantId: string, companies: Companies): Prom
 const companiesOf = async (tx: Tx): Promise<Companies> => new Map((await tx
   .select({ id: company.id, parentId: company.parentCompanyId, name: company.legalName }).from(company)).map((c) => [c.id, c]));
 
-function render(w: LpWorld, admin: Admin, companies: Companies, words: Readonly<Record<string, string>>, cycle: Cycle, now: Date) {
-  const today = todayInKualaLumpur(now);
-  const parts = liveParts(cycle.policy, LP_PARTS, today);
-  if (!parts.length) return null;
+function adminSection(w: LpWorld, admin: Admin, companies: Companies, parts: ReturnType<typeof liveParts>) {
   const scope = companies.get(admin.groupId)?.name ?? '';
   const people = [...w.counts.people.values()]
     .filter((p) => inCounts(p) && p.companyId !== null && businessGroupOf(companies, p.companyId) === admin.groupId);
   const section = placeSection(scope, people, (p) => p.company || L.noUnit, L.allUnits, parts);
+  return { scope, section };
+}
+
+function render(w: LpWorld, admin: Admin, companies: Companies, words: Readonly<Record<string, string>>, cycle: Cycle, now: Date) {
+  const today = todayInKualaLumpur(now);
+  const parts = liveParts(cycle.policy, LP_PARTS, today);
+  if (!parts.length) return null;
+  const { scope, section } = adminSection(w, admin, companies, parts);
   if (!section) return null;
   const asAt = new Intl.DateTimeFormat('en-GB', {
     weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur',
@@ -81,6 +86,21 @@ function render(w: LpWorld, admin: Admin, companies: Companies, words: Readonly<
       + 'It goes out every day at 09:00 from the day after a part opens, while it is open.',
   }, vals, url, tables([section], L.unit, parts, cycle.policy) + aheadLines(cycle.policy, LP_PARTS, today));
   return { subject: mail.subject, bodyHtml: mail.html };
+}
+
+/** The run's own list of admin addresses, counted. */
+export async function bgAdminCounts(tx: Tx, tenantId: string, cycle: Cycle, at: Date, day: string | null) {
+  const date = todayInKualaLumpur(at);
+  const parts = liveParts(cycle.policy, LP_PARTS, date);
+  const companies = await companiesOf(tx);
+  const admins = await groupAdmins(tx, tenantId, companies);
+  if (!admins.length || !parts.length) return { people: 0 };
+  const had = new Set(!day ? [] : [...await tx.execute<{ key: string }>(sql`SELECT recipient_user_id || ':' || coalesce(to_address, '') || ':'
+      || coalesce(detail->>'groupId', '') AS key FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND kind = ${BG_ADMIN_KIND}
+      AND detail->>'day' = ${day} AND detail->>'cycleId' = ${cycle.id}`)].map((r) => r.key));
+  const world = await loadLpWorld(tx, tenantId, cycle.id, date);
+  return { people: admins.filter((a) => !had.has(`${a.userId}:${a.address}:${a.groupId}`)
+    && adminSection(world, a, companies, parts).section).length };
 }
 
 export async function bgAdminMailSweep(tx: Tx, tenantId: string, actorId: string, now: Date): Promise<{ queued: number }> {

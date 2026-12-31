@@ -32864,7 +32864,14 @@
       "eventName": "Email",
       "eventWhen": "When it goes",
       "eventState": "Switch",
-      "on": "On"
+      "on": "On",
+      "dayTitle": "{day} · emails: {count}",
+      "dayHelp": "Counts are as things stand now. No names are shown.",
+      "loading": "Counting…",
+      "would": "Would get it: {count}",
+      "optedOut": "Opted out: {count}",
+      "noEmail": "No email address: {count}",
+      "skipCount": "People who would not get it that day: {count}."
     },
     "partDates": {
       "opens": "Opens",

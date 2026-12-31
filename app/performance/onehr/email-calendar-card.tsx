@@ -7,7 +7,8 @@ import { EmailCalendarMonth } from './email-calendar-month';
 import { EmailTimingForm } from './email-timing-form';
 
 const keys = ['previous', 'next', 'reminder', 'lp', 'bga', 'off', 'queued', 'count', 'none',
-  'skip', 'restore', 'skipped', 'reason', 'skipTitle', 'skipConfirm', 'restoreTitle', 'restoreConfirm'] as const;
+  'skip', 'restore', 'skipped', 'reason', 'skipTitle', 'skipConfirm', 'restoreTitle', 'restoreConfirm',
+  'dayTitle', 'dayHelp', 'loading', 'would', 'optedOut', 'noEmail', 'skipCount'] as const;
 const eventKeys = ['events', 'eventName', 'eventWhen', 'eventState', 'on', 'off'] as const;
 const timingKeys = ['timing', 'sendTime', 'daysBefore', 'daysHelp', 'save', 'saveTitle', 'saveConfirm'] as const;
 
@@ -23,7 +24,7 @@ export async function EmailCalendarCard({ cycleId }: { cycleId: string }) {
     <Card className="space-y-3 p-5">
       <h2 id="email-calendar" className="font-semibold">{t('emailCalendar.title')}</h2>
       <p className="text-sm text-muted-foreground">{t('emailCalendar.help')}</p>
-      <EmailCalendarMonth calendar={calendar} labels={labels} />
+      <EmailCalendarMonth cycleId={cycleId} calendar={calendar} labels={labels} />
       <div className="space-y-2 border-t pt-3">
         <h3 className="text-sm font-semibold">{head.events}</h3>
         <div className={`${tableWrapCls} max-h-72 overflow-y-auto`}>

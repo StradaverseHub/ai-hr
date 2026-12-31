@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { getSession } from '@/lib/session';
+import { emailDay } from '@/packs/performance/onehr/email-day';
 import * as perf from '@/packs/performance/service';
 
 type Result = { done: true } | { error: string };
@@ -26,4 +27,13 @@ export async function restoreEmailAction(id: string): Promise<Result> {
 /** The super admin's alone: the writer refuses anyone else. */
 export async function saveTimingAction(input: Parameters<typeof perf.saveReminderTiming>[1]): Promise<Result> {
   return run(async () => perf.saveReminderTiming(await getSession(), input));
+}
+
+/** Counts for one day of the calendar: the super admin's alone. */
+export async function emailDayAction(cycleId: string, day: string) {
+  try {
+    return { emails: await emailDay(await getSession(), cycleId, day) };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'That day could not be read.' };
+  }
 }

@@ -10,7 +10,7 @@ import messages from '../../../messages/en.json';
 import { hodHasRole } from './core-seats';
 import { emailsOn, stillToGo } from './email-days';
 import { emEsc, para, renderTemplate, whiteBox } from './email-layout';
-import { optedOutUsers } from './email-optout';
+import { optedOutUsers, stoppedBy } from './email-optout';
 import { reminderCopiesManager } from './email-schedule';
 import { datedSchedule } from './email-timing';
 import { skipReason } from './email-skip';
@@ -188,6 +188,17 @@ export async function remindedAlready(tx: Tx, tenantId: string, today: string, n
     FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND kind = ${KIND} AND (detail->>'day' = ${today}
       OR status IN ('queued', 'sending') OR (status = 'sent' AND created_at > ${new Date(now.getTime() - COOLDOWN_MS).toISOString()}::timestamptz))`)]
     .map((r) => r.key));
+}
+
+/** The run's own reader, counted. `day` is null for a day still to come: nothing has gone for it yet. */
+export async function reminderCounts(tx: Tx, tenantId: string, cycleId: string, at: Date, day: string | null) {
+  const waiting = await assessmentReminderWaitingTx(tx, tenantId, cycleId, at);
+  const had = day ? await remindedAlready(tx, tenantId, day, at) : new Set<string>();
+  const due = (waiting?.recipients ?? []).filter((r) => r.tasks.length && !had.has(`${r.userId}:${cycleId}`)).map((r) => r.userId);
+  const stopped = new Set<string>();
+  for (const kind of stoppedBy(KIND, 'atQueue')) for (const id of await optedOutUsers(tx, tenantId, [kind], at)) stopped.add(id);
+  const live = due.filter((id) => !stopped.has(id));
+  return { people: live, optedOut: due.length - live.length };
 }
 
 export async function reminderMailSweep(tx: Tx, tenantId: string, actorId: string, now: Date) {

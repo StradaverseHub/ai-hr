@@ -12,7 +12,7 @@ export type Words = { subject: string; bodyHtml: string; detail?: EmailToQueue['
 type Run = { tx: Tx; tenantId: string; actorId: string; now: Date; rules?: WaveRules };
 export type Queued = { queued: number; skipped: number };
 
-const LEADER_ROLES: readonly LeaderRole[] = ['bgceo', 'buceo', 'cg', 'hod'];
+export const LEADER_ROLES: readonly LeaderRole[] = ['bgceo', 'buceo', 'cg', 'hod'];
 const READY_ROLES = ['buceo', 'cg', 'hod'] as const;
 
 async function switchedOn<R extends string>(run: Run, prefix: string, roles: readonly R[]): Promise<R[]> {

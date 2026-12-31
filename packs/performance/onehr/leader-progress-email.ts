@@ -11,10 +11,10 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import messages from '../../../messages/en.json';
 import { hodHasRole } from './core-seats';
 import { optedOutUsers } from './email-optout';
-import { loadAudienceWorld, type AudienceWorld, type Leader, type LeaderRole } from './email-audience';
+import { leaderRoles, loadAudienceWorld, type AudienceWorld, type Leader, type LeaderRole } from './email-audience';
 import { counted, emailsOn, stillToGo } from './email-days';
 import { datedSchedule } from './email-timing';
-import { queueLeaderProgress } from './email-events';
+import { LEADER_ROLES, queueLeaderProgress } from './email-events';
 import { emEsc, para, renderTemplate } from './email-layout';
 import type { progressSchedule } from './email-schedule';
 import { skipReason } from './email-skip';
@@ -302,6 +302,39 @@ function render(w: LpWorld, leader: Leader, words: Readonly<Record<string, strin
 
 const wordsOf = async (tx: Tx, tenantId: string) => new Map((await emailSettings(tx, tenantId)).map((s) => [s.kind, s]));
 
+async function lpFacts(tx: Tx, tenantId: string, world: LpWorld, now: Date) {
+  const people = [...world.counts.people.values()];
+  const stopped = await optedOutUsers(tx, tenantId, ['leader_progress'], now);
+  return {
+    adminIds: new Set(people.filter((p) => p.admin).map((p) => p.id)),
+    demoIds: new Set(people.filter((p) => p.demo).map((p) => p.id)),
+    chairId: people.find((p) => p.employmentId !== null && p.employmentId === world.counts.chairEmploymentId)?.id ?? null,
+    optedOutIds: new Set(people.filter((p) => p.appUserId && stopped.has(p.appUserId)).map((p) => p.id)),
+  };
+}
+
+/** The run's own choice of leaders, counted: one email a person. With every role off, all four show who it would be. */
+export async function leaderCounts(tx: Tx, tenantId: string, cycle: Cycle, at: Date, day: string | null) {
+  const settings = await wordsOf(tx, tenantId);
+  const on = LEADER_ROLES.filter((r) => settings.get(`lp_${r}`)?.on);
+  const date = todayInKualaLumpur(at);
+  const parts = liveParts(cycle.policy, LEADER_PARTS, date);
+  const world = await loadLpWorld(tx, tenantId, cycle.id, date);
+  const facts = await lpFacts(tx, tenantId, world, at);
+  const had = new Set(!day ? [] : [...await tx.execute<{ id: string }>(sql`SELECT recipient_user_id AS id FROM public.onehr_email_queue
+    WHERE tenant_id = ${tenantId} AND kind IN ('lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod') AND detail->>'day' = ${day}
+      AND detail->>'cycleId' = ${cycle.id}`)].map((r) => r.id));
+  const to = new Set<string>(), optedOut = new Set<number>(), noEmail = new Set<number>();
+  for (const l of leaderRoles(await loadAudienceWorld(tx, tenantId), on.length ? on : LEADER_ROLES, facts)) {
+    const { id, appUserId, email } = l.person;
+    if (facts.demoIds.has(id) || had.has(appUserId ?? '') || !parts.length || !sectionsFor(world, l, parts).length) continue;
+    if (facts.optedOutIds.has(id)) optedOut.add(id);
+    else if (!appUserId || !email) noEmail.add(id);
+    else to.add(appUserId);
+  }
+  return { people: to.size, optedOut: optedOut.size, noEmail: noEmail.size };
+}
+
 export async function leaderProgressMailSweep(tx: Tx, tenantId: string, actorId: string, now: Date): Promise<{ queued: number }> {
   let queued = 0;
   const settings = await wordsOf(tx, tenantId);
@@ -318,14 +351,7 @@ export async function leaderProgressMailSweep(tx: Tx, tenantId: string, actorId:
     if (await skipReason(tx, tenantId, 'lp', today)) continue;
     const parts = liveParts(cycle.policy, LEADER_PARTS, today);
     const world = await loadLpWorld(tx, tenantId, cycle.id, today);
-    const people = [...world.counts.people.values()];
-    const stopped = await optedOutUsers(tx, tenantId, ['leader_progress'], now);
-    const facts = {
-      adminIds: new Set(people.filter((p) => p.admin).map((p) => p.id)),
-      demoIds: new Set(people.filter((p) => p.demo).map((p) => p.id)),
-      chairId: people.find((p) => p.employmentId !== null && p.employmentId === world.counts.chairEmploymentId)?.id ?? null,
-      optedOutIds: new Set(people.filter((p) => p.appUserId && stopped.has(p.appUserId)).map((p) => p.id)),
-    };
+    const facts = await lpFacts(tx, tenantId, world, now);
     const run = await queueLeaderProgress({ tx, tenantId, actorId, now }, facts, async (leader) => {
       if (facts.demoIds.has(leader.person.id) || had.has(`${leader.person.appUserId}:${cycle.id}`)) return null;
       const mail = render(world, leader, settings.get(`lp_${leader.role}`)!.words, cycle, parts, schedule.lp, now);

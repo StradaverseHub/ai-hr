@@ -5,17 +5,26 @@ import { SkipForward, Undo2 } from 'lucide-react';
 import { Button, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import type { CalendarEntry, EmailCalendar } from '@/packs/performance/onehr/email-calendar';
+import type { DayEmail } from '@/packs/performance/onehr/email-day';
 import { DATED_EMAILS, addDays, weekdayOf } from '@/packs/performance/onehr/email-days';
-import { restoreEmailAction, skipEmailAction } from './email-calendar-actions';
+import { emailDayAction, restoreEmailAction, skipEmailAction } from './email-calendar-actions';
 
 type Labels = Record<'previous' | 'next' | 'reminder' | 'lp' | 'bga' | 'off' | 'queued' | 'count' | 'none'
-  | 'skip' | 'restore' | 'skipped' | 'reason' | 'skipTitle' | 'skipConfirm' | 'restoreTitle' | 'restoreConfirm', string>;
+  | 'skip' | 'restore' | 'skipped' | 'reason' | 'skipTitle' | 'skipConfirm' | 'restoreTitle' | 'restoreConfirm'
+  | 'dayTitle' | 'dayHelp' | 'loading' | 'would' | 'optedOut' | 'noEmail' | 'skipCount', string>;
 
 /** One month, Monday first, days outside it blank. The month's counts leave out what is off. */
-export function EmailCalendarMonth({ calendar, labels }: { calendar: EmailCalendar; labels: Labels }) {
+export function EmailCalendarMonth({ cycleId, calendar, labels }: { cycleId: string; calendar: EmailCalendar; labels: Labels }) {
   const locale = useLocale();
   const [month, setMonth] = useState(calendar.today.slice(0, 7));
   const [error, setError] = useState('');
+  const [picked, setPicked] = useState<{ day: string; emails?: DayEmail[] } | null>(null);
+  const load = async (day: string) => {
+    setPicked({ day });
+    const result = await emailDayAction(cycleId, day);
+    setError('error' in result ? result.error : '');
+    setPicked((now) => (now?.day === day && 'emails' in result ? { day, emails: result.emails } : now));
+  };
   const first = `${month}-01`;
   const shift = (n: number) => addDays(first, n < 0 ? -1 : 31).slice(0, 7);
   const days: string[] = [];
@@ -52,30 +61,16 @@ export function EmailCalendarMonth({ calendar, labels }: { calendar: EmailCalend
                   <td key={d} className="h-20 px-3 py-2 align-top">
                     {d.startsWith(month) && (
                       <>
-                        <span className={d === calendar.today ? 'font-bold underline' : 'text-muted-foreground'}>{Number(d.slice(8))}</span>
-                        {(calendar.days[d] ?? []).map((x) => (
-                          <div key={x.email} className={`mt-1 text-xs ${x.state === 'off' || x.state === 'skipped' ? 'text-muted-foreground' : ''}`}>
-                            <span className="block font-medium">{labels[x.email]}</span>
-                            <span className="block text-muted-foreground">{line(x)}</span>
-                            {x.skip && <span className="block break-words text-muted-foreground">{x.skip.reason}</span>}
-                            {x.open && x.state !== 'went' && (
-                              <form className="mt-1 flex justify-end" action={async (form) => {
-                                const result = x.skip ? await restoreEmailAction(x.skip.id)
-                                  : await skipEmailAction({ email: x.email, day: d, reason: String(form.get('reason') ?? '') });
-                                setError('error' in result ? result.error : '');
-                              }}>
-                                <ConfirmSubmit size="sm" variant="outline" className="h-8 w-24 gap-1" disableWhilePending
-                                  title={fill(x.skip ? labels.restoreTitle : labels.skipTitle, x, d)}
-                                  description={x.skip ? labels.restoreConfirm : labels.skipConfirm}
-                                  confirmLabel={x.skip ? labels.restore : labels.skip} confirmVariant="default"
-                                  reasonField={x.skip ? undefined : { name: 'reason', label: labels.reason, required: true }}>
-                                  {x.skip ? <Undo2 className="size-3.5" aria-hidden /> : <SkipForward className="size-3.5" aria-hidden />}
-                                  {x.skip ? labels.restore : labels.skip}
-                                </ConfirmSubmit>
-                              </form>
-                            )}
-                          </div>
-                        ))}
+                        <button type="button" className="block w-full rounded-md text-left hover:bg-muted/50" aria-pressed={picked?.day === d}
+                          onClick={() => load(d)}>
+                          <span className={d === calendar.today ? 'font-bold underline' : 'text-muted-foreground'}>{Number(d.slice(8))}</span>
+                          {(calendar.days[d] ?? []).map((x) => (
+                            <span key={x.email} className={`mt-1 block text-xs ${x.state === 'off' || x.state === 'skipped' ? 'text-muted-foreground' : ''}`}>
+                              <span className="block font-medium">{labels[x.email]}</span>
+                              <span className="block text-muted-foreground">{line(x)}</span>
+                            </span>
+                          ))}
+                        </button>
                       </>
                     )}
                   </td>
@@ -85,6 +80,44 @@ export function EmailCalendarMonth({ calendar, labels }: { calendar: EmailCalend
           </tbody>
         </table>
       </div>
+      {picked && (
+        <section className="space-y-2 rounded-md border border-border p-3 text-sm" aria-live="polite">
+          <h3 className="font-semibold">{labels.dayTitle.replace('{day}', name(picked.day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))
+            .replace('{count}', String((calendar.days[picked.day] ?? []).length))}</h3>
+          {!picked.emails && <p className="text-muted-foreground">{labels.loading}</p>}
+          {!!picked.emails?.length && <p className="text-xs text-muted-foreground">{labels.dayHelp}</p>}
+          {picked.emails?.map((x) => (
+            <div key={x.email} className="flex flex-wrap items-end justify-between gap-2 border-t pt-2">
+              <div>
+                <span className="block font-medium">{labels[x.email]}</span>
+                <span className="block text-muted-foreground">{line(x)}</span>
+                {x.people !== null && <span className="block">{[labels.would.replace('{count}', String(x.people)),
+                  x.optedOut ? labels.optedOut.replace('{count}', String(x.optedOut)) : null,
+                  x.noEmail ? labels.noEmail.replace('{count}', String(x.noEmail)) : null].filter(Boolean).join(' · ')}</span>}
+                {x.skip && <span className="block break-words text-muted-foreground">{x.skip.reason}</span>}
+              </div>
+              {x.open && x.state !== 'went' && (
+                <form className="ml-auto flex justify-end" action={async (form) => {
+                  const result = x.skip ? await restoreEmailAction(x.skip.id)
+                    : await skipEmailAction({ email: x.email, day: picked.day, reason: String(form.get('reason') ?? '') });
+                  if ('error' in result) setError(result.error);
+                  else await load(picked.day);
+                }}>
+                  <ConfirmSubmit size="sm" variant="outline" className="h-8 w-24 gap-1" disableWhilePending
+                    title={fill(x.skip ? labels.restoreTitle : labels.skipTitle, x, picked.day)}
+                    description={x.skip ? labels.restoreConfirm
+                      : [x.people === null ? null : labels.skipCount.replace('{count}', String(x.people)), labels.skipConfirm].filter(Boolean).join(' ')}
+                    confirmLabel={x.skip ? labels.restore : labels.skip} confirmVariant="default"
+                    reasonField={x.skip ? undefined : { name: 'reason', label: labels.reason, required: true }}>
+                    {x.skip ? <Undo2 className="size-3.5" aria-hidden /> : <SkipForward className="size-3.5" aria-hidden />}
+                    {x.skip ? labels.restore : labels.skip}
+                  </ConfirmSubmit>
+                </form>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" disabled={month <= calendar.from.slice(0, 7)} onClick={() => setMonth(shift(-1))}>{labels.previous}</Button>
         <Button type="button" variant="outline" disabled={month >= calendar.to.slice(0, 7)} onClick={() => setMonth(shift(1))}>{labels.next}</Button>

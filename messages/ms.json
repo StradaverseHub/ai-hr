@@ -32864,7 +32864,14 @@
       "eventName": "E-mel",
       "eventWhen": "Bila dihantar",
       "eventState": "Suis",
-      "on": "Dihidupkan"
+      "on": "Dihidupkan",
+      "dayTitle": "{day} · e-mel: {count}",
+      "dayHelp": "Bilangan adalah mengikut keadaan sekarang. Tiada nama dipaparkan.",
+      "loading": "Sedang mengira…",
+      "would": "Akan menerima: {count}",
+      "optedOut": "Memilih keluar: {count}",
+      "noEmail": "Tiada alamat e-mel: {count}",
+      "skipCount": "Orang yang tidak akan menerimanya pada hari itu: {count}."
     },
     "partDates": {
       "opens": "Opens",
