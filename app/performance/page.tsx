@@ -23,6 +23,8 @@ import { paginateRows, parsePageQuery } from '@/lib/pagination';
 
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { isSuperSession } from '@/packs/performance/onehr/role-admin-service';
+import { loadResetPage } from '@/packs/strategy-scorecard/onehr/csf-reset-store';
+import { loadSigningPage } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
 
 export default async function PerformancePage({
   searchParams,
@@ -50,7 +52,9 @@ export default async function PerformancePage({
   // reaching the page grants nothing (ADR-0132): every read below is fenced by its own service and RLS.
   // WP-E — a leader (HOD, BU CEO, BG CEO or group chief seat) reaches "What you led" from here.
   const leads = await hasLedPeople(s);
-  if (!performanceAdmin && !manager && !leads && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
+  // the CSF links: each page's own loader says who may open it
+  const [csfSigning, csfReset] = await Promise.all([loadSigningPage(s), loadResetPage(s)]);
+  if (!performanceAdmin && !manager && !leads && !csfSigning && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
   const sp = await searchParams;
   const { error } = sp;
   const today = todayInKualaLumpur();
@@ -63,6 +67,7 @@ export default async function PerformancePage({
     onehrAssignments(s),
   ]);
   const to=await getTranslations('onehr');
+  const tc=await getTranslations('csfSigning');
   const { checkins, reports } = checkinData;
   // fc776376 — review cycles accumulate every period; the rest of this screen is a fixed worklist.
   const { rows: cyclePage, state: pgState } = cycleResult;
@@ -90,6 +95,8 @@ export default async function PerformancePage({
       {isSuperSession(s)&&<Link href="/performance/onehr/roles" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">Roles &amp; access</Link>}
       {isSuperSession(s)&&<Link href="/performance/onehr/user-roles" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">User roles</Link>}
       {leads&&<Link href="/performance/led" className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-border px-5 py-4 font-medium text-primary">{to('led.link')}<span className="text-sm font-normal">{to('led.linkHelp')} →</span></Link>}
+      {csfSigning&&<Link href="/performance/csf/signing" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tc('navSigning')}</Link>}
+      {csfReset&&<Link href="/performance/csf/signing/reset" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tc('navReset')}</Link>}
       {(onehr.reviews.length>0||onehr.sessions.length>0)&&<Card className="space-y-3 p-5"><h2 className="font-semibold">{to('assignments')}</h2>{onehr.reviews.map(r=><p key={r.id}><Link className="text-primary hover:underline" href={`/performance/review/${r.id}`}>{r.name} · {r.cycle} · {r.periodEnd}</Link></p>)}{onehr.sessions.map(c=><p key={c.id}><Link className="text-primary hover:underline" href={`/performance/assessment/calibration/${c.id}`}>{c.name}</Link></p>)}</Card>}
 
       {pending.length > 0 && (

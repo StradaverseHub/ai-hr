@@ -60659,6 +60659,8 @@
     }
   },
   "csfSigning": {
+    "navSigning": "CSF signing",
+    "navReset": "Reset CSF signing",
     "title": "CSF signing, FY{fy}",
     "signedOn": "Signed on {day}",
     "closed": "Signing closed",

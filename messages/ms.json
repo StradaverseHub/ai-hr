@@ -60659,6 +60659,8 @@
     }
   },
   "csfSigning": {
+    "navSigning": "Tandatangan CSF",
+    "navReset": "Set semula tandatangan CSF",
     "title": "Tandatangan CSF, TK{fy}",
     "signedOn": "Ditandatangani pada {day}",
     "closed": "Tandatangan ditutup",
