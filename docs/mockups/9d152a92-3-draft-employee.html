@@ -1,0 +1,119 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>9d152a92 - Draft Employee, Employment step, desktop and phone</title>
+<!--
+  Board 9d152a92, plan revision 2. SKETCH ONLY.
+  HONESTY NOTES
+  - Layout follows app/admin/personnel/new/wizard.tsx on origin/main 78cd1ec7da: step tabs Profile, Employment,
+    Bank & Statutory, Payroll, Family, Qualification; "Organisation" card with a two-column grid holding
+    Business Unit, Department, Position, Job Grade, Employment Type and Direct Superior. Other cards on the
+    step are not drawn.
+  - Direct Superior is searchable today already. It stays searchable.
+  - The sample company has 6 business units, 14 departments, 40 positions and 9 grades, so those get the
+    search box. Employment Type has 4 fixed choices, so it stays plain.
+  - Phone: the open list rows are drawn 44 px tall (the touch size this plan promises). Everything else on the
+    phone is unchanged.
+  - The blue tags are labels on this sketch, not part of the screen. Names are invented.
+    Wording, spacing and colours will differ.
+-->
+<style>
+  @font-face{font-family:'Schibsted Grotesk';font-weight:400 700;src:url(../../app/fonts/schibsted-grotesk/SchibstedGrotesk-Variable.ttf)}
+  :root{--fg:#1c1c1f;--primary:#c2410c;--muted:#f4f4f5;--mf:#5f5f67;--accent:#efeff1;--border:#e8e8eb;--input:#d4d4d8;--pin:#1d4ed8}
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px 28px 28px;background:#f7f7f8;color:var(--fg);width:1280px;
+       font:14px/1.5 'Schibsted Grotesk',ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  h1{font-size:20px;margin:0 0 2px}
+  .sub{color:var(--mf);font-size:13px;margin:0 0 16px}
+  .wrap{display:grid;grid-template-columns:1fr 330px;gap:22px;align-items:start}
+  .tag{display:inline-block;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:700;margin:0 0 8px;background:#dcfce7;color:#166534}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:12px}
+  .tabs span{padding:8px 12px;font-size:13px;color:var(--mf)}
+  .tabs span.on{color:var(--fg);font-weight:600;border-bottom:2px solid var(--primary)}
+  .card{background:#fff;border:1px solid var(--border);border-radius:12px}
+  .ch{padding:11px 16px;border-bottom:1px solid var(--border);font-weight:600;font-size:14px}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:16px 18px;padding:16px}
+  .f{position:relative}
+  .lbl{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:500;color:var(--mf);margin-bottom:5px}
+  .field{display:flex;align-items:center;justify-content:space-between;height:36px;border:1px solid var(--input);border-radius:6px;padding:4px 11px;font-size:14px;background:#fff}
+  .field.ph span{color:var(--mf)}
+  .field.focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(194,65,12,.15)}
+  .chev{width:14px;height:14px;opacity:.6}
+  .m{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:1px 7px}
+  .m.s{background:#eff6ff;color:var(--pin);border:1px solid #bfdbfe}
+  .m.p{background:#f4f4f5;color:#52525b;border:1px solid #e4e4e7}
+  .m.k{background:#fff;color:#52525b;border:1px dashed #d4d4d8;font-weight:600}
+  .panel{position:absolute;left:0;right:0;top:64px;z-index:5;border:1px solid var(--border);border-radius:6px;background:#fff;box-shadow:0 10px 26px rgba(0,0,0,.15)}
+  .sbox{padding:6px}
+  .search{display:flex;align-items:center;gap:8px;height:34px;border:1px solid var(--primary);border-radius:6px;padding:4px 10px;font-size:14px;box-shadow:0 0 0 3px rgba(194,65,12,.15)}
+  .search svg{width:15px;height:15px;opacity:.55}
+  .caret{display:inline-block;width:1.5px;height:16px;background:var(--fg);margin-left:1px;vertical-align:-3px}
+  .panel ul{list-style:none;margin:0;padding:3px 4px 5px;font-size:14px}
+  .panel li{display:flex;justify-content:space-between;padding:7px 9px;border-radius:5px}
+  .panel li.act{background:var(--accent)}
+  .panel li.empty{color:var(--mf)}
+  mark{background:#fde68a;color:inherit;border-radius:2px;font-weight:600;padding:0 1px}
+  .keyrow{margin-top:64px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px 14px;background:#fff;border:1px solid var(--border);border-radius:10px;padding:11px 14px;font-size:13px}
+  .keyrow div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .note{margin-top:12px;font-size:12.5px;color:#14532d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 11px}
+  /* phone */
+  .phone{width:330px;border:10px solid #18181b;border-radius:38px;background:#fff;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+  .ps{height:26px;display:flex;justify-content:center;align-items:center}
+  .ps i{display:block;width:90px;height:18px;background:#18181b;border-radius:12px}
+  .pb{padding:8px 14px 18px;height:470px;position:relative}
+  .pb h2{margin:4px 0 10px;font-size:15px}
+  .pb .field{height:44px;font-size:15px}
+  .pb .lbl{font-size:13px}
+  .pp{position:absolute;left:14px;right:14px;top:108px;border:1px solid var(--border);border-radius:8px;background:#fff;box-shadow:0 10px 26px rgba(0,0,0,.16)}
+  .pp .search{height:44px;font-size:15px}
+  .pp ul{list-style:none;margin:0;padding:2px 4px 6px;font-size:15px}
+  .pp li{height:44px;display:flex;align-items:center;justify-content:space-between;padding:4px 10px;border-radius:6px;border-bottom:1px solid #f4f4f5}
+  .pp li:last-child{border-bottom:0}
+  .pp li.act{background:var(--accent)}
+  .tick{color:var(--primary);font-weight:700}
+  .cap{font-size:12px;color:var(--mf);margin-top:9px;text-align:center}
+  .dim{position:absolute;left:14px;right:14px;top:378px}
+</style></head><body>
+
+<h1>Draft Employee: the Employment step</h1>
+<p class="sub">Personnel, then Draft Employee. Sketch with sample names. Only the Organisation card of this step is drawn.</p>
+
+<div class="wrap">
+<div>
+  <span class="tag">After</span>
+  <div class="tabs"><span>Profile</span><span class="on">Employment</span><span>Bank &amp; Statutory</span><span>Payroll</span><span>Family</span><span>Qualification</span></div>
+  <div class="card">
+    <div class="ch">Organisation</div>
+    <div class="g2">
+      <div class="f"><div class="lbl">Business Unit <span class="m s">search</span></div><div class="field"><span>Corporate Services</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div></div>
+      <div class="f" style="z-index:6"><div class="lbl">Department <span class="m s">search</span></div><div class="field focus ph"><span>— None —</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div>
+        <div class="panel"><div class="sbox"><div class="search"><svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2"/></svg><span>fin<span class="caret"></span></span></div></div>
+          <ul><li class="empty">— None —</li><li class="act"><span><mark>Fin</mark>ance</span></li><li><span>Group <mark>Fin</mark>ancial Reporting</span></li><li><span>Re<mark>fin</mark>ery Operations</span></li></ul></div>
+      </div>
+      <div class="f"><div class="lbl">Position <span class="m s">search</span></div><div class="field ph"><span>— None —</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div></div>
+      <div class="f"><div class="lbl">Job Grade <span class="m s">search</span></div><div class="field ph"><span>— None —</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div></div>
+      <div class="f"><div class="lbl">Employment Type <span class="m p">plain</span></div><div class="field"><span>Full Time</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div></div>
+      <div class="f"><div class="lbl">Direct Superior <span class="m k">search today already</span></div><div class="field ph"><span>— None —</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div></div>
+    </div>
+  </div>
+  <div class="keyrow">
+    <div>Business Unit <span class="m s">search</span></div><div>Department <span class="m s">search</span></div><div>Position <span class="m s">search</span></div>
+    <div>Job Grade <span class="m s">search</span></div><div>Employment Type <span class="m p">plain</span></div><div>Direct Superior <span class="m k">search today already</span></div>
+  </div>
+  <div class="note">Today only Direct Superior can be searched on this step. After: Business Unit, Department, Position and Job Grade can too. Employment Type keeps its four choices in a plain dropdown. What you pick, and what the draft saves, is the same as today.</div>
+</div>
+
+<div>
+  <span class="tag">After, on a phone</span>
+  <div class="phone"><div class="ps"><i></i></div>
+    <div class="pb">
+      <h2>Organisation</h2>
+      <div class="lbl">Department</div>
+      <div class="field focus ph"><span>— None —</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div>
+      <div class="pp"><div class="sbox"><div class="search"><svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2"/></svg><span>fin<span class="caret"></span></span></div></div>
+        <ul><li style="color:var(--mf)">— None —</li><li class="act"><span><mark>Fin</mark>ance</span></li><li><span>Group <mark>Fin</mark>ancial Reporting</span></li><li><span>Re<mark>fin</mark>ery Operations</span></li></ul></div>
+      <div class="dim"><div class="lbl">Employment Type</div><div class="field"><span>Full Time</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div></div>
+    </div>
+  </div>
+  <div class="cap">Bigger rows on phones, easy to tap.<br>The list stays inside the screen.</div>
+</div>
+</div>
+</body></html>

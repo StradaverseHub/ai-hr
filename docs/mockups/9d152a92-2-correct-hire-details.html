@@ -1,0 +1,127 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>9d152a92 - Correct hire details, today and after</title>
+<!--
+  Board 9d152a92, plan revision 2. SKETCH ONLY.
+  HONESTY NOTES
+  - Layout follows app/admin/personnel/[employmentId]/hire-correction-form.tsx on origin/main 78cd1ec7da:
+    a Field / Before Changes / After Changes grid, "Correct hire details" heading, "— None —" blank row.
+    Only six of its rows are drawn; the real form has more (dates, organisation labels, notice periods).
+  - Company, Job Grade, Department and Position are lists the company sets up. The sample company here has
+    12 companies, 9 grades, 14 departments and 40 positions, so they get the search box. A company with
+    fewer than 5 of something keeps that field plain.
+  - Employment Type (4 choices) and the probation unit (Month, Week, Day) are fixed short lists: plain.
+  - The blue tags in the right-hand margin are labels on this sketch, not part of the screen.
+  - Names are invented. Wording, spacing and colours will differ.
+-->
+<style>
+  @font-face{font-family:'Schibsted Grotesk';font-weight:400 700;src:url(../../app/fonts/schibsted-grotesk/SchibstedGrotesk-Variable.ttf)}
+  :root{--fg:#1c1c1f;--primary:#c2410c;--muted:#f4f4f5;--mf:#5f5f67;--accent:#efeff1;--border:#e8e8eb;--input:#d4d4d8;--pin:#1d4ed8}
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px 28px 28px;background:#f7f7f8;color:var(--fg);width:1280px;
+       font:14px/1.5 'Schibsted Grotesk',ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  h1{font-size:20px;margin:0 0 2px}
+  .sub{color:var(--mf);font-size:13px;margin:0 0 16px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  .tag{display:inline-block;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:700;margin:0 0 8px}
+  .tag.now{background:#fee2e2;color:#991b1b}.tag.after{background:#dcfce7;color:#166534}
+  .card{background:#fff;border:1px solid var(--border);border-radius:12px;overflow:visible}
+  .head{padding:11px 14px;border-bottom:1px solid var(--border);font-size:13px;color:var(--mf)}
+  .grid{display:grid;grid-template-columns:118px 1fr 1.35fr 70px;gap:0 10px;align-items:center}
+  .hdr{padding:7px 14px;background:var(--muted);font-size:12.5px;font-weight:600;border-bottom:1px solid var(--border)}
+  .row{padding:8px 14px;border-bottom:1px solid var(--border);position:relative}
+  .row:last-child{border-bottom:0}
+  .lbl{font-size:13px;color:var(--mf)}
+  .cur{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .field{display:flex;align-items:center;justify-content:space-between;height:34px;border:1px solid var(--input);border-radius:6px;
+         padding:4px 10px;font-size:13px;background:#fff;white-space:nowrap;overflow:hidden}
+  .field span{overflow:hidden;text-overflow:ellipsis}
+  .field.focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(194,65,12,.15)}
+  .chev{width:13px;height:13px;opacity:.6;flex:none}
+  .m{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:1px 7px;text-align:center;white-space:nowrap}
+  .m.s{background:#eff6ff;color:var(--pin);border:1px solid #bfdbfe}
+  .m.p{background:#f4f4f5;color:#52525b;border:1px solid #e4e4e7}
+  .drop{position:absolute;left:calc(14px + 118px + 10px + (100% - 28px - 118px - 70px - 30px) * 1 / 2.35 + 10px);right:calc(14px + 70px + 10px);top:44px;z-index:5}
+  .native{border:1px solid #c9c9ce;border-radius:6px;background:#fff;box-shadow:0 8px 22px rgba(0,0,0,.16);padding:3px 0;font-size:13px;height:262px;overflow:hidden;position:relative}
+  .native div{padding:3.5px 10px;white-space:nowrap}
+  .native .hi{background:#2563eb;color:#fff}
+  .native .sb{position:absolute;right:2px;top:6px;width:5px;height:96px;border-radius:3px;background:#b9b9c0}
+  .native .fade{position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(transparent,#fff)}
+  .panel{border:1px solid var(--border);border-radius:6px;background:#fff;box-shadow:0 10px 26px rgba(0,0,0,.15)}
+  .panel .sbox{padding:5px}
+  .search{display:flex;align-items:center;gap:7px;height:32px;border:1px solid var(--primary);border-radius:6px;padding:4px 9px;font-size:13px;
+          box-shadow:0 0 0 3px rgba(194,65,12,.15)}
+  .search svg{width:14px;height:14px;opacity:.55}
+  .caret{display:inline-block;width:1.5px;height:15px;background:var(--fg);margin-left:1px;vertical-align:-3px}
+  .panel ul{list-style:none;margin:0;padding:3px 4px 4px;font-size:13px}
+  .panel li{display:flex;justify-content:space-between;padding:6px 8px;border-radius:5px;white-space:nowrap}
+  .panel li.act{background:var(--accent)}
+  .panel li.empty{color:var(--mf)}
+  .panel mark{background:#fde68a;color:inherit;border-radius:2px;font-weight:600;padding:0 1px}
+  .tick{color:var(--primary);font-weight:700}
+  .pain{margin-top:10px;font-size:12.5px;color:#7f1d1d;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 11px}
+  .gain{margin-top:10px;font-size:12.5px;color:#14532d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 11px}
+  .key{margin-top:14px;font-size:12px;color:var(--mf);display:flex;gap:16px;align-items:center}
+</style></head><body>
+
+<h1>Correct hire details: Company and the other long lists</h1>
+<p class="sub">Movement tab, then Correct hire details. Sketch with sample names. Only some of the rows are drawn.</p>
+
+<div class="two">
+<div>
+  <span class="tag now">Today</span>
+  <div class="card">
+    <div class="head">Correct hire details</div>
+    <div class="grid hdr"><div>Field</div><div>Before Changes</div><div>After Changes</div><div></div></div>
+    <div class="grid row" style="z-index:6">
+      <div class="lbl">Company</div><div class="cur">Kenari Holdings Sdn Bhd</div>
+      <div class="field focus"><span>Kenari Holdings Sdn Bhd</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div></div>
+      <div class="drop" style="left:auto;right:calc(14px + 70px + 10px);width:calc((100% - 28px - 118px - 70px - 30px) * 1.35 / 2.35)">
+        <div class="native">
+          <div>Anggerik Properties Sdn Bhd</div><div>Brightwater Construction Sdn Bhd</div><div>Cempaka Trading Sdn Bhd</div>
+          <div>Delima Facilities Management Sdn Bhd</div><div>Embun Logistics Sdn Bhd</div><div>Gemilang Precast Sdn Bhd</div>
+          <div class="hi">✓ Kenari Holdings Sdn Bhd</div><div>Kenari Construction Engineering Sdn Bhd</div>
+          <div>Kenari Building Materials Sdn Bhd</div><div>Lestari Quarry Sdn Bhd</div><div>Melati Hardware Sdn Bhd</div>
+          <div>Sinar Jaya Construction (Sabah) Sdn Bhd</div>
+          <span class="sb"></span><span class="fade"></span>
+        </div>
+      </div>
+    </div>
+    <div class="grid row"><div class="lbl">Job Grade</div><div class="cur">G5 Executive</div><div class="field"><span>G5 Executive</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div></div></div>
+    <div class="grid row"><div class="lbl">Employment Type</div><div class="cur">Full Time</div><div class="field"><span>Full Time</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div></div></div>
+    <div class="grid row"><div class="lbl">Probation unit</div><div class="cur">Month</div><div class="field"><span>Month</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div></div></div>
+    <div class="grid row"><div class="lbl">Department</div><div class="cur">Finance</div><div class="field"><span>Finance</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div></div></div>
+    <div class="grid row"><div class="lbl">Position</div><div class="cur">Senior Accountant</div><div class="field"><span>Senior Accountant</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div></div></div>
+  </div>
+  <div class="pain">Every list is a plain list. To change Company you scroll through all twelve names to find "Kenari Construction Engineering".</div>
+</div>
+
+<div>
+  <span class="tag after">After</span>
+  <div class="card">
+    <div class="head">Correct hire details</div>
+    <div class="grid hdr"><div>Field</div><div>Before Changes</div><div>After Changes</div><div></div></div>
+    <div class="grid row" style="z-index:6">
+      <div class="lbl">Company</div><div class="cur">Kenari Holdings Sdn Bhd</div>
+      <div class="field focus"><span>Kenari Holdings Sdn Bhd</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div><span class="m s">search</span></div>
+      <div class="drop" style="left:auto;right:calc(14px + 70px + 10px);width:calc((100% - 28px - 118px - 70px - 30px) * 1.35 / 2.35 + 60px)">
+        <div class="panel">
+          <div class="sbox"><div class="search"><svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2"/></svg><span>kenari c<span class="caret"></span></span></div></div>
+          <ul>
+            <li class="empty">— None —</li>
+            <li class="act"><span><mark>Kenari C</mark>onstruction Engineering Sdn Bhd</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="grid row"><div class="lbl">Job Grade</div><div class="cur">G5 Executive</div><div class="field"><span>G5 Executive</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div><span class="m s">search</span></div></div>
+    <div class="grid row"><div class="lbl">Employment Type</div><div class="cur">Full Time</div><div class="field"><span>Full Time</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div><span class="m p">plain</span></div></div>
+    <div class="grid row"><div class="lbl">Probation unit</div><div class="cur">Month</div><div class="field"><span>Month</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div><span class="m p">plain</span></div></div>
+    <div class="grid row"><div class="lbl">Department</div><div class="cur">Finance</div><div class="field"><span>Finance</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div><span class="m s">search</span></div></div>
+    <div class="grid row"><div class="lbl">Position</div><div class="cur">Senior Accountant</div><div class="field"><span>Senior Accountant</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2"/></svg></div><div><span class="m s">search</span></div></div>
+  </div>
+  <div class="gain">Type "kenari c" and only the matching company is left. Pick it with a click or Enter. Everything after that works as today: the same choices, the same review before saving.</div>
+</div>
+</div>
+
+<div class="key"><span><span class="m s">search</span>&nbsp; opens with a search box (5 or more choices)</span><span><span class="m p">plain</span>&nbsp; stays a plain dropdown (fewer than 5 choices)</span><span>The tags are labels on this sketch only. On the real screen the closed fields look the same.</span></div>
+</body></html>
