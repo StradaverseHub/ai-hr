@@ -6,7 +6,7 @@
  * WHAT A SAVE CHANGES. It adds one row that counts from today and one audit event with both sides. Never a ledger row: a person
  * follows the row in force when they joined, or when their last day was recorded, so nobody's balance moves (owner decision D6). The
  * Leave Cycle and the legal minimum of the new row are the ones in force. A change of the Leave Cycle writes its own row, by the
- * trigger of migration 11160, also when the background job makes the change.
+ * trigger of migration 11170, also when the background job makes the change.
  *
  * THE TICKS ARE SAVED WHATEVER THE LEAVE CYCLE IS. Where they decide nothing now they are grey on the screen, and count again once the
  * Leave Cycle or the Earning Method lets them.
@@ -51,7 +51,7 @@ export async function saveLeaveTypeProration(ctx: SessionContext, p: { leaveType
       .where(and(eq(leaveTypeProrationRule.tenantId, ctx.tenantId), eq(leaveTypeProrationRule.leaveTypeId, p.leaveTypeId)))
       .orderBy(desc(leaveTypeProrationRule.effectiveFrom), desc(leaveTypeProrationRule.savedAt))
       .limit(1);
-    // Every leave type has a row from the moment it is created (migration 11160).
+    // Every leave type has a row from the moment it is created (migration 11170).
     if (!last) throw new LeaveTypeProrationError();
     const before: LeaveTypeProrationTicks = { joiners: last.prorateJoiners, leavers: last.prorateLeavers };
     const after: LeaveTypeProrationTicks = { joiners: p.joiners, leavers: p.leavers };

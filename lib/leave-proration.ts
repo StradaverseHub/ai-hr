@@ -6,7 +6,7 @@
  * work where the leave year is a calendar year (Anniversary to Calendar, and Calendar Year). With Anniversary Year and Event /
  * Lifetime Quota nothing is prorated, nor for a leave type whose days the system treats as a legal minimum.
  *
- * WHICH RULE COUNTS. `leave_type_proration_rule` (migration 11160) only grows: one row each time a tick or the Leave Cycle
+ * WHICH RULE COUNTS. `leave_type_proration_rule` (migration 11170) only grows: one row each time a tick or the Leave Cycle
  * changes. A new joiner follows the row in force on the hire date, and a leaver the row in force when the last day was recorded,
  * so a later change never moves the days somebody already has. A person who joined before the first row, or whose last day was
  * recorded before the release, has no row here: `leaveYearShareRule` answers null and the engine works as it did.

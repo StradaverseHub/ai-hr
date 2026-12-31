@@ -28,7 +28,7 @@ const REVIEWED=['employee_statutory_my.bank_retained_native_fence _bank_retained
  * that names company_id with the same value is stopped by the WHEN). When it does fire it only bumps the tenant's
  * row in payroll_batch_summary_state, and only for an employment with imported payslips; it reads no session (tenant
  * comes from NEW.tenant_id), so it is not in SESSION_AWARE. */
-/** employment_end_recorded_{insert,update} (board 80f9d462, 11160) are BEFORE INSERT / BEFORE UPDATE OF terminated_on,
+/** employment_end_recorded_{insert,update} (board 80f9d462, 11170) are BEFORE INSERT / BEFORE UPDATE OF terminated_on,
  * resignation_date, last_working_date, FOR EACH ROW WHEN the last day they come to is set or changes: they stamp end_recorded_at
  * on the row being written. The release's voids name none of the three columns, so neither fires; they read no session. */
 /** aa_company_org_epoch_{insert,update,delete} on employment and person (10010, 17 Dec 2026) replace 2126's row triggers

@@ -1,5 +1,5 @@
-/** Board 80f9d462 — who gets only a part of the year's leave, at group scale: ADR 0181 access-rule timing evidence for migration 11160
- * (db/migrations/11160_leave_type_proration_rule.sql), on the fictional 71-company group fixture (buildScaleFixture,
+/** Board 80f9d462 — who gets only a part of the year's leave, at group scale: ADR 0181 access-rule timing evidence for migration 11170
+ * (db/migrations/11170_leave_type_proration_rule.sql), on the fictional 71-company group fixture (buildScaleFixture,
  * test/helpers/ai-centre-scale-fixture.ts) with 1,000 employments.
  *
  * THE RULES (the table is new, so there is no old text):
@@ -14,11 +14,18 @@
  * Leave Policy, the read every leave calculation makes of all leave types, and the statements of a save are captured and re-run in the
  * application role under the persona's own identity statement in a rolled-back transaction with explain (analyze, buffers): exact
  * answers, no per-row `app.` call on the table, every InitPlan once, execution, planning and buffers within PLAN_LIMITS. Every plan is
- * printed as `POLICY_TIMING_11160 {json}`. All names are invented. */
+ * printed as `POLICY_TIMING_11170 {json}`.
+ *
+ * THE LAST DAY OF AN EMPLOYMENT. Two triggers keep `employment.end_recorded_at`. Measured on all 1,000 employments in one statement: a
+ * mass change that moves no last day never calls them, and one that moves every last day pays TRIGGER_MS at most for all of them together. And a
+ * save of one last day, which corrects the leave with it: LAST_DAY_STATEMENTS, whatever the number of companies. Printed as
+ * `LAST_DAY_11170 {json}`. All names are invented. */
 import {asc,eq} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {leaveTypeRuleColumns} from '../core/leave';
 import {saveLeaveTypeProration} from '../core/leave-type-proration';
+import {setEmploymentInfo} from '../core/org';
+import {withExitDateAuthorityTx} from '../core/exit-date-authority';
 import {listLeaveTypeApplicationRules} from '../core/read';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
@@ -34,6 +41,10 @@ const PLAN_LIMITS:Record<'one'|'every'|'write',{executionMs:number;planningMs:nu
  every:{executionMs:60,planningMs:20,buffers:1500},
  write:{executionMs:20,planningMs:20,buffers:50},
 };
+/** The trigger's own time for 1,000 employments in one statement, EXPLAIN ANALYZE's timing of each call included. */
+const TRIGGER_MS=60;
+/** What recording one last day may send more than a save of another employment detail. */
+const LAST_DAY_STATEMENTS=60;
 const TABLE='leave_type_proration_rule';
 const TYPES=40,RULES=25;
 type Persona='group'|'multi'|'single';
@@ -85,7 +96,7 @@ async function expectBounded(label:string,kind:keyof typeof PLAN_LIMITS,captured
  const tableNodes=all.filter(n=>n['Relation Name']===TABLE||(n['Index Name']??'').startsWith(TABLE));
  const initPlans=all.filter(n=>/^InitPlan/.test(n['Subplan Name']??''));
  const buffers=(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0);
- console.log('POLICY_TIMING_11160 '+JSON.stringify({label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
+ console.log('POLICY_TIMING_11170 '+JSON.stringify({label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
   nodes:all.map(n=>({node:n['Node Type'],relation:n['Relation Name']??n['Index Name']??null,subplan:n['Subplan Name']??null,rows:n['Actual Rows']??0,loops:n['Actual Loops']??0,filter:n.Filter?n.Filter.slice(0,240):null}))}));
  expect(tableNodes.length,`${label}: the plan touches ${TABLE}`).toBeGreaterThan(0);
  for(const n of tableNodes)expect(`${n.Filter??''} ${n['Index Cond']??''}`,`${label}: no per-row authority call on ${TABLE}`).not.toMatch(/\bapp\.\w+\(/);
@@ -96,7 +107,7 @@ async function expectBounded(label:string,kind:keyof typeof PLAN_LIMITS,captured
  expect(buffers,`${label}: shared buffers`).toBeLessThanOrEqual(PLAN_LIMITS[kind].buffers);
 }
 
-describe('11160 leave_type_proration_rule at group scale (71 companies, 25 rules a leave type)',()=>{
+describe('11170 leave_type_proration_rule at group scale (71 companies, 25 rules a leave type)',()=>{
  it('Leave Policy: the last rule comes with the tab\'s own statement, for the one leave type shown',async()=>{
   for(const persona of PERSONAS){
    const type=mine[3],observed=await observeStatements(()=>listLeaveTypeApplicationRules(personaCtx(persona),{scheduleFor:type.id}));
@@ -127,5 +138,43 @@ describe('11160 leave_type_proration_rule at group scale (71 companies, 25 rules
    await expectBounded(`insert | ${persona}`,'write',statementOf(observed,/insert into "leave_type_proration_rule"/i));
    expect(await rowsOf(type.id),`${persona}: the explained insert was rolled back`).toHaveLength(saved.length);
   }
+ },300_000);
+
+ type Explained={'Execution Time':number;Triggers?:{'Trigger Name':string;Calls:number;Time:number}[]};
+ it('a mass change of employments pays next to nothing for the time a last day was recorded',async()=>{
+  const undo=new Error('undo');
+  const measure=async(label:string,set:string)=>{
+   let plan:Explained|undefined,rows=0;
+   await owner.client.begin(async tx=>{
+    const [row]=await tx.unsafe(`explain (analyze, format json) update public.employment set ${set} where tenant_id = '${b.tenantId}'`);
+    plan=(row as Record<string,unknown>)['QUERY PLAN'] instanceof Array?((row as Record<string,unknown>)['QUERY PLAN'] as Explained[])[0]:undefined;
+    rows=Number((await tx.unsafe(`select count(*) as n from public.employment where tenant_id = '${b.tenantId}' and end_recorded_at = now()`))[0].n);
+    throw undo;
+   }).catch(error=>{if(error!==undo)throw error;});
+   const all=plan!.Triggers??[],mine=all.filter(t=>t['Trigger Name'].startsWith('employment_end_recorded'));
+   const calls=mine.reduce((n,t)=>n+t.Calls,0),ms=Math.round(mine.reduce((n,t)=>n+t.Time,0)*100)/100;
+   console.log('LAST_DAY_11170 '+JSON.stringify({label,statementMs:Math.round(plan!['Execution Time']),calls,ms,everyTriggerMs:Math.round(all.reduce((n,t)=>n+t.Time,0))}));
+   return{calls,ms,rows};
+  };
+  const [{n}]=await owner.client`select count(*)::int as n from employment where tenant_id = ${b.tenantId}::uuid`;
+  expect(n).toBeGreaterThanOrEqual(1000);
+  expect(await measure('no date in the statement',`contract_remark = 'Fictional'`)).toEqual({calls:0,ms:0,rows:0});
+  expect(await measure('the same dates written again','resignation_date = resignation_date, last_working_date = last_working_date, terminated_on = terminated_on')).toEqual({calls:0,ms:0,rows:0});
+  const moved=await measure('every last day moved',`resignation_date = '2026-05-31'`);
+  expect(moved).toMatchObject({calls:n,rows:n});
+  expect(moved.ms).toBeLessThanOrEqual(TRIGGER_MS);
+ },300_000);
+
+ it('recording one last day sends a bounded number of statements, the correction of the leave included',async()=>{
+  const ctx=personaCtx('group'),[one,two]=fixture.activeEmploymentIds;
+  // As an accepted resignation writes it (core/movement.ts).
+  const save=(employmentId:string,change:Partial<Parameters<typeof setEmploymentInfo>[1]>)=>observeStatements(()=>withTenant(ctx,tx=>
+   withExitDateAuthorityTx(tx,employmentId,()=>setEmploymentInfo(ctx,{employmentId,...change},tx))));
+  const plain=await save(one,{contractRemark:'Fictional'}),day=await save(one,{resignationDate:'2099-12-31'}),again=await save(two,{resignationDate:'2099-12-31'});
+  console.log('LAST_DAY_11170 '+JSON.stringify({label:'one save',plain:plain.statements.length,lastDay:day.statements.length,lastDayMs:Math.round(day.ms)}));
+  expect(day.statements.length-plain.statements.length).toBeLessThanOrEqual(LAST_DAY_STATEMENTS);
+  expect(again.statements.length,'no more for the next employee').toBeLessThanOrEqual(day.statements.length);
+  // The fixture's employees have no leave given, so nothing is posted: this is the cost of finding that out.
+  expect(await owner.client`select 1 from leave_ledger where employment_id in ${owner.client([one,two])}`).toHaveLength(0);
  },300_000);
 });

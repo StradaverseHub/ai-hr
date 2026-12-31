@@ -1,9 +1,10 @@
 # Who gets only a part of the year's leave (board 80f9d462, revision 5), 31 December 2026
 
-Reserve `11160_leave_type_proration_rule`, journal index `14560`, timestamp `1795495011160`, SQL SHA-256
-`3fddd9c4689f9a300e33e8fdf13a2dabc8c80588c03cb5a52a3ef60b871c7a09`. PROVISIONAL: asked of the release coordinator on
-31 December 2026. Follows `11150_entitlement_selection_exclusions` (index `14550`). A lower number arriving after a higher one is
-applied would be silently skipped, so nothing below 11160 may be installed after it. It needs `10030` (the leave category rule) and
+Reserve `11170_leave_type_proration_rule`, journal index `14570`, timestamp `1795495011170`, SQL SHA-256
+`3c1e0a7a142a48fcfc2f6a1cfaae037ee6520ccc20a25ef5e293182127794980`. PROVISIONAL: given by the release coordinator
+on 31 December 2026, in this order: `11160` (boards 470dbc9d and fed8129b), `11170` (this one), `11180` (board 274894d1). `11160` is not
+in this branch, so the gap below is expected here and must be filled before an installation takes `11170`: a lower number arriving after
+a higher one is applied would be silently skipped. It needs `10030` (the leave category rule) and
 `5079` (the capture function of the movement undo). Admission must recheck both installations' watermarks, ordered applied hashes and
 every competing reservation. Applies as the restricted owner.
 
@@ -14,8 +15,9 @@ AFTER the migration, with both ticks on (owner decision D2). Two triggers on `le
 of the Leave Cycle. `employment.end_recorded_at` (null on every existing row, no default) with two triggers: when a last day was last
 recorded, changed or taken back. The capture triggers of `5079` also stand on `leave_ledger` and `leave_entitlement_recalc_audit`, behind
 the same WHEN. No ledger row is read or written, so nobody's balance changes on release day. The previous build ignores the table and the
-column, and its triggers go on writing both. `lock_timeout` is 5 seconds. Read rule evidence: `test/leave-proration-11160-timing.test.ts`;
-populated-table evidence: `test/leave-proration-11160-upgrade.test.ts`. Decision: `docs/adr/2026-12-31-leave-proration-ticks.md`. This
+column, and its triggers go on writing both. `lock_timeout` is 5 seconds. Read rule evidence: `test/leave-proration-11170-timing.test.ts`;
+populated-table evidence, from the level before and in one run from `10430`: `test/leave-proration-11170-upgrade.test.ts`. No row of an
+existing table is written, so no `DISCARD PLANS` is needed; no function runs as its definer. Decision: `docs/adr/2026-12-31-leave-proration-ticks.md`. This
 record carries no deployment authority.
 
 # The employees taken out of an entitlement table (board 1472380d, revision 1), 31 December 2026

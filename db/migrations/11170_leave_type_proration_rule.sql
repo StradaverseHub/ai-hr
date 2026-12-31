@@ -1,5 +1,5 @@
--- 11160: who gets only a part of the year's leave (board 80f9d462, revision 5).
--- docs/adr/2026-12-31-leave-proration-ticks.md. Reservation 11160 @ idx 14560 / when 1795495011160, given by the release
+-- 11170: who gets only a part of the year's leave (board 80f9d462, revision 5).
+-- docs/adr/2026-12-31-leave-proration-ticks.md. Reservation 11170 @ idx 14570 / when 1795495011170, given by the release
 -- coordinator, PROVISIONAL.
 --
 -- 1. leave_type_proration_rule: append only. For each leave type, from which day which rule counts.
@@ -45,7 +45,7 @@
 DO $preflight$
 BEGIN
  IF (SELECT c.relforcerowsecurity FROM pg_catalog.pg_class c WHERE c.oid='public.leave_type'::regclass) THEN
-  RAISE EXCEPTION '11160: row security is forced on leave_type, so the owner would see no leave type' USING ERRCODE='55000';
+  RAISE EXCEPTION '11170: row security is forced on leave_type, so the owner would see no leave type' USING ERRCODE='55000';
  END IF;
 END $preflight$;
 --> statement-breakpoint

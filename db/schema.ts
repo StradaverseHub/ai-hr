@@ -1254,7 +1254,7 @@ export const employment = pgTable(
     // (resignationDate above) vs their final physical working day. Capture-only in v1.
     tenderResignationDate: date('tender_resignation_date'),
     lastWorkingDate: date('last_working_date'),
-    /** 80f9d462 (11160) — when the last day of the employment (payroll's: the two dates above and `terminatedOn`) was last
+    /** 80f9d462 (11170) — when the last day of the employment (payroll's: the two dates above and `terminatedOn`) was last
      *  recorded, changed or taken back. Null: before that release, or never. Two triggers keep it; nothing else writes it. */
     endRecordedAt: timestamp('end_recorded_at', { withTimezone: true }),
     // Organisation dimensions beyond the effective-dated department/position (which live on `assignment`).
@@ -2858,7 +2858,7 @@ export const leaveTypeSchedule = pgTable(
 );
 
 /**
- * 80f9d462 (migration 11160) — who gets only a part of the year's leave: the ticks New Joiners and Resignees of a leave type, and
+ * 80f9d462 (migration 11170) — who gets only a part of the year's leave: the ticks New Joiners and Resignees of a leave type, and
  * the Leave Cycle they were set under. It only grows; which row counts for whom is lib/leave-proration.ts. A database trigger writes
  * the first row of a leave type and one for each change of its Leave Cycle; core/leave-type-proration.ts writes a change of a tick.
  */

@@ -10672,7 +10672,7 @@ export const leaveTypeRuleColumns = {
   // it already selects; `carryPolicyForOpening` is the one place it is acted on. Not a rule: see LeaveTypeRules.
   carryByTableFromYear: leaveType.carryByTableFromYear,
   maxBalanceDays: leaveType.maxBalanceDays,
-  // 80f9d462 (migration 11160): who gets only a part of the year's leave, and since when. Here for the reason the header
+  // 80f9d462 (migration 11170): who gets only a part of the year's leave, and since when. Here for the reason the header
   // gives: the hire grant, the year opening and the projection must follow the same rule. Not a rule of the overlay either.
   prorationRules: leaveProrationRulesSql,
 } as const;
@@ -12777,7 +12777,7 @@ export type LeaveYearShare = LeaveYearShareRule & { typeCode: string; yearCycleO
  * (lib/leave-proration.ts). The one question every engine asks, before it falls back to `hireYearGrantDays`: the hire grant, the
  * year opening, Yearly Accrual on the last day of the year, the projection, and the screens that explain the figure.
  *
- * null: no rule counts, and the engine works the days out exactly as it did before migration 11160. That is everybody who joined
+ * null: no rule counts, and the engine works the days out exactly as it did before migration 11170. That is everybody who joined
  * or whose last day was recorded before it, everybody who neither joined nor leaves this year, and every method under which
  * employees earn only while they are employed.
  */
@@ -12822,7 +12822,7 @@ export const leaveEmploymentEndColumns = () => ({
   endRecordedAt: employment.endRecordedAt,
 });
 
-/** 80f9d462 — the last day leave is given for: payroll's last day where it was recorded after migration 11160, and the termination
+/** 80f9d462 — the last day leave is given for: payroll's last day where it was recorded after migration 11170, and the termination
  *  date, as before, where it was recorded earlier. */
 export function leaveServiceEnd(e: { terminatedOn?: string | null; employmentEnd?: string | null; endRecordedAt?: Date | string | null }): string | null {
   return e.endRecordedAt != null ? (e.employmentEnd ?? null) : (e.terminatedOn ?? null);
@@ -13662,7 +13662,7 @@ export async function accrueEarnedLeave(
           continue;
         }
         // 54667f1a — the day the days are worked out for. Nobody earns after the last day of service. 80f9d462: nor Annual Leave,
-        // for a last day recorded since migration 11160. For one recorded before, Annual Leave still counts to the run's own day.
+        // for a last day recorded since migration 11170. For one recorded before, Annual Leave still counts to the run's own day.
         const serviceEnd = leaveServiceEnd(e);
         const lastDay = other || e.endRecordedAt != null ? serviceEnd : null;
         const earnedUntil = lastDay !== null && lastDay < p.asOf ? lastDay : p.asOf;
@@ -14112,7 +14112,7 @@ export function projectExpectedEntitlement(
      *  counts it. The leave year is still the one that holds `asOf`. Absent ⇒ earned up to `asOf`. */
     earnsUntil?: string | null;
     /** 80f9d462 — what `leaveYearShare` asks beside the hire date: the company's own cycle, the last day of the employment, and
-     *  when it was recorded. Absent ⇒ no last day recorded since migration 11160. */
+     *  when it was recorded. Absent ⇒ no last day recorded since migration 11170. */
     companyCycle?: string | null;
     employmentEnd?: string | null;
     endRecordedAt?: Date | string | null;
@@ -14867,7 +14867,7 @@ export async function readEntitlementPlanTx(
         // The a2c first year alone is capped at the last day of service, as the function that corrects it does.
         ...(isA2c(type) ? { terminatedOn: leaveServiceEnd(emp) } : {}),
         // 54667f1a: nobody earns other leave after the last day of service. 80f9d462: nor Annual Leave, for a last day recorded
-        // since migration 11160, as the credit run counts it.
+        // since migration 11170, as the credit run counts it.
         ...(earnsAsOther(type) || emp.endRecordedAt != null ? { earnsUntil: leaveServiceEnd(emp) } : {}),
         companyCycle: emp.leaveCycle,
         employmentEnd: emp.employmentEnd,
@@ -15071,7 +15071,7 @@ export async function reprojectEntitlementForEmployment(
     // employments have nothing to correct in the current cycle.
     const yearStart = `${asOf.slice(0, 4)}-01-01`;
     if (emp.hiredOn > asOf) return none;
-    // 80f9d462 — a last day recorded since migration 11160 does: this leave year may have been opened before it was known.
+    // 80f9d462 — a last day recorded since migration 11170 does: this leave year may have been opened before it was known.
     if (emp.terminatedOn != null && emp.terminatedOn < yearStart && emp.endRecordedAt === null) return none;
 
     // 2. What every leave type should have given by `asOf` against what it has given (`readEntitlementPlanTx`): read

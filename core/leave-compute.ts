@@ -865,7 +865,7 @@ export type LeaveTypeRules = {
    *  OWN: deliberately absent from `hasAnyLeaveTypeRule` and from `applyLeaveTypeRules`, so it can never decide
    *  whether the leave type's other rules engage. It rides `leaveTypeRuleColumns` so every carry reader sees it. */
   carryByTableFromYear?: number | null;
-  /** 80f9d462 (migration 11160) — who gets only a part of the year's leave, and since when (`leaveYearShare`, core/leave.ts). NOT A
+  /** 80f9d462 (migration 11170) — who gets only a part of the year's leave, and since when (`leaveYearShare`, core/leave.ts). NOT A
    *  RULE OF THE OVERLAY: absent from `hasAnyLeaveTypeRule` and `applyLeaveTypeRules`, for the reason above. */
   prorationRules?: readonly LeaveProrationRule[];
 };

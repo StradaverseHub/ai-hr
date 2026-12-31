@@ -1,7 +1,7 @@
 # Two ticks on a leave type say who gets only a part of the year's leave
 
 Date: 31 December 2026. Status: built on branch `claude/leave-proration-80f9d462` for review (board 80f9d462, approved revision 5, decisions
-D1 to D8). Migration 11160, a provisional number. Not installed. This record grants no deployment authority.
+D1 to D8). Migration 11170, a provisional number. Not installed. This record grants no deployment authority.
 
 It replaces the Annual Leave switch of r299 (board 3de1453a), and the place of the scheduler's card in the
 [scheduler's record](2026-12-29-entitlement-scheduler.md): the card is on Leave Policy, beside Earning Method.
@@ -74,4 +74,4 @@ over the year. HR could not see or choose any of this, and Generate Entitlement 
 
 Evidence: `test/leave-proration-80f9d462.test.ts` (the rule), `test/leave-proration-engines-80f9d462-db.test.ts` (every engine),
 `test/leave-proration-save-80f9d462-db.test.ts`, `test/leave-allow-proration-80f9d462.dom.test.tsx`,
-`test/leave-proration-11160-upgrade.test.ts` (populated database) and `test/leave-proration-11160-timing.test.ts` (71 companies).
+`test/leave-proration-11170-upgrade.test.ts` (populated database) and `test/leave-proration-11170-timing.test.ts` (71 companies).

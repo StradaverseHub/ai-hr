@@ -6199,7 +6199,7 @@ export async function leaveEntitlementBreakdownTx(
         // figure the credit run will not reach. The records below still list every credit.
         const startedOn = earnsAsOther && type.earningChangedAt ? todayInKualaLumpur(type.earningChangedAt) : null;
         if (startedOn?.slice(0, 4) === cycleStart.slice(0, 4) && !cycleStart.endsWith('-01-01')) return null;
-        // Nobody earns other leave after the last day of service, nor Annual Leave for a last day recorded since migration 11160
+        // Nobody earns other leave after the last day of service, nor Annual Leave for a last day recorded since migration 11170
         // (80f9d462), as the credit run counts it.
         const lastDay = earnsAsOther || emp.endRecordedAt != null ? serviceEnd : null;
         const until = lastDay !== null && lastDay < asOf ? lastDay : asOf;
