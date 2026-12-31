@@ -36535,7 +36535,7 @@
       "effectFirst": "Tunjukkan kesannya dahulu. Kemudian anda boleh menyimpan peraturan.",
       "effectRunning": "Mengira kesannya: {percent}%. Anda boleh meninggalkan halaman ini.",
       "effectReady": "Ini kesan pilihan ini. Belum ada apa-apa yang disimpan.",
-      "effectOld": "Peraturan atau pekerja telah berubah sejak kesan ini dikira. Tunjukkan kesannya sekali lagi.",
+      "effectOld": "Peraturan telah disimpan sejak itu, atau kesan ini sudah lebih sehari. Tunjukkan kesannya sekali lagi.",
       "effectFailed": "Kesannya tidak dapat dikira. Tekan Tunjukkan kesan untuk mencuba lagi.",
       "showEffect": "Tunjukkan kesan",
       "stayCounting": "Mengira cuti umum gantian yang kekal…",

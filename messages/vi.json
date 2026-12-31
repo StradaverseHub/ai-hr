@@ -36535,7 +36535,7 @@
       "effectFirst": "Hãy xem tác động trước. Sau đó bạn có thể lưu quy tắc.",
       "effectRunning": "Đang tính tác động: {percent}%. Bạn có thể rời trang này.",
       "effectReady": "Đây là tác động của các lựa chọn này. Chưa có gì được lưu.",
-      "effectOld": "Quy tắc hoặc nhân viên đã thay đổi sau khi tính tác động này. Hãy xem lại tác động.",
+      "effectOld": "Đã có quy tắc được lưu sau đó, hoặc tác động này đã quá một ngày. Hãy xem lại tác động.",
       "effectFailed": "Không tính được tác động. Nhấn “Xem tác động” để thử lại.",
       "showEffect": "Xem tác động",
       "stayCounting": "Đang đếm các ngày nghỉ lễ bù được giữ lại…",

@@ -36535,7 +36535,7 @@
       "effectFirst": "请先显示影响，然后才能保存规则。",
       "effectRunning": "正在计算影响：{percent}%。您可以离开此页面。",
       "effectReady": "以上是这些选择的影响。尚未保存任何内容。",
-      "effectOld": "计算此影响后，规则或员工已有变动。请重新显示影响。",
+      "effectOld": "其后已保存了新规则，或此影响已超过一天。请重新显示影响。",
       "effectFailed": "无法计算影响。请按“显示影响”重试。",
       "showEffect": "显示影响",
       "stayCounting": "正在统计保留的补替公共假日…",

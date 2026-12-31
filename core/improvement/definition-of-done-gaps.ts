@@ -101,6 +101,8 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // 94b2edd0: the guide admin-attendance-engine links Schedule, so its guide gap is closed.
  'page:/admin/attendance/schedule',
  'page:/admin/attendance/file-mappings','page:/admin/attendance/schedule-assignment','page:/admin/attendance/settings',
+ // 274894d1: the guide admin-attendance-engine links Replacement public holidays, so its guide gap is closed.
+ 'page:/admin/holidays/replacements',
  // b0cdd1da (owner's standing "List like siblings"): OT Claimable Condition ships with its guide link (admin-attendance-engine); a
  // semantic read of it would be a new AI guidance purpose.
  'page:/admin/attendance/settings/ot-claimable',
@@ -188,7 +190,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/attendance/file-mappings/new','page:/admin/attendance/new',
  'page:/admin/attendance/schedule-assignment/bulk','page:/admin/attendance/schedule/new','page:/admin/attendance/settings/company-policy',
  'page:/admin/attendance/settings/registered-devices','page:/admin/card-assignment',
- 'page:/admin/holidays/groups','page:/admin/holidays/groups/new','page:/admin/holidays/replacements','page:/admin/job-descriptions',
+ 'page:/admin/holidays/groups','page:/admin/holidays/groups/new','page:/admin/job-descriptions',
  'page:/admin/job-descriptions/configuration','page:/admin/job-descriptions/new','page:/admin/leave','page:/admin/leave-approval',
  'page:/admin/leave-config/bf-import','page:/admin/leave-config/data-import',
  'page:/admin/leave-config/history-import','page:/admin/leave-config/import',

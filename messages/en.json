@@ -36535,7 +36535,7 @@
       "effectFirst": "Show the effect first. Then you can save the rule.",
       "effectRunning": "Working out the effect: {percent}%. You can leave this page.",
       "effectReady": "This is the effect of these choices. Nothing is saved yet.",
-      "effectOld": "A rule or an employee changed since this effect was worked out. Show the effect again.",
+      "effectOld": "A rule was saved since, or this effect is more than a day old. Show the effect again.",
       "effectFailed": "The effect could not be worked out. Press Show the effect to try again.",
       "showEffect": "Show the effect",
       "stayCounting": "Counting the replacement public holidays that stay…",
