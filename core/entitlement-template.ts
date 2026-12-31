@@ -122,6 +122,7 @@ import {
 } from './org-criteria';
 import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
+import { listedTableDrawnSql } from './leave-type-drawn';
 import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
 import { countingLeaveBenefitDatesTx, type LeaveBenefitDate } from './leave-benefit-date-row';
 import { keepTakenOutTx, namedRuleMembersIn, takenOutByRule, takenOutIn, takesOut, type TakenOutRow } from './entitlement-rule-people';
@@ -152,6 +153,8 @@ export type EntitlementTemplateRow = {
   validFrom: string;
   validTo: string | null;
   createdAt: Date;
+  /** 10581fd1 — what the Entitlement Table step's Save compares (core/leave-type-drawn.ts); only when the reader asked for it. */
+  drawn?: unknown;
 };
 
 export type EligibilityRuleRow = {
@@ -360,28 +363,30 @@ export async function createEntitlementTemplateTx(tx: Tx, ctx: SessionContext, p
   return toTemplateRow({ ...row, lineageId: row.id });
 }
 
+/** The columns of `leave_type` that `hasAnyLeaveTypeRule` and the carry overlay read, for `tableCarryFromRules`. Here rather than
+ *  through core/leave.ts's `leaveTypeRuleColumns` because core/leave.ts imports this module. */
+export const seedCarryColumns = {
+  accrualMethod: leaveType.accrualMethod,
+  accrualDay: leaveType.accrualDay,
+  carryForwardMax: leaveType.carryForwardMax,
+  carryForwardPercent: leaveType.carryForwardPercent,
+  carryForwardEnabled: leaveType.carryForwardEnabled,
+  carryForwardExpiryMode: leaveType.carryForwardExpiryMode,
+  carryForwardExpiryMonths: leaveType.carryForwardExpiryMonths,
+  carryForwardExpiryMonth: leaveType.carryForwardExpiryMonth,
+  carryForwardExpiryDay: leaveType.carryForwardExpiryDay,
+  roundingMethod: leaveType.roundingMethod,
+  roundingBands: leaveType.roundingBands,
+  maxBalanceDays: leaveType.maxBalanceDays,
+};
+
 /**
  * a32e894e Stage 2 — the carry a NEW table of this leave type starts with when none is posted: what the leave type
- * resolves to today (`tableCarryFromRules`, the rule migration 10370 seeded every existing table with). The columns
- * are the ones `hasAnyLeaveTypeRule` and the carry overlay read, selected here rather than through core/leave.ts's
- * `leaveTypeRuleColumns` because core/leave.ts imports this module.
+ * resolves to today (`tableCarryFromRules`, the rule migration 10370 seeded every existing table with).
  */
 async function leaveTypeSeedCarryTx(tx: Tx, leaveTypeId: string): Promise<TableCarry> {
   const [rules] = await tx
-    .select({
-      accrualMethod: leaveType.accrualMethod,
-      accrualDay: leaveType.accrualDay,
-      carryForwardMax: leaveType.carryForwardMax,
-      carryForwardPercent: leaveType.carryForwardPercent,
-      carryForwardEnabled: leaveType.carryForwardEnabled,
-      carryForwardExpiryMode: leaveType.carryForwardExpiryMode,
-      carryForwardExpiryMonths: leaveType.carryForwardExpiryMonths,
-      carryForwardExpiryMonth: leaveType.carryForwardExpiryMonth,
-      carryForwardExpiryDay: leaveType.carryForwardExpiryDay,
-      roundingMethod: leaveType.roundingMethod,
-      roundingBands: leaveType.roundingBands,
-      maxBalanceDays: leaveType.maxBalanceDays,
-    })
+    .select(seedCarryColumns)
     .from(leaveType)
     .where(eq(leaveType.id, leaveTypeId))
     .limit(1);
@@ -717,7 +722,7 @@ export async function updateEntitlementTemplateTx(
  *  leading each block; `lib/entitlement-table-order.ts` owns the rule and explains it. */
 export async function listEntitlementTemplates(
   ctx: SessionContext,
-  p?: { asOf?: string; leaveTypeId?: string },
+  p?: { asOf?: string; leaveTypeId?: string; drawn?: boolean },
 ): Promise<EntitlementTemplateRow[]> {
   return withTenant(ctx, (tx) => listEntitlementTemplatesTx(tx, ctx, p));
 }
@@ -726,7 +731,7 @@ export async function listEntitlementTemplates(
 export async function listEntitlementTemplatesTx(
   tx: Tx,
   ctx: SessionContext,
-  p?: { asOf?: string; leaveTypeId?: string },
+  p?: { asOf?: string; leaveTypeId?: string; drawn?: boolean },
 ): Promise<EntitlementTemplateRow[]> {
   const conds = [];
   if (p?.asOf) {
@@ -735,7 +740,7 @@ export async function listEntitlementTemplatesTx(
   }
   if (p?.leaveTypeId) conds.push(eq(entitlementTemplate.leaveTypeId, p.leaveTypeId));
   const rows = await tx
-    .select()
+    .select({ row: entitlementTemplate, drawn: p?.drawn ? listedTableDrawnSql() : sql<unknown>`null` })
     .from(entitlementTemplate)
     .where(conds.length ? and(...conds) : undefined)
     // A deterministic BASE order, not the order anyone sees: the sort below is stable, so identical
@@ -745,7 +750,7 @@ export async function listEntitlementTemplatesTx(
   // block means every reader inherits it (the standalone screen, each leave type's Entitlement step,
   // and the eligibility rule's template select all come off this one read) and there is no second
   // sort to drift. See lib/entitlement-table-order.ts for why the rule is derived from the name.
-  return rows.map(toTemplateRow).sort(compareEntitlementTables);
+  return rows.map(({ row, drawn }) => ({ ...toTemplateRow(row), ...(p?.drawn ? { drawn } : {}) })).sort(compareEntitlementTables);
 }
 
 // ── Eligibility rules ────────────────────────────────────────────────────────────────────────────────

@@ -25,6 +25,14 @@ export type StoredLeaveTypeDrawn = {
   tables: Record<string, unknown>;
 };
 
+/** What a table's edit form shows of one version of it, on a row of `entitlement_template` under the name the statement gives it. */
+const storedTableSql = (row: 'one' | 'entitlement_template'): SQL<unknown> => sql.raw(`jsonb_build_array(${[
+  'id', 'name', 'valid_from', 'service_bands', 'carry_method', 'carry_days', 'carry_percent', 'carry_expiry_mode', 'carry_expiry_months', 'carry_expiry_month', 'carry_expiry_day',
+].map((column) => `${row}.${column}`).join(', ')})`);
+/** The same column for a reader that lists the tables themselves (core/entitlement-template.ts), so what the Entitlement Table step
+ *  is drawn with is of the very rows it shows. */
+export const listedTableDrawnSql = (): SQL<unknown> => storedTableSql('entitlement_template');
+
 /** A column of a statement over `leave_type`, not aliased. Null for every other leave type, and for all of them without an id. */
 export function leaveTypeDrawnSql(leaveTypeId: string | null): SQL<StoredLeaveTypeDrawn | null> {
   if (leaveTypeId === null) return sql<StoredLeaveTypeDrawn | null>`null::jsonb`;
@@ -34,8 +42,7 @@ export function leaveTypeDrawnSql(leaveTypeId: string | null): SQL<StoredLeaveTy
       from public.leave_type_reason ticked where ticked.leave_type_id = leave_type.id),
     'schedule', (select jsonb_build_array(own.enabled, own.run_hour, own.include_existing, own.include_new_joiners, own.stopped_reason)
       from public.leave_type_schedule own where own.leave_type_id = leave_type.id),
-    'tables', (select coalesce(jsonb_object_agg(one.lineage_id, jsonb_build_array(one.id, one.name, one.valid_from, one.service_bands, one.carry_method,
-        one.carry_days, one.carry_percent, one.carry_expiry_mode, one.carry_expiry_months, one.carry_expiry_month, one.carry_expiry_day)), '{}'::jsonb)
+    'tables', (select coalesce(jsonb_object_agg(one.lineage_id, ${storedTableSql('one')}), '{}'::jsonb)
       from public.entitlement_template one where one.leave_type_id = leave_type.id and one.valid_to is null)) end`;
 }
 
@@ -44,6 +51,14 @@ const LONGEST_KEPT = 24;
 function textOf(value: unknown): string {
   const text = JSON.stringify(value ?? null);
   return text.length <= LONGEST_KEPT ? text : `#${createHash('sha256').update(text).digest('base64url').slice(0, 20)}`;
+}
+
+/** What the Entitlement Table step is drawn with: the default table and each table that has not ended, as the texts above. */
+export function tablesStepDrawnOf(step: { defaultLineageId: string | null; tables: readonly { lineageId: string; drawn: unknown }[] }): LeaveTypeDrawn {
+  return {
+    default_entitlement_template_lineage_id: textOf(step.defaultLineageId),
+    ...Object.fromEntries(step.tables.map((table) => [tableField(table.lineageId), textOf(table.drawn)])),
+  };
 }
 
 /** The settings by name, each as its text. Null when the leave type was not found. */

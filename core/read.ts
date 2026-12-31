@@ -38,6 +38,7 @@ import {
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { inTenantTransaction } from './tenant-transaction';
 import { decodeJsonFieldRows, decodeJsonFields, jsonFieldsSql, jsonRowsSql } from '../db/json-fields';
 import { assertModuleGate } from './module-gate';
 import { assertAiPrincipalTx, assertAiPresentationPrincipalTx } from './ai-principal';
@@ -2291,8 +2292,9 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
 export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
   opts: { reasonsFor?: string | null; scheduleFor?: string | null; drawnFor?: string | null } = {},
+  outerTx?: Tx,
 ): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null; schedule: StoredLeaveTypeSchedule | null; drawn: LeaveTypeDrawn | null }[]> {
-  return withTenant(ctx, async (tx) => {
+  return inTenantTransaction(ctx, outerTx, async (tx) => {
     const rows = await tx
       .select({
         id: leaveType.id,

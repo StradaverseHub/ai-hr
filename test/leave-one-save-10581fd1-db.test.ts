@@ -211,7 +211,8 @@ describe('§2 · nobody\'s work is written over (D4)', () => {
     await updateLeaveType(hr, { id, name: (await type(id)).name, backdatingLimitDays: 5 });
     expect(await saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'application', cards: [c.backdating('9')] })).toEqual({ ok: true, saved: 1 });
     expect((await type(id)).backdatingLimitDays).toBe(9);
-    for (const drawn of [{}, { min_advance_days: page.min_advance_days! }, [] as never, 'x' as never])
+    const incomplete: Record<string, string>[] = [{}, { min_advance_days: page.min_advance_days! }];
+    for (const drawn of [...incomplete, [] as never, 'x' as never])
       expect(await save(id, { ...c.backdating('4'), drawn })).toMatchObject({ ok: false, errors: [{ index: 0, code: 'changed' }] });
     expect((await type(id)).backdatingLimitDays).toBe(9);
   });

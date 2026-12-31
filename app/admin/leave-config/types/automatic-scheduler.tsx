@@ -99,6 +99,7 @@ function ScheduleFields({ id, daily, schedule }: { id: string; daily: boolean; s
   return (
     <TabCardForm
       kind="schedule"
+      needsBalance={t('title')}
       className="space-y-4 rounded-lg"
       check={(changed) => {
         // Another card's Save never waits for this one: what is stored here always has a group.

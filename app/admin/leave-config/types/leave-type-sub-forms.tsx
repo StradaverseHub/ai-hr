@@ -507,7 +507,7 @@ export function EarningMethodForm({
   const creditsOn = !legacyReadOnly && (choice === 'monthly' || choice === 'yearly');
   return (
     // 4a310717 — ONE form and one save, drawn as two boxes: the earning method, and the rounding of the entitlement.
-    <TabCardForm kind="rules" action={action} className="space-y-4 rounded-lg">
+    <TabCardForm kind="rules" needsBalance={t('subStep.earning')} action={action} className="space-y-4 rounded-lg">
       <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
       {/* r299 — THE SWITCH'S OWN TRI-STATE MARKER, posted only while the switch is editable. The value rides a
           hidden input rather than a checkbox's presence, which would read as OFF whenever it posts nothing. */}

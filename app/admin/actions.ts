@@ -2381,7 +2381,7 @@ export type LeaveTypeTabCard = {
   drawn?: Record<string, string>;
 };
 export type LeaveTypeTabCardError = { index: number; error: string; code?: string };
-export type SaveLeaveTypeTabResult = { ok: true; saved: number; drawn?: LeaveTypeDrawn } | { ok: false; errors: LeaveTypeTabCardError[] };
+export type SaveLeaveTypeTabResult = { ok: true; saved: number; drawn?: LeaveTypeDrawn; at?: number } | { ok: false; errors: LeaveTypeTabCardError[] };
 
 /** The most fields one card posts is the view configuration's; the bound only refuses a hand-made request. */
 const LEAVE_TYPE_TAB_MAX_FIELDS = 400;
@@ -2579,6 +2579,7 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
     }));
     return { ok: false, errors };
   }
+  const savedAt = Date.now();
   // After the commit, never inside it: the same catch-up the per-card actions start, and for the same reason — each
   // employee's recalculation reads the COMMITTED configuration (see setLeaveTypeRulesAction). Best effort, as there. ONE for the
   // whole Save, however many of its cards move balances: it reads everything the leave type stores.
@@ -2593,7 +2594,7 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       console.error(`leave-type cohort catch-up after ${trigger} failed for leave type ${leaveTypeId}:`, e);
     }
   }
-  return { ok: true, saved: commands.length, ...(outcome.drawn ? { drawn: outcome.drawn } : {}) };
+  return { ok: true, saved: commands.length, ...(outcome.drawn ? { drawn: outcome.drawn, at: savedAt } : {}) };
 }
 
 /** What the leave type's switch, Duplicate and Delete get back: they stay where they are and say what happened. */

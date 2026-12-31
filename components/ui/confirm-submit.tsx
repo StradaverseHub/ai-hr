@@ -6,6 +6,7 @@ import { useFormStatus } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { Button, type ButtonProps } from './button';
 import { DateField } from './date-field';
+import { cn } from '@/lib/utils';
 
 /** An optional free-text field rendered inside the confirm dialog (e.g. a "reason" for a reset). The
  *  value is mirrored into a hidden input that lives INSIDE the enclosing <form> (the dialog body itself
@@ -284,6 +285,7 @@ export function ConfirmDialog({
   variant = 'destructive',
   onConfirm,
   onCancel,
+  alternative,
   onCloseAutoFocus,
   children,
 }: {
@@ -295,6 +297,9 @@ export function ConfirmDialog({
   variant?: ButtonProps['variant'];
   onConfirm: () => void;
   onCancel: () => void;
+  /** 10581fd1 — a third answer, between the dismiss button and the one that confirms ("Leave without saving" beside "Save"). With it the
+   *  buttons may take a second line on a phone. */
+  alternative?: { label: string; onChoose: () => void };
   /** r304 — where focus goes when the dialog closes. It has no trigger, so Radix's own return lands on
    *  <body>; a caller inside another dialog passes this to put focus back where the user was. */
   onCloseAutoFocus?: (event: Event) => void;
@@ -315,12 +320,19 @@ export function ConfirmDialog({
             <AlertDialog.Description className="mt-1.5 text-sm text-muted-foreground">{description}</AlertDialog.Description>
           ) : null}
           {children}
-          <div className="mt-5 flex justify-end gap-2">
+          <div className={cn('mt-5 flex justify-end gap-2', alternative && 'flex-wrap')}>
             <AlertDialog.Cancel asChild>
               <Button type="button" variant="outline" size="sm">
                 {cancelLabel ?? t('cancel')}
               </Button>
             </AlertDialog.Cancel>
+            {alternative ? (
+              <AlertDialog.Action asChild>
+                <Button type="button" variant="outline" size="sm" onClick={alternative.onChoose}>
+                  {alternative.label}
+                </Button>
+              </AlertDialog.Action>
+            ) : null}
             <AlertDialog.Action asChild>
               <Button type="button" variant={variant} size="sm" onClick={onConfirm}>
                 {confirmLabel ?? t('confirm')}

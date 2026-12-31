@@ -6,12 +6,13 @@
  * Each is a presentation over today's owners (ADR
  * docs/adr/2026-12-18-leave-configuration-tabs.md): nothing is stored twice and no calculation changed. ef42c78b folded
  * Employee Assignment into Entitlement Table; 565e61c4 gave the application rules a step of their own and removed Review &
- * Activate.
+ * Activate. 10581fd1 made the four steps of one leave type ONE SCREEN with one Save (types/leave-type-screen.tsx).
  *
  * Two facts live here so the server pages, the client tab link and the tests read one definition:
- *   · the address of one leave type on each tab. a32e894e revision 4: every tab names it as `?leaveType=<id>`, so the
- *     server draws that one leave type; without it the leave types page is the list of all of them. The older
- *     `#type-<id>` fragment (saved links) is read once, in the browser, and moved into the query
+ *   · the address of one leave type on each step. a32e894e revision 4: it names it as `?leaveType=<id>`, so the
+ *     server draws that one leave type; without it the leave types page is the list of all of them. 10581fd1: the step is
+ *     `?view=` of the leave types page, and the addresses two steps had to themselves forward to it (`leaveTypeStepMovedHref`).
+ *     The older `#type-<id>` fragment (saved links) is read once, in the browser, and moved into the query
  *     (`leaveTypeForwardHref`);
  *   · which of the leave type's steps each workspace tab shows.
  */
@@ -24,6 +25,10 @@ export type LeaveWorkspaceStep = 'identity' | 'entitlement' | 'application' | 'a
 /** Which workspace a leave type page draws. `type` is the Basic Information tab (was Leave Type), `policy` the Leave
  *  Policy tab, `application` the Application Rules tab (565e61c4). */
 export type LeaveWorkspaceView = 'type' | 'policy' | 'application';
+
+/** 10581fd1 — every step of a leave type's one screen: the three above, and Entitlement Table. */
+export const LEAVE_TYPE_SCREEN_VIEWS = ['type', 'policy', 'application', 'tables'] as const;
+export type LeaveTypeScreenView = (typeof LEAVE_TYPE_SCREEN_VIEWS)[number];
 
 /**
  * The sections of each workspace tab, in page order.
@@ -60,8 +65,9 @@ export type LeaveWorkspacePlace = (typeof LEAVE_POLICY_PLACES)[number] | (typeof
 /** A section key, or a place inside one, that a link may ask a workspace tab to open. */
 export type LeaveWorkspaceSection = LeaveWorkspaceStep | LeaveWorkspacePlace;
 
-/** The sections and places of each tab a link may name. */
-export function leaveWorkspaceSectionsFor(view: LeaveWorkspaceView): readonly LeaveWorkspaceSection[] {
+/** The sections and places of each tab a link may name. Entitlement Table's own places are named by the address's fragment. */
+export function leaveWorkspaceSectionsFor(view: LeaveTypeScreenView): readonly LeaveWorkspaceSection[] {
+  if (view === 'tables') return [];
   if (view === 'policy') return [...LEAVE_WORKSPACE_STEPS.policy, ...LEAVE_POLICY_PLACES];
   if (view === 'application') return [...LEAVE_WORKSPACE_STEPS.application, ...LEAVE_APPLICATION_PLACES];
   return LEAVE_WORKSPACE_STEPS[view];
@@ -90,14 +96,15 @@ export function leaveWorkspaceStepIn(view: LeaveWorkspaceView, step: string | nu
   return (steps as readonly string[]).includes(step ?? '') ? (step as LeaveWorkspaceStep) : steps[0]!;
 }
 
-/** The Entitlement Table step's address: one leave type's tables and their employees, or every leave type's tables. */
+/** Every leave type's tables. With a leave type it is an older address of that leave type's Entitlement Table step (`withLeaveType`). */
 export const LEAVE_TABLES_HREF = '/admin/leave-config/entitlement-tables';
 /** ef42c78b — where Employee Assignment was. Only a redirect answers there (`leaveAssignmentForwardHref`). */
 export const LEAVE_ASSIGNMENT_HREF = '/admin/leave-config/assignment';
 /**
  * 565e61c4 — Application Rules is the leave types page drawn in its application view, picked by this parameter (no new route:
  * same guard, same reads, same writers as the Basic Information tab). The view only picks which section is drawn; it grants
- * nothing.
+ * nothing. 10581fd1 — so are Leave Policy and Entitlement Table of one leave type: its steps are one page, and only the page
+ * keeps what HR typed on one step while another is open. The two older addresses forward to it (`leaveTypeStepMovedHref`).
  */
 export const LEAVE_VIEW_PARAM = 'view';
 export const LEAVE_APPLICATION_VIEW_VALUE = 'application';
@@ -111,9 +118,15 @@ const OLD_REVIEW_VALUE = 'review';
 /** ea12f4c1 — a saved address of the removed "Who is eligible" section, as `?openStep=`. It opens Basic Information, where the
  *  section stood. */
 const OLD_ELIGIBILITY_VALUE = 'eligibility';
+/** The list of leave types under Leave Policy's older address; with a leave type, that leave type's Leave Policy step. */
 export const LEAVE_POLICY_HREF = '/admin/leave-config/policy';
 /** The Leave Type tab's address (the leave types page). */
 export const LEAVE_TYPE_HREF = '/admin/leave-config/types';
+/** 10581fd1 — which step of a leave type an older address with a page of its own is. */
+const VIEW_OF_OLD_PATH: Readonly<Record<string, Extract<LeaveTypeScreenView, 'policy' | 'tables'>>> = {
+  [LEAVE_POLICY_HREF]: 'policy',
+  [LEAVE_TABLES_HREF]: 'tables',
+};
 
 /** 10581fd1 — the pages of Leave Configuration: the list of leave types and every step of a leave type. */
 const LEAVE_CONFIGURATION_PATHS = [LEAVE_TYPE_HREF, LEAVE_POLICY_HREF, LEAVE_TABLES_HREF] as const;
@@ -132,10 +145,18 @@ export const LEAVE_CONFIGURATION_RAIL_COOKIE = 'rail_collapsed_leave_config';
 /** a32e894e revision 4 — the query parameter that names the leave type on every step. */
 export const LEAVE_TYPE_PARAM = 'leaveType';
 
-/** The address of `href` for one leave type, with any further parameters after it. The id is a value the caller holds. */
+/**
+ * The address of `href` for one leave type, with any further parameters after it. The id is a value the caller holds.
+ *
+ * 10581fd1 — THE ONE PLACE THAT KNOWS A LEAVE TYPE'S STEPS ARE ONE PAGE: Leave Policy's and Entitlement Table's own paths become
+ * a view of the leave types page as soon as a leave type is named, so every link made here opens the step without a detour.
+ */
 function withLeaveType(href: string, leaveTypeId: string, extra?: Readonly<Record<string, string | null | undefined>>): string {
-  const [path, query = ''] = href.split('?');
-  const q = new URLSearchParams(query);
+  const [asked = '', query = ''] = href.split('?');
+  const view = VIEW_OF_OLD_PATH[asked];
+  const path = view ? LEAVE_TYPE_HREF : asked;
+  const q = new URLSearchParams(view ? { [LEAVE_VIEW_PARAM]: view } : {});
+  for (const [k, v] of new URLSearchParams(query)) q.set(k, v);
   q.set(LEAVE_TYPE_PARAM, leaveTypeId);
   for (const [k, v] of Object.entries(extra ?? {})) if (v != null && v !== '') q.set(k, v);
   return `${path}?${q.toString()}`;
@@ -144,20 +165,48 @@ function withLeaveType(href: string, leaveTypeId: string, extra?: Readonly<Recor
 /** The leave type's own screen, on one of the tabs the leave types page draws (Basic Information unless said). */
 export function leaveTypeScreenHref(
   leaveTypeId: string,
-  view: LeaveWorkspaceView = 'type',
+  view: LeaveTypeScreenView = 'type',
   extra?: Readonly<Record<string, string | null | undefined>>,
 ): string {
   return withLeaveType(VIEW_HREF[view], leaveTypeId, extra);
 }
-const VIEW_HREF: Record<LeaveWorkspaceView, string> = {
+const VIEW_HREF: Record<LeaveTypeScreenView, string> = {
   type: LEAVE_TYPE_HREF,
   policy: LEAVE_POLICY_HREF,
   application: LEAVE_APPLICATION_RULES_HREF,
+  tables: LEAVE_TABLES_HREF,
 };
 
-/** The view an address asks the leave types page for: `?view=`, or Basic Information for none or one no tab has. */
-export function leaveTypeViewFrom(value: string | null | undefined): Exclude<LeaveWorkspaceView, 'policy'> {
-  return value === LEAVE_APPLICATION_VIEW_VALUE ? 'application' : 'type';
+/** The step an address asks the leave types page for: `?view=`, or Basic Information for none or one no step has. */
+export function leaveTypeViewFrom(value: string | null | undefined): LeaveTypeScreenView {
+  return LEAVE_TYPE_SCREEN_VIEWS.find((view) => view === value) ?? 'type';
+}
+
+/** 10581fd1 — which leave type and step an address of this application shows, or null when it is not a leave type's screen. */
+export function leaveTypeStepOfAddress(url: { pathname: string; search: string }): { leaveTypeId: string; view: LeaveTypeScreenView } | null {
+  const q = new URLSearchParams(url.search);
+  const leaveTypeId = leaveTypeIdFrom(q.get(LEAVE_TYPE_PARAM));
+  if (!leaveTypeId) return null;
+  if (url.pathname === LEAVE_TYPE_HREF) return { leaveTypeId, view: leaveTypeViewFrom(q.get(LEAVE_VIEW_PARAM)) };
+  const view = VIEW_OF_OLD_PATH[url.pathname];
+  return view ? { leaveTypeId, view } : null;
+}
+
+/**
+ * 10581fd1 — WHERE AN OLDER ADDRESS OF ONE LEAVE TYPE'S LEAVE POLICY OR ENTITLEMENT TABLE OPENS NOW, with everything it asked for
+ * (a table to edit, a filter of the employees, a section, a message). Null when it names no leave type: those pages stay. The
+ * fragment never reaches the server; the page that forwards adds it (components/forward-address.tsx).
+ */
+export function leaveTypeStepMovedHref(path: string, params: Readonly<Record<string, string | string[] | undefined>>): string | null {
+  const id = leaveTypeIdFrom(params[LEAVE_TYPE_PARAM]);
+  if (!id) return null;
+  const url = new URL(withLeaveType(path, id), 'http://in-app.invalid');
+  // Every value of a name: Employee Coverage keeps one filter's choices as the same name several times.
+  for (const [k, v] of Object.entries(params)) {
+    if (k === LEAVE_TYPE_PARAM || k === LEAVE_VIEW_PARAM) continue;
+    for (const one of Array.isArray(v) ? v : v === undefined ? [] : [v]) url.searchParams.append(k, one);
+  }
+  return `${url.pathname}${url.search}`;
 }
 
 /**
@@ -178,13 +227,13 @@ export function leaveTypeSectionHref(leaveTypeId: string, section: LeaveWorkspac
  * moved to the page that draws the section now, with the same leave type; null when this page draws it (or nothing does).
  */
 export function leaveWorkspaceMovedHref(
-  view: LeaveWorkspaceView,
+  view: LeaveTypeScreenView,
   openType: string | null | undefined,
   openStep: string | null | undefined,
 ): string | null {
   const id = leaveTypeIdFrom(openType);
   if (!id) return null;
-  if (openStep === 'tables') return withLeaveType(LEAVE_TABLES_HREF, id);
+  if (openStep === 'tables') return view === 'tables' ? null : withLeaveType(LEAVE_TABLES_HREF, id);
   if (openStep === OLD_REVIEW_VALUE || openStep === OLD_ELIGIBILITY_VALUE) return view === 'type' ? null : leaveTypeScreenHref(id);
   if (openStep === OLD_PAYROLL_VALUE) return leaveTypeSectionHref(id, 'unpaid');
   const owner = leaveWorkspaceViewOf(openStep);
@@ -264,6 +313,12 @@ export function entitlementSelectionHref(leaveTypeId: string, tableLineageId: st
   return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { table: tableLineageId })}#select-${tableLineageId}`;
 }
 
+/** Carry forward by entitlement table (entitlement-tables/table-carry-card.tsx) on one leave type's Entitlement Table step;
+ *  `carryCompare=1` draws its comparison. The one owner of the `#table-carry-compare` anchor. */
+export function tableCarryCardHref(leaveTypeId: string, extra?: Readonly<Record<string, string | undefined>>): string {
+  return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, extra)}#table-carry-compare`;
+}
+
 /** Where a link to a part of a leave type's page stops: a little below the top of the part that scrolls. (On a phone the page
  *  itself scrolls, under the bar with the four buttons: app/globals.css keeps that bar's room.) */
 export const BELOW_LEAVE_TYPE_HEADER = 'scroll-mt-3';
@@ -281,10 +336,9 @@ export function employeeCoverageHref(leaveTypeId: string, filter?: Readonly<Reco
  * that answers for every leave type at once.
  */
 export function employeeEntitlementHref(employmentId: string, at?: { leaveTypeId?: string | null; asOf?: string | null }): string {
-  const query = new URLSearchParams(leaveTypeIdFrom(at?.leaveTypeId) ? { [LEAVE_TYPE_PARAM]: at!.leaveTypeId! } : {});
-  query.set('employee', employmentId);
-  if (at?.asOf) query.set('asOf', at.asOf);
-  return `${LEAVE_TABLES_HREF}?${query.toString()}`;
+  const asked = { employee: employmentId, asOf: at?.asOf };
+  if (leaveTypeIdFrom(at?.leaveTypeId)) return withLeaveType(LEAVE_TABLES_HREF, at!.leaveTypeId!, asked);
+  return `${LEAVE_TABLES_HREF}?${new URLSearchParams(Object.entries(asked).flatMap(([k, v]) => (v ? [[k, v]] : []))).toString()}`;
 }
 
 /**
@@ -322,8 +376,8 @@ export function leaveAssignmentForwardHref(p: LeaveAssignmentParams): string {
   const employmentId = leaveTypeIdFrom(p.explainEmployment);
   const q = p.explainQ?.trim() || null;
   const opens = employmentId ? { employee: employmentId } : q ? (leaveTypeId ? { coverage: '1' } : { lookup: '1' }) : {};
-  const query = new URLSearchParams(leaveTypeId ? { [LEAVE_TYPE_PARAM]: leaveTypeId } : {});
-  for (const [k, v] of Object.entries({ ...opens, q, asOf: p.explainAsOf, error: p.error })) if (v) query.set(k, v);
-  const toCoverage = !employmentId && q && leaveTypeId;
-  return `${LEAVE_TABLES_HREF}${query.size ? `?${query.toString()}` : ''}${toCoverage ? `#${EMPLOYEE_COVERAGE_ID}` : ''}`;
+  const query = { ...opens, q, asOf: p.explainAsOf, error: p.error };
+  if (leaveTypeId) return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, query)}${!employmentId && q ? `#${EMPLOYEE_COVERAGE_ID}` : ''}`;
+  const asked = new URLSearchParams(Object.entries(query).flatMap(([k, v]) => (v ? [[k, v]] : [])));
+  return `${LEAVE_TABLES_HREF}${asked.size ? `?${asked.toString()}` : ''}`;
 }

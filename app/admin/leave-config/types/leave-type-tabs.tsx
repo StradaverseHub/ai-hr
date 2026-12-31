@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { ChevronDown, Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
-import { allowsUnpaidAfterEntitlementChange, leaveTypeAllowsUnpaid, leaveTypeUnpaidWithBalance, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
+import { allowsUnpaidAfterEntitlementChange, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
 import { leaveReasonSettingOf } from '@/lib/leave-reason-choice';
 import { cn } from '@/lib/utils';
 import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
@@ -26,16 +27,17 @@ import {
   type EarnedSweepFacts,
   type LeaveTypeRules,
 } from './leave-type-sub-forms';
-// 3ac01b97 — one Save per tab: the bar, the card wrapper and the tab's registry of changed cards.
+// 3ac01b97, 10581fd1 — one Save for the leave type: the bar, the card wrapper and the registry of changed cards (tab-save.tsx).
 import { ApprovalWorkflowField, type ApprovalWorkflowFieldData, type CheckLeaveTypeWorkflow } from './approval-workflow-field';
 import { EntitlementTypeChoice, useUnpaidResult, type CheckNoBalance } from './entitlement-type';
 import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
 import type { LeaveReasonSettingData } from './leave-reason-setting';
 import { HintWithNote, PolicyBox, TitleWithNote } from './policy-box';
 import { NEGATIVE_TITLE_ID, NegativeBalanceCard, ResignationPayItemsCard, UNPAID_TITLE_ID, UnpaidLeaveCard } from './pay-item-cards';
-import { WORKSPACE_BODY_CLS, WORKSPACE_PASS_CLS } from './leave-type-workspace';
-import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
-import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
+import { LeaveTypeChoices, useChosenEntitlementType } from './leave-type-choices';
+import { LeaveTypeFrame } from './leave-type-frame';
+import { SectionMarker, TabCardForm, type SaveLeaveTypeTab } from './tab-save';
+import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import type { LeaveTypeScheduleView } from '@/core/leave-type-schedule';
 import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
 
@@ -109,6 +111,11 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * (pay-item-cards.tsx): Allow Unpaid Leave with its pay item on one card, the negative balance with its own,
  * and on Annual Leave the two for a resignation. The Payroll Impact step is gone. A No Balance leave type has Leave Policy
  * again, with Unpaid Leave alone. Nothing is stored differently.
+ *
+ * 10581fd1 (owner-approved plan, revision 4) — ONE SAVE FOR ALL THE STEPS. The steps are one screen (leave-type-screen.tsx) that keeps
+ * every opened one, so what is typed on one is still there when HR comes back from another, and one Save sends the changed cards of
+ * all of them. This file draws the cards of three steps (`LeaveTypeStep`); Entitlement Table is the server's
+ * (../entitlement-tables/leave-type-tables-step.tsx). `LeaveTypeTabs` is one step in the same frame by itself.
  */
 
 /** The sections with a key of their own, in walk order. THE KEYS ARE STORAGE KEYS (see the header's storage-key rule); ea12f4c1
@@ -256,28 +263,8 @@ function Step1Fold({
   );
 }
 
-export function LeaveTypeTabs({
-  type,
-  sweep,
-  accrualPointer,
-  approvalWorkflow,
-  checkWorkflowAction,
-  openTab,
-  view,
-  payItems = NO_PAY_ITEMS,
-  isAnnualLeave = false,
-  replacement = null,
-  schedule = null,
-  checkFollowAction,
-  leaveReasonsHref = '',
-  conditionsLine = null,
-  checkNoBalanceAction,
-  updateTypeAction,
-  setTypeRulesAction,
-  saveTabAction,
-  stepBar,
-  notice,
-}: {
+/** What the cards of one leave type are drawn from: its settings, the facts the server decided about it, and the actions. */
+export type LeaveTypeStepProps = {
   type: LeaveTypeTabsData;
   /**
    * r288 (686dc512) → r299 (3de1453a) — where this type stands on the "Annual Leave" switch, which other
@@ -289,22 +276,6 @@ export function LeaveTypeTabs({
    * per-type data object would invite a future edit to derive it per type on the client.
    */
   sweep: EarnedSweepFacts;
-  /**
-   * r270 (995387c6) — THE TAB THE URL ASKED FOR. 69d66f90 Stage 1: every section of the tab is on the page, so this
-   * is the section (or a place inside one) the page scrolls to and unfolds.
-   *
-   * It is deliberately NOT persisted: arriving by such a link is a one-off errand, and writing it to
-   * storage would move the tab an administrator chose for every later visit.
-   */
-  openTab?: LeaveWorkspaceSection;
-  /**
-   * 9fc1a7ab (Stage 1) — WHICH LEAVE CONFIGURATION TAB this workspace is drawn on. `type` (the Leave Type tab) shows
-   * the leave type and Approval; `policy` (the Leave Policy tab) shows the rules: cycle, earning,
-   * rounding and balance; `application` (565e61c4) shows the application rules. Every card keeps its own form, marker and
-   * writer; only the tab it is drawn on changed. Absent ⇒ the tab that draws `openTab`, else Leave Type (the component's
-   * own tests mount it that way).
-   */
-  view?: LeaveWorkspaceView;
   /** d5444f97 — Leave Policy's pay items: what is saved on this leave type and what may be chosen
    *  (core/leave-unpaid-pay-item.ts). Read only where that tab is drawn. */
   payItems?: LeaveTypePayItems;
@@ -342,16 +313,33 @@ export function LeaveTypeTabs({
   leaveReasonsHref?: string;
   updateTypeAction: Action;
   setTypeRulesAction: Action;
-  /** 3ac01b97 — the tab's one Save (`saveLeaveTypeTabAction`): every changed card on the tab, in one transaction. */
-  saveTabAction: SaveLeaveTypeTab;
-  /** 10581fd1 — what the page draws above the part that scrolls, under the save bar: the steps, and a message the address
-   *  carries. */
-  stepBar?: ReactNode;
-  notice?: ReactNode;
-}) {
+};
+
+/**
+ * One of the steps drawn from a leave type's settings: Basic Information, Leave Policy or Application Rules. Its sections stand one
+ * below the other under plain headings (69d66f90), each card a form of its own that the one Save sends. A choice that shows or greys
+ * out other settings is kept here, so drawing the step again from what is stored brings all of it back.
+ */
+export function LeaveTypeStep({
+  view: shownView,
+  type,
+  sweep,
+  accrualPointer,
+  approvalWorkflow,
+  checkWorkflowAction,
+  payItems = NO_PAY_ITEMS,
+  isAnnualLeave = false,
+  replacement = null,
+  schedule = null,
+  checkFollowAction,
+  leaveReasonsHref = '',
+  conditionsLine = null,
+  checkNoBalanceAction,
+  updateTypeAction,
+  setTypeRulesAction,
+}: LeaveTypeStepProps & { view: LeaveWorkspaceView }) {
   const t = useTranslations('admin.leave');
   const tTabs = useTranslations('admin.leaveConfigTypes');
-  const tMapItem = useTranslations('admin.leaveConfigMap.item');
   const tFollow = useTranslations('admin.followReplacementCredit');
   const tReason = useTranslations('admin.leaveTypeReason');
   const tPayItems = useTranslations('admin.leaveConfigTypes.payrollItems');
@@ -433,22 +421,12 @@ export function LeaveTypeTabs({
   const codeLocked =
     (STATUTORY_APPLY_SEEDED_CODES as readonly string[]).includes(code) || code === 'EMERGENCY';
 
-  /** 9fc1a7ab / 69d66f90 — the sections this workspace tab draws, in page order. The page always names its tab; with no
-   *  `view` (the component's own tests) the tab is the one that draws the section asked for, else Leave Type — one tab,
-   *  one page, one Save, as on the real pages. */
-  const shownView: LeaveWorkspaceView = view ?? leaveWorkspaceViewOf(openTab) ?? 'type';
+  /** 9fc1a7ab / 69d66f90 — the sections this step draws, in page order. */
   const steps: readonly LeaveWorkspaceStep[] = LEAVE_WORKSPACE_STEPS[shownView];
-  /** Drawn: a section of this tab. Every section of the tab is on the page (69d66f90: no step buttons, nothing hidden). */
+  /** Drawn: a section of this step. Every one is on the page (69d66f90: no buttons for them, nothing hidden). */
   const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);
   const typeTabDrawn = drawn('identity') || drawn('approvers');
   const sectionId = (section: LeaveWorkspaceSection) => leaveWorkspaceSectionId(section, id);
-  const [unsaved, setUnsaved] = useState<Record<string, number>>({});
-  // 5bd47b9c — the rail's unsaved dot and "Leave without saving?" read this type's total.
-  useReportLeaveTypeUnsaved(id, Object.values(unsaved).reduce((sum, n) => sum + n, 0));
-  /** Bumped by a tab's "Discard Changes": every section of the tab is drawn again from what is stored. */
-  const [discards, setDiscards] = useState<Record<string, number>>({});
-  /** 10581fd1 — how far the tab is scrolled when it is drawn again: it opens where it stood. */
-  const scrolledTo = useRef<ScrolledTo | null>(null);
   // 2e1666ba — the Leave Cycle choice. Rev 4: the dropdown (DescribedSelect) is controlled by it, and it decides whether
   // the Event / Lifetime Quota numbers are asked for. A type with no cycle of its own (NULL, "Company default" before
   // rev 4) starts blank: the field asks HR to choose one and will not save blank.
@@ -459,9 +437,10 @@ export function LeaveTypeTabs({
   /** 54667f1a — Emergency Leave never offers itself, whatever the page is given. */
   const offersBox = offersEmergencyLeave != null && !isEmergencyType;
   const isReplacementType = role ? role === 'replacement' : code === 'REPLACEMENT';
-  // ea12f4c1 — a No Balance leave type is given no days. d5444f97: Allow Unpaid Leave says whether they are paid.
+  // ea12f4c1 — a No Balance leave type is given no days. d5444f97: Allow Unpaid Leave says whether they are paid. 10581fd1: what is
+  // drawn follows what is saved, and the words of Unpaid Leave follow the Entitlement Type chosen on Basic Information.
   const noBalance = entitlementType === 'none';
-  const allowsUnpaid = leaveTypeAllowsUnpaid({ paid, allowUnpaidLeave, entitlementType });
+  const { chosen: chosenType } = useChosenEntitlementType();
   // b3a88b4c — what the Leave Policy tab draws of this type's own settings (everything, except for Replacement Leave). d5444f97 —
   // a No Balance leave type has Unpaid Leave alone there: no cycle, no earning and no balance.
   const shows = noBalance ? { tables: false, earning: false, negativeBalance: false } : (replacement?.shows ?? { tables: true, earning: true, negativeBalance: true });
@@ -473,95 +452,16 @@ export function LeaveTypeTabs({
    * tab's one save bar (tab-save.tsx); the confirmation still guards Name, Code and Paid. See LeaveTypeIdentityForm.
    */
 
-  /**
-   * 69d66f90 Stage 1 — OPEN A SECTION. A link names a section of this tab, or a place inside one (an old `?openStep=`
-   * address): every folded section around it (and the place itself, when it is a fold) is opened, then it is scrolled into
-   * view. Returns whether the place is on this page.
-   */
-  const revealSection = useCallback(
-    (section: string): boolean => {
-      if (typeof document === 'undefined') return false;
-      const el = document.getElementById(leaveWorkspaceSectionId(section as LeaveWorkspaceSection, id));
-      if (!el) return false;
-      if (el instanceof HTMLDetailsElement) el.open = true;
-      for (let fold = el.parentElement?.closest('details') ?? null; fold; fold = fold.parentElement?.closest('details') ?? null) {
-        fold.open = true;
-      }
-      if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      return true;
-    },
-    [id],
-  );
-  // The section the address asked for (not remembered: arriving by a link is a one-off errand).
-  useEffect(() => {
-    if (openTab) revealSection(openTab);
-  }, [openTab, revealSection]);
-  /** A link that names a place on this page (`data-leave-section`) scrolls there instead of reloading the page; a modified
-   *  click (new tab, new window) and a link to another tab keep their address. ef42c78b: heard on the document, before the
-   *  link itself. */
-  useEffect(() => {
-    const onPlaceLinkClick = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = (event.target as Element | null)?.closest?.('a[data-leave-section]');
-      const place = link?.getAttribute('data-leave-section');
-      if (place && revealSection(place)) event.preventDefault();
-    };
-    document.addEventListener('click', onPlaceLinkClick, true);
-    return () => document.removeEventListener('click', onPlaceLinkClick, true);
-  }, [revealSection]);
-
-  const reportUnsaved = useCallback((tab: string, changed: number) => {
-    setUnsaved((prev) => ((prev[tab] ?? 0) === changed ? prev : { ...prev, [tab]: changed }));
-  }, []);
-  const discardTab = (tab: string) => {
-    const body = document.querySelector(`#type-${id} [data-testid="leave-type-scroll-body"]`);
-    scrolledTo.current = body && { cards: body.scrollTop, page: body.closest('main')?.scrollTop ?? 0 };
-    setDiscards((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }));
-    // The choices whose state lives up here rather than in a card go back to what is stored too.
-    if (tab === 'policy') setCycleChoice(storedCycle);
-    if (tab === 'application') setCountingChoice(counting === 'working_days' ? 'working_days' : 'calendar_days');
-  };
   /** 9fc1a7ab — a section's name. Leave Policy and Application Rules are one section each, named as their tab is; the Leave
    *  Type sections keep their names. */
   const stepLabel = (key: LeaveWorkspaceStep) =>
     key === 'entitlement' || key === 'application' ? tTabs(`policyTab.${key}`) : tTabs(`tab.${key}`);
-  /** 69d66f90 — the Save scope's tabs: one per tab drawn (each is one save panel). */
-  const saveTabs = [
-    ...(typeTabDrawn ? [{ key: 'identity', label: tMapItem('leaveTypes') }] : []),
-    ...(drawn('entitlement') ? [{ key: 'policy', label: tMapItem('leavePolicy') }] : []),
-    ...(drawn('application') ? [{ key: 'application', label: tMapItem('leaveApplicationRules') }] : []),
-  ];
-  // Rebuilt each render, like the tabs' other props; the panels keep nothing that depends on its identity.
-  const saveScope: TabSaveScopeValue = {
-    leaveTypeId: id,
-    saveTab: saveTabAction,
-    tabs: saveTabs,
-    unsaved,
-    report: reportUnsaved,
-    discard: discardTab,
-    goTo: (tab) => {
-      const panel = document.getElementById(`type-${id}`)?.querySelector(`[data-tab-save-panel="${tab}"]`);
-      if (panel && typeof (panel as HTMLElement).scrollIntoView === 'function') (panel as HTMLElement).scrollIntoView({ block: 'start' });
-    },
-  };
-
   const dayTypeLabel = (k: string) => t(`dayTypeInclusion.${k}`);
-  const workspace = { stepBar, notice, scrolledTo };
 
   return (
-    // a32e894e revision 4 — the leave type's name and code stand above, in the one header all five steps share
-    // (leave-type-screen-header.tsx). 10581fd1: below it the bar with the buttons and the steps stay, and only the cards scroll
-    // (`TabWorkspace`, leave-type-workspace.ts).
-    <div id={`type-${id}`} className={WORKSPACE_PASS_CLS}>
-      {/* 3ac01b97 / a32e894e / 69d66f90 Stage 1 — EACH TAB IS ONE PAGE WITH ONE SAVE. Its sections are drawn one below the
-          other, under their headings, inside ONE TabSavePanel whose bar saves every changed card on the tab in one
-          transaction. Keyed on the tab's discards, so "Discard Changes" redraws every section of the tab from what is
-          stored. The section gates keep their keys (`drawn('identity')`…), which are the deep-link and storage keys. */}
-      <TabSaveScope value={saveScope}>
+    <>
         {/* ── LEAVE TYPE · what the leave is: Basic Information, Visual Appearance, Approval ── */}
         {typeTabDrawn && (
-        <TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity" className={WORKSPACE_PASS_CLS}>
-        <TabWorkspace {...workspace}>
         <div className="space-y-4">
         {/* ── TAB 1 · The leave type ─────────────────────────────────────────────────────────────── */}
         {drawn('identity') && (
@@ -684,18 +584,14 @@ export function LeaveTypeTabs({
           </section>
         )}
         </div>
-        </TabWorkspace>
-        </TabSavePanel>
         )}
 
         {/* ── LEAVE POLICY · how it works: Leave Cycle, earning and rounding, and the balance rules. One card, one Save
             (69d66f90 Stage 1). 4a310717: how much leave employees receive (the tables, the default table, carry forward) is
             set on the Entitlement Table step alone. 565e61c4: the application rules are the next tab. ────────────────── */}
         {drawn('entitlement') && (
-        <TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy" className={WORKSPACE_PASS_CLS}>
-        <TabWorkspace {...workspace}>
-        {/* A choice stays where it is when the settings under it close at the end of the page. */}
         <HoldStill>
+        {/* A choice stays where it is when the settings under it close at the end of the page. */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -727,7 +623,7 @@ export function LeaveTypeTabs({
                   decided BEFORE the rules that operate inside it. 69d66f90 Stage 1: edited here, first on Leave Policy
                   (it moved from the Leave Type tab's Basic Information; same form, marker and writer). */}
               <PolicyBox testId="step1-leave-cycle" id={sectionId('cycle')} title={tTabs('step1Layout.cycleTitle')} hint={t('subStep.yearTypeHelp')} more={[t('subStep.yearTypeMore')]}>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-3 rounded-lg">
+                <TabCardForm kind="type" needsBalance={tTabs('step1Layout.cycleTitle')} action={updateTypeAction} className="space-y-3 rounded-lg">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
                   <input type="hidden" name="name" value={name} />
@@ -844,15 +740,13 @@ export function LeaveTypeTabs({
                   testId="policy-unpaid-leave"
                   titleId={UNPAID_TITLE_ID}
                   title={tPayItems('use.unpaid')}
-                  more={[tPayItems(noBalance ? 'unpaidAllowMoreNone' : 'unpaidAllowMore')]}
+                  more={[tPayItems(chosenType === 'none' ? 'unpaidAllowMoreNone' : 'unpaidAllowMore')]}
                 >
                   <UnpaidLeaveCard
                     key={[paid, entitlementType, allowUnpaidLeave, payItems.saved.unpaid?.id].join()}
                     leaveType={{ id, name }}
                     payItems={payItems}
-                    ticked={allowsUnpaid}
-                    everyDayUnpaid={leaveTypeUnpaidWithBalance({ paid, entitlementType })}
-                    noBalance={noBalance}
+                    stored={{ paid, allowUnpaidLeave, entitlementType }}
                     action={updateTypeAction}
                   />
                 </PolicyBox>
@@ -875,18 +769,14 @@ export function LeaveTypeTabs({
           </CardContent>
         </Card>
         </HoldStill>
-        </TabWorkspace>
-        </TabSavePanel>
         )}
 
         {/* ── APPLICATION RULES · what an application must meet (565e61c4). One card, one Save. It stood below the policy rules
             on Leave Policy (69d66f90); each rule keeps its own form, marker and service path. A page opened before the update
             still sends these cards under the tab name `policy`, which core/leave-type-tab-save.ts accepts. ──────────── */}
         {drawn('application') && (
-        <TabSavePanel key={`application-${discards.application ?? 0}`} tab="application" className={WORKSPACE_PASS_CLS}>
-        <TabWorkspace {...workspace}>
-        {/* acf8325b — a choice stays where it is when the settings under it close at the end of the page. */}
         <HoldStill>
+        {/* acf8325b — a choice stays where it is when the settings under it close at the end of the page. */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -1140,49 +1030,74 @@ export function LeaveTypeTabs({
           </CardContent>
         </Card>
         </HoldStill>
-        </TabWorkspace>
-        </TabSavePanel>
         )}
-      </TabSaveScope>
-    </div>
-  );
-}
-
-/** How far the part with the cards and the page around it were scrolled when Discard Changes was confirmed. */
-type ScrolledTo = { cards: number; page: number };
-
-/**
- * 10581fd1 — what stands around a tab's cards: the bar with the buttons, the steps and a message, which stay, and the part
- * that scrolls, which holds the cards.
- */
-function TabWorkspace({
-  stepBar,
-  notice,
-  scrolledTo,
-  children,
-}: {
-  stepBar: ReactNode;
-  notice: ReactNode;
-  scrolledTo: { readonly current: ScrolledTo | null };
-  children: ReactNode;
-}) {
-  // Discard Changes draws the whole tab again, this part with it: it is put back before the page is painted. On a phone the page
-  // itself scrolls, and Safari moved it when the tab was drawn again.
-  const putBack = useCallback((body: HTMLDivElement | null) => {
-    if (!body || !scrolledTo.current) return;
-    body.scrollTop = scrolledTo.current.cards;
-    const page = body.closest('main');
-    if (page) page.scrollTop = scrolledTo.current.page;
-  }, [scrolledTo]);
-  return (
-    <>
-      <TabSaveBar />
-      {stepBar}
-      {notice}
-      <div ref={putBack} data-testid="leave-type-scroll-body" className={WORKSPACE_BODY_CLS}>{children}</div>
     </>
   );
 }
+
+/**
+ * ONE STEP BY ITSELF in the same frame, with the same Save: what the screen's own tests draw. The page draws all of them together
+ * (leave-type-screen.tsx), which is where moving between steps lives.
+ */
+export function LeaveTypeTabs({
+  openTab,
+  view,
+  saveTabAction,
+  stepBar,
+  notice,
+  ...step
+}: LeaveTypeStepProps & {
+  /**
+   * r270 (995387c6) — THE TAB THE URL ASKED FOR. 69d66f90 Stage 1: every section of the tab is on the page, so this
+   * is the section (or a place inside one) the page scrolls to and unfolds.
+   *
+   * It is deliberately NOT persisted: arriving by such a link is a one-off errand, and writing it to
+   * storage would move the tab an administrator chose for every later visit.
+   */
+  openTab?: LeaveWorkspaceSection;
+  /**
+   * 9fc1a7ab (Stage 1) — WHICH LEAVE CONFIGURATION TAB this workspace is drawn on. `type` (the Leave Type tab) shows
+   * the leave type and Approval; `policy` (the Leave Policy tab) shows the rules: cycle, earning,
+   * rounding and balance; `application` (565e61c4) shows the application rules. Every card keeps its own form, marker and
+   * writer; only the tab it is drawn on changed. Absent ⇒ the tab that draws `openTab`, else Leave Type (the component's
+   * own tests mount it that way).
+   */
+  view?: LeaveWorkspaceView;
+  /** 3ac01b97 — the one Save (`saveLeaveTypeTabAction`): every changed card, in one transaction. */
+  saveTabAction: SaveLeaveTypeTab;
+  /** 10581fd1 — what the page draws above the part that scrolls, under the save bar: the steps, and a message the address
+   *  carries. */
+  stepBar?: ReactNode;
+  notice?: ReactNode;
+}) {
+  const tMapItem = useTranslations('admin.leaveConfigMap.item');
+  const router = useRouter();
+  /** 9fc1a7ab / 69d66f90 — with no `view` it is the step that draws the section asked for, else Basic Information. */
+  const shown: LeaveWorkspaceView = view ?? leaveWorkspaceViewOf(openTab) ?? 'type';
+  const saveSteps = useMemo(() => [{ view: shown, label: tMapItem(STEP_NAME[shown]) }], [shown, tMapItem]);
+  /** Bumped by Discard Changes: every section is drawn again from what is stored. */
+  const [discards, setDiscards] = useState(0);
+  return (
+    <LeaveTypeChoices stored={step.type.entitlementType ?? 'balance'}>
+      <LeaveTypeFrame
+        leaveTypeId={step.type.id}
+        saveTab={saveTabAction}
+        view={shown}
+        steps={saveSteps}
+        opened={[{ view: shown, drawn: discards, draw: null, content: <LeaveTypeStep {...step} view={shown} /> }]}
+        place={openTab}
+        stepBar={stepBar}
+        notice={notice}
+        onDiscard={() => setDiscards((n) => n + 1)}
+        onSaved={(_, leaving) => {
+          if (!leaving) redrawPageKeepingFrame(router);
+        }}
+      />
+    </LeaveTypeChoices>
+  );
+}
+/** The row of the Leave Configuration map each step is. */
+const STEP_NAME = { type: 'leaveTypes', policy: 'leavePolicy', application: 'leaveApplicationRules' } as const satisfies Record<LeaveWorkspaceView, string>;
 
 /** 3ac01b97 — the details card's fields whose change still asks "Save changes?" (Name, Code, and ea12f4c1's Entitlement
  *  Type, which asks a question of its own). Allow Unpaid Leave asks on its card, on Leave Policy (pay-item-cards.tsx). */
@@ -1251,13 +1166,15 @@ function LeaveTypeIdentityForm({
   const [nameDraft, setNameDraft] = useState<string>(name);
   const preview = leaveVisual({ icon: selIcon || null, color: selColor || null, code });
   const PreviewIcon = preview.Icon;
-  // d5444f97 — before a change of the Entitlement Type is saved, HR reads what it means: paid or unpaid.
-  const chosenType = useRef(entitlementType);
+  // d5444f97 — before a change of the Entitlement Type is saved, HR reads what it means: paid or unpaid. 10581fd1 — with the box on
+  // Leave Policy as it stands at that moment, when HR changed it too: one question for both (`UnpaidLeaveCard` asks no second one).
+  const choices = useChosenEntitlementType();
   const result = useUnpaidResult(name);
-  const ask = async () =>
-    chosenType.current === entitlementType
-      ? null
-      : { title: t('saveConfirmTitle'), description: result(chosenType.current, allowsUnpaid), confirmLabel: t('saveConfirmConfirm') };
+  const ask = async () => {
+    if (choices.chosen === entitlementType) return null;
+    const box = choices.unpaidBox.current;
+    return { title: t('saveConfirmTitle'), description: result(choices.chosen, box?.changed ? box.ticked : allowsUnpaid), confirmLabel: t('saveConfirmConfirm') };
+  };
 
   // 3ac01b97 — a change to the Name or Code still asks "Save changes?" before the tab saves; the other fields here do
   // not (the Paid setting's confirmation is on Leave Policy, with it).
@@ -1320,9 +1237,7 @@ function LeaveTypeIdentityForm({
           stored={entitlementType}
           refused={noBalanceRefused}
           check={checkNoBalanceAction}
-          onChoice={(choice) => {
-            chosenType.current = choice;
-          }}
+          onChoice={choices.choose}
         />
       </fieldset>
       {/* 5bd47b9c stage 2 — B. Visual Appearance: Icon and Colour together, a live preview, and the note that they are
