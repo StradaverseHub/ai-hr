@@ -135,6 +135,7 @@ import { actorDisplayNameSql } from './actor-display-names';
 import { resolveOrgCriteriaTargets, type OrgCriteria } from './org-criteria';
 import { isAdmin } from '../lib/authz-model';
 import { creditRunCovers, earnsOverYear, type LeaveEarningRow } from '../lib/leave-earning';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { formatPayPeriodMonth, todayInKualaLumpur } from '../lib/hr-date';
 import { formatDmyTime } from '../lib/date-display';
 import { csvSafeCell } from '../lib/csv';
@@ -852,16 +853,17 @@ async function leaveTypesInScope(ctx: SessionContext, plan: LeaveGenerationPlan)
 }
 
 /** 470dbc9d — of the leave types HR chose and the engine did not visit, the ones it leaves out because no entitlement table is in
- *  force in the year (`openLeaveYear`). An archived type, and one whose days come per event, are not generated at all. */
+ *  force in the year (`openLeaveYear`). An archived type, one whose days come per event and a No Balance one (paid or unpaid) are not
+ *  generated at all, so a table is not what they lack. */
 async function chosenWithoutTables(ctx: SessionContext, year: number, leaveTypeIds: string[]): Promise<string[]> {
   if (leaveTypeIds.length === 0) return [];
   return withTenant(ctx, async (tx) => {
     const tabled = await templateStartsWithinWindow(tx, { windowStart: `${year}-01-01`, windowEnd: `${year}-12-31`, leaveTypeIds });
     const types = await tx
-      .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride })
+      .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, entitlementType: leaveType.entitlementType })
       .from(leaveType)
       .where(and(inArray(leaveType.id, leaveTypeIds), isNull(leaveType.archivedAt)));
-    return types.filter((t) => !tabled.has(t.id) && t.yearCycleOverride !== EVENT_CYCLE_OVERRIDE).map((t) => t.id).sort();
+    return types.filter((t) => !tabled.has(t.id) && t.yearCycleOverride !== EVENT_CYCLE_OVERRIDE && !leaveTypeHasNoBalance(t)).map((t) => t.id).sort();
   });
 }
 

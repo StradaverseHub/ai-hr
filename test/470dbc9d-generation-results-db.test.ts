@@ -9,11 +9,17 @@
  *  - "Generate Again for Failed Employees" takes the ones another run can put right, from the run itself.
  *  - An administrator of one company reads, and takes again, the employees of that company.
  *  - A run made before the reasons were kept says what it knew, and one made before its employees were kept is not guessed at.
+ *  - A run that was going when this version was installed is finished with what the earlier worker had worked out.
+ *  - A No Balance leave type, paid or unpaid, has nothing due and nothing to put right.
  * Every name is invented.
  */
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { leaveGenerationJobHandler } from '../core/leave-cohort-worker';
+import { createLeaveGenerationJob } from '../core/leave-cohort-job';
+import { decideLeave, requestLeave } from '../core/leave';
+import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { leaveGenerationRunCsv, leaveGenerationRunResults, listLeaveGenerationRunsPage, type LeaveGenerationRequest } from '../core/leave-generation';
 import { leaveGenerationRunAgain, leaveGenerationRunFailed, type LeaveGenerationFailedPage } from '../core/leave-generation-failed';
 import { storedVerdictSql } from '../core/leave-generation-people';
@@ -22,9 +28,9 @@ import * as schema from '../db/schema';
 import { storedVerdict } from '../lib/leave-generation-people';
 import { NOT_INCLUDED_REASONS } from '../lib/leave-generation-results';
 import { GENERATION_NOT_GRANTED_REASONS, GENERATION_REASON_DETAILS, readReasonDetail, resultsTotal } from '../lib/leave-generation-status';
-import { closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
+import { closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 import { generationPeopleWorld, type GenerationPeopleWorld } from './helpers/generation-people-world';
-import { NOW, everyone } from './helpers/until-month-world';
+import { NOW, TODAY, everyone } from './helpers/until-month-world';
 
 let b: Base;
 let w: GenerationPeopleWorld;
@@ -166,6 +172,94 @@ describe.each(HOW)('a run made %s', (how) => {
     await owner.client`update person set gender = 'male' where tenant_id = ${b.tenantId}::uuid`;
     const { results, failed } = await counts(await w.by[how]({ year: 2026, leaveTypeIds: [id.care], targetMode: 'individual', employmentIds: [id.aina, gone] }));
     expect([results, failed.rows]).toEqual([{ given: 0, already: 0, failed: 0, notApplicable: 2 }, []]);
+  }, 300_000);
+
+  it('a No Balance leave type, paid or unpaid, with a table it kept or without one: nothing is due, nothing failed, and its applications change nothing', async () => {
+    const care = await w.upFront('FICT_CARE', 'Care Leave', 14);
+    /** As the screen saves one: both columns say Allow Unpaid Leave (d5444f97 revision 5). */
+    const noBalance = async (code: string, ticked: boolean, table: boolean) => {
+      const id = await w.addType(code, `Fictional ${code}`);
+      if (table) await seedEntitlement(w.ctx, { leaveTypeId: id, annualDays: 9, validFrom: '2020-01-01' });
+      await w.setType(id, { entitlementType: 'none', paid: !ticked, allowUnpaidLeave: ticked, allowNegativeBalance: false });
+      return id;
+    };
+    const [paid, unpaid] = [await noBalance('PAID_KEPT', false, true), await noBalance('UNPAID_KEPT', true, true)];
+    const bare = [await noBalance('PAID_BARE', false, false), await noBalance('UNPAID_BARE', true, false)];
+    const aina = await w.hire('Fictional Aina');
+    const badrul = await w.hire('Fictional Badrul');
+    const gone = await w.hire('Fictional Gone', '2023-01-02', '2025-06-30');
+
+    // An approved application of each: its days are recorded as paid (0) or unpaid (3), and none comes out of a balance.
+    await setLeaveApprovalPolicy(w.ctx, { companyId: b.companyId, levels: ['hr_admin'] });
+    const [{ personId }] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, aina));
+    const her: SessionContext = { tenantId: b.tenantId, personId, roles: ['employee'], userId: await createAppUser(b.tenantId, personId, 'employee'), entitlements: harnessSnapshot(b.tenantId) };
+    const applied = async (leaveTypeId: string, startDate: string, endDate: string) => {
+      const { leaveRequestId } = await requestLeave(her, { employmentId: aina, leaveTypeId, startDate, endDate, reason: 'Fictional reason', today: TODAY });
+      await decideLeave(w.ctx, { leaveRequestId, decision: 'approved' });
+      const [r] = await owner.db.select({ status: schema.leaveRequest.status, unpaid: schema.leaveRequest.unpaidDays }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, leaveRequestId));
+      return [r.status, r.unpaid];
+    };
+    expect([await applied(paid, '2026-12-07', '2026-12-09'), await applied(unpaid, '2026-12-14', '2026-12-16')]).toEqual([['approved', '0.00'], ['approved', '3.00']]);
+
+    // Alone: nobody gets a day, nobody is to be put right, and no table is asked for.
+    const before = await w.ledger();
+    for (const leaveTypeIds of [[paid, unpaid, ...bare], bare, [bare[0]]]) {
+      const { row, results, failed } = await counts(await w.by[how](everyone(undefined, { leaveTypeIds })));
+      expect(row).toMatchObject({ status: 'completed', failureReason: null, employeesSelected: 2, granted: 0 });
+      expect([results, failed.rows]).toEqual([{ given: 0, already: 0, failed: 0, notApplicable: 2 }, []]);
+    }
+    const lines = await owner.client`select distinct outcome, reason_detail from leave_generation_run_item where leave_type_id = any(${[paid, unpaid, ...bare]}::uuid[])`;
+    expect([...lines]).toEqual([{ outcome: 'no_balance', reason_detail: null }]);
+    const absent = await counts(await w.by[how]({ year: 2026, leaveTypeIds: bare, targetMode: 'individual', employmentIds: [aina, gone] }));
+    expect([absent.results, absent.failed.rows]).toEqual([{ given: 0, already: 0, failed: 0, notApplicable: 2 }, []]);
+    expect(await w.ledger()).toEqual(before);
+
+    // Beside a leave type with days, by filters, by the tables and with no leave type chosen: that one decides.
+    const beside = await counts(await w.by[how](everyone(undefined, { leaveTypeIds: [care, paid, unpaid, ...bare] })));
+    expect([beside.results, beside.failed.rows]).toEqual([{ given: 2, already: 0, failed: 0, notApplicable: 0 }, []]);
+    for (const request of [{ year: 2026, leaveTypeIds: [care, paid, unpaid, ...bare], targetMode: 'tables' as const }, everyone()]) {
+      const again = await counts(await w.by[how](request));
+      expect([again.results, again.failed.rows], request.targetMode).toEqual([{ given: 0, already: 2, failed: 0, notApplicable: 0 }, []]);
+    }
+    const after = await w.ledger();
+    for (const id of [aina, badrul]) {
+      expect(await w.rows(id, care)).toEqual(['14 on 2026-01-01 accrual']);
+      expect(after.get(id)!.length, 'one row more, that of Care Leave').toBe((before.get(id) ?? []).length + 1);
+    }
+  }, 300_000);
+});
+
+describe('a run that was going when this version was installed', () => {
+  it('is finished with what the earlier worker had worked out: the same days and counts, and the general reason where it kept no other', async () => {
+    const id = await world();
+    for (let i = 1; i <= 12; i += 1) await id.none.hire(`Fictional Worker ${String(i).padStart(2, '0')}`);
+    const { id: runId } = await createLeaveGenerationJob(w.ctx, everyone(undefined, { leaveTypeIds: [id.care] }));
+    // What the earlier worker stored of the batches it had done: the engine's lines, without what stands behind a reason.
+    const early = new Set<string>();
+    const straddling: typeof leaveGenerationJobHandler = {
+      ...leaveGenerationJobHandler,
+      applyStepTx: async (tx, ctx, job, step, cache) => {
+        const outcome = (await leaveGenerationJobHandler.applyStepTx(tx, ctx, job, step, cache))!;
+        if (step.kind !== 'open' || step.row_num! > 2) return outcome;
+        const { rows, ...rest } = outcome.result as { rows: { noEntitlementReason?: unknown }[] };
+        for (const employmentId of step.payload.employmentIds) early.add(employmentId);
+        return { ...outcome, result: { ...rest, rows: rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'noEntitlementReason'))) } };
+      },
+    };
+    expect(await w.finish(runId, straddling)).toBe('completed');
+
+    const { row, results, failed } = await counts(runId);
+    expect(row).toMatchObject({ status: 'completed', failureReason: null, employeesSelected: 18 });
+    expect(results).toEqual({ given: 1, already: 1, failed: 16, notApplicable: 0 });
+    const own = (employmentId: string) => (employmentId === id.chitra ? 'no_tier' : employmentId === id.emir ? 'zero_days' : 'no_table');
+    expect(failed.rows).toHaveLength(16);
+    for (const r of failed.rows) {
+      const reason = r.employmentId === id.dayang ? 'information_correction' : early.has(r.employmentId) ? 'no_entitlement' : own(r.employmentId);
+      expect([r.reason, r.detail?.kind ?? null], r.name).toEqual([reason, ['information_correction', 'no_entitlement'].includes(reason) ? null : reason]);
+    }
+    // Both kinds are there: two batches of five of the eighteen, of whom fifteen have such a reason.
+    expect([early.size, failed.reasons.some((r) => r.reason === 'no_entitlement'), failed.reasons.some((r) => r.reason === 'no_table')]).toEqual([10, true, true]);
+    expect([await w.rows(id.aina, id.care), await w.rows(id.badrul, id.care)]).toEqual([['14 on 2026-01-01 accrual'], ['14 on 2026-01-01 accrual']]);
   }, 300_000);
 });
 
