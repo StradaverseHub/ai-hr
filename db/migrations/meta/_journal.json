@@ -10256,6 +10256,13 @@
       "when": 1795495019804,
       "tag": "19804_onehr_csf_freeze",
       "breakpoints": true
+    },
+    {
+      "idx": 22307,
+      "version": "7",
+      "when": 1795495019805,
+      "tag": "19805_onehr_csf_window_admin",
+      "breakpoints": true
     }
   ]
 }

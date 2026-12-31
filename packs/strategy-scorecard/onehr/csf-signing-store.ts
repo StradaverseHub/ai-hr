@@ -29,7 +29,7 @@ type Write = { kind: "tick" | "sign"; company: string; role: string; wording: st
 
 export const NOT_IN_GROUP = "You are not the BG CEO of this group or the Group approver.";
 export const SIGN_IN_AS_SIGNER = "Only the person in the seat agrees or signs, in their own session.";
-const SUPER_SIGNING = "Only the super admin sets the signing window and who can sign.";
+const WINDOW_ADMIN = "Only the super admin, or an admin whose role covers the whole company, sets the signing window.";
 const DISAGREE = "CSF signing: the plans' state after the write is not what the rules worked out.";
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const SIGNATURE_MAX = 2 * 1024 * 1024;
@@ -188,7 +188,7 @@ const realDay = (v: string): boolean => DAY.test(v) && !Number.isNaN(Date.parse(
 export const setSigningWindow = (
   session: SessionContext, fy: number, dates: { opensOn: string; closesOn: string | null }, seen: { opensOn: string; closesOn: string | null } | null, reason: string,
 ): Promise<RoleResult> => write(session, async (tx) => {
-  if (!isSuperSession(session)) throw new Refuse(SUPER_SIGNING);
+  if (![...await tx.execute<{ ok: boolean }>(sql`SELECT app.onehr_csf_window_admin() AS ok`)][0]?.ok) throw new Refuse(WINDOW_ADMIN);
   if (!realDay(dates.opensOn) || (dates.closesOn !== null && !realDay(dates.closesOn))) throw new Refuse("The dates must be real dates.");
   if (dates.closesOn !== null && dates.closesOn < dates.opensOn) throw new Refuse("The closing date can't be before the opening date.");
   const was = [...await tx.execute<{ o: string; c: string | null }>(sql`SELECT opens_on::text AS o, closes_on::text AS c FROM public.onehr_csf_sign_window WHERE fy = ${fy} FOR UPDATE`)][0] ?? null;
