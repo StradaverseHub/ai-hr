@@ -172,7 +172,7 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   const section = page.getByTestId('policy-resignation');
   const negative = page.getByTestId('policy-negative-balance');
   const unpaidLeave = page.getByTestId('policy-unpaid-leave');
-  type Use = 'encashment' | 'overtaken' | 'negative';
+  type Use = 'encashment' | 'overtaken' | 'negative' | 'unpaid';
   const fieldOf = (use: Use) => (use === 'negative' ? negative.getByRole('button', { name: T.payItemLabel, exact: true }) : section.getByRole('button', { name: T.use[use], exact: true }));
   expect(await section.locator('button[aria-haspopup="listbox"]').count(), 'the negative one is not a pay item of a resignation').toBe(2);
   const bar = page.getByTestId('tab-save-bar');
