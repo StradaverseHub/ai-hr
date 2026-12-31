@@ -152,17 +152,17 @@ const NO_NAV = { category: '', sort: '' };
  * What stands here is an offer: the decision checks everything again (core/leave-application-decisions.ts).
  */
 async function Decision({ details: { row, reason, remark, dates, cancellation }, turn, text }: { details: ApplicationStatusDetails; turn: ApplicationTurn; text: StatusTextDeps }) {
-  const t = await getTranslations('leaveApplicationStatus.decide');
+  const tDecide = await getTranslations('leaveApplicationStatus.decide');
   const fields = { expectedStep: turn.stepIndex === null ? '' : String(turn.stepIndex) };
   return (
     <section className="space-y-3 border-t border-border pt-4" data-testid="application-status-decide">
-      {turn.barred ? <p className="text-sm text-muted-foreground">{t(`panel.${turn.barred}`)}</p> : (
+      {turn.barred ? <p className="text-sm text-muted-foreground">{tDecide(`panel.${turn.barred}`)}</p> : (
         <>
-          {turn.insteadOf && <p className="text-sm text-amber-700 dark:text-amber-400">{t('panel.insteadOf', { kind: approverKindText(text.t, turn.insteadOf) })}</p>}
+          {turn.insteadOf && <p className="text-sm text-amber-700 dark:text-amber-400">{tDecide('panel.insteadOf', { kind: approverKindText(text.t, turn.insteadOf) })}</p>}
           <ApplicationDecision key={row.id}>
             {cancellation ? (
               <DecideButtons action={decideLeaveApplicationCancellationAction} id={cancellation.id} nav={NO_NAV} fields={fields}
-                labels={{ yourRequest: '', approve: t('panel.approveCancellation'), reject: t('panel.rejectCancellation') }} />
+                labels={{ yourRequest: '', approve: tDecide('panel.approveCancellation'), reject: tDecide('panel.rejectCancellation') }} />
             ) : (
               <LeaveRequestDecision row={{ id: row.id, employeeRemark: remark, reason }} dates={dates} texts={await leaveTableTexts()} nav={NO_NAV}
                 on={{ whole: decideLeaveApplicationAction, dates: decideLeaveApplicationDatesAction, fields }} />

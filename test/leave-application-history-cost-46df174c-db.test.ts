@@ -50,11 +50,11 @@ import { observeStatements } from './helpers/statement-observer';
 const T = en.leaveApplicationStatus.decide;
 /** Ceilings, measured on the Actions runner: who is asking and for which companies in one transaction, then one for each decision. */
 const BUDGETS = {
-  whole: { transactions: 2, statements: 45 },
-  dates: { transactions: 2, statements: 60 },
-  cancellation: { transactions: 2, statements: 60 },
+  whole: { transactions: 2, statements: 34 },
+  dates: { transactions: 2, statements: 43 },
+  cancellation: { transactions: 2, statements: 55 },
   // Two requests.
-  selection: { transactions: 3, statements: 80 },
+  selection: { transactions: 3, statements: 66 },
 };
 beforeAll(migrateTestDb);
 afterAll(closeAll);

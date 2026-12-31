@@ -244,20 +244,19 @@ describe('who may not', () => {
   });
 
   it('an HR role of one company counts there only: the other company’s request may be seen, and is not decided', async () => {
-    const theirs = await f.hire('Farid Driver', 'employee', 'second');
-    await f.line(theirs, hana);
+    const farid = await f.hire('Farid Driver');
+    await f.line(farid, hana);
     await f.levels(['direct_manager']);
-    const here = await f.apply(f.nurul), there = await f.apply(theirs), hidden = await f.apply(f.daniel);
-    const asHr = await onlyFor(hana, f.b.companyId);
+    const here = await f.apply(f.daniel), there = await f.apply(farid), hidden = await f.apply(f.nurul);
+    const ctx = await onlyFor(hana, f.secondCompanyId);
     // Hana is Farid's superior, so she may read his request; her HR role is not for his company.
-    await owner.db.insert(schema.roleAssignment).values({ tenantId: f.b.tenantId, appUserId: hana.ctx.userId!, role: 'manager', companyId: f.secondCompanyId });
-    const ctx: SessionContext = { ...asHr, roles: ['hr_admin', 'manager'], grants: [...asHr.grants!, { role: 'manager', companyId: f.secondCompanyId }] };
     expect(words(await select([{ id: there, expectedStepIndex: null }, { id: hidden, expectedStepIndex: null }], {}, ctx))).toEqual(['notHr', 'notFound']);
-    // The companies the screen is open for are hers alone: there his request does not exist.
-    expect((await screen({}, ctx, [f.b.companyId])).rows.map((r) => [r.id, r.turn?.barred])).toEqual([[here, null]]);
-    expect(words(await select([{ id: there, expectedStepIndex: null }, { id: here, expectedStepIndex: null }], {}, ctx, [f.b.companyId]))).toEqual(['notFound', 'approved']);
+    // The list shows the companies her HR role is for, whatever is chosen, and with those alone his request does not exist here.
+    for (const chosen of [scope, [f.secondCompanyId]]) expect((await screen({}, ctx, chosen)).rows.map((r) => [r.id, r.turn?.barred])).toEqual([[here, null]]);
+    const [mine] = await ticked([here], ctx);
+    expect(words(await select([{ id: there, expectedStepIndex: null }, mine!], {}, ctx, [f.secondCompanyId]))).toEqual(['notFound', 'pending: hr_admin']);
     // As his superior she decides it where superiors do.
-    await expect(decideLeave(ctx, { leaveRequestId: there, decision: 'approved' })).resolves.toMatchObject({ status: 'pending', advancedTo: 'hr_admin' });
+    await expect(decideLeave(ctx, { leaveRequestId: there, decision: 'approved' })).resolves.toMatchObject({ status: 'approved' });
   });
 
   it('ids that are made up, of another customer or of something else are "not found", and the others are decided', async () => {
