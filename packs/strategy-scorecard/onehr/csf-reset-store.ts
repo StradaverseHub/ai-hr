@@ -99,8 +99,10 @@ export const readOwed = (session: SessionContext, groupId: string, fy: number): 
 
 /** A choice as the Reset page shows it. `why` is the rules' own refusal when this one can't be reset. */
 export interface ResetPick { key: string; role: string; company: string | null; branch: string | null; name: string; agreedOn: string; signedOn: string; why: string | null }
+/** One signature that was taken back (source: reset_history): who signed, who took it back and why. A name is empty when its person can't be found. */
+export interface ClearedSign { role: string; company: string | null; branch: string | null; signer: string; signedOn: string; clearedOn: string; clearedBy: string; reason: string }
 /** One unit's document, or (companyId null) the group's own signatures. */
-export interface ResetUnit { groupId: string; group: string; companyId: string | null; unit: string; seen: string; picks: ResetPick[]; owed: string[] }
+export interface ResetUnit { groupId: string; group: string; companyId: string | null; unit: string; seen: string; picks: ResetPick[]; owed: string[]; history: ClearedSign[] }
 export interface ResetPage { fy: number; units: ResetUnit[] }
 
 /** What the rules would answer to resetting this one alone, on a copy whose writes go nowhere. */
@@ -117,6 +119,18 @@ function refusalFor(d: DbWorld, facts: ResetFacts, unit: string, fy: number, rul
   }
 }
 
+/** The group's year of signatures taken back, newest first, by unit ("" for the group's own). The database answers the super admin only. */
+async function historyOf(tx: Tx, groupId: string, fy: number): Promise<Map<string, ClearedSign[]>> {
+  const out = new Map<string, ClearedSign[]>();
+  for (const h of await tx.execute<{ unit: string | null; company: string | null; role: string; branch: string | null; signer: string | null; signed: string; cleared: string; by: string | null; reason: string | null }>(
+    sql`SELECT unit, company, role, branch, signer, (signed_at AT TIME ZONE 'UTC')::text AS signed, (cleared_at AT TIME ZONE 'UTC')::text AS cleared, cleared_by AS "by", reason FROM app.onehr_csf_sign_history(${groupId}::uuid, ${fy}::integer)`)) {
+    const row: ClearedSign = { role: h.role, company: h.company, branch: h.branch, signer: String(properName(h.signer ?? "")), signedOn: mytDay(h.signed), clearedOn: mytDay(h.cleared),
+      clearedBy: String(properName(h.by ?? "")), reason: h.reason ?? "" };
+    out.set(h.unit ?? "", [...out.get(h.unit ?? "") ?? [], row]);
+  }
+  return out;
+}
+
 /** The newest signing year with a plan, unit by unit. Null for anyone but the super admin, and while CSF is off. */
 export const loadResetPage = (session: SessionContext): Promise<ResetPage | null> => withTenant(session, async (tx) => {
   if (!isSuperSession(session)) return null;
@@ -130,14 +144,16 @@ export const loadResetPage = (session: SessionContext): Promise<ResetPage | null
       const d = await readWorld(tx, groupId, fy);
       const facts = [...await tx.execute<{ f: ResetFacts | null }>(sql`SELECT app.onehr_csf_reset_world(${groupId}::uuid, ${fy}::integer) AS f`)][0]?.f ?? null;
       if (!d || !facts || d.plans.length === 0) continue;
+      const past = await historyOf(tx, groupId, fy);
       const planned = new Set(d.plans.map((p) => p.unit));
       const own = d.units.filter((u) => planned.has(u.id)).sort((a, b) => a.name.localeCompare(b.name));
       for (const u of [{ id: null as string | null, name: "" }, ...own]) {
         const { list, rule } = listOf(d, storeOf(d, facts).store, u.name, fy);
         const picks = list.choices.map((c): ResetPick => ({ key: c.key, role: c.role, company: c.company === u.name ? null : c.company, branch: c.branch,
           name: names.get(c.personId) ?? "", agreedOn: mytDay(c.agreedAt), signedOn: mytDay(c.signedAt), why: refusalFor(d, facts, u.name, fy, rule.get(c.key)!) }));
-        if (u.id === null && picks.length === 0) continue;
-        units.push({ groupId, group: d.group, companyId: u.id, unit: u.name, seen: list.seen, picks, owed: d.owed.filter((o) => o.unit === u.id).map((o) => o.role) });
+        const history = past.get(u.id ?? "") ?? [];
+        if (u.id === null && picks.length === 0 && history.length === 0) continue;
+        units.push({ groupId, group: d.group, companyId: u.id, unit: u.name, seen: list.seen, picks, owed: d.owed.filter((o) => o.unit === u.id).map((o) => o.role), history });
       }
     }
     if (units.length) return { fy, units };

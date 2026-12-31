@@ -61,6 +61,17 @@ function Unit({ fy, unit: u }: { fy: number; unit: ResetUnit }) {
             <Input value={reason} maxLength={500} required disabled={busy} onChange={(e) => setReason(e.target.value)} />
           </label>
         )}
+        {u.history.length > 0 && (
+          <details>
+            <summary className="cursor-pointer font-medium">{t('history', { n: u.history.length })}</summary>
+            <ul className="space-y-2 pt-2 text-muted-foreground">
+              {u.history.map((h, i) => (
+                <li key={i}>{t('historyLine', { role: `${t(ROLE_KEY[h.role] ?? 'signer')}${h.branch ?? h.company ? `, ${h.branch ?? h.company}` : ''}`, signed: h.signedOn, signer: h.signer || t('gone'),
+                  cleared: h.clearedOn, by: h.clearedBy || t('gone'), reason: h.reason })}</li>
+              ))}
+            </ul>
+          </details>
+        )}
         {answer && <p role="status">{answer.message}</p>}
         {can && (
           <div className="flex justify-end">
