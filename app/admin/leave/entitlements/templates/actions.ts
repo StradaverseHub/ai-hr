@@ -8,7 +8,6 @@ import { ENTITLEMENT_TEMPLATES, fail, failEntitlements, okEntitlements, okToast 
 import { orgCriteriaFromFields, countOrgCriteriaTargets } from '@/core/org-criteria';
 import {
   createEligibilityRule,
-  createEntitlementTemplate,
   deleteEligibilityRule,
   deleteEntitlementTemplate,
   leaveTypeIdForRuleLineage,
@@ -34,7 +33,8 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
  *
  *     Leave Type  →  Entitlement Template  →  Employee Eligibility
  *
- * Step 1 (the named day table) and Step 2 (who gets it) are the two writes below. They land in RELEASE
+ * Step 1 (the named day table) and Step 2 (who gets it) are the two writes below; since 1472380d a NEW table is created together
+ * with its employees by ./create-actions.ts. They land in RELEASE
  * TWO, not one: an editor that writes configuration no engine reads is worse than no editor, and until
  * this release nothing read either table.
  *
@@ -64,7 +64,7 @@ function bandsFrom(fd: FormData): ServiceBand[] {
 }
 
 /** a32e894e Stage 2 — the table's own Carry Forward, when the form carried that section (else the table keeps its
- *  carry, or a new one starts from its leave type's). Read by the pure reader the service's validator pairs with. */
+ *  carry). Read by the pure reader the service's validator pairs with. */
 function carryFrom(fd: FormData) {
   return tableCarryFromForm((name) => {
     const v = fd.get(name);
@@ -75,7 +75,7 @@ function carryFrom(fd: FormData) {
 /**
  * ee6b7c69 — WHERE THIS SAVE CAME FROM, AND THEREFORE WHERE IT MUST RETURN TO.
  *
- * These eight actions now serve TWO mounts of the same block: the standalone Entitlement Tables screen and
+ * These actions serve TWO mounts of the same block: the standalone Entitlement Tables screen and
  * the Entitlement step of a leave type on /admin/leave/entitlements. The embedded mount posts
  * `embeddedLeaveTypeId`; the standalone one does not. Without this the item's central promise breaks on
  * the very first save — HR types a table inside Annual Leave, presses Save, and is redirected onto the
@@ -118,16 +118,8 @@ function leaveTabReturnFor(fd: FormData, message: { toast?: string; error?: stri
   return tables ? leaveConfigTabHref(ENTITLEMENT_TEMPLATES, tables, message) : null;
 }
 
-/**
- * Success: back to the step the form was typed on, otherwise the standalone screen.
- *
- * 4a310717 — `newTable`: a table saved for the first time on its leave type's Entitlement Table step has nobody in it yet. The
- * save returns to that table's form with its selection panel open (`#select-<table>`, entitlement-selection-panel.tsx), so
- * choosing its employees is the next thing HR does and not something to remember. Closing the panel leaves the table saved.
- */
-function saved(fd: FormData, msg: string, newTable?: string): never {
-  const tables = newTable && !returnFor(fd) ? idIn(fd, 'tablesLeaveTypeId') : '';
-  if (tables) redirect(`${leaveConfigTabHref(ENTITLEMENT_TEMPLATES, tables, { editTemplate: newTable, toast: msg })}#select-${newTable}`);
+/** Success: back to the step the form was typed on, otherwise the standalone screen. */
+function saved(fd: FormData, msg: string): never {
   // No revalidatePath (the frame-redraw ratchet): these tabs are dynamic, so the redirect draws them fresh.
   const tab = leaveTabReturnFor(fd, { toast: msg });
   if (tab) redirect(tab);
@@ -237,24 +229,6 @@ export async function setLeaveTypeDefaultTemplateAction(formData: FormData) {
   }
   await recomputeAfterSave(s, leaveTypeId, 'leave_type_default_table');
   saved(formData, templateLineageId ? 'Saved default entitlement table' : 'Cleared default entitlement table');
-}
-
-export async function createEntitlementTemplateAction(formData: FormData) {
-  const s = await requireAdmin();
-  let created: Awaited<ReturnType<typeof createEntitlementTemplate>>;
-  try {
-    created = await createEntitlementTemplate(s, {
-      leaveTypeId: String(formData.get('leaveTypeId') ?? ''),
-      name: String(formData.get('name') ?? ''),
-      serviceBands: bandsFrom(formData),
-      validFrom: String(formData.get('validFrom') ?? ''),
-      carry: carryFrom(formData),
-    });
-  } catch (e) {
-    return refused(formData, e);
-  }
-  await recomputeAfterSave(s, String(formData.get('leaveTypeId') ?? ''), 'entitlement_template_created');
-  saved(formData, `Saved ${String(formData.get('name') ?? '')}`, created.lineageId);
 }
 
 /**

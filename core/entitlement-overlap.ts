@@ -17,6 +17,9 @@
  * COST. Three small reads of the configuration, then ONE statement over employees, whatever the number of tables, companies and
  * employees. The write reads the same once more for the employees it moved, and writes in sets. The list of every leave type's tables
  * has a narrower read of its own (`entitlementOverlapsToday`).
+ *
+ * A TABLE THAT IS BEING CREATED (core/entitlement-table-create.ts) is asked and settled with the same read, the same rule for which
+ * tables an employee leaves, and the same write (`OverlapDraft`), before it exists.
  */
 import { createHash } from 'node:crypto';
 import { and, eq, gt, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
@@ -94,7 +97,7 @@ function assertHrAdministrator(ctx: SessionContext): void {
   if (!isAdmin(ctx)) throw new EmployeeSelectionError('out_of_scope', 'Only an HR administrator can choose the entitlement table an employee follows.');
 }
 
-async function leaveTypeTx(tx: Tx, ctx: SessionContext, leaveTypeId: string, today: string): Promise<LeaveTypeSelections> {
+export async function leaveTypeTx(tx: Tx, ctx: SessionContext, leaveTypeId: string, today: string): Promise<LeaveTypeSelections> {
   const setup = await leaveTypeSelectionsTx(tx, ctx, { leaveType: sql`${leaveType.id} = ${leaveTypeId}::uuid`, today });
   if (!setup) throw new EmployeeSelectionError('invalid', 'Choose a valid leave type.');
   return setup;
@@ -104,7 +107,7 @@ const daysOf = (setup: LeaveTypeSelections): string[] =>
   overlapDays({ today: setup.today, defaultLineageId: setup.type.defaultLineageId, tables: setup.versions, selections: setup.rules });
 
 /** The panel's ticks from untrusted JSON. Its only filter is the search, so nothing else of a filter is read. */
-const cleanTicks = (raw: unknown): SelectionOp[] =>
+export const cleanTicks = (raw: unknown): SelectionOp[] =>
   cleanSelectionOps(raw).map((op) => ('filter' in op ? { ...op, filter: { search: op.filter.search, criteria: {} } } : op));
 
 // ── What a move does to one employee ─────────────────────────────────────────────────────────────────────────────────
@@ -125,27 +128,40 @@ export function tablesToLeave(config: CoverageConfig, ordinals: readonly number[
   ];
 }
 
-const tablesHolding = (config: CoverageConfig, ordinals: readonly number[]): string[] => [...new Set(ordinals.map((o) => config.ranked[o].templateLineageId))];
+export const tablesHolding = (config: CoverageConfig, ordinals: readonly number[]): string[] => [...new Set(ordinals.map((o) => config.ranked[o].templateLineageId))];
 
 /** This table's selections still to end on `day`: the ones a move takes the employee out of. */
-const versionsFrom = (setup: LeaveTypeSelections, lineageId: string, day: string) =>
+export const versionsFrom = (setup: LeaveTypeSelections, lineageId: string, day: string) =>
   setup.rules.filter((r) => r.templateLineageId === lineageId && (r.validTo === null || r.validTo > day));
 
 // ── The one read ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Employees held by exactly the same selections. `decided`: the place of HR's decision for them, of a table being created. */
+export type HeldGroup = { ordinals: number[]; n: number; decided?: number | null };
+
 type OverlapRead = {
-  held: { ordinals: number[]; n: number }[] | null;
+  held: HeldGroup[] | null;
   shared: { ordinals: number[]; n: number; moving: number }[] | null;
   matching: number | null;
   matching_selected: number | null;
   digest: string | null;
   taken_out: Record<string, number> | null;
   outside: string[] | null;
-  moving: { id: string; ordinals: number[] }[] | null;
+  /** Of a table being created: the employees who receive no table once it is there. */
+  no_table: number | null;
+  /** Of a table being created: the employees who keep an earlier Job Grade that only the new table has, by the selections of today's. */
+  by_earlier_grade: HeldGroup[] | null;
+  moving: { id: string; ordinals: number[]; decided?: number | null }[] | null;
   rows: { id: string; name: string; code: string | null; company: string; grade: string | null; ordinals: number[]; ticked: boolean }[];
 };
 
-type OverlapAsk = {
+/**
+ * The leave type as it will be with a table that does not exist yet. Only the employees THAT table shares with another one are
+ * looked at, and each of HR's decisions so far takes its employees off the list: the first one that is for them.
+ */
+export type OverlapDraft = { lineageId: string; settled: readonly { keepLineageId: string; ops: readonly SelectionOp[] }[] };
+
+export type OverlapAsk = {
   keepLineageId: string | null;
   ops: readonly SelectionOp[];
   search: string;
@@ -153,13 +169,27 @@ type OverlapAsk = {
   size: number;
   /** `figures`: the first page. `move`: the figures, and each employee to move, with no list. */
   want: 'figures' | 'rows' | 'move';
+  draft?: OverlapDraft;
 };
 
-async function overlapReadTx(tx: Tx, setup: LeaveTypeSelections, config: CoverageConfig, p: OverlapAsk): Promise<OverlapRead> {
+/** The places of a table's selections, as a list to compare `coverage.ordinals` with. */
+export const placesOf = (config: CoverageConfig, lineageId: string): SQL =>
+  sql`${`{${config.ranked.flatMap((r, ordinal) => (r.templateLineageId === lineageId ? [ordinal] : [])).join(',')}}`}::int[]`;
+
+export async function overlapReadTx(tx: Tx, setup: LeaveTypeSelections, config: CoverageConfig, p: OverlapAsk): Promise<OverlapRead> {
   const { asOf } = config;
-  const kept = p.keepLineageId === null ? null : config.ranked.flatMap((r, ordinal) => (r.templateLineageId === p.keepLineageId ? [ordinal] : []));
-  const searched = p.search !== '' || p.ops.some((op) => 'filter' in op && (op.filter.search ?? '') !== '');
+  const { draft } = p;
+  const settled = draft?.settled ?? [];
+  const searched = p.search !== '' || [...p.ops, ...settled.flatMap((s) => s.ops)].some((op) => 'filter' in op && (op.filter.search ?? '') !== '');
+  const ticked = (ops: readonly SelectionOp[]) => sql`coalesce(${selectionTickedCondition(sql`false`, ops, asOf)}, false)`;
+  const decided = settled.length
+    ? sql`case ${sql.join(settled.map((s, i) => sql`when c.ordinals && ${placesOf(config, s.keepLineageId)} and ${ticked(s.ops)} then ${i}::int`), sql` `)} end`
+    : sql`null::int`;
+  /** On the list: everybody told, or of a table being created the ones no decision is for yet. */
+  const open = draft ? sql`t.decided is null` : sql`true`;
   const figures = p.want !== 'rows';
+  // As in `coverageCtes`: only then does it tell the kept Job Grade from today's.
+  const byGrade = config.ranked.some((r) => narrowedOrgCriteriaAxes(r.criteria).includes('gradeIds'));
   // Of each table: the employees HR took out of its selections in force, and the companies of all it has from the day on.
   const takingOut = config.ranked.filter((r) => r.takenOut);
   const takenOut = [...new Set(takingOut.map((r) => r.templateLineageId))].map(
@@ -167,29 +197,43 @@ async function overlapReadTx(tx: Tx, setup: LeaveTypeSelections, config: Coverag
           where ${takenOutOf(takingOut.filter((r) => r.templateLineageId === lineageId).map((r) => r.id), asOf)})`,
   );
   const companies = [...new Set([...config.tables.keys()].flatMap((l) => versionsFrom(setup, l, asOf)).flatMap((r) => (r.criteria.companyIds ?? []).filter(Boolean)))];
-  const shown = sql`t.listed and t.in_kept`;
+  const shown = sql`t.listed and t.in_kept and ${open}`;
+  const toMove = draft ? sql`t.decided is not null` : sql`t.ticked and t.in_kept`;
   const [read] = Array.from(
     await tx.execute<OverlapRead>(sql`${coverageCtes(config, { rows: true })},
-      told as materialized (select employment.id, employment.coverage_name as name, c.ordinals, own.ticked, own.listed,
-          ${kept === null ? sql`true` : sql`c.ordinals && ${`{${kept.join(',')}}`}::int[]`} as in_kept
+      told as materialized (select employment.id, employment.coverage_name as name, c.ordinals, own.*,
+          ${p.keepLineageId === null ? sql`true` : sql`c.ordinals && ${placesOf(config, p.keepLineageId)}`} as in_kept
         from coverage c join emp as employment on employment.id = c.id
           cross join lateral (${ownRows(new Set(), { name: searched })}select
-            coalesce(${selectionTickedCondition(sql`false`, p.ops, asOf)}, false) as ticked,
-            coalesce(${selectionFilterCondition({ search: p.search, criteria: {} }, asOf)}, false) as listed) own
-        where c.tables > 1)
+            ${ticked(p.ops)} as ticked,
+            coalesce(${selectionFilterCondition({ search: p.search, criteria: {} }, asOf)}, false) as listed${draft ? sql`, ${decided} as decided` : sql``}) own
+        where c.tables > 1${draft ? sql` and c.ordinals && ${placesOf(config, draft.lineageId)}` : sql``})
       select ${
         figures
-          ? sql`(select jsonb_agg(jsonb_build_object('ordinals', g.ordinals, 'n', g.n)) from (select c.ordinals, count(*)::int as n from coverage c where c.ordinals is not null group by 1) g) as held,
+          ? sql`${
+              draft
+                ? sql`(select jsonb_agg(jsonb_build_object('ordinals', g.ordinals, 'decided', g.decided, 'n', g.n)) from (select c.ordinals, t.decided, count(*)::int as n
+                    from coverage c left join told t on t.id = c.id where c.ordinals is not null group by 1, 2) g)`
+                : sql`(select jsonb_agg(jsonb_build_object('ordinals', g.ordinals, 'n', g.n)) from (select c.ordinals, count(*)::int as n from coverage c where c.ordinals is not null group by 1) g)`
+            } as held,
         (select jsonb_agg(jsonb_build_object('ordinals', g.ordinals, 'n', g.n, 'moving', g.moving))
-           from (select t.ordinals, count(*)::int as n, (count(*) filter (where t.ticked and t.in_kept))::int as moving from told t group by 1) g) as shared,
+           from (select t.ordinals, count(*)::int as n, (count(*) filter (where t.ticked and t.in_kept))::int as moving from told t where ${open} group by 1) g) as shared,
         (select count(*)::int from told t where ${shown}) as matching,
         (select count(*)::int from told t where ${shown} and t.ticked) as matching_selected,
-        (select md5(string_agg(t.id::text || ':' || array_to_string(t.ordinals, '.'), ',' order by t.id)) from told t) as digest,
+        (select md5(string_agg(t.id::text || ':' || array_to_string(t.ordinals, '.')${draft ? sql` || ':' || coalesce(t.decided::text, '')` : sql``}, ',' order by t.id)) from told t) as digest,
+        ${draft ? sql`(select count(*)::int from coverage c where c.lineage_id is null)` : sql`null::int`} as no_table,
+        ${
+          draft && byGrade
+            ? sql`(select jsonb_agg(jsonb_build_object('ordinals', g.ordinals, 'n', g.n)) from (select w.ordinals, count(*)::int as n
+                    from won w join emp e on e.id = w.employment_id
+                   where e.coverage_kept_grade is not null and w.kept_ordinals <@ ${placesOf(config, draft.lineageId)} and not w.ordinals <@ ${placesOf(config, draft.lineageId)} group by 1) g)`
+            : sql`null::jsonb`
+        } as by_earlier_grade,
         ${takenOut.length ? sql`jsonb_build_object(${sql.join(takenOut, sql`, `)})` : sql`null::jsonb`} as taken_out,
         ${companies.length ? sql`(select coalesce(jsonb_agg(o.id), '[]'::jsonb) from (${companiesOutside(companies)}) o)` : sql`null::jsonb`} as outside,`
-          : sql`null::jsonb as held, null::jsonb as shared, null::int as matching, null::int as matching_selected, null::text as digest, null::jsonb as taken_out, null::jsonb as outside,`
+          : sql`null::jsonb as held, null::jsonb as shared, null::int as matching, null::int as matching_selected, null::text as digest, null::int as no_table, null::jsonb as by_earlier_grade, null::jsonb as taken_out, null::jsonb as outside,`
       }
-        ${p.want === 'move' ? sql`(select jsonb_agg(jsonb_build_object('id', t.id, 'ordinals', t.ordinals) order by t.id) from told t where t.ticked and t.in_kept)` : sql`null::jsonb`} as moving,
+        ${p.want === 'move' ? sql`(select jsonb_agg(jsonb_build_object('id', t.id, 'ordinals', t.ordinals${draft ? sql`, 'decided', t.decided` : sql``}) order by t.id) from told t where ${toMove})` : sql`null::jsonb`} as moving,
         ${
           p.want === 'move'
             ? sql`'[]'::jsonb`
@@ -203,8 +247,18 @@ async function overlapReadTx(tx: Tx, setup: LeaveTypeSelections, config: Coverag
   return read;
 }
 
+/** Whether a selection of this table, on the day or later, names a company this administrator does not manage. */
+export function beyondReach(setup: LeaveTypeSelections, config: CoverageConfig, read: Pick<OverlapRead, 'outside'>): (lineageId: string) => boolean {
+  const outside = new Set(read.outside ?? []);
+  return (lineageId) =>
+    versionsFrom(setup, lineageId, config.asOf).some((r) => {
+      const companies = (r.criteria.companyIds ?? []).filter(Boolean);
+      return companies.length === 0 ? !setup.groupAdmin : companies.some((id) => outside.has(id));
+    });
+}
+
 /** The figures, from the read's groups: each group is the employees held by exactly the same selections. */
-function overviewOf(setup: LeaveTypeSelections, config: CoverageConfig, p: OverlapAsk, read: OverlapRead): OverlapOverview {
+export function overviewOf(setup: LeaveTypeSelections, config: CoverageConfig, p: OverlapAsk, read: OverlapRead): OverlapOverview {
   const shared = read.shared ?? [];
   const holding = (lineageId: string, groups: readonly { ordinals: number[]; n: number }[]) =>
     groups.reduce((sum, g) => (tablesHolding(config, g.ordinals).includes(lineageId) ? sum + g.n : sum), 0);
@@ -238,12 +292,7 @@ function overviewOf(setup: LeaveTypeSelections, config: CoverageConfig, p: Overl
       const before = holding(lineageId, read.held ?? []);
       return [{ lineageId, name: nameOf(lineageId), mode: selectionOf(lineageId).selectionMode === 'named' ? ('named' as const) : ('criteria' as const), leaving: n, before, after: before - n }];
     });
-    const outside = new Set(read.outside ?? []);
-    const reachesBeyond = (lineageId: string) =>
-      versionsFrom(setup, lineageId, config.asOf).some((r) => {
-        const companies = (r.criteria.companyIds ?? []).filter(Boolean);
-        return companies.length === 0 ? !setup.groupAdmin : companies.some((id) => outside.has(id));
-      });
+    const reachesBeyond = beyondReach(setup, config, read);
     const beyond = from.filter(({ lineageId }) => reachesBeyond(lineageId));
     // A list of names with nobody left on it is refused, as it is when HR saves one. A group may be left with nobody today.
     const emptied = from.filter((f) => f.mode === 'named' && f.after <= 0);
@@ -278,6 +327,23 @@ function overviewOf(setup: LeaveTypeSelections, config: CoverageConfig, p: Overl
   };
 }
 
+/** One page of the list, from the read's rows. */
+export const rowsOf = (config: CoverageConfig, read: OverlapRead, size: number): Pick<EntitlementOverlapPage, 'rows' | 'more'> => ({
+  rows: read.rows.slice(0, size).map((r) => ({
+    employmentId: r.id,
+    name: r.name,
+    employeeCode: r.code,
+    jobGrade: r.grade,
+    company: r.company,
+    tables: overlappingTables(config, r.ordinals).map((lineageId) => ({ lineageId, name: config.tables.get(lineageId)!.name })),
+    selected: r.ticked,
+  })),
+  more: read.rows.length > size,
+});
+
+/** How many rows a panel asks for: as many as it shows, within bounds. */
+export const rowsAsked = (raw: unknown): number => (Number.isInteger(raw) ? Math.min(Math.max(raw as number, SELECTION_PAGE), SELECTION_ROWS_MAX) : SELECTION_PAGE);
+
 // ── The reads ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -292,7 +358,7 @@ export async function searchEntitlementOverlap(
   assertHrAdministrator(ctx);
   const asked = cleanAsked(p);
   const cursor = cleanSelectionCursor(p.after);
-  const size = Number.isInteger(p.size) ? Math.min(Math.max(p.size as number, SELECTION_PAGE), SELECTION_ROWS_MAX) : SELECTION_PAGE;
+  const size = rowsAsked(p.size);
   const { search = '' } = cleanSelectionFilter({ search: p.search });
   return withTenant(
     ctx,
@@ -309,16 +375,7 @@ export async function searchEntitlementOverlap(
         leaveTypeName: setup.leaveTypeName,
         asOf,
         startsLater: asOf > setup.today,
-        rows: read.rows.slice(0, size).map((r) => ({
-          employmentId: r.id,
-          name: r.name,
-          employeeCode: r.code,
-          jobGrade: r.grade,
-          company: r.company,
-          tables: overlappingTables(config, r.ordinals).map((lineageId) => ({ lineageId, name: config.tables.get(lineageId)!.name })),
-          selected: r.ticked,
-        })),
-        more: read.rows.length > size,
+        ...rowsOf(config, read, size),
         overview: cursor ? null : overviewOf(setup, config, ask, read),
       };
     },
@@ -473,7 +530,7 @@ export async function takenOutOfSelections(ctx: SessionContext, p: { today?: str
   );
 }
 
-function cleanAsked(p: { leaveTypeId: unknown; asOf?: unknown; keepLineageId?: unknown; ops?: unknown; today?: string }) {
+export function cleanAsked(p: { leaveTypeId: unknown; asOf?: unknown; keepLineageId?: unknown; ops?: unknown; today?: string }) {
   if (typeof p.leaveTypeId !== 'string' || !SELECTION_UUID.test(p.leaveTypeId)) throw new EmployeeSelectionError('invalid', 'Choose a valid leave type.');
   const keep = p.keepLineageId ?? null;
   if (keep !== null && (typeof keep !== 'string' || !SELECTION_UUID.test(keep))) throw new EmployeeSelectionError('invalid', 'Choose a valid entitlement table.');
@@ -532,26 +589,7 @@ export async function resolveEntitlementOverlap(
       );
     }
 
-    const leaving = new Map<string, string[]>();
-    for (const { id, ordinals } of read.moving ?? []) {
-      for (const lineageId of tablesToLeave(config, ordinals, keepLineageId)) {
-        const known = leaving.get(lineageId);
-        if (known) known.push(id);
-        else leaving.set(lineageId, [id]);
-      }
-    }
-    await takeOutOfTablesTx(tx, ctx, { setup, from: day, keepLineageId, leaving });
-
-    // THE GUARD, after the write and inside the same transaction: each of them is in the chosen table, receives it, and is in no other.
-    const written = new Set([...leaving.keys()].flatMap((l) => versionsFrom(setup, l, day).map((r) => r.id)));
-    const after = configOn(setup, day, setup.rules.map((r) => (written.has(r.id) ? { ...r, takenOut: true } : r)));
-    const moved = (read.moving ?? []).map((m) => m.id);
-    const [left] = Array.from(
-      await tx.execute<{ n: number }>(sql`${coverageCtes(after, { employmentIds: moved })}
-        select count(*)::int as n from unnest(${uuidArrayParam(moved)}) m(id) left join coverage c on c.id = m.id
-         where c.tables is distinct from 1 or c.lineage_id is distinct from ${keepLineageId}::uuid`),
-    );
-    if (left?.n !== 0) throw stale();
+    if (!(await followTablesTx(tx, ctx, { setup, from: day, moves: [{ keepLineageId, leaving: leavingBy(config, read.moving ?? [], keepLineageId) }] }))) throw stale();
 
     return {
       leaveTypeId: setup.leaveTypeId,
@@ -565,20 +603,36 @@ export async function resolveEntitlementOverlap(
   });
 }
 
+/** Employees who follow one table from now on, and the tables each of them leaves for it. */
+export type TableMove = { keepLineageId: string; leaving: ReadonlyMap<string, readonly string[]> };
+
+/** Table → the employees who leave it to follow `keepLineageId`. */
+export function leavingBy(config: CoverageConfig, moving: readonly { id: string; ordinals: number[] }[], keepLineageId: string): Map<string, string[]> {
+  const leaving = new Map<string, string[]>();
+  for (const { id, ordinals } of moving) {
+    for (const lineageId of tablesToLeave(config, ordinals, keepLineageId)) {
+      const known = leaving.get(lineageId);
+      if (known) known.push(id);
+      else leaving.set(lineageId, [id]);
+    }
+  }
+  return leaving;
+}
+
 /**
  * Take employees out of tables of one leave type, from a day on: a row for every version of the table's selections still to end
- * then. The caller holds the configuration lock and has judged the administrator's companies. One event for each table, with who
- * was taken out of it and which table they follow.
+ * then. The caller holds the configuration lock and has judged the administrator's companies. One event for each table left, with
+ * who was taken out of it and which table they follow. False, for the caller to undo it all: one of them would not be in the table
+ * chosen for them, not receive it, or still be in another.
  */
-async function takeOutOfTablesTx(
-  tx: Tx,
-  ctx: SessionContext,
-  p: { setup: LeaveTypeSelections; from: string; keepLineageId: string; leaving: ReadonlyMap<string, readonly string[]> },
-): Promise<void> {
-  const { setup, from, keepLineageId, leaving } = p;
-  const out = [...leaving].map(([lineageId, employmentIds]) => ({ lineageId, employmentIds, rules: versionsFrom(setup, lineageId, from) }));
+export async function followTablesTx(tx: Tx, ctx: SessionContext, p: { setup: LeaveTypeSelections; from: string; moves: readonly TableMove[] }): Promise<boolean> {
+  const { setup, from } = p;
+  const out = p.moves.flatMap(({ keepLineageId, leaving }) =>
+    [...leaving].map(([lineageId, employmentIds]) => ({ keepLineageId, lineageId, employmentIds, rules: versionsFrom(setup, lineageId, from) })),
+  );
   const pairs = out.flatMap(({ employmentIds, rules }) => rules.flatMap((r) => employmentIds.map((id) => ({ rule: r.id, employment: id }))));
-  if (pairs.length === 0) return;
+  if (pairs.length === 0) return true;
+  const written = [...new Set(pairs.map((x) => x.rule))];
   const taken: SQL = sql`unnest(${uuidArrayParam(pairs.map((x) => x.rule))}, ${uuidArrayParam(pairs.map((x) => x.employment))}) as m(rule_id, employment_id)`;
   // An employee who was to leave on a later day leaves on this one. A row is never changed, so the later one goes first.
   await tx.execute(sql`delete from entitlement_eligibility_exclusion x using ${taken}
@@ -589,9 +643,20 @@ async function takeOutOfTablesTx(
     on conflict (rule_id, employment_id) do nothing`);
   // The selection itself is written with it, unchanged: its own policy (0409) then asks whether every company it names is this
   // administrator's, and a reader that compares row versions (core/leave-stage.ts) sees that who it holds has changed.
-  await tx.execute(sql`update entitlement_eligibility_rule set valid_to = valid_to where id = any(${uuidArrayParam([...new Set(pairs.map((x) => x.rule))])})`);
+  await tx.execute(sql`update entitlement_eligibility_rule set valid_to = valid_to where id = any(${uuidArrayParam(written)})`);
 
-  for (const { lineageId, employmentIds, rules } of out) {
+  // THE GUARD, after the write and inside the same transaction: each of them is in the chosen table, receives it, and is in no other.
+  const moved = [...new Map(out.flatMap(({ keepLineageId, employmentIds }) => employmentIds.map((id) => [id, keepLineageId] as const)))];
+  const after = configOn(setup, from, setup.rules.map((r) => (written.includes(r.id) ? { ...r, takenOut: true } : r)));
+  const [left] = Array.from(
+    await tx.execute<{ n: number }>(sql`${coverageCtes(after, { employmentIds: moved.map(([id]) => id) })}
+      select count(*)::int as n from unnest(${uuidArrayParam(moved.map(([id]) => id))}, ${uuidArrayParam(moved.map(([, keep]) => keep))}) m(id, keep)
+        left join coverage c on c.id = m.id
+       where c.tables is distinct from 1 or c.lineage_id is distinct from m.keep`),
+  );
+  if (left?.n !== 0) return false;
+
+  for (const { keepLineageId, lineageId, employmentIds, rules } of out) {
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'entitlement_eligibility_rule',
@@ -608,4 +673,5 @@ async function takeOutOfTablesTx(
       actor: actorOf(ctx),
     });
   }
+  return true;
 }

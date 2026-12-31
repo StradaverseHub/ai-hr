@@ -44,11 +44,11 @@ vi.mock('../lib/session', async (importOriginal) => ({
 
 import { saveLeaveTypeTabAction } from '../app/admin/actions';
 import {
-  createEntitlementTemplateAction,
   retireEntitlementTemplateAction,
   setLeaveTypeDefaultTemplateAction,
   updateEntitlementTemplateAction,
 } from '../app/admin/leave/entitlements/templates/actions';
+import { checkNewEntitlementTableAction, createEntitlementTableAction } from '../app/admin/leave/entitlements/templates/create-actions';
 import { saveEntitlementSelectionAction, searchEntitlementSelectionAction } from '../app/admin/leave/entitlements/templates/selection-actions';
 import { updateLeaveType } from '../core/admin';
 import { runBulkJobTick } from '../core/bulk-job-worker';
@@ -108,11 +108,18 @@ const form = (fields: Record<string, string>) => {
   for (const [name, value] of Object.entries({ tablesLeaveTypeId: b.annualLeaveTypeId, ...fields })) fd.set(name, value);
   return fd;
 };
-/** Where an action of the page sends HR: the message it shows there, and the table it opens. */
+/** Create Table, as the page that creates one presses it (1472380d): the figures first, then the creation that sends them back. */
+async function create(name: string, days: number, leaveTypeId = b.annualLeaveTypeId, validFrom = FROM) {
+  const draft = { leaveTypeId, name, validFrom, selection: null, settled: [] };
+  const read = await checkNewEntitlementTableAction({ draft });
+  if (!read.ok) throw new Error(read.error);
+  return createEntitlementTableAction({ draft, serviceBands: flat(days), carry: {}, basis: read.value.check!.basis });
+}
+/** Where an action of the page sends HR, and the message it shows there. */
 async function sent(action: Promise<unknown>) {
   const error = await action.then(() => null, (e: Error) => e);
   const url = new URL(/^NEXT_REDIRECT (.*)$/.exec(error?.message ?? '')?.[1] ?? `/nowhere?was=${error?.message}`, 'https://hr.test');
-  return { error: url.searchParams.get('error'), toast: url.searchParams.get('toast'), opens: url.hash.replace('#select-', ''), url: url.href };
+  return { error: url.searchParams.get('error'), toast: url.searchParams.get('toast'), url: url.href };
 }
 /** Everything one of these saves can write. */
 const written = async () =>
@@ -211,8 +218,7 @@ describe('0daeb440 A: a save takes its turn, and says so when it does not get it
     const held = await holdLock(adminCtx(b), inUse, 40_000);
     try {
       const before = await written();
-      const create = form({ leaveTypeId: b.annualLeaveTypeId, name: 'Senior Management', serviceBands: JSON.stringify(flat(20)), validFrom: FROM });
-      expect(await sent(createEntitlementTemplateAction(create))).toMatchObject({ error: OTHER, toast: null });
+      expect(await create('Senior Management', 20)).toEqual({ ok: false, error: OTHER, busy: { work: 'other' } });
       expect(await sent(retireEntitlementTemplateAction(form({ lineageId: office, name: 'Office Staff', validTo: TODAY })))).toMatchObject({ error: OTHER, toast: null });
       const identity: [string, string][] = [['id', b.annualLeaveTypeId], ['name', 'Annual Leave']];
       const started = performance.now();
@@ -297,9 +303,10 @@ describe('0daeb440 B: saves during the recalculations they start', () => {
     })().catch((error) => { errors.push(error); });
     try {
       // The reported journey: a new table, and its employees at once.
-      const created = await sent(createEntitlementTemplateAction(form({ leaveTypeId: b.annualLeaveTypeId, name: 'Office Staff', serviceBands: JSON.stringify(flat(14)), validFrom: FROM })));
-      expect(created).toMatchObject({ error: null, toast: 'Saved Office Staff' });
-      const office = created.opens;
+      const created = await create('Office Staff', 14);
+      if (!created.ok) throw new Error(created.error);
+      expect(created.value).toMatchObject({ name: 'Office Staff', employees: null, recalculating: true });
+      const office = created.value.lineageId;
       const twelve = named(people.slice(0, 12));
       expect(await save(office, twelve, await basisOf(office, twelve))).toMatchObject({ ok: true, value: { employees: 12, recalculating: true } });
       // And on while the balances of those twelve are worked out.
@@ -371,7 +378,7 @@ describe('0daeb440 C: saves during an automatic entitlement run', () => {
       whileRunning.push(await running());
       expect(await save(contract, three, basis)).toMatchObject({ ok: true, value: { employees: 3, recalculating: true } });
       whileRunning.push(await running());
-      expect(await sent(createEntitlementTemplateAction(form({ tablesLeaveTypeId: id, leaveTypeId: id, name: 'Office Staff', serviceBands: JSON.stringify(flat(14)), validFrom: '2020-01-01' })))).toMatchObject({ error: null, toast: 'Saved Office Staff' });
+      expect(await create('Office Staff', 14, id, '2020-01-01')).toMatchObject({ ok: true, value: { name: 'Office Staff', recalculating: true } });
       expect(await schedulerCard(id, 1)).toEqual({ ok: true, saved: 1 });
     } finally {
       await run;

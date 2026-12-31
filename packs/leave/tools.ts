@@ -363,7 +363,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'applyLeaveAdjustmentBatchTx','applyLeaveImportGroupTx','applyLeaveImportRowTx','approvedLeaveMeasurementsTx',
   'approvedLeavePresenceByEmploymentTx','assertInformationLeavePeriodTx','informationLeaveCorrectionsTx','informationLeaveReviewEmploymentIdsTx','assertNoDependentAttendanceCreditTx',
   'assertLeaveDependenciesOwnedTx','assertReplacementLeaveRestorableTx','bankToilCreditTx','benefitSchemeViewTx','cancelOwnLeaveTx',
-  'closeReplacementLeaveYearBatchTx','consumeReplacementLeaveTx','consumptionRootRequestIdTx','copyEntitlementTablesTx',
+  'closeReplacementLeaveYearBatchTx','consumeReplacementLeaveTx','consumptionRootRequestIdTx','copyEntitlementTablesTx','createEntitlementTemplateTx',
   'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','editLeaveRequestTx','elapsedWorkingDaysTx',
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
   'ensureReplacementLeaveTypeForSweepTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
@@ -455,6 +455,13 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'configuration a person keeps and confirms on the screen (its server action is backlog:approve in '
   +'lib/ai/agent-capability-inventory.ts). A contract is the owner\'s decision, not the build\'s. Classified by the 1472380d build '
   +'(31 December 2026).',names:['resolveEntitlementOverlap']},
+ {reason:'The page that creates an entitlement table with its employees (board 1472380d): the read says who would be in a table that '
+  +'is still a draft on an HR administrator\'s screen, and the write creates it, with its employees and the overlaps that person '
+  +'settled and confirmed (its server action is backlog:approve in lib/ai/agent-capability-inventory.ts). A contract is the owner\'s '
+  +'decision, not the build\'s. Classified by the 1472380d build (31 December 2026).',
+  names:['checkNewEntitlementTable','createEntitlementTableWithSelection']},
+ {reason:'Pure check of a typed table name and its tiers (board 1472380d) over values its caller already holds: it reads nothing by '
+  +'itself. Classified by the 1472380d build (31 December 2026).',names:['cleanNewTable']},
  {reason:'Pure normalisation of a posted criteria object (board 16282297): it keeps the known axes and drops the rest, over a value '
   +'its caller already holds. It reads nothing by itself, so a tool call has nothing to ask it. Classified by the 16282297 build '
   +'(17 December 2026).',names:['cleanSelectionCriteria']},
