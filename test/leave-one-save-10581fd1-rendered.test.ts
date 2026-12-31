@@ -14,6 +14,7 @@
  *   · Entitlement Tables without a leave type: a table keeps its own Save there, and a new one starts with its leave type;
  *   · No Balance chosen with unsaved settings it does not use: they are named, and not saved;
  *   · the old addresses of the steps, with their place on the page, open the step on the one address;
+ *   · the links of Generate Entitlement (470dbc9d) open the right step at the section, the table or the employee they name;
  *   · how long the steps take to open and how much memory they hold with sixteen tables, one step and all four.
  *
  * What is written, card by card: test/leave-one-save-10581fd1-db.test.ts. Nothing moves: test/leave-one-save-10581fd1.browser.test.tsx.
@@ -27,6 +28,7 @@ import { createEntitlementTemplate } from '../core/entitlement-template';
 import { hireEmployee } from '../core/org';
 import * as s from '../db/schema';
 import { LOCALE_COOKIE } from '../i18n/config';
+import { LEAVE_TABLES_HREF, employeeCoverageHref, employeeEntitlementHref, entitlementTableHref, leaveConfigTabHref, leaveTypeSectionHref } from '../lib/leave-configuration-tabs';
 import { LEAVE_TYPE_TAB_MAX_CARDS } from '../lib/leave-type-card-fields';
 import en from '../messages/en.json';
 import { LEAVE_SETTINGS_HREF } from '../packs/leave';
@@ -359,11 +361,30 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
     await expect.poll(a.address, { ...soon, message: old }).toBe(now);
   }
   await a.open(`/admin/leave-config/entitlement-tables?leaveType=${annual}#employee-coverage`, 'tables');
-  await expect.poll(() => page.evaluate(() => {
-    const [place, body] = [document.getElementById('employee-coverage')!.getBoundingClientRect(), document.querySelector('[data-leave-step="tables"]')!.getBoundingClientRect()];
-    return place.top >= body.top - 1 && place.top < body.bottom;
-  }), { ...soon, message: 'the link still arrives at its place' }).toBe(true);
+  /** The top of a place is inside the part of its step that scrolls. */
+  const arrives = (view: View, id: string) => expect.poll(() => page.evaluate(([step, at]) => {
+    const [place, body] = [document.getElementById(at)?.getBoundingClientRect(), document.querySelector(`[data-leave-step="${step}"]`)!.getBoundingClientRect()];
+    return place !== undefined && place.height > 0 && place.top >= body.top - 1 && place.top < body.bottom;
+  }, [view, id] as const), { ...soon, message: `the link arrives at ${id}` }).toBe(true);
+  await arrives('tables', 'employee-coverage');
   expect(new URL(page.url()).hash).toBe('#employee-coverage');
+
+  // ── The links of Generate Entitlement ────────────────────────────────────────────────────────────────────────────
+  const last = tables.at(-1)!, asked = closing.length;
+  const [someone] = await owner.db.select({ id: s.employment.id }).from(s.employment).innerJoin(s.appUser, eq(s.appUser.personId, s.employment.personId)).where(eq(s.appUser.id, second));
+  await a.open(leaveTypeSectionHref(annual, 'earning'), 'policy');
+  await arrives('policy', `section-earning-${annual}`);
+  await a.open(leaveConfigTabHref(LEAVE_TABLES_HREF, annual), 'tables');
+  await page.getByTestId('entitlement-table-list').waitFor();
+  expect(await page.getByRole('dialog').count()).toBe(0);
+  await a.open(entitlementTableHref(annual, last), 'tables');
+  await arrives('tables', `table-${last}`);
+  await a.open(employeeEntitlementHref(someone!.id, { leaveTypeId: annual }), 'tables');
+  await page.getByRole('dialog', { name: 'Fictional Second Reviewer' }).getByTestId('coverage-drawer-result').waitFor();
+  await a.open(employeeCoverageHref(annual, { status: 'uncovered' }), 'tables');
+  await arrives('tables', 'employee-coverage');
+  expect(await page.getByTestId('coverage-card-uncovered').getAttribute('aria-current')).toBe('true');
+  expect(closing.length, 'nothing was unsaved, so nothing asked').toBe(asked);
 
   // ── Time and memory with sixteen tables ──────────────────────────────────────────────────────────────────────────
   const measured = await measureLeaveSteps(page, VIEWS.map((view) => ({ item: ITEM[view], href: addressOf(view, annual) })), (href) => preview!.goto(page, href, { waitUntil: 'domcontentloaded', timeout: 180_000 }));
