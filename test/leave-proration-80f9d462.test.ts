@@ -22,8 +22,8 @@ const person = (over: Partial<LeaveShareEmployee> = {}): LeaveShareEmployee =>
   ({ hiredOn: '2019-03-04', companyCycle: 'calendar', employmentEnd: null, endRecordedAt: null, ...over });
 const joins = (hiredOn: string, over: Partial<LeaveShareEmployee> = {}) => person({ hiredOn, ...over });
 const leaves = (employmentEnd: string, over: Partial<LeaveShareEmployee> = {}) => person({ employmentEnd, endRecordedAt: '2026-02-01T03:00:00Z', ...over });
-const share = (employee: LeaveShareEmployee, rules: readonly LeaveProrationRule[] = [rule()], over: { year?: number; recalculatesOnA2c?: boolean; beforeRulesFrom?: 'hire' | 'year' } = {}) =>
-  leaveYearShareRule({ rules, employee, yearStart: `${over.year ?? 2026}-01-01`, recalculatesOnA2c: over.recalculatesOnA2c ?? false, beforeRulesFrom: over.beforeRulesFrom ?? 'year' });
+const share = (employee: LeaveShareEmployee, rules: readonly LeaveProrationRule[] = [rule()], over: { year?: number; recalculatesOnA2c?: boolean; beforeRulesFrom?: 'hire' | 'year'; method?: string } = {}) =>
+  leaveYearShareRule({ rules, employee, yearStart: `${over.year ?? 2026}-01-01`, recalculatesOnA2c: over.recalculatesOnA2c ?? false, beforeRulesFrom: over.beforeRulesFrom ?? 'year', method: over.method });
 /** The days of the part, for a leave type that gives `days` a year; the whole year where no rule counts. */
 const daysFor = (employee: LeaveShareEmployee, days = 12, rules?: readonly LeaveProrationRule[], year?: number) => {
   const part = share(employee, rules, { year });
@@ -185,6 +185,17 @@ describe('§4 why a tick is grey', () => {
         const cuts = prorationMethodApplies(method) && share(joins('2026-10-01', { companyCycle }), [rule({ cycle, keepsFullDays })])!.joinerPart;
         expect(cuts, `${cycle} ${companyCycle} ${keepsFullDays} ${method}`).toBe(!grey);
       }
+  });
+  it('a grey Resignees tick decides nothing either, and leaves New Joiners as it is', () => {
+    for (const cycle of ['a2a', 'a2c', 'c2c', 'event', null]) for (const companyCycle of ['calendar', 'anniversary']) for (const keepsFullDays of [true, false])
+      for (const method of ['grant_on_hire_prorated', 'earned_monthly', 'earned_yearly_end']) {
+        const grey = prorationBlocks({ cycle, companyCycle, method, keepsFullDays }).leavers !== null;
+        const cuts = prorationMethodApplies(method) && (share(leaves('2026-06-30', { companyCycle }), [rule({ cycle, keepsFullDays })], { method })?.leaverPart ?? false);
+        expect(cuts, `${cycle} ${companyCycle} ${keepsFullDays} ${method}`).toBe(!grey);
+      }
+    const both = person({ hiredOn: '2026-04-01', employmentEnd: '2026-09-30', endRecordedAt: '2026-05-10T03:00:00Z' });
+    expect(share(both, [rule()], { method: 'earned_yearly_end' }), 'joined and leaves: the part from the joining date').toMatchObject({ from: '2026-04-01', to: '2026-12-31', joinerPart: true, leaverPart: false });
+    expect(share(both, [rule()], { method: 'grant_on_hire_prorated' })).toMatchObject({ from: '2026-04-01', to: '2026-09-30', joinerPart: true, leaverPart: true });
   });
 });
 
