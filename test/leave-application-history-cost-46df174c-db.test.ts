@@ -50,11 +50,11 @@ import { observeStatements } from './helpers/statement-observer';
 const T = en.leaveApplicationStatus.decide;
 /** Ceilings, measured on the Actions runner: who is asking and for which companies in one transaction, then one for each decision. */
 const BUDGETS = {
-  whole: { transactions: 2, statements: 60 },
+  whole: { transactions: 2, statements: 45 },
   dates: { transactions: 2, statements: 60 },
   cancellation: { transactions: 2, statements: 60 },
   // Two requests.
-  selection: { transactions: 3, statements: 100 },
+  selection: { transactions: 3, statements: 80 },
 };
 beforeAll(migrateTestDb);
 afterAll(closeAll);
@@ -70,7 +70,9 @@ const said = (answer: { navigate: string }) => {
 
 describe('what they answer', () => {
   let f: OutsideApproverFixture, hana: Person;
-  beforeEach(async () => { await resetDb(); f = await outsideApproverFixture(); hana = await f.hire('Hana Resources', 'hr_admin'); held.session = hana.ctx; });
+  beforeEach(async () => { await resetDb(); f = await outsideApproverFixture(); hana = await f.hire('Hana Resources', 'hr_admin'); held.session = asHr(); });
+  /** As signed in: HR of every company of the group. */
+  const asHr = (): SessionContext => ({ ...hana.ctx, grants: [{ role: 'hr_admin', companyId: null }] });
   const stepOf = async (id: string) => {
     const open = await owner.db.execute<{ i: number }>(sql`select step_index as i from leave_approval_step where leave_request_id=${id}::uuid and status='pending' order by step_index limit 1`);
     return open[0]?.i ?? null;
@@ -149,6 +151,9 @@ describe('what they answer', () => {
       ]) await expect(attempt()).rejects.toMatchObject({ digest: expect.stringMatching(/^NEXT_/) });
     }
     expect(await f.status(id)).toBe('pending');
+    held.session = asHr();
+    held.companies = f.b.companyId;
+    expect(await decideLeaveApplicationsAction({ items: [{ id, stepIndex: await stepOf(id) }], decision: 'approved', reason: '' })).toEqual({ lines: [{ id, status: 'pending', next: 'HR' }] });
   });
 
   it('each action within its budget', async () => {
