@@ -97,7 +97,7 @@ export async function gradehBuReview(ctx: SessionContext, companyId?: string) {
         // Nobody reads their own result here before it is released.
         offline: o.offline.map((p) => ({ employmentId: p.employmentId, name: p.name, department: p.department, bands: p.self ? null : { pot: p.pot, perf: p.perf }, status: p.self ? null : talentOf(p),
           remarks: p.self ? {} : Object.fromEntries(HOD_STAGES.filter((axis) => p.moved.includes(axis) && !p.final).map((axis) => [axis, p.remarks[axis] ?? null])),
-          block: buOfflineBlock(p, unit),
+          block: p.self ? null : buOfflineBlock(p, unit),
         })),
         spreads: HOD_STAGES.map((axis) => ({ axis, rows: o.spread(axis).rows })),
         ratio: o.ratio?.entry.statuses.map((s) => ({ status: s.cat, count: s.n, target: s.target, allow: s.allow, word: s.word, fits: s.fits })) ?? null,
