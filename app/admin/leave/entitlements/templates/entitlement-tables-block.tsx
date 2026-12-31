@@ -98,6 +98,7 @@ import { EntitlementTableSelection } from './entitlement-selection-panel';
 // ef42c78b — one leave type's Entitlement Table step: the list of its tables and the default table row.
 import { DefaultTableRow } from '@/app/admin/leave-config/entitlement-tables/default-table-row';
 import { EntitlementTableList, type EntitlementTableRow } from '@/app/admin/leave-config/entitlement-tables/entitlement-table-list';
+import { ReportUnsavedForm } from '@/app/admin/leave-config/entitlement-tables/report-unsaved-form';
 // 1472380d — the label of a table that shares employees with another one.
 import { OverlapMark } from '@/app/admin/leave-config/entitlement-tables/overlap-mark';
 import { OverlapsUnread } from '@/app/admin/leave-config/entitlement-tables/overlap-unread';
@@ -1795,6 +1796,7 @@ export async function EntitlementTablesBlock({
                   </Link>
                 ) : null}
                 <EntitlementSaveModeSubmit createLabel={t('createTemplate')} />
+                {drawStep ? <ReportUnsavedForm name="entitlement-table" /> : null}
               </div>
             </form>
           </EntitlementSaveModeProvider>

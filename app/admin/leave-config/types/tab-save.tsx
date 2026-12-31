@@ -140,7 +140,7 @@ export function TabSaveScope({ value, children }: { value: TabSaveScopeValue; ch
 }
 
 /** Everything a form would post, in order — the same pairs `new FormData(form)` sends. */
-function entriesOf(form: HTMLFormElement): [string, string][] {
+export function entriesOf(form: HTMLFormElement): [string, string][] {
   const out: [string, string][] = [];
   new FormData(form).forEach((value, name) => {
     out.push([name, typeof value === 'string' ? value : value.name]);

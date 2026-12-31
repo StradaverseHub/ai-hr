@@ -299,8 +299,8 @@ the bottom of a tab.
 - **One frame** (`types/leave-type-workspace.ts`): the way back and the name, one bar with the buttons, the steps, and the part
   that scrolls. From 640 px on the screen is as tall as the window and only that last part scrolls, on Entitlement Table too. On a
   phone the page scrolls and the bar stays at the top.
-- **One bar on every step** (`TopBar` in `types/tab-save.tsx`): Previous Step, Next Step, what there is to say, Discard Changes,
-  Save. The tab's Save is the same Save; only its bar moved. On Entitlement Table each table is saved in its own form, so the two
+- **One bar on every step** (`TopBar` in `types/tab-save.tsx`): Previous Step and Next Step (Back to Leave Settings since
+  revision 4, below), what there is to say, Discard Changes, Save. The tab's Save is the same Save; only its bar moved. On Entitlement Table each table is saved in its own form, so the two
   stand greyed out with "Each table has its own Save". What the bar says stands in a place of fixed height, so no message moves a
   button; `test/leave-config-workspace-10581fd1.browser.test.tsx` measures that. A refused Save scrolls to the card only when it is
   not wholly on the screen.
@@ -362,3 +362,20 @@ This replaces what is said above about a Payroll Impact tab and about a No Balan
   Replacement Credit it goes from 6 and 16 to 7 and 18, by the same read. The number of statements does not depend on how many pay
   items, employees or companies there are (`test/a32e894e-leave-type-screens-read-budget.test.ts`,
   `test/follow-rl-credit-read-budget-b3a88b4c.test.ts`).
+
+## Amendment 2026-12-31 — Back to Leave Settings on every step (board 10581fd1, revision 4, part 1)
+
+Owner-approved plan. Screen only: what a Save sends, and when, does not change. Part 2, one Save for the changes of all the steps, is
+not in this amendment.
+
+- **Previous Step and Next Step are gone.** Every step in the bar below is a link already. In their place, at the left end of the top
+  bar on every step, stands Back to Leave Settings. It opens the Leave Settings page (`LEAVE_SETTINGS_HREF`); "Leave Configuration"
+  above the name still leads to the list of leave types. `TopBar` draws it, so no step can leave it out.
+- **A bar as narrow as a phone's shows the arrow alone.** The words stay in the link for a screen reader. The bar's own width decides,
+  not the window's, because Monolith's side menu takes room on a tablet.
+- **It is a way out, so the unsaved-changes question stands before it** (`components/leave-type-unsaved-guard.tsx`), as before every
+  other link. Entitlement Table had no such question: its page now has the same guard, and the default table and the form of a table
+  report a change that is not saved (`entitlement-tables/report-unsaved-form.tsx`). They keep their own Save. The figures above the
+  table list only change what the page lists, so they are let through (`data-unsaved-guard="ignore"`).
+- **The browser's Back button is not asked about on Entitlement Table.** That step keeps the filter, the page and the open panel of
+  its employee list in the address, so Back there is mostly a step inside the page. On the other steps it is asked about, as before.
