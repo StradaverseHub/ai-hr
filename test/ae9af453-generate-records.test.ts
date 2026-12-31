@@ -1,11 +1,11 @@
 /**
- * ae9af453: THE READS BEHIND THE HISTORY LOG AND VIEW RESULTS, and the position on the rehearsal, on a real database.
+ * ae9af453, 470dbc9d: THE READS BEHIND THE HISTORY LOG AND VIEW RESULTS, and who may ask who is selected, on a real database.
  *
  *  - Every run is reached, newest first and ten at a time, forwards and backwards, also when many were made in one instant.
  *  - A row says what was stored: who ran it, the leave types by name (an archived one too), the figures.
  *  - WHO MAY READ: an HR administrator, of their own tenant. The runs and their counts are the tenant's; the employees named are
  *    the ones this administrator may see. An employee and a manager are refused by the reads, by the page and by its actions.
- *  - A rehearsal by an administrator of one company covers that company's employees only.
+ *  - What an administrator of one company selects covers that company's employees only, in the list and in the calculation.
  * All names are invented.
  */
 import { randomUUID } from 'node:crypto';
@@ -23,11 +23,14 @@ vi.mock('../lib/session', async (importOriginal) => ({
 }));
 
 import LeaveGenerationHistoryPage from '../app/admin/leave-config/generate/history/page';
-import { previewLeaveGenerationAction, readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunsAction } from '../app/admin/leave/generate/actions';
+import {
+  readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunFailedAction, readGenerationRunsAction, selectGenerationEmployeesAction,
+} from '../app/admin/leave/generate/actions';
 import {
   GENERATION_RUNS_PAGE, leaveGenerationRunAdded, leaveGenerationRunResults, listLeaveGenerationRunsPage, previewLeaveGeneration, readLeaveGenerationRuns,
   type LeaveGenerationRunsPage,
 } from '../core/leave-generation';
+import { leaveGenerationRunAgain } from '../core/leave-generation-failed';
 import { hireEmployee } from '../core/org';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
@@ -73,6 +76,8 @@ async function otherTenant(): Promise<SessionContext> {
   const [t] = await owner.db.insert(schema.tenant).values({ workosOrgId: `org_${randomUUID()}`, name: 'Fictional Other Group' }).returning({ id: schema.tenant.id });
   return { ...adminCtx(b), tenantId: t.id, userId: await createAppUser(t.id, null, 'hr_admin') };
 }
+/** The form's choices, with no filter and no leave type chosen. */
+const everyone = { year: YEAR, leaveTypeIds: [] as string[], targetMode: 'criteria' as const, criteria: {}, employmentIds: [] as string[] };
 const idsOf = (page: LeaveGenerationRunsPage) => page.rows.map((r) => r.id);
 
 beforeAll(async () => {
@@ -168,6 +173,8 @@ describe('what a run says', () => {
         employeesSelected: 128, employeesProcessed: 125, employeesPassed: 120, employeesFailed: 5, employeesErrored: 0, employeesNotIncluded: 3, granted: 240, forfeits: 7,
         // fed8129b: made before the counts by status were kept, and with no line that says who was given leave.
         everyone: false, people: null, employeesGiven: null,
+        // 470dbc9d: nor were the results.
+        results: null,
       });
       expect(await leaveGenerationRunResults(adminCtx(b), { runId })).toEqual({
         ...row, startedAt: null, finishedAt: null, reference: null, failures: [], totals: null, employees: [], truncated: false,
@@ -198,8 +205,10 @@ describe('who may read them', () => {
       await expect(readGenerationRunAction({ runId: runs[0] }), role).rejects.toThrow('NEXT_REDIRECT /');
       await expect(readGenerationRunAddedAction({ runId: runs[0], search: '', after: null }), role).rejects.toThrow('NEXT_REDIRECT /');
       await expect(readGenerationRunsAction({ runIds: [runs[0]] }), role).rejects.toThrow('NEXT_REDIRECT /');
-      await expect(previewLeaveGenerationAction({ year: YEAR, leaveTypeIds: [], targetMode: 'criteria', criteria: {}, employmentIds: [] }), role)
-        .rejects.toThrow('NEXT_REDIRECT /');
+      // 470dbc9d: who is selected, whom a run failed for, and the form opened for them again.
+      await expect(selectGenerationEmployeesAction({ asked: everyone, search: '', after: null }), role).rejects.toThrow('NEXT_REDIRECT /');
+      await expect(readGenerationRunFailedAction({ runId: runs[0], reason: null, search: '', after: null }), role).rejects.toThrow('NEXT_REDIRECT /');
+      await expect(leaveGenerationRunAgain(ctx, { runId: runs[0] }), role).rejects.toThrow(REFUSED);
     }
   });
 
@@ -212,6 +221,10 @@ describe('who may read them', () => {
     expect(await readGenerationRunAction({ runId: runs[0] })).toEqual({ ok: true, value: null });
     expect(await readGenerationRunAddedAction({ runId: runs[0], search: '', after: null })).toEqual({ ok: true, value: { rows: [], next: null, total: { count: 0, capped: false } } });
     expect(await readGenerationRunsAction({ runIds: runs.slice(0, 3) })).toEqual({ ok: true, value: [] });
+    expect(await readGenerationRunFailedAction({ runId: runs[0], reason: null, search: '', after: null })).toEqual({ ok: true, value: null });
+    expect(await leaveGenerationRunAgain(other, { runId: runs[0] })).toBeNull();
+    // Employees of this tenant, posted by hand: nobody is selected.
+    expect(await selectGenerationEmployeesAction({ asked: { ...everyone, targetMode: 'individual', employmentIds: Object.values(id) }, search: '', after: null })).toMatchObject({ ok: true, value: { rows: [], selected: 0 } });
   });
 
   it('an id that is no id names no run', async () => {
@@ -219,12 +232,20 @@ describe('who may read them', () => {
     for (const runId of ['not-a-run', '', "' or 1=1 --", randomUUID()]) {
       expect(await leaveGenerationRunResults(adminCtx(b), { runId })).toBeNull();
       expect(await readGenerationRunAction({ runId })).toEqual({ ok: true, value: null });
+      expect(await readGenerationRunFailedAction({ runId, reason: null, search: '', after: null })).toEqual({ ok: true, value: null });
+      expect(await leaveGenerationRunAgain(adminCtx(b), { runId })).toBeNull();
     }
     // The browser can send anything at all.
     expect(await readGenerationRunAction(undefined as never)).toEqual({ ok: true, value: null });
     expect(await readGenerationRunAddedAction(undefined as never)).toMatchObject({ ok: true, value: { rows: [] } });
     expect(await readGenerationRunsAction({ runIds: ['not-a-run'] })).toEqual({ ok: true, value: [] });
     expect(await readGenerationRunsAction(undefined as never)).toEqual({ ok: true, value: [] });
+    expect(await readGenerationRunFailedAction(undefined as never)).toEqual({ ok: true, value: null });
+    expect(await selectGenerationEmployeesAction(undefined as never)).toMatchObject({ ok: false });
+    // Made up by hand: a year that is none is refused, and a mode nobody knows is the filters.
+    expect(await selectGenerationEmployeesAction({ asked: { ...everyone, year: 1 }, search: '', after: null })).toMatchObject({ ok: false });
+    expect(await selectGenerationEmployeesAction({ asked: { ...everyone, targetMode: 'everybody' as never }, search: '', after: 'not-an-id' }))
+      .toMatchObject({ ok: true, value: { selected: (await previewLeaveGeneration(adminCtx(b), everyone)).employeesSelected } });
   });
 
   it('an administrator of one company is shown the employees of that company only', async () => {
@@ -243,9 +264,7 @@ describe('who may read them', () => {
   });
 });
 
-describe('the rehearsal behind the four steps', () => {
-  const everyone = { year: YEAR, leaveTypeIds: [] as string[], targetMode: 'criteria' as const, criteria: {}, employmentIds: [] as string[] };
-
+describe('who is selected, and what the calculation covers', () => {
   it('covers, for an administrator of one company, the employees of that company only, whichever way they are chosen', async () => {
     const ctx = await hrOf(second.companyId);
     const all = await previewLeaveGeneration(ctx, everyone);
@@ -255,6 +274,12 @@ describe('the rehearsal behind the four steps', () => {
     const picked = await previewLeaveGeneration(ctx, { ...everyone, targetMode: 'individual', employmentIds: [id.Aina, id.Devi] });
     expect(picked.employees.map((e) => e.name)).toEqual(['Fictional Devi']);
     expect(JSON.stringify(picked)).not.toContain('Fictional Aina');
+    // 470dbc9d: the list in step 2, from the browser's own call.
+    state.session = ctx;
+    for (const asked of [everyone, { ...everyone, targetMode: 'tables' as const }, { ...everyone, targetMode: 'individual' as const, employmentIds: [id.Aina, id.Devi] }]) {
+      const answer = await selectGenerationEmployeesAction({ asked, search: '', after: null });
+      expect(answer.ok && [answer.value.selected, answer.value.rows.map((e) => e.name)], asked.targetMode).toEqual([1, ['Fictional Devi']]);
+    }
   });
 
   it('carries the position each employee holds today: not one that ended, was replaced or has not started, and one line each', async () => {

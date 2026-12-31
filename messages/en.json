@@ -18296,7 +18296,7 @@
         "byTables": "All employees in the entitlement tables",
         "byFilters": "By filters",
         "byPicks": "Pick employees one by one",
-        "introTables": "Everyone in an entitlement table of the chosen leave types on 1 January {year} or {latest, select, today {today} other {31 December {year}}}. They are worked out again when the run starts.",
+        "introTables": "Everyone in an entitlement table of the chosen leave types on 1 January {year} or {latest, select, today {as at today} other {on 31 December {year}}}. They are worked out again when the run starts.",
         "introPick": "Search for employees and add them, or paste their Employee IDs.",
         "pasteUnread": "The pasted Employee IDs have not been read yet. See step 2.",
         "notRecognised": "{count, plural, one {# pasted Employee ID is not recognised. Correct or remove it in step 2 to go on.} other {# pasted Employee IDs are not recognised. Correct or remove them in step 2 to go on.}}"

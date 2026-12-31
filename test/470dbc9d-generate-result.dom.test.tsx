@@ -19,55 +19,17 @@ import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { FailedEmployees, type ReadFailed } from '../components/leave/generate-result';
 import { generationFixHref } from '../lib/leave-generation-fix';
-import type { GenerationFailedRow } from '../lib/leave-generation-people';
-import { GENERATION_FAILED_REASONS, NOT_CLEARED_BY_GENERATING, type GenerationFailedReason, type GenerationReasonDetail } from '../lib/leave-generation-status';
+import { GENERATION_FAILED_REASONS, type GenerationFailedReason } from '../lib/leave-generation-status';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
-import type { LeaveGenerationFailedPage } from '../packs/leave/service';
+import { RUN, TABLE, TYPE, everyReason, failed, failedServer, who } from './helpers/generate-failed-data';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
 const G = en.admin.leaveGenerate;
-const RUN = '7f4a1c2e-0000-4000-8000-000000000001';
-const TYPE = '99999999-9999-4999-8999-999999999999';
-const TABLE = '88888888-8888-4888-8888-888888888888';
-const who = (n: number) => `${String(n).padStart(8, '0')}-1111-4111-8111-111111111111`;
-
-/** What the run keeps with the reasons about a table. */
-const DETAIL: Partial<Record<GenerationFailedReason, GenerationReasonDetail>> = {
-  no_table: { kind: 'no_table', on: '2027-01-01' },
-  no_tables: { kind: 'no_tables', on: '2027-01-01' },
-  no_tier: { kind: 'no_tier', on: '2027-01-01', tableId: TABLE, tableName: 'Annual Leave: Office', years: 0, fromYears: 1 },
-  zero_days: { kind: 'zero_days', on: '2027-01-01', tableId: TABLE, tableName: 'Annual Leave: Office', years: 3 },
-  table_later: { kind: 'table_later', on: '2027-01-01', tableId: TABLE, tableName: 'Annual Leave: Office', years: 3 },
-};
-const failed = (n: number, reason: GenerationFailedReason, over: Partial<GenerationFailedRow> = {}): GenerationFailedRow => ({
-  employmentId: who(n), name: `Fictional Person ${String(n).padStart(2, '0')}`, employeeCode: `FP-${n}`, leaveTypeId: TYPE, leaveTypeName: 'Annual Leave', reason,
-  detail: DETAIL[reason] ?? null, ...over,
-});
-/** One employee for each reason there is, in the order of the list. */
-const everyReason = GENERATION_FAILED_REASONS.map((reason, i) => failed(i + 1, reason));
-
-/** The server's own answer (core/leave-generation-failed.ts), over these rows. */
-const answerOf = (all: GenerationFailedRow[], size = 25): ReadFailed => async ({ reason, search, after }) => {
-  const found = all.filter((r) => (!reason || r.reason === reason) && `${r.name} ${r.employeeCode}`.toLowerCase().includes(search.trim().toLowerCase()));
-  const from = after ? found.findIndex((r) => `${r.employmentId}|${r.leaveTypeId ?? ''}` === after) + 1 : 0;
-  const rows = found.slice(from, from + size);
-  const last = rows.at(-1);
-  const employees = (of: GenerationFailedRow[]) => new Set(of.map((r) => r.employmentId)).size;
-  const value: LeaveGenerationFailedPage = {
-    rows,
-    next: from + rows.length < found.length && last ? `${last.employmentId}|${last.leaveTypeId ?? ''}` : null,
-    total: { count: found.length, capped: false },
-    employees: employees(all),
-    reasons: GENERATION_FAILED_REASONS.filter((r) => all.some((x) => x.reason === r)).map((r) => ({ reason: r, employees: employees(all.filter((x) => x.reason === r)) })),
-    again: employees(all.filter((r) => !NOT_CLEARED_BY_GENERATING.includes(r.reason))),
-  };
-  return { ok: true, value };
-};
 const read = vi.fn<ReadFailed>();
 beforeEach(() => {
   read.mockReset();
-  read.mockImplementation(answerOf(everyReason));
+  read.mockImplementation(failedServer(everyReason));
 });
 async function mount(locale: Locale = 'en', employees = everyReason.length) {
   render(
@@ -109,7 +71,7 @@ describe('a line of the list', () => {
   });
 
   it('a reason about the employee names every leave type of the run', async () => {
-    read.mockImplementation(answerOf([failed(1, 'information_correction', { leaveTypeId: null, leaveTypeName: null })]));
+    read.mockImplementation(failedServer([failed(1, 'information_correction', { leaveTypeId: null, leaveTypeName: null })]));
     await mount('en', 1);
     expect(cells(rows()[0])[1]).toBe(G.failed.everyType);
   });
@@ -157,7 +119,7 @@ describe('the list', () => {
   const many = Array.from({ length: 60 }, (_, i) => failed(i + 1, i < 40 ? 'no_table' : i < 55 ? 'no_tier' : 'information_correction'));
 
   it('the reasons with how many employees each has; choosing one asks the server for it', async () => {
-    read.mockImplementation(answerOf(many));
+    read.mockImplementation(failedServer(many));
     const user = await mount('en', 60);
     const choice = within(block()).getByRole<HTMLSelectElement>('combobox', { name: G.failed.byReason });
     expect([...choice.options].map((o) => o.textContent)).toEqual([
@@ -170,7 +132,7 @@ describe('the list', () => {
   });
 
   it('25 to a page, and the pages and the search reach everybody', async () => {
-    read.mockImplementation(answerOf(many));
+    read.mockImplementation(failedServer(many));
     const user = await mount('en', 60);
     const met = rows().map((tr) => tr.querySelector('span')!.textContent);
     for (const range of ['26 to 50 of 60', '51 to 60 of 60']) {
@@ -207,13 +169,13 @@ describe('Generate Again for Failed Employees', () => {
   });
 
   it('is not offered when it could help nobody', async () => {
-    read.mockImplementation(answerOf([failed(1, 'information_correction')]));
+    read.mockImplementation(failedServer([failed(1, 'information_correction')]));
     await mount('en', 1);
     expect(link()).toBeNull();
   });
 
   it('with everybody taken there is nothing more to say', async () => {
-    read.mockImplementation(answerOf([failed(1, 'no_table'), failed(2, 'no_tier')]));
+    read.mockImplementation(failedServer([failed(1, 'no_table'), failed(2, 'no_tier')]));
     await mount('en', 2);
     expect(link()!.textContent).toBe('Generate Again for Failed Employees (2)');
     expect(block().textContent).not.toContain('does not help');

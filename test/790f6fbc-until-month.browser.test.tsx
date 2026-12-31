@@ -2,7 +2,8 @@
  * Board 790f6fbc: Generate Entitlement Until Month, drawn by a real engine (jsdom computes no layout), at 1440 and 375 wide in
  * six languages:
  *   · choosing leave types, a year and a month moves nothing on step 1, also in the longest language;
- *   · the table at the top of an employee's details stays in its frame, keeps the leave type in view, and is whole on a desktop;
+ *   · Process names the chosen month, inside its frame. (470dbc9d: the preview step went, and with it the table of what each employee
+ *     would get for the month. The run and its result are unchanged.)
  *   · the pictures the plan was approved with, as they are drawn now.
  * What the field posts is test/790f6fbc-until-month.dom.test.tsx; the real page, a tablet too, is
  * test/790f6fbc-until-month-rendered.test.ts. One mount for each case: Firefox runs this suite one file at a time.
@@ -30,10 +31,10 @@ import zh from '../messages/zh.json';
 import { ActionFeedbackProvider } from '../components/action-feedback';
 import { GenerateForm } from '../components/leave/generate-form';
 import { GenerateRecords } from '../components/leave/generate-records';
-import type { LeaveGenerationLine } from '../core/leave-generation';
+import { formatPayPeriodMonth } from '../lib/hr-date';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import type { LeaveGenerationRunRecord } from '../packs/leave/service';
-import { TODAY, answerOf, criteriaSections, line, person, stubServer } from './helpers/generate-form-data';
+import { TODAY, criteriaSections, stubServer } from './helpers/generate-form-data';
 import { generationRun, noReads } from './helpers/generation-run';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
@@ -43,23 +44,6 @@ const WIDTHS = [375, 1440] as const;
 type Width = (typeof WIDTHS)[number];
 const CASES = LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const));
 
-/** The approved picture: Aina has 10.67 of 12.00 days, Nur joined on 5 October. */
-const summaryOf = (over: Partial<NonNullable<LeaveGenerationLine['summary']>>): NonNullable<LeaveGenerationLine['summary']> =>
-  ({ earningMethod: 'earned_monthly', untilMonth: 9, earnedToDate: null, existing: null, additional: 0, working: null, ...over });
-const lines = [
-  line({ outcome: 'earned_method', days: 0, earnedAccrual: 'topped_up', summary: summaryOf({ earnedToDate: 12, existing: 10.67, additional: 1.33,
-    working: { method: 'earned_monthly', firstYearAtOnce: false, annualDays: 16, totalPeriods: 12, periods: 9, beforeLimits: 12 } }) }),
-  line({ leaveTypeId: 'lt-medical', leaveTypeName: 'Medical Leave', outcome: 'already_open', days: 0, summary: summaryOf({ earningMethod: 'grant_on_hire_prorated', untilMonth: null, earnedToDate: 14, existing: 14 }) }),
-  line({ employmentId: 'e-2', outcome: 'earned_method', earnedAccrual: 'up_to_date', days: 0, summary: summaryOf({ earnedToDate: 12, existing: 12 }) }),
-  line({ employmentId: 'e-3', outcome: 'earned_method', days: 0, joinedAfterMonth: '2026-10-05', summary: summaryOf({}) }),
-];
-const rehearsal = answerOf([
-  person(1, 'granted', { name: 'Aina Rahman', employeeCode: 'CHCE0067', days: 1.33 }), person(2, 'already_granted', { name: 'Daniel Wong', employeeCode: 'CHCE0071' }), person(3, 'not_granted', { name: 'Nur Ainaa', employeeCode: 'CHCE0080' }),
-], {
-  lines, untilMonth: 9,
-  accrual: { annualLeaveLines: 3, notAnnualLeaveLines: 0, skippedFutureYear: false, heldBackNextYearStarted: 0, forfeits: 0, asOf: '2026-09-30', posted: 1, upToDate: 1, days: 1.33,
-    byLeaveType: [{ leaveTypeId: 'lt-annual', leaveTypeName: 'Annual Leave', posted: 1, upToDate: 1, days: 1.33 }], error: null, month: { untilMonth: 9, asOf: '2026-09-30', leaveTypeIds: ['lt-annual'] } },
-});
 const record = (id: string, over: Partial<LeaveGenerationRunRecord>) => generationRun({
   id, createdAt: '2026-10-20T02:32:00.000Z', runBy: 'Farid Osman', untilMonth: 9, leaveTypes: ['Annual Leave', 'Medical Leave'], employeesPassed: 2, employeesFailed: 1, granted: 0, ...over,
 });
@@ -75,12 +59,12 @@ async function mount(locale: Locale, width: Width) {
   await page.viewport(width, 1000);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.body.style.margin = '0';
-  const server = stubServer(rehearsal);
+  const server = stubServer();
   await act(async () => {
     render(
       <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
         <ActionFeedbackProvider><main style={{ boxSizing: 'border-box', width, padding: width === 375 ? '0 16px' : '0 32px' }}>
-          <GenerateForm action={server.action} previewAction={server.preview} previewPageAction={server.previewPage} searchEmployees={server.search} readPasted={server.readPasted}
+          <GenerateForm action={server.action} selectEmployees={server.select} searchEmployees={server.search} readPasted={server.readPasted}
             years={[2025, 2026, 2027]} defaultYear={2026} today={TODAY} criteriaSections={criteriaSections}
             leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave', usesMonthlyAccrual: true }, { value: 'lt-medical', label: 'Medical Leave', usesMonthlyAccrual: false }]} />
           <GenerateRecords rows={[record('7f4a1c2e-0000-4000-8000-000000000001', {}), record('3b9d22e1-0000-4000-8000-000000000002', { createdAt: '2026-01-02T01:10:00.000Z', untilMonth: null, leaveTypes: null, employeesSelected: 41, employeesPassed: 41, employeesFailed: 0 })]}
@@ -102,11 +86,6 @@ const toggleType = async (locale: Locale, name: string) => {
   await act(async () => { screen.getByRole('checkbox', { name }).click(); });
   await act(async () => { trigger.click(); });
 };
-const details = async (employmentId: string) => {
-  const row = form().querySelector<HTMLElement>(`tr[data-employee="${employmentId}"]`)!;
-  await act(async () => { within(row).getAllByRole('button').at(-1)!.click(); });
-  return within(form().querySelector<HTMLElement>(`tr[data-details="${employmentId}"]`)!).getByTestId('generate-summary-table');
-};
 /** Everything on step 1 that is not a tag of a chosen leave type, from the form's own corner. The count of leave types is by its
  * row: its own words change with the number, and take one line or two. */
 const places = () => {
@@ -117,8 +96,8 @@ const places = () => {
     .map((el) => { const r = el.getBoundingClientRect(); return { el, at: [r.left - from.left, r.top - from.top, r.height] }; });
 };
 
-describe('the month field and the six columns', () => {
-  it.each(CASES)('%s at %i px: step 1 holds still, and the table is in its frame with the leave type in view', async (locale, width) => {
+describe('the month field', () => {
+  it.each(CASES)('%s at %i px: step 1 holds still, and Process names the month', async (locale, width) => {
     await mount(locale, width);
     // Step 1: a year, a month, and leave types with and without Monthly Accrual.
     const before = places();
@@ -141,21 +120,12 @@ describe('the month field and the six columns', () => {
     expect([field.left >= 0, field.right <= width]).toEqual([true, true]);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
 
-    // Step 3: the table at the top of an employee's details, whole on a desktop.
-    await open('validate');
-    const table = await details('e-1');
-    const frame = table.parentElement!;
-    const type = table.querySelector<HTMLElement>('tbody th')!;
-    const left = type.getBoundingClientRect().left;
-    if (width === 1440) expect(frame.scrollWidth - frame.clientWidth).toBeLessThanOrEqual(1);
-    frame.scrollLeft = frame.scrollWidth;
-    const last = table.querySelector<HTMLElement>('tbody td:last-child')!.getBoundingClientRect(), box = frame.getBoundingClientRect();
-    expect(Math.abs(type.getBoundingClientRect().left - left)).toBeLessThanOrEqual(1);
-    expect(last.right).toBeLessThanOrEqual(box.right + 1);
-    // The figure is beside the leave type, not under it.
-    expect(last.left).toBeGreaterThanOrEqual(type.getBoundingClientRect().right - 1);
+    await open('process');
+    const line = screen.getByTestId('generate-choices').querySelector<HTMLElement>('[data-choice="month"]')!;
+    expect(line.querySelector('dd')!.textContent).toBe(formatPayPeriodMonth('2026-09', locale));
+    const box = line.getBoundingClientRect();
     expect([box.left >= 0, box.right <= width]).toEqual([true, true]);
-    for (const el of table.querySelectorAll<HTMLElement>('th, td')) expect(el.scrollWidth - el.clientWidth, el.textContent ?? '').toBeLessThanOrEqual(1);
+    for (const el of line.querySelectorAll<HTMLElement>('dt, dd')) expect(el.scrollWidth - el.clientWidth, el.textContent ?? '').toBeLessThanOrEqual(1);
   });
 });
 
@@ -174,9 +144,8 @@ describe('the pictures', () => {
     await toggleType(locale, 'Medical Leave');
     await answered();
     await shot(`step1-${width}-${locale}`, form());
-    await open('validate');
-    await details('e-1');
-    await shot(`step3-${width}-${locale}`, form());
+    await open('process');
+    await shot(`process-${width}-${locale}`, form());
     await shot(`records-${width}-${locale}`, screen.getByTestId('generate-records'));
   });
 });
