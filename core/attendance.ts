@@ -9030,11 +9030,13 @@ function rawScheduleDayFact(schedule:ResolvedSchedule,companyId:string|null,curr
 }
 /** A roster change that is not saved yet: what the day's roster row would be. */
 export type RosterDayChange={kind:'rest'}|{kind:'clear'}|{kind:'shift';shiftId:string};
+/** Roster changes that are not saved yet, asked for one day at a time: a year of a department is never written out cell by cell. */
+export type RosterDayChanges={/** Every shift a change names. */shiftIds:readonly string[];on:(employmentId:string,date:string)=>RosterDayChange|undefined};
 /** 274894d1 — rawScheduleDayFactsTx for MANY employees and for the dates a caller asks for, with unsaved roster changes laid over the
  * saved rows. The same resolver (scheduleFor) decides every day; only the reads are set-based: the per-employee reads it memoizes
  * (company policy, dated arrangements, default shift) are filled once for everybody, and each call reads the roster rows and day
  * adjustments of its dates in two statements. `companyOn` is the caller's proof of the dated company. Reads only. */
-export async function rawScheduleDayReaderTx(tx:Tx,p:{employmentIds:readonly string[];companyOn:(employmentId:string,date:string)=>string|null;changes?:ReadonlyMap<string,RosterDayChange>}){
+export async function rawScheduleDayReaderTx(tx:Tx,p:{employmentIds:readonly string[];companyOn:(employmentId:string,date:string)=>string|null;changes?:RosterDayChanges}){
  const ids=[...new Set(p.employmentIds)],cache:ScheduleMemo['cache']=new Map(),datedShifts=new Map<string,RosterRow>(),currentCompany=new Map<string,string>();
  const fill=(key:string,value:unknown)=>{if(!cache.has(key))cache.set(key,Promise.resolve(value));};
  for(const {employmentId,companyId,...policy} of await tx.select({employmentId:employment.id,companyId:employment.companyId,scheduleGroupId:employment.attendanceRuleId,
@@ -9051,7 +9053,7 @@ export async function rawScheduleDayReaderTx(tx:Tx,p:{employmentIds:readonly str
   const missing=[...new Set(shiftIds)].filter(id=>!datedShifts.has(id));
   if(missing.length)for(const row of await tx.select({...rosterRowCols,isRestDay:sql<boolean>`false`}).from(shift).where(rosterUuidSet(shift.id,missing)))if(row.shiftId)datedShifts.set(row.shiftId,row);
  };
- await loadShifts([...p.changes?.values()??[]].flatMap(change=>change.kind==='shift'?[change.shiftId]:[]));
+ await loadShifts(p.changes?.shiftIds??[]);
  const rest:RosterRow={...Object.fromEntries(Object.keys(rosterRowCols).map(key=>[key,null])) as unknown as RosterRow,isRestDay:true};
  return async(points:readonly {employmentId:string;date:string}[])=>{
   const out=new Map<string,RawScheduleDayFact>();if(!points.length)return out;
@@ -9062,7 +9064,8 @@ export async function rawScheduleDayReaderTx(tx:Tx,p:{employmentIds:readonly str
     .leftJoin(shift,eq(shift.id,rosterAssignment.shiftId)).where(and(rosterUuidSet(rosterAssignment.employmentId,employmentIds),onDates(rosterAssignment.shiftDate))))roster.set(`${employmentId}|${shiftDate}`,row);
   for(const row of await tx.select().from(attendanceDayAdjustment).where(and(rosterUuidSet(attendanceDayAdjustment.employmentId,employmentIds),onDates(attendanceDayAdjustment.attendanceDate))))adjustments.set(`${row.employmentId}|${row.attendanceDate}`,row);
   await loadShifts([...adjustments.values()].flatMap(row=>row.shiftId?[row.shiftId]:[]));
-  for(const [key,change] of p.changes??[]){
+  if(p.changes)for(const {employmentId,date} of points){
+   const change=p.changes.on(employmentId,date),key=`${employmentId}|${date}`;if(!change)continue;
    if(change.kind==='clear')roster.delete(key);
    else{const row=change.kind==='rest'?rest:datedShifts.get(change.shiftId);if(!row)throw new Error('Shift not found.');roster.set(key,row);}
   }

@@ -13,7 +13,7 @@ import type {Tx} from '../db/client';
 import {attendance,company,employment,replacementHoliday,replacementHolidayPolicy} from '../db/schema';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {addHolidayDays,allocateReplacementHolidays,policyOn,type OriginalHoliday,type ReplacementDayKind,type ReplacementDecision,type ReplacementPolicy,type SkippedReplacementDay} from '../lib/holiday-replacement';
-import {rawScheduleDayReaderTx,type RawScheduleDayFact,type RosterDayChange} from '../packs/attendance/service';
+import {rawScheduleDayReaderTx,type RawScheduleDayFact,type RosterDayChanges} from '../packs/attendance/service';
 import {attendancePayrollHeldReaderTx} from '../packs/payroll/service';
 import {requirePackFor} from '../localization/registry';
 import {companySegmentsForPeriodBulk,provenCompanySegmentsForPeriodBulkTx,type ProvenCompanySegment} from './employment-company';
@@ -51,8 +51,8 @@ export function replacementRowsTx(tx:Tx,employmentIds:readonly string[]):Promise
 }
 export type ReplacementPlanInput={
  employmentIds:readonly string[];
- /** Roster rows that are not saved yet, by `employment|date`. */
- changes?:ReadonlyMap<string,RosterDayChange>;
+ /** Roster rows that are not saved yet. */
+ changes?:RosterDayChanges;
  /** Only the holidays these roster days can move, per employee. Without it: every holiday the daily check covers. */
  rosterDates?:ReadonlyMap<string,readonly string[]>;
  /** Only the holidays inside this window. */

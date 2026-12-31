@@ -10,6 +10,7 @@ import {adjustReplacementHoliday,earliestReplacementRuleStart,listReplacementHol
 import {openReplacementPlannerTx,replacementRowsTx,type ReplacementPlan} from '../core/holiday-replacement-plan';
 import {holidayDatesFor} from '../core/holidays';
 import {assignShift,createShift,setRestDay} from '../core/roster';
+import {rosterCellDays} from '../core/roster-replacement-holidays';
 import {setCompensation} from '../core/comp';
 import {sweepReplacementHolidayQueue} from '../scripts/replacement-holiday-sweep';
 import {checkIn,checkOut} from '../packs/attendance/service';
@@ -294,7 +295,7 @@ describe('roster rows that are not saved yet',()=>{
   await saveRule(b);const ctx=adminCtx(b),shiftId=await weekShift(b),sundays=(await createShift(ctx,{name:'Fictional Sunday',code:randomUUID().slice(0,8),startTime:'09:00',endTime:'18:00',breakMinutes:60})).id;
   const e=await rosteredEmployee(b,{shiftId});await publicHoliday(b,'2026-11-08');await reconcile(e.employmentId);
   const id=e.employmentId,ask=async(date:string,change:{kind:'rest'}|{kind:'clear'}|{kind:'shift';shiftId:string})=>withTenant(ctx,async tx=>{
-   const planner=await openReplacementPlannerTx(tx,{employmentIds:[id],changes:new Map([[`${id}|${date}`,change]]),rosterDates:new Map([[id,[date]]])});
+   const planner=await openReplacementPlannerTx(tx,{employmentIds:[id],changes:rosterCellDays([{employmentId:id,date,change}]).changes,rosterDates:new Map([[id,[date]]])});
    return (await planner.plan()).get(id)!.outcomes.map(o=>[o.old?.replacementDate??null,o.values.replacementDate,o.values.status,o.changed]);
   });
   // A rest day on the replacement itself moves it; it is not on a public holiday, and must not be missed.

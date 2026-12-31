@@ -65,10 +65,10 @@ async function saveRevision(tx:Tx,ctx:SessionContext,row:typeof replacementHolid
 export type ReplacementReconcileScope={sourceWindow:{from:string;to:string}}|{rosterDates:readonly string[]};
 /** A plan under the locks a change of date needs. The first plan reads; only when a date would change are its days and payroll runs
  *  locked (attendance day, then payroll, as every writer of a day takes them) and the plan made again with the answers as they are then. */
-export async function settledReplacementPlanTx(tx:Tx,planner:Awaited<ReturnType<typeof openReplacementPlannerTx>>,employmentId:string):Promise<ReplacementPlan|undefined>{
+export async function settledReplacementPlanTx(tx:Tx,planner:Awaited<ReturnType<typeof openReplacementPlannerTx>>,employmentId:string,/** Days the caller writes itself: locked with the first ones. */alsoLock:readonly string[]=[]):Promise<ReplacementPlan|undefined>{
  const locked=new Set<string>();
  for(;;){
-  const plan=(await planner.plan()).get(employmentId),missing=(plan?.involved??[]).filter(date=>!locked.has(date)).sort();
+  const plan=(await planner.plan()).get(employmentId),missing=[...new Set([...plan?.involved??[],...plan?.involved.length?alsoLock:[]])].filter(date=>!locked.has(date)).sort();
   if(!missing.length)return plan;
   await lockPayrollForAttendanceChange(tx,employmentId,missing);for(const date of missing)locked.add(date);
   planner.refresh();
@@ -113,9 +113,9 @@ export async function reconcileReplacementHolidaysTx(tx:Tx,ctx:SessionContext,em
  if(sourceWindow&&(Date.parse(sourceWindow.to+'T00:00:00Z')-Date.parse((sourceWindow.from<emp.hiredOn?emp.hiredOn:sourceWindow.from)+'T00:00:00Z'))/86400000>36600)throw new Error('Replacement reconciliation exceeds the 100-year window limit. Narrow the assignment dates.');
  const planner=await openReplacementPlannerTx(tx,{employmentIds:[employmentId],sourceWindow,rosterDates:rosterDates?new Map([[employmentId,rosterDates]]):undefined});
  const plan=await settledReplacementPlanTx(tx,planner,employmentId);
- if(!plan)return {changed:0,review:0,calendarConflicts:[] as {date:string;recorded:string|null;holiday:boolean}[]};
+ if(!plan)return {changed:0,review:0,calendarConflicts:[] as {date:string;recorded:string|null;holiday:boolean}[],plan:null};
  const changed=await writeReplacementPlanTx(tx,ctx,plan),review=plan.outcomes.filter(outcome=>outcome.values.status==='review').length;
- return {changed,review,calendarConflicts:rosterDates?[]:await calendarConflictsTx(tx,employmentId,plan,emp.hiredOn)};
+ return {changed,review,calendarConflicts:rosterDates?[]:await calendarConflictsTx(tx,employmentId,plan,emp.hiredOn),plan};
 }
 export function reconcileReplacementHolidays(ctx:SessionContext,employmentId:string){ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};if(!isAdmin(ctx))throw new Error('Only an HR administrator can reconcile replacement holidays.');return withTenant(ctx,tx=>reconcileReplacementHolidaysTx(tx,ctx,employmentId));}
 /** A decision HR cannot take on a day that is recorded or paid. `day` is the day that holds it; the page says what to do next. */
