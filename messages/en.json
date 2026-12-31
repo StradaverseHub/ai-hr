@@ -18382,7 +18382,7 @@
       }
     },
     "leaveConfigGenerate": {
-      "pageDescription": "Run the entitlement for a leave year, preview it first, and read the log of every run."
+      "pageDescription": "Give employees their leave for a leave year. Every run is kept in the History Log."
     },
     "leaveGenerate": {
       "year": "Leave year",
@@ -20196,7 +20196,7 @@
       "existingWho": "Joined before {date}",
       "newJoiners": "New Joiners",
       "newJoinersWho": "Joined on or after {date}",
-      "firstRun": "The first run adds everything this leave type still owes for this year. To see who gets what first, open <link>Generate Entitlement</link> and use Preview.",
+      "firstRun": "The first run adds everything this leave type still owes for this year. To see which employees are in its tables first, open <link>Generate Entitlement</link> and go to Employee Selection.",
       "monthlyRun": "Until this section is saved for the first time, this leave type stays with the monthly run, as today.",
       "status": "Status",
       "last": "Last execution",

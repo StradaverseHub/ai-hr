@@ -289,7 +289,9 @@ results are stored beside them under `people.results`, and are counted from the 
 
 - An employee in no table is Failed when HR chose them by filter or by name (D4). In a run for the tables, or an automatic one, nobody
   chose them, so they are not.
-- A leave type that nobody set up is a failure only when HR chose that leave type.
+- A leave type that nobody set up is a failure only when HR chose that leave type. `openLeaveYear` does not look at a leave type of a
+  company's own that has no table in the year, so it has no line for one. When HR chose such a type, `completeLeaveGeneration` keeps a line
+  for each employee the run took, with the reason `no_tables`. The status of the run does not come from it.
 - `no_entitlement` is one word of the engine for several causes. The engine now says which one it was on the branch that decided it
   (`noEntitlementReason`), for display only. The run keeps it in `leave_generation_run_item.reason_detail`. An older line has none, and
   keeps its general sentence.

@@ -10681,7 +10681,7 @@ export type PackBlockedEmployment = {
  * 93249794 — WHAT THIS SWEEP DECIDED ABOUT ONE (employment, leave type) PAIR.
  *
  * ⚠️ EVERY VALUE HERE IS A LABEL ON A BRANCH THAT ALREADY EXISTED. Not one of them changes what the sweep
- * does, and that is the entire design: the Generate Entitlement screen's "Validation & Preview" step is a
+ * does, and that is the entire design: a preview (Generate Entitlement had one as a step until 470dbc9d) is a
  * DRY RUN OF THIS FUNCTION, so its verdict for an employee is — by construction, not by agreement — the
  * verdict the real run will reach. The plan's own words: "build it as a DRY RUN over the same resolver the
  * real run uses, not a separate list of checks. Anything else drifts."

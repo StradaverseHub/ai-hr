@@ -622,6 +622,7 @@ it('the three steps, the History Log and View Results, holding still on a deskto
     const before = await days();
     const first = new URL(page.url()).searchParams.get('job')!;
     await work(first);
+    await page.getByText(`Leave year ${YEAR}: ${expected.ready} employees received new entitlement. ${failing} employees failed. The result shows why.`).first().waitFor();
     await card.waitFor();
     expect(await card.locator('h2').innerText()).toBe(`Entitlement generated for ${expected.ready} employees`);
     expect(await cardFigures()).toEqual(['30', String(expected.ready + expected.granted), `${expected.ready} given now, ${expected.granted} already had it`, String(failing)]);
@@ -645,9 +646,9 @@ it('the three steps, the History Log and View Results, holding still on a deskto
     await shot(page, '52-result-employees');
     await page.keyboard.press('Escape');
     await drawerOf(page).waitFor({ state: 'detached' });
-    // The three steps are where HR left them.
-    expect(await page.locator('[data-step="process"]').getAttribute('data-state')).toBe('current');
-    expect(await page.locator('input[name="leaveTypeIds"]').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual([annual]);
+    // Starting a run opens the page again, as it always did: the steps stand at the first one, with nothing chosen.
+    expect(await page.locator('[data-step="types"]').getAttribute('data-state')).toBe('current');
+    expect(await page.locator('input[name="leaveTypeIds"]').count()).toBe(0);
 
     // The link of the one who waits for a review opens Add Adjustment with them chosen.
     const adjust = await context.newPage();

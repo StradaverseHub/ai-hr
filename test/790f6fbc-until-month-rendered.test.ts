@@ -21,7 +21,7 @@ import { previewLeaveGeneration, runLeaveGeneration } from '../core/leave-genera
 import { eq } from 'drizzle-orm';
 import * as s from '../db/schema';
 import { LOCALE_COOKIE, locales } from '../i18n/config';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { formatPayPeriodMonth, todayInKualaLumpur } from '../lib/hr-date';
 import { defaultUntilMonth, generationMonthName } from '../lib/leave-generation-month';
 import { GENERATE_HREF, GENERATION_RUNS_HREF } from '../lib/leave-generation-results';
 import en from '../messages/en.json';
@@ -199,7 +199,7 @@ it('the month field, Process and the record, at three widths and in six language
       await shot(page, `05-${device}-${locale}-step1`);
       wide[`${device} ${locale} step 1`] = await sideways(page);
       await goTo(page, 'process');
-      expect(await choice(page, 'month').innerText(), locale).toContain(generationMonthName(9, locale));
+      expect(await choice(page, 'month').innerText(), locale).toContain(formatPayPeriodMonth(`${YEAR}-09`, locale));
       await shot(page, `06-${device}-${locale}-step3`);
       wide[`${device} ${locale} step 3`] = await sideways(page);
       spills[`${device} ${locale} step 3`] = await outOfTheirBox(page);

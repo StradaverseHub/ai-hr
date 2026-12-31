@@ -219,7 +219,8 @@ describe('Leave Adjustments points Replacement Leave at Leave Credit', () => {
     expect(src).toContain("const leaveCreditLive = isModuleEnabledOrFalse(s, 'toil');");
     expect(src).toContain('const leftToLeaveCredit = (x: (typeof types)[number]) => leaveCreditLive && isReplacementLeaveType(x);');
     expect(src).toContain('const hasReplacementType = types.some(leftToLeaveCredit);');
-    expect(src).toContain('leaveTypes={types.filter((x) => !leftToLeaveCredit(x)).map(');
+    expect(src).toContain('const offered = types.filter((x) => !leftToLeaveCredit(x)).map(');
+    expect(src).toContain('leaveTypes={offered}');
     expect(src).toContain("href={leaveConfigScreenHref('leaveCredit')}");
     expect(en.admin.leave.adjustmentsReplacementNote).toMatch(/not adjusted here/);
   });

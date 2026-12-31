@@ -18382,7 +18382,7 @@
       }
     },
     "leaveConfigGenerate": {
-      "pageDescription": "运行某个假期年度的额度，先预览，再查看每次运行的日志。"
+      "pageDescription": "为员工发放某个假期年度的假期。每次运行都会保留在历史日志中。"
     },
     "leaveGenerate": {
       "year": "休假年度",
@@ -20196,7 +20196,7 @@
       "existingWho": "{date} 之前入职",
       "newJoiners": "新入职员工",
       "newJoinersWho": "{date} 或之后入职",
-      "firstRun": "第一次运行会补发此假期类型今年尚未发放的全部天数。如要先查看谁会得到多少，请打开<link>生成假期额度</link>并使用预览。",
+      "firstRun": "第一次运行会补发此假期类型今年尚未发放的全部天数。如要先查看哪些员工在其额度表中，请打开<link>生成假期额度</link>并前往“员工选择”。",
       "monthlyRun": "在第一次保存本部分之前，此假期类型仍由每月运行处理，与现在相同。",
       "status": "状态",
       "last": "上次执行",

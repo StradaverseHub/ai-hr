@@ -127,6 +127,17 @@ describe.each(HOW)('a run made %s', (how) => {
     ]);
     expect(two.failed.reasons[1]).toEqual({ reason: 'no_tables', employees: 5 });
 
+    // Alone, too: the engine looks at none of the leave types HR chose, and the run says so for everybody it took.
+    const before = await w.ledger();
+    const alone = await counts(await w.by[how]({ ...request, leaveTypeIds: [id.bare] }));
+    expect(alone.row).toMatchObject({ status: 'completed', failureReason: null, employeesSelected: 6, granted: 0 });
+    expect(alone.results).toEqual({ given: 0, already: 0, failed: 6, notApplicable: 0 });
+    expect(alone.failed.rows.map(({ reason, detail, leaveTypeId }) => ({ reason, detail, leaveTypeId }))).toEqual([
+      ...Array.from({ length: 5 }, () => ({ reason: 'no_tables', detail: { kind: 'no_tables', on: '2026-01-01' }, leaveTypeId: id.bare })),
+      { reason: 'information_correction', detail: null, leaveTypeId: null },
+    ]);
+    expect(await w.ledger()).toEqual(before);
+
     // With no leave type chosen the run covers every one of them: one that nobody set up is not something to correct.
     const every = await counts(await w.by[how](everyone()));
     expect(every.results).toEqual({ given: 0, already: 2, failed: 4, notApplicable: 0 });
@@ -185,8 +196,9 @@ describe('the list of failed employees', () => {
     expect(await walk({ search: 'worker', reason: 'zero_days' })).toEqual([]);
     await owner.db.update(schema.employment).set({ employeeCode: 'FX-900' }).where(eq(schema.employment.id, id.emir));
     expect(await walk({ search: 'fx-900' })).toEqual(['Emir']);
-    // A reason or a place this run does not have is as if none was asked for.
-    expect(await walk({ reason: 'engine_error' })).toHaveLength(34);
+    // A reason nobody has finds nobody; one that does not exist, or a place this run does not have, is as if none was asked for.
+    expect(await walk({ reason: 'engine_error' })).toEqual([]);
+    expect(await walk({ reason: 'nonsense' })).toHaveLength(34);
     expect((await failedOf(runId, { after: 'nonsense' })).rows).toHaveLength(25);
     for (const unknown of ['nonsense', '00000000-0000-4000-8000-000000000000']) {
       expect([await leaveGenerationRunFailed(w.ctx, { runId: unknown }), await leaveGenerationRunAgain(w.ctx, { runId: unknown })]).toEqual([null, null]);
@@ -254,7 +266,9 @@ describe('the list of failed employees', () => {
     expect(older.failed.rows.map((r) => [r.reason, r.detail])).toEqual([...Array.from({ length: 3 }, () => ['no_entitlement', null]), ['information_correction', null]]);
     const hr = await w.hrOf(id.none.id);
     expect((await counts(runId, hr)).results).toEqual({ given: 0, already: 0, failed: 1, notApplicable: 0 });
-    // As it was stored before that: who the run was for is not known, so it is not counted afterwards.
+    // As it was stored before that: who the run was for is not known, so it is not counted afterwards. A correction then refused the
+    // whole run, so nobody has a line for one.
+    await owner.db.delete(schema.leaveGenerationRunItem).where(and(eq(schema.leaveGenerationRunItem.runId, runId), eq(schema.leaveGenerationRunItem.employmentId, id.dayang)));
     await owner.client`update leave_generation_run set summary = summary - 'people' where id = ${runId}::uuid`;
     const oldest = await counts(runId);
     expect([oldest.results, oldest.row.people, oldest.failed.rows]).toEqual([null, null, []]);

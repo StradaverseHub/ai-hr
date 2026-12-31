@@ -95,7 +95,7 @@
  * what the plan's build notes ask for in as many words.
  */
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray, isNotNull, notInArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql, type SQL } from 'drizzle-orm';
 
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
@@ -108,7 +108,8 @@ import {
   person
 } from '../db/schema';
 import { employmentsInEntitlementTablesTx, type InEntitlementTables } from './entitlement-table-people';
-import { buildTemplateEntitlementResolver, countTemplatesForLeaveType } from './entitlement-template';
+import { buildTemplateEntitlementResolver, countTemplatesForLeaveType, templateStartsWithinWindow } from './entitlement-template';
+import { EVENT_CYCLE_OVERRIDE } from './leave-compute';
 import {
   accrueEarnedLeave,
   asOfForLeaveYear,
@@ -850,6 +851,20 @@ async function leaveTypesInScope(ctx: SessionContext, plan: LeaveGenerationPlan)
   return [...new Set(rows.map((r) => r.leaveTypeId))];
 }
 
+/** 470dbc9d — of the leave types HR chose and the engine did not visit, the ones it leaves out because no entitlement table is in
+ *  force in the year (`openLeaveYear`). An archived type, and one whose days come per event, are not generated at all. */
+async function chosenWithoutTables(ctx: SessionContext, year: number, leaveTypeIds: string[]): Promise<string[]> {
+  if (leaveTypeIds.length === 0) return [];
+  return withTenant(ctx, async (tx) => {
+    const tabled = await templateStartsWithinWindow(tx, { windowStart: `${year}-01-01`, windowEnd: `${year}-12-31`, leaveTypeIds });
+    const types = await tx
+      .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride })
+      .from(leaveType)
+      .where(and(inArray(leaveType.id, leaveTypeIds), isNull(leaveType.archivedAt)));
+    return types.filter((t) => !tabled.has(t.id) && t.yearCycleOverride !== EVENT_CYCLE_OVERRIDE).map((t) => t.id).sort();
+  });
+}
+
 /** ③–⑤'s ending: name the lines, count passed and failed, and — on a real run — write the processing log. The
  * year-open and accrual engines have already committed their own ledger rows and summary events. `logTx` runs
  * inside the log's own transaction (the background job records that it finished in the same commit). */
@@ -886,7 +901,10 @@ export async function completeLeaveGeneration(
   // a4c7243d stage 3 — the earned accrual's own figures (preview only) onto the line it reached.
   const pairBy = new Map(accrued.map((a) => [`${a.employmentId}|${a.leaveTypeId}`, a]));
   const typeIds = engineRows.length || dryRun ? [...new Set(engineRows.map((r) => r.leaveTypeId))] : await leaveTypesInScope(ctx, plan);
-  const named = await withTenant(ctx, (tx) => nameLines(tx, year, typeIds, engineRows, earnedAccrualOf, chosenById));
+  const untabled = dryRun || targetMode === 'tables' ? [] : await chosenWithoutTables(ctx, year, leaveTypeIds.filter((id) => !typeIds.includes(id)));
+  /** The leave types this run keeps lines of. */
+  const recorded = [...typeIds, ...untabled];
+  const named = await withTenant(ctx, (tx) => nameLines(tx, year, recorded, engineRows, earnedAccrualOf, chosenById));
   const drafted = named.lines.map(({ heldForYear, ...l }): LeaveGenerationLine => {
     const pair = pairBy.get(`${l.employmentId}|${l.leaveTypeId}`);
     const earnedToDate = pair?.earnedToDate;
@@ -964,10 +982,16 @@ export async function completeLeaveGeneration(
 
   // a90db304 — how the run ended. The three counts are of employees and never overlap; with nothing gone wrong they are the
   // `employeesPassed` and `employeesFailed` above, and the run is Completed.
-  const ended = countGenerationPairs(generationPairResults(lines, accruedBy));
+  // 470dbc9d — a leave type HR chose that has no entitlement table is one the engine never looks at. Everybody the run took gets a
+  // line that says so; no figure of the engine's, and no status, comes from it.
+  const taken = (e: LeaveGenerationEmployee): boolean => !e.notIncluded || (untabled.length > 0 && e.notIncluded.reason === 'no_leave_type');
+  const untabledLines = employees.filter(taken).flatMap((e) => untabled.map((leaveTypeId) => ({ employmentId: e.employmentId, leaveTypeId })));
+  const ended = countGenerationPairs([
+    ...generationPairResults(lines, accruedBy),
+    ...untabledLines.map((l): GenerationPairResult => ({ ...l, result: 'not_granted', reason: 'no_entitlement' })),
+  ]);
   // fed8129b — the employees left out before processing have a line for each leave type too, with the reason as its outcome.
-  const absent = typeIds.length === 0 ? [] : employees.flatMap((e) => (e.notIncluded ? [{ employmentId: e.employmentId, reason: e.notIncluded.reason }] : []));
-  const absentLines = absent.flatMap((e) => typeIds.map((leaveTypeId) => ({ ...e, leaveTypeId })));
+  const absentLines = employees.flatMap((e) => (e.notIncluded && !taken(e) ? recorded.map((leaveTypeId) => ({ employmentId: e.employmentId, reason: e.notIncluded!.reason, leaveTypeId })) : []));
   const failedFor = new Set([...failureOf.keys()].map((key) => key.split('|')[0]));
   // 470dbc9d — and whether they have the leave, HR has something to correct, or nothing is due.
   const choice = generationRunChoice({ automatic: false, targetMode, leaveTypes: leaveTypeIds.length });
@@ -978,11 +1002,13 @@ export async function completeLeaveGeneration(
       employmentId: e.employmentId,
       companyId: chosenById.get(e.employmentId)!.companyId,
       status: e.person,
-      ended: e.notIncluded ? null : e.person === 'ready' || e.person === 'granted' ? 'successful' : failedFor.has(e.employmentId) ? 'failed' : 'notGranted',
-      result: resultCountOf(e.notIncluded ? [e.notIncluded.reason] : (cameTo.get(e.employmentId) ?? []), choice),
-      logged: !e.notIncluded || typeIds.length > 0,
+      ended: !taken(e) ? null : e.person === 'ready' || e.person === 'granted' ? 'successful' : failedFor.has(e.employmentId) ? 'failed' : 'notGranted',
+      result: resultCountOf(e.notIncluded && !taken(e) ? [e.notIncluded.reason] : [...(cameTo.get(e.employmentId) ?? []), ...untabled.map(() => 'no_tables')], choice),
+      logged: recorded.length > 0,
     })),
   );
+
+  const complete: LeaveGenerationResult = { ...result, results: people.results };
 
   // ── THE PROCESSING LOG, after the grant has committed. See the header for why that way round. ───────
   const runId = await withTenant(ctx, async (tx) => {
@@ -1005,7 +1031,7 @@ export async function completeLeaveGeneration(
         employeesPassed: ended.counts.successful,
         employeesFailed: ended.counts.notGranted,
         employeesErrored: ended.counts.failed,
-        status: generationRunStatus({ processed: ended.processed, error: ended.counts.failed > 0 || failed.length > 0 }),
+        status: generationRunStatus({ processed: lines.some((l) => !l.failure), error: ended.counts.failed > 0 || failed.length > 0 }),
         failureReason: failed[0]?.reason ?? (failed.length ? 'engine_error' : null),
         startedAt: record.startedAt,
         finishedAt: record.finishedAt ?? new Date(),
@@ -1031,6 +1057,19 @@ export async function completeLeaveGeneration(
           earnedDays: accruedBy.get(`${r.employmentId}|${r.leaveTypeId}`)?.toFixed(2) ?? null,
           failureReason: r.failure ?? null,
           reasonDetail: storedOutcome(r) === 'no_entitlement' ? (r.noEntitlementReason ?? null) : null,
+        })),
+      );
+    }
+    for (let at = 0; at < untabledLines.length; at += 1000) {
+      await tx.insert(leaveGenerationRunItem).values(
+        untabledLines.slice(at, at + 1000).map((r) => ({
+          tenantId: ctx.tenantId,
+          runId: run.id,
+          employmentId: r.employmentId,
+          leaveTypeId: r.leaveTypeId,
+          outcome: 'no_entitlement' as const,
+          earningMethod: named.earningMethodOf.get(r.leaveTypeId) ?? null,
+          reasonDetail: { kind: 'no_tables', on: `${year}-01-01` } satisfies GenerationReasonDetail,
         })),
       );
     }
@@ -1063,10 +1102,10 @@ export async function completeLeaveGeneration(
       // business in an immutable log.
       payload: { year, ...(month ? { untilMonth: month.untilMonth } : {}), leaveTypeIds, targetMode, criteriaAxes: Object.keys(criteria), employeesSelected: targets.length, granted: counts.granted, skipped: counts.skipped, forfeits: counts.forfeits, employeesPassed, employeesFailed, ...(plan.needsReview?.length ? { leftOutForReview: plan.needsReview.length } : {}), earnedAccrual: accrual ? { posted: accrual.posted, upToDate: accrual.upToDate, days: accrual.days, skippedFutureYear: accrual.skippedFutureYear, failed: accrual.error !== null } : null },
     });
-    await logTx?.(tx, run.id, result);
+    await logTx?.(tx, run.id, complete);
     return run.id;
   });
-  return { ...result, results: people.results, runId };
+  return { ...complete, runId };
 }
 
 /**

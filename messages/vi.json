@@ -18382,7 +18382,7 @@
       }
     },
     "leaveConfigGenerate": {
-      "pageDescription": "Chạy định mức cho một năm nghỉ phép, xem trước rồi mới chạy, và đọc nhật ký của mọi lần chạy."
+      "pageDescription": "Cấp ngày nghỉ của một năm nghỉ phép cho nhân viên. Mỗi lần chạy đều được lưu trong Nhật ký lịch sử."
     },
     "leaveGenerate": {
       "year": "Năm nghỉ phép",
@@ -20196,7 +20196,7 @@
       "existingWho": "Vào làm trước {date}",
       "newJoiners": "Nhân viên mới",
       "newJoinersWho": "Vào làm từ {date} trở đi",
-      "firstRun": "Lần chạy đầu tiên cộng tất cả số ngày của loại nghỉ này còn phải cấp cho năm nay. Để xem trước ai nhận được bao nhiêu, hãy mở <link>Tạo quyền lợi</link> và dùng Xem trước.",
+      "firstRun": "Lần chạy đầu tiên cộng tất cả số ngày của loại nghỉ này còn phải cấp cho năm nay. Để xem trước những nhân viên nào có trong bảng của loại nghỉ này, hãy mở <link>Tạo quyền lợi</link> và vào Chọn nhân viên.",
       "monthlyRun": "Cho đến khi phần này được lưu lần đầu, loại nghỉ phép này vẫn theo lần chạy hằng tháng như hiện nay.",
       "status": "Trạng thái",
       "last": "Lần thực hiện gần nhất",

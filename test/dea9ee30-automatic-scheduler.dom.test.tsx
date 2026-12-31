@@ -110,13 +110,13 @@ describe('§1 a leave type nobody has set', () => {
 
   it('never saved, while the monthly run still adds this leave: the note says so, and only then', () => {
     const words = 'Until this section is saved for the first time, this leave type stays with the monthly run, as today.';
-    const first = 'open Generate Entitlement and use Preview.';
+    const first = 'open Generate Entitlement and go to Employee Selection.';
     mount(scheduleView({ monthlyRun: true }));
     expect(screen.getByTestId('automatic-scheduler-state')).toHaveTextContent('Disabled');
     expect(screen.getByTestId('automatic-scheduler-first-run')).toHaveTextContent(`${first} ${words}`);
     cleanup();
     mount();
-    expect(screen.getByTestId('automatic-scheduler-first-run').textContent).toMatch(/use Preview\.$/);
+    expect(screen.getByTestId('automatic-scheduler-first-run').textContent).toMatch(/go to Employee Selection\.$/);
     expect(screen.queryByText(words, { exact: false })).toBeNull();
   });
 
