@@ -41,6 +41,7 @@ import { remark } from './gradeh-appraisal-model';
 import { onehrGradehSetting as onehrSetting } from '../../../db/onehr-gradeh-schema';
 import { buFullWarning, pairsRatio, type BuStored } from './gradeh-buceo-model';
 import { STAGE_BANDS } from './gradeh-hod-model';
+import { GRADEH_PERF_BANDS } from './gradeh-model';
 import { gradehSwitchedOn, open as openGradeh, yearEnd } from './gradeh-people-service';
 import { NOT_RUNNING, dayWords } from './gradeh-reopen-model';
 import {
