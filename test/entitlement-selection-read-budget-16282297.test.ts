@@ -163,7 +163,7 @@ describe('16282297 selection actions at group scale (71 companies, 5,000 employm
    [{kind:'add',employmentIds:ten}]));
   expect(overlap.result.ok).toBe(false);
   expect(overlap.result.ok?0:overlap.result.conflictCount??0,'the employees in two tables are counted').toBe(10);
-  expect(overlap.result.ok?'':overlap.result.error).toMatch(/^admin\.entitlementSelection\.overlapRefused/);
+  expect(overlap.result.ok?'':overlap.result.error).toMatch(/^admin\.entitlementSelection\.errorOverlapOne/);
   const [{after}]=Array.from(await owner.db.execute<{after:number}>(sql`select count(*)::int as after from entitlement_eligibility_member m
    join entitlement_eligibility_rule r on r.id = m.rule_id where r.template_lineage_id = ${tables.byName}::uuid and r.valid_to is null`));
   expect(after).toBe(expectedLarge);

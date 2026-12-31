@@ -372,7 +372,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
   'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
   'leaveTypeCohortRecalcCandidatesTx','leaveTypeTablesReachUnselectedTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
-  'lockLeaveDependenciesTx','lockLeaveDependenciesWaitTx','lockLeaveDependencyConfigurationTx',
+  'lockLeaveDependenciesTx','lockLeaveDependenciesWaitTx','lockLeaveDependencyConfigurationTx','lockLeaveDependencyConfigurationWaitTx',
   'lockLeaveDependencyReadConfigurationTx','lockLeaveReadOnlySourceConfigurationTx',
   'lockLeaveReadOnlySourceDependenciesTx','lockLeaveRequestDependenciesTx','lockPersonLeaveDependenciesWaitTx',
   'lockReviewedLeaveDecisionSourceTx','maybeAutoAccrueOnApprovalTx','nextApprovedLeavePresenceTx',
@@ -473,16 +473,18 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'nothing by itself, so a tool call has nothing to ask it.',names:['cleanLeaveReasonName']},
  {reason:'Composition variants of Request on Behalf / Approve on Behalf (board 60c7dca0): the permitted companies, the chosen '
   +'employee or approver, the current step\'s approvers and an ordinary decision\'s acting record, read inside the transaction '
-  +'its caller already holds, so no tool call can run them on their own.',names:['currentLeaveApproversTx','currentLeaveStepKindsTx','leaveOnBehalfApproverTx','leaveOnBehalfCompaniesTx','leaveOnBehalfPersonTx','ordinaryLeaveActingTx']},
+  +'its caller already holds, so no tool call can run them on their own.',
+  names:['currentLeaveApproversTx','currentLeaveStepKindsTx','leaveOnBehalfApproverTx','leaveOnBehalfCompaniesTx','leaveOnBehalfPersonTx','leaveOnBehalfWaitingTx',
+   'ordinaryLeaveActingTx']},
  {reason:'The screens and the decision of Request on Behalf / Approve on Behalf (board 60c7dca0). Acting for someone else stays '
   +'human-only: both server actions are on the backlog in lib/ai/agent-capability-inventory.ts (approve and confirm), and a '
-  +'contract is the owner\'s decision, not the build\'s.',names:['decideLeaveDatesOnBehalf','decideLeaveOnBehalf',
-   'leaveOnBehalfPerson','leaveOnBehalfPurposesHeld','leaveOnBehalfQueue','searchLeaveOnBehalfPeople']},
+  +'contract is the owner\'s decision, not the build\'s.',names:['decideLeaveCancellationOnBehalf','decideLeaveDatesOnBehalf','decideLeaveOnBehalf',
+   'leaveOnBehalfApprovals','leaveOnBehalfPerson','leaveOnBehalfPurposesHeld','searchLeaveOnBehalfPeople']},
  {reason:'The approver\'s own step in a level that asks everybody at once (board bf9cab9e), for the phone\'s task screen, which '
   +'sends it back with the decision. It says which step number is the caller\'s and nothing else; no Leave tool needs it.',
   names:['callerOpenLeaveStep']},
  {reason:'Builds a SQL fragment for an owner\'s statement (board 60c7dca0, the current step\'s approvers); it reads nothing by itself.',
-  names:['currentLeaveApproversSql','leaveStepApproversSql']},
+  names:['leaveStepApproversSql']},
  {reason:'The two reads of HR > Application Status (board 40efe4ea): the screen, in one snapshot, and the people its Current '
   +'approver filter offers. For an HR administrator on that screen; it changes nothing. Whether an AI helper may list who holds '
   +'each application is the owner\'s decision, not the build\'s. Classified by the 40efe4ea build (28 December 2026).',
@@ -550,8 +552,8 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'Classified by the c507f512 stage 2 build (23 December 2026).',
   names:['leaveResubmissionForm','leaveResubmissionNotes','resubmitLeave']},
  {reason:'Composition variants of Edit & Resubmit (board c507f512 stage 2): the facts behind the button, and whether an earlier '
-  +'start date would be refused today, read inside the transaction their caller already holds.',
-  names:['leaveResubmissionFactsTx','leaveStartDateRefusalTx']},
+  +'start date would be refused today, and the approver\'s line about the earlier application, read inside the transaction their caller '
+  +'already holds.',names:['leaveResubmissionFactsTx','leaveResubmissionNotesTx','leaveStartDateRefusalTx']},
  {reason:'Pure rule of Edit & Resubmit (board c507f512 stage 2) over facts its caller already holds: it reads nothing by itself.',
   names:['leaveResubmissionRefusal']},
  {reason:'Reads behind the employee picker of Leave Adjustments and Generate Entitlement (boards 864b2f2d and ae9af453): a page of the '
@@ -603,6 +605,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'rules their caller already holds: which type is the Emergency Leave type, whether the box is ticked, and the rules after it is '
   +'saved. They read nothing by themselves. Classified by the 54667f1a build (29 December 2026).',
   names:['activeEmergencyTypeOf','offersEmergencyLeave','withEmergencyLeaveOffer']},
+ {reason:'Pure rules of an application with too little notice (board 559b2b0e): which stored rule submits it as Emergency Leave, '
+  +'which leave type that is among those the caller already holds, and the leave type a refusal was about. They read nothing by '
+  +'themselves; leave.preview_application and leave.apply answer through them. Classified by the 559b2b0e build (30 December 2026).',
+  names:['leaveTypeOfRefusal','noticeConversionRule','noticeConversionTargetOf']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

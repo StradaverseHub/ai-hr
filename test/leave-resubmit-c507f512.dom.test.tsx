@@ -45,7 +45,7 @@ const opening = (over: Partial<LeaveResubmissionOpening> = {}, values: Partial<L
   notes: { type: null, splitTypes: null, duration: null, dates: null, reason: null, document: null },
   ...over,
   values: { typeId: ANNUAL, durationType: 'full_day', startDate: '2026-12-28', endDate: '2026-12-31', halfDayEdge: null, fromTime: '', toTime: '', eventDate: '', confinementDate: '',
-    survivingChildren: '', preview: PREVIEW, summary: SUMMARY, emergencySplits: false, ...values },
+    survivingChildren: '', preview: PREVIEW, summary: SUMMARY, ...values },
 });
 
 type Answer = { error: string; listIsOld?: true } | { navigate: string };
@@ -157,16 +157,33 @@ describe('changing it', () => {
     expect(field<HTMLSelectElement>('durationType').value).toBe('half_day_am');
   });
 
-  it('a leave type HR would turn into split Emergency Leave says so instead of asking for a yes', async () => {
-    const overrides = [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', consentToken: 'x', needsConsent: true, fromTypeName: 'Annual Leave', daysInAdvance: 1, minAdvanceDays: 7 }];
-    mount({ opening: opening({}, { preview: { ...PREVIEW, overrides }, emergencySplits: true }) });
+  it('559b2b0e: with too little notice it says what it will be submitted as and asks nothing; one that would be divided cannot be sent here', async () => {
+    const overrides = [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', consentToken: 'x', needsConsent: false, fromTypeName: 'Annual Leave', toTypeName: 'Emergency Leave', daysInAdvance: 1, minAdvanceDays: 7, minAdvanceDayType: 'working_days' as const }];
+    const converting = (splits: boolean) => {
+      const base = opening({}, { preview: { ...PREVIEW, isEmergencySplit: splits, overrides } });
+      const to = { id: 'emergency', label: 'Emergency Leave', splits, takesFrom: { id: ANNUAL, label: 'Annual Leave' }, reasonRule: { setting: 'optional' as const, reasonIds: [] } };
+      return { ...base, types: base.types.map((type) => type.id === ANNUAL ? { ...type, shortNotice: { days: 7, workingDays: true, to } } : type) };
+    };
+    const DIVIDED = 'This leave would be divided into paid and unpaid parts. Use Apply for Leave for it.';
+    mount({ opening: converting(true) });
     await openForm();
-    expect(screen.getByTestId('resubmit-notices').textContent).toContain('This leave would be divided into paid and unpaid parts. Use Apply for Leave for it.');
+    expect(screen.getByTestId('resubmit-notices').textContent).toContain(DIVIDED);
     expect(field('overrideConsent')).toBeNull();
+    // The button does not promise what this form cannot send.
+    expect(screen.getByRole('button', { name: 'Resubmit for approval' })).toBeTruthy();
     cleanup();
-    mount({ opening: opening({}, { preview: { ...PREVIEW, overrides }, emergencySplits: false }) });
+    mount({ opening: converting(false) });
     await openForm();
-    expect([field('overrideConsent').checked, field('overrideConsent').required], 'the employee confirms again').toEqual([false, true]);
+    const said = screen.getByTestId('submitted-as');
+    expect(said.dataset.state).toBe('converted');
+    expect([...said.querySelectorAll('[data-part="message"] p')].map((line) => line.textContent)).toEqual([
+      'Will be submitted as', 'Emergency Leave',
+      'The minimum advance notice requirement is not met. Your application will be submitted as Emergency Leave.',
+      'Annual Leave needs 7 working days of notice. You have given 1.', 'Emergency Leave takes its days from Annual Leave',
+    ]);
+    expect(field('overrideConsent'), 'nobody is asked').toBeNull();
+    expect(screen.getByTestId('resubmit-notices').textContent).not.toContain(DIVIDED);
+    expect(screen.getByRole('button', { name: 'Submit as Emergency Leave' })).toBeTruthy();
   });
 
   it('the document: kept, removed, put back, replaced', async () => {
