@@ -756,7 +756,7 @@ export function payItemFeedsOvertimeOrp(
 export function payItemMayCountInOrpTotal(code: string, kind: string | null | undefined, nonPayable?: boolean | null): boolean {
   if (normCode(code) === BASIC_PAY_CODE) return false;
   if (isStatutoryComponent(code, kind)) return false;
-  return kind !== 'deduction' && nonPayable !== true;
+  return kind !== 'deduction' && kind !== 'non_payable' && nonPayable !== true;
 }
 
 export type OrpTotalMembers = Readonly<Record<OrpTotalRef, ReadonlySet<string>>>;
