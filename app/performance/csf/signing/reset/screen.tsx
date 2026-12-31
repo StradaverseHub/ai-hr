@@ -42,7 +42,7 @@ function Unit({ fy, unit: u }: { fy: number; unit: ResetUnit }) {
   const t = useTranslations('csfSigning');
   const [keys, setKeys] = useState<string[]>([]);
   const [reason, setReason] = useState('');
-  const [asking, setAsking] = useState<string[] | null>(null); // the Budgets that lose their figures, while the confirm box is open
+  const [asking, setAsking] = useState<{ keys: string[]; reason: string; budgets: string[] } | null>(null); // while the confirm box is open: what it names is what is sent; `budgets` lose their figures
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [busy, start] = useTransition();
   const whole = u.companyId === null;
@@ -54,11 +54,12 @@ function Unit({ fy, unit: u }: { fy: number; unit: ResetUnit }) {
   const ask = () => start(async () => {
     const res = await askResetCsf(at, keys, u.seen, reason);
     setAnswer(res.ok ? null : res);
-    if (res.ok) setAsking(res.budgets);
+    if (res.ok) setAsking({ keys, reason, budgets: res.budgets });
   });
   const run = () => {
+    if (!asking) return;
     setAsking(null);
-    start(async () => setAnswer(await resetCsf(at, keys, u.seen, reason)));
+    start(async () => setAnswer(await resetCsf(at, asking.keys, u.seen, asking.reason)));
   };
   return (
     <SectionCard title={name} aside={u.owed.length ? t('signsAgain') : whole ? undefined : u.group}>
@@ -105,8 +106,8 @@ function Unit({ fy, unit: u }: { fy: number; unit: ResetUnit }) {
       </div>
       {asking && (
         <ConfirmDialog title={t('resetAsk', { unit: name })} confirmLabel={t('reset')} variant="destructive" onConfirm={run} onCancel={() => setAsking(null)}
-          description={t(whole ? 'resetConfirmGroup' : 'resetConfirm', { unit: name, people: u.picks.filter((p) => keys.includes(p.key)).map(label).join('; ') })
-            + (asking.length ? ` ${t('resetConfirmBudgets', { budgets: asking.map((b) => b || t('resetBudgetGroup', { group: u.group })).join('; ') })}` : '')} />
+          description={t(whole ? 'resetConfirmGroup' : 'resetConfirm', { unit: name, people: u.picks.filter((p) => asking.keys.includes(p.key)).map(label).join('; ') })
+            + (asking.budgets.length ? ` ${t('resetConfirmBudgets', { budgets: asking.budgets.map((b) => b || t('resetBudgetGroup', { group: u.group })).join('; ') })}` : '')} />
       )}
     </SectionCard>
   );
