@@ -74,7 +74,7 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, s
             offersEmergencyLeave: false, rules: { accrualMethod: 'grant_on_hire_prorated' }, ...IN_USE,
           })}
           sweep={{
-            leaveTypeName: 'Annual Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [],
+            leaveTypeName: 'Annual Leave', annualLeave: true,
             earnedMethods: ['earned_monthly', 'earned_daily', 'earned_quarterly', 'earned_yearly', 'earned_yearly_end'],
             refusal: null,
             needsConfirming: false,

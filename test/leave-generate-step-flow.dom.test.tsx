@@ -116,8 +116,8 @@ describe('9e2b2778 · step 1', () => {
     // Written out, not read from the catalogue: this is the wording the reporter approved, with the leaver line in its
     // conditional form (the engine caps a leaver only where the leave type's rules prorate).
     expect(facts(panel)).toEqual([
-      ['New employees', 'Automatic: anyone who joins during the year earns from their join date, on the leave type’s own earning method. This run does not decide it.'],
-      ['Employees who leave', 'Handled by the existing leave rules, where the leave type’s rules prorate on leaving. This run does not decide it.'],
+      ['New employees', 'Follows the leave type: its earning method, and New Joiners under Allow proration on Leave Policy. This run does not decide it.'],
+      ['Employees who leave', 'Follows the leave type: Resignees under Allow proration on Leave Policy. This run does not decide it.'],
       ['Not available yet', 'Recalculate previous year.'],
     ]);
     expect(panel.querySelectorAll('input, select, textarea, button, [role="switch"], [role="checkbox"]')).toHaveLength(0);

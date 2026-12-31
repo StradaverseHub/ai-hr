@@ -122,7 +122,7 @@ describe('joiner, leaver, table, hand', () => {
     expect(await w.rows(joiner, types.earned_yearly_end.id)).toEqual(['12 on 2026-12-31 accrual']);
   });
 
-  it('a leaver earns up to the last day of service and not after it; Annual Leave keeps its own rule', async () => {
+  it('a leaver earns up to the last day of service and not after it, Annual Leave included', async () => {
     const types = { earned_monthly: await w.upFrontType('MONTHLY', 12, {}, 'sole table'), earned_daily: await w.upFrontType('DAILY', 12, {}, 'sole table'), earned_yearly_end: await w.upFrontType('YEAREND', 12, {}, 'sole table') };
     for (const m of EARNED) await w.choose('2026-01-05', types[m].id, m);
     await w.monthlyAnnual(12, {}, 'sole table');
@@ -132,7 +132,8 @@ describe('joiner, leaver, table, hand', () => {
     expect(await w.rows(june, types.earned_daily.id)).toEqual(['5.95 on 2026-06-30 accrual']);
     await w.credit('2026-12-31');
     expect(await w.rows(june, types.earned_yearly_end.id), 'left before the last day of the year').toEqual([]);
-    expect(sumIn(await w.rows(june), 2026), 'the known gap of Annual Leave, unchanged').toBe(12);
+    // It went on to December until board 80f9d462 gave Annual Leave the same end.
+    expect(sumIn(await w.rows(june), 2026), 'Annual Leave: January to June').toBe(6);
     expect(await recalculate('2026-12-31', june)).toMatchObject({ affected: 0 });
   });
 

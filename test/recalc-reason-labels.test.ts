@@ -52,6 +52,7 @@ const block = (loc: string) =>
 const EMITTED_TODAY = [
   'company_changed',
   'employment_info_changed',
+  'last_day_changed',
   'leave_type_rules',
   'movement_applied',
   'movement_recorded',

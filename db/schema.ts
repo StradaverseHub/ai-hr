@@ -1254,6 +1254,9 @@ export const employment = pgTable(
     // (resignationDate above) vs their final physical working day. Capture-only in v1.
     tenderResignationDate: date('tender_resignation_date'),
     lastWorkingDate: date('last_working_date'),
+    /** 80f9d462 (11170) — when the last day of the employment (payroll's: the two dates above and `terminatedOn`) was last
+     *  recorded, changed or taken back. Null: before that release, or never. Two triggers keep it; nothing else writes it. */
+    endRecordedAt: timestamp('end_recorded_at', { withTimezone: true }),
     // Organisation dimensions beyond the effective-dated department/position (which live on `assignment`).
     // Free-text in v1 — a follow-up CR introduces master tables + validated dropdowns. Nullable text.
     orgBranch: text('org_branch'),
@@ -2851,6 +2854,37 @@ export const leaveTypeSchedule = pgTable(
     check('leave_type_schedule_groups_ck', sql`NOT enabled OR include_existing OR include_new_joiners`),
     check('leave_type_schedule_since_ck', sql`(existing_since IS NOT NULL) = (enabled AND include_existing) AND (new_joiners_since IS NOT NULL) = (enabled AND include_new_joiners)`),
     check('leave_type_schedule_stopped_ck', sql`stopped_reason IS NULL OR (NOT enabled AND stopped_reason IN ('inactive', 'no_method', 'event', 'no_balance', 'replacement_credit'))`),
+  ],
+);
+
+/**
+ * 80f9d462 (migration 11170) — who gets only a part of the year's leave: the ticks New Joiners and Resignees of a leave type, and
+ * the Leave Cycle they were set under. It only grows; which row counts for whom is lib/leave-proration.ts. A database trigger writes
+ * the first row of a leave type and one for each change of its Leave Cycle; core/leave-type-proration.ts writes a change of a tick.
+ */
+export const leaveTypeProrationRule = pgTable(
+  'leave_type_proration_rule',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    /** `leave_type.year_cycle_override` then; null: the company's own. */
+    cycle: text('cycle'),
+    prorateJoiners: boolean('prorate_joiners').notNull(),
+    prorateLeavers: boolean('prorate_leavers').notNull(),
+    /** The days are treated as a legal minimum that everybody gets in full (owner decision D1): the ticks do nothing. */
+    keepsFullDays: boolean('keeps_full_days').notNull(),
+    /** A new joiner follows the row in force on the hire date. */
+    effectiveFrom: date('effective_from').notNull(),
+    savedBy: uuid('saved_by'),
+    /** A leaver follows the row in force when the last day was recorded. */
+    savedAt: timestamp('saved_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    foreignKey({ name: 'leave_type_proration_rule_leave_type_fk', columns: [t.leaveTypeId, t.tenantId], foreignColumns: [leaveType.id, leaveType.tenantId] }).onDelete('cascade'),
+    foreignKey({ name: 'leave_type_proration_rule_saved_by_fk', columns: [t.savedBy, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    index('leave_type_proration_rule_type_idx').on(t.leaveTypeId, t.effectiveFrom, t.savedAt),
+    check('leave_type_proration_rule_cycle_ck', sql`cycle IS NULL OR cycle IN ('a2a', 'a2c', 'c2c', 'event')`),
   ],
 );
 

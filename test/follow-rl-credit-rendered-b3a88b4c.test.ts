@@ -47,6 +47,9 @@ async function positions(page: Page): Promise<Rects> {
     for (const el of document.querySelectorAll<HTMLElement>('main :is([data-testid], input:not([type="hidden"]), select, button, h2, h3, h4)')) {
       // The one Save's own line ("1 card changed") is what this press is about.
       if (el.closest('[data-testid="tab-save-bar"]') || el.dataset.testid?.startsWith('step-marker')) continue;
+      // 80f9d462: the scheduler says at once that it cannot run beside Replacement Credit. Its two sentences keep their room and are
+      // named only while they are said; everything around them is measured.
+      if (['automatic-scheduler-first-run', 'automatic-scheduler-blocked'].includes(el.dataset.testid ?? '')) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) continue;
       // By its own words: a heading also carries the small "unsaved changes" mark for its card.

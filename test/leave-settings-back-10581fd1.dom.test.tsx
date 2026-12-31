@@ -76,7 +76,7 @@ const VIEWS = ['type', 'policy', 'application'] as const;
 const tabs = (view: (typeof VIEWS)[number], noBalance = false) => (
   <LeaveTypeTabs
     type={replacementLeaveType({ id: ANNUAL.id, name: ANNUAL.name, role: null, entitlementType: noBalance ? 'none' : 'balance', paid: !noBalance })}
-    sweep={{ leaveTypeName: ANNUAL.name, annualSwitch: 'off', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+    sweep={{ leaveTypeName: ANNUAL.name, annualLeave: false, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
     checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
     payItems={payItems()}
     view={view}

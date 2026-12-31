@@ -930,7 +930,9 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14550,when:1795495011150,tag:'11150_entitlement_selection_exclusions'},
  // 31 Dec 2026 (board 470dbc9d, 11160, PROVISIONAL) — Generate Entitlement for the employees in the entitlement tables: leave_generation_run.target_mode also takes 'tables' (its CHECK is replaced), and leave_generation_run_item.reason_detail, nullable, keeps what stands behind the outcome no_entitlement. No row is written or changed; no policy, grant, function, trigger or index changes.
  {idx:14560,when:1795495011160,tag:'11160_leave_generation_tables_run'},
- // 31 Dec 2026 (board 274894d1, 11180, PROVISIONAL) — one replacement public holiday rule for every company: replacement_holiday_policy.company_id may be empty and follows_organisation is new, the check queue gets reconciled_at and individual, an administrator reads the organisation's version, the owner reads the cases first, five read-only functions, two replaced trigger functions and one bulk_job_kind row. 11170 belongs to another item. No row is written or changed: no rule is saved and nothing is assigned.
+ // 31 Dec 2026 (board 80f9d462, 11170, PROVISIONAL) — who gets only a part of the year's leave: the new append-only leave_type_proration_rule table (tenant read, admin add), one row for each leave type from the day after the migration, two triggers on leave_type that write a row for a new type and for a change of the Leave Cycle, employment.end_recorded_at (null on every existing row) with two triggers, and the movement undo's capture triggers on leave_ledger and leave_entitlement_recalc_audit. No ledger row is read or written.
+ {idx:14570,when:1795495011170,tag:'11170_leave_type_proration_rule'},
+ // 31 Dec 2026 (board 274894d1, 11180, PROVISIONAL) — one replacement public holiday rule for every company: replacement_holiday_policy.company_id may be empty and follows_organisation is new, the check queue gets reconciled_at and individual, an administrator reads the organisation's version, the owner reads the cases first, five read-only functions, two replaced trigger functions and one bulk_job_kind row. No row is written or changed: no rule is saved and nothing is assigned.
  {idx:14580,when:1795495011180,tag:'11180_replacement_holiday_organisation_rule'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
@@ -1127,6 +1129,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11140_leave_reason_two_settings':'f5e69b1fbecff67001fd461903dc428b3f6d45043adaf07508f7235a6b63c28c',
  '11150_entitlement_selection_exclusions':'147180c923aa63de63d81cc9ee922134d753a10928409daa473d1adde3d58497',
  '11160_leave_generation_tables_run':'f4d93deedb2ec6456db1c473dbf2586005d81d1b942a9e903e1dcf7ab5e75bec',
+ '11170_leave_type_proration_rule':'3c1e0a7a142a48fcfc2f6a1cfaae037ee6520ccc20a25ef5e293182127794980',
  '11180_replacement_holiday_organisation_rule':'33eedb675235ce8de761b9d621381dc38c4bbe41bae5dc3bb42f62244722edba',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
@@ -1667,6 +1670,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'5161_leave_team_minimum_present',table:'company',columns:['leave_team_minimum_present']},
  // Board 511aa74a (5695): no employment that predates it was rehired from another period.
  {tag:'5695_employment_rehire_link',table:'employment',columns:['rehired_from_employment_id']},
+ // 80f9d462 (11170): when the last day of an employment was recorded; NULL (not known) on every employment that predates it,
+ // whoever has a last day included.
+ {tag:'11170_leave_type_proration_rule',table:'employment',columns:['end_recorded_at']},
  {tag:'5760_probation_queue_kinds_and_pbp_tasks',table:'probation_outcome',columns:['extension_months']},
  {tag:'6302_resignation_postings',table:'personnel_posting',columns:['rejected_by','rejected_at','rejection_reason','due_on','baseline_values']},
  // Retained pre-maintenance revisions acquire no inferred item chains or native-source proof.

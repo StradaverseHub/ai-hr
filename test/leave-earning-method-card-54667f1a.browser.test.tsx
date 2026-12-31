@@ -39,7 +39,7 @@ const LOCALES = Object.keys(RAW) as Locale[];
 const WIDTHS = [1280, 768, 390, 375] as const;
 type Width = (typeof WIDTHS)[number];
 type Look = { sweep?: Partial<EarnedSweepFacts>; rules?: LeaveTypeRules; name?: string };
-const MEDICAL: Look = { name: 'Fictional Medical Leave', sweep: { annualSwitch: 'other_role', needsConfirming: true } };
+const MEDICAL: Look = { name: 'Fictional Medical Leave', sweep: { annualLeave: false, needsConfirming: true } };
 
 const frames = () => act(async () => { await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
 async function mount(width: Width, locale: Locale, { sweep, rules, name = 'Fictional Study Leave' }: Look = {}) {
@@ -52,7 +52,7 @@ async function mount(width: Width, locale: Locale, { sweep, rules, name = 'Ficti
       <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 1280 ? 1016 : width, padding: width < 768 ? '0 16px' : '0 32px' }}>
         <LeaveTypeTabs
           type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-000054667f1a', name, code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c', rules: rules ?? { accrualMethod: 'grant_on_hire_prorated' } })}
-          sweep={{ leaveTypeName: name, annualSwitch: 'off', otherAnnualLeaveTypeNames: ['Fictional Yearly Leave'], earnedMethods: [...EARNED_METHODS], refusal: null, needsConfirming: false, notInUse: false, ...sweep }}
+          sweep={{ leaveTypeName: name, annualLeave: false, earnedMethods: [...EARNED_METHODS], refusal: null, needsConfirming: false, notInUse: false, ...sweep }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           view="policy"
           updateTypeAction={() => {}}

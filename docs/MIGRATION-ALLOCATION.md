@@ -2,9 +2,8 @@
 
 Reserve `11180_replacement_holiday_organisation_rule`, journal index `14580`, timestamp `1795495011180`, SQL SHA-256
 `33eedb675235ce8de761b9d621381dc38c4bbe41bae5dc3bb42f62244722edba`. PROVISIONAL: allocated by the release
-coordinator on 31 December 2026. Follows `11160_leave_generation_tables_run` (index `14560`); 11170 belongs to another item and
-arrives before this one, so a gap at 11170 is expected here. A lower number arriving after a higher one is applied would be silently
-skipped, so nothing below 11180 may be installed after it. It needs `0547`, `0559`, `0602`, `7250` and `7760`, and none of its
+coordinator on 31 December 2026. Follows `11170_leave_type_proration_rule` (index `14570`). A lower number arriving after a higher one
+is applied would be silently skipped, so nothing below 11180 may be installed after it. It needs `0547`, `0559`, `0602`, `7250` and `7760`, and none of its
 neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
 the restricted owner.
 
@@ -17,6 +16,27 @@ nothing is assigned. The new CHECK is added NOT VALID, then validated; the two n
 build asks for the versions of named companies, so it does not see the organisation's and keeps every date that was assigned.
 `lock_timeout` is 5 seconds. Policy evidence: `test/replacement-holiday-rule-11180-timing.test.ts`; populated-table evidence:
 `test/replacement-holiday-rule-11180-upgrade.test.ts`. This record carries no deployment authority.
+
+# Who gets only a part of the year's leave (board 80f9d462, revision 5), 31 December 2026
+
+Reserve `11170_leave_type_proration_rule`, journal index `14570`, timestamp `1795495011170`, SQL SHA-256
+`3c1e0a7a142a48fcfc2f6a1cfaae037ee6520ccc20a25ef5e293182127794980`. PROVISIONAL: given by the release coordinator
+on 31 December 2026, in this order: `11160` (boards 470dbc9d and fed8129b), `11170` (this one), `11180` (board 274894d1). Nothing below
+`11170` may be installed after it: a lower number arriving after a higher one is applied would be silently skipped. It needs `10030` (the leave category rule) and
+`5079` (the capture function of the movement undo). Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation. Applies as the restricted owner.
+
+One append-only table, `leave_type_proration_rule`: for each leave type, from which day which Leave Cycle and which of the ticks New
+Joiners and Resignees count, and whether its days are a legal minimum that everybody gets in full. Tenant-safe keys, row security on
+and not forced, the tenant reads, an administrator adds, no update and no delete. One row for each existing leave type, from the DAY
+AFTER the migration, with both ticks on (owner decision D2). Two triggers on `leave_type` write a row for a new type and for a change
+of the Leave Cycle. `employment.end_recorded_at` (null on every existing row, no default) with two triggers: when a last day was last
+recorded, changed or taken back. The capture triggers of `5079` also stand on `leave_ledger` and `leave_entitlement_recalc_audit`, behind
+the same WHEN. No ledger row is read or written, so nobody's balance changes on release day. The previous build ignores the table and the
+column, and its triggers go on writing both. `lock_timeout` is 5 seconds. Read rule evidence: `test/leave-proration-11170-timing.test.ts`;
+populated-table evidence, from the level before and in one run from `10430`: `test/leave-proration-11170-upgrade.test.ts`. No row of an
+existing table is written, so no `DISCARD PLANS` is needed; no function runs as its definer. Decision: `docs/adr/2026-12-31-leave-proration-ticks.md`. This
+record carries no deployment authority.
 
 # Generate Entitlement for the employees in the entitlement tables (board 470dbc9d, revision 2), 31 December 2026
 

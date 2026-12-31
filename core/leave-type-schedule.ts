@@ -1,6 +1,6 @@
 /**
  * dea9ee30 — THE AUTOMATIC ENTITLEMENT SCHEDULER OF ONE LEAVE TYPE, AS SETTINGS: the save, the stop, and what the section on
- * Basic Information shows. The run itself is core/leave-entitlement-scheduler.ts; the rules both read are lib/leave-schedule.ts.
+ * Leave Policy shows (80f9d462; it stood on Basic Information). The run itself is core/leave-entitlement-scheduler.ts; the rules both read are lib/leave-schedule.ts.
  *
  * NO ROW MEANS NEVER SAVED (owner decision D4). Such a leave type keeps today's monthly run (scripts/accrue-earned.ts). Once HR
  * has saved the section, on or off, only the section decides.
@@ -42,7 +42,7 @@ import { inTenantTransaction } from './tenant-transaction';
 export type LeaveTypeScheduleSettings = { enabled: boolean; hour: number; existing: boolean; newJoiners: boolean };
 
 /** A save the rules refuse, with a closed reason the screen translates. */
-export type LeaveTypeScheduleRefusal = ScheduleBlock | 'hour' | 'group' | 'missing';
+export type LeaveTypeScheduleRefusal = ScheduleBlock | 'hour' | 'missing';
 export class LeaveTypeScheduleError extends Error {
   constructor(readonly reason: LeaveTypeScheduleRefusal) {
     super(`The Automatic Entitlement Scheduler could not be saved (${reason}).`);
@@ -68,7 +68,8 @@ const settingsOf = (row: { enabled: boolean; runHour: number; includeExisting: b
   newJoiners: row.includeNewJoiners,
 });
 
-/** Saves the section. The same settings again write nothing, so a run that is due is not put off by a Save that changed nothing. */
+/** Saves the section. The same settings again write nothing, so a run that is due is not put off by a Save that changed nothing.
+ *  80f9d462: on without an employee group is off. The section is optional and never stops the Save it is part of. */
 export async function saveLeaveTypeSchedule(
   ctx: SessionContext,
   p: { leaveTypeId: string } & LeaveTypeScheduleSettings,
@@ -76,8 +77,8 @@ export async function saveLeaveTypeSchedule(
 ): Promise<{ changed: boolean }> {
   if (!isAdmin(ctx)) throw new Error('Only an HR administrator can change the Automatic Entitlement Scheduler.');
   if (!isScheduleHour(p.hour)) throw new LeaveTypeScheduleError('hour');
-  if (p.enabled && !p.existing && !p.newJoiners) throw new LeaveTypeScheduleError('group');
-  const after: LeaveTypeScheduleSettings = { enabled: p.enabled, hour: p.hour, existing: p.existing, newJoiners: p.newJoiners };
+  const enabled = p.enabled && (p.existing || p.newJoiners);
+  const after: LeaveTypeScheduleSettings = { enabled, hour: p.hour, existing: p.existing, newJoiners: p.newJoiners };
   return inTenantTransaction(ctx, outerTx, async (tx) => {
     // Shared: applications and runs go on beside it, a write that could stop the schedule does not. 0daeb440: it waits its turn
     // behind such a write, up to five seconds, instead of refusing at the first moment.
@@ -85,7 +86,7 @@ export async function saveLeaveTypeSchedule(
     const type = await blockOfTx(tx, ctx, p.leaveTypeId, true);
     if (!type) throw new LeaveTypeScheduleError('missing');
     // Turning it off is always possible; so is keeping the time and groups of one that is off.
-    if (p.enabled && type.block) throw new LeaveTypeScheduleError(type.block);
+    if (enabled && type.block) throw new LeaveTypeScheduleError(type.block);
     const [row] = await tx.select().from(leaveTypeSchedule).where(eq(leaveTypeSchedule.leaveTypeId, p.leaveTypeId)).for('update');
     const before = row ? settingsOf(row) : null;
     if (before && row.stoppedReason === null && before.enabled === after.enabled && before.hour === after.hour && before.existing === after.existing && before.newJoiners === after.newJoiners) {
@@ -202,7 +203,7 @@ export type StoredLeaveTypeSchedule = {
 type LastRun = { status: string; at: string; summary: unknown };
 
 /**
- * The same, as a column of Basic Information's own statement over the leave types (core/read.ts listLeaveTypeApplicationRules),
+ * The same, as a column of Leave Policy's own statement over the leave types (core/read.ts listLeaveTypeApplicationRules),
  * so opening the tab costs no statement more. Null for every other leave type, and for all of them when no id is given.
  */
 export function leaveTypeScheduleSql(leaveTypeId: string | null): SQL<StoredLeaveTypeSchedule | null> {

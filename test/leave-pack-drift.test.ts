@@ -238,6 +238,10 @@ const BOUNDARIES = [
   // dea9ee30: whether Daily Accrual days may wait for the month end, and when they are added. BOTH lists, no allowlist entry: its one
   // importer outside the pack, core/read, is already on it.
   'core/leave-daily-schedule',
+  // 80f9d462: who gets only a part of the year's leave, New Joiners and Resignees: the save of the two ticks, and what the section
+  // shows. BOTH lists, no allowlist entry: its importers outside the pack (core/read, app/admin/actions) are already on it. The column
+  // the engines read is core/leave-proration-rules, a statement part without a rule in it, like core/leave-recorded-days.
+  'core/leave-type-proration',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -315,6 +319,7 @@ const ALWAYS_ALLOWED = [
   'scripts/convert-leave-workflow-order.ts',
   'core/leave-type-schedule.ts', // dea9ee30: see the BOUNDARIES note above
   'core/leave-daily-schedule.ts', // dea9ee30: see the BOUNDARIES note above
+  'core/leave-type-proration.ts', // 80f9d462: see the BOUNDARIES note above
   // a90db304: which reason code an error of a generation run becomes. Part of core/leave-generation, which it is read by, and it
   // names the engines' own refusals. Not a BOUNDARY: the drivers (core/leave-cohort-worker) read it too.
   'core/leave-generation-failure.ts',

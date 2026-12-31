@@ -378,13 +378,13 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'lockReviewedLeaveDecisionSourceTx','maybeAutoAccrueOnApprovalTx','nextApprovedLeavePresenceTx',
   'ownBenefitSchemeViewTx','payrollStartedForDatesTx','pendingLeaveDecisionChoiceMetadataTx','planReplacementYearCloseTx','planToilExpiryTx',
   'prepareLeaveCreditRequestTx','prepareReplacementLeaveRequestTx','prepareReviewedLeaveDecisionTx',
-  'prepareReviewedReplacementLeaveRequestTx','readEarnedAccrualRunInputsTx','readEntitlementPlanTx','readLeaveInquiryPickerTx',
+  'prepareReviewedReplacementLeaveRequestTx','readEarnedAccrualRunInputsTx','readEntitlementPlanTx','leaveYearsAheadTx','readLeaveInquiryPickerTx',
   'readOwnReplacementSubmissionTx','readReviewedLeaveDecisionReferenceTx','replacementExpiringSoonTx',
   'resolveEligibilityFactsTx','resolveLeaveBfImportTx','resolveLeaveHistoryImportTx','resolveWorkedDayKindTx',
   'restoreReplacementLeaveTx','runToilExpiryBatchTx','submitReviewedReplacementLeaveRequestTx',
   'updateEntitlementTemplateTx','writeToilPoliciesTx']},
  {reason:'Builds a SQL fragment for an owner\'s statement; it reads nothing by itself.',names:[
-  'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveStepDecisionSql','leaveSubjectFactsSql',
+  'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveEmploymentEndColumns','leaveStepDecisionSql','leaveSubjectFactsSql',
   'legacyReplacementEligibilityCondition','mayAskCondition','savedRequestMembersCondition',
   'nextApprovedLeavePresenceSql','ownReplacementChecklistBundleSql','pendingLeaveCancellationCandidatesExistSql',
   'pendingLeaveDecisionCandidatesSql','pendingLeaveDecisionTasksBundleSql','pendingReplacementLeaveTaskBundleSql']},
@@ -419,6 +419,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'two Job Grades, and names the country pack\'s leave code behind a leave type\'s role, over values its caller already holds. '
   +'It reads nothing by itself, so a tool call has nothing to ask it. Classified by the 7ee0135e build (26 December 2026).',
   names:['benefitDateSplit','displayEntitlementSplit','legalMinimumFor','legalMinimumLeaveCode','splitEntitlement']},
+ {reason:'Pure proration of a leave year for a new joiner and for somebody who leaves (board 80f9d462): the part of the year the ticks of '
+  +'the leave type leave, the days it comes to, and the last day leave is given for, over values its caller already holds. It reads '
+  +'nothing by itself, so a tool call has nothing to ask it. Classified by the 80f9d462 build (31 December 2026).',
+  names:['leaveServiceEnd','leaveYearShare','leaveYearShareDays']},
  {reason:'The leave benefit date on Profile > Leave (board 7ee0135e revision 3): the comparison HR sees, the two saves and the history. '
   +'It changes how many days of leave one employee is given, the approved plan gives it no AI tool, and the agent capability '
   +'inventory keeps the screen\'s actions on the backlog; a contract for these is the owner\'s decision, not the build\'s. '

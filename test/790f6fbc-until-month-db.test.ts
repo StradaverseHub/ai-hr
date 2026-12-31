@@ -286,14 +286,14 @@ describe('who gets what, by when they joined and left', () => {
     expect(await w.rows(left[0])).toEqual(['6 on 2026-06-30 accrual']);
   });
 
-  /** Recorded, not approved: with the leave type's only table the shared calculation does not stop at the last working day
+  /** With the leave type's only table the shared calculation stops at the last day too since board 80f9d462
    *  (test/790f6fbc-leaver-earning-db.test.ts). A month never gives a leaver more than the run without one does. */
   it('and where the leave type has one table and no rule, never more than the run without a month', async () => {
     await w.monthlyAnnual(12, {}, 'sole table');
     const june = await w.hire('Fictional June', '2023-01-02', '2026-06-30');
     const today = lineOf(await preview(), june, w.annual).summary!.earnedToDate!;
-    expect(today).toBe(11);
-    for (const [month, earned] of [[6, 6], [9, 9], [11, 11]]) {
+    expect(today).toBe(6);
+    for (const [month, earned] of [[4, 4], [6, 6], [9, 6], [11, 6]]) {
       expect(lineOf(await preview(month), june, w.annual).summary!.earnedToDate, `month ${month}`).toBe(earned);
       expect(earned).toBeLessThanOrEqual(today);
     }
