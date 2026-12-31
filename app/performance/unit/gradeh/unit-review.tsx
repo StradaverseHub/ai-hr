@@ -155,7 +155,8 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
                             <td rowSpan={2} className="px-4 py-3">
                               <div className="flex justify-end">
                                 {p.self ? <span title={t('youTitle')}>{t('you')}</span> : (
-                                  <Button type="button" variant="outline" disabled={pending} onClick={() => openMove(p.employmentId, { pot: shown(p, 'pot'), perf: shown(p, 'perf') })}>{t('move')}</Button>
+                                  <Button type="button" variant="outline" disabled={pending || p.block !== null} title={p.block ?? undefined}
+                                    onClick={() => openMove(p.employmentId, { pot: shown(p, 'pot'), perf: shown(p, 'perf') })}>{t('move')}</Button>
                                 )}
                               </div>
                             </td>

@@ -10683,6 +10683,13 @@
       "when": 1795495019919,
       "tag": "19919_onehr_cutoff_on_open_cycle",
       "breakpoints": true
+    },
+    {
+      "idx": 23320,
+      "version": "7",
+      "when": 1795495019920,
+      "tag": "19920_onehr_gradeh_final_holds",
+      "breakpoints": true
     }
   ]
 }

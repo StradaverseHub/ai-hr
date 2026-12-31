@@ -10,7 +10,7 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import { AREAS_OFF } from './access-admin-items';
 import { loadAccess } from './access-store';
 import { remark } from './gradeh-appraisal-model';
-import { buBand, buEarlyShut, buMoveBlock, buOfflineBlock, buPair, buRatio, buSignBlock, talentOf, type BuOffline, type BuPerson, type BuStored } from './gradeh-buceo-model';
+import { buEarlyShut, buFinal, buListedBlock, buMoveBlock, buOfflineBlock, buPair, buRatio, buShown, buSignBlock, talentOf, type BuOffline, type BuPerson, type BuStored } from './gradeh-buceo-model';
 import { HOD_STAGES, stageCurve, stageSpread } from './gradeh-hod-model';
 import { gradehSetting } from './gradeh-model';
 import { gradehWindowShut } from './gradeh-window';
@@ -50,7 +50,7 @@ async function open(tx: Tx, ctx: SessionContext, wanted: { companyId?: string; c
     cycle, me, unit, offline, ratio,
     shut: gradehWindowShut(dates, 'gradeh_buceo') ?? buEarlyShut(gradehSetting('bu_fallback_at', stored, cycle.cycleId), unit, new Date()),
     spread: (axis: (typeof HOD_STAGES)[number]) => stageSpread(
-      [...unit.people.map(buPair), ...offline].map((b) => ({ bands: { pot: { lm: null, hod: b.pot }, perf: { lm: null, hod: b.perf } } })),
+      [...unit.people.map(buShown), ...offline].map((b) => ({ bands: { pot: { lm: null, hod: b.pot }, perf: { lm: null, hod: b.perf } } })),
       axis, stageCurve(axis, stored, cycle.cycleId, unit.unitCurve), policy),
   };
 }
@@ -62,12 +62,13 @@ function writable(o: Opened) {
 }
 const row = (hods: ReadonlyMap<string, string>) => (p: BuPerson) => ({
   sharedHods: hods.get(p.employmentId) ?? null,
-  employmentId: p.employmentId, self: p.self, name: p.name, department: p.department, route: p.route, status: talentOf(buPair(p)),
+  employmentId: p.employmentId, self: p.self, name: p.name, department: p.department, route: p.route, status: talentOf(buShown(p)),
+  block: p.self ? null : buListedBlock(p),
   bands: HOD_STAGES.map((axis) => {
     const b = p.bands[axis];
     return {
-      axis, lm: b.lm, hod: b.hod, hodOpen: b.hodOpen, figure: axis === 'pot' ? p.potScore : p.perfRating, shown: buBand(p, axis),
-      isDefault: b.bu === null && b.hod === null && b.lm === null, moved: b.moved, remark: b.remark,
+      axis, lm: b.lm, hod: b.hod, hodOpen: b.hodOpen, figure: axis === 'pot' ? p.potScore : p.perfRating, shown: buShown(p)[axis],
+      isDefault: b.final === null && b.bu === null && b.hod === null && b.lm === null, moved: b.moved && !buFinal(p), remark: b.remark,
     };
   }),
 });
@@ -118,10 +119,10 @@ export async function moveGradehBu(ctx: SessionContext, input: z.infer<typeof gr
     const o = await open(tx, ctx, input);
     const listed = o.unit.people.find((p) => p.employmentId === input.employmentId), offline = o.offline.find((p) => p.employmentId === input.employmentId);
     // Someone rated on paper moves by the same rules, from the bands that stand for them.
-    const person = listed ?? offline, now = listed ? buPair(listed) : offline && { perf: offline.perf, pot: offline.pot };
+    const person = listed ?? offline, now = listed ? buShown(listed) : offline && { perf: offline.perf, pot: offline.pot };
     if (!person || !now) throw new Error("That person isn't in your unit.");
     writable(o);
-    const next = { perf: input.perf, pot: input.pot }, block = (offline && !offline.self ? buOfflineBlock(offline, o.unit) : null) ?? buMoveBlock(person, now, next, o.ratio);
+    const next = { perf: input.perf, pot: input.pot }, held = person.self ? null : listed ? buListedBlock(listed) : offline ? buOfflineBlock(offline, o.unit) : null, block = held ?? buMoveBlock(person, now, next, o.ratio);
     if (block) throw new Error(block);
     const why = remark(input.remark, 'remark', false) || null;
     await tx.execute(sql`SELECT ${sql.raw(offline ? 'app.onehr_gradeh_bu_offline_move' : 'app.onehr_gradeh_bu_move')}(${input.cycleId}::uuid, ${input.companyId}::uuid, ${input.employmentId}::uuid, ${input.perf}, ${input.pot}, ${why})`);

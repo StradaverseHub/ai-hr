@@ -8,6 +8,8 @@ export type BuBand = {
   lm: string | null; hod: string | null; bu: string | null; moved: boolean; remark: string | null;
   /** The head of department has not submitted this part: a band of theirs shown here is a move they may still change. */
   hodOpen: boolean;
+  /** The super admin's final band, or null. It counts over every other, and holds both parts. */
+  final: string | null;
 };
 export type BuPerson = {
   /** The BU CEO's own record: it counts like anyone's, and they never move it. */
@@ -25,10 +27,13 @@ export type BuPair = Record<HodStage, string>;
 /** Rated on paper: in the curve and the ratio, moved beside the recorded result, never signed off or counted as submitted here. */
 export type BuOffline = { employmentId: string; name: string; department: string | null; perf: string; pot: string; self: boolean; moved: string[]; final: boolean; remarks: Partial<Record<'pot' | 'perf', string | null>> };
 
-/** The band that counts now, the default included: it is what sign-off keeps. */
+/** The BU level's band, the default included: it is what sign-off keeps. */
 export const buBand = (p: BuPerson, axis: HodStage): string =>
   p.bands[axis].bu ?? p.bands[axis].hod ?? p.bands[axis].lm ?? GRADEH_DEFAULT_BAND[axis];
 export const buPair = (p: BuPerson): BuPair => ({ pot: buBand(p, 'pot'), perf: buBand(p, 'perf') });
+/** The bands the page shows and the ratio counts: the super admin's final band where there is one. */
+export const buShown = (p: BuPerson): BuPair => ({ pot: p.bands.pot.final ?? buBand(p, 'pot'), perf: p.bands.perf.final ?? buBand(p, 'perf') });
+export const buFinal = (p: BuPerson): boolean => p.bands.pot.final !== null || p.bands.perf.final !== null;
 export const talentOf = (pair: BuPair): string => gradehTalentLabel(pair.perf, pair.pot);
 
 export function buEarlyShut(fallbackAt: string, unit: BuStored, now: Date): string | null {
@@ -39,7 +44,7 @@ export function buEarlyShut(fallbackAt: string, unit: BuStored, now: Date): stri
 /** The unit's Grade H ratio, with its own settings and its own count. Null while the setting is off. */
 export function buRatio(unit: BuStored, offline: readonly BuOffline[], stored: ReadonlyMap<string, string>, cycleId: string) {
   const limits = ratioSettingsFor(ratioScopesFrom([...stored].map(([key, value]) => ({ key, value })), 'gradeh'), unit.groupId, unit.companyId);
-  const pairs: BuPair[] = [...unit.people.map(buPair), ...offline], total = pairs.length;
+  const pairs: BuPair[] = [...unit.people.map(buShown), ...offline], total = pairs.length;
   if (!limits.on || !total) return null;
   const curve = gradehSetting('gradeh_perf_curve_mode', stored, cycleId) === 'pat' ? unit.unitCurve : 'normal';
   const counts: Record<string, number> = {};
@@ -58,9 +63,13 @@ export function buRatio(unit: BuStored, offline: readonly BuOffline[], stored: R
 }
 export type BuRatio = ReturnType<typeof buRatio>;
 
+const FINAL_SET = "Group People set this person's final band, so it can't be moved here.";
+/** Why nobody moves this person on the list here, or null. */
+export const buListedBlock = (p: BuPerson): string | null => (buFinal(p) ? FINAL_SET : null);
+
 /** Why someone rated on paper cannot be moved here, or null. The page and the move both ask here. */
 export function buOfflineBlock(p: BuOffline, unit: BuStored): string | null {
-  if (p.final) return "Group People set this person's final band, so it can't be moved here.";
+  if (p.final) return FINAL_SET;
   return unit.people.length ? null : 'Everyone in this unit was rated offline by Group People, so Group People moves them.';
 }
 
