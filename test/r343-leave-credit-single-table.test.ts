@@ -68,6 +68,7 @@ import {
 import { submitReplacementLeaveRequest } from '../core/replacement-request';
 import { correctClocks } from './helpers/replacement-credit-claims';
 import type { SessionContext } from '../db/client';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -394,7 +395,7 @@ describe('r343 · the employee has ONE Leave Credit surface, and it is the singl
   // test/r299-leave-credit-screens.test.ts its `toil` gate). So the link is asserted ABSENT from the code,
   // and its key RETIRED (not deleted) in all six catalogues.
   it('r389 · the "View my leave credit requests" link is gone, its key retired in six, and the list is a menu row', () => {
-    const code = read('app/leave/page.tsx')
+    const code = leaveRequestSource()
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
       .replace(/^\s*\/\/.*$/gm, '');
@@ -439,7 +440,7 @@ describe('r343 · the employee has ONE Leave Credit surface, and it is the singl
     expect(dialog).toContain('data-tour="replacement-leave-request"');
     expect(dialog).toContain("{t('trigger')}");
     // c507f512 — the button moved from Leave Request to Replacement Credit Request; it is mounted once.
-    expect(read('app/leave/page.tsx')).not.toContain('ReplacementLeaveRequestDialog');
+    expect(leaveRequestSource()).not.toContain('ReplacementLeaveRequestDialog');
     const creditPage = read(CREDIT_PAGE);
     expect(creditPage.match(/<ReplacementLeaveRequestDialog/g)).toHaveLength(1);
     // …and it posts through the SINGLE-TABLE action, not r336's two-section one.

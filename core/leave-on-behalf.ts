@@ -163,6 +163,22 @@ export async function leaveOnBehalfPersonTx(tx: Tx, ctx: SessionContext, purpose
 export function leaveOnBehalfPerson(ctx: SessionContext, purpose: LeaveOnBehalfPurpose, employmentId: string) {
   return withTenant(ctx, (tx) => leaveOnBehalfPersonTx(tx, ctx, purpose, employmentId), { readOnlySnapshot: true });
 }
+/**
+ * 8c6b510b — the employee whose Leave Request screen Request on Behalf draws: the same question, and whether the caller may read
+ * that employee's leave (`leaveVisible`). Payroll or performance rights show the employee without their leave, and row security
+ * would then answer every balance with 0. Who may read leave: HR of the employee's company (7760), or somebody related to the
+ * employee (7240), as packs/attendance/deduction-days.ts asks it; row security stays the control.
+ */
+export function leaveOnBehalfApplicant(ctx: SessionContext, employmentId: string): Promise<(LeaveOnBehalfPerson & { leaveVisible: boolean }) | null> {
+  return withTenant(ctx, async (tx) => {
+    const person = await leaveOnBehalfPersonTx(tx, ctx, 'request', employmentId);
+    if (!person) return null;
+    const [leave] = await tx.execute<{ visible: boolean }>(sql`with administered as materialized (select app.employment_admin_maps(true)->'a' as companies)
+      select (administered.companies->'all' is not null or administered.companies->'ids'->${person.companyId}::text is not null
+        or ${person.employmentId}::uuid=any((select app.access_visible_employment_ids())::uuid[])) as visible from administered`);
+    return { ...person, leaveVisible: leave?.visible === true };
+  }, { readOnlySnapshot: true });
+}
 
 /** Whose steps: a leave application's, or a request to cancel approved leave (its own copy of the steps, 0471). */
 const STEP_TABLES = {

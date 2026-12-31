@@ -1750,7 +1750,7 @@ const csvCell = (v: unknown): string => `"${csvSafeCell(String(v ?? '')).replace
 
 /** 790f6fbc — the earning methods in the log's own language, English like the rest of it. An unknown value stays as stored. */
 const EARNING_METHOD_IN_LOG: Readonly<Record<string, string>> = {
-  [UP_FRONT_METHOD]: 'Full Entitlement (Upfront)',
+  [UP_FRONT_METHOD]: 'Yearly Accrual on the 1st day of the year',
   earned_monthly: 'Monthly Accrual',
   earned_quarterly: 'Quarterly Accrual',
   earned_daily: 'Daily Accrual',

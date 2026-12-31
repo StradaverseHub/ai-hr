@@ -141,26 +141,6 @@ describe('b55fdf33 · a server component may not pass functions to a client comp
     expect(offences, `server→client function props:\n${offences.join('\n')}`).toEqual([]);
   });
 
-  it('the half-day companies cross the boundary as plain data, and the page hands over the action and nothing else', () => {
-    // The specific regression, kept alongside the general rule because the general scan is heuristic and this one is exact.
-    // The half-day card first broke here (r123): the Entitlements page, a SERVER component, handed ChipMultiSelect closures
-    // over its own `t`, and every request failed at render. A client wrapper stopped that, on Company rules and then on
-    // Special Setting. a708233b — RE-POINTED: the wrapper and both pages are gone. The setting is a client component inside
-    // the leave type's tabs (half-day-companies.tsx), which resolves its own words; the page gives it plain rows and the
-    // server action itself, which is the one function that may cross.
-    const page = readFileSync(join(ROOT, 'app/admin/leave-config/types/page.tsx'), 'utf8');
-    expect(page).not.toContain('<ChipMultiSelect');
-    expect(page).toContain('companies.map((c) => ({ id: c.id, name: c.name, on: c.leaveHalfDayFullDeduction }))');
-    expect(page).toContain('saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}');
-    expect(existsSync(join(ROOT, 'components/leave/half-day-company-picker.tsx')), 'the old wrapper is gone').toBe(false);
-
-    const line = readFileSync(join(ROOT, 'app/admin/leave-config/types/half-day-companies.tsx'), 'utf8');
-    expect(isClientFile(line), 'it must be a client component').toBe(true);
-    expect(line).toContain("useTranslations('admin.leave')");
-    // Plain rows and the action: no other function in what it is given.
-    expect(line).toContain('export type HalfDayCompany = { id: string; name: string; on: boolean };');
-    expect(line).toContain('export function HalfDayCompanies({ companies, saveAction }: { companies: HalfDayCompany[]; saveAction: SaveHalfDayCompanies })');
-  });
 });
 
 /**

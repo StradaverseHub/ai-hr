@@ -220,7 +220,7 @@ describe('0daeb440 A: a save takes its turn, and says so when it does not get it
         leaveTypeId: b.annualLeaveTypeId,
         cards: [
           { kind: 'type', entries: [...identity, ['backdating', '1'], ['backdatingLimitDays', '5']] },
-          { kind: 'type', entries: [...identity, ['allowUpl', '1'], ['allowUnpaidLeaveValue', 'yes']] },
+          { kind: 'type', entries: [...identity, ['halfShift', '1'], ['halfShiftFullDeduction', 'on']] }, // d5444f97: Allow Unpaid Leave has no card of its own any more
           { kind: 'type', entries: [...identity, ['minAdvance', '1'], ['minAdvanceDays', '3'], ['minAdvanceDayType', 'calendar_days']] },
         ],
       });

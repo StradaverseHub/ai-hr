@@ -158,6 +158,11 @@ const BOUNDARIES = [
   // ef42c78b — who is covered by which entitlement table (the Entitlement Table step's counts, list and one employee). In
   // BOTH lists for the reason every note above gives. No allowlist entry: the screens reach it through packs/leave/service.
   'core/entitlement-coverage',
+  // 1472380d (31 December 2026): employees in more than one entitlement table (the read and Follow This Table), and the one owner of
+  // whom a version of a table's selection names or leaves out. New leave implementation files, guarded and allowed for the reason
+  // every note above gives. No allowlist entry: outside the leave files, everybody goes through packs/leave/service.
+  'core/entitlement-overlap',
+  'core/entitlement-rule-people',
   // 60c7dca0 — Request on Behalf / Approve on Behalf (permission, picker, approver queue, acting label). In BOTH lists
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
@@ -192,7 +197,7 @@ const BOUNDARIES = [
   // (table-carry: comparison, confirmation). BOTH lists, no allowlist entry, for the reason the notes above give.
   'core/leave-table-carry',
   'core/table-carry',
-  // a32e894e Stage 3 — the Payroll Impact tab's unpaid-leave pay item write. Same discipline.
+  // a32e894e Stage 3 — the unpaid-leave pay item write (on Leave Policy since d5444f97). Same discipline.
   'core/leave-unpaid-pay-item',
   // a32e894e revision 4 — whether a leave type can be deleted (the Delete dialog and core/admin's deleteLeaveType). BOTH
   // lists, no allowlist entry, for the reason the notes above give.
@@ -268,6 +273,8 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
   'core/entitlement-selection-check.ts', // 4a310717 — see the BOUNDARIES note above
   'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
+  'core/entitlement-overlap.ts', // 1472380d: see the BOUNDARIES note above
+  'core/entitlement-rule-people.ts', // 1472380d: see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-on-behalf-approvals.ts', // 8c6b510b — see the BOUNDARIES note above
   'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above

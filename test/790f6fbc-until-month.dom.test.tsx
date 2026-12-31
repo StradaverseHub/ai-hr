@@ -165,7 +165,7 @@ describe('the preview', () => {
     expect(tableRows(table)).toEqual([
       ['Leave Type', 'Earning Method', 'Selected Month', 'Entitlement Earned to Date', 'Existing Entitlement', 'Additional Entitlement to Be Generated'],
       ['Annual Leave', 'Monthly Accrual', 'September 2026', '12.00', '10.67', '1.33'],
-      ['Medical Leave', 'Full Entitlement (Upfront)', 'Not used', '14.00', '14.00', '0.00'],
+      ['Medical Leave', 'Yearly Accrual on the 1st day of the year', 'Not used', '14.00', '14.00', '0.00'],
     ]);
     expect(within(panel).getByText('Annual Leave: 16.00 days a year ÷ 12 × 9 months = 12.00.')).toBeTruthy();
     // A table wider than a phone can be reached and scrolled with the keyboard.

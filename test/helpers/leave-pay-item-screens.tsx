@@ -1,4 +1,4 @@
-/** d5444f97 — Payroll Impact of a fictional leave type with a long pay item list, for the DOM and browser tests. */
+/** d5444f97 — Leave Policy of a fictional leave type with a long pay item list, for the DOM and browser tests. */
 import type { ReplacementLeaveCardData } from '../../app/admin/leave-config/types/follow-replacement-credit';
 import { LeaveTypeTabs } from '../../app/admin/leave-config/types/leave-type-tabs';
 import type { SaveLeaveTypeTab } from '../../app/admin/leave-config/types/tab-save';
@@ -27,11 +27,14 @@ export const TYPE_ID = '0aaaaaaa-0000-4000-8000-0000d5444f97';
 export const FOLLOWS_CREDIT: ReplacementLeaveCardData = {
   follows: true, inUse: 1, companies: 1, tables: [], configurationHref: '/admin/leave-config/settings', shows: { tables: false, earning: false, negativeBalance: false },
 };
-export function PayrollImpactTab({ annual, paid = true, negative = true, noBalance = false, replacement = null, items = payItems(), saveTab }: {
+export function LeavePolicyTab({ annual, paid = true, allowUnpaid = false, negative = false, maximum = 5, noBalance = false, replacement = null, items = payItems(), saveTab }: {
   annual: boolean;
   paid?: boolean;
-  /** Allow Negative Balance, as Leave Policy has it. */
+  /** Allow Unpaid Leave, as stored. */
+  allowUnpaid?: boolean;
+  /** Allow Negative Balance, as stored, and how far. */
   negative?: boolean;
+  maximum?: number;
   noBalance?: boolean;
   replacement?: ReplacementLeaveCardData | null;
   items?: LeaveTypePayItems;
@@ -41,13 +44,14 @@ export function PayrollImpactTab({ annual, paid = true, negative = true, noBalan
   return (
     <LeaveTypeTabs
       type={replacementLeaveType({
-        id: TYPE_ID, name, code: annual ? 'AL' : 'STUDY', role: annual ? 'annual' : null, paid,
-        allowNegativeBalance: negative, maxNegativeBalance: negative ? 5 : null, entitlementType: noBalance ? 'none' : 'balance',
+        id: TYPE_ID, name, code: annual ? 'AL' : 'STUDY', role: annual ? 'annual' : null, paid, allowUnpaidLeave: allowUnpaid, yearCycleOverride: 'c2c',
+        allowNegativeBalance: negative, maxNegativeBalance: negative ? maximum : null, entitlementType: noBalance ? 'none' : 'balance',
       })}
       replacement={replacement}
       sweep={{ leaveTypeName: name, annualSwitch: annual ? 'on' : 'off', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
       checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-      view="payroll"
+      checkFollowAction={async () => { throw new Error('Not asked in these tests'); }}
+      view="policy"
       payItems={items}
       isAnnualLeave={annual}
       updateTypeAction={noop}

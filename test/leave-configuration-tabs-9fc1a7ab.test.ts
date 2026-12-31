@@ -1,4 +1,4 @@
-/** Board 9fc1a7ab (Stage 1) — Leave Configuration's tabs (five since 565e61c4), without a database: the tab map and its permission,
+/** Board 9fc1a7ab (Stage 1) — Leave Configuration's tabs (four since d5444f97), without a database: the tab map and its permission,
  * which workspace tab draws which step, the leave type kept across tabs, the checks behind activation, and where each
  * save returns. The database half (budgets, the look-up against the engine, duplicate, activation, redirects) is
  * test/leave-configuration-9fc1a7ab.test.ts. */
@@ -11,7 +11,6 @@ import {
   LEAVE_APPLICATION_RULES_HREF,
   LEAVE_ASSIGNMENT_HREF,
   LEAVE_CONFIGURATION_RAIL_COOKIE,
-  LEAVE_PAYROLL_IMPACT_HREF,
   LEAVE_POLICY_HREF,
   LEAVE_WORKSPACE_STEPS,
   isLeaveConfigurationPath,
@@ -36,12 +35,12 @@ const read = (p: string) => readFileSync(p, 'utf8');
 const ID = '0b6c3a52-4d1e-4a39-9e51-7f1c2d3e4f50';
 
 describe('9fc1a7ab · the Leave Configuration tab row', () => {
-  // a32e894e Stage 1 — a fifth tab, Payroll Impact, after Employee Assignment: the types page's payroll view (no new
-  // route, so the same leaveConfig permission and guard).
   // ef42c78b — four steps: Employee Assignment is part of Entitlement Table, and its address is a redirect, which is no
   // screen and so in no permission.
-  // 565e61c4 — five: the application rules are a step of their own, another view of the types page.
-  it('is five steps in the approved order, under the one leaveConfig permission', () => {
+  // 565e61c4 — the application rules are a step of their own, another view of the types page (no new route, so the same
+  // leaveConfig permission and guard).
+  // d5444f97 — Payroll Impact, the last step, is gone: its pay items are on Leave Policy.
+  it('is four steps in the approved order, under the one leaveConfig permission', () => {
     const group = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!;
     expect(group.navKey).toBe('leaveEntitlements');
     expect(group.items.map((i) => [i.id, i.href])).toEqual([
@@ -49,9 +48,7 @@ describe('9fc1a7ab · the Leave Configuration tab row', () => {
       ['leavePolicy', LEAVE_POLICY_HREF],
       ['leaveApplicationRules', LEAVE_APPLICATION_RULES_HREF],
       ['entitlementTables', '/admin/leave-config/entitlement-tables'],
-      ['leavePayrollImpact', LEAVE_PAYROLL_IMPACT_HREF],
     ]);
-    expect(LEAVE_PAYROLL_IMPACT_HREF).toBe('/admin/leave-config/types?view=payroll');
     expect(LEAVE_APPLICATION_RULES_HREF).toBe('/admin/leave-config/types?view=application');
     const owners = SCREENS.filter((s) => s.routes.includes(LEAVE_POLICY_HREF) || s.routes.includes(LEAVE_ASSIGNMENT_HREF));
     expect(owners.map((s) => s.screenKey)).toEqual(['leaveConfig']);
@@ -79,12 +76,11 @@ describe('9fc1a7ab · which workspace tab draws which step', () => {
     expect(LEAVE_WORKSPACE_STEPS.type).toEqual(['identity', 'approvers']);
     expect(LEAVE_WORKSPACE_STEPS.policy).toEqual(['entitlement']);
     expect(LEAVE_WORKSPACE_STEPS.application).toEqual(['application']);
-    // a32e894e — Payroll Impact draws its one section.
-    expect(LEAVE_WORKSPACE_STEPS.payroll).toEqual(['payroll']);
+    expect(Object.keys(LEAVE_WORKSPACE_STEPS), 'd5444f97 — no Payroll Impact').toEqual(['type', 'policy', 'application']);
     // Every section is on exactly one tab.
     const all = Object.values(LEAVE_WORKSPACE_STEPS).flat();
-    expect(all).toHaveLength(5);
-    expect(new Set(all).size).toBe(5);
+    expect(all).toHaveLength(4);
+    expect(new Set(all).size).toBe(4);
   });
 
   it('a step of the other tab opens that tab\'s first step instead', () => {
@@ -133,7 +129,7 @@ describe('9fc1a7ab · the leave type is kept when moving between tabs', () => {
 
   it('carries it to every tab, as the query every tab reads on the server (a32e894e revision 4)', () => {
     expect(leaveConfigTabHref(LEAVE_POLICY_HREF, ID)).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}`);
-    expect(leaveConfigTabHref('/admin/leave-config/types?view=payroll', ID)).toBe(`/admin/leave-config/types?view=payroll&leaveType=${ID}`);
+    expect(leaveConfigTabHref(LEAVE_APPLICATION_RULES_HREF, ID)).toBe(`/admin/leave-config/types?view=application&leaveType=${ID}`);
     // A message beside it is a value, never a second parameter or a fragment.
     expect(leaveConfigTabHref(LEAVE_POLICY_HREF, ID, { error: 'A & B #1?' })).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&error=A+%26+B+%231%3F`);
     expect(leaveConfigTabHref('/admin/leave-config/types', null)).toBe('/admin/leave-config/types');
@@ -309,12 +305,13 @@ describe('9fc1a7ab · the checks behind activation and the step states', () => {
     const codes = ['eventDaysMissing', 'roundingInvalid', 'entitlementRoundingInvalid', 'earnedMethodNotAnnual', 'minDaysAboveMaxConsecutive'];
     for (const loc of ['en', 'ms', 'ta', 'th', 'vi', 'zh']) {
       const m = JSON.parse(read(`messages/${loc}.json`));
+      expect([m.admin.leaveConfigMap.item.leavePayrollImpact, m.admin.leaveConfigMap.stepDescription.leavePayrollImpact], `${loc}: d5444f97, no Payroll Impact`).toEqual([undefined, undefined]);
       expect(Object.keys(m.admin.leaveConfigTypes.review.checkText).sort(), loc).toEqual([...codes].sort());
       for (const c of codes) expect(m.admin.leaveConfigTypes.review.checkText[c].trim(), `${loc} ${c}`).toBeTruthy();
       expect(m.admin.leaveConfigTypes.review.title, loc).toBeUndefined();
       expect(m.admin.leaveConfigTypes.policyTab.review, loc).toBeUndefined();
       expect(m.admin.leaveConfigMap.reviewActivate, loc).toBeUndefined();
-      for (const k of ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact']) {
+      for (const k of ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables']) {
         expect(typeof m.admin.leaveConfigMap.item[k], `${loc} ${k}`).toBe('string');
         expect(typeof m.admin.leaveConfigMap.stepDescription[k], `${loc} step ${k}`).toBe('string');
       }

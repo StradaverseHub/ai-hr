@@ -4946,6 +4946,7 @@
       "eligibilityStateTableStopped": "Its entitlement table is stopped",
       "eligibilityWhyAxis": "Does not match your {axis}.",
       "eligibilityWhyCombination": "Your details pass each condition separately, but not all of them on the same assignment record.",
+      "eligibilityWhyTakenOut": "Taken out of this table: HR chose another one.",
       "eligibilityUndatedNote": "Grade, gender, nationality, religion and race are not dated in this system, so they are read at today’s value however far back the date above reaches.",
       "explain": {
         "unavailable": "No working was loaded for this figure.",
@@ -14260,13 +14261,10 @@
         "yearTypeMore": "Every leave type has its own leave cycle. A type showing ‘Choose a leave cycle’ still follows its [[legalEntity.oneLower]]'s saved leave cycle until you choose one and save.",
         "yearTypeOptionsLabel": "What each leave cycle means",
         "earningMethodLabel": "Method",
-        "earningNone": "Full Entitlement (Upfront)",
-        "earningNoneHelp": "The full entitlement is given at the start of the leave cycle.",
-        "earningFull": "Full Entitlement",
-        "earningFullHelp": "All days at the start of the leave year.",
+        "earningYearlyStartName": "Yearly Accrual on the 1st day of the year",
         "earningByMonth": "Monthly Accrual",
         "earningByMonthHelp": "A part of the days every month.",
-        "earningMappingHelp": "Full Entitlement: the year’s days are credited when the leave cycle starts. For Annual Leave, someone who joins during the year gets the months left in that year. Other leave types are credited in full. Yearly Accrual: the same days, on the 1st day of the leave year or when the leave year is completed. Monthly Accrual: one twelfth each month, counted from the month someone joins. Daily Accrual: entitlement × days completed ÷ days in the leave year, so 16 days a year is 7.89 days after 180 days, before rounding.",
+        "earningMappingHelp": "Yearly Accrual on the 1st day of the year: the year’s days are credited when the leave cycle starts. For Annual Leave, someone who joins during the year gets the months left in that year. Other leave types are credited in full. On the last day: the same days, when the leave year is completed. Monthly Accrual: one twelfth each month, counted from the month someone joins. Daily Accrual: entitlement × days completed ÷ days in the leave year, so 16 days a year is 7.89 days after 180 days, before rounding.",
         "earningOptionsLabel": "What each earning method means",
         "earningHelp": "Choose how employees earn this leave.",
         "earningMore": "One choice covers every entitlement table of this leave type. A change takes effect on the next grant, accrual run or recalculation. Days already given in the current leave year count towards the new method.",
@@ -14341,14 +14339,14 @@
           "replacement_credit": "Leave that follows Replacement Credit gets its days from approved credits, so it cannot earn them over the year.",
           "balance_source": "Leave that uses another leave type’s balance has no days of its own, so it cannot earn them over the year."
         },
-        "earningSettingRefused": "{type} earns its days over the year. {reason} Change its Earning Method to Full Entitlement first, then save again.",
+        "earningSettingRefused": "{type} earns its days over the year. {reason} Change its Earning Method to Yearly Accrual on the 1st day of the year first, then save again.",
         "earningWarning": "Earning month by month gives fewer days early in the year. Please check the legal minimum with your employment law adviser before using it.",
         "earningWarningConfirm": "I have read this and want to use this method.",
         "earningNotConfirmed": "This leave type gives fewer days early in the year when it earns them over the year. Read the warning under Earning Method and tick the box, then save again. If you do not see the warning, reload the page.",
         "entitlementRoundingMethodLabel": "Entitlement rounding",
         "entitlementRoundingTitle": "Entitlement Rounding",
         "entitlementRoundingHelp": "Set how decimal entitlement values are rounded.",
-        "entitlementRoundingMore": "Applied after proration to the Entitlement shown for an employee who joined part way through the leave year, and to the days credited for leave given up front (Full Entitlement). It never changes how Earned to Date is rounded for Monthly, Daily or Yearly Accrual."
+        "entitlementRoundingMore": "Applied after proration to the Entitlement shown for an employee who joined part way through the leave year, and to the days credited for leave given up front (Yearly Accrual on the 1st day of the year). It never changes how Earned to Date is rounded for the other earning methods."
       },
       "conditionStep": {
         "criteria": "Criteria",
@@ -14528,9 +14526,6 @@
       "eligibilitySummaryProbationOnly": "On probation only",
       "halfShiftLabel": "Allow Full-Day Deduction for Half-Day Shifts",
       "halfShiftHeading": "Half-day shifts",
-      "halfShiftHelp": "Full-day leave on a half-day shift deducts 1 day instead of 0.5.",
-      "halfShiftNotNeeded": "Not needed: this leave type counts calendar days, so every date already deducts 1 day.",
-      "halfShiftCompanies": "Already on for every leave type in {count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}.",
       "duration_full_day": "Full day",
       "duration_half_day_am": "First Half",
       "duration_half_day_pm": "Second Half",
@@ -14546,12 +14541,8 @@
       "employeeRemarkRequiredLabel": "Employee remark required",
       "hrRemarkRequiredLabel": "HR remark required (enforced in a later release)",
       "saveDocumentRule": "Save document settings",
-      "payrollImpactSectionTitle": "Payroll impact",
       "affectsPayrollDeductionLabel": "Affects payroll deduction",
       "affectsPayrollDeductionHelp": "Set automatically: unpaid leave types reduce pay, paid types do not. This reflects whether the type is paid and cannot be edited here.",
-      "unpaidLeaveTitle": "Unpaid leave",
-      "unpaidLeaveLabel": "Unpaid leave: payroll deducts the days taken from pay",
-      "unpaidLeaveHelp": "Ticked: payroll counts the days taken as unpaid and deducts them from pay before EPF, SOCSO, EIS and PCB are worked out. Not ticked: salary continues as normal. This is the leave type's Paid setting, which used to be on Basic Information; it applies to leave from now on.",
       "payrollImpactHelp": "The leave module only flags the impact on approval; the payroll module computes the actual deduction.",
       "backdatingSectionTitle": "Backdated leave",
       "backdatingLimitDaysLabel": "Backdating limit (days)",
@@ -14565,8 +14556,6 @@
       "perDateApprovalNoteCounting": "This only takes effect for working-day-counted, full-day leave types. This type is counted differently, so the setting has no effect.",
       "customMessagePlaceholder": "Leave blank to use the default message",
       "customMessageHelp": "Shown to the employee when this leave type is blocked for backdating too far. Up to 500 characters. Leave blank to keep the standard message. Applies to this leave type only.",
-      "halfDayDeductionTitle": "Half-day deduction",
-      "halfDayDeductionFrozenNote": "Applies to new applications only — leave already submitted or approved keeps the deduction amount shown at the time it was submitted.",
       "runAccrualAction": "Run Accrual",
       "close": "Close",
       "import": {
@@ -14759,12 +14748,8 @@
       "negativeBalanceNo": "No — block applications that exceed the available balance",
       "negativeBalanceHelp": "Allow employees to apply beyond their available balance.",
       "negativeBalanceMore": "Not ticked: an application beyond the available balance is refused when it is submitted or edited. Leave already waiting for approval counts. Ticked: the balance may go below zero, up to the maximum.",
-      "allowUplSectionTitle": "UPL Rules",
-      "allowUplLabel": "Allow Unpaid Leave (UPL)",
       "allowUplYes": "Yes — allow the application and treat the uncovered days as unpaid leave",
       "allowUplNo": "No — validate the available balance as usual",
-      "allowUplHelp": "Set what happens to days the balance does not cover.",
-      "allowUplMore": "No: the balance and the Negative Balance setting decide. Yes: the application goes through as one request. The days the balance covers are deducted from this leave type, or from its deduction source. Only the excess is unpaid leave and passed to payroll.",
       "eligibilityChipAddPlaceholder": "Add…",
       "eligibilityInactiveChoice": "{label} (inactive)",
       "categoryGeneral": "General",
@@ -14894,14 +14879,6 @@
         }
       },
       "carryPercentLabel": "Carry forward percentage (%)",
-      "halfDayDeductionSelectAll": "Select all",
-      "halfDayDeductionClearAll": "Clear all",
-      "halfDayDeductionEmptyNote": "Selecting no [[legalEntity.oneLower]] turns the rule off everywhere: half days deduct 0.5 day again.",
-      "halfDayDeductionNone": "Not switched on for any [[legalEntity.oneLower]].",
-      "halfDayDeductionChange": "Change",
-      "halfDayDeductionDialogHelp": "In the [[legalEntity.otherLower]] ticked here, full-day leave on a half-day shift deducts 1 day, for every leave type.",
-      "halfDayDeductionSearch": "Search [[legalEntity.otherLower]]",
-      "halfDayDeductionTicked": "{count} ticked",
       "maxNegativeBalanceLabel": "Maximum negative balance (days)",
       "maxNegativeBalanceHelp": "How far below zero the balance may go. Required when ticked.",
       "maxNegativeBalanceMore": "The maximum is checked when an employee applies and again when the leave is approved. An application past it is refused, and the message says what the limit is.",
@@ -16198,7 +16175,7 @@
       "save": "Save policy",
       "lateHint": "Check-in after “late after” is flagged late; check-out before “half-day before” is a half-day.",
       "rosterNote": "A person's usual shift is set as their Default shift on their profile (Personnel → Employment tab); the Roster screen is for date-specific exceptions. A rostered day overrides the default shift; employees with neither fall back to this default schedule.",
-      "dayTypeHint": "Full = a normal working day. Half = a shorter working day (e.g. Saturday 9:00–12:00) — leave taken on it deducts 0.5 day by default, or 1.0 day if the half-day deduction setting is switched on. Rest = not a working day.",
+      "dayTypeHint": "Full = a normal working day. Half = a shorter working day (e.g. Saturday 9:00–12:00) — leave taken on it deducts 0.5 day by default, or 1.0 day for a leave type with “Allow Full-Day Deduction for Half-Day Shifts” ticked. Rest = not a working day.",
       "dayTypeFull": "Full",
       "dayTypeHalf": "Half",
       "dayTypeRest": "Rest",
@@ -17319,8 +17296,11 @@
       "uncoveredShow": "View full list ({total})",
       "uncoveredHide": "Hide list",
       "explainWhyNotNamed": "Not on this table's list of employees.",
+      "explainWhyTakenOut": "Taken out of this table: HR chose another table for this employee.",
       "healthEmployeesInSeveralTables": "{count} employees are in more than one entitlement table of this type. Open the type's Entitlement tab to choose one table for each.",
       "coversNamed": "Named employees only",
+      "exceptEmployees": "except {count, plural, one {# employee} other {# employees}}",
+      "exceptEmployeesFrom": "except {count, plural, one {# employee} other {# employees}} from {date}",
       "durationRange": "{from} to less than {to} years",
       "durationOpen": "{from} years and above",
       "durationHelpRange": "Employees with {from} years of service up to, but not including, {to} years.",
@@ -17661,7 +17641,73 @@
           "back": "Back to the selection"
         },
         "discard": "Close without saving? Your changes to this selection will be lost.",
-        "stopped": "This table is stopped, so its employees can no longer be changed."
+        "stopped": "This table is stopped, so its employees can no longer be changed.",
+        "takenOut": "Taken out",
+        "copyExcept": "Employees HR took out of it are not left out of the copy.",
+        "except": "Except {count, plural, one {# employee} other {# employees}} taken out by HR.",
+        "puttingBack": "{count, plural, one {# employee} other {# employees}} will be put back.",
+        "seeTakenOut": "See names",
+        "hideTakenOut": "Hide names",
+        "putAllBack": "Put all back",
+        "putBack": "Put back",
+        "keepOut": "Keep out",
+        "putBackName": "Put {name} back into this table",
+        "keepOutName": "Keep {name} out of this table",
+        "outFrom": "Out from {date}."
+      },
+      "overlap": {
+        "mark": "Overlapped Tables: {count, plural, one {# employee} other {# employees}}",
+        "markFrom": "Overlapped Tables from {date}: {count, plural, one {# employee} other {# employees}}",
+        "view": "View and resolve overlaps",
+        "viewOf": "View and resolve overlaps of {table}",
+        "notChecked": "Some overlaps between tables could not be checked, so a label may be missing here.",
+        "title": "Overlapped Tables",
+        "intro": "{count, plural, one {# employee is} other {# employees are}} in more than one table.",
+        "introLater": "From {date}, {count, plural, one {# employee} other {# employees}} will be in more than one table.",
+        "which": "Which table should they follow?",
+        "fromDate": "From {date}",
+        "selectAll": "Select all {count, plural, one {# employee} other {# employees}}",
+        "colTick": "Tick",
+        "colTables": "In tables",
+        "tickRow": "Tick {name}",
+        "below": "and {count, number} more, scroll to see them",
+        "follow": "Follow This Table",
+        "stillTicked": "Your employees are still ticked here. Try again in about a minute.",
+        "readFailed": "The employees could not be read.",
+        "saveFailed": "The answer did not arrive, so it is not known whether this was saved. Check the list before you try again.",
+        "off": {
+          "failed": "Follow This Table is off: the employees could not be read.",
+          "none": "No employee is in more than one table.",
+          "noTable": "Choose the table they should follow.",
+          "nobody": "Tick the employees who should follow this table.",
+          "scope": "Follow This Table is off: {tables} has employees in [[legalEntity.otherLower]] you do not manage.",
+          "emptied": "Follow This Table is off: nobody would be left in {tables}. Stop using that table instead, or leave one employee in it."
+        },
+        "confirm": {
+          "title": "Move {count, plural, one {# employee} other {# employees}}?",
+          "follow": "<b>{count, plural, one {# employee} other {# employees}}</b> will follow <b>{table}</b>.",
+          "removed": "<b>{count, plural, one {# assignment} other {# assignments}}</b> will be removed from <b>{table}</b>.",
+          "colTable": "Entitlement table",
+          "colNow": "Chosen now",
+          "colAfter": "After",
+          "from": "From {date} their leave follows {table}. Until then nothing changes.",
+          "nobodyElse": "Nobody else changes.",
+          "keepsGroup": "{table} keeps its group and shows “except {count, plural, one {# employee} other {# employees}}”.",
+          "balances": "Their balances are worked out again after saving.",
+          "back": "Back",
+          "confirm": "Confirm"
+        },
+        "done": {
+          "now": "Saved. {count, plural, one {# employee now follows} other {# employees now follow}} {table}.",
+          "later": "Saved. From {date}, {count, plural, one {# employee} other {# employees}} will follow {table}.",
+          "from": "Taken out of: {tables}.",
+          "balances": "Leave balances are being recalculated. You can leave this page.",
+          "notStarted": "The move is saved, but the recalculation of leave balances did not start. The next recalculation of this leave type includes these employees.",
+          "startAgain": "To start it now, open “{open}” of {table} and press “{save}”."
+        },
+        "notByItself": "Days already given for the year are not changed by themselves on that day.",
+        "bringUpToDate": "To bring their balances up to date, open “{open}” of {table} on or after that day and press “{save}”.",
+        "errorStale": "The {leaveType} entitlement tables changed while this panel was open. The list now shows the current state. Check it, then try again."
       }
     },
     "entitlementCoverage": {
@@ -17724,7 +17770,8 @@
       "reason": {
         "severalTables": "Fits {tables, plural, one {# table} other {# tables}}",
         "noMatch": "No matching eligibility criteria",
-        "missingDetails": "Missing employee profile information: {fields}"
+        "missingDetails": "Missing employee profile information: {fields}",
+        "takenOut": "Taken out of a table by HR"
       },
       "employeeDetails": "Employee details",
       "employeeIdIs": "Employee ID {id}",
@@ -17766,7 +17813,8 @@
         "defaultUsed": "This employee receives only the default table, and a detail is missing.",
         "notRecorded": "{count, plural, one {{fields} is not recorded, and at least one table selects by it.} other {{fields} are not recorded, and at least one table selects by them.}}",
         "none": "This employee has no entitlement table.",
-        "noMatch": "No table selects this employee."
+        "noMatch": "No table selects this employee.",
+        "takenOut": "HR took this employee out of a table, and no other table selects them."
       },
       "defaultStopped": "The default entitlement table is stopped.",
       "noDefault": "No default entitlement table is configured.",
@@ -17823,16 +17871,14 @@
         "leaveBfImport": "Import Carry Forward",
         "leaveDataImport": "Import Leave History",
         "leavePolicy": "Leave Policy",
-        "leaveApplicationRules": "Application Rules",
-        "leavePayrollImpact": "Payroll Impact"
+        "leaveApplicationRules": "Application Rules"
       },
       "stepsLabel": "Steps of this leave type",
       "stepDescription": {
         "leaveTypes": "Define the leave type and basic settings.",
         "leavePolicy": "Configure entitlement and policy rules.",
         "leaveApplicationRules": "Define leave application requirements and restrictions.",
-        "entitlementTables": "Configure employee eligibility and leave entitlements.",
-        "leavePayrollImpact": "Configure how this leave type affects payroll."
+        "entitlementTables": "Configure employee eligibility and leave entitlements."
       },
       "stepLinksLabel": "Previous and next step",
       "previousStep": "Previous Step",
@@ -17852,14 +17898,12 @@
         "identity": "The leave type",
         "entitlement": "What they are entitled to",
         "application": "How it is applied for",
-        "approvers": "Approval",
-        "payroll": "Payroll Impact"
+        "approvers": "Approval"
       },
       "tabHint": {
         "identity": "What this leave type is called, and how it behaves.",
         "entitlement": "How many days, and who receives which table.",
-        "application": "What an application for this leave type has to satisfy. Save saves every changed card on this tab.",
-        "payroll": "What payroll does with this leave type. Save saves every changed card on this tab."
+        "application": "What an application for this leave type has to satisfy. Save saves every changed card on this tab."
       },
       "entitlementType": {
         "title": "Entitlement Type",
@@ -18028,7 +18072,11 @@
         }
       },
       "payrollItems": {
-        "unpaidLabel": "Pay item",
+        "unpaidTypeLabel": "This leave type is unpaid",
+        "unpaidTypeMore": "This leave type is unpaid. Ticked: payroll counts every day taken as unpaid and deducts it from pay before EPF, SOCSO, EIS and PCB are worked out. Not ticked: salary continues as normal. A change applies to leave from now on.",
+        "unpaidAllowLabel": "Allow Unpaid Leave when the balance is not enough",
+        "unpaidAllowMore": "Allow Unpaid Leave. Ticked: an application above the balance goes through as one request. The days the balance covers are deducted from this leave type, or from its deduction source. Only the excess is unpaid leave and passed to payroll. Not ticked: the balance and the Negative Balance setting decide.",
+        "payItemLabel": "Pay item",
         "unpaidHint": "Shown on the payslip under this name. The amount does not change.",
         "resignTitle": "When an employee resigns",
         "resignHelp": "Payroll shows these pay items beside each leaver. It does not add the amount by itself.",
@@ -18050,11 +18098,7 @@
         "inactive": "{item} is inactive in Payroll. Choose another pay item for {use}.",
         "notUsable": "That pay item cannot be used for {use}. Choose one from the list.",
         "annualOnly": "These pay items are set on Annual Leave only.",
-        "negativeTitle": "Negative balance",
         "negativeNotAllowed": "This leave type does not allow a negative balance.",
-        "negativeNoBalance": "This leave type has no balance that could drop below zero.",
-        "notNeeded": "Not needed",
-        "openLeavePolicy": "Open Leave Policy",
         "noEarnings": "There are no earning pay items yet. Add one in Payroll first.",
         "noDeductions": "There are no deduction pay items yet. Add one in Payroll first."
       }
@@ -18139,10 +18183,10 @@
       }
     },
     "leaveTypeReason": {
-      "notShown": "Not shown",
       "requiredSummary": "Required, {count, plural, one {# reason} other {# reasons}}",
-      "optionalHint": "Employees see all active reasons and may leave it empty.",
-      "hiddenHint": "Employees do not see the Reason field for this leave type.",
+      "optionalSummary": "Optional, {count, plural, one {# reason} other {# reasons}}",
+      "optionalAll": "Employees see all active reasons and may leave it empty.",
+      "optionalChosen": "Employees see only the chosen reasons and may leave it empty.",
       "choices": "Reasons employees can choose",
       "search": "Search reasons",
       "count": "{chosen} of {total} chosen. Manage the list in <link>{place}</link>.",
@@ -20064,7 +20108,7 @@
       "enable": "Enable scheduler",
       "daily": "Runs every day at the time below.",
       "dailyMonthEnd": "The days are added on the last day of each month.",
-      "dailyToFull": "Before you change this leave type to Full Entitlement during a month, run <link>Generate Entitlement</link> first. The days earned since the last month end are not added otherwise.",
+      "dailyToFull": "Before you change this leave type to Yearly Accrual on the 1st day of the year during a month, run <link>Generate Entitlement</link> first. The days earned since the last month end are not added otherwise.",
       "time": "Execution Time",
       "timeHint": "Malaysian time. Every hour from {first} to {last} can be chosen.",
       "groups": "Employee groups",
@@ -58555,6 +58599,26 @@
     "noteHint": "Saved with every decision you make on this page. The approver sees it in the notice.",
     "newestOf": "Showing the newest {shown} of {total}. The older ones appear as you decide these.",
     "byDate": "Decided date by date",
+    "balanceTitle": "Leave Balance of {name}",
+    "balanceUnavailable": "The leave balances of {name} could not be loaded just now. You can still apply for leave; refresh the page to try again.",
+    "balanceNotVisible": "Your role does not let you see the leave balances of {name}.",
+    "noBalances": "There are no leave types to show for {name} yet.",
+    "noUpcoming": "{name} has no upcoming leave.",
+    "statusLine": "To see where the leave applications of {name} stand, open <link>{screen}</link>.",
+    "form": {
+      "otherLeave": "Taken from the employee’s other leave",
+      "noDays": "{name} has no days of this leave type. Check their days before you apply.",
+      "validOnApproval": "A credit must still be valid on the day the leave is approved.",
+      "noCredits": "{name} has no approved credits yet."
+    },
+    "why": {
+      "linkLabel": "Why is the {leaveType} balance of {name} this figure?",
+      "title": "{leaveType} balance of {name}",
+      "canApplyFor": "{name} can apply for",
+      "prorated": "{name} was not employed for the whole leave year, so the full-year {annual} was prorated to {display}.",
+      "withheld": "HR does not show some of these figures to employees.",
+      "takenOnly": "This leave type has no entitlement; only what {name} has taken is counted."
+    },
     "submittedToast": "Leave application submitted on behalf of {name}.",
     "stepRecorded": "Level approved on behalf. The request moves to the next approver.",
     "approvedToast": "Leave approved on behalf of the approver.",

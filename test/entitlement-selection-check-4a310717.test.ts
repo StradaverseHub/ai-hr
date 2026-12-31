@@ -6,6 +6,7 @@
  *     real save, on the day the save takes effect; the figures and the list behind each figure are those employees counted;
  *  B. the employees in another table are the ones the save refuses, and a table that starts later is announced;
  *  C. an administrator of one company is given no name and no number of another company.
+ * 1472380d: the same where HR took employees out of a table: they stay out with a save, and come back only when HR puts them back.
  * Employees with a Leave Benefit Date to come keep their earlier Job Grade's table, before and after. Every name is invented.
  */
 import { sql } from 'drizzle-orm';
@@ -215,6 +216,37 @@ const CASES: Record<string, Case> = {
     table: 'Older staff',
     selection: () => criteria({ hiredTo: '2015-12-31', minYearsOfService: 3, companyIds: fixture.companyIds.slice(0, 12), nationalities: ['Malaysian'], confirmationStatuses: ['confirmed'] }),
     shows: ['leaving'],
+  },
+  'a group HR took employees out of, made wider': {
+    tables: (d) => [
+      { name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [d.executive] }, takenOut: [{ employmentIds: everySeventh() }] }] },
+      { name: 'Chosen', rules: [{ name: 'Chosen', criteria: { companyIds: [...fixture.companyIds] }, named: everySeventh() }] },
+    ],
+    table: 'Executives',
+    selection: (d) => criteria({ gradeIds: [d.executive, d.clerk], hiredFrom: '2010-01-01' }),
+    // Every seventh employee of the wider group is in the other table, and stays out of this one: nobody is in two.
+    shows: ['joining', 'leaving'],
+  },
+  'some of the employees taken out are put back': {
+    tables: (d) => [{ name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [d.executive] }, takenOut: [{ employmentIds: everySeventh() }] }] }, { name: 'Other' }],
+    table: 'Executives',
+    selection: (d) => ({ mode: 'criteria', criteria: { gradeIds: [d.executive] }, putBack: everySeventh().slice(0, 100) }),
+    shows: ['joining', 'withoutAfter'],
+  },
+  'all of them are put back, the one who was to leave in February too': {
+    tables: (d) => [
+      { name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [d.executive] }, takenOut: [{ employmentIds: everySeventh().slice(10) }, { employmentIds: everySeventh().slice(0, 10), from: LATER }] }] },
+      { name: 'Other' },
+    ],
+    table: 'Executives',
+    selection: (d) => ({ mode: 'criteria', criteria: { gradeIds: [d.executive] }, putBack: 'all' }),
+    shows: ['joining'],
+  },
+  'names, one of them taken out, become other names': {
+    tables: () => [{ name: 'Chosen', rules: [{ name: 'Chosen', criteria: { companyIds: [...fixture.companyIds] }, named: everySeventh(), takenOut: [{ employmentIds: everySeventh().slice(0, 40) }] }] }, { name: 'Other' }],
+    table: 'Chosen',
+    selection: () => ({ mode: 'named', ops: [{ kind: 'add', employmentIds: everySeventh().slice(20, 30) }, { kind: 'removeFiltered', filter: { search: 'Lim' } }] }),
+    shows: ['joining', 'leaving'],
   },
 };
 

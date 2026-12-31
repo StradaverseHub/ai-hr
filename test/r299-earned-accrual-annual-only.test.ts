@@ -880,7 +880,7 @@ describe('§7 FIX PASS — a stranded LEGACY method can be replaced, and is stil
     throw new Error('expected the save to be refused, and it was accepted');
   };
 
-  it('earned_quarterly on SICK: re-posted unchanged it saves; Full Entitlement is ACCEPTED; another earned method asks for the confirmation', async () => {
+  it('earned_quarterly on SICK: re-posted unchanged it saves; Yearly Accrual on the 1st day of the year is ACCEPTED; another earned method asks for the confirmation', async () => {
     const sick = await mkType('SICK', 'Medical Leave');
     await setMethod(sick, 'earned_quarterly');
     // The select's `legacy` choice re-posts the stored value verbatim on a rounding-only save.
@@ -890,7 +890,7 @@ describe('§7 FIX PASS — a stranded LEGACY method can be replaced, and is stil
     const e = await refusal(setLeaveTypeRules(ctx(), { id: sick, accrualMethod: 'earned_monthly', accrualDay: 1 }));
     expect(e).toBeInstanceOf(LeaveTypeEarningError);
     expect((await rowOf(sick)).accrualMethod).toBe('earned_quarterly');
-    // THE FIX THE NOTE AND THE HEALTH FINDING NAME — Full Entitlement — goes through.
+    // THE FIX THE NOTE AND THE HEALTH FINDING NAME — another method, here the one given up front — goes through.
     await setLeaveTypeRules(ctx(), { id: sick, accrualMethod: 'grant_on_hire_prorated', accrualDay: null, roundingMethod: null });
     expect((await rowOf(sick)).accrualMethod).toBe('grant_on_hire_prorated');
     // …and the balance read stops calling it stranded.

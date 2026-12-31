@@ -134,10 +134,10 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
 }
 
 /** 69d66f90 Stage 1 — each workspace tab is ONE save panel: the Leave Type sections save in `identity`, the Leave Policy
- *  section in `policy`, Application Rules in `application` (565e61c4), Payroll Impact in `payroll`. */
+ *  section in `policy`, Application Rules in `application` (565e61c4). */
 const PANEL_OF: Record<string, string> = {
   identity: 'identity', approvers: 'identity',
-  entitlement: 'policy', application: 'application', payroll: 'payroll',
+  entitlement: 'policy', application: 'application',
 };
 const panel = (container: HTMLElement, tab: TabKey) =>
   container.querySelector(`[data-tab-save-panel="${PANEL_OF[tab]}"]`) as HTMLElement;
@@ -234,7 +234,7 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const { cards } = saveTab.mock.calls[0][0];
-    expect(cards.map((c) => c.kind)).toEqual(['rules', 'type']);
+    expect(cards.map((c) => c.kind)).toEqual(['rules', 'negativeBalance']);
     expect(fieldsOf(cards[0])).toMatchObject({ leaveTypeId: LEAVE_TYPE, earningRendered: '1', entitlementRoundingMethod: 'none' });
     expect(fieldsOf(cards[0]), 'the carry half of the row is not posted, so it is not touched').not.toHaveProperty('carryBlockRendered');
     expect(fieldsOf(cards[1])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes', maxNegativeBalance: '2' });

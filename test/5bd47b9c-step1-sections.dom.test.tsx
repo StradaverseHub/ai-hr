@@ -150,7 +150,7 @@ async function pressSave(user: ReturnType<typeof userEvent.setup>) {
 
 
 const L = en.admin.leaveConfigTypes.step1Layout;
-// a32e894e Stage 1 — I Payroll Impact left Step 1 for its own tab (Payroll Impact, with "Unpaid leave").
+// a32e894e Stage 1 — I Payroll Impact left Step 1; d5444f97: its settings are on Leave Policy.
 // 808b50ea — J More Settings is gone; its one setting is a line inside A Basic Information (pinned below).
 const TYPE_ORDER = ['step1-basic-info', 'step1-visual'] as const;
 // 565e61c4 — the cycle is on Leave Policy; the application rules are on Application Rules. 54667f1a — three open cards, then
