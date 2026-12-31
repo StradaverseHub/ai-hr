@@ -5,6 +5,8 @@ import { isGradeH } from './gradeh-people-model';
 import { storedTextRefusal } from './source-screen';
 
 export const OFFLINE_SUPER_ONLY = 'Only the super admin records an offline result.';
+export const OFFLINE_TAKE_BACK_SUPER_ONLY = 'Only the super admin can take back an offline result.';
+export const OFFLINE_NOT_CURRENT = 'That offline result isn’t current any more: look again.';
 export const OFFLINE_CHANGED = 'Their offline result changed just now: look again.';
 
 const PERF_WORDS: Readonly<Record<string, string>> = {
@@ -43,6 +45,13 @@ export function offlinePersonRefusal(p: OfflinePerson, viewerPersonId: string | 
   if (p.personId === viewerPersonId) return 'This is you: another super admin records your result.';
   if (p.listed) return 'On the Grade H list: they follow the Grade H appraisal; change it at HOD or BU CEO calibration.';
   if (p.released) return 'Their unit’s Grade H results are released, so an offline rating can’t be added or changed for them.';
+  return null;
+}
+
+/** Why this person's offline result can't be taken back, or null. Someone who has left, or changed grade, can still be. */
+export function offlineTakeBackRefusal(p: OfflinePerson, viewerPersonId: string | null): string | null {
+  if (p.personId === viewerPersonId) return 'This is you: another super admin takes back your result.';
+  if (p.released) return 'Their unit’s Grade H results are released, so this offline rating stays as it is. Nothing was changed.';
   return null;
 }
 

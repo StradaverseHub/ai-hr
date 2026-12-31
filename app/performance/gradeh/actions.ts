@@ -11,7 +11,7 @@ import { requireOnehrAdminAccess } from '@/lib/authz';
 import { PERSON_NOT_FOUND, SEARCH_FIELDS, type SearchField } from '@/packs/performance/onehr/gradeh-people-model';
 import { addGradehPerson, gradehPeople, gradehPerson } from '@/packs/performance/onehr/gradeh-people-service';
 import { changeGradehFinal, gradehFinalForm, releaseGradeh, revokeGradeh } from '@/packs/performance/onehr/release-service';
-import { changeOfflineResult, offlineResultForm, offlineResults } from '@/packs/performance/onehr/offline-result-service';
+import { changeOfflineResult, offlineResultForm, offlineResults, takeBackOfflineResult } from '@/packs/performance/onehr/offline-result-service';
 import { setGradehHods, setGradehHodsBulk } from '@/packs/performance/onehr/gradeh-hods-service';
 import { gradehReopenForm, reopenGradeh } from '@/packs/performance/onehr/gradeh-reopen-service';
 
@@ -117,6 +117,18 @@ export async function offlineResultsAction() {
 /** One person's offline result; null for anyone but the super admin, or when there is none. */
 export async function offlineResultAction(employmentId: string) {
   return offlineResultForm(await requireOnehrAdminAccess(), employmentId);
+}
+
+export async function takeBackOfflineResultAction(_before: GradehActionState, form: FormData): Promise<GradehActionState> {
+  const s = await requireOnehrAdminAccess();
+  const text = (key: string) => String(form.get(key) ?? '').trim();
+  try {
+    const done = await takeBackOfflineResult(s, { cycleId: text('cycleId'), employmentId: text('employmentId'), seen: text('seen'), reason: text('reason') });
+    revalidatePath('/performance/gradeh', 'layout');
+    return { message: done.message };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
 }
 
 export async function changeOfflineResultAction(_before: GradehActionState, form: FormData): Promise<GradehActionState> {

@@ -96,11 +96,11 @@ export const onehrGradehHeld = pgTable('onehr_gradeh_held', {
   heldBy: uuid('held_by').notNull(),
 });
 
-/** Results rated on paper. Read by the super admin only; written by `app.onehr_gradeh_offline_set` alone. */
+/** Results rated on paper. Read by the super admin only; written by `app.onehr_gradeh_offline_set` and `app.onehr_gradeh_offline_take_back` alone. */
 export const onehrGradehOfflineResult = pgTable('onehr_gradeh_offline_result', {
   ...person(),
   id: uuid('id').notNull().defaultRandom(),
-  status: text('status').$type<'current' | 'replaced'>().notNull().default('current'),
+  status: text('status').$type<'current' | 'replaced' | 'taken_back'>().notNull().default('current'),
   perfBand: text('perf_band').notNull(),
   potBand: text('pot_band').notNull(),
   ratedByEmploymentId: uuid('rated_by_employment_id'),

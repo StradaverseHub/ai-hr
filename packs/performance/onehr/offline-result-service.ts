@@ -2,7 +2,7 @@
  * Results rated on paper (offline results), Grade H. The super admin's alone, on the running year-end only. The import and
  * the page's Change both go through `recordOfflineResult`: it checks everything again, the old result stays, marked replaced.
  */
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
@@ -10,14 +10,15 @@ import { onehrGradehOfflineResult as O } from '../../../db/onehr-gradeh-schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { remark } from './gradeh-appraisal-model';
+import { syncGradehCutoff } from './gradeh-confirm-service';
 import { gradehTalentLabel } from './gradeh-model';
 import { NOT_ON_CYCLE, NO_CYCLE, PERSON_NOT_FOUND } from './gradeh-people-model';
 import { gradehSwitchedOn, offlineIds, open, yearEnd } from './gradeh-people-service';
 import { dayWords } from './gradeh-reopen-model';
 import { policySchema } from './model';
 import {
-  OFFLINE_CHANGED, OFFLINE_SUPER_ONLY, offlineBandRefusal, offlineDayRefusal, offlinePersonRefusal, offlineRemark, offlineRemarkRefusal,
-  offlineSame, offlineWords, type OfflinePerson, type OfflineValues,
+  OFFLINE_CHANGED, OFFLINE_NOT_CURRENT, OFFLINE_SUPER_ONLY, OFFLINE_TAKE_BACK_SUPER_ONLY, offlineBandRefusal, offlineDayRefusal, offlinePersonRefusal, offlineRemark, offlineRemarkRefusal,
+  offlineSame, offlineTakeBackRefusal, offlineWords, type OfflinePerson, type OfflineValues,
 } from './offline-result-model';
 
 /** The running cycle for the super admin. Throws the plain reason when there is none, or it is someone else asking. */
@@ -118,7 +119,7 @@ export async function offlineResults(ctx: SessionContext) {
   });
 }
 
-/** One person's offline result with the replaced ones and the Change form. Null when there is none to show this viewer. */
+/** One person's offline result with the earlier ones and the Change form. With none current, the record alone while they are off the list. Null when there is nothing to show this viewer. */
 export async function offlineResultForm(ctx: SessionContext, employmentId: string) {
   if (!gradehSwitchedOn() || !z.uuid().safeParse(employmentId).success) return null;
   return withPerformanceTenant(ctx, async (tx) => {
@@ -126,15 +127,16 @@ export async function offlineResultForm(ctx: SessionContext, employmentId: strin
     const cycle = await yearEnd(tx);
     if (!cycle || !policySchema.parse(cycle.policy).modules.gradeh) return null;
     const [p] = await offlinePeople(tx, ctx.tenantId, cycle.cycleId, { ids: [employmentId] });
-    if (!p?.current) return null;
+    if (!p || (!p.current && p.listed)) return null;
     const old = await tx.select().from(O)
-      .where(and(eq(O.cycleId, cycle.cycleId), eq(O.employmentId, employmentId), eq(O.status, 'replaced'))).orderBy(desc(O.endedAt));
+      .where(and(eq(O.cycleId, cycle.cycleId), eq(O.employmentId, employmentId), ne(O.status, 'current'))).orderBy(desc(O.endedAt));
+    if (!p.current && !old.length) return null;
     const raters = await offlineRaters(tx, ctx.tenantId, 'all');
     return {
-      cycleId: cycle.cycleId, cycleName: cycle.name, employmentId, name: p.name, eid: p.eid, seen: p.current.id, current: p.current, result: offlineWords(p.current),
-      locked: offlinePersonRefusal(p, ctx.personId ?? null),
+      cycleId: cycle.cycleId, cycleName: cycle.name, employmentId, name: p.name, eid: p.eid, current: p.current, result: p.current && offlineWords(p.current),
+      locked: p.current && offlinePersonRefusal(p, ctx.personId ?? null), canTakeBack: !!p.current && offlineTakeBackRefusal(p, ctx.personId ?? null) === null,
       raters: raters.filter((r) => r.employmentId !== employmentId).map((r) => ({ id: r.employmentId, label: r.eid ? `${r.name} (${r.eid})` : r.name })),
-      past: old.map((o) => ({ id: o.id, result: offlineWords({ perf: o.perfBand, pot: o.potBand }), on: dayWords(o.endedAt!.toISOString()), why: o.endedWhy ?? '' })),
+      past: old.map((o) => ({ id: o.id, takenBack: o.status === 'taken_back', result: offlineWords({ perf: o.perfBand, pot: o.potBand }), on: dayWords(o.endedAt!.toISOString()), why: o.endedWhy ?? '' })),
     };
   });
 }
@@ -164,5 +166,35 @@ export async function changeOfflineResult(ctx: SessionContext, input: z.input<ty
     const done = await recordOfflineResult(tx, ctx, { cycleId: cycle.cycleId, person: p, values, how: 'admin', reason: f.reason, seen: f.seen });
     if (done === 'same') throw new Error(`Nothing changed on ${p.name}'s offline result.`);
     return { message: `${p.name}'s offline result is now ${offlineWords(values)}. The old one stays in the record, marked replaced, with your remark.` };
+  });
+}
+
+export const offlineTakeBackSchema = z.object({ cycleId: uuid, employmentId: uuid, seen: uuid, reason: z.string().max(5000) }).strict();
+
+/** The super admin takes an offline result back, with a remark. It stays in the record; the confirmation rule then runs again for the list. */
+export async function takeBackOfflineResult(ctx: SessionContext, input: z.input<typeof offlineTakeBackSchema>): Promise<{ message: string }> {
+  const f = offlineTakeBackSchema.parse(input), userId = ctx.userId;
+  if (!userId) throw new Error(OFFLINE_TAKE_BACK_SUPER_ONLY);
+  return withPerformanceTenant(ctx, async (tx) => {
+    if (!(await open(tx, ctx)).isSuper) throw new Error(OFFLINE_TAKE_BACK_SUPER_ONLY);
+    const reason = remark(f.reason, 'remark', true);
+    const cycle = await offlineCycle(tx, ctx);
+    if (cycle.cycleId !== f.cycleId) throw new Error('This page is out of date. Open it again.');
+    const [p] = await offlinePeople(tx, ctx.tenantId, cycle.cycleId, { ids: [f.employmentId] });
+    if (!p) throw new Error(PERSON_NOT_FOUND);
+    if (p.current?.id !== f.seen) throw new Error(OFFLINE_NOT_CURRENT);
+    const why = offlineTakeBackRefusal(p, ctx.personId ?? null);
+    if (why) throw new Error(why);
+    await tx.execute(sql`SELECT app.onehr_gradeh_offline_take_back(${f.cycleId}::uuid, ${f.employmentId}::uuid, ${f.seen}::uuid, ${reason})`);
+    // Named in the payload, not as the subject, as when a result is recorded.
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: f.cycleId, actor: actorOf(ctx), eventType: 'onehr.offline_result_taken_back',
+      payload: {
+        employmentId: f.employmentId, resultId: f.seen, remark: reason,
+        before: { perf: p.current.perf, pot: p.current.pot, talent: gradehTalentLabel(p.current.perf, p.current.pot) },
+      },
+    });
+    await syncGradehCutoff(tx, ctx, userId);
+    return { message: `${p.name}'s offline result is taken back; it stays in the record.` };
   });
 }
