@@ -19,8 +19,9 @@ import type { Tx } from '../db/client';
 import { anyUuid } from '../db/sql-arrays';
 import { entitlementEligibilityExclusion, entitlementEligibilityMember } from '../db/schema';
 
-/** What of a rule decides who it holds beside its criteria. `takenOut`: this version has employees HR took out. */
-export type RulePeople = { id: string; selectionMode?: 'criteria' | 'named' | null; takenOut?: boolean };
+/** What of a rule decides who it holds beside its criteria. `takenOut`: this version has employees HR took out. `names`: the
+ *  employees of a list that is not stored yet (a table being created, core/entitlement-table-create.ts). */
+export type RulePeople = { id: string; selectionMode?: 'criteria' | 'named' | null; takenOut?: boolean; names?: readonly string[] };
 
 /** A column of a read of `entitlement_eligibility_rule` (unaliased): has HR taken anybody out of this version? */
 export const takesOut: SQL<boolean> = sql<boolean>`exists (select 1 from entitlement_eligibility_exclusion tx where tx.rule_id = entitlement_eligibility_rule.id)`;
@@ -29,7 +30,9 @@ export const takesOut: SQL<boolean> = sql<boolean>`exists (select 1 from entitle
 export const heldByRule = (rule: RulePeople, asOf: string): SQL => {
   const named =
     rule.selectionMode === 'named'
-      ? sql` and exists (select 1 from entitlement_eligibility_member cm where cm.rule_id = ${rule.id}::uuid and cm.employment_id = employment.id)`
+      ? rule.names
+        ? sql` and ${anyUuid(sql`employment.id`, rule.names)}`
+        : sql` and exists (select 1 from entitlement_eligibility_member cm where cm.rule_id = ${rule.id}::uuid and cm.employment_id = employment.id)`
       : sql``;
   return rule.takenOut ? sql`${named} and not ${takenOutOf([rule.id], asOf)}` : named;
 };

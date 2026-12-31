@@ -150,6 +150,7 @@ import {
   emptyTemplateEntitlementResolver,
   type TemplateEntitlementResolver,
   eligibilityNoticeFrom,
+  explainEntitlementEligibilitiesTx,
   explainEntitlementEligibility,
 } from './entitlement-template';
 import type { OwnLeaveInputs } from './own-leave-inputs';
@@ -5652,6 +5653,8 @@ type BreakdownPreloaded = {
   /** Bundled own leave inputs, already checked to answer this employment in this transaction: the four
    *  ledger/request statements below are answered from them. */
   own?: OwnLeaveInputs;
+  /** 8c6b510b — the batch adds the reasons why no table applies itself, for all its leave types at once. */
+  reasonsLater?: boolean;
 };
 
 type BreakdownOptions = {
@@ -6087,7 +6090,7 @@ export async function leaveEntitlementBreakdownTx(
      * the resolver decides with; there is no second matcher anywhere on this path.
      */
     const eligibility: EligibilityNotice | undefined =
-      entitlementStatus === 'no_eligibility_match'
+      entitlementStatus === 'no_eligibility_match' && !pre?.reasonsLater
         ? eligibilityNoticeFrom(
             await explainEntitlementEligibility(tx, {
               employmentId,
@@ -6397,7 +6400,20 @@ export function leaveEntitlementBreakdowns(
   inputs?: OwnLeaveInputs,
 ): Promise<(LeaveEntitlementBreakdown | null)[]> {
   if (items.length === 0) return Promise.resolve([]);
-  const read = async (tx: Tx) => {
+  return withReadTx(ctx, existingTx, (tx) => leaveEntitlementBreakdownsTx(tx, ctx, employmentId, items, locale, inputs), {presentationSnapshot:true});
+}
+/** The same inside a transaction the caller opened for `ctx` itself (8c6b510b: the My Leave dashboard's own). A caller that was
+ *  HANDED a transaction goes through the function above, which proves the login on it first. */
+export async function leaveEntitlementBreakdownsTx(
+  tx: Tx,
+  ctx: SessionContext,
+  employmentId: string,
+  items: readonly { leaveTypeId: string; asOf: string; on?: string }[],
+  locale?: string,
+  inputs?: OwnLeaveInputs,
+): Promise<(LeaveEntitlementBreakdown | null)[]> {
+  if (items.length === 0) return [];
+  {
     const typeIds = [...new Set(items.map((i) => i.leaveTypeId))];
     // Bundled own leave inputs answer the type and employment selects, the four per-item statements and the
     // entitlement resolver's table, rule and default reads; the rules' organisation matches are one statement per
@@ -6421,18 +6437,26 @@ export function leaveEntitlementBreakdowns(
         ? emptyTemplateEntitlementResolver()
         : await buildTemplateEntitlementResolver(tx, { employmentIds: [employmentId], leaveTypeIds: ids, asOf }, own && !stagedHomeReads() ? own : undefined));
     }
-    return Promise.all(
+    const reasonsLater = own !== undefined && !stagedHomeReads();
+    const breakdowns = await Promise.all(
       items.map((i) =>
         leaveEntitlementBreakdownTx(tx, ctx, employmentId, i.leaveTypeId, i.asOf, locale, { on: i.on }, {
           type: typeById.get(i.leaveTypeId),
           emp,
           templates: resolverByAsOf.get(i.asOf)!,
           own,
+          reasonsLater,
         }),
       ),
     );
-  };
-  return withReadTx(ctx, existingTx, read,{presentationSnapshot:true});
+    if (reasonsLater) {
+      // The status says that nothing won, so `winner` is the null the single read hands over.
+      const unmatched = breakdowns.filter((b) => b !== null && b.entitlementStatus === 'no_eligibility_match') as LeaveEntitlementBreakdown[];
+      const reasons = await explainEntitlementEligibilitiesTx(tx, employmentId, unmatched.map((b) => ({ leaveTypeId: b.leaveTypeId, asOf: b.asOf, winner: null })), own);
+      unmatched.forEach((b, index) => { b.eligibility = eligibilityNoticeFrom(reasons[index], {}); });
+    }
+    return breakdowns;
+  }
 }
 
 // RL Control Engine (0113): the active-vs-expired replacement-leave split, sourced from the toil_accrual

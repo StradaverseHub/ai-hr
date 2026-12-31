@@ -12,8 +12,10 @@
  * The calculators keep every line of their arithmetic. They use these answers only for the employment and the
  * transaction this was read for (`answers`); any other request, and any branch not answered here, reads live.
  *
- * Nothing here decides authority. The caller has already proved the own subject and principal; RLS still applies
- * to every row, so this can never return a row the staged statements could not. */
+ * Nothing here decides authority. Employee Home has already proved the own subject and principal. My Leave and Request on
+ * Behalf (8c6b510b) read in a transaction opened for the signed-in person, whose employment it need not be: there the
+ * page has decided whose leave may be asked for. In both, RLS applies to every row as that person, table by table, so this
+ * can never return a row the staged statements could not. */
 import {sql,type Column,type Table} from 'drizzle-orm';
 import type {Tx} from '../db/client';
 import {company,employment,employmentLeaveBenefitDate,entitlementEligibilityExclusion,entitlementEligibilityRule,entitlementTemplate,leaveLedger,leaveRequest,leaveSharedGroup,leaveSharedGroupMember,leaveType,person} from '../db/schema';
@@ -23,7 +25,7 @@ import {stagedHomeReads} from './calendar-window-inputs';
 import type {LeaveBenefitDate} from './leave-benefit-date-row';
 import {approvedDaysSql,paidWithoutBalanceSql} from './leave-recorded-days';
 import {leaveRecordedPaidWithoutBalance} from '../lib/leave-recorded-days';
-import type {RuleSelect,TakenOutRow,TemplateResolverInputs,TemplateSelect} from '../packs/leave/service';
+import type {EligibilityExplanationInputs,RuleSelect,TakenOutRow,TemplateResolverInputs,TemplateSelect} from '../packs/leave/service';
 import {coalescedNegatedSumText,coalescedSumText,compareNumeric,NUMERIC_ZERO,numericText,parseNumeric,sqlLike,subtractNumeric,
  sumNumeric,type PgNumeric} from '../lib/pg-numeric';
 import {A2C_RECALC_REASON_PREFIX,AGED_FORFEIT_REASON,POLICY_RECALC_REASON_PREFIX,PROFILE_RECALC_REASON_PREFIX,
@@ -68,7 +70,7 @@ function groupBy<T>(rows:readonly T[],key:(row:T)=>string){
  return groups;
 }
 
-export class OwnLeaveInputs implements TemplateResolverInputs{
+export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplanationInputs{
  readonly types:LeaveTypeRow[];
  /** Every entitlement table version and eligibility rule this login may read; rules in (created_at, id) order. */
  private readonly templates:TemplateSelect[];
@@ -167,6 +169,15 @@ export class OwnLeaveInputs implements TemplateResolverInputs{
  rulesAt(asOf:string):RuleSelect[]{
   return this.rules.filter(rule=>rule.validFrom<=asOf&&(rule.validTo===null||rule.validTo>asOf)).map(rule=>structuredClone(rule));
  }
+ /** explainEntitlementEligibility: `select * from entitlement_template where leave_type_id = $1`, any date. */
+ templateVersions(leaveTypeId:string):TemplateSelect[]{
+  return this.templates.filter(row=>row.leaveTypeId===leaveTypeId).map(row=>structuredClone(row));
+ }
+ /** explainEntitlementEligibility: every version of these table lineages' rules, `order by created_at, id`. */
+ ruleVersions(templateLineageIds:readonly string[]):RuleSelect[]{
+  const lineages=new Set(templateLineageIds);
+  return this.rules.filter(rule=>lineages.has(rule.templateLineageId)).map(rule=>structuredClone(rule));
+ }
  /** takenOutIn (core/entitlement-rule-people.ts): the rule versions HR took this employment out of by `asOf`. */
  takenOut(employmentIds:readonly string[],asOf:string):TakenOutRow[]{
   if(!employmentIds.includes(this.employmentId))return [];
@@ -227,15 +238,30 @@ export class OwnLeaveInputs implements TemplateResolverInputs{
   });
   return [...out].map(([src,values])=>({src,pending:numericText(sumNumeric(values)!)}));
  }
+
+ /** offeredLeaveYears: `select distinct leave_type_id, effective_on … where leave_type_id in (…) and effective_on < before`. */
+ ledgerDatesBefore(leaveTypeIds:readonly string[],before:string){
+  const wanted=new Set(leaveTypeIds),rows=this.ownLedger().filter(row=>wanted.has(row.leaveTypeId)&&row.effectiveOn<before);
+  return [...new Map(rows.map(row=>[row.leaveTypeId+'|'+row.effectiveOn,{typeId:row.leaveTypeId,d:row.effectiveOn}])).values()];
+ }
+ /** ledgerAfterCycles: each type's rows dated after its own date, summed as granted, other and debits, and the last date. */
+ ledgerAfterByType(after:ReadonlyMap<string,string>){
+  const rows=this.ownLedger().filter(row=>{const date=after.get(row.leaveTypeId);return date!==undefined&&row.effectiveOn>date;});
+  return [...groupBy(rows,row=>row.leaveTypeId)].map(([leaveTypeId,group])=>{
+   const given=group.filter(row=>row.entryType!=='debit'),sign=(row:OwnLeaveLedgerRow)=>compareNumeric(dec(row.days),NUMERIC_ZERO);
+   return {leaveTypeId,granted:sumText(given.filter(row=>sign(row)>0)),other:sumText(given.filter(row=>sign(row)<0)),
+    debits:sumText(group.filter(row=>row.entryType==='debit')),last:group.reduce((last,row)=>row.effectiveOn>last?row.effectiveOn:last,'')};
+  });
+ }
 }
 
 /** The single statement. Every subselect is the owner's own predicate; RLS applies to each table it reads. */
 export async function readOwnLeaveInputsTx(tx:Tx,employmentId:string,today:string):Promise<OwnLeaveInputs>{
  return new OwnLeaveInputs(tx,employmentId,await readRawOwnLeaveInputsTx(tx,employmentId,today));
 }
-/** One Home response's own leave inputs, shared by its cards: inside a shared read carrier (db/shared-read.ts) the
- *  statement is read once per employment and date and each card receives its own copy, so Time Off and the Summary
- *  answer from the same rows of the same snapshot. Outside a carrier (any other request), and under
+/** One response's own leave inputs, shared by its cards (Employee Home) or by the figures of My Leave and Request on
+ *  Behalf: inside a shared read carrier (db/shared-read.ts) the statement is read once per employment and date and each
+ *  reader receives its own copy, so all of them answer from the same rows of the same snapshot. Outside a carrier (any other request), and under
  *  `withStagedHomeReads`, every call reads its own. */
 export async function sharedOwnLeaveInputsTx(tx:Tx,employmentId:string,today:string):Promise<OwnLeaveInputs>{
  if(stagedHomeReads())return readOwnLeaveInputsTx(tx,employmentId,today);

@@ -56,6 +56,7 @@ vi.mock('../core/ess-view', async (importOriginal) => {
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { updateLeaveType } from '../core/admin';
+import { createEligibilityRule, createEntitlementTemplate } from '../core/entitlement-template';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setRestDay } from '../core/roster';
@@ -360,6 +361,7 @@ describe('8c6b510b: nothing of the caller’s own, and nobody the caller may not
       expect((form.types as Offered[]).filter((type) => type.offer != null), 'a zero nobody measured').toEqual([]);
       expect(form.replacementCredits).toBeNull();
       expect(seen.statements.filter((statement) => /leave_ledger|leave_request\b|toil_accrual/.test(statement.sql))).toEqual([]);
+      expect(seen.statements.filter((statement) => /jsonb_build_object\(\s*'types'/.test(statement.sql)), 'the read of the employee’s leave is not sent').toEqual([]);
       // What such a caller can file: nothing, as before this page showed balances.
       const count = async () => (await owner.db.select({ id: schema.leaveRequest.id }).from(schema.leaveRequest).where(eq(schema.leaveRequest.employmentId, aina.employmentId))).length;
       const before = await count(), form2 = new FormData();
@@ -409,17 +411,34 @@ describe('8c6b510b: what the page costs', () => {
     expect(staffed.statements, 'no read per employee').toBe(many.statements);
     expect(staffed.transactions).toBe(many.transactions);
 
-    // A leave type with days costs what it costs on the employee's own page, in the same transactions: the balance service
-    // (leaveEntitlementBreakdowns) asks for each type. This page adds nothing to that, however many types there are.
+    // Why no entitlement table reaches the employee is read for all their leave types together: the first such type costs the
+    // statements printed here, and no other costs any.
+    const table = async (key: string, name: string, ...rules: Parameters<typeof createEligibilityRule>[1]['criteria'][]) => {
+      const { lineageId } = await createEntitlementTemplate(admin, { leaveTypeId: types[key]!, name, serviceBands: [{ fromYears: 0, toYears: null, days: 7 }], validFrom: '2020-01-01' });
+      for (const [i, criteria] of rules.entries()) await createEligibilityRule(admin, { name: `${name}, rule ${i + 1}`, templateLineageId: lineageId, criteria, validFrom: '2020-01-01' });
+    };
+    await leaveType('unreached', 'Fictional Leave 0');
+    await table('unreached', 'Fictional table 0', { employmentTypes: ['contract'] });
+    const some = await both('a leave type whose table does not reach them', busy);
+    const same = (page: typeof some, label: string) =>
+      expect([page.transactions, page.statements, page.own.transactions, page.own.statements], label).toEqual([some.transactions, some.statements, some.own.transactions, some.own.statements]);
+
     const more = Array.from({ length: 30 }, (_, i) => `more${i}`);
     for (const [i, key] of more.entries()) { await leaveType(key, `Fictional Leave ${i + 1}`); await grant(busy, key, i + 1); }
     const wide = await both('30 more leave types', busy);
-    expect(wide.screen.cards.length).toBe(many.screen.cards.length + 30);
+    expect(wide.screen.cards.length).toBe(some.screen.cards.length + 30);
     expect(offerOf(wide.screen.types, 'more29')).toEqual({ kind: 'days', days: 30 });
-    expect(wide.statements - many.statements, 'a leave type costs what it costs the employee').toBe(wide.own.statements - many.own.statements);
-    expect(wide.transactions).toBe(many.transactions);
+    same(wide, 'no read per leave type');
+    // The same thirty with tables that do not reach the employee: one rule on twenty of them, two tables and three rules on ten.
+    for (const [i, key] of more.entries()) {
+      await table(key, `Fictional table ${i + 1}`, i % 2 ? { employmentTypes: ['contract'] } : { companyIds: [companyB] });
+      if (i >= 20) await table(key, `Fictional second table ${i + 1}`, { employmentTypes: ['full_time'], departmentIds: [deptB] }, { hiredFrom: '2025-01-01' });
+    }
+    const unreached = await both('30 more leave types whose tables do not reach them', busy);
+    expect(unreached.screen.cards.length).toBe(wide.screen.cards.length);
+    same(unreached, 'no read per table or rule');
     // Who may be applied for is asked once: one transaction reads the permission, however the page goes on.
-    expect(wide.text.filter((sql) => /payroll_permission_grant/.test(sql))).toHaveLength(1);
+    expect(unreached.text.filter((sql) => /payroll_permission_grant/.test(sql))).toHaveLength(1);
   }, 300_000);
 
   it('reads no leave record before an employee is chosen', async () => {

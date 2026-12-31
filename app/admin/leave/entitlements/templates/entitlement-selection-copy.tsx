@@ -12,7 +12,8 @@ import { inputCls } from '@/components/ui';
 import type { SelectionSource } from '@/packs/leave/service';
 import { listEntitlementSelectionSourcesAction } from './selection-actions';
 
-export function CopySelection({ templateLineageId, onCopy }: { templateLineageId: string; onCopy: (source: SelectionSource) => void }) {
+/** `leaveTypeId`: the leave type of a table that is being created, which no stored table can tell. */
+export function CopySelection({ templateLineageId, leaveTypeId, onCopy }: { templateLineageId: string; leaveTypeId?: string; onCopy: (source: SelectionSource) => void }) {
   const t = useTranslations('admin.entitlementSelection');
   const [open, setOpen] = useState(false);
   const [sources, setSources] = useState<SelectionSource[] | null>(null);
@@ -25,7 +26,7 @@ export function CopySelection({ templateLineageId, onCopy }: { templateLineageId
   const read = async () => {
     setError(null);
     try {
-      const res = await listEntitlementSelectionSourcesAction({ templateLineageId });
+      const res = await listEntitlementSelectionSourcesAction({ templateLineageId, leaveTypeId });
       if (res.ok) setSources(res.value);
       else setError(res.error);
     } catch {

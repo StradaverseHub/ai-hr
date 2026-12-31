@@ -17126,7 +17126,6 @@
       "manageInTables": "在额度表中管理 →",
       "newTableElsewhere": "+ 新建额度表",
       "cancel": "取消",
-      "newTemplateTitle": "新建额度表",
       "editTemplateTitle": "编辑额度表",
       "templateName": "表名称",
       "templateLeaveType": "假期类型",
@@ -17458,9 +17457,7 @@
           "help": "选择这些设置何时开始。"
         },
         "employeesToday": "{count, plural, other {今天 # 名员工}}",
-        "ownSave": "打开一个有自己“保存选择”按钮的面板。",
-        "saveFirst": "请先保存额度表。保存后即可选择员工。",
-        "carryFromType": "新额度表沿用其假期类型的结转设置。保存后可以更改。"
+        "ownSave": "打开一个有自己“保存选择”按钮的面板。"
       }
     },
     "entitlementSelection": {
@@ -17655,7 +17652,20 @@
         "keepOut": "保持移出",
         "putBackName": "将 {name} 重新加入此表",
         "keepOutName": "保持 {name} 不在此表中",
-        "outFrom": "自 {date} 起移出。"
+        "outFrom": "自 {date} 起移出。",
+        "draft": {
+          "use": "使用此选择",
+          "conflict": "创建额度表之前，您将选择他们采用哪个表。",
+          "note": "其他表中的员工也可以选择。创建此表之前，您将选择他们采用哪个表。",
+          "off": {
+            "failed": "无法读取数字。",
+            "company": "请先选择[[legalEntity.one]]。您只能选择您管理的[[legalEntity.otherLower]]中的员工。",
+            "scope": "此选择包含您不管理的[[legalEntity.otherLower]]中的员工。",
+            "nothing": "请选择一个筛选条件，或勾选所有在职员工。",
+            "nobody": "没有人符合此群组。",
+            "noName": "没有勾选任何员工。"
+          }
+        }
       },
       "overlap": {
         "mark": "额度表重叠：{count, number} 名员工",
@@ -17709,7 +17719,109 @@
         },
         "notByItself": "当年已给予的天数不会在那一天自动更改。",
         "bringUpToDate": "要更新他们的余额，请在当天或之后打开{table}的“{open}”，然后按“{save}”。",
-        "errorStale": "此面板打开期间，{leaveType}的额度表已被更改。列表现已显示最新状态。请核对后再试。"
+        "errorStale": "此面板打开期间，{leaveType}的额度表已被更改。列表现已显示最新状态。请核对后再试。",
+        "draft": {
+          "intro": "{count, number} 名员工同时属于新表和另一个表。",
+          "full": "无法再保留更多选择。请在页面上按“重新选择”，然后以较少的步骤处理重叠。",
+          "emptied": "{tables}中将没有任何员工。请至少保留一名员工。"
+        }
+      },
+      "create": {
+        "title": "创建额度表",
+        "chooseType": "继续",
+        "newTable": "新表",
+        "discard": "放弃此新表？您输入的内容将丢失。",
+        "basic": "基本信息",
+        "name": "表名称",
+        "from": "生效日期",
+        "tiers": "额度层级",
+        "tierBox": "层级 {tier}：{box}",
+        "removeTier": "移除层级 {tier}",
+        "addTier": "新增层级",
+        "tiersHelp": "最后一个层级的“至未满”留空表示无上限。最多 {max} 个层级。",
+        "tierProblem": {
+          "whole": "请输入 0 或以上的整数年数。",
+          "above": "请输入大于 {years} 的整数年数。",
+          "days": "请输入 0 或以上的天数，以半天为单位。",
+          "firstNotZero": "第一个层级从 0 开始。请输入 0。",
+          "overlap": "在上一层级结束前就开始。请输入 {years}。",
+          "gap": "与上一层级之间有空缺。请输入 {years}。",
+          "lastNotOpen": "请留空，或新增下一个层级。"
+        },
+        "employees": "员工资格",
+        "nobodyChosen": "尚未选择员工。",
+        "reach": {
+          "default": "在你选择员工之前，没有人在此表中。所有人仍在 {table} 中。",
+          "ends": "此休假类型只有一张表，适用于所有人。有了第二张表就不再如此：请为此表选择员工，并为其他人选择默认表。",
+          "none": "在你选择员工之前，没有人获得此表。请选择员工，或把它设为默认表。"
+        },
+        "joinersAdded": "符合条件的新员工会自动加入。",
+        "joinersNotAdded": "新员工在您勾选之前不会加入。",
+        "matching": "符合的员工",
+        "alsoIn": "也在{table}中",
+        "alsoInOthers": "{count, plural, =0 {也在其他表中} other {也在其他 # 个表中}}",
+        "only": "仅在此表中",
+        "overlap": "<b>{count, number} 名员工重叠。</b>创建此表之前，请选择他们采用哪个表。",
+        "overlapChanged": "<b>{count, number} 名员工重叠。</b>员工或日期已更改，请重新选择他们采用哪个表。",
+        "resolve": "查看并处理",
+        "chooseAgain": "重新选择",
+        "settledHere": "{count, number} 名员工采用此表。",
+        "settledOther": "{count, number} 名员工采用{table}。",
+        "losing": "{count, number} 名今天享有此假期的员工将没有额度表。请为此表选择他们，或选择默认表。",
+        "refusal": {
+          "nobody": "没有人符合此选择。请更改或清除。",
+          "company": "请先在选择中选定[[legalEntity.one]]。您只能选择您管理的[[legalEntity.otherLower]]中的员工。",
+          "scope": "此选择包含您不管理的[[legalEntity.otherLower]]中的员工。",
+          "scopeOther": "{tables}包含您不管理的[[legalEntity.otherLower]]中的员工，因此您不能将员工移出该表。",
+          "emptied": "这些员工全部采用其他表，因此此表中将没有任何人。",
+          "emptiedOther": "{tables}中将没有任何员工。请至少保留一名员工，或先停用该表。"
+        },
+        "carry": "结转和最高余额",
+        "sameAsType": "与假期类型相同：{settings}",
+        "carryUpTo": "最多 {days} 天",
+        "carryPerTier": "按层级设置结转",
+        "maxPerTier": "按层级设置最高余额",
+        "maxOfType": "最高余额 {days} 天",
+        "carryWrong": "此部分有内容需要更正。",
+        "off": {
+          "sentence": "无法创建：{reasons}。",
+          "name": "请输入表名称",
+          "date": "请选择生效日期",
+          "tiers": "请更正层级 {tiers}",
+          "tiersOpen": "请填写完层级 {tiers}",
+          "overlap": "请为 {count, number} 名员工选择表",
+          "employees": "请更改员工选择",
+          "carry": "请更正结转和最高余额",
+          "unread": "请重新读取员工"
+        },
+        "review": {
+          "open": "核对并创建",
+          "title": "核对并创建",
+          "create": "创建额度表",
+          "creating": "正在创建…",
+          "colService": "服务年资",
+          "colOther": "其他表",
+          "inTable": "<b>{count, number} 名员工</b>将在此表中。",
+          "byEarlierGrade": "{count, number} 名员工从其他表转到此表，因为在福利生效日期之前，他们的休假按原职级计算。",
+          "nobody": "没有为此表选择员工。",
+          "later": "此表自 {date} 起生效。在此之前没有任何变化。",
+          "balances": "创建额度表后将重新计算假期余额。"
+        },
+        "refused": {
+          "stale": "没有创建任何内容。额度表或其中的员工在此期间已更改。页面现已显示最新状态。请核对后再次创建。",
+          "unsettled": "没有创建任何内容。部分员工也在{tables}中。请选择他们采用哪个表。",
+          "unknown": "未收到答复，因此无法确定额度表是否已创建。请先查看额度表列表，再重试。",
+          "busy": "尚未创建。",
+          "again": "您输入的内容已保留。请在约一分钟后重试。"
+        },
+        "done": {
+          "now": "{table}已创建，包含 {count, number} 名员工。",
+          "nowEmpty": "{table}已创建。没有为其选择员工。",
+          "later": "{table}已创建。自 {date} 起，其中有 {count, number} 名员工。",
+          "laterEmpty": "{table}已创建，自 {date} 起生效。没有为其选择员工。",
+          "see": "在列表中查看",
+          "notStarted": "额度表已创建，但假期余额的重新计算没有开始。该假期类型下一次重新计算时会包括这些员工。"
+        }
       }
     },
     "entitlementCoverage": {
