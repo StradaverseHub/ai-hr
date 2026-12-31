@@ -84,6 +84,9 @@ async function mount(width: Width, locale: Locale, schedule: LeaveTypeScheduleVi
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.documentElement.classList.toggle('dark', !!o.dark);
   document.body.style.margin = '0';
+  // The theme is there before anything is drawn, as in the app. WebKit draws what is added together with a change of theme in the old
+  // colours; a page opened in dark, or switched to dark while it is open, has the right ones.
+  await frames(); await frames();
   const at = { type: IDENTITY, current: 'leavePolicy' as const };
   const [header, stepBar, stepButtons] = [await LeaveTypeScreenHeader({ type: IDENTITY }), await LeaveTypeStepBar(at), await LeaveTypeStepLinks(at)];
   render(
@@ -152,10 +155,11 @@ const half = (n: number) => Math.round(n * 2) / 2;
 const nameOf = (el: Element) => `${el.tagName.toLowerCase()} ${el.getAttribute('name') ?? el.getAttribute('data-testid') ?? el.textContent?.trim().slice(0, 40) ?? ''}`;
 /** Every box, heading, sentence, field and button of the page as it stands in the window, the four buttons of the bar too. A heading
  *  gets its unsaved dot after its words, so its width is not asked for. What the bar says comes and goes, in a place of its own, and
- *  so does the line about a missing group (`role="status"`), whose room is measured by itself. */
-function places(main: HTMLElement) {
+ *  so does the line about a missing group (`role="status"`), whose room is measured by itself. `kept`: with the fields and lines that
+ *  another Earning Method leaves empty but keeps the room of, so they stand still too. */
+function places(main: HTMLElement, kept = false) {
   return [...main.querySelectorAll('section,h1,h3,h4,legend,label,p,input:not([type="hidden"]),button,a')]
-    .filter((el) => !el.closest('.sr-only, [data-testid="tab-save-says"], [aria-hidden="true"], [role="status"]') && !el.closest('[role="listbox"]') && !el.parentElement?.closest('div.absolute'))
+    .filter((el) => !el.closest(`.sr-only, [data-testid="tab-save-says"], [role="status"]${kept ? '' : ', [aria-hidden="true"]'}`) && !el.closest('[role="listbox"]') && !el.parentElement?.closest('div.absolute'))
     .map((el) => {
       const r = el.getBoundingClientRect();
       return { what: nameOf(el), at: [r.left, r.top, /^H[34]$/.test(el.tagName) ? 0 : r.width, r.height].map(half) };
@@ -237,13 +241,13 @@ describe('the form holds still', () => {
       // HR sees the list they open. One that is out of sight is brought into view by opening it, which is not what is measured here.
       trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
       await settled();
-      const before = places(main), scrolled = scroller.scrollTop;
+      const before = places(main, true), scrolled = scroller.scrollTop;
       await act(async () => { trigger.click(); });
       const option = document.getElementById(trigger.getAttribute('aria-controls')!)!.querySelector<HTMLElement>(`[role="option"][data-value="${value}"]`)!;
       await act(async () => { option.click(); });
       await settled();
       expect(scroller.scrollTop, value).toBe(scrolled);
-      expect(moved(before, places(main)), value).toEqual([]);
+      expect(moved(before, places(main, true)), value).toEqual([]);
     };
     const seen: Record<string, unknown> = {};
     for (const [field, value] of [['leave-cycle-field', 'a2a'], ['leave-cycle-field', 'c2c'], ['earning-method-field', 'monthly'], ['earning-method-field', 'daily'], ['earning-method-field', 'yearly']] as const) {
