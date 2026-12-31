@@ -8,7 +8,9 @@
  *       hides from each stays hidden.
  *       So are the leave types, the ones offered and the reasons, which are one snapshot of their own.
  *   (2) The rows are read in one statement, once a page, whatever stands in the shared groups; 30 more leave types add no
- *       statement and no transaction; nothing is read for a caller who may not read the employee's leave.
+ *       statement and no transaction, and neither do entitlement tables on all 30 that do not reach the employee; nothing is
+ *       read for a caller who may not read the employee's leave.
+ *   (3) Why no table reaches the employee is said word for word as before, for every reason there is (`REASONS`).
  *
  * The configurations: earlier leave years and what was carried from them; rows dated after the leave year; approved, waiting,
  * half-day and part-unpaid leave; No Balance; Replacement Leave that follows Replacement Credit, with credits and a claim; a type
@@ -35,7 +37,8 @@ import { loadOwnUpcomingLeave } from '../components/leave/own-leave-history';
 import { updateLeaveType } from '../core/admin';
 import { setCompensation } from '../core/comp';
 import { withStagedHomeReads } from '../core/calendar-window-inputs';
-import { createEntitlementTemplate } from '../core/entitlement-template';
+import { saveEntitlementTableSelection } from '../core/entitlement-selection';
+import { createEligibilityRule, createEntitlementTemplate, retireEligibilityRule, retireEntitlementTemplate, setLeaveTypeDefaultTemplate } from '../core/entitlement-template';
 import { openLeaveYear } from '../core/leave';
 import { createLeaveReason, listActiveLeaveReasons, setLeaveReasonActive } from '../core/leave-reason';
 import { myLeaveDashboard } from '../core/my-leave';
@@ -45,7 +48,8 @@ import { saveReplacementRequestSelection } from '../core/replacement-credit-sett
 import { setRestDay } from '../core/roster';
 import { grantLeaveCredit, setToilPolicy } from '../core/toil';
 import { beforeOneRead, loadMyLeaveBefore } from './fixtures/8c6b510b-my-leave-data-before';
-import { BENEFIT_ON, hire, type World } from './helpers/leave-benefit-date-fixture';
+import type { OrgCriteria } from '../core/org-criteria';
+import { BENEFIT_ON, grade, hire, type World } from './helpers/leave-benefit-date-fixture';
 import { SAVED_ON, personOf, seedTwoTypes, sessionOf, waiting } from './helpers/leave-benefit-date-waiting';
 import { observeStatements } from './helpers/statement-observer';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, setModule } from './harness';
@@ -55,7 +59,7 @@ const sharedReads = (statements: readonly { sql: string }[]) => statements.filte
 const leaveReads = (statements: readonly { sql: string }[]) => statements.filter((s) => /leave_ledger|leave_request\b|toil_accrual/.test(s.sql));
 
 let w: World;
-type Name = 'rich' | 'waiting' | 'rehired' | 'left' | 'none';
+type Name = 'rich' | 'waiting' | 'rehired' | 'left' | 'none' | 'handover';
 const id = {} as Record<Name, string>;
 const self = {} as Record<Name, SessionContext>;
 let groupHr: SessionContext, companyHr: SessionContext, otherHr: SessionContext, manager: SessionContext, colleague: SessionContext;
@@ -84,6 +88,80 @@ const taken = async (employmentId: string, key: string, startDate: string, endDa
   const requestId = await request(employmentId, key, startDate, endDate, days, 'approved', over.unpaid ? { unpaidDays: over.unpaid } : {});
   await row(employmentId, over.from ?? key, 'debit', (-(Number(days) - Number(over.unpaid ?? 0))).toFixed(2), startDate, { sourceRequestId: requestId });
 };
+
+// ── Leave types with entitlement tables that do not reach the employee ───────────────────────────────────────────────────────
+const table = (key: string, name: string, validFrom = '2020-01-01') =>
+  createEntitlementTemplate(w.ctx, { leaveTypeId: types[key]!, name, serviceBands: [{ fromYears: 0, toYears: null, days: 7 }], validFrom });
+const rule = (name: string, its: { lineageId: string }, criteria: OrgCriteria, validFrom = '2020-01-01') =>
+  createEligibilityRule(w.ctx, { name, templateLineageId: its.lineageId, criteria, validFrom });
+/** One leave type for every reason why no table applies, and two that a default table and No Balance answer instead. */
+async function addReasons() {
+  const everyone: OrgCriteria = {}, unused = await grade(w, 'JG9');
+  for (const [key, criteria] of [
+    ['byCompany', { companyIds: [w.company2] }], ['byEmploymentType', { employmentTypes: ['contract'] }], ['byGrade', { gradeIds: [unused] }],
+    ['byKeptGrade', { gradeIds: [w.jg1] }], ['together', { departmentIds: [w.b.deptB], employmentTypes: ['full_time'] }],
+  ] as [string, OrgCriteria][]) {
+    await leaveType(key, `Leave ${key}`);
+    await rule(`Rule ${key}`, await table(key, `Table ${key}`), criteria);
+  }
+  await leaveType('several', 'Leave several');
+  const [one, two] = [await table('several', 'Table one'), await table('several', 'Table two')];
+  await rule('A hired later', one, { hiredFrom: '2024-01-01' });
+  await rule('B another team', two, { orgTeam: ['Fictional Team B'] });
+  await rule('C the same name', two, { minYearsOfService: 40 });
+  await rule('C the same name', one, { employmentTypes: ['full_time'], genders: ['female'] });
+  await leaveType('named', 'Leave named');
+  await table('named', 'Table named 2');
+  await saveEntitlementTableSelection(w.ctx, { templateLineageId: (await table('named', 'Table named')).lineageId, selection: { mode: 'named', ops: [{ kind: 'add', employmentIds: [id.none] }] }, today: SAVED_ON });
+  await leaveType('takenOut', 'Leave takenOut');
+  const { id: ruleId } = await rule('Rule takenOut', await table('takenOut', 'Table takenOut'), everyone);
+  await owner.db.insert(schema.entitlementEligibilityExclusion).values({ tenantId: w.b.tenantId, ruleId, employmentId: id.rich, validFrom: '2026-06-01' });
+  for (const key of ['startsLater', 'ended', 'noRules', 'byDefault']) await leaveType(key, `Leave ${key}`);
+  const pair = async (key: string) => [await table(key, `Table ${key} 1`), await table(key, `Table ${key} 2`)] as const;
+  await rule('Rule startsLater', (await pair('startsLater'))[0], everyone, '2027-02-01');
+  await retireEligibilityRule(w.ctx, { lineageId: (await rule('Rule ended', (await pair('ended'))[0], everyone)).lineageId, validTo: '2026-06-01' });
+  await pair('noRules');
+  await setLeaveTypeDefaultTemplate(w.ctx, { leaveTypeId: types.byDefault!, templateLineageId: (await pair('byDefault'))[1].lineageId });
+  await leaveType('otherTables', 'Leave otherTables');
+  await rule('Rule of the table in force', await table('otherTables', 'Table in force'), { companyIds: [w.company2] });
+  await rule('Rule of a table to come', await table('otherTables', 'Table to come', '2027-01-01'), everyone);
+  const stopped = await table('otherTables', 'Table stopped');
+  await rule('Rule of a table stopped', stopped, everyone);
+  await retireEntitlementTemplate(w.ctx, { lineageId: stopped.lineageId, validTo: '2026-03-01' });
+  await leaveType('noBalance', 'Leave noBalance');
+  await rule('Rule noBalance', await table('noBalance', 'Table noBalance'), { companyIds: [w.company2] });
+  await owner.db.update(schema.leaveType).set({ entitlementType: 'none' } as never).where(eq(schema.leaveType.id, types.noBalance!));
+}
+/** What the page says for Rich in 2026, rule by rule: its state, the condition that fails and their own value, or what else it is. */
+const REASONS = {
+  byCompany: ['no_match', ['Rule byCompany', 'in_force', 'companyIds', null]],
+  byEmploymentType: ['no_match', ['Rule byEmploymentType', 'in_force', 'employmentTypes', 'full_time']],
+  byGrade: ['no_match', ['Rule byGrade', 'in_force', 'gradeIds', null]],
+  together: ['no_match', ['Rule together', 'in_force', 'departmentIds', null]],
+  several: ['no_match', ['A hired later', 'in_force', 'hiredFrom', '2023-03-15'], ['B another team', 'in_force', 'orgTeam', 'Fictional Team A'],
+    ['C the same name', 'in_force', 'minYearsOfService', null], ['C the same name', 'in_force', 'genders', null]],
+  named: ['no_match', ['Table named', 'in_force', null, null, 'not named']],
+  takenOut: ['no_match', ['Rule takenOut', 'in_force', null, null, 'taken out']],
+  startsLater: ['no_match', ['Rule startsLater', 'not_yet', null, null]],
+  ended: ['no_match', ['Rule ended', 'expired', null, null]],
+  noRules: ['no_rules'],
+  otherTables: ['no_match', ['Rule of a table stopped', 'table_stopped', null, null], ['Rule of a table to come', 'table_stopped', null, null], ['Rule of the table in force', 'in_force', 'companyIds', null]],
+};
+/** The same, as a page answers it. */
+const reasons = (data: Awaited<ReturnType<typeof bothWays>>) => Object.fromEntries(Object.keys(types).flatMap((key) => {
+  const why = card(data, key)?.breakdown?.eligibility;
+  return why ? [[key, [why.verdict, ...why.rules.map((r) => [r.name, r.state, r.failingAxis, r.failingAxisValue,
+    ...(r.notNamed ? ['not named'] : []), ...(r.takenOut ? ['taken out'] : []), ...(r.failsOnCombination ? ['each alone, not together'] : [])])]]] : [];
+}));
+
+const cost = async (run: () => Promise<unknown>) => {
+  await run();
+  const seen = await observeStatements(run);
+  expect(seen.statements.filter((s) => /^\s*(insert|update|delete)\b|pg_advisory_xact_lock\(/i.test(s.sql))).toEqual([]);
+  return { transactions: seen.transactions, statements: seen.statements.length, sharedReads: sharedReads(seen.statements) };
+};
+/** The employee's own page while every leave type had either no table or one that reaches them. */
+let reached: Awaited<ReturnType<typeof cost>>;
 
 beforeAll(async () => {
   await migrateTestDb(); await resetDb(); on(SAVED_ON);
@@ -166,7 +244,12 @@ beforeAll(async () => {
   await request(id.rehired, 'sick', '2026-08-20', '2026-08-21', '2.00', 'pending');
   id.none = await hire(w, 'NONE', { hiredOn: '2026-08-01' });
 
-  for (const name of ['rich', 'waiting', 'none', 'left'] as const) self[name] = await sessionOf(w, id[name], 'employee');
+  // On 31 December the old assignment still counts and the new one already does: another department and another employment type.
+  id.handover = await hire(w, 'HANDOVER');
+  const [first] = await owner.db.update(schema.assignment).set({ validTo: '2026-12-31' }).where(eq(schema.assignment.employmentId, id.handover)).returning();
+  await owner.db.insert(schema.assignment).values({ ...first!, id: undefined, departmentId: w.b.deptB, employmentType: 'contract', validFrom: '2026-12-31', validTo: null });
+
+  for (const name of ['rich', 'waiting', 'none', 'left', 'handover'] as const) self[name] = await sessionOf(w, id[name], 'employee');
   self.rehired = self.left;
   groupHr = w.ctx;
   companyHr = await companyLogin(await hire(w, 'HRCO'), w.b.companyId);
@@ -175,6 +258,10 @@ beforeAll(async () => {
   manager = await sessionOf(w, head, 'manager');
   for (const name of ['rich', 'waiting'] as const) await setReportingLine(w.ctx, { subordinateEmploymentId: id[name], managerEmploymentId: head, lineType: 'administrative', validFrom: '2026-01-01' });
   colleague = await sessionOf(w, await hire(w, 'PEER'), 'employee');
+
+  await owner.db.update(schema.employment).set({ orgTeam: 'Fictional Team A' }).where(eq(schema.employment.id, id.rich));
+  reached = await cost(() => loadMyLeave(page(self.rich, id.rich)));
+  await addReasons();
 }, 300_000);
 afterAll(closeAll);
 
@@ -209,7 +296,7 @@ describe('8c6b510b: every figure is what it was', () => {
     expect(now.replacementLedger!.rows).toHaveLength(2);
     expect(now.replacementRequests).toHaveLength(1);
     expect(now.replacementCredits).toMatchObject({ waitingDays: 1 });
-    expect(card(now, 'yearly')!.cycleStart).toBe('2026-03-15');
+    expect(card(now, 'yearly')!.cycleStart, 'an anniversary leave year opens on the first of the month they joined').toBe('2026-03-01');
     expect(card(now, 'event')).toBeTruthy();
     expect([card(now, 'old'), card(now, 'women')]).toEqual([undefined, undefined]);
     expect(now.dashboard!.years).toEqual([2026, 2025, 2024]);
@@ -300,6 +387,41 @@ describe('8c6b510b: every figure is what it was', () => {
   }, 180_000);
 });
 
+describe('8c6b510b: why no entitlement table reaches the employee', () => {
+  it('is said word for word as before, for every reason', async () => {
+    on(SAVED_ON);
+    for (const [label, session, over] of [['own', self.rich, {}], ['HR', groupHr, { onBehalf: { readable: true } }]] as const) {
+      const data = await bothWays(`reasons, ${label}`, page(session, id.rich, over));
+      expect(reasons(data), label).toEqual(REASONS);
+      // Reached after all: the grade's own table, the default table; and a type without a balance needs none.
+      expect(['byKeptGrade', 'byDefault'].map((key) => card(data, key)!.breakdown!.entitlementTemplateName), label).toEqual(['Table byKeptGrade', 'Table byDefault 2']);
+      expect(card(data, 'noBalance')!.takenOnly, label).toBe(true);
+    }
+    // In the leave year before, nobody had been taken out and the rule had not ended; one of the tables stopped later.
+    const before = reasons(await bothWays('reasons, last year', page(self.rich, id.rich, { leaveYear: '2025' })));
+    expect(Object.keys(before).sort()).toEqual(['byCompany', 'byEmploymentType', 'byGrade', 'named', 'noRules', 'several', 'startsLater', 'together']);
+    // In the next one the later rule and the later table reach them.
+    on('2027-02-10');
+    const after = reasons(await bothWays('reasons, next year', page(self.rich, id.rich)));
+    expect(Object.keys(after).sort()).toEqual(['byCompany', 'byEmploymentType', 'byGrade', 'ended', 'named', 'noRules', 'several', 'takenOut', 'together']);
+  }, 180_000);
+
+  it('for the Job Grade kept until a benefit date, an employment that ended, and conditions that hold only one by one', async () => {
+    const kept = async (day: string) => { on(day); return reasons(await bothWays(`kept grade, ${day}`, page(self.waiting, id.waiting))).byKeptGrade; };
+    expect([await kept(SAVED_ON), await kept('2026-09-30')]).toEqual([undefined, undefined]);
+    expect(await kept(BENEFIT_ON)).toEqual(['no_match', ['Rule byKeptGrade', 'in_force', 'gradeIds', null]]);
+    on(SAVED_ON);
+    const ended = reasons(await bothWays('reasons, ended', page(self.left, id.left)));
+    expect(new Set(Object.values(ended).map(([verdict]) => verdict))).toEqual(new Set(['not_active']));
+    expect(ended.byCompany).toEqual(['not_active', ['Rule byCompany', 'in_force', null, null]]);
+    for (const [session, over] of [[self.handover, {}], [groupHr, { onBehalf: { readable: true } }]] as const) {
+      const both = reasons(await bothWays('reasons, handover', page(session, id.handover, over)));
+      expect(both.together).toEqual(['no_match', ['Rule together', 'in_force', null, null, 'each alone, not together']]);
+      expect(both.byEmploymentType, 'the new assignment is a contract').toBeUndefined();
+    }
+  }, 180_000);
+});
+
 describe('8c6b510b: Upcoming Leave', () => {
   it('is the same list from one transaction: the employments, the applications and who decides them', async () => {
     on(SAVED_ON);
@@ -336,14 +458,8 @@ describe('8c6b510b: what it costs', () => {
   });
 
   // Last: it adds leave types.
-  it('30 more leave types add no statement and no transaction, for the employee and for HR', async () => {
+  it('30 more leave types add no statement and no transaction, with tables that do not reach the employee or without', async () => {
     on(SAVED_ON);
-    const cost = async (run: () => Promise<unknown>) => {
-      await run();
-      const seen = await observeStatements(run);
-      expect(seen.statements.filter((s) => /^\s*(insert|update|delete)\b|pg_advisory_xact_lock\(/i.test(s.sql))).toEqual([]);
-      return { transactions: seen.transactions, statements: seen.statements.length, sharedReads: sharedReads(seen.statements) };
-    };
     const runs: [string, () => Promise<unknown>][] = [
       ['own', () => loadMyLeave(page(self.rich, id.rich))], ['HR', () => loadMyLeave(page(groupHr, id.rich, { onBehalf: { readable: true } }))],
       ['last year', () => loadMyLeave(page(self.rich, id.rich, { leaveYear: '2025' }))], ['dashboard', () => myLeaveDashboard(self.rich, id.rich, { today: SAVED_ON, locale: 'en' })],
@@ -357,14 +473,27 @@ describe('8c6b510b: what it costs', () => {
     const few = await measure();
     for (let i = 0; i < 30; i++) { await leaveType(`more${i}`, `Fictional Leave ${i + 1}`); await row(id.rich, `more${i}`, 'accrual', `${i + 1}.00`, '2026-01-01'); }
     const many = await measure();
-    console.log('LEAVE_ONE_READ ' + JSON.stringify({ few, many }));
-    const { before: fewBefore, ...fewNow } = few, { before: manyBefore, ...manyNow } = many;
-    expect(manyNow).toEqual(fewNow);
-    expect(Object.values(manyNow).map((c) => c.sharedReads)).toEqual([1, 1, 1, 1]);
-    expect(manyBefore!.statements - fewBefore!.statements, 'before, each type cost four').toBe(120);
-    expect(fewNow.own!.statements).toBeLessThan(fewBefore!.statements);
+    // The same thirty, now with tables that do not reach the employee: one rule on twenty of them, two tables and three rules on ten.
+    for (let i = 0; i < 30; i++) {
+      const one = await table(`more${i}`, `Fictional table ${i + 1}`);
+      await rule(`Fictional rule ${i + 1}`, one, i % 2 ? { employmentTypes: ['contract'] } : { companyIds: [w.company2] });
+      if (i < 20) continue;
+      const other = await table(`more${i}`, `Fictional second table ${i + 1}`);
+      await rule(`Fictional rule ${i + 1} b`, other, { employmentTypes: ['full_time'], departmentIds: [w.b.deptB] });
+      await rule(`Fictional rule ${i + 1} c`, other, { hiredFrom: '2024-01-01', gradeIds: [w.jg1] });
+    }
+    const unreached = await measure();
+    console.log('LEAVE_ONE_READ ' + JSON.stringify({ reached, few, many, unreached }));
+    const now = ({ before: _before, ...rest }: typeof few) => rest;
+    expect(now(many)).toEqual(now(few));
+    expect(now(unreached), 'tables that do not reach the employee').toEqual(now(few));
+    expect(Object.values(now(unreached)).map((c) => c.sharedReads)).toEqual([1, 1, 1, 1]);
+    expect(many.before!.statements - few.before!.statements, 'before, each type cost four').toBe(120);
+    expect(unreached.before!.statements - many.before!.statements, 'and one whose tables do not reach the employee nine or more').toBeGreaterThan(270);
+    expect(few.own!.statements).toBeLessThan(few.before!.statements);
     const data = await bothWays('35 leave types', page(self.rich, id.rich));
     expect(card(data, 'more29')).toMatchObject({ balance: 30 });
+    expect([reasons(data).more0, reasons(data).more29!.length], 'why, for each of them').toEqual([['no_match', ['Fictional rule 1', 'in_force', 'companyIds', null]], 4]);
     await bothWays('35 leave types, by HR', page(groupHr, id.rich, { onBehalf: { readable: true } }));
   }, 180_000);
 });
