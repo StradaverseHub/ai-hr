@@ -24,11 +24,11 @@ These controls are on every row of [Leave Configuration](/admin/leave-config/typ
 Entitlement Type, on Basic Information, says whether employees are given days.
 
 - **Balance-Based.** Employees are given days, and each application uses them. Leave Policy and Entitlement Table say how many and how.
-- **No Balance.** No days are given, and every day taken is unpaid leave. No balance is checked. Entitlement Table is not a step of such a leave type. Leave Policy has Unpaid Leave only: it is always marked as unpaid, and you choose its pay item there. Its application rules, such as advance notice, supporting document, maximum consecutive days and the yearly limit, still apply, and so does its approval.
+- **No Balance.** No days are given, and no balance is checked. Entitlement Table is not a step of such a leave type. Leave Policy has Unpaid Leave only: tick Allow Unpaid Leave and every day is unpaid, and you choose its pay item there. Leave it unticked and every day is paid. Its application rules, such as advance notice, supporting document, maximum consecutive days and the yearly limit, still apply, and so does its approval.
 
 The steps change once you save. Annual, Medical, Hospitalization, Maternity, Paternity, Emergency and Replacement Leave are always Balance-Based, and so is a leave type another leave type takes its days from. If employees still have a balance when you choose No Balance, the page tells you how many and asks you to confirm. Their days stay on record, but are not used while the leave type is No Balance. If payroll for the dates is being processed or is closed, the change is refused and nothing is saved.
 
-When you choose Balance-Based again, the settings and tables from before are used again. The leave type stays unpaid until you change it on Leave Policy.
+When you choose Balance-Based again, the settings and tables from before are used again. Allow Unpaid Leave stays as you set it when you change the Entitlement Type, and before you save, the page says whether the leave will be paid or unpaid.
 
 Who may take a leave type is no longer set on Basic Information. Conditions set there before, such as gender or minimum service, still decide who may take it. Read them at the top of the Entitlement Table step, or on Basic Information for a No Balance leave type. They can no longer be changed on screen. To choose who receives days, use the entitlement tables' own employee selection.
 
@@ -272,7 +272,12 @@ Check schedules and attendance records when leave deductions look surprising. Ap
 
 Open a leave type from the list of [leave types](/admin/leave-config/types) and go to Leave Policy. Each pay item stands with the setting it belongs to, and shows when that setting is on. The lists offer only active pay items of the right kind, and you can search them by name or code.
 
-- **Unpaid Leave** has two settings. "This leave type is unpaid" makes every day unpaid. "Allow Unpaid Leave when the balance is not enough" lets an application go above the balance, and only the days above it are unpaid. With either of them on, choose a deduction pay item. Payslips and reports show the deduction under that name. The amount, and how EPF, SOCSO, EIS and PCB treat it, do not change. A leave type that has no pay item yet shows a reminder; you can still save its other settings. A leave type whose Entitlement Type is No Balance is always marked as unpaid here.
+- **Unpaid Leave** has one setting, Allow Unpaid Leave.
+  - On a Balance-Based leave type, tick it to let an application go above the balance. Only the days above the balance are unpaid.
+  - On a No Balance leave type, tick it to make every day unpaid. Leave it unticked and every day is paid. Set a yearly limit under Application Rules for a paid one, because no balance stops an employee.
+  - While it is ticked, choose a deduction pay item. Payslips and reports show the deduction under that name. The amount, and how EPF, SOCSO, EIS and PCB treat it, do not change. A leave type that has no pay item yet shows a reminder; you can still save its other settings.
+  - On a No Balance leave type, a change counts for applications sent after it. Applications already sent stay paid or unpaid, as they were when the employee sent them. If an employee edits an application that is still waiting, it follows the setting as it is then.
+  - Some older leave types keep a balance and are unpaid for every day. They stay that way, and one line under the tick says so.
 - **When an employee resigns** is on Annual Leave only. Choose Leave Encashment (an earning pay item, for days earned but not taken) and Overtaken Leave (a deduction pay item, for days taken beyond what the employee has earned). Once you change one of them, both are needed before you can save.
 - **Negative Balance**: when you allow it, enter the maximum and, if you wish, choose a deduction pay item for a balance that drops below zero, for example -2.0 days. The choice is saved and shown, but payroll does not use it yet.
 
