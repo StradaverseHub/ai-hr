@@ -7,7 +7,7 @@ export const MM = 72 / 25.4;
 export const PAGE_W = 297 * MM, PAGE_H = 210 * MM, MARGIN = 14 * MM, MARGIN_T = 19 * MM, MARGIN_B = 15 * MM;
 export const BODY_W = PAGE_W - 2 * MARGIN, BODY_H = PAGE_H - MARGIN_T - MARGIN_B;
 const hex = (h: string): Color => rgb(parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4), 16) / 255);
-export const INKS = { navy: hex("252A59"), red: hex("D61923"), ink: hex("1F2330"), muted: hex("6B7286"), line: hex("C9CEDE"), amber: hex("B7791F") };
+export const INKS = { navy: hex("252A59"), red: hex("D61923"), ink: hex("1F2330"), muted: hex("6B7286"), line: hex("C9CEDE"), amber: hex("B7791F"), grey: hex("4B5164"), shade: hex("F1F2F6"), white: hex("FFFFFF") };
 export type Ink = keyof typeof INKS;
 export interface Style { size: number; lead?: number; bold?: boolean; italic?: boolean; ink?: Ink }
 export const leadOf = (st: Style): number => st.lead ?? st.size * 1.22;
@@ -107,6 +107,10 @@ export class Pen {
     }
   }
   rule(x0: number, x1: number, y: number, thickness: number, ink: Ink): void { this.page.drawLine({ start: this.at(x0, y), end: this.at(x1, y), thickness: thickness * this.s, color: INKS[ink] }); }
+  /** `y` is the box's top; `ink` fills it, `line` outlines it. */
+  box(x: number, y: number, w: number, h: number, ink: Ink | null, line?: { w: number; ink: Ink }): void {
+    this.page.drawRectangle({ ...this.at(x, y + h), width: w * this.s, height: h * this.s, ...(ink ? { color: INKS[ink] } : {}), ...(line ? { borderColor: INKS[line.ink], borderWidth: line.w * this.s } : {}) });
+  }
   /** Fitted in the box, shape kept, centred. */
   image(img: PDFImage, x: number, y: number, w: number, h: number): void {
     const k = Math.min(w / img.width, h / img.height), iw = img.width * k, ih = img.height * k;
@@ -114,20 +118,52 @@ export class Pen {
   }
 }
 
-export interface Cell { text: string; st: Style; right?: boolean; indent?: number; then?: { text: string; st: Style } }
+/** A paragraph of a cell; `lead` opens its first line in another style, `tag` closes its last one in a small frame. */
+export interface Part { text: string; st: Style; lead?: { text: string; st: Style }; tag?: { text: string; st: Style } }
+/** `span`: how many columns it covers; `padR`: its own space on the right. */
+export interface Cell extends Part { right?: boolean; indent?: number; padR?: number; span?: number; then?: Part | Part[] }
 export interface Rule { x0: number; x1: number; w: number; ink: Ink }
-export interface Row { cells: Cell[]; pad: number; above?: Rule; below?: Rule }
-export interface TableSpec { widths: number[]; side: number; head: Row; rows: Row[] }
+export interface Row { cells: Cell[]; pad: number; fill?: Ink; above?: Rule; below?: Rule }
+/** `under`: the first row always starts under the heading where the table begins, running on when it is taller than the room. */
+export interface TableSpec { widths: number[]; side: number; head: Row; rows: Row[]; under?: boolean }
 
-function linesOf(pdf: Pdf, c: Cell, w: number): Array<{ text: string; st: Style }> {
-  const room = w - (c.indent ?? 0);
-  const a = c.text || !c.then ? pdf.wrap(c.text, c.st, room).map((text) => ({ text, st: c.st })) : [];
-  return c.then?.text ? [...a, ...pdf.wrap(c.then.text, c.then.st, room).map((text) => ({ text, st: c.then!.st }))] : a;
+interface Line { st: Style; segs: Array<{ text: string; st: Style; x: number }>; tag?: { text: string; st: Style; x: number; w: number } }
+function partLines(pdf: Pdf, p: Part, room: number): Line[] {
+  let out: Line[];
+  if (p.lead) {
+    // two styles on one line: word by word
+    out = [{ st: p.st, segs: [] }];
+    let x = 0;
+    for (const [text, st] of [[p.lead.text, p.lead.st], [p.text, p.st]] as const) for (const word of fold(text).split(/ +/).filter(Boolean)) for (const [i, bit] of pdf.wrap(word, st, room).entries()) {
+      const w = pdf.width(bit, st), space = x > 0 && i === 0 ? pdf.width(" ", st) : 0;
+      if (x > 0 && x + space + w > room) { out.push({ st: p.st, segs: [] }); x = 0; }
+      const line = out[out.length - 1], last = line.segs[line.segs.length - 1], gap = x > 0 ? space : 0;
+      if (last && last.st === st && gap > 0) last.text += ` ${bit}`; else line.segs.push({ text: bit, st, x: x + gap });
+      x += gap + w;
+    }
+  } else out = pdf.wrap(p.text, p.st, room).map((text) => ({ st: p.st, segs: [{ text, st: p.st, x: 0 }] }));
+  if (p.tag) {
+    const w = pdf.width(p.tag.text, p.tag.st) + 8, end = out[out.length - 1].segs.reduce((m, g) => Math.max(m, g.x + pdf.width(g.text, g.st)), 0);
+    if (end + 5 + w > room) out.push({ st: p.st, segs: [], tag: { ...p.tag, x: 0, w } }); else out[out.length - 1].tag = { ...p.tag, x: end + 5, w };
+  }
+  return out;
 }
-const laid = (pdf: Pdf, t: TableSpec, r: Row) => {
-  const cells = r.cells.map((c, i) => linesOf(pdf, c, t.widths[i] - 2 * t.side));
-  return { cells, height: 2 * r.pad + Math.max(...cells.map((ls) => ls.reduce((h, l) => h + leadOf(l.st), 0))) };
+const thenOf = (c: Cell): Part[] => (Array.isArray(c.then) ? c.then : c.then ? [c.then] : []);
+function linesOf(pdf: Pdf, c: Cell, room: number): Line[] {
+  const more = thenOf(c);
+  return [...(c.text || more.length === 0 ? partLines(pdf, c, room) : []), ...more.filter((p) => p.text).flatMap((p) => partLines(pdf, p, room))];
+}
+interface Laid { x: number; room: number; right: boolean; lines: Line[] }
+const laid = (pdf: Pdf, t: TableSpec, r: Row): { cells: Laid[]; height: number } => {
+  let col = 0, left = 0;
+  const cells = r.cells.map((c): Laid => {
+    const w = t.widths.slice(col, col + (c.span ?? 1)).reduce((a, b) => a + b, 0), x = left + t.side + (c.indent ?? 0), room = left + w - (c.padR ?? t.side) - x;
+    col += c.span ?? 1; left += w;
+    return { x, room, right: c.right === true, lines: linesOf(pdf, c, room) };
+  });
+  return { cells, height: heightOf(r, cells) };
 };
+const heightOf = (r: Row, cells: Laid[]): number => 2 * r.pad + Math.max(...cells.map((c) => c.lines.reduce((h, l) => h + leadOf(l.st), 0)));
 export const rowsHeight = (pdf: Pdf, t: TableSpec, rows: Row[]): number => rows.reduce((h, r) => h + laid(pdf, t, r).height, 0);
 export const tableHeight = (pdf: Pdf, t: TableSpec): number => rowsHeight(pdf, t, [t.head, ...t.rows]);
 
@@ -137,23 +173,29 @@ export function drawTable(pen: Pen, y: number, t: TableSpec, next: () => Pen): {
   const headH = laid(pdf, t, t.head).height;
   const put = (r: Row): void => {
     let { cells, height } = laid(pdf, t, r);
-    if (r !== t.head && y + height > bottom() && y > headH + 0.01) { pen = next(); y = 0; put(t.head); }
+    const stays = r === t.head || (t.under === true && r === t.rows[0]);
+    if (!stays && y + height > bottom() && y > headH + 0.01) { pen = next(); y = 0; put(t.head); }
     if (r.above) pen.rule(r.above.x0, r.above.x1, y, r.above.w, r.above.ink);
     for (;;) {
-      const rest = cells.map((ls, i) => {
+      if (r.fill) pen.box(0, y, t.widths.reduce((a, b) => a + b, 0), Math.min(height, bottom() - y), r.fill);
+      const rest = cells.map((c): Laid => {
         let ly = y + r.pad, n = 0;
-        const c = r.cells[i], x = t.widths.slice(0, i).reduce((a, b) => a + b, 0) + t.side;
-        for (const l of ls) {
+        for (const l of c.lines) {
           if (n > 0 && ly + leadOf(l.st) + r.pad > bottom()) break;
-          pen.text(l.text, c.right ? x + t.widths[i] - 2 * t.side - pdf.width(l.text, l.st) : x + (c.indent ?? 0), ly + l.st.size * 0.95, l.st);
+          for (const g of l.segs) pen.text(g.text, c.right ? c.x + c.room - pdf.width(g.text, g.st) : c.x + g.x, ly + l.st.size * 0.95, g.st);
+          if (l.tag) {
+            const h = l.tag.st.size * 1.3;
+            pen.box(c.x + l.tag.x, ly + (leadOf(l.st) - h) / 2, l.tag.w, h, null, { w: 0.6, ink: l.tag.st.ink ?? "ink" });
+            pen.text(l.tag.text, c.x + l.tag.x + 4, ly + (leadOf(l.st) - h) / 2 + l.tag.st.size, l.tag.st);
+          }
           ly += leadOf(l.st); n++;
         }
-        return ls.slice(n);
+        return { ...c, lines: c.lines.slice(n) };
       });
-      if (r === t.head || rest.every((ls) => ls.length === 0)) break;
+      if (r === t.head || rest.every((c) => c.lines.length === 0)) break;
       cells = rest;
       pen = next(); y = 0; put(t.head);
-      height = 2 * r.pad + Math.max(...cells.map((ls) => ls.reduce((h, l) => h + leadOf(l.st), 0)));
+      height = heightOf(r, cells);
     }
     y += height;
     if (r.below) pen.rule(r.below.x0, r.below.x1, y, r.below.w, r.below.ink);

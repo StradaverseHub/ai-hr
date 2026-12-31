@@ -1,6 +1,6 @@
-// OneHR CSF port: a unit's signing document, three of its pages: the overview, the one-page Budget and "What was agreed". Pure: data in, bytes out.
+// OneHR CSF port: a unit's signing document: the overview, the one-page Budget, the CSF pages (csf-pdf-plan.ts) and "What was agreed". Pure: data in, bytes out.
 // Source: source_module_commit_pdf `overview_pdf`, `_cover_page`, `budget_page_pdf`, `budget_rows`, `yoy`, `yoy_v3`, `agreed_rows`, `_agreed_pdf`, `_open_gaps_flows`.
-// Not here yet: the round stamps in the boxes, the branch managers' row, a page by company, the CSF pages, the group document.
+// Not here yet: the round stamps in the boxes, the branch managers' row, a page by company, the group document.
 import { BRIDGE, bridgeItems, LINE_KEYS, type BudgetLines } from "./csf-budget-bridge";
 import { figText } from "./csf-budget-v3-edit";
 import { BUDGET_ROUNDING, tilesWithChange, v3Fig, v3RoundsOff } from "./csf-budget-v3-cover";
@@ -8,13 +8,18 @@ import { isV3, type AnyLines } from "./csf-budget-v3";
 import { activeSign, DOC_LABEL, DOCS, NOT_RECORDED, planBuStep, ROLE_LABEL, ROLES, ticksOf, unitPlan } from "./csf-signing";
 import { bmCard, gceoSeated, mytDay, signerTitle, type ReadStore, type ReadWorld } from "./csf-signing-read";
 import { BODY_H, BODY_W, drawTable, fitScale, leadOf, MM, Pdf, rowsHeight, tableHeight, type Cell, type Pen, type Row, type Style, type TableSpec } from "./csf-pdf-base";
+import { csfPages } from "./csf-pdf-plan";
+import type { PrintedCsf } from "./csf-plan-print";
 
 export interface AgreedRow { key: string; uid?: number; role: string; who: string; what: string; words: string; when: string }
 /** `picture`: the signature; `signed` without a picture says so in the box. */
 export interface SignerBox { role: string; sub: string; signed: boolean; picture: Uint8Array | null }
 export interface UnitDoc {
   fy: number; group: string; unit: string; budget: AnyLines | null;
-  factors: Array<{ number: string; name: string; weight: string; kpis: number }>;
+  /** co-signing members with a Budget of their own, each on its own page after the unit's */
+  members: Array<{ unit: string; budget: AnyLines }>;
+  /** null: the unit has no plan */
+  csfs: PrintedCsf[] | null;
   agreed: AgreedRow[]; boxes: SignerBox[]; openGaps: Array<{ where: string; text: string }>;
 }
 
@@ -109,14 +114,14 @@ function drawTitle(pen: Pen, title: string, sub: string, size: number, subSize: 
 const onePage = (): never => { throw new Error("A page that must stay whole did not fit."); };
 
 async function overviewPage(pdf: Pdf, d: UnitDoc): Promise<void> {
-  const tiles = tilesWithChange(d.budget, d.fy), room = BODY_H - SLOT_H - MM;
+  const csfs = d.csfs ?? [], tiles = tilesWithChange(d.budget, d.fy), room = BODY_H - SLOT_H - MM;
   const parts = (w: number) => {
     const cols = (texts: string[], st: Style): Cell[] => texts.map((text) => ({ text, st }));
     const tile: TableSpec = { widths: tiles.map(() => w / tiles.length), side: 0, head: { pad: 2, above: full(0.5, "line", w), cells: cols(tiles.map((t) => t.label.toUpperCase()), { size: 8, lead: 10, bold: true, ink: "muted" }) },
       rows: [{ pad: 1, cells: cols(tiles.map((t) => t.value), navy(17, 20)) }, { pad: 2, below: full(0.5, "line", w), cells: cols(tiles.map((t) => t.delta ?? ""), { size: 8, lead: 10, ink: "muted" }) }] };
     const csf: TableSpec = { widths: [20, 189, 30, 30].map((x) => (x / 269) * w), side: 6, head: { ...headRow(["CSF", "Name", "Weight", "KPIs"], 8.5), pad: 1.6, below: full(1.5, "navy", w) },
-      rows: d.factors.map((f) => ({ pad: 1.6, below: full(0.5, "line", w), cells: cols([f.number, f.name, f.weight, String(f.kpis)], { size: 10, lead: 12.5 }) })) };
-    return { tile: tiles.length ? tile : null, csf: d.factors.length ? csf : null };
+      rows: csfs.map((f) => ({ pad: 1.6, below: full(0.5, "line", w), cells: cols([f.number, f.name, f.weight, String(f.kpis)], { size: 10, lead: 12.5 }) })) };
+    return { tile: tiles.length ? tile : null, csf: csfs.length ? csf : null };
   };
   const height = (s: number): number => {
     const w = BODY_W / s, p = parts(w), title = titleLines(pdf, d.unit, "", 20, 12, w).reduce((a, [, st]) => a + leadOf(st), 2 * MM);
@@ -133,7 +138,7 @@ async function overviewPage(pdf: Pdf, d: UnitDoc): Promise<void> {
 
 const V3_FIT = [[10.5, 3], [9.6, 1.6], [9, 1.6], [8.5, 1.2], [8, 1]] as const;
 const COLS = [125, 50, 50, 50].map((x) => (x / 275) * BODY_W);
-function budgetPage(pdf: Pdf, d: UnitDoc): void {
+function budgetPage(pdf: Pdf, d: Pick<UnitDoc, "fy" | "group" | "unit" | "budget">): void {
   const l = d.budget, v3 = l && isV3(l) ? l : null, name = v3?.title || d.unit;
   if (v3?.columns?.length) throw new Error("A budget page by company is not drawn yet.");
   const next = (): Pen => pdf.page(`${d.group} · FY${d.fy} Budget and CSF Plan`, name);
@@ -193,11 +198,12 @@ async function agreedPage(pdf: Pdf, d: UnitDoc): Promise<void> {
   drawTable(pen, y + 38, gaps, next);
 }
 
-/** The overview, the one-page Budget and "What was agreed" of one unit, numbered through. */
+/** One unit's whole document, in signing order, numbered through. */
 export async function unitPagesPdf(d: UnitDoc): Promise<Uint8Array> {
   const pdf = await Pdf.open(`FY${d.fy} Budget and CSF Plan - ${d.unit}`, d);
   await overviewPage(pdf, d);
-  budgetPage(pdf, d);
+  for (const b of [d, ...d.members]) budgetPage(pdf, { ...d, unit: b.unit, budget: b.budget });
+  csfPages(pdf, d.csfs, () => pdf.page(`${d.group} · FY${d.fy} CSF Plan`, d.unit));
   await agreedPage(pdf, d);
   return pdf.bytes();
 }
