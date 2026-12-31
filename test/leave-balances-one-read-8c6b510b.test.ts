@@ -6,6 +6,7 @@
  *       each figure read for itself (test/fixtures/8c6b510b-my-leave-data-before.ts), to the byte. The viewers are the employee,
  *       HR of the group, HR of one company, the employee's manager, HR of another company and a colleague: what row security
  *       hides from each stays hidden.
+ *       So are the leave types, the ones offered and the reasons, which are one snapshot of their own.
  *   (2) The rows are read in one statement, once a page, whatever stands in the shared groups; 30 more leave types add no
  *       statement and no transaction; nothing is read for a caller who may not read the employee's leave.
  *
@@ -27,7 +28,7 @@ vi.mock('../lib/session', () => ({ getSession: async () => undefined }));
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'en', getTranslations: async () => (key: string) => key }));
 
 import * as schema from '../db/schema';
-import type { SessionContext } from '../db/client';
+import { withIndependentTransactions, type SessionContext } from '../db/client';
 import '../core/movement';
 import { loadMyLeave } from '../app/leave/my-leave-data';
 import { updateLeaveType } from '../core/admin';
@@ -35,6 +36,7 @@ import { setCompensation } from '../core/comp';
 import { withStagedHomeReads } from '../core/calendar-window-inputs';
 import { createEntitlementTemplate } from '../core/entitlement-template';
 import { openLeaveYear } from '../core/leave';
+import { createLeaveReason, listActiveLeaveReasons, setLeaveReasonActive } from '../core/leave-reason';
 import { myLeaveDashboard } from '../core/my-leave';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { listEligibleLeaveTypesFor } from '../core/read';
@@ -111,6 +113,11 @@ beforeAll(async () => {
   // The type approved credits are added to exists once a company starts; the fixture adds it by the first credit's own rule.
   types.replacement = replacement?.id ?? (await owner.db.insert(schema.leaveType).values({ tenantId: w.b.tenantId, code: 'REPLACEMENT', name: 'Replacement Leave', paid: true, role: 'replacement' }).returning({ id: schema.leaveType.id }))[0]!.id;
 
+  for (const name of ['Moving house', 'Exam', 'Withdrawn reason']) {
+    const { id: reasonId } = await createLeaveReason(w.ctx, { name });
+    if (name === 'Withdrawn reason') await setLeaveReasonActive(w.ctx, { id: reasonId, active: false });
+  }
+
   // Rich: something of every kind.
   id.rich = await hire(w, 'RICH', { hiredOn: '2023-03-15' });
   await setCompensation(w.ctx, { employmentId: id.rich, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: '2023-03-15' });
@@ -177,9 +184,12 @@ const page = (session: SessionContext, employmentId: string, over: { leaveYear?:
 /** Both loaders for one page, compared to the byte and by structure (Maps by their entries). */
 async function bothWays(label: string, p: ReturnType<typeof page>) {
   const flat = <T extends { offerFacts: ReadonlyMap<string, unknown> }>(data: T) => ({ ...data, offerFacts: [...data.offerFacts] });
-  const was = flat(await beforeOneRead(() => loadMyLeaveBefore(p))), is = flat(await loadMyLeave(p));
+  const was = flat(await beforeOneRead(() => loadMyLeaveBefore(p))), { leaveReasons, ...is } = flat(await loadMyLeave(p));
   expect(JSON.stringify(is), label).toBe(JSON.stringify(was));
   expect(is, label).toStrictEqual(was);
+  // The reasons came from a read of the page's own, after the loader.
+  expect(leaveReasons, label).toStrictEqual(await withIndependentTransactions(() => listActiveLeaveReasons(p.session)));
+  expect(leaveReasons.map((reason) => reason.name), label).toEqual(['Exam', 'Moving house']);
   return is;
 }
 const card = (data: Awaited<ReturnType<typeof bothWays>>, key: string) => data.dashboard!.cards.find((c) => c.leaveTypeId === types[key]);

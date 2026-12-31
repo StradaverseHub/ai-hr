@@ -10,7 +10,7 @@
  *
  * ── THE DEPENDENCY GRAPH (every edge is a value one read hands the next) ──────────────────────────────────────
  *
- *   catalogue = listEmployees ∥ listLeaveTypes ∥ listEligibleLeaveTypesFor     (already concurrent before r397)
+ *   catalogue = listEmployees ∥ settings (listLeaveTypes ∥ listEligibleLeaveTypesFor ∥ listActiveLeaveReasons, one snapshot)
  *     ├─ employees → myCompanyId → canApplyLeaveOnBehalf(myCompanyId)
  *     └─ leaveTypes, eligibleTypeIds → (the page's pure derivations only: which of the days below are shown among them)
  *   the figures, in ONE shared read (8c6b510b, below) = myLeaveDashboard(leaveYear) ∥ activeLeaveTypeApplySummaries
@@ -49,13 +49,14 @@
  * with the dashboard's asOf, exactly as before. A visit that picked an earlier year waits for the dashboard.
  *
  * ── FAN-OUT ───────────────────────────────────────────────────────────────────────────────────────────────────
- * At most four transactions start at once from here (the three catalogue reads and the one behind the figures) plus the
+ * At most three transactions start at once from here (the employee list, the settings and the figures) plus the
  * Upcoming chain; the app pool is 10 (db/client.ts). Reads that wait for one of these take its place. The number of leave
  * types adds neither a transaction nor a statement (core/my-leave.ts).
  */
 import { withSharedReadSnapshot, type SessionContext } from '@/db/client';
 import { listEmployees, listLeaveTypes, listEligibleLeaveTypesFor, myEmployment } from '@/core/read';
 import { canApplyLeaveOnBehalf } from '@/core/leave';
+import { listActiveLeaveReasons } from '@/packs/leave/service';
 import { myLeaveDashboard } from '@/core/my-leave';
 import { sharedLeaveGroupBalances } from '@/core/leave-shared-group';
 import { loadOwnUpcomingLeave } from '@/components/leave/own-leave-history';
@@ -108,8 +109,9 @@ export async function loadMyLeave(p: {
 
   // Chain 1 — the catalogue, then the on-behalf question that needs the viewer's company from it.
   // MOVED FROM app/leave/page.tsx with the read (r397), comments and all.
-  const catalogueP = Promise.all([
-    ownOnly ? ([] as Awaited<ReturnType<typeof listEmployees>>) : listEmployees(session, scopeIds),
+  // 8c6b510b — the leave types, the ones this person may apply for and the reasons they may give are three small reads of
+  // settings: one snapshot answers them, beside the employee list. The reasons were read after everything else on the page.
+  const settingsP = withSharedReadSnapshot(session, () => Promise.all([
     // Employee apply-popup enhancement: pass the viewer's locale so listLeaveTypes localizes `name` through
     // pickName. Without it the list is always English, which also makes an alphabetical sort meaningless
     // outside English. Admin master screens deliberately keep passing no locale (they edit the English name).
@@ -131,7 +133,13 @@ export async function loadMyLeave(p: {
     // gate in core/read.ts (conditions + employee_can_apply + hidden placement). An ineligible type is
     // ABSENT — no message, no greyed row, no badge, no count. requestLeave still refuses the submission.
     listEligibleLeaveTypesFor(session, me.employmentId, locale),
-  ]).then(([employees, leaveTypes, eligibleLeaveTypes]) => {
+    // f03e1456 — the apply form's reason choices (Leave Settings > Leave Reasons), empty until HR adds the first reason.
+    listActiveLeaveReasons(session),
+  ]));
+  const catalogueP = Promise.all([
+    ownOnly ? ([] as Awaited<ReturnType<typeof listEmployees>>) : listEmployees(session, scopeIds),
+    settingsP,
+  ]).then(([employees, [leaveTypes, eligibleLeaveTypes]]) => {
     // Sort ONCE, at the source (app/leave/page.tsx explains why), before anything reads them.
     const byName = (a: { name: string }, b: { name: string }) =>
       a.name.localeCompare(b.name, locale, { sensitivity: 'base' });
@@ -194,9 +202,10 @@ export async function loadMyLeave(p: {
     : onBehalf ? loadOwnUpcomingLeave({ session, me, employmentIds: [me.employmentId] })
       : loadOwnUpcomingLeave({ session, me });
 
-  const [catalogue, canApplyOnBehalf, { dashboard, cardRegister, sharedGroupBalances }, upcoming, positions, replacementCredits] =
+  const [catalogue, [, , leaveReasons], canApplyOnBehalf, { dashboard, cardRegister, sharedGroupBalances }, upcoming, positions, replacementCredits] =
     await Promise.all([
       catalogueP,
+      settingsP,
       canApplyOnBehalfP,
       figuresP,
       upcomingP,
@@ -207,6 +216,7 @@ export async function loadMyLeave(p: {
     employees: catalogue.employees,
     leaveTypes: catalogue.leaveTypes,
     eligibleLeaveTypes: catalogue.eligibleLeaveTypes,
+    leaveReasons,
     canApplyOnBehalf,
     dashboard,
     leaveYearAsOf: dashboard ? leaveYearAsOfFor(dashboard, today) : today,

@@ -54,7 +54,11 @@ import { leaveEntitlementBreakdown, leaveEntitlementBreakdowns } from '../core/r
 import { leaveTypeApplySummary, leaveTypeApplySummaries } from '../core/leave';
 import { loadMyLeaveBefore } from './fixtures/r397-leave-before';
 import { loadMyLeave } from '../app/leave/my-leave-data';
+<<<<<<< ours
 import { withStagedHomeReads } from '../core/calendar-window-inputs';
+=======
+import { listActiveLeaveReasons } from '../core/leave-reason';
+>>>>>>> theirs
 import {
   adminCtx,
   closeAll,
@@ -304,8 +308,10 @@ describe('r397 · the My Leave loader returns exactly what the sequential reads 
       const before = await loadMyLeaveBefore(p);
       // c507f512 revision 5 — two answers the page did not have before: the days beside each leave type of the apply form,
       // and the credits behind Replacement Leave. They stand beside the figures, which are compared as they were.
-      const { offerFacts, replacementCredits, ...after } = await loadMyLeave(p);
+      // 8c6b510b — a third: the reasons of the apply form, which the page read for itself after the loader.
+      const { offerFacts, replacementCredits, leaveReasons, ...after } = await loadMyLeave(p);
       expect(after).toEqual(before);
+      expect(leaveReasons).toEqual(await listActiveLeaveReasons(p.session));
       expect([...offerFacts.keys()].sort(), 'every type the person may apply for').toEqual(before.eligibleLeaveTypes.map((lt) => lt.id).sort());
       for (const [leaveTypeId, facts] of offerFacts) {
         const single = await leaveTypeApplySummary(p.session, { employmentId: p.me.employmentId, leaveTypeId });
