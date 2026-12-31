@@ -6,11 +6,12 @@
  * is different by then comes back as the new question. Cancel and Escape send nothing.
  *
  * A native modal <dialog>: the page behind keeps its place, and the focus goes back to the cell or button it came from. */
-import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react';
+import {useCallback,useId,useRef,useState,type ReactNode} from 'react';
 import {useTranslations} from 'next-intl';
 import {useActionFeedbackLabels,usePendingAction} from '@/components/action-feedback';
 import {EmployeeCode,btnGhost,btnPrimary} from '@/components/ui';
-import {SameSpace} from '@/components/ui/same-space';
+import {ModalDialog} from '@/components/ui/modal-dialog';
+import {SteadyButton} from '@/components/ui/steady-button';
 import {StackedBody,StackedHead,StackedRow,StackedTable,StackedTd,StackedTh} from '@/components/ui/stacked-table';
 import {formatDmy} from '@/lib/date-display';
 import {REPLACEMENT_SKIP_KEYS,replacementReasonText,skippedDaysText,type ReplacementReasonTexts} from '@/lib/replacement-holiday-text';
@@ -51,22 +52,9 @@ export function useRosterReplacementQuestion():{run:<R extends object>(press:Pre
 }
 
 function RosterReplacementDialog({open,end,again}:{open:Open|null;end:(id:number)=>void;again:(id:number,question:RosterReplacementQuestion)=>void}){
- const t=useTranslations('roster.replacement'),labels=useActionFeedbackLabels(),titleId=useId(),dialog=useRef<HTMLDialogElement>(null),opener=useRef<Element|null>(null);
+ const t=useTranslations('roster.replacement'),labels=useActionFeedbackLabels(),titleId=useId();
  const [busy,setBusy]=useState(false),working=useRef(false);
  usePendingAction(busy,labels.saving);
- // Set-up only shows or closes it: the page around the dialog is not drawn again and does not move.
- useEffect(()=>{
-  const element=dialog.current;if(!element)return;
-  if(open){
-   opener.current=open.opener;
-   if(!element.open){if(typeof element.showModal==='function')element.showModal();else element.setAttribute('open','');}
-  }else if(element.open){
-   if(typeof element.close==='function')element.close();else element.removeAttribute('open');
-   // A button that was waiting (disabled) when the dialog opened had lost the focus by then, so the browser cannot give it back itself.
-   const {activeElement}=document;
-   if((!activeElement||activeElement===document.body||element.contains(activeElement))&&opener.current instanceof HTMLElement)opener.current.focus({preventScroll:true});
-  }
- },[open]);
  const cancel=()=>{if(!open||working.current)return;end(open.id);open.cancelled?.();};
  const confirm=async()=>{
   // The second press of a double click arrives before the button is drawn as busy.
@@ -77,18 +65,15 @@ function RosterReplacementDialog({open,end,again}:{open:Open|null;end:(id:number
   if('question' in answer)again(open.id,answer.question);else{end(open.id);answer.done();}
  };
  const wide=!!open&&open.question.rows.length+open.question.notes.length>1;
- return <dialog ref={dialog} aria-labelledby={titleId} data-replacement-question onCancel={event=>{event.preventDefault();cancel();}} onClose={()=>{if(!dialog.current?.open)cancel();}}
-  className={`m-auto w-[calc(100vw-1.5rem)] ${wide?'max-w-4xl':'max-w-md'} overflow-hidden rounded-lg border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/40`}>
+ return <ModalDialog open={!!open} opener={open?.opener??null} onCancel={cancel} labelledBy={titleId} data-replacement-question="" className={wide?'max-w-4xl':'max-w-md'}>
   {open&&<div className="flex max-h-[min(92dvh,56rem)] flex-col">
    <Question key={open.id} open={open} titleId={titleId} wide={wide}/>
    <div className="flex shrink-0 flex-wrap justify-end gap-2 px-5 pb-5 pt-4">
     <button type="button" className={`${btnGhost} aria-disabled:opacity-50`} aria-disabled={busy||undefined} onClick={cancel}>{t('cancel')}</button>
-    <button type="button" className={btnPrimary} aria-disabled={busy||undefined} aria-busy={busy||undefined} onClick={()=>void confirm()}>
-     <SameSpace center show={busy?'busy':'idle'} options={[{key:'idle',text:t('confirm')},{key:'busy',text:<><span className="action-spinner" aria-hidden="true" style={busy?undefined:{animation:'none'}}/>{labels.saving}</>}]}/>
-    </button>
+    <SteadyButton busy={busy} className={btnPrimary} onClick={()=>void confirm()}>{t('confirm')}</SteadyButton>
    </div>
   </div>}
- </dialog>;
+ </ModalDialog>;
 }
 
 const bold=(chunks:ReactNode)=><strong className="whitespace-nowrap font-semibold">{chunks}</strong>;
