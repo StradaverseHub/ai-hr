@@ -5,6 +5,8 @@ import { requireAdmin } from '@/lib/authz';
 import { analyzeRosterImport, type RosterImportResult } from '@/core/roster-import';
 import { enqueueRosterImportJob, RosterBulkJobError } from '@/core/roster-bulk-job';
 import { ROSTER_BULK_ALREADY_RUNNING, rosterReadableError, type RosterBulkJobView } from '@/lib/roster-bulk-job';
+import { RosterReplacementConfirmationNeeded } from '@/core/roster-replacement-holidays';
+import type { RosterReplacementQuestion } from '@/lib/roster-replacement';
 
 /** Dry run: read the month grid, check every cell, return the preview. Writes nothing. */
 export async function dryRunRosterImportAction(input: {
@@ -27,11 +29,15 @@ export async function commitRosterImportAction(input: {
   companyId: string;
   fileName?: string;
   operationKey?: string;
-}): Promise<{ ok: true; job: RosterBulkJobView } | { ok: false; error: string }> {
+  confirmed?: string;
+}): Promise<{ ok: true; job: RosterBulkJobView } | { ok: false; error: string; question?: undefined } | { ok: false; question: RosterReplacementQuestion }> {
   const s = await requireAdmin();
+  const { confirmed, ...upload } = input;
   try {
-    return { ok: true, job: await enqueueRosterImportJob(s, input) };
+    return { ok: true, job: await enqueueRosterImportJob(s, { ...upload, ...(confirmed ? { replacement: { confirmed } } : {}) }) };
   } catch (e) {
+    // 274894d1 — the upload moves public holidays: nothing is queued until HR has confirmed the list of new dates.
+    if (e instanceof RosterReplacementConfirmationNeeded) return { ok: false, question: e.question };
     if (e instanceof RosterBulkJobError && e.message === ROSTER_BULK_ALREADY_RUNNING) return { ok: false, error: (await getTranslations('bulkJobs.roster'))('otherRunning') };
     return { ok: false, error: rosterReadableError(e) };
   }

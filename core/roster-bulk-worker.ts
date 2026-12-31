@@ -42,6 +42,8 @@ import {assertRosterImportCellsCurrentTx,rosterImportDirectoryTx,rosterImportPla
 import {employment,person} from '../db/schema';
 import {eq} from 'drizzle-orm';
 import {ROSTER_BULK_KIND,ROSTER_QUIET_NOTICE_MS,ROSTER_WRITE_FAILED,SCHEDULE_GROUP_BULK_KIND,SCHEDULE_GROUP_BULK_UNEXPECTED,rosterReadableError} from '../lib/roster-bulk-job';
+import {settleRosterReplacementsTx,type ConfirmedReplacements} from './roster-replacement-holidays';
+import type {RosterReplacementResult} from '../lib/roster-replacement';
 import type {RosterBulkInput,RosterBulkResult,ScheduleGroupBulkInput,ScheduleGroupBulkResult} from './roster-bulk-job';
 
 /** Step work per chunk transaction before it commits. One employee-month half costs about 10–40 ms on a quiet host. */
@@ -52,6 +54,11 @@ type CellStep={employmentId:string;ref:string;date:string};
 type ImportCellsStep={group:number;employmentId:string;ref:string;cells:RosterImportCell[]};
 type ImportSummaryStep={group:number};
 type ImportClearStep={cell:RosterImportCell;ref:string};
+/** 274894d1 — after the last roster row: the replacement public holidays of a few employees. */
+type ReplacementStep={replacements:ConfirmedReplacements};
+const REPLACEMENT_STEP='replacements';
+/** Employees per step: settling one takes about as long as writing one employee's month. */
+const REPLACEMENT_STEP_EMPLOYEES=5;
 /** A rolled-back check. `group` is the upload group it belongs to (absent for single-brush operations). */
 type CheckStep={ids?:string[];employmentId?:string;ref?:string;half?:'working'|'rest';group?:number};
 type GeneratePlan={op:'generate';companyId:string;month:string;shiftId:string;templateCompanyId:string|null;workingDates:string[];restDates:string[];
@@ -155,10 +162,23 @@ async function stepTotalsTx(tx:Tx,job:BulkJobRow){
    coalesce(sum((result->>'restRows')::int) filter (where state='applied'),0)::int rest,
    coalesce(sum((result->>'rows')::int) filter (where state='applied'),0)::int "rows",
    coalesce(sum((result->>'sourceRows')::int) filter (where state='applied'),0)::int source,
-   (select error from bulk_job_step f where f.job_id=${job.id}::uuid and f.state='failed' order by f.seq limit 1) error
-  from bulk_job_step where job_id=${job.id}::uuid and kind not like 'check\\_%'`);
+   (select error from bulk_job_step f where f.job_id=${job.id}::uuid and f.state='failed' and f.kind<>${REPLACEMENT_STEP} order by f.seq limit 1) error
+  from bulk_job_step where job_id=${job.id}::uuid and kind not like 'check\\_%' and kind<>${REPLACEMENT_STEP}`);
  const [check]=await tx.execute<{error:string|null}>(sql`select error from bulk_job_step where job_id=${job.id}::uuid and state='failed' and kind like 'check\\_%' order by seq limit 1`);
  return {...row,checkError:check?.error??null};
+}
+/** The replacement public holidays, over all steps. A step that could not run at all leaves its employees to the minute check. */
+async function replacementTotalsTx(tx:Tx,job:BulkJobRow):Promise<RosterReplacementResult|undefined>{
+ const rows=await tx.execute<{settled:RosterReplacementResult|null;employees:number}>(sql`select result->'settled' as settled,jsonb_array_length(payload->'replacements')::int as employees
+  from bulk_job_step where job_id=${job.id}::uuid and kind=${REPLACEMENT_STEP} order by seq`);
+ if(!rows.length)return undefined;
+ const out:RosterReplacementResult={saved:0,review:0,differing:[],differingTotal:0,later:0};
+ for(const {settled,employees} of rows){
+  if(!settled){out.later+=Number(employees);continue;}
+  out.saved+=settled.saved;out.review+=settled.review;out.later+=settled.later;out.differingTotal+=settled.differingTotal;
+  out.differing.push(...settled.differing.slice(0,Math.max(0,50-out.differing.length)));
+ }
+ return out;
 }
 /** The job stops on the first refused row's own sentence (or the upload's first refused group). */
 class RosterBulkStopped extends Error{constructor(message:string){super(message);this.name='RosterBulkStopped';}}
@@ -169,6 +189,14 @@ async function fencedTx<T>(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit,fn
 const rosterLocks=async(tx:Tx,ctx:SessionContext)=>{await lockAccessConfigurationWriteTx(tx,ctx.tenantId);await lockLeaveDependencyReadConfigurationTx(tx,ctx.tenantId);};
 
 /** Nominate once (short read transactions); every guard runs later in the chunked check and write steps. */
+async function prepareRosterAndReplacements(ctx:SessionContext,job:BulkJobRow):Promise<BulkJobPrepared|BulkJobRefused>{
+ const prepared=await prepareRoster(ctx,job),input=job.input as RosterBulkInput;
+ const confirmed=(input.op==='generate'?input.generate:input.op==='copy'?input.copy:input.op==='assign'?input.assign:input.import)?.replacements;
+ if('refused' in prepared||!confirmed?.length)return prepared;
+ const steps=[...prepared.steps];
+ for(let at=0;at<confirmed.length;at+=REPLACEMENT_STEP_EMPLOYEES)steps.push({kind:REPLACEMENT_STEP,rowNum:null,payload:{replacements:confirmed.slice(at,at+REPLACEMENT_STEP_EMPLOYEES)} satisfies ReplacementStep});
+ return {...prepared,steps};
+}
 async function prepareRoster(ctx:SessionContext,job:BulkJobRow):Promise<BulkJobPrepared|BulkJobRefused>{
  const input=job.input as RosterBulkInput;
  const kind=job.kind;
@@ -277,10 +305,11 @@ async function applyRosterStep(tx:Tx,ctx:SessionContext,job:BulkJobRow,step:Bulk
  if(isCheck(step.kind))return applyCheckStep(tx,ctx,job,step,cache);
  const plan=job.plan as RosterPlan;
  const checks=await checkOutcomeTx(tx,job,cache);
- const sequential=plan.op==='import'||step.kind==='cell';
+ const settling=step.kind===REPLACEMENT_STEP,sequential=!settling&&(plan.op==='import'||step.kind==='cell');
  // All-or-nothing: a refused check means no row of the grid (or of that upload group onwards) is written.
  if(checks.failed&&(plan.op!=='import'||checks.group===null||step.kind==='clear'||(step.payload as {group?:number}).group!>=checks.group))return{result:{skipped:true},counters:{skipped:1}};
  if(sequential&&await writeStoppedTx(tx,job,cache))return{result:{skipped:true},counters:{skipped:1}};
+ if(settling)return{result:{settled:await settleRosterReplacementsTx(tx,ctx,(step.payload as ReplacementStep).replacements,isTransientBulkJobError)}};
  try{return await asRosterRefusal(()=>applyWrite(tx,ctx,job,plan,step));}
  catch(error){if(sequential&&!isTransientBulkJobError(error))cache.set('stopped',true);throw error;}
 }
@@ -369,14 +398,15 @@ async function finalizeRoster(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit
    // The kernel writes the flag (the application role cannot write the job store); fencedTx fenced this transaction.
    await unit.set(tx,{planMerge:{summarized:true}});
   }
-  return t;
+  return {...t,replacements:await replacementTotalsTx(tx,job)};
  });
  if(totals.checkError!==null)throw new RosterBulkStopped(totals.checkError);
  if(totals.failed>0)throw new RosterBulkStopped(totals.error??'');
- if(plan.op==='generate')return{result:{op:'generate',employments:totals.employees,workingDates:plan.workingDates.length,restDates:plan.restDates.length,workingRows:totals.working,restRows:totals.rest}};
- if(plan.op==='copy')return{result:{op:'copy',copied:totals.source>0?totals.rows:0,sourceRows:totals.source}};
- if(plan.op==='assign')return{result:{op:'assign',assigned:totals.rows}};
- return{result:{op:'import',result:{...plan.result,committed:true}}};
+ const replacements=totals.replacements?{replacements:totals.replacements}:{};
+ if(plan.op==='generate')return{result:{...replacements,op:'generate',employments:totals.employees,workingDates:plan.workingDates.length,restDates:plan.restDates.length,workingRows:totals.working,restRows:totals.rest}};
+ if(plan.op==='copy')return{result:{...replacements,op:'copy',copied:totals.source>0?totals.rows:0,sourceRows:totals.source}};
+ if(plan.op==='assign')return{result:{...replacements,op:'assign',assigned:totals.rows}};
+ return{result:{...replacements,op:'import',result:{...plan.result,committed:true}}};
 }
 
 export const rosterBulkJobHandler:BulkJobHandler={
@@ -388,7 +418,7 @@ export const rosterBulkJobHandler:BulkJobHandler={
  transientStepLimit:100,
  stepRef:step=>String((step.payload as {ref?:string}).ref??''),
  phaseOf:kind=>isCheck(kind)?'checking':'writing',
- prepare:prepareRoster,
+ prepare:prepareRosterAndReplacements,
  async beginChunkTx(tx,ctx,job){
   chunkState.set(job.id,{});
   assertRosterAdmin(ctx);

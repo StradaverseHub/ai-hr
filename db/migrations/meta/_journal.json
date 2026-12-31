@@ -9451,6 +9451,13 @@
       "when": 1795495011170,
       "tag": "11170_leave_type_proration_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 14580,
+      "version": "7",
+      "when": 1795495011180,
+      "tag": "11180_replacement_holiday_organisation_rule",
+      "breakpoints": true
     }
   ]
 }

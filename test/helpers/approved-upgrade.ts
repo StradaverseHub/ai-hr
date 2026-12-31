@@ -932,6 +932,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14560,when:1795495011160,tag:'11160_leave_generation_tables_run'},
  // 31 Dec 2026 (board 80f9d462, 11170, PROVISIONAL) — who gets only a part of the year's leave: the new append-only leave_type_proration_rule table (tenant read, admin add), one row for each leave type from the day after the migration, two triggers on leave_type that write a row for a new type and for a change of the Leave Cycle, employment.end_recorded_at (null on every existing row) with two triggers, and the movement undo's capture triggers on leave_ledger and leave_entitlement_recalc_audit. No ledger row is read or written.
  {idx:14570,when:1795495011170,tag:'11170_leave_type_proration_rule'},
+ // 31 Dec 2026 (board 274894d1, 11180, PROVISIONAL) — one replacement public holiday rule for every company: replacement_holiday_policy.company_id may be empty and follows_organisation is new, the check queue gets reconciled_at and individual, an administrator reads the organisation's version, the owner reads the cases first, five read-only functions, two replaced trigger functions and one bulk_job_kind row. No row is written or changed: no rule is saved and nothing is assigned.
+ {idx:14580,when:1795495011180,tag:'11180_replacement_holiday_organisation_rule'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1128,6 +1130,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11150_entitlement_selection_exclusions':'147180c923aa63de63d81cc9ee922134d753a10928409daa473d1adde3d58497',
  '11160_leave_generation_tables_run':'f4d93deedb2ec6456db1c473dbf2586005d81d1b942a9e903e1dcf7ab5e75bec',
  '11170_leave_type_proration_rule':'3c1e0a7a142a48fcfc2f6a1cfaae037ee6520ccc20a25ef5e293182127794980',
+ '11180_replacement_holiday_organisation_rule':'c44310fb58fc2f144263c8266ebe9fc35da5e34a671d362f31c0216c4eafd67a',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
