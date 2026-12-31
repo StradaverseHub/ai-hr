@@ -151,10 +151,11 @@ const click = async (el: HTMLElement) => { await act(async () => { el.focus({ pr
 const half = (n: number) => Math.round(n * 2) / 2;
 const nameOf = (el: Element) => `${el.tagName.toLowerCase()} ${el.getAttribute('name') ?? el.getAttribute('data-testid') ?? el.textContent?.trim().slice(0, 40) ?? ''}`;
 /** Every box, heading, sentence, field and button of the page as it stands in the window, the four buttons of the bar too. A heading
- *  gets its unsaved dot after its words, so its width is not asked for. What the bar says comes and goes, in a place of its own. */
+ *  gets its unsaved dot after its words, so its width is not asked for. What the bar says comes and goes, in a place of its own, and
+ *  so does the line about a missing group (`role="status"`), whose room is measured by itself. */
 function places(main: HTMLElement) {
   return [...main.querySelectorAll('section,h1,h3,h4,legend,label,p,input:not([type="hidden"]),button,a')]
-    .filter((el) => !el.closest('.sr-only, [data-testid="tab-save-says"], [aria-hidden="true"]') && !el.closest('[role="listbox"]') && !el.parentElement?.closest('div.absolute'))
+    .filter((el) => !el.closest('.sr-only, [data-testid="tab-save-says"], [aria-hidden="true"], [role="status"]') && !el.closest('[role="listbox"]') && !el.parentElement?.closest('div.absolute'))
     .map((el) => {
       const r = el.getBoundingClientRect();
       return { what: nameOf(el), at: [r.left, r.top, /^H[34]$/.test(el.tagName) ? 0 : r.width, r.height].map(half) };
@@ -186,7 +187,13 @@ describe('the form holds still', () => {
     await settled();
     const before = places(main), scrolled = scroller.scrollTop;
     expect(before.length, 'non-vacuous').toBeGreaterThan(20);
+    // The line about a missing group: its room is there from the start, and it is seen only while it is needed.
+    const line = [...card.querySelectorAll<HTMLElement>('p')].find((p) => p.textContent === said.noGroup)!;
+    const room = () => { const r = line.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(half); };
+    const kept = room();
+    expect([getComputedStyle(line).visibility, kept[3]! > 10]).toEqual(['hidden', true]);
     const still = (when: string) => {
+      expect(line.isConnected && room(), when).toEqual(kept);
       expect(scroller.scrollTop, when).toBe(scrolled);
       expect(moved(before, places(main)), when).toEqual([]);
       expect(overruns(main), when).toEqual([]);
@@ -195,7 +202,8 @@ describe('the form holds still', () => {
 
     // On without a group: the line about it appears in the room it has had from the start.
     await click(toggle());
-    expect(within(card).getByRole('status').textContent).toBe(said.noGroup);
+    expect(within(card).getByRole('status')).toBe(line);
+    expect(getComputedStyle(line).visibility).toBe('visible');
     still('turned on, no group');
     await click(time());
     expect(within(card).getAllByRole('option')).toHaveLength(24);
@@ -222,13 +230,14 @@ describe('the form holds still', () => {
   }, 30_000);
 
   it.each(cases)('%s at %i pixels: 80f9d462: another cycle or earning method changes what the box says and greys its ticks, and nothing moves', async (locale, width) => {
-    const { main, card, scroller, ticks } = await mount(width, locale, scheduleView(), { upFront: true });
-    card.scrollIntoView({ block: 'center', behavior: 'instant' });
-    await settled();
-    const before = places(main), scrolled = scroller.scrollTop;
+    const { main, scroller, ticks } = await mount(width, locale, scheduleView(), { upFront: true });
     const why = () => screen.getByTestId('allow-proration-why').dataset.why;
     const choose = async (field: string, value: string) => {
       const trigger = screen.getByTestId(field).querySelector<HTMLElement>('[role="combobox"]')!;
+      // HR sees the list they open. One that is out of sight is brought into view by opening it, which is not what is measured here.
+      trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await settled();
+      const before = places(main), scrolled = scroller.scrollTop;
       await act(async () => { trigger.click(); });
       const option = document.getElementById(trigger.getAttribute('aria-controls')!)!.querySelector<HTMLElement>(`[role="option"][data-value="${value}"]`)!;
       await act(async () => { option.click(); });
@@ -263,14 +272,17 @@ describe('every state', () => {
   }, 30_000);
 
   it.each(['light', 'dark'] as const)('%s: every word can be read', async (mode) => {
+    const unread: Record<string, string[]> = {};
     for (const [state, schedule] of Object.entries(STATES)) {
       const { card } = await mount(1440, 'en', schedule, { dark: mode === 'dark' });
       // What is greyed out is not to be read as text to act on, and has no such minimum (WCAG 1.4.3).
       const texts = [...card.querySelectorAll<HTMLElement>('*')].filter((x) => !x.children.length && x.textContent?.trim() && !x.closest('.sr-only, .opacity-60, .opacity-50, .invisible, option'));
       expect(texts.length, `${state}: non-vacuous`).toBeGreaterThan(2);
-      expect(texts.filter((el) => contrast(el) < 4.5).map((el) => `${nameOf(el)} ${contrast(el).toFixed(2)}`), state).toEqual([]);
+      const faint = texts.filter((el) => contrast(el) < 4.5).map((el) => `${nameOf(el)} ${contrast(el).toFixed(2)}, ${getComputedStyle(el).color} in a page of ${getComputedStyle(document.body).backgroundColor}`);
+      if (faint.length) unread[state] = faint;
       cleanup();
     }
+    expect(unread).toEqual({});
   });
 });
 
