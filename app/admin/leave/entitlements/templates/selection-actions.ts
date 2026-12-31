@@ -17,6 +17,8 @@ import { requireAdmin } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { createLeaveRecalcJob } from '@/core/leave-cohort-job';
+import { leaveBusyText, leaveLockRefusalText, leaveSettingsBusy } from '@/app/admin/leave-config/leave-busy-text';
+import type { LeaveSettingsBusy } from '@/lib/leave-settings-busy';
 import {
   EntitlementSelectionError,
   OverlappingEntitlementSelectionError,
@@ -33,21 +35,30 @@ import {
   type TableEmployee,
 } from '@/packs/leave/service';
 
-/** `stale`: the tables changed after the panel read them; it reads them again and keeps HR's choice. */
-type Failure = { ok: false; error: string; stale?: boolean; conflicts?: OverlapConflict[]; conflictCount?: number };
+/**
+ * `stale`: the tables changed after the panel read them; it reads them again and keeps HR's choice. `busy`: the save waited its
+ * turn and did not get it (0daeb440); the panel words it with the employees still chosen, `error` is the same without them.
+ */
+type Failure = { ok: false; error: string; stale?: boolean; busy?: LeaveSettingsBusy; conflicts?: OverlapConflict[]; conflictCount?: number };
+
+/** How many employees a refusal names. */
+const NAMED = 3;
 
 async function failure(e: unknown): Promise<Failure> {
   const t = await getTranslations('admin.entitlementSelection');
   if (e instanceof OverlappingEntitlementSelectionError) {
+    const { conflictCount: count, otherTables } = e;
+    // One other table is named once; of several, each employee's own.
+    const [one] = otherTables;
+    const others = new Set(otherTables.map((x) => x.lineageId));
+    const named = e.conflicts
+      .slice(0, NAMED)
+      .map((c) => (otherTables.length === 1 ? c.name : `${c.name} (${c.tables.filter((x) => others.has(x.lineageId)).map((x) => x.name).join(', ')})`))
+      .join(', ');
+    const names = count > NAMED ? t('errorOverlapMore', { names: named, count: count - NAMED }) : named;
     return {
       ok: false,
-      error: t('overlapRefused', {
-        count: e.conflictCount,
-        names: e.conflicts
-          .slice(0, 3)
-          .map((c) => `${c.name}${c.employeeCode ? ` (${c.employeeCode})` : ''}: ${c.tables.map((x) => x.name).join(' + ')}`)
-          .join('; '),
-      }),
+      error: otherTables.length === 1 ? t('errorOverlapOne', { count, table: one.name, names }) : t('errorOverlapMany', { count, names }),
       conflicts: e.conflicts,
       conflictCount: e.conflictCount,
     };
@@ -61,7 +72,7 @@ async function failure(e: unknown): Promise<Failure> {
       case 'table_missing':
         return { ok: false, error: t('errorTableMissing') };
       case 'stale':
-        return { ok: false, error: t('errorStale'), stale: true };
+        return { ok: false, error: t('errorStale', { leaveType: e.leaveTypeName ?? '' }), stale: true };
       case 'table_stopped':
         return { ok: false, error: t('errorTableStopped') };
       case 'empty_criteria':
@@ -76,6 +87,10 @@ async function failure(e: unknown): Promise<Failure> {
         return { ok: false, error: t('errorInvalid') };
     }
   }
+  const busy = await leaveSettingsBusy(e);
+  if (busy) return { ok: false, error: await leaveBusyText(busy), busy };
+  const locked = await leaveLockRefusalText(e);
+  if (locked) return { ok: false, error: locked };
   console.error('entitlement selection action failed:', e);
   return { ok: false, error: publicErrorMessage(e) };
 }
@@ -119,6 +134,11 @@ export async function listEntitlementSelectionSourcesAction(input: {
   }
 }
 
+/** What a save did. `employees`: how many are in the table with it (null for a group on the default table, which the save does not
+ *  count); `startsOn`: the day it takes effect, when that is after today; `recalculating`: the leave type's balances are being
+ *  worked out again. */
+export type SavedSelection = { memberCount: number | null; retiredRules: number; employees: number | null; startsOn: string | null; recalculating: boolean };
+
 /**
  * Save Selection. Refused, with nothing written, when the result would put an employee in two tables of the leave
  * type (the conflicts come back for the panel to list), when nobody is chosen, or when the leave type's tables are no longer
@@ -133,7 +153,7 @@ export async function saveEntitlementSelectionAction(input: {
   everyone?: boolean;
   ops?: unknown;
   basis: string;
-}): Promise<{ ok: true; value: { memberCount: number | null; retiredRules: number } } | Failure> {
+}): Promise<{ ok: true; value: SavedSelection } | Failure> {
   const s = await requireAdmin();
   let saved;
   try {
@@ -148,16 +168,28 @@ export async function saveEntitlementSelectionAction(input: {
   } catch (e) {
     return failure(e);
   }
+  const today = todayInKualaLumpur();
+  let recalculating = true;
   try {
     if (s.userId) {
-      await createLeaveRecalcJob(s, { leaveTypeId: saved.leaveTypeId, trigger: 'entitlement_selection_saved', asOf: todayInKualaLumpur() });
+      await createLeaveRecalcJob(s, { leaveTypeId: saved.leaveTypeId, trigger: 'entitlement_selection_saved', asOf: today });
     } else {
       await reprojectEntitlementForLeaveTypeCohort(s, { leaveTypeId: saved.leaveTypeId, trigger: 'entitlement_selection_saved' });
     }
   } catch (e) {
     console.error(`entitlement recompute after entitlement_selection_saved failed for leave type ${saved.leaveTypeId}:`, e);
+    recalculating = false;
   }
-  return { ok: true, value: { memberCount: saved.memberCount, retiredRules: saved.retiredRules } };
+  return {
+    ok: true,
+    value: {
+      memberCount: saved.memberCount,
+      retiredRules: saved.retiredRules,
+      employees: saved.employees,
+      startsOn: saved.validFrom > today ? saved.validFrom : null,
+      recalculating,
+    },
+  };
 }
 
 /** View list: the employees a table's selection holds today, one keyset page at a time. */

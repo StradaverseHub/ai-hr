@@ -5,7 +5,8 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useTranslations } from 'next-intl';
 import { Button, inputCls } from '@/components/ui';
 import { bulkDecideAction, selectPendingClaimsAction } from './actions';
-import { ActionNavigateForm } from '@/components/action-navigate-form';
+import type { ActionNavigation } from '@/lib/action-navigation';
+import { DecisionForm, useDecisionGate, type DecisionFields } from './decision-gate';
 import {
   bulkRowKey,
   computeBulkBreakdown,
@@ -38,6 +39,17 @@ type Ctx = {
   setKeys: (keys: string[], on: boolean) => void;
   sort?: string;
   category?: string;
+  onBehalf?: BulkOnBehalf;
+  setRefused: (refused: readonly BulkRefused[]) => void;
+};
+/** 8c6b510b — a request that was not decided, and why. */
+type BulkRefused = { key: string; label: string; reason: string };
+/** 8c6b510b — Leave › HR › Approve on Behalf decides its rows through its own action, for the approver in `fields`. What it did
+ *  not decide is then listed by name, in a window of its own. */
+export type BulkOnBehalf = {
+  action: (formData: FormData) => Promise<ActionNavigation & { refused?: readonly { type: BulkDecideType; id: string; reason: string }[] }>;
+  fields: DecisionFields;
+  texts: { /** Which rows have no tick box. */ excluded: string; refusedTitle: string; refusedBody: string; close: string };
 };
 
 const BulkCtx = createContext<Ctx | null>(null);
@@ -55,6 +67,7 @@ export function BulkSelectionProvider({
   category,
   claimSelectionScope,
   claimsOutsidePage = false,
+  behalf: onBehalf,
   children,
 }: {
   rows: BulkRow[];
@@ -64,8 +77,10 @@ export function BulkSelectionProvider({
   category?: string;
   claimSelectionScope?: string;
   claimsOutsidePage?: boolean;
+  behalf?: BulkOnBehalf;
   children: React.ReactNode;
 }) {
+  const [refused, setRefused] = useState<readonly BulkRefused[]>([]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [allClaims, setAllClaims] = useState<BulkRow[]>();
   const [selectionError, setSelectionError] = useState(false);
@@ -153,14 +168,15 @@ export function BulkSelectionProvider({
         }
       }
     }
-    return { rows: availableRows, selected, toggle, selectAll, clearAll, selectedRows, claimsUnloaded, selecting, setKeys, sort, category };
-  }, [availableRows, validKeys, selected, allClaims, claimsOutsidePage, claimSelectionScope, selecting, sort, category]);
+    return { rows: availableRows, selected, toggle, selectAll, clearAll, selectedRows, claimsUnloaded, selecting, setKeys, sort, category, onBehalf, setRefused };
+  }, [availableRows, validKeys, selected, allClaims, claimsOutsidePage, claimSelectionScope, selecting, sort, category, onBehalf]);
 
   return (
     <BulkCtx.Provider value={value}>
       {selectionError && <p role="alert" className="mb-2 text-sm text-destructive">{t('bulkSelectionUnavailable')}</p>}
       {children}
       <BulkActionBar />
+      {onBehalf && <BulkRefusedDialog refused={refused} texts={onBehalf.texts} onClose={() => setRefused([])} />}
     </BulkCtx.Provider>
   );
 }
@@ -305,8 +321,11 @@ const CATEGORY_LABEL_KEY: Record<BulkCategory, string> = {
 /** Sticky bar + confirmation dialog. Rendered once by the provider; returns null when nothing is selected. */
 function BulkActionBar() {
   const { selectedRows, clearAll, selecting } = useBulk();
+  const gate = useDecisionGate();
   const t = useTranslations('approvals');
   const [decision, setDecision] = useState<'approved' | 'rejected' | null>(null);
+  // What the page asks for stands behind the window, so it is asked for before the window opens.
+  const ask = (next: 'approved' | 'rejected') => { if (gate.ready()) setDecision(next); };
 
   const count = selectedRows.length;
   if (count === 0) return null;
@@ -328,10 +347,10 @@ function BulkActionBar() {
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" disabled={selecting} onClick={() => setDecision('approved')}>
+            <Button type="button" size="sm" disabled={selecting} onClick={() => ask('approved')}>
               {t('bulkApproveSelected')}
             </Button>
-            <Button type="button" size="sm" variant="outline" disabled={selecting} onClick={() => setDecision('rejected')}>
+            <Button type="button" size="sm" variant="outline" disabled={selecting} onClick={() => ask('rejected')}>
               {t('bulkRejectSelected')}
             </Button>
           </div>
@@ -350,7 +369,7 @@ function BulkDecisionDialog({ rows: selectedRows, decision, onClose, onSent }: {
   /** Takes the sent rows out of the selection. */
   onSent: () => void;
 }) {
-  const { sort, category } = useBulk();
+  const { sort, category, onBehalf, setRefused } = useBulk();
   const t = useTranslations('approvals');
   const [reason, setReason] = useState('');
 
@@ -368,6 +387,13 @@ function BulkDecisionDialog({ rows: selectedRows, decision, onClose, onSent }: {
   };
   const rejecting = decision === 'rejected';
   const missingReason = rejecting && !reason.trim();
+  /** On behalf: the rows are named as they were when they were sent, since the page has drawn itself again by the answer. */
+  const decideOnBehalf = onBehalf && (async (formData: FormData) => {
+    const names = new Map(selectedRows.map((r) => [bulkRowKey(r), r.label ?? '']));
+    const { refused, ...answer } = await onBehalf.action(formData);
+    if (refused?.length) setRefused(refused.map((r) => ({ key: bulkRowKey(r), label: names.get(bulkRowKey(r)) ?? '', reason: r.reason })));
+    return answer;
+  });
 
   return (
       <Dialog.Root open={decision !== null} onOpenChange={(next) => (!next ? closeDialog() : void 0)}>
@@ -404,7 +430,7 @@ function BulkDecisionDialog({ rows: selectedRows, decision, onClose, onSent }: {
               </label>
             )}
 
-            <p className="mt-3 text-[11px] leading-snug text-muted-foreground">{t('bulkExcludedNote')}</p>
+            <p className="mt-3 text-[11px] leading-snug text-muted-foreground">{onBehalf?.texts.excluded ?? t('bulkExcludedNote')}</p>
 
             <div className="mt-4 flex justify-end gap-2">
               <Button type="button" size="sm" variant="outline" onClick={closeDialog}>
@@ -413,9 +439,10 @@ function BulkDecisionDialog({ rows: selectedRows, decision, onClose, onSent }: {
               {/* One POST for the whole batch; the server action dispatches each id to its decide* service
                   (per-item try/catch + own transaction) and redirects with the N-approved/M-skipped toast.
                   Clear the selection + close as it posts (same optimistic pattern as the per-date dialog). */}
-              <ActionNavigateForm
-                action={bulkDecideAction}
-                onSubmit={() => {
+              <DecisionForm
+                action={decideOnBehalf ?? bulkDecideAction}
+                fields={onBehalf?.fields}
+                onSent={() => {
                   onSent();
                   closeDialog();
                 }}
@@ -428,10 +455,38 @@ function BulkDecisionDialog({ rows: selectedRows, decision, onClose, onSent }: {
                 <Button type="submit" size="sm" disabled={missingReason}>
                   {t('bulkConfirm')}
                 </Button>
-              </ActionNavigateForm>
+              </DecisionForm>
             </div>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+  );
+}
+
+/** 8c6b510b — the requests a bulk decision on somebody's behalf left undecided, each with its reason. */
+function BulkRefusedDialog({ refused, texts, onClose }: { refused: readonly BulkRefused[]; texts: BulkOnBehalf['texts']; onClose: () => void }) {
+  return (
+    <Dialog.Root open={refused.length > 0} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content data-bulk-refused="" className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-popover p-5 text-popover-foreground shadow-lg">
+          <Dialog.Title className="text-base font-semibold">{texts.refusedTitle}</Dialog.Title>
+          <Dialog.Description className="mt-1 text-sm text-muted-foreground">{texts.refusedBody}</Dialog.Description>
+          <ul className="mt-3 divide-y divide-border rounded-md border border-border text-sm">
+            {refused.map((r) => (
+              <li key={r.key} className="space-y-0.5 px-3 py-2">
+                <p className="font-medium">{r.label}</p>
+                <p className="text-muted-foreground">{r.reason}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 flex justify-end">
+            <Dialog.Close asChild>
+              <Button type="button" size="sm" variant="outline">{texts.close}</Button>
+            </Dialog.Close>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

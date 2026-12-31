@@ -13,12 +13,15 @@ import { ActionButton } from './action-button';
 export function SteadySubmit({
   children,
   labels = [],
+  aside = false,
   className,
   ...props
 }: Omit<ComponentProps<typeof ActionButton>, 'actionKind' | 'type' | 'children'> & {
   children: ReactNode;
   /** The other labels this button can show. */
   labels?: readonly string[];
+  /** 1d8bcf8e — another button of the same form is at work: this one waits, disabled, and keeps its own words. */
+  aside?: boolean;
 }) {
   const saving = useActionFeedbackLabels().saving;
   return (
@@ -36,7 +39,7 @@ export function SteadySubmit({
           {saving}
         </span>
       </span>
-      <ActionButton {...props} actionKind="saving" type="submit" className={cn(className, 'col-start-1 row-start-1 justify-center')}>
+      <ActionButton {...props} actionKind="saving" type={aside ? 'button' : 'submit'} disabled={aside || props.disabled} className={cn(className, 'col-start-1 row-start-1 justify-center')}>
         {children}
       </ActionButton>
     </span>

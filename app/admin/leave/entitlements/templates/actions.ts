@@ -3,6 +3,7 @@
 import { requireAdmin } from '@/lib/authz';
 import { redirect } from 'next/navigation';
 import { publicErrorMessage } from '@/lib/public-error';
+import { leaveLockRefusal } from '@/app/admin/leave-config/leave-busy-text';
 import { ENTITLEMENT_TEMPLATES, fail, failEntitlements, okEntitlements, okToast } from '@/app/admin/_redirects';
 import { orgCriteriaFromFields, countOrgCriteriaTargets } from '@/core/org-criteria';
 import {
@@ -136,7 +137,8 @@ function saved(fd: FormData, msg: string, newTable?: string): never {
 }
 
 /** Failure: the same rule. A message about a form the operator can no longer see is not a message. */
-function refused(fd: FormData, e: unknown): never {
+async function refused(fd: FormData, thrown: unknown): Promise<never> {
+  const e = await leaveLockRefusal(thrown);
   const tab = leaveTabReturnFor(fd, { error: publicErrorMessage(e) });
   if (tab) redirect(tab);
   const embedded = returnFor(fd);
@@ -231,7 +233,7 @@ export async function setLeaveTypeDefaultTemplateAction(formData: FormData) {
   try {
     await setLeaveTypeDefaultTemplate(s, { leaveTypeId, templateLineageId });
   } catch (e) {
-    refused(formData, e);
+    return refused(formData, e);
   }
   await recomputeAfterSave(s, leaveTypeId, 'leave_type_default_table');
   saved(formData, templateLineageId ? 'Saved default entitlement table' : 'Cleared default entitlement table');
@@ -249,7 +251,7 @@ export async function createEntitlementTemplateAction(formData: FormData) {
       carry: carryFrom(formData),
     });
   } catch (e) {
-    refused(formData, e);
+    return refused(formData, e);
   }
   await recomputeAfterSave(s, String(formData.get('leaveTypeId') ?? ''), 'entitlement_template_created');
   saved(formData, `Saved ${String(formData.get('name') ?? '')}`, created.lineageId);
@@ -289,7 +291,7 @@ export async function updateEntitlementTemplateAction(formData: FormData) {
       carry: carryFrom(formData),
     });
   } catch (e) {
-    refused(formData, e);
+    return refused(formData, e);
   }
   await recomputeAfterSave(
     s,
@@ -318,7 +320,7 @@ export async function deleteEntitlementTemplateAction(formData: FormData) {
   try {
     await deleteEntitlementTemplate(s, { lineageId });
   } catch (e) {
-    refused(formData, e);
+    return refused(formData, e);
   }
   // A deleted table resolves to NO OPINION for the employees it reached, never to zero days — the kernel
   // posts a delta of 0 rather than clawing days back (see `recomputeAfterSave` note 4). This is also what
@@ -337,7 +339,7 @@ export async function deleteEligibilityRuleAction(formData: FormData) {
   try {
     await deleteEligibilityRule(s, { lineageId });
   } catch (e) {
-    refused(formData, e);
+    return refused(formData, e);
   }
   await recomputeAfterSave(s, leaveTypeId, 'eligibility_rule_deleted');
   saved(formData, `Deleted ${String(formData.get('name') ?? '')}`);
@@ -356,7 +358,7 @@ export async function retireEntitlementTemplateAction(formData: FormData) {
       validTo: String(formData.get('validTo') ?? ''),
     });
   } catch (e) {
-    refused(formData, e);
+    return refused(formData, e);
   }
   await recomputeAfterSave(s, await leaveTypeIdForTemplateLineage(s, lineageId), 'entitlement_template_retired');
   saved(formData, `Stopped ${String(formData.get('name') ?? '')}`);
@@ -373,7 +375,7 @@ export async function createEligibilityRuleAction(formData: FormData) {
       validFrom: String(formData.get('validFrom') ?? ''),
     });
   } catch (e) {
-    refused(formData, e);
+    return refused(formData, e);
   }
   // THE ONE THAT MATTERS MOST. A rule is what connects an employee to a table at all, so writing one is
   // exactly the moment a population goes from resolving nothing to resolving days — and, until r209, the
@@ -394,7 +396,7 @@ export async function updateEligibilityRuleAction(formData: FormData) {
       validFrom: String(formData.get('validFrom') ?? ''),
     });
   } catch (e) {
-    refused(formData, e);
+    return refused(formData, e);
   }
   // Read off the POSTED template, not the rule's previous one: an edit may have re-pointed the rule at a
   // different table, and the type that needs recomputing is the one it points at NOW.
@@ -410,7 +412,7 @@ export async function retireEligibilityRuleAction(formData: FormData) {
   try {
     await retireEligibilityRule(s, { lineageId, validTo: String(formData.get('validTo') ?? '') });
   } catch (e) {
-    refused(formData, e);
+    return refused(formData, e);
   }
   await recomputeAfterSave(s, leaveTypeId, 'eligibility_rule_retired');
   saved(formData, `Stopped ${String(formData.get('name') ?? '')}`);

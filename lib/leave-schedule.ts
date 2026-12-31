@@ -77,6 +77,8 @@ export function nextSlot(hour: number, now: Date): ScheduleSlot {
   return slot.at > now ? slot : slotOn(addCalendarDays(today, 1), hour);
 }
 
+/** A running record nobody has touched for this long was left by a crash. A batch takes well under a second. */
+export const CLAIM_STALE_MINUTES = 10;
 /** The scheduler looks every minute and notes it on the rows at most this often. */
 export const SCHEDULER_CHECK_MINUTES = 10;
 const REPORTED_WITHIN_MS = 2 * 60 * 60 * 1000;

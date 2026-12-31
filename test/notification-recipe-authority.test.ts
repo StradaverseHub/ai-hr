@@ -48,6 +48,7 @@ const expectedRecipeKeys=[
  'employment-review.reminder-due|review.reminder',
  'employment-review.started|review.started',
  'leave-cancellation.approved|leave.cancellation-approved',
+ 'leave-cancellation.on-behalf-decided|leave.cancellation-on-behalf-decided',
  'leave-cancellation.rejected|leave.cancellation-rejected',
  'leave-cancellation.requested|leave.cancellation-requested',
  'leave-request.admin-cancelled|leave.admin-cancelled',

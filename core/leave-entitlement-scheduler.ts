@@ -59,7 +59,7 @@ import {
   type GenerationPairResult,
   type GenerationRunStatus,
 } from '../lib/leave-generation-status';
-import { SCHEDULER_CHECK_MINUTES, employeeGroupOf, latestSlot, newJoinersFrom, slotOn, type ScheduleSlot } from '../lib/leave-schedule';
+import { CLAIM_STALE_MINUTES, SCHEDULER_CHECK_MINUTES, employeeGroupOf, latestSlot, newJoinersFrom, slotOn, type ScheduleSlot } from '../lib/leave-schedule';
 import {
   accrueEarnedLeave,
   informationLeaveReviewEmploymentIdsTx,
@@ -79,8 +79,6 @@ import { batchesOf } from './leave-cohort-run';
 import { generationFailureReasonOf, logGenerationFailure } from './leave-generation-failure';
 import { loadSweepScope } from './sweep-scope';
 
-/** A running record nobody has touched for this long was left by a crash. A batch takes well under a second. */
-export const CLAIM_STALE_MINUTES = 10;
 /** How long before the last finished run a year end is still made up, when runs since then ended with a failure. */
 const LOOK_BACK_DAYS = 35;
 /** A temporary refusal (another writer holds the employee) is tried again this often, for about a minute in all. */

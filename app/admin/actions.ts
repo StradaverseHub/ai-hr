@@ -182,6 +182,7 @@ import { LeaveTypeReasonError, type LeaveTypeReasonChoice } from '@/core/leave-t
 import { LeaveTypeScheduleError } from '@/core/leave-type-schedule';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
 import { isLeaveReasonSetting } from '@/lib/leave-reason-choice';
+import { leaveLockRefusal, leaveLockRefusalText } from './leave-config/leave-busy-text';
 import { LeaveEmergencyOfferError } from '@/core/leave-override';
 import { earningRefusalText, emergencyOfferRefusalText, followRefusalText, leaveReasonRefusalText, leaveTypeRefusalText, noBalanceRefusalText, scheduleRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
 
@@ -973,6 +974,9 @@ export async function setLeaveTypeRulesAction(formData: FormData) {
     // row-by-row sentences included) reached the operator as the word "undefined".
     if (e instanceof LeaveTypeEarningError) return failEntitlements(new Error(await earningRefusalText(e)), id);
     if (e instanceof LeaveTypeRuleError) return failEntitlements(e, id);
+    // 0daeb440 — the settings stayed in use for as long as a save waits: said on the leave type's own screen.
+    const busy = await leaveLockRefusalText(e);
+    if (busy) return failEntitlements(new Error(busy), id);
     throw e;
   }
   // bc36c768 — THE CATCH-UP, AFTER THE CONFIG WRITE HAS COMMITTED, never inside it.
@@ -1383,7 +1387,7 @@ export async function saveHolidayAction(
       rowId = created.id;
     }
   } catch (e) {
-    return { ok: false, error: publicErrorMessage(e) };
+    return { ok: false, error: publicErrorMessage(await leaveLockRefusal(e)) };
   }
   revalidatePath(HOLIDAYS);
   // Editing a DATE moves the row: the master is ordered by date, so a corrected holiday can leave the page
@@ -1405,7 +1409,7 @@ export async function deleteHolidayAction(formData: FormData) {
   try {
     await deleteHoliday(s, { id: String(formData.get('id')) });
   } catch (e) {
-    fail(path, e);
+    fail(path, await leaveLockRefusal(e));
   }
   ok(path);
 }
@@ -1426,7 +1430,7 @@ export async function createHolidayGroupAction(formData: FormData) {
       holidayIds: formData.getAll('holidayIds').map(String),
     });
   } catch (e) {
-    fail(`${HOLIDAY_GROUPS}/new`, e);
+    fail(`${HOLIDAY_GROUPS}/new`, await leaveLockRefusal(e));
   }
   ok(HOLIDAY_GROUPS);
 }
@@ -1444,7 +1448,7 @@ export async function updateHolidayGroupAction(formData: FormData) {
       holidayIds: formData.getAll('holidayIds').map(String),
     });
   } catch (e) {
-    fail(`${HOLIDAY_GROUPS}/${id}`, e);
+    fail(`${HOLIDAY_GROUPS}/${id}`, await leaveLockRefusal(e));
   }
   ok(HOLIDAY_GROUPS);
 }
@@ -1454,7 +1458,7 @@ export async function deleteHolidayGroupAction(formData: FormData) {
   try {
     await deleteHolidayGroup(s, { id: String(formData.get('id')) });
   } catch (e) {
-    fail(HOLIDAY_GROUPS, e);
+    fail(HOLIDAY_GROUPS, await leaveLockRefusal(e));
   }
   ok(HOLIDAY_GROUPS);
 }
@@ -2076,7 +2080,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
             | 'working_days',
         }
     : {};
-  // 54667f1a — "Offer Emergency Leave when the notice is too short" is in the same card, with a marker of its own,
+  // 54667f1a — "When the minimum advance notice is not met, submit as Emergency Leave" is in the same card, with a marker of its own,
   // `offerEmergencyShown=1`, sent only when the box was drawn: a card without the box (Emergency Leave itself, no active
   // Emergency Leave type, or a page from before the box) never reads as an untick.
   const emergencyOfferFields: { offerEmergencyLeave?: boolean } =
@@ -2363,7 +2367,7 @@ export async function updateLeaveTypeAction(fd: FormData) {
       const tErr = await getTranslations('admin.leave');
       failEntitlements(new Error(tErr('saveDatabaseError')), leaveTypeId);
     }
-    failEntitlements(e, leaveTypeId);
+    failEntitlements(await leaveLockRefusal(e), leaveTypeId);
   }
   // Stay-on-page keystone (b9dac2d1): on ANY successful sub-form save, stay on the Entitlements config panel,
   // surface a success toast, and name the leave type in the address so its own screen is drawn again
@@ -2485,6 +2489,9 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
     });
   } catch (e) {
     if (e instanceof LeaveTypeTabError) return { ok: false, errors: [{ index: -1, error: t(e.code === 'notFound' ? 'notFound' : 'invalid') }] };
+    // 0daeb440 — the save did not get its turn: said once for the whole tab, which keeps what HR typed.
+    const busy = await leaveLockRefusalText(e);
+    if (busy) return { ok: false, errors: [{ index: -1, error: busy }] };
     console.error('saveLeaveTypeTabAction — unexpected failure:', e);
     return { ok: false, errors: [{ index: -1, error: publicErrorMessage(e) }] };
   }
