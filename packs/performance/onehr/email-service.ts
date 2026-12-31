@@ -3,6 +3,7 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import { EMAIL_CATALOGUE, type EmailCatalogueEntry } from './email-catalogue';
+import { optedOutUsers, stoppedBy, type OptOutKind } from './email-optout';
 import { emailWaves } from './email-schedule';
 import { EMAIL_TIMING, ROLE_RANK, highestRoleOnly } from './email-rules';
 import { tplWordsFrom } from './midyear-outbox-model';
@@ -73,7 +74,13 @@ export async function queueEmails(tx: Tx, tenantId: string, actorId: string, ema
   rules?: WaveRules): Promise<{ queued: number; off: number }> {
   const waves = rules ?? await emailWaves(tx, tenantId);
   const on = new Set((await emailSettings(tx, tenantId)).filter((s) => s.on).map((s) => s.kind));
-  const live = emails.filter((e) => on.has(e.kind));
+  const switched = emails.filter((e) => on.has(e.kind));
+  // Before the waves are counted and before the one leader email is picked: an opted-out person takes no place in either.
+  const stopped = new Map<OptOutKind, Set<string>>();
+  for (const kind of new Set(switched.flatMap((e) => stoppedBy(e.kind, 'atQueue')))) {
+    stopped.set(kind, await optedOutUsers(tx, tenantId, [kind], now));
+  }
+  const live = switched.filter((e) => !stoppedBy(e.kind, 'atQueue').some((k) => stopped.get(k)!.has(e.userId)));
   const rows = [
     // One email a person across the four leader roles. The BG admin copy is its own run and is not ranked.
     ...highestRoleOnly(live.filter((e) => isLeaderRole(e.kind))),
@@ -94,7 +101,7 @@ export async function queueEmails(tx: Tx, tenantId: string, actorId: string, ema
         ${after === null ? null : `${after}+00`}::timestamptz, ${`${e.kind} ${stamp}`}, ${actorId})
       ON CONFLICT DO NOTHING RETURNING 1`)].length;
   }
-  return { queued, off: emails.length - live.length };
+  return { queued, off: emails.length - switched.length };
 }
 
 /** A queued email worked out again just before it would go: `again` returns it as it reads now, or null when nothing is

@@ -9,6 +9,8 @@ import type { SessionContext, Tx } from '@/db/client';
 import { isCanonicalEmailAddress } from '@/lib/email-address';
 import type { OnehrMail, OnehrMailSender } from '@/lib/onehr-mail-ipc';
 import { recheckBeforeSending } from './email-before-send';
+import { todayInKualaLumpur } from '../../../lib/hr-date';
+import { optedOutSql, stoppedBy } from './email-optout';
 import { emailKindOn, emailSettings } from './email-service';
 import { idp27MailSweep } from './idp27-mail-service';
 import { bgAdminMailSweep } from './bg-admin-progress-email';
@@ -107,6 +109,21 @@ async function claimNext(tx: Tx, tenantId: string, now: Date): Promise<Picked> {
       WHERE tenant_id = ${tenantId} AND id = ${due.id}`);
     return { kind: status === 'failed' ? 'failed' : 'dropped' };
   };
+  // An opt-out made since it was queued drops it. Unlike the check below this one holds the email back when it cannot be
+  // read, as live OneHR does.
+  const stops = stoppedBy(due.kind, 'atSend');
+  if (stops.length) {
+    let out: boolean;
+    try {
+      out = await tx.transaction(async (inner) => (await inner.execute<{ out: boolean }>(sql`
+        SELECT ${optedOutSql(sql`u.person_id`, stops, todayInKualaLumpur(now))} AS out
+        FROM public.onehr_email_queue q JOIN public.app_user u ON u.id = q.recipient_user_id AND u.tenant_id = q.tenant_id
+        WHERE q.tenant_id = ${tenantId} AND q.id = ${due.id}`))[0]?.out === true);
+    } catch {
+      return end('cancelled', 'the opt-out could not be read');
+    }
+    if (out) return end('cancelled', 'opted out of this email');
+  }
   let goes: boolean;
   try {
     goes = await tx.transaction((inner) => recheckBeforeSending(inner as Tx, tenantId, due.id, now));
@@ -124,6 +141,8 @@ async function claimNext(tx: Tx, tenantId: string, now: Date): Promise<Picked> {
     LEFT JOIN public.person p ON p.id = u.person_id AND p.tenant_id = q.tenant_id
     LEFT JOIN public.app_user cu ON cu.id = q.cc_user_id AND cu.tenant_id = q.tenant_id
     LEFT JOIN public.person cp ON cp.id = cu.person_id AND cp.tenant_id = q.tenant_id
+      -- A manager who has the reminder stopped is copied on nobody's.
+      AND NOT ${optedOutSql(sql`cu.person_id`, ['reminder'], todayInKualaLumpur(now))}
     WHERE q.tenant_id = ${tenantId} AND q.id = ${due.id}`);
   const to = row?.to?.trim(), cc = row?.cc?.trim();
   // An email whose words are written only by its recheck has none to fall back on.

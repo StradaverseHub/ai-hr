@@ -2,13 +2,15 @@
  * The leader progress emails: how far each leader's people are with what they submit, counts only (OneHR
  * `lp_sections`, `lp_mail`, `lp_note`). No person's name is on a row except a line manager's team, and no rating or
  * result. The figures are those of the time of queueing, as live OneHR has them: before sending only the switch and the
- * opt-out are looked at again. Opted-out people are removed in the audience step of `queueLeaderProgress`.
+ * opt-out are looked at again. Opted-out people (email-optout.ts)
+ * are left out in `queueLeaderProgress`.
  */
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import messages from '../../../messages/en.json';
 import { hodHasRole } from './core-seats';
+import { optedOutUsers } from './email-optout';
 import { loadAudienceWorld, type AudienceWorld, type Leader, type LeaderRole } from './email-audience';
 import { counted, emailsOn, stillToGo } from './email-days';
 import { queueLeaderProgress } from './email-events';
@@ -310,11 +312,12 @@ export async function leaderProgressMailSweep(tx: Tx, tenantId: string, actorId:
     const parts = liveParts(cycle.policy, LEADER_PARTS, today);
     const world = await loadLpWorld(tx, tenantId, cycle.id, today);
     const people = [...world.counts.people.values()];
+    const stopped = await optedOutUsers(tx, tenantId, ['leader_progress'], now);
     const facts = {
       adminIds: new Set(people.filter((p) => p.admin).map((p) => p.id)),
       demoIds: new Set(people.filter((p) => p.demo).map((p) => p.id)),
       chairId: people.find((p) => p.employmentId !== null && p.employmentId === world.counts.chairEmploymentId)?.id ?? null,
-      optedOutIds: new Set<number>(),
+      optedOutIds: new Set(people.filter((p) => p.appUserId && stopped.has(p.appUserId)).map((p) => p.id)),
     };
     const run = await queueLeaderProgress({ tx, tenantId, actorId, now }, facts, async (leader) => {
       if (facts.demoIds.has(leader.person.id) || had.has(`${leader.person.appUserId}:${cycle.id}`)) return null;
