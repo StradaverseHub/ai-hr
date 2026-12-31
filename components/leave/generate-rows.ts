@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * A LIST THE BROWSER ALREADY HOLDS, searched and paged (board ae9af453): the employees of one rehearsal, and the employees of
- * one past run. It answers in the shape of `usePagedSearch`, so the search box and the "1 to 25 of 128" row are the shared
+ * A LIST THE BROWSER ALREADY HOLDS, searched and paged (board ae9af453): the employees of a run made before fed8129b, which kept
+ * no more than the ones it did not grant. It answers in the shape of `usePagedSearch`, so the search box and the "1 to 25 of 128" row are the shared
  * ones (components/paged-search.tsx).
  *
- * The rehearsal names every employee in one answer, so nothing more is asked of the server here. Every row can be reached: by
- * its page, or by the search. Another list, or another search, starts again on the first page.
+ * That run's answer names them all, so nothing more is asked of the server here. Every row can be reached: by its page, or by
+ * the search. Another list, or another search, starts again on the first page.
  */
 import { useMemo, useState } from 'react';
 import type { PagedSearch } from '@/components/paged-search';

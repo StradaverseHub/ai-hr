@@ -295,7 +295,11 @@ function Why({ leaveTypeId, detail, words }: { leaveTypeId: string; detail: Enti
         ) : (
           <>
             <p className="font-medium">{t('why.none')}</p>
-            <p>{reason.kind === 'missing_details' ? t('why.notRecorded', { fields: words.fieldNames(reason.fields), count: reason.fields.length }) : t('why.noMatch')}</p>
+            <p>
+              {reason.kind === 'missing_details'
+                ? t('why.notRecorded', { fields: words.fieldNames(reason.fields), count: reason.fields.length })
+                : t(reason.kind === 'taken_out' ? 'why.takenOut' : 'why.noMatch')}
+            </p>
             {byDefault}
           </>
         )}

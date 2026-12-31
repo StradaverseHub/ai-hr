@@ -1,8 +1,9 @@
 /**
- * 9fc1a7ab (Stage 1) — LEAVE CONFIGURATION'S FIVE STEPS, the pure half.
+ * 9fc1a7ab (Stage 1) — LEAVE CONFIGURATION'S FOUR STEPS, the pure half.
  *
- * Leave > Settings > Leave Configuration (the row was called Entitlements) has five: Basic Information, Leave Policy,
- * Application Rules, Entitlement Table and Payroll Impact. Each is a presentation over today's owners (ADR
+ * Leave > Settings > Leave Configuration (the row was called Entitlements) has four: Basic Information, Leave Policy,
+ * Application Rules and Entitlement Table (d5444f97: the pay items of Payroll Impact are on Leave Policy, and that step is gone).
+ * Each is a presentation over today's owners (ADR
  * docs/adr/2026-12-18-leave-configuration-tabs.md): nothing is stored twice and no calculation changed. ef42c78b folded
  * Employee Assignment into Entitlement Table; 565e61c4 gave the application rules a step of their own and removed Review &
  * Activate.
@@ -16,19 +17,20 @@
  */
 
 /** The leave type workspace's step keys (app/admin/leave-config/types/leave-type-tabs.tsx `TAB_KEYS`). The keys are storage
- *  keys, so the ones left keep their names. a32e894e Stage 1 adds `payroll`, the Payroll Impact tab's one section.
- *  ea12f4c1: `eligibility` ("Who is eligible") was one more; its section is gone (`OLD_ELIGIBILITY_VALUE`). */
-export type LeaveWorkspaceStep = 'identity' | 'entitlement' | 'application' | 'approvers' | 'payroll';
+ *  keys, so the ones left keep their names. Two are gone, and their saved addresses still open: `eligibility` ("Who is
+ *  eligible", ea12f4c1: `OLD_ELIGIBILITY_VALUE`) and `payroll` (Payroll Impact, d5444f97: `OLD_PAYROLL_VALUE`). */
+export type LeaveWorkspaceStep = 'identity' | 'entitlement' | 'application' | 'approvers';
 
 /** Which workspace a leave type page draws. `type` is the Basic Information tab (was Leave Type), `policy` the Leave
- *  Policy tab, `application` the Application Rules tab (565e61c4), `payroll` the Payroll Impact tab (a32e894e Stage 1). */
-export type LeaveWorkspaceView = 'type' | 'policy' | 'application' | 'payroll';
+ *  Policy tab, `application` the Application Rules tab (565e61c4). */
+export type LeaveWorkspaceView = 'type' | 'policy' | 'application';
 
 /**
  * The sections of each workspace tab, in page order.
  *  · Leave Type — what the leave is: Basic Information with its Entitlement Type and Visual Appearance (identity), and
  *    Approval. ea12f4c1 removed Who is eligible; conditions already saved stay in force and are read on Entitlement Table.
- *  · Leave Policy — how it works: the Leave Cycle, earning, rounding and the balance rules (the `entitlement` section).
+ *  · Leave Policy — how it works: the Leave Cycle, earning, rounding, the balance rules, unpaid leave and the pay items (the
+ *    `entitlement` section).
  *    4a310717: how much leave employees receive (the tables, the default table, carry forward) is the Entitlement Table
  *    step's alone.
  *  · Application Rules — what an application must meet (the `application` section). 565e61c4: it stood below the policy
@@ -42,16 +44,16 @@ export const LEAVE_WORKSPACE_STEPS: Record<LeaveWorkspaceView, readonly LeaveWor
   type: ['identity', 'approvers'],
   policy: ['entitlement'],
   application: ['application'],
-  payroll: ['payroll'],
 };
 
 /**
  * 69d66f90 — the places inside a section a link (an old or saved `?openStep=` address) may open. Each is an anchor on the
  * page (`section-<key>-<leaveTypeId>`), drawn inside one of the sections above; a folded one is opened before it is
  * scrolled to. 4a310717: `carry` and `tables` were two more. Those settings are on the Entitlement Table step, and so is
- * where their addresses open (`leaveWorkspaceMovedHref`). 565e61c4: Application Limits is on Application Rules.
+ * where their addresses open (`leaveWorkspaceMovedHref`). 565e61c4: Application Limits is on Application Rules. d5444f97:
+ * `unpaid` and `resignation` are the two sections of the removed Payroll Impact step a link still asks for.
  */
-export const LEAVE_POLICY_PLACES = ['cycle', 'earning', 'balance'] as const;
+export const LEAVE_POLICY_PLACES = ['cycle', 'earning', 'balance', 'unpaid', 'resignation'] as const;
 export const LEAVE_APPLICATION_PLACES = ['applicationLimits'] as const;
 export type LeaveWorkspacePlace = (typeof LEAVE_POLICY_PLACES)[number] | (typeof LEAVE_APPLICATION_PLACES)[number];
 
@@ -67,7 +69,7 @@ export function leaveWorkspaceSectionsFor(view: LeaveWorkspaceView): readonly Le
 
 /** Which tab draws a section (or a place inside one); null for a name no tab draws. */
 export function leaveWorkspaceViewOf(section: string | null | undefined): LeaveWorkspaceView | null {
-  for (const view of ['type', 'policy', 'application', 'payroll'] as const) {
+  for (const view of ['type', 'policy', 'application'] as const) {
     if ((leaveWorkspaceSectionsFor(view) as readonly string[]).includes(section ?? '')) return view;
   }
   return null;
@@ -93,16 +95,16 @@ export const LEAVE_TABLES_HREF = '/admin/leave-config/entitlement-tables';
 /** ef42c78b — where Employee Assignment was. Only a redirect answers there (`leaveAssignmentForwardHref`). */
 export const LEAVE_ASSIGNMENT_HREF = '/admin/leave-config/assignment';
 /**
- * a32e894e Stage 1 — Payroll Impact, the last step. It is the leave types page drawn in its payroll view, selected by
- * this query value (no new route: same guard, same reads, same writers as the Basic Information tab). The view only
- * picks which section is drawn; it grants nothing.
+ * 565e61c4 — Application Rules is the leave types page drawn in its application view, picked by this parameter (no new route:
+ * same guard, same reads, same writers as the Basic Information tab). The view only picks which section is drawn; it grants
+ * nothing.
  */
-export const LEAVE_PAYROLL_VIEW_PARAM = 'view';
-export const LEAVE_PAYROLL_VIEW_VALUE = 'payroll';
-export const LEAVE_PAYROLL_IMPACT_HREF = `/admin/leave-config/types?${LEAVE_PAYROLL_VIEW_PARAM}=${LEAVE_PAYROLL_VIEW_VALUE}`;
-/** 565e61c4 — Application Rules is the same page's application view, picked by the same parameter (no new route either). */
+export const LEAVE_VIEW_PARAM = 'view';
 export const LEAVE_APPLICATION_VIEW_VALUE = 'application';
-export const LEAVE_APPLICATION_RULES_HREF = `/admin/leave-config/types?${LEAVE_PAYROLL_VIEW_PARAM}=${LEAVE_APPLICATION_VIEW_VALUE}`;
+export const LEAVE_APPLICATION_RULES_HREF = `/admin/leave-config/types?${LEAVE_VIEW_PARAM}=${LEAVE_APPLICATION_VIEW_VALUE}`;
+/** d5444f97 — what a saved address of the removed Payroll Impact step says, as `?view=` or `?openStep=`. It opens Unpaid Leave
+ *  on Leave Policy, which was its first section (`leavePayrollMovedHref`, `leaveWorkspaceMovedHref`). */
+const OLD_PAYROLL_VALUE = 'payroll';
 /** 565e61c4 — what a saved address of the removed Review & Activate page says, as `?view=`, `?openStep=` or the old set-up's
  *  `?step=`. It opens Basic Information (`leaveReviewMovedHref`). */
 const OLD_REVIEW_VALUE = 'review';
@@ -151,12 +153,11 @@ const VIEW_HREF: Record<LeaveWorkspaceView, string> = {
   type: LEAVE_TYPE_HREF,
   policy: LEAVE_POLICY_HREF,
   application: LEAVE_APPLICATION_RULES_HREF,
-  payroll: LEAVE_PAYROLL_IMPACT_HREF,
 };
 
 /** The view an address asks the leave types page for: `?view=`, or Basic Information for none or one no tab has. */
 export function leaveTypeViewFrom(value: string | null | undefined): Exclude<LeaveWorkspaceView, 'policy'> {
-  return value === LEAVE_APPLICATION_VIEW_VALUE ? 'application' : value === LEAVE_PAYROLL_VIEW_VALUE ? 'payroll' : 'type';
+  return value === LEAVE_APPLICATION_VIEW_VALUE ? 'application' : 'type';
 }
 
 /**
@@ -173,7 +174,7 @@ export function leaveTypeSectionHref(leaveTypeId: string, section: LeaveWorkspac
  * for the rules that were edited there. 4a310717 moved the tables (`tables`) to the Entitlement Table step only, and with
  * them carry forward (`carry`), whose place there `tableCarryCardHref` owns, so the page asks that first. 565e61c4: an
  * application rule opens Application Rules, and `review` (the page it removed) opens Basic Information; so does ea12f4c1's
- * `eligibility`. The address is
+ * `eligibility`. d5444f97: `payroll` opens Unpaid Leave on Leave Policy. The address is
  * moved to the page that draws the section now, with the same leave type; null when this page draws it (or nothing does).
  */
 export function leaveWorkspaceMovedHref(
@@ -185,8 +186,9 @@ export function leaveWorkspaceMovedHref(
   if (!id) return null;
   if (openStep === 'tables') return withLeaveType(LEAVE_TABLES_HREF, id);
   if (openStep === OLD_REVIEW_VALUE || openStep === OLD_ELIGIBILITY_VALUE) return view === 'type' ? null : leaveTypeScreenHref(id);
+  if (openStep === OLD_PAYROLL_VALUE) return leaveTypeSectionHref(id, 'unpaid');
   const owner = leaveWorkspaceViewOf(openStep);
-  if (!owner || owner === view || owner === 'payroll') return null;
+  if (!owner || owner === view) return null;
   return leaveTypeSectionHref(id, openStep as LeaveWorkspaceSection);
 }
 
@@ -195,6 +197,13 @@ export function leaveWorkspaceMovedHref(
 export function leaveReviewMovedHref(p: Readonly<{ view?: string; leaveType?: string | null; error?: string }>): string | null {
   const id = leaveTypeIdFrom(p.leaveType);
   return p.view === OLD_REVIEW_VALUE && id ? leaveTypeScreenHref(id, 'type', { error: p.error }) : null;
+}
+
+/** d5444f97 — a saved address of the removed Payroll Impact step (`?view=payroll`) opens Unpaid Leave on Leave Policy, with its
+ *  message. Null for every other address, and for one that names no leave type: that is the list. */
+export function leavePayrollMovedHref(p: Readonly<{ view?: string; leaveType?: string | null; error?: string }>): string | null {
+  const id = leaveTypeIdFrom(p.leaveType);
+  return p.view === OLD_PAYROLL_VALUE && id ? leaveTypeScreenHref(id, 'policy', { openStep: 'unpaid', error: p.error }) : null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

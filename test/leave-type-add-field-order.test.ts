@@ -61,8 +61,8 @@ describe('dc3ec3c6 · Add Leave Type form field order (Leave Unit → Paid) + ca
     expect(classMatch![1]).toMatch(/sm:grid-cols-2/);
   });
 
-  // a32e894e Stage 1 (owner-approved plan) — Description and Paid left the Add dialog. Paid is "Unpaid leave" on the
-  // Payroll Impact tab; a new type still starts PAID, which the dialog now posts as a hidden "on" (the checkbox's
+  // a32e894e Stage 1 (owner-approved plan) — Description and Paid left the Add dialog. Paid is "This leave type is unpaid"
+  // on Leave Policy; a new type still starts PAID, which the dialog now posts as a hidden "on" (the checkbox's
   // old default), so createLeaveTypeAction reads exactly what it read before.
   it('asks for Code, Name and Status only, in that order, and posts Paid as a hidden "on"', () => {
     const names = [...form.matchAll(/\bname="([^"]+)"/g)].map((m) => m[1]);

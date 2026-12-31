@@ -56,7 +56,7 @@ import {ownPersonPredicate} from './own-person';
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { movementExitVersion } from '../lib/movement-exit-version';
+import { movementExitVersion, type ExitVersion } from '../lib/movement-exit-version';
 import {isCalendarDate} from '../lib/calendar-date';
 import {payrollLeavingDate} from '../lib/payroll-leaving-date';
 import {MOVEMENT_FLAT_FIELDS,MOVEMENT_END_DATE_FIELDS,movementEndDateFieldFor,MOVEMENT_PENDING_COMPARISON_FIELDS,MOVEMENT_PENDING_INPUT_FIELDS,isMovementPayField,movementPendingFormValues,type MovementFlatField,type MovementEndDateField,type MovementPendingFormValues} from '../lib/movement-pending-input';
@@ -140,10 +140,13 @@ import { MOVEMENT_HISTORY_EVENT, MOVEMENT_HISTORY_EDITED_EVENT, MOVEMENT_HISTORY
 import {
   HIRE_CORRECTED_EVENT,
   hireCorrectionTraceTx,
+  hireCorrectionViewTx,
   liveIncarnationOf,
   originMapOf,
   replacedReportingLineIds,
+  type HireCorrectionHistoryRecord,
   type HireCorrectionTrace,
+  type HireCorrectionView,
 } from './hire-correction';
 import {
   firstOpenDayAfterClosedTx,
@@ -1706,6 +1709,13 @@ function startingAssignment<T extends { validFrom: string; validTo: string | nul
   return rows.find((row) => row.validTo === null || row.validFrom < row.validTo) ?? null;
 }
 
+/** The dated version a history row shows: the one in force on its date, or, for an exit, the one that exit closed. */
+function versionShownOn<T extends ExitVersion>(versions: readonly T[], asOf: string, exit?: { sequence: number; events: RawEvent[] }): T | null {
+  return exit
+    ? movementExitVersion(versions, asOf, exit.sequence, exit.events)
+    : versions.filter((v) => v.validFrom <= asOf && (v.validTo == null || v.validTo > asOf)).pop() ?? null;
+}
+
 /**
  * r78c — the placement columns every history row shows (Company, Division, Department, Job Title, Basic),
  * loaded ONCE for the whole employment and resolved per row in memory. Deliberately not per-row queries:
@@ -1768,9 +1778,8 @@ async function placementColumnsTx(tx: Tx, employmentId: string, companyId: strin
 
   return (eventDate: string, seqBound: number, exitSequence?: number, atHire = false) => {
     const asOf = (atHire ? hireAssignment?.validFrom : undefined) ?? eventDate;
-    const asg = atHire ? hireAssignment : exitSequence === undefined
-      ? asgRows.filter((a) => a.validFrom <= asOf && (a.validTo == null || a.validTo > asOf)).pop() ?? null
-      : movementExitVersion(asgRows, asOf, exitSequence, versionEvents);
+    const asg = atHire ? hireAssignment
+      : versionShownOn(asgRows, asOf, exitSequence === undefined ? undefined : { sequence: exitSequence, events: versionEvents });
     const comp = compRows.filter((c) => c.validFrom <= asOf && (c.validTo == null || c.validTo > asOf)).pop() ?? null;
     return {
       company: companyNames.get((atHire || datedCompany ? asg?.companyId : null) ?? companyIdAtSequence(companyEvents, seqBound, true, companyId)) ?? null,
@@ -1941,6 +1950,26 @@ function readWorkforceMovementHistory(ctx:SessionContext,employmentId:string,inc
     );
     if (!row?.allowed) throw new WorkforceAccessError();
     return projectMovementHistoryTx(tx, ctx, employmentId, includeResignation, includeRecordChanges);
+  });
+}
+
+/**
+ * What the Correct hire details form reads. It names every later record that will show a corrected value: those with job
+ * details of their own, and those that show the ones in force on their date. Rolled back and superseded records are left
+ * out, and so are historical ones, which show no job details.
+ */
+export function hireCorrectionFormView(ctx: SessionContext, employmentId: string): Promise<HireCorrectionView> {
+  return withTenant(ctx, async (tx) => {
+    const { events, rows, statusOf } = await projectRows(tx, ctx.tenantId, employmentId);
+    const versionEvents = exitVersionEventsOf(events);
+    const records = rows.flatMap((row): HireCorrectionHistoryRecord[] => {
+      const status = statusOf(row);
+      if (row.kind === 'hired' || row.historicalImport || status === 'reversed' || status === 'superseded') return [];
+      const ended = groupEventsOf(events, row).find((event) => event.eventType === 'employment.terminated');
+      const exit = ended && { sequence: ended.sequence, events: versionEvents };
+      return [{ id: row.id, kind: row.kind, effectiveDate: row.effectiveDate, sets: status === 'pending' ? row.fields : [], reads: (versions) => versionShownOn(versions, row.effectiveDate, exit) }];
+    });
+    return hireCorrectionViewTx(tx, ctx, employmentId, records);
   });
 }
 
@@ -2250,9 +2279,7 @@ async function snapshotAt(
     .where(and(eq(assignment.employmentId, emp.id), isNull(assignment.supersededAt)))
     .orderBy(asc(assignment.validFrom));
   const hireAssignment = atHire ? startingAssignment(asgRows) : null;
-  const asg = atHire ? hireAssignment : exitBoundary
-    ? movementExitVersion(asgRows, asOf, exitBoundary.sequence, exitBoundary.events)
-    : asgRows.filter((a) => a.validFrom <= asOf && (a.validTo == null || a.validTo > asOf)).pop() ?? null;
+  const asg = atHire ? hireAssignment : versionShownOn(asgRows, asOf, exitBoundary);
   asOf = hireAssignment?.validFrom ?? asOf;
   const datedCompanyId = atHire || datedCompany ? asg?.companyId ?? null : null;
   const companyNames = await companyNamesTx(tx, [...companyIdsInPlay(companyEvents, emp.companyId), ...(datedCompanyId ? [datedCompanyId] : [])]);
@@ -2275,9 +2302,7 @@ async function snapshotAt(
       ),
     )
     .orderBy(asc(reportingLine.validFrom));
-  const rl = exitBoundary
-    ? movementExitVersion(rlRows, asOf, exitBoundary.sequence, exitBoundary.events)
-    : rlRows.filter((r) => r.validFrom <= asOf && (r.validTo == null || r.validTo > asOf)).pop() ?? null;
+  const rl = versionShownOn(rlRows, asOf, exitBoundary);
   let managerName: string | null = null;
   if (rl) {
     const [m] = await tx

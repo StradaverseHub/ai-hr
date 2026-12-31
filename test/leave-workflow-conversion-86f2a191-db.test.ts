@@ -20,11 +20,12 @@ import { updateLeaveType } from '../core/admin';
 import { previewLeaveTypeApproval } from '../core/leave';
 import { createLeaveApprovalRule, setLeaveApprovalPolicy, type LeaveApprovalRuleInput } from '../core/leave-approval-policy';
 import { convertLeaveApprovalRules, saveLeaveApprovalRules } from '../core/leave-approval-rules';
-import { createApprovalTemplate, setApprovalTemplateActive, setTenantDefaultTemplate } from '../core/leave-approval-template';
+import { setApprovalTemplateActive, setTenantDefaultTemplate } from '../core/leave-approval-template';
 import { LeaveWorkflowConversionScopeError, convertLeaveWorkflowOrder } from '../core/leave-workflow-conversion';
 import { readLeaveWorkflowPage } from '../core/leave-workflow-list';
 import { conversionLines } from '../scripts/convert-leave-workflow-order';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 import { addDays, outsideApproverFixture, TODAY, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 import { observeStatements } from './helpers/statement-observer';
 
@@ -48,7 +49,7 @@ beforeEach(async () => {
 
 const addType = async (code: string, over: Partial<typeof schema.leaveType.$inferInsert> = {}) => (await owner.db.insert(schema.leaveType).values({ tenantId: f.b.tenantId, code, name: `Fictional ${code}`, paid: true,
   counting: 'calendar_days', allowNegativeBalance: true, ...over }).returning({ id: schema.leaveType.id }))[0]!.id;
-const workflow = async (name: string, levels: unknown[], cc: unknown[] = []) => (await createApprovalTemplate(f.hr, { name, description: null, levels, cc })).id;
+const workflow = async (name: string, levels: unknown[], cc: unknown[] = []) => (await createStoredTemplate(f.hr, { name, description: null, levels, cc })).id;
 const rule = (over: Partial<LeaveApprovalRuleInput>) => createLeaveApprovalRule(f.hr, { companyId: f.b.companyId, leaveTypeId: null, levels: [], ...over });
 /** The same assignment for every active leave type, as the old screen wrote it. */
 const forEveryType = async (over: Partial<LeaveApprovalRuleInput>) => { for (const leaveTypeId of [annual(), medical]) await rule({ ...over, leaveTypeId }); };
@@ -331,7 +332,7 @@ describe('who may convert, and when', () => {
   it('one account only, and once when two operators run it together', async () => {
     await setTenantDefaultTemplate(f.hr, await workflow('Standard', ['direct_manager', 'hr_admin']));
     const other = await outsideApproverFixture();
-    await createApprovalTemplate(other.hr, { name: 'Elsewhere', levels: ['hr_admin'] });
+    await createStoredTemplate(other.hr, { name: 'Elsewhere', levels: ['hr_admin'] });
     const both = await Promise.all([convert(), convert()]);
     expect(both.map((r) => r.outcome).sort()).toEqual(['alreadyConverted', 'converted']);
     expect(await owner.db.select({ id: schema.leaveApprovalWorkflowOrder.tenantId }).from(schema.leaveApprovalWorkflowOrder)).toEqual([{ id: f.b.tenantId }]);

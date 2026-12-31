@@ -23,13 +23,14 @@ import {
   adminCancelLeave, cancelOwnLeave, decideLeave, decideLeaveOnBehalf, editLeaveRequest, leaveTypeApplySummaries, leaveTypeApplySummary,
   previewLeaveDeduction, requestLeave, requestLeaveCancellation,
 } from '../core/leave';
-import { assignApprovalTemplate, createApprovalTemplate } from '../core/leave-approval-template';
+import { assignApprovalTemplate } from '../core/leave-approval-template';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { createBatch, generatePayslips } from '../core/payroll';
 import { listLeaveTypes } from '../core/read';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { leaveResubmissionForm, resubmitLeave } from '../packs/leave/service';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 // Judged on a fixed day, so no date here depends on the real one: Monday 6 to Friday 10 July 2026.
 const TODAY = '2026-06-15';
@@ -62,7 +63,7 @@ const addType = async (over: Partial<TypeRow> & Pick<TypeRow, 'code' | 'name'>) 
   (await owner.db.insert(schema.leaveType).values({ tenantId: b.tenantId, ...over }).returning({ id: schema.leaveType.id }))[0]!.id;
 const setType = (id: string, values: Partial<TypeRow>) => owner.db.update(schema.leaveType).set(values).where(eq(schema.leaveType.id, id));
 const levels = async (kinds: string[], leaveTypeId: string) => {
-  const { id } = await createApprovalTemplate(adminCtx(b), { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels: kinds.map((kind) => ({ kind, employmentId: null, alternates: [] })) });
+  const { id } = await createStoredTemplate(adminCtx(b), { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels: kinds.map((kind) => ({ kind, employmentId: null, alternates: [] })) });
   await assignApprovalTemplate(adminCtx(b), { templateId: id, companyIds: [b.companyId], leaveTypeIds: [leaveTypeId] });
 };
 
@@ -153,7 +154,7 @@ describe('Unpaid Leave from application to approval', () => {
     await goLive();
     const answer = await apply({}, officer.ctx);
     const sent = await stored();
-    const decision = await refusal(decideLeaveOnBehalf(hr, { leaveRequestId: answer.leaveRequestId, onBehalfOfEmploymentId: manager.employmentId, decision: 'approved', note: 'Fictional note', expectedStepIndex: 0 }));
+    const decision = await refusal(decideLeaveOnBehalf(hr, { leaveRequestId: answer.leaveRequestId, onBehalfOfEmploymentId: manager.employmentId, decision: 'approved', expectedStepIndex: 0 }));
     await approve(answer.leaveRequestId, hr);
     expect(await facts()).toEqual([['3.00', '3.00', 'approved']]);
     print('on behalf', { answer, sent, decision, decided: await stored() });

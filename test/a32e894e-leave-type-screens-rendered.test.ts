@@ -8,7 +8,7 @@
  *   · A press on a row opens that leave type's screen; a press on the switch or a button never does.
  *   · The switch asks once, moves without the row or a button moving, and is stored; Delete removes an unused leave type;
  *     one with records says why; the focus comes back to the control.
- *   · The screen: the same header, buttons and steps, at the same place, on all five steps, with the name as the heading.
+ *   · The screen: the same header, buttons and steps, at the same place, on all four steps, with the name as the heading.
  *   · An older `#type-` address opens the same leave type; Back and the back link ask before unsaved changes are lost.
  */
 import { afterAll, expect, it } from 'vitest';
@@ -286,18 +286,21 @@ it('one list, one screen per leave type, and controls that stay where they are',
   await page.getByTestId('leave-type-header').waitFor();
   expect(path()).toBe(`${LIST}?leaveType=${annual}`);
 
-  // ── One leave type's screen: the same header on all five steps ─────────────────────────────────────────────────────
+  // ── One leave type's screen: the same header on all four steps ─────────────────────────────────────────────────────
   const [{ name }] = await owner.db.select({ name: s.leaveType.name }).from(s.leaveType).where(eq(s.leaveType.id, annual));
   const headerBoxes: Record<string, unknown> = {};
   const tabs = page.getByTestId('step-progress');
   const tabHrefs = await tabs.locator('li').evaluateAll((items) => items.map((li) => li.querySelector('a')?.getAttribute('href') ?? null));
-  expect(tabHrefs).toHaveLength(5);
+  // d5444f97 — four: Payroll Impact is gone.
+  expect(tabHrefs).toHaveLength(4);
   expect(tabHrefs.filter((href) => href === null), 'the current step is no link').toHaveLength(1);
   for (const href of tabHrefs) {
     if (href) { expect(href).toContain(`leaveType=${annual}`); await open(href); }
     await page.getByTestId('leave-type-header').waitFor();
     const at = href ?? `${LIST}?leaveType=${annual}`;
     expect(await page.locator('main h1').allInnerTexts(), at).toEqual([name]);
+    // Basic Information and Leave Policy have switches of their own; the one that sets the status is on the list alone.
+    expect(await page.locator('main [data-switch="status"], main [data-testid^="leave-type-status-"]').count(), at).toBe(0);
     headerBoxes[at] = await page.evaluate(() => {
       const box = (el: Element) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((n) => Math.round(n)); };
       const header = document.querySelector('[data-testid="leave-type-header"]')!;
@@ -312,14 +315,13 @@ it('one list, one screen per leave type, and controls that stay where they are',
     await page.screenshot({ path: join(evidence, `a32e894e-screen-${Object.keys(headerBoxes).length}.png`), fullPage: true });
   }
   const drawnHeaders = Object.values(headerBoxes);
-  expect(drawnHeaders).toHaveLength(5);
+  expect(drawnHeaders).toHaveLength(4);
   for (const box of drawnHeaders) expect(box, 'nothing above the form moves from step to step').toEqual(drawnHeaders[0]);
   // 10581fd1 — Previous Step, Next Step, Discard Changes, Save; the controls of the leave type are on the list alone.
   expect((drawnHeaders[0] as { buttons: unknown[] }).buttons).toHaveLength(4);
-  expect(await page.locator('main').getByRole('switch').count()).toBe(0);
   checks.header = headerBoxes;
 
-  // 10581fd1 — all five steps scroll below the header, the buttons and the steps, Entitlement Table too: the page itself does not.
+  // 10581fd1 — all four steps scroll below the header, the buttons and the steps, Entitlement Table too: the page itself does not.
   await page.setViewportSize({ width: 1440, height: 620 });
   for (const href of tabHrefs) {
     const at = href ?? `${LIST}?leaveType=${annual}`;

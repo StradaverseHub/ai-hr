@@ -22,6 +22,8 @@ vi.mock('../app/admin/leave-config/entitlement-tables/coverage-actions', () => (
   listEntitlementCoverageAction: ask.list, readEntitlementCoverageAction: ask.detail, explainEntitlementCoverageAction: ask.rules, readEmployeeTablesAction: ask.tables,
 }));
 vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn() }));
+// 1472380d: the list hosts the Overlapped Tables panel (test/entitlement-overlap-panel-1472380d.browser.test.tsx).
+vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
 
 import '../app/globals.css';
 import '../app/atelier.css';
@@ -72,13 +74,15 @@ async function mount(window_: keyof typeof FRAME, locale: Locale) {
         <DefaultTableRow leaveTypeId={ANNUAL.id} returnFields={null} tables={TABLES} saved={null} />
         <EntitlementTableList
           leaveTypeId={ANNUAL.id}
+          today={TODAY}
+          overlapsOf={ANNUAL.name}
           ownTierRules={null}
           addHref={null}
           earlier={[]}
           rows={[
             row({ isDefault: true, until: '2026-12-31', employees: 4812, carry: carry({ method: 'percent', percent: 50, days: 10 }) }),
             row({ id: 'v2', status: 'upcoming', validFrom: '2027-01-01', anchor: false, carry: carry({}), bands: [serviceRange(0, 2, 14, { maxBalanceDays: 20 }), serviceRange(2, null, 22.5, { maxBalanceDays: 30.5 })] }),
-            row({ id: 'v3', lineageId: CLERKS.lineageId, name: CLERKS.name, carry: carry({ days: 6, expiryMode: 'date', expiryMonth: 3, expiryDay: 31 }) }),
+            row({ id: 'v3', lineageId: CLERKS.lineageId, name: CLERKS.name, overlap: { employees: 152, asOf: TODAY }, carry: carry({ days: 6, expiryMode: 'date', expiryMonth: 3, expiryDay: 31 }) }),
           ]}
         />
         <EmployeeCoverage

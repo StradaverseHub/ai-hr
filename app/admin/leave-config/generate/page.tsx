@@ -11,16 +11,24 @@ import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage, usesMonthlyAccrual }
 import { ErrorBanner, PageHeader } from '@/components/ui';
 import { GenerateForm } from '@/components/leave/generate-form';
 import { GenerateRecords } from '@/components/leave/generate-records';
+import { GenerateRunCard } from '@/components/leave/generate-run-card';
 import { LeaveCohortJobPanel } from '@/components/leave-cohort-job-panel';
 import { activeLeaveCohortJob, readLeaveCohortJob } from '@/core/leave-cohort-job';
-import { LEAVE_GENERATION_JOB_KIND, leaveCohortJobActive } from '@/lib/leave-cohort-job';
+import { LEAVE_GENERATION_JOB_KIND, leaveCohortJobActive, leaveCohortJobForScreen } from '@/lib/leave-cohort-job';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
-import { GENERATION_RUNS_PARAMS, generationRunsHref, readGenerationRunsNarrowing } from '@/lib/leave-generation-results';
+import { GENERATE_HREF, GENERATION_RUNS_PARAMS, generationRunsHref, readGenerationRunsNarrowing } from '@/lib/leave-generation-results';
 import { parseKeysetPageQuery } from '@/lib/pagination';
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
 import { openLeaveYearAction } from '../../actions';
-import { previewLeaveGenerationAction, readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunsAction } from '../../leave/generate/actions';
+import {
+  previewLeaveGenerationAction,
+  previewLeaveGenerationPageAction,
+  readGenerationRunAction,
+  readGenerationRunAddedAction,
+  readGenerationRunEmployeesAction,
+  readGenerationRunsAction,
+} from '../../leave/generate/actions';
 import { readPastedEmployeesAction, searchEmployeePicksAction } from '../employee-picker-actions';
 
 /**
@@ -40,7 +48,8 @@ import { readPastedEmployeesAction, searchEmployeePicksAction } from '../employe
  * THE YEAR LIST IS COMPUTED, NOT READ. `leave_year_config` was emptied by migration 0385, so a list read from it would be empty
  * for ever.
  *
- * A RUN OR A REFUSAL LANDS HERE: `openLeaveYearAction` redirects to this address with `job` or `error`.
+ * A RUN OR A REFUSAL LANDS HERE: `openLeaveYearAction` redirects to this address with `job` or `error`. While the run is going its
+ * progress stands above the four steps; when it has ended, what its record says does (fed8129b).
  *
  * SERVER COMPONENT. The two islands receive plain data and server actions, never a translator (r123, r124).
  */
@@ -67,7 +76,7 @@ export default async function LeaveConfigGeneratePage({
   // a90db304: how a run was started and how it ended, and a leave type when its own page led here.
   const narrowed = readGenerationRunsNarrowing(one);
   // A run in the background: the one just started, or the person's own running one, found again after a reload or a page of
-  // records. A finished one shows nothing here; it is in the records below.
+  // records. One that has ended is read from its record.
   const named = jobId ? await readLeaveCohortJob(s, jobId) : null;
   const running = named?.kind === LEAVE_GENERATION_JOB_KIND && leaveCohortJobActive(named.state) ? named
     : named ? null : await activeLeaveCohortJob(s, LEAVE_GENERATION_JOB_KIND);
@@ -89,6 +98,10 @@ export default async function LeaveConfigGeneratePage({
     { companies, departments, grades, positions, costCenters, businessUnits, locations, profileOptions },
     { crit: tCrit, org: tOrg, employmentType: tEmploymentType },
   );
+  // The run that has just ended is the newest of the records, so it is on this page of them and nothing more is read. One that
+  // stopped before its first employee has nothing to show here: the message says so, and it is in the records.
+  const endedId = named?.kind === LEAVE_GENERATION_JOB_KIND && named.state === 'completed' ? named.id : null;
+  const ended = runs.rows.find((run) => run.id === endedId) ?? null;
   const today = todayInKualaLumpur();
   const currentYear = Number(today.slice(0, 4));
 
@@ -104,10 +117,12 @@ export default async function LeaveConfigGeneratePage({
           guard keeps one shape. */}
       <LeaveConfigMap current="generateEntitlement" />
       <ErrorBanner message={one('error')} />
-      {running && <LeaveCohortJobPanel job={running} />}
+      {running && <LeaveCohortJobPanel job={leaveCohortJobForScreen(running)} finishedAt={running.id === jobId ? undefined : `${GENERATE_HREF}?job=${running.id}`} />}
+      {ended && <GenerateRunCard run={ended} />}
       <GenerateForm
         action={openLeaveYearAction}
         previewAction={previewLeaveGenerationAction}
+        previewPageAction={previewLeaveGenerationPageAction}
         searchEmployees={searchEmployeePicksAction}
         readPasted={readPastedEmployeesAction}
         years={entitlementYearOptions(currentYear)}
@@ -116,6 +131,7 @@ export default async function LeaveConfigGeneratePage({
         /* ea12f4c1 — a No Balance type is given no days, so it is not offered; a run that names one says so (`no_balance`). */
         leaveTypes={types.filter((x) => !leaveTypeHasNoBalance(x)).map((x) => ({ value: x.id, label: x.name, usesMonthlyAccrual: usesMonthlyAccrual(x) }))}
         criteriaSections={criteriaSections}
+        lastRun={endedId}
       />
       {/* r281 — Run Earned Accrual is a page of its own, directly after this one, and is never mounted here. */}
       <GenerateRecords
@@ -129,6 +145,7 @@ export default async function LeaveConfigGeneratePage({
         leaveType={runs.leaveType?.name ?? null}
         readRun={readGenerationRunAction}
         readAdded={readGenerationRunAddedAction}
+        readPeople={readGenerationRunEmployeesAction}
         readRuns={readGenerationRunsAction}
       />
     </div>

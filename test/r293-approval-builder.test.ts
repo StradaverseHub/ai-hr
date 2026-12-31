@@ -64,6 +64,7 @@ import {
   updateApprovalTemplate,
 } from '../core/leave-approval-template';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -362,7 +363,7 @@ describe('r293 — the drop rule the builder describes is the drop rule the engi
 
 describe('r293 — reordering levels', () => {
   it('persists in the SAVED order and the RESOLVED chain follows it', async () => {
-    const { id } = await createApprovalTemplate(ctx(), {
+    const { id } = await createStoredTemplate(ctx(), {
       name: 'Three levels',
       description: null,
       levels: ['direct_manager', 'department_head', 'hr_admin'],
@@ -398,7 +399,7 @@ describe('r293 — reordering levels', () => {
 
   it('a reordered template routes a NEW request in the new order', async () => {
     await giveSubjectAManager();
-    const { id } = await createApprovalTemplate(ctx(), {
+    const { id } = await createStoredTemplate(ctx(), {
       name: 'Manager then HR',
       description: null,
       levels: ['direct_manager', 'hr_admin'],
@@ -424,7 +425,7 @@ describe('r293 — reordering levels', () => {
 describe('r293 — editing a template does not disturb leave already in flight', () => {
   it('a request sitting at level 2 keeps its chain when the template is rewritten under it', async () => {
     await giveSubjectAManager();
-    const { id } = await createApprovalTemplate(ctx(), {
+    const { id } = await createStoredTemplate(ctx(), {
       name: 'In flight',
       description: null,
       levels: ['direct_manager', 'hr_manager', 'hr_admin'],
@@ -447,11 +448,11 @@ describe('r293 — editing a template does not disturb leave already in flight',
       { kind: 'hr_admin', status: 'pending' },
     ]);
 
-    // Rewrite the template completely: different kinds, different length, different order.
+    // Rewrite the template: a different length and a different order.
     await updateApprovalTemplate(ctx(), id, {
       name: 'In flight',
       description: null,
-      levels: ['payroll', 'direct_manager'],
+      levels: ['hr_admin', 'direct_manager'],
     });
 
     // ARM A — the in-flight request's materialised chain is byte-for-byte what it was, including the
@@ -461,7 +462,7 @@ describe('r293 — editing a template does not disturb leave already in flight',
     // ARM B — and the edit is not inert: the NEXT request runs the new chain. Without this arm the case
     // would pass just as well if updateApprovalTemplate did nothing at all.
     const r2 = await request('2026-09-08');
-    expect((await stepsFor(r2.leaveRequestId)).map((x) => x.kind)).toEqual(['payroll', 'direct_manager']);
+    expect((await stepsFor(r2.leaveRequestId)).map((x) => x.kind)).toEqual(['hr_admin', 'direct_manager']);
   });
 });
 
@@ -523,7 +524,7 @@ describe('r293 — the preview resolves against real org data', () => {
     expect(fallback!.source).toBe('fallback');
     expect(fallback!.ruleId).toBeNull();
 
-    const { id } = await createApprovalTemplate(ctx(), {
+    const { id } = await createStoredTemplate(ctx(), {
       name: 'Assigned',
       description: null,
       levels: ['hr_manager', 'hr_admin'],
@@ -689,10 +690,10 @@ describe('r293 phase 3 — specific_employee, the first FIXED approver', () => {
     return { tenantId: b.tenantId, userId: u.id, personId: emp.personId, roles: [role] } as SessionContext;
   };
 
-  /** Save a template through the SERVICE (not straight into the table) and assign it, so the whole
-   *  save → sanitize → serialize → resolve → generate path is what is under test. */
+  /** Save a template through the SERVICE and assign it, so the whole save → sanitize → serialize → resolve → generate path is what is
+   *  under test. Levels with HR in them can only be stored ones since bf9cab9e: those are written as the serializer writes them. */
   const useTemplate = async (levels: unknown[]) => {
-    const { id } = await createApprovalTemplate(ctx(), { name: `T ${randomUUID().slice(0, 6)}`, description: null, levels });
+    const { id } = await createStoredTemplate(ctx(), { name: `T ${randomUUID().slice(0, 6)}`, description: null, levels });
     await assignApprovalTemplate(ctx(), {
       templateId: id,
       companyIds: [b.companyId],
@@ -923,7 +924,7 @@ describe('r293 phase 4 — any-one approval', () => {
   };
 
   const useTemplate = async (levels: unknown[]) => {
-    const { id } = await createApprovalTemplate(ctx(), {
+    const { id } = await createStoredTemplate(ctx(), {
       name: `Any ${randomUUID().slice(0, 6)}`,
       description: null,
       levels,

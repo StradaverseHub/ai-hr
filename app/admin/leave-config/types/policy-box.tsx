@@ -58,6 +58,7 @@ export function HintWithNote({ about, hint, more }: { about: string; hint: strin
 export function PolicyBox({
   id,
   testId,
+  titleId,
   title,
   hint,
   more,
@@ -66,6 +67,8 @@ export function PolicyBox({
 }: {
   id?: string;
   testId?: string;
+  /** For what is named after the box, such as the settings a choice in it opens. */
+  titleId?: string;
   title: string;
   hint?: ReactNode;
   more?: LongHelp;
@@ -74,7 +77,7 @@ export function PolicyBox({
 }) {
   return (
     <section id={id} data-testid={testId} className={cn('min-w-0 scroll-mt-2 space-y-2 rounded-lg border border-border p-4', className)}>
-      <TitleWithNote title={title} more={more} />
+      <TitleWithNote id={titleId} title={title} more={more} />
       {hint == null ? null : <div className="text-xs text-muted-foreground">{hint}</div>}
       {children}
     </section>

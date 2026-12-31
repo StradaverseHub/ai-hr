@@ -51,10 +51,12 @@ beforeEach(async () => {
 
 const choose = (leaveReason: LeaveTypeReasonChoice) => updateLeaveType(adminCtx(b), { id: b.annualLeaveTypeId, name: 'Annual Leave', leaveReason });
 const required = (): LeaveTypeReasonChoice => ({ setting: 'required', reasonIds: [r['Family matters']] });
+/** Optional with a short list, which only the web forms know of. */
+const optional = (): LeaveTypeReasonChoice => ({ ...required(), setting: 'optional' });
 /** Nothing the reasons of a leave type are made of is in it. */
 const saysNothingOfReasons = (payload: unknown) => {
   const text = JSON.stringify(payload);
-  for (const value of ['Family matters', 'Funeral', r['Family matters'], r.Funeral, 'reasonRule', 'reasonIds', 'reasonShown']) expect(text).not.toContain(value);
+  for (const value of ['Family matters', 'Funeral', r['Family matters'], r.Funeral, 'reasonRule', 'reasonIds']) expect(text).not.toContain(value);
 };
 
 describe('the mobile app', () => {
@@ -79,7 +81,7 @@ describe('the mobile app', () => {
     expect(before.employeeRemarkRequired).toBe(false);
     await choose(required());
     expect(await item()).toEqual({ ...before, employeeRemarkRequired: true });
-    await choose({ setting: 'hidden' });
+    await choose(optional());
     expect(await item()).toEqual(before);
   });
 
@@ -114,7 +116,7 @@ describe('the assistant', () => {
   it('reads the same choices and the same menu, whatever the setting', async () => {
     const before = [await choices(), await readOwnLeaveApplyMenu(caller, 'en')];
     expect(before.map((answer) => answer.kind)).toEqual(['choices', 'menu']);
-    for (const setting of [required(), { setting: 'hidden' } as const]) {
+    for (const setting of [required(), optional()]) {
       await choose(setting);
       const after = [await choices(), await readOwnLeaveApplyMenu(caller, 'en')];
       expect(after).toEqual(before);
@@ -130,7 +132,7 @@ describe('the assistant', () => {
     expect(await candidate(text)).toEqual(before);
     saysNothingOfReasons(await candidate(text));
     expect(await candidate({ reason: 'Typed by the person' })).toEqual({ kind: 'needs_employee_remark' });
-    await choose({ setting: 'hidden' });
+    await choose(optional());
     expect((await candidate({ reason: 'Typed by the person' })).kind).toBe('candidate');
     expect(await owner.db.select({ id: schema.leaveRequest.id }).from(schema.leaveRequest).where(eq(schema.leaveRequest.employmentId, employmentId))).toEqual([]);
   });

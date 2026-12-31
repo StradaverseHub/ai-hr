@@ -24,11 +24,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
-const leavePage = read('app/leave/page.tsx');
+const leavePage = leaveRequestSource();
 // c7655244 — the Leave Application History's own screen, Leave › Approval Status.
 const statusPage = read('app/leave/approval-status/page.tsx');
 const ownHistory = read('components/leave/own-leave-history.tsx');
@@ -84,7 +85,7 @@ describe('56a0deb9 §1: the Current Balance card is collapsible, closed by defau
     expect(leavePage).not.toContain('name="asOf"');
     expect(leavePage).not.toContain('<LeaveBalanceTable');
     // What replaced it: the always-open dashboard card, and the Year selector in the header.
-    expect(leavePage).toContain("{t('myLeave.dashboardTitle')}");
+    expect(leavePage).toContain(": t('myLeave.dashboardTitle')}</h2>");
     expect(leavePage).toContain('name="leaveYear"');
   });
 
@@ -194,9 +195,14 @@ describe('56a0deb9 §3: breakdown + history side by side for self-service; admin
     expect(self).toContain('data-tour="leave-requests"');
     expect(statusPage.indexOf('<OwnLeaveHistory\n')).toBeGreaterThan(-1);
     // Leave Request, top to bottom: the dashboard (My Leave Balance is the first thing) → the line → Upcoming Leave.
-    const dashAt = leavePage.indexOf('data-tour="me-leave"');
-    const lineAt = leavePage.indexOf('data-testid="leave-approval-status-line"');
-    const upcomingAt = leavePage.indexOf("{t('myLeave.upcomingTitle')}");
+    // UPDATED BY 8c6b510b: the screen draws what the page hands it between its two cards, and that is this line.
+    const screen = read('app/leave/leave-request-screen.tsx');
+    const dashAt = screen.indexOf('data-tour="me-leave"');
+    const lineAt = screen.indexOf('{betweenCards}');
+    const upcomingAt = screen.indexOf("{t('myLeave.upcomingTitle')}");
+    const page = read('app/leave/page.tsx');
+    expect(page.indexOf('data-testid="leave-approval-status-line"')).toBeGreaterThan(page.indexOf('betweenCards: '));
+    expect(page.indexOf('betweenCards: ')).toBeGreaterThan(-1);
     expect(dashAt).toBeGreaterThan(-1);
     expect(lineAt).toBeGreaterThan(dashAt);
     expect(upcomingAt).toBeGreaterThan(lineAt);
