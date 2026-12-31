@@ -472,7 +472,8 @@ describe('8c6b510b: what it costs', () => {
     expect(now(oneRule), 'tables that do not reach the employee').toEqual(now(few));
     expect(now(severalRules), 'and with several rules').toEqual(now(few));
     expect(Object.values(now(severalRules)).map((c) => c.sharedReads)).toEqual([1, 1, 1, 1]);
-    expect(many.before!.statements - few.before!.statements, 'before, each type cost four').toBe(120);
+    expect([many.before!.statements - few.before!.statements, oneRule.before!.statements - many.before!.statements, severalRules.before!.statements - oneRule.before!.statements],
+      'before, each type cost four, and ten more for one rule or seventeen for two tables with three').toEqual([120, 20 * 10, 10 * 17]);
     expect(few.own!.statements).toBeLessThan(few.before!.statements);
   }, 180_000);
 });

@@ -1913,6 +1913,9 @@ async function explainRules(
   // hired or already terminated as of `asOf`, BEFORE any criterion is considered. An empty criteria object
   // asks exactly that and nothing else — and it is the same call, so the answer cannot drift.
   const activeAtDate = await answers.holds({}, p.asOf);
+  // Read when a condition fails, and once however many do.
+  let employee: Promise<EligibilityEmployeeFacts | null> | undefined;
+  const facts = () => (employee ??= answers.facts(p.asOf));
 
   const rules: EligibilityRuleExplanation[] = [];
   for (const rule of explained.rules) {
@@ -1932,7 +1935,7 @@ async function explainRules(
       // the axis; nothing is compared here.
       for (const { axis, only } of conditionsOneByOne(rule)) {
         if (!(await answers.holds(only, p.asOf))) {
-          firstFailure = { axis, employeeValue: employeeValueForAxis(await answers.facts(p.asOf), axis, rule.criteria) };
+          firstFailure = { axis, employeeValue: employeeValueForAxis(await facts(), axis, rule.criteria) };
           break;
         }
       }

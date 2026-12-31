@@ -313,7 +313,7 @@ describe('Home Time Off from one bundled read',()=>{
    const staged=await statements(()=>stagedHomeTimeOff(subject.ctx,subject.employmentId,'en')),bundled=await statements(()=>readEmployeeHomeTimeOff(subject.ctx,subject.employmentId,'en'));
    same(bundled.result,staged.result,subject.employmentId);
    expect(bundled.sent.filter(text=>/leave_ledger|leave_request|leave_type|entitlement_template|entitlement_eligibility/.test(text)),'the one bundled read').toHaveLength(1);
-   expect(bundled.sent.filter(text=>text.includes('jsonb_build_array((select coalesce(jsonb_agg("employment"."id"'),'who the rules reach, and why not this employee').toHaveLength(2);
+   expect(bundled.sent.filter(text=>text.includes('jsonb_build_array((select coalesce(jsonb_agg("employment"."id"')),'who the rules reach, and why not this employee').toHaveLength(2);
    return bundled.sent.length;
   };
   const out=await measured(takenOut);
