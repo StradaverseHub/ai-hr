@@ -15579,7 +15579,7 @@
         "loginActivation": "Pentadbir seluruh kumpulan sahaja, untuk orang yang belum mempunyai log masuk.",
         "organisationNames": "Pentadbir boleh melihat nama ini. Hanya pentadbir seluruh kumpulan boleh mengubahnya, kerana nama dipaparkan pada skrin setiap [[legalEntity.oneLower]].",
         "leaveRequestOnBehalf": "Hanya menyenaraikan pekerja aktif [[legalEntity.otherLower]] di mana anda memegang leave.apply_on_behalf (HR Admin dan Super Admin secara lalai). Permohonan mengikut peraturan cuti, baki dan rantaian kelulusan pekerja itu sendiri.",
-        "leaveApproveOnBehalf": "Hanya menyenaraikan pelulus dalam [[legalEntity.otherLower]] di mana anda memegang leave.approve_on_behalf (HR Admin dan Super Admin secara lalai). Setiap keputusan memerlukan nota dan direkodkan sebagai dibuat bagi pihak pelulus.",
+        "leaveApproveOnBehalf": "Hanya menyenaraikan pelulus dalam [[legalEntity.otherLower]] di mana anda memegang leave.approve_on_behalf (HR Admin dan Super Admin secara lalai). Setiap keputusan direkodkan sebagai dibuat bagi pihak pelulus.",
         "supportTickets": "Setiap akaun yang log masuk boleh menghantar tiket dan hanya melihat tiket serta drafnya sendiri. Meja Sokongan adalah untuk mereka yang peranannya mempunyai Jawab tiket sokongan (Peranan dan Kumpulan Pengguna), bagi [[legalEntity.otherLower]] yang diliputinya; secara lalai pentadbir HR dan Pentadbir Sistem.",
         "supportDesk": "Memerlukan Jawab tiket sokongan (Peranan dan Kumpulan Pengguna), yang diberikan secara lalai kepada pentadbir HR dan Pentadbir Sistem. Hanya menunjukkan tiket [[legalEntity.otherLower]] yang diliputi oleh kebenaran itu.",
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
@@ -58745,8 +58745,6 @@
     "changeEmployee": "Tukar pekerja",
     "changeApprover": "Tukar pelulus",
     "submittedOnBehalfBy": "Dihantar bagi pihak oleh {name}",
-    "noteLabel": "Mengapa anda membuat keputusan untuk pelulus ini (wajib)",
-    "noteHint": "Disimpan bersama setiap keputusan yang anda buat di halaman ini. Pelulus melihatnya dalam notis.",
     "newestOf": "Menunjukkan {shown} yang terbaharu daripada {total}. Yang lebih lama muncul selepas anda memutuskan yang ini.",
     "byDate": "Diputuskan mengikut tarikh",
     "balanceTitle": "Baki Cuti {name}",
@@ -58791,7 +58789,6 @@
       "notApprover": "Orang yang dipilih bukan pelulus peringkat semasa permohonan ini.",
       "notPending": "Permohonan ini tidak lagi menunggu keputusan.",
       "submitter": "Anda memohon cuti ini bagi pihak pekerja, jadi anda tidak boleh juga membuat keputusan bagi pihak pelulus.",
-      "noteRequired": "Tambah nota mengapa anda membuat keputusan untuk pelulus.",
       "stale": "Permohonan ini telah berubah sejak anda membukanya. Muat semula halaman sebelum membuat keputusan.",
       "rejectReason": "Berikan sebab penolakan."
     }

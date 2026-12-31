@@ -15579,7 +15579,7 @@
         "loginActivation": "Chỉ quản trị viên cấp tập đoàn, cho người chưa có tài khoản đăng nhập.",
         "organisationNames": "Quản trị viên có thể xem các tên này. Chỉ quản trị viên toàn tập đoàn mới có thể thay đổi, vì tên hiển thị trên màn hình của mọi [[legalEntity.oneLower]].",
         "leaveRequestOnBehalf": "Chỉ liệt kê nhân viên đang làm việc của [[legalEntity.otherLower]] mà bạn có quyền leave.apply_on_behalf (mặc định HR Admin và Super Admin). Đơn tuân theo quy định nghỉ phép, số dư và chuỗi phê duyệt của chính nhân viên.",
-        "leaveApproveOnBehalf": "Chỉ liệt kê người duyệt trong [[legalEntity.otherLower]] mà bạn có quyền leave.approve_on_behalf (mặc định HR Admin và Super Admin). Mỗi quyết định cần ghi chú và được ghi nhận là thực hiện thay người duyệt.",
+        "leaveApproveOnBehalf": "Chỉ liệt kê người duyệt trong [[legalEntity.otherLower]] mà bạn có quyền leave.approve_on_behalf (mặc định HR Admin và Super Admin). Mỗi quyết định được ghi nhận là thực hiện thay người duyệt.",
         "supportTickets": "Mọi tài khoản đã đăng nhập đều có thể gửi phiếu và chỉ thấy phiếu cùng bản nháp của chính mình. Bộ phận hỗ trợ dành cho người có vai trò mang quyền Trả lời phiếu hỗ trợ (Vai trò và Nhóm người dùng), cho các [[legalEntity.otherLower]] mà quyền đó bao phủ; mặc định là quản trị viên HR và Quản trị viên hệ thống.",
         "supportDesk": "Cần quyền Trả lời phiếu hỗ trợ (Vai trò và Nhóm người dùng), mặc định được cấp cho quản trị viên HR và Quản trị viên hệ thống. Chỉ hiển thị phiếu của các [[legalEntity.otherLower]] mà quyền đó bao phủ.",
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
@@ -58745,8 +58745,6 @@
     "changeEmployee": "Đổi nhân viên",
     "changeApprover": "Đổi người duyệt",
     "submittedOnBehalfBy": "Được {name} gửi thay",
-    "noteLabel": "Lý do bạn quyết định thay người duyệt này (bắt buộc)",
-    "noteHint": "Được lưu cùng mỗi quyết định bạn đưa ra trên trang này. Người duyệt sẽ thấy trong thông báo.",
     "newestOf": "Đang hiển thị {shown} yêu cầu mới nhất trong số {total}. Các yêu cầu cũ hơn sẽ hiện ra khi bạn quyết định những yêu cầu này.",
     "byDate": "Quyết định theo từng ngày",
     "balanceTitle": "Số dư phép của {name}",
@@ -58791,7 +58789,6 @@
       "notApprover": "Người được chọn không phải là người duyệt cấp hiện tại của yêu cầu này.",
       "notPending": "Yêu cầu này không còn chờ quyết định.",
       "submitter": "Bạn đã xin nghỉ phép này thay nhân viên, nên không thể đồng thời quyết định thay người duyệt.",
-      "noteRequired": "Thêm ghi chú về lý do bạn quyết định thay người duyệt.",
       "stale": "Yêu cầu này đã thay đổi kể từ khi bạn mở. Hãy tải lại trang trước khi quyết định.",
       "rejectReason": "Hãy nêu lý do từ chối."
     }

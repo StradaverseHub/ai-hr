@@ -15579,7 +15579,7 @@
         "loginActivation": "เฉพาะผู้ดูแลระบบระดับกลุ่ม สำหรับบุคคลที่ยังไม่มีบัญชีเข้าสู่ระบบ",
         "organisationNames": "ผู้ดูแลระบบดูชื่อเหล่านี้ได้ เฉพาะผู้ดูแลระบบทั้งกลุ่มเท่านั้นที่เปลี่ยนได้ เพราะชื่อจะแสดงบนหน้าจอของทุก[[legalEntity.oneLower]]",
         "leaveRequestOnBehalf": "แสดงเฉพาะพนักงานที่ยังทำงานอยู่ของ[[legalEntity.otherLower]]ที่คุณมีสิทธิ์ leave.apply_on_behalf (ค่าเริ่มต้นคือ HR Admin และ Super Admin) คำขอเป็นไปตามกฎการลา ยอดคงเหลือ และสายการอนุมัติของพนักงานเอง",
-        "leaveApproveOnBehalf": "แสดงเฉพาะผู้อนุมัติใน[[legalEntity.otherLower]]ที่คุณมีสิทธิ์ leave.approve_on_behalf (ค่าเริ่มต้นคือ HR Admin และ Super Admin) ทุกการตัดสินใจต้องมีหมายเหตุ และบันทึกว่าทำแทนผู้อนุมัติ",
+        "leaveApproveOnBehalf": "แสดงเฉพาะผู้อนุมัติใน[[legalEntity.otherLower]]ที่คุณมีสิทธิ์ leave.approve_on_behalf (ค่าเริ่มต้นคือ HR Admin และ Super Admin) ทุกการตัดสินใจจะบันทึกว่าทำแทนผู้อนุมัติ",
         "supportTickets": "ทุกบัญชีที่เข้าสู่ระบบส่งทิกเก็ตได้ และเห็นเฉพาะทิกเก็ตและฉบับร่างของตนเอง ฝ่ายช่วยเหลือมีไว้สำหรับผู้ที่บทบาทมีสิทธิ์ตอบทิกเก็ตช่วยเหลือ (บทบาทและกลุ่มผู้ใช้) สำหรับ[[legalEntity.otherLower]]ที่ครอบคลุม โดยค่าเริ่มต้นคือผู้ดูแลระบบ HR และผู้ดูแลระบบ",
         "supportDesk": "ต้องมีสิทธิ์ตอบทิกเก็ตช่วยเหลือ (บทบาทและกลุ่มผู้ใช้) ซึ่งให้แก่ผู้ดูแลระบบ HR และผู้ดูแลระบบโดยค่าเริ่มต้น แสดงเฉพาะทิกเก็ตของ[[legalEntity.otherLower]]ที่สิทธิ์นั้นครอบคลุม",
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
@@ -58745,8 +58745,6 @@
     "changeEmployee": "เปลี่ยนพนักงาน",
     "changeApprover": "เปลี่ยนผู้อนุมัติ",
     "submittedOnBehalfBy": "ยื่นแทนโดย {name}",
-    "noteLabel": "เหตุผลที่คุณตัดสินใจแทนผู้อนุมัติคนนี้ (จำเป็น)",
-    "noteHint": "บันทึกไว้กับทุกการตัดสินใจของคุณในหน้านี้ ผู้อนุมัติจะเห็นในการแจ้งเตือน",
     "newestOf": "แสดง {shown} รายการล่าสุดจาก {total} รายการ รายการที่เก่ากว่าจะปรากฏเมื่อคุณตัดสินใจรายการเหล่านี้แล้ว",
     "byDate": "ตัดสินใจทีละวันที่",
     "balanceTitle": "ยอดวันลาของ {name}",
@@ -58791,7 +58789,6 @@
       "notApprover": "ผู้ที่เลือกไม่ใช่ผู้อนุมัติระดับปัจจุบันของคำขอนี้",
       "notPending": "คำขอนี้ไม่ได้รอการตัดสินใจแล้ว",
       "submitter": "คุณยื่นคำขอลานี้แทนพนักงาน จึงไม่สามารถตัดสินใจแทนผู้อนุมัติได้อีก",
-      "noteRequired": "โปรดเพิ่มหมายเหตุว่าทำไมคุณจึงตัดสินใจแทนผู้อนุมัติ",
       "stale": "คำขอนี้เปลี่ยนไปตั้งแต่คุณเปิด โปรดโหลดหน้าใหม่ก่อนตัดสินใจ",
       "rejectReason": "โปรดระบุเหตุผลที่ปฏิเสธ"
     }
