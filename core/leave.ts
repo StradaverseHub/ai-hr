@@ -5067,6 +5067,7 @@ export async function previewLeaveDeduction(
         // application will not touch.
         balanceSourceTypeId: leaveType.balanceSourceTypeId,
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
+        paid: leaveType.paid, // d5444f97 — whether a No Balance day is paid
         // dea9ee30 — days earned and not added yet count here too, as the submission counts them.
         dailySchedule: dailyLeaveScheduleSql,
         // ea12f4c1 — No Balance, exactly as the submission reads it.
@@ -9843,7 +9844,8 @@ async function editLeaveRequestInTransaction(
         // type, the dates, or the duration, any of which moves the boundary — carrying the old split forward
         // would leave the request claiming unpaid days it no longer has (or paying for days it cannot cover).
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
-        // ea12f4c1 — No Balance: an edit measures nothing either, and every edited day is unpaid.
+        paid: leaveType.paid,
+        // ea12f4c1 — No Balance: an edit measures nothing either. d5444f97 — its days are paid or unpaid as the type is.
         entitlementType: leaveType.entitlementType,
         // 2e1666ba Part 3 — an edit is measured against the Event / Lifetime Quota exactly as a submission is.
         yearCycleOverride: leaveType.yearCycleOverride,
