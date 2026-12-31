@@ -4,6 +4,7 @@ import { getSession } from '@/lib/session';
 import { Button, Card, ErrorBanner, Field, PageHeader, inputCls } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { ImportRefusal, type Tile } from '@/packs/performance/onehr/imports-model';
+import { isGradehGapKind } from '@/packs/performance/onehr/gradeh-gap-export-service';
 import { importSpec } from '@/packs/performance/onehr/imports-registry';
 import { requireImportSuper, viewImport, type ImportView } from '@/packs/performance/onehr/imports-service';
 import { answerImportAction, applyImportAction, passQualityAction, uploadImportAction } from './actions';
@@ -65,6 +66,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
             <input type="hidden" name="kind" value={kind} />
             <Field label="CSV or XLSX file"><input type="file" name="file" accept=".csv,.xlsx" required className={inputCls} /></Field>
             <div className="flex justify-end gap-2">
+              {isGradehGapKind(kind) ? <a href={download('missing')}>Who is missing</a> : null}
               <a href={download('template')}>Template</a>
               <Button type="submit">Check</Button>
             </div>
