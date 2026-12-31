@@ -1,0 +1,363 @@
+/**
+ * Board 10581fd1 (part 2) — ONE SAVE FOR ALL THE STEPS OF A LEAVE TYPE, on the real pages in a real browser (Turbopack preview, test
+ * database, two fictional HR administrators). Pictures and measures go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
+ *
+ *   · Annual Leave with every step opened and a table open for editing has as many cards as the Save accepts, and not one more;
+ *   · a setting changed on each of the four steps is saved by one Save: one request, all of it in the database, and afterwards every step
+ *     starts from what is saved, the table still open;
+ *   · Back and Forward go through the steps, and none of them asks or loses anything; reload and closing ask in the browser's words;
+ *   · a card the server refuses on one step: nothing of any step is saved, that step opens, everything typed is still there;
+ *   · two administrators: the same section is refused, also after another step was read meanwhile; different sections are both saved;
+ *   · the reminder's Save: refused, HR stays; saved, HR is where the link leads;
+ *   · without a connection nothing is lost, and the same Save goes through once it is back;
+ *   · No Balance chosen with unsaved settings it does not use: they are named, and not saved;
+ *   · the old addresses of the steps, with their place on the page, open the step on the one address;
+ *   · how long the steps take to open and how much memory they hold with sixteen tables, one step and all four.
+ *
+ * What is written, card by card: test/leave-one-save-10581fd1-db.test.ts. Nothing moves: test/leave-one-save-10581fd1.browser.test.tsx.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { and, eq, gt, sql } from 'drizzle-orm';
+import { chromium, type Browser, type Page } from 'playwright';
+import { afterAll, expect, it } from 'vitest';
+import { createEntitlementTemplate } from '../core/entitlement-template';
+import { hireEmployee } from '../core/org';
+import * as s from '../db/schema';
+import { LOCALE_COOKIE } from '../i18n/config';
+import { LEAVE_TYPE_TAB_MAX_CARDS } from '../lib/leave-type-card-fields';
+import en from '../messages/en.json';
+import { LEAVE_SETTINGS_HREF } from '../packs/leave';
+import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase } from './harness';
+import { OwnedVisualPreview } from './helpers/owned-visual-preview';
+
+let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
+afterAll(async () => {
+  const results = await Promise.allSettled([browser?.close(), preview?.close()]);
+  await closeAll();
+  const failures = results.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []));
+  if (failures.length) throw new AggregateError(failures, '10581fd1 one Save rendered cleanup failed');
+}, 30_000);
+
+const TYPES = '/admin/leave-config/types';
+const VIEWS = ['type', 'policy', 'application', 'tables'] as const;
+type View = (typeof VIEWS)[number];
+const ITEM = { type: 'leaveTypes', policy: 'leavePolicy', application: 'leaveApplicationRules', tables: 'entitlementTables' } as const;
+const NAMES = Object.fromEntries(VIEWS.map((view) => [view, en.admin.leaveConfigMap.item[ITEM[view]]])) as Record<View, string>;
+const addressOf = (view: View, id: string, more = '') => `${TYPES}?${view === 'type' ? '' : `view=${view}&`}leaveType=${id}${more}`;
+const BAR = en.admin.leaveConfigTypes.saveBar;
+const LEAVE = en.admin.leave;
+const soon = { timeout: 60_000 };
+
+it('one Save for all the steps, on the real pages', async ({ signal }) => {
+  const database = new URL(process.env.TEST_DATABASE_URL!);
+  expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
+  expect(database.pathname).toMatch(/test/);
+  const evidence = resolve(process.env.AIHR_FOCUSED_EVIDENCE_DIR ?? '/tmp/aihr-10581fd1-one-save-evidence');
+  mkdirSync(evidence, { recursive: true });
+  await migrateTestDb();
+  await resetDb();
+  const b = await seedBase();
+  const hr = adminCtx(b);
+  const person = async (fullName: string, primaryEmail: string) =>
+    (await hireEmployee(hr, { person: { fullName, primaryEmail }, companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: '2024-01-01' })).personId;
+  const second = await createAppUser(b.tenantId, await person('Fictional Second Reviewer', 'one-save-second@fixture.invalid'), 'hr_admin');
+  await owner.db.update(s.appUser).set({ personId: await person('Fictional First Reviewer', 'one-save-first@fixture.invalid') }).where(eq(s.appUser.id, b.adminUserId));
+  await owner.db.update(s.appUser).set({ onboardedAt: new Date() }).where(eq(s.appUser.tenantId, b.tenantId));
+
+  const annual = b.annualLeaveTypeId;
+  await owner.db.update(s.leaveType).set({ yearCycleOverride: 'c2c', accrualMethod: 'grant_on_hire_prorated', allowNegativeBalance: false, minAdvanceDays: 3 }).where(eq(s.leaveType.id, annual));
+  const study = (await owner.db.insert(s.leaveType).values({ tenantId: b.tenantId, code: 'FIC_STUDY', name: 'Fictional Study Leave', paid: true, counting: 'working_days', yearCycleOverride: 'c2c' }).returning({ id: s.leaveType.id }))[0]!.id;
+  const tables: string[] = [];
+  for (let n = 1; n <= 16; n++) {
+    tables.push((await createEntitlementTemplate(hr, { leaveTypeId: annual, name: `Fictional Table ${String(n).padStart(2, '0')}`, serviceBands: Array.from({ length: 5 }, (_, i) => ({ fromYears: i * 2, toYears: i === 4 ? null : i * 2 + 2, days: 10 + n + i })), validFrom: '2024-01-01' })).lineageId);
+  }
+  const [standard, clerk] = tables as [string, string];
+  const typeRow = async (id = annual) => (await owner.db.select().from(s.leaveType).where(eq(s.leaveType.id, id)))[0]!;
+  const version = async (lineageId: string) => (await owner.db.select().from(s.entitlementTemplate).where(eq(s.entitlementTemplate.lineageId, lineageId)));
+  const everything = async (id = annual) => JSON.stringify([await typeRow(id), await owner.db.select().from(s.entitlementTemplate).where(eq(s.entitlementTemplate.leaveTypeId, id)).orderBy(s.entitlementTemplate.id)]);
+  const lastEvent = async () => Number((await owner.db.execute<{ n: string }>(sql`select coalesce(max(sequence), 0)::text as n from public.domain_event`))[0]!.n);
+  const eventsSince = async (at: number) => (await owner.db.select({ type: s.domainEvent.eventType }).from(s.domainEvent).where(and(eq(s.domainEvent.tenantId, b.tenantId), gt(s.domainEvent.sequence, at))).orderBy(s.domainEvent.sequence))
+    .map((e) => e.type).filter((name) => /^(leave-type|entitlement-template)\./.test(name));
+
+  const origin = 'http://127.0.0.1:3187';
+  preview = new OwnedVisualPreview(origin, join(evidence, '10581fd1-one-save-preview.log'), signal, evidence);
+  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-precise-memory-info'] });
+  const errors: string[] = [], checks: Record<string, unknown> = {};
+  /** One administrator with a window of their own. */
+  const reviewer = async (userId: string) => {
+    const context = await browser!.newContext({ viewport: { width: 1280, height: 900 } });
+    await context.addCookies([{ name: 'dev_user', value: userId, url: origin }, { name: LOCALE_COOKIE, value: 'en', url: origin }]);
+    const page = await context.newPage();
+    page.setDefaultTimeout(90_000);
+    page.on('pageerror', (e) => errors.push(String(e).slice(0, 400)));
+    return { context, page, ...pageOf(page) };
+  };
+  await preview.start();
+
+  /** What a test does and reads on one page. */
+  function pageOf(page: Page) {
+    const steps = page.getByTestId('step-progress');
+    const saveBar = page.getByTestId('tab-save-bar');
+    const save = saveBar.getByRole('button', { name: LEAVE.save, exact: true });
+    const says = () => page.getByTestId('tab-save-says').innerText();
+    const step = (view: View) => page.locator(`[data-leave-step="${view}"]`);
+    const question = page.getByRole('alertdialog');
+    const answer = async (words: string) => { await question.getByRole('button', { name: words, exact: true }).click(); };
+    const current = () => steps.locator('li[data-state="current"]').getAttribute('data-step');
+    /** The step is on the screen, and React has taken it over: a press or a word before that would be lost. */
+    const shown = async (view: View) => {
+      await expect.poll(current, { ...soon, message: view }).toBe(ITEM[view]);
+      await step(view).filter({ visible: true }).waitFor();
+      await page.waitForLoadState('networkidle');
+      await page.waitForFunction((wanted) => {
+        const controls = [...document.querySelectorAll(`[data-leave-step="${wanted}"] :is(button, input:not([type="hidden"]), select, textarea)`)];
+        return controls.length > 0 && controls.every((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber')));
+      }, view);
+    };
+    return {
+      steps, saveBar, save, says, step, question, answer, current, shown,
+      address: () => { const url = new URL(page.url()); return url.pathname + url.search; },
+      open: async (path: string, view: View) => {
+        expect((await preview!.goto(page, path, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), path).toBe(200);
+        await shown(view);
+      },
+      go: async (view: View) => { await steps.locator(`li[data-step="${ITEM[view]}"] a`).click(); await shown(view); },
+      marks: () => steps.locator('li').evaluateAll((els) => els.flatMap((el) => { const dot = el.querySelector('[data-step-mark]'); return dot ? [`${el.getAttribute('data-step')} ${dot.getAttribute('data-step-mark')}`] : []; })),
+      name: step('type').locator('input[name="name"]:not([type="hidden"])').first(),
+      negative: step('policy').locator('[data-testid="policy-negative-balance"] input[type="checkbox"]'),
+      floor: step('policy').locator('input[name="maxNegativeBalance"]:not([type="hidden"])'),
+      notice: step('application').locator('input[name="minAdvanceDays"]'),
+      backdating: step('application').locator('input[name="backdatingLimitDays"]'),
+      defaultTable: page.getByTestId('default-table-select'),
+      tableName: page.getByTestId('entitlement-table-form').locator('input[name="name"]'),
+      saved: async () => { await saveBar.getByText(BAR.saved, { exact: true }).waitFor(); await page.waitForLoadState('networkidle'); },
+      picture: async (name: string) => { await page.waitForTimeout(250); await page.screenshot({ path: join(evidence, `10581fd1-one-save-${name}.png`) }); },
+    };
+  }
+  const a = await reviewer(b.adminUserId);
+  const { page } = a;
+  /** The Saves the browser sent: a server action is a POST to the page's own address. */
+  const posts: string[] = [];
+  page.on('request', (request) => { if (request.method() === 'POST' && new URL(request.url()).pathname === TYPES) posts.push(request.postData() ?? ''); });
+  const closing: string[] = [];
+  page.on('dialog', (dialog) => { closing.push(dialog.type()); void dialog.accept(); });
+
+  // ── Every step opened, a table open for editing ──────────────────────────────────────────────────────────────────
+  await a.open(addressOf('type', annual), 'type');
+  for (const view of ['policy', 'application'] as const) await a.go(view);
+  await a.go('tables');
+  await page.locator(`a[href*="editTemplate=${clerk}"]`).first().click();
+  await a.tableName.waitFor();
+  await a.shown('tables');
+  const cards = Object.fromEntries(await Promise.all(VIEWS.map(async (view) => [view, await a.step(view).locator('[data-tab-card]').count()] as const)));
+  checks.cards = cards;
+  expect(cards).toEqual({ type: 4, policy: 5, application: 11, tables: 2 });
+  expect(Object.values(cards).reduce((sum, n) => sum + n, 0)).toBe(LEAVE_TYPE_TAB_MAX_CARDS);
+
+  // ── Changed on each step, saved once ─────────────────────────────────────────────────────────────────────────────
+  await a.tableName.fill('Fictional Clerk Table');
+  await a.defaultTable.selectOption(standard);
+  await a.go('application');
+  await a.notice.fill('7');
+  await a.go('policy');
+  await a.negative.check();
+  await a.floor.fill('5');
+  await a.go('type');
+  await a.name.fill('Fictional Annual Leave');
+  expect(await a.says()).toBe(BAR.notSaved.replace('{steps}', VIEWS.map((view) => NAMES[view]).join(', ')));
+  expect(await a.marks()).toEqual(VIEWS.map((view) => `${ITEM[view]} unsaved`));
+  await a.picture('changed');
+  // Back and Forward go through the steps, and nothing asks or is lost.
+  await page.goBack();
+  await a.shown('policy');
+  await page.goBack();
+  await a.shown('application');
+  expect([await a.question.count(), await a.notice.inputValue(), await a.floor.inputValue(), closing]).toEqual([0, '7', '5', []]);
+  await page.goForward();
+  await a.shown('policy');
+  const before = await everything(), at = await lastEvent();
+  expect(await everything(), 'nothing is saved by moving').toBe(before);
+  posts.length = 0;
+  await a.save.dblclick();
+  await a.answer(LEAVE.saveConfirmConfirm);
+  await a.saved();
+  expect(posts.length, 'a double click, four steps, one request').toBe(1);
+  expect(await typeRow()).toMatchObject({ name: 'Fictional Annual Leave', allowNegativeBalance: true, maxNegativeBalance: '5.00', minAdvanceDays: 7, defaultEntitlementTemplateLineageId: standard });
+  expect((await version(clerk)).map((v) => v.name)).toEqual(['Fictional Clerk Table']);
+  expect((await eventsSince(at)).sort()).toEqual(['entitlement-template.updated', 'leave-type.default-entitlement-table.set', 'leave-type.updated', 'leave-type.updated', 'leave-type.updated']);
+  expect([await a.marks(), await a.save.isDisabled(), a.address()]).toEqual([[], true, addressOf('policy', annual)]);
+  await a.go('tables');
+  expect([await a.tableName.inputValue(), await a.defaultTable.inputValue(), await a.marks()], 'the table is still open, as it is saved').toEqual(['Fictional Clerk Table', standard, []]);
+  await a.picture('saved-tables');
+  expect(closing, 'nothing is unsaved, so nothing asks').toEqual([]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await a.shown('tables');
+  expect([await a.tableName.inputValue(), closing], 'a reload opens the same step with the same table').toEqual(['Fictional Clerk Table', []]);
+
+  // ── Refused on one step ──────────────────────────────────────────────────────────────────────────────────────────
+  await a.open(addressOf('policy', annual), 'policy');
+  await a.floor.fill('8');
+  await a.go('application');
+  const minimum = a.step('application').locator('input[name="minDaysPerApplication"]'), longest = a.step('application').locator('input[name="maxConsecutiveDays"]');
+  await minimum.fill('5');
+  await page.getByTestId('limit-consecutive').locator('input[type="radio"][value="limited"]').check();
+  await longest.fill('2');
+  await a.go('type');
+  await a.name.fill('Fictional Third Name');
+  const untouched = await everything(), then = await lastEvent();
+  await a.save.click();
+  await a.answer(LEAVE.saveConfirmConfirm);
+  await a.shown('application');
+  expect(await a.saveBar.getByRole('alert').innerText()).toBe(BAR.failed.replace('{steps}', NAMES.application));
+  expect(await a.marks()).toEqual(['leaveTypes unsaved', 'leavePolicy unsaved', 'leaveApplicationRules failed']);
+  await page.locator('form[data-card-problem="true"] [role="alert"]').first().waitFor();
+  await a.picture('refused');
+  expect([await everything(), await eventsSince(then)], 'nothing of the other steps is saved').toEqual([untouched, []]);
+  expect([await a.name.inputValue(), await a.floor.inputValue(), Number(await minimum.inputValue()), Number(await longest.inputValue())], 'and everything typed is still there').toEqual(['Fictional Third Name', '8', 5, 2]);
+
+  // ── The reminder ─────────────────────────────────────────────────────────────────────────────────────────────────
+  const title = LEAVE.workspaceSaveFirstTitle.replace('{name}', 'Fictional Annual Leave');
+  await page.getByTestId('leave-settings-back').click();
+  await a.question.waitFor();
+  expect(await a.question.innerText()).toContain(title);
+  expect(await a.question.innerText()).toContain(LEAVE.workspaceSaveFirstDescription.replace('{steps}', [NAMES.type, NAMES.policy, NAMES.application].join(', ')));
+  await a.picture('reminder');
+  await a.answer(LEAVE.save);
+  await a.question.getByText(LEAVE.saveConfirmTitle).waitFor();
+  await a.answer(LEAVE.saveConfirmConfirm);
+  await a.saveBar.getByRole('alert').waitFor();
+  await page.waitForTimeout(500);
+  expect([a.address().startsWith(TYPES), await a.current(), await everything()], 'refused: HR stays, and nothing is saved').toEqual([true, ITEM.application, untouched]);
+  await longest.fill('9');
+  await page.getByTestId('leave-settings-back').click();
+  await a.answer(LEAVE.save);
+  await a.question.getByText(LEAVE.saveConfirmTitle).waitFor();
+  await a.answer(LEAVE.saveConfirmConfirm);
+  await expect.poll(a.address, soon).toBe(LEAVE_SETTINGS_HREF);
+  expect(await typeRow()).toMatchObject({ name: 'Fictional Third Name', maxNegativeBalance: '8.00', minDaysPerApplication: '5.00', maxConsecutiveDays: '9.00' });
+  expect(closing, 'and the browser did not ask as well').toEqual([]);
+
+  // ── Two administrators ───────────────────────────────────────────────────────────────────────────────────────────
+  const z = await reviewer(second);
+  await a.open(addressOf('application', annual), 'application');
+  await a.notice.fill('10');
+  await z.open(addressOf('application', annual), 'application');
+  await z.notice.fill('12');
+  await z.save.click();
+  await z.saved();
+  // The step that is read now brings a newer page; the section HR is working on stays what it was drawn with.
+  await a.go('tables');
+  await a.save.click();
+  await a.shown('application');
+  await page.locator('form[data-card-problem="true"]').getByText(BAR.changedMeanwhile).waitFor();
+  expect([(await typeRow()).minAdvanceDays, await a.notice.inputValue()], 'refused; the other one\'s stays, and so does what HR typed').toEqual([12, '10']);
+  await a.picture('changed-meanwhile');
+  await a.saveBar.getByRole('button', { name: LEAVE.discardChanges, exact: true }).click();
+  await a.answer(LEAVE.discardChanges);
+  await expect.poll(() => a.notice.inputValue(), soon).toBe('12');
+  // Different sections are both saved, and each page then shows the other's.
+  await a.go('policy');
+  await a.floor.fill('6');
+  await z.notice.fill('4');
+  await z.save.click();
+  await z.saved();
+  await a.save.click();
+  await a.saved();
+  expect(await typeRow()).toMatchObject({ maxNegativeBalance: '6.00', minAdvanceDays: 4 });
+  await a.go('application');
+  await expect.poll(() => a.notice.inputValue(), soon).toBe('4');
+  await z.context.close();
+
+  // ── Without a connection ─────────────────────────────────────────────────────────────────────────────────────────
+  await a.notice.fill('5');
+  await a.context.setOffline(true);
+  await a.save.click();
+  await a.saveBar.getByText(BAR.offline, { exact: true }).waitFor();
+  expect([await a.notice.inputValue(), (await typeRow()).minAdvanceDays]).toEqual(['5', 4]);
+  await a.picture('offline');
+  await a.context.setOffline(false);
+  await a.save.click();
+  await a.saved();
+  expect((await typeRow()).minAdvanceDays).toBe(5);
+
+  // ── Closing and reloading ask in the browser's words ─────────────────────────────────────────────────────────────
+  await a.notice.fill('6');
+  closing.length = 0;
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await a.shown('application');
+  expect([closing, await a.notice.inputValue()]).toEqual([['beforeunload'], '5']);
+
+  // ── No Balance ───────────────────────────────────────────────────────────────────────────────────────────────────
+  await a.open(addressOf('policy', study), 'policy');
+  await a.negative.check();
+  await a.floor.fill('4');
+  await a.go('application');
+  await a.notice.fill('2');
+  await a.go('type');
+  await page.getByRole('radio', { name: en.admin.leaveConfigTypes.entitlementType.none }).click();
+  await page.getByTestId('no-balance-not-saved').waitFor();
+  expect(await page.getByTestId('no-balance-not-saved').getByRole('listitem').allInnerTexts()).toEqual([`${NAMES.policy}: ${LEAVE.negativeBalanceSectionTitle}`]);
+  await a.picture('no-balance');
+  await a.answer(en.admin.leaveConfigTypes.entitlementType.confirmButton);
+  expect(await a.marks()).toEqual(['leaveTypes unsaved', 'leaveApplicationRules unsaved']);
+  await a.save.click();
+  await a.answer(LEAVE.saveConfirmConfirm);
+  await a.saved();
+  expect(await typeRow(study)).toMatchObject({ entitlementType: 'none', allowNegativeBalance: false, maxNegativeBalance: null, minAdvanceDays: 2 });
+  await expect.poll(() => a.steps.locator('li').count(), { ...soon, message: 'without Entitlement Table' }).toBe(3);
+  expect(await a.marks()).toEqual([]);
+
+  // ── The old addresses, and a place on the page ───────────────────────────────────────────────────────────────────
+  for (const [old, view, now] of [
+    [`/admin/leave-config/policy?leaveType=${annual}`, 'policy', addressOf('policy', annual)],
+    [`/admin/leave-config/entitlement-tables?leaveType=${annual}&editTemplate=${clerk}`, 'tables', addressOf('tables', annual, `&editTemplate=${clerk}`)],
+  ] as const) {
+    await a.open(old, view);
+    await expect.poll(a.address, { ...soon, message: old }).toBe(now);
+  }
+  await a.open(`/admin/leave-config/entitlement-tables?leaveType=${annual}#employee-coverage`, 'tables');
+  await expect.poll(() => page.evaluate(() => {
+    const [place, body] = [document.getElementById('employee-coverage')!.getBoundingClientRect(), document.querySelector('[data-leave-step="tables"]')!.getBoundingClientRect()];
+    return place.top >= body.top - 1 && place.top < body.bottom;
+  }), { ...soon, message: 'the link still arrives at its place' }).toBe(true);
+  expect(new URL(page.url()).hash).toBe('#employee-coverage');
+
+  // ── Time and memory with sixteen tables ──────────────────────────────────────────────────────────────────────────
+  const devtools = await a.context.newCDPSession(page);
+  const heap = async () => {
+    await devtools.send('HeapProfiler.collectGarbage');
+    const { usedSize } = await devtools.send('Runtime.getHeapUsage');
+    return Math.round(usedSize / 1024 / 102.4) / 10;
+  };
+  const measured: Record<string, unknown> = {};
+  for (const view of VIEWS) {
+    const times: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      const started = performance.now();
+      await a.open(addressOf(view, annual), view);
+      times.push(Math.round(performance.now() - started));
+    }
+    measured[view] = { openedMs: Math.min(...times.slice(1)), heapMb: await heap(), htmlKb: await page.evaluate(() => Math.round((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).decodedBodySize / 1024)) };
+  }
+  await a.open(addressOf('type', annual), 'type');
+  const moves: Record<string, number> = {};
+  for (const view of ['policy', 'application', 'tables', 'type', 'tables'] as const) {
+    const started = await page.evaluate(() => performance.now());
+    await a.steps.locator(`li[data-step="${ITEM[view]}"] a`).click();
+    await page.waitForFunction((wanted) => { const el = document.querySelector<HTMLElement>(`[data-leave-step="${wanted}"]`); return el !== null && !el.hidden && el.querySelector('[data-tab-card]') !== null; }, view, { polling: 'raf' });
+    moves[`${Object.keys(moves).length + 1} ${view}`] = Math.round((await page.evaluate(() => performance.now())) - started);
+    await a.shown(view);
+  }
+  measured.moves = moves;
+  measured.heapAllStepsMb = await heap();
+  measured.elements = await page.evaluate(() => document.querySelectorAll('main *').length);
+  checks.measured = measured;
+  console.info('LEAVE_ONE_SAVE_MEASURED ' + JSON.stringify(measured));
+  expect(measured.heapAllStepsMb as number, 'all steps open are no burden to a browser').toBeLessThan(400);
+
+  writeFileSync(join(evidence, '10581fd1-one-save-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, errors }, null, 2));
+  expect(errors, 'no error in the browser').toEqual([]);
+  await a.context.close();
+  await preview.stop();
+}, 900_000);

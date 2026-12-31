@@ -24,7 +24,8 @@ vi.mock('../core/leave-dependency-lock', async (importOriginal) => {
 });
 
 import { createEligibilityRule, createEntitlementTemplate, updateEntitlementTemplate } from '../core/entitlement-template';
-import { LEAVE_TYPE_TAB_MAX_CARDS, saveLeaveTypeTab, type LeaveTypeTabCommand } from '../core/leave-type-tab-save';
+import { saveLeaveTypeTab, type LeaveTypeTabCommand } from '../core/leave-type-tab-save';
+import { LEAVE_TYPE_TAB_MAX_CARDS } from '../lib/leave-type-card-fields';
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import type { LeaveTypeCardDrawn } from '../core/leave-type-tab-save';

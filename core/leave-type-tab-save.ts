@@ -54,15 +54,7 @@ import {
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { LeavePayrollBusyError, LeavePayrollClosedError } from '../packs/payroll/service';
 import { allowsUnpaidAfterEntitlementChange, leaveTypeAllowsUnpaid, leaveTypeHasNoBalance, leaveTypeUnpaidWithBalance } from '../lib/leave-entitlement-type';
-import { cardStillAsDrawn, tableField, type LeaveTypeDrawn } from '../lib/leave-type-card-fields';
-
-/**
- * The most cards one leave type's screen holds, all steps together: Annual Leave's. Basic Information 4 (the details, the approval
- * workflow with its partial approval, the scheduler), Leave Policy 5, Application Rules 11, the default table and one table open for
- * editing. test/leave-one-save-10581fd1-cards.dom.test.tsx counts them on the drawn screens, so that a new card fails that test and
- * not somebody's Save. It refuses a hand-made request; it never trims one.
- */
-export const LEAVE_TYPE_TAB_MAX_CARDS = 22;
+import { cardStillAsDrawn, LEAVE_TYPE_TAB_MAX_CARDS, tableField, type LeaveTypeDrawn } from '../lib/leave-type-card-fields';
 
 type UpdateLeaveTypeParams = Parameters<typeof updateLeaveType>[1];
 type SetLeaveTypeRulesParams = Parameters<typeof setLeaveTypeRules>[1];

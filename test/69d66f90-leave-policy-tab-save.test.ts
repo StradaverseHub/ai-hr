@@ -75,7 +75,7 @@ import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { createLeaveType } from '../core/admin';
 import { createEntitlementTemplate, setLeaveTypeDefaultTemplate } from '../core/entitlement-template';
-import { LEAVE_TYPE_TAB_MAX_CARDS } from '../core/leave-type-tab-save';
+import { LEAVE_TYPE_TAB_MAX_CARDS } from '../lib/leave-type-card-fields';
 import { saveLeaveTypeTabAction, type LeaveTypeTabCard } from '../app/admin/actions';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
