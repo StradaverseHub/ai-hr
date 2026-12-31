@@ -419,8 +419,8 @@ test and not a Save. The default table and the table open for editing are two of
   refused for an overlap that is there already. Neither decides who is in which table, and the refusal would keep HR from correcting a
   table's days.
 - **How long the lock is held.** The Save holds the leave configuration lock for its whole transaction, as each step's Save did.
-  Measured on a hosted runner with 16 tables and 1,000 employees: 0.23 to 0.29 seconds for all 22 cards (114 to 119 statements), against
-  0.02 to 0.09 seconds for one step alone. Accepted in the review of this build, not an owner decision. The number of statements depends on
+  Measured on a hosted runner with 16 tables and 1,000 employees: 0.24 to 0.30 seconds for all 23 cards (120 to 125 statements), against
+  0.03 to 0.17 seconds for one step alone. Accepted in the review of this build, not an owner decision. The number of statements depends on
   the cards and not on employees (`test/leave-one-save-lock-10581fd1.test.ts`).
 
 **What HR sees.** The top bar names the steps with changes ("Not saved yet: Leave Policy, Application Rules"), and each has a dot in the
