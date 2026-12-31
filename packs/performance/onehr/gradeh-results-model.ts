@@ -3,7 +3,7 @@ import { gradehDeemedDeadline, gradehTalentLabel, type GradehDeemedSettings } fr
 import type { GradehListedRow, GradehRow } from './gradeh-people-model';
 
 type Pair = { perf: string | null; pot: string | null };
-type Move = { stage: 'hod' | 'bu' | 'final'; axis: 'perf' | 'pot'; from: string | null; to: string; remark: string | null; by: string | null };
+type Move = { stage: 'hod' | 'bu' | 'final'; axis: 'perf' | 'pot'; from: string | null; to: string; remark: string | null; by: string | null; behalf: boolean };
 /** One person as the database gives them. The line manager's own part is there only once submitted. */
 export interface GradehFacts {
   released: string | null; signed: string | null; submitted: string | null;
@@ -51,7 +51,7 @@ export function ackOf(f: Pick<GradehFacts, 'submitted' | 'ackPerson' | 'ackSelf'
 const STAGE = { hod: 'HOD', bu: 'BU CEO', final: 'Group People final band' } as const;
 const AXIS = { perf: 'performance', pot: 'potential' } as const;
 const movesText = (moves: readonly Move[]) =>
-  moves.map((m) => `${STAGE[m.stage]} ${AXIS[m.axis]} ${m.from ?? '?'} -> ${m.to} (${m.by ?? '?'}): ${m.remark ?? ''}`.trimEnd()).join('; ');
+  moves.map((m) => `${STAGE[m.stage]}${m.behalf ? ', for them by Group People' : ''} ${AXIS[m.axis]} ${m.from ?? '?'} -> ${m.to} (${m.by ?? '?'})${m.remark ? `: ${m.remark}` : ''}`).join('; ');
 
 /** Who the person reports to and who appraises them, from the people link. */
 export interface GradehResultPerson extends GradehListedRow {
