@@ -88,7 +88,7 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
         const ids = d.signs.map((x) => x.id);
         const at = new Map(ids.length === 0 ? [] : [...await tx.execute<{ id: number; at: string }>(sql`SELECT id, to_char(signed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS at
           FROM public.onehr_csf_sign WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)].map((r) => [r.id, r.at] as const));
-        const dated = () => { const w = base.read(); return { ...w, signs: w.signs.map((x) => ({ ...x, signedAt: at.get(x.id) ?? null })) }; };
+        const dated: typeof base.read = (...a) => { const w = base.read(...a); return { ...w, signs: w.signs.map((x) => ({ ...x, signedAt: at.get(x.id) ?? null })) }; };
         const store: ReadStore = { ...base, read: dated, isSuper: () => false, latestFy: () => fy, jobTitle: (uid) => (uid === d.me ? title : null), properName: (t) => String(properName(t)) };
         const roles = myScopeStates(store, me, fy, d.today, { planBgs: [d.group] });
         if (roles.length === 0) continue;
