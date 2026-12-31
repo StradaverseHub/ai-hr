@@ -19,6 +19,7 @@ export default async function GradehPersonPage({ params }: { params: Promise<{ e
       <div className="mx-auto max-w-5xl space-y-6">
         <PageHeader title={offline.name} description={[offline.eid, offline.cycleName].filter(Boolean).join(' · ')} back={{ href: '/performance/gradeh', label: 'Grade H people' }} />
         <OfflineResult form={offline} />
+        <FinalBand employmentId={employmentId} form={await gradehFinalAction(employmentId)} />
       </div>
     );
   }

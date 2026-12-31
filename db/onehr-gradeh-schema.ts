@@ -215,3 +215,17 @@ export const onehrGradehBuBand = pgTable('onehr_gradeh_bu_band', {
   band: text('band').notNull(),
   signedBy: uuid('signed_by').notNull(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.cycleId, t.companyId, t.employmentId, t.axis] })]);
+
+/** Each band the BU CEO or the super admin gave someone rated on paper. The recorded result stays as it was. Read by the super admin only. */
+export const onehrGradehOfflineMove = pgTable('onehr_gradeh_offline_move', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  ...person(),
+  resultId: uuid('result_id').notNull(),
+  stage: text('stage').notNull(),
+  axis: text('axis').notNull(),
+  fromBand: text('from_band').notNull(),
+  band: text('band').notNull(),
+  remark: text('remark'),
+  movedBy: uuid('moved_by').notNull(),
+  movedAt: at('moved_at').notNull().defaultNow(),
+});

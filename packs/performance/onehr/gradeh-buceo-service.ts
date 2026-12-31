@@ -10,7 +10,7 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import { AREAS_OFF } from './access-admin-items';
 import { loadAccess } from './access-store';
 import { remark } from './gradeh-appraisal-model';
-import { buBand, buEarlyShut, buMoveBlock, buPair, buRatio, buSignBlock, talentOf, type BuOffline, type BuPerson, type BuStored } from './gradeh-buceo-model';
+import { buBand, buEarlyShut, buMoveBlock, buOfflineBlock, buPair, buRatio, buSignBlock, talentOf, type BuOffline, type BuPerson, type BuStored } from './gradeh-buceo-model';
 import { HOD_STAGES, stageCurve, stageSpread } from './gradeh-hod-model';
 import { gradehSetting } from './gradeh-model';
 import { gradehWindowShut } from './gradeh-window';
@@ -42,9 +42,9 @@ async function open(tx: Tx, ctx: SessionContext, wanted: { companyId?: string; c
   const unit = row.review, me = a.link.me.employmentId;
   const dates = await openedPolicy(tx, ctx, cycle.cycleId, policy, ['gradeh_buceo'], [me], undefined, new Date(), unit.companyId);
   const stored = new Map((await tx.select({ key: S.key, value: S.value }).from(S)).map((r) => [r.key, r.value]));
-  const offline: BuOffline[] = (await tx.execute<{ employment_id: string; name: string; department: string | null; perf: string; pot: string; self: boolean }>(
+  const offline: BuOffline[] = (await tx.execute<Omit<BuOffline, 'employmentId'> & { employment_id: string }>(
     sql`SELECT * FROM app.onehr_gradeh_bu_offline(${cycle.cycleId}::uuid, ${unit.companyId}::uuid)`))
-    .map((r) => ({ employmentId: r.employment_id, name: r.name, department: r.department, perf: r.perf, pot: r.pot, self: r.self }));
+    .map(({ employment_id, ...r }) => ({ employmentId: employment_id, ...r }));
   const ratio = buRatio(unit, offline, stored, cycle.cycleId);
   return {
     cycle, me, unit, offline, ratio,
@@ -94,7 +94,10 @@ export async function gradehBuReview(ctx: SessionContext, companyId?: string) {
       review: {
         signedAt: unit.signedAt, block: unit.signedAt ? null : buSignBlock(o.ratio), openHods: unit.openHods, people: unit.people.map(row(await hodShares(tx, o.cycle.cycleId, unit.companyId))),
         // Nobody reads their own result here before it is released.
-        offline: o.offline.map((p) => ({ employmentId: p.employmentId, name: p.name, department: p.department, bands: p.self ? null : { pot: p.pot, perf: p.perf }, status: p.self ? null : talentOf(p) })),
+        offline: o.offline.map((p) => ({ employmentId: p.employmentId, name: p.name, department: p.department, bands: p.self ? null : { pot: p.pot, perf: p.perf }, status: p.self ? null : talentOf(p),
+          remarks: p.self ? {} : Object.fromEntries(HOD_STAGES.filter((axis) => p.moved.includes(axis) && !p.final).map((axis) => [axis, p.remarks[axis] ?? null])),
+          block: buOfflineBlock(p, unit),
+        })),
         spreads: HOD_STAGES.map((axis) => ({ axis, rows: o.spread(axis).rows })),
         ratio: o.ratio?.entry.statuses.map((s) => ({ status: s.cat, count: s.n, target: s.target, allow: s.allow, word: s.word, fits: s.fits })) ?? null,
       },
@@ -113,16 +116,18 @@ export const gradehBuSignSchema = z.object(target).strict();
 export async function moveGradehBu(ctx: SessionContext, input: z.infer<typeof gradehBuMoveSchema>) {
   return withPerformanceTenant(ctx, async (tx) => {
     const o = await open(tx, ctx, input);
-    const person = o.unit.people.find((p) => p.employmentId === input.employmentId);
-    if (!person) throw new Error("That person isn't in your unit.");
+    const listed = o.unit.people.find((p) => p.employmentId === input.employmentId), offline = o.offline.find((p) => p.employmentId === input.employmentId);
+    // Someone rated on paper moves by the same rules, from the bands that stand for them.
+    const person = listed ?? offline, now = listed ? buPair(listed) : offline && { perf: offline.perf, pot: offline.pot };
+    if (!person || !now) throw new Error("That person isn't in your unit.");
     writable(o);
-    const next = { perf: input.perf, pot: input.pot }, block = buMoveBlock(person, next, o.ratio);
+    const next = { perf: input.perf, pot: input.pot }, block = (offline && !offline.self ? buOfflineBlock(offline, o.unit) : null) ?? buMoveBlock(person, now, next, o.ratio);
     if (block) throw new Error(block);
-    const why = remark(input.remark, 'remark', false);
-    await tx.execute(sql`SELECT app.onehr_gradeh_bu_move(${input.cycleId}::uuid, ${input.companyId}::uuid, ${input.employmentId}::uuid, ${input.perf}, ${input.pot}, ${why})`);
+    const why = remark(input.remark, 'remark', false) || null;
+    await tx.execute(sql`SELECT ${sql.raw(offline ? 'app.onehr_gradeh_bu_offline_move' : 'app.onehr_gradeh_bu_move')}(${input.cycleId}::uuid, ${input.companyId}::uuid, ${input.employmentId}::uuid, ${input.perf}, ${input.pot}, ${why})`);
     await appendEvent(tx, {
       tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: input.cycleId, eventType: 'onehr.gradeh_bu_move', actor: actorOf(ctx),
-      payload: { companyId: input.companyId, employmentId: input.employmentId, from: buPair(person), to: next },
+      payload: { companyId: input.companyId, employmentId: input.employmentId, from: now, to: next, ...(offline && { offline: true }) },
     });
   });
 }

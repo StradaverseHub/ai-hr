@@ -22,8 +22,8 @@ export type BuStored = {
   openHods: string[]; people: BuPerson[]; unitCurve: HodStored['unitCurve'];
 };
 export type BuPair = Record<HodStage, string>;
-/** Rated on paper: in the curve and the ratio, never moved, signed off or counted as submitted here. */
-export type BuOffline = { employmentId: string; name: string; department: string | null; perf: string; pot: string; self: boolean };
+/** Rated on paper: in the curve and the ratio, moved beside the recorded result, never signed off or counted as submitted here. */
+export type BuOffline = { employmentId: string; name: string; department: string | null; perf: string; pot: string; self: boolean; moved: string[]; final: boolean; remarks: Partial<Record<'pot' | 'perf', string | null>> };
 
 /** The band that counts now, the default included: it is what sign-off keeps. */
 export const buBand = (p: BuPerson, axis: HodStage): string =>
@@ -58,11 +58,16 @@ export function buRatio(unit: BuStored, offline: readonly BuOffline[], stored: R
 }
 export type BuRatio = ReturnType<typeof buRatio>;
 
+/** Why someone rated on paper cannot be moved here, or null. The page and the move both ask here. */
+export function buOfflineBlock(p: BuOffline, unit: BuStored): string | null {
+  if (p.final) return "Group People set this person's final band, so it can't be moved here.";
+  return unit.people.length ? null : 'Everyone in this unit was rated offline by Group People, so Group People moves them.';
+}
+
 /** Why this pair of bands cannot be given, or null. Moving out of a full status, or within one, is always open. */
-export function buMoveBlock(p: BuPerson, next: BuPair, ratio: BuRatio): string | null {
+export function buMoveBlock(p: { self: boolean }, now: BuPair, next: BuPair, ratio: BuRatio): string | null {
   if (p.self) return "You can't calibrate your own band. Your BG CEO does that.";
   if (!STAGE_BANDS.perf.includes(next.perf) || !STAGE_BANDS.pot.includes(next.pot)) return 'Pick a band from the list.';
-  const now = buPair(p);
   if (now.perf === next.perf && now.pot === next.pot) return 'Nothing changed: pick a different band.';
   const status = talentOf(next);
   return status === talentOf(now) ? null : ratio?.full(status) ?? null;

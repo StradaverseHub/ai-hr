@@ -573,12 +573,12 @@ export async function changeGradehFinal(ctx: SessionContext, input: z.input<type
     const why = remark(p.remark, 'remark', true), s = await finalState(tx, cycle.cycleId, p.employmentId);
     if (!s) throw new Error('That person is not on the Grade H list for this cycle.');
     if (s.submitted && !s.released && bandsSeen(cycle.cycleId, p.employmentId, s.bands) !== p.seen) throw new Error(STALE);
-    const [row] = await tx.execute<{ r: { before: GradehBands; after: GradehBands } }>(sql`SELECT app.onehr_gradeh_final_change(${cycle.cycleId}::uuid,
+    const [row] = await tx.execute<{ r: { before: GradehBands; after: GradehBands; offline?: true } }>(sql`SELECT app.onehr_gradeh_final_change(${cycle.cycleId}::uuid,
       ${p.employmentId}::uuid, ${p.perf || null}, ${p.pot || null}, ${why}, ${JSON.stringify(s.bands)}::jsonb) AS r`);
-    const { before, after } = row!.r;
+    const { before, after, offline } = row!.r;
     // The person is named in the payload, not as the subject: a row with a subject is open to them and their manager.
     await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: cycle.cycleId, eventType: 'onehr.gradeh_final_band', actor: actorOf(ctx),
-      payload: { employmentId: p.employmentId, before, after, remark: why } });
+      payload: { employmentId: p.employmentId, before, after, remark: why, ...(offline && { offline }) } });
     const name = (await openGradeh(tx, ctx)).link.person(p.employmentId)?.name ?? 'That person';
     const said = ([['performance', 'perf'], ['potential', 'pot']] as const).filter(([, k]) => before[k] !== after[k]).map(([word, k]) => `${word} ${before[k]} to ${after[k]}`);
     return { message: `${name}'s final band is changed: ${said.join(', ')}.` };
