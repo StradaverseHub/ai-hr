@@ -166,7 +166,7 @@ describe('the form', () => {
     expect(box(3, FROM).value, 'unless HR typed another year there').toBe('7');
     await press(screen.getByRole('button', { name: 'Remove tier 3' }));
     expect(screen.queryByTestId('entitlement-tier-3')).toBeNull();
-    expect(text('entitlement-tier-problem-2')).toBe('Leave this empty, or add the next tier. The last tier has no upper limit.');
+    expect(text('entitlement-tier-problem-2')).toBe('Leave this empty, or add the next tier.');
   });
 
   it('Carry Forward and Maximum Balance stay closed, start from the leave type, and a faulty value there is said and stops the creation', async () => {

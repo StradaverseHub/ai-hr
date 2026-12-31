@@ -145,6 +145,27 @@ const cutOff = () =>
     .flatMap((id) => screen.queryAllByTestId(id))
     .filter((e) => e.scrollHeight > e.clientHeight + 1)
     .map((e) => `cut off: ${e.dataset.testid} ${e.scrollHeight} in ${e.clientHeight}`);
+/** Every fault a tier can have is read whole in the place it is said in, and its boxes show their figures whole. */
+const tierRoom = (problems: Record<string, string>) => {
+  const place = byId('entitlement-tier-problem-1');
+  const faults = Object.values(problems).flatMap((words) => {
+    const probe = place.cloneNode() as HTMLElement;
+    probe.textContent = words.replace('{years}', '10');
+    place.replaceWith(probe);
+    const fits = probe.scrollHeight <= probe.clientHeight + 1;
+    probe.replaceWith(place);
+    return fits ? [] : [`cut off: ${words}`];
+  });
+  const pen = document.createElement('canvas').getContext('2d')!;
+  const boxes = (['10', '10', '99.50'] as const).flatMap((figure, column) => {
+    const el = box(1, column as 0 | 1 | 2);
+    const { font, paddingLeft, paddingRight } = getComputedStyle(el);
+    pen.font = font;
+    const [needs, has] = [pen.measureText(figure).width, el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)];
+    return needs <= has ? [] : [`cut off: ${figure} needs ${needs} and has ${has}`];
+  });
+  return [...faults, ...boxes];
+};
 /** What is wider than the part of the page it stands in. */
 const tooWide = (root: HTMLElement) => {
   const area = root.getBoundingClientRect();
@@ -178,6 +199,7 @@ describe('the page holds still', () => {
       steps[name] = [...moved(above), ...tooWide(form), ...cutOff()];
     };
     step('as it stands');
+    steps['a tier'] = tierRoom(words.tierProblem);
 
     await type(box(2, 0), '1');
     expect(byId('entitlement-tier-problem-2').textContent).not.toBe('');

@@ -17768,7 +17768,7 @@
           "firstNotZero": "Peringkat pertama bermula pada 0. Masukkan 0.",
           "overlap": "Bermula sebelum peringkat di atas tamat. Masukkan {years}.",
           "gap": "Meninggalkan jurang selepas peringkat di atas. Masukkan {years}.",
-          "lastNotOpen": "Biarkan kosong, atau tambah peringkat seterusnya. Peringkat terakhir tiada had atas."
+          "lastNotOpen": "Biarkan kosong, atau tambah peringkat seterusnya."
         },
         "employees": "Kelayakan Pekerja",
         "nobodyChosen": "Belum ada pekerja dipilih.",

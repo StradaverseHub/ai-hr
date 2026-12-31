@@ -200,7 +200,7 @@ it('creates a table with its employees and the overlap settled, all at once, on 
   await still('1280, the figures and the overlap', useThem);
   expect(await figures()).toEqual(['28', '5', '23']);
   expect(await at('entitlement-create-overlapping').innerText()).toContain(`Also in ${STAFF}`);
-  expect(await at('entitlement-create-sentence').innerText()).toMatch(/^Everyone whose .*Fictional Office.* JG1\.\s+New joiners who match are added automatically\.$/s);
+  expect(await at('entitlement-create-sentence').innerText()).toMatch(/^Everyone whose [\s\S]*Fictional Office[\s\S]* JG1\.\s+New joiners who match are added automatically\.$/);
   expect(await at('entitlement-create-notice').innerText()).toMatch(/^5 employees overlap\. Choose which table they follow before you create this one\.\s+View and resolve$/);
   expect(await off()).toBe('Create is off: correct tier 2 and choose a table for 5 employees.');
   expect(await at('entitlement-create-review').isDisabled()).toBe(true);

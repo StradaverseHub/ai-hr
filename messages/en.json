@@ -17768,7 +17768,7 @@
           "firstNotZero": "The first tier starts at 0. Enter 0.",
           "overlap": "Starts before the tier above ends. Enter {years}.",
           "gap": "Leaves a gap after the tier above. Enter {years}.",
-          "lastNotOpen": "Leave this empty, or add the next tier. The last tier has no upper limit."
+          "lastNotOpen": "Leave this empty, or add the next tier."
         },
         "employees": "Employee Eligibility",
         "nobodyChosen": "No employees are chosen yet.",

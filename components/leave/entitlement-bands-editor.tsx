@@ -220,11 +220,11 @@ const wrapCls = 'relative overflow-x-auto rounded-md border border-border';
  * as "not set on this band, use the policy cap". A blur handler that wrote "0.00" into an empty box would silently turn
  * every untouched row into "carry nothing".
  */
-function DayBox({ i, column, label, describedBy, invalid }: { i: number; column: DayColumn; label: string; describedBy?: string; invalid?: boolean }) {
+function DayBox({ i, column, label, describedBy, invalid, className }: { i: number; column: DayColumn; label: string; describedBy?: string; invalid?: boolean; className?: string }) {
   const { rows, set } = useRanges();
   return (
     <input
-      className={cn(inputCls, 'max-w-32', invalid && faultCls)}
+      className={cn(inputCls, 'max-w-32', className, invalid && faultCls)}
       aria-invalid={invalid || undefined}
       type="number"
       min={0}
@@ -357,7 +357,8 @@ export function EntitlementRangeDays() {
 /**
  * 1472380d — the tiers of a table that is being created: a tier starts where the one above it ends, the last one has no upper limit
  * when its end is left empty, and what is wrong is said under the tier, with its box outlined. The line it is said on has its place
- * from the start, so nothing moves when it appears.
+ * from the start, so nothing moves when it appears. On a phone Remove stands on that line too, so that the boxes have room for their
+ * figures; from 640 px on it stands beside the boxes.
  */
 export function EntitlementTiers() {
   const t = useTranslations('admin.entitlementTemplates');
@@ -372,12 +373,10 @@ export function EntitlementTiers() {
         <table className={tableCls} data-wrap-headings data-testid="entitlement-tiers">
           <thead className={headCls}>
             <tr>
-              <th className="w-[24%] py-2 font-medium sm:w-[28%]">{t('bandFrom')}</th>
-              <th className="w-[34%] py-2 font-medium sm:w-[30%]">{t('bandTo')}</th>
-              <th className="w-[25%] py-2 font-medium">{t('entitledDays')}</th>
-              <th className="py-2">
-                <span className="sr-only">{t('bandRemove')}</span>
-              </th>
+              <th className="w-1/3 py-2 font-medium sm:w-[28%]">{t('bandFrom')}</th>
+              <th className="w-1/3 py-2 font-medium sm:w-[30%]">{t('bandTo')}</th>
+              <th className="w-1/3 py-2 font-medium sm:w-[25%]">{t('entitledDays')}</th>
+              <th aria-hidden="true" className="hidden sm:table-cell" />
             </tr>
           </thead>
           {rows.map((r, i) => {
@@ -386,7 +385,7 @@ export function EntitlementTiers() {
             const said = `${id}-${i}`;
             const years = (field: 'fromYears' | 'toYears', onChange: (v: string) => void) => (
               <input
-                className={cn(inputCls, 'max-w-36 text-ellipsis', wrong(field) && faultCls)}
+                className={cn(inputCls, 'max-w-36 px-2 text-ellipsis sm:px-3', wrong(field) && faultCls)}
                 type="number"
                 min={0}
                 step={1}
@@ -404,26 +403,27 @@ export function EntitlementTiers() {
                   <td className="border-0! align-top">{years('fromYears', (v) => set(i, 'fromYears', v))}</td>
                   <td className="border-0! align-top">{years('toYears', (v) => setEnd(i, v))}</td>
                   <td className="border-0! align-top">
-                    <DayBox i={i} column="days" label={tCreate('tierBox', { tier: i + 1, box: t('entitledDays') })} invalid={wrong('days')} describedBy={wrong('days') ? said : undefined} />
+                    <DayBox i={i} column="days" label={tCreate('tierBox', { tier: i + 1, box: t('entitledDays') })} invalid={wrong('days')} describedBy={wrong('days') ? said : undefined} className="px-2 sm:px-3" />
                   </td>
-                  <td className="border-0! text-right align-top">
-                    {/* The last tier left cannot be removed: a table without one gives nobody any days. */}
-                    <button
-                      type="button"
-                      className="min-h-9 text-sm font-medium text-primary underline underline-offset-4 disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
-                      aria-label={tCreate('removeTier', { tier: i + 1 })}
-                      disabled={rows.length <= 1}
-                      onClick={() => remove(i)}
-                    >
-                      {t('bandRemove')}
-                    </button>
-                  </td>
+                  <td aria-hidden="true" className="hidden border-0! sm:table-cell" />
                 </tr>
                 <tr>
                   <td colSpan={4} className="border-0! pb-1! pt-0!">
-                    <p id={said} aria-live="polite" className="h-8 overflow-y-auto text-xs leading-4 text-destructive sm:h-4" data-testid={`entitlement-tier-problem-${i + 1}`}>
-                      {problem ? tCreate(`tierProblem.${problem.code}`, { years: problem.years ?? 0 }) : null}
-                    </p>
+                    <div className="relative flex items-start gap-2">
+                      <p id={said} aria-live="polite" className="h-12 min-w-0 flex-1 overflow-y-auto text-xs leading-4 text-destructive sm:h-4" data-testid={`entitlement-tier-problem-${i + 1}`}>
+                        {problem ? tCreate(`tierProblem.${problem.code}`, { years: problem.years ?? 0 }) : null}
+                      </p>
+                      {/* The last tier left cannot be removed: a table without one gives nobody any days. */}
+                      <button
+                        type="button"
+                        className="min-h-9 shrink-0 text-sm font-medium text-primary underline underline-offset-4 disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50 sm:absolute sm:bottom-full sm:right-0 sm:mb-1"
+                        aria-label={tCreate('removeTier', { tier: i + 1 })}
+                        disabled={rows.length <= 1}
+                        onClick={() => remove(i)}
+                      >
+                        {t('bandRemove')}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               </tbody>
