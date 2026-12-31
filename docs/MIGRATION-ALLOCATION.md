@@ -9601,3 +9601,9 @@ Grade H appraisal, profile and added item steps, event records, journey feedback
 | `19051_onehr_profile_state_permission` | `22451` | `1795495019051` | `cfbbc5053aba369ed671cf008d7908fc9259e725b2fd9d9dbf1e783084569372` |
 | `19052_onehr_bar_next` | `22452` | `1795495019052` | `91beb5afc1126a8b4e899d3921931d0d82860371e2e10ddf8d56d9cb0b9726c8` |
 | `19053_onehr_gradeh_past` | `22453` | `1795495019053` | `6cfc5f0927d3f56b3b858f840b12dbff6d0af1030202bf357c77e8fe4749d01d` |
+
+# Performance: email sender, 31 December 2026
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `19960_onehr_email_sender` | `23360` | `1795495019960` | `f10550f0ed0d8b49a7887497b8ab40bd397b561174de303ac81eb12de3d395eb` |
