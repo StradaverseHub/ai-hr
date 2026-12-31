@@ -87,6 +87,7 @@
  * during the year outright (`hiredOn < yearStart`), which is the fault that round fixed. It now reaches
  * them and grants from their JOIN DATE, shaped by the same `hireYearGrantDays` the hire grant uses — so
  * proration is still automatic, still one definition, and still not something a checkbox here decides.
+ * 80f9d462: HR decides it per leave type, for joiners and leavers, on Leave Policy (`leaveYearShare` in core/leave.ts).
  *
  * A PROGRESS BAR. Production carries 26 employments (measured 2026-08-05). A run is one transaction and
  * finishes before the response does, so a progress bar would be an animation of an already-completed

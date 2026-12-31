@@ -150,7 +150,9 @@ The Earning Method, on Leave Policy, says how employees get the days of a leave 
 
 - **Monthly Accrual.** One twelfth each month, on the 1st or the last day of the month (Credit on). A joiner earns from the month they join.
 - **Daily Accrual.** A part of the days every day, from the day an employee joins. The earned days are added to the balance together, once a month.
-- **Yearly Accrual.** All days on the 1st day of the leave year, or on its last day, once the leave year is completed (Credit on). The 1st day is what Full Entitlement was called before.
+- **Yearly Accrual.** All days on the 1st day of the leave year, or on its last day, once the leave year is completed (Credit on). The 1st day is what Full Entitlement was called before. Whether someone who joins or leaves during the year gets all of them is set under Allow proration, below.
+
+One sentence under the title says when employees receive the leave with the method you chose. Employees read the same on Leave › Leave Details › View Details.
 
 Monthly, Daily and last-day Yearly Accrual cannot be chosen where days are not earned over a year: Event / Lifetime Quota, No Balance, leave that follows Replacement Credit, and leave that uses another leave type's balance. For Medical, Hospitalization, Maternity and Paternity Leave the page shows a warning first: earning month by month gives fewer days early in the year. Check the legal minimum with your employment law adviser, then tick the box to confirm.
 
@@ -205,24 +207,46 @@ Download Log saves the full log. After the columns it always had, each line give
 
 ## Automatic Entitlement Scheduler
 
-Every leave type can have its leave added by itself, every day at a time you choose. Open the leave type from the list of [leave types](/admin/leave-config/types); the Automatic Entitlement Scheduler is on its Basic Information step, and it is saved with the rest of that step.
+Every leave type can have its leave added by itself, every day at a time you choose. Open the leave type from the list of [leave types](/admin/leave-config/types); the Automatic Entitlement Scheduler is on its Leave Policy step, beside the Earning Method, and it is saved with the rest of that step. It is optional: you can leave it off and use Generate Entitlement.
 
 1. Turn on Enable scheduler.
 2. Choose the Execution Time. It is Malaysian time, on the hour.
-3. Tick at least one employee group. New Joiners are the employees who joined on or after 1 January of the current year; Existing Employees joined before that. On the next 1 January, this year's New Joiners become Existing Employees by themselves.
+3. Tick the employee groups. With no group ticked the scheduler is saved as off, and a line says so; the rest of the page is saved as usual. New Joiners are the employees who joined on or after 1 January of the current year; Existing Employees joined before that. On the next 1 January, this year's New Joiners become Existing Employees by themselves.
 4. Save. The first run adds everything this leave type still owes for the current year, so it can be a lot of leave at once. To see who gets what first, use the Preview of Generate Entitlement.
 
-The scheduler uses the same calculation as Generate Entitlement: the earning method, the entitlement tables, the first-year share and the carry forward limits all apply as they do there. Leave already given is never given again, whether you or the scheduler gave it. When a day was missed, the next run adds what is still due.
+The scheduler uses the same calculation as Generate Entitlement: the earning method, the entitlement tables, Allow proration and the carry forward limits all apply as they do there. Leave already given is never given again, whether you or the scheduler gave it. When a day was missed, the next run adds what is still due.
 
 **Before you save the section for the first time,** nothing changes: a leave type whose section was never saved keeps the monthly run it has today, where that run is in use. Once you save the section, the monthly run leaves this leave type alone. Disabled then means that nothing is added by itself; use Generate Entitlement when leave is due.
 
 Under Status you see the last execution with its result, and the next one. "The scheduler is not running. Contact support." means that no automatic run will start until that is put right; your settings are kept. View Execution Records opens the runs of this leave type in Recent Generation Records.
 
-The section is not shown for Event / Lifetime Quota, for No Balance and for leave that follows Replacement Credit, because there is no yearly leave to add. If you change a leave type to one of these, or make it inactive, its scheduler is turned off and the section says when and why. It stays off until you turn it on again.
+The section is grey for Event / Lifetime Quota, and not shown for No Balance and for leave that follows Replacement Credit, because there is no yearly leave to add. If you change a leave type to one of these, or make it inactive, its scheduler is turned off and the section says when and why. It stays off until you turn it on again.
 
 **With Daily Accrual,** employees earn every day, and the scheduler adds the earned days together: on the last day of each month and on an employee's last day of service. When an employee applies earlier and needs days already earned, they are added at once, so a month can have more than one line in the lists of leave given. The total for the year stays the same. The details of an employee show what is earned and when it is added next; lists and reports show the days added so far.
 
 When you import a balance or make a manual adjustment during a month, count the days not added yet: what was earned since the last month end is not in the balance, and is added on top later. Before you change Annual Leave from Daily Accrual to Yearly Accrual on the 1st day of the year during a month, run Generate Entitlement first, or those days are not added.
+
+## Who gets only a part of the year
+
+Allow proration, under the Automatic Entitlement Scheduler on Leave Policy, has two ticks. They count for Generate Entitlement and for the days given when you add an employee too, also while the scheduler is off.
+
+- **New Joiners.** Ticked, someone who joins during the year receives the part of the year from the joining date to 31 December. Not ticked, they receive the full year's days.
+- **Resignees.** Ticked, someone whose employment ends during the year keeps the part of the year up to the last day. This covers a resignation, the end of a contract and a termination. The last day is the one payroll pays up to: the Resignation Date or the termination date, whichever is earlier. Not ticked, they keep the full year's days.
+
+The calculation is the year's days, divided by 365, times the days employed in the year. The Entitlement Rounding of the leave type is applied last. With 12 days a year, joining on 1 October gives 3.02 days, and a last day of 30 June keeps 5.95 days. Employees who work the whole year always get all of it. Days brought forward and days you added by hand are not prorated.
+
+**When a last day is recorded,** the days are taken off at once. If the date changes, or the resignation is taken back, they are worked out again. Someone who already took more than they keep has a balance below zero. Payroll deducts nothing for it by itself, so check the balance before the last pay. If the days could not be worked out at that moment, the system does it during the following night. A leave year that has already ended is not changed.
+
+**A tick is grey** where it would decide nothing, and one line says why:
+
+- Anniversary Year: every leave year starts on the joining date.
+- Event / Lifetime Quota: the leave is given for each event.
+- Monthly and Daily Accrual: employees earn only while they work here. With Yearly Accrual on the last day of the year, only New Joiners can be used.
+- Medical, Hospitalization, Maternity and Paternity Leave, and other leave the system treats as a legal minimum: everyone receives these days in full. If you want them prorated, ask your employment law adviser first.
+
+Both ticks are on for every leave type to start with. When you change a tick or the Leave Cycle, the new rule counts for people who join after the change and for last days recorded after it. Nobody's balance changes because of the change itself. Only a change of Annual Leave to Anniversary to Calendar works out this year's joiners again.
+
+Which leave type is your Annual Leave can no longer be changed on this page. Ask support if it must change.
 
 ## Requests, corrections and replacement credit
 
