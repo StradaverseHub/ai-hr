@@ -78,6 +78,8 @@ The page then checks existing records from the start date in the background and 
 
 Leave that was sent before the day was given still counts that day. The list says so and links the leave request; the system does not change leave. Leave that is sent afterwards does not count the day. **History** shows every earlier date, who changed it and why.
 
+A public holiday that moves to another date takes its replacement public holidays with it at the next check. To take a public holiday away, clear **Active** in its window: its replacement public holidays are taken back, unless attendance or payroll holds the day. Remove is refused when the public holiday already has a row in this list.
+
 ### When you change the roster
 
 In [Roster](/roster), a rest day on a public holiday opens one question before anything is saved. It names the public holiday, the days that are skipped and the replacement public holiday. **Confirm** saves both. **Cancel** saves neither, also not the rest day. For many employees, a copy, a generated month or an uploaded file you get one list and confirm once. If the rest day is taken away later, the replacement public holiday is taken back in the same step and the message says so.

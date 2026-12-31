@@ -6,6 +6,7 @@ import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {withTenant} from '../db/client';
 import * as schema from '../db/schema';
+import {createHoliday,deleteHoliday,updateHoliday} from '../core/admin';
 import {adjustReplacementHoliday,earliestReplacementRuleStart,listReplacementHolidayPolicies,reconcileReplacementHolidays,ReplacementAdjustmentRefused} from '../core/holiday-replacements';
 import {openReplacementPlannerTx,replacementRowsTx,type ReplacementPlan} from '../core/holiday-replacement-plan';
 import {holidayDatesFor} from '../core/holidays';
@@ -97,6 +98,22 @@ describe('the rule for every company',()=>{
   expect(await brief(e.employmentId)).toEqual([['2026-11-08','review',null,'policy_unconfirmed'],['2026-12-06','allocated','2026-12-07','public_holiday_on_rest']]);
   await expect(saveRule(b,{companyId:null,confirmed:false,followsOrganisation:true,effectiveFrom:'2026-12-02'})).rejects.toThrow('Only a company can follow');
   await expect(saveRule(b,{companyId:b.companyId,confirmed:true,followsOrganisation:true,effectiveFrom:'2026-12-02'})).rejects.toThrow('Only a company can follow');
+ });
+ it('follows a public holiday that HR adds, moves to another date, and removes',async()=>{
+  await saveRule(b);const e=await rosteredEmployee(b,{shiftId:await weekShift(b)}),admin=adminCtx(b);
+  // The minute check does this from the queue that the change itself fills.
+  const check=async()=>{const pass=await sweepReplacementHolidayQueue(owner);expect(pass.failed).toBe(0);expect(pass.processed).toBeGreaterThan(0);return brief(e.employmentId);};
+  await check();
+  const added=await createHoliday(admin,{country:'MY',holidayDate:'2026-11-08',name:'Fictional Added'});
+  expect(await check()).toEqual([['2026-11-08','allocated','2026-11-09','public_holiday_on_rest']]);
+  await updateHoliday(admin,{id:added.id,holidayDate:'2026-11-15'});
+  expect(await check()).toEqual([['2026-11-15','allocated','2026-11-16','public_holiday_on_rest']]);
+  // The case and its history point at the public holiday, so it is made inactive: Remove is refused, and nothing is lost by trying.
+  expect(await code(deleteHoliday(admin,{id:added.id}))).toBe('23503');
+  await updateHoliday(admin,{id:added.id,active:false});
+  expect(await check()).toEqual([['2026-11-15','not_required',null,'source_no_longer_applicable']]);
+  await updateHoliday(admin,{id:added.id,active:true});
+  expect(await check()).toEqual([['2026-11-15','allocated','2026-11-16','public_holiday_on_rest']]);
  });
  it('changes on the date of its next version, and takes back what the new choice no longer gives',async()=>{
   await saveRule(b);const e=await rosteredEmployee(b,{shiftId:await weekShift(b,[1,2,3,4,5])});
