@@ -44,7 +44,7 @@ export function hodsMessage(r: Pick<Answer, 'name' | 'live' | 'after' | 'hodName
 type Access = Awaited<ReturnType<typeof open>>;
 
 /** One person, inside the caller's transaction. */
-async function setTx(tx: Tx, ctx: SessionContext, a: Access, p: z.output<typeof setHodsSchema>): Promise<Answer> {
+export async function setTx(tx: Tx, ctx: SessionContext, a: Access, p: z.output<typeof setHodsSchema>): Promise<Answer> {
   if (!a.link.person(p.employmentId) || a.adminRefusal('gradeh.people', p.employmentId)) throw new Error(PERSON_NOT_FOUND);
   const rows = await tx.execute(sql`SELECT app.onehr_gradeh_hods_set(${p.cycleId}::uuid, ${p.employmentId}::uuid, ${p.hodId}::uuid,
     ${p.hod2Id}::uuid, ${p.split}::integer, ${p.clearSecond}::boolean, ${JSON.stringify(p.seen)}::text::jsonb) AS answer`);
