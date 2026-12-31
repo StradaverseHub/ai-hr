@@ -9444,6 +9444,13 @@
       "when": 1795495011160,
       "tag": "11160_leave_generation_tables_run",
       "breakpoints": true
+    },
+    {
+      "idx": 14580,
+      "version": "7",
+      "when": 1795495011180,
+      "tag": "11180_replacement_holiday_organisation_rule",
+      "breakpoints": true
     }
   ]
 }

@@ -646,6 +646,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14550,version:'7',when:1795495011150,tag:'11150_entitlement_selection_exclusions',breakpoints:true},
  // 31 Dec 2026 (board 470dbc9d, 11160, PROVISIONAL) — Generate Entitlement for the employees in the entitlement tables: leave_generation_run.target_mode also takes 'tables' (its CHECK is replaced), and leave_generation_run_item.reason_detail, nullable, keeps what stands behind the outcome no_entitlement. No row is written or changed; no policy, grant, function, trigger or index changes.
  {idx:14560,version:'7',when:1795495011160,tag:'11160_leave_generation_tables_run',breakpoints:true},
+ // 31 Dec 2026 (board 274894d1, 11180, PROVISIONAL) — one replacement public holiday rule for every company: replacement_holiday_policy.company_id may be empty and follows_organisation is new, the check queue gets reconciled_at and individual, an administrator reads the organisation's version, the owner reads the cases first, five read-only functions, two replaced trigger functions and one bulk_job_kind row. 11170 belongs to another item. No row is written or changed: no rule is saved and nothing is assigned.
+ {idx:14580,version:'7',when:1795495011180,tag:'11180_replacement_holiday_organisation_rule',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2583,6 +2585,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // caller), and which of these addresses are taken in the caller's tenant (a definer that checks the caller itself and answers with addresses only).
    {fn:'app.work_email_shared_templates(uuid[])',app:true},
    {fn:'app.work_emails_taken(text[],uuid,uuid)',app:true},
+   // 11180 (board 274894d1): replacement public holidays of the employees the caller administers: the payroll runs that hold their days, their
+   // cases, the leave sent before the day was given, one page of the list, and how far the check is (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.attendance_payroll_protection_read(uuid[],date,date)',app:true},
+   {fn:'app.replacement_holiday_rows(uuid[])',app:true},
+   {fn:'app.replacement_holiday_leave(uuid[])',app:true},
+   {fn:'app.replacement_holiday_cases(text,uuid[],text,date,date,uuid,boolean,integer)',app:true},
+   {fn:'app.replacement_holiday_check_progress()',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -4697,6 +4706,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {restrictive:true,table:"leave_approval_template",name:"leave_approval_template_scope_insert",cmd:"INSERT",role:"ai_hr_app",using:null,check:"NOT all_companies OR NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[])))"},
    {restrictive:true,table:"leave_approval_template",name:"leave_approval_template_scope_update",cmd:"UPDATE",role:"ai_hr_app",using:"NOT EXISTS (SELECT 1 FROM public.leave_approval_workflow_order o WHERE o.tenant_id = app.current_tenant_id()) OR CASE WHEN all_companies THEN NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[]))) ELSE NOT EXISTS (SELECT 1 FROM public.leave_approval_template_company l WHERE l.template_id = leave_approval_template.id AND NOT (l.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))) END",check:"NOT EXISTS (SELECT 1 FROM public.leave_approval_workflow_order o WHERE o.tenant_id = app.current_tenant_id()) OR CASE WHEN all_companies THEN NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[]))) ELSE NOT EXISTS (SELECT 1 FROM public.leave_approval_template_company l WHERE l.template_id = leave_approval_template.id AND NOT (l.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))) END"},
    {restrictive:true,table:"leave_approval_template",name:"leave_approval_template_scope_delete",cmd:"DELETE",role:"ai_hr_app",using:"NOT EXISTS (SELECT 1 FROM public.leave_approval_workflow_order o WHERE o.tenant_id = app.current_tenant_id()) OR CASE WHEN all_companies THEN NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[]))) ELSE NOT EXISTS (SELECT 1 FROM public.leave_approval_template_company l WHERE l.template_id = leave_approval_template.id AND NOT (l.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))) END",check:null},
+   // 11180 (board 274894d1): an administrator reads the organisation's version, which their own roster change applies; the owner, inside the
+   // functions that check the caller themselves, reads the cases of the tenant first. It gives ai_hr_app nothing.
+   {table:"replacement_holiday_policy",name:"replacement_holiday_policy_organisation_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id IS NULL AND (SELECT NOT (app.employment_admin_maps(true)->'a' ? 'none'))",check:null},
+   {table:"replacement_holiday",name:"zz_replacement_holiday_definer_read",cmd:"SELECT",role:"public",using:"current_user <> 'ai_hr_app' AND tenant_id = (SELECT app.current_tenant_id())",check:null},
    // 11130 (board 1d8bcf8e): the rule on the visible people that both tables have already, and one condition more, under a name that is asked
    // first by a transaction that reads many requests. It gives nobody a row they could not read before.
    {table:"attendance_workflow_request",name:"zz_attendance_visible_first",cmd:"SELECT",role:"ai_hr_app",using:"(SELECT coalesce(current_setting('app.attendance_visible_first', true), '') = 'on') AND tenant_id = app.current_tenant_id() AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},

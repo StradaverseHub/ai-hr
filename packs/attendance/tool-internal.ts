@@ -24,7 +24,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'lockOvertimeDatesTx','lockOvertimeDayForAttendanceWriteTx','lockOvertimePayrollBatchContextTx','lockOvertimeSourceTx','lockOvertimeSubjectForAttendanceWriteTx','markClockingImportRecalcTx',
   'offDayOvertimeSourcesTx','offlineClockingColumnsPresentTx','openClockSessionDateTx','otPlanCalendarRangeTx','overtimeClaimSchedulesSql','overtimeClaimsForDatesTx','overtimeDateStandingsTx','overtimeDayEmployersTx','overtimeMonthlyLimitRulesTx','overtimeOnDatesTx','overtimeSourceRevisionTx','ownClockTodayHomeTx','ownClockTodaySummaryTx',
   'ownOvertimeBackdateLimitTx','planOfflineClockTx','planWithdrawalEffectTx','postedWorkingDayOvertimeTx','prepareAttendanceCorrectionRequestTx','prepareAttendanceWorkflowSnapshotTx',
-  'previewAttendanceDayScheduleTx','proposedOvertimeInputTx','rawScheduleDayFactsTx','rawScheduleDaysTx','readAttendanceDayScheduleEvidenceTx','readAttendanceFormulaResultTx',
+  'previewAttendanceDayScheduleTx','proposedOvertimeInputTx','rawScheduleDayFactsTx','rawScheduleDayReaderTx','rawScheduleDaysTx','readAttendanceDayScheduleEvidenceTx','readAttendanceFormulaResultTx',
   'readClockingEmploymentsTx','readOfflineClockSnapshotTx','readOfflineClockingPolicyTx','readOfflineClockingSettingsTx','readOvertimeCalculationTx',
   'readOvertimeCashDefinitionTx','readOvertimeCashSettlementsTx','readOvertimeDurationDefinitionTx','readOvertimeDurationsTx',
   'readOvertimePatternCalculationTx','readOvertimeSettlementForDayTx','readOvertimeToilSettlementDatesTx','readOwnClockDayInputsTx',

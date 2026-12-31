@@ -222,6 +222,7 @@
  "radiusWarning",
  "rateForDay",
  "rawScheduleDayFactsTx",
+ "rawScheduleDayReaderTx",
  "rawScheduleDaysTx",
  "readAttendanceDayScheduleEvidenceTx",
  "readAttendanceFormulaResultTx",

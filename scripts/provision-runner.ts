@@ -432,16 +432,17 @@ export async function runProvisionPass(owner: ReturnType<typeof createDb>): Prom
     if (!r.provisioned && !r.reclaimed && !r.reissued) console.log('· no provisioning work');
   } catch { console.error('Provisioning tick failed.'); status=1; }
   try {
-    const holidays=await sweepReplacementHolidayQueue(owner);
-    if(holidays.processed||holidays.failed||holidays.dropped)console.log(`· replacement holidays: ${holidays.processed} processed, ${holidays.review} need review, ${holidays.failed} failed, ${holidays.dropped} dropped (voided or removed employment)`);
-    if(holidays.failed)status=1;
-  } catch { console.error('Replacement holiday tick failed.'); status=1; }
-  try {
     const reports=await runProvisionReportStage(owner);
     if(reports?.attempted)console.log(`· employee master reports: ${reports.attempted} attempted, ${reports.sent} sent, ${reports.failed} failed, ${reports.uncertain} uncertain`);
     // An uninstalled optional renderer leaves schedules untouched. Transport failures after a claim are failures.
     if(reports?.tenantsFailed)status=1;
   } catch { console.error('Employee master report tick failed.'); status=1; }
+  // Last, and with a time budget of its own: a long queue (a new rule checks everybody) delays neither stage above.
+  try {
+    const holidays=await sweepReplacementHolidayQueue(owner);
+    if(holidays.processed||holidays.failed||holidays.dropped)console.log(`· replacement holidays: ${holidays.processed} processed, ${holidays.review} need review, ${holidays.failed} failed, ${holidays.dropped} dropped (voided or removed employment)`);
+    if(holidays.failed)status=1;
+  } catch { console.error('Replacement holiday tick failed.'); status=1; }
   return status;
 }
 
