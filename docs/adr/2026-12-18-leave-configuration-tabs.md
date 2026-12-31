@@ -412,6 +412,10 @@ test and not a Save. The default table and the table open for editing are two of
 - **Nobody's work is written over (D4).** Each card sends what it was drawn with (`core/leave-type-drawn.ts`). All of them are compared
   under the configuration lock before the first write, and a card that somebody else changed meanwhile is refused. Different cards of
   two administrators are both saved. A page opened before this release sends nothing to compare and is saved as before.
+- **An answer that is lost.** A Save can be saved and its answer never arrive. Then nobody on the page can know, so it says that it is
+  not known, keeps the changes and asks HR to press Save again. If that Save is refused because one of those sections was changed, the
+  section says that it may have been HR's own last Save, and not that somebody else did it. The page remembers this until a Save is
+  answered or the changes are discarded. A signed-out Save is refused before anything is read, so there nothing was saved for certain.
 - **The recalculation of leave balances is started once, after the commit**, also when an entitlement table, the default table and the
   first earning method were changed together. It never runs inside the Save.
 - **The overlap check did not become wider.** A Save asks whether two tables select the same employee when it holds a card that asked

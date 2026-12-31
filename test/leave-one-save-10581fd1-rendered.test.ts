@@ -10,6 +10,7 @@
  *   · two administrators: the same section is refused, also after another step was read meanwhile; different sections are both saved;
  *   · the reminder's Save: refused, HR stays; saved, HR is where the link leads;
  *   · without a connection nothing is lost, and the same Save goes through once it is back;
+ *   · a Save that is stored and whose answer is lost: the page says that it cannot know, and does not blame somebody else afterwards;
  *   · the switch of carry forward to the tables asks HR to save first, then its own question;
  *   · Entitlement Tables without a leave type: a table keeps its own Save there, and a new one starts with its leave type;
  *   · No Balance chosen with unsaved settings it does not use: they are named, and not saved;
@@ -287,7 +288,7 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   offline = true;
   await a.context.setOffline(true);
   await a.save.click();
-  await a.saveBar.getByText(BAR.offline, { exact: true }).waitFor();
+  await a.saveBar.getByText(BAR.saveOffline, { exact: true }).waitFor();
   expect([await a.notice.inputValue(), (await typeRow()).minAdvanceDays]).toEqual(['5', 4]);
   await a.picture('offline');
   await a.context.setOffline(false);
@@ -296,13 +297,34 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   await a.saved();
   expect((await typeRow()).minAdvanceDays).toBe(5);
 
+  // ── A Save that is stored, and its answer lost on the way ────────────────────────────────────────────────────────
+  const SAVE = '**/admin/leave-config/types**';
+  await a.notice.fill('7');
+  await page.route(SAVE, async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST' || !request.postData()?.includes('minAdvanceDays')) return route.fallback();
+    await route.fetch({ timeout: 90_000 });
+    await route.abort();
+  });
+  await a.save.click();
+  await a.saveBar.getByText(BAR.saveNoAnswer, { exact: true }).waitFor();
+  expect([await a.notice.inputValue(), (await typeRow()).minAdvanceDays], 'it is stored, and the page says that it cannot know').toEqual(['7', 7]);
+  await page.unroute(SAVE);
+  await a.save.click();
+  await page.locator('form[data-card-problem="true"]').getByText(BAR.changedPerhapsByYou).waitFor();
+  await a.picture('answer-lost');
+  await a.saveBar.getByRole('button', { name: LEAVE.discardChanges, exact: true }).click();
+  await a.answer(LEAVE.discardChanges);
+  await expect.poll(a.marks, soon).toEqual([]);
+  await expect.poll(() => a.notice.inputValue(), soon).toBe('7');
+
   // ── Closing and reloading ask in the browser's words ─────────────────────────────────────────────────────────────
   await a.notice.fill('6');
   await expect.poll(() => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), { ...soon, message: 'the page knows of the change' }).toBe(true);
   closing.length = 0;
   await page.reload({ waitUntil: 'domcontentloaded' });
   await a.shown('application');
-  expect([closing, await a.notice.inputValue()]).toEqual([['beforeunload'], '5']);
+  expect([closing, await a.notice.inputValue()]).toEqual([['beforeunload'], '7']);
 
   // ── The switch of carry forward keeps its own question, after what is unsaved ────────────────────────────────────
   await a.open(addressOf('tables', annual, '&carryCompare=1'), 'tables');

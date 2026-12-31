@@ -64,7 +64,7 @@ import { cn } from '@/lib/utils';
 import { LEAVE_SETTINGS_HREF } from '@/packs/leave';
 import type { LeaveTypeTabCard, SaveLeaveTypeTabResult } from '@/app/admin/actions';
 import { useChosenEntitlementType } from './leave-type-choices';
-import { sessionState } from './session-state';
+import { sessionState, type SessionState } from './session-state';
 
 // 16282297 — `tab` named which tab's Save this is. 10581fd1: only a page opened before the one Save still sends it.
 export type SaveLeaveTypeTab = (input: { leaveTypeId: string; cards: LeaveTypeTabCard[]; tab?: string }) => Promise<SaveLeaveTypeTabResult>;
@@ -314,6 +314,8 @@ export function TabSavePanel({
   // The changed cards as of the last report — what Save sends. Kept in step with `dirty` where it changes.
   const dirtyRef = useRef<ReadonlySet<string>>(dirty);
   const busy = useRef(false);
+  /** Cards of a Save whose answer never came. It may have been saved, so a change the next Save is refused for may be HR's own. */
+  const noAnswer = useRef(new Set<string>());
 
   const forgetStepRefused = useCallback(() => setStepRefused((now) => (now.text === null ? now : { ...now, text: null })), []);
   const setDirty = useCallback((id: string, isDirty: boolean) => {
@@ -468,7 +470,7 @@ export function TabSavePanel({
         try {
           answer = (await card.ask?.()) ?? null;
         } catch {
-          answer = { problem: await unanswered() };
+          answer = { problem: notAsked(await sessionState()) };
         }
         if (answer && 'problem' in answer) {
           card.showProblem({ message: answer.problem });
@@ -494,21 +496,25 @@ export function TabSavePanel({
       return send(entries, sent, leaving);
     }
   };
-  /** Why the server gave no answer: the sign-in ended, the connection is gone, or something nobody expected. Nothing was saved. */
-  const unanswered = async () => {
-    const state = await sessionState();
-    return tBar(state === 'signed-out' ? 'signedOut' : state === 'offline' ? 'offline' : 'unexpected');
-  };
+  /** A card's question got no answer, and why. Nothing was sent to be saved yet, so nothing was saved. */
+  const notAsked = (state: SessionState) => tBar(state === 'signed-out' ? 'signedOut' : state === 'offline' ? 'offline' : 'unexpected');
+  /** A Save got no answer. Where the sign-in had ended it was refused before anything was saved (middleware.ts). Otherwise nobody
+   *  here can know: it may have been saved, with only its answer lost. */
+  const notAnswered = (state: SessionState) => tBar(state === 'signed-out' ? 'signedOut' : state === 'offline' ? 'saveOffline' : 'saveNoAnswer');
   const send = async (entries: readonly [string, CardHandle][], sent: LeaveTypeTabCard[], leaving: boolean): Promise<boolean> => {
     setPhase('saving');
     let result: SaveLeaveTypeTabResult;
     try {
       result = await saveTab({ leaveTypeId, cards: sent });
     } catch {
-      fail({ general: { message: await unanswered() } });
+      const state = await sessionState();
+      if (state !== 'signed-out') for (const [id] of entries) noAnswer.current.add(id);
+      fail({ general: { message: notAnswered(state) } });
       return false;
     }
     if (result.ok) {
+      // The steps are drawn again after it, so nothing on the page is older than the Save that got no answer.
+      noAnswer.current.clear();
       const { drawn, at } = result;
       const values = drawn && Object.assign({}, ...sent.map((card) =>
         drawnOfCard(leaveTypeCardFields(card.kind, (name) => card.entries.find(([posted]) => posted === name)?.[1], card.drawn), drawn))) as LeaveTypeDrawn | undefined;
@@ -525,7 +531,8 @@ export function TabSavePanel({
         message = { message: e.error, code: e.code };
         continue;
       }
-      entry[1].showProblem({ message: e.error, code: e.code });
+      const perhapsOwn = e.code === 'changed' && noAnswer.current.has(entry[0]);
+      entry[1].showProblem({ message: perhapsOwn ? tBar('changedPerhapsByYou') : e.error, code: e.code });
       failed.push(entry);
     }
     fail({ ids: failed.map(([id]) => id), first: changedInScreenOrder(new Map(failed), new Set(failed.map(([id]) => id)))[0]?.[1], general: message });
@@ -546,6 +553,7 @@ export function TabSavePanel({
     setGeneral(null);
     forgetStepRefused();
     setFailedIds(EMPTY);
+    noAnswer.current.clear();
     latest.current.onDiscard();
   }, [forgetStepRefused]);
 

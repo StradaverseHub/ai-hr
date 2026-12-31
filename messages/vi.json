@@ -18026,6 +18026,7 @@
         "discardConfirmDescription": "Các thay đổi của bạn ở {steps} sẽ bị mất và cài đặt đã lưu sẽ được hiển thị lại.",
         "discardConfirmKeep": "Tiếp tục chỉnh sửa",
         "changedMeanwhile": "Người khác đã thay đổi phần này sau khi bạn mở trang, vì vậy chưa có gì được lưu. Nhấn Hủy thay đổi để xem những gì đang được lưu.",
+        "changedPerhapsByYou": "Phần này đã được thay đổi sau khi bạn mở trang, có thể là do chính lần lưu gần nhất của bạn mà không nhận được phản hồi. Lần này chưa có gì được lưu. Nhấn Hủy thay đổi để xem những gì đang được lưu.",
         "signedOut": "Bạn đã bị đăng xuất, vì vậy chưa có gì được lưu. Các thay đổi của bạn vẫn còn trên trang này: hãy đăng nhập lại ở một tab trình duyệt khác, rồi nhấn Lưu.",
         "tableRefused": {
           "ended": "Bảng định mức này đã bị kết thúc hoặc bị xóa sau khi bạn mở trang. Chưa có gì được lưu.",
@@ -18036,6 +18037,8 @@
         "notSaved": "Chưa lưu: {steps}",
         "correct": "Chưa có gì được lưu. Hãy sửa {count, plural, other {# trường}} ở {steps}.",
         "offline": "Không có kết nối, vì vậy chưa có gì được lưu. Các thay đổi của bạn vẫn còn trên trang này. Nhấn Lưu lại khi có kết nối.",
+        "saveOffline": "Không có kết nối, nên không biết các thay đổi của bạn đã được lưu hay chưa. Các thay đổi vẫn còn trên trang này. Nhấn Lưu lại khi có kết nối.",
+        "saveNoAnswer": "Không nhận được phản hồi, nên không biết các thay đổi của bạn đã được lưu hay chưa. Các thay đổi vẫn còn trên trang này. Hãy nhấn Lưu một lần nữa.",
         "notOpenedOffline": "Không mở được {step}: không có kết nối. Các thay đổi của bạn vẫn còn trên trang này.",
         "notOpenedSignedOut": "Không mở được {step}: bạn đã bị đăng xuất. Các thay đổi của bạn vẫn còn trên trang này. Hãy đăng nhập lại ở một tab trình duyệt khác, rồi thử lại.",
         "savedAtTheTop": "Được lưu bằng nút Lưu ở phía trên.",

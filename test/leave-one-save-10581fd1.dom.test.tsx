@@ -9,7 +9,7 @@
  *  §E the reminder offers Save, and leaves only after a Save that went through; the draft of a new table is asked about by itself;
  *  §F the actions with a question of their own ask HR to save first; Enter in a field saves; it never starts creating a table;
  *  §G No Balance chosen while a setting it does not use is unsaved;
- *  §H the sign-in ended, or the connection is gone;
+ *  §H the sign-in ended, the connection is gone, or a Save was stored and its answer lost;
  *  §I Discard Changes;
  *  §J the scheduler and Allow proration of Leave Policy (80f9d462) are two cards of it like any other.
  *
@@ -31,6 +31,7 @@ import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save'
 import type { LeaveTypeScreenView } from '../lib/leave-configuration-tabs';
 import { LEAVE_SETTINGS_HREF } from '../packs/leave';
 import { addressNow, router } from './helpers/address-store';
+import { THREE_STEP } from './helpers/approval-workflow-field';
 import { scheduleOn } from './helpers/automatic-scheduler-screens';
 import { CHANGED, LEAVE_ID, NAME, OFFICE_TABLE, OneLeaveType, OneSaveServer, STANDARD_TABLE, at, inWords, leaveLeaveType, openLeaveType, openedSteps, shownStep, stepBox, stopped, storedAnnual } from './helpers/leave-one-save-screen';
 
@@ -784,7 +785,7 @@ describe('§G No Balance', () => {
 });
 
 describe('§H no answer', () => {
-  it.each([['signed-out', BAR.signedOut], ['offline', BAR.offline], ['alive', BAR.unexpected]] as const)('a Save without an answer, %s: said, and everything typed is still there', async (state, words) => {
+  it.each([['signed-out', BAR.signedOut], ['offline', BAR.saveOffline], ['alive', BAR.saveNoAnswer]] as const)('a Save without an answer, %s: said, and everything typed is still there', async (state, words) => {
     const user = userEvent.setup();
     const server = new OneSaveServer(en);
     open(server, at('application'));
@@ -798,6 +799,95 @@ describe('§H no answer', () => {
     server.answer = null;
     await save(user);
     expect([says(), server.stored.type.minAdvanceDays]).toEqual([BAR.saved, 7]);
+  });
+
+  /** The next Save is stored, and its answer never arrives. */
+  const loseTheAnswer = (server: OneSaveServer) => {
+    server.answer = async (input) => {
+      server.answer = null;
+      await server.commit(input);
+      throw new TypeError('Failed to fetch');
+    };
+  };
+  /** What stands on a card, also on a step that is not shown. */
+  const saysOn = (field: HTMLElement) => within(field.closest('form')!).getByRole('alert', { hidden: true }).textContent;
+  async function discard(user: User) {
+    await user.click(discardButton());
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: LEAVE.discardChanges }));
+    await settle();
+  }
+
+  it('a Save that was stored and whose answer was lost: the next one does not say that somebody else did it, and Discard Changes shows it', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    open(server, at('application'));
+    await retype(user, noticeField(), '7');
+    session = 'offline';
+    loseTheAnswer(server);
+    await save(user);
+    expect([bar().getByRole('alert').textContent, server.stored.type.minAdvanceDays], 'stored, and the page cannot know').toEqual([BAR.saveOffline, 7]);
+    session = 'alive';
+    // HR goes on, and a section that was not in that Save is changed by somebody else.
+    await go(user, 'policy');
+    await allowNegative(user);
+    server.change((now) => ({ ...now, type: { ...now.type, allowNegativeBalance: true, maxNegativeBalance: 2 } }));
+    await save(user);
+    expect([saysOn(noticeField()), saysOn(negativeBox())], 'each section by itself').toEqual([BAR.changedPerhapsByYou, CHANGED]);
+    expect([noticeField().value, negativeMax().value, marks()]).toEqual(['7', '5', { [STEP.policy]: FAILED, [STEP.application]: FAILED }]);
+    await discard(user);
+    expect([noticeField().value, negativeMax().value, marks()]).toEqual(['7', '2.00', {}]);
+
+    // What is changed after that is somebody else's again.
+    await go(user, 'application');
+    await retype(user, noticeField(), '9');
+    server.change((now) => ({ ...now, type: { ...now.type, minAdvanceDays: 3 } }));
+    await save(user);
+    expect([saysOn(noticeField()), server.stored.type.minAdvanceDays]).toEqual([CHANGED, 3]);
+  });
+
+  it('after a Save that is answered, a later change of somebody else is somebody else\'s', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    open(server, at('application'));
+    await retype(user, noticeField(), '7');
+    server.answer = async () => { server.answer = null; throw new Error('no answer'); };
+    await save(user);
+    expect([bar().getByRole('alert').textContent, server.stored.type.minAdvanceDays]).toEqual([BAR.saveNoAnswer, 3]);
+    await save(user);
+    expect([says(), server.stored.type.minAdvanceDays]).toEqual([BAR.saved, 7]);
+    await retype(user, noticeField(), '9');
+    server.change((now) => ({ ...now, type: { ...now.type, minAdvanceDays: 2 } }));
+    await save(user);
+    expect(saysOn(noticeField())).toBe(CHANGED);
+  });
+
+  it('a Save refused because the sign-in had ended was not saved, so a change of that section is somebody else\'s', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    open(server, at('application'));
+    await retype(user, noticeField(), '7');
+    session = 'signed-out';
+    server.answer = async () => { server.answer = null; throw new Error('401'); };
+    await save(user);
+    expect(bar().getByRole('alert')).toHaveTextContent(BAR.signedOut);
+    session = 'alive';
+    server.change((now) => ({ ...now, type: { ...now.type, minAdvanceDays: 2 } }));
+    await save(user);
+    expect(saysOn(noticeField())).toBe(CHANGED);
+  });
+
+  it('a question that is asked before the Save and gets no answer: nothing was sent, so nothing was saved, and it says so', async () => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    server.props = { checkWorkflowAction: async () => { throw new TypeError('Failed to fetch'); } };
+    open(server);
+    await user.click(screen.getByRole('button', { name: en.admin.leaveTypeWorkflow.label }));
+    await user.click(await screen.findByRole('option', { name: THREE_STEP.name }));
+    await settle();
+    session = 'offline';
+    await save(user);
+    expect(saysOn(inStep('type', '[name="approvalTemplateId"]'))).toBe(BAR.offline);
+    expect([bar().getByRole('alert').textContent, server.saves.length]).toEqual([BAR.failed.replace('{steps}', STEP.type), 0]);
   });
 
   it.each([['signed-out', BAR.notOpenedSignedOut], ['offline', BAR.notOpenedOffline]] as const)('a step that has to be read is not opened with something unsaved, %s', async (state, words) => {

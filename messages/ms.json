@@ -18026,6 +18026,7 @@
         "discardConfirmDescription": "Perubahan anda pada {steps} akan hilang dan tetapan yang disimpan akan dipaparkan semula.",
         "discardConfirmKeep": "Teruskan menyunting",
         "changedMeanwhile": "Orang lain telah mengubah bahagian ini selepas anda membuka halaman, jadi tiada apa-apa disimpan. Tekan Buang Perubahan untuk melihat apa yang disimpan sekarang.",
+        "changedPerhapsByYou": "Bahagian ini telah diubah selepas anda membuka halaman, mungkin oleh simpanan terakhir anda sendiri yang jawapannya tidak diterima. Kali ini tiada apa-apa disimpan. Tekan Buang Perubahan untuk melihat apa yang disimpan sekarang.",
         "signedOut": "Anda telah dilog keluar, jadi tiada apa-apa disimpan. Perubahan anda masih ada di halaman ini: log masuk semula dalam tab pelayar lain, kemudian tekan Simpan.",
         "tableRefused": {
           "ended": "Jadual kelayakan ini telah ditamatkan atau dipadam selepas anda membuka halaman. Tiada apa-apa disimpan.",
@@ -18036,6 +18037,8 @@
         "notSaved": "Belum disimpan: {steps}",
         "correct": "Tiada apa-apa disimpan. Betulkan {count, plural, other {# medan}} pada {steps}.",
         "offline": "Tiada sambungan, jadi tiada apa-apa disimpan. Perubahan anda masih ada di halaman ini. Tekan Simpan sekali lagi apabila anda kembali dalam talian.",
+        "saveOffline": "Tiada sambungan, jadi tidak diketahui sama ada perubahan anda telah disimpan. Perubahan itu masih ada di halaman ini. Tekan Simpan sekali lagi apabila anda kembali dalam talian.",
+        "saveNoAnswer": "Jawapan tidak diterima, jadi tidak diketahui sama ada perubahan anda telah disimpan. Perubahan itu masih ada di halaman ini. Tekan Simpan sekali lagi.",
         "notOpenedOffline": "{step} tidak dapat dibuka: tiada sambungan. Perubahan anda masih ada di halaman ini.",
         "notOpenedSignedOut": "{step} tidak dapat dibuka: anda telah dilog keluar. Perubahan anda masih ada di halaman ini. Log masuk semula dalam tab pelayar lain, kemudian cuba lagi.",
         "savedAtTheTop": "Disimpan dengan butang Simpan di bahagian atas.",

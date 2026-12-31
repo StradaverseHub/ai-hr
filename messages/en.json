@@ -18026,6 +18026,7 @@
         "discardConfirmDescription": "Your changes on {steps} will be lost and the saved settings shown again.",
         "discardConfirmKeep": "Keep editing",
         "changedMeanwhile": "Someone else changed this section after you opened the page, so nothing was saved. Press Discard Changes to see what is saved now.",
+        "changedPerhapsByYou": "This section was changed after you opened the page, possibly by your own last Save, whose answer did not arrive. Nothing was saved this time. Press Discard Changes to see what is saved now.",
         "signedOut": "You have been signed out, so nothing was saved. Your changes are still on this page: sign in again in another browser tab, then press Save.",
         "tableRefused": {
           "ended": "This entitlement table was ended or deleted after you opened the page. Nothing was saved.",
@@ -18036,6 +18037,8 @@
         "notSaved": "Not saved yet: {steps}",
         "correct": "Nothing was saved. Correct {count, plural, one {# field} other {# fields}} on {steps}.",
         "offline": "There is no connection, so nothing was saved. Your changes are still on this page. Press Save again when you are back online.",
+        "saveOffline": "There is no connection, so it is not known whether your changes were saved. They are still on this page. Press Save again when you are back online.",
+        "saveNoAnswer": "The answer did not arrive, so it is not known whether your changes were saved. They are still on this page. Press Save again.",
         "notOpenedOffline": "{step} could not be opened: there is no connection. Your changes are still on this page.",
         "notOpenedSignedOut": "{step} could not be opened: you have been signed out. Your changes are still on this page. Sign in again in another browser tab, then try again.",
         "savedAtTheTop": "Saved by the Save at the top.",
