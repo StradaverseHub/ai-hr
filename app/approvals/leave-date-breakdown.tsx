@@ -8,7 +8,8 @@ import { Button, inputCls } from '@/components/ui';
 // (LeaveDaysCell). Leaving one of them raw would put the drift INSIDE a single screen.
 import { formatDays } from '@/lib/day-format';
 import { decideLeaveDatesAction } from './actions';
-import { ActionNavigateForm } from '@/components/action-navigate-form';
+import type { ActionNavigation } from '@/lib/action-navigation';
+import { DecisionButton, DecisionForm, useDecisionGate, type DecisionFields } from './decision-gate';
 
 // ADR-0068 §6 / R17 600be8ac / R18 7e532d23 — the per-date DECISION TABLE of ONE per-date-approval leave
 // request. R18 restyled the presentation from an inline <details> expander into a MODAL opened from an
@@ -26,6 +27,8 @@ export type LeaveDateRow = {
   days: string;
   status: string;
   rejectReason: string | null;
+  /** The date as the page writes it, when that is not as it is stored. */
+  shown?: string;
 };
 
 type Labels = {
@@ -55,6 +58,8 @@ export function LeaveDateBreakdown({
   labels,
   nav,
   recommendationRecordId,
+  action = decideLeaveDatesAction,
+  fields,
 }: {
   requestId: string;
   dates: LeaveDateRow[];
@@ -66,7 +71,11 @@ export function LeaveDateBreakdown({
   /** AI v2 slice 3 follow-up: the outcome record of the recommendation shown for this request, so the action can
    *  append whether the approver followed it once the dates are decided (as LeaveDecideControls posts it). */
   recommendationRecordId?: string;
+  /** 8c6b510b — as on LeaveDecideControls. */
+  action?: (formData: FormData) => Promise<ActionNavigation>;
+  fields?: DecisionFields;
 }) {
+  const gate = useDecisionGate();
   const pendingDates = useMemo(() => dates.filter((d) => d.status === 'pending'), [dates]);
   // Per pending date: the staged decision + reason. Defaults to Approve (the common case) with an empty reason.
   const freshState = () =>
@@ -112,6 +121,8 @@ export function LeaveDateBreakdown({
     <Dialog.Root
       open={open}
       onOpenChange={(next) => {
+        // What the page asks for stands behind this window, so it is asked for before the window opens.
+        if (next && !gate.ready()) return;
         setOpen(next);
         // Dismissing without submitting discards the staged choices — reopening starts from clean defaults,
         // so a half-filled abandoned session can never silently ride into a later submit.
@@ -151,7 +162,7 @@ export function LeaveDateBreakdown({
                   const p = pill(d.status);
                   return (
                     <tr key={d.id} className="align-top">
-                      <td className="py-1.5 pr-2 tabular-nums">{d.leaveDate}</td>
+                      <td className="py-1.5 pr-2 tabular-nums">{d.shown ?? d.leaveDate}</td>
                       <td className="py-1.5 pr-2 text-muted-foreground">{weekday(d.leaveDate)}</td>
                       <td className="py-1.5 pr-2 text-right tabular-nums text-muted-foreground">{formatDays(d.days)}</td>
                       <td className="py-1.5 pr-2">
@@ -221,7 +232,7 @@ export function LeaveDateBreakdown({
               // The single batch submit — the whole per-date decision set posts in ONE action. Close the
               // dialog as the form posts (same optimistic pattern as cancel-dates-dialog); the server action
               // then revalidates the inbox.
-              <ActionNavigateForm action={decideLeaveDatesAction} onSubmit={() => setOpen(false)}>
+              <DecisionForm action={action} fields={fields} onSent={() => setOpen(false)}>
                 <input type="hidden" name="id" value={requestId} />
                 <input type="hidden" name="decisions" value={JSON.stringify(payload)} />
                 {recommendationRecordId && <input type="hidden" name="recommendationRecordId" value={recommendationRecordId} />}
@@ -231,10 +242,10 @@ export function LeaveDateBreakdown({
                     <input type="hidden" name="sort" value={nav.sort} />
                   </>
                 )}
-                <Button type="submit" size="sm" disabled={missingReason}>
+                <DecisionButton disabled={missingReason}>
                   {labels.submitDecisions}
-                </Button>
-              </ActionNavigateForm>
+                </DecisionButton>
+              </DecisionForm>
             )}
           </div>
         </Dialog.Content>

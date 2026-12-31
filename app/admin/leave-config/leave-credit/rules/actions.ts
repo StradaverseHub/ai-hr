@@ -16,6 +16,7 @@
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
+import { leaveLockRefusal } from '../../leave-busy-text';
 import type { ReplacementCreditChanges } from '@/lib/replacement-credit-companies';
 import { checkReplacementCreditSettings, type ReplacementCreditProblem } from '@/lib/replacement-credit-settings';
 import {
@@ -58,7 +59,7 @@ async function failure(e: unknown): Promise<Failure> {
         return { ok: false, error: e.message };
     }
   }
-  return { ok: false, error: publicErrorMessage(e) };
+  return { ok: false, error: publicErrorMessage(await leaveLockRefusal(e)) };
 }
 
 /** Save: every setting of the three sections, whichever one HR changed, lengths of time in whole minutes. A value out of range

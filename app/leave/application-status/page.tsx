@@ -153,7 +153,10 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
                       <EmployeeCode code={r.employeeCode} />
                     </StackedTd>
                     <StackedTd label={t('col.department')}>{r.department ?? '—'}</StackedTd>
-                    <StackedTd label={t('col.leaveType')}>{r.leaveType}</StackedTd>
+                    <StackedTd label={t('col.leaveType')}>
+                      {r.leaveType}
+                      {r.emergencyPart && <span className="block text-xs text-muted-foreground">{tLeave('emergency.groupLabel')}</span>}
+                    </StackedTd>
                     <StackedTd label={t('col.leaveDate')}>
                       {r.startDate === r.endDate ? <span className={tableDateCls}>{formatDmy(r.startDate)}</span> : t.rich('dateRangeCell', {
                         from: formatDmy(r.startDate), to: formatDmy(r.endDate), d: (chunks) => <span className={tableDateCls}>{chunks}</span>,

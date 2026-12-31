@@ -18,7 +18,7 @@
  * lets a manager read a report's applications. Anything else (another person's, another tenant's, a malformed id)
  * answers `not_available`, the same as an id that does not exist.
  */
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { employment, leaveRequest, leaveRequestAttachment, leaveType } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
@@ -28,7 +28,6 @@ import { lockAccessConfigurationTx } from './access-configuration-lock';
 import { actorDisplayNameSql } from './actor-display-names';
 import { isEmploymentEnded } from './employment-status';
 import {
-  EMERGENCY_LEAVE_CODE,
   LeaveResubmissionRefusedError,
   leaveStartDateRefusalTx,
   leaveTypeIs,
@@ -251,9 +250,6 @@ export type LeaveResubmissionForm = {
     settings: LeaveResubmissionTypeSettings;
     eventQuota: { daysPerEvent: number; maxEvents: number | null; maxTotalDays: number | null } | null;
   })[];
-  /** Emergency Leave is split into paid and unpaid parts here, so a rule that would turn this application into it cannot
-   *  be agreed to on this form (requestLeave refuses it as `type_is_split`). */
-  emergencySplits: boolean;
   /** The attachment to keep; `refused` is today's file rule for the earlier leave type saying no. */
   attachment: { fileName: string; refused: Error | null } | null;
   /** Why the earlier dates would be refused today for when they start; null when they would not. */
@@ -288,7 +284,7 @@ export function leaveResubmissionForm(ctx: SessionContext, originalId: string, p
         eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
       })
       .from(leaveType)
-      .where(or(inArray(leaveType.id, [...new Set([row.leaveTypeId, ...offered.map((t) => t.id)])]), eq(leaveType.role, 'emergency'), eq(leaveType.code, EMERGENCY_LEAVE_CODE)))).map((t) => [t.id, t] as const));
+      .where(inArray(leaveType.id, [...new Set([row.leaveTypeId, ...offered.map((t) => t.id)])]))).map((t) => [t.id, t] as const));
     const splits = (id: string) => {
       const t = catalogue.get(id);
       return leaveTypeIs(t, 'emergency') && t?.balanceSourceTypeId == null;
@@ -327,7 +323,6 @@ export function leaveResubmissionForm(ctx: SessionContext, originalId: string, p
       original: { ...row, durationType: row.durationType ?? 'full_day', leaveTypeName: earlier ? pickName(earlier.name, earlier.i18n, p.locale) : '' },
       typeState,
       types,
-      emergencySplits: [...catalogue.values()].some((t) => t.archivedAt == null && splits(t.id)),
       attachment: file ? { fileName: file.fileName, refused } : null,
       dateRefusal: typeState === 'offered'
         ? await leaveStartDateRefusalTx(tx, ctx, { employmentId: facts.employmentId, leaveTypeId: row.leaveTypeId, startDate: row.startDate, today })
@@ -358,8 +353,13 @@ export type LeaveResubmissionNote = {
  */
 export async function leaveResubmissionNotes(ctx: SessionContext, leaveRequestIds: readonly string[]): Promise<Map<string, LeaveResubmissionNote>> {
   const ids = [...new Set(leaveRequestIds)].filter((id) => UUID.test(id));
+  return ids.length === 0 ? new Map() : withTenant(ctx, (tx) => leaveResubmissionNotesTx(tx, ids));
+}
+/** The same inside the caller's transaction. */
+export async function leaveResubmissionNotesTx(tx: Tx, leaveRequestIds: readonly string[]): Promise<Map<string, LeaveResubmissionNote>> {
+  const ids = [...new Set(leaveRequestIds)].filter((id) => UUID.test(id));
   if (ids.length === 0) return new Map();
-  const rows = await withTenant(ctx, (tx) => tx.execute<{
+  const rows = await tx.execute<{
     id: string; resubmitted_from_id: string; earlier_status: string | null; decided_on: string | null;
     event_type: string | null; event_on: string | null; actor_type: string | null; by_name: string | null; reject_reason: string | null; per_date: unknown;
   }>(sql`
@@ -378,7 +378,7 @@ export async function leaveResubmissionNotes(ctx: SessionContext, leaveRequestId
            and case earlier.status when 'rejected' then e.event_type = 'leave-request.rejected'
                  when 'cancelled' then e.event_type in ('leave-request.self-cancelled', 'leave-request.admin-cancelled', 'leave-request.cancelled') else false end
          order by e.sequence desc limit 1) ended on true
-     where r.id = any(${uuidArrayParam(ids)}) and r.resubmitted_from_id is not null`));
+     where r.id = any(${uuidArrayParam(ids)}) and r.resubmitted_from_id is not null`);
   return new Map(Array.from(rows, (row) => {
     const dates = rejectedDates(row.per_date);
     const outcome: LeaveResubmissionNote['outcome'] = row.earlier_status === 'rejected'

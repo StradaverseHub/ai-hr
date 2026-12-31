@@ -49,7 +49,8 @@ import type { SessionContext } from '../db/client';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { decideLeave, decideLeaveOnBehalf, LeaveStaleStepError, MissingRejectReasonError, requestLeave } from '../core/leave';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
-import { LeaveOnBehalfError, leaveOnBehalfQueue, searchLeaveOnBehalfPeople } from '../core/leave-on-behalf';
+import { LeaveOnBehalfError, searchLeaveOnBehalfPeople } from '../core/leave-on-behalf';
+import { leaveOnBehalfApprovals } from '../core/leave-on-behalf-approvals';
 import { ownLeaveApprovalTrails } from '../core/my-leave';
 import { approvalHistoryPage } from '../core/read';
 import { shapeApprovalHistoryItems } from '../lib/approval-history';
@@ -69,9 +70,11 @@ const BUDGETS = {
   // (listActiveLeaveReasons, its own transaction) when the form is shown. Measured on CI (run 50336469032): 5/16.
   requestForm: { transactions: 5, statements: 16 },
   approvePicker: { transactions: 3, statements: 11 },
-  approveQueue: { transactions: 3, statements: 14 },
+  // 8c6b510b — LOWERED from 3/14: the approver's requests and cancellations, with their dates and the words of the table, in one
+  // transaction that also asks whether the caller holds the key.
+  approveQueue: { transactions: 2, statements: 11 },
   requestAction: { transactions: 5, statements: 33 },
-  // Measured on CI (run 50235636337): the queue 3/14 for one and for five rows; the decision 1/16.
+  // Measured on CI (run 50235636337): 1/16.
   decideAction: { transactions: 1, statements: 16 },
 };
 
@@ -191,8 +194,9 @@ describe('60c7dca0 Request on Behalf', () => {
 describe('60c7dca0 Approve on Behalf', () => {
   it('decides only the current step for the named approver and records it on the step, the history and the trail', async () => {
     const { leaveRequestId } = await fileFor(subjectCtx, subject);
-    const queue = await leaveOnBehalfQueue(ivanCtx, manager.employmentId);
-    expect(queue?.rows.map((r) => r.leaveRequestId)).toContain(leaveRequestId);
+    expect(await leaveOnBehalfApprovals(ivanCtx, manager.employmentId)).toMatchObject({
+      approver: { employmentId: manager.employmentId }, requests: expect.arrayContaining([expect.objectContaining({ id: leaveRequestId, turn: { stepIndex: 0, submittedByCaller: false } })]),
+    });
     const out = await onBehalf(ivanCtx, leaveRequestId, manager);
     expect(out).toMatchObject({ status: 'pending' });
     const [first, second] = await steps(leaveRequestId);
@@ -309,7 +313,9 @@ describe('60c7dca0 read budgets', () => {
     for (let i = 0; i < 4; i++) await fileFor(emmaCtx, emma);
     const five = await measure('approveQueue', ivanCtx, () => render(ApproveOnBehalfPage, { approver: manager.employmentId }));
     expect(five.row.statements, 'the queue is one read, whatever its length').toBe(one.row.statements);
-    expect(JSON.stringify(five.result).split('data-leave-on-behalf-row').length - 1).toBeGreaterThan(JSON.stringify(one.result).split('data-leave-on-behalf-row').length - 1);
+    const shown = (tree: unknown) => JSON.stringify(tree).split('"type":"LeaveRequestDecision"').length - 1;
+    expect(shown(one.result)).toBeGreaterThan(0);
+    expect(shown(five.result)).toBe(shown(one.result) + 4);
     state.session = emmaCtx;
     const none = JSON.stringify(await render(ApproveOnBehalfPage, {}));
     expect(none).toContain('leaveOnBehalf.noPermission');
@@ -332,14 +338,13 @@ describe('60c7dca0 read budgets', () => {
     expect(refused.error).toBe('leaveOnBehalf.errors.notAllowed');
 
     const decide = new FormData();
-    for (const [k, v] of Object.entries({ approver: manager.employmentId, leaveRequestId: created.id, decision: 'approved', expectedStep: '0', note: 'Manager travelling' })) decide.set(k, v);
-    const run = await measure('decideAction', ivanCtx, async () => { try { await decideLeaveOnBehalfAction(decide); return 'no redirect'; } catch (e) { return String((e as Error).message); } });
-    expect(run.result).toContain('NEXT_REDIRECT /leave/on-behalf/approve?approver=' + manager.employmentId);
-    expect(run.result).toContain('toast=');
+    for (const [k, v] of Object.entries({ approver: manager.employmentId, id: created.id, decision: 'approved', expectedStep: '0', note: 'Manager travelling', sort: 'oldest' })) decide.set(k, v);
+    const run = await measure('decideAction', ivanCtx, () => decideLeaveOnBehalfAction(decide));
+    // 8c6b510b — back to the same approver, in the same order; the page draws itself again inside the app frame.
+    expect(run.result).toEqual({ navigate: `/leave/on-behalf/approve?approver=${manager.employmentId}&sort=oldest&toast=leaveOnBehalf.stepRecorded`, refreshShellApprovals: true });
     expect((await steps(created.id))[0]).toMatchObject({ status: 'approved', actingMode: 'on_behalf' });
     // A refusal answers on the same screen with the error, never a crash.
     state.session = ivanCtx;
-    const again = await decideLeaveOnBehalfAction(decide).then(() => 'no redirect', (e: Error) => e.message);
-    expect(again).toContain('error=');
+    expect(await decideLeaveOnBehalfAction(decide)).toEqual({ navigate: `/leave/on-behalf/approve?approver=${manager.employmentId}&sort=oldest&error=leaveOnBehalf.errors.stale` });
   }, 300_000);
 });

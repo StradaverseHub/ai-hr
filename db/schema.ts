@@ -3212,6 +3212,11 @@ export const leaveCancellationRequest = pgTable(
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
+    /** 8c6b510b (migration 11090) — as on leave_request: how the final decision was taken, for whom, and the acting user.
+     *  Written by Approve on Behalf only; NULL on every ordinary decision and every row before 11090. */
+    decidedActingMode: text('decided_acting_mode'),
+    decidedOnBehalfOfEmploymentId: uuid('decided_on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
   (t) => [
     index('leave_cancellation_request_request_idx').on(t.leaveRequestId),
@@ -3247,6 +3252,10 @@ export const leaveCancellationStep = pgTable(
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
+    /** 8c6b510b (migration 11090) — as on leave_approval_step. Written by Approve on Behalf only. */
+    actingMode: text('acting_mode'),
+    onBehalfOfEmploymentId: uuid('on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
   (t) => [
     uniqueIndex('leave_cancellation_step_request_idx').on(t.cancellationRequestId, t.stepIndex),
@@ -12682,7 +12691,9 @@ export const attendanceWorkflowRequest = pgTable('attendance_workflow_request', 
     stageReachedAt: timestamp('stage_reached_at', { withTimezone: true }),
     /** HR-local date the current level escalates (v4 levels with escalateAfterDays, never the final level). */
     escalateOn: date('escalate_on'),
-}, t => [uniqueIndex('attendance_workflow_request_correction').on(t.correctionId)]);
+}, t => [uniqueIndex('attendance_workflow_request_correction').on(t.correctionId),
+    // 11130 — the requests with a level left to decide (Approve On Behalf), whatever the number already decided.
+    index('attendance_workflow_request_waiting_idx').on(t.tenantId, t.companyId).where(sql`current_stage < jsonb_array_length(stages)`)]);
 /** Immutable automatic escalation history (5141): one row per request level, written only by the system runner. */
 export const attendanceWorkflowEscalation = pgTable('attendance_workflow_escalation', {
     id: id(), tenantId: tenantId(), requestId: uuid('request_id').notNull().references(() => attendanceWorkflowRequest.id),

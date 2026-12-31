@@ -198,7 +198,9 @@ export type HistoryEntry = {
   /** The dates a cancellation is about. */
   dates: string[];
   /** What became of a request to cancel. Null while it waits. */
-  decided: { outcome: 'approved' | 'rejected' | 'closed'; who: string | null; at: string | null; automatic: boolean } | null;
+  decided: { outcome: 'approved' | 'rejected' | 'closed'; who: string | null; at: string | null; automatic: boolean;
+    /** Only when it was decided on behalf of its approver (8c6b510b). */
+    actingMode?: string; onBehalfOf?: string | null } | null;
 };
 export type ApprovalHistory = {
   entries: HistoryEntry[];
@@ -341,9 +343,10 @@ function cancellationEntry(c: LeaveHistoryCancellation, events: readonly LeaveHi
   const requested = of('requested'), decision = c.status === 'approved' ? of('approved') : c.status === 'rejected' ? of('rejected') : undefined;
   const who = c.decidedBy ?? decision?.actor ?? null;
   return entry('cancellation', {
-    at: c.requestedAt, who: requested?.actor ?? null, automatic: requested?.automatic === true, dates: c.dates, remark: c.reason,
+    at: c.requestedAt, who: requested?.actor ?? null, automatic: requested?.automatic === true, dates: c.dates, remark: c.reason, actingNote: decision?.actingNote ?? null,
     decided: c.status === 'approved' || c.status === 'rejected'
-      ? { outcome: decision?.superseded ? 'closed' : c.status, who, at: c.decidedAt ?? decision?.at ?? null, automatic: who === null && decision?.automatic === true } : null,
+      ? { outcome: decision?.superseded ? 'closed' : c.status, who, at: c.decidedAt ?? decision?.at ?? null, automatic: who === null && decision?.automatic === true,
+        ...(c.actingMode ? { actingMode: c.actingMode, onBehalfOf: c.onBehalfOf ?? null } : {}) } : null,
   });
 }
 
