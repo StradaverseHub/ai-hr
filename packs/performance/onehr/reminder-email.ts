@@ -52,7 +52,7 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: string, t
   const items = SECTIONS.map((section) => {
     const mine = tasks.filter((t) => sectionOf(t.key) === section);
     if (!mine.length) return '';
-    const heading = words[section] || entry.fields.find((f) => f.key === section)?.value || '';
+    const heading = words[section] ?? '';
     return para(`<b>${emEsc(heading)}</b>`, undefined, 4) + mine.map((t) => {
       const day = closingDay(t);
       const k = day ? daysLeft(day, today) : 0;
