@@ -39,11 +39,11 @@ import {createAttendancePolicyStorageFixtures} from './attendance-policy-storage
 
 let b:Base,ctx:SessionContext;
 // One HR day per case (read once from the HR date owner); see test/helpers/pinned-hr-day.ts.
-const hrDay=createPinnedHrDay(),day=hrDay.day;
+const hrDay=createPinnedHrDay({longestCaseTimeoutMs:90_000}),day=hrDay.day;
 
 beforeAll(migrateTestDb);afterAll(closeAll);
 afterEach(()=>hrDay.release());
-beforeEach(async()=>{hrDay.pin();await resetDb();b=await seedBase();await setModule(b.tenantId,'attendance','active');ctx=adminCtx(b);});
+beforeEach(async()=>{await hrDay.pin();await resetDb();b=await seedBase();await setModule(b.tenantId,'attendance','active');ctx=adminCtx(b);},hrDay.hookTimeoutMs);
 const {capturedClock,fixture,header,part}=createAttendancePolicyStorageFixtures({get b(){return b;},get ctx(){return ctx;},day});
 
 type Fixture=Awaited<ReturnType<typeof fixture>>;
