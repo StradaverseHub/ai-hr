@@ -16,6 +16,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { countQuoted } from './helpers/sidebar-source';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
@@ -30,7 +31,7 @@ const sidebar = read('lib/navigation/shell-inventory.ts');
 const leavePack = read('packs/leave/index.ts');
 const SRC = sidebar + leavePack;
 const permissions = read('lib/permissions.ts');
-const leavePage = read('app/leave/page.tsx');
+const leavePage = leaveRequestSource();
 const ownHistory = read('components/leave/own-leave-history.tsx');
 const mePage = read('app/me/page.tsx');
 const meActions = read('app/me/actions.ts');

@@ -25,7 +25,7 @@ import en from '../messages/en.json';
 import type { LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import before from './fixtures/application-rules-before-acf8325b.json';
-import { CATALOGUES, DRAWN_FOR, LOCALES, barButton, doStep, field, fill, mountRules, pressSave, ruleType, sentFor, untouchedMarkup, type Locale } from './helpers/application-rules-acf8325b';
+import { CATALOGUES, DRAWN_FOR, LOCALES, UNTOUCHED, barButton, doStep, field, fill, mountRules, pressSave, ruleType, sentFor, untouchedMarkup, type Locale } from './helpers/application-rules-acf8325b';
 import { BASES, CASES, KINDS, asRecord, postedNow, type Sent, type Step } from './helpers/application-rules-posts-acf8325b';
 
 afterEach(cleanup);
@@ -52,18 +52,22 @@ const NAME_BEFORE_559B2B0E: Record<Locale, string> = {
 };
 
 describe('acf8325b · what is drawn as before', () => {
-  it.each(LOCALES)('%s — the notice, the backdating and the counting of the days', (locale) => {
+  it.each(LOCALES)('%s — the notice and the backdating', (locale) => {
+    const compared = new Set<string>();
     for (const [name, over] of Object.entries(DRAWN_FOR)) {
       const now = untouchedMarkup(over, locale), then = (before.drawn as Record<string, Record<string, Record<string, string>>>)[locale]![name]!;
       expect(Object.keys(now), name).toEqual(Object.keys(then));
-      expect(Object.keys(now).length, name).toBeGreaterThanOrEqual(2);
+      // Emergency Leave has one of the three, its own notice.
+      expect(Object.keys(now).length, name).toBeGreaterThanOrEqual(1);
       for (const [section, drawn] of Object.entries(now)) {
+        compared.add(section);
         const markup = drawn.replace(`>${CATALOGUES[locale].admin.leave.offerEmergencyLabel}<`, `>${NAME_BEFORE_559B2B0E[locale]}<`);
         // English is kept whole, so a difference can be read; the other languages by their digest.
         expect(locale === 'en' ? markup : createHash('sha256').update(markup).digest('hex'), `${name}: ${section}`).toBe(then[section]);
       }
       cleanup();
     }
+    expect([...compared].sort(), 'each of them was compared').toEqual([...UNTOUCHED].sort());
   });
 });
 
@@ -463,7 +467,8 @@ describe('acf8325b · the leave types that are drawn differently', () => {
     expect(screen.getByTestId('minimum-emergency').textContent).toBe(R.minDaysEmergency);
     await doStep(user, container, ['minimum', null]);
     expect(screen.getByTestId('minimum-emergency')).toBeTruthy();
-    expect(container.querySelectorAll('[data-dependent-settings="shown"]')).toHaveLength(4);
+    // 54667f1a — five: the half-day tick shows only while working days count.
+    expect(container.querySelectorAll('[data-dependent-settings="shown"]')).toHaveLength(5);
   });
 
   it('Replacement Leave: automatic approval is not offered, and why is said on the page', () => {

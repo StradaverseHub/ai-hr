@@ -84,7 +84,7 @@ import {rewardMatricesView} from '../packs/rewards/libraries';
 import {rewardOrganisation} from '../packs/rewards/organisation';
 import {readOwnContext} from '../core/employee-today-reads';
 import {orgChartCompanies,orgChartSnapshot} from '../core/org-chart';
-import {leaveOnBehalfPerson,leaveOnBehalfPurposesHeld} from '../core/leave-on-behalf';
+import {leaveOnBehalfApplicant,leaveOnBehalfPerson,leaveOnBehalfPurposesHeld} from '../core/leave-on-behalf';
 import {leaveOnBehalfApprovals} from '../core/leave-on-behalf-approvals';
 import {leaveCalendar} from '../core/leave-calendar';
 import {ownAttendanceRecordSubject} from '../app/attendance/my-records/subject';
@@ -468,6 +468,7 @@ const SCREEN_PROBES:Record<string,Probe>={
  leaveRequestOnBehalf:async f=>{
   await probe('leaveRequestOnBehalf','leaveOnBehalfPurposesHeld',f.foreign,()=>leaveOnBehalfPurposesHeld(A.ctx));
   await probe('leaveRequestOnBehalf','leaveOnBehalfPerson(request, colleague)',f.foreign,()=>leaveOnBehalfPerson(A.ctx,'request',B.employmentId));
+  await probe('leaveRequestOnBehalf','leaveOnBehalfApplicant(colleague)',f.foreign,()=>leaveOnBehalfApplicant(A.ctx,B.employmentId));
  },
  leaveApproveOnBehalf:async f=>{await probe('leaveApproveOnBehalf','leaveOnBehalfApprovals(colleague approver)',f.foreign,()=>leaveOnBehalfApprovals(A.ctx,M.employmentId));},
  attendance:async f=>{await probe('attendance','attendanceMonthSummaryKeysetPage',f.foreign,()=>attendanceMonthSummaryKeysetPage(A.ctx,{month:day(-3).slice(0,7),companyIds:f.scope,page:page()}));},

@@ -142,6 +142,7 @@ import {
 } from './actions';
 // Movement tab redesign (78853b97): Employment History projection + New Event dispatcher.
 import {
+  hireCorrectionFormView,
   movementHistoryWithTypes,
   movementDetail,
   movementAttachments,
@@ -172,7 +173,7 @@ import { historyMovementEditValues } from '@/core/movement-history-command';
 import { WorkforceAccessError } from '@/core/workforce-access';
 import { canWriteMovementHistoryPay } from '@/core/movement-history-pay';
 import { HistoryMovementEditForm } from './history-movement-edit-form';
-import { HireCorrectionError, hireCorrectionView, type HireCorrectionField } from '@/core/hire-correction';
+import { HireCorrectionError, type HireCorrectionField } from '@/core/hire-correction';
 import { HireCorrectionForm, type HireCorrectionFormField,type HireInformationControl } from './hire-correction-form';
 import { serviceYearsMonthsDaysAt } from '@/core/leave';
 // 9d13221c — the Age figure beside Date of Birth no longer needs an import here at all: 35b7af0a group 3
@@ -714,7 +715,7 @@ export default async function EmployeePage({
     admin && canMaintainWorkforce && spCorrectHire === '1'
       ? // An employment with no assignment at all (legacy data) has nothing to correct: no form, rather
         // than an error page. Any other failure is a real one and still surfaces.
-        await hireCorrectionView(s, employmentId).catch((e) => {
+        await hireCorrectionFormView(s, employmentId).catch((e) => {
           if (e instanceof HireCorrectionError) return null;
           throw e;
         })
@@ -4124,7 +4125,7 @@ export default async function EmployeePage({
 
   /**
    * c063eea9 — Correct hire details (?correctHire=1). Everything the island shows is resolved here: the
-   * field values and their originally-recorded labels (core/hire-correction.ts hireCorrectionView), the
+   * field values and their originally-recorded labels (core/movement.ts hireCorrectionFormView), the
    * option lists scoped to the hire's own company (read above), and the later records each field would
    * carry into, labelled with the SAME resolver the history uses so a record reads identically in both.
    * The read-only rows point at the screens that own those fields instead of offering them.
@@ -4135,7 +4136,7 @@ export default async function EmployeePage({
           const recordLabel = (r: { kind: string | null; effectiveDate: string }) =>
             `${r.kind ? movementKindLabel(r.kind) : t('movement.hireCorrection.untaggedRecord')} ${formatDmy(r.effectiveDate)}`;
           const later = (r: Pick<(typeof hireCorrection.fields)[number], 'carriesInto' | 'stoppedBy'>) =>
-            ({ carriesInto: r.carriesInto.map(recordLabel), stoppedBy: r.stoppedBy ? recordLabel(r.stoppedBy) : null });
+            ({ carriesInto: r.carriesInto.map((one) => ({ label: recordLabel(one), on: one.effectiveDate })), stoppedBy: r.stoppedBy ? recordLabel(r.stoppedBy) : null });
           const FIELD_LABEL: Record<HireCorrectionField, string> = {
             departmentId: t('movement.field.department'),
             positionId: t('movement.field.position'),

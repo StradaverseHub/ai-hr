@@ -1,6 +1,7 @@
 /**
  * 864b2f2d: THE LEAVE ADJUSTMENTS LIST, rendered (components/leave/adjustment-list.tsx and adjustment-details.tsx): the
- * filters, what a row says, the details opened from a row or from a link, and who may press Reverse.
+ * filters and the button that opens them (b7033bea), what a row says, the details opened from a row or from a link, and who
+ * may press Reverse.
  *
  * Which adjustments and employees the server hands over is in test/leave-adjustment-reads-864b2f2d.test.ts. jsdom applies no
  * CSS, so nothing here is about positions or the drawer's width.
@@ -212,15 +213,90 @@ describe('the details', () => {
 
 describe('the filters', () => {
   const filters = (inUse: LeaveAdjustmentFilters = {}, size = '') => inApp(
-    <AdjustmentFilters base={LIST} size={size} filters={inUse}
+    <AdjustmentFilters title={L.adjustmentsRecentTitle} base={LIST} size={size} filters={inUse}
       companies={[{ value: 'c1', label: 'Fictional Foods' }]} leaveTypes={[{ value: 't1', label: 'Annual Leave' }]} />,
   );
+  const button = () => screen.getByTestId('adjustment-filters-button');
+  const row = () => screen.getByTestId('adjustment-filter-row');
+  /** What the button says and whether it says it is open, and whether the filters are there. */
+  const state = () => [screen.getByRole('button', { name: /^Filters/ }).getAttribute('aria-expanded'), !row().hidden];
+  const named = (name: string) => screen.queryByRole('button', { name }) === button();
   const employee = () => screen.getByRole<HTMLInputElement>('searchbox', { name: M.filters.employee });
   const type = () => screen.getByRole<HTMLSelectElement>('combobox', { name: M.filters.type });
+
+  it('are closed when the page opens, also when the address uses some, and the button says how many are in use', () => {
+    const page = render(filters());
+    expect(screen.getByText(L.adjustmentsRecentTitle)).toBeTruthy();
+    expect(state()).toEqual(['false', false]);
+    expect(named('Filters')).toBe(true);
+    expect(screen.queryByRole('search')).toBeNull();
+    expect(screen.queryByRole('button', { name: M.filters.apply })).toBeNull();
+    page.unmount();
+    render(filters({ companyId: 'c1', leaveTypeId: 't1', direction: 'add', from: '2026-12-01', to: '2026-12-31', search: 'mei' }));
+    expect(state()).toEqual(['false', false]);
+    expect(named('Filters (5)'), 'From and To are one filter').toBe(true);
+  });
+
+  it.each([[{ from: '2026-12-01' }, 1], [{ to: '2026-12-31' }, 1], [{ from: '2026-12-01', to: '2026-12-31', search: 'mei' }, 2], [{ direction: 'deduct' }, 1]] as [LeaveAdjustmentFilters, number][])('%j is %i', (inUse, count) => {
+    render(filters(inUse));
+    expect(named(`Filters (${count})`)).toBe(true);
+  });
+
+  it('open and close with Enter and with Space, and closed they are no stop for Tab', async () => {
+    const user = userEvent.setup();
+    render(filters());
+    await user.tab();
+    expect(document.activeElement).toBe(button());
+    await user.tab();
+    expect(document.activeElement, 'nothing after the button').toBe(document.body);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    expect(state()).toEqual(['true', true]);
+    expect(button().getAttribute('aria-controls')).toBe(row().id);
+    // Company, Leave Type, Adjustment Type, From, To, Employee, Clear All, Reset, Apply Filters.
+    const stops: (string | null)[] = [];
+    for (let i = 0; i < 9; i++) {
+      await user.tab();
+      stops.push(document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.getAttribute('placeholder') ?? document.activeElement!.textContent);
+    }
+    expect(stops).toEqual([M.filters.company, M.filters.leaveType, M.filters.type, `${M.filters.dateFrom}: ${M.filters.from}`, `${M.filters.dateTo}: ${M.filters.to}`,
+      M.filters.employeePlaceholder, M.filters.clearAll, M.filters.reset, M.filters.apply]);
+    button().focus();
+    await user.keyboard(' ');
+    expect(state()).toEqual(['false', false]);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('keep what was chosen and not applied when they are closed, and do not count it', async () => {
+    const user = userEvent.setup();
+    render(filters({ search: 'mei' }));
+    await user.click(button());
+    await user.selectOptions(type(), 'deduct');
+    await user.type(employee(), ' wong');
+    await user.click(button());
+    expect(named('Filters (1)')).toBe(true);
+    await user.click(button());
+    expect([employee().value, type().value]).toEqual(['mei wong', 'deduct']);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('stay open when they are applied, and the button then counts them', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(filters());
+    await user.click(button());
+    await user.type(employee(), 'mei');
+    await user.click(screen.getByRole('button', { name: M.filters.apply }));
+    expect(named('Filters')).toBe(true);
+    rerender(filters({ search: 'mei' }));
+    expect(state()).toEqual(['true', true]);
+    expect(named('Filters (1)')).toBe(true);
+    expect(employee().value).toBe('mei');
+  });
 
   it('change nothing until Apply Filters, which opens the first page with them', async () => {
     const user = userEvent.setup();
     render(filters({}, '50'));
+    await user.click(button());
     await user.type(employee(), ' mei ');
     await user.selectOptions(type(), 'deduct');
     expect(router.push).not.toHaveBeenCalled();
@@ -231,6 +307,7 @@ describe('the filters', () => {
   it('Enter in the employee box applies them too', async () => {
     const user = userEvent.setup();
     render(filters());
+    await user.click(button());
     await user.type(employee(), 'EMP-1{Enter}');
     expect(router.push.mock.calls).toEqual([[`${LIST}?q=EMP-1`]]);
   });
@@ -238,6 +315,7 @@ describe('the filters', () => {
   it('Reset puts the boxes back to the filters in use; Clear All removes every one', async () => {
     const user = userEvent.setup();
     render(filters({ search: 'mei', direction: 'add' }));
+    await user.click(button());
     await user.clear(employee());
     await user.selectOptions(type(), 'deduct');
     await user.click(screen.getByRole('button', { name: M.filters.reset }));
@@ -248,10 +326,12 @@ describe('the filters', () => {
     expect(router.push.mock.calls).toEqual([[LIST]]);
   });
 
-  it('follow the address when Back changes the filters in use', () => {
+  it('follow the address when Back changes the filters in use, and so does the number', async () => {
     const { rerender } = render(filters({ search: 'mei' }));
+    await userEvent.setup().click(button());
     expect(employee().value).toBe('mei');
     rerender(filters({ search: 'arif', direction: 'deduct' }));
     expect([employee().value, type().value]).toEqual(['arif', 'deduct']);
+    expect(named('Filters (2)')).toBe(true);
   });
 });

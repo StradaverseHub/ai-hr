@@ -22,8 +22,8 @@ import {
   setLeaveApprovalPolicy,
   updateLeaveApprovalRule,
 } from '../core/leave-approval-policy';
-import { createApprovalTemplate } from '../core/leave-approval-template';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 let b: Base;
 let subject: { personId: string; employmentId: string };
@@ -162,7 +162,7 @@ describe('grade-group scoping', () => {
 
 describe('default workflow (template-driven rule)', () => {
   it('a rule with a templateId draws its chain from the template', async () => {
-    const { id: templateId } = await createApprovalTemplate(ctx(), {
+    const { id: templateId } = await createStoredTemplate(ctx(), {
       name: 'Two-step default',
       levels: ['direct_manager', 'payroll'],
     });

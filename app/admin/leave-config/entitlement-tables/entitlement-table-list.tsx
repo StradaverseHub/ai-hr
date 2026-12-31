@@ -18,8 +18,12 @@ import { Badge, Card, tableDateCls } from '@/components/ui';
 import { formatDmy } from '@/lib/date-display';
 import { DAY_DASH, dayPluralCategory, formatDays } from '@/lib/day-format';
 import { BELOW_LEAVE_TYPE_HEADER } from '@/lib/leave-configuration-tabs';
+import { overlapHash, type OverlapLabel } from '@/lib/entitlement-overlap';
 import { cn } from '@/lib/utils';
 import { CoverageLink, ENTITLEMENT_TABLE_LIST_ID } from './coverage-cards';
+import { OverlapMark } from './overlap-mark';
+import { OverlapPanel } from './overlap-panel';
+import { OverlapsUnread } from './overlap-unread';
 
 export type EntitlementTableRow = {
   /** The version. */
@@ -27,6 +31,8 @@ export type EntitlementTableRow = {
   lineageId: string;
   name: string;
   isDefault: boolean;
+  /** 1472380d: it shares employees with another table of the leave type, from that day on. */
+  overlap: OverlapLabel | null;
   status: 'current' | 'upcoming' | 'historical';
   validFrom: string;
   /** The last day it applies, or null while nothing ends it. */
@@ -65,13 +71,17 @@ const span = (values: readonly (number | null)[]): [number, number] | null =>
 
 export function EntitlementTableList({
   leaveTypeId,
+  today,
   rows,
   earlier,
   ownTierRules,
   highlight,
   addHref,
+  overlapsOf,
+  overlapsUnread = false,
 }: {
   leaveTypeId: string;
+  today: string;
   rows: readonly EntitlementTableRow[];
   /** Stopped and replaced versions, latest first. */
   earlier: readonly EntitlementTableRow[];
@@ -80,13 +90,20 @@ export function EntitlementTableList({
   highlight?: string;
   /** Where "Add Entitlement Table" goes when there is no table yet; null where none can be added. */
   addHref: string | null;
+  /** The leave type's name, for the panel that settles overlapped tables. Without it no label is drawn. */
+  overlapsOf?: string;
+  /** Employees in several tables could not be counted for every day, so a label may be missing. */
+  overlapsUnread?: boolean;
 }) {
   const t = useTranslations('admin.entitlementTemplates');
   const id = useId();
   const [showEarlier, setShowEarlier] = useState(() => !rows.some((r) => r.lineageId === highlight) && earlier.some((r) => r.lineageId === highlight));
   const table = (list: readonly EntitlementTableRow[], label: string) => (
-    <Rows leaveTypeId={leaveTypeId} rows={list} label={label} ownTierRules={ownTierRules} highlight={highlight} />
+    <Rows leaveTypeId={leaveTypeId} today={today} rows={list} label={label} ownTierRules={ownTierRules} highlight={highlight} />
   );
+  /** Who a table selects on a day, as its row says it. */
+  const eligibilityOf = (lineageId: string, asOf: string) =>
+    rows.find((r) => r.lineageId === lineageId && r.validFrom <= asOf && (r.until === null || r.until >= asOf))?.eligibility ?? null;
   return (
     <section
       id={ENTITLEMENT_TABLE_LIST_ID}
@@ -95,6 +112,8 @@ export function EntitlementTableList({
       className={cn(BELOW_LEAVE_TYPE_HEADER, 'space-y-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/40')}
       data-testid="entitlement-table-list"
     >
+      {overlapsOf ? <OverlapPanel leaveTypeId={leaveTypeId} leaveTypeName={overlapsOf} eligibilityOf={eligibilityOf} /> : null}
+      {overlapsUnread && rows.length > 0 ? <OverlapsUnread /> : null}
       {rows.length === 0 ? (
         <Card>
           <div className="flex flex-wrap items-center gap-3 p-4 text-sm text-muted-foreground" data-testid="entitlement-tables-none">
@@ -132,8 +151,9 @@ export function EntitlementTableList({
   );
 }
 
-function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
+function Rows({ leaveTypeId, today, rows, label, ownTierRules, highlight }: {
   leaveTypeId: string;
+  today: string;
   rows: readonly EntitlementTableRow[];
   label: string;
   ownTierRules: LeaveTypeOwnTierRules | null;
@@ -143,6 +163,7 @@ function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
   const words = useTableWords();
   const id = useId();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const firstOverlap = rows.find((r) => r.overlap)?.id;
   const toggle = (row: string) => setOpen((prev) => {
     const next = new Set(prev);
     if (!next.delete(row)) next.add(row);
@@ -208,6 +229,16 @@ function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
                   <td className={CELL}>
                     <span className="block font-medium">{r.name}</span>
                     {r.isDefault ? <Badge variant="accent" className="mt-1 whitespace-normal! normal-case">{t('defaultTableBadge')}</Badge> : null}
+                    {r.overlap ? (
+                      <OverlapMark
+                        employees={r.overlap.employees}
+                        table={r.name}
+                        href={overlapHash(r.overlap.asOf)}
+                        // The page's own day needs no date, nor does the day the table itself starts.
+                        from={r.overlap.asOf === today || r.overlap.asOf === r.validFrom ? null : r.overlap.asOf}
+                        invite={r.id === firstOverlap}
+                      />
+                    ) : null}
                   </td>
                   <td className={CELL}>
                     <span className={cn('block', tableDateCls)}>{formatDmy(r.validFrom)}</span>

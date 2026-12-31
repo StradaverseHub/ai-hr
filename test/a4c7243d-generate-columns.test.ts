@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import type { LeaveGenerationLine, LeaveGenerationResult, LeaveYearGrantFigures } from '../core/leave-generation';
-import { previewResultRows, runResultRows, tierLabelParts } from '../lib/leave-generation-results';
+import { olderRunRows, rehearsalRows } from '../lib/leave-generation-people';
+import { tierLabelParts } from '../lib/leave-generation-results';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8');
@@ -54,29 +55,29 @@ const line = (over: Partial<LeaveGenerationLine>): LeaveGenerationLine => ({
 });
 
 describe('a4c7243d stage 3 · the rows carry the figures, the reasons stay as they were', () => {
-  const res: Pick<LeaveGenerationResult, 'employees' | 'lines'> = {
+  const res: Pick<LeaveGenerationResult, 'employees' | 'lines' | 'decidedBy'> = {
+    decidedBy: [],
     lines: [
       line({ leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement', days: 0, noEntitlementDetail: 'no_band', figures: fig({ tier: null, annualEntitlement: 0 }) }),
       line({ figures: fig() }),
       line({ leaveTypeId: 'lt-m', leaveTypeName: 'Maternity Leave', outcome: 'not_eligible', days: 0 }),
     ],
-    employees: [{ employmentId: 'e1', name: 'Aina', employeeCode: null, position: null, status: 'granted', days: 14, notIncluded: null }],
+    employees: [{ employmentId: 'e1', name: 'Aina', employeeCode: null, position: null, status: 'granted', person: 'ready', days: 14, notIncluded: null }],
   };
 
   it('one row; every line with figures (passed or not) in leave-type order; reasons unchanged', () => {
-    const [row] = previewResultRows(res);
+    const [row] = rehearsalRows(res);
     expect(row.lines!.map((l) => [l.leaveTypeName, l.reason?.key ?? null])).toEqual([
       ['Annual Leave', null],
       ['Study Leave', 'generateReason_no_band'],
     ]);
     expect(row.lines![0].figures).toBe(res.lines[1].figures);
-    expect(row.reasons.map((r) => r.reason.key)).toEqual(['generateOutcome_not_eligible', 'generateReason_no_band']);
+    // fed8129b: every leave type is a reason of the row, the one that decided it first.
+    expect(row.why.map((w) => w.code)).toEqual(['added', 'no_band', 'not_eligible']);
   });
 
   it('the run history stores no figures, so its rows have none', () => {
-    const rows = runResultRows({
-      employees: [{ employmentId: 'e1', name: 'Aina', employeeCode: null, lines: [{ leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement', earnedMethodNotAnnualLeave: false }] }],
-    });
+    const rows = olderRunRows([{ employmentId: 'e1', name: 'Aina', employeeCode: null, lines: [{ leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement', earnedMethodNotAnnualLeave: false }] }]);
     expect(rows[0].lines).toBeUndefined();
   });
 
@@ -143,7 +144,7 @@ describe('a4c7243d stage 3 · the copy and the wiring', () => {
   });
 
   it('the list prints the engine values and recomputes none', () => {
-    const ui = read('components/leave/generate-results-list.tsx');
+    const ui = read('components/leave/generate-people.tsx');
     const table = ui.slice(ui.indexOf('function FigureTable'));
     expect(table.length).toBeGreaterThan(500);
     // No arithmetic on a figure in the screen: no sum, difference, product or division of `f.` values.

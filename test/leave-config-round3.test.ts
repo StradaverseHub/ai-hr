@@ -345,8 +345,7 @@ const MOUNTS: [string, ScreenKey, string][] = [
   ['F41 the five-step generate wizard', 'generate', '<GenerateForm'],
   ['F42 the four-step adjustment flow', 'newAdjustment', '<AdjustmentForm'],
   ['F44 the ledger importer', 'import', '<LeaveLedgerImport />'],
-  // r281 (a73d1e14), a708233b — the half-day companies are on Application Rules now; the mount follows the editor.
-  ['F4/F26 the half-day companies', 'leaveTypesScreen', 'saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}'],
+  // `['F4/F26 the half-day companies', …]` STOOD HERE: 54667f1a removed the company setting. The leave type's tick stands alone.
   // r281 (cdd7500b) — the shared groups moved to the leave TYPE screen, at page level.
   // 50d9b809 — and then to a Shared Leave Groups page of their own under Leave Settings; mount follows.
   ['F3 the shared leave group manager', 'sharedGroups', '<LeaveSharedGroupConfig'],
@@ -362,9 +361,6 @@ const MOUNTS: [string, ScreenKey, string][] = [
  * screen answers for each setting) is asserted against the current answer.
  */
 const POSTED_FROM: Record<string, string> = {
-  // a708233b — Special Setting's page handed over to the leave type screen, which gives the action to its Allowed
-  // durations card (half-day-companies.tsx).
-  setLeaveHalfDayFullDeductionCompaniesAction: 'app/admin/leave-config/types/page.tsx',
   // 50d9b809 — off the leave type screen, onto the Shared Leave Groups page.
   // 0fad018e — create and edit are one save, posted from the form pages; the list posts the delete. Both actions live in
   // the page's own file (SHARED_GROUP_ACTIONS) and answer with a value instead of redirecting.
@@ -523,21 +519,7 @@ describe('a6fe37fc R3 · nothing the six unchanged screens do was dropped in the
 // 3. The absolute-set forms, one level down
 // ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The half-day companies: a line and a dialog in the Leave Duration Calculation card (54667f1a), which build their own FormData. */
-const HALF_DAY_COMPANIES = 'app/admin/leave-config/types/half-day-companies.tsx';
-
 describe('a6fe37fc R3 · every form still posts every field its action READS', () => {
-  it('the half-day companies are posted under the one name the action reads', () => {
-    // ⚠️ AN ABSOLUTE SET, NOT A TRI-STATE ONE. The companies posted are on and every other one goes off, so a field that is
-    // renamed or dropped does not fail to save: it switches the setting off everywhere. What is posted, tick by tick, is
-    // driven in test/half-day-companies-a708233b.dom.test.tsx.
-    // cc6006e7 — `setToilPolicyAction` LEFT THIS TABLE because it left the product; a708233b — so did
-    // `setLeaveEncashmentPolicyAction`, and a table of one row is this case.
-    expect(read(HALF_DAY_COMPANIES)).toContain("if (ticked.has(c.id)) form.append('companyIds', c.id);");
-    const action = actionsSrc.slice(actionsSrc.indexOf('export async function setLeaveHalfDayFullDeductionCompaniesAction('));
-    expect(action.slice(0, action.indexOf('\n}\n'))).toMatch(/\.getAll\('companyIds'\)/);
-  });
-
   it('the shared-group manager carries its own five fields, so mounting it carries the whole editor', () => {
     // F3's fields live inside the one client form both pages mount, which is exactly the property
     // that makes "one component, two mount points" safe. `maxDaysPerApplication` is NOT tri-state: the
@@ -559,9 +541,7 @@ describe('a6fe37fc R3 · every form still posts every field its action READS', (
     // editor, and it is findable — so each is asserted on the file that carries it, and asserted ABSENT
     // from every other Leave Config page, which is the half that catches a move leaving a copy behind.
     const OWNER: Record<string, string> = {
-      // F4/F26, from every leave type → Company rules → Special Setting (r281, a73d1e14) → Application Rules
-      // (a708233b), in Leave Duration Calculation since 54667f1a. F40, the encashment policy, was removed by the same item.
-      setLeaveHalfDayFullDeductionCompaniesAction: 'app/admin/leave-config/types/page.tsx',
+      // F4/F26, the company half-day deduction, was removed by 54667f1a; F40, the encashment policy, by a708233b.
       // F3, from Leave types → Company rules → back to Leave types at PAGE level (r281, cdd7500b). The
       // reporter asked for it under leave types; the reason it left that screen was that it sat INSIDE
       // the per-type workspace, so the mount POINT — not the screen — is what changed on the way back.
@@ -601,23 +581,6 @@ describe('a6fe37fc R3 · every form still posts every field its action READS', (
     // Nothing reads the value, so the page does not offer it; setToilPolicy only writes the column when it is given one.
     expect(REPLACEMENT_CREDIT_SETTING_NAMES).not.toContain('replacementLeaveFrom');
     expect(read('core/toil.ts')).toContain("replacementLeaveFrom: p.replacementLeaveFrom ?? before?.replacementLeaveFrom ?? 'overtime',");
-  });
-
-  it('F4/F26 the half-day companies are the adminOnly WRITE scope, never the page-wide company list', () => {
-    // ⚠️ SECURITY-ADJACENT. The company UPDATE policy is admin-for-company (`app.is_admin_for`, migration 0016's WITH
-    // CHECK), so `listCompanies(s)` is WIDER than the set the write can reach. Feeding the choice that wider list would let
-    // a company-scoped hr_admin tick or untick a company whose row core.setLeaveHalfDayFullDeductionCompanies then leaves
-    // alone: the screen and the database disagreeing, with no error and nothing on screen to see.
-    //
-    // Asserted STRUCTURALLY — which call the name is bound to, and which list the component is handed. r281 RE-POINTED it
-    // at Special Setting; a708233b — at the leave type page, whose Application Rules view names no company for any other
-    // reason, so the narrow read is the page's one company read there. Driven per person, against the database, in
-    // test/half-day-companies-scope-a708233b.test.ts.
-    const page = read(POSTED_FROM.setLeaveHalfDayFullDeductionCompaniesAction);
-    expect(page.match(/listCompanies\([^;\n]*\)/g)).toEqual(["listCompanies(s, { adminOnly: true })"]);
-    expect(page).toMatch(
-      /halfDayCompanies=\{view === 'application'\s*\? companies\.map\(\(c\) => \(\{ id: c\.id, name: c\.name, on: c\.leaveHalfDayFullDeduction \}\)\)\s*: undefined\}/,
-    );
   });
 
   it('the banking-risk warning of a save still reaches the administrator who saved', () => {
@@ -746,7 +709,6 @@ describe('a6fe37fc R5 · a function is live on exactly ONE screen, and the cutov
   const DESTINATION: Record<string, string> = {
     // ef42c78b — the explain panel's third home: the panel of one employee on the Entitlement Table step.
     'the explain panel': 'app/admin/leave-config/entitlement-tables/coverage-drawer.tsx',
-    'the half-day card': 'app/admin/leave-config/types/page.tsx',
     // 50d9b809 — the shared groups' current home is their own page under Leave Settings.
     'shared leave groups': 'app/admin/leave-config/shared-groups/page.tsx',
   };
@@ -767,7 +729,6 @@ describe('a6fe37fc R5 · a function is live on exactly ONE screen, and the cutov
   };
 
   it.each([
-    ['the half-day card', 'leaveTypes', 'setLeaveHalfDayFullDeductionCompaniesAction', 'leaveTypes'],
     ['shared leave groups', 'leaveTypes', '<LeaveSharedGroupConfig', 'leaveTypes'],
     // a708233b — `['leave encashment', 'payroll', 'setLeaveEncashmentPolicyAction', 'payroll']` STOOD HERE: the policy is
     // removed, not moved. That nothing offers it any more is pinned in test/company-rules-removed-a708233b.test.ts.
@@ -849,12 +810,10 @@ describe('a6fe37fc R3 · every new label ships in all six locales with real tran
   const NEW_KEYS: [string, string][] = [
     // `admin.leaveConfigPreview.note` STOOD HERE and is DELIBERATELY GONE (a6fe37fc Round 5): the component was deleted with
     // its last mount, so the key is pruned in all six catalogues rather than left as an orphan a copy-paste could revive.
-    // a708233b — so are Company rules' own keys, with their page. The words of the half-day line and its dialog took over.
-    ['admin.leave', 'halfDayDeductionNone'],
-    ['admin.leave', 'halfDayDeductionChange'],
-    ['admin.leave', 'halfDayDeductionDialogHelp'],
-    ['admin.leave', 'halfDayDeductionSearch'],
-    ['admin.leave', 'halfDayDeductionTicked'],
+    // a708233b — so are Company rules' own keys, with their page; 54667f1a — and those of the company half-day deduction. The
+    // tick that took its place keeps its words.
+    ['admin.leave', 'halfShiftHeading'],
+    ['admin.leave', 'halfShiftLabel'],
   ];
 
   const at = (bundle: unknown, dotted: string): unknown =>

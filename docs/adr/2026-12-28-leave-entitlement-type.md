@@ -56,3 +56,10 @@ leave" and no entitlement table. HR also asked for the conditions of "Who is eli
   type HR switches to No Balance after installation is unpaid for that code too, but its balance is checked again there.
 - A new account's Unpaid Leave is created Balance-Based, as its seeded settings say; HR chooses No Balance.
 - Conditions can only be corrected by an operator's data change; no screen offers it.
+
+## Amendment, 31 December 2026: Leave Policy again, for Unpaid Leave alone (board d5444f97, revision 3)
+
+This replaces decision 5 for Leave Policy, and the name Payroll Impact above. That step is removed: a No Balance type has Basic
+Information, Leave Policy and Application Rules, and its Leave Policy shows Unpaid Leave alone, ticked and locked, with its pay
+item. The type's address on Leave Policy opens that page; only its Entitlement Table address still opens Basic Information. See
+`docs/adr/2026-12-18-leave-configuration-tabs.md`.

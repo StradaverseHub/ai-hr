@@ -8,7 +8,6 @@
  *    an Optional field; '' while nothing is chosen; or KEEP_LEAVE_REASON on the edit form, meaning "keep the reason this
  *    application already records" (typed by hand, or a reason since renamed, deactivated or no longer ticked);
  *  - `reason` (the typed box, as before), when it has none.
- * A leave type that does not show the field (df384f3d) posts neither.
  *
  * Every web action sets `listedReasonOnly` here, on the server: it says that this caller's form HAS the list. The service
  * then refuses typed text once the tenant has an active reason (a stale form, or a hand-made post), and asks a leave type

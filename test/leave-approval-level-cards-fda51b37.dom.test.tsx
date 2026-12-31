@@ -25,10 +25,11 @@ afterEach(() => cleanup());
 
 const L = P.level;
 // A Direct Superior card is named by its level; the Preview, one line for each source, says Direct Superior.
-const FIRST = superiorLevels.direct_manager, SUPERIOR = kindLabels.direct_manager, HR = kindLabels.hr_admin, PEOPLE = kindLabels.specific_employee;
+const FIRST = superiorLevels.direct_manager, SECOND = superiorLevels.manager_manager, SUPERIOR = kindLabels.direct_manager, HR = kindLabels.hr_admin, PEOPLE = kindLabels.specific_employee;
 const person = (employmentId: string, source?: number) => ({ kind: 'specific_employee', employmentId, ...(source ? { source } : {}) });
+/** A stored workflow, opened: it may keep a source that is no longer offered (bf9cab9e). */
 const mountLevels = (stored: unknown[], more: Parameters<typeof mountTemplateForm>[0] = {}) =>
-  mountTemplateForm({ ...more, initial: { name: 'Fictional template', levels: sanitizeApprovalLevels(stored), ...more.initial } });
+  mountTemplateForm({ templateId: 'tpl-1', ...more, initial: { name: 'Fictional template', levels: sanitizeApprovalLevels(stored), ...more.initial } });
 const level = (n: number) => within(screen.getByRole('region', { name: `Approval Level ${n}` }));
 const button = (name: string) => screen.getByRole('button', { name });
 const sourcesOf = (n: number) => within(screen.getByRole('list', { name: fill(L.sourcesOf, { level: n }) })).getAllByRole('listitem').map((li) => li.getAttribute('aria-label'));
@@ -51,7 +52,7 @@ describe('fda51b37 — approval mode and Sequential Approval', () => {
     expect(box).toHaveAccessibleDescription('Process approver sources one by one, in the order shown.');
     await userEvent.click(box);
     expect(box.checked).toBe(true);
-    await userEvent.click(button(fill(L.removeSource, { position: 2, source: HR })));
+    await userEvent.click(button(fill(L.removeSource, { position: 2, source: SECOND })));
     expect(box.isConnected, 'the box keeps its place').toBe(true);
     expect([box.checked, box.disabled]).toEqual([false, true]);
     expect((level(1).getByRole('radio', { name: 'Any One Approver' }) as HTMLInputElement).checked).toBe(true);
@@ -59,9 +60,9 @@ describe('fda51b37 — approval mode and Sequential Approval', () => {
   });
 
   it('Everyone Needs to Approve leaves the box to HR: not ticked asks everyone at once, ticked one after another, and the mode never changes it', async () => {
-    const { save: action } = mountLevels([{ kind: 'direct_manager', alternates: ['hr_admin'] }]);
+    const { save: action } = mountLevels([{ kind: 'direct_manager', alternates: ['manager_manager'] }]);
     const box = () => level(1).getByRole('checkbox', { name: 'Sequential Approval' }) as HTMLInputElement;
-    const everyone = { kind: 'direct_manager', employmentId: null, source: 1, alternates: [{ kind: 'hr_admin', employmentId: null, source: 2 }], sequentialSources: true, mode: 'all_required' };
+    const everyone = { kind: 'direct_manager', employmentId: null, source: 1, alternates: [{ kind: 'manager_manager', employmentId: null, source: 2 }], sequentialSources: true, mode: 'all_required' };
     await userEvent.click(level(1).getByRole('radio', { name: 'Everyone Needs to Approve' }));
     expect([box().checked, box().disabled]).toEqual([false, false]);
     expect(box()).toHaveAccessibleDescription('Process approver sources one by one, in the order shown.');
@@ -70,7 +71,7 @@ describe('fda51b37 — approval mode and Sequential Approval', () => {
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     expect(postedLevels(action)).toEqual([{ ...everyone, askTogether: true }]);
     cleanup();
-    const { save: ticked } = mountLevels([{ kind: 'direct_manager', alternates: ['hr_admin'] }]);
+    const { save: ticked } = mountLevels([{ kind: 'direct_manager', alternates: ['manager_manager'] }]);
     await userEvent.click(level(1).getByRole('radio', { name: 'Everyone Needs to Approve' }));
     await userEvent.click(box());
     expect([box().checked, box().disabled]).toEqual([true, false]);
@@ -109,13 +110,13 @@ describe('fda51b37 — sources, by keyboard', () => {
   it('Add opens a new numbered card and focuses it; Remove focuses the next card, then the Add button', async () => {
     mountLevels(['direct_manager']);
     await press(fill(L.addSourceTo, { level: 1 }));
-    expect(sourcesOf(1)).toEqual(sourceNames(FIRST, HR));
-    expect(document.activeElement).toBe(screen.getByRole('listitem', { name: sourceNames(FIRST, HR)[1] }));
+    expect(sourcesOf(1)).toEqual(sourceNames(FIRST, SECOND));
+    expect(document.activeElement).toBe(screen.getByRole('listitem', { name: sourceNames(FIRST, SECOND)[1] }));
     expect(said()).toHaveTextContent('Source 2 added');
     await press(fill(L.removeSource, { position: 1, source: FIRST }));
-    expect(document.activeElement).toBe(screen.getByRole('listitem', { name: sourceNames(HR)[0] }));
+    expect(document.activeElement).toBe(screen.getByRole('listitem', { name: sourceNames(SECOND)[0] }));
     expect(said()).toHaveTextContent('Source 1 removed');
-    await press(fill(L.removeSource, { position: 1, source: HR }));
+    await press(fill(L.removeSource, { position: 1, source: SECOND }));
     expect(document.activeElement).toBe(button(fill(L.addSourceTo, { level: 1 })));
   });
 
@@ -135,7 +136,7 @@ describe('fda51b37 — sources, by keyboard', () => {
   });
 
   it('the drag handles are for the pointer only', () => {
-    mountLevels([{ kind: 'direct_manager', alternates: ['hr_admin'] }]);
+    mountLevels([{ kind: 'direct_manager', alternates: ['manager_manager'] }]);
     const handles = [...document.querySelectorAll('[draggable="true"]')];
     expect(handles).toHaveLength(3);
     for (const handle of handles) expect([handle.getAttribute('aria-hidden'), handle.hasAttribute('tabindex')]).toEqual(['true', false]);
@@ -214,7 +215,7 @@ describe('fda51b37 — levels', () => {
     expect(document.activeElement).toBe(button(fill(L.moveLevelDown, { level: 1 })));
     await save();
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-    expect((postedLevels(action) as { kind: string }[]).map((l) => l.kind)).toEqual(['hr_admin', 'direct_manager']);
+    expect((postedLevels(action) as { kind: string }[]).map((l) => l.kind)).toEqual(['manager_manager', 'direct_manager']);
   });
 
   it('removing a level focuses the next one, then the Add button, and a template with no level cannot be saved', async () => {
@@ -251,7 +252,7 @@ describe('fda51b37 — levels', () => {
   });
 
   it('every button of the cards is at least 44 pixels tall', () => {
-    mountLevels([{ kind: 'direct_manager', alternates: ['hr_admin'] }], { initial: { cc: [{ kind: 'direct_manager' }] } });
+    mountLevels([{ kind: 'direct_manager', alternates: ['manager_manager'] }], { initial: { cc: [{ kind: 'direct_manager' }] } });
     const buttons = [...section(P.form.levels).getAllByRole('button'), ...section(P.form.cc).getAllByRole('button')];
     expect(buttons.length).toBeGreaterThan(12);
     for (const b of buttons) expect(b.className, b.getAttribute('aria-label') ?? b.textContent ?? '').toMatch(/(^|\s)(min-h-11|size-11)(\s|$)/);

@@ -5,7 +5,7 @@
  * FLAT, ON PURPOSE. No category, group or section: the reporter asked for one list that is simple to scan. Shared by every
  * company of the tenant, as leave types are. Which of its reasons a leave type offers is ticked on the leave type
  * (df384f3d, core/leave-type-reasons.ts); this list knows nothing of leave types except that it may not switch off the last
- * active reason a Required one has.
+ * active reason ticked for one.
  *
  * NEVER DELETED. A reason is created active, may be renamed, deactivated and activated again. The application role
  * has no DELETE on the table. Deactivating takes it off NEW applications only.
@@ -92,7 +92,7 @@ export class LeaveReasonNotFoundError extends Error {
 }
 
 /** The chosen reason is not one this leave type offers: not an active reason of the caller's tenant (deactivated since the
- *  form was opened, or a forged id), or not ticked for a leave type that asks for one of its own. Nothing is written. */
+ *  form was opened, or a forged id), or not one of those ticked for the leave type. Nothing is written. */
 export class LeaveReasonUnavailableError extends Error {
   constructor() {
     super('The selected reason is no longer available. Choose another reason.');
@@ -242,7 +242,7 @@ export async function renameLeaveReason(ctx: SessionContext, p: { id: string; na
 /** Activate or deactivate a reason. Deactivated, it is no longer offered or accepted on new applications; nothing
  *  recorded changes. Setting the state it already has is a no-op (no event).
  *
- *  df384f3d — the last active reason ticked for a leave type whose Reason is Required stays (LeaveReasonNeededError). A
+ *  df384f3d — the last active reason ticked for a leave type stays (LeaveReasonNeededError), Required or Optional. A
  *  deactivation takes the leave configuration lock first, as a leave type's save does before it checks its ticks, so the two
  *  cannot cross. Activating takes nothing away and needs no lock. */
 export async function setLeaveReasonActive(ctx: SessionContext, p: { id: string; active: boolean }): Promise<void> {
@@ -267,9 +267,9 @@ export async function setLeaveReasonActive(ctx: SessionContext, p: { id: string;
   });
 }
 
-/** Inside a select from leave_reason: this active reason is ticked for the Required leave type, or none of the type's ticked reasons
- *  is active and every active reason is offered (lib/leave-reason-choice.ts offeredLeaveReasons, said in SQL). */
-const isOfferedByRequiredType = (leaveTypeId: string) => sql<boolean>`(
+/** Inside a select from leave_reason: this active reason is ticked for the leave type, or none of the type's ticked reasons is
+ *  active and every active reason is offered (lib/leave-reason-choice.ts offeredLeaveReasons, said in SQL). */
+const isOfferedBy = (leaveTypeId: string) => sql<boolean>`(
   exists(select 1 from public.leave_type_reason ticked where ticked.leave_type_id = ${leaveTypeId}::uuid and ticked.leave_reason_id = leave_reason.id)
   or not exists(select 1 from public.leave_type_reason ticked join public.leave_reason still on still.id = ticked.leave_reason_id and still.active
     where ticked.leave_type_id = ${leaveTypeId}::uuid))`;
@@ -282,18 +282,16 @@ export type LeaveReasonLeaveType = StoredLeaveReasonSetting & { id: string; name
  * setting of the leave type it is submitted as: the one the employee chose, or Emergency Leave when the notice is too short and
  * HR's setting submits it as that (559b2b0e, core/leave.ts submittedLeaveTypeTx). For an Emergency Leave application that is
  * divided, before it is divided.
- *  - NOT SHOWN: a form that offers the list records no reason, whatever it posted.
  *  - `keep` (the edit form): the reason the application already records, text and id, however it has been renamed, switched
  *    off or unticked since. Only while the leave type stays the same; on another leave type the form asks again.
- *  - `leaveReasonId`: it must be an active reason of the tenant, and one ticked for a Required type (any active one while
- *    none of its ticks is active: D3). The application records its CURRENT name and its id. Anything else is
+ *  - `leaveReasonId`: it must be an active reason of the tenant, and one ticked for the leave type, Required or Optional (any
+ *    active one while none of its ticks is active). The application records its CURRENT name and its id. Anything else is
  *    LeaveReasonUnavailableError.
  *  - otherwise the typed `reason` is recorded as given, with no id. From a form that offers the list, typed text is
  *    LeaveReasonNotListedError while the tenant has an active reason, and nothing at all is LeaveReasonRequiredError for a
- *    Required type.
+ *    Required type; an Optional one records none.
  *
- * `recorded` is what the application being edited holds. An edit that stays on its leave type keeps that reason when the type
- * no longer shows the field: a setting changed since never takes a recorded reason away.
+ * `recorded` is what the application being edited holds.
  */
 export async function resolveLeaveReasonForApplicationTx(
   tx: Tx,
@@ -308,7 +306,6 @@ export async function resolveLeaveReasonForApplicationTx(
 ): Promise<{ reason: string | null; leaveReasonId: string | null }> {
   const setting = leaveReasonSettingOf(p.leaveType);
   const recorded = p.recorded?.leaveTypeId === p.leaveType.id ? { reason: p.recorded.reason, leaveReasonId: p.recorded.leaveReasonId } : null;
-  if (setting === 'hidden' && p.listedOnly) return recorded ?? { reason: null, leaveReasonId: null };
   const required = setting === 'required' && p.listedOnly === true;
   if (p.keep) {
     if (!recorded) throw new LeaveReasonUnavailableError();
@@ -323,7 +320,7 @@ export async function resolveLeaveReasonForApplicationTx(
         id: leaveReason.id,
         name: leaveReason.name,
         active: leaveReason.active,
-        offered: setting === 'required' ? isOfferedByRequiredType(p.leaveType.id) : sql<boolean>`true`,
+        offered: isOfferedBy(p.leaveType.id),
       })
       .from(leaveReason)
       .where(eq(leaveReason.id, id))

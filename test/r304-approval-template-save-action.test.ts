@@ -94,7 +94,7 @@ const form = (fields: Record<string, string>) => {
 };
 const TWO_STEP = JSON.stringify([
   { kind: 'direct_manager', employmentId: null, alternates: [] },
-  { kind: 'hr_admin', employmentId: null, alternates: [] },
+  { kind: 'manager_manager', employmentId: null, alternates: [] },
 ]);
 
 /** Every template row, read as the OWNER (RLS bypassed) so a refused write cannot hide behind a filtered read. */
@@ -146,7 +146,7 @@ describe('r304 · saveApprovalTemplateAction returns instead of redirecting', ()
   });
 
   it('an update answers ok with the same id, created: false', async () => {
-    const { id } = await createApprovalTemplate(admin, { name: 'Senior Staff', levels: ['department_head'] });
+    const { id } = await createApprovalTemplate(admin, { name: 'Senior Staff', levels: ['manager_manager'] });
     const result = await saveApprovalTemplateAction(
       form({ templateId: id, name: 'Senior Staff v2', description: 'Heads first', levels: TWO_STEP }),
     );
@@ -157,8 +157,8 @@ describe('r304 · saveApprovalTemplateAction returns instead of redirecting', ()
   });
 
   it('a duplicate name is refused with the SERVICE message, and the edited template is untouched', async () => {
-    await createApprovalTemplate(admin, { name: 'Standard Leave Approval', levels: ['direct_manager', 'hr_admin'] });
-    const { id } = await createApprovalTemplate(admin, { name: 'Senior Staff', levels: ['department_head'] });
+    await createApprovalTemplate(admin, { name: 'Standard Leave Approval', levels: ['direct_manager', 'manager_manager'] });
+    const { id } = await createApprovalTemplate(admin, { name: 'Senior Staff', levels: ['manager_manager'] });
     const before = await rows();
 
     const result = await saveApprovalTemplateAction(
@@ -172,7 +172,7 @@ describe('r304 · saveApprovalTemplateAction returns instead of redirecting', ()
   });
 
   it('a create that collides is refused by name and inserts nothing', async () => {
-    await createApprovalTemplate(admin, { name: 'Standard Leave Approval', levels: ['hr_admin'] });
+    await createApprovalTemplate(admin, { name: 'Standard Leave Approval', levels: ['manager_manager'] });
     const result = await saveApprovalTemplateAction(
       form({ name: 'Standard Leave Approval', description: '', levels: TWO_STEP }),
     );
@@ -260,7 +260,7 @@ describe('r304 · authorization is exactly what it was: RLS refuses a non-admin,
   });
 
   it.each(['employee', 'manager'] as const)('a %s session cannot rename an existing template — generic sentence, row unchanged', async (role) => {
-    const { id } = await createApprovalTemplate(admin, { name: 'Standard Leave Approval', levels: ['hr_admin'] });
+    const { id } = await createApprovalTemplate(admin, { name: 'Standard Leave Approval', levels: ['manager_manager'] });
     const before = await rows();
     const member = await sessionWithRole(role);
 

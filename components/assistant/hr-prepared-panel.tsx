@@ -9,11 +9,12 @@ import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {useFormatter,useTranslations} from 'next-intl';
 import {z} from 'zod';
 import {Button,inputCls} from '@/components/ui';
+import {creditedDaysFrom} from '@/lib/leave-credit-grant';
 import {HR_LEAVE_ADJUSTMENT_ACTION,HR_LEAVE_CREDIT_ACTION,HR_PREPARED_CONTRACTS,type HrPreparedAction} from '@/lib/assistant-actions/hr-prepared-contract';
 import {checkGenericPacket,packetActionId,sendGenericModuleAction} from './generic-module-action-transport';
 type Option={id:string;name:string};
 type Subject={employmentId:string;employeeName:string;employeeCode:string|null;companyName:string};
-type Choices={kind:'choices';employees:Subject[];truncated:boolean;leaveTypes?:Option[];departments?:Option[];positions?:Option[];businessUnits?:Option[];locations?:Option[]}|{kind:'unavailable'}|{kind:'idle'};
+type Choices={kind:'choices';employees:Subject[];truncated:boolean;daysByHr?:true;leaveTypes?:Option[];departments?:Option[];positions?:Option[];businessUnits?:Option[];locations?:Option[]}|{kind:'unavailable'}|{kind:'idle'};
 type Item=Record<string,unknown>&Subject&{subjectId:string};
 type Review={actionId:string;reviewedDigest:string;createdAt:string;expiresAt:string;content:Record<string,unknown>&{employmentId:string;subjectId:string};review:Item};
 type Receipt={actionId:string;state:'completed';receipt:Record<string,unknown>&{subjectId:string;employmentId:string}};
@@ -60,12 +61,15 @@ export function HrPreparedPanel({action,resumeActionId,initialEmploymentId}:{act
  const leaveReady=kind==='leave'&&!!field('leaveTypeId')&&!!field('direction')&&/^(?:[1-9]\d{0,2}|0)(?:\.[05])?$/.test(field('days'))&&Number(field('days'))>0&&!!field('effectiveOn')&&field('reason').trim().length>0;
  const destination=['departmentId','positionId','businessUnitId','locationId'].some(name=>!!field(name));
  const movementReady=kind==='movement'&&!!field('kind')&&!!field('effectiveDate')&&destination;
- const creditReady=kind==='credit'&&!!field('workedDate')&&/^\d{2}:\d{2}$/.test(field('claimStart'))&&/^\d{2}:\d{2}$/.test(field('claimEnd'))&&field('claimStart')!==field('claimEnd')&&field('reason').trim().length>0;
+ // 08baa4ba: HR enters the days themselves where the server says so, and times everywhere else.
+ const daysByHr=choices.kind==='choices'&&choices.daysByHr===true;
+ const timesReady=/^\d{2}:\d{2}$/.test(field('claimStart'))&&/^\d{2}:\d{2}$/.test(field('claimEnd'))&&field('claimStart')!==field('claimEnd');
+ const creditReady=kind==='credit'&&!!field('workedDate')&&(daysByHr?creditedDaysFrom(field('creditedDays'))!==null:timesReady)&&field('reason').trim().length>0;
  const ready=!!selected&&consent&&(leaveReady||movementReady||creditReady);
  function prepare(event:FormEvent){event.preventDefault();if(!ready||!selected||flight.current)return;
   const base={action,contractVersion:1,employmentId:selected.employmentId,subjectId:selected.employmentId};
   const input=kind==='leave'?{...base,leaveTypeId:field('leaveTypeId'),direction:field('direction'),days:field('days'),effectiveOn:field('effectiveOn'),reason:field('reason')}
-   :kind==='credit'?{...base,workedDate:field('workedDate'),claimStart:field('claimStart'),claimEnd:field('claimEnd'),reason:field('reason'),firstScheduleConsent:field('firstScheduleConsent')==='true'}
+   :kind==='credit'?{...base,workedDate:field('workedDate'),...(daysByHr?{creditedDays:field('creditedDays').trim()}:{claimStart:field('claimStart'),claimEnd:field('claimEnd')}),reason:field('reason'),firstScheduleConsent:field('firstScheduleConsent')==='true'}
    :{...base,kind:field('kind'),effectiveDate:field('effectiveDate'),departmentId:field('departmentId')||null,positionId:field('positionId')||null,businessUnitId:field('businessUnitId')||null,locationId:field('locationId')||null,...(field('remarks').trim()?{remarks:field('remarks')}:{})};
   void dispatch({action,operation:'prepare',input});
  }
@@ -76,9 +80,12 @@ export function HrPreparedPanel({action,resumeActionId,initialEmploymentId}:{act
  const fact=(label:string,value:string)=><div><dt className="font-medium">{t(label)}</dt><dd className="whitespace-pre-wrap break-words">{value}</dd></div>;
  const none=t('notChanged');
  // Days are shown exactly as the stored signed string; nothing is recalculated.
- const facts=(row:Item)=>kind==='credit'?<>{fact('employee',person(row))}{fact('workedDate',day(String(row.workedDate)))}{fact('dayType',t(`dayTypes.${String(row.dayType)}`))}{fact('claimStart',String(row.claimStart))}{fact('claimEnd',String(row.claimEnd))}
-   {fact('creditDays',row.creditDays==null?t('creditLegacy'):t('creditDaysValue',{days:f.number(Number(row.creditDays))}))}
-   {fact('overtimeMinutes',f.number(Number(row.overtimeMinutes)))}{fact('firstSchedule',t(row.firstScheduleEligible?'yes':'no'))}{row.firstScheduleEligible===true&&fact('firstScheduleConsent',t(row.firstScheduleConsent?'yes':'no'))}{fact('reason',String(row.reason))}
+ const facts=(row:Item)=>kind==='credit'?<>{fact('employee',person(row))}{fact('workedDate',day(String(row.workedDate)))}{fact('dayType',t(`dayTypes.${String(row.dayType)}`))}
+   {row.creditedDays!==undefined?fact('creditedDays',t('creditDaysValue',{days:f.number(Number(row.creditedDays))})):<>{fact('claimStart',String(row.claimStart))}{fact('claimEnd',String(row.claimEnd))}
+    {fact('creditDays',row.creditDays==null?t('creditLegacy'):t('creditDaysValue',{days:f.number(Number(row.creditDays))}))}</>}
+   {fact('overtimeMinutes',row.overtimeMinutes===null?t('overtimeUnknown'):f.number(Number(row.overtimeMinutes)))}{fact('firstSchedule',t(row.firstScheduleEligible?'yes':'no'))}{row.firstScheduleEligible===true&&fact('firstScheduleConsent',t(row.firstScheduleConsent?'yes':'no'))}{fact('reason',String(row.reason))}
+   {Number(row.creditedDays)>1&&<p role="note" className="text-sm font-medium">{t('moreThanOneDay',{days:f.number(Number(row.creditedDays))})}</p>}
+   {row.overtimeMinutes===null&&<p role="note" className="text-sm font-medium">{t('overtimeUnknownWarning')}</p>}
    {Number(row.overtimeMinutes)>0&&<p role="note" className="text-sm font-medium">{t('overtimeWarning')}</p>}</>
   :kind==='leave'?<>{fact('employee',person(row))}{fact('leaveType',String(row.leaveTypeName))}{fact('signedDays',String(row.signedDays))}{fact('effectiveOn',day(String(row.effectiveOn)))}{fact('reason',String(row.reason))}</>
   :<>{fact('employee',person(row))}{fact('movementKind',t(`kinds.${String(row.kind)}`))}{fact('effectiveDate',day(String(row.effectiveDate)))}{fact('department',(row.department as string|null)??none)}{fact('position',(row.position as string|null)??none)}{fact('businessUnit',(row.businessUnit as string|null)??none)}{fact('location',(row.location as string|null)??none)}{fact('remarks',(row.remarks as string|null)??t('notProvided'))}</>;
@@ -88,7 +95,7 @@ export function HrPreparedPanel({action,resumeActionId,initialEmploymentId}:{act
   <p ref={status} tabIndex={-1} role="status" aria-live="polite" className="text-sm outline-none">{statusText}</p>
   {error&&<p role="alert" className="text-sm">{error}</p>}
   {state.kind==='selection'&&(choices.kind==='unavailable'?<div className="space-y-2"><p className="text-sm">{t('choicesUnavailable')}</p><Link href={kind==='leave'?'/admin/leave-config/adjustments/new':kind==='credit'?'/admin/leave-config/leave-credit':'/admin/personnel'} className="inline-flex min-h-11 items-center text-sm underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('manual')}</Link></div>
-   :<form onSubmit={prepare} className="space-y-4"><p className="text-sm text-muted-foreground">{t(`${kind}.intro`)}</p><fieldset disabled={busy!==null} className="space-y-4">
+   :<form onSubmit={prepare} className="space-y-4"><p className="text-sm text-muted-foreground">{t(kind==='credit'&&daysByHr?'credit.introDays':`${kind}.intro`)}</p><fieldset disabled={busy!==null} className="space-y-4">
    <div className="flex flex-wrap items-end gap-2"><div className="min-w-0 flex-1"><label htmlFor={`${id}-query`} className="block text-sm font-medium">{t('search')}</label><input id={`${id}-query`} value={query} maxLength={80} className={`${inputCls} mt-1`} onChange={event=>setQuery(event.target.value)}/></div><Button type="button" variant="outline" onClick={()=>load('',query)}>{t('searchButton')}</Button></div>
    <div><label htmlFor={`${id}-employee`} className="block text-sm font-medium">{t('employee')}</label><select id={`${id}-employee`} required value={employmentId} className={`${inputCls} mt-1`} onChange={event=>{setEmploymentId(event.target.value);clear();if(kind==='movement'&&event.target.value)load(event.target.value,query);}}><option value="">{t('choose')}</option>{listed.map(row=><option key={row.employmentId} value={row.employmentId}>{person(row)}</option>)}</select>
     {choices.kind==='choices'&&listed.length===0&&<p className="mt-1 text-xs">{t('noEmployees')}</p>}{choices.kind==='choices'&&choices.truncated&&<p className="mt-1 text-xs">{t('truncated')}</p>}</div>
@@ -100,8 +107,9 @@ export function HrPreparedPanel({action,resumeActionId,initialEmploymentId}:{act
     <div><label htmlFor={`${id}-reason`} className="block text-sm font-medium">{t('reason')}</label><textarea id={`${id}-reason`} required maxLength={500} value={field('reason')} aria-describedby={`${id}-reason-help`} className={`${inputCls} mt-1`} onChange={event=>set('reason',event.target.value)}/><p id={`${id}-reason-help`} className="text-xs text-muted-foreground">{t('reasonHelp')}</p></div>
    </>:kind==='credit'?<>
     <div><label htmlFor={`${id}-worked`} className="block text-sm font-medium">{t('workedDate')}</label><input id={`${id}-worked`} type="date" required value={field('workedDate')} className={`${inputCls} mt-1`} onChange={event=>set('workedDate',event.target.value)}/></div>
-    <div className="flex flex-wrap gap-3"><div><label htmlFor={`${id}-start`} className="block text-sm font-medium">{t('claimStart')}</label><input id={`${id}-start`} type="time" required value={field('claimStart')} className={`${inputCls} mt-1`} onChange={event=>set('claimStart',event.target.value)}/></div>
-     <div><label htmlFor={`${id}-end`} className="block text-sm font-medium">{t('claimEnd')}</label><input id={`${id}-end`} type="time" required value={field('claimEnd')} className={`${inputCls} mt-1`} onChange={event=>set('claimEnd',event.target.value)}/></div></div>
+    {daysByHr?<div><label htmlFor={`${id}-credited`} className="block text-sm font-medium">{t('creditedDays')}</label><input id={`${id}-credited`} inputMode="decimal" autoComplete="off" required value={field('creditedDays')} aria-describedby={`${id}-credited-help`} className={`${inputCls} mt-1`} onChange={event=>set('creditedDays',event.target.value)}/><p id={`${id}-credited-help`} className="text-xs text-muted-foreground">{t('creditedDaysHelp')}</p></div>
+    :<div className="flex flex-wrap gap-3"><div><label htmlFor={`${id}-start`} className="block text-sm font-medium">{t('claimStart')}</label><input id={`${id}-start`} type="time" required value={field('claimStart')} className={`${inputCls} mt-1`} onChange={event=>set('claimStart',event.target.value)}/></div>
+     <div><label htmlFor={`${id}-end`} className="block text-sm font-medium">{t('claimEnd')}</label><input id={`${id}-end`} type="time" required value={field('claimEnd')} className={`${inputCls} mt-1`} onChange={event=>set('claimEnd',event.target.value)}/></div></div>}
     <div><label htmlFor={`${id}-reason`} className="block text-sm font-medium">{t('reason')}</label><textarea id={`${id}-reason`} required maxLength={500} value={field('reason')} aria-describedby={`${id}-reason-help`} className={`${inputCls} mt-1`} onChange={event=>set('reason',event.target.value)}/><p id={`${id}-reason-help`} className="text-xs text-muted-foreground">{t('reasonHelp')}</p></div>
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={field('firstScheduleConsent')==='true'} onChange={event=>set('firstScheduleConsent',String(event.target.checked))} className="mt-1"/>{t('firstScheduleConsent')}</label>
    </>:<>

@@ -1,6 +1,6 @@
 {
  "app/payroll/payment-submission/bank-file/route.ts | is_admin_for": 1,
- "core/admin.ts | is_admin_for": 3,
+ "core/admin.ts | is_admin_for": 2,
  "core/ai-domain-analysis.ts | has_role_for": 2,
  "core/ai-management.ts | is_admin_for": 2,
  "core/ai-workforce-analysis.ts | has_role_for": 2,
