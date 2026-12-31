@@ -50,13 +50,14 @@ export async function lpCycles(tx: Tx): Promise<Cycle[]> {
 
 /** A part gets a column from the day after it opens, while it is open. */
 export const liveParts = (policy: Policy, parts: readonly LpPart[], today: string) => parts.filter((p) => counted(policy, [p], today));
-const openNow = (policy: Policy, cell: WindowCell, today: string) => {
+export const openNow = (policy: Policy, cell: WindowCell, today: string) => {
   const o = klDay(policy.windows[cell]?.opensAt), x = klDay(policy.windows[cell]?.closesAt);
   return (o !== null || !policy.opensByDate) && (o === null || o <= today) && (x === null || x >= today);
 };
 
 export type Row = { name: string; people: number; cells: Partial<Record<LpPart, Tally>> };
 export type Section = { name: string; rows: Row[]; total: Row; finished: string[] };
+export type Department = Section & { teams: Row[]; done: boolean };
 
 const add = (row: Row, person: LpPerson, parts: readonly LpPart[]) => {
   if (person.taking) row.people++;
@@ -111,18 +112,18 @@ export function placeSection(name: string, people: readonly LpPerson[], key: (p:
 }
 
 /** One department an HOD heads, a row for each line manager's team; finished teams are named under the table. */
-function teamSection(name: string, people: readonly LpPerson[], all: ReadonlyMap<number, LpPerson>, parts: readonly LpPart[]): Section | null {
+function teamSection(name: string, people: readonly LpPerson[], all: ReadonlyMap<number, LpPerson>, parts: readonly LpPart[]): Department | null {
   const manager = (p: LpPerson) => (p.managerId === null ? '' : all.get(p.managerId)?.name ?? '');
   const teams = rowsBy(people, manager, parts).map((r) => ({ ...r, name: r.name ? fill(L.managerTeam, { name: r.name }) : '' }));
   const total = sum(L.wholeDepartment, teams, parts);
-  if (!teams.length || complete(total)) return null;
+  if (!teams.length) return null;
   const finished = teams.filter(complete).map((r) => r.name || L.noManagerTeam).sort(byName);
   const open = teams.filter((r) => !complete(r)).map((r) => ({ ...r, name: r.name || L.noManager })).sort(behind(parts));
   const rest = open.slice(HOD_ROWS);
   const rows = rest.length
     ? [...open.slice(0, HOD_ROWS), sum(rest.length === 1 ? L.oneMore : fill(L.more, { n: rest.length }), rest, parts)]
     : open;
-  return { name, rows, total, finished };
+  return { name, rows, total, finished, teams, done: complete(total) };
 }
 
 export type LpWorld = {
@@ -153,6 +154,23 @@ export async function loadLpWorld(tx: Tx, tenantId: string, cycleId: string, tod
 /** Someone the counts may be about: admins, demo accounts and leavers are out. */
 export const inCounts = (p: LpPerson) => !p.admin && !p.demo && !p.left;
 
+/** The departments an HOD heads, finished ones included: each with a row per line manager's team. */
+export function departmentsOf(all: ReadonlyMap<number, LpPerson>, hodId: number, parts: readonly LpPart[]): Department[] {
+  const headed = new Map<string, LpPerson[]>();
+  for (const p of all.values()) {
+    if (!inCounts(p) || p.hodId !== hodId || p.id === hodId || !p.taking) continue;
+    const key = `${p.bg}\u0000${p.company}\u0000${p.department}`;
+    headed.set(key, [...headed.get(key) ?? [], p]);
+  }
+  const found = [...headed.values()].flatMap((people) => {
+    const section = teamSection(people[0]!.department || L.noDepartment, people, all, parts);
+    return section ? [{ first: people[0]!, section }] : [];
+  }).sort((a, b) => byName(a.section.name, b.section.name) || byName(a.first.company, b.first.company) || byName(a.first.bg, b.first.bg));
+  const names = found.map((x) => x.section.name);
+  return found.map((x) => (names.filter((n) => n === x.section.name).length > 1 && x.first.company
+    ? { ...x.section, name: `${x.section.name} (${x.first.company})` } : x.section));
+}
+
 function sectionsFor(w: LpWorld, leader: Leader, parts: readonly LpPart[]): Section[] {
   const all = w.counts.people;
   const everyone = [...all.values()].filter(inCounts);
@@ -175,21 +193,7 @@ function sectionsFor(w: LpWorld, leader: Leader, parts: readonly LpPart[]): Sect
       out.push(placeSection(twice ? `${name} (${g.company})` : name, members, (p) => p.department || L.noDepartment, L.allDepartments, parts));
     }
   } else {
-    const headed = new Map<string, LpPerson[]>();
-    for (const p of everyone) {
-      if (p.hodId !== id || p.id === id || !p.taking) continue;
-      const key = `${p.bg}\u0000${p.company}\u0000${p.department}`;
-      headed.set(key, [...headed.get(key) ?? [], p]);
-    }
-    const found = [...headed.values()].map((people) => ({
-      first: people[0]!, section: teamSection(people[0]!.department || L.noDepartment, people, all, parts),
-    })).filter((x) => x.section !== null)
-      .sort((a, b) => byName(a.section!.name, b.section!.name) || byName(a.first.company, b.first.company) || byName(a.first.bg, b.first.bg));
-    const names = found.map((x) => x.section!.name);
-    for (const x of found) {
-      const twice = names.filter((n) => n === x.section!.name).length > 1;
-      out.push(twice && x.first.company ? { ...x.section!, name: `${x.section!.name} (${x.first.company})` } : x.section);
-    }
+    out.push(...departmentsOf(all, id, parts).filter((d) => !d.done));
   }
   return out.filter((s): s is Section => s !== null);
 }

@@ -7,11 +7,12 @@ import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import messages from '../../../messages/en.json';
+import { hodHasRole } from './core-seats';
 import { emailsOn, stillToGo } from './email-days';
 import { emEsc, para, renderTemplate, whiteBox } from './email-layout';
 import { optedOutUsers } from './email-optout';
 import { progressSchedule, reminderCopiesManager } from './email-schedule';
-import { loadLpWorld, type LpWorld } from './leader-progress-email';
+import { departmentsOf, loadLpWorld, openNow, tables, type Cycle, type LpWorld } from './leader-progress-email';
 import { catalogueEntry, emailKindOn, emailSettings, queueEmails, recheckQueued, type EmailToQueue } from './email-service';
 import { assessmentReminderWaitingTx } from './reminder-service';
 
@@ -19,6 +20,9 @@ const KIND = 'reminder';
 const COOLDOWN_MS = 20 * 3_600_000;
 const LABELS = messages.workflowEmail.assessmentReminder.tasks;
 const W = messages.workflowEmail.assessmentReminder.mail;
+const L = messages.workflowEmail.leaderProgress;
+const HOD_PARTS = ['pm_approve', 'tc_approve'] as const;
+const fill = (s: string, vals: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k) => String(vals[k] ?? m));
 const SECTIONS = ['sec_f360', 'sec_team', 'sec_own', 'sec_lead'] as const;
 const sectionOf = (key: string): (typeof SECTIONS)[number] =>
   key === 'feedback' ? 'sec_f360' : key.startsWith('team_') ? 'sec_team' : key.startsWith('own_') ? 'sec_own' : 'sec_lead';
@@ -39,7 +43,9 @@ const closingDay = (t: Task) => (t.closesAt ? todayInKualaLumpur(new Date(t.clos
 /** What one run reads once for a cycle, and only when an email needs it. */
 function cycleReads(tx: Tx, tenantId: string, cycleId: string, now: Date) {
   let world: Promise<LpWorld> | undefined, cc: Promise<boolean> | undefined, stopped: Promise<Set<string>> | undefined;
+  let quiet: Promise<Set<string>> | undefined;
   return {
+    noProgress: () => (quiet ??= optedOutUsers(tx, tenantId, ['leader_progress'], now)),
     world: () => (world ??= loadLpWorld(tx, tenantId, cycleId, todayInKualaLumpur(now))),
     ccOn: () => (cc ??= reminderCopiesManager(tx, tenantId)),
     optedOut: () => (stopped ??= optedOutUsers(tx, tenantId, ['reminder'], now)),
@@ -63,6 +69,41 @@ async function managerCopy(tx: Tx, tenantId: string, userId: string, tasks: read
   return to?.includes('@') && to !== mail.get(userId) ? boss.appUserId : null;
 }
 
+/** Where an HOD's line managers stand, under the Department review line: a box per department while their parts are open,
+ * afterwards only for the departments they have all finished. Counts by line manager, never an employee's name. */
+async function hodBlock(userId: string, policy: Cycle['policy'], now: Date, reads: Reads) {
+  const w = await reads.world();
+  const me = [...w.counts.people.values()].find((p) => p.appUserId === userId);
+  if (!me || me.left || me.employmentId === w.counts.chairEmploymentId || !hodHasRole(w.audience.seats, String(me.id))
+    || (await reads.noProgress()).has(userId)) return null;
+  const today = todayInKualaLumpur(now);
+  const open = HOD_PARTS.filter((part) => openNow(policy, part, today));
+  const parts = open.length ? open : HOD_PARTS;
+  const all = departmentsOf(w.counts.people, me.id, parts);
+  const shown = open.length ? all : all.filter((d) => d.done);
+  if (!shown.length) return null;
+  const teams = shown.reduce((n, d) => n + d.teams.length, 0);
+  const done = shown.reduce((n, d) => n + d.finished.length, 0);
+  const suffix = !open.length && shown.length < all.length ? '' : shown.every((d) => d.done) ? W.allDoneSuffix
+    : fill(W.teamsDoneSuffix, { done, teams });
+  const closes = open.map((part) => policy.windows[part]?.closesAt).filter((c): c is string => !!c).sort().at(-1);
+  const until = closes ? fill(W.until, { day: emDay(todayInKualaLumpur(new Date(closes))) }) : '';
+  const html = shown.map((d) => {
+    const edge = d.done ? '#1f7a4d' : '#252A59';
+    const kicker = `<div style="font-size:12px;font-weight:700;color:${d.done ? '#1f7a4d' : '#5f6678'}">`
+      + `${emEsc(d.done ? W.readyForYou : W.beforeYouStart)} · ${emEsc(d.name)}</div>`;
+    const title = d.done ? W.allDoneTitle : fill(W.teamsDoneTitle, { done: d.finished.length, teams: d.teams.length });
+    const line = d.done ? fill(W.allDoneLine, { n: d.teams.length }) : fill(W.teamsDoneLine, { until });
+    const body = d.done
+      ? '<table role="presentation" width="100%" style="border-collapse:collapse">' + d.teams.map((t) =>
+        `<tr><td style="${small};padding:4px 14px 4px 0">${emEsc(t.name || L.noManagerTeam)}</td>`
+        + `<td style="${small};padding:4px 0">${emEsc(fill(L.takingPart, { n: t.people }))}</td></tr>`).join('') + '</table>'
+      : tables([d], L.team, open, policy);
+    return whiteBox(`${kicker}<div style="font-weight:700">${emEsc(title)}</div>${para(emEsc(line))}${body}`, edge);
+  }).join('');
+  return { suffix, html };
+}
+
 /** Where each item is done. */
 function pathOf(key: string, cycleId: string): string {
   if (sectionOf(key) !== 'sec_own' && sectionOf(key) !== 'sec_team') return '/performance';
@@ -74,7 +115,7 @@ function pathOf(key: string, cycleId: string): string {
 const small = 'font-size:12px;color:#5f6678';
 const toneOf = (left: number) => (left <= 0 ? '#D61923' : left <= 3 ? '#b45309' : '#252A59');
 
-async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: string; name: string }, tasks: readonly Task[],
+async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: string; name: string; policy: unknown }, tasks: readonly Task[],
   now: Date, reads: Reads) {
   const [person] = await tx.execute<Name>(sql`SELECT p.full_name, p.first_name, p.preferred_name
     FROM public.app_user u JOIN public.person p ON p.id = u.person_id WHERE u.tenant_id = ${tenantId} AND u.id = ${userId}`);
@@ -101,6 +142,8 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
     + `${left > 0 ? left : emEsc(W.today)}</div><div style="${small}">${emEsc(left > 0 ? W.daysLeft : W.lastDay)}</div>`,
     toneOf(left)) : '';
   const items: string[] = [];
+  const review = tasks.find((t) => t.key === 'hod_performance' || t.key === 'hod_potential');
+  const hod = review ? await hodBlock(userId, cycle.policy as Cycle['policy'], now, reads) : null;
   for (const section of SECTIONS) {
     const mine = tasks.filter((t) => sectionOf(t.key) === section);
     if (!mine.length) continue;
@@ -108,9 +151,11 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
     for (const t of mine) {
       const day = closingDay(t);
       const k = day ? daysLeft(day, today) : 0;
-      const when = day ? `${k > 0 ? `${k} ${W.daysLeft}` : W.lastDay} · ${emDay(day)}` : '';
+      const block = t === review ? hod : null;
+      const when = [day ? `${k > 0 ? `${k} ${W.daysLeft}` : W.lastDay} · ${emDay(day)}` : '', block?.suffix ?? '']
+        .filter(Boolean).join(' · ');
       items.push(whiteBox(`<a href="${emEsc(base + pathOf(t.key, cycle.id))}" style="font-weight:700;color:#252A59;text-decoration:none">`
-        + `${emEsc(label(t))}</a>${when ? `<div style="${small}">${emEsc(when)}</div>` : ''}`));
+        + `${emEsc(label(t))}</a>${when ? `<div style="${small}">${emEsc(when)}</div>` : ''}`) + (block?.html ?? ''));
     }
   }
   const mail = renderTemplate(entry, words, vals, `${base}/performance`, callout + items.join(''));
