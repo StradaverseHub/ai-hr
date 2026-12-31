@@ -40,7 +40,7 @@ const soon = <T,>(read: () => T | Promise<T>) => expect.poll(read, { timeout: 60
  *  inside it may be one digit or two. */
 const places = (page: Page) => page.evaluate(() => {
   const main = document.querySelector('main')!, scrolled = main.scrollTop + window.scrollY;
-  return [...main.querySelectorAll('*')].filter((el) => !el.closest('[data-testid="application-selection-count"] *')).map((el) => { const r = el.getBoundingClientRect(); return `${el.tagName} ${(el as HTMLElement).dataset?.testid ?? ''} ${[r.left, r.top + scrolled, r.width, r.height].map((n) => n.toFixed(1)).join(' ')}`; });
+  return [...main.querySelectorAll('*')].filter((el) => !el.closest('[data-testid="application-selection-count"] *')).map((el) => { const r = el.getBoundingClientRect(); return `${el.tagName} ${(el as HTMLElement).dataset?.testid ?? ''} ${el.getClientRects().length === 0 ? 'not drawn' : [r.left, r.top + scrolled, r.width, r.height].map((n) => n.toFixed(1)).join(' ')}`; });
 });
 const moved = (before: string[], now: string[]) => before.length === now.length ? now.flatMap((place, i) => (place === before[i] ? [] : [`${before[i]} -> ${place}`])).slice(0, 8) : [`${before.length} elements, now ${now.length}`];
 
