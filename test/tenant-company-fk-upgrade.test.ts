@@ -727,6 +727,20 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:16220,version:'7',when:1795495012820,tag:'12820_onehr_yearend_leader_reads',breakpoints:true},
  {idx:16230,version:'7',when:1795495012830,tag:'12830_onehr_yearend_calc_leader_release',breakpoints:true},
  {idx:16600,version:'7',when:1795495013200,tag:'13200_onehr_late_pass_reopen',breakpoints:true},
+ {idx:16601,version:'7',when:1795495013201,tag:'13201_onehr_setting_remark',breakpoints:true},
+ {idx:16602,version:'7',when:1795495013202,tag:'13202_onehr_yearend_tbox_round2_bg_reads',breakpoints:true},
+ {idx:16603,version:'7',when:1795495013203,tag:'13203_onehr_yearend_bg_tbox_locked',breakpoints:true},
+ {idx:16604,version:'7',when:1795495013204,tag:'13204_onehr_yearend_bg_tbox_lock',breakpoints:true},
+ {idx:16605,version:'7',when:1795495013205,tag:'13205_onehr_bu_kpis',breakpoints:true},
+ {idx:16606,version:'7',when:1795495013206,tag:'13206_onehr_bu_kpi_write',breakpoints:true},
+ {idx:16607,version:'7',when:1795495013207,tag:'13207_onehr_early_year',breakpoints:true},
+ {idx:16608,version:'7',when:1795495013208,tag:'13208_onehr_early_year_release',breakpoints:true},
+ {idx:16610,version:'7',when:1795495013210,tag:'13210_onehr_late_pass_scope',breakpoints:true},
+ {idx:16620,version:'7',when:1795495013220,tag:'13220_onehr_team_reopen',breakpoints:true},
+ {idx:16621,version:'7',when:1795495013221,tag:'13221_onehr_rater_forms',breakpoints:true},
+ {idx:20500,version:'7',when:1795495017100,tag:'17100_onehr_release_facts',breakpoints:true},
+ {idx:20600,version:'7',when:1795495017200,tag:'17200_onehr_notice_bar',breakpoints:true},
+ {idx:20800,version:'7',when:1795495017400,tag:'17400_onehr_split_year',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

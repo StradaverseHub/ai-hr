@@ -9460,3 +9460,24 @@ Access settings and the seat directory, Year-End calibration, Talent Box and rel
 | `12820_onehr_yearend_leader_reads` | `16220` | `1795495012820` | `a8a6bbaa9731eeffc28489d6a0706714dc2c21b1f4f0bac4ba9359c216d631f4` |
 | `12830_onehr_yearend_calc_leader_release` | `16230` | `1795495012830` | `ca0732cf3d677266616297d67e65a234c2d32ead52f4560fd0b78ca9943da9de` |
 | `13200_onehr_late_pass_reopen` | `16600` | `1795495013200` | `8ec33cf77ce5ad2103c1512424bcc892ff4bb73f71bc2fb34dc10df30d67ad21` |
+
+# Performance: unit KPIs, early year and split-year cycles, 31 December 2026
+
+Setting remarks, Year-End Talent Box rounds, unit KPIs, the early year, reopening, rater forms, release facts, the notice bar and split-year cycles.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `13201_onehr_setting_remark` | `16601` | `1795495013201` | `62314e3c72ea905c3172f681e1a87bed69b7a352aed824678b8bfa16b013fd62` |
+| `13202_onehr_yearend_tbox_round2_bg_reads` | `16602` | `1795495013202` | `c9ec3947d844036f6ea0f26d8c9bd031da904ff3be591a00fec78af822e36468` |
+| `13203_onehr_yearend_bg_tbox_locked` | `16603` | `1795495013203` | `b75aa584c891edd6bd0b3da095d9f9ab95986499681cd395db399957b1cf89a2` |
+| `13204_onehr_yearend_bg_tbox_lock` | `16604` | `1795495013204` | `fc29a3cb059e9e381bf8e1ed0926d1bd0bbed2b42de4f1409d02180f9c7bf5af` |
+| `13205_onehr_bu_kpis` | `16605` | `1795495013205` | `17feb0c1d3417cf50048e332dc4d17a2f50e4635f3e092c26a48b5a8b87a4c8b` |
+| `13206_onehr_bu_kpi_write` | `16606` | `1795495013206` | `a6b62d6d1f732da58fe14ea4b6aa7805244d622ba7fe52b86e068f4c05a2213c` |
+| `13207_onehr_early_year` | `16607` | `1795495013207` | `c3c4ef54756a44ab01c5d5ee499d47f1fec44ba4091439e35d7a62521a8846a8` |
+| `13208_onehr_early_year_release` | `16608` | `1795495013208` | `d6649053ffb586f02a6e8d85d9a071930469b6c899858546cd615b9c71f6c1e1` |
+| `13210_onehr_late_pass_scope` | `16610` | `1795495013210` | `0be8d5eaae8a843abdb537735c6fba7969aeda153afd678f289391629aa05607` |
+| `13220_onehr_team_reopen` | `16620` | `1795495013220` | `1102a76303c42718fe21ff979d80ec3dbf9781060cf199b601b69f6682bd54a6` |
+| `13221_onehr_rater_forms` | `16621` | `1795495013221` | `463ef8bde50721f0d980b2a833a7c0a3370f81a75febcfad4572a61025da22ab` |
+| `17100_onehr_release_facts` | `20500` | `1795495017100` | `91d99489dcbf5b52baa4a95a08a182f1706776ae8cb6345e42b49a63f62f375d` |
+| `17200_onehr_notice_bar` | `20600` | `1795495017200` | `e1e6a72b1e436ff2ffb6e0ea829b65711dcaf9996c5df3a099cae78f2161c1ff` |
+| `17400_onehr_split_year` | `20800` | `1795495017400` | `c9864e362dea2796b1f1044f99cf0d0215f33e8125c38f7165afc85d31d55d7f` |
