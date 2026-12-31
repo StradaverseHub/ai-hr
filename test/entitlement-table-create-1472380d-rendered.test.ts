@@ -229,7 +229,7 @@ it('creates a table with its employees and the overlap settled, all at once, on 
     await dialog.getByRole('radio', { name: new RegExp(`^${JG1}`) }).click();
     await settledIn(dialog.locator('[data-block="list"]'));
     await at('entitlement-overlap-all').click();
-    expect(await at('entitlement-overlap-selected').innerText()).toBe(`${employees} selected`);
+    await soon(() => at('entitlement-overlap-selected').innerText()).toBe(`${employees} selected`);
     await soon(() => at('entitlement-overlap-follow').isEnabled()).toBe(true);
   };
   const followed = async () => {

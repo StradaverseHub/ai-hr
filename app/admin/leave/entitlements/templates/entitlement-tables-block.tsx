@@ -96,7 +96,7 @@ import { TabCardForm } from '@/app/admin/leave-config/types/tab-save';
 import { EntitlementTableCards, selectionFilterFields, selectionLimitFields } from './entitlement-table-cards';
 import { EntitlementTableSelection } from './entitlement-selection-panel';
 // ef42c78b — one leave type's Entitlement Table step: the list of its tables and the default table row.
-import { CreateTable } from '@/app/admin/leave-config/entitlement-tables/create-table';
+import { CreateTable, type NewTableReach } from '@/app/admin/leave-config/entitlement-tables/create-table';
 import { DefaultTableRow } from '@/app/admin/leave-config/entitlement-tables/default-table-row';
 import { EntitlementTableList, type EntitlementTableRow } from '@/app/admin/leave-config/entitlement-tables/entitlement-table-list';
 // 1472380d — the label of a table that shares employees with another one.
@@ -1348,13 +1348,13 @@ export async function EntitlementTablesBlock({
    * 76ffdcf2 — A THIRD ANSWER: with a DEFAULT table in force everybody no selection covers still resolves, and the new table is
    * simply one more table nobody is pointed at yet.
    */
-  const newTableReach =
+  const newTableReach: NewTableReach | null =
     !editingTemplate && scoped && scopedHealth && newTableReachesNobody(scopedHealth)
       ? scopedHealth.defaultTableApplies
-        ? t('createWithDefaultTableNote', { type: scopedTypeName, table: scopedHealth.defaultTableName ?? '' })
+        ? { kind: 'default', table: scopedHealth.defaultTableName ?? '', full: t('createWithDefaultTableNote', { type: scopedTypeName, table: scopedHealth.defaultTableName ?? '' }) }
         : scopedHealth.soleTableApplies
-          ? t('createEndsSoleTableWarning', { type: scopedTypeName })
-          : t('createNoRuleWarning', { type: scopedTypeName })
+          ? { kind: 'ends', table: '', full: t('createEndsSoleTableWarning', { type: scopedTypeName }) }
+          : { kind: 'none', table: '', full: t('createNoRuleWarning', { type: scopedTypeName }) }
       : null;
   const drawStep = step != null && scopedType != null;
   const stepList = drawStep ? stepRows() : null;

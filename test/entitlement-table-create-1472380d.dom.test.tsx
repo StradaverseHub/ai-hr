@@ -166,7 +166,7 @@ describe('the form', () => {
     expect(box(3, FROM).value, 'unless HR typed another year there').toBe('7');
     await press(screen.getByRole('button', { name: 'Remove tier 3' }));
     expect(screen.queryByTestId('entitlement-tier-3')).toBeNull();
-    expect(text('entitlement-tier-problem-2')).toBe('Leave this empty: the last tier has no upper limit.');
+    expect(text('entitlement-tier-problem-2')).toBe('Leave this empty, or add the next tier. The last tier has no upper limit.');
   });
 
   it('Carry Forward and Maximum Balance stay closed, start from the leave type, and a faulty value there is said and stops the creation', async () => {
@@ -211,8 +211,8 @@ describe('the employees', () => {
 
   it('by name: an employee of another table can be ticked, the panel asks for no confirmation, and opens again with the ticks HR made', async () => {
     const taken: SelectionCheckRow = { ...row(0), selected: false, tableNow: { lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name }, other: { lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name } };
-    selection.searchEntitlementSelectionAction.mockImplementation(async (ask: { ops?: unknown[] }) => {
-      const ticked = (ask.ops ?? []).length > 0;
+    selection.searchEntitlementSelectionAction.mockImplementation(async (ask: { selection: { ops?: unknown[] } }) => {
+      const ticked = (ask.selection.ops ?? []).length > 0;
       const page = selectionPage();
       return { ok: true, value: { ...page, rows: [{ ...taken, selected: ticked }], check: { ...page.check!, chosen: ticked ? 1 : 0, inOther: ticked ? { employees: 1, tables: [{ lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name, employees: 1 }] } : { employees: 0, tables: [] } } } };
     });
@@ -239,7 +239,7 @@ describe('the employees', () => {
     expect(text('entitlement-create-sentence')).toContain(words.joinersNotAdded);
     await press(byId('entitlement-create-select'));
     await settle();
-    expect(selection.searchEntitlementSelectionAction.mock.calls.at(-1)![0]).toMatchObject({ mode: 'named', ops });
+    expect(selection.searchEntitlementSelectionAction.mock.calls.at(-1)![0]).toMatchObject({ selection: { mode: 'named', ops } });
     expect(selection.saveEntitlementSelectionAction).not.toHaveBeenCalled();
   });
 
@@ -331,8 +331,8 @@ describe('the employees', () => {
   });
 
   it('without employees the page says what such a table does, and the table can still be created', async () => {
-    draw({ reach: 'This table reaches nobody yet.' });
-    expect(text('entitlement-create-notice')).toBe('This table reaches nobody yet.');
+    draw({ reach: { kind: 'default', table: ALL_STAFF.name, full: 'This table reaches nobody yet.' } });
+    expect(text('entitlement-create-notice')).toBe(`Until you choose employees, nobody is in this table. Everyone stays in ${ALL_STAFF.name}.`);
     await fill();
     expect(reviewButton().disabled).toBe(false);
     await press(reviewButton());

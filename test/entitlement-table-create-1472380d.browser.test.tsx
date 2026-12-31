@@ -82,7 +82,7 @@ async function mount(width: Width, locale: Locale, look: UiTheme) {
   document.documentElement.setAttribute('data-ui-theme', look);
   document.body.style.margin = '0';
   const messages = fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as unknown as typeof en;
-  const reach = messages.admin.entitlementTemplates.createEndsSoleTableWarning.replace('{type}', LEAVE_TYPE.name);
+  const reach = { kind: 'ends' as const, table: '', full: messages.admin.entitlementTemplates.createEndsSoleTableWarning.replace('{type}', LEAVE_TYPE.name) };
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={messages as never}>
       <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 390 ? 390 : width - 248, padding: width === 390 ? '0 16px' : '0 32px', overflowX: 'clip' }}>

@@ -13,7 +13,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checkEntitlementTableOverlap } from '../core/entitlement-selection';
+import { checkEntitlementTableOverlapTx } from '../core/entitlement-selection';
 import { buildTemplateEntitlementResolver } from '../core/entitlement-template';
 import { withTenant, type SessionContext } from '../db/client';
 import type { OverlapRow } from '../lib/entitlement-overlap';
@@ -222,7 +222,7 @@ describe('1472380d A: the table holds the employees HR confirmed, and nobody els
     const shared = inNew.filter((id) => held.get(id)!.length > 1);
     expect(inNew.length, 'non-vacuous').toBeGreaterThan(10);
     expect(shared.length > 0).toBe((c.steps ?? []).length > 0);
-    if (!c.ops) expect(inNew.length).toBeLessThan(before.size);
+    if (!c.ops && c.group !== all) expect(inNew.length).toBeLessThan(before.size);
 
     const selection = names ? { mode: 'named', ops: c.ops ?? [{ kind: 'add', employmentIds: names }] } : { mode: 'criteria', criteria: c.group!(), everyone: false };
     const blank: Draft = { leaveTypeId: type.id, name: NEW, validFrom, selection, settled: [] };
@@ -282,8 +282,15 @@ describe('1472380d A: the table holds the employees HR confirmed, and nobody els
       employees: now.new,
       settled: draft.settled.map((s, i) => ({ table: c.steps![i].keep, employees: s.employees })),
     });
-    const report = await checkEntitlementTableOverlap(ctxOf('group'), { leaveTypeIds: [type.id], asOf });
-    expect(report.conflictTables.has(created.lineageId), 'the check behind a save finds it in nobody\'s way').toBe(false);
+    // The check behind a save goes by the Job Grade of today. So it still names somebody who keeps an earlier Job Grade's table until a
+    // Leave Benefit Date, and nobody else.
+    const keeping = new Set(
+      Array.from(await owner.db.execute<{ id: string }>(sql`select employment_id as id from employment_leave_benefit_date where tenant_id = ${b.tenantId}::uuid and ended_at is null and benefit_on > ${asOf}::date`)).map((r) => r.id),
+    );
+    const report = await withTenant(ctxOf('group'), (tx) => checkEntitlementTableOverlapTx(tx, { leaveTypeIds: [type.id], asOf, ofTable: created.lineageId, limit: 2000 }));
+    expect(report.conflicts).toHaveLength(report.conflictCount);
+    expect(report.conflicts.filter((x) => !keeping.has(x.employmentId)), 'the check behind a save finds it in nobody else\'s way').toEqual([]);
+    if (title === 'all of them follow the new table') expect(report.conflictCount, 'non-vacuous').toBeGreaterThan(0);
     if (asOf === today) {
       const summary = await entitlementCoverageSummary(ctxOf('group'), { leaveTypeId: type.id, asOf: today });
       expect(summary.perTable.find((x) => x.lineageId === created.lineageId)?.employees).toBe(now.new);

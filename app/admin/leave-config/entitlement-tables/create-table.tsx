@@ -40,6 +40,10 @@ import type { SelectionOp } from '@/packs/leave/service';
 import { CreateReview } from './create-review';
 import { OverlapDrawer, useSaveOf, type DraftOverlap } from './overlap-panel';
 
+/** A table without employees reaches nobody: everyone stays in the default table, or the leave type's only table stops being
+ *  everybody's, or there is nothing else. `full` is the whole explanation, for the review. */
+export type NewTableReach = { kind: 'default' | 'ends' | 'none'; table: string; full: string };
+
 type CreateTableProps = {
   leaveType: { id: string; name: string };
   today: string;
@@ -54,7 +58,7 @@ type CreateTableProps = {
   /** The leave type's tables as the list on the page words them. `until`: the last day. */
   tables: { lineageId: string; validFrom: string; until: string | null; eligibility: ReactNode }[];
   /** What a table without employees does on this leave type, when it reaches nobody. */
-  reach: string | null;
+  reach: NewTableReach | null;
 };
 
 /** The longest table name a figure has room for on a narrow screen. */
@@ -337,7 +341,7 @@ function CreateForm({
   /** The one thing HR has to know or do about the employees. */
   const notice = ((): { look: 'fault' | 'warn' | 'plain'; text: ReactNode; button?: { label: string; on: () => void; testId: string } } | null => {
     if (readError) return { look: 'fault', text: readError, button: { label: tPanel('panel.tryAgain'), on: () => setAttempt((n) => n + 1), testId: 'entitlement-create-retry' } };
-    if (!choice) return reach ? { look: 'warn', text: reach } : null;
+    if (!choice) return reach ? { look: 'warn', text: t(`reach.${reach.kind}`, { table: reach.table }) } : null;
     if (!check) return null;
     const again = settled.length ? { label: t('chooseAgain'), on: () => { setSettled([]); setChanged(false); }, testId: 'entitlement-create-choose-again' } : undefined;
     // First what no choice of a table can put right.
@@ -532,7 +536,7 @@ function CreateForm({
           id="entitlement-create-off"
           aria-live="polite"
           data-testid="entitlement-create-off"
-          className={cn('min-h-25 min-w-0 text-sm leading-5 [overflow-wrap:anywhere] sm:min-h-15 sm:flex-1', refusalText || faults.length ? 'text-destructive' : 'text-muted-foreground')}
+          className={cn('min-h-30 min-w-0 text-sm leading-5 [overflow-wrap:anywhere] sm:min-h-15 sm:flex-1', refusalText || faults.length ? 'text-destructive' : 'text-muted-foreground')}
         >
           {refusalText ? `${refusalText} ` : null}
           {offWords ?? (waiting && choice !== null ? tPanel('panel.off.checking') : null)}
@@ -586,7 +590,7 @@ function CreateForm({
           current={current}
           readError={readError}
           off={offWords}
-          reach={choice ? null : reach}
+          reach={choice ? null : (reach?.full ?? null)}
           refusal={refusal ? { busy: refusal.busy !== undefined, text: refusalText ?? '' } : null}
           creating={creating}
           onRetry={() => setAttempt((n) => n + 1)}
@@ -615,7 +619,7 @@ function Figure({ n, label, dim, warn = false, testId, children }: { n: string; 
     <div
       data-testid={testId}
       className={cn(
-        'h-32 overflow-y-auto rounded-md border px-3 py-2 [overflow-wrap:anywhere] sm:h-24',
+        'h-38 overflow-y-auto rounded-md border px-3 py-2 [overflow-wrap:anywhere] sm:h-24',
         warn ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100' : 'border-border',
       )}
     >

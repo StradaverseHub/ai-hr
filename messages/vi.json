@@ -17772,6 +17772,11 @@
         },
         "employees": "Điều kiện của nhân viên",
         "nobodyChosen": "Chưa chọn nhân viên nào.",
+        "reach": {
+          "default": "Khi bạn chưa chọn nhân viên, không ai thuộc bảng này. Mọi người vẫn ở {table}.",
+          "ends": "Loại phép này có một bảng áp dụng cho mọi người. Bảng thứ hai chấm dứt điều đó: hãy chọn nhân viên cho bảng này, và một bảng mặc định cho những người còn lại.",
+          "none": "Khi bạn chưa chọn nhân viên, không ai nhận bảng này. Hãy chọn nhân viên, hoặc đặt nó làm bảng mặc định."
+        },
         "joinersAdded": "Nhân viên mới khớp sẽ được thêm tự động.",
         "joinersNotAdded": "Nhân viên mới không được thêm cho đến khi bạn đánh dấu họ.",
         "matching": "Nhân viên khớp",

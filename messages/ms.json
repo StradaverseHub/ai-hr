@@ -17772,6 +17772,11 @@
         },
         "employees": "Kelayakan Pekerja",
         "nobodyChosen": "Belum ada pekerja dipilih.",
+        "reach": {
+          "default": "Selagi anda tidak memilih pekerja, tiada sesiapa dalam jadual ini. Semua orang kekal dalam {table}.",
+          "ends": "Jenis cuti ini mempunyai satu jadual yang terpakai kepada semua orang. Jadual kedua menamatkannya: pilih pekerja untuk jadual ini, dan jadual lalai untuk yang lain.",
+          "none": "Selagi anda tidak memilih pekerja, tiada sesiapa menerima jadual ini. Pilih pekerja, atau jadikannya jadual lalai."
+        },
         "joinersAdded": "Pekerja baharu yang sepadan ditambah secara automatik.",
         "joinersNotAdded": "Pekerja baharu tidak ditambah sehingga anda menandanya.",
         "matching": "Pekerja sepadan",

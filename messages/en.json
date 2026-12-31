@@ -17772,6 +17772,11 @@
         },
         "employees": "Employee Eligibility",
         "nobodyChosen": "No employees are chosen yet.",
+        "reach": {
+          "default": "Until you choose employees, nobody is in this table. Everyone stays in {table}.",
+          "ends": "This leave type has one table, and it applies to everyone. A second table ends that: choose employees for this one, and a default table for the others.",
+          "none": "Until you choose employees, nobody receives this table. Choose employees, or make it the default table."
+        },
         "joinersAdded": "New joiners who match are added automatically.",
         "joinersNotAdded": "New joiners are not added until you tick them.",
         "matching": "Employees matching",
