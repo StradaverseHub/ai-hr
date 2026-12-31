@@ -8,7 +8,7 @@ import { listLeaveTypes, listLeaveTypeApplicationRules } from '@/core/read';
 // "is this the Annual Leave", and the owner of "may this type earn over the year" (lib/leave-earning.ts). Asked on the
 // SERVER and handed across as plain data — the editor is a client island and the engine module pulls the
 // database in.
-import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
+import { EARNED_METHODS, isEarnedAccrualType } from '@/core/leave';
 import { eventCycleRefusedFor, isEarnedMethod } from '@/core/leave';
 import { noBalanceRefusal } from '@/core/leave-no-balance';
 import { activeEmergencyTypeOf, normalizeLeaveOverrideRules, offersEmergencyLeave } from '@/core/leave-override';
@@ -53,6 +53,7 @@ import { LeaveTypeScreenHeader } from './leave-type-screen-header';
 import { LeaveTypeStepBar, LeaveTypeStepLinks } from './leave-type-steps';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_CLS, WORKSPACE_FOOT_CLS } from './leave-type-workspace';
 import { approvalWorkflowOf } from './approval-workflow-data';
+import { leaveTypeHasProration } from '@/core/leave-type-proration';
 import { leaveTypeScheduleView } from '@/core/leave-type-schedule';
 import { leaveTypePayItems } from '@/core/leave-unpaid-pay-item';
 import { scheduleHidden } from '@/lib/leave-schedule';
@@ -205,8 +206,8 @@ export default async function LeaveConfigTypesPage({
     listLeaveTypes(s, { includeArchived: true }),
     // 0a9934e0 stage 1 — each type's minimum days per application and whether it has applications (one statement).
     // df384f3d — and, for the Reason setting on Application Rules, the account's leave reasons with the ones this type has ticked.
-    // dea9ee30 — and, for Basic Information, what is stored of this one's Automatic Entitlement Scheduler.
-    listLeaveTypeApplicationRules(s, { reasonsFor: view === 'application' ? type.id : null, scheduleFor: view === 'type' ? type.id : null }),
+    // dea9ee30, 80f9d462 — and, for Leave Policy, what is stored of this one's Automatic Entitlement Scheduler and its proration.
+    listLeaveTypeApplicationRules(s, { reasonsFor: view === 'application' ? type.id : null, scheduleFor: view === 'policy' ? type.id : null }),
   ]);
   // The one leave type this screen draws. The others are read with it because its settings name them (which one is the
   // active Annual Leave, whether there is an active Emergency Leave to offer). Deleted between the two reads: the list says so.
@@ -217,21 +218,6 @@ export default async function LeaveConfigTypesPage({
   const payItems = view === 'policy' ? await leaveTypePayItems(s, lt.id) : undefined;
   // e0a606e2 — no AI name mark read here: "Keep this type's name from the AI" left this screen (the mark stays stored).
 
-  /**
-   * r299 (3de1453a) — THE TENANT'S ACTIVE ANNUAL LEAVE, READ FROM ITS OWN ROWS.
-   *
-   * ⚠️ NOT HARDCODED, and that is the load-bearing part. "Your Annual Leave is *Annual Leave" names whatever
-   * the tenant typed.
-   *
-   * DERIVED FROM THE READ THIS PAGE ALREADY MAKES — `types` is every leave type including the archived ones,
-   * each carrying `role` — so the switch facts below cost no query. Archived rows are excluded because the
-   * "only one active Annual Leave" rule excludes them. On the reporting account this
-   * is EMPTY until they switch "*Annual Leave" on.
-   */
-  const activeAnnualLeave = types
-    .filter((x) => !x.archivedAt && isEarnedAccrualType(x))
-    .map((x) => ({ id: x.id, name: x.name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
   /** The engine's earned-method family, handed over verbatim rather than respelled in the editor. */
   const earnedMethods = [...EARNED_METHODS];
 
@@ -268,9 +254,12 @@ export default async function LeaveConfigTypesPage({
   // ba72bef2 — the Approval section's one field: the workflows the leave type can choose, its own choice, and whether this
   // administrator may change it. Read on Basic Information only, which draws the section on first paint.
   const approvalWorkflow = view === 'type' ? await approvalWorkflowOf(s, lt, applicationRule?.approvalTemplateId ?? null) : null;
-  // dea9ee30 — the Automatic Entitlement Scheduler, on the same tab only; not drawn for a type without a yearly entitlement.
-  const scheduleView = view === 'type' ? leaveTypeScheduleView(s, lt, applicationRule?.schedule ?? null) : null;
-  const schedule = scheduleView && (scheduleView.enabled || !scheduleHidden(scheduleView.block)) ? scheduleView : null;
+  // dea9ee30, 80f9d462 — the Automatic Entitlement Scheduler with Allow proration, on Leave Policy. Not drawn for a type without days
+  // of its own (No Balance, from credits, from another type's balance), except to turn off a schedule that is still on.
+  const ownDays = leaveTypeHasProration(s, lt);
+  const scheduleView = view === 'policy' ? leaveTypeScheduleView(s, lt, applicationRule?.schedule ?? null) : null;
+  const schedule = scheduleView && (scheduleView.enabled || (ownDays && !scheduleHidden(scheduleView.block))) ? scheduleView : null;
+  const proration = ownDays ? (applicationRule?.proration ?? null) : null;
   /**
    * 10b59703 — RUN EARNED ACCRUAL LEFT THIS TAB. It runs a calculation across employees, so by the
    * reporter's rule for that round it sits with the other run actions rather than inside a leave type's
@@ -416,8 +405,7 @@ export default async function LeaveConfigTypesPage({
              (test/server-client-boundary.test.ts). */
           sweep={{
             leaveTypeName: lt.name,
-            annualSwitch: annualLeaveSwitchState(lt),
-            otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),
+            annualLeave: isEarnedAccrualType(lt),
             earnedMethods,
             refusal: earningRefusedFor(lt),
             needsConfirming: earningNeedsConfirming(lt),
@@ -435,6 +423,7 @@ export default async function LeaveConfigTypesPage({
           isAnnualLeave={annualLeaveTypeOf(types)?.id === lt.id}
           replacement={replacement}
           schedule={schedule}
+          proration={proration}
           checkFollowAction={checkFollowReplacementCreditAction}
           conditionsLine={conditions.length > 0 ? await SavedConditionsLine({ conditions }) : null}
           checkNoBalanceAction={checkNoBalanceAction}

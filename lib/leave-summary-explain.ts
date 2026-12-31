@@ -46,6 +46,7 @@
  * Substrate: pure derivation, no DomainEvent. // substrate: read-only, no event
  */
 import type { EntitlementStatus } from './entitlement-status';
+import type { LeaveRelease } from './leave-earning';
 import { otherContributors, poolBadges, type SharedLeaveBalanceInfo } from './shared-leave-balance';
 
 // ── The derivation core/read.ts builds ──────────────────────────────────────────────────────────────────
@@ -141,6 +142,9 @@ export type LeaveSummaryDerivation = {
       /** earned_monthly / earned_quarterly: annual ÷ total × earned, the current period once `creditDay` arrives. */
       periods: { from: string; total: number; earned: number; creditDay: number } | null;
     } | null;
+    /** 80f9d462 — when this employee receives the days (`leaveReleaseOf`); `day`: of the month, for `month_day`. `next`: the next date,
+     *  only where the scheduler is on for them. null ⇒ the leave type gives them no days of its own. */
+    received?: { on: LeaveRelease['on']; day: number | null; next: string | null } | null;
   };
   /** Brought Forward — the carry rule on the leave type (the figure itself is `broughtForward`). */
   carry: { rule: 'not_recorded' | 'off' | 'on'; maxDays: number; percent: number | null };

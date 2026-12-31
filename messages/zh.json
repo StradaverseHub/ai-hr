@@ -14269,7 +14269,7 @@
         "earningYearlyStartName": "按年累积（每年第一天入账）",
         "earningByMonth": "按月累积",
         "earningByMonthHelp": "每月获得一部分天数。",
-        "earningMappingHelp": "按年累积（每年第一天入账）：休假周期开始时入账全年天数。对于年假，年中入职的员工获得当年剩余月份的部分。其他假期类型全额入账。每年最后一天入账：相同的天数，于休假年度结束时入账。按月累积：每月十二分之一，从入职当月起计算。按日累积：额度 × 已完成天数 ÷ 休假年度天数，因此每年 16 天在 180 天后为 7.89 天（取整前）。",
+        "earningMappingHelp": "按年累积（每年第一天入账）：全年天数于 1 月 1 日入账。在“允许按比例计算”下勾选“新入职员工”时，年中入职的员工获得从入职日起的年度份额；未勾选时获得全年天数。每年最后一天入账：相同的天数，于休假年度结束时入账。按月累积：每月十二分之一，从入职当月起计算。按日累积：额度 × 已完成天数 ÷ 休假年度天数，因此每年 16 天在 180 天后为 7.89 天（取整前）。",
         "earningOptionsLabel": "各获取方式的含义",
         "earningHelp": "选择员工获得此假期的方式。",
         "earningMore": "此选择适用于该假期类型的所有额度表。更改会在下一次发放、累积运行或重新计算时生效。当前休假年度已发放的天数会计入新的方式。",
@@ -14330,12 +14330,6 @@
         "earnedToDateRoundingUp": "始终向上取整到下一个整天",
         "earnedToDateRoundingDown": "始终向下取整到上一个整天",
         "earnedToDateRoundingNearestHalf": "取整到最接近的半天",
-        "annualLeaveSwitchLabel": "年假",
-        "annualLeaveSwitchOnHelp": "年假的法定最低天数和离职规则适用于此假期类型。只能有一个启用的假期类型作为年假。",
-        "annualLeaveSwitchOffHelp": "请为属于年假的假期类型开启此项。之后，年假的法定最低天数和离职规则适用于它。只能有一个启用的假期类型作为年假。",
-        "annualLeaveSwitchOtherHelp": "年假已设置在{names}上。",
-        "annualLeaveSwitchByCodeHelp": "此假期类型通过其代码被识别为年假，因此年假的法定最低天数和离职规则适用于它。",
-        "annualLeaveSwitchOtherRoleHelp": "此假期类型已被记录为其他类别的假期，因此不能作为年假。",
         "earningStrandedNote": "{type}设置为{method}，但此方式未启用：任何运行都不会为其增加天数。保存时该设置将保持原样。如需发放天数，请从列表中选择一种方式。",
         "earningNotInUse": "{method}（未启用）",
         "earningRefused": {
@@ -14352,6 +14346,22 @@
         "entitlementRoundingTitle": "额度取整",
         "entitlementRoundingHelp": "设置带小数的额度如何取整。",
         "entitlementRoundingMore": "在按比例折算后应用于为休假年度中途入职员工显示的额度，以及预先发放的休假（按年累积，每年第一天入账）所入账的天数。不会改变其他获取方式的“至今累计”取整方式。"
+      },
+      "release": {
+        "year_start": "员工在 1 月 1 日获得全年天数。",
+        "year_end": "员工在休假年度的最后一天获得全年天数。",
+        "month_start": "员工在每月第一天获得一部分天数。",
+        "month_end": "员工在每月最后一天获得一部分天数。",
+        "month_day": "员工在每月 {day} 日获得一部分天数。",
+        "day": "员工每天累积假期。天数每月一次性入账。"
+      },
+      "releaseJoiners": {
+        "year_start_part": "新入职员工获得从入职日起的年度份额。",
+        "year_start_full": "新入职员工在入职时获得全年天数。",
+        "year_end_part": "新入职员工届时获得从入职日起的年度份额。",
+        "year_end_full": "新入职员工届时同样获得全年天数。",
+        "earns_month": "新入职员工从入职当月起累积。",
+        "earns_day": "新入职员工从入职当天起累积。"
       },
       "conditionStep": {
         "criteria": "资格条件",
@@ -14411,7 +14421,7 @@
       "earnedTypeEarnedTag": "累积计提",
       "earnedTypeEntitlementTag": "按额度发放",
       "earnedAnnualOnly": "累积计提适用于以下假期类型：{names}。其他假期类型按额度发放，不纳入此流程。",
-      "earnedAnnualOnlyNoneActive": "没有任何启用的假期类型在全年中逐步累积天数，或被标记为您的年假，因此运行没有可处理的内容。请在“假期政策”中打开该假期类型并选择其获取方式，或为您的年假开启“年假”。",
+      "earnedAnnualOnlyNoneActive": "没有任何启用的假期类型在全年中逐步累积天数，也没有您的年假，因此运行没有可处理的内容。请在“假期政策”中打开该假期类型并选择其获取方式。",
       "earnedScopeGrade": "员工级别",
       "earnedAllCompanies": "所有[[legalEntity.otherLower]]",
       "earnedAllTypes": "所有假期类型",
@@ -15018,9 +15028,9 @@
       "generateWhatTitle": "将要生成的内容",
       "generateTreatmentTitle": "本次运行如何处理入职者和离职者",
       "generateTreatmentJoiners": "新员工",
-      "generateTreatmentJoinersNote": "自动处理：年中入职者自入职日起，按该假别自身的累积方式获得额度。不由本次运行决定。",
+      "generateTreatmentJoinersNote": "按假期类型处理：其获取方式，以及“假期政策”中“允许按比例计算”下的“新入职员工”。不由本次运行决定。",
       "generateTreatmentLeavers": "离职员工",
-      "generateTreatmentLeaversNote": "由现有休假规则处理：仅当该假别的规则在离职时按比例计算时才按比例计算。不由本次运行决定。",
+      "generateTreatmentLeaversNote": "按假期类型处理：“假期政策”中“允许按比例计算”下的“离职员工”。不由本次运行决定。",
       "generateTreatmentNotYet": "暂不可用",
       "generateTreatmentNotYetNote": "重算上一年度。",
       "generateReviewCriteria": "筛选条件",
@@ -17231,7 +17241,7 @@
       "healthRuleExpiring": "福利方案即将到期：{rules}",
       "healthGradesWithoutTable": "不属于任何额度表的职级：{grades}",
       "healthMaxBalanceZero": "最高余额为 0，抵销了发放的天数：{tables}",
-      "healthEarnedMethodNotAnnualLeave": "此假期类型的获取方式未启用，因此不会为其增加任何天数。请在“假期政策”中选择获取方式；如果这是您的年假，请开启“年假”。",
+      "healthEarnedMethodNotAnnualLeave": "此假期类型的获取方式未启用，因此不会为其增加任何天数。请在“假期政策”中选择获取方式。",
       "ruleExpiredBadge": "已过期 — 不涵盖任何人",
       "ruleTargetStopped": "{table} — 已停用，因此此方案不会涵盖任何人",
       "ruleExpiringBadge": "即将到期",
@@ -20124,7 +20134,7 @@
       "title": "自动假期额度计划",
       "enabled": "已启用",
       "disabled": "已停用",
-      "about": "按照此假期的获取方式自动发放：<strong>{method}</strong>。已发放的假期不会重复发放。",
+      "about": "按照<strong>获取方式</strong>自动发放此假期。已发放的假期不会重复发放。",
       "enable": "启用自动计划",
       "daily": "每天在以下时间运行。",
       "dailyMonthEnd": "天数在每月最后一天入账。",
@@ -20136,6 +20146,7 @@
       "existingWho": "{date} 之前入职",
       "newJoiners": "新入职员工",
       "newJoinersWho": "{date} 或之后入职",
+      "noGroup": "未选择员工组别，因此自动计划将以关闭状态保存。",
       "firstRun": "第一次运行会补发此假期类型今年尚未发放的全部天数。如要先查看谁会得到多少，请打开<link>生成假期额度</link>并使用预览。",
       "monthlyRun": "在第一次保存本部分之前，此假期类型仍由每月运行处理，与现在相同。",
       "status": "状态",
@@ -20159,9 +20170,26 @@
         "inactive": "此假期类型已停用。请先启用。",
         "no_method": "请先选择获取方式。没有获取方式，系统无法知道应增加多少假期。",
         "hour": "请从列表中选择时间。",
-        "group": "请至少选择一个员工组别，或关闭自动计划。",
         "missing": "此假期类型已不存在。请刷新页面。"
       }
+    },
+    "leaveTypeProration": {
+      "title": "允许按比例计算",
+      "joiners": "新入职员工",
+      "joinersWhat": "获得从入职日至 12 月 31 日的年度份额。",
+      "leavers": "离职员工",
+      "leaversWhat": "保留截至在职最后一天的年度份额，合同到期或由人事部终止雇佣时也一样。",
+      "always": "自动计划关闭时，这些勾选同样有效，因为“生成假期额度”也会遵循它们。",
+      "why": {
+        "anniversary": "采用入职周年年度时，每个休假年度从入职日开始，因此没有需要折算的部分年度。",
+        "event": "此假期按事件发放，因此没有年度天数需要按比例计算。",
+        "keeps_full_days": "系统将此假期类型的天数视为法定最低标准，因此每个人都获得全部天数。",
+        "earned": "采用此获取方式时，员工只按在职时间累积，因此不会有人多得。",
+        "earned_leavers": "此处不需要“离职员工”：天数在年度最后一天发放，在此之前离职的员工不会获得。"
+      },
+      "without": "未勾选时，该组别获得全年天数。全年在职的员工始终获得全年天数。",
+      "calculation": "计算方式：全年天数 ÷ 365（闰年为 366）× 当年在职天数。最后才进行额度取整。",
+      "example": "以每年 12 天为例：10 月 1 日入职可得 3.02 天；6 月 30 日为在职最后一天时，保留 5.95 天。"
     }
   },
   "topbar": {
@@ -24765,6 +24793,16 @@
       "figures": "此余额概要",
       "sum": "余额的计算",
       "entitlementTable": "额度表",
+      "received": "发放时间",
+      "release": {
+        "year_start": "每年 1 月 1 日。",
+        "year_end": "休假年度的最后一天。",
+        "month_start": "每月第一天获得一部分。",
+        "month_end": "每月最后一天获得一部分。",
+        "month_day": "每月 {day} 日获得一部分。",
+        "day": "您每天累积。天数每月一次性入账。"
+      },
+      "releaseNext": "下一次：{date}。",
       "sharedBalance": "共用余额",
       "workedOut": "此余额如何算出",
       "otherFigures": "其他数字",

@@ -164,15 +164,16 @@ import type { LeaveCategory } from '../lib/leave-category';
 import { openLeaveSteps, openLevelProgress, type LeaveStepState } from '../lib/leave-open-steps';
 import { leaveTypeHasNoBalance, leaveTypeMayBeUnpaid } from '../lib/leave-entitlement-type';
 import { daysOutsideBalanceSql } from './leave-recorded-days';
-import { creditRunCovers, earningNotInUse, earnsOverYear } from '../lib/leave-earning';
+import { creditRunCovers, earningNotInUse, earnsOverYear, leaveReleaseOf } from '../lib/leave-earning';
 import { leaveReasonRuleOf } from '../lib/leave-reason-choice';
 import { allowedLeaveDurations, leaveDurationRuleOf } from '../lib/leave-durations';
 import { leaveReasonRuleColumns, leaveTypeReasonOptionsSql, type LeaveTypeReasonOption } from './leave-type-reasons';
 import { noticeConversionRule, noticeConversionTargetOf } from './leave-override';
 import type { ShortNoticeSetting } from '../lib/leave-short-notice';
 import { leaveTypeIs } from '../lib/leave-type-role';
+import { leaveTypeProrationSql, type LeaveTypeProrationView } from './leave-type-proration';
 import { leaveTypeScheduleSql, type StoredLeaveTypeSchedule } from './leave-type-schedule';
-import { dailyLeaveScheduleSql, nextDailyCreditOn, type DailyLeaveSchedule } from './leave-daily-schedule';
+import { leaveScheduleSql, nextDailyCreditOn, scheduleReaches, type LeaveSchedule } from './leave-daily-schedule';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
 import {
@@ -2284,11 +2285,12 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
  * the Reason setting's list. Null for the others.
  *
  * dea9ee30: and, for the one named by `scheduleFor`, what is stored of its Automatic Entitlement Scheduler. Null for the others.
+ * 80f9d462: with it, whether New Joiners and Resignees get only a part of the year.
  */
 export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
   opts: { reasonsFor?: string | null; scheduleFor?: string | null } = {},
-): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null; schedule: StoredLeaveTypeSchedule | null }[]> {
+): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null; schedule: StoredLeaveTypeSchedule | null; proration: LeaveTypeProrationView | null }[]> {
   return withTenant(ctx, async (tx) => {
     const rows = await tx
       .select({
@@ -2302,6 +2304,7 @@ export function listLeaveTypeApplicationRules(
         approvalTemplateId: leaveType.approvalTemplateId,
         reasonOptions: leaveTypeReasonOptionsSql(opts.reasonsFor ?? null),
         schedule: leaveTypeScheduleSql(opts.scheduleFor ?? null),
+        proration: leaveTypeProrationSql(opts.scheduleFor ?? null),
       })
       .from(leaveType);
     // 54667f1a: the durations a type kept although its minimum does not stand for them, or null where the minimum decides.
@@ -5635,10 +5638,10 @@ const selectBreakdownEmployment = (tx: Tx, employmentId: string) =>
     .innerJoin(company, eq(company.id, employment.companyId))
     .where(eq(employment.id, employmentId))
     .limit(1);
-type BreakdownTypeRow = Awaited<ReturnType<typeof selectBreakdownTypes>>[number] & { dailySchedule?: DailyLeaveSchedule | null };
-/** One leave type. dea9ee30 — the read that explains the figures also asks for the schedule that adds Daily Accrual days. */
+type BreakdownTypeRow = Awaited<ReturnType<typeof selectBreakdownTypes>>[number] & { schedule?: LeaveSchedule | null };
+/** One leave type. dea9ee30, 80f9d462 — the read that explains the figures also asks for the schedule that adds the leave. */
 const readBreakdownType = (tx: Tx, id: string, explained: boolean): PromiseLike<BreakdownTypeRow[]> => explained
-  ? tx.select({ ...breakdownTypeColumns(), dailySchedule: dailyLeaveScheduleSql }).from(leaveType).where(eq(leaveType.id, id)).limit(1)
+  ? tx.select({ ...breakdownTypeColumns(), schedule: leaveScheduleSql }).from(leaveType).where(eq(leaveType.id, id)).limit(1)
   : selectBreakdownTypes(tx).where(eq(leaveType.id, id)).limit(1);
 type BreakdownEmploymentRow = Awaited<ReturnType<typeof selectBreakdownEmployment>>[number];
 
@@ -6223,7 +6226,7 @@ export async function leaveEntitlementBreakdownTx(
         const growsOn = lastDay !== null && nextChangeOn !== null && nextChangeOn > lastDay ? null : nextChangeOn;
         // dea9ee30 — Daily Accrual on a schedule: earned every day and added at month end. What waits is the credit run's own
         // comparison, the limit on the balance included. Nothing waits on a date that has not come.
-        const schedule = policy.method === 'earned_daily' ? type.dailySchedule : undefined;
+        const schedule = policy.method === 'earned_daily' && type.schedule?.daily ? type.schedule : undefined;
         const room = policy.maxBalanceDays == null ? figure : Math.max(0, r2(policy.maxBalanceDays - Math.min(carried, policy.maxBalanceDays)));
         const waiting = schedule && asOf <= todayInKualaLumpur() ? Math.max(0, r2(Math.min(figure, room) - cycleAccrual)) : 0;
         const addedOn = schedule ? nextDailyCreditOn(schedule, { hiredOn: emp.hiredOn, lastDay: serviceEnd, day: asOf, waiting: waiting > 0, yearEnd: cycleEnd }) : undefined;
@@ -6240,6 +6243,24 @@ export async function leaveEntitlementBreakdownTx(
           daily: daily ? { from: daily.from, yearDays: daily.yearDays, serviceDays: daily.serviceDays } : null,
           periods: periods ? { from: periods.from, total: periods.totalPeriods, earned: periods.periods, creditDay: periods.creditDay } : null,
         };
+      };
+      const byRule = earnedByRuleNode();
+      /**
+       * 80f9d462 — when this employee receives the days, in the words HR reads on Leave Policy (`leaveReleaseOf`), and the next date
+       * where the scheduler will keep it. Nothing for leave that gives this employee no days of its own.
+       */
+      const receivedNode = (): LeaveSummaryDerivation['earned']['received'] => {
+        if (policy == null || !(gradeDays > 0) || (serviceEnd !== null && serviceEnd < asOf)) return null;
+        const release = leaveReleaseOf({
+          method: policy.method, accrualDay: policy.accrualDay ?? null, joinersPart: false,
+          gives: type.balanceSourceTypeId == null && !isAccrualUnconfigured(type) && !earningNotInUse(type) && override !== 'event'
+            && !leaveTypeHasNoBalance(type) && !followsReplacementCredit(type, ctx),
+        });
+        if (release === null) return null;
+        // Leave given up front comes once a year, so there is a next date only after this year's has been given.
+        const on = release.on === 'year_start' ? (hasAccrualRowInCycle ? `${Number(asOf.slice(0, 4)) + 1}-01-01` : null) : byRule?.nextChangeOn ?? null;
+        const kept = on !== null && asOf === todayInKualaLumpur() && scheduleReaches(type.schedule, { hiredOn: emp.hiredOn, lastDay: serviceEnd, on, now: new Date() });
+        return { on: release.on, day: release.on === 'month_day' ? release.day : null, next: kept ? on : null };
       };
       derivation = {
         entitlement: {
@@ -6313,7 +6334,8 @@ export async function leaveEntitlementBreakdownTx(
                   }
               : null,
           credits,
-          byRule: earnedByRuleNode(),
+          byRule,
+          received: receivedNode(),
         },
         // ed6f7a7b — `carryOn` is the SAME decision the two resolveCarryBreakdown calls above were gated on,
         // reused rather than re-asked. maxDays/percent stay the STORED configuration on purpose: this node is

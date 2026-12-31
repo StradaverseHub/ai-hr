@@ -14269,7 +14269,7 @@
         "earningYearlyStartName": "Tích lũy theo năm vào ngày đầu năm",
         "earningByMonth": "Tích lũy theo tháng",
         "earningByMonthHelp": "Một phần số ngày mỗi tháng.",
-        "earningMappingHelp": "Tích lũy theo năm vào ngày đầu năm: số ngày của cả năm được ghi có khi chu kỳ nghỉ phép bắt đầu. Với Nghỉ phép năm, người vào làm giữa năm nhận phần cho các tháng còn lại của năm đó. Các loại nghỉ phép khác được ghi có đầy đủ. Vào ngày cuối năm: cùng số ngày đó, khi năm nghỉ phép kết thúc. Tích lũy theo tháng: một phần mười hai mỗi tháng, tính từ tháng vào làm. Tích lũy theo ngày: số ngày được hưởng × số ngày đã làm ÷ số ngày trong năm nghỉ phép, nên 16 ngày mỗi năm là 7,89 ngày sau 180 ngày, trước khi làm tròn.",
+        "earningMappingHelp": "Tích lũy theo năm vào ngày đầu năm: số ngày của cả năm được ghi có vào ngày 1 tháng 1. Khi Nhân viên mới được đánh dấu trong Cho phép tính theo tỷ lệ, người vào làm giữa năm nhận phần của năm tính từ ngày vào làm; khi không đánh dấu, họ nhận đủ số ngày của cả năm. Vào ngày cuối năm: cùng số ngày đó, khi năm nghỉ phép kết thúc. Tích lũy theo tháng: một phần mười hai mỗi tháng, tính từ tháng vào làm. Tích lũy theo ngày: số ngày được hưởng × số ngày đã làm ÷ số ngày trong năm nghỉ phép, nên 16 ngày mỗi năm là 7,89 ngày sau 180 ngày, trước khi làm tròn.",
         "earningOptionsLabel": "Ý nghĩa của từng phương thức tích lũy",
         "earningHelp": "Chọn cách nhân viên tích lũy loại nghỉ phép này.",
         "earningMore": "Một lựa chọn áp dụng cho mọi bảng định mức của loại nghỉ phép này. Thay đổi có hiệu lực từ lần cấp, lần chạy tích lũy hoặc lần tính lại tiếp theo. Những ngày đã cấp trong năm nghỉ phép hiện tại được tính vào phương thức mới.",
@@ -14330,12 +14330,6 @@
         "earnedToDateRoundingUp": "luôn làm tròn lên ngày nguyên tiếp theo",
         "earnedToDateRoundingDown": "luôn làm tròn xuống ngày nguyên trước đó",
         "earnedToDateRoundingNearestHalf": "làm tròn đến nửa ngày gần nhất",
-        "annualLeaveSwitchLabel": "Nghỉ phép năm",
-        "annualLeaveSwitchOnHelp": "Mức tối thiểu theo luật và quy định cho người nghỉ việc của Nghỉ phép năm áp dụng cho loại nghỉ phép này. Chỉ một loại nghỉ phép đang hoạt động có thể là Nghỉ phép năm.",
-        "annualLeaveSwitchOffHelp": "Bật mục này cho loại nghỉ phép là Nghỉ phép năm. Khi đó mức tối thiểu theo luật và quy định cho người nghỉ việc của Nghỉ phép năm áp dụng cho loại này. Chỉ một loại nghỉ phép đang hoạt động có thể là Nghỉ phép năm.",
-        "annualLeaveSwitchOtherHelp": "Nghỉ phép năm đã được đặt ở {names}.",
-        "annualLeaveSwitchByCodeHelp": "Loại nghỉ phép này được nhận diện là Nghỉ phép năm qua mã của nó, nên mức tối thiểu theo luật và quy định cho người nghỉ việc của Nghỉ phép năm áp dụng cho nó.",
-        "annualLeaveSwitchOtherRoleHelp": "Loại nghỉ phép này đã được ghi nhận là một loại nghỉ khác, nên không thể là Nghỉ phép năm.",
         "earningStrandedNote": "{type} được đặt là {method}, nhưng phương thức này không được sử dụng: không lần chạy nào cộng ngày cho loại này. Thiết lập được giữ nguyên khi bạn lưu. Để cấp ngày nghỉ, hãy chọn một phương thức trong danh sách.",
         "earningNotInUse": "{method} (không được sử dụng)",
         "earningRefused": {
@@ -14352,6 +14346,22 @@
         "entitlementRoundingTitle": "Làm tròn quyền lợi",
         "entitlementRoundingHelp": "Đặt cách làm tròn số ngày được hưởng có phần thập phân.",
         "entitlementRoundingMore": "Áp dụng sau khi chia theo tỷ lệ cho Quyền lợi hiển thị của nhân viên vào làm giữa năm nghỉ phép, và cho số ngày được ghi có của loại nghỉ cấp trước (Tích lũy theo năm vào ngày đầu năm). Không thay đổi cách làm tròn Đã tích lũy đến nay của các phương thức tích lũy khác."
+      },
+      "release": {
+        "year_start": "Nhân viên nhận số ngày của cả năm vào ngày 1 tháng 1.",
+        "year_end": "Nhân viên nhận số ngày của cả năm vào ngày cuối cùng của năm nghỉ phép.",
+        "month_start": "Nhân viên nhận một phần số ngày vào ngày đầu tiên của mỗi tháng.",
+        "month_end": "Nhân viên nhận một phần số ngày vào ngày cuối cùng của mỗi tháng.",
+        "month_day": "Nhân viên nhận một phần số ngày vào ngày {day} của mỗi tháng.",
+        "day": "Nhân viên tích lũy ngày nghỉ mỗi ngày. Số ngày được cộng gộp mỗi tháng một lần."
+      },
+      "releaseJoiners": {
+        "year_start_part": "Nhân viên mới nhận phần của năm tính từ ngày vào làm.",
+        "year_start_full": "Nhân viên mới nhận đủ số ngày của cả năm khi vào làm.",
+        "year_end_part": "Khi đó nhân viên mới nhận phần của năm tính từ ngày vào làm.",
+        "year_end_full": "Khi đó nhân viên mới cũng nhận đủ số ngày của cả năm.",
+        "earns_month": "Nhân viên mới tích lũy từ tháng vào làm.",
+        "earns_day": "Nhân viên mới tích lũy từ ngày vào làm."
       },
       "conditionStep": {
         "criteria": "Tiêu chí",
@@ -14411,7 +14421,7 @@
       "earnedTypeEarnedTag": "Tích lũy",
       "earnedTypeEntitlementTag": "Theo quyền lợi",
       "earnedAnnualOnly": "Tích lũy áp dụng cho các loại nghỉ phép này: {names}. Các loại nghỉ phép khác được cấp theo quyền lợi và không nằm trong quy trình này.",
-      "earnedAnnualOnlyNoneActive": "Không có loại nghỉ phép đang hoạt động nào tích lũy ngày trong suốt năm hoặc được đánh dấu là Nghỉ phép năm của bạn, nên lần chạy không có gì để xử lý. Hãy mở loại nghỉ phép ở Chính sách nghỉ phép và chọn Phương thức tích lũy, hoặc bật “Nghỉ phép năm” cho Nghỉ phép năm của bạn.",
+      "earnedAnnualOnlyNoneActive": "Không có loại nghỉ phép đang hoạt động nào tích lũy ngày trong suốt năm hoặc là Nghỉ phép năm của bạn, nên lần chạy không có gì để xử lý. Hãy mở loại nghỉ phép ở Chính sách nghỉ phép và chọn Phương thức tích lũy.",
       "earnedScopeGrade": "Cấp bậc nhân viên",
       "earnedAllCompanies": "Tất cả [[legalEntity.otherLower]]",
       "earnedAllTypes": "Tất cả loại nghỉ phép",
@@ -15018,9 +15028,9 @@
       "generateWhatTitle": "Nội dung sẽ được tạo",
       "generateTreatmentTitle": "Cách lần chạy này xử lý nhân viên mới vào và nhân viên nghỉ việc",
       "generateTreatmentJoiners": "Nhân viên mới",
-      "generateTreatmentJoinersNote": "Tự động: ai gia nhập trong năm sẽ tích lũy từ ngày vào làm, theo phương thức tích lũy của chính loại nghỉ đó. Lần chạy này không quyết định việc này.",
+      "generateTreatmentJoinersNote": "Theo loại nghỉ phép: phương thức tích lũy của loại đó, và Nhân viên mới trong Cho phép tính theo tỷ lệ ở Chính sách nghỉ phép. Lần chạy này không quyết định việc này.",
       "generateTreatmentLeavers": "Nhân viên nghỉ việc",
-      "generateTreatmentLeaversNote": "Do các quy tắc nghỉ phép hiện có xử lý, ở những nơi quy tắc của loại nghỉ tính theo tỷ lệ khi nghỉ việc. Lần chạy này không quyết định việc này.",
+      "generateTreatmentLeaversNote": "Theo loại nghỉ phép: Nhân viên nghỉ việc trong Cho phép tính theo tỷ lệ ở Chính sách nghỉ phép. Lần chạy này không quyết định việc này.",
       "generateTreatmentNotYet": "Chưa có",
       "generateTreatmentNotYetNote": "Tính lại năm trước.",
       "generateReviewCriteria": "Bộ lọc",
@@ -17231,7 +17241,7 @@
       "healthRuleExpiring": "Chế độ phúc lợi sắp hết hạn: {rules}",
       "healthGradesWithoutTable": "Các bậc chức danh không thuộc bảng định mức nào: {grades}",
       "healthMaxBalanceZero": "Số dư tối đa là 0, triệt tiêu số ngày được cấp: {tables}",
-      "healthEarnedMethodNotAnnualLeave": "Phương thức tích lũy của loại nghỉ phép này không được sử dụng, nên không có ngày nào được cộng cho loại này. Hãy chọn phương thức tích lũy ở Chính sách nghỉ phép, hoặc bật “Nghỉ phép năm” nếu đây là Nghỉ phép năm của bạn.",
+      "healthEarnedMethodNotAnnualLeave": "Phương thức tích lũy của loại nghỉ phép này không được sử dụng, nên không có ngày nào được cộng cho loại này. Hãy chọn phương thức tích lũy ở Chính sách nghỉ phép.",
       "ruleExpiredBadge": "Đã hết hạn — không áp dụng cho ai",
       "ruleTargetStopped": "{table} — đã dừng, nên chế độ này không đến được với ai",
       "ruleExpiringBadge": "Sắp hết hạn",
@@ -20124,7 +20134,7 @@
       "title": "Lịch tự động cộng quyền lợi",
       "enabled": "Đang bật",
       "disabled": "Đã tắt",
-      "about": "Tự cộng loại nghỉ phép này theo phương thức tích lũy của nó: <strong>{method}</strong>. Ngày nghỉ đã cấp sẽ không được cộng lại.",
+      "about": "Tự cộng loại nghỉ phép này theo <strong>Phương thức tích lũy</strong>. Ngày nghỉ đã cấp sẽ không được cộng lại.",
       "enable": "Bật lịch tự động",
       "daily": "Chạy mỗi ngày vào giờ bên dưới.",
       "dailyMonthEnd": "Số ngày được cộng vào ngày cuối cùng của mỗi tháng.",
@@ -20136,6 +20146,7 @@
       "existingWho": "Vào làm trước {date}",
       "newJoiners": "Nhân viên mới",
       "newJoinersWho": "Vào làm từ {date} trở đi",
+      "noGroup": "Chưa chọn nhóm nhân viên nào, nên lịch tự động sẽ được lưu ở trạng thái tắt.",
       "firstRun": "Lần chạy đầu tiên cộng tất cả số ngày của loại nghỉ này còn phải cấp cho năm nay. Để xem trước ai nhận được bao nhiêu, hãy mở <link>Tạo quyền lợi</link> và dùng Xem trước.",
       "monthlyRun": "Cho đến khi phần này được lưu lần đầu, loại nghỉ phép này vẫn theo lần chạy hằng tháng như hiện nay.",
       "status": "Trạng thái",
@@ -20159,9 +20170,26 @@
         "inactive": "Loại nghỉ phép này đang ngừng hoạt động. Hãy kích hoạt trước.",
         "no_method": "Hãy chọn phương thức tích lũy trước. Nếu không, hệ thống không biết phải cộng bao nhiêu ngày.",
         "hour": "Hãy chọn một giờ trong danh sách.",
-        "group": "Hãy chọn ít nhất một nhóm nhân viên, hoặc tắt lịch tự động.",
         "missing": "Loại nghỉ phép này không còn nữa. Hãy tải lại trang."
       }
+    },
+    "leaveTypeProration": {
+      "title": "Cho phép tính theo tỷ lệ",
+      "joiners": "Nhân viên mới",
+      "joinersWhat": "Nhận phần của năm từ ngày vào làm đến ngày 31 tháng 12.",
+      "leavers": "Nhân viên nghỉ việc",
+      "leaversWhat": "Giữ phần của năm tính đến ngày làm việc cuối cùng, kể cả khi hết hợp đồng hoặc HR chấm dứt việc làm.",
+      "always": "Các ô này vẫn có hiệu lực khi lịch tự động tắt, vì Tạo quyền lợi cũng làm theo.",
+      "why": {
+        "anniversary": "Với Năm theo ngày vào làm, mỗi năm nghỉ phép bắt đầu từ ngày vào làm, nên không có phần nào của năm để tính.",
+        "event": "Loại nghỉ phép này được cấp theo từng sự kiện nên không có số ngày hằng năm để tính theo tỷ lệ.",
+        "keeps_full_days": "Hệ thống coi số ngày của loại nghỉ phép này là mức tối thiểu theo luật, nên mọi người đều nhận đủ.",
+        "earned": "Với phương thức tích lũy này, nhân viên chỉ tích lũy cho thời gian làm việc tại đây, nên không ai nhận quá nhiều.",
+        "earned_leavers": "Ở đây không cần Nhân viên nghỉ việc: số ngày được cấp vào ngày cuối năm, và người nghỉ trước đó không nhận ngày nào."
+      },
+      "without": "Nếu không đánh dấu, nhóm đó nhận đủ số ngày của cả năm. Nhân viên làm việc ở đây suốt năm luôn nhận đủ.",
+      "calculation": "Cách tính: số ngày của cả năm ÷ 365 (366 trong năm nhuận) × số ngày làm việc trong năm. Làm tròn quyền lợi được áp dụng sau cùng.",
+      "example": "Ví dụ với 12 ngày mỗi năm: vào làm ngày 1 tháng 10 được 3,02 ngày. Nếu ngày cuối cùng là 30 tháng 6 thì giữ được 5,95 ngày."
     }
   },
   "topbar": {
@@ -24765,6 +24793,16 @@
       "figures": "Tóm tắt số dư này",
       "sum": "Cách tính số dư",
       "entitlementTable": "Bảng định mức",
+      "received": "Khi nào bạn nhận được",
+      "release": {
+        "year_start": "Vào ngày 1 tháng 1 hằng năm.",
+        "year_end": "Vào ngày cuối cùng của năm nghỉ phép.",
+        "month_start": "Một phần vào ngày đầu tiên của mỗi tháng.",
+        "month_end": "Một phần vào ngày cuối cùng của mỗi tháng.",
+        "month_day": "Một phần vào ngày {day} của mỗi tháng.",
+        "day": "Bạn tích lũy mỗi ngày. Số ngày được cộng gộp mỗi tháng một lần."
+      },
+      "releaseNext": "Lần tiếp theo: {date}.",
       "sharedBalance": "Số dư dùng chung",
       "workedOut": "Cách tính số dư này",
       "otherFigures": "Các con số khác",

@@ -14269,7 +14269,7 @@
         "earningYearlyStartName": "Akruan Tahunan pada hari pertama tahun",
         "earningByMonth": "Akruan Bulanan",
         "earningByMonthHelp": "Sebahagian daripada hari cuti setiap bulan.",
-        "earningMappingHelp": "Akruan Tahunan pada hari pertama tahun: hari untuk setahun dikreditkan apabila kitaran cuti bermula. Bagi Cuti Tahunan, pekerja yang menyertai pada pertengahan tahun mendapat bahagian untuk bulan yang berbaki dalam tahun itu. Jenis cuti lain dikreditkan sepenuhnya. Pada hari terakhir: jumlah yang sama, apabila tahun cuti selesai. Akruan Bulanan: satu perdua belas setiap bulan, dikira dari bulan pekerja menyertai. Akruan Harian: kelayakan × hari yang telah dilalui ÷ bilangan hari dalam tahun cuti, jadi 16 hari setahun menjadi 7.89 hari selepas 180 hari, sebelum pembundaran.",
+        "earningMappingHelp": "Akruan Tahunan pada hari pertama tahun: hari untuk setahun dikreditkan pada 1 Januari. Pekerja yang mula bekerja pada pertengahan tahun mendapat bahagian tahun bermula dari tarikh mula bekerja apabila Pekerja Baharu ditandakan di bawah Benarkan pro rata, dan hari penuh untuk setahun apabila tidak ditandakan. Pada hari terakhir: jumlah yang sama, apabila tahun cuti selesai. Akruan Bulanan: satu perdua belas setiap bulan, dikira dari bulan pekerja menyertai. Akruan Harian: kelayakan × hari yang telah dilalui ÷ bilangan hari dalam tahun cuti, jadi 16 hari setahun menjadi 7.89 hari selepas 180 hari, sebelum pembundaran.",
         "earningOptionsLabel": "Maksud setiap kaedah perolehan",
         "earningHelp": "Pilih cara pekerja memperoleh cuti ini.",
         "earningMore": "Satu pilihan meliputi setiap jadual kelayakan bagi jenis cuti ini. Perubahan berkuat kuasa pada pemberian, larian akruan atau pengiraan semula yang seterusnya. Hari yang sudah diberikan dalam tahun cuti semasa dikira dalam kaedah baharu.",
@@ -14330,12 +14330,6 @@
         "earnedToDateRoundingUp": "sentiasa dibundarkan ke atas ke hari penuh berikutnya",
         "earnedToDateRoundingDown": "sentiasa dibundarkan ke bawah ke hari penuh sebelumnya",
         "earnedToDateRoundingNearestHalf": "dibundarkan ke setengah hari terdekat",
-        "annualLeaveSwitchLabel": "Cuti Tahunan",
-        "annualLeaveSwitchOnHelp": "Minimum undang-undang dan peraturan pekerja yang berhenti bagi Cuti Tahunan terpakai pada jenis cuti ini. Hanya satu jenis cuti aktif boleh menjadi Cuti Tahunan.",
-        "annualLeaveSwitchOffHelp": "Hidupkan ini pada jenis cuti yang merupakan Cuti Tahunan. Minimum undang-undang dan peraturan pekerja yang berhenti bagi Cuti Tahunan kemudian terpakai padanya. Hanya satu jenis cuti aktif boleh menjadi Cuti Tahunan.",
-        "annualLeaveSwitchOtherHelp": "Cuti Tahunan sudah ditetapkan pada {names}.",
-        "annualLeaveSwitchByCodeHelp": "Jenis cuti ini dikenali sebagai Cuti Tahunan melalui kodnya, jadi minimum undang-undang dan peraturan pekerja yang berhenti bagi Cuti Tahunan terpakai padanya.",
-        "annualLeaveSwitchOtherRoleHelp": "Jenis cuti ini sudah direkodkan sebagai jenis cuti yang lain, jadi ia tidak boleh menjadi Cuti Tahunan.",
         "earningStrandedNote": "{type} ditetapkan kepada {method}, tetapi kaedah ini tidak digunakan: tiada larian yang menambah hari untuknya. Tetapan ini kekal seperti sedia ada apabila anda menyimpan. Untuk memberikan hari, pilih kaedah daripada senarai.",
         "earningNotInUse": "{method} (tidak digunakan)",
         "earningRefused": {
@@ -14352,6 +14346,22 @@
         "entitlementRoundingTitle": "Pembundaran Kelayakan",
         "entitlementRoundingHelp": "Tetapkan cara nilai kelayakan perpuluhan dibundarkan.",
         "entitlementRoundingMore": "Digunakan selepas pembahagian pro rata pada Kelayakan yang dipaparkan bagi pekerja yang menyertai pertengahan tahun cuti, dan pada hari yang dikreditkan bagi cuti yang diberi awal (Akruan Tahunan pada hari pertama tahun). Ia tidak mengubah cara Diperoleh Sehingga Kini dibundarkan bagi kaedah perolehan yang lain."
+      },
+      "release": {
+        "year_start": "Pekerja menerima hari untuk setahun pada 1 Januari.",
+        "year_end": "Pekerja menerima hari untuk setahun pada hari terakhir tahun cuti.",
+        "month_start": "Pekerja menerima sebahagian daripada hari cuti pada hari pertama setiap bulan.",
+        "month_end": "Pekerja menerima sebahagian daripada hari cuti pada hari terakhir setiap bulan.",
+        "month_day": "Pekerja menerima sebahagian daripada hari cuti pada hari ke-{day} setiap bulan.",
+        "day": "Pekerja memperoleh cuti setiap hari. Hari itu ditambah sekali gus setiap bulan."
+      },
+      "releaseJoiners": {
+        "year_start_part": "Pekerja baharu menerima bahagian tahun bermula dari tarikh mereka mula bekerja.",
+        "year_start_full": "Pekerja baharu menerima hari penuh untuk setahun apabila mereka mula bekerja.",
+        "year_end_part": "Pekerja baharu pada hari itu menerima bahagian tahun bermula dari tarikh mereka mula bekerja.",
+        "year_end_full": "Pekerja baharu juga menerima hari penuh untuk setahun pada hari itu.",
+        "earns_month": "Pekerja baharu memperoleh cuti dari bulan mereka mula bekerja.",
+        "earns_day": "Pekerja baharu memperoleh cuti dari hari mereka mula bekerja."
       },
       "conditionStep": {
         "criteria": "Kriteria",
@@ -14411,7 +14421,7 @@
       "earnedTypeEarnedTag": "Akruan terperoleh",
       "earnedTypeEntitlementTag": "Berasaskan kelayakan",
       "earnedAnnualOnly": "Akruan Terperoleh berfungsi pada jenis cuti ini: {names}. Jenis cuti lain adalah berasaskan kelayakan dan dikecualikan daripada proses ini.",
-      "earnedAnnualOnlyNoneActive": "Tiada jenis cuti aktif yang memperoleh hari sepanjang tahun atau ditandakan sebagai Cuti Tahunan anda, jadi larian tiada apa untuk diproses. Buka jenis cuti di Polisi Cuti dan pilih Kaedah Perolehannya, atau hidupkan “Cuti Tahunan” bagi Cuti Tahunan anda.",
+      "earnedAnnualOnlyNoneActive": "Tiada jenis cuti aktif yang memperoleh hari sepanjang tahun atau merupakan Cuti Tahunan anda, jadi larian tiada apa untuk diproses. Buka jenis cuti di Polisi Cuti dan pilih Kaedah Perolehannya.",
       "earnedScopeGrade": "Gred pekerja",
       "earnedAllCompanies": "Semua [[legalEntity.otherLower]]",
       "earnedAllTypes": "Semua jenis cuti",
@@ -15018,9 +15028,9 @@
       "generateWhatTitle": "Apa yang akan dijana",
       "generateTreatmentTitle": "Cara larian ini mengendalikan pekerja baharu dan pekerja yang berhenti",
       "generateTreatmentJoiners": "Pekerja baharu",
-      "generateTreatmentJoinersNote": "Automatik: sesiapa yang menyertai dalam tahun tersebut memperoleh kelayakan dari tarikh mereka menyertai, mengikut kaedah perolehan jenis cuti itu sendiri. Bukan keputusan larian ini.",
+      "generateTreatmentJoinersNote": "Mengikut jenis cuti: kaedah perolehannya, dan Pekerja Baharu di bawah Benarkan pro rata di Polisi Cuti. Bukan keputusan larian ini.",
       "generateTreatmentLeavers": "Pekerja yang berhenti",
-      "generateTreatmentLeaversNote": "Dikendalikan oleh peraturan cuti sedia ada, apabila peraturan jenis cuti itu memprorata semasa pekerja berhenti. Bukan keputusan larian ini.",
+      "generateTreatmentLeaversNote": "Mengikut jenis cuti: Pekerja Keluar di bawah Benarkan pro rata di Polisi Cuti. Bukan keputusan larian ini.",
       "generateTreatmentNotYet": "Belum tersedia",
       "generateTreatmentNotYetNote": "Kira semula tahun sebelumnya.",
       "generateReviewCriteria": "Penapis",
@@ -17231,7 +17241,7 @@
       "healthRuleExpiring": "Skim faedah akan tamat tidak lama lagi: {rules}",
       "healthGradesWithoutTable": "Gred jawatan yang tidak tergolong dalam mana-mana jadual kelayakan: {grades}",
       "healthMaxBalanceZero": "Baki Maksimum ialah 0, yang membatalkan hari yang diberikan: {tables}",
-      "healthEarnedMethodNotAnnualLeave": "Kaedah perolehan jenis cuti ini tidak digunakan, jadi tiada hari ditambah kepadanya. Pilih kaedah perolehan di Polisi Cuti, atau hidupkan “Cuti Tahunan” jika ini Cuti Tahunan anda.",
+      "healthEarnedMethodNotAnnualLeave": "Kaedah perolehan jenis cuti ini tidak digunakan, jadi tiada hari ditambah kepadanya. Pilih kaedah perolehan di Polisi Cuti.",
       "ruleExpiredBadge": "Tamat tempoh — tidak merangkumi sesiapa",
       "ruleTargetStopped": "{table} — dihentikan, jadi skim ini tidak sampai kepada sesiapa",
       "ruleExpiringBadge": "Akan tamat tidak lama lagi",
@@ -20124,7 +20134,7 @@
       "title": "Penjadual Kelayakan Automatik",
       "enabled": "Didayakan",
       "disabled": "Dinyahdayakan",
-      "about": "Menambah cuti ini dengan sendiri, mengikut kaedah perolehannya: <strong>{method}</strong>. Cuti yang sudah diberikan tidak ditambah lagi.",
+      "about": "Menambah cuti ini dengan sendiri, mengikut <strong>Kaedah Perolehan</strong>. Cuti yang sudah diberikan tidak ditambah lagi.",
       "enable": "Dayakan penjadual",
       "daily": "Berjalan setiap hari pada waktu di bawah.",
       "dailyMonthEnd": "Hari cuti ditambah pada hari terakhir setiap bulan.",
@@ -20136,6 +20146,7 @@
       "existingWho": "Menyertai sebelum {date}",
       "newJoiners": "Pekerja Baharu",
       "newJoinersWho": "Menyertai pada atau selepas {date}",
+      "noGroup": "Tiada kumpulan pekerja dipilih, jadi penjadual akan disimpan sebagai dimatikan.",
       "firstRun": "Pelaksanaan pertama menambah semua cuti jenis ini yang masih perlu diberikan bagi tahun ini. Untuk melihat dahulu siapa menerima apa, buka <link>Jana Kelayakan</link> dan gunakan Pratonton.",
       "monthlyRun": "Selagi bahagian ini belum disimpan buat kali pertama, jenis cuti ini kekal dengan pelaksanaan bulanan, seperti sekarang.",
       "status": "Status",
@@ -20159,9 +20170,26 @@
         "inactive": "Jenis cuti ini tidak aktif. Aktifkannya dahulu.",
         "no_method": "Pilih kaedah perolehan dahulu. Tanpanya, sistem tidak tahu berapa banyak cuti untuk ditambah.",
         "hour": "Pilih waktu daripada senarai.",
-        "group": "Pilih sekurang-kurangnya satu kumpulan pekerja, atau matikan penjadual.",
         "missing": "Jenis cuti ini sudah tiada. Muat semula halaman."
       }
+    },
+    "leaveTypeProration": {
+      "title": "Benarkan pro rata",
+      "joiners": "Pekerja Baharu",
+      "joinersWhat": "Mereka menerima bahagian tahun dari tarikh mula bekerja hingga 31 Disember.",
+      "leavers": "Pekerja Keluar",
+      "leaversWhat": "Mereka mengekalkan bahagian tahun hingga hari terakhir mereka, juga apabila kontrak tamat atau HR menamatkan pekerjaan.",
+      "always": "Tanda ini juga dikira semasa penjadual dimatikan, kerana Jana Kelayakan turut mengikutnya.",
+      "why": {
+        "anniversary": "Dengan Tahun Ulang Tahun, setiap tahun cuti bermula pada tarikh mula bekerja, jadi tiada bahagian tahun untuk dikira.",
+        "event": "Cuti ini diberikan bagi setiap peristiwa, jadi tiada hari tahunan untuk dikira pro rata.",
+        "keeps_full_days": "Sistem menganggap hari bagi jenis cuti ini sebagai minimum undang-undang, jadi semua orang menerimanya sepenuhnya.",
+        "earned": "Dengan Kaedah Perolehan ini, pekerja memperoleh cuti hanya bagi tempoh mereka bekerja di sini, jadi tiada sesiapa menerima lebih.",
+        "earned_leavers": "Pekerja Keluar tidak diperlukan di sini: hari cuti diberikan pada hari terakhir tahun, dan pekerja yang berhenti sebelum itu tidak menerimanya."
+      },
+      "without": "Tanpa tanda, kumpulan itu menerima hari penuh untuk setahun. Pekerja yang bekerja di sini sepanjang tahun sentiasa menerimanya.",
+      "calculation": "Pengiraan: hari untuk setahun ÷ 365 (366 dalam tahun lompat) × bilangan hari bekerja dalam tahun itu. Pembundaran Kelayakan digunakan paling akhir.",
+      "example": "Contoh dengan 12 hari setahun: mula bekerja pada 1 Oktober memberi 3.02 hari. Dengan 30 Jun sebagai hari terakhir, 5.95 hari dikekalkan."
     }
   },
   "topbar": {
@@ -24765,6 +24793,16 @@
       "figures": "Ringkasan baki ini",
       "sum": "Cara baki ini dikira",
       "entitlementTable": "Jadual kelayakan",
+      "received": "Bila anda menerimanya",
+      "release": {
+        "year_start": "Pada 1 Januari setiap tahun.",
+        "year_end": "Pada hari terakhir tahun cuti.",
+        "month_start": "Sebahagian pada hari pertama setiap bulan.",
+        "month_end": "Sebahagian pada hari terakhir setiap bulan.",
+        "month_day": "Sebahagian pada hari ke-{day} setiap bulan.",
+        "day": "Anda memperolehnya setiap hari. Hari itu ditambah sekali gus setiap bulan."
+      },
+      "releaseNext": "Seterusnya: {date}.",
       "sharedBalance": "Baki kongsi",
       "workedOut": "Cara setiap angka baki ini dikira",
       "otherFigures": "Angka lain",

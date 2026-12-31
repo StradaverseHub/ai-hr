@@ -3638,11 +3638,12 @@ async function otherActiveAnnualLeaveNames(tx: Tx, tenantId: string, excludeId: 
 /**
  * r299 (3de1453a) — "THIS IS OUR ANNUAL LEAVE", DECIDED IN ONE PLACE FOR BOTH OF ITS WRITERS.
  *
+ * 80f9d462: no screen has this switch any more. Support uses it on request; it is still checked and recorded here.
+ *
  * The switch writes `leave_type.role = 'annual'`, the fact every Annual Leave rule keys on (and, for such a type, the
  * earned run: lib/leave-earning.ts). Two services accept it — `updateLeaveType`
- * (the leave type's identity) and `setLeaveTypeRules` (because the switch sits on the Earning Method form,
- * and "switch on + choose Monthly Accrual" has to be ONE save or the method half would be refused against
- * the role the other half was about to write). Both call this, so there is one rule set, not two.
+ * (the leave type's identity) and `setLeaveTypeRules` (because "mark it + choose Monthly Accrual" has to be ONE save
+ * or the method half would be refused against the role the other half was about to write). Both call this, so there is one rule set, not two.
  *
  *   isAnnualLeave undefined ⇒ the role column is untouched (tri-state, like every other sub-form field).
  *   true  ⇒ role = 'annual'. REFUSED when the row already carries a DIFFERENT role (a type classified as
@@ -3684,7 +3685,7 @@ async function resolveAnnualLeaveSwitch(
     const others = await otherActiveAnnualLeaveNames(tx, tenantId, row.id);
     if (others.length > 0) {
       throw new LeaveTypeRuleError(
-        `${others.join(', ')} is already your Annual Leave. Only one active leave type can be your Annual Leave — switch off “Annual Leave” on ${others.join(', ')} first.`,
+        `${others.join(', ')} is already your Annual Leave. Only one active leave type can be your Annual Leave, so ${row.name} cannot be marked as well.`,
       );
     }
     return { roleSet: { role: 'annual' as const }, earningSet: {}, roleBefore, roleAfter: 'annual' };
@@ -3692,7 +3693,7 @@ async function resolveAnnualLeaveSwitch(
   if (roleBefore !== 'annual') {
     if ((roleBefore == null || roleBefore === '') && isEarnedAccrualType(row)) {
       throw new LeaveTypeRuleError(
-        `${row.name} is recognised as Annual Leave by its code ${row.code}, so “Annual Leave” cannot be switched off on it.`,
+        `${row.name} is recognised as Annual Leave by its code ${row.code}, so that mark cannot be taken off it.`,
       );
     }
     return unchanged;
@@ -3702,7 +3703,7 @@ async function resolveAnnualLeaveSwitch(
   // seeded ANNUAL received its role from migration 0387 has exactly this shape.
   if (isEarnedAccrualType({ role: null, code: row.code })) {
     throw new LeaveTypeRuleError(
-      `${row.name} is recognised as Annual Leave by its code ${row.code}, so “Annual Leave” cannot be switched off on it.`,
+      `${row.name} is recognised as Annual Leave by its code ${row.code}, so that mark cannot be taken off it.`,
     );
   }
   if (isEarnedMethod(accrualMethodAfter)) {

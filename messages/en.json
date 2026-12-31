@@ -14269,7 +14269,7 @@
         "earningYearlyStartName": "Yearly Accrual on the 1st day of the year",
         "earningByMonth": "Monthly Accrual",
         "earningByMonthHelp": "A part of the days every month.",
-        "earningMappingHelp": "Yearly Accrual on the 1st day of the year: the year’s days are credited when the leave cycle starts. For Annual Leave, someone who joins during the year gets the months left in that year. Other leave types are credited in full. On the last day: the same days, when the leave year is completed. Monthly Accrual: one twelfth each month, counted from the month someone joins. Daily Accrual: entitlement × days completed ÷ days in the leave year, so 16 days a year is 7.89 days after 180 days, before rounding.",
+        "earningMappingHelp": "Yearly Accrual on the 1st day of the year: the year’s days are credited on 1 January. Someone who joins during the year gets the part of the year from the joining date while New Joiners is ticked under Allow proration, and the full year’s days while it is not. On the last day: the same days, when the leave year is completed. Monthly Accrual: one twelfth each month, counted from the month someone joins. Daily Accrual: entitlement × days completed ÷ days in the leave year, so 16 days a year is 7.89 days after 180 days, before rounding.",
         "earningOptionsLabel": "What each earning method means",
         "earningHelp": "Choose how employees earn this leave.",
         "earningMore": "One choice covers every entitlement table of this leave type. A change takes effect on the next grant, accrual run or recalculation. Days already given in the current leave year count towards the new method.",
@@ -14330,12 +14330,6 @@
         "earnedToDateRoundingUp": "always rounded up to the next whole day",
         "earnedToDateRoundingDown": "always rounded down to the previous whole day",
         "earnedToDateRoundingNearestHalf": "rounded to the nearest half day",
-        "annualLeaveSwitchLabel": "Annual Leave",
-        "annualLeaveSwitchOnHelp": "The legal minimum and the leaver rules for Annual Leave apply to this leave type. Only one active leave type can be Annual Leave.",
-        "annualLeaveSwitchOffHelp": "Switch this on for the leave type that is Annual Leave. The legal minimum and the leaver rules for Annual Leave then apply to it. Only one active leave type can be Annual Leave.",
-        "annualLeaveSwitchOtherHelp": "Annual Leave is already set on {names}.",
-        "annualLeaveSwitchByCodeHelp": "This leave type is recognised as Annual Leave by its code, so the legal minimum and the leaver rules for Annual Leave apply to it.",
-        "annualLeaveSwitchOtherRoleHelp": "This leave type is already recorded as a different kind of leave, so it cannot be Annual Leave.",
         "earningStrandedNote": "{type} is set to {method}, but this is not in use: no run adds days for it. It stays exactly like this when you save. To give days, choose a method from the list.",
         "earningNotInUse": "{method} (not in use)",
         "earningRefused": {
@@ -14352,6 +14346,22 @@
         "entitlementRoundingTitle": "Entitlement Rounding",
         "entitlementRoundingHelp": "Set how decimal entitlement values are rounded.",
         "entitlementRoundingMore": "Applied after proration to the Entitlement shown for an employee who joined part way through the leave year, and to the days credited for leave given up front (Yearly Accrual on the 1st day of the year). It never changes how Earned to Date is rounded for the other earning methods."
+      },
+      "release": {
+        "year_start": "Employees receive the year’s days on 1 January.",
+        "year_end": "Employees receive the year’s days on the last day of the leave year.",
+        "month_start": "Employees receive a part of the days on the first day of each month.",
+        "month_end": "Employees receive a part of the days on the last day of each month.",
+        "month_day": "Employees receive a part of the days on day {day} of each month.",
+        "day": "Employees earn the leave every day. The days are added together once a month."
+      },
+      "releaseJoiners": {
+        "year_start_part": "New joiners receive the part of the year from their joining date.",
+        "year_start_full": "New joiners receive the full year’s days when they join.",
+        "year_end_part": "New joiners then receive the part of the year from their joining date.",
+        "year_end_full": "New joiners then receive the full year’s days too.",
+        "earns_month": "New joiners earn from the month they join.",
+        "earns_day": "New joiners earn from the day they join."
       },
       "conditionStep": {
         "criteria": "Criteria",
@@ -14411,7 +14421,7 @@
       "earnedTypeEarnedTag": "Earned accrual",
       "earnedTypeEntitlementTag": "Entitlement-based",
       "earnedAnnualOnly": "Earned Accrual works on these leave types: {names}. Other leave types are entitlement-based and are excluded from this process.",
-      "earnedAnnualOnlyNoneActive": "No active leave type earns its days over the year or is marked as your Annual Leave, so a run has nothing to work on. Open the leave type on Leave Policy and choose its Earning Method, or switch on “Annual Leave” for your Annual Leave.",
+      "earnedAnnualOnlyNoneActive": "No active leave type earns its days over the year or is your Annual Leave, so a run has nothing to work on. Open the leave type on Leave Policy and choose its Earning Method.",
       "earnedScopeGrade": "Employee grade",
       "earnedAllCompanies": "All [[legalEntity.otherLower]]",
       "earnedAllTypes": "All leave types",
@@ -15018,9 +15028,9 @@
       "generateWhatTitle": "What will be generated",
       "generateTreatmentTitle": "How this run treats joiners and leavers",
       "generateTreatmentJoiners": "New employees",
-      "generateTreatmentJoinersNote": "Automatic: anyone who joins during the year earns from their join date, on the leave type’s own earning method. This run does not decide it.",
+      "generateTreatmentJoinersNote": "Follows the leave type: its earning method, and New Joiners under Allow proration on Leave Policy. This run does not decide it.",
       "generateTreatmentLeavers": "Employees who leave",
-      "generateTreatmentLeaversNote": "Handled by the existing leave rules, where the leave type’s rules prorate on leaving. This run does not decide it.",
+      "generateTreatmentLeaversNote": "Follows the leave type: Resignees under Allow proration on Leave Policy. This run does not decide it.",
       "generateTreatmentNotYet": "Not available yet",
       "generateTreatmentNotYetNote": "Recalculate previous year.",
       "generateReviewCriteria": "Filters",
@@ -17231,7 +17241,7 @@
       "healthRuleExpiring": "Benefit scheme ends soon: {rules}",
       "healthGradesWithoutTable": "Job grades that belong to no entitlement table: {grades}",
       "healthMaxBalanceZero": "Maximum Balance is 0, which cancels the days granted: {tables}",
-      "healthEarnedMethodNotAnnualLeave": "The earning method of this leave type is not in use, so no days are added to it. Choose an earning method on Leave Policy, or switch on “Annual Leave” if this is your Annual Leave.",
+      "healthEarnedMethodNotAnnualLeave": "The earning method of this leave type is not in use, so no days are added to it. Choose an earning method on Leave Policy.",
       "ruleExpiredBadge": "Expired — covers nobody",
       "ruleTargetStopped": "{table} — stopped, so this scheme reaches nobody",
       "ruleExpiringBadge": "Ends soon",
@@ -20124,7 +20134,7 @@
       "title": "Automatic Entitlement Scheduler",
       "enabled": "Enabled",
       "disabled": "Disabled",
-      "about": "Adds this leave by itself, following its earning method: <strong>{method}</strong>. Leave already given is not added again.",
+      "about": "Adds this leave by itself, following the <strong>Earning Method</strong>. Leave already given is not added again.",
       "enable": "Enable scheduler",
       "daily": "Runs every day at the time below.",
       "dailyMonthEnd": "The days are added on the last day of each month.",
@@ -20136,6 +20146,7 @@
       "existingWho": "Joined before {date}",
       "newJoiners": "New Joiners",
       "newJoinersWho": "Joined on or after {date}",
+      "noGroup": "No employee group is chosen, so the scheduler will be saved as off.",
       "firstRun": "The first run adds everything this leave type still owes for this year. To see who gets what first, open <link>Generate Entitlement</link> and use Preview.",
       "monthlyRun": "Until this section is saved for the first time, this leave type stays with the monthly run, as today.",
       "status": "Status",
@@ -20159,9 +20170,26 @@
         "inactive": "This leave type is inactive. Make it active first.",
         "no_method": "Choose the earning method first. Without it the system cannot tell how much leave to add.",
         "hour": "Choose a time from the list.",
-        "group": "Choose at least one employee group, or turn the scheduler off.",
         "missing": "This leave type is no longer there. Refresh the page."
       }
+    },
+    "leaveTypeProration": {
+      "title": "Allow proration",
+      "joiners": "New Joiners",
+      "joinersWhat": "They receive the part of the year from their joining date to 31 December.",
+      "leavers": "Resignees",
+      "leaversWhat": "They keep the part of the year up to their last day, also when a contract ends or HR ends the employment.",
+      "always": "These ticks also count while the scheduler is off, because Generate Entitlement follows them too.",
+      "why": {
+        "anniversary": "With Anniversary Year, each leave year starts on the joining date, so there is no part of a year to work out.",
+        "event": "This leave is given for each event, so there are no yearly days to prorate.",
+        "keeps_full_days": "The system treats the days of this leave type as a legal minimum, so everyone receives them in full.",
+        "earned": "With this Earning Method, employees earn only for the time they work here, so nobody receives too much.",
+        "earned_leavers": "Resignees is not needed here: the days come on the last day of the year, and an employee who left before then receives none."
+      },
+      "without": "Without a tick, that group receives the full year’s days. Employees who work here the whole year always do.",
+      "calculation": "Calculation: the year’s days ÷ 365 (366 in a leap year) × the days employed in the year. Entitlement Rounding is applied last.",
+      "example": "Example with 12 days a year: joining on 1 October gives 3.02 days. With 30 June as the last day, 5.95 days are kept."
     }
   },
   "topbar": {
@@ -24765,6 +24793,16 @@
       "figures": "This balance in short",
       "sum": "How the balance adds up",
       "entitlementTable": "Entitlement table",
+      "received": "When you receive it",
+      "release": {
+        "year_start": "On 1 January each year.",
+        "year_end": "On the last day of the leave year.",
+        "month_start": "A part on the first day of each month.",
+        "month_end": "A part on the last day of each month.",
+        "month_day": "A part on day {day} of each month.",
+        "day": "You earn it every day. The days are added together once a month."
+      },
+      "releaseNext": "Next: {date}.",
       "sharedBalance": "Shared balance",
       "workedOut": "How this balance is worked out",
       "otherFigures": "Other figures",
