@@ -60,6 +60,6 @@ All four statuses are counted on every view, in one statement that stops at 1,00
 transactions and 15 statements.
 
 A selection is one transaction for who is asking and one for each request, with as many statements for each of 200 as for one: 21 at a
-first level, 32 at the last. For the administrator of the same 71 companies with 1,000 people, 50 decisions took 3 to 4 seconds and 200
-took 9 to 16 on the Actions runner (test/leave-application-history-cost-46df174c-db.test.ts, which fails above a minute). The page is
-read once after it, and never for a tick.
+first level, 32 at the last. For the administrator of the same 71 companies with 1,000 people, 50 decisions took 3 to 5 seconds and 200
+took 9 to 18 in several runs on the Actions runner (test/leave-application-history-cost-46df174c-db.test.ts, which fails above a
+minute). The page is read once after it, and never for a tick.
