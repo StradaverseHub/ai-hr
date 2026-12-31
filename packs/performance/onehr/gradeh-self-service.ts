@@ -13,7 +13,7 @@ import { gradehFormText, gradehHelpText } from './form-text-service';
 import { remark } from './gradeh-appraisal-model';
 import { gradehDeemedDeadline, gradehSetting, GRADEH_STATEMENTS } from './gradeh-model';
 import {
-  countedAs, helpFor, helpItems, mergeLines, selfStep, selfWeighted, sendCheck, type SelfStored,
+  countedAs, helpFor, helpItems, helpOn, mergeLines, selfStep, selfWeighted, sendCheck, type SelfStored,
 } from './gradeh-self-model';
 import { gradehWindowShut } from './gradeh-window';
 import { policySchema } from './model';
@@ -97,8 +97,15 @@ async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
 }
 type Opened = Awaited<ReturnType<typeof open>>;
 
-const helpHere = async (tx: Tx, o: Opened, locale?: string) => helpItems(await gradehHelpText(tx, locale)).filter((x) =>
+const helpHere = async (tx: Tx, o: Opened, locale?: string) => helpOn(helpItems(await gradehHelpText(tx, locale)), 'form').filter((x) =>
   (x.id !== 'deadline' || o.deemedOn) && (x.id !== 'kpi_shared' || o.self.lines.some((l) => l.shared)));
+
+const helpOffline = async (tx: Tx, locale?: string) => helpOn(helpItems(await gradehHelpText(tx, locale)), 'offline');
+
+/** The result page of someone rated on paper: a closed year's, else the running one's. */
+async function paperPage(tx: Tx, ctx: SessionContext, past: Awaited<ReturnType<typeof openPast>>) {
+  return past ? past.offline && { cycle: past.cycle, offline: past.offline } : openOffline(tx, ctx);
+}
 
 /** Whether the signed-in person has this page at all, and whether it is a closed year's. */
 export async function gradehSelfOpen(ctx: SessionContext): Promise<'now' | 'past' | 'offline' | false> {
@@ -120,11 +127,12 @@ export async function gradehSelfOpen(ctx: SessionContext): Promise<'now' | 'past
 export async function gradehSelf(ctx: SessionContext, locale?: string) {
   return withPerformanceTenant(ctx, async (tx) => {
     const past = await openPast(tx, ctx);
-    const offline = past ? past.offline && { cycle: past.cycle, offline: past.offline } : await openOffline(tx, ctx);
+    const offline = await paperPage(tx, ctx, past);
     if (offline) {
       return {
         offline: true as const, past: Boolean(past), cycleName: offline.cycle.name, final: offline.offline.final,
         text: offline.offline.final ? await gradehFormText(tx, locale) : null,
+        questions: (await helpOffline(tx, locale)).map((x) => x.question),
       };
     }
     if (past?.self) {
@@ -215,6 +223,7 @@ export async function acknowledgeGradehSelf(ctx: SessionContext, input: z.input<
 export async function askGradehSelf(ctx: SessionContext, message: string, locale?: string): Promise<{ answer: string | null }> {
   const said = z.string().max(2000).parse(message);
   return withPerformanceTenant(ctx, async (tx) => {
+    if (await paperPage(tx, ctx, await openPast(tx, ctx))) return { answer: helpFor(await helpOffline(tx, locale), 'offline', said)?.answer ?? null };
     const o = await open(tx, ctx);
     const found = helpFor(await helpHere(tx, o, locale), o.step, said);
     if (found?.id === 'deadline' && o.step === 'ack') return { answer: gradehWindowShut(o.policy, 'gradeh_ack') ?? found.answer };
