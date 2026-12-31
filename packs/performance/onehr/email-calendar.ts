@@ -4,7 +4,8 @@ import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { DATED_EMAIL_KINDS, DATED_EMAILS, addDays, emailsOn, sendTimeOf, stillToGo, type DatedEmail, type ReminderTiming } from './email-days';
-import { emailSettings } from './email-service';
+import { EMAIL_TIMING } from './email-rules';
+import { catalogueEntry, emailSettings } from './email-service';
 import { beforeSendTime, emailSkips } from './email-skip';
 import { datedSchedule } from './email-timing';
 import { loadCycle } from './review-access';
@@ -16,7 +17,10 @@ export type CalendarEntry = {
   email: DatedEmail; state: 'to_go' | 'off' | 'went' | 'skipped'; time: string; n: number | null; open: boolean;
   skip?: { id: string; reason: string };
 };
-export type EmailCalendar = { today: string; from: string; to: string; days: Record<string, CalendarEntry[]>; timing: ReminderTiming };
+export type EmailCalendar = { today: string; from: string; to: string; days: Record<string, CalendarEntry[]>; timing: ReminderTiming;
+  events: EventEmail[] };
+/** An email an event sends, not a day. */
+export type EventEmail = { kind: string; title: string; when: string; on: boolean };
 
 const MONTHS_AHEAD = 12;
 const monthStart = (day: string, add: number) => {
@@ -32,7 +36,8 @@ export async function emailCalendar(session: SessionContext, cycleId: string, no
     const cycle = await loadCycle(tx, cycleId);
     const today = todayInKualaLumpur(now);
     const from = monthStart(today, -1), to = addDays(monthStart(today, MONTHS_AHEAD), -1);
-    const on = new Set((await emailSettings(tx, session.tenantId)).filter((s) => s.on).map((s) => s.kind));
+    const settings = await emailSettings(tx, session.tenantId);
+    const on = new Set(settings.filter((s) => s.on).map((s) => s.kind));
     const schedule = await datedSchedule(tx, session.tenantId);
     const days: EmailCalendar['days'] = {};
 
@@ -75,6 +80,8 @@ export async function emailCalendar(session: SessionContext, cycleId: string, no
       else list.push(entry);
     }
     for (const list of Object.values(days)) list.sort((a, b) => DATED_EMAILS.indexOf(a.email) - DATED_EMAILS.indexOf(b.email));
-    return { today, from, to, days, timing: schedule.reminder };
+    const events = settings.filter((s) => !kinds.includes(s.kind))
+      .map((s) => ({ kind: s.kind, title: catalogueEntry(s.kind).title, when: EMAIL_TIMING[s.kind]!.when, on: s.on }));
+    return { today, from, to, days, timing: schedule.reminder, events };
   });
 }

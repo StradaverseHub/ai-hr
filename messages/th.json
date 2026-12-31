@@ -32859,7 +32859,12 @@
       "daysHelp": "Whole numbers from 0 to 365, with commas between. The reminder also goes on the day a part opens. A time between quarter hours moves to the next one, at most 23:45.",
       "save": "Save",
       "saveTitle": "Save the reminder timing?",
-      "saveConfirm": "Everyone's reminder goes at {time}, on the day a part opens and these days before it closes: {days}."
+      "saveConfirm": "Everyone's reminder goes at {time}, on the day a part opens and these days before it closes: {days}.",
+      "events": "Not on a date",
+      "eventName": "Email",
+      "eventWhen": "When it goes",
+      "eventState": "Switch",
+      "on": "On"
     },
     "partDates": {
       "opens": "Opens",
