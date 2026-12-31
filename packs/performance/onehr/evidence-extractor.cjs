@@ -3,6 +3,7 @@ console.log=console.warn=console.error=()=>{};
 // A separate process handles employee-controlled documents. It receives bytes only, without app credentials.
 const ext=process.argv[2],{pathToFileURL}=require('node:url');
 const TEXT_MAX=6000,ROWS=60,COLS=12,UNZIP_MAX=25*1024*1024,MEMBER_MAX=8*1024*1024;
+const pdfOptions=bytes=>({data:new Uint8Array(bytes),password:'',disableFontFace:true,useSystemFonts:false,useWorkerFetch:false,maxImageSize:0,stopAtErrors:true,isOffscreenCanvasSupported:false,isImageDecoderSupported:false,disableAutoFetch:true,disableStream:true,disableRange:true});
 const clipped=text=>Array.from(text).slice(0,TEXT_MAX).join('').trimEnd();
 function ok(text){text=(text||'').trim();return text?{status:'ok',text:Array.from(text).length>TEXT_MAX?clipped(text)+'\n[... the rest of the file is not shown]':text}:{status:'no_text',text:''};}
 function cell(value){if(value instanceof Date)value=value.toISOString().replace('T',' ').replace(/\.000Z$/,'');const text=String(value??'').replace(/\s+/g,' ').replaceAll('|','\\|');return Array.from(text).slice(0,60).join('')+(Array.from(text).length>60?'…':'');}
@@ -59,10 +60,26 @@ async function extract(bytes){
   return ok(parts.join('\n\n'));
  }
  if(ext==='pdf'){
-  const pdfjs=await import(pathToFileURL(require.resolve('pdfjs-dist/legacy/build/pdf.mjs')).href),task=pdfjs.getDocument({data:new Uint8Array(bytes),password:'',disableFontFace:true,useSystemFonts:false,useWorkerFetch:false,maxImageSize:0,stopAtErrors:true,isOffscreenCanvasSupported:false,isImageDecoderSupported:false,disableAutoFetch:true,disableStream:true,disableRange:true}),parts=[];let size=0;
+  const pdfjs=await import(pathToFileURL(require.resolve('pdfjs-dist/legacy/build/pdf.mjs')).href),task=pdfjs.getDocument(pdfOptions(bytes)),parts=[];let size=0;
   try{const pdf=await task.promise;for(let page=1;page<=Math.min(pdf.numPages,15);page++){const content=await(await pdf.getPage(page)).getTextContent(),text=content.items.map(item=>'str'in item?item.str+(item.hasEOL?'\n':' '):'').join('').trim();if(text){parts.push(text);size+=text.length;}if(size>TEXT_MAX)break;}return ok(parts.join('\n--- page ---\n'));}finally{await task.destroy();}
  }
  return {status:'unsupported',text:''};
 }
-let input=[],size=0;process.stdin.on('data',chunk=>{size+=chunk.length;if(size>2*1024*1024){process.stdout.write(JSON.stringify({status:'too_big',text:''}));process.exit(0);}input.push(chunk);});
-process.stdin.on('end',async()=>{let result;try{result=await extract(Buffer.concat(input));}catch(error){result={status:error.message==='too_big'?'too_big':'unreadable',text:''};}process.stdout.write(JSON.stringify(result));process.exit(0);});
+// A PDF page by page, for a reader that needs to know which page a line is on. The first output line is the page count (or why it did not open), so it
+// is known even when reading the text runs out of time.
+async function pdfPages(bytes){
+ const say=value=>new Promise(done=>process.stdout.write(JSON.stringify(value)+'\n',done));
+ const pdfjs=await import(pathToFileURL(require.resolve('pdfjs-dist/legacy/build/pdf.mjs')).href);let pdf;
+ try{pdf=await pdfjs.getDocument(pdfOptions(bytes)).promise;if((await pdf.getMetadata()).info.EncryptFilterName)return await say({open:'encrypted',total:0});}
+ catch(error){return await say({open:error?.name==='PasswordException'?'encrypted':'unreadable',total:0});}
+ await say({open:'ok',total:pdf.numPages});
+ const pages=[];let size=0;
+ for(let page=1;page<=Math.min(pdf.numPages,80);page++){
+  let text='';try{const content=await(await pdf.getPage(page)).getTextContent();text=content.items.map(item=>'str'in item?item.str+(item.hasEOL?'\n':''):'').join('').trim();}catch{}
+  pages.push([page,Array.from(text).slice(0,7000).join('')]);size+=text.length;if(size>160000)break;
+ }
+ await say({pages});
+}
+const byPage=process.argv[3]==='pages',INPUT_MAX=(byPage?5:2)*1024*1024;
+let input=[],size=0;process.stdin.on('data',chunk=>{size+=chunk.length;if(size>INPUT_MAX){process.stdout.write(JSON.stringify({status:'too_big',text:''}));process.exit(0);}input.push(chunk);});
+process.stdin.on('end',async()=>{if(byPage){try{await pdfPages(Buffer.concat(input));process.exit(0);}catch{process.exit(1);}}let result;try{result=await extract(Buffer.concat(input));}catch(error){result={status:error.message==='too_big'?'too_big':'unreadable',text:''};}process.stdout.write(JSON.stringify(result));process.exit(0);});
