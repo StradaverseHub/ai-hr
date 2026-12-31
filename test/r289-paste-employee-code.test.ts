@@ -452,8 +452,9 @@ describe('r289 §D · one rule, one normaliser, six call sites', () => {
   it('the three SCREENS name what they could not read', () => {
     // Leave Adjustments (864b2f2d) and Generate Entitlement (ae9af453): the shared picker.
     expect(read('components/employee-picker.tsx')).toContain("t('pasteUnmatched', { list:");
-    // …and Generate Entitlement says it again in what it is about to run.
-    expect(read('components/leave/generate-validation.tsx')).toContain("t('generatePasteUnmatched', { list:");
+    // 470dbc9d — UPDATED ON PURPOSE: Generate Entitlement cannot go on while an ID is unknown, so its last step has nothing left to
+    // say about one. The button says what is missing instead.
+    expect(read('components/leave/generate-form.tsx')).toMatch(/const notRecognised = mode === 'individual' \? unmatched\.length : 0;[\s\S]*const canGenerate = [^;]*notRecognised === 0/);
     // Notice Board's copy crosses the boundary as a STRING, so it substitutes its own placeholder — and
     // the page must pass the placeholder back in or next-intl renders the key path behind a green 200.
     expect(read('components/notice/notice-form.tsx')).toContain("labels.pasteUnmatchedTemplate.replace('{list}'");
@@ -470,7 +471,6 @@ describe('r289 §D · one rule, one normaliser, six call sites', () => {
         components: { employeePicker: Record<string, string> };
       };
       for (const v of [
-        m.admin.leave.generatePasteUnmatched,
         m.components.employeePicker.pasteUnmatched,
         m.notices.fPasteUnmatched,
       ]) {

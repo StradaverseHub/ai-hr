@@ -46,17 +46,21 @@ export function useGenerationSelection(select: SelectEmployees, question: Genera
     const timer = setTimeout(() => setAsked(question), WAIT_MS);
     return () => clearTimeout(timer);
   }, [asked, question]);
+  /** The question whose last answer was a failure. */
+  const [refused, setRefused] = useState<GenerationQuestion | null>(null);
   const load = useCallback(
     async (at: { search: string; after: string | null }): Promise<SearchAnswer<SelectedPage>> => {
-      const answer = await select({ asked, ...at });
-      return answer.ok ? { ok: true, value: { ...answer.value, to: asked } } : answer;
+      const answer = await select({ asked, ...at }).catch((): SearchAnswer<LeaveGenerationSelectionPage> => ({ ok: false, error: '' }));
+      if (answer.ok) return { ok: true, value: { ...answer.value, to: asked } };
+      setRefused(asked);
+      return answer;
     },
     [asked, select],
   );
   const list = usePagedSearch<GenerationSelectedRow, string, SelectedPage>(load, active);
   const known = active && list.page?.to === question ? list.page : null;
-  const failed = active && known === null && asked === question && !list.busy && list.error !== null;
-  return { list, known, failed, busy: active && (asked !== question || list.busy) };
+  const failed = active && known === null && refused === question && !list.busy;
+  return { list, known, failed, busy: active && (asked !== question || list.busy || (known === null && !failed)) };
 }
 export type GenerationSelection = ReturnType<typeof useGenerationSelection>;
 
@@ -121,7 +125,7 @@ export function GenerateSelection({
                   count: selected,
                   big: (chunks: ReactNode) => <span data-figure="selected" className="text-3xl tabular-nums">{chunks}</span>,
                 })}
-              </span>
+              </span>{' '}
               <span className="text-muted-foreground">{tSelected(by)}</span>
             </>
           )}

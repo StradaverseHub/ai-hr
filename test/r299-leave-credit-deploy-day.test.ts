@@ -343,7 +343,7 @@ describe('D3 · the Add Adjustment screen, rendered: the picker and the pointer 
   it('module OFF — Replacement Leave is offered and no pointer to Leave Credit is drawn (main@60a40452)', async () => {
     const rl = await insertReplacementType();
     ADMIN = await ctxWithToil(false);
-    const html = toMarkup(await settle(await NewAdjustmentPage()));
+    const html = toMarkup(await settle(await NewAdjustmentPage({ searchParams: Promise.resolve({}) })));
     expect(recorded.adjustmentFormLeaveTypes).toHaveLength(1);
     const offered = recorded.adjustmentFormLeaveTypes[0].map((o) => o.value);
     expect(offered).toContain(rl);
@@ -355,7 +355,7 @@ describe('D3 · the Add Adjustment screen, rendered: the picker and the pointer 
   it('module ON — Replacement Leave leaves the picker and the pointer links to Leave Credit', async () => {
     const rl = await insertReplacementType();
     ADMIN = await ctxWithToil(true);
-    const html = toMarkup(await settle(await NewAdjustmentPage()));
+    const html = toMarkup(await settle(await NewAdjustmentPage({ searchParams: Promise.resolve({}) })));
     expect(recorded.adjustmentFormLeaveTypes).toHaveLength(1);
     const offered = recorded.adjustmentFormLeaveTypes[0].map((o) => o.value);
     expect(offered).not.toContain(rl);

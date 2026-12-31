@@ -260,16 +260,16 @@ describe('View Results', () => {
   });
 });
 
-describe('over the four steps of Generate Entitlement (fed8129b revision 2)', () => {
+describe('over the steps of Generate Entitlement (fed8129b revision 2)', () => {
   // UPDATED ON PURPOSE: the list stood below the steps. What opens over them now is the panel of the run that has just ended.
-  it('keeps what HR has entered, the step they are on and the last rehearsal while the results are opened and closed', async () => {
+  it('keeps what HR has entered, the step they are on and who is selected while the results are opened and closed', async () => {
     const server = stubServer();
-    const ended = { ...december, people: { total: 128, ready: 110, granted: 10, notEligible: 5, needsReview: 3 } };
+    const ended = { ...december, people: { total: 128, ready: 110, granted: 10, notEligible: 5, needsReview: 3 }, results: { given: 110, already: 10, failed: 3, notApplicable: 5 } };
     const page = (runs: LeaveGenerationRunRecord[]) => inApp(
       <>
-        {runs.map((run) => <GenerateRunCard key={run.id} run={run} />)}
+        {runs.map((run) => <GenerateRunCard key={run.id} run={run} readFailed={noReads.readFailed} />)}
         <GenerateForm
-          action={server.action} previewAction={server.preview} previewPageAction={server.previewPage} searchEmployees={server.search} readPasted={server.readPasted}
+          action={server.action} selectEmployees={server.select} searchEmployees={server.search} readPasted={server.readPasted}
           years={[2026, 2027]} defaultYear={2026} today={TODAY} leaveTypes={leaveTypes} criteriaSections={criteriaSections}
         />
         <GenerateRunPanel rows={runs} {...noReads} readRun={readRun} />

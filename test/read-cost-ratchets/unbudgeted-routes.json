@@ -228,7 +228,6 @@
  "app/admin/leave/entitlements/templates/actions.ts#updateEligibilityRuleAction",
  "app/admin/leave/entitlements/templates/actions.ts#updateEntitlementTemplateAction",
  "app/admin/leave/entitlements/templates/page.tsx",
- "app/admin/leave/generate/actions.ts#previewLeaveGenerationAction",
  "app/admin/leave/generate/page.tsx",
  "app/admin/leave/import/actions.ts#commitLeaveImportAction",
  "app/admin/leave/import/actions.ts#validateLeaveImportAction",

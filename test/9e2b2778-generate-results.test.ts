@@ -27,7 +27,7 @@ import {
   runLeaveGeneration,
   type LeaveGenerationResult,
 } from '../core/leave-generation';
-import { rehearsalRows } from '../lib/leave-generation-people';
+import { generationLineVerdict } from '../lib/leave-generation-results';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 let b: Base;
@@ -110,14 +110,11 @@ describe('9e2b2778 r2 · step ③ results by employee, from the service', () => 
     expect(studyLine.noEntitlementDetail).toBe('no_band');
     expect(res.lines.find((l) => l.leaveTypeId === maternity)!.outcome).toBe('not_eligible');
 
-    // fed8129b — UPDATED ON PURPOSE: the row says each leave type, the one that decided the status first, then what HR can act on.
-    const [row] = rehearsalRows(res);
-    expect(row.status).toBe('ready');
-    expect(row.why.map((w) => [w.leaveTypeName, w.code])).toEqual([
-      ['Annual Leave', 'added'],
-      ['Study Leave', 'no_band'],
-      ['Maternity Leave', 'not_eligible'],
-    ]);
+    // 470dbc9d — UPDATED ON PURPOSE: the row of the preview step went with the step, and the engine says which part of the table gave
+    // nothing: this one has a row for her, of 0 days. Her status and the three verdicts are what they were.
+    expect(res.employees[0].person).toBe('ready');
+    expect(Object.fromEntries(res.lines.map((l) => [l.leaveTypeName, generationLineVerdict(l)]))).toEqual({ 'Annual Leave': 'added', 'Study Leave': 'no_band', 'Maternity Leave': 'not_eligible' });
+    expect(studyLine.noEntitlementReason).toMatchObject({ kind: 'zero_days', on: '2025-01-01', years: 5 });
   });
 
   it('an employee granted nothing is Not granted, with a reason for every type', async () => {
@@ -133,7 +130,7 @@ describe('9e2b2778 r2 · step ③ results by employee, from the service', () => 
     tilesAddUp(res);
     expect(res.employeesFailed).toBe(1);
     expect(res.employees.map((e) => [e.employmentId, e.status])).toEqual([[farah, 'not_granted']]);
-    expect(rehearsalRows(res)[0].why.map((w) => w.code)).toEqual(['no_band', 'not_eligible']);
+    expect(res.lines.map(generationLineVerdict).sort()).toEqual(['no_band', 'not_eligible']);
   });
 
   it('PICKED employees the year leaves out are Not included, with the selection’s own reason', async () => {
@@ -226,7 +223,9 @@ describe('9e2b2778 r2 · the committed run writes what it always wrote', () => {
         'Failure Reason', 'Execution Type', 'Execution Date and Time', 'Leave Year', 'Month', 'Employee Group', 'Status', 'Employees Processed',
         'Successful', 'Not Granted', 'Failed', 'Not Included', 'Records Granted', 'Forfeits',
         // fed8129b: the employee's status and why, and the counts by status, at the end once more.
-        'Employee Status', 'Reason', 'Employees Selected', 'New Entitlement', 'Already Granted', 'Not Eligible', 'Needs Review']
+        'Employee Status', 'Reason', 'Employees Selected', 'New Entitlement', 'Already Granted', 'Not Eligible', 'Needs Review',
+        // 470dbc9d: the employee's result and the counts by result, at the end again.
+        'Employee Result', 'Given Now', 'Already There', 'Not Applicable']
         .map((h) => `"${h}"`)
         .join(','),
     );

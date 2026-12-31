@@ -66,6 +66,7 @@ export * from '../../core/leave-adjustment';
 export {
   listAdjustmentAudience,
   listLeaveAdjustmentsPage,
+  readAdjustmentStart,
   readLeaveAdjustmentDetails,
   reviewAdjustmentBalances,
   type AdjustmentAudience,

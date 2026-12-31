@@ -9,12 +9,11 @@ import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import { isReplacementLeaveType } from '@/core/ess-view';
 import { listLocationChoices } from '@/core/location';
 import { buildOrgCriteriaSections } from '@/core/org-criteria-form';
-import { listAllProfileOptions } from '@/core/profile-options';
 import { listCompanies, listDepartments, listJobGrades, listLeaveTypes } from '@/core/read';
 import { requireAdmin } from '@/lib/authz';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { ADJUSTMENTS_HREF, adjustmentForOf } from '@/lib/leave-adjustment-list';
-import { readEmployeePicks } from '@/packs/leave/service';
+import { readAdjustmentStart } from '@/packs/leave/service';
 import {
   applyLeaveAdjustmentAction,
   getAdjustmentReviewAction,
@@ -46,18 +45,17 @@ export default async function NewLeaveAdjustmentPage({ searchParams }: { searchP
     getTranslations('people.wizard.employmentType'),
     getTranslations('admin.leave.adjustmentsCriteria'),
   ]);
-  const [types, companies, departments, profileOptions, grades, positions, costCenters, businessUnits, locations, employees] = await Promise.all([
+  const [types, companies, departments, { profileOptions, employees }, grades, positions, costCenters, businessUnits, locations] = await Promise.all([
     listLeaveTypes(s, { includeArchived: false }),
     listCompanies(s),
     listDepartments(s),
-    listAllProfileOptions(s),
+    // Read as this administrator: somebody they may not choose is not there.
+    readAdjustmentStart(s, asked.employmentId),
     listJobGrades(s),
     listPositions(s),
     listCostCenters(s),
     listBusinessUnits(s),
     listLocationChoices(s),
-    // Read as this administrator: somebody they may not choose is not there, and an address that names nobody reads nothing.
-    readEmployeePicks(s, asked.employmentId ? [asked.employmentId] : []),
   ]);
 
   // 3fb1a611 — Replacement Leave leaves this screen ONLY while the tenant's Leave Credit register is live (the paid `toil`

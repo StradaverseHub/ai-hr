@@ -217,6 +217,7 @@
  "previewApprovalTemplate",
  "previewLeaveBenefitDate",
  "previewLeaveTypeApproval",
+ "readAdjustmentStart",
  "readEarnedAccrualRunInputsTx",
  "readEmployeePicks",
  "readEntitlementPlanTx",

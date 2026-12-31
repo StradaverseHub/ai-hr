@@ -2,6 +2,10 @@
  * 9e2b2778 (revision 2) — the rules the per-employee results are read by (lib/leave-generation-results.ts),
  * their words in every locale, and the wiring that keeps them the service's rules rather than the screen's.
  * No database: the same rules against a real database are in test/9e2b2778-generate-results.test.ts.
+ *
+ * UPDATED FOR 470dbc9d revision 2, on purpose: the preview step is withdrawn at the reporter's request, and with it went the rows
+ * built from a rehearsal and its own sentences (admin.leave.generateOutcome_*, generateReason_*). A run's stored lines are what is left
+ * to explain, in the sentences of admin.leaveGenerate.why; the verdicts, the predicate and the wiring are pinned as before.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -9,9 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import type { LeaveYearGrantOutcome } from '../core/leave';
-import type { LeaveGenerationLine, LeaveGenerationResult } from '../core/leave-generation';
-import { GENERATION_WHY_SENTENCES, leftOutWhy, olderRunRows, rehearsalRows, whySentence } from '../lib/leave-generation-people';
-import { GENERATION_FIX_LINKS, NOT_INCLUDED_REASONS, generationLinePasses, generationLineReason, notIncludedReason } from '../lib/leave-generation-results';
+import type { LeaveGenerationLine } from '../core/leave-generation';
+import { GENERATION_WHY_SENTENCES, leftOutWhy, olderRunRows, orderWhy, whySentence } from '../lib/leave-generation-people';
+import { GENERATION_FIX_LINKS, NOT_INCLUDED_REASONS, generationLinePasses, generationLineVerdict, generationResultVerdict, notIncludedReason } from '../lib/leave-generation-results';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8');
@@ -65,34 +69,21 @@ describe('9e2b2778 r2 · which lines pass, and what a line that does not pass sa
     expect(core).toContain('const passed = new Set(lines.filter(generationLinePasses).map((l) => l.employmentId));');
   });
 
-  it('every engine verdict has a reason, and every reason key and fix link exists', () => {
-    const reasons = [
-      ...OUTCOMES.map((outcome) => generationLineReason(line({ outcome }))),
-      generationLineReason(line({ outcome: 'no_entitlement', noEntitlementDetail: 'no_band' })),
-      generationLineReason(line({ outcome: 'no_entitlement', noEntitlementDetail: 'prorated_to_zero' })),
-      generationLineReason(line({ outcome: 'earned_method', earnedMethodNotAnnualLeave: true })),
-      generationLineReason(line({ outcome: 'earned_method', joinedAfterMonth: '2026-10-05' })),
-    ];
-    // granted and already_open explain nothing; every other line says something.
-    expect(reasons.slice(0, OUTCOMES.length).map((r) => r === null)).toEqual(OUTCOMES.map((o) => o === 'granted' || o === 'already_open'));
-    const keys = reasons.filter((r) => r !== null).map((r) => r!.key);
+  it('every engine verdict has a sentence in every locale, and every fix link opens a page', () => {
+    const verdicts = [
+      ...OUTCOMES.map((outcome) => line({ outcome })),
+      line({ outcome: 'no_entitlement', noEntitlementDetail: 'no_band' }),
+      line({ outcome: 'no_entitlement', noEntitlementDetail: 'prorated_to_zero' }),
+      line({ outcome: 'earned_method', earnedMethodNotAnnualLeave: true }),
+    ].map(generationLineVerdict);
+    const keys = verdicts.map((code) => whySentence({ leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', code }).key);
     expect(keys).toEqual([
-      'generateOutcome_unconfigured_method',
-      'generateOutcome_frozen',
-      'generateOutcome_earned_method',
-      'generateOutcome_no_entitlement',
-      'generateOutcome_pack_blocked',
-      'generateOutcome_not_eligible',
-      'generateOutcome_follows_replacement_credit',
-      'generateOutcome_no_balance',
-      'generateReason_no_band',
-      'generateReason_prorated_to_zero',
-      'generateOutcomeEarnedMethodNotAnnualLeave',
-      'generateReason_joined_after_month',
+      'added', 'unconfigured_method', 'upToDate', 'frozen', 'earned_method', 'no_band', 'pack_blocked', 'not_eligible',
+      'follows_replacement_credit', 'no_balance', 'no_band', 'prorated_to_zero', 'unconfigured_method',
     ]);
     for (const loc of LOCALES) {
-      const m = leaveMessages(loc);
-      for (const k of keys) expect(typeof m[k] === 'string' && m[k].length > 0, `${loc} admin.leave.${k}`).toBe(true);
+      const m = whyMessages(loc);
+      for (const k of keys) expect(typeof m[k] === 'string' && m[k].length > 0, `${loc} admin.leaveGenerate.why.${k}`).toBe(true);
     }
     // The fix links point at real admin pages.
     for (const href of Object.values(GENERATION_FIX_LINKS)) {
@@ -100,17 +91,16 @@ describe('9e2b2778 r2 · which lines pass, and what a line that does not pass sa
     }
   });
 
-  it('a no-entitlement line says WHICH no-entitlement: no band (fix the table) or prorated to zero', () => {
-    expect(generationLineReason(line({ outcome: 'no_entitlement', noEntitlementDetail: 'no_band' }))).toEqual({
-      key: 'generateReason_no_band',
-      fix: 'entitlementTables',
-    });
-    expect(generationLineReason(line({ outcome: 'no_entitlement', noEntitlementDetail: 'prorated_to_zero' }))).toEqual({
-      key: 'generateReason_prorated_to_zero',
-      fix: null,
-    });
-    // A logged line (history) has no detail and keeps the general sentence.
-    expect(generationLineReason(line({ outcome: 'no_entitlement' }))!.key).toBe('generateOutcome_no_entitlement');
+  it('a no-entitlement line says WHICH no-entitlement: the table (HR can correct it) or prorated to zero (a rule)', () => {
+    const why = (code: string) => whySentence({ leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', code });
+    expect(why('no_band')).toMatchObject({ key: 'no_band', fix: 'entitlementTables' });
+    expect(why('prorated_to_zero')).toMatchObject({ key: 'prorated_to_zero', fix: null });
+    // A line logged before the detail was kept says the general sentence.
+    expect(why('no_entitlement')).toEqual(why('no_band'));
+    // 470dbc9d: the engine says which part of the table it was, and the counts read that; the four statuses do not.
+    const none = line({ outcome: 'no_entitlement', noEntitlementDetail: 'no_band', noEntitlementReason: { kind: 'no_table', on: '2026-01-01' } });
+    expect([generationLineVerdict(none), generationResultVerdict(none)]).toEqual(['no_band', 'no_table']);
+    expect(generationResultVerdict(line({ outcome: 'no_entitlement', noEntitlementDetail: 'prorated_to_zero' }))).toBe('prorated_to_zero');
   });
 
   it('the engine sets the detail on the no_entitlement branch from its own two figures, and a run keeps the reason as the outcome of the line', () => {
@@ -122,6 +112,9 @@ describe('9e2b2778 r2 · which lines pass, and what a line that does not pass sa
     expect(insert.length).toBeGreaterThan(100);
     expect(insert).not.toContain('noEntitlementDetail');
     expect(insert).toContain('outcome: storedOutcome(r),');
+    // 470dbc9d: what stands behind a table that gave nothing is kept beside it, in a column of its own.
+    expect(leave).toContain('noEntitlementReason: noEntitlementReason(');
+    expect(insert).toContain('reasonDetail');
   });
 });
 
@@ -151,7 +144,7 @@ describe('9e2b2778 r2 · why a chosen employee was not included', () => {
       not_reached: [],
       correctedUnknown: [],
     };
-    const said = NOT_INCLUDED_REASONS.map((reason) => whySentence(leftOutWhy(reason, { employmentId: 'e1', hiredOn: '2020-01-01', terminatedOn: null }), false).key);
+    const said = NOT_INCLUDED_REASONS.map((reason) => whySentence(leftOutWhy(reason, { employmentId: 'e1', hiredOn: '2020-01-01', terminatedOn: null })).key);
     expect(said.sort()).toEqual(Object.keys(placeholders).sort());
     for (const loc of LOCALES) {
       const m = whyMessages(loc);
@@ -166,30 +159,12 @@ describe('9e2b2778 r2 · why a chosen employee was not included', () => {
 });
 
 describe('9e2b2778 r2 · the per-employee rows', () => {
-  const res: Pick<LeaveGenerationResult, 'employees' | 'lines' | 'decidedBy'> = {
-    decidedBy: [],
-    lines: [
-      line({ employmentId: 'e1', employeeName: 'Aina', leaveTypeId: 'lt-m', leaveTypeName: 'Maternity Leave', outcome: 'not_eligible', days: 0 }),
-      line({ employmentId: 'e1', employeeName: 'Aina', leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', outcome: 'granted', days: 12 }),
-      line({ employmentId: 'e2', employeeName: 'Bala', leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', outcome: 'no_entitlement', days: 0, noEntitlementDetail: 'prorated_to_zero' }),
-      line({ employmentId: 'e2', employeeName: 'Bala', leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement', days: 0, noEntitlementDetail: 'no_band' }),
-    ],
-    employees: [
-      { employmentId: 'e1', name: 'Aina', employeeCode: 'EMP-1', position: 'Technician', status: 'granted', person: 'ready', days: 12, notIncluded: null },
-      { employmentId: 'e2', name: 'Bala', employeeCode: null, position: null, status: 'not_granted', person: 'not_eligible', days: 0, notIncluded: null },
-      { employmentId: 'e3', name: 'Chen', employeeCode: null, position: null, status: 'not_included', person: 'not_eligible', days: 0, notIncluded: { reason: 'joined_after_year', hiredOn: '2026-02-01', terminatedOn: null } },
-    ],
-  };
-
-  it('an employee passing on one type and not eligible on another is ONE row, with the reason that decided it first', () => {
-    const rows = rehearsalRows(res);
-    expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatchObject({ employmentId: 'e1', position: 'Technician', status: 'ready', days: 12 });
-    expect(rows[0].why.map((w) => [w.leaveTypeName, w.code, w.days])).toEqual([['Annual Leave', 'added', 12], ['Maternity Leave', 'not_eligible', undefined]]);
-    // What HR can act on first: a missing table before a joiner who came too late.
-    expect(rows[1].why.map((w) => [w.leaveTypeName, w.code])).toEqual([['Study Leave', 'no_band'], ['Annual Leave', 'prorated_to_zero']]);
-    expect(rows[1]).toMatchObject({ status: 'not_eligible', days: null });
-    expect(rows[2]).toMatchObject({ status: 'not_eligible', days: null, why: [{ leaveTypeId: null, code: 'joined_after_year', hiredOn: '2026-02-01' }] });
+  it('the reason that decided the status comes first, then what HR can act on, then by name', () => {
+    const why = (leaveTypeName: string, code: string) => ({ leaveTypeId: leaveTypeName, leaveTypeName, code });
+    // Given on one leave type and not eligible on another: one row, with what they were given first.
+    expect(orderWhy('ready', [why('Maternity Leave', 'not_eligible'), why('Annual Leave', 'added')]).map((w) => w.code)).toEqual(['added', 'not_eligible']);
+    // A missing table before a joiner who came too late.
+    expect(orderWhy('not_eligible', [why('Annual Leave', 'prorated_to_zero'), why('Study Leave', 'no_table')]).map((w) => w.code)).toEqual(['no_table', 'prorated_to_zero']);
   });
 
   it('a run that kept only its lines reads the stored outcomes, as logged', () => {
@@ -225,7 +200,7 @@ describe('9e2b2778 r2 · the per-employee rows', () => {
         ],
       },
     ]);
-    expect(rows[0].why.map((w) => whySentence(w, true)).map((x) => [x.key, x.fix])).toEqual([
+    expect(rows[0].why.map((w) => whySentence(w)).map((x) => [x.key, x.fix])).toEqual([
       ['unconfigured_method', 'leaveTypes'], ['no_band', 'entitlementTables'], ['earned_method', null], ['not_eligible', 'leaveTypes'],
     ]);
   });
@@ -238,7 +213,6 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
     // fed8129b — the filter, the statuses and the reasons of an employee's row are admin.leaveGenerate's too.
     const contracts: Record<string, string[]> = {
       generateClearPicked: [],
-      generateValidationNotIncluded: [],
       generateResultsTitle: [],
       generateResultFix: [],
       generateRunsViewResults: [],
@@ -283,7 +257,9 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
     for (const [name, call] of [
       ['readGenerationRunAction', 'leaveGenerationRunResults(s,'],
       ['readGenerationRunEmployeesAction', 'leaveGenerationRunEmployees(s,'],
-      ['previewLeaveGenerationPageAction', 'leaveGenerationPreviewPage(s,'],
+      // 470dbc9d — UPDATED ON PURPOSE: the two reads of the preview step became one of who is selected and one of whom a run failed for.
+      ['readGenerationRunFailedAction', 'leaveGenerationRunFailed(s,'],
+      ['selectGenerationEmployeesAction', 'leaveGenerationSelectionPage(s,'],
     ]) {
       const action = actions.slice(actions.indexOf(`export async function ${name}`));
       expect(action.indexOf('const s = await requireAdmin();'), name).toBeGreaterThan(0);
