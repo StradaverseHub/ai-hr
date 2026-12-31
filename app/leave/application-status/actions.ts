@@ -4,9 +4,9 @@
  * (core/leave-application-decisions.ts), which checks the employee's company, that it is not the caller's own leave or leave they
  * applied for, and the step they saw, and then decides through decideLeave and its siblings, as Approvals does.
  *
- * View Details answers with an address: with `request` when the panel stays open to say why not, without it when the decision is
- * made. The page keeps its own address with the filters (components/leave/application-status-decision.tsx), so none is posted.
- * The selection answers with one line for each request. HR's companies are read again here, never taken from the browser.
+ * View Details answers with what to say, as a save form does (`?toast=` or `?error=`). The page opens its own address with the
+ * filters (components/leave/application-status-decision.tsx), so none is posted and none is sent back. The selection answers
+ * with one line for each request. HR's companies are read again here, never taken from the browser.
  */
 import { getTranslations } from 'next-intl/server';
 import { localizeLeaveError } from '@/app/me/actions';
@@ -40,15 +40,17 @@ async function decideFromPanel(formData: FormData, p: {
 } | null): Promise<ActionNavigation> {
   const { s, scopeIds } = await scopedAdmin();
   const t = await getTranslations('leaveApplicationStatus.decide');
-  const id = String(formData.get('id') ?? ''), step = String(formData.get('expectedStep') ?? ''), request = String(formData.get('request') ?? '');
-  const open = (feedback: Record<string, string>) => `${APPLICATION_STATUS_PATH}?${new URLSearchParams({ request: UUID.test(request) ? request : '', ...feedback }).toString()}`;
-  if (!p || !UUID.test(id) || !/^\d{0,3}$/.test(step)) return { navigate: open({ error: t('errors.invalid') }) };
+  const answer = (feedback: Record<string, string>) => `${APPLICATION_STATUS_PATH}?${new URLSearchParams(feedback).toString()}`;
+  const id = String(formData.get('id') ?? ''), step = String(formData.get('expectedStep') ?? '');
+  if (!p || !UUID.test(id) || !/^\d{0,3}$/.test(step)) return { navigate: answer({ error: t('errors.invalid') }) };
   try {
     const { status } = await p.decide(s, scopeIds, { id, expectedStepIndex: step === '' ? null : Number(step) });
-    const said = new URLSearchParams({ toast: t(`said.${status === 'pending' ? 'level' : p.said}`), ...(status === 'approved' ? { approvalSeal: '1' } : {}) });
-    return { navigate: `${APPLICATION_STATUS_PATH}?${said.toString()}`, refreshShellApprovals: true };
+    return {
+      navigate: answer({ toast: t(`said.${status === 'pending' ? 'level' : p.said}`), ...(status === 'approved' ? { approvalSeal: '1' } : {}) }),
+      refreshShellApprovals: true,
+    };
   } catch (error) {
-    return { navigate: open({ error: await refusalText(error) }) };
+    return { navigate: answer({ error: await refusalText(error) }) };
   }
 }
 

@@ -2,12 +2,13 @@ import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ApplicationStatusDrawer, ViewApplicationLink } from '@/components/leave/application-status-client';
 import { ApplicationStatusFilters } from '@/components/leave/application-status-filters';
+import { ApplicationSelection, DecisionResults, SelectionBar, TickApplication, TickPage, type TickableApplication } from '@/components/leave/application-status-selection';
 import { Pager } from '@/components/pager';
 import { Card, EmployeeCode, PageHeader, btnGhost, tableDateCls } from '@/components/ui';
 import { StackedBody, StackedHead, StackedRow, StackedTable, StackedTd, StackedTh } from '@/components/ui/stacked-table';
 import { formatDmy } from '@/lib/date-display';
 import {
-  APPLICATION_STATUSES, APPLICATION_STATUS_MAX_PAGE, APPLICATION_STATUS_PATH, APPROVER_ROLES,
+  APPLICATION_STATUSES, APPLICATION_STATUS_MAX_PAGE, APPLICATION_STATUS_PATH, APPLICATION_STATUS_RANGE_ID, APPROVER_ROLES,
   applicationFiltersInUse, applicationStatusHref, approverKindText, approverText, durationText, leaveDatesText, oldestFirst, parseApplicationStatusQuery,
   type StatusTextDeps,
 } from '@/lib/leave-application-status';
@@ -18,7 +19,7 @@ import { cn } from '@/lib/utils';
 import { leaveApplicationStatus, type ApplicationStatusScreen } from '@/packs/leave/service';
 import { ApplicationDetails, ApplicationStatusWord } from './details';
 
-/** Nine columns. On a small laptop the gaps between them are narrower, as in the entitlement table list, and a little narrower
+/** Nine columns, and under Pending the tick boxes before them. On a small laptop the gaps between them are narrower, as in the entitlement table list, and a little narrower
  *  again in Tamil, whose words are the longest: every language then fits at 1280. */
 const listCls = cn(
   '@max-3xl:px-4 @max-3xl:[overflow-wrap:anywhere]',
@@ -28,17 +29,23 @@ const listCls = cn(
 /** View Details stays at the end of the list whatever the words before it need, so it is never out of sight. Its cells have the
  *  background of their row, or the words that slide under them would show through. */
 const lastCls = '@3xl:sticky @3xl:right-0 @3xl:z-[5]';
-const detailsCls = cn(lastCls, 'min-w-32 @3xl:bg-card @3xl:in-[tr:is(:hover,:focus-within)]:atelier:bg-sidebar');
+const detailsCls = cn(lastCls, 'min-w-32 @3xl:bg-card @3xl:in-[tr:is(:hover,:focus-within)]:atelier:bg-sidebar @3xl:in-[tr:has(td:first-child_:checked)]:bg-[color-mix(in_srgb,var(--primary)_6%,var(--card))]!');
+/** A ticked row, in every look. */
+const tickedCls = 'has-[td:first-child_:checked]:bg-[color-mix(in_srgb,var(--primary)_6%,var(--card))]!';
+/** The box stands before the name: in a column of its own, or in the title line of the card on a phone. */
+const tickCls = 'w-10 @3xl:pr-0! @max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:w-5 @max-3xl:leading-none';
 const detailsHeadCls = cn(lastCls, '@3xl:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] @3xl:atelier:bg-sidebar @3xl:monolith:bg-card');
 
 /**
- * Board 40efe4ea — LEAVE › HR › APPLICATION STATUS (`/leave/application-status`): every leave application in the companies
+ * Board 40efe4ea — LEAVE › HR › APPLICATION HISTORY (`/leave/application-status`): every leave application in the companies
  * this HR administrator may see, where each one stands and whose approval it waits for.
  *
  * Not Leave › Mine › Approval Status (/leave/approval-status), the signed-in person's own applications.
  *
- * VIEW ONLY. No form on it posts, and no control changes a record: approving, rejecting and cancelling stay where they
- * are. Employee Leave Record keeps Cancel Leave and the export.
+ * HR DECIDES HERE (46df174c, revision 3): under Pending the ticked requests of the page together, and in View Details one
+ * application, its dates, or a request to cancel approved leave. Every one goes through the services of Approvals
+ * (core/leave-application-decisions.ts); a level is approved, not the application. Cancelling other approved leave stays on
+ * Employee Leave Record, with the export.
  *
  * THE ADDRESS IS THE VIEW: the status, the filters, the page and the open application. The whole screen is one read-only
  * snapshot (core/leave-application-status.ts), so the totals, the list and the panel agree.
@@ -82,12 +89,21 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
   const [company, ...others] = screen.companies;
   const chosenAbove = scopeIds.length < (allowedCompanyIds?.length ?? 0) ? (company && others.length === 0 ? company.name : tScope('companyCount', { count: screen.companies.length })) : null;
   const companyName = new Map(screen.companies.map((c) => [c.id, c.name]));
+  const view = applicationStatusHref(query, { requestId: null });
+  /** What stands between HR and each request: a reason in words, or nothing and it can be ticked. */
+  const barred = (r: (typeof rows)[number]) => r.turn?.barred ?? (r.turn?.byDate ? 'byDate' as const : null);
+  const datesOf = (r: (typeof rows)[number]) => leaveDatesText(text.t, r.startDate, r.endDate);
+  const ticks = status === 'pending' && rows.length > 0;
+  const tickable: TickableApplication[] = ticks ? rows.flatMap((r) => (r.turn && !barred(r) ? [{
+    id: r.id, stepIndex: r.turn.stepIndex, name: r.employee, type: r.leaveType, dates: datesOf(r),
+    insteadOf: r.turn.insteadOf ? { kind: r.turn.insteadOf, label: approverKindText(text.t, r.turn.insteadOf) } : null,
+  }] : [])) : [];
   const step = (label: string, href: string | null) => href
     ? <Link href={href} scroll={false} prefetch={false} className={btnGhost}>{label}</Link>
     : <span aria-disabled className={cn(btnGhost, 'pointer-events-none opacity-50')}>{label}</span>;
 
   return (
-    <div className="w-full space-y-4">
+    <ApplicationSelection view={view} firstPage={applicationStatusHref(query, { page: null, requestId: null })} shown={rows.length} rows={tickable}>
       <PageHeader title={t('title')} description={t('description')} />
 
       <nav aria-label={t('totals')} className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="application-status-totals">
@@ -110,6 +126,8 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
         ))}
       </nav>
 
+      <DecisionResults />
+
       <Card className="min-w-0">
         <ApplicationStatusFilters
           query={query}
@@ -121,7 +139,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
           approver={filters.approver && 'employmentId' in filters.approver
             ? { value: filters.approver.employmentId, label: screen.approverName ?? t('filter.selectedPerson') } : null}
           range={(
-            <p className="min-w-0 text-sm text-muted-foreground" data-testid="application-status-range">
+            <p id={APPLICATION_STATUS_RANGE_ID} tabIndex={-1} className="min-w-0 text-sm text-muted-foreground" data-testid="application-status-range">
               {rows.length > 0
                 ? t(oldestFirst(query) ? 'orderOldest' : 'orderNewest', { from: pageState.from, to: pageState.to, total: total(read.total) })
                 : t(status === 'pending' && !narrowed ? 'emptyWaiting' : 'empty')}
@@ -130,9 +148,11 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
           )}
           steps={<>{step(t('previous'), steps.prev)}{step(t('next'), steps.next)}</>}
         />
+        {ticks && <SelectionBar />}
         {rows.length > 0 && (
           <StackedTable label={t('title')} wrapHeadings tableClassName={listCls}>
             <StackedHead>
+              {ticks && <StackedTh className="w-10 @3xl:pr-0! @max-3xl:hidden"><TickPage /></StackedTh>}
               {(['employee', 'department', 'leaveType', 'leaveDate', 'duration', 'applied', 'approver', 'status'] as const).map((key) => (
                 <StackedTh key={key}>{t(`col.${key}`)}</StackedTh>
               ))}
@@ -141,11 +161,15 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
             <StackedBody>
               {rows.map((r) => {
                 const waitsFor = r.approvers.length > 0 ? approverText(r.approvers, text, r.everyone) : null;
+                const why = ticks ? barred(r) : null, whyId = `application-status-why-${r.id}`;
+                const which = { name: r.employee, type: r.leaveType, dates: datesOf(r) };
                 return (
-                  <StackedRow key={r.id}>
-                    <StackedTd label={t('col.employee')} role="title" hideLabel>
+                  <StackedRow key={r.id} className={tickedCls}>
+                    {ticks && <StackedTd label={t('decide.selectPage')} hideLabel className={tickCls}><TickApplication id={r.id} label={t('decide.selectOne', which)} why={why ? whyId : undefined} /></StackedTd>}
+                    <StackedTd label={t('col.employee')} role="title" hideLabel className={ticks ? '@max-3xl:pl-8' : undefined}>
                       <span className="block font-medium">{r.employee}</span>
                       <EmployeeCode code={r.employeeCode} />
+                      {why && <span id={whyId} className="block text-xs font-normal text-muted-foreground" data-testid="application-status-why">{t(`decide.barred.${why}`)}</span>}
                     </StackedTd>
                     <StackedTd label={t('col.department')}>{r.department ?? '—'}</StackedTd>
                     <StackedTd label={t('col.leaveType')}>
@@ -167,7 +191,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
                       <ViewApplicationLink
                         requestId={r.id}
                         href={applicationStatusHref(query, { requestId: r.id })}
-                        label={t('viewDetailsOf', { name: r.employee, type: r.leaveType, dates: leaveDatesText(text.t, r.startDate, r.endDate) })}
+                        label={t('viewDetailsOf', which)}
                       >
                         {t('viewDetails')}
                       </ViewApplicationLink>
@@ -187,11 +211,11 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
         requestId={query.requestId ?? null}
         title={details?.row.employee ?? t('title')}
         context={details ? [details.row.employeeCode, details.row.department, details.row.company].filter(Boolean).join(' · ') : null}
-        closeHref={applicationStatusHref(query, { requestId: null })}
+        closeHref={view}
         closeLabel={t('panel.close')}
       >
         {query.requestId ? (details ? <ApplicationDetails details={details} text={text} /> : <p className="text-sm text-muted-foreground" data-testid="application-status-unavailable">{t('panel.unavailable')}</p>) : null}
       </ApplicationStatusDrawer>
-    </div>
+    </ApplicationSelection>
   );
 }

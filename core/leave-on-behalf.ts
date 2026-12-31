@@ -196,7 +196,7 @@ const STEP_TABLES = {
  * business unit head through app.subject_head. Role steps (HR, payroll, custom role) name nobody and yield no row. One
  * statement; dates are the decision gate's own `current_date`, so this always agrees with who may decide.
  *
- * 40efe4ea — for either kind of request, so HR's Application Status and the decision screens cannot disagree on who an
+ * 40efe4ea — for either kind of request, so HR's Application History and the decision screens cannot disagree on who an
  * approver is. `requests` narrows `lr` (leave_request or leave_cancellation_request); `leave_request_id` is that row's own id.
  *   levels 'current' (default): the steps that are open now. 'waiting': every step still to come, for a progress view.
  *   roles: also one row per approver that names nobody (HR, Payroll, or a superior who is not set), with a null employment.

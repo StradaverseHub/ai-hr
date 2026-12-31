@@ -58793,7 +58793,7 @@
       "next": "Người duyệt tiếp theo: {kind}",
       "notDecided": "Chưa được quyết định",
       "close": "Đóng",
-      "unconfirmed": "Không thể xác nhận kết quả. Danh sách bên dưới đã được đọc lại. Hãy kiểm tra trước khi thử lại.",
+      "unconfirmed": "Không thể xác nhận kết quả. Danh sách đã được đọc lại. Hãy kiểm tra trước khi thử lại.",
       "panel": {
         "own": "Đây là nghỉ phép của chính bạn, nên người khác sẽ quyết định.",
         "filed": "Bạn đã xin nghỉ phép này thay nhân viên, nên người khác sẽ quyết định.",

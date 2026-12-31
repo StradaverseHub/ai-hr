@@ -19,6 +19,8 @@ import { parseKeysetPageQuery, type KeysetHrefOver, type KeysetPageQuery } from 
 export const APPLICATION_STATUS_PATH = '/leave/application-status';
 /** The longest page this screen reads. "All rows" is not offered: HR narrows with the filters instead. */
 export const APPLICATION_STATUS_MAX_PAGE = 200;
+/** The line that says which rows are listed; the focus goes to it when the row it came from is decided and gone (46df174c). */
+export const APPLICATION_STATUS_RANGE_ID = 'application-status-range';
 
 /** The four boxes, in their order. The screen opens on `pending`: nobody has approved yet, or not everybody has. */
 export const APPLICATION_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'] as const;

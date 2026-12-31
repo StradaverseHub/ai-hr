@@ -58793,7 +58793,7 @@
       "next": "Next approver: {kind}",
       "notDecided": "Not decided",
       "close": "Close",
-      "unconfirmed": "The decisions could not be confirmed. The list below was read again. Check it before you try again.",
+      "unconfirmed": "The result could not be confirmed. The list was read again. Check it before you try again.",
       "panel": {
         "own": "This is your own leave, so somebody else decides it.",
         "filed": "You applied for this leave for the employee, so somebody else decides it.",

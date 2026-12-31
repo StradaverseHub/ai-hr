@@ -6,6 +6,10 @@ plan revision 2, decisions D1 to D4). No migration. Not installed. This record g
 It changes the screen of board 40efe4ea (Leave > HR > Application Status). Who may open it, which companies are in it and the panel
 of one application are unchanged.
 
+Revision 3 of the plan (decisions D1 to D6, built on branch `claude/application-history-46df174c` for review, no migration) names the
+screen Application History, the words Attendance already uses for the same screen, and lets HR decide on it: decisions 7 to 11. The
+address stays `/leave/application-status`.
+
 ## Context
 
 The four boxes counted Waiting, Not Started, In Progress and Cancellation Waiting, so one application was counted in two of them,
@@ -31,6 +35,23 @@ and decided applications had no box. The filters took ten fields and half of a l
 5. **The Leave Type filter finds a row by each name the row shows**: the leave type its days are taken from, and Emergency Leave
    when it was submitted as that (board 559b2b0e).
 6. **Old addresses open.** `waiting`, `not_started`, `in_progress` and `all` are Pending; `cancellation` is Approved with the tick.
+7. **HR decides here, and the screen owns no rule.** Every decision is `decideLeave`, `decideLeaveDates` or `decideLeaveCancellation`:
+   the same step, balance, payroll period and notices as in Approvals. `core/leave-application-decisions.ts` only asks first, under
+   the locks of that decision, whether this screen may send it: the employee's company is one the screen is open for and one the
+   caller was made HR for, it is not the caller's own leave (also for a Super Admin), and the caller did not apply for it on the
+   employee's behalf. Approvals keeps its own rules (D3). An application of another company, a hidden one and one that does not
+   exist get the same answer.
+8. **A decision closes one level** (D1), and HR may decide in another approver's turn (D2); the record then says HR decided for that
+   person. The page sends the step it showed, and a step that moved on is refused, never applied to the next one. Where a level asks
+   everybody at once, that is the step this HR administrator's decision closes, by the rule of the decision itself
+   (`stepsOfOneDecision`), which is not always the first open one.
+9. **Up to 200 together, each on its own.** The list is checked whole before anything is decided: 1 to 200, none twice, a reason when
+   they are rejected. Then one after another, a transaction each: what is refused stops nothing, and the answer has a line for every
+   request. Access that ends on the way ends the rest.
+10. **Ticks are state of the page.** They ask the server nothing, belong to one address, and go with its box, filters or page and with a
+    decision. A row that cannot be ticked says why. Leave decided date by date is decided with Review Dates in View Details (D4), and a
+    request to cancel approved leave there too, one at a time (D5).
+11. **Human actions only.** No assistant or agent tool may call these services; they are registered beside the decisions of Attendance.
 
 ## Cost
 
