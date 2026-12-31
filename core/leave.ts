@@ -317,7 +317,7 @@ import {
 } from '../db/schema';
 import { holidayCalendarPeriodsByEmploymentTx, holidayCalendarWindows } from './holiday-calendar-read';
 import { companySegmentsForPeriod } from './employment-company';
-import { applyLeavePayrollEffectsTx, lockPayrollForLeaveChangeTx, markPayrollAfterLeaveApprovalTx, LeavePayrollClosedError } from '../packs/payroll/service';
+import { applyLeavePayrollEffectsTx, lockPayrollForLeaveChangeTx, markPayrollAfterLeaveApprovalTx, payrollEmploymentEnd, LeavePayrollClosedError } from '../packs/payroll/service';
 import {uuidArrayParam} from '../db/sql-arrays';
 
 /** ADR-0069: the set of "employmentId|leaveTypeId" keys with an ACTIVE frozen encashment snapshot, for the

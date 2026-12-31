@@ -6255,7 +6255,7 @@ export async function leaveEntitlementBreakdownTx(
       const receivedNode = (): LeaveSummaryDerivation['earned']['received'] => {
         if (policy == null || !(gradeDays > 0) || (serviceEnd !== null && serviceEnd < asOf)) return null;
         const release = leaveReleaseOf({
-          method: policy.method, accrualDay: policy.accrualDay ?? null, joinersPart: false,
+          method: policy.method ?? null, accrualDay: policy.accrualDay ?? null, joinersPart: false,
           gives: type.balanceSourceTypeId == null && !isAccrualUnconfigured(type) && !earningNotInUse(type) && override !== 'event'
             && !leaveTypeHasNoBalance(type) && !followsReplacementCredit(type, ctx),
         });
