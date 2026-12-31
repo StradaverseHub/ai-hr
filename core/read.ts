@@ -170,6 +170,8 @@ import { noticeConversionRule, noticeConversionTargetOf } from './leave-override
 import type { ShortNoticeSetting } from '../lib/leave-short-notice';
 import { leaveTypeIs } from '../lib/leave-type-role';
 import { leaveTypeScheduleSql, type StoredLeaveTypeSchedule } from './leave-type-schedule';
+import { leaveTypeDrawnOf, leaveTypeDrawnSql } from './leave-type-drawn';
+import type { LeaveTypeDrawn } from '../lib/leave-type-card-fields';
 import { dailyLeaveScheduleSql, nextDailyCreditOn, type DailyLeaveSchedule } from './leave-daily-schedule';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
@@ -2282,11 +2284,14 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
  * the Reason setting's list. Null for the others.
  *
  * dea9ee30: and, for the one named by `scheduleFor`, what is stored of its Automatic Entitlement Scheduler. Null for the others.
+ *
+ * 10581fd1: and, for the one named by `drawnFor`, every setting its screen can change, as short texts its Save compares
+ * (core/leave-type-drawn.ts). Null for the others.
  */
 export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
-  opts: { reasonsFor?: string | null; scheduleFor?: string | null } = {},
-): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null; schedule: StoredLeaveTypeSchedule | null }[]> {
+  opts: { reasonsFor?: string | null; scheduleFor?: string | null; drawnFor?: string | null } = {},
+): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null; schedule: StoredLeaveTypeSchedule | null; drawn: LeaveTypeDrawn | null }[]> {
   return withTenant(ctx, async (tx) => {
     const rows = await tx
       .select({
@@ -2300,12 +2305,13 @@ export function listLeaveTypeApplicationRules(
         approvalTemplateId: leaveType.approvalTemplateId,
         reasonOptions: leaveTypeReasonOptionsSql(opts.reasonsFor ?? null),
         schedule: leaveTypeScheduleSql(opts.scheduleFor ?? null),
+        drawn: leaveTypeDrawnSql(opts.drawnFor ?? null),
       })
       .from(leaveType);
     // 54667f1a: the durations a type kept although its minimum does not stand for them, or null where the minimum decides.
-    return rows.map(({ durations, ...row }) => {
+    return rows.map(({ durations, drawn, ...row }) => {
       const rule = leaveDurationRuleOf({ minDaysPerApplication: row.minDaysPerApplication, durations });
-      return { ...row, keptDurations: rule.followsMinimum ? null : rule.durations };
+      return { ...row, keptDurations: rule.followsMinimum ? null : rule.durations, drawn: leaveTypeDrawnOf(drawn) };
     });
   });
 }

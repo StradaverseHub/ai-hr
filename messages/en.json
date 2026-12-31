@@ -18070,7 +18070,15 @@
         "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again.",
         "discardConfirmTitle": "Discard your changes on this tab?",
         "discardConfirmDescription": "The changes you made on this tab will be lost and the saved settings shown again.",
-        "discardConfirmKeep": "Keep editing"
+        "discardConfirmKeep": "Keep editing",
+        "changedMeanwhile": "Someone else changed this section after you opened the page, so nothing was saved. Press Discard Changes to see what is saved now.",
+        "signedOut": "You have been signed out, so nothing was saved. Your changes are still on this page: sign in again in another browser tab, then press Save.",
+        "tableRefused": {
+          "ended": "This entitlement table was ended or deleted after you opened the page. Nothing was saved.",
+          "other_leave_type": "This entitlement table belongs to another leave type. Nothing was saved. Reload the page and try again.",
+          "start_too_early": "This entitlement table has been in force since {since}. Choose that date, or a later one to start a new version.",
+          "overlaps_earlier": "An earlier version of this table runs from {since} until {until}, so this version cannot start on {start}. Choose {until} or a later date."
+        }
       },
       "employeeAccessNote": "Employees see and can apply for this leave type when they are eligible for it. The Entitlement Table step shows who receives it, and any conditions already set.",
       "employeeAccessNoteNone": "Every employee can see and apply for this leave type.",

@@ -18070,7 +18070,15 @@
         "unexpected": "Kami tidak dapat menyimpan kerana masalah yang tidak dijangka. Tiada apa-apa disimpan. Sila cuba lagi.",
         "discardConfirmTitle": "Buang perubahan anda pada tab ini?",
         "discardConfirmDescription": "Perubahan yang anda buat pada tab ini akan hilang dan tetapan yang disimpan akan dipaparkan semula.",
-        "discardConfirmKeep": "Teruskan menyunting"
+        "discardConfirmKeep": "Teruskan menyunting",
+        "changedMeanwhile": "Orang lain telah mengubah bahagian ini selepas anda membuka halaman, jadi tiada apa-apa disimpan. Tekan Buang Perubahan untuk melihat apa yang disimpan sekarang.",
+        "signedOut": "Anda telah dilog keluar, jadi tiada apa-apa disimpan. Perubahan anda masih ada di halaman ini: log masuk semula dalam tab pelayar lain, kemudian tekan Simpan.",
+        "tableRefused": {
+          "ended": "Jadual kelayakan ini telah ditamatkan atau dipadam selepas anda membuka halaman. Tiada apa-apa disimpan.",
+          "other_leave_type": "Jadual kelayakan ini milik jenis cuti lain. Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
+          "start_too_early": "Jadual kelayakan ini berkuat kuasa sejak {since}. Pilih tarikh itu, atau tarikh yang lebih lewat untuk memulakan versi baharu.",
+          "overlaps_earlier": "Versi terdahulu jadual ini berjalan dari {since} hingga {until}, jadi versi ini tidak boleh bermula pada {start}. Pilih {until} atau tarikh yang lebih lewat."
+        }
       },
       "employeeAccessNote": "Pekerja melihat dan boleh memohon jenis cuti ini apabila mereka layak untuknya. Langkah Jadual Kelayakan menunjukkan siapa yang menerimanya, dan apa-apa syarat yang sudah ditetapkan.",
       "employeeAccessNoteNone": "Setiap pekerja boleh melihat dan memohon jenis cuti ini.",

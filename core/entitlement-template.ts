@@ -540,6 +540,20 @@ function overlappingSibling(
   return clashes.reduce((a, b) => (b.validTo > a.validTo ? b : a));
 }
 
+/** 10581fd1 — an edit of a table the rules refuse, with a closed reason the leave type's Save says in the reader's language. The
+ *  message is the English one every other caller shows, as before. Dates are ISO dates. */
+export type EntitlementTableEditRefusal = 'ended' | 'other_leave_type' | 'start_too_early' | 'overlaps_earlier';
+export class EntitlementTableEditError extends Error {
+  constructor(
+    readonly reason: EntitlementTableEditRefusal,
+    message: string,
+    readonly dates: { since?: string; until?: string; start?: string } = {},
+  ) {
+    super(message);
+    this.name = 'EntitlementTableEditError';
+  }
+}
+
 /**
  * Edit a named table. TWO WRITES, and `entitlementEditMode` above decides which.
  *
@@ -567,8 +581,9 @@ export async function updateEntitlementTemplate(
 export async function updateEntitlementTemplateTx(
   tx: Tx,
   ctx: SessionContext,
-  /** a32e894e Stage 2 — `carry` absent ⇒ the version keeps (or its successor inherits) the carry it has. */
-  p: { lineageId: string; name?: string; serviceBands?: ServiceBand[]; carry?: TableCarry; validFrom: string; today?: string },
+  /** a32e894e Stage 2 — `carry` absent ⇒ the version keeps (or its successor inherits) the carry it has.
+   *  10581fd1 — `leaveTypeId`: the leave type whose Save this is; a table of another one is refused, with nothing written. */
+  p: { lineageId: string; name?: string; serviceBands?: ServiceBand[]; carry?: TableCarry; validFrom: string; today?: string; leaveTypeId?: string },
 ): Promise<EntitlementTemplateRow> {
   if (p.serviceBands !== undefined) validateServiceBands(p.serviceBands);
   const postedCarry = p.carry !== undefined ? validateTableCarry(p.carry) : undefined;
@@ -584,13 +599,18 @@ export async function updateEntitlementTemplateTx(
     .from(entitlementTemplate)
     .where(eq(entitlementTemplate.lineageId, p.lineageId));
   const open = versions.find((v) => v.validTo === null);
-  if (!open) throw new Error('That entitlement table has no running version to edit.');
+  if (!open) throw new EntitlementTableEditError('ended', 'That entitlement table has no running version to edit.');
+  if (p.leaveTypeId !== undefined && open.leaveTypeId !== p.leaveTypeId.toLowerCase()) {
+    throw new EntitlementTableEditError('other_leave_type', 'That entitlement table belongs to a different leave type.');
+  }
   await assertDaysNotFromCreditsOnlyTx(tx, ctx, [open.leaveTypeId]);
 
   const mode = entitlementEditMode({ openValidFrom: open.validFrom, newValidFrom: p.validFrom, today });
   if (mode === 'refuse') {
-    throw new Error(
+    throw new EntitlementTableEditError(
+      'start_too_early',
       `This entitlement table has been in force since ${open.validFrom}, so a new version has to start after ${open.validFrom}.`,
+      { since: open.validFrom },
     );
   }
   if (mode === 'in-place') {
@@ -605,8 +625,10 @@ export async function updateEntitlementTemplateTx(
       p.validFrom > today &&
       (prevContiguous.validTo ?? '') > today;
     if (clash && !reclaimable) {
-      throw new Error(
+      throw new EntitlementTableEditError(
+        'overlaps_earlier',
         `An earlier version of this table runs from ${clash.validFrom} until ${clash.validTo}, so this version cannot start on ${p.validFrom}. Give it a date on or after ${clash.validTo}.`,
+        { since: clash.validFrom, until: clash.validTo, start: p.validFrom },
       );
     }
     // ⚠️ KEEP THE LINEAGE CONTIGUOUS. A supersede closes the predecessor at exactly this version's

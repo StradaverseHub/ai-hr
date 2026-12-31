@@ -4029,9 +4029,13 @@ export async function updateLeaveType(
     /** d5444f97 revision 5 — "This leave type is unpaid" as a page opened before that box was removed still posts it. It is
      *  never written: equal to what is stored, the rest of that page is saved; else the save is refused. */
     paidOnPage?: boolean;
-    /** 54667f1a — the earning method the same Save of the Leave Policy tab leaves (core/leave-type-tab-save.ts); undefined ⇒ the
-     *  stored one. Read by the refusal of settings that a type earning over the year cannot have; never written here. */
-    earningMethodAfter?: string | null;
+    /** 54667f1a, 10581fd1 — the settings that depend on each other, as the other cards of the same Save leave them
+     *  (core/leave-type-tab-save.ts); one that is undefined, or a missing `sameSave`, is as stored. Read by the refusals of settings
+     *  that cannot stand together, so that a state between two cards is never judged; never written here. */
+    sameSave?: { accrualMethod?: string | null; yearCycleOverride?: string | null; followReplacementCredit?: boolean };
+    /** 10581fd1 — this card is one of a Save that asks about the leave type's schedule itself, once, after its last card: a state
+     *  between two cards must not turn a schedule off. */
+    scheduleAskedLater?: boolean;
     /** ea12f4c1 — how many employees with a balance HR was told about before confirming No Balance. More than that now
      *  refuses the save and says the new number. The balances themselves are never touched. */
     noBalanceEmployees?: number;
@@ -4672,8 +4676,8 @@ export async function updateLeaveType(
       await assertFollowReplacementCreditTx(tx, ctx, {
         id: p.id,
         before,
-        follow: p.followReplacementCredit,
-        cycle: touchYearCycle ? (p.yearCycleOverride ?? null) : undefined,
+        follow: p.followReplacementCredit ?? (p.sameSave?.followReplacementCredit === false ? false : undefined),
+        cycle: touchYearCycle ? (p.yearCycleOverride ?? null) : p.sameSave?.yearCycleOverride,
         balanceSourceTypeId: touchBalanceSource ? (p.balanceSourceTypeId ?? null) : undefined,
       });
     }
@@ -4768,13 +4772,14 @@ export async function updateLeaveType(
     // 54667f1a (owner decision D1), the other direction of the refusal in `setLeaveTypeRules`: a type whose days are earned over
     // the year cannot become one whose days are not. Judged on what this save makes of it and on the method it will have.
     if (before) {
-      const earning: LeaveEarningRow = { ...before, accrualMethod: p.earningMethodAfter !== undefined ? p.earningMethodAfter : before.accrualMethod };
+      const earning: LeaveEarningRow = { ...before, accrualMethod: p.sameSave?.accrualMethod !== undefined ? p.sameSave.accrualMethod : before.accrualMethod };
       const refused = earnsOverYear(earning) ? earningRefusedFor({
         role: roleSet.role !== undefined ? roleSet.role : before.role,
         code: codeSet.code ?? before.code,
-        yearCycleOverride: touchYearCycle ? (p.yearCycleOverride ?? null) : before.yearCycleOverride,
+        yearCycleOverride: touchYearCycle ? (p.yearCycleOverride ?? null)
+          : p.sameSave?.yearCycleOverride !== undefined ? p.sameSave.yearCycleOverride : before.yearCycleOverride,
         entitlementType: p.entitlementType !== undefined ? p.entitlementType : before.entitlementType,
-        followReplacementCredit: p.followReplacementCredit ?? before.followReplacementCredit,
+        followReplacementCredit: p.followReplacementCredit ?? p.sameSave?.followReplacementCredit ?? before.followReplacementCredit,
         balanceSourceTypeId: touchBalanceSource ? (p.balanceSourceTypeId ?? null) : before.balanceSourceTypeId,
       }) : null;
       if (refused) throw earningRefusedError(before.name, refused, 'setting');
@@ -5094,7 +5099,7 @@ export async function updateLeaveType(
         ...(reason ? { reason } : {}),
       },
     });
-    if (before?.onSchedule) await stopLeaveTypeScheduleTx(tx, ctx, p.id);
+    if (before?.onSchedule && !p.scheduleAskedLater) await stopLeaveTypeScheduleTx(tx, ctx, p.id);
   });
 }
 
@@ -5168,6 +5173,8 @@ export async function setLeaveTypeRules(
     /** 54667f1a (owner decision D2) — the earned method HR confirmed the warning for, on Medical, Hospitalization, Maternity
      *  and Paternity Leave. Another method than the one being saved is no confirmation. */
     confirmedEarningMethod?: string | null;
+    /** 10581fd1 — as in `updateLeaveType`: the Save this card is one of asks about the schedule itself, once. */
+    scheduleAskedLater?: boolean;
     /**
      * r299 (3de1453a) — the "Annual Leave" switch, posted by the Earning Method form it sits on. Same
      * tri-state and the same refusals as `updateLeaveType`'s field of that name (`resolveAnnualLeaveSwitch`
@@ -5501,7 +5508,7 @@ export async function setLeaveTypeRules(
       // 54667f1a (D2) — that HR confirmed the warning is recorded with the save it allowed.
       payload: { before, after: { ...before, ...set }, ...(confirming ? { earningWarningConfirmed: true } : {}) },
     });
-    if (identity.onSchedule) await stopLeaveTypeScheduleTx(tx, ctx, p.id);
+    if (identity.onSchedule && !p.scheduleAskedLater) await stopLeaveTypeScheduleTx(tx, ctx, p.id);
     // bc36c768 — reported to the CALLER, not acted on here. The catch-up cohort reproject must run AFTER
     // this transaction commits (each per-employee recalc opens its own transaction and must read the
     // COMMITTED rules), so this returns the fact and the action fires the reproject. Doing it inline would

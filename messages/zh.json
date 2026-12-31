@@ -18070,7 +18070,15 @@
         "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。",
         "discardConfirmTitle": "放弃此标签上的更改？",
         "discardConfirmDescription": "您在此标签上所做的更改将丢失，并重新显示已保存的设置。",
-        "discardConfirmKeep": "继续编辑"
+        "discardConfirmKeep": "继续编辑",
+        "changedMeanwhile": "在您打开页面之后，其他人更改了此部分，因此未保存任何内容。请点击“放弃更改”查看当前已保存的设置。",
+        "signedOut": "您已退出登录，因此未保存任何内容。您的更改仍在此页面上：请在另一个浏览器标签页重新登录，然后点击“保存”。",
+        "tableRefused": {
+          "ended": "在您打开页面之后，此额度表已被停用或删除。未保存任何内容。",
+          "other_leave_type": "此额度表属于另一个休假类型。未保存任何内容。请重新加载页面后重试。",
+          "start_too_early": "此额度表自 {since} 起生效。请选择该日期，或选择更晚的日期以开始新版本。",
+          "overlaps_earlier": "此表的较早版本从 {since} 生效至 {until}，因此此版本不能从 {start} 开始。请选择 {until} 或更晚的日期。"
+        }
       },
       "employeeAccessNote": "员工符合资格时即可查看并申请此假期类型。“额度表”步骤会显示谁获得此假期，以及已设定的条件。",
       "employeeAccessNoteNone": "所有员工都可以查看并申请此假期类型。",

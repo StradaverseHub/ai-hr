@@ -227,6 +227,10 @@ const BOUNDARIES = [
   // section shows. BOTH lists, no allowlist entry: its one importer outside the pack, core/admin, is already on it. The run
   // (core/leave-entitlement-scheduler) is a driver like core/leave-cohort-run, and reaches the pack through packs/leave/service.
   'core/leave-type-schedule',
+  // 10581fd1: the stored settings of a leave type as short texts, for the page that is drawn with them and the one Save that
+  // compares them (core/leave-type-tab-save). BOTH lists, no allowlist entry: its one importer outside the pack, core/read, is
+  // already on it.
+  'core/leave-type-drawn',
   // dea9ee30: whether Daily Accrual days may wait for the month end, and when they are added. BOTH lists, no allowlist entry: its one
   // importer outside the pack, core/read, is already on it.
   'core/leave-daily-schedule',
@@ -303,6 +307,7 @@ const ALWAYS_ALLOWED = [
   // 86f2a191: the operator form of the conversion (per account, dry run unless told to apply), as the plan asks. Part of the feature.
   'scripts/convert-leave-workflow-order.ts',
   'core/leave-type-schedule.ts', // dea9ee30: see the BOUNDARIES note above
+  'core/leave-type-drawn.ts', // 10581fd1: see the BOUNDARIES note above
   'core/leave-daily-schedule.ts', // dea9ee30: see the BOUNDARIES note above
   // a90db304: which reason code an error of a generation run becomes. Part of core/leave-generation, which it is read by, and it
   // names the engines' own refusals. Not a BOUNDARY: the drivers (core/leave-cohort-worker) read it too.

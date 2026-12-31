@@ -18070,7 +18070,15 @@
         "unexpected": "Không thể lưu do sự cố ngoài dự kiến. Chưa có gì được lưu. Vui lòng thử lại.",
         "discardConfirmTitle": "Hủy các thay đổi trên tab này?",
         "discardConfirmDescription": "Các thay đổi bạn đã thực hiện trên tab này sẽ bị mất và cài đặt đã lưu sẽ được hiển thị lại.",
-        "discardConfirmKeep": "Tiếp tục chỉnh sửa"
+        "discardConfirmKeep": "Tiếp tục chỉnh sửa",
+        "changedMeanwhile": "Người khác đã thay đổi phần này sau khi bạn mở trang, vì vậy chưa có gì được lưu. Nhấn Hủy thay đổi để xem những gì đang được lưu.",
+        "signedOut": "Bạn đã bị đăng xuất, vì vậy chưa có gì được lưu. Các thay đổi của bạn vẫn còn trên trang này: hãy đăng nhập lại ở một tab trình duyệt khác, rồi nhấn Lưu.",
+        "tableRefused": {
+          "ended": "Bảng định mức này đã bị kết thúc hoặc bị xóa sau khi bạn mở trang. Chưa có gì được lưu.",
+          "other_leave_type": "Bảng định mức này thuộc loại nghỉ phép khác. Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
+          "start_too_early": "Bảng định mức này có hiệu lực từ {since}. Hãy chọn ngày đó, hoặc một ngày muộn hơn để bắt đầu phiên bản mới.",
+          "overlaps_earlier": "Một phiên bản trước của bảng này có hiệu lực từ {since} đến {until}, nên phiên bản này không thể bắt đầu vào {start}. Hãy chọn {until} hoặc một ngày muộn hơn."
+        }
       },
       "employeeAccessNote": "Nhân viên thấy và có thể nộp đơn loại nghỉ phép này khi họ đủ điều kiện. Bước Bảng định mức cho biết ai được nhận và những điều kiện đã đặt.",
       "employeeAccessNoteNone": "Mọi nhân viên đều thấy và có thể nộp đơn loại nghỉ phép này.",
