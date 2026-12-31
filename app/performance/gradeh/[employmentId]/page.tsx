@@ -1,8 +1,9 @@
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { Card, PageHeader } from '@/components/ui';
 import { hodWords, routeWords } from '@/packs/performance/onehr/gradeh-people-model';
-import { gradehFinalAction, gradehReopenAction, offlineResultAction, openGradehAction } from '../actions';
+import { gradehFinalAction, gradehForCeoAction, gradehReopenAction, offlineResultAction, openGradehAction } from '../actions';
 import { FinalBand } from './final-band';
+import { ForCeo } from './for-ceo';
 import { GradehHods } from './hods';
 import { GradehLevels } from './levels';
 import { OfflineResult } from './offline-result';
@@ -19,6 +20,7 @@ export default async function GradehPersonPage({ params }: { params: Promise<{ e
       <div className="mx-auto max-w-5xl space-y-6">
         <PageHeader title={offline.name} description={[offline.eid, offline.cycleName].filter(Boolean).join(' · ')} back={{ href: '/performance/gradeh', label: 'Grade H people' }} />
         <OfflineResult form={offline} />
+        <ForCeo employmentId={employmentId} form={await gradehForCeoAction(employmentId)} />
         <FinalBand employmentId={employmentId} form={await gradehFinalAction(employmentId)} />
       </div>
     );
@@ -54,6 +56,7 @@ export default async function GradehPersonPage({ params }: { params: Promise<{ e
         <GradehHods key={`${row.hodId}|${row.hod2Id}|${row.split}`} cycleId={cycle.id} row={row} options={hodOptions} />
       )}
       {!past && <GradehLevels employmentId={row.employmentId} />}
+      {!past && <ForCeo employmentId={row.employmentId} form={await gradehForCeoAction(row.employmentId)} />}
       <FinalBand employmentId={row.employmentId} form={final} />
       <ReopenGradeh employmentId={row.employmentId} form={reopen} />
     </div>

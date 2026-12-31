@@ -35,6 +35,7 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
   });
   const shown = (p: Person, axis: 'pot' | 'perf') => p.bands.find((b) => b.axis === axis)?.shown ?? '';
   const openMove = (employmentId: string, now: Pair) => { setMoving(employmentId); setNext(now); setRemark(''); setError(null); };
+  const setBy = (by: 'final' | 'moved' | null) => by && <div className="text-xs font-medium">{t(by === 'final' ? 'finalByGroup' : 'byGroup')}</div>;
   const refusal = (at: string) => error?.at === at && <p role="alert" className="text-sm font-medium">{error.text}</p>;
   const moveForm = (employmentId: string, now: Pair) => !final && moving === employmentId && (
     <tr>
@@ -133,6 +134,7 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
                           <td rowSpan={2} className="px-4 py-3">
                             <div className="font-medium">{p.name}</div>
                             <div className="opacity-70">{p.department}</div>
+                            {setBy(p.setBy)}
                           </td>
                           <td rowSpan={2} className="px-4 py-3">{p.route === 'A' ? t('routeA') : t('routeB')}</td>
                         </>
@@ -177,6 +179,7 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
                           <td rowSpan={2} className="px-4 py-3">
                             <div className="font-medium">{p.name}</div>
                             <div className="opacity-70">{p.department}</div>
+                            {setBy(p.setBy)}
                           </td>
                           <td rowSpan={2} className="px-4 py-3"><span title={t('offlineTitle')}>{t('offline')}</span></td>
                         </>

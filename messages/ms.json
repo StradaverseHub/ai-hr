@@ -61430,6 +61430,8 @@
     "failed": "Not saved. Check your connection and try again."
   },
   "gradehBuceo": {
+    "byGroup": "Set by Group People",
+    "finalByGroup": "Final band · Group People",
     "offline": "Offline",
     "offlineTitle": "Rated offline by Group People",
     "title": "Grade H review",
@@ -61604,6 +61606,10 @@
     "confirm": "Changes: {changes}. Remark: {reason}. The old result stays in the record, marked replaced."
   },
   "gradehRelease": {
+    "forCeo": "Move for the BU CEO",
+    "forCeoIntro": "You move this person on the BU CEO’s behalf in {unit}. Their page shows the band as set by Group People, without your remark.",
+    "forCeoAsk": "Move {name} for the BU CEO?",
+    "forCeoSave": "Move",
     "title": "Grade H Appraisal · ready to release?",
     "intro": "Release goes unit by unit, once that unit is signed off and every person in it has a final band. A unit where everyone was rated offline needs no sign-off. Staff then see their final result on their page. Nothing in a released unit changes after that.",
     "empty": "Nobody is on the Grade H list for this cycle.",

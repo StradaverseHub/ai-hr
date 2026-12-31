@@ -64,6 +64,7 @@ const row = (hods: ReadonlyMap<string, string>) => (p: BuPerson) => ({
   sharedHods: hods.get(p.employmentId) ?? null,
   employmentId: p.employmentId, self: p.self, name: p.name, department: p.department, route: p.route, status: talentOf(buShown(p)),
   block: p.self ? null : buListedBlock(p),
+  setBy: buFinal(p) ? 'final' as const : HOD_STAGES.some((axis) => p.bands[axis].byGroup) ? 'moved' as const : null,
   bands: HOD_STAGES.map((axis) => {
     const b = p.bands[axis];
     return {
@@ -98,6 +99,7 @@ export async function gradehBuReview(ctx: SessionContext, companyId?: string) {
         offline: o.offline.map((p) => ({ employmentId: p.employmentId, name: p.name, department: p.department, bands: p.self ? null : { pot: p.pot, perf: p.perf }, status: p.self ? null : talentOf(p),
           remarks: p.self ? {} : Object.fromEntries(HOD_STAGES.filter((axis) => p.moved.includes(axis) && !p.final).map((axis) => [axis, p.remarks[axis] ?? null])),
           block: p.self ? null : buOfflineBlock(p, unit),
+          setBy: p.self ? null : p.final ? 'final' as const : p.by_group.length ? 'moved' as const : null,
         })),
         spreads: HOD_STAGES.map((axis) => ({ axis, rows: o.spread(axis).rows })),
         ratio: o.ratio?.entry.statuses.map((s) => ({ status: s.cat, count: s.n, target: s.target, allow: s.allow, word: s.word, fits: s.fits })) ?? null,

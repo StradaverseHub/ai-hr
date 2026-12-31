@@ -10,7 +10,7 @@ import { publicErrorMessage } from '@/lib/public-error';
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { PERSON_NOT_FOUND, SEARCH_FIELDS, type SearchField } from '@/packs/performance/onehr/gradeh-people-model';
 import { addGradehPerson, gradehPeople, gradehPerson } from '@/packs/performance/onehr/gradeh-people-service';
-import { changeGradehFinal, gradehFinalForm, releaseGradeh, revokeGradeh } from '@/packs/performance/onehr/release-service';
+import { changeGradehFinal, gradehFinalForm, gradehForCeoForm, moveGradehForCeo, releaseGradeh, revokeGradeh } from '@/packs/performance/onehr/release-service';
 import { changeOfflineResult, offlineResultForm, offlineResults, takeBackOfflineResult } from '@/packs/performance/onehr/offline-result-service';
 import { setGradehHods, setGradehHodsBulk } from '@/packs/performance/onehr/gradeh-hods-service';
 import { gradehReopenForm, reopenGradeh } from '@/packs/performance/onehr/gradeh-reopen-service';
@@ -101,6 +101,26 @@ export async function changeGradehFinalAction(_before: GradehActionState, form: 
   try {
     const done = await changeGradehFinal(s, {
       cycleId: text('cycleId'), employmentId: text('employmentId'), perf: text('perf'), pot: text('pot'), remark: text('remark'), seen: text('seen'),
+    });
+    revalidatePath('/performance/gradeh', 'layout');
+    return { message: done.message };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
+
+/** The super admin's card for moving one person on the BU CEO's behalf; null for anyone else. */
+export async function gradehForCeoAction(employmentId: string) {
+  return gradehForCeoForm(await requireOnehrAdminAccess(), employmentId);
+}
+
+export async function moveGradehForCeoAction(_before: GradehActionState, form: FormData): Promise<GradehActionState> {
+  const s = await requireOnehrAdminAccess();
+  const text = (key: string) => String(form.get(key) ?? '').trim();
+  try {
+    const done = await moveGradehForCeo(s, {
+      cycleId: text('cycleId'), employmentId: text('employmentId'), perf: text('perf'), pot: text('pot'), remark: text('remark'),
+      seen: { perf: text('seenPerf'), pot: text('seenPot') },
     });
     revalidatePath('/performance/gradeh', 'layout');
     return { message: done.message };

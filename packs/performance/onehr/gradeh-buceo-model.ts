@@ -10,6 +10,8 @@ export type BuBand = {
   hodOpen: boolean;
   /** The super admin's final band, or null. It counts over every other, and holds both parts. */
   final: string | null;
+  /** The latest move at the BU CEO's level was the super admin's. */
+  byGroup: boolean;
 };
 export type BuPerson = {
   /** The BU CEO's own record: it counts like anyone's, and they never move it. */
@@ -25,7 +27,7 @@ export type BuStored = {
 };
 export type BuPair = Record<HodStage, string>;
 /** Rated on paper: in the curve and the ratio, moved beside the recorded result, never signed off or counted as submitted here. */
-export type BuOffline = { employmentId: string; name: string; department: string | null; perf: string; pot: string; self: boolean; moved: string[]; final: boolean; remarks: Partial<Record<'pot' | 'perf', string | null>> };
+export type BuOffline = { employmentId: string; name: string; department: string | null; perf: string; pot: string; self: boolean; moved: string[]; final: boolean; remarks: Partial<Record<'pot' | 'perf', string | null>>; by_group: string[] };
 
 /** The BU level's band, the default included: it is what sign-off keeps. */
 export const buBand = (p: BuPerson, axis: HodStage): string =>
@@ -43,8 +45,13 @@ export function buEarlyShut(fallbackAt: string, unit: BuStored, now: Date): stri
 
 /** The unit's Grade H ratio, with its own settings and its own count. Null while the setting is off. */
 export function buRatio(unit: BuStored, offline: readonly BuOffline[], stored: ReadonlyMap<string, string>, cycleId: string) {
+  return pairsRatio(unit, [...unit.people.map(buShown), ...offline], stored, cycleId);
+}
+
+/** The same ratio from the unit's pairs of bands, final bands included. */
+export function pairsRatio(unit: Pick<BuStored, 'companyId' | 'groupId' | 'name' | 'unitCurve'>, pairs: readonly BuPair[], stored: ReadonlyMap<string, string>, cycleId: string) {
   const limits = ratioSettingsFor(ratioScopesFrom([...stored].map(([key, value]) => ({ key, value })), 'gradeh'), unit.groupId, unit.companyId);
-  const pairs: BuPair[] = [...unit.people.map(buShown), ...offline], total = pairs.length;
+  const total = pairs.length;
   if (!limits.on || !total) return null;
   const curve = gradehSetting('gradeh_perf_curve_mode', stored, cycleId) === 'pat' ? unit.unitCurve : 'normal';
   const counts: Record<string, number> = {};
@@ -52,16 +59,27 @@ export function buRatio(unit: BuStored, offline: readonly BuOffline[], stored: R
     const status = talentOf(pair);
     counts[status] = (counts[status] ?? 0) + 1;
   }
+  const over = (status: string) => tbStatusFull(status, counts, total, curve, limits);
   return {
+    over,
     entry: tbRatioEntry(unit.companyId, unit.name, counts, total, curve, limits),
     /** Why a move into this status is refused, or null. */
     full: (status: string) => {
-      const full = tbStatusFull(status, counts, total, curve, limits);
+      const full = over(status);
       return full && tbStatusFullWords(full);
     },
   };
 }
 export type BuRatio = ReturnType<typeof buRatio>;
+
+/** The super admin's warning for a move into a full talent status: it still goes through. */
+export function buFullWarning(now: BuPair, next: BuPair, ratio: BuRatio): string | null {
+  const status = talentOf(next), full = status === talentOf(now) ? null : ratio?.over(status);
+  if (!full) return null;
+  const st = ratio?.entry.statuses.find((s) => s.cat === status);
+  const figure = st?.target != null ? `${full.n} of ${st.target} ±${st.allow}` : `${full.n}, max ${full.max}`;
+  return `${status} is ${full.n > full.max ? 'over' : 'at the top of'} its ratio (${figure}). You can still move: the unit stays off the ratio, and sign-off waits for it.`;
+}
 
 const FINAL_SET = "Group People set this person's final band, so it can't be moved here.";
 /** Why nobody moves this person on the list here, or null. */

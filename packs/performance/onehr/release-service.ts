@@ -38,6 +38,9 @@ import { isModuleEnabled } from '../../../core/entitlements';
 import { minimumRaters, isEarlyYearCycle, policySchema, type Policy } from './model';
 import { cycleMembers } from './panel-membership';
 import { remark } from './gradeh-appraisal-model';
+import { onehrGradehSetting as onehrSetting } from '../../../db/onehr-gradeh-schema';
+import { buFullWarning, pairsRatio, type BuStored } from './gradeh-buceo-model';
+import { STAGE_BANDS } from './gradeh-hod-model';
 import { gradehSwitchedOn, open as openGradeh, yearEnd } from './gradeh-people-service';
 import { NOT_RUNNING, dayWords } from './gradeh-reopen-model';
 import {
@@ -582,5 +585,60 @@ export async function changeGradehFinal(ctx: SessionContext, input: z.input<type
     const name = (await openGradeh(tx, ctx)).link.person(p.employmentId)?.name ?? 'That person';
     const said = ([['performance', 'perf'], ['potential', 'pot']] as const).filter(([, k]) => before[k] !== after[k]).map(([word, k]) => `${word} ${before[k]} to ${after[k]}`);
     return { message: `${name}'s final band is changed: ${said.join(', ')}.` };
+  });
+}
+
+type ForCeoState = { own: boolean; offline: boolean; final: boolean; released: boolean | null; signed: boolean; bands: GradehBands;
+  companyId: string; groupId: string; unit: string; curve: BuStored['unitCurve']; pairs: GradehBands[] | null;
+  moves: { axis: 'perf' | 'pot'; from: string; to: string; remark: string; at: string }[] };
+async function forCeoState(tx: Tx, cycleId: string, employmentId: string): Promise<ForCeoState | null> {
+  const [row] = await tx.execute<{ s: ForCeoState | null }>(sql`SELECT app.onehr_gradeh_for_ceo_state(${cycleId}::uuid, ${employmentId}::uuid) AS s`);
+  return row?.s ?? null;
+}
+async function forCeoRatio(tx: Tx, cycleId: string, s: ForCeoState) {
+  const stored = new Map((await tx.select({ key: onehrSetting.key, value: onehrSetting.value }).from(onehrSetting)).map((r) => [r.key, r.value]));
+  return pairsRatio({ companyId: s.companyId, groupId: s.groupId, name: s.unit, unitCurve: s.curve }, s.pairs ?? [], stored, cycleId);
+}
+
+/** The card for the super admin's move on the BU CEO's behalf. Null: not the super admin, or not on the list. */
+export async function gradehForCeoForm(ctx: SessionContext, employmentId: string) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    const a = await openGradeh(tx, ctx), person = a.link.person(employmentId);
+    if (!a.isSuper || !person) return null;
+    const cycle = await gradehCycle(tx), s = cycle && await forCeoState(tx, cycle.cycleId, employmentId);
+    if (!cycle || !s) return null;
+    const blocked = s.own ? "You can't calibrate your own band. Your BG CEO does that."
+      : s.released !== false ? "This unit's results have been released, so nothing changes now."
+      : s.signed ? 'The BU CEO has signed off this unit, so nothing changes now.'
+      : s.final ? "Group People set this person's final band, so it can't be moved here." : null;
+    const ratio = await forCeoRatio(tx, cycle.cycleId, s), warnings: Record<string, string> = {};
+    for (const perf of GRADEH_PERF_BANDS) for (const pot of STAGE_BANDS.pot) {
+      const words = buFullWarning(s.bands, { perf, pot }, ratio);
+      if (words) warnings[`${perf}|${pot}`] = words;
+    }
+    return { cycleId: cycle.cycleId, cycleName: cycle.name, person: person.name, unit: s.unit, bands: s.bands, blocked, warnings,
+      moves: s.moves.map((m) => ({ ...m, on: dayWords(m.at) })) };
+  });
+}
+export type GradehForCeoForm = NonNullable<Awaited<ReturnType<typeof gradehForCeoForm>>>;
+
+export const gradehForCeoSchema = z.object({
+  cycleId: uuid, employmentId: uuid, perf: z.string().max(10), pot: z.string().max(10), remark: z.string().max(5000),
+  seen: z.object({ perf: z.string().max(10), pot: z.string().max(10) }),
+}).strict();
+
+/** The super admin moves someone at the BU CEO's level for them. The remark stays with the move, never on the audit row. */
+export async function moveGradehForCeo(ctx: SessionContext, input: z.input<typeof gradehForCeoSchema>): Promise<{ message: string }> {
+  const p = gradehForCeoSchema.parse(input);
+  return withPerformanceTenant(ctx, async (tx) => {
+    const cycle = await gradehSuper(tx, ctx, p.cycleId, 'Only the super admin moves people for the BU CEO.');
+    const why = remark(p.remark, 'remark', true), s = await forCeoState(tx, cycle.cycleId, p.employmentId);
+    const ratio = s && await forCeoRatio(tx, cycle.cycleId, s);
+    const [row] = await tx.execute<{ r: { before: GradehBands; after: GradehBands; forUser: string | null; offline: boolean } }>(sql`SELECT app.onehr_gradeh_for_ceo_move(${cycle.cycleId}::uuid,
+      ${p.employmentId}::uuid, ${p.perf || null}, ${p.pot || null}, ${why}, ${JSON.stringify(p.seen)}::jsonb) AS r`);
+    const { before, after, forUser, offline } = row!.r;
+    await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: cycle.cycleId, eventType: 'onehr.gradeh_buceo_move_for', actor: actorOf(ctx),
+      payload: { employmentId: p.employmentId, before, after, forUser, ...(offline && { offline }) } });
+    return { message: ['Saved.', buFullWarning(before, after, ratio ?? null)].filter(Boolean).join(' ') };
   });
 }
