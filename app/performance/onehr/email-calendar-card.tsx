@@ -10,7 +10,8 @@ const keys = ['previous', 'next', 'reminder', 'lp', 'bga', 'off', 'queued', 'cou
   'skip', 'restore', 'skipped', 'reason', 'skipTitle', 'skipConfirm', 'restoreTitle', 'restoreConfirm',
   'dayTitle', 'dayHelp', 'loading', 'would', 'optedOut', 'noEmail', 'skipCount'] as const;
 const eventKeys = ['events', 'eventName', 'eventWhen', 'eventState', 'on', 'off'] as const;
-const timingKeys = ['timing', 'sendTime', 'daysBefore', 'daysHelp', 'save', 'saveTitle', 'saveConfirm'] as const;
+const timingKeys = ['timing', 'sendTime', 'daysBefore', 'daysHelp', 'every', 'everyFrom', 'everyTo', 'everyHelp', 'bgaSendTime',
+  'save', 'saveTitle', 'saveConfirm'] as const;
 
 /** The super admin's alone: the loader refuses anyone else. */
 export async function EmailCalendarCard({ cycleId }: { cycleId: string }) {
@@ -44,8 +45,9 @@ export async function EmailCalendarCard({ cycleId }: { cycleId: string }) {
           </table>
         </div>
       </div>
-      <EmailTimingForm key={timingStamp(timing)} sendTime={timing.sendTime} daysBefore={timing.daysBefore.join(', ')}
-        was={timingStamp(timing)} labels={words} />
+      <EmailTimingForm key={timingStamp(timing)} was={timingStamp(timing)} labels={words} saved={{ sendTime: timing.sendTime,
+        daysBefore: timing.daysBefore.join(', '), everyDays: String(timing.everyDays), everyFrom: timing.everyFrom,
+        everyTo: timing.everyTo, bgaSendTime: timing.bgaSendTime }} />
     </Card>
   );
 }

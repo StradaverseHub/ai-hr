@@ -17,7 +17,7 @@ export type CalendarEntry = {
   email: DatedEmail; state: 'to_go' | 'off' | 'went' | 'skipped'; time: string; n: number | null; open: boolean;
   skip?: { id: string; reason: string };
 };
-export type EmailCalendar = { today: string; from: string; to: string; days: Record<string, CalendarEntry[]>; timing: ReminderTiming;
+export type EmailCalendar = { today: string; from: string; to: string; days: Record<string, CalendarEntry[]>; timing: ReminderTiming & { bgaSendTime: string };
   events: EventEmail[] };
 /** An email an event sends, not a day. */
 export type EventEmail = { kind: string; title: string; when: string; on: boolean };
@@ -82,6 +82,6 @@ export async function emailCalendar(session: SessionContext, cycleId: string, no
     for (const list of Object.values(days)) list.sort((a, b) => DATED_EMAILS.indexOf(a.email) - DATED_EMAILS.indexOf(b.email));
     const events = settings.filter((s) => !kinds.includes(s.kind))
       .map((s) => ({ kind: s.kind, title: catalogueEntry(s.kind).title, when: EMAIL_TIMING[s.kind]!.when, on: s.on }));
-    return { today, from, to, days, timing: schedule.reminder, events };
+    return { today, from, to, days, timing: { ...schedule.reminder, bgaSendTime: schedule.bga.sendTime }, events };
   });
 }

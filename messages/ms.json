@@ -32866,6 +32866,11 @@
       "link": "Participants"
     },
     "emailCalendar": {
+      "every": "Ulang setiap (hari)",
+      "everyFrom": "Dari",
+      "everyTo": "Hingga",
+      "everyHelp": "0 ialah mati; paling lama 30. Jika ada tarikh Dari, ulangan dikira daripadanya; jika tidak, daripada hari setiap bahagian dibuka. Hingga ialah hari terakhir.",
+      "bgaSendTime": "Masa hantar status pentadbir BG",
       "title": "Kalendar e-mel",
       "help": "E-mel yang dihantar mengikut tarikh. Yang lain dihantar apabila sesuatu berlaku. Tiada apa-apa dihantar dari halaman ini.",
       "previous": "Sebelumnya",
@@ -32891,7 +32896,7 @@
       "daysHelp": "Nombor bulat dari 0 hingga 365, dipisahkan dengan koma. Peringatan juga dihantar pada hari sesuatu bahagian dibuka. Masa di antara suku jam dianjakkan ke suku jam berikutnya, paling lewat 23:45.",
       "save": "Simpan",
       "saveTitle": "Simpan masa peringatan?",
-      "saveConfirm": "Peringatan untuk semua dihantar pada {time}, pada hari sesuatu bahagian dibuka dan pada bilangan hari ini sebelum ditutup: {days}.",
+      "saveConfirm": "Peringatan pada {time}, hari sebelum {days}, ulang setiap {every} hari (dari {from} hingga {to}). Status pentadbir BG pada {bga}.",
       "events": "Tidak mengikut tarikh",
       "eventName": "E-mel",
       "eventWhen": "Bila dihantar",

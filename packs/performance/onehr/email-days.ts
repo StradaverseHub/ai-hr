@@ -12,13 +12,14 @@ export const DATED_EMAIL_KINDS: Record<DatedEmail, readonly string[]> = {
   reminder: ['reminder'], lp: ['lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod'], bga: ['lp_bgadmin'],
 };
 /** When Everyone's reminder goes: the super admin's saved timing (email-timing.ts), else OneHR's defaults. */
-export type ReminderTiming = { daysBefore: readonly number[]; sendTime: string };
-export type DatedSchedule = { lp: ProgressSchedule; reminder: ReminderTiming };
-export const DEFAULT_REMINDER: ReminderTiming = { daysBefore: [7, 3, 1], sendTime: '09:00' };
-/** The BG admin status email: no saved send time here. */
+/** `everyDays` 0 is no repeat. With `everyFrom` the repeat counts from that date; `everyTo` is its last day. '' is none. */
+export type ReminderTiming = { daysBefore: readonly number[]; sendTime: string; everyDays: number; everyFrom: string; everyTo: string };
+/** The BG admin status email has its own send time. */
+export type DatedSchedule = { lp: ProgressSchedule; reminder: ReminderTiming; bga: { sendTime: string } };
+export const DEFAULT_REMINDER: ReminderTiming = { daysBefore: [7, 3, 1], sendTime: '09:00', everyDays: 0, everyFrom: '', everyTo: '' };
 export const DEFAULT_SEND_TIME = '09:00';
 export const sendTimeOf = (s: DatedSchedule, email: DatedEmail) =>
-  email === 'lp' ? s.lp.sendTime : email === 'reminder' ? s.reminder.sendTime : DEFAULT_SEND_TIME;
+  email === 'lp' ? s.lp.sendTime : email === 'reminder' ? s.reminder.sendTime : s.bga.sendTime;
 const LATE_HOURS = 3;
 
 type Module = 'pm' | 'tm' | 'idp' | 'calibration';
@@ -41,15 +42,29 @@ export const addDays = (day: string, n: number) => new Date((dayNumber(day) + n)
 /** Monday is 0. */
 export const weekdayOf = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
 
-/** Everyone's reminder: a part opens that day, or closes in one of the saved numbers of days. Grade H's own emails are not here. */
-export function reminderGoes(c: EmailDayCycle, day: string, daysBefore: readonly number[]): boolean {
-  return windowCells.some((cell) => {
+/**
+ * Everyone's reminder: a part opens that day, or closes in one of the saved numbers of days, or the repeat falls on it
+ * while a part is open. Grade H's own emails are not here.
+ */
+export function reminderGoes(c: EmailDayCycle, day: string, r: ReminderTiming): boolean {
+  const { everyDays: every, everyFrom: from, everyTo: to } = r;
+  const onRepeat = (since: string) => {
+    const n = dayNumber(day) - dayNumber(since);
+    return every > 0 && n >= 0 && n % every === 0 && (!to || day <= to);
+  };
+  let anyOpen = false;
+  const goes = windowCells.some((cell) => {
     if (cell.startsWith('gradeh_') || !moduleOn(c, cell)) return false;
     const o = klDay(c.windows[cell]?.opensAt), x = klDay(c.windows[cell]?.closesAt);
-    if (o === day) return true;
     const open = (o !== null || !c.opensByDate) && (o === null || o <= day) && (x === null || x >= day);
-    return open && x !== null && daysBefore.includes(dayNumber(x) - dayNumber(day));
+    anyOpen ||= open;
+    if (o === day) return true;
+    if (!open) return false;
+    // With no first date the repeat counts from the day that part opened, not on that day itself.
+    if (!from && o !== null && o < day && onRepeat(o)) return true;
+    return x !== null && r.daysBefore.includes(dayNumber(x) - dayNumber(day));
   });
+  return goes || (from !== '' && anyOpen && onRepeat(from));
 }
 
 /** A part is counted from the day after it opens, while it is open. */
@@ -76,7 +91,7 @@ export const bgAdminGoes = (c: EmailDayCycle, day: string) => counted(c, ALL_PAR
 /** The dated emails of one day, each with its send time. */
 export function emailsOn(c: EmailDayCycle, s: DatedSchedule, day: string): { email: DatedEmail; time: string }[] {
   const goes: Record<DatedEmail, boolean> = {
-    reminder: reminderGoes(c, day, s.reminder.daysBefore), lp: progressGoes(c, s.lp, day), bga: bgAdminGoes(c, day),
+    reminder: reminderGoes(c, day, s.reminder), lp: progressGoes(c, s.lp, day), bga: bgAdminGoes(c, day),
   };
   return DATED_EMAILS.filter((e) => goes[e]).map((email) => ({ email, time: sendTimeOf(s, email) }));
 }

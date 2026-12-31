@@ -66,7 +66,7 @@ function adminSection(w: LpWorld, admin: Admin, companies: Companies, parts: Ret
   return { scope, section };
 }
 
-function render(w: LpWorld, admin: Admin, companies: Companies, words: Readonly<Record<string, string>>, cycle: Cycle, now: Date) {
+function render(w: LpWorld, admin: Admin, companies: Companies, words: Readonly<Record<string, string>>, cycle: Cycle, now: Date, sendTime: string) {
   const today = todayInKualaLumpur(now);
   const parts = liveParts(cycle.policy, LP_PARTS, today);
   if (!parts.length) return null;
@@ -83,7 +83,7 @@ function render(w: LpWorld, admin: Admin, companies: Companies, words: Readonly<
   const mail = renderTemplate(catalogueEntry(BG_ADMIN_KIND), {
     ...words, sub: `${scope} · as at ${asAt}`,
     footer: `You get this because this address is on the notification emails of an AI+ OneHR admin account for ${scope}. `
-      + 'It goes out every day at 09:00 from the day after a part opens, while it is open.',
+      + `It goes out every day at ${sendTime} from the day after a part opens, while it is open.`,
   }, vals, url, tables([section], L.unit, parts, cycle.policy) + aheadLines(cycle.policy, LP_PARTS, today));
   return { subject: mail.subject, bodyHtml: mail.html };
 }
@@ -121,7 +121,7 @@ export async function bgAdminMailSweep(tx: Tx, tenantId: string, actorId: string
     const world = await loadLpWorld(tx, tenantId, cycle.id, today);
     for (const a of admins) {
       if (had.has(`${a.userId}:${a.address}:${cycle.id}:${a.groupId}`)) continue;
-      const mail = render(world, a, companies, setting.words, cycle, now);
+      const mail = render(world, a, companies, setting.words, cycle, now, goes.time);
       if (mail) out.push({ userId: a.userId, toAddress: a.address, kind: BG_ADMIN_KIND, ...mail, detail: { cycleId: cycle.id, day: today, groupId: a.groupId, address: a.address } });
     }
   }
