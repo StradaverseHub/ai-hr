@@ -644,6 +644,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14540,version:'7',when:1795495011140,tag:'11140_leave_reason_two_settings',breakpoints:true},
  // 31 Dec 2026 (board 1472380d, 11150, PROVISIONAL) — the employees HR took out of an entitlement table chosen by group: the new entitlement_eligibility_exclusion table (tenant read, admin add and remove, no update). 11090 to 11140 belong to other items. No row is written, so every employee keeps the table they had. No existing row, policy, grant, function or trigger changes.
  {idx:14550,version:'7',when:1795495011150,tag:'11150_entitlement_selection_exclusions',breakpoints:true},
+ // 31 Dec 2026 (board 80f9d462, 11160, PROVISIONAL) — who gets only a part of the year's leave: the new append-only leave_type_proration_rule table (tenant read, admin add), one row for each leave type from the day after the migration, two triggers on leave_type that write a row for a new type and for a change of the Leave Cycle, employment.end_recorded_at (null on every existing row) with two triggers, and the movement undo's capture triggers on leave_ledger and leave_entitlement_recalc_audit. No ledger row is read or written.
+ {idx:14560,version:'7',when:1795495011160,tag:'11160_leave_type_proration_rule',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2439,6 +2441,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // as the inserting role) and that fill trigger function (owner only).
    {fn:'app.leave_type_category_rule(text,text)',app:true},
    {fn:'app.leave_type_category_fill()',app:false},
+   // 11160 (board 80f9d462): the first value of keeps_full_days (PUBLIC revoked, ai_hr_app executes: the trigger below asks it as
+   // whoever adds the leave type), and the trigger functions of the rule rows and of employment.end_recorded_at (owner only).
+   {fn:'app.leave_type_keeps_full_days(text,text,text)',app:true},
+   {fn:'app.leave_type_proration_rule_write()',app:false},
+   {fn:'app.employment_end_recorded()',app:false},
    // 10100 (board 3da1419c): the creator's bounded Stop Import request (PUBLIC revoked, ai_hr_app executes) and the
    // owner-only Confirm time trigger function (triggers need no EXECUTE grant).
    {fn:'app.payroll_individual_import_request_cancel(uuid)',app:true},
@@ -3943,6 +3950,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 11150 (1472380d): the employees taken out of a table chosen by group; row security on, not forced (as the member table).
    // The application adds and removes a row and never changes one, so there is no UPDATE grant.
    'entitlement_eligibility_exclusion':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   // 11160 (80f9d462): from which day a leave type gives a part of the year; row security on, not forced (as leave_type). The
+   // application reads and adds a row and never changes or removes one.
+   'leave_type_proration_rule':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10180 (6e7d2d2f): the eight Payroll Transaction Submission tables; row security on, not forced, and the application
    // writes only what each flow needs (versions and actions are append-only, submissions are never deleted).
    'payroll_txn_submitter_grant':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
@@ -4427,6 +4437,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'entitlement_eligibility_exclusion',name:'entitlement_eligibility_exclusion_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
    {table:'entitlement_eligibility_exclusion',name:'entitlement_eligibility_exclusion_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'entitlement_eligibility_exclusion',name:'entitlement_eligibility_exclusion_delete',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:null},
+   // 11160 (80f9d462): the tenant reads the proration rules; an administrator adds one. No update or delete policy or grant.
+   {table:'leave_type_proration_rule',name:'leave_type_proration_rule_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
+   {table:'leave_type_proration_rule',name:'leave_type_proration_rule_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    // 10480 (revision 2) adds the configuration to the grant's three write rules.
    // 10180 (6e7d2d2f): Payroll Transaction Submission. Tenant-pinned; submitters see and write their own rows in the
    // companies they may submit for, reviewers and payroll administrators read their companies' rows. Each function

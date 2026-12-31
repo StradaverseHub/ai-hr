@@ -158,6 +158,8 @@ const ALL_TABLES = [
   'leave_type_reason',
   // dea9ee30 (11080) — a leave type's automatic entitlement schedule. Before the leave types and the logins it names.
   'leave_type_schedule',
+  // 80f9d462 (11160) — which part of the year a leave type gives a joiner and a leaver. Before the leave types and the logins it names.
+  'leave_type_proration_rule',
   // f03e1456 (10190) — the leave reason list: a leaked name would trip the (tenant, lower(name)) unique index later.
   'leave_reason',
   // 6e7d2d2f (10180) — Payroll Transaction Submission: grants, reviewers, submissions and their children, listed explicitly.

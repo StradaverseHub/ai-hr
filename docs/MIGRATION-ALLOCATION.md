@@ -1,3 +1,23 @@
+# Who gets only a part of the year's leave (board 80f9d462, revision 5), 31 December 2026
+
+Reserve `11160_leave_type_proration_rule`, journal index `14560`, timestamp `1795495011160`, SQL SHA-256
+`3fddd9c4689f9a300e33e8fdf13a2dabc8c80588c03cb5a52a3ef60b871c7a09`. PROVISIONAL: asked of the release coordinator on
+31 December 2026. Follows `11150_entitlement_selection_exclusions` (index `14550`). A lower number arriving after a higher one is
+applied would be silently skipped, so nothing below 11160 may be installed after it. It needs `10030` (the leave category rule) and
+`5079` (the capture function of the movement undo). Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation. Applies as the restricted owner.
+
+One append-only table, `leave_type_proration_rule`: for each leave type, from which day which Leave Cycle and which of the ticks New
+Joiners and Resignees count, and whether its days are a legal minimum that everybody gets in full. Tenant-safe keys, row security on
+and not forced, the tenant reads, an administrator adds, no update and no delete. One row for each existing leave type, from the DAY
+AFTER the migration, with both ticks on (owner decision D2). Two triggers on `leave_type` write a row for a new type and for a change
+of the Leave Cycle. `employment.end_recorded_at` (null on every existing row, no default) with two triggers: when a last day was last
+recorded, changed or taken back. The capture triggers of `5079` also stand on `leave_ledger` and `leave_entitlement_recalc_audit`, behind
+the same WHEN. No ledger row is read or written, so nobody's balance changes on release day. The previous build ignores the table and the
+column, and its triggers go on writing both. `lock_timeout` is 5 seconds. Read rule evidence: `test/leave-proration-11160-timing.test.ts`;
+populated-table evidence: `test/leave-proration-11160-upgrade.test.ts`. Decision: `docs/adr/2026-12-31-leave-proration-ticks.md`. This
+record carries no deployment authority.
+
 # The employees taken out of an entitlement table (board 1472380d, revision 1), 31 December 2026
 
 Reserve `11150_entitlement_selection_exclusions`, journal index `14550`, timestamp `1795495011150`, SQL SHA-256
