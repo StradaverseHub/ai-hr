@@ -10,7 +10,7 @@
  * The page itself, with a database and its real rows, is test/leave-application-history-46df174c-rendered.test.ts. Names are examples only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
@@ -93,6 +93,8 @@ async function mount(size: Window, locale: Locale, look: (typeof LOOKS)[number],
   document.documentElement.lang = locale;
   document.body.style.margin = '0';
   render(<History locale={locale} card={CARD[size]} rows={rows} />);
+  // Beside the list. The files of a run share one mouse, and Atelier colours the row an earlier file left it on.
+  await userEvent.hover(document.body, { position: { x: 4, y: 4 } });
   await document.fonts.ready;
 }
 const frame = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });

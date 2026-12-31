@@ -87,11 +87,12 @@ first level, 32 at the last. For the administrator of the same 71 companies with
 | 20, one part | 1 to 2 s | 1 to 2 s |
 | 50 | 3 to 4 s | 4 to 5 s |
 | 200 | 9 to 14 s | 14 to 18 s |
-| 200 in ten parts, as the page sends them | 10 s | 14 s |
+| 200 in ten parts, as the page sends them | 10 to 12 s | 14 to 18 s |
 
 One decision holds the tenant's Access lock for 50 to 100 ms. While a selection of 40 ran in the same test, another HR administrator decided
-other requests as in Approvals and a leave type was saved, four times each: none was told to try again. The longest decision took 148 ms
-(121 ms with nothing beside it) and the longest save 54 ms (6 ms). Four decisions of the selection met a save and were tried again; all
-40 were made. Beside a save that does not end, a selection of three gave the busy words after 3.0 s and wrote nothing.
+other requests as in Approvals and a leave type was saved, four times each: none was told to try again. In the slower of two runs the
+longest decision took 224 ms (119 ms with nothing beside it) and the longest save 87 ms (10 ms). Four decisions of the selection met a
+save and were tried again; all 40 were made. Beside a save that does not end, a selection of three gave the busy words after 3.0 s and
+wrote nothing.
 
 The page is read once after a selection, and never for a tick.
