@@ -32328,6 +32328,7 @@
       "noManagerTeam": "those with no line manager on file",
       "and": "and"
     },
+    "gradehProgress": {"people": "People: {n}", "submitted": "Appraisal submitted", "acknowledged": "Acknowledged", "hodFinished": "HOD finished (both stages)", "pot": "Potential", "perf": "Performance", "stageDone": "submitted", "stageOpen": "not submitted yet", "reviewed": "({n} of {people} changed or agreed)", "closes": "closes {when}", "signOffCloses": "Sign-off closes", "daysLeft": "3 days left", "lastDay": "Last day", "nowOpen": "Now open", "yourDepartment": "your department"},
     "letterAccountTitle": "Thư cho tài khoản này",
     "letterAccountHelp": "Nhận liên kết bảo mật đến thư cần bạn xử lý. Tùy chọn này cũng áp dụng khi tài khoản không có hồ sơ việc làm. Email phải tuân theo cài đặt thông báo [[legalEntity.oneLower]], chính sách tổ chức và cần dịch vụ email sẵn sàng. Email không chứa nội dung thư hoặc tệp đính kèm.",
     "letterAccountConsent": "Nhận email Thư cho tài khoản này",

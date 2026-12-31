@@ -89,7 +89,7 @@ const SAMPLES: Readonly<Record<string, string>> = {
   display_name: 'Aina', first_name: 'Aina', full_name: 'Aina Example', cycle: 'Sample Year-End', count: '2',
   things: 'items', closes: '30 June', days_left: '3 days left', tasks: 'your self-assessment', scope: 'Sample Unit',
   as_at: '1 June', percent: '50', until: '30 June', closes_at: '30 June, 23:59', deemed_at: '30 June, 23:59',
-  joiners: '2 new joiners', who: '2 people', group: 'Sample Group',
+  joiners: '2 new joiners', who: '2 people', group: 'Sample Group', people: '54', acknowledged: '40', finished: '36',
 };
 
 /** The Email page's preview: invented sample values; a placeholder with no sample shows its own name. */

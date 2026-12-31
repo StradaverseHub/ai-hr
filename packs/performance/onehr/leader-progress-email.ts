@@ -24,21 +24,21 @@ import { policySchema, type Policy, type WindowCell } from './model';
 import { groupPeople, type UnitEnv } from './yearend-calibration-unit-model';
 
 const LEADER_PARTS: readonly LpPart[] = ['pm_results', 'tc_self', 'idp_self'];
-const HOD_ROWS = 10;
-const L = messages.workflowEmail.leaderProgress;
+export const HOD_ROWS = 10;
+export const L = messages.workflowEmail.leaderProgress;
 const PLURAL_HEADING: Partial<Record<LeaderRole, string>> = {
   buceo: "Your units' progress", cg: "Your Calibration Groups' progress", hod: "Your departments' progress",
 };
 
-const fill = (s: string, vals: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k) => String(vals[k] ?? m));
+export const fill = (s: string, vals: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k) => String(vals[k] ?? m));
 const lower = (s: string) => s.toLowerCase();
-const byName = (a: string, b: string) => (lower(a) < lower(b) ? -1 : lower(a) > lower(b) ? 1 : 0);
+export const byName = (a: string, b: string) => (lower(a) < lower(b) ? -1 : lower(a) > lower(b) ? 1 : 0);
 export const joinNames = (names: readonly string[]) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${L.and} ${names[names.length - 1]}`;
 const klDay = (iso: string | null | undefined) => (iso ? todayInKualaLumpur(new Date(iso)) : null);
 const emDay = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
   .format(new Date(`${day}T00:00:00Z`));
-const asAt = (now: Date) => new Intl.DateTimeFormat('en-GB', {
+export const asAt = (now: Date) => new Intl.DateTimeFormat('en-GB', {
   weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur',
 }).format(now).replace(/^(\w+),/, '$1');
 
@@ -201,25 +201,29 @@ function sectionsFor(w: LpWorld, leader: Leader, parts: readonly LpPart[]): Sect
 }
 
 const cellStyle = 'padding:8px 14px 8px 0;border-bottom:1px solid #e6e8f0;vertical-align:top;text-align:left;font-size:13px';
+export type TableRow = { name: string; under: string; cells: readonly (Tally | undefined)[] };
+/** The progress emails' one table: a row a place, a share for each count, the total and, under it, the finished teams. */
+export function progressTable(heads: readonly string[], rows: readonly TableRow[], total: TableRow, finished: readonly string[] = []): string {
+  const line = (r: TableRow, strong: boolean) => `<tr><td style="${cellStyle}">${strong ? `<b>${emEsc(r.name)}</b>` : emEsc(r.name)}<br>`
+    + `${r.under}</td>${r.cells.map((t) =>
+      `<td style="${cellStyle}">${t ? `<b>${Math.floor((t[1] * 100) / t[0])}%</b><br>${fill(L.done, { n: t[1] })} · ${fill(L.notYet, { n: t[0] - t[1] })}` : '-'}</td>`).join('')}</tr>`;
+  const done = !finished.length ? '' : para(emEsc(finished.length === 1
+    ? fill(L.oneFinished, { names: joinNames(finished) })
+    : fill(L.finished, { n: finished.length, names: joinNames(finished) })));
+  return `<table role="presentation" width="100%" style="border-collapse:collapse;margin:0 0 14px">`
+    + `<tr>${heads.map((h) => `<th style="${cellStyle}">${h}</th>`).join('')}</tr>`
+    + `${rows.map((r) => line(r, false)).join('')}${line(total, true)}</table>${done}`;
+}
+/** A place's name over its table, when the email has more than one. */
+export const placeTitle = (name: string) => para(`<b>${emEsc(name)}</b>`, undefined, 4);
+
 export function tables(sections: readonly Section[], first: string, parts: readonly LpPart[], policy: Policy): string {
-  return sections.map((s) => {
-    const head = [first, ...parts.map((p) => {
-      const day = klDay(policy.windows[p]?.closesAt);
-      return `${L[p]}<br><span style="font-weight:400">${day ? fill(L.closes, { day: emDay(day) }) : L.open}</span>`;
-    })];
-    const line = (r: Row, strong: boolean) => `<tr><td style="${cellStyle}">${strong ? `<b>${emEsc(r.name)}</b>` : emEsc(r.name)}<br>`
-      + `${fill(L.takingPart, { n: r.people })}</td>${parts.map((p) => {
-        const t = r.cells[p];
-        return `<td style="${cellStyle}">${t ? `<b>${Math.floor((t[1] * 100) / t[0])}%</b><br>${fill(L.done, { n: t[1] })} · ${fill(L.notYet, { n: t[0] - t[1] })}` : '-'}</td>`;
-      }).join('')}</tr>`;
-    const title = sections.length > 1 ? para(`<b>${emEsc(s.name)}</b>`, undefined, 4) : '';
-    const done = !s.finished.length ? '' : para(emEsc(s.finished.length === 1
-      ? fill(L.oneFinished, { names: joinNames(s.finished) })
-      : fill(L.finished, { n: s.finished.length, names: joinNames(s.finished) })));
-    return `${title}<table role="presentation" width="100%" style="border-collapse:collapse;margin:0 0 14px">`
-      + `<tr>${head.map((h) => `<th style="${cellStyle}">${h}</th>`).join('')}</tr>`
-      + `${s.rows.map((r) => line(r, false)).join('')}${line(s.total, true)}</table>${done}`;
-  }).join('');
+  const heads = [first, ...parts.map((p) => {
+    const day = klDay(policy.windows[p]?.closesAt);
+    return `${L[p]}<br><span style="font-weight:400">${day ? fill(L.closes, { day: emDay(day) }) : L.open}</span>`;
+  })];
+  const row = (r: Row): TableRow => ({ name: r.name, under: fill(L.takingPart, { n: r.people }), cells: parts.map((p) => r.cells[p]) });
+  return sections.map((s) => (sections.length > 1 ? placeTitle(s.name) : '') + progressTable(heads, s.rows.map(row), row(s.total), s.finished)).join('');
 }
 
 /** A part dated to open later is named under the table. */

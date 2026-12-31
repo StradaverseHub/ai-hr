@@ -13,17 +13,16 @@ import { HOD_STAGES, type HodStage } from './gradeh-hod-model';
 import { gradehSetting } from './gradeh-model';
 import { firstOpen, sendDays } from './gradeh-progress-days';
 import { gradehRunning } from './gradeh-reminder-people';
-import { gradehWindowShut } from './gradeh-window';
 import { GH_PROG_KIND, GH_READY_KIND } from './midyear-outbox-model';
 
 export type ProgressLeader = { userId: string; fullName: string; firstName: string | null; preferredName: string | null; language: string | null };
 /** `manager` is null for people with no line manager on file. */
 export type TeamCount = { manager: string | null; people: number; submitted: number; acknowledged: number };
-/** `reviewed` is null while the stage is not open to them. */
-export type StageState = { stage: HodStage; signed: boolean; reviewed: number | null; closesAt: Date | null };
+/** `reviewed`: how many of their people they have changed or agreed, open or not. */
+export type StageState = { stage: HodStage; signed: boolean; reviewed: number; closesAt: Date | null };
 export type DepartmentCount = { department: string | null; people: number; finished: number };
 export type HodProgress = { kind: 'hod'; leader: ProgressLeader; units: string[]; teams: TeamCount[]; stages: StageState[] };
-export type BuCeoProgress = { kind: 'buceo'; leader: ProgressLeader; closesAt: Date | null; units: { name: string; departments: DepartmentCount[] }[] };
+export type BuCeoProgress = { kind: 'buceo'; leader: ProgressLeader; closesAt: Date | null; units: { companyId: string; name: string; departments: DepartmentCount[] }[] };
 export type GradehProgress = HodProgress | BuCeoProgress;
 export type ProgressPlan = { cycle: { id: string; name: string }; leaders: GradehProgress[] };
 
@@ -79,9 +78,8 @@ export async function gradehProgressPlan(tx: Tx, tenantId: string, day: string, 
       kind: 'hod', leader: leaderOf(r), units: r.units,
       teams: rows.map(({ manager, people, submitted, acknowledged }) => ({ manager, people, submitted, acknowledged })),
       stages: HOD_STAGES.map((stage) => {
-        const closes = policy.windows[HOD_CELL[stage]]?.closesAt, at = opened(stage);
-        const open = at !== null && at <= now && !gradehWindowShut(policy, HOD_CELL[stage], now) && (stage === 'pot' || signed.pot);
-        return { stage, signed: signed[stage], reviewed: open ? reviewed[stage] : null, closesAt: closes ? new Date(closes) : null };
+        const closes = policy.windows[HOD_CELL[stage]]?.closesAt;
+        return { stage, signed: signed[stage], reviewed: reviewed[stage], closesAt: closes ? new Date(closes) : null };
       }),
     });
   }
@@ -99,7 +97,7 @@ export async function gradehProgressPlan(tx: Tx, tenantId: string, day: string, 
     if (due.length) {
       leaders.push({
         kind: 'buceo', leader: leaderOf(mine[0]!), closesAt: buWindow?.closesAt ? new Date(buWindow.closesAt) : null,
-        units: due.map((rows) => ({ name: rows[0]!.unit, departments: rows.map(({ department, people, finished }) => ({ department, people, finished })) })),
+        units: due.map((rows) => ({ companyId: rows[0]!.company_id, name: rows[0]!.unit, departments: rows.map(({ department, people, finished }) => ({ department, people, finished })) })),
       });
     }
   }

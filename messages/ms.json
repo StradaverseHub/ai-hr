@@ -32328,6 +32328,7 @@
       "noManagerTeam": "those with no line manager on file",
       "and": "and"
     },
+    "gradehProgress": {"people": "People: {n}", "submitted": "Appraisal submitted", "acknowledged": "Acknowledged", "hodFinished": "HOD finished (both stages)", "pot": "Potential", "perf": "Performance", "stageDone": "submitted", "stageOpen": "not submitted yet", "reviewed": "({n} of {people} changed or agreed)", "closes": "closes {when}", "signOffCloses": "Sign-off closes", "daysLeft": "3 days left", "lastDay": "Last day", "nowOpen": "Now open", "yourDepartment": "your department"},
     "letterAccountTitle": "Surat untuk akaun ini",
     "letterAccountHelp": "Terima pautan selamat kepada surat yang memerlukan perhatian anda. Pilihan ini juga terpakai jika akaun anda tiada rekod pekerjaan. E-mel memerlukan tetapan pemberitahuan [[legalEntity.oneLower]], dasar organisasi dan perkhidmatan e-mel yang tersedia. Kandungan surat atau lampiran tidak disertakan.",
     "letterAccountConsent": "Terima e-mel Surat untuk akaun ini",

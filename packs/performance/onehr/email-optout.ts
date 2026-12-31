@@ -29,6 +29,7 @@ const STOPPED_BY: Readonly<Record<string, Stops>> = {
   idp27_ck_due: REMINDER, idp27_ck_card: REMINDER, idp27_ck_missed: REMINDER,
   lp_bgceo: PROGRESS, lp_buceo: PROGRESS, lp_cg: PROGRESS, lp_hod: PROGRESS,
   ready_hod: PROGRESS, ready_buceo: PROGRESS, ready_cg: PROGRESS,
+  gradeh_lp_hod: EITHER, gradeh_lp_buceo: EITHER,
   quick_start_open: EITHER, kpi27_review: EITHER, kpi27_done: ONCE, kpi27_imported: ONCE,
 };
 export const stoppedBy = (kind: string, when: keyof Stops): readonly OptOutKind[] =>

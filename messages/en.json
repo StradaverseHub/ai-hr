@@ -32328,6 +32328,7 @@
       "noManagerTeam": "those with no line manager on file",
       "and": "and"
     },
+    "gradehProgress": {"people": "People: {n}", "submitted": "Appraisal submitted", "acknowledged": "Acknowledged", "hodFinished": "HOD finished (both stages)", "pot": "Potential", "perf": "Performance", "stageDone": "submitted", "stageOpen": "not submitted yet", "reviewed": "({n} of {people} changed or agreed)", "closes": "closes {when}", "signOffCloses": "Sign-off closes", "daysLeft": "3 days left", "lastDay": "Last day", "nowOpen": "Now open", "yourDepartment": "your department"},
     "letterAccountTitle": "Letters for this account",
     "letterAccountHelp": "Receive secure links to letters that need your attention. This preference also applies if your account has no employment record. Email requires [[legalEntity.oneLower]] notification settings, organisation policy, and an available email service. No letter content or attachment is included.",
     "letterAccountConsent": "Receive Letters email for this account",

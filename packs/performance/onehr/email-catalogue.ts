@@ -2184,5 +2184,141 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "button_bm": "Buka penilaian saya",
    "footer_bm": "Perlukan bantuan? Sila hubungi pengurus anda atau Group People."
   }
+ },
+ {
+  "key": "gradeh_lp_hod",
+  "title": "Grade H · progress for HODs",
+  "first": "Grade H HOD progress",
+  "who": "Grade H HODs who have not submitted both stages: the day their calibration opens, 3 days before it closes and on its last day",
+  "lists": "OneHR adds the table: each line manager's team, how many people, how many appraisals are submitted and acknowledged, then where Potential and Performance stand. Counts only, never a name of anyone in a team.",
+  "fields": [
+   [
+    "subject",
+    "Subject",
+    200,
+    true
+   ],
+   [
+    "heading",
+    "Heading",
+    120,
+    true
+   ],
+   [
+    "greeting",
+    "Greeting",
+    80,
+    true
+   ],
+   [
+    "opening",
+    "Opening",
+    500,
+    false
+   ],
+   [
+    "button",
+    "Button",
+    40,
+    true
+   ],
+   [
+    "closing",
+    "Closing line",
+    300,
+    false
+   ]
+  ],
+  "placeholders": [
+   "display_name",
+   "first_name",
+   "full_name",
+   "cycle",
+   "scope",
+   "closes",
+   "days_left",
+   "people",
+   "acknowledged"
+  ],
+  "multiline": [
+   "opening",
+   "closing"
+  ],
+  "defaults": {
+   "subject": "Grade H calibration: {days_left} · {acknowledged} of {people} acknowledged",
+   "heading": "Your Grade H calibration closes on {closes}",
+   "greeting": "Hi {display_name},",
+   "opening": "Here is where your Grade H people stand in {scope}, in the {cycle} check-in.",
+   "button": "Continue your Grade H calibration",
+   "closing": "Open AI+ OneHR to see who is still to acknowledge, give a band to anyone with no line manager rating, and submit once the spread fits the curve."
+  }
+ },
+ {
+  "key": "gradeh_lp_buceo",
+  "title": "Grade H · progress for BU CEOs",
+  "first": "Grade H BU CEO progress",
+  "who": "BU CEOs of a Grade H unit not yet signed off: the day their sign-off opens, 3 days before it closes and on its last day",
+  "lists": "OneHR adds the table: each department, how many people, how many have been through the HOD stage (both stages submitted), and when sign-off closes. Counts only, never a name.",
+  "fields": [
+   [
+    "subject",
+    "Subject",
+    200,
+    true
+   ],
+   [
+    "heading",
+    "Heading",
+    120,
+    true
+   ],
+   [
+    "greeting",
+    "Greeting",
+    80,
+    true
+   ],
+   [
+    "opening",
+    "Opening",
+    500,
+    false
+   ],
+   [
+    "button",
+    "Button",
+    40,
+    true
+   ],
+   [
+    "closing",
+    "Closing line",
+    300,
+    false
+   ]
+  ],
+  "placeholders": [
+   "display_name",
+   "first_name",
+   "full_name",
+   "cycle",
+   "scope",
+   "closes",
+   "days_left",
+   "people",
+   "finished"
+  ],
+  "multiline": [
+   "opening",
+   "closing"
+  ],
+  "defaults": {
+   "subject": "Grade H sign-off: {days_left} · {finished} of {people} people through the HOD stage",
+   "heading": "Your Grade H sign-off closes on {closes}",
+   "greeting": "Hi {display_name},",
+   "opening": "Here is where the Grade H people in {scope} stand in the {cycle} check-in: how many each department's HOD has finished.",
+   "button": "Continue your Grade H sign-off",
+   "closing": "Open AI+ OneHR to see each department and to sign off."
+  }
  }
 ];
