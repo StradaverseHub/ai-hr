@@ -196,15 +196,14 @@ async function groupViewOf(tx: Tx, found: Found[], wanted?: string): Promise<Gro
 export async function loadSigningPage(session: SessionContext, want: { fy?: number; group?: string } = {}): Promise<SigningPage | null> {
   const reads = isSuperSession(session);
   return withTenant(session, async (tx) => {
-    const head = [...await tx.execute<{ on: boolean; me: number | null; groups: string[] | null; year: number }>(sql`SELECT app.onehr_csf_flag('onehr_csf') AS "on", app.onehr_csf_signer() AS me,
-      to_json(app.onehr_csf_sign_groups() || app.onehr_csf_branch_groups()) AS groups, extract(year FROM now() AT TIME ZONE 'Asia/Kuala_Lumpur')::integer AS year`)][0]!;
+    const head = [...await tx.execute<{ on: boolean; me: number | null; groups: string[] | null; years: number[] | null }>(sql`SELECT app.onehr_csf_flag('onehr_csf') AS "on", app.onehr_csf_signer() AS me,
+      to_json(app.onehr_csf_sign_groups() || app.onehr_csf_branch_groups()) AS groups, to_json(app.onehr_csf_sign_years()) AS years`)][0]!;
     if (!head.on || (head.me === null && !reads) || !head.groups?.length) return null;
     const own = head.me === null ? undefined : [...await tx.execute<{ n: string; t: string | null }>(sql`SELECT full_name AS n, job_title AS t FROM public.onehr_ye_person WHERE id = ${head.me}`)][0];
     const groups = [...new Set(head.groups)];
-    // a signer may have a role in a plan they can't open yet, so the years around now are looked at as well as those of the plans they can read
-    const planYears = [...await tx.execute<{ fy: number }>(sql`SELECT DISTINCT fy FROM public.onehr_csf_plan WHERE fy BETWEEN 2020 AND 2040`)].map((r) => r.fy);
     const mine = new Map<number, Found[]>();
-    for (const fy of [...new Set([...planYears, head.year + 1, head.year, head.year - 1, head.year - 2])].sort((a, b) => b - a)) {
+    // the years with a plan in those groups, newest first: a signer may have a role in a plan they can't open yet
+    for (const fy of head.years ?? []) {
       const found: Found[] = [];
       for (const groupId of groups) {
         const f = await readGroup(tx, groupId, fy, own?.t ?? null);
