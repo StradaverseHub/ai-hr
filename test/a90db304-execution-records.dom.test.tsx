@@ -19,9 +19,11 @@ vi.mock('next/navigation', () => ({
 import messages from '../messages/en.json';
 import { GenerateRecords } from '../components/leave/generate-records';
 import type { LeaveGenerationRunRecord } from '../packs/leave/service';
+import { failed, failedServer } from './helpers/generate-failed-data';
 import { generationResults, generationRun, noReads } from './helpers/generation-run';
 
 const R = messages.admin.leaveGenerate.records;
+const F = messages.admin.leaveGenerate.failed;
 // fed8129b revision 2 — UPDATED ON PURPOSE: the list has a page of its own.
 const PATH = '/admin/leave-config/generate/history';
 const ID = { night: '7f4a1c2e-0000-4000-8000-000000000001', going: '3b9d22e1-0000-4000-8000-000000000002', stopped: '5c1e77aa-0000-4000-8000-000000000003', manual: '9d0b13f4-0000-4000-8000-000000000004' };
@@ -119,6 +121,8 @@ describe('a run that is still going', () => {
 });
 
 describe('View Results of an automatic run', () => {
+  // 470dbc9d revision 2 — UPDATED ON PURPOSE: the failed employees are read from the server, by reason and twenty-five at a time, with
+  // what to do beside each. The run's own answer still says how many there are.
   const failures = (count: number) => Array.from({ length: count }, (_, i) => ({
     employmentId: `f-${i}`, name: `Fictional Person ${String(i).padStart(2, '0')}`, employeeCode: `FP-${i}`, leaveTypeId: 'lt-annual', leaveTypeName: 'Annual Leave',
     reason: i === 0 ? ('information_correction' as const) : ('engine_error' as const) }));
@@ -135,22 +139,29 @@ describe('View Results of an automatic run', () => {
   it('the failed employees with their reasons and what to do, then each leave type, then why nothing was due, then who got leave', async () => {
     openRun(ID.night);
     const readAdded = vi.fn<Props['readAdded']>().mockResolvedValue({ ok: true, value: added });
-    mount([night], { readRun: async () => ({ ok: true, value: results }), readAdded });
+    const rows = Array.from({ length: 28 }, (_, i) => failed(i + 1, i === 0 ? 'information_correction' : 'engine_error'));
+    // The server gives nobody to generate again for an automatic run (test/470dbc9d-generation-results-db.test.ts).
+    const readFailed: Props['readFailed'] = async (at) => {
+      const answer = await failedServer(rows)(at);
+      return answer.ok && answer.value ? { ok: true, value: { ...answer.value, again: 0 } } : answer;
+    };
+    mount([night], { readRun: async () => ({ ok: true, value: results }), readAdded, readFailed });
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(within(dialog).getByText('Fictional Aina')).toBeTruthy());
+    await waitFor(() => expect(dialog.querySelectorAll('tr[data-failed]')).toHaveLength(25));
     expect([...dialog.querySelectorAll('[data-part]')].map((el) => el.getAttribute('data-part'))).toEqual(['failures', 'types', 'reasons', 'added']);
     const facts = within(dialog).getByTestId('generate-run-facts').textContent!;
     for (const fact of ['Automatic Scheduler', 'Partially completed', 'Existing Employee', 'December', '28-Dec-2026 00:01', '28-Dec-2026 00:03']) expect(facts).toContain(fact);
     // The figures of a manual run only.
     expect(facts).not.toContain(R.forfeits);
 
-    expect(part('failures').querySelectorAll('tbody tr')).toHaveLength(20);
-    expect(part('failures').textContent).toContain(R.failure_information_correction);
-    expect(part('failures').textContent).toContain(R.failure_engine_error);
-    expect(part('failures').textContent).toContain('7F4A1C2E');
-    expect(within(part('failures')).getByRole('link', { name: 'Generate Entitlement' }).getAttribute('href')).toBe('/admin/leave-config/generate');
-    await userEvent.setup().click(within(part('failures')).getByRole('button', { name: 'Show 3 more' }));
-    expect(part('failures').querySelectorAll('tbody tr')).toHaveLength(23);
+    for (const words of [F.why_information_correction, F.do_information_correction, F.why_engine_error, F.do_engine_error, F.automatic]) expect(part('failures').textContent).toContain(words);
+    expect(dialog.textContent).toContain('7F4A1C2E');
+    // The next run adds what is missing, or HR generates for them at once.
+    expect(within(dialog).getByRole('link', { name: 'Generate Entitlement' }).getAttribute('href')).toBe('/admin/leave-config/generate');
+    expect(within(part('failures')).queryByRole('link', { name: /Generate Again/ })).toBeNull();
+    await userEvent.setup().click(within(part('failures')).getByRole('button', { name: messages.components.pagedSearch.next }));
+    await waitFor(() => expect(part('failures').querySelectorAll('tr[data-failed]')).toHaveLength(3));
 
     expect([...part('types').querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => c.textContent))).toEqual([
       ['Annual Leave', '6 employees', '8.10', '202 employees', '4 employees', '1 employee'], ['Medical Leave', '–', '–', '1,212 employees', '1 employee', '–']]);
