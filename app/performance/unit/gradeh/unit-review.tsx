@@ -111,6 +111,7 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
                       <td className="px-4 py-3">{b.lm === null ? t('noRating') : b.figure === null ? b.lm : `${b.figure} · ${b.lm}`}</td>
                       <td className="px-4 py-3">
                         <div>{b.hod ?? '-'}</div>
+                        {p.sharedHods && <div className="opacity-70">{p.sharedHods}</div>}
                         {b.hodOpen && <div className="opacity-70">{t('waiting')}</div>}
                       </td>
                       <td className="px-4 py-3">

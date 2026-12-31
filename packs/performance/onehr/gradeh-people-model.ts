@@ -74,10 +74,13 @@ export const SEARCH_FIELDS = { name: 'Name', employeeNo: 'Employee ID', company:
 export type SearchField = keyof typeof SEARCH_FIELDS;
 export interface GradehFilter { q?: string; in?: SearchField | 'all'; route?: GradehRoute; company?: string }
 
+/** A row's HOD column: one name, or both with their shares. */
+export const hodWords = (r: Pick<GradehRow, 'hod' | 'hod2' | 'split'>): string | null =>
+  (r.hod && r.hod2 && r.split !== null ? `${r.hod} ${r.split}% · ${r.hod2} ${100 - r.split}%` : r.hod);
 export function filterRows(rows: readonly GradehRow[], f: GradehFilter): GradehRow[] {
   const q = (f.q ?? '').trim().toLowerCase();
   const fields = f.in && f.in !== 'all' ? [f.in] : (Object.keys(SEARCH_FIELDS) as SearchField[]);
   return rows.filter((r) => (!f.route || r.route === f.route) && (!f.company || r.company === f.company)
-    && (!q || fields.some((k) => (r[k] ?? '').toLowerCase().includes(q))))
+    && (!q || fields.some((k) => ((k === 'hod' ? `${r.hod ?? ''} ${r.hod2 ?? ''}` : r[k]) ?? '').toLowerCase().includes(q))))
     .sort((a, b) => a.name.localeCompare(b.name) || a.employeeNo.localeCompare(b.employeeNo));
 }

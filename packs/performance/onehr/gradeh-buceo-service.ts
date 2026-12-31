@@ -57,7 +57,8 @@ function writable(o: Opened) {
   if (o.unit.signedAt) throw new Error(SIGNED);
   if (o.shut) throw new Error(o.shut);
 }
-const row = (p: BuPerson) => ({
+const row = (hods: ReadonlyMap<string, string>) => (p: BuPerson) => ({
+  sharedHods: hods.get(p.employmentId) ?? null,
   employmentId: p.employmentId, self: p.self, name: p.name, department: p.department, route: p.route, status: talentOf(buPair(p)),
   bands: HOD_STAGES.map((axis) => {
     const b = p.bands[axis];
@@ -68,6 +69,17 @@ const row = (p: BuPerson) => ({
   }),
 });
 
+/** For the people two heads share: both names with their shares. */
+async function hodShares(tx: Tx, cycleId: string, companyId: string): Promise<Map<string, string>> {
+  const found = await tx.execute(sql`SELECT employment_id, hod_name, share FROM app.onehr_gradeh_bu_hod_shares(${cycleId}::uuid, ${companyId}::uuid)`);
+  const out = new Map<string, string>();
+  for (const r of found as unknown as Array<{ employment_id: string; hod_name: string; share: number }>) {
+    const one = `${r.hod_name} ${r.share}%`;
+    out.set(r.employment_id, out.has(r.employment_id) ? `${out.get(r.employment_id)} · ${one}` : one);
+  }
+  return out;
+}
+
 /** All the page draws for one unit, the first when none is named. A review that has not opened gives its reason and no bands. */
 export async function gradehBuReview(ctx: SessionContext, companyId?: string) {
   return withPerformanceTenant(ctx, async (tx) => {
@@ -77,7 +89,7 @@ export async function gradehBuReview(ctx: SessionContext, companyId?: string) {
     return {
       ...base, shut: null,
       review: {
-        signedAt: unit.signedAt, block: unit.signedAt ? null : buSignBlock(o.ratio), openHods: unit.openHods, people: unit.people.map(row),
+        signedAt: unit.signedAt, block: unit.signedAt ? null : buSignBlock(o.ratio), openHods: unit.openHods, people: unit.people.map(row(await hodShares(tx, o.cycle.cycleId, unit.companyId))),
         spreads: HOD_STAGES.map((axis) => ({ axis, rows: o.spread(axis).rows })),
         ratio: o.ratio?.entry.statuses.map((s) => ({ status: s.cat, count: s.n, target: s.target, allow: s.allow, word: s.word, fits: s.fits })) ?? null,
       },
