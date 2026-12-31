@@ -14,8 +14,9 @@ const lastCls = '@3xl:sticky @3xl:right-0 @3xl:z-[5]';
 export const detailsCls = cn(lastCls, 'min-w-32 @3xl:bg-card @3xl:in-[tr:is(:hover,:focus-within)]:atelier:bg-sidebar @3xl:in-[tr:has(td:first-child_:checked)]:bg-[color-mix(in_srgb,var(--primary)_6%,var(--card))]!');
 /** A ticked row, in every look. */
 export const tickedCls = 'has-[td:first-child_:checked]:bg-[color-mix(in_srgb,var(--primary)_6%,var(--card))]!';
-/** The box stands before the name: in a column of its own, or in the title line of the card on a phone. */
-export const tickCls = 'w-10 @3xl:pr-0! @max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:w-5 @max-3xl:leading-none';
+/** The box stands before the name: in a column of its own, or in the title line of the card on a phone, there above the cell of the
+ *  name, which would take the press otherwise. */
+export const tickCls = 'w-10 @3xl:pr-0! @max-3xl:z-[1] @max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:w-5 @max-3xl:leading-none';
 /** The heading of that column. A card has no headings: there the bar has the box that ticks them all. */
 export const tickHeadCls = 'w-10 @3xl:pr-0! @max-3xl:hidden';
 /** The name beside the box, on a phone, in every look: Monolith takes the space around a cell away. */

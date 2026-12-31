@@ -36,10 +36,11 @@ afterAll(async () => {
 
 const PATH = '/leave/application-status', T = en.leaveApplicationStatus.decide;
 const soon = <T,>(read: () => T | Promise<T>) => expect.poll(read, { timeout: 60_000 });
-/** Where every element of the page stands, from the top of what scrolls. */
+/** Where every element of the page stands, from the top of what scrolls. The number of the bar has a box that is counted; the figure
+ *  inside it may be one digit or two. */
 const places = (page: Page) => page.evaluate(() => {
   const main = document.querySelector('main')!, scrolled = main.scrollTop + window.scrollY;
-  return [...main.querySelectorAll('*')].map((el) => { const r = el.getBoundingClientRect(); return `${el.tagName} ${(el as HTMLElement).dataset?.testid ?? ''} ${[r.left, r.top + scrolled, r.width, r.height].map((n) => n.toFixed(1)).join(' ')}`; });
+  return [...main.querySelectorAll('*')].filter((el) => !el.closest('[data-testid="application-selection-count"] *')).map((el) => { const r = el.getBoundingClientRect(); return `${el.tagName} ${(el as HTMLElement).dataset?.testid ?? ''} ${[r.left, r.top + scrolled, r.width, r.height].map((n) => n.toFixed(1)).join(' ')}`; });
 });
 const moved = (before: string[], now: string[]) => before.length === now.length ? now.flatMap((place, i) => (place === before[i] ? [] : [`${before[i]} -> ${place}`])).slice(0, 8) : [`${before.length} elements, now ${now.length}`];
 

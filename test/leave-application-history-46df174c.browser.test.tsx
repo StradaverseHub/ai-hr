@@ -140,9 +140,15 @@ describe.each(LOOKS)('%s', (look) => {
   it('on a phone the box stands in the title line, before the name, and can be pressed with a thumb', async () => {
     await mount(390, 'en', look);
     for (const r of ROWS) {
+      box(r.name).scrollIntoView({ block: 'center' });
       const tick = box(r.name).getBoundingClientRect(), name = screen.getByTestId(`name-${r.id}`).getBoundingClientRect(), reach = box(r.name).closest('label')!.getBoundingClientRect();
       expect([tick.right <= name.left, tick.top >= name.top - 4, tick.bottom <= name.top + 28], r.name).toEqual([true, true, true]);
       expect([reach.width >= 36, reach.height >= 36], 'the place to press').toEqual([true, true]);
+      // Nothing lies over it: not in the middle, and not where a thumb misses the box a little.
+      for (const [x, y] of [[0, 0], [-14, 0], [14, 0], [0, -14], [0, 14]] as const) {
+        const under = document.elementFromPoint(tick.left + tick.width / 2 + x, tick.top + tick.height / 2 + y);
+        expect(under?.closest('label')?.contains(box(r.name)), `${r.name} ${x} ${y}`).toBe(true);
+      }
     }
   });
 

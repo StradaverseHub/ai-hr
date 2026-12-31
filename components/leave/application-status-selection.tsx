@@ -169,7 +169,7 @@ export function SelectionBar() {
           <SameSpace show="now" options={[{ key: 'now', text: t('selected', { count: chosen.length }) }, { key: 'most', text: t('selected', { count: Math.max(rows.length, 100) }) }]} />
         </span>
         <div className="flex flex-wrap items-center gap-2">
-          {/* Green in every look: Atelier draws the main button of a card with a table in ink. */}
+          {/* In the main colour also in Atelier, which draws the main button of a card with a table in ink. */}
           <button type="button" disabled={chosen.length === 0} onClick={(event) => ask('approved', event.currentTarget)}
             className={cn(btnPrimary, 'bg-(--primary) atelier:rounded-lg disabled:pointer-events-none disabled:opacity-50')}>{t('approveSelected')}</button>
           <button type="button" disabled={chosen.length === 0} onClick={(event) => ask('rejected', event.currentTarget)}
