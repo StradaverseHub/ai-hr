@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { LEAVE_PAYROLL_VIEW_PARAM, LEAVE_TYPE_PARAM } from '@/lib/leave-configuration-tabs';
+import { LEAVE_TYPE_PARAM, LEAVE_VIEW_PARAM } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeUnsavedContext, type LeaveTypeUnsavedReporter } from './leave-type-unsaved';
 import { ConfirmDialog } from './ui/confirm-submit';
 
@@ -106,7 +106,7 @@ export function LeaveTypeUnsavedGuard({ children }: { children: ReactNode }) {
 /** Which screen an address shows: a message or a section to open does not make it another one. */
 function screenOf(href: string): string {
   const url = new URL(href);
-  return [url.pathname, url.searchParams.get(LEAVE_TYPE_PARAM), url.searchParams.get(LEAVE_PAYROLL_VIEW_PARAM)].join('|');
+  return [url.pathname, url.searchParams.get(LEAVE_TYPE_PARAM), url.searchParams.get(LEAVE_VIEW_PARAM)].join('|');
 }
 
 /**

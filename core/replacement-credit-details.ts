@@ -31,8 +31,9 @@ export type ReplacementCreditRule =
   | ({ kind: 'steps' } & Tiers)
   /** Work that ran over several days, each day by its own rule. */
   | ({ kind: 'dated'; accrualBasis: string; parts: Pick<DatedToilCredit, 'date' | 'dayClass' | 'rule' | 'countedMinutes' | 'days'>[] } & Tiers)
-  /** The days were given as they are: the hour steps would not have produced this figure. */
-  | { kind: 'entered' };
+  /** The days were given as they are: the hour steps would not have produced this figure. `declared` (08baa4ba) when HR entered the
+   *  days themselves, with no times behind them. */
+  | { kind: 'entered'; declared?: true };
 
 /** What gave a credit its expiry date, as recorded on its event: the company's rule and the day it was counted from, or HR. */
 export type ReplacementCreditExpiry =
@@ -45,7 +46,8 @@ export type ReplacementCreditDetails = {
   employeeCode: string | null;
   workedDate: string;
   workedDayKind: string | null;
-  countedMinutes: number;
+  /** Null when HR entered the days: no hours were counted. */
+  countedMinutes: number | null;
   daysCredited: number;
   expiresOn: string;
   /** Null: granted before the expiry rule was recorded. */
@@ -81,6 +83,7 @@ export function recordedCreditRule(payload: unknown, credit: { countedMinutes: n
     breakMinutes: numberOr(r.breakMinutes, 0),
     graceMinutes: numberOr(r.graceMinutes, 0),
   };
+  if (r.days === 'declared') return { kind: 'entered', declared: true };
   if (r.days === 'measured') return { kind: 'measured', accrualBasis };
   if (r.days === 'dated') {
     const dated = v.datedCredit && typeof v.datedCredit === 'object' ? (v.datedCredit as { parts?: DatedToilCredit[] }) : {};
@@ -165,16 +168,18 @@ export async function replacementCreditDetails(ctx: SessionContext, p: { accrual
     const by = request?.decidedBy ?? granted?.actorId ?? null;
     const names = await actorDisplayNamesTx(tx, [by]);
     const credit = { countedMinutes: Number(lot.otMinutes), daysCredited: Number(lot.daysCredited) };
+    const rule = recordedCreditRule(granted?.payload, credit);
     return {
       accrualId: lot.id,
       employeeName: row.name,
       employeeCode: row.code,
       workedDate: lot.workedDate,
       workedDayKind: lot.workedDayKind ?? lot.dayType ?? null,
-      ...credit,
+      countedMinutes: rule?.kind === 'entered' && rule.declared ? null : credit.countedMinutes,
+      daysCredited: credit.daysCredited,
       expiresOn: lot.expiresOn,
       expiry: recordedCreditExpiry(granted?.payload),
-      rule: recordedCreditRule(granted?.payload, credit),
+      rule,
       source: lot.source ?? null,
       grantedBy: (by && names.get(by.toLowerCase())) || null,
       grantedOn: lot.approvedOn ? todayInKualaLumpur(lot.approvedOn) : null,

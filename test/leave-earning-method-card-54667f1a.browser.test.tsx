@@ -102,7 +102,7 @@ function moved(before: Place[], after: Place[]): string[] {
 }
 const overruns = (inside: HTMLElement) =>
   [...inside.querySelectorAll('*')].filter((el) => !el.closest('.sr-only') && el.getBoundingClientRect().right > inside.getBoundingClientRect().right + 0.5).map(nameOf);
-const METHODS = ['monthly', 'daily', 'yearly', 'full'] as const;
+const METHODS = ['monthly', 'daily', 'yearly'] as const;
 const cases = LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const));
 
 describe('54667f1a · the form holds still', () => {
@@ -113,7 +113,7 @@ describe('54667f1a · the form holds still', () => {
     expect(trigger().getBoundingClientRect().width, 'the field is really drawn').toBeGreaterThan(200);
     await click(trigger());
     // Of this list: the ordinary Yes/No fields of the page have options of their own.
-    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(4);
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(3);
     expect(moved(before, places(main)), 'the list is open').toEqual([]);
     expect(overruns(main), 'the list is open').toEqual([]);
     await click(trigger());
@@ -162,7 +162,7 @@ describe('54667f1a · the form holds still', () => {
     expect(moved(now, places(main)), 'ticked').toEqual([]);
     await choose('daily');
     expect(moved(now, places(main)), 'another method').toEqual([]);
-    await choose('full');
+    await choose('yearly');
     expect(screen.queryByTestId('earning-warning')).toBeNull();
     expect(moved(before, places(main)), 'as it was').toEqual([]);
   });

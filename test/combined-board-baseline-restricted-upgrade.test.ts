@@ -430,6 +430,10 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14490,version:'7',when:1795495011090,tag:'11090_leave_cancellation_on_behalf',breakpoints:true},
  // 31 Dec 2026 (board 1d8bcf8e, 11130, PROVISIONAL) — attendance_workflow_request_waiting_idx: the attendance requests still waiting, by company, for Approve On Behalf. And the rule on the visible people, asked first by a transaction that reads many requests (zz_attendance_visible_first): nobody reads anything new, and no row, grant or function changes.
  {idx:14530,version:'7',when:1795495011130,tag:'11130_attendance_requests_waiting',breakpoints:true},
+ // 31 Dec 2026 (board df384f3d, 11140, PROVISIONAL) — the Reason field of a leave type is Required or Optional: a type stored as Not shown becomes Optional (leave_type.reason_shown true), and reasons ticked for a type that did not read them are removed, with one system leave-type.updated event for each such type. A baseline from before 10930 has neither, so nothing of it changes. No table, column, policy, grant or function changes.
+ {idx:14540,version:'7',when:1795495011140,tag:'11140_leave_reason_two_settings',breakpoints:true},
+ // 31 Dec 2026 (board 1472380d, 11150, PROVISIONAL) — the employees HR took out of an entitlement table chosen by group: the new entitlement_eligibility_exclusion table (tenant read, admin add and remove, no update). 11090 to 11140 belong to other items. No row is written, so every employee keeps the table they had. No existing row, policy, grant, function or trigger changes.
+ {idx:14550,version:'7',when:1795495011150,tag:'11150_entitlement_selection_exclusions',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

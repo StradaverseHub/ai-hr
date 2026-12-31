@@ -1,10 +1,12 @@
 /**
- * ADR 0181 read budgets for board ae9af453 (docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3), Generate Entitlement:
+ * ADR 0181 read budgets for boards ae9af453 and fed8129b (docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3), Generate Entitlement:
  *  - the page (app/admin/leave-config/generate/page.tsx): the four steps' choices and ten past runs, and no employee;
  *  - View Results of a past run (app/admin/leave/generate/actions.ts#readGenerationRunAction), the employees it added leave for
- *    (#readGenerationRunAddedAction) and the runs of a page asked for again while one is running (#readGenerationRunsAction).
+ *    (#readGenerationRunAddedAction) and the runs of a page asked for again while one is running (#readGenerationRunsAction);
+ *  - fed8129b: everybody of a past run, twenty-five at a time (#readGenerationRunEmployeesAction), and another page of the check in
+ *    step 3 (#previewLeaveGenerationPageAction).
  *
- * On the fictional 71-company group fixture (test/helpers/ai-centre-scale-fixture.ts) at 3,000 employments with 1,201 runs, one
+ * On the fictional 71-company group fixture (test/helpers/ai-centre-scale-fixture.ts) at 5,000 employments with 1,201 runs, two
  * of them of everybody, each is called as the browser calls it (real modules; session and translations mocked at the Next.js
  * edge only) for the group administrator, the administrator granted all 71 companies one by one, and an administrator of one
  * company. It proves:
@@ -14,7 +16,8 @@
  *  - the answers are right, against counts the database owner makes.
  *
  * THE REHEARSAL (previewLeaveGenerationAction) IS MEASURED AND NOT BUDGETED. Its calculation is as it was; its time, statements
- * and answer size for 3,000 employees are printed, and its answer is checked against the owner's own counts.
+ * and answer size for 5,000 employees are printed, its counts are checked against the owner's own, and nobody but the twenty-five
+ * of its first page is in the answer.
  * Every measurement is printed as one `AE9AF453_BUDGET {json}` line. All names are invented.
  */
 import { gzipSync } from 'node:zlib';
@@ -45,28 +48,35 @@ vi.mock('../lib/session', async (importOriginal) => ({
 }));
 
 import LeaveConfigGeneratePage from '../app/admin/leave-config/generate/page';
-import { previewLeaveGenerationAction, readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunsAction } from '../app/admin/leave/generate/actions';
+import {
+  previewLeaveGenerationAction, previewLeaveGenerationPageAction, readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunEmployeesAction, readGenerationRunsAction,
+} from '../app/admin/leave/generate/actions';
 import { GenerateForm } from '../components/leave/generate-form';
 import { GenerateRecords } from '../components/leave/generate-records';
+import { GenerateRunCard } from '../components/leave/generate-run-card';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
-import { generationFigures } from '../lib/leave-generation-results';
+import { createLeaveGenerationJob } from '../core/leave-cohort-job';
+import { GENERATION_PEOPLE_PAGE } from '../lib/leave-generation-people';
+import { GENERATION_PERSON_STATUSES, peopleInStatus, statusLetter, type GenerationCompanyCounts, type GenerationPersonStatus } from '../lib/leave-generation-status';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { observeStatements } from './helpers/statement-observer';
 
-type Key = 'page' | 'results' | 'added' | 'again';
+type Key = 'page' | 'results' | 'added' | 'again' | 'people' | 'check';
 /** The largest (transactions, statements) allowed over every persona below. */
 const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
   page: { transactions: 11, statements: 23 },
   results: { transactions: 1, statements: 3 },
   added: { transactions: 1, statements: 3 },
   again: { transactions: 1, statements: 2 },
+  people: { transactions: 1, statements: 7 },
+  check: { transactions: 10, statements: 36 },
 };
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: Persona[] = ['group', 'multi', 'single'];
 const YEAR = 2026;
-const EMPLOYMENTS = 3000;
+const EMPLOYMENTS = 5000;
 /** Distinct runs beside the one of everybody, which is the newest. */
 const OTHERS = 1200;
 /** Lines View Results reads at most. */
@@ -77,6 +87,12 @@ let everybodyRun = '';
 let runOfThree = '';
 /** a90db304: an automatic run, from before every other, that added two leave types for everybody. */
 let automaticRun = '';
+/** fed8129b: a manual run of everybody that kept the status of each. */
+let keptRun = '';
+/** What it kept: of every ten employees one was given leave, seven had it, a rule left one out and one waits for HR. */
+const KEPT: GenerationPersonStatus[] = ['ready', ...Array<GenerationPersonStatus>(7).fill('granted'), 'not_eligible', 'needs_review'];
+const OUTCOME = { ready: 'granted', granted: 'already_open', not_eligible: 'no_entitlement', needs_review: 'information_correction_review' } as const;
+let kept: { id: string; companyId: string; name: string; status: GenerationPersonStatus }[] = [];
 
 beforeAll(async () => {
   await migrateTestDb();
@@ -113,6 +129,26 @@ beforeAll(async () => {
   await owner.db.execute(sql`insert into leave_ledger (tenant_id, employment_id, leave_type_id, entry_type, days, effective_on, generation_run_id)
     select e.tenant_id, e.id, t.id, 'accrual', t.days, '2020-01-01', ${automatic.id}::uuid
       from employment e cross join (values (${b.annualLeaveTypeId}::uuid, 1.0), (${medical}::uuid, 0.5)) t(id, days) where e.tenant_id = ${b.tenantId}::uuid`);
+  const everyone = [...(await owner.db.execute<{ id: string; company: string; name: string }>(sql`
+    select e.id, e.company_id as company, p.full_name as name from employment e join person p on p.id = e.person_id where e.tenant_id = ${b.tenantId}::uuid order by p.full_name, e.id`))];
+  kept = everyone.map((e, i) => ({ id: e.id, companyId: e.company, name: e.name, status: KEPT[i % KEPT.length] }));
+  const companies: Record<string, GenerationCompanyCounts> = {};
+  for (const e of kept) {
+    const n = (companies[e.companyId] ??= [0, 0, 0, 0, 0, 0, 0]);
+    n[GENERATION_PERSON_STATUSES.indexOf(e.status)] += 1;
+    if (e.status !== 'needs_review') n[e.status === 'not_eligible' ? 5 : 4] += 1;
+  }
+  const inAll = (status: GenerationPersonStatus) => kept.filter((e) => e.status === status).length;
+  const statuses = [...kept].sort((x, y) => (x.id < y.id ? -1 : 1)).map((e) => statusLetter(e.status)).join('');
+  const [keeping] = await owner.db.insert(schema.leaveGenerationRun).values({
+    tenantId: b.tenantId, actorUserId: b.adminUserId, leaveYear: YEAR, targetMode: 'criteria', leaveTypeIds: [b.annualLeaveTypeId, medical], createdAt: new Date('2020-02-01T00:00:00Z'),
+    employeesSelected: kept.length, employeesPassed: inAll('ready') + inAll('granted'), employeesFailed: inAll('not_eligible'), granted: inAll('ready'),
+    summary: { v: 1, types: [], notGranted: {}, people: { total: kept.length, ready: inAll('ready'), granted: inAll('granted'), notEligible: inAll('not_eligible'), needsReview: inAll('needs_review'), statuses, companies } },
+  }).returning({ id: schema.leaveGenerationRun.id });
+  keptRun = keeping.id;
+  await owner.db.execute(sql`insert into leave_generation_run_item (tenant_id, run_id, employment_id, leave_type_id, outcome, days)
+    select ${b.tenantId}::uuid, ${keptRun}::uuid, (k ->> 'id')::uuid, t.id, k ->> 'outcome', case when k ->> 'outcome' = 'granted' then 12 else 0 end
+      from jsonb_array_elements(${JSON.stringify(kept.map((e) => ({ id: e.id, outcome: OUTCOME[e.status] })))}::jsonb) k cross join (values (${b.annualLeaveTypeId}::uuid), (${medical}::uuid)) t(id)`);
   await owner.client.unsafe('analyze public.leave_generation_run, public.leave_generation_run_item, public.leave_ledger, public.employment, public.person');
 }, 600_000);
 afterAll(closeAll);
@@ -140,9 +176,9 @@ async function measure<T>(key: Key, label: string, persona: Persona, work: () =>
   return seen;
 }
 const count = async (query: ReturnType<typeof sql>): Promise<number> => Number([...(await owner.db.execute<{ n: number }>(query))][0].n);
-/** The company an administrator is limited to, for the owner's own counts. A person also sees their own record. */
-const within = (persona: Persona) => persona === 'single'
-  ? sql`(e.company_id = ${fixture.singleCompanyId}::uuid or e.person_id = ${fixture.personas.single.personId}::uuid)` : sql`true`;
+/** The company an administrator is limited to, for the owner's own counts. fed8129b: their own record is in another company, where they
+ *  are not HR, and is in no run of theirs. */
+const within = (persona: Persona) => persona === 'single' ? sql`e.company_id = ${fixture.singleCompanyId}::uuid` : sql`true`;
 const people = (persona: Persona) => count(sql`select count(*)::int as n from employment e where e.tenant_id = ${b.tenantId}::uuid and ${within(persona)}`);
 
 type Props<C extends (props: never) => unknown> = Parameters<C>[0];
@@ -154,17 +190,20 @@ function propsOf<C extends (props: never) => unknown>(node: ReactNode, part: C):
   return (el.type as unknown) === part ? (el.props as unknown as Props<C>) : propsOf(el.props.children, part);
 }
 
-describe(`Generate Entitlement at group scale (71 companies, ${EMPLOYMENTS} employments, ${OTHERS + 3} runs)`, () => {
+describe(`Generate Entitlement at group scale (71 companies, ${EMPLOYMENTS} employments, ${OTHERS + 4} runs)`, () => {
   it('the page costs the same for one company and for 71, on its first page of records and on a later one', async () => {
     const costs: number[] = [];
+    const typesOf = new Map([...(await owner.db.execute<{ id: string; n: number }>(sql`select id, coalesce(jsonb_array_length(leave_type_ids), 0) as n from leave_generation_run`))].map((r) => [r.id, r.n]));
     for (const persona of PERSONAS) {
       const open = (params: Record<string, string>) => () => LeaveConfigGeneratePage({ searchParams: Promise.resolve(params) });
       const first = await measure('page', 'open', persona, open({}));
       const records = propsOf(first.value, GenerateRecords)!;
       expect(records.rows).toHaveLength(10);
       expect(records.rows[0]).toMatchObject({ id: everybodyRun, leaveTypes: null });
-      // Every leave type, one or three, as run i (which granted i) was made.
-      for (const r of records.rows.slice(1)) expect(r.leaveTypes?.length ?? 0, `run ${r.granted}`).toBe([0, 1, 3][r.granted! % 3]);
+      // Every leave type, one or three, as each was made.
+      for (const r of records.rows.slice(1)) expect(r.leaveTypes?.length ?? 0, `run ${r.id}`).toBe(typesOf.get(r.id));
+      // fed8129b: made before the counts by status were kept, and nothing is worked out for them now.
+      expect(records.rows.every((r) => r.people === null)).toBe(true);
       expect(records.rows.slice(1).every((r) => r.runBy?.startsWith('Fictional ')), 'each names who ran it').toBe(true);
       expect(records.total).toEqual({ count: 1000, capped: true });
       // The choices, and nobody's name: employees are searched for when HR picks them.
@@ -229,20 +268,102 @@ describe(`Generate Entitlement at group scale (71 companies, ${EMPLOYMENTS} empl
     expect(new Set(costs).size, `one cost: ${costs.join(', ')}`).toBe(1);
   }, 600_000);
 
-  it('the rehearsal covers everybody the administrator may see, and its cost is printed', async () => {
+  it('fed8129b · everybody of a past run, a page at a time: the same for one company and for 71, filtered or searched', async () => {
+    for (const persona of PERSONAS) {
+      const mine = persona === 'single' ? kept.filter((e) => e.companyId === fixture.singleCompanyId) : kept;
+      const read = async (label: string, at: { status?: GenerationPersonStatus; search?: string; after?: string | null }) => {
+        const { value } = await measure('people', label, persona, () => readGenerationRunEmployeesAction({ runId: keptRun, status: at.status ?? null, search: at.search ?? '', after: at.after ?? null }));
+        if (!value.ok || !value.value) throw new Error(value.ok ? 'The run kept nobody' : value.error);
+        return value.value;
+      };
+      const first = await read('page 1', {});
+      expect(first.total).toEqual({ count: mine.length, capped: false });
+      expect(first.rows.map((r) => [r.employmentId, r.status])).toEqual(mine.slice(0, GENERATION_PEOPLE_PAGE).map((e) => [e.id, e.status]));
+      for (const row of first.rows) {
+        expect(row.days, row.name).toBe(row.status === 'ready' ? 24 : null);
+        expect(row.why.map((w) => w.code), row.name).toEqual(
+          { ready: ['added', 'added'], granted: ['up_to_date', 'up_to_date'], not_eligible: ['no_entitlement', 'no_entitlement'], needs_review: ['information_correction_review'] }[row.status]);
+      }
+      const second = await read('page 2', { after: first.next });
+      expect(second.rows.map((r) => r.employmentId)).toEqual(mine.slice(GENERATION_PEOPLE_PAGE, 2 * GENERATION_PEOPLE_PAGE).map((e) => e.id));
+      const review = mine.filter((e) => e.status === 'needs_review');
+      const filtered = await read('needs review', { status: 'needs_review' });
+      expect(filtered.total.count).toBe(review.length);
+      expect(filtered.rows.map((r) => r.employmentId)).toEqual(review.slice(0, GENERATION_PEOPLE_PAGE).map((e) => e.id));
+      const sought = mine[mine.length >> 1];
+      const found = await read('one name', { search: sought.name });
+      expect(found.rows.map((r) => r.employmentId)).toContain(sought.id);
+      expect(found.rows.every((r) => r.name.includes(sought.name))).toBe(true);
+      // An administrator of one company cannot find somebody of another by name either.
+      if (persona === 'single') {
+        const other = kept.find((e) => e.companyId !== fixture.singleCompanyId && !mine.some((m) => m.name.includes(e.name)))!;
+        expect(await read('a name of another company', { search: other.name })).toMatchObject({ rows: [], total: { count: 0 } });
+      }
+      const again = await measure('again', 'the run that kept them', persona, () => readGenerationRunsAction({ runIds: [keptRun] }));
+      const counts = again.value.ok ? again.value.value[0].people : null;
+      expect(counts, 'the counts are of the same employees').toEqual({
+        total: mine.length, ready: mine.filter((e) => e.status === 'ready').length, granted: mine.filter((e) => e.status === 'granted').length,
+        notEligible: mine.filter((e) => e.status === 'not_eligible').length, needsReview: review.length,
+      });
+    }
+  }, 600_000);
+
+  it('the rehearsal covers everybody the administrator may see; its cost is printed, and another page of it costs the same for all', async () => {
     const everyone = { year: YEAR, leaveTypeIds: [] as string[], targetMode: 'criteria' as const, criteria: {}, employmentIds: [] as string[] };
+    const costs: number[] = [];
     for (const persona of PERSONAS) {
       const visible = await people(persona);
       const { value } = await observe('rehearsal', 'every leave type', persona, () => previewLeaveGenerationAction(everyone));
-      const figures = generationFigures(value.employees);
-      expect(figures.matched).toBe(visible);
-      expect(figures.granted + figures.alreadyGranted + figures.toReview).toBe(visible);
-      expect(value.employees.filter((e) => e.employeeCode === null || !e.name)).toEqual([]);
+      expect(value.people.total).toBe(visible);
+      expect(GENERATION_PERSON_STATUSES.reduce((n, status) => n + peopleInStatus(value.people, status), 0)).toBe(visible);
+      expect(value.people.ready, 'non-vacuous').toBeGreaterThan(0);
+      // fed8129b: a letter for each, and the first page. Nobody else is in the browser.
+      expect(value.statuses).toHaveLength(visible);
+      expect(value.first.rows).toHaveLength(Math.min(visible, GENERATION_PEOPLE_PAGE));
+      expect(value.first.rows.filter((e) => e.employeeCode === null || !e.name)).toEqual([]);
+      expect(JSON.stringify(value).length - visible, 'the answer does not grow with the employees').toBeLessThan(150_000);
+
+      const page = async (label: string, at: { status?: GenerationPersonStatus; names?: boolean; search?: string; after?: string | null }) => {
+        const seen = await measure('check', label, persona, () => previewLeaveGenerationPageAction({
+          asked: everyone, statuses: value.statuses, selection: value.selection, status: at.status ?? null, names: at.names, search: at.search ?? '', after: at.after ?? null,
+        }));
+        if (!seen.value.ok || 'changed' in seen.value.value) throw new Error(`${label}: ${JSON.stringify(seen.value).slice(0, 200)}`);
+        return { ...seen.value.value, statements: seen.statements };
+      };
+      const second = await page('page 2', { after: value.first.next });
+      expect(second.total.count).toBe(visible);
+      expect(second.rows.filter((r) => value.first.rows.some((f) => f.employmentId === r.employmentId))).toEqual([]);
+      const ready = await page('ready to generate', { status: 'ready' });
+      expect(ready.total.count).toBe(value.people.ready);
+      expect(ready.rows.every((r) => r.status === 'ready' && (r.days ?? 0) > 0)).toBe(true);
+      const one = await page('one Employee ID', { search: second.rows[0].employeeCode! });
+      expect(one.rows.map((r) => r.employmentId)).toContain(second.rows[0].employmentId);
+      const names = await page('names only', { names: true });
+      expect(names.rows.map((r) => r.employmentId)).toEqual(value.first.rows.map((r) => r.employmentId));
+      costs.push(ready.statements);
     }
+    // The same for one company and for several. An administrator of every company is not asked which.
+    const [every, several, single] = costs;
+    expect([single, every <= single], `one cost: ${costs.join(', ')}`).toEqual([several, true]);
     const one = await observe('rehearsal', 'one leave type', 'group', () => previewLeaveGenerationAction({ ...everyone, leaveTypeIds: [b.annualLeaveTypeId] }));
-    expect(one.value.employees).toHaveLength(await people('group'));
+    expect(one.value.people.total).toBe(await people('group'));
     const few = await observe('rehearsal', 'one leave type, three employees', 'group', () =>
       previewLeaveGenerationAction({ ...everyone, leaveTypeIds: [b.annualLeaveTypeId], targetMode: 'individual', employmentIds: fixture.activeEmploymentIds.slice(0, 3) }));
-    expect(few.value.employees).toHaveLength(3);
+    expect(few.value.people.total).toBe(3);
+    expect(few.value.picked?.names).toHaveLength(3);
   }, 900_000);
+
+  it('fed8129b · the page right after a run costs no more than without one: what it came to is in the records it reads', async () => {
+    for (const persona of PERSONAS) {
+      const ctx = fixture.personas[persona];
+      const job = await createLeaveGenerationJob(ctx, { year: YEAR, targetMode: 'criteria', leaveTypeIds: [], criteria: {}, employmentIds: [] });
+      await owner.db.execute(sql`update bulk_job set state = 'completed', finished_at = now(), notified_at = now() where id = ${job.id}::uuid`);
+      const [run] = await owner.db.insert(schema.leaveGenerationRun).values({
+        id: job.id, tenantId: b.tenantId, actorUserId: ctx.userId, leaveYear: YEAR, targetMode: 'criteria', createdAt: new Date(Date.now() + 60_000), employeesSelected: 8, employeesPassed: 6, employeesFailed: 1, granted: 2,
+        summary: { v: 1, types: [], notGranted: {}, people: { total: 8, ready: 2, granted: 4, notEligible: 1, needsReview: 1, statuses: '', companies: { [fixture.singleCompanyId]: [2, 4, 1, 1, 6, 1, 0] } } },
+      }).returning({ id: schema.leaveGenerationRun.id });
+      const { value } = await measure('page', 'after a run', persona, () => LeaveConfigGeneratePage({ searchParams: Promise.resolve({ job: run.id }) }));
+      expect(propsOf(value, GenerateRunCard)?.run).toMatchObject({ id: run.id, people: { total: 8, ready: 2, granted: 4, notEligible: 1, needsReview: 1 } });
+    }
+  }, 600_000);
 });

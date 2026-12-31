@@ -54,15 +54,15 @@ export type GrantWait = 'employee' | 'refusal' | 'rows' | 'checking' | 'dates' |
 
 /** Cards while the section is narrower than this, a table from it on. The section's own width decides, not the window's. The theme
  *  gives every table cell a height of its own, which in a card would print one field over the next. */
-const CELL = 'block h-auto! min-w-0 @4xl:table-cell @4xl:px-2 @4xl:pb-1 @4xl:pt-3 @4xl:align-top';
+export const CELL = 'block h-auto! min-w-0 @4xl:table-cell @4xl:px-2 @4xl:pb-1 @4xl:pt-3 @4xl:align-top';
 /** The field's name inside a card; from the table on, the column heading names it. */
-const cardLabelCls = 'mb-1 block text-xs font-medium text-muted-foreground @4xl:hidden';
+export const cardLabelCls = 'mb-1 block text-xs font-medium text-muted-foreground @4xl:hidden';
 /** 44px to touch, the usual height with a mouse. */
-const touchCls = 'h-11 @4xl:h-9 @4xl:pointer-coarse:h-11';
+export const touchCls = 'h-11 @4xl:h-9 @4xl:pointer-coarse:h-11';
 /** Try again, inside the sentence it belongs to. Not the class `underline`: in a table the theme redraws that as a small row action
  *  (app/atelier.css), too low for a finger and without its line. */
-const retryCls = 'inline-flex min-h-11 items-center font-medium [text-decoration-line:underline] underline-offset-2 @4xl:min-h-6';
-const captionCls = 'mt-1 block min-h-4 text-[11px] leading-4 text-muted-foreground';
+export const retryCls = 'inline-flex min-h-11 items-center font-medium [text-decoration-line:underline] underline-offset-2 @4xl:min-h-6';
+export const captionCls = 'mt-1 block min-h-4 text-[11px] leading-4 text-muted-foreground';
 const warnCls = 'border-l-2 border-amber-500 pl-2 text-xs text-amber-900 dark:text-amber-200';
 const errorCls = 'border-l-2 border-destructive pl-2 text-xs font-medium text-destructive';
 
@@ -445,7 +445,7 @@ function DateBlock({
 }
 
 /** The day type from the roster or the holiday calendar. Read only: the save refuses any other. */
-function DayType({ row, onRetry, retryName }: { row: GrantRowView; onRetry: () => void; retryName: string }) {
+export function DayType({ row, onRetry, retryName }: { row: Pick<GrantRowView, 'workedDate' | 'dayType' | 'dayFailed'>; onRetry: () => void; retryName: string }) {
   const t = useTranslations('admin.leaveCredit');
   const tr = useTranslations('replacementRequest');
   if (row.dayType !== '') {
@@ -563,7 +563,7 @@ function DateNotes({ row, tiers }: { row: GrantRowView; tiers: ExtendedHoursTier
 }
 
 /** The total for a screen reader. The figure itself changes with every key; this follows once it has settled. */
-function SaidTotal({ text, children }: { text: string; children: ReactNode }) {
+export function SaidTotal({ text, children }: { text: string; children: ReactNode }) {
   const [said, setSaid] = useState<ReactNode>(null);
   const latest = useRef(children);
   useEffect(() => {

@@ -33,13 +33,13 @@ import * as schema from '../db/schema';
 import { withTenant } from '../db/client';
 import { decideApproval, loadApprovalRuleSet, type LeaveLevelKind } from '../core/leave-approval-policy';
 import {
-  createApprovalTemplate,
   listApprovalTemplates,
   listOrgScopedApprovalRules,
   setApprovalTemplateActive,
 } from '../core/leave-approval-template';
 import { loadApprovalRuleScopes } from '../app/admin/leave-config/approval-readout';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 let b: Base;
 const ctx = () => adminCtx(b);
@@ -82,7 +82,7 @@ async function insertRule(v: {
 
 /** A template, and the id of the row it lives in. */
 async function makeTemplate(name: string, levels: LeaveLevelKind[]) {
-  const { id } = await createApprovalTemplate(ctx(), { name, levels });
+  const { id } = await createStoredTemplate(ctx(), { name, levels });
   return id;
 }
 

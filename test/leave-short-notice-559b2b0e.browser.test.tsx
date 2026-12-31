@@ -87,7 +87,7 @@ const buttons = () => { const all = [...screen.getByRole('dialog').querySelector
 const layout = () => ({
   type: place(typeBox()), start: place(document.querySelector('input[name="startDate"]')!), end: place(document.querySelector('input[name="endDate"]')!),
   area: place(area()), figures: place(figures()), flow: place(flow()),
-  reason: place(document.querySelector('[name="leaveReasonId"]') ?? screen.getByTestId('leave-reason-place').querySelector('input')!),
+  reason: place(document.querySelector('[name="leaveReasonId"]')!),
   document: place(document.querySelector('input[name="document"]')!), remark: place(document.querySelector('textarea[name="employeeRemark"]')!),
   close: place(buttons().close), submit: place(buttons().submit),
 });
@@ -183,8 +183,8 @@ describe.each(WIDTHS)('%i px wide, whatever it says', (width) => {
     }
   }, 30_000);
 
-  it('Emergency Leave without a Reason field leaves the field’s place where it was', async () => {
-    await openForm({ width, theme: 'atelier', to: { ...EL, reasonRule: { setting: 'hidden', reasonIds: [] } } });
+  it('Emergency Leave whose Reason is Optional, as the chosen leave type’s, moves nothing either', async () => {
+    await openForm({ width, theme: 'atelier', to: { ...EL, reasonRule: { setting: 'optional', reasonIds: ['r-emergency'] } } });
     await settled('converted');
     const before = layout();
     await setStart(ENOUGH);

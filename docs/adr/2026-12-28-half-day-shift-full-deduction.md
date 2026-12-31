@@ -56,3 +56,30 @@ unchanged.
 Allowed Durations is gone: the minimum days per application decides the durations (`2026-12-29-leave-minimum-decides-durations.md`).
 The checkbox and the company line stand in Leave Duration Calculation, beside the choice of days they depend on. While that choice
 is still open and not saved, the checkbox follows what is chosen on the page. Names, defaults, stored values and rules are unchanged.
+
+## Amendment, 31 December 2026 (board 54667f1a, revision 2): one tick for every company, and the company setting is retired
+
+The approved plan leaves one setting: the tick on the leave type. It replaces decision 2 (D2 of c3d7050f, "either setting is enough")
+and the amendment of board a708233b.
+
+- **The tick counts in every company.** The company line, its Change button, the action and the service that saved the companies are
+  removed. Nothing writes `company.leave_half_day_full_deduction` any more, and no screen or AI tool reads it.
+- **A new application reads the leave type only.** The rule it is charged under is recorded on it, also when the rule is "0.5 day", so
+  an application is empty in `leave_request.half_shift_full_deduction` only when it was made before migration 10850, counts calendar
+  days, or is the unpaid part of an Emergency Leave. An imported record is stamped with the leave type's rule as well.
+- **An application without a recorded rule still follows the company setting** when it is cancelled, split or listed (decision 4). That
+  is the only reason the column stays: without it the days given back could differ from the days charged. An edit counts the
+  days again under the leave type's rule of today, as every edit does, and the history of the application says so when that changes.
+- **The tick is shown only while working days count**, with no help text beside it. Before, it was greyed out for calendar days with a
+  sentence that explained why. Hidden, it is not sent, so the stored tick stays and is there again when the choice is changed back.
+- **Before a release, count the companies that have the setting on**, on staging and, with the owner's yes, on production. Where one
+  has, its leave types would deduct 0.5 day again for a full day on a half-day shift until HR ticks them. The count only reads:
+
+  ```sql
+  select count(*)::int as companies, count(distinct tenant_id)::int as accounts
+  from public.company where leave_half_day_full_deduction;
+  ```
+
+  Zero asks for nothing more. Otherwise the release waits until HR has said which leave types to tick. No migration ticks them: the
+  setting covered every leave type, also those that count calendar days, and which of them HR wants is HR's choice. Run it as a role
+  that sees every account: under row security it counts one account only.

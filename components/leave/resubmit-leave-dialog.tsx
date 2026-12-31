@@ -204,11 +204,10 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
                       replacementCredits={opening.replacementCredits}
                       // A new application takes its reason from today's list, so nothing is kept (df384f3d).
                       onSubmittedAsChange={setSubmitAs}
-                      reasonField={(_leaveType, rule, keepPlace) => (
+                      reasonField={(_leaveType, rule) => (
                         <LeaveReasonField
                           reasons={opening.reasons}
                           rule={rule}
-                          keepPlace={keepPlace}
                           current={{ reason: opening.reason }}
                           keep={false}
                           note={<Note text={opening.notes.reason} />}

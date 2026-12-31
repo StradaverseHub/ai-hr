@@ -13,13 +13,13 @@ import { L, TODAY, criteriaSections, leaveTypes, messages, type StubServer } fro
 
 export * from './generate-form-data';
 
-export function mountGenerate(server: StubServer, over: Partial<ComponentProps<typeof GenerateForm>> = {}) {
-  const user = userEvent.setup();
-  const view = render(
+export function generateElement(server: StubServer, over: Partial<ComponentProps<typeof GenerateForm>> = {}) {
+  return (
     <NextIntlClientProvider locale="en" messages={messages}>
       <GenerateForm
         action={server.action}
         previewAction={server.preview}
+        previewPageAction={server.previewPage}
         searchEmployees={server.search}
         readPasted={server.readPasted}
         years={[2025, 2026, 2027]}
@@ -29,9 +29,12 @@ export function mountGenerate(server: StubServer, over: Partial<ComponentProps<t
         criteriaSections={criteriaSections}
         {...over}
       />
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
-  return { user, ...view };
+}
+export function mountGenerate(server: StubServer, over: Partial<ComponentProps<typeof GenerateForm>> = {}) {
+  const user = userEvent.setup();
+  return { user, ...render(generateElement(server, over)) };
 }
 export type User = ReturnType<typeof userEvent.setup>;
 export type StepKey = 'types' | 'employees' | 'validate' | 'process';
@@ -71,6 +74,14 @@ export const pickMethod = (user: User, method: 'criteria' | 'individual') =>
 export const figures = (block: HTMLElement) =>
   Object.fromEntries([...block.querySelectorAll<HTMLElement>('[data-figure]')].map((el) => [el.dataset.figure, el.textContent]));
 export const employeeCount = () => figures(screen.getByTestId('generate-employee-count'));
+
+/** Step 3 (fed8129b): the five figures, the button of each status, the list, and the lines of the page on screen. */
+export const statusFigures = () => figures(within(section('validate')).getByTestId('generate-figures'));
+export const peopleList = () => within(section('validate')).getByTestId('generate-people');
+export const statusFilter = (key: string) => peopleList().querySelector<HTMLButtonElement>(`button[data-filter="${key}"]`)!;
+export const personRows = () => [...peopleList().querySelectorAll<HTMLElement>('tr[data-employee]')];
+/** What stands beside the button of the step. */
+export const beside = () => screen.queryByTestId('generate-beside')?.textContent ?? null;
 
 /** What the server action received, in order. */
 export const posted = (data: FormData): [string, string][] => [...data.entries()].map(([name, value]) => [name, String(value)]);

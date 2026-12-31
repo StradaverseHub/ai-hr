@@ -114,6 +114,7 @@ export function MyLeaveDashboard({
   locale,
   why,
   whyPanel,
+  emptyText,
 }: {
   cards: MyLeaveDashboardCard[];
   /** Shared leave groups HR placed Primary or Secondary, pre-translated (46afcc48) — non-clickable tiles. */
@@ -121,6 +122,8 @@ export function MyLeaveDashboard({
   locale: string;
   why?: LeaveDashboardWhy;
   whyPanel?: ReactNode;
+  /** 8c6b510b — what is said when there is no card, on somebody else's page. Absent: to the employee themself. */
+  emptyText?: string;
 }) {
   const t = useTranslations('leave.myLeave');
   const tTable = useTranslations('me.leaveBalanceTable');
@@ -148,7 +151,7 @@ export function MyLeaveDashboard({
   };
 
   if (cards.length === 0 && sharedGroups.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t('noCards')}</p>;
+    return <p className="text-sm text-muted-foreground">{emptyText ?? t('noCards')}</p>;
   }
 
   const selected = cards.find((c) => c.leaveTypeId === selectedId) ?? null;

@@ -26,9 +26,9 @@ async function askLabels(session:SessionContext,t:Translate){
  const access=await mayUseAssistant(session).catch(()=>({allowed:false as const}));
  return access.allowed?{label:t('ask'),openingLabel:t('opening')}:null;
 }
-async function draw(p:Common,t:Translate,view:WhyPanelView|null){
+async function draw(p:Common,t:Translate,view:WhyPanelView|null,ask=true){
  if(!view)return <p id={p.id} tabIndex={-1} role="status" data-why-unavailable className="mt-2 rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">{t('unavailable')}</p>;
- return <><WhyPanel id={p.id} view={view} ask={await askLabels(p.session,t)} closeHref={p.closeHref} closeLabel={t('close')}/><FocusOnMount targetId={p.id}/></>;
+ return <><WhyPanel id={p.id} view={view} ask={ask?await askLabels(p.session,t):null} closeHref={p.closeHref} closeLabel={t('close')}/><FocusOnMount targetId={p.id}/></>;
 }
 const settle=async<T,>(read:()=>Promise<T>):Promise<T|null>=>{try{return await read();}catch{return null;}};
 
@@ -48,12 +48,22 @@ export async function DeductionWhy(p:Common&Readonly<{row:PayslipFigureRow&Reado
 }
 
 /** One own leave type: from the card the page already holds, or read as the viewer (Today). */
-export async function LeaveBalanceWhy(p:Common&Readonly<{explanation?:LeaveBalanceExplanation|null;leaveTypeId:string;employmentId?:string}>){
- const {t,locale}=await translators();
+export async function LeaveBalanceWhy(p:Common&Readonly<{explanation?:LeaveBalanceExplanation|null;leaveTypeId:string;employmentId?:string;
+ /** 8c6b510b — somebody else reads it (Request on Behalf): the employee's name, said instead of "you". The Assistant is not
+  * offered, because it answers the signed-in person about their own leave. */
+ forEmployee?:string}>){
+ const {t,locale}=await translators(),name=p.forEmployee;
  const explanation=p.explanation!==undefined?p.explanation
   :await settle(async()=>(await import('@/core/explainers/own-why')).ownLeaveBalanceWhy(p.session,{leaveTypeId:p.leaveTypeId,employmentId:p.employmentId,locale}));
+ if(name!==undefined){
+  const about=await getTranslations('leaveOnBehalf.why') as unknown as Translate;
+  const say:Translate=(key,values)=>key in LEAVE_WHY_ABOUT?about(LEAVE_WHY_ABOUT[key as keyof typeof LEAVE_WHY_ABOUT],{...values,name}):t(key,values);
+  return draw(p,t,explanation?leaveBalanceView(explanation,{locale,currency:null},say):null,false);
+ }
  return draw(p,t,explanation?leaveBalanceView(explanation,{locale,currency:null},t):null);
 }
+/** The lines of the leave panel that say "you", and the same lines about a named employee (`leaveOnBehalf.why`). */
+const LEAVE_WHY_ABOUT={'leave.title':'title','leave.canApplyFor':'canApplyFor','leave.prorated':'prorated','leave.withheld':'withheld','leave.takenOnly':'takenOnly'} as const;
 
 /** One own claim type, from the balance the claims page already read from the claims owner. The amounts are labelled
  * with the employing company's own currency (lib/money.ts: never a defaulted "RM"). */

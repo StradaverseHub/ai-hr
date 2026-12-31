@@ -88,3 +88,9 @@ Replaces "three more names" above. The owner approved the plan and its decisions
 - The comparison and the switch are tenant-wide per leave type. They are offered behind the same Leave Configuration
   administrator gate as every other leave type setting.
 - Superseding 9816a5ad for carry forward: the leave type's carry columns stay and still govern unswitched types.
+
+## Amendment, 31 December 2026: the pay items are on Leave Policy (board d5444f97, revision 3)
+
+There is no Payroll Impact tab. Each pay item stands beside its setting on Leave Policy. The one for unpaid leave is needed by a
+leave type that is unpaid or allows unpaid leave, and is asked for when one of those two settings is saved, no longer by every save
+of the tab. See `docs/adr/2026-12-18-leave-configuration-tabs.md`.

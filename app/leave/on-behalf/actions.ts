@@ -44,12 +44,12 @@ export async function previewLeaveOnBehalfApprovalFlowAction(question: LeaveAppr
   return readLeaveApprovalFlow(await getSession(), question, { requestOnBehalf: true });
 }
 
-/** For whom a decision of Approve on Behalf is, why the person acts, and the step the page showed ('' for a request without
- *  steps). Null: not what the page posts. */
+/** For whom a decision of Approve on Behalf is, and the step the page showed ('' for a request without steps). Null: not what the
+ *  page posts. A page that was open before the reason for acting was removed (8c6b510b) still posts it as `note`: it is not read. */
 function actOf(formData: FormData) {
   const approver = String(formData.get('approver') ?? ''), step = String(formData.get('expectedStep') ?? '');
   if (!UUID.test(approver) || !/^\d{0,3}$/.test(step)) return null;
-  return { onBehalfOfEmploymentId: approver, note: String(formData.get('note') ?? ''), expectedStepIndex: step === '' ? null : Number(step) };
+  return { onBehalfOfEmploymentId: approver, expectedStepIndex: step === '' ? null : Number(step) };
 }
 /** Back to the approver's requests, in the same order. */
 function backToApprover(formData: FormData, feedback: Record<string, string>): string {

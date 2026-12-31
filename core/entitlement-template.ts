@@ -77,7 +77,7 @@
  * Making it exact needs the deciding lineage recorded ON the grant, which is a schema change and a
  * separate item.
  */
-import { and, asc, eq, gte, inArray, isNull, lt, lte, or, gt, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, gte, inArray, isNull, lt, lte, or, gt, sql } from 'drizzle-orm';
 
 import { compareEntitlementTables } from '../lib/entitlement-table-order';
 // r219 — the product's business-day clock. "Has this version started yet" is a comparison against
@@ -96,15 +96,14 @@ import { appendEvent, actorOf } from '../db/events';
 import {
   assignment,
   employment,
+  entitlementEligibilityExclusion,
   entitlementEligibilityRule,
-  entitlementEligibilityMember,
   entitlementTemplate,
   jobGrade,
   leaveLedger,
   leaveType,
   person,
 } from '../db/schema';
-import { anyUuid } from '../db/sql-arrays';
 import { bandFor, validateServiceBands, type AccrualConfig, type ServiceBand } from './leave-compute';
 import {
   registerTableCarry,
@@ -125,6 +124,7 @@ import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
 import { countingLeaveBenefitDatesTx, type LeaveBenefitDate } from './leave-benefit-date-row';
+import { keepTakenOutTx, namedRuleMembersIn, takenOutByRule, takenOutIn, takesOut, type TakenOutRow } from './entitlement-rule-people';
 
 /**
  * The eligibility axes that CANNOT be resolved as at a past date, because the columns behind them carry no
@@ -170,6 +170,11 @@ export type EligibilityRuleRow = {
    * Optional so a row built by hand (a test) reads as 'criteria'; `toRuleRow` always sets it.
    */
   selectionMode?: 'criteria' | 'named';
+  /** 1472380d — HR took employees out of this version, from a day on (`entitlement_eligibility_exclusion`, migration 11150): it
+   *  holds everybody it matches or names without them (core/entitlement-rule-people.ts). Absent when nobody was. */
+  takenOut?: boolean;
+  /** 1472380d — the employees of a list that is not stored yet. No stored rule has it. */
+  names?: readonly string[];
 };
 
 /**
@@ -295,51 +300,64 @@ export async function createEntitlementTemplate(
     carry?: TableCarry;
   },
 ): Promise<EntitlementTemplateRow> {
+  const cleaned = cleanNewTable(p);
+  return withTenant(ctx, async (tx) => {
+    // Mutate the dependency graph only outside participating leave-command intervals.
+    // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
+    return createEntitlementTemplateTx(tx, ctx, cleaned);
+  });
+}
+
+type NewTable = Parameters<typeof createEntitlementTemplate>[1];
+
+/** What a new table needs of itself, asked before anything is locked. */
+export function cleanNewTable(p: NewTable): NewTable {
   const name = cleanName(p.name);
   // THE SHARED validator, moved out of core/admin.ts by this item so leave_policy and this table can never
   // disagree about what a legal band table is. It also enforces the 20-band ceiling, which must equal
   // `isWellFormedBands`' — a writer that accepts what the resolver rejects produces no band at all, i.e.
   // a wrong day count with nothing on screen to say so.
   validateServiceBands(p.serviceBands);
-  const postedCarry = p.carry ? validateTableCarry(p.carry) : null;
-  return withTenant(ctx, async (tx) => {
-    // Mutate the dependency graph only outside participating leave-command intervals.
-    // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
-    // b3a88b4c — a Replacement Leave type that follows Replacement Credit takes no table. Asked of every writer that could
-    // give it one, or a rule or a default for one; ending and deleting stay allowed.
-    await assertDaysNotFromCreditsOnlyTx(tx, ctx, [p.leaveTypeId]);
-    const carry = postedCarry ?? (await leaveTypeSeedCarryTx(tx, p.leaveTypeId));
-    const [row] = await tx
-      .insert(entitlementTemplate)
-      .values({
-        tenantId: ctx.tenantId,
-        // Placeholder — overwritten with the row's own id immediately below. Drizzle has no
-        // `DEFAULT id` for a second column, and a lineage that is not the first version's id would make
-        // "the original" unfindable.
-        lineageId: sql`gen_random_uuid()`,
-        leaveTypeId: p.leaveTypeId,
-        name,
-        serviceBands: p.serviceBands,
-        ...tableCarryColumns(carry),
-        validFrom: p.validFrom,
-        validTo: null,
-      })
-      .returning();
-    await tx
-      .update(entitlementTemplate)
-      .set({ lineageId: row.id })
-      .where(eq(entitlementTemplate.id, row.id));
-    await appendEvent(tx, {
+  return { ...p, name, carry: p.carry ? validateTableCarry(p.carry) : undefined };
+}
+
+/** The same in the caller's transaction, which holds the configuration lock: a table can be created with its employees
+ *  (1472380d, core/entitlement-table-create.ts). `p` comes from `cleanNewTable`. */
+export async function createEntitlementTemplateTx(tx: Tx, ctx: SessionContext, p: NewTable): Promise<EntitlementTemplateRow> {
+  // b3a88b4c — a Replacement Leave type that follows Replacement Credit takes no table. Asked of every writer that could
+  // give it one, or a rule or a default for one; ending and deleting stay allowed.
+  await assertDaysNotFromCreditsOnlyTx(tx, ctx, [p.leaveTypeId]);
+  const carry = p.carry ?? (await leaveTypeSeedCarryTx(tx, p.leaveTypeId));
+  const [row] = await tx
+    .insert(entitlementTemplate)
+    .values({
       tenantId: ctx.tenantId,
-      aggregateType: 'entitlement_template',
-      aggregateId: row.id,
-      eventType: 'entitlement-template.created',
-      payload: { lineageId: row.id, leaveTypeId: p.leaveTypeId, name, validFrom: p.validFrom, carry },
-      actor: actorOf(ctx),
-    });
-    return toTemplateRow({ ...row, lineageId: row.id });
+      // Placeholder — overwritten with the row's own id immediately below. Drizzle has no
+      // `DEFAULT id` for a second column, and a lineage that is not the first version's id would make
+      // "the original" unfindable.
+      lineageId: sql`gen_random_uuid()`,
+      leaveTypeId: p.leaveTypeId,
+      name: p.name,
+      serviceBands: p.serviceBands,
+      ...tableCarryColumns(carry),
+      validFrom: p.validFrom,
+      validTo: null,
+    })
+    .returning();
+  await tx
+    .update(entitlementTemplate)
+    .set({ lineageId: row.id })
+    .where(eq(entitlementTemplate.id, row.id));
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'entitlement_template',
+    aggregateId: row.id,
+    eventType: 'entitlement-template.created',
+    payload: { lineageId: row.id, leaveTypeId: p.leaveTypeId, name: p.name, validFrom: p.validFrom, carry },
+    actor: actorOf(ctx),
   });
+  return toTemplateRow({ ...row, lineageId: row.id });
 }
 
 /**
@@ -836,6 +854,10 @@ export async function updateEligibilityRule(
         })
         .where(eq(entitlementEligibilityRule.id, open.id))
         .returning();
+      // 1472380d — HR took them out of THAT table; a rule pointed at another one starts with its whole group.
+      if (row.templateLineageId !== open.templateLineageId) {
+        await tx.delete(entitlementEligibilityExclusion).where(eq(entitlementEligibilityExclusion.ruleId, open.id));
+      }
       await appendEvent(tx, {
         tenantId: ctx.tenantId,
         aggregateType: 'entitlement_eligibility_rule',
@@ -863,6 +885,9 @@ export async function updateEligibilityRule(
         validTo: null,
       })
       .returning();
+    if (next.templateLineageId === open.templateLineageId) {
+      await keepTakenOutTx(tx, { tenantId: ctx.tenantId, fromRuleIds: [open.id], toRuleId: next.id, validFrom: p.validFrom });
+    }
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'entitlement_eligibility_rule',
@@ -1459,7 +1484,7 @@ export async function listEligibilityRules(
       conds.push(or(isNull(entitlementEligibilityRule.validTo), gt(entitlementEligibilityRule.validTo, p.asOf))!);
     }
     const rows = await tx
-      .select()
+      .select(ruleColumns)
       .from(entitlementEligibilityRule)
       .where(conds.length ? and(...conds) : undefined)
       .orderBy(asc(entitlementEligibilityRule.name), asc(entitlementEligibilityRule.validFrom));
@@ -1597,6 +1622,8 @@ export type EligibilityRuleExplanation = {
   failsOnCombination: boolean;
   /** 16282297 — a named rule that does not list this employee (tested, not matched, no axis to blame). */
   notNamed?: boolean;
+  /** 1472380d — HR took this employee out of this rule's table (tested, not matched, no axis to blame). */
+  takenOut?: boolean;
   /** This rule narrows by an axis with no effective dating in the schema (`UNDATED_ELIGIBILITY_AXES`), so
    *  its answer is TODAY'S value however far back `asOf` reaches. */
   usesUndatedAxis: boolean;
@@ -1773,19 +1800,14 @@ export async function explainEntitlementEligibility(
   const templatesInForce = lineageIds.length
     ? await activeTemplatesAt(tx, p.asOf, [p.leaveTypeId])
     : new Map<string, EntitlementTemplateRow>();
-  /** The lineage's CURRENT version — how a STOPPED table still gets a name. Latest `validFrom` wins. */
-  const templateHead = new Map<string, EntitlementTemplateRow>();
-  for (const t of allVersions) {
-    const prev = templateHead.get(t.lineageId);
-    if (!prev || t.validFrom >= prev.validFrom) templateHead.set(t.lineageId, t);
-  }
-
   const ruleVersions = lineageIds.length
     ? (
         await tx
-          .select()
+          .select(ruleColumns)
           .from(entitlementEligibilityRule)
           .where(inArray(entitlementEligibilityRule.templateLineageId, lineageIds))
+          // The resolver's own order: two rules of one name are listed the same way each time, and by both readers.
+          .orderBy(entitlementEligibilityRule.createdAt, entitlementEligibilityRule.id)
       ).map(toRuleRow)
     : [];
   // IN FORCE, asked in SQL with the resolver's own predicate rather than compared again in TypeScript.
@@ -1805,6 +1827,31 @@ export async function explainEntitlementEligibility(
         ).map((r) => r.id)
       : [],
   );
+  return explainRules(p, winner, explainedRules(allVersions, templatesInForce, ruleVersions, inForceIds), liveAnswers(tx, p.employmentId));
+}
+
+/** The rules one explanation lists, with the tables they point at. */
+type ExplainedRules = {
+  /** One version per rule lineage, by name. */
+  rules: EligibilityRuleRow[];
+  inForceIds: ReadonlySet<string>;
+  templatesInForce: ReadonlyMap<string, EntitlementTemplateRow>;
+  templateHead: ReadonlyMap<string, EntitlementTemplateRow>;
+};
+
+function explainedRules(
+  allVersions: readonly EntitlementTemplateRow[],
+  templatesInForce: ReadonlyMap<string, EntitlementTemplateRow>,
+  ruleVersions: readonly EligibilityRuleRow[],
+  inForceIds: ReadonlySet<string>,
+): ExplainedRules {
+  /** The lineage's CURRENT version — how a STOPPED table still gets a name. Latest `validFrom` wins. */
+  const templateHead = new Map<string, EntitlementTemplateRow>();
+  for (const t of allVersions) {
+    const prev = templateHead.get(t.lineageId);
+    if (!prev || t.validFrom >= prev.validFrom) templateHead.set(t.lineageId, t);
+  }
+
   /**
    * ONE ENTRY PER RULE LINEAGE — the version IN FORCE at `asOf` where there is one, and otherwise the
    * lineage's latest version.
@@ -1831,48 +1878,79 @@ export async function explainEntitlementEligibility(
     if (live !== prevLive ? live : r.validFrom >= prev.validFrom) ruleHeads.set(r.lineageId, r);
   }
 
+  return {
+    rules: [...ruleHeads.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    inForceIds,
+    templatesInForce,
+    templateHead,
+  };
+}
+
+/** Is this employee compared with the rule at all? Only a rule in force over a table in force reaches anybody. */
+const reaches = (explained: ExplainedRules, rule: EligibilityRuleRow): boolean =>
+  explained.inForceIds.has(rule.id) && explained.templatesInForce.has(rule.templateLineageId);
+
+/** A rule's conditions one at a time, in the criteria vocabulary's own order. */
+const conditionsOneByOne = (rule: EligibilityRuleRow): { axis: string; only: OrgCriteria }[] =>
+  narrowedOrgCriteriaAxes(rule.criteria).map((axis) => ({
+    axis,
+    only: { [axis]: (rule.criteria as Record<string, unknown>)[axis] } as OrgCriteria,
+  }));
+
+/** What an explanation asks about its employee. Each is answered in SQL, by the read the resolver makes for it. */
+type ExplanationAnswers = {
+  /** `resolveOrgCriteriaTargets`, narrowed to this employee. */
+  holds(criteria: OrgCriteria, asOf: string): Promise<boolean>;
+  /** 16282297 — is this employee on the rule's list (`namedRuleMembersIn`)? */
+  named(rule: EligibilityRuleRow): Promise<boolean>;
+  /** 1472380d — did HR take this employee out of the rule by `asOf` (`takenOutIn`)? */
+  takenOut(rule: EligibilityRuleRow, asOf: string): Promise<boolean>;
+  facts(asOf: string): Promise<EligibilityEmployeeFacts | null>;
+};
+
+/** One statement per question. */
+const liveAnswers = (tx: Tx, employmentId: string): ExplanationAnswers => ({
+  holds: async (criteria, asOf) => (await resolveOrgCriteriaTargets(tx, { criteria, asOf, employmentIds: [employmentId] })).length > 0,
+  named: async (rule) => ((await namedRuleMembersIn(tx, [rule], [employmentId])).get(rule.id) ?? []).length > 0,
+  takenOut: async (rule, asOf) => (await takenOutIn(tx, [rule], [employmentId], asOf)).length > 0,
+  facts: (asOf) => employeeCriteriaFactsAt(tx, employmentId, asOf),
+});
+
+/** The explanation itself, from the rules and the answers: the ONE code path, whoever read them. */
+async function explainRules(
+  p: { employmentId: string; leaveTypeId: string; asOf: string },
+  winner: ResolvedEntitlement | null,
+  explained: ExplainedRules,
+  answers: ExplanationAnswers,
+): Promise<EntitlementEligibilityExplanation> {
+  const { inForceIds, templatesInForce, templateHead } = explained;
   // IS THIS EMPLOYMENT EVEN A CANDIDATE ON THIS DATE? `resolveOrgCriteriaTargets` excludes anybody not yet
   // hired or already terminated as of `asOf`, BEFORE any criterion is considered. An empty criteria object
   // asks exactly that and nothing else — and it is the same call, so the answer cannot drift.
-  const activeAtDate =
-    (await resolveOrgCriteriaTargets(tx, { criteria: {}, asOf: p.asOf, employmentIds: [p.employmentId] })).length > 0;
-
-  const facts = activeAtDate ? await employeeCriteriaFactsAt(tx, p.employmentId, p.asOf) : null;
+  const activeAtDate = await answers.holds({}, p.asOf);
+  // Read when a condition fails, and once however many do.
+  let employee: Promise<EligibilityEmployeeFacts | null> | undefined;
+  const facts = () => (employee ??= answers.facts(p.asOf));
 
   const rules: EligibilityRuleExplanation[] = [];
-  for (const rule of [...ruleHeads.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const rule of explained.rules) {
     const inForce = inForceIds.has(rule.id);
     const pointsAtTableInForce = templatesInForce.has(rule.templateLineageId);
-    const testable = inForce && pointsAtTableInForce && activeAtDate;
+    const testable = reaches(explained, rule) && activeAtDate;
     // 16282297 — a NAMED rule first asks whether this employee is on its list (the same member read the resolver
     // makes), and only then the same criteria question. Not on the list is its own answer, never an axis.
-    const notNamed =
-      testable && rule.selectionMode === 'named'
-        ? ((await namedRuleMembersIn(tx, [rule], [p.employmentId])).get(rule.id) ?? []).length === 0
-        : false;
-    const matched = testable && !notNamed
-      ? (
-          await resolveOrgCriteriaTargets(tx, {
-            criteria: rule.criteria,
-            asOf: p.asOf,
-            employmentIds: [p.employmentId],
-          })
-        ).length > 0
-      : false;
+    const notNamed = testable && rule.selectionMode === 'named' && !(await answers.named(rule));
+    // 1472380d — taken out by HR, whatever their details say: its own answer too, from the resolver's own read.
+    const takenOut = testable && (await answers.takenOut(rule, p.asOf));
+    const matched = testable && !notNamed && !takenOut && (await answers.holds(rule.criteria, p.asOf));
 
     let firstFailure: EligibilityAxisFailure | null = null;
-    if (testable && !matched && !notNamed) {
+    if (testable && !matched && !notNamed && !takenOut) {
       // ONE AXIS AT A TIME, THROUGH THE SAME RESOLVER. The first subset that excludes this employee names
       // the axis; nothing is compared here.
-      for (const axis of narrowedOrgCriteriaAxes(rule.criteria)) {
-        const only = { [axis]: (rule.criteria as Record<string, unknown>)[axis] } as OrgCriteria;
-        const hits = await resolveOrgCriteriaTargets(tx, {
-          criteria: only,
-          asOf: p.asOf,
-          employmentIds: [p.employmentId],
-        });
-        if (hits.length === 0) {
-          firstFailure = { axis, employeeValue: employeeValueForAxis(facts, axis, rule.criteria) };
+      for (const { axis, only } of conditionsOneByOne(rule)) {
+        if (!(await answers.holds(only, p.asOf))) {
+          firstFailure = { axis, employeeValue: employeeValueForAxis(await facts(), axis, rule.criteria) };
           break;
         }
       }
@@ -1891,8 +1969,9 @@ export async function explainEntitlementEligibility(
       matched,
       tested: testable,
       firstFailure,
-      failsOnCombination: testable && !matched && !notNamed && firstFailure === null,
+      failsOnCombination: testable && !matched && !notNamed && !takenOut && firstFailure === null,
       notNamed,
+      takenOut,
       usesUndatedAxis: usesUndatedEligibilityAxis(rule.criteria),
     });
   }
@@ -1908,6 +1987,80 @@ export async function explainEntitlementEligibility(
     rules,
     usesUndatedAxis: rules.some((r) => r.usesUndatedAxis),
   };
+}
+
+/**
+ * The configuration `explainEntitlementEligibility` reads, answered from rows already read for the caller's transaction
+ * (bundled own leave inputs, core/own-leave-inputs.ts). Each method is its statement's own predicate and order.
+ */
+export type EligibilityExplanationInputs = Pick<TemplateResolverInputs, 'templatesAt' | 'rulesAt' | 'takenOut'> & {
+  /** Every version of the leave type's entitlement tables, whatever its dates. */
+  templateVersions(leaveTypeId: string): TemplateSelect[];
+  /** Every version of the rules of these table lineages, `order by created_at, id`. */
+  ruleVersions(templateLineageIds: readonly string[]): RuleSelect[];
+};
+
+/**
+ * 8c6b510b — `explainEntitlementEligibility` for SEVERAL leave types of ONE employee, item for item the same answer, with as many
+ * statements for thirty leave types as for one: the configuration comes from rows already read, every question put to the
+ * criteria (is the employment active, does a rule hold, and each of its conditions alone) is one statement
+ * (`resolveOrgCriteriaTargetsBatch`, as in the resolver), the lists of named rules are one, and the facts a failed condition
+ * quotes are read once per date. The single reader stops at the first condition that fails; here all are asked at once.
+ */
+export async function explainEntitlementEligibilitiesTx(
+  tx: Tx,
+  employmentId: string,
+  items: readonly { leaveTypeId: string; asOf: string; winner: ResolvedEntitlement | null }[],
+  pre: EligibilityExplanationInputs,
+): Promise<EntitlementEligibilityExplanation[]> {
+  if (items.length === 0) return [];
+  const days = [...new Set(items.map((item) => item.asOf))];
+  const inForceOn = new Map(days.map((asOf) => [asOf, new Set(pre.rulesAt(asOf).map((rule) => rule.id))]));
+  const outOn = new Map(days.map((asOf) => [asOf, takenOutByRule(pre.takenOut([employmentId], asOf))]));
+  const asked = items.map((item) => {
+    const versions = pre.templateVersions(item.leaveTypeId).map(toTemplateRow);
+    const explained = explainedRules(
+      versions,
+      activeTemplatesFrom(pre.templatesAt(item.asOf, [item.leaveTypeId])),
+      pre.ruleVersions([...new Set(versions.map((t) => t.lineageId))]).map(toRuleRow),
+      inForceOn.get(item.asOf)!,
+    );
+    return { item, explained, compared: explained.rules.filter((rule) => reaches(explained, rule)) };
+  });
+
+  const members = await namedRuleMembersIn(tx, asked.flatMap((a) => a.compared), [employmentId]);
+  const named = (rule: EligibilityRuleRow) => (members.get(rule.id) ?? []).length > 0;
+  const takenOut = (rule: EligibilityRuleRow, asOf: string) => outOn.get(asOf)?.get(rule.id) !== undefined;
+  const questions = new Map<string, { criteria: OrgCriteria; asOf: string; employmentIds: string[] }>();
+  const key = (criteria: OrgCriteria, asOf: string) => `${asOf}|${JSON.stringify(criteria)}`;
+  const ask = (criteria: OrgCriteria, asOf: string) => questions.set(key(criteria, asOf), { criteria, asOf, employmentIds: [employmentId] });
+  for (const { item, compared } of asked) {
+    ask({}, item.asOf);
+    for (const rule of compared) {
+      if (takenOut(rule, item.asOf) || (rule.selectionMode === 'named' && !named(rule))) continue;
+      ask(rule.criteria, item.asOf);
+      for (const { only } of conditionsOneByOne(rule)) ask(only, item.asOf);
+    }
+  }
+  const hits = await resolveOrgCriteriaTargetsBatch(tx, [...questions.values()]);
+  const held = new Map([...questions.keys()].map((question, i) => [question, hits[i].length > 0]));
+
+  const live = liveAnswers(tx, employmentId);
+  const facts = new Map<string, EligibilityEmployeeFacts | null>();
+  const answers: ExplanationAnswers = {
+    holds: async (criteria, asOf) => held.get(key(criteria, asOf)) ?? live.holds(criteria, asOf),
+    named: async (rule) => named(rule),
+    takenOut: async (rule, asOf) => takenOut(rule, asOf),
+    facts: async (asOf) => {
+      if (!facts.has(asOf)) facts.set(asOf, await live.facts(asOf));
+      return facts.get(asOf)!;
+    },
+  };
+  const out: EntitlementEligibilityExplanation[] = [];
+  for (const { item, explained } of asked) {
+    out.push(await explainRules({ employmentId, leaveTypeId: item.leaveTypeId, asOf: item.asOf }, item.winner, explained, answers));
+  }
+  return out;
 }
 
 /**
@@ -2010,6 +2163,7 @@ export function eligibilityNoticeFrom(
         failingAxisValue: r.firstFailure ? r.firstFailure.employeeValue : null,
         failsOnCombination: r.failsOnCombination,
         notNamed: r.notNamed === true,
+        ...(r.takenOut ? { takenOut: true } : {}),
         href: opts.href ? opts.href(r.ruleLineageId) : null,
       };
     }),
@@ -2135,32 +2289,11 @@ export type TemplateResolverInputs = {
   leaveTypeIdsWithRulesAt(asOf: string, leaveTypeIds: readonly string[]): Set<string>;
   defaultLineages(leaveTypeIds: readonly string[]): { id: string; lineageId: string | null; entitlementType: string }[];
   rulesAt(asOf: string): RuleSelect[];
+  /** 1472380d — `takenOutIn`'s rows of these employments on that day, for every rule version. */
+  takenOut(employmentIds: readonly string[], asOf: string): TakenOutRow[];
   /** 7ee0135e revision 3 — `countingLeaveBenefitDatesTx`'s rows among these employments. */
   countingBenefitDates(employmentIds: readonly string[]): LeaveBenefitDate[];
 };
-
-/**
- * 16282297 — rule version id → its named employees among `employmentIds`, for the NAMED rules of `rules` only. One
- * statement over `entitlement_eligibility_member` (indexed on (tenant_id, employment_id) and unique on (rule_id,
- * employment_id)); no statement at all when no rule is named or the batch is empty.
- */
-async function namedRuleMembersIn(
-  tx: Tx,
-  rules: readonly Pick<EligibilityRuleRow, 'id' | 'selectionMode'>[],
-  employmentIds: readonly string[],
-): Promise<Map<string, string[]>> {
-  const out = new Map<string, string[]>();
-  const namedIds = rules.filter((r) => r.selectionMode === 'named').map((r) => r.id);
-  if (namedIds.length === 0 || employmentIds.length === 0) return out;
-  for (const id of namedIds) out.set(id, []);
-  const rows = await tx
-    .select({ ruleId: entitlementEligibilityMember.ruleId, employmentId: entitlementEligibilityMember.employmentId })
-    .from(entitlementEligibilityMember)
-    // One bind parameter per list (ADR 0181 decision 5): one statement shape whatever the batch size.
-    .where(and(anyUuid(entitlementEligibilityMember.ruleId, namedIds), anyUuid(entitlementEligibilityMember.employmentId, employmentIds)));
-  for (const row of rows) out.get(row.ruleId)?.push(row.employmentId);
-  return out;
-}
 
 export async function buildTemplateEntitlementResolver(
   tx: Tx,
@@ -2257,7 +2390,7 @@ export async function buildTemplateEntitlementResolver(
 
   const ruleRows = (
     pre ? pre.rulesAt(p.asOf) : await tx
-      .select()
+      .select(ruleColumns)
       .from(entitlementEligibilityRule)
       .where(
         and(
@@ -2290,19 +2423,27 @@ export async function buildTemplateEntitlementResolver(
   // companies), narrowed to its members within the batch. ⚠️ An EMPTY `employmentIds` means NO restriction to that
   // resolver, so a named rule with no member in the batch is never asked: it matches nobody.
   const membersByRule = await namedRuleMembersIn(tx, ruleRows, empIds);
-  const candidateIds = (rule: EligibilityRuleRow): string[] | null =>
-    rule.selectionMode === 'named' ? (membersByRule.get(rule.id) ?? []) : empIds;
+  // 1472380d — AND NO RULE IS ASKED ABOUT AN EMPLOYEE HR TOOK OUT OF IT by `asOf`, for the grade they have and for the one they came
+  // from alike. Read only when a rule in play has any; every other rule keeps the very list it had.
+  const outOfRule = takenOutByRule(pre ? pre.takenOut(empIds, p.asOf) : await takenOutIn(tx, ruleRows, empIds, p.asOf));
+  const candidates = new Map<string, string[]>();
+  for (const rule of ruleRows) {
+    const all = rule.selectionMode === 'named' ? (membersByRule.get(rule.id) ?? []) : empIds;
+    const out = outOfRule.get(rule.id);
+    candidates.set(rule.id, out ? all.filter((id) => !out.has(id)) : all);
+  }
+  const candidateIds = (rule: EligibilityRuleRow): string[] => candidates.get(rule.id) ?? [];
 
   // employmentId → the rules that match it, unranked. One query per rule, narrowed to the batch; from preloaded inputs,
   // the same query of every rule as one statement, each answer in its rule's place.
   const matchedByEmp = new Map<string, EligibilityRuleRow[]>();
-  const askable = ruleRows.filter((rule) => (candidateIds(rule) ?? []).length > 0);
+  const askable = ruleRows.filter((rule) => candidateIds(rule).length > 0);
   const batchedAnswers = pre
-    ? await resolveOrgCriteriaTargetsBatch(tx, askable.map((rule) => ({ criteria: rule.criteria, asOf: p.asOf, employmentIds: candidateIds(rule)! })))
+    ? await resolveOrgCriteriaTargetsBatch(tx, askable.map((rule) => ({ criteria: rule.criteria, asOf: p.asOf, employmentIds: candidateIds(rule) })))
     : null;
   const batched = batchedAnswers ? new Map(askable.map((rule, i) => [rule.id, batchedAnswers[i]])) : null;
   for (const rule of ruleRows) {
-    const ids = candidateIds(rule) ?? [];
+    const ids = candidateIds(rule);
     if (ids.length === 0) continue;
     const hits = batched ? (batched.get(rule.id) ?? []) : await resolveOrgCriteriaTargets(tx, {
       criteria: rule.criteria,
@@ -2337,7 +2478,7 @@ export async function buildTemplateEntitlementResolver(
     for (const rule of ruleRows) {
       const gradeIds = rule.criteria.gradeIds ?? [];
       if (gradeIds.length === 0) continue;
-      const ids = (candidateIds(rule) ?? []).filter((id) => gradeIds.includes(benefitDates.get(id)?.keptGradeId ?? ''));
+      const ids = candidateIds(rule).filter((id) => gradeIds.includes(benefitDates.get(id)?.keptGradeId ?? ''));
       if (ids.length > 0) asks.push({ rule, employmentIds: ids });
     }
     const answers = await resolveOrgCriteriaTargetsBatch(
@@ -2917,7 +3058,10 @@ const toTemplateRow = (r: TemplateSelect): EntitlementTemplateRow => {
   };
 };
 
-const toRuleRow = (r: RuleSelect): EligibilityRuleRow => ({
+/** A rule as the readers of who it holds take it: its own columns, and whether HR took anybody out of this version. */
+const ruleColumns = { ...getTableColumns(entitlementEligibilityRule), takenOut: takesOut };
+
+const toRuleRow = (r: RuleSelect & { takenOut?: boolean }): EligibilityRuleRow => ({
   id: r.id,
   lineageId: r.lineageId,
   name: r.name,
@@ -2927,6 +3071,7 @@ const toRuleRow = (r: RuleSelect): EligibilityRuleRow => ({
   validTo: r.validTo,
   createdAt: r.createdAt,
   selectionMode: r.selectionMode === 'named' ? 'named' : 'criteria',
+  ...(r.takenOut ? { takenOut: true } : {}),
 });
 
 export type { ServiceBand };

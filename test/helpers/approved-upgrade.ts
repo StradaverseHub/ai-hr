@@ -924,6 +924,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14490,when:1795495011090,tag:'11090_leave_cancellation_on_behalf'},
  // 31 Dec 2026 (board 1d8bcf8e, 11130, PROVISIONAL) — attendance_workflow_request_waiting_idx: the attendance requests still waiting, by company, for Approve On Behalf. And the rule on the visible people, asked first by a transaction that reads many requests (zz_attendance_visible_first): nobody reads anything new, and no row, grant or function changes.
  {idx:14530,when:1795495011130,tag:'11130_attendance_requests_waiting'},
+ // 31 Dec 2026 (board df384f3d, 11140, PROVISIONAL) — the Reason field of a leave type is Required or Optional: a type stored as Not shown becomes Optional (leave_type.reason_shown true), and reasons ticked for a type that did not read them are removed, with one system leave-type.updated event for each such type. A baseline from before 10930 has neither, so nothing of it changes. No table, column, policy, grant or function changes.
+ {idx:14540,when:1795495011140,tag:'11140_leave_reason_two_settings'},
+ // 31 Dec 2026 (board 1472380d, 11150, PROVISIONAL) — the employees HR took out of an entitlement table, from a day on: the new entitlement_eligibility_exclusion table (tenant read, admin add and remove, no update). 11090 to 11140 belong to other items. No row is written, so every employee keeps the table they had. No existing row, policy, grant, function or trigger changes.
+ {idx:14550,when:1795495011150,tag:'11150_entitlement_selection_exclusions'},
  // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
  {idx:15410,when:1795495012010,tag:'12010_onehr_yearend_release'},
  // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
@@ -1124,6 +1128,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11080_leave_type_schedule':'5e41b4af15a0660a4aec616d580a9aa0167f6adf202b8d95f7c9791e7034d5e4',
  '11090_leave_cancellation_on_behalf':'792d68b08db8b11365f95d489176f86eb07512a3dd75e6837bb32e78611380d7',
  '11130_attendance_requests_waiting':'f71061d4649fb8f25423c4946e1e275f7f7961b46b215a4d6f3c9e3be0963324',
+ '11140_leave_reason_two_settings':'f5e69b1fbecff67001fd461903dc428b3f6d45043adaf07508f7235a6b63c28c',
+ '11150_entitlement_selection_exclusions':'147180c923aa63de63d81cc9ee922134d753a10928409daa473d1adde3d58497',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

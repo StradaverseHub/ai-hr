@@ -61,7 +61,7 @@ describe('8cc268c4 · Add Leave Type form layout — modal two-column grid with 
   });
 
   // a32e894e Stage 1 (owner-approved plan) — Description and Paid left the dialog (saved descriptions are kept;
-  // Paid is "Unpaid leave" on Payroll Impact, and a new type starts paid through a hidden "on").
+  // Paid is "This leave type is unpaid" on Leave Policy, and a new type starts paid through a hidden "on").
   it('asks for no Description (a32e894e)', () => {
     expect(form).not.toContain("t('descriptionLabel')");
     expect(form).not.toContain('name="description"');

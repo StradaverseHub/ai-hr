@@ -64,7 +64,7 @@ async function mount(width: Width, { locale = 'en', theme = 'atelier', over = {}
   edge.locale = locale;
   document.documentElement.setAttribute('data-ui-theme', theme);
   document.body.style.margin = '0';
-  const type = { id: ID, name: 'Fictional Family Leave', code: 'FAMILY_FIC', noBalance: false, completedSteps: { basic: true, policy: true, application: true, tables: false, payroll: true } };
+  const type = { id: ID, name: 'Fictional Family Leave', code: 'FAMILY_FIC', noBalance: false, completedSteps: { basic: true, policy: true, application: true, tables: false } };
   const at = { type, current: 'leaveApplicationRules' } as unknown as Parameters<typeof LeaveTypeStepBar>[0];
   const [stepBar, stepButtons] = [await LeaveTypeStepBar(at), await LeaveTypeStepLinks(at)];
   render(
@@ -79,13 +79,11 @@ async function mount(width: Width, { locale = 'en', theme = 'atelier', over = {}
                 <LeaveTypeTabs
                   stepButtons={stepButtons}
                   stepBar={stepBar}
-                  type={replacementLeaveType({ id: ID, name: type.name, code: type.code, role: null, reasonShown: true, reasonOptions: REASONS, offersEmergencyLeave: true, ...over })}
+                  type={replacementLeaveType({ id: ID, name: type.name, code: type.code, role: null, reasonOptions: REASONS, offersEmergencyLeave: true, ...over })}
                   sweep={{ leaveTypeName: type.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
                   checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
                   view="application"
                   leaveReasonsHref="/admin/leave-config/reasons"
-                  halfDayCompanies={[{ id: 'c-1', name: 'Fictional Alpha Sdn Bhd', on: true }, { id: 'c-2', name: 'Fictional Beta Sdn Bhd', on: false }]}
-                  saveHalfDayCompaniesAction={async () => ({ ok: true })}
                   updateTypeAction={noop}
                   setTypeRulesAction={noop}
                   saveTabAction={saveTab}

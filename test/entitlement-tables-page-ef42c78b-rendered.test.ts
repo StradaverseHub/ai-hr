@@ -381,25 +381,24 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await soon(async () => (await versionsOf(executives)).map((v) => [v.carry_method, Number(v.carry_percent)]), { timeout: 60_000 }).toEqual([['percent', 50]]);
   expect((await versionsOf(executives))[0].service_bands).toEqual(RANGES);
   await page.waitForURL((url) => !url.searchParams.has('editTemplate'));
-  await soon(() => form.locator('input[name="name"]').inputValue()).toBe('');
+  await form.waitFor({ state: 'detached' });
 
-  // A new table: saved first, its employees afterwards.
+  // A new table: a page of its own (1472380d, test/entitlement-table-create-1472380d-rendered.test.ts), here without employees.
   await page.getByTestId('add-entitlement-table').click();
-  await form.locator('input[name="name"]').fill('Fictional New Table');
-  await page.getByTestId('entitlement-range-days').getByLabel(tt.entitledDays, { exact: true }).fill('16');
+  const create = page.getByTestId('entitlement-table-create');
+  await create.locator('input[name="name"]').fill('Fictional New Table');
+  await create.getByLabel(`Tier 1: ${tt.entitledDays}`, { exact: true }).fill('16');
+  await page.getByTestId('entitlement-create-carry-open').click();
   await page.getByTestId('entitlement-range-maximum').getByLabel(tt.bandMaxBalance, { exact: true }).fill('20');
-  expect(await posted()).toMatchObject({ tablesLeaveTypeId: type.id, leaveTypeId: type.id, name: 'Fictional New Table', validFrom: today, tableCarry: '1', serviceBands: JSON.stringify([{ fromYears: 0, toYears: null, days: 16, maxBalanceDays: 20 }]) });
-  expect(await page.getByTestId('entitlement-form-eligibility').innerText()).toContain(tt.form.saveFirst);
-  await save.click();
+  await page.getByTestId('entitlement-create-review').click();
+  await page.getByTestId('entitlement-create-confirm').click();
+  await page.getByTestId('entitlement-table-created').waitFor();
   await page.getByTestId('entitlement-table-list').getByText('Fictional New Table').waitFor();
   expect(await card('tables').innerText()).toMatch(/\b5\b/);
-  // 4a310717: choosing them is the next step, so the save comes back to the table with its panel open. Closing it asks nothing.
-  await page.getByTestId('entitlement-selection-panel').waitFor();
-  expect(await page.getByRole('dialog').innerText()).toContain('Select Eligible Employees: Fictional New Table');
+  const [made] = Array.from(await owner.db.execute<{ bands: unknown; carry: string | null; from: string }>(sql`select service_bands as bands, carry_method::text as carry, valid_from::text as "from" from entitlement_template where leave_type_id = ${type.id}::uuid and name = 'Fictional New Table'`));
+  expect(made).toMatchObject({ bands: [{ fromYears: 0, toYears: null, days: 16, maxBalanceDays: 20 }], from: today });
+  expect(made.carry, 'its carry forward is stored with it').not.toBeNull();
   await shot('07-new-table');
-  await page.getByRole('dialog').getByRole('button', { name: en.admin.entitlementSelection.cancel, exact: true }).click();
-  await page.getByRole('dialog').waitFor({ state: 'detached' });
-  expect(new URL(page.url()).hash).toBe('');
 
   // ── A phone. ──
   await page.setViewportSize({ width: 390, height: 844 });
