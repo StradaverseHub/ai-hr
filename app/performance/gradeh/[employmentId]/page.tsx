@@ -1,6 +1,6 @@
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { Card, PageHeader } from '@/components/ui';
-import { ROUTE_LABEL, hodWords } from '@/packs/performance/onehr/gradeh-people-model';
+import { hodWords, routeWords } from '@/packs/performance/onehr/gradeh-people-model';
 import { gradehFinalAction, gradehReopenAction, offlineResultAction, openGradehAction } from '../actions';
 import { FinalBand } from './final-band';
 import { GradehHods } from './hods';
@@ -30,10 +30,10 @@ export default async function GradehPersonPage({ params }: { params: Promise<{ e
     ['Business group', row.businessGroup],
     ['Company', row.company],
     ['Department', row.department],
-    ['Route', ROUTE_LABEL[row.route]],
+    ['Route', routeWords(row.route)],
     ['Appraiser', row.appraiser],
     ['HOD', hodWords(row)],
-    ['Taking part', `On the ${cycle.name} Grade H list`],
+    ['Taking part', row.route ? `On the ${cycle.name} Grade H list` : `Rated offline for ${cycle.name}`],
     ...(past ? [['Final performance', past.perf], ['Final potential', past.pot]] as [string, string][] : []),
   ];
   return (

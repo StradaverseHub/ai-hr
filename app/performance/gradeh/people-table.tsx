@@ -6,7 +6,7 @@ import { useActionState, useState } from 'react';
 import { tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import type { ComboboxOption } from '@/components/ui/combobox';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
-import { ROUTE_LABEL, hodWords, type GradehRow } from '@/packs/performance/onehr/gradeh-people-model';
+import { hodWords, routeWords, type GradehRow } from '@/packs/performance/onehr/gradeh-people-model';
 import { setHodsBulkAction, type HodsState } from './actions';
 import { HodFields } from './hod-fields';
 
@@ -54,7 +54,7 @@ export function GradehPeopleTable({ cycleId, rows, options, canSet }: {
                 <td className="px-3 py-2"><Link href={`/performance/gradeh/${r.employmentId}`} className="text-primary">{r.name}</Link></td>
                 <td className="px-3 py-2">{r.company}</td>
                 <td className="px-3 py-2">{r.department}</td>
-                <td className="px-3 py-2">{ROUTE_LABEL[r.route]}</td>
+                <td className="px-3 py-2">{routeWords(r.route)}</td>
                 <td className="px-3 py-2">{r.appraiser}</td>
                 <td className="px-3 py-2">{hodWords(r)}</td>
               </tr>

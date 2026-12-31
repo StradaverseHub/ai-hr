@@ -3,7 +3,7 @@
  * a potential or a nomination (those are the results file's).
  */
 import { buildXlsx } from '@/lib/spreadsheet';
-import { ROUTE_LABEL, type GradehFilter, type GradehRow } from './gradeh-people-model';
+import { ROUTE_LABEL, type GradehFilter, type GradehListedRow } from './gradeh-people-model';
 import { ACK_LABEL, mytStamp, type AckState } from './gradeh-results-model';
 import { ratingRecordCell } from './rating-record-model';
 
@@ -14,7 +14,7 @@ export interface GradehProgress {
   ackSelf: string | null; ackPerson: string | null; appraiser: string | null; buCeo: string | null; hasEmail: boolean | null;
 }
 
-export function whereItIs(route: GradehRow['route'], f: GradehProgress): string {
+export function whereItIs(route: GradehListedRow['route'], f: GradehProgress): string {
   const sent = !!f.submitted;
   const blocked = route !== 'A' || sent ? '' : !f.lines ? 'No KPI lines yet'
     : Math.abs(Number(f.weight) - 100) > 0.01 ? `KPI weights must total 100% (now ${Number(f.weight)}%)` : '';
@@ -31,7 +31,7 @@ export const LIST_ACK_WORDS: Record<AckState, string> = { ...ACK_LABEL, waiting:
 export const LIST_HEAD = ['Employee ID', 'Name', 'Business group', 'Unit', 'Department', 'Route', 'Appraiser', 'HOD', 'Second HOD', 'HOD split %',
   'BU CEO', 'Where it is', 'Acknowledgement', 'Disagrees', 'Can sign in'];
 
-export interface GradehListRow extends GradehRow {
+export interface GradehListRow extends GradehListedRow {
   appraiserWords: string; hodWords: string; hod2Words: string; share: number | null; buCeoWords: string;
   where: string; ackWords: string; signIn: string;
 }

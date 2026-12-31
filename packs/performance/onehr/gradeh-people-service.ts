@@ -6,7 +6,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
-import { onehrGradehOfflineResult as O, onehrGradehPerson as T } from '../../../db/onehr-gradeh-schema';
+import { onehrGradehOfflineResult as O, onehrGradehPerson as T, onehrGradehReleaseOffline as R } from '../../../db/onehr-gradeh-schema';
 import { employment, onehrCycle, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { AREAS_OFF } from './access-admin-items';
@@ -14,7 +14,7 @@ import type { Access } from './access';
 import { loadAccess } from './access-store';
 import { policySchema } from './model';
 import { ADD_NOT_ALLOWED, CHOOSE_ROUTE, NOT_ON_CYCLE, NO_CYCLE, OVERRIDE_SUPER_ONLY, PERSON_NOT_FOUND, REASON_SCREENED,
-  addRefusal, filterRows, heldByCutoff, isGradeH, reasonRefusal, type GradehFilter, type GradehRow } from './gradeh-people-model';
+  addRefusal, filterRows, heldByCutoff, isGradeH, reasonRefusal, type GradehFilter, type GradehListedRow, type GradehRow } from './gradeh-people-model';
 import { storedTextRefusal } from './source-screen';
 
 export const gradehSwitchedOn = (): boolean => process.env.ONEHR_GRADEH === '1';
@@ -48,7 +48,7 @@ function hodsOf(nameOf: (id: string | null) => string | null, r: typeof T.$infer
   // seenHod is what the writer compares the page with: the HOD as held, even where that reads as nobody.
   return { hod: nameOf(hodId), hodId, seenHod: first, hod2: nameOf(r.hod2EmploymentId), hod2Id: r.hod2EmploymentId, split: r.hodSplit };
 }
-export function rowOf(a: Access, r: typeof T.$inferSelect, item: 'gradeh.read' | 'gradeh.download' = 'gradeh.read'): GradehRow | null {
+export function rowOf(a: Access, r: typeof T.$inferSelect, item: 'gradeh.read' | 'gradeh.download' = 'gradeh.read'): GradehListedRow | null {
   const p = a.link.person(r.employmentId);
   if (!p || a.adminRefusal(item, r.employmentId)) return null;
   const nameOf = (id: string | null) => (id ? a.link.person(id)?.name ?? null : null);
@@ -60,18 +60,31 @@ export function rowOf(a: Access, r: typeof T.$inferSelect, item: 'gradeh.read' |
   };
 }
 
+/** Someone rated on paper: no route, appraiser or HOD. */
+function offlineRow(a: Access, id: string): GradehRow | null {
+  const p = a.link.person(id);
+  return p && !a.adminRefusal('gradeh.read', id) ? {
+    employmentId: p.employmentId, employeeNo: p.employeeNo, name: p.name, businessGroup: p.businessGroup, company: p.company,
+    department: p.department, route: null, appraiser: null, hod: null, hodId: null, seenHod: null, hod2: null, hod2Id: null, split: null,
+  } : null;
+}
+
 /** The newest closed year-end with released results in this admin's scope, those people only. Null while a year-end is running. */
 export async function pastTx(tx: Tx, a: Access) {
   if (!a.admin('gradeh.read') || await yearEnd(tx)) return null;
-  const final = sql<{ perf: string; pot: string } | null>`app.onehr_gradeh_released_band(${T.cycleId}, ${T.employmentId})`;
-  const found = await tx.select({ stored: T, cycleId: reviewCycle.id, name: reviewCycle.name, final })
+  const final = (of: typeof T | typeof R) => sql<{ perf: string; pot: string } | null>`app.onehr_gradeh_released_band(${of.cycleId}, ${of.employmentId})`;
+  const closed = and(eq(reviewCycle.status, 'closed'), sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`);
+  const found = await tx.select({ stored: T, cycleId: reviewCycle.id, name: reviewCycle.name, end: reviewCycle.periodEnd, made: reviewCycle.createdAt, final: final(T) })
     .from(T).innerJoin(reviewCycle, eq(reviewCycle.id, T.cycleId)).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
-    .where(and(eq(reviewCycle.status, 'closed'), sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`))
-    .orderBy(desc(reviewCycle.periodEnd), desc(reviewCycle.createdAt));
-  const mine = found.flatMap((r) => {
-    const row = r.final ? rowOf(a, r.stored) : null;
-    return row && r.final ? [{ cycle: { id: r.cycleId, name: r.name }, row, final: r.final }] : [];
-  });
+    .where(closed);
+  // Those rated on paper are the super admin's alone; row security gives anyone else nobody.
+  const paper = a.isSuper ? await tx.select({ id: R.employmentId, cycleId: reviewCycle.id, name: reviewCycle.name, end: reviewCycle.periodEnd, made: reviewCycle.createdAt, final: final(R) })
+    .from(R).innerJoin(reviewCycle, eq(reviewCycle.id, R.cycleId)).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id)).where(closed) : [];
+  const mine = [
+    ...found.map((r) => ({ ...r, row: r.final ? rowOf(a, r.stored) : null as GradehRow | null })),
+    ...paper.map((r) => ({ ...r, row: r.final ? offlineRow(a, r.id) : null })),
+  ].flatMap((r) => (r.row && r.final ? [{ cycle: { id: r.cycleId, name: r.name }, end: r.end, made: r.made.getTime(), row: r.row, final: r.final }] : []))
+    .sort((x, y) => (x.end === y.end ? y.made - x.made : x.end < y.end ? 1 : -1));
   const cycle = mine[0]?.cycle;
   return cycle ? { cycle, people: mine.filter((r) => r.cycle.id === cycle.id) } : null;
 }

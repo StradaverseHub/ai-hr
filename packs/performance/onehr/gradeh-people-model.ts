@@ -61,7 +61,8 @@ export interface GradehRow {
   businessGroup: string | null;
   company: string | null;
   department: string | null;
-  route: GradehRoute;
+  /** Null: rated on paper, so never on the list. */
+  route: GradehRoute | null;
   appraiser: string | null;
   hod: string | null;
   hodId: string | null; seenHod: string | null;
@@ -70,6 +71,9 @@ export interface GradehRow {
   /** The first HOD's share, when there are two. */
   split: number | null;
 }
+/** A row of someone on the list, who always has a route. */
+export interface GradehListedRow extends GradehRow { route: GradehRoute }
+export const routeWords = (route: GradehRoute | null): string => (route ? ROUTE_LABEL[route] : 'Offline');
 export const SEARCH_FIELDS = { name: 'Name', employeeNo: 'Employee ID', company: 'Company', department: 'Department', appraiser: 'Appraiser', hod: 'HOD' } as const;
 export type SearchField = keyof typeof SEARCH_FIELDS;
 export interface GradehFilter { q?: string; in?: SearchField | 'all'; route?: GradehRoute; company?: string }
@@ -77,7 +81,7 @@ export interface GradehFilter { q?: string; in?: SearchField | 'all'; route?: Gr
 /** A row's HOD column: one name, or both with their shares. */
 export const hodWords = (r: Pick<GradehRow, 'hod' | 'hod2' | 'split'>): string | null =>
   (r.hod && r.hod2 && r.split !== null ? `${r.hod} ${r.split}% · ${r.hod2} ${100 - r.split}%` : r.hod);
-export function filterRows(rows: readonly GradehRow[], f: GradehFilter): GradehRow[] {
+export function filterRows<R extends GradehRow>(rows: readonly R[], f: GradehFilter): R[] {
   const q = (f.q ?? '').trim().toLowerCase();
   const fields = f.in && f.in !== 'all' ? [f.in] : (Object.keys(SEARCH_FIELDS) as SearchField[]);
   return rows.filter((r) => (!f.route || r.route === f.route) && (!f.company || r.company === f.company)
