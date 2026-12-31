@@ -1664,6 +1664,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'5161_leave_team_minimum_present',table:'company',columns:['leave_team_minimum_present']},
  // Board 511aa74a (5695): no employment that predates it was rehired from another period.
  {tag:'5695_employment_rehire_link',table:'employment',columns:['rehired_from_employment_id']},
+ // 80f9d462 (11170): when the last day of an employment was recorded; NULL (not known) on every employment that predates it,
+ // whoever has a last day included.
+ {tag:'11170_leave_type_proration_rule',table:'employment',columns:['end_recorded_at']},
  {tag:'5760_probation_queue_kinds_and_pbp_tasks',table:'probation_outcome',columns:['extension_months']},
  {tag:'6302_resignation_postings',table:'personnel_posting',columns:['rejected_by','rejected_at','rejection_reason','due_on','baseline_values']},
  // Retained pre-maintenance revisions acquire no inferred item chains or native-source proof.

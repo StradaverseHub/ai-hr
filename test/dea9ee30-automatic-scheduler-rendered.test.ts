@@ -169,7 +169,7 @@ it('the section on Leave Policy: turned on, saved with the button at the top, an
   await bar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
   expect(await stored()).toMatchObject({ enabled: true, runHour: 6, includeExisting: true, includeNewJoiners: true, savedBy: b.adminUserId });
   // Resignees no longer keep only a part, from today on, for this leave type alone.
-  expect(await owner.db.select({ type: s.leaveTypeProrationRule.leaveTypeId, joiners: s.leaveTypeProrationRule.joiners, leavers: s.leaveTypeProrationRule.leavers }).from(s.leaveTypeProrationRule).where(eq(s.leaveTypeProrationRule.leaveTypeId, annual)))
+  expect(await owner.db.select({ type: s.leaveTypeProrationRule.leaveTypeId, joiners: s.leaveTypeProrationRule.prorateJoiners, leavers: s.leaveTypeProrationRule.prorateLeavers }).from(s.leaveTypeProrationRule).where(eq(s.leaveTypeProrationRule.leaveTypeId, annual)))
     .toContainEqual({ type: annual, joiners: true, leavers: false });
   await expect.poll(() => page.getByTestId('automatic-scheduler-state').innerText(), soon).toBe(T.enabled);
   const status = card.getByTestId('automatic-scheduler-status');
