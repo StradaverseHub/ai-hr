@@ -9481,3 +9481,22 @@ Setting remarks, Year-End Talent Box rounds, unit KPIs, the early year, reopenin
 | `17100_onehr_release_facts` | `20500` | `1795495017100` | `91d99489dcbf5b52baa4a95a08a182f1706776ae8cb6345e42b49a63f62f375d` |
 | `17200_onehr_notice_bar` | `20600` | `1795495017200` | `e1e6a72b1e436ff2ffb6e0ea829b65711dcaf9996c5df3a099cae78f2161c1ff` |
 | `17400_onehr_split_year` | `20800` | `1795495017400` | `c9864e362dea2796b1f1044f99cf0d0215f33e8125c38f7165afc85d31d55d7f` |
+
+# Performance: email, 360 and development plans, 31 December 2026
+
+Email, 360 rating and report steps, the 2027 development plan and reminder openings.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `17401_onehr_email` | `20801` | `1795495017401` | `74372ea48aaf1b3ec16c3935014841c4314e64406c8517db90b78036ed21d9d4` |
+| `17402_onehr_360_rater_load` | `20802` | `1795495017402` | `6c3942143cc91edaedbf119b276041a20ea90e2ef59516b4825addccc0111728` |
+| `17403_onehr_360_open_cycle_limits` | `20803` | `1795495017403` | `a3a7048eb558ea090956bd7b51e68cab58adf5b63f6f43e0c4fb45bfd3923b1f` |
+| `17404_onehr_360_rater_notes` | `20804` | `1795495017404` | `82b68f956d34ecbd26f9dd3d08f39ee5e809eec0165a53119620d2796014bfb8` |
+| `17405_onehr_360_rater_rank` | `20805` | `1795495017405` | `46ae8a9b182141f49c591877e3d359d675576f3181a42bef17b4835bc596de21` |
+| `17406_onehr_360_results_guard` | `20806` | `1795495017406` | `f64586062dd3374eb6245c9f818c98d502cf10c06cb0783c3d13a098af7aa250` |
+| `17407_onehr_360_report_release_admin` | `20807` | `1795495017407` | `567dd122fd91b3c813b24723151bfb60044c68dd299b9ee7ff4f85022ddc1a1a` |
+| `17408_onehr_360_release_anyway` | `20808` | `1795495017408` | `8fdf39c6476fd90332f489468ec82a1e05262febbe4caee125ee1c2058478bac` |
+| `17409_onehr_idp27_plan` | `20809` | `1795495017409` | `1f74fac507784525b77cb250d3f409fd164c67daffd2908be40a711dbcb4e4c2` |
+| `17410_onehr_idp27_checkin` | `20810` | `1795495017410` | `e64e06b2a9be525463f555733bf2c00808995a61e722d534e95e7340c21af4e7` |
+| `17411_onehr_idp27_feedback` | `20811` | `1795495017411` | `89373879e6acc8a7053d4068a3d0b233cc1deb2151ce2cc6c7579818abe9f01e` |
+| `17500_onehr_reminder_openings` | `20900` | `1795495017500` | `a37af55fe60e2a054993cfe187ebd19c81981b24142e5289761e5ea4aa804ead` |
