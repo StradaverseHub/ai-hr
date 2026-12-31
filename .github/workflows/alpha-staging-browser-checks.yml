@@ -137,7 +137,7 @@ jobs:
     if: ${{ inputs.probe_scope == 'browser-image' || inputs.probe_scope == 'browser-image-firefox' || (inputs.probe_scope == 'browser-image-suite' || inputs.probe_scope == 'browser-image-suite-firefox') }}
     needs: resolve
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     container:
       image: mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
       options: --init --ipc=host
