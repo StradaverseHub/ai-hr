@@ -54,6 +54,18 @@ export function attendanceSourceTurn(stage: AttendanceSourceTurnStage, decisions
   };
 }
 
+/**
+ * 1d8bcf8e — the slots a frozen level still asks once `slot` has approved, for the words that say who comes next; empty when
+ * that approval completes the level. Everyone is asked at once only by routing version 4; version 3 asks in listed order.
+ */
+export function attendanceAskedAfter(stage: AttendanceSourceTurnStage, slot: string, decisions: readonly AttendanceSourceTurnDecision[], routingVersion: number): string[] {
+  const after = [...decisions, { participantSlot: slot, decision: 'approved' }];
+  if (attendanceStageBySource(stage)) return attendanceSourceTurn(stage, after).activeSlots;
+  if (stage.mode === 'any_one') return [];
+  const open = stage.approvers.flatMap(approver => approver.slot && !after.some(d => d.participantSlot === approver.slot) ? [approver.slot] : []);
+  return routingVersion === 4 && stage.mode === 'all_required' ? open : open.slice(0, 1);
+}
+
 /** The attendanceHistory key that names how a frozen level decides. */
 export type AttendanceModeLabelKey = 'modeSequential' | 'modeAllRequired' | 'modeAnyOne' | 'modeAllRequiredBySource' | 'modeAnyOneBySource';
 export function attendanceModeLabelKey(stage: { mode?: string; sequentialSources?: boolean }): AttendanceModeLabelKey {

@@ -44,7 +44,6 @@ import { previewLeaveOnBehalfApprovalFlowAction } from '../app/leave/on-behalf/a
 import { LeaveOnBehalfNotAllowedError, leaveSubmissionApprovalFlow, previewLeaveDeduction, requestLeave } from '../core/leave';
 import { createApprovalTemplate, assignApprovalTemplate, setApprovalTemplateActive, setTenantDefaultTemplate } from '../core/leave-approval-template';
 import { convertLeaveApprovalRules, saveLeaveApprovalRules } from '../core/leave-approval-rules';
-import { leaveOverrideConsentToken } from '../core/leave-override';
 import type { LeaveApprovalFlow, LeaveApprovalFlowQuestion } from '../lib/leave-approval-flow';
 import { SUPERIOR_LEVEL_KINDS } from '../lib/leave-approval-kinds';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
@@ -322,7 +321,7 @@ describe('Emergency Leave and an application filed as another leave type', () =>
     expect(await read({})).toEqual([{ levels: [['Umar Unit'], ['hr_admin']] }]);
     expect(await read({ startDate: addDays(APPLY_ON, 70), endDate: addDays(APPLY_ON, 70) })).toEqual([{ levels: [['Umar Unit'], ['hr_admin']] }]);
     expect(await read(dates(2))).toEqual([{ levels: [['Hema Head'], ['hr_admin']] }]);
-    const id = await f.apply(f.nurul, 0, { leaveTypeId: planned, overrideConsent: [leaveOverrideConsentToken('advance_notice_not_met', 'convert_to_emergency')] });
+    const id = await f.apply(f.nurul, 0, { leaveTypeId: planned });
     expect(await storedLevels(id)).toEqual([['Hema Head'], ['hr_admin']]);
   });
 });

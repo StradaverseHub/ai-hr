@@ -41,7 +41,7 @@ import {
   unreachedLeaveWorkflows,
   type LeaveWorkflowEligibility,
 } from '../lib/leave-workflow-order';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { assertAdminDelete } from './admin-delete-guard';
 import { READABLE_EMPLOYMENTS, activeOn, foldedCode } from './employee-selection';
 import {
@@ -236,7 +236,7 @@ const fixed = (ctx: SessionContext): SessionContext => ({ ...ctx, roles: ctx.rol
 async function writing<T>(ctx: SessionContext, act: (tx: Tx, scope: Scope & { version: number }) => Promise<T>): Promise<T> {
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const scope = await readScopeTx(tx);
     if (scope.version !== null) return act(tx, { ...scope, version: scope.version });
     if (!scope.fresh) throw new LeaveWorkflowError('notInUse');

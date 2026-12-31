@@ -77,7 +77,7 @@ export async function ApplicationDetails({ details, text }: { details: Applicati
   const dates = (list: readonly string[]) => list.map(formatDmy).join(', ');
   const datesAndReasons = (list: readonly { date: string; reason: string | null }[]) => list.map((d) => (d.reason ? `${formatDmy(d.date)}: ${d.reason}` : formatDmy(d.date))).join('\n');
   const facts: [string, ReactNode][] = [
-    [t('col.leaveType'), row.leaveType],
+    [t('col.leaveType'), row.emergencyPart ? `${row.leaveType}\n${text.tLeave('emergency.groupLabel')}` : row.leaveType],
     [t('col.leaveDate'), leaveDatesText(text.t, row.startDate, row.endDate)],
     [t('col.duration'), durationText(text.t, row)],
     [t('panel.applied'), formatDmyTime(details.submittedAt ?? row.appliedAt)],
