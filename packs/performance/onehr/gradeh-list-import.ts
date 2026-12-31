@@ -199,8 +199,8 @@ registerImport<Data>({
       const held = !was?.cutOverride && heldByCutoff(confirmed.get(person.employmentId) ?? null, cutoff);
       const e: Entry = {
         eid, name: person.name, employmentId: person.employmentId, next, was: before, held, started: started.has(person.employmentId),
-        appraiser: nameOf(next.appraiserId, manager ? `line manager (${manager})` : 'none'), hod: nameOf(next.hodId, hod ? `OneHR HOD (${hod})` : 'none'),
-        wasAppraiser: nameOf(before?.appraiserId ?? null, 'line manager'), wasHod: nameOf(before?.hodId ?? null, 'OneHR HOD'),
+        appraiser: nameOf(next.appraiserId, manager ? `line manager (${manager})` : 'none'), hod: next.hodId === person.employmentId ? 'none' : nameOf(next.hodId, hod ? `OneHR HOD (${hod})` : 'none'),
+        wasAppraiser: nameOf(before?.appraiserId ?? null, 'line manager'), wasHod: before?.hodId === person.employmentId ? 'none' : nameOf(before?.hodId ?? null, 'OneHR HOD'),
         hod2: nameOf(next.hod2Id, '-'), wasHod2: nameOf(before?.hod2Id ?? null, '-'),
       };
       entries.push(e);

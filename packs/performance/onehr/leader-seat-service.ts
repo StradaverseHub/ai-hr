@@ -16,6 +16,7 @@
  * No notifications are sent for seat or HOD changes; the source sends none.
  */
 import { createHash } from 'node:crypto';
+import { followGradehHods } from './gradeh-line-follow';
 import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
@@ -456,6 +457,8 @@ async function applyHodPlanTx(tx: Tx, ctx: SessionContext, plan: HodPlan, opts: 
   }
   // D-B2-4: open department reviews follow a change effective today. A future-dated change leaves them as
   // they are (the preview warned); a hand-built department review is never touched.
+  // Grade H follows a change that is in force now; a future-dated one is not followed.
+  if (plan.validFrom <= todayInKualaLumpur() && plan.rows.length) await followGradehHods(tx, ctx, plan.rows);
   if (plan.validFrom !== todayInKualaLumpur() || !plan.rows.length) return result;
   for (const cycle of await openCalibrationCyclesTx(tx)) {
     const reviews = await tx.select({ reviewId: onehrReview.reviewId, employmentId: onehrReview.employmentId }).from(onehrReview)

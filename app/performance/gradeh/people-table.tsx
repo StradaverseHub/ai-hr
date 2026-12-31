@@ -67,7 +67,7 @@ export function GradehPeopleTable({ cycleId, rows, options, canSet }: {
       {canSet && rows.length > 0 && (
         <form action={action} className="space-y-3">
           <input type="hidden" name="cycleId" value={cycleId} />
-          <input type="hidden" name="people" value={JSON.stringify(chosen.map((r) => ({ employmentId: r.employmentId, seen: { hod: r.hodId, hod2: r.hod2Id, split: r.split } })))} />
+          <input type="hidden" name="people" value={JSON.stringify(chosen.map((r) => ({ employmentId: r.employmentId, seen: { hod: r.seenHod, hod2: r.hod2Id, split: r.split } })))} />
           <HodFields value={picks} onChange={setPicks} options={options} hasSecond={false} clearLabel={t('clearAll')} />
           {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
           <div className="flex justify-end">

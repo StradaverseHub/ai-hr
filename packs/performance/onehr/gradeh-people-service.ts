@@ -45,7 +45,8 @@ export async function yearEnd(tx: Tx) {
 /** The HODs as a row holds them. Someone set as their own HOD has none. */
 function hodsOf(nameOf: (id: string | null) => string | null, r: typeof T.$inferSelect, first: string | null) {
   const hodId = first === r.employmentId ? null : first;
-  return { hod: nameOf(hodId), hodId, hod2: nameOf(r.hod2EmploymentId), hod2Id: r.hod2EmploymentId, split: r.hodSplit };
+  // seenHod is what the writer compares the page with: the HOD as held, even where that reads as nobody.
+  return { hod: nameOf(hodId), hodId, seenHod: first, hod2: nameOf(r.hod2EmploymentId), hod2Id: r.hod2EmploymentId, split: r.hodSplit };
 }
 export function rowOf(a: Access, r: typeof T.$inferSelect, item: 'gradeh.read' | 'gradeh.download' = 'gradeh.read'): GradehRow | null {
   const p = a.link.person(r.employmentId);

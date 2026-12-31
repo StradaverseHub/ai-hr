@@ -27,7 +27,7 @@ export function GradehHods({ cycleId, row, options }: { cycleId: string; row: Gr
       <form action={action} className="space-y-3">
         <input type="hidden" name="cycleId" value={cycleId} />
         <input type="hidden" name="employmentId" value={row.employmentId} />
-        <input type="hidden" name="seen" value={JSON.stringify({ hod: row.hodId, hod2: row.hod2Id, split: row.split })} />
+        <input type="hidden" name="seen" value={JSON.stringify({ hod: row.seenHod, hod2: row.hod2Id, split: row.split })} />
         <HodFields value={picks} onChange={setPicks} options={options.filter((o) => o.value !== row.employmentId)}
           hasSecond={!!row.hod2Id} clearLabel={row.hod2Id ? t('clear') : null} />
         {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}

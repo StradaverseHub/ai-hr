@@ -64,7 +64,7 @@ export interface GradehRow {
   route: GradehRoute;
   appraiser: string | null;
   hod: string | null;
-  hodId: string | null;
+  hodId: string | null; seenHod: string | null;
   hod2Id: string | null;
   hod2: string | null;
   /** The first HOD's share, when there are two. */
