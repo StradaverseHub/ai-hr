@@ -35,7 +35,7 @@ import {
 } from '../lib/leave-schedule';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveEarningColumns } from './leave';
-import { lockLeaveDependencyReadConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependenciesWaitTx } from './leave-dependency-lock';
 import { followsReplacementCredit, followsReplacementCreditTx } from './replacement-leave-link';
 import { inTenantTransaction } from './tenant-transaction';
 
@@ -79,8 +79,9 @@ export async function saveLeaveTypeSchedule(
   if (p.enabled && !p.existing && !p.newJoiners) throw new LeaveTypeScheduleError('group');
   const after: LeaveTypeScheduleSettings = { enabled: p.enabled, hour: p.hour, existing: p.existing, newJoiners: p.newJoiners };
   return inTenantTransaction(ctx, outerTx, async (tx) => {
-    // Shared: applications and runs go on beside it, a write that could stop the schedule does not.
-    await lockLeaveDependencyReadConfigurationTx(tx, ctx.tenantId);
+    // Shared: applications and runs go on beside it, a write that could stop the schedule does not. 0daeb440: it waits its turn
+    // behind such a write, up to five seconds, instead of refusing at the first moment.
+    await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, []);
     const type = await blockOfTx(tx, ctx, p.leaveTypeId, true);
     if (!type) throw new LeaveTypeScheduleError('missing');
     // Turning it off is always possible; so is keeping the time and groups of one that is off.

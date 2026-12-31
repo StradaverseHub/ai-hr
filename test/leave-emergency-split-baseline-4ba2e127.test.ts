@@ -20,7 +20,6 @@ import type { SessionContext } from '../db/client';
 import { setAttendancePolicy } from '../core/attendance';
 import { LeaveDurationNotAllowedError, requestLeave, UnpaidConsentRequiredError } from '../core/leave';
 import { assignApprovalTemplate, createApprovalTemplate } from '../core/leave-approval-template';
-import { leaveOverrideConsentToken } from '../core/leave-override';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
@@ -155,7 +154,7 @@ describe('what an Emergency Leave submission stores', () => {
   it('too little notice, filed as Emergency Leave: split the same way, and every record says it was converted', async () => {
     await grant(types.ANNUAL, 1);
     const shortNotice = await addType('FIXTURE', true, 'working_days', { minAdvanceDays: 30, overrideRules: [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', enabled: true }] });
-    const answer = await submit({ from: MON, to: WED, annual: 1, sick: 0 }, { leaveTypeId: shortNotice, overrideConsent: [leaveOverrideConsentToken('advance_notice_not_met', 'convert_to_emergency')] });
+    const answer = await submit({ from: MON, to: WED, annual: 1, sick: 0 }, { leaveTypeId: shortNotice });
     expect((await applications()).map((row) => [codeOf(row.leaveTypeId), row.startDate, row.endDate, row.days])).toEqual([['ANNUAL', MON, MON, '1.00'], ['UNPAID', TUE, WED, '2.00']]);
     const events = [...await owner.db.execute<{ payload: Record<string, unknown> }>(sql`select payload from domain_event where tenant_id=${b.tenantId}::uuid and event_type like 'leave-request%submitted' order by sequence`)];
     expect(events.map(({ payload }) => [payload.leaveOverrideApplied, payload.convertedFromLeaveTypeId, payload.daysInAdvance, payload.minAdvanceDays])).toEqual(Array(3).fill([true, shortNotice, 21, 30]));

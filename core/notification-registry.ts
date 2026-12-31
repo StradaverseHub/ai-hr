@@ -364,8 +364,20 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     category: 'leave',
     render: (p) => ({
       severity: 'info',
-      title: p?.decision === 'rejected' ? 'Leave rejected on your behalf' : 'Leave approved on your behalf',
-      body: `HR ${p?.decision === 'rejected' ? 'rejected' : 'approved'} a leave application (${p?.startDate ?? ''} → ${p?.endDate ?? ''}) that was waiting for you, on your behalf.${typeof p?.actingNote === 'string' && p.actingNote ? ` Note: ${p.actingNote}` : ''}`.slice(0, 500),
+      // 8c6b510b — 'mixed': decided date by date, some approved and some rejected.
+      title: p?.decision === 'rejected' ? 'Leave rejected on your behalf' : p?.decision === 'mixed' ? 'Leave decided on your behalf' : 'Leave approved on your behalf',
+      body: `HR ${p?.decision === 'rejected' ? 'rejected' : p?.decision === 'mixed' ? 'approved some dates and rejected others of' : 'approved'} a leave application (${p?.startDate ?? ''} → ${p?.endDate ?? ''}) that was waiting for you, on your behalf.${typeof p?.actingNote === 'string' && p.actingNote ? ` Note: ${p.actingNote}` : ''}`.slice(0, 500),
+      linkPath: '/approvals/history',
+    }),
+  },
+  // 8c6b510b — the same notice for a request to cancel approved leave (decideLeaveCancellationOnBehalf).
+  'leave-cancellation.on-behalf-decided': {recipientAudience:'subject',
+    kind: 'leave.cancellation-on-behalf-decided',
+    category: 'leave',
+    render: (p) => ({
+      severity: 'info',
+      title: p?.decision === 'rejected' ? 'Leave cancellation rejected on your behalf' : 'Leave cancellation approved on your behalf',
+      body: `HR ${p?.decision === 'rejected' ? 'rejected' : 'approved'} a request to cancel leave${Array.isArray(p?.cancelDates) && p.cancelDates.length ? ` on ${(p.cancelDates as string[]).join(', ')}` : ''} that was waiting for you, on your behalf.${typeof p?.actingNote === 'string' && p.actingNote ? ` Note: ${p.actingNote}` : ''}`.slice(0, 500),
       linkPath: '/approvals/history',
     }),
   },

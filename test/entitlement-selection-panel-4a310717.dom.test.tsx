@@ -8,7 +8,9 @@
  *  - by name: ticks travel as one change, a row another table has cannot be ticked, "Tick all matching" is one change;
  *  - somebody joins or leaves: one more step, with every table's number and the names of those left without a table;
  *  - a failed read, a changed configuration, a refusal: the choice is kept;
- *  - copying, closing with changes, a stopped table, and the address that opens the panel.
+ *  - copying, closing with changes, a stopped table, and the address that opens the panel;
+ *  - 0daeb440: a save that did not get its turn says what is going on, how many are still chosen and what to do; nothing can be
+ *    changed while it saves; after it the page says how many employees are in the table.
  * The services behind the actions are proven against Postgres in test/entitlement-selection-check-4a310717.test.ts and
  * test/entitlement-selection-refusals-4a310717.test.ts, and that nothing moves in
  * test/entitlement-selection-panel-4a310717.browser.test.tsx. Names are fictional.
@@ -52,6 +54,7 @@ const check = (over: Partial<EntitlementSelectionCheck> = {}): EntitlementSelect
   tables: [{ ...OFFICE, ...NONE, before: 12, after: 12 }, { ...SENIOR, ...NONE, before: 5, after: 5 }], later: null, refusal: null, someCompaniesOnly: false, ...over,
 });
 const page = (over: Partial<EntitlementSelectionPage> = {}): { ok: true; value: EntitlementSelectionPage } => ({ ok: true, value: { rows: [row(1, { selected: true, tableNow: OFFICE, tableAfter: OFFICE })], more: false, matching: 12, check: check(), ...over } });
+const SAVED = { memberCount: null, retiredRules: 0, employees: 64, startsOn: null as string | null, recalculating: true };
 const answer = (over: Partial<EntitlementSelectionCheck> = {}, rest: Partial<EntitlementSelectionPage> = {}) => actions.searchEntitlementSelectionAction.mockImplementation(async () => page({ check: check(over), ...rest }));
 
 type Props = Parameters<typeof EntitlementTableSelection>[0];
@@ -90,7 +93,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   for (const f of [...Object.values(actions), ...Object.values(router)]) f.mockReset();
   answer();
-  actions.saveEntitlementSelectionAction.mockResolvedValue({ ok: true, value: { memberCount: null, retiredRules: 0 } });
+  actions.saveEntitlementSelectionAction.mockResolvedValue({ ok: true, value: SAVED });
   window.history.replaceState(null, '', '/admin/leave-config/entitlement-tables?leaveType=x');
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -344,11 +347,12 @@ describe('saving', () => {
     await open();
     await filterBy('Job Grade', 'G5');
     await settle();
-    actions.saveEntitlementSelectionAction.mockResolvedValueOnce({ ok: false, error: words.errorStale, stale: true });
+    actions.saveEntitlementSelectionAction.mockResolvedValueOnce({ ok: false, error: 'The tables were changed.', stale: true });
     answer({ basis: 'basis-2', chosen: 13 });
     const before = reads().length;
     await press(saveButton());
-    expect(message()).toBe(words.errorStale);
+    expect(message()).toBe('Not saved. The tables were changed.');
+    expect(off()).toBe('Not saved.');
     expect(reads()).toHaveLength(before + 1);
     expect(sentence()).toContain('G3, G4 or G5');
     expect(figure('chosen').textContent).toBe('13Chosen');
@@ -358,14 +362,95 @@ describe('saving', () => {
 
   it('two tables after all: the refusal is said and the employees are listed', async () => {
     await open();
-    actions.saveEntitlementSelectionAction.mockResolvedValueOnce({ ok: false, error: 'Not saved: 1 employee.', conflicts: [{ employmentId: 'e1', name: 'x', employeeCode: null, leaveTypeId: 'l', tables: [] }], conflictCount: 1 });
+    actions.saveEntitlementSelectionAction.mockResolvedValueOnce({ ok: false, error: '1 employee is already in Senior Management.', conflicts: [{ employmentId: 'e1', name: 'x', employeeCode: null, leaveTypeId: 'l', tables: [] }], conflictCount: 1 });
     await press(saveButton());
     await settle();
-    expect(message()).toBe('Not saved: 1 employee.');
+    expect(message()).toBe('Not saved. 1 employee is already in Senior Management.');
     expect(lastRead()).toMatchObject({ view: 'inOther' });
     // The next change answers the refusal.
     await filterBy('Job Grade', 'G5');
     expect(message()).toBe('');
+  });
+
+  it('0daeb440: the leave settings stayed in use: what is going on, that the choice is still here, and what to do', async () => {
+    await open();
+    await filterBy('Job Grade', 'G5');
+    await settle();
+    const sayings = [
+      [{ work: 'recalculating', done: 612, total: 1046 }, 'Leave balances are being worked out from an earlier change (612 of 1,046 employees done).'],
+      [{ work: 'recalculating', done: 0, total: 0 }, 'Leave balances are being worked out from an earlier change.'],
+      [{ work: 'adding', done: 3, total: 40 }, 'Leave days are being added by a run you started (3 of 40 employees done).'],
+      [{ work: 'adding', done: 0, total: 0 }, 'Leave days are being added by a run you started.'],
+      [{ work: 'automatic' }, 'The Automatic Entitlement Scheduler is running right now.'],
+      [{ work: 'other' }, 'Other leave work is using these settings right now.'],
+    ] as const;
+    answer({ chosen: 64 });
+    for (const [busy, saying] of sayings) {
+      actions.saveEntitlementSelectionAction.mockResolvedValueOnce({ ok: false, error: 'The same for a page.', busy });
+      await press(saveButton());
+      await settle();
+      const chosen = busy === sayings[0][0] ? 12 : 64;
+      expect(message()).toBe(`Not saved yet. ${saying} Your ${chosen} employees are still chosen here. Press Save Selection again in about a minute.`);
+      expect(screen.getByRole('alert').querySelector('b')?.textContent).toBe('Not saved yet.');
+      expect(sentence(), 'the choice stands').toContain('G3, G4 or G5');
+      expect([off(), saveButton().disabled], 'said beside the button too').toEqual(['Not saved yet.', false]);
+    }
+    // The same choice again: it is saved now.
+    await press(saveButton());
+    expect(new Set(saves().map((s) => JSON.stringify(s.criteria))).size).toBe(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('0daeb440: while it saves nothing can be changed, and the buttons say so', async () => {
+    await open();
+    const area = () => screen.getByTestId('entitlement-selection-panel');
+    expect(area().hasAttribute('inert')).toBe(false);
+    let answered!: (value: unknown) => void;
+    actions.saveEntitlementSelectionAction.mockImplementationOnce(() => new Promise((resolve) => { answered = resolve; }));
+    await press(saveButton());
+    expect(area().hasAttribute('inert')).toBe(true);
+    const cancel = saveButton().previousElementSibling as HTMLButtonElement;
+    expect([cancel.disabled, saveButton().disabled, saveButton().textContent]).toEqual([true, true, expect.stringContaining('Saving')]);
+    await act(async () => { answered({ ok: false, error: 'x', busy: { work: 'other' } }); });
+    await settle();
+    expect([area().hasAttribute('inert'), cancel.disabled, saveButton().disabled]).toEqual([false, false, false]);
+  });
+
+  it('0daeb440: nor on the step that says who moves', async () => {
+    answer({ joining: 4, leaving: { employees: 15, to: [{ table: null, employees: 15 }] }, withoutTable: { before: 9, after: 20, joining: 15, leaving: 4 }, tables: [{ ...OFFICE, before: 51, after: 40, joining: 4, leaving: 15 }] });
+    await open();
+    await press(saveButton());
+    let answered!: (value: unknown) => void;
+    actions.saveEntitlementSelectionAction.mockImplementationOnce(() => new Promise((resolve) => { answered = resolve; }));
+    await press(screen.getByTestId('entitlement-selection-confirm'));
+    expect(screen.getByTestId('entitlement-selection-confirm-step').hasAttribute('inert')).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: words.panel.confirm.back }).disabled).toBe(true);
+    await act(async () => { answered({ ok: false, error: 'x', busy: { work: 'other' } }); });
+    await settle();
+    expect(message()).toBe('Not saved yet. Other leave work is using these settings right now. Your 12 employees are still chosen here. Press Save Selection again in about a minute.');
+  });
+
+  it('0daeb440: after a save the page says how many employees are in the table; opening the panel takes it away', async () => {
+    const box = () => screen.queryByTestId(`selection-saved-${OFFICE.lineageId}`);
+    await open();
+    expect(box()).toBeNull();
+    await press(saveButton());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect([...box()!.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Saved. 64 employees are in Office Staff.', 'Leave balances are being worked out again. You can leave this page.']);
+    expect(box()!.getAttribute('role')).toBe('status');
+    await press(screen.getByRole('button', { name: words.selectButton }));
+    await settle();
+    expect(box()).toBeNull();
+    // A table that starts later; one employee; the recalculation could not be started.
+    actions.saveEntitlementSelectionAction.mockResolvedValueOnce({ ok: true, value: { ...SAVED, employees: 1, startsOn: '2027-04-01', recalculating: false } });
+    await press(saveButton());
+    expect(box()!.textContent).toBe('Saved. From 01-Apr-2027, 1 employee is in Office Staff.');
+    // Not counted by the save (a group on the default table): the figure of the panel.
+    await press(screen.getByRole('button', { name: words.selectButton }));
+    await settle();
+    actions.saveEntitlementSelectionAction.mockResolvedValueOnce({ ok: true, value: { ...SAVED, employees: null } });
+    await press(saveButton());
+    expect(box()!.textContent).toContain('Saved. 12 employees are in Office Staff.');
   });
 
   it('a read that fails says so with Try again; Save is off and the choice stands', async () => {

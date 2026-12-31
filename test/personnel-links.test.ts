@@ -30,7 +30,8 @@ describe('People → Personnel: audit entity links point at the admin management
 describe('People → Personnel: everyday inbound links resolve to /personnel (never /people, never /admin)', () => {
   const everyday: { file: string; label: string }[] = [
     { file: 'components/org-chart.tsx', label: 'org chart node link' },
-    { file: 'app/approvals/page.tsx', label: 'leave approval requester links' },
+    { file: 'app/approvals/page.tsx', label: 'approval requester links' },
+    { file: 'app/approvals/leave-tables.tsx', label: 'leave approval requester links' },
     // NB: app/payroll/transactions/fixed/page.tsx used to belong here (it listed employees with a
     // "manage" → /personnel link). Feedback b7fc8583 replaced it with a self-contained fixed-transaction
     // editor that picks an employee via a <select> — it has no inbound /personnel link by design, so it

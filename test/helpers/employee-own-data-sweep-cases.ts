@@ -61,7 +61,7 @@ export const SCREEN_SWEEP_CASES:Readonly<Record<string,string>>={
  leaveTracker:'plannedAbsences + reportingLinesFor for the colleague (core/read)',
  leaveCalendar:'leaveCalendar: Month, List, a day and the colleague\'s typed leave (core/leave-calendar)',
  leaveRequestOnBehalf:'leaveOnBehalfPurposesHeld + leaveOnBehalfPerson for the colleague (core/leave-on-behalf)',
- leaveApproveOnBehalf:'leaveOnBehalfQueue naming the colleague as approver (core/leave-on-behalf)',
+ leaveApproveOnBehalf:'leaveOnBehalfApprovals naming the colleague as approver (core/leave-on-behalf-approvals)',
  attendance:'attendanceMonthSummaryKeysetPage (core/attendance)',
  myAttendanceRecords:'ownAttendanceRecordSubject for own and colleague employment (app/attendance/my-records/subject)',
  myRoster:'myAttendanceCalendarWindow for own and colleague employment (packs/attendance/my-calendar)',

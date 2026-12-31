@@ -41,13 +41,24 @@ describe('acf8325b · what the page sends', () => {
   });
 });
 
+/** 559b2b0e gave one setting of Minimum Advance Notice another name. The recording has the name it had; nothing else may differ. */
+const NAME_BEFORE_559B2B0E: Record<Locale, string> = {
+  en: 'Offer Emergency Leave when the notice is too short',
+  ms: 'Tawarkan Cuti Kecemasan apabila notis terlalu singkat',
+  ta: 'முன்னறிவிப்பு போதாதபோது அவசர விடுப்பை வழங்கவும்',
+  th: 'เสนอการลาฉุกเฉินเมื่อแจ้งล่วงหน้าไม่พอ',
+  vi: 'Đề nghị Nghỉ khẩn cấp khi báo trước quá ngắn',
+  zh: '提前通知不足时，提供改为紧急假的选项',
+};
+
 describe('acf8325b · what is drawn as before', () => {
   it.each(LOCALES)('%s — the notice, the backdating and the counting of the days', (locale) => {
     for (const [name, over] of Object.entries(DRAWN_FOR)) {
       const now = untouchedMarkup(over, locale), then = (before.drawn as Record<string, Record<string, Record<string, string>>>)[locale]![name]!;
       expect(Object.keys(now), name).toEqual(Object.keys(then));
       expect(Object.keys(now).length, name).toBeGreaterThanOrEqual(2);
-      for (const [section, markup] of Object.entries(now)) {
+      for (const [section, drawn] of Object.entries(now)) {
+        const markup = drawn.replace(`>${CATALOGUES[locale].admin.leave.offerEmergencyLabel}<`, `>${NAME_BEFORE_559B2B0E[locale]}<`);
         // English is kept whole, so a difference can be read; the other languages by their digest.
         expect(locale === 'en' ? markup : createHash('sha256').update(markup).digest('hex'), `${name}: ${section}`).toBe(then[section]);
       }

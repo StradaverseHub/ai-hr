@@ -15,18 +15,20 @@ import { getSession } from '@/lib/session';
 import { requestRefOf } from '@/lib/leave-credit-history';
 import { myEmployment, listEligibleLeaveTypesFor, pickName } from '@/core/read';
 import {
-  addLeaveAttachment,
   requestLeave,
   editLeaveRequest,
   cancelOwnLeave,
   requestLeaveCancellation,
   previewLeaveDeduction,
   validateLeaveDocument,
+  leaveTypeOfRefusal,
   isEmergencyReasonCategory,
   LeaveEditNotAllowedError,
   LeaveResubmissionRefusedError,
   LeaveBackdatingNotAllowedError,
   LeaveAdvanceNoticeRequiredError,
+  LeaveNoticeConversionUnavailableError,
+  LeaveDurationNotAllowedError,
   LeaveYearNotOpenError,
   LeaveDocumentRequiredError,
   LeaveRemarkRequiredError,
@@ -172,7 +174,7 @@ export async function myPreviewLeaveDeduction(p: {
       durationType: p.durationType,
       halfDayEdge: p.halfDayEdge,
       // Override Leave Application (56910869): the same tenant-local "today" myRequestLeave passes below, so
-      // the pop-out and the submission judge the notice period against one date.
+      // the preview and the submission judge the notice period against one date.
       today: todayInKualaLumpur(),
     });
   } catch {
@@ -198,30 +200,20 @@ export async function myRequestLeave(formData: FormData) {
   const reasonCategoryRaw = String(formData.get('reasonCategory') ?? '').trim();
   const reasonCategory = isEmergencyReasonCategory(reasonCategoryRaw) ? reasonCategoryRaw : undefined;
   const unpaidConsent = String(formData.get('unpaidConsent') ?? '') === 'on';
-  // Override Leave Application (56910869): the employee's confirmation of each rule that will CHANGE this
-  // application (`trigger:action` tokens). getAll because two rules can fire on one application. The SERVICE
-  // is the gate — this only forwards what the form collected.
+  // Override Leave Application (56910869): the employee's agreement to the unpaid days a rule would take (a
+  // `trigger:action` token). The SERVICE is the gate — this only forwards what the form collected.
   const overrideConsent = formData.getAll('overrideConsent').map(String).filter((v) => v !== '');
 
   const locale = await getLocale();
-  // Supporting-document config: resolve the selected type once — supplies the localized name for error
-  // messages AND the mime/size rule for the pre-check. listEligibleLeaveTypesFor is the same source the
+  // The selected type's localized name, for error messages. listEligibleLeaveTypesFor is the same source the
   // /me dropdown renders from, so the type is always present here.
   const types = await listEligibleLeaveTypesFor(s, employmentId, locale);
   const selected = types.find((t) => t.id === leaveTypeId);
 
   try {
-    // Orphan-prevention (the headline fix): validate the file BEFORE requestLeave commits the row + event.
-    // A disallowed/oversized file is rejected here, so no committed pending request is left behind.
-    if (hasFile && selected) {
-      validateLeaveDocument(
-        { allowedMimeTypes: selected.allowedMimeTypes, maxDocBytes: selected.maxDocBytes },
-        { mimeType: file.type || 'application/octet-stream', sizeBytes: file.size },
-      );
-    }
     // 2e1666ba Part 3 — the event an Event / Lifetime Quota application is for (ignored by the service for any other type).
     const eventDateRaw = String(formData.get('eventDate') ?? '').trim();
-    const { leaveRequestId } = await requestLeave(s, {
+    await requestLeave(s, {
       employmentId,
       leaveTypeId,
       startDate,
@@ -229,7 +221,11 @@ export async function myRequestLeave(formData: FormData) {
       ...(eventDateRaw !== '' ? { eventDate: eventDateRaw } : {}),
       // df384f3d — a web form, so it has the list: a leave type whose Reason is Required asks this post for one too.
       ...leaveReasonFromForm(formData),
-      hasDocument: hasFile,
+      // 559b2b0e — the file goes with the application, in its transaction: the service holds it to the file rules of the leave
+      // type the application is submitted as, which may not be the one chosen, and a refused file leaves nothing behind.
+      document: hasFile
+        ? { fileName: file.name, mimeType: file.type || 'application/octet-stream', content: Buffer.from(await file.arrayBuffer()) }
+        : undefined,
       employeeRemark,
       durationType,
       halfDayEdge: halfDayEdgeFromForm(formData),
@@ -242,14 +238,6 @@ export async function myRequestLeave(formData: FormData) {
       // is judged in Malaysian time, not server/UTC.
       today: todayInKualaLumpur(),
     });
-    if (hasFile) {
-      await addLeaveAttachment(s, {
-        leaveRequestId,
-        fileName: file.name,
-        mimeType: file.type || 'application/octet-stream',
-        content: Buffer.from(await file.arrayBuffer()),
-      });
-    }
   } catch (e) {
     redirect(
       `/me?error=${encodeURIComponent(
@@ -360,8 +348,20 @@ export async function localizeLeaveError(
    * insufficient-balance branch reads it. `subject` says whose refusal this is: the caller's own ("you")
    * or, on the HR on-behalf path, another employee's. Absent ⇒ the plain message, exactly as before.
    */
-  coverage?: { ctx: SessionContext; employmentId: string; leaveTypeId: string; subject: 'self' | 'other' },
+  coverage?: LeaveRefusalSubject,
 ): Promise<string> {
+  // 559b2b0e — an application submitted as Emergency Leave for its short notice was refused as Emergency Leave: the sentence
+  // says what became of it, and the reason is that leave type's own, with its name and its entitlement.
+  const filedAs = leaveTypeOfRefusal(e);
+  if (!filedAs) return leaveRefusalText(e, typeName, coverage);
+  const name = pickName(filedAs.name, filedAs.i18n, await getLocale());
+  const reason = await leaveRefusalText(e, name, coverage && { ...coverage, leaveTypeId: filedAs.id });
+  return (await getTranslations('leave.errors'))('refusedAsConverted', { typeName: name, reason });
+}
+
+type LeaveRefusalSubject = { ctx: SessionContext; employmentId: string; leaveTypeId: string; subject: 'self' | 'other' };
+
+async function leaveRefusalText(e: unknown, typeName?: string, coverage?: LeaveRefusalSubject): Promise<string> {
   if (e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError) {
     const payroll = await getTranslations('payrollLeaveFollowup');
     return payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed');
@@ -411,6 +411,9 @@ export async function localizeLeaveError(
   // was counted, because "at least 7 day(s)" in front of an employee who counted five working days and a
   // weekend explains nothing. THE CUSTOM-MESSAGE SHORT-CIRCUIT STAYS FIRST AND UNCHANGED — an admin-authored
   // string is rendered verbatim for both units, never re-worded and never suffixed.
+  // 559b2b0e — asked before the class it extends: HR's setting submits short notice as Emergency Leave and none is active.
+  if (e instanceof LeaveNoticeConversionUnavailableError)
+    return t('convertUnavailable', { typeName: name || e.typeName || '' });
   if (e instanceof LeaveAdvanceNoticeRequiredError)
     return (
       e.customMessage ??
@@ -427,15 +430,13 @@ export async function localizeLeaveError(
   }
   if (e instanceof LeaveDocumentSizeError) return t('fileTooLarge', { mb: e.maxMb });
   if (e instanceof UnpaidConsentRequiredError) return t('unpaidConsentRequired', { days: e.unpaidDays ?? 0 });
-  // Override Leave Application (56910869): the SERVICE refused to apply a rule that would CHANGE this
-  // application because the employee never confirmed it. Reaching this message means the client skipped the
-  // pop-out (a stale form, or a direct post) — the ordinary flow answers Yes/No before submitting and never
-  // sees it. Localized per action so each rule explains itself in the viewer's language.
-  if (e instanceof LeaveOverrideConsentRequiredError) {
-    return e.action === 'convert_to_emergency'
-      ? t('overrideConsentRequiredConvert', { typeName: e.toTypeName ?? '', fromTypeName: e.fromTypeName ?? name ?? '' })
-      : t('overrideConsentRequiredSplit', { paid: e.paidDays ?? 0, unpaid: e.unpaidDays ?? 0 });
-  }
+  // Override Leave Application (56910869): the SERVICE refused to take part of this application unpaid because the
+  // submitter never agreed to it. Reaching this message means the client skipped the question (a stale form, or a
+  // direct post) — the ordinary flow asks before submitting and never sees it.
+  if (e instanceof LeaveOverrideConsentRequiredError) return t('overrideConsentRequiredSplit', { paid: e.paidDays ?? 0, unpaid: e.unpaidDays ?? 0 });
+  // ADR-0048 — a part of a day the leave type does not allow. The forms offer only what is allowed, so this is seen when the
+  // application is submitted as another leave type (559b2b0e), or from a form opened before HR changed it.
+  if (e instanceof LeaveDurationNotAllowedError) return t('durationNotAllowed', { typeName: name });
   // Partial Leave Approval (0131): a manager rejected a leave date without a reason. Localized so the
   // approvals inbox shows the translated mandatory-reason message, not the raw English Error string.
   if (e instanceof MissingRejectReasonError) return t('rejectReasonRequired');
