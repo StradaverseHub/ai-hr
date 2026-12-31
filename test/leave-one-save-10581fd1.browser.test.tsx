@@ -311,7 +311,7 @@ describe('10581fd1 · the browser\'s Back', () => {
       window.history.back();
       const dialog = await screen.findByRole('alertdialog');
       await settle();
-      expect([router.mock.calls.length, window.location.pathname + window.location.search, negativeMax().value]).toEqual([0, addressOf('policy'), '5']);
+      expect([router.mock.calls.length, window.location.pathname + window.location.search, Number(negativeMax().value)]).toEqual([0, addressOf('policy'), 5]);
       await press(within(dialog).getByRole('button', { name: answer }));
     }
     await waitFor(() => expect(window.location.pathname + window.location.search).toBe(LIST));
