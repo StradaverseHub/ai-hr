@@ -8,6 +8,7 @@ import type { SessionContext } from '../db/client';
 import {
   GENERATION_CORRECTABLE,
   GENERATION_FAILURE_REASONS,
+  GENERATION_REASON_DETAILS,
   NOT_SET_UP,
   countPeople,
   countResults,
@@ -61,7 +62,7 @@ export const storedVerdictSql: SQL = sql`(case
     when i.failure_reason is not null then case when i.failure_reason = any(${textArray(GENERATION_FAILURE_REASONS)}) then i.failure_reason else 'engine_error' end
     when (i.outcome = 'granted' and i.days > 0) or i.earned_days > 0 then 'added'
     when i.outcome in ('granted', 'already_open') or i.earned_days is not null then 'up_to_date'
-    when i.outcome = 'no_entitlement' then coalesce(i.reason_detail ->> 'kind', i.outcome)
+    when i.outcome = 'no_entitlement' and i.reason_detail ->> 'kind' = any(${textArray(GENERATION_REASON_DETAILS)}) then i.reason_detail ->> 'kind'
     else i.outcome end)`;
 
 /** The columns `shownCounts` reads, for the rows `r` of leave_generation_run. A run made before the counts were kept has none of

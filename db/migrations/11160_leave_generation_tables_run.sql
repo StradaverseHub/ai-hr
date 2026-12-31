@@ -10,9 +10,9 @@
 --    in by the run, never afterwards. NULL on every line that exists now and on every other outcome: such a line keeps its
 --    general sentence. It names a table, by id and name, and numbers of years; no employee.
 --
--- The column has no default, so no line is rewritten. Its CHECK is added NOT VALID and validated in a statement of its own, which
--- reads the lines without stopping anybody from writing. The CHECK of leave_generation_run is read once (tens of rows for each
--- tenant).
+-- The column has no default, so no line is rewritten. Its CHECK is added NOT VALID and then validated, as 11070 did for its own: the
+-- lines are read once, every value NULL. The CHECK of leave_generation_run is read once too (tens of rows for each tenant). The two
+-- tables are held until the migration ends; only a run being recorded writes them.
 -- Row security, grants and the delete rule (0399, 0400, 10650) are on the two tables and cover the column. No policy, function,
 -- trigger or index changes. Writers reviewed: core/leave-generation.ts, core/leave-cohort-worker.ts (a run that failed) and
 -- core/leave-entitlement-scheduler.ts, which writes 'criteria' as before.

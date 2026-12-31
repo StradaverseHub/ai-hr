@@ -10221,7 +10221,7 @@ export const leaveGenerationRun = pgTable(
     targetMode: text('target_mode').notNull(),
     /** core/org-criteria.ts `OrgCriteria`. `{}` means EVERYONE and is a legitimate, deliberate value. */
     criteria: jsonb('criteria').notNull().default(sql`'{}'::jsonb`),
-    /** The ids given directly in 'individual' mode; empty in criteria mode. */
+    /** The ids given directly in 'individual' mode; empty in the other two. */
     employmentIds: jsonb('employment_ids').notNull().default(sql`'[]'::jsonb`),
     /** How many employments the SELECTION resolved to, before the sweep's own year-boundary eligibility. */
     employeesSelected: integer('employees_selected').notNull().default(0),
