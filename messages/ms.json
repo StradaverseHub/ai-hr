@@ -60657,5 +60657,40 @@
         "review": "Guided review"
       }
     }
+  },
+  "csfSigning": {
+    "title": "Tandatangan CSF, TK{fy}",
+    "signedOn": "Ditandatangani pada {day}",
+    "closed": "Tandatangan ditutup",
+    "opensOn": "Tandatangan dibuka {day}",
+    "notOpened": "Tandatangan belum dibuka",
+    "held": "Tandatangan dibuka untuk anda kemudian",
+    "signBy": "Tandatangan sebelum {day}",
+    "open": "Tandatangan dibuka",
+    "agreed": "Anda telah bersetuju dengan pelan CSF.",
+    "cannotRead": "Anda belum boleh membuka pelan di sini.",
+    "cannotReadNoSign": "Anda belum boleh membuka pelan ini di sini, jadi persetujuan dan tandatangan tidak ditawarkan di sini.",
+    "signingAs": "Menandatangani sebagai {name}, {role}",
+    "agree": "Setuju",
+    "sign": "Tandatangan",
+    "agreeTitle": "Setuju dengan pelan CSF?",
+    "signTitle": "Tandatangan?",
+    "agreeConfirm": "{name}, anda bersetuju dengan pelan CSF TK{fy} bagi {unit} sebagai {role}. Persetujuan adalah muktamad.",
+    "signConfirm": "{name}, anda menandatangani pelan CSF TK{fy} bagi {unit} sebagai {role}. Tandatangan adalah muktamad.",
+    "yourSignature": "Tandatangan anda",
+    "draw": "Lukis tandatangan anda",
+    "upload": "Muat naik PNG",
+    "clear": "Kosongkan",
+    "savedSignature": "Tandatangan anda yang disimpan",
+    "useSaved": "Guna ini",
+    "plan": "Pelan CSF",
+    "version": "versi {n}",
+    "kpi": "KPI",
+    "measure": "Unit ukuran",
+    "baseline": "Garis dasar",
+    "target": "Sasaran",
+    "stretch": "Sasaran mencabar",
+    "weight": "Wajaran",
+    "actions": "Pelan tindakan"
   }
 }

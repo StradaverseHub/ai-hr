@@ -60657,5 +60657,40 @@
         "review": "Guided review"
       }
     }
+  },
+  "csfSigning": {
+    "title": "CSF signing, FY{fy}",
+    "signedOn": "Signed on {day}",
+    "closed": "Signing closed",
+    "opensOn": "Signing opens {day}",
+    "notOpened": "Signing not opened yet",
+    "held": "Signing opens for you later",
+    "signBy": "To sign by {day}",
+    "open": "Signing open",
+    "agreed": "You have agreed the CSF plan.",
+    "cannotRead": "You can't open the plans here yet.",
+    "cannotReadNoSign": "You can't open this plan here yet, so agreeing and signing are not offered here.",
+    "signingAs": "Signing as {name}, {role}",
+    "agree": "Agree",
+    "sign": "Sign",
+    "agreeTitle": "Agree the CSF plan?",
+    "signTitle": "Sign?",
+    "agreeConfirm": "{name}, you agree the FY{fy} CSF plan of {unit} as {role}. An agree is final.",
+    "signConfirm": "{name}, you sign the FY{fy} CSF plan of {unit} as {role}. A signature is final.",
+    "yourSignature": "Your signature",
+    "draw": "Draw your signature",
+    "upload": "Upload a PNG",
+    "clear": "Clear",
+    "savedSignature": "Your saved signature",
+    "useSaved": "Use this",
+    "plan": "CSF plan",
+    "version": "version {n}",
+    "kpi": "KPI",
+    "measure": "Unit",
+    "baseline": "Baseline",
+    "target": "Target",
+    "stretch": "Stretch",
+    "weight": "Weight",
+    "actions": "Action plans"
   }
 }

@@ -25,6 +25,8 @@ export interface SigningScope {
   plans: PlanLines[];
   /** every plan this signature is about is one the database lets this person read */
   readable: boolean;
+  /** the day the window opens (not yet open) or closes */
+  windowDay: string;
   /** the service's own words for why nothing can be done now; null when it can, or once signed */
   why: string | null;
   canAgree: boolean; canSign: boolean;
@@ -33,7 +35,7 @@ export interface SigningScope {
   branches: BranchLine[] | null;
   progress: { signed: number; total: number; units: UnitLine[]; groupCeoOn: string; approverOn: string } | null;
 }
-export interface SigningPage { fy: number; scopes: SigningScope[]; signatureId: number | null }
+export interface SigningPage { fy: number; scopes: SigningScope[]; signatureId: number | null; name: string }
 
 const ids = (values: readonly number[]) => sql`ANY(ARRAY[${sql.join(values.map((v) => sql`${v}`), sql`, `)}]::integer[])`;
 
@@ -70,7 +72,8 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
     const head = [...await tx.execute<{ on: boolean; me: number | null; groups: string[] | null; year: number }>(sql`SELECT app.onehr_csf_flag('onehr_csf') AS "on", app.onehr_csf_signer() AS me,
       to_json(app.onehr_csf_sign_groups() || app.onehr_csf_branch_groups()) AS groups, extract(year FROM now() AT TIME ZONE 'Asia/Kuala_Lumpur')::integer AS year`)][0]!;
     if (!head.on || head.me === null || !head.groups?.length) return null;
-    const title = [...await tx.execute<{ t: string | null }>(sql`SELECT job_title AS t FROM public.onehr_ye_person WHERE id = ${head.me}`)][0]?.t ?? null;
+    const own = [...await tx.execute<{ n: string; t: string | null }>(sql`SELECT full_name AS n, job_title AS t FROM public.onehr_ye_person WHERE id = ${head.me}`)][0];
+    const title = own?.t ?? null;
     const groups = [...new Set(head.groups)];
     // the newest year that has something for this person to do
     for (const fy of [head.year + 1, head.year, head.year - 1, head.year - 2]) {
@@ -117,6 +120,7 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
           };
           found.push({
             key: `${groupId}:${companyId ?? ""}:${st.role}`, groupId, companyId, state: st,
+            windowDay: mytDay(st.window.state === "before" ? st.window.opens_on : st.window.closes_on),
             why: st.signed ? null : refusal(() => checkReadyAny(store, me, d.group, company, fy, d.today)),
             agreeWords: agree, agreeToken: wordsToken(agree), signWords: sign, signToken: wordsToken(sign), cosign, branches, progress,
             planIds: shown.map((u) => [u.plan_id, u.company]), signOnly: st.sign_only,
@@ -135,7 +139,7 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
           canAgree: open && !signOnly && readable && toAgree,
           canSign: open && f.state.missing.length === 0 && !toAgree && (signOnly || readable) };
       });
-      return { fy, scopes, signatureId };
+      return { fy, scopes, signatureId, name: own ? String(properName(own.n)) : "" };
     }
     return null;
   });
