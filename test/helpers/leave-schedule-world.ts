@@ -5,9 +5,10 @@
  */
 import { asc, eq } from 'drizzle-orm';
 import { vi } from 'vitest';
-import { CLAIM_STALE_MINUTES, runDueLeaveSchedules, type ScheduledRunsSummary } from '../../core/leave-entitlement-scheduler';
+import { runDueLeaveSchedules, type ScheduledRunsSummary } from '../../core/leave-entitlement-scheduler';
 import { saveLeaveTypeSchedule, type LeaveTypeScheduleSettings } from '../../core/leave-type-schedule';
 import * as schema from '../../db/schema';
+import { CLAIM_STALE_MINUTES } from '../../lib/leave-schedule';
 import { owner, type Base } from '../harness';
 import { earningWorld } from './leave-earning-world';
 

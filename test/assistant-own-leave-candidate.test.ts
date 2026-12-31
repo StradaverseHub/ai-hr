@@ -298,6 +298,22 @@ describe('own-leave read-only candidate', () => {
     },
   );
 
+  it('559b2b0e: with too little notice, submitted as Emergency Leave, the form is the way, for an administrator too', async () => {
+    await owner.db.insert(leaveType).values({ tenantId: base.tenantId, code: 'EMERGENCY', role: 'emergency', name: 'Fictional Emergency Leave', paid: true, balanceSourceTypeId: base.annualLeaveTypeId });
+    await owner.db.update(leaveType).set({ minAdvanceDays: 90,
+      overrideRules: [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', enabled: true }] }).where(eq(leaveType.id, base.annualLeaveTypeId));
+    const before = await sourceCounts();
+    expect(await read()).toEqual({ kind: 'use_leave_form' });
+    await owner.db.insert(roleAssignment).values({ tenantId: base.tenantId, appUserId: ctx.userId!, role: 'hr_admin' });
+    ctx = { ...await entitledCtx(base, ['employee', 'hr_admin']), userId: ctx.userId, personId: ctx.personId,
+      grants: [{ role: 'employee', companyId: null }, { role: 'hr_admin', companyId: null }] };
+    expect(await read()).toEqual({ kind: 'use_leave_form' });
+    expect(await sourceCounts()).toEqual(before);
+    // Without the setting the administrator's pass is as it was.
+    await owner.db.update(leaveType).set({ overrideRules: [] }).where(eq(leaveType.id, base.annualLeaveTypeId));
+    expect((await read()).kind).toBe('candidate');
+  });
+
   it('refuses a target date beyond the own employment lifecycle', async () => {
     await owner.db.update(employment).set({ terminatedOn: todayInKualaLumpur() })
       .where(eq(employment.id, employmentId));

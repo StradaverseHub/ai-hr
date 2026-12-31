@@ -927,6 +927,8 @@ export type LeaveHistoryEvent = {
 export type LeaveHistoryCancellation = {
   id: string; requestId: string; dates: string[]; status: string; reason: string | null; requestedAt: string;
   decidedAt: string | null; decidedBy: string | null;
+  /** Set when somebody decided it on behalf of its approver (8c6b510b): how, and the approver's name. */
+  actingMode?: string | null; onBehalfOf?: string | null;
 };
 export type LeaveHistoryDetails = {
   /** The application as its line in the list. */
@@ -998,7 +1000,9 @@ export async function leaveManagementHistoryDetailsTx(
   const cancellations = await tx.execute<Omit<LeaveHistoryCancellation, 'dates'> & { dates: unknown }>(sql`
     select c.id, c.leave_request_id as "requestId", c.cancel_dates as dates, c.status, nullif(btrim(c.reason), '') as reason,
       ${instantSql(sql`c.created_at`)} as "requestedAt", ${instantSql(sql`c.decided_at`)} as "decidedAt",
-      (select p.full_name from ${employment} de inner join ${person} p on p.id = de.person_id where de.id = c.decided_by_employment_id) as "decidedBy"
+      (select p.full_name from ${employment} de inner join ${person} p on p.id = de.person_id where de.id = c.decided_by_employment_id) as "decidedBy",
+      c.decided_acting_mode as "actingMode",
+      (select p.full_name from ${employment} de inner join ${person} p on p.id = de.person_id where de.id = c.decided_on_behalf_of_employment_id) as "onBehalfOf"
     from ${leaveCancellationRequest} c where ${anyUuid(sql`c.leave_request_id`, ids)} and c.employment_id = ${selection.employmentId}::uuid
     order by c.created_at, c.id limit 50
   `);

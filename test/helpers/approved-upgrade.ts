@@ -920,6 +920,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14470,when:1795495011070,tag:'11070_leave_generation_execution_records'},
  // 29 Dec 2026 (board dea9ee30, 11080, PROVISIONAL) — the automatic entitlement schedule of a leave type: the new leave_type_schedule table (tenant read, admin write), one row for each leave type HR has saved a schedule for. No row is written: every leave type starts without a schedule and nothing is switched on. No existing row, policy, grant, function or trigger changes.
  {idx:14480,when:1795495011080,tag:'11080_leave_type_schedule'},
+ // 30 Dec 2026 (board 8c6b510b, 11090, PROVISIONAL) — Approve on Behalf decides leave cancellations too: acting_mode, on_behalf_of_employment_id and decided_by_user_id on leave_cancellation_step, and the same three facts of the final decision on leave_cancellation_request (null allowed, a CHECK on the four modes of 10140). No row, policy, grant, function or trigger change.
+ {idx:14490,when:1795495011090,tag:'11090_leave_cancellation_on_behalf'},
+ // 31 Dec 2026 (board 1d8bcf8e, 11130, PROVISIONAL) — attendance_workflow_request_waiting_idx: the attendance requests still waiting, by company, for Approve On Behalf. And the rule on the visible people, asked first by a transaction that reads many requests (zz_attendance_visible_first): nobody reads anything new, and no row, grant or function changes.
+ {idx:14530,when:1795495011130,tag:'11130_attendance_requests_waiting'},
  // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
  {idx:15410,when:1795495012010,tag:'12010_onehr_yearend_release'},
  // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
@@ -1158,6 +1162,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11060_leave_workflow_order':'9a6be2d8cfde21578cd26b41b5ede6bf61203fa4b09a92d2d84ea28883ae9481',
  '11070_leave_generation_execution_records':'a0d8f9b6b80d64f2f12d8fff07784ffd12c6339bf695e73f1e4edaa13b4be4b2',
  '11080_leave_type_schedule':'5e41b4af15a0660a4aec616d580a9aa0167f6adf202b8d95f7c9791e7034d5e4',
+ '11090_leave_cancellation_on_behalf':'792d68b08db8b11365f95d489176f86eb07512a3dd75e6837bb32e78611380d7',
+ '11130_attendance_requests_waiting':'f71061d4649fb8f25423c4946e1e275f7f7961b46b215a4d6f3c9e3be0963324',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1775,6 +1781,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',columns:['employee_group','slot_at','started_at','finished_at','failure_reason','summary','heartbeat_at','claim_token']},
  {tag:'11070_leave_generation_execution_records',table:'leave_generation_run_item',columns:['failure_reason']},
  {tag:'11070_leave_generation_execution_records',table:'leave_ledger',columns:['generation_run_id']},
+ // 8c6b510b (11090): no cancellation or step that predates it records how it was decided on behalf of its approver.
+ {tag:'11090_leave_cancellation_on_behalf',table:'leave_cancellation_step',columns:['acting_mode','on_behalf_of_employment_id','decided_by_user_id']},
+ {tag:'11090_leave_cancellation_on_behalf',table:'leave_cancellation_request',columns:['decided_acting_mode','decided_on_behalf_of_employment_id','decided_by_user_id']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

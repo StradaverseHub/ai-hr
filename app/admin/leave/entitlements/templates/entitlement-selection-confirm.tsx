@@ -11,7 +11,8 @@ import { formatDmy } from '@/lib/date-display';
 import { cn } from '@/lib/utils';
 import type { EntitlementSelectionCheck } from '@/packs/leave/service';
 
-export function SelectionConfirm({ check, tableLineageId, onSeeLosing }: { check: EntitlementSelectionCheck; tableLineageId: string; onSeeLosing: () => void }) {
+/** `saving`: nothing here can be pressed while the save is on its way. */
+export function SelectionConfirm({ check, tableLineageId, saving, onSeeLosing }: { check: EntitlementSelectionCheck; tableLineageId: string; saving: boolean; onSeeLosing: () => void }) {
   const t = useTranslations('admin.entitlementSelection.panel');
   const losing = check.withoutTable.joining;
   const change = (joining: number, leaving: number): ReactNode =>
@@ -33,7 +34,7 @@ export function SelectionConfirm({ check, tableLineageId, onSeeLosing }: { check
     </tr>
   );
   return (
-    <div className="space-y-4" data-testid="entitlement-selection-confirm-step">
+    <div className="space-y-4" data-testid="entitlement-selection-confirm-step" inert={saving}>
       <div className="overflow-hidden rounded-md border border-border">
         <table className="w-full table-fixed text-sm" data-wrap-headings="">
           <thead className="bg-muted text-left text-xs text-muted-foreground">

@@ -62,13 +62,20 @@ async function advisoryHoldTx(tx: Tx, key: string): Promise<{exclusive: boolean;
   return {exclusive: row?.exclusive === true, shared: row?.shared === true, others: row?.others === true};
 }
 
+/** Does this transaction hold `key` alone? It then needs no shared lock of the same key, and PostgreSQL 16 would refuse it a no-wait
+ * one while another exclusive request is queued (the note in `acquireBoundedAdvisoryLockTx`). */
+export async function holdsAdvisoryLockAloneTx(tx: Tx, key: string): Promise<boolean> {
+  return (await advisoryHoldTx(tx, key)).exclusive;
+}
+
 async function acquireBounded(tx: Tx, tenantId: string, shared: boolean): Promise<void> {
   return acquireBoundedAdvisoryLockTx(tx, accessConfigurationKey(tenantId), shared);
 }
 
 /** A held-to-commit advisory lock with the same bounded wait as the Access lock. Any caller that can
- * meet a long holder uses this so a waiter cannot keep a pool connection forever. */
-export async function acquireBoundedAdvisoryLockTx(tx: Tx, key: string, shared: boolean): Promise<void> {
+ * meet a long holder uses this so a waiter cannot keep a pool connection forever. `waitMs`: a shorter bound, for a caller
+ * that already holds a lock others wait for (core/leave-dependency-lock.ts). */
+export async function acquireBoundedAdvisoryLockTx(tx: Tx, key: string, shared: boolean, waitMs: number = ACCESS_CONFIGURATION_LOCK_WAIT_MS): Promise<void> {
   const [fast] = shared
     ? await tx.execute<{acquired: boolean}>(sql`select pg_try_advisory_xact_lock_shared(hashtextextended(${key},0)) as acquired`)
     : await tx.execute<{acquired: boolean}>(sql`select pg_try_advisory_xact_lock(hashtextextended(${key},0)) as acquired`);
@@ -82,8 +89,8 @@ export async function acquireBoundedAdvisoryLockTx(tx: Tx, key: string, shared: 
   // pg_settings is materialised before the projection runs, so `saved` is the value from before this
   // set_config. Keep any tighter limit the caller already set; 0 means "no limit".
   const [prior] = await tx.execute<{saved: string}>(sql`select setting || coalesce(unit, '') as saved,
-    set_config('lock_timeout', (case when setting::bigint = 0 then ${ACCESS_CONFIGURATION_LOCK_WAIT_MS}::bigint
-      else least(setting::bigint, ${ACCESS_CONFIGURATION_LOCK_WAIT_MS}::bigint) end)::text || 'ms', true)
+    set_config('lock_timeout', (case when setting::bigint = 0 then ${waitMs}::bigint
+      else least(setting::bigint, ${waitMs}::bigint) end)::text || 'ms', true)
     from pg_catalog.pg_settings where name = 'lock_timeout'`);
   // A timed-out wait raises the driver's own 55P03 error, deliberately not wrapped: callers such as
   // core/probation.ts and core/payroll-leave.ts already recognise that exact shape as "busy, retry".
