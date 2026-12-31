@@ -411,7 +411,7 @@ test and not a Save. The default table and the table open for editing are two of
 - **The recalculation of leave balances is started once, after the commit**, also when an entitlement table, the default table and the
   first earning method were changed together. It never runs inside the Save.
 - **The overlap check did not become wider.** A Save asks whether two tables select the same employee when it holds a card that asked
-  before: the application rules (or, from an older page, the entitlement tab). A changed default table or an edited table alone is not
+  before: the earning method on Leave Policy (or, from an older page, the entitlement tab). A changed default table or an edited table alone is not
   refused for an overlap that is there already. Neither decides who is in which table, and the refusal would keep HR from correcting a
   table's days.
 - **How long the lock is held.** The Save holds the leave configuration lock for its whole transaction, as each step's Save did.
