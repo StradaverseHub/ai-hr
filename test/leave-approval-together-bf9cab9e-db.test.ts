@@ -510,7 +510,7 @@ describe('every reader', () => {
     expect(seen.decidedByName).toBeNull();
     expect(await phone()).toMatchObject([{ level: 1, status: 'approved', kindLabel: null, names: ['Daniel Lim', 'hr'], decidedAt: expect.any(String) }]);
     // HR's page names the login when the login has a name, and otherwise says the approver type alone: never an empty name.
-    const { details } = await leaveApplicationStatus(f.hr, [f.b.companyId], parseApplicationStatusQuery({ status: 'all', request: id }), 'en');
+    const { details } = await leaveApplicationStatus(f.hr, [f.b.companyId], parseApplicationStatusQuery({ request: id }), 'en');
     expect(details!.approval.map((l) => [l.kind, l.status, l.decidedByName === null || l.decidedByName.trim().length > 0, l.decidedAt !== null])).toEqual([['specific_employee', 'approved', true, true], ['hr_admin', 'approved', true, true]]);
     expect(details!.approval[0]!.decidedByName).toBe('Daniel Lim');
   });

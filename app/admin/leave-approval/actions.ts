@@ -16,6 +16,7 @@ import { sanitizeApprovalLevels } from '@/lib/leave-approval-kinds';
 import { LeaveCcConfigError, parseLeaveCcSources } from '@/lib/leave-approval-cc';
 import {
   ApprovalTemplateRefusedError,
+  OlderApprovalSourceError,
   assignApprovalTemplate,
   createApprovalTemplate,
   deleteApprovalTemplate,
@@ -26,6 +27,7 @@ import {
 } from '@/core/leave-approval-template';
 import { LeaveWorkflowChosenError } from '@/core/leave-type-workflow';
 import { LeaveWorkflowOrderInUseError } from '@/core/leave-approval-cutover';
+import { olderSourceRefusal } from '../leave-config/approval-chains/labels';
 import { choosingLeaveTypeWords } from '../leave-config/approval-chains/page-data';
 import { leaveLockRefusal, leaveLockRefusalText } from '../leave-config/leave-busy-text';
 
@@ -108,6 +110,7 @@ export async function saveApprovalTemplateAction(formData: FormData): Promise<Sa
       : await createApprovalTemplate(s, input);
     return { ok: true, id: saved.id, name: saved.name, created: !templateId };
   } catch (e) {
+    if (e instanceof OlderApprovalSourceError) return { ok: false, error: await olderSourceRefusal(e.sources) };
     if (e instanceof ApprovalTemplateRefusedError || e instanceof LeaveWorkflowOrderInUseError) return { ok: false, error: e.message };
     const busy = await leaveLockRefusalText(e);
     if (busy) return { ok: false, error: busy };

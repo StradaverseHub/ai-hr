@@ -1,7 +1,7 @@
 import 'server-only';
 import { getTranslations } from 'next-intl/server';
 import type { DropReason } from '@/core/leave';
-import type { LeaveLevelKind, SuperiorLevelKind } from '@/lib/leave-approval-kinds';
+import type { LeaveLevelKind, OlderSource, SuperiorLevelKind } from '@/lib/leave-approval-kinds';
 import type { LevelWords } from './level-words';
 
 /** fda51b37 — the level cards' words for the mode and the tick box, for a line that describes a whole level. */
@@ -117,6 +117,13 @@ export async function approvalTemplateLabels() {
     none: p('list.ccNone'),
   };
   return { kindLabels, level, words, employeeSearch, preview, cc, levelTemplate };
+}
+
+/** bf9cab9e — why a workflow was not saved: the older sources that were added, each with its level. */
+export async function olderSourceRefusal(sources: readonly OlderSource[]): Promise<string> {
+  const t = await getTranslations('leaveApprovalTemplates.level');
+  const { kindLabels } = await approvalTemplateLabels();
+  return t('olderSourceRefused', { sources: sources.map(({ kind, level }) => t('olderSourceAt', { source: kindLabels[kind], level })).join(', ') });
 }
 
 export type ApprovalTemplateLabels = Awaited<ReturnType<typeof approvalTemplateLabels>>;

@@ -8,6 +8,8 @@ import type { ReactNode } from 'react';
 import { vi } from 'vitest';
 import type { OrderedWorkflowForm } from '../../app/admin/leave-config/approval-chains/template-form';
 import type { LeaveWorkflowValue, LeaveWorkflowValuePage } from '../../core/leave-workflow-values';
+import type { EmployeePick } from '../../packs/leave/service';
+import { sanitizeApprovalLevels } from '../../lib/leave-approval-kinds';
 import { LEAVE_WORKFLOW_FIELDS, leaveWorkflowGroups, type LeaveWorkflowEligibility, type LeaveWorkflowField } from '../../lib/leave-workflow-order';
 import { mountTemplateForm } from './leave-approval-template-form-mount';
 import { CATALOGUES, type Locale } from './leave-workflow-list-view';
@@ -39,6 +41,8 @@ const used = (o: { allCompanies: boolean; companyIds: readonly string[] }) => [o
 
 export function mountWorkflowForm(o: {
   id?: string | null; code?: string; name?: string; reach?: Partial<OrderedWorkflowForm['reach']>; names?: OrderedWorkflowForm['names']; everyCompany?: boolean; checkFirst?: boolean;
+  /** The stored levels it opens with (without them, a new workflow's one Direct Superior), and the employees its searches find. */
+  levels?: unknown[]; employees?: EmployeePick[];
   save?: OrderedWorkflowForm['save']; locale?: Locale; affected?: string; copyBanner?: string; frame?: (form: ReactNode) => ReactNode;
 } = {}) {
   const locale = o.locale ?? 'en', messages = CATALOGUES[locale], w = messages.leaveApprovalTemplates.workflows.form;
@@ -61,7 +65,7 @@ export function mountWorkflowForm(o: {
     labels: { code: w.code, codeHelp: w.codeHelp, codeWrong: w.codeWrong, who: w.who, whoHelp: w.whoHelp },
   };
   const mounted = mountTemplateForm({
-    templateId: o.id ?? null, initial: { name: o.name ?? '' }, ordered, frame: o.frame, language: { locale, messages: messages as never },
+    templateId: o.id ?? null, initial: { name: o.name ?? '', ...(o.levels ? { levels: sanitizeApprovalLevels(o.levels) } : {}) }, employees: o.employees, ordered, frame: o.frame, language: { locale, messages: messages as never },
     labels: { sections: w.sections, details: w.details, detailsHelp: w.detailsHelp, name: w.name, preview: w.previewAndSave, saveButton: w.saveButton, saved: w.saved, requestFailed: w.requestFailed,
       affected: o.affected ?? null, copyBanner: o.copyBanner ?? null },
   });
