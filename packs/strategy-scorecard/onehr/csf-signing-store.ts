@@ -23,7 +23,7 @@ interface DbWorld {
   window: [string, string | null] | null;
   open: Record<string, boolean>;
   gceo: number[]; approver: number | null; seatsOn: boolean; off: string[];
-  me: number | null; signatures: number[]; today: string;
+  me: number | null; admins: number[]; signatures: number[]; today: string;
 }
 type Write = { kind: "tick" | "sign"; company: string; role: string; wording: string; signatureId?: number };
 
@@ -45,7 +45,7 @@ function storeOf(d: DbWorld): { store: SigningStore; writes: Write[]; me: CsfUse
   if (new Set(nameOf.values()).size !== nameOf.size) throw new Refuse("Two units of this group have the same name. Rename one before anyone signs.");
   const unit = (id: string | null): string => (id === null ? "" : nameOf.get(id) ?? id);
   const holders = new Map(d.units.map((u) => [u.name, u.holders]));
-  const person = (id: number): CsfUserRow => ({ id, role: "user", leftAt: null, bgceoBg: d.gceo.includes(id) ? d.group : null });
+  const person = (id: number): CsfUserRow => ({ id, role: d.admins.includes(id) ? "admin" : "user", leftAt: null, bgceoBg: d.gceo.includes(id) ? d.group : null });
   const now = new Date().toISOString();
   const plans: PlanRow[] = d.plans.map((p) => ({ id: p.id, company: unit(p.unit), version: p.version, status: p.status, signedBuAt: p.bu, signedGceoAt: p.gceo, signedEcAt: p.ec }));
   let ticks: TickRow[] = d.ticks.map((t) => ({ id: t.id, company: unit(t.unit), role: t.role, doc: "csf", userId: t.person, agreedWording: t.wording }));
@@ -71,7 +71,7 @@ function storeOf(d: DbWorld): { store: SigningStore; writes: Write[]; me: CsfUse
     ]),
     seatsOn: () => d.seatsOn,
     chairId: () => d.approver,
-    abilityOn: (_uid, ability) => !d.off.includes(ability),
+    abilityOn: (uid, ability) => d.admins.includes(uid) || !d.off.includes(ability), // a leader switch never stops an admin
     abilityOffMessage: (ability) => `${LEADER_ABILITY_LABEL[ability] ?? "This"} is switched off for your role in OneHR.`,
     signatureOwner: (id) => (d.signatures.includes(id) ? d.me : null),
     signOpen: () => d.open,
@@ -169,10 +169,10 @@ export async function saveSignature(session: SessionContext, kind: "draw" | "upl
   if (image.length > SIGNATURE_MAX) return { ok: false, message: "The signature must be 2 MB or smaller." };
   if (image.length < 9 || PNG.some((b, i) => image[i] !== b)) return { ok: false, message: "The signature must be a PNG picture." };
   return withTenant(session, async (tx) => {
-    const may = [...await tx.execute<{ me: number | null; may: boolean }>(sql`SELECT app.onehr_ye_me() AS me, cardinality(app.onehr_csf_sign_groups()) > 0 AS may`)][0];
+    const may = [...await tx.execute<{ me: number | null; may: boolean }>(sql`SELECT app.onehr_csf_signer() AS me, cardinality(app.onehr_csf_sign_groups()) > 0 AS may`)][0];
     if (!may?.me || !may.may) return { ok: false as const, message: SIGN_IN_AS_SIGNER };
     const row = [...await tx.execute<{ id: number }>(sql`INSERT INTO public.onehr_csf_signature (tenant_id, person_id, kind, image)
-      VALUES (app.current_tenant_id(), app.onehr_ye_me(), ${kind}, decode(${Buffer.from(image).toString("hex")}, 'hex')) RETURNING id`)][0]!;
+      VALUES (app.current_tenant_id(), app.onehr_csf_signer(), ${kind}, decode(${Buffer.from(image).toString("hex")}, 'hex')) RETURNING id`)][0]!;
     return { ok: true as const, id: row.id };
   });
 }
