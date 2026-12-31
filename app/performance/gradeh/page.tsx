@@ -9,14 +9,15 @@ import { AddGradehPerson } from './add-person';
 type Query = { q?: string; in?: string; route?: string; company?: string };
 const COLUMNS = ['Employee ID', 'Name', 'Company', 'Department', 'Route', 'Appraiser', 'HOD'];
 
-/** Grade H people: the list with Search in and filters, and "Add a person". */
+/** Grade H people: the list with Search in and filters, and "Add a person". With no year-end running, the last released people, read only. */
 export default async function GradehPeoplePage({ searchParams }: { searchParams: Promise<Query> }) {
   await requireOnehrAdminAccess();
   const q = await searchParams;
-  const v = await listGradehAction(q), offline = await offlineResultsAction(), t = await getTranslations('gradehOffline');
+  const v = await listGradehAction(q), offline = await offlineResultsAction();
+  const t = await getTranslations('gradehOffline'), tr = await getTranslations('gradehResults');
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader title="Grade H people" description={v.cycle ? v.cycle.name : 'No year-end cycle is running.'} />
+      <PageHeader title="Grade H people" description={v.cycle ? `${v.cycle.name}${v.past ? ' · read only' : ''}` : 'No year-end cycle is running.'} />
       {v.cycle && v.canRead && (
         <Card className="space-y-4 p-5">
           <form method="get" className="flex flex-wrap items-end gap-3">
@@ -47,7 +48,10 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
             </label>
             <div className="ml-auto"><button type="submit" className={btnPrimary}>Search</button></div>
           </form>
-          <p className="text-sm text-muted-foreground">{v.rows.length} of {v.total}</p>
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <p className="text-muted-foreground">{v.rows.length} of {v.total}</p>
+            <Link href="/performance/gradeh/results" className="text-primary">{tr('link')}</Link>
+          </div>
           <div className={tableWrapCls}>
             <table className="w-full text-sm">
               <thead className={theadCls}>
@@ -71,7 +75,7 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
           </div>
         </Card>
       )}
-      {v.cycle && v.canDownload && (
+      {v.cycle && !v.past && v.canDownload && (
         <Card className="flex flex-wrap items-center gap-3 p-5">
           <h2 className="text-base font-semibold">Who is missing</h2>
           <div className="ml-auto flex flex-wrap gap-2">
