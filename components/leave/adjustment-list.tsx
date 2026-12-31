@@ -33,8 +33,10 @@ import type { LeaveAdjustmentRow } from '@/packs/leave/service';
 
 type Choice = { value: string; label: string };
 
-/** Two fields on a line, a name that wants the whole line where the card is as narrow as on a phone. */
-const wide = '@min-[20rem]:@max-[40rem]:col-span-2';
+/** The fields below the width where all of them are one line: two on a line, one in a card narrower than a phone's. */
+const half = 'min-w-0 w-full @min-[20rem]:w-[calc(50%-0.375rem)] @min-[52rem]:w-auto';
+/** The same for what needs more room: the whole line on a phone. */
+const wide = 'min-w-0 w-full @min-[32rem]:w-[calc(50%-0.375rem)] @min-[52rem]:w-auto';
 /** A date box is as tall as the lists beside it, which the app makes 2.75rem on a phone and for a finger. */
 const dateHeight = 'max-sm:h-11 pointer-coarse:h-11';
 
@@ -112,11 +114,11 @@ export function AdjustmentFilters({
       {/* Atelier orders the parts of a card that has a pager (app/atelier.css): this one stands between the head and the pager. */}
       <div id={row} hidden={!open} className="border-b border-border bg-muted/30 px-4 py-3 atelier:-order-2!" data-testid="adjustment-filter-row">
         <form onSubmit={apply} role="search" aria-label={tFilters('label')} aria-busy={busy} className="@container" data-testid="adjustment-filters">
-          {/* By the room the card has, not the window, for the menu can be open or closed. From 52rem the five fields are one line and
-              the buttons stand at its end; where a language's buttons leave the fields less than 51rem, they go under it as a group. */}
-          <div className="grid grid-cols-1 items-end gap-3 @min-[20rem]:grid-cols-2 @min-[52rem]:flex @min-[52rem]:flex-wrap @min-[52rem]:gap-x-2">
+          {/* By the room the card has, not the window, for the menu can be open or closed. From 52rem the five fields are one line.
+              The buttons stand beside the last field where the words of the language leave them the room, else under it as a group. */}
+          <div className="flex flex-wrap items-end gap-3 @min-[52rem]:gap-x-2">
             <div className="contents @min-[52rem]:grid @min-[52rem]:min-w-0 @min-[52rem]:flex-[1_1_51rem] @min-[52rem]:grid-cols-[repeat(3,minmax(9rem,1fr))_minmax(13rem,1.35fr)_minmax(9rem,1.1fr)] @min-[52rem]:items-end @min-[52rem]:gap-2">
-              <Field label={tFilters('company')} className={cn('min-w-0', wide)}>
+              <Field label={tFilters('company')} className={wide}>
                 <ChoiceSelect
                   options={companies}
                   blank={tFilters('allCompanies')}
@@ -126,7 +128,7 @@ export function AdjustmentFilters({
                   className={inputCls}
                 />
               </Field>
-              <Field label={tFilters('leaveType')} className="min-w-0">
+              <Field label={tFilters('leaveType')} className={half}>
                 <ChoiceSelect
                   options={leaveTypes}
                   blank={tFilters('allLeaveTypes')}
@@ -136,7 +138,7 @@ export function AdjustmentFilters({
                   className={inputCls}
                 />
               </Field>
-              <Field label={tFilters('type')} className="min-w-0">
+              <Field label={tFilters('type')} className={half}>
                 <select
                   value={draft.direction ?? ''}
                   onChange={(e) => set({ direction: e.target.value === 'add' || e.target.value === 'deduct' ? e.target.value : undefined })}
@@ -148,7 +150,7 @@ export function AdjustmentFilters({
                   <option value="deduct">{tDirection('deduct')}</option>
                 </select>
               </Field>
-              <fieldset className={cn('min-w-0', wide)}>
+              <fieldset className={wide}>
                 <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{tFilters('date')}</legend>
                 {/* One box for the two dates. A calendar for each opens from its own half. */}
                 <div className={cn(inputCls, dateHeight, 'items-center gap-1 py-0 has-[:focus-visible]:border-ring [&_[data-date-field]]:min-w-0 [&_[data-date-field]]:flex-1 [&_[data-date-field]>svg]:hidden')}>
@@ -171,7 +173,7 @@ export function AdjustmentFilters({
                   />
                 </div>
               </fieldset>
-              <Field label={tFilters('employee')} className={cn('min-w-0', wide)}>
+              <Field label={tFilters('employee')} className={wide}>
                 <input
                   type="search"
                   value={draft.search ?? ''}
@@ -182,7 +184,7 @@ export function AdjustmentFilters({
                 />
               </Field>
             </div>
-            <div className={cn('ml-auto flex flex-wrap items-center justify-end gap-2', wide)}>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => {
