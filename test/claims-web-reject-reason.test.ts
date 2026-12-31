@@ -40,7 +40,7 @@ describe('web claim rejection reason', () => {
     const page = read('app/approvals/page.tsx');
     expect(page).toContain("<DecideButtons action={approveClaimAction} id={c.id} disabled={mine(c.personId)} labels={decideLabels} rejectReasonLabel={t('rejectReasonPlaceholder')} nav={nav} />");
     // DecideButtons renders a REQUIRED rejectReason textarea when given a rejectReasonLabel.
-    expect(page).toMatch(/<textarea name="rejectReason" required/);
+    expect(read('app/approvals/decide-buttons.tsx')).toMatch(/<textarea name="rejectReason" required/);
   });
 
   it('the employee list shows the reason through the claims owner reader, translated in every locale', () => {

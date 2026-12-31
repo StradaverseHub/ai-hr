@@ -1,8 +1,7 @@
 import {sql} from 'drizzle-orm';
 import type {Tx} from '../db/client';
 import {accessLockModeHeldTx,acquireBoundedAdvisoryLockTx,inAccessDisplayRead,lockAccessConfigurationTx,lockAccessConfigurationWriteTx,lockProfileSubjectTx,lockProfileValueSharedTx,lockProfileValueWritesTx} from './access-configuration-lock';
-import {LeaveDependencyUnavailable,lockLeaveDependenciesTx,lockLeaveDependenciesWaitTx,lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
-import {pgSqlState} from '../lib/db-error';
+import {lockLeaveDependenciesTx,lockLeaveDependenciesWaitTx,lockLeaveDependencyConfigurationTx,lockLeaveDependencyConfigurationWaitTx} from './leave-dependency-lock';
 
 /**
  * Reader/writer Access lock, people and workforce wave (design mechanism C, 10 November 2026).
@@ -46,7 +45,7 @@ export async function joinWorkforceBarrierTx(tx:Tx,tenantId:string):Promise<void
  */
 export async function lockEmploymentLeaveDependenciesTx(tx:Tx,tenantId:string,employmentIds:readonly string[],options:{configuration:boolean}):Promise<void>{
  if(await accessLockModeHeldTx(tx,tenantId)==='S'){
-  if(options.configuration)await lockLeaveConfigurationExclusiveWaitTx(tx,tenantId);
+  if(options.configuration)await lockLeaveDependencyConfigurationWaitTx(tx,tenantId);
   await lockLeaveDependenciesWaitTx(tx,tenantId,employmentIds);
   return;
  }
@@ -58,21 +57,8 @@ export async function lockEmploymentLeaveDependenciesTx(tx:Tx,tenantId:string,em
  * Access bound (a no-wait refusal would turn an ordinary concurrent leave command into a false busy, because leave
  * commands no longer meet the writer on the exclusive Access lock); any other transaction keeps the no-wait lock. */
 export async function lockLeaveConfigurationForWriterTx(tx:Tx,tenantId:string):Promise<void>{
- if(await accessLockModeHeldTx(tx,tenantId)==='S'){await lockLeaveConfigurationExclusiveWaitTx(tx,tenantId);return;}
+ if(await accessLockModeHeldTx(tx,tenantId)==='S'){await lockLeaveDependencyConfigurationWaitTx(tx,tenantId);return;}
  await lockLeaveDependencyConfigurationTx(tx,tenantId);
-}
-
-/** Exclusive leave-dependency configuration with the bounded wait, for a shared Access holder. Same carrier checks
- * as the leave-dependency owner; a reached bound is the existing busy refusal, with nothing written. Taken before
- * any shared configuration or employment lock, so the holder never upgrades its own configuration lock. */
-async function lockLeaveConfigurationExclusiveWaitTx(tx:Tx,tenantId:string):Promise<void>{
- tenantId=tenantId.toLowerCase();
- const [carrier]=await tx.execute<{ok:boolean}>(sql`select app.current_tenant_id()=${tenantId}::uuid
-  and current_setting('transaction_isolation')='read committed'
-  and current_setting('transaction_read_only')='off' as ok`);
- if(carrier?.ok!==true)throw new LeaveDependencyUnavailable('busy');
- try{await acquireBoundedAdvisoryLockTx(tx,`leave-dependency-configuration:${tenantId}`,false);}
- catch(error){if(pgSqlState(error)==='55P03')throw new LeaveDependencyUnavailable('busy');throw error;}
 }
 
 /**

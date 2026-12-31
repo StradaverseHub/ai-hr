@@ -1,4 +1,4 @@
-import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
+import {lockLeaveDependencyConfigurationWaitTx} from './leave-dependency-lock';
 import { refuseOldAssignmentWriteTx } from './leave-approval-cutover';
 /**
  * ADR-0039 2B-2 + ADR-0071 — the configurable leave approval chain, now a SCOPED RULE MATRIX. A
@@ -425,7 +425,7 @@ export async function setLeaveApprovalPolicy(
   if (levels.length === 0) throw new Error('An approval chain needs at least one level');
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseOldAssignmentWriteTx(tx);
     // 4ec5a940 — capture the prior chain BEFORE the write, so the audit event carries a real before→after
     // comparison (forward-only). The default rule row holds the chain.
@@ -615,7 +615,7 @@ export async function createLeaveApprovalRule(ctx: SessionContext, p: LeaveAppro
   const c = cleanRuleInput(p);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseOldAssignmentWriteTx(tx);
     await assertNoDuplicateRule(tx, p.companyId, c, null);
     const [row] = await tx
@@ -665,7 +665,7 @@ export async function updateLeaveApprovalRule(
   const reason = normalizeReason(opts?.reason);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseOldAssignmentWriteTx(tx);
     await assertNoDuplicateRule(tx, p.companyId, c, ruleId);
     // 4ec5a940 — snapshot the prior rule scope + chain BEFORE the update, for a real before→after audit diff.
@@ -742,7 +742,7 @@ export async function archiveLeaveApprovalRule(ctx: SessionContext, ruleId: stri
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseOldAssignmentWriteTx(tx);
     await tx
       .update(leaveApprovalPolicy)
@@ -890,7 +890,7 @@ export async function setLeaveEscalationPolicy(
   const reason = normalizeReason(p.reason);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     const [before] = await tx
       .select({
         enabled: company.escalationEnabled,

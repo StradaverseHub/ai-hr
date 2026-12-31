@@ -204,7 +204,7 @@ it('chooses by group and by name, confirms who moves, stores it, and holds still
   await owner.client`update entitlement_eligibility_rule set criteria = criteria || '{"hiredFrom":"1991-01-01"}'::jsonb where template_lineage_id = ${type.tables['Senior Management']}::uuid`;
   await save.click();
   await page.getByTestId('entitlement-selection-confirm').click();
-  await soon(() => page.getByTestId('entitlement-selection-message').innerText()).toBe(words.errorStale);
+  await soon(() => page.getByTestId('entitlement-selection-message').innerText()).toBe('Not saved. The entitlement tables of Fictional Panel Leave were changed while this panel was open. The figures above are up to date again. Check them, then save.');
   await answered();
   expect(await block('list').getByRole('checkbox', { name: 'Include Fictional Person 01', exact: true }).isChecked()).toBe(false);
   expect((await stored()).members).toHaveLength(50);

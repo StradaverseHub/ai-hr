@@ -19,11 +19,11 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { uuidArrayParam } from '../db/sql-arrays';
-import { foldEmployeeCode } from '../lib/employee-search';
 import { parsePastedEmploymentIds, pastedReferenceKeys, resolveEmploymentSelection } from '../lib/employment-selection';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { LIST_COUNT_CAP, cappedTotal, type ListTotal } from '../lib/pagination';
 import { SELECTION_IDS_PER_OP_MAX } from '../lib/selection-ops';
+import { employeeSearchSql, foldedCode } from './employee-search-sql';
 import { employmentStatusSql } from './employment-status-sql';
 import { orgCriteriaFromFields, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 
@@ -76,6 +76,8 @@ export class EmployeeSelectionError extends Error {
       | 'company_needed'
       | 'too_many_changes',
     message: string,
+    /** 0daeb440 — `stale`: the leave type whose tables were changed, for the screen to name. */
+    readonly leaveTypeName?: string,
   ) {
     super(message);
     this.name = 'EntitlementSelectionError';
@@ -393,18 +395,8 @@ export type PastedEmployees = {
   employees: EmployeePick[];
 };
 
-/** The house search rule in SQL (lib/employee-search.ts `matchesEmployeeSearch`): part of the name, part of the Employee
- *  ID, or part of the ID with its separators left out, so "emp0008" finds "EMP-0008". `name` and `code` are columns. */
-export function employeeSearchSql(search: string | undefined, name: SQL, code: SQL): SQL {
-  const needle = (search ?? '').trim();
-  if (!needle) return sql`true`;
-  const pattern = '%' + needle.replace(/[\\%_]/g, '\\$&') + '%';
-  const folded = foldEmployeeCode(needle);
-  return sql`(${name} ilike ${pattern} or ${code} ilike ${pattern}
-    or (${folded} <> '' and position(${folded} in ${foldedCode(code)}) > 0))`;
-}
-/** An Employee ID without its separators and letter case, as lib/employee-search.ts foldEmployeeCode writes it. */
-export const foldedCode = (code: SQL) => sql`regexp_replace(lower(coalesce(${code}, '')), '[[:space:]._-]', '', 'g')`;
+// The search rule itself stands in a file of its own (board 1d8bcf8e), for the readers outside Leave.
+export { employeeSearchSql, foldedCode };
 
 /**
  * THE EMPLOYMENTS THIS SESSION MAY READ, worked out once for a statement: `from ${READABLE_EMPLOYMENTS} join employment on

@@ -32,7 +32,7 @@
  "attendanceIrregularitiesForDate",
  "attendanceMonthSummary",
  "attendanceMonthSummaryKeysetPage",
- "attendanceOnBehalfApprovals",
+ "attendanceOnBehalfPending",
  "attendanceOnBehalfPurposesHeld",
  "attendanceOnBehalfSubject",
  "attendancePunchesForDays",

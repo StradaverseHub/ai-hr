@@ -5127,7 +5127,7 @@ export async function decideAttendanceCorrection(
           ? new Error('Approval remarks must be at most 1000 characters.')
           : null;
     if (validationError) {
-      await assertCanDecideAttendanceApplicationTx(tx, ctx, cor.id, cor.employmentId);
+      await assertCanDecideAttendanceApplicationTx(tx, ctx, cor.id, cor.employmentId, undefined, p.onBehalfOfEmploymentId);
       throw validationError;
     }
     const workflowStage = await decideAttendanceWorkflowStageTx(tx, ctx, { correctionId: cor.id, employmentId: cor.employmentId, decision: p.decision, remarks: p.decision === 'rejected' ? rejectReason ?? undefined : p.remarks, expectedStageIndex: p.expectedStageIndex, expectedParticipantSlot: p.expectedParticipantSlot, ...(p.onBehalfOfEmploymentId !== undefined ? { onBehalfOfEmploymentId: p.onBehalfOfEmploymentId } : {}) });

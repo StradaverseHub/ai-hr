@@ -175,8 +175,9 @@ export type LeaveTypeTabsData = {
   /** c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" as stored (absent reads as off). */
   halfShiftFullDeduction?: boolean;
   perDateApproval: boolean;
-  /** 54667f1a — "Offer Emergency Leave when the notice is too short" as stored, or null where the box is not drawn: on Emergency
-   *  Leave itself, and in an organisation with no active Emergency Leave type (core/leave-override.ts). */
+  /** 54667f1a, 559b2b0e — "When the minimum advance notice is not met, submit as Emergency Leave" as stored, or null where the
+   *  box is not drawn: on Emergency Leave itself, and in an organisation with no active Emergency Leave type
+   *  (core/leave-override.ts). */
   offersEmergencyLeave?: boolean | null;
   allowNegativeBalance: boolean;
   maxNegativeBalance: number | null;

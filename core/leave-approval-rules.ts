@@ -53,7 +53,7 @@ import {
   type LeaveRuleDraft,
 } from '../lib/leave-approval-rules';
 import { storedLeaveCcSources } from '../lib/leave-approval-cc';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependencyConfigurationTx, lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { leaveApprovalRulesActiveTx, refuseBesideWorkflowOrderTx } from './leave-approval-cutover';
 export { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
 import {
@@ -306,7 +306,7 @@ export async function saveLeaveApprovalRules(ctx: SessionContext, p: { leaveType
   const basis = Array.isArray(p.basis) ? p.basis.map((b) => ({ lineageId: String(b?.lineageId), version: Number(b?.version) })) : [];
   return inTenantTransaction(ctx, existingTx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.tenantId + ':leave-approval-rules:' + leaveTypeId},0))`);
     await refuseBesideWorkflowOrderTx(tx);
     if (!(await leaveApprovalRulesActiveTx(tx))) throw new LeaveRuleError('notConverted', 'Convert the current assignments before editing rules here.');
