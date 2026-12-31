@@ -46,10 +46,9 @@ import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import LeaveConfigTypesPage,{generateMetadata} from '../app/admin/leave-config/types/page';
 import {LeaveTypeListScreen} from '../app/admin/leave-config/types/leave-type-list-screen';
-import {LEAVE_POLICY_VIEW} from '../app/admin/leave-config/types/leave-configuration-view';
 import {checkLeaveTypeDeleteAction,checkLeaveTypeInactiveAction} from '../app/admin/leave-config/types/leave-type-check-actions';
 import {archiveLeaveTypeAction,deleteLeaveTypeAction} from '../app/admin/actions';
-import {tableCarryCardHref} from '../app/admin/leave-config/entitlement-tables/table-carry-card';
+import {tableCarryCardHref} from '../lib/leave-configuration-tabs';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
@@ -170,7 +169,7 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   const list=await measure('list','before a leave type is opened','group',()=>draw({}));
   const views:[Key,Search][]=[
    ['typeScreen',{leaveType:b.annualLeaveTypeId}],
-   ['policyScreen',{leaveType:b.annualLeaveTypeId,[LEAVE_POLICY_VIEW]:true}],
+   ['policyScreen',{leaveType:b.annualLeaveTypeId,view:'policy'}],
    ['applicationScreen',{leaveType:b.annualLeaveTypeId,view:'application'}],
   ];
   for(const [key,search] of views){
@@ -207,22 +206,23 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   const id=b.annualLeaveTypeId;
   expect(await landing(()=>draw({openType:id,openStep:'application'}))).toBe(`/admin/leave-config/types?view=application&leaveType=${id}&openStep=application`);
   // ea12f4c1: "Who is eligible" is gone, and a saved address of it opens Basic Information.
-  for(const view of [{[LEAVE_POLICY_VIEW]:true as const},{view:'application'}])expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',...view}))).toBe(`/admin/leave-config/types?leaveType=${id}`);
+  for(const view of ['policy','application'])expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',view}))).toBe(`/admin/leave-config/types?leaveType=${id}`);
   // d5444f97: Payroll Impact is gone, and every saved address of it opens Unpaid Leave on Leave Policy.
-  for(const step of [{},{openStep:'eligibility'},{openStep:'review'}])expect(await landing(()=>draw({leaveType:id,view:'payroll',...step}))).toBe(`/admin/leave-config/policy?leaveType=${id}&openStep=unpaid`);
+  for(const step of [{},{openStep:'eligibility'},{openStep:'review'}])expect(await landing(()=>draw({leaveType:id,view:'payroll',...step}))).toBe(`/admin/leave-config/types?view=policy&leaveType=${id}&openStep=unpaid`);
   expect(JSON.stringify(await draw({leaveType:id,openStep:'eligibility'}))).toContain('"leave-type-header"');
   const lineageId=randomUUID(),scheme=randomUUID();
   await owner.db.insert(schema.entitlementTemplate).values({id:lineageId,tenantId:b.tenantId,lineageId,leaveTypeId:id,name:'Fictional scheme table',serviceBands:[{fromYears:0,toYears:null,days:10}],validFrom:'2026-01-01'});
   await owner.db.insert(schema.entitlementEligibilityRule).values({id:scheme,tenantId:b.tenantId,lineageId:scheme,name:'Fictional scheme',templateLineageId:lineageId,criteria:{},validFrom:'2026-01-01'});
   // 4a310717: a table, and the scheme that says who gets it, open on the Entitlement Table step from every older address.
-  const tables='/admin/leave-config/entitlement-tables';
-  for(const policy of [{},{[LEAVE_POLICY_VIEW]:true as const}]){
-   expect(await landing(()=>draw({editRule:scheme,...policy}))).toBe(`${tables}?leaveType=${id}&table=${lineageId}#select-${lineageId}`);
-   expect(await landing(()=>draw({leaveType:id,editTemplate:lineageId,...policy}))).toBe(`${tables}?leaveType=${id}&table=${lineageId}#table-${lineageId}`);
+  // 10581fd1: with a leave type that step is a view of this same page; without one the tables of every leave type are where they were.
+  const tables='/admin/leave-config/entitlement-tables',step=`/admin/leave-config/types?view=tables&leaveType=${id}`;
+  for(const policy of [{},{view:'policy'}]){
+   expect(await landing(()=>draw({editRule:scheme,...policy}))).toBe(`${step}&table=${lineageId}#select-${lineageId}`);
+   expect(await landing(()=>draw({leaveType:id,editTemplate:lineageId,...policy}))).toBe(`${step}&table=${lineageId}#table-${lineageId}`);
    expect(await landing(()=>draw({editTemplate:lineageId,...policy}))).toBe(`${tables}?table=${lineageId}#table-${lineageId}`);
    expect(await landing(()=>draw({editRule:randomUUID(),...policy})),'a scheme that is gone names no table').toBe(tables);
-   expect(await landing(()=>draw({leaveType:id,editRule:'../../x',...policy})),'a malformed one is never read').toBe(`${tables}?leaveType=${id}`);
-   expect(await landing(()=>draw({leaveType:id,openStep:'tables',...policy}))).toBe(`${tables}?leaveType=${id}`);
+   expect(await landing(()=>draw({leaveType:id,editRule:'../../x',...policy})),'a malformed one is never read').toBe(step);
+   expect(await landing(()=>draw({leaveType:id,openStep:'tables',...policy}))).toBe(step);
    expect(await landing(()=>draw({leaveType:id,openStep:'carry',...policy}))).toBe(tableCarryCardHref(id));
    expect(await landing(()=>draw({leaveType:id,openStep:'applicationLimits',...policy}))).toBe(`/admin/leave-config/types?view=application&leaveType=${id}&openStep=applicationLimits`);
   }
@@ -230,7 +230,7 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   const basic=`/admin/leave-config/types?leaveType=${id}`;
   for(const [search,opens] of [
    [{leaveType:id,view:'review'},basic],[{leaveType:id,view:'review',error:'Fictional'},`${basic}&error=Fictional`],[{setup:id,step:'review'},basic],
-   [{leaveType:id,openStep:'review',[LEAVE_POLICY_VIEW]:true as const},basic],[{leaveType:id,openStep:'review',view:'application'},basic],
+   [{leaveType:id,openStep:'review',view:'policy'},basic],[{leaveType:id,openStep:'review',view:'application'},basic],
   ] as [Search,string][]){
    const sent=await observeStatements(()=>landing(()=>draw(search)));
    expect(sent.result,JSON.stringify(search)).toBe(opens);
@@ -250,7 +250,7 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   expect(JSON.stringify(prompt)).not.toContain('admin.leaveTypeList.notFound');
   expect(JSON.stringify(await draw({duplicate:randomUUID()})),'one that is gone says so').toContain('admin.leaveTypeList.notFound');
   expect(asked(await draw({duplicate:'../../x'})),'a malformed one opens nothing').not.toContain('../../x');
-  for(const search of [{leaveType:id,duplicate:id},{openType:id,duplicate:id},{duplicate:id,view:'application'},{duplicate:id,[LEAVE_POLICY_VIEW]:true as const}] as Search[]){
+  for(const search of [{leaveType:id,duplicate:id},{openType:id,duplicate:id},{duplicate:id,view:'application'},{duplicate:id,view:'policy'},{duplicate:id,view:'tables'}] as Search[]){
    const sent=await observeStatements(()=>landing(()=>draw(search)));
    expect(sent.result,JSON.stringify(search)).toBe(`/admin/leave-config/types?duplicate=${id}`);
    expect(sent.statements,JSON.stringify(search)).toEqual([]);
@@ -319,7 +319,8 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   const calls:[string,()=>Promise<unknown>][]=[
    ['the list',()=>draw({})],
    ['one leave type',()=>draw({leaveType:id})],
-   ['Leave Policy',()=>draw({leaveType:id,[LEAVE_POLICY_VIEW]:true})],
+   ['Leave Policy',()=>draw({leaveType:id,view:'policy'})],
+   ['Entitlement Table',()=>draw({leaveType:id,view:'tables'})],
    ['Application Rules',()=>draw({leaveType:id,view:'application'})],
    ['an older Review & Activate address',()=>draw({leaveType:id,view:'review'})],
    ['an older scheme address',()=>draw({leaveType:id,editRule:randomUUID()})],

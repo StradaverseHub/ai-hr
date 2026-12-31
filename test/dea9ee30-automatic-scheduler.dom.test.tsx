@@ -148,7 +148,7 @@ describe('§2 what is sent', () => {
     await user.click(saveButton());
     await waitFor(() => expect(within(bar()).getByRole('status')).toHaveTextContent(BAR.saved));
     expect(save).toHaveBeenCalledOnce();
-    expect(save.mock.calls[0]![0]).toEqual({ leaveTypeId: SCHEDULED_TYPE, tab: 'identity', cards: sent({ scheduleEnabled: '1', scheduleHour: '6', scheduleExisting: '1' }) });
+    expect(save.mock.calls[0]![0]).toEqual({ leaveTypeId: SCHEDULED_TYPE, cards: sent({ scheduleEnabled: '1', scheduleHour: '6', scheduleExisting: '1' }) });
   });
 
   it('turned off: the hour and the groups stay as they are for the next time', async () => {

@@ -17288,7 +17288,6 @@
       "defaultTableIntro": "Used for anyone no benefit scheme covers. A scheme chooses between this leave type’s tables; the default is what an employee no scheme names receives, so nobody is left without an entitlement table. Leave it unset and an employee no scheme covers receives nothing, exactly as before.",
       "defaultTableNone": "No default — anyone no scheme covers receives nothing",
       "defaultTableNoTables": "There is no entitlement table in force on this leave type yet, so there is nothing to name as the default.",
-      "defaultTableSave": "Save default table",
       "defaultTableBadge": "Default",
       "createWithDefaultTableNote": "{type} has no benefit scheme in force, and {table} is its default entitlement table — so everyone receives {table} today. A table saved here reaches nobody until a scheme names it, or until you make it the default instead.",
       "healthDefaultTable": "Anyone no benefit scheme covers receives the default table {table}.",

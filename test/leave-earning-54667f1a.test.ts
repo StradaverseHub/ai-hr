@@ -140,7 +140,7 @@ describe('§6 one owner', () => {
     expect(using(/\b(earnsOverYear|creditRunCovers|earningNotInUse|earningRefusedFor|earningNeedsConfirming)\(|filter\(earnsOverYear\)/)).toEqual([
       'app/admin/leave-config/earned-accrual/page.tsx',
       'app/admin/leave-config/types/leave-type-list-screen.tsx',
-      'app/admin/leave-config/types/page.tsx',
+      'app/admin/leave-config/types/leave-type-settings.tsx',
       'core/admin.ts',
       'core/leave-benefit-date-reached.ts',
       'core/leave-benefit-date.ts',

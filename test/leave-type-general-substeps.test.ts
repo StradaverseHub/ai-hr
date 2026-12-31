@@ -70,7 +70,8 @@ const panelSrc = LEAVE_TYPE_SCREEN.map((f) => readFileSync(resolve(here, '..', f
 const tabsSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/leave-type-tabs.tsx'), 'utf8');
 const subStepBarSrc = readFileSync(resolve(here, '../components/leave-sub-step-bar.tsx'), 'utf8');
 const generateFormSrc = readFileSync(resolve(here, '../components/leave/generate-form.tsx'), 'utf8');
-const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/page.tsx'), 'utf8');
+/** 10581fd1 — the page, and what it prepares for its first three steps, which is a file of its own beside it. */
+const pageSrc = ['page.tsx', 'leave-type-settings.tsx'].map((file) => readFileSync(resolve(here, '../app/admin/leave-config/types', file), 'utf8')).join('\n');
 /**
  * a6fe37fc ROUND 5 (cutover) — RE-POINTED, NOT DELETED. e4238594's property is that the rows the deleted
  * embed used to maintain are STILL maintained, by the assignment section on the approval screen — the
@@ -422,7 +423,7 @@ describe('e4238594 · the Approval Workflow sub-step is GONE, and nothing is str
     // edited and assigned in one place, Settings > Approval Workflow, so nothing here is a second editor over them.
     const approvers = tabSegment('approvers');
     expect(approvers).toContain('<ApprovalWorkflowField');
-    expect(pageSrc).toContain('approvalWorkflow={');
+    expect(pageSrc).toMatch(/\n      approvalWorkflow,\n/);
     expect(approvers).not.toContain('WorkflowMatrix');
     // No write path to an approval rule or a workflow: no form bound to one of their actions anywhere on the screen.
     for (const action of ['saveLeaveApprovalRuleAction', 'archiveLeaveApprovalRuleAction', 'saveApprovalTemplateAction', 'assignApprovalTemplateAction'])

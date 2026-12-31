@@ -3,7 +3,7 @@
  * two constants, safe for the browser. The owner is core/entitlement-table-create.ts (exported through packs/leave/service); the page
  * is app/admin/leave-config/entitlement-tables/create-table.tsx.
  */
-import type { TableCarry } from '../core/leave-table-carry';
+import type { TableCarry } from '../packs/leave/service';
 import type { EntitlementOverlapPage } from './entitlement-overlap';
 
 /** Stands for the table until it is created, wherever a table is named by its id. No stored table has it. */

@@ -123,8 +123,9 @@ describe('962077a8 → 10b59703 → r281: Run Accrual is mounted exactly once, o
     const runsAt = generatePage.indexOf('<GenerateRecords');
     expect(wizardAt).toBeGreaterThan(-1);
     expect(runsAt).toBeGreaterThan(wizardAt);
-    // The tab it left keeps the pointer where the button was.
-    expect(entitlementsPage).toContain('accrualPointer={accrualPointer}');
+    // The step it left keeps the pointer where the button was (10581fd1: its content is prepared in leave-type-settings.tsx).
+    expect(entitlementsPage).toContain('await leaveTypeSettingsDraw(s, type)');
+    expect(read('/app/admin/leave-config/types/leave-type-settings.tsx')).toMatch(/\n      accrualPointer,\n/);
   });
 
   // 6e9a126e RELEASE THREE — LeaveRulePreviewDialog and components/leave-rule-preview.tsx are DELETED.

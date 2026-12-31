@@ -178,7 +178,7 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     // 4a310717 — that surface is the Entitlement Table step itself now; the leave type's page draws no table.
     expect(entitlementsCode).not.toContain('entitlementTablesSection');
     expect(
-      stripComments(fs.readFileSync(path.join(ROOT, 'app/admin/leave-config/entitlement-tables/page.tsx'), 'utf8')),
+      stripComments(fs.readFileSync(path.join(ROOT, 'app/admin/leave-config/entitlement-tables/leave-type-tables-step.tsx'), 'utf8')),
     ).toContain('<EntitlementTablesBlock');
     // 10b59703 (r266) — Run earned accrual moved to Generate Entitlement; what this screen keeps is the
     // pointer to it. The assertion follows the mount rather than being dropped, for the reason above.

@@ -17288,7 +17288,6 @@
       "defaultTableIntro": "用于任何没有福利方案涵盖的员工。方案在此假期类型的多张额度表之间做选择；默认表则是没有任何方案指名的员工所获得的那一张，因此不会有人没有额度表。留空则没有方案涵盖的员工什么也不会获得，与此前完全一致。",
       "defaultTableNone": "无默认 — 没有方案涵盖的员工不会获得任何天数",
       "defaultTableNoTables": "此假期类型目前没有生效中的额度表，因此还没有可设为默认的表。",
-      "defaultTableSave": "保存默认表",
       "defaultTableBadge": "默认",
       "createWithDefaultTableNote": "{type} 没有生效中的福利方案，而 {table} 是它的默认额度表 — 因此今天所有人都获得 {table}。在此保存的表在有方案指定它、或你改把它设为默认之前，不会触及任何人。",
       "healthDefaultTable": "没有福利方案涵盖的员工将获得默认表 {table}。",

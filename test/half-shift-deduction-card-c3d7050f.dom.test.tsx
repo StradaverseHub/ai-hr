@@ -64,8 +64,7 @@ function mount(over: Partial<LeaveTypeTabsData> = {}, locale: Locale = 'en') {
     await waitFor(() => expect(button.disabled).toBe(false));
     await user.click(button);
     await waitFor(() => expect(saveTab).toHaveBeenCalled());
-    const [{ tab, cards }] = saveTab.mock.calls.at(-1)!;
-    expect(tab).toBe('application');
+    const [{ cards }] = saveTab.mock.calls.at(-1)!;
     expect(cards).toHaveLength(1);
     return 'entries' in cards[0] ? cards[0].entries.map(([k, v]) => `${k}=${v}`) : [];
   };

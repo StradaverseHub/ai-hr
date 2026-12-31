@@ -244,7 +244,7 @@ describe('e0a606e2 · the save bar counts and sends no hidden AI card', () => {
     const identity = formWithMarker(view.container, 'identity');
     const nameInput = within(identity).getByRole('textbox', { name: m.nameLabel }) as HTMLInputElement;
     await user.type(nameInput, ' Plus');
-    await waitFor(() => expect(screen.getByTestId('tab-save-bar').textContent).toContain('1 card changed'));
+    await waitFor(() => expect(screen.getByTestId('tab-save-bar').textContent).toContain('Not saved yet: Basic Information'));
     await pressSave(user);
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: m.saveConfirmConfirm }));

@@ -325,7 +325,7 @@ describe('a6fe37fc R3 · the seven routes are registered, and the menu stays whe
     // a32e894e revision 4 — the leave type's own screen draws the map as its steps, below its header, on this page's four tabs.
     if (k === 'leaveTypesScreen') {
       expect(src[k]).toContain('<LeaveTypeScreenHeader');
-      expect(src[k]).toContain('stepBar={await LeaveTypeStepBar(at)}');
+      expect(src[k]).toContain('steps={await leaveTypeStepsOf(type, view)}');
       return;
     }
     expect(src[k]).toContain(`<LeaveConfigMap current="${SCREENS_BUILT[k].mapId}" />`);
@@ -341,7 +341,9 @@ const MOUNTS: [string, ScreenKey, string][] = [
   ['F33 entitlement tables, unfiltered', 'entitlementTables', '<EntitlementTablesBlock data={data}'],
   // 9fc1a7ab — moved to Employee Assignment. ef42c78b — and back with that page: the panel of one employee in Employee
   // Coverage, "Every table checked" (the old addresses open it, test/leave-configuration-tabs-9fc1a7ab.test.ts).
-  ['F49 employee eligibility explain panel (r212)', 'entitlementTables', '<EmployeeCoverage'],
+  // 10581fd1 — that coverage list is a part of the leave type's own step; this page keeps the look-up across leave types.
+  ['F49 employee eligibility explain panel (r212)', 'entitlementTablesStep', '<EmployeeCoverage'],
+  ['F49 the same for one employee, across leave types', 'entitlementTables', '<EmployeeLookUp'],
   ['F41 the five-step generate wizard', 'generate', '<GenerateForm'],
   ['F42 the four-step adjustment flow', 'newAdjustment', '<AdjustmentForm'],
   ['F44 the ledger importer', 'import', '<LeaveLedgerImport />'],

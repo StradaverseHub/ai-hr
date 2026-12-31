@@ -61,6 +61,10 @@ const rawFormsSrc = [FORMS, LIMITS, FIELDS, PAY_ITEMS].map(read).join('\n');
 const tabsSrc = asForms(rawTabsSrc);
 const formsSrc = asForms(rawFormsSrc);
 const pageSrc = read(PAGE);
+/** 10581fd1 — what the first three steps show, prepared beside the page; and the frame that draws every opened step under the one bar. */
+const settingsSrc = read('app/admin/leave-config/types/leave-type-settings.tsx');
+const frameSrc = read('app/admin/leave-config/types/leave-type-frame.tsx');
+const screenSrc = read('app/admin/leave-config/types/leave-type-screen.tsx');
 /** a32e894e revision 4 — the list the page opens on, and the controls the list and the leave type's header share. */
 const listSrc = read('app/admin/leave-config/types/leave-type-list-screen.tsx');
 const controlsSrc = read('app/admin/leave-config/types/leave-type-controls.tsx');
@@ -511,10 +515,10 @@ describe('a6fe37fc R2 · rule 2 — no new server action, no changed signature',
       // own readers and services, whose signatures are unchanged; they stay for their other callers.
       'saveLeaveTypeTabAction',
     ]) {
-      expect([pageSrc, listSrc, controlsSrc].join('\n')).toContain(action);
+      expect([pageSrc, settingsSrc, listSrc, controlsSrc].join('\n')).toContain(action);
     }
     // Nothing under the new route defines a server action of its own.
-    for (const src of [pageSrc, listSrc]) expect(src.includes("'use server'"), 'the page must not declare server actions').toBe(false);
+    for (const src of [pageSrc, settingsSrc, listSrc]) expect(src.includes("'use server'"), 'the page must not declare server actions').toBe(false);
     expect(tabsSrc.includes("'use server'")).toBe(false);
   });
 });
@@ -523,7 +527,9 @@ describe('a6fe37fc R2 · rule 3 — every leave type stays reachable from this p
   // a32e894e revision 4 — the rail became the list the page opens on; one leave type is a screen of its own.
   it('mounts the leave type list with the add form, or one leave type\'s tabs', () => {
     expect(pageSrc).toContain('<LeaveTypeListScreen');
-    expect(pageSrc).toContain('<LeaveTypeTabs');
+    // 10581fd1 — its steps are one screen, which keeps every opened one.
+    expect(pageSrc).toContain('<LeaveTypeScreen\n');
+    expect(screenSrc).toContain('<LeaveTypeStep {...step.draw.props} view={view} />');
     expect(listSrc).toContain('<LeaveTypeList');
     const addFormIdx = listSrc.indexOf('<LeaveTypeAddButton');
     expect(addFormIdx).toBeGreaterThan(-1);
@@ -653,6 +659,8 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     // too: Leave Policy says how the leave type works, and the step after it says who receives which table.
     expect(pageSrc).not.toContain('<EntitlementTablesBlock');
     expect(tabsSrc).not.toContain('entitlementTablesSection');
+    expect(settingsSrc).not.toContain('<EntitlementTablesBlock');
+    expect(read('app/admin/leave-config/entitlement-tables/leave-type-tables-step.tsx').match(/<EntitlementTablesBlock/g)).toHaveLength(1);
     expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).toContain('<EntitlementTablesBlock');
     // 10b59703 — F12 moved OFF the leave type (it runs a calculation over employees); the tab keeps a
     // one-line pointer in the slot the button occupied, resolved through the map. IA §3.1 F12 carries the
@@ -660,10 +668,10 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     // to a page of its own, because that screen CREATES a leave year's entitlement and this one tops up
     // what was already earned. This case's property — the tab has no dialog and DOES have a live pointer
     // to wherever the tool is — is unchanged; the target is re-derived through the map, as before.
-    expect(pageSrc).not.toContain('<EarnedAccrualDialog');
-    expect(pageSrc).toContain("leaveConfigScreenHref('earnedAccrual')");
-    expect(pageSrc).toContain("t('entitlementStep.accrualMovedPointer')");
-    expect(pageSrc).toContain('accrualPointer={accrualPointer}');
+    for (const src of [pageSrc, settingsSrc]) expect(src).not.toContain('<EarnedAccrualDialog');
+    expect(settingsSrc).toContain("leaveConfigScreenHref('earnedAccrual')");
+    expect(settingsSrc).toContain("t('entitlementStep.accrualMovedPointer')");
+    expect(settingsSrc).toMatch(/\n      accrualPointer,\n/);
     expect(tabsSrc).toContain('{accrualPointer}');
     expect(tabsSrc).not.toContain('{accrualSection}');
     // THE SCREEN IT MOVED TO — asserted here so this case can never go green on a tab that simply lost
@@ -787,7 +795,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     // Without the map this screen cannot reach any other leave-config screen at all; `current="leaveTypes"`
     // because it IS that screen — the map names screens, not addresses.
     // a32e894e revision 4 — the leave type's screen draws the map as its steps; the list has the way back to Leave Settings.
-    expect(read('app/admin/leave-config/types/page.tsx')).toContain('stepBar={await LeaveTypeStepBar(at)}');
+    expect(read('app/admin/leave-config/types/page.tsx')).toContain('steps={await leaveTypeStepsOf(type, view)}');
     expect(listSrc).toContain("LeaveSettingsBackLink({ current: 'leaveTypes' })");
     // lib/module-tours.json → leave · config anchors on this attribute, and carrying the anchor from
     // Round 2 is what made the cutover's repoint a ONE-LINE change to that file rather than a re-scripted
@@ -984,18 +992,16 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
 /**
  * 3ac01b97 (owner-approved plan) — ONE SAVE PER TAB. Rendered behaviour is pinned in
  * test/3ac01b97-leave-type-tab-save-bar.dom.test.tsx and what the save writes in test/3ac01b97-leave-type-tab-save.test.ts;
- * this pins the shape: every tab stands under the one bar (10581fd1), and no card form keeps a submit button of its own.
+ * this pins the shape: every step stands under the one bar and in the one Save (10581fd1), and no card form keeps a submit button of its own.
  */
 describe('3ac01b97 · one Save per tab', () => {
-  // 69d66f90 Stage 1 — one save panel per tab: Leave Type (its three sections), Leave Policy, Application Rules (565e61c4),
-  // and no Payroll Impact since d5444f97; each has the one bar, drawn above its cards by one frame (10581fd1).
-  it('each tab is ONE save panel under the one save bar', () => {
-    expect(rawTabsSrc).toContain('<TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity" className={WORKSPACE_PASS_CLS}>');
-    expect(rawTabsSrc).toContain('<TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy" className={WORKSPACE_PASS_CLS}>');
-    expect(rawTabsSrc).toContain('<TabSavePanel key={`application-${discards.application ?? 0}`} tab="application" className={WORKSPACE_PASS_CLS}>');
-    expect(rawTabsSrc.match(/<TabSavePanel /g)).toHaveLength(3);
-    expect(rawTabsSrc.match(/<TabSavePanel [^\n]*>\n\s*<TabWorkspace \{\.\.\.workspace\}>/g)).toHaveLength(3);
-    expect(rawTabsSrc.match(/<TabSaveBar\b/g)).toHaveLength(1);
+  // 69d66f90 Stage 1 gave each tab one save panel. 10581fd1 — one panel and one bar for all the steps, in the frame that draws them: a
+  // step has neither of its own.
+  it('all the steps are in ONE save panel under the one save bar', () => {
+    expect(frameSrc.match(/<TabSavePanel /g)).toHaveLength(1);
+    expect(frameSrc.match(/<TabSaveBar \/>/g)).toHaveLength(1);
+    expect(frameSrc.indexOf('<TabSaveBar />')).toBeGreaterThan(frameSrc.indexOf('<TabSavePanel '));
+    for (const src of [rawTabsSrc, screenSrc, pageSrc]) expect(src).not.toMatch(/<TabSave(Panel|Bar)\b/);
     expect(rawTabsSrc).not.toContain('StepPanel');
     expect(rawTabsSrc).not.toContain('StackedPanel');
   });

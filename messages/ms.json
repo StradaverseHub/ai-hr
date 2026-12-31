@@ -17288,7 +17288,6 @@
       "defaultTableIntro": "Digunakan untuk sesiapa yang tidak dirangkumi mana-mana skim faedah. Skim memilih antara jadual jenis cuti ini; jadual lalai ialah apa yang diterima oleh pekerja yang tiada skim menamakannya, jadi tiada sesiapa ditinggalkan tanpa jadual kelayakan. Biarkan kosong, dan pekerja yang tiada skim merangkuminya tidak menerima apa-apa, sama seperti sebelum ini.",
       "defaultTableNone": "Tiada lalai — sesiapa yang tiada skim merangkuminya tidak menerima apa-apa",
       "defaultTableNoTables": "Belum ada jadual kelayakan yang berkuat kuasa pada jenis cuti ini, jadi tiada apa-apa untuk dinamakan sebagai lalai.",
-      "defaultTableSave": "Simpan jadual lalai",
       "defaultTableBadge": "Lalai",
       "createWithDefaultTableNote": "{type} tiada skim faedah yang berkuat kuasa, dan {table} ialah jadual kelayakan lalainya — jadi semua orang menerima {table} hari ini. Jadual yang disimpan di sini tidak sampai kepada sesiapa sehingga satu skim menamakannya, atau sehingga anda menjadikannya lalai.",
       "healthDefaultTable": "Sesiapa yang tiada skim faedah merangkuminya menerima jadual lalai {table}.",

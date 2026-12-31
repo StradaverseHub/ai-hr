@@ -17288,7 +17288,6 @@
       "defaultTableIntro": "Dùng cho những người không có chế độ phúc lợi nào áp dụng. Chế độ chọn giữa các bảng của loại nghỉ phép này; bảng mặc định là thứ mà nhân viên không được chế độ nào chỉ định sẽ nhận, nên không ai bị bỏ lại mà không có bảng định mức. Nếu để trống, nhân viên không được chế độ nào áp dụng sẽ không nhận gì, đúng như trước đây.",
       "defaultTableNone": "Không có mặc định — người không có chế độ nào áp dụng sẽ không nhận gì",
       "defaultTableNoTables": "Loại nghỉ phép này chưa có bảng định mức nào đang hiệu lực, nên chưa có gì để chọn làm mặc định.",
-      "defaultTableSave": "Lưu bảng mặc định",
       "defaultTableBadge": "Mặc định",
       "createWithDefaultTableNote": "{type} không có chế độ phúc lợi nào đang hiệu lực, và {table} là bảng định mức mặc định của nó — nên hiện tại mọi người đều nhận {table}. Bảng lưu ở đây sẽ không đến được ai cho tới khi có chế độ chỉ định nó, hoặc cho tới khi bạn đặt nó làm mặc định.",
       "healthDefaultTable": "Người không được chế độ phúc lợi nào áp dụng sẽ nhận bảng mặc định {table}.",
