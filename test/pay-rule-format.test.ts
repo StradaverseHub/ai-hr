@@ -122,8 +122,8 @@ function numericLabels(scope: PayRuleScope): PayRuleFormatLabels {
     calendar_days: scope.calendarDays ?? 0,
     hours: scope.hours,
     fixed_allowances: scope.fixedAllowances ?? 0,
-    unpaid_leave_orp: scope.orpTotals?.unpaid_leave_orp?.total ?? 0,
-    overtime_orp: scope.orpTotals?.overtime_orp?.total ?? 0,
+    unpaid_leave_orp: scope.orpTotals?.known?.unpaid_leave_orp?.total ?? 0,
+    overtime_orp: scope.orpTotals?.known?.overtime_orp?.total ?? 0,
   };
   return {
     operand: (ref) => String(of[ref as keyof typeof of] ?? 0),
