@@ -8,7 +8,9 @@ import type { WaveRules } from './source-guards';
 import { requireYearendSuper } from './yearend-super-gate';
 
 const SEND_PER_MINUTE = 30;
-export type ProgressSchedule = { freq: 'weekly' | 'every'; weekday: number; everyDays: number; sendTime: string };
+export type ProgressSchedule = { freq: 'weekly' | 'every'; weekday: number; everyDays: number; sendTime: string;
+  /** Every N days counts from here: the day it was saved. */
+  since?: string };
 const SCHEDULE_DEFAULT: ProgressSchedule = { freq: 'weekly', weekday: 0, everyDays: 7, sendTime: '09:00' };
 
 const whole = (v: unknown, lo: number, hi: number): number | null => {
@@ -19,7 +21,8 @@ const whole = (v: unknown, lo: number, hi: number): number | null => {
 async function read(tx: Tx, tenantId: string, key: 'waves' | 'schedule_lp'): Promise<Record<string, unknown>> {
   await requireYearendSuper(tx, tenantId, 'the email settings');
   const r: unknown = await tx.execute(sql`
-    SELECT words FROM public.onehr_email_setting WHERE tenant_id = ${tenantId} AND kind = ${key}`);
+    SELECT words || jsonb_build_object('savedDay', to_char(updated_at AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD')) AS words
+    FROM public.onehr_email_setting WHERE tenant_id = ${tenantId} AND kind = ${key}`);
   return ((r as { rows?: { words: Record<string, unknown> }[] }).rows ?? (r as { words: Record<string, unknown> }[]))[0]?.words ?? {};
 }
 
@@ -59,6 +62,7 @@ export async function progressSchedule(tx: Tx, tenantId: string): Promise<Progre
     weekday: whole(s.weekday, 0, 6) ?? SCHEDULE_DEFAULT.weekday,
     everyDays: whole(s.everyDays, 1, 30) ?? SCHEDULE_DEFAULT.everyDays,
     sendTime: typeof s.sendTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.sendTime) ? s.sendTime : SCHEDULE_DEFAULT.sendTime,
+    since: typeof s.savedDay === 'string' ? s.savedDay : undefined,
   };
 }
 

@@ -1,0 +1,83 @@
+// Which dated emails go on a day: the one rule (live OneHR's reminder_why, lp_sends_on and bga_send_day) that the email
+// calendar draws and that a send timer must ask. No database. Every other email goes when something happens, not on a day.
+import { todayInKualaLumpur } from '../../../lib/hr-date';
+import type { ProgressSchedule } from './email-schedule';
+import { windowCells, type Policy, type WindowCell } from './model';
+
+export type EmailDayCycle = Pick<Policy, 'windows' | 'opensByDate' | 'modules' | 'kind' | 'half'>;
+export const DATED_EMAILS = ['reminder', 'lp', 'bga'] as const;
+export type DatedEmail = typeof DATED_EMAILS[number];
+/** The switches that turn each on: any one of them. */
+export const DATED_EMAIL_KINDS: Record<DatedEmail, readonly string[]> = {
+  reminder: ['reminder'], lp: ['lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod'], bga: ['lp_bgadmin'],
+};
+/** OneHR's defaults; no saved reminder rules or BG admin send time here yet. */
+export const REMINDER_DAYS_BEFORE: readonly number[] = [7, 3, 1];
+export const DEFAULT_SEND_TIME = '09:00';
+const LATE_HOURS = 3;
+
+type Module = 'pm' | 'tm' | 'idp' | 'calibration';
+const CELL_MODULE: Partial<Record<WindowCell, Module>> = {
+  pm_setting: 'pm', pm_setting_approve: 'pm', pm_results: 'pm', pm_approve: 'pm', tc_self: 'tm', tc_approve: 'tm', f360: 'tm',
+  idp_self: 'idp', idp_review: 'idp', pm_hod: 'pm', pot_hod: 'calibration', pm_buceo: 'pm', pot_buceo: 'calibration',
+  tb_bgceo: 'calibration',
+};
+// The leaders' counted parts: each person's own (leader progress), and with moderation and ratings (BG admin status).
+const OWN_PARTS: readonly WindowCell[] = ['pm_results', 'tc_self', 'idp_self'];
+const ALL_PARTS: readonly WindowCell[] = [...OWN_PARTS, 'f360', 'pm_approve', 'tc_approve'];
+
+const moduleOn = (c: EmailDayCycle, cell: WindowCell) => {
+  const m = CELL_MODULE[cell];
+  return !m || (m === 'calibration' ? c.modules.calibration !== false : c.modules[m]);
+};
+const klDay = (iso: string | null | undefined) => (iso ? todayInKualaLumpur(new Date(iso)) : null);
+const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
+export const addDays = (day: string, n: number) => new Date((dayNumber(day) + n) * 86_400_000).toISOString().slice(0, 10);
+/** Monday is 0. */
+export const weekdayOf = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+
+/** Everyone's reminder: a part opens that day, or closes in 7, 3 or 1 days. Grade H's own emails are not here. */
+export function reminderGoes(c: EmailDayCycle, day: string): boolean {
+  return windowCells.some((cell) => {
+    if (cell.startsWith('gradeh_') || !moduleOn(c, cell)) return false;
+    const o = klDay(c.windows[cell]?.opensAt), x = klDay(c.windows[cell]?.closesAt);
+    if (o === day) return true;
+    const open = (o !== null || !c.opensByDate) && (o === null || o <= day) && (x === null || x >= day);
+    return open && x !== null && REMINDER_DAYS_BEFORE.includes(dayNumber(x) - dayNumber(day));
+  });
+}
+
+/** A part is counted from the day after it opens, while it is open. */
+function counted(c: EmailDayCycle, parts: readonly WindowCell[], day: string): boolean {
+  return parts.some((cell) => {
+    if (c.half === 0) return false; // an Early Year uses KPI setting only
+    if (c.half === 1 && (cell === 'idp_self' || cell === 'idp_review')) return false;
+    if (!moduleOn(c, cell)) return false;
+    const o = klDay(c.windows[cell]?.opensAt), x = klDay(c.windows[cell]?.closesAt);
+    if (o === null && c.opensByDate) return false;
+    return !(o !== null && o >= day) && !(x !== null && x < day);
+  });
+}
+
+function progressDay(s: ProgressSchedule, day: string): boolean {
+  if (s.freq === 'weekly') return weekdayOf(day) === s.weekday;
+  const n = s.since ? dayNumber(day) - dayNumber(s.since) : 0;
+  return n >= 0 && n % s.everyDays === 0;
+}
+
+export const progressGoes = (c: EmailDayCycle, s: ProgressSchedule, day: string) => progressDay(s, day) && counted(c, OWN_PARTS, day);
+export const bgAdminGoes = (c: EmailDayCycle, day: string) => counted(c, ALL_PARTS, day);
+
+/** The dated emails of one day, each with its send time. */
+export function emailsOn(c: EmailDayCycle, schedule: ProgressSchedule, day: string): { email: DatedEmail; time: string }[] {
+  const goes: Record<DatedEmail, boolean> = {
+    reminder: reminderGoes(c, day), lp: progressGoes(c, schedule, day), bga: bgAdminGoes(c, day),
+  };
+  return DATED_EMAILS.filter((e) => goes[e]).map((email) => ({ email, time: email === 'lp' ? schedule.sendTime : DEFAULT_SEND_TIME }));
+}
+
+/** Can an email still go on `day`: a later day, or today within 3 hours of its send time (Malaysia). */
+export function stillToGo(day: string, time: string, now: Date): boolean {
+  const today = todayInKualaLumpur(now);
+  return day > today || (day === today && now.getTime() <= Date.parse(`${day}T${time}:00+08:00`) + LATE_HOURS * 3_600_000);
+}

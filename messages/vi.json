@@ -32801,6 +32801,19 @@
       "changed": "{added} added, {removed} taken out",
       "link": "Participants"
     },
+    "emailCalendar": {
+      "title": "Email calendar",
+      "help": "The emails that go on a date. Others go when something happens. Nothing is sent from this page.",
+      "previous": "Previous",
+      "next": "Next",
+      "reminder": "Everyone's reminder",
+      "lp": "Leader progress",
+      "bga": "BG admin status",
+      "off": "Off",
+      "queued": "Queued: {count}",
+      "count": "{name}: {count}",
+      "none": "No dated email this month."
+    },
     "partDates": {
       "opens": "Opens",
       "closes": "Closes",
