@@ -18331,6 +18331,8 @@
       "appliedToast": "ปรับปรุงแล้ว {written} จาก {targeted}",
       "reversedToast": "ย้อนกลับแล้ว {count}",
       "filters": {
+        "button": "ตัวกรอง",
+        "buttonCount": "ตัวกรอง ({count, number})",
         "label": "กรองการปรับปรุงวันลา",
         "company": "[[legalEntity.one]]",
         "allCompanies": "ทุก[[legalEntity.other]]",

@@ -8,6 +8,8 @@
  *  - the filters and all four steps of Add Adjustment hold still: every box, button and heading is where it was before HR
  *    typed, ticked, was refused, searched or turned a page, at desktop and phone width, in every frame drawn on the way;
  *  - Escape closes the drawer and gives the focus back to the button that opened it, and the place in the list is kept;
+ *  - the filters (b7033bea) are closed when the page opens and take no room, open between the title of the list and its pager
+ *    and move only what is below them, and stand whole at eight widths, with the side menu wide and as icons;
  *  - in all six languages every page draws, with no missing words and nothing wider than the window.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -63,10 +65,10 @@ function installRects() {
     return out;
   };
 }
-/** Two drawn frames and the end of every animation that ends. */
+/** Two drawn frames and the end of every animation that ends. The line under the pinned title follows the scroll, not the clock: at the top it never ends. */
 async function atRest(page: Page) {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline) || a.effect?.getComputedTiming().iterations === Infinity));
 }
 async function positions(page: Page, watch: Watch): Promise<Rects> {
   await atRest(page);
@@ -112,6 +114,8 @@ async function movement(page: Page, act: () => Promise<unknown>, watch: Watch): 
 const FORM: Watch = { root: '[data-testid="adjustment-form"]', within: true, leaveOut: '' };
 const STEPS: Watch = { root: '[data-testid="step-progress"]', within: true, leaveOut: '' };
 const FILTERS: Watch = { root: '[data-testid="adjustment-filters"]', within: true, leaveOut: '' };
+/** The title of the list and the button that opens the filters. */
+const FILTERS_BUTTON = '[data-testid="adjustment-filters-button"]';
 /** The page behind the drawer, in the window. */
 const BEHIND: Watch = { root: 'main', within: false, leaveOut: '' };
 /** Rows are the answer and may change; everything around them may not. */
@@ -157,6 +161,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
   const target = await batchOf('Fictional correction 16');
 
   const checks: Record<string, number> = {};
+  const tableTops: Record<string, number> = {};
   const movements: Record<string, string[]> = {};
   const browserErrors: string[] = [];
   const origin = 'http://127.0.0.1:3194';
@@ -226,6 +231,46 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     await page.setViewportSize(own);
     await atRest(page);
   };
+  // ── The filters and the button that opens them ───────────────────────────────────────────────────────────────────────
+  const press = async (page: Page, expanded: boolean) => {
+    await page.locator(FILTERS_BUTTON).click();
+    await page.locator(`${FILTERS_BUTTON}[aria-expanded="${expanded}"]`).waitFor();
+    await atRest(page);
+  };
+  /** What the button says, without the words it only keeps room for. */
+  const says = (page: Page) => page.locator(FILTERS_BUTTON).evaluate((el) => [...el.querySelectorAll('span span')].filter((one) => one.getAttribute('aria-hidden') !== 'true').map((one) => one.textContent).join(''));
+  /** The parts of the card from top to bottom, in the page, and everything in <main> that ends where the title of the list ends or above it. */
+  const card = (page: Page) => page.evaluate((selector) => {
+    const strip = document.querySelector(selector)!.parentElement!;
+    const main = document.querySelector('main')!;
+    const from = main.getBoundingClientRect().top - main.scrollTop;
+    const of = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top - from, bottom: r.bottom - from }; };
+    const end = of(strip).bottom;
+    return {
+      title: of(strip),
+      row: of(document.querySelector('[data-testid="adjustment-filter-row"]')!),
+      pager: of(strip.parentElement!.querySelector(':scope > [data-ui-pager]')!),
+      table: of(document.querySelector('[data-testid="adjustment-list"]')!),
+      above: [...main.querySelectorAll('*:not(svg *)')].filter((el) => el.checkVisibility() && of(el).bottom <= end + 0.5).map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top - from, r.width, r.height].map((v) => Math.round(v * 2) / 2).join(','); }),
+    };
+  }, FILTERS_BUTTON);
+  /** Opens the filters: they stand between the title of the list and its pager, and everything below moves down by their height, nothing else. */
+  const openFilters = async (page: Page, where: string) => {
+    await page.evaluate(() => document.querySelector('main')!.scrollTo({ top: 0, behavior: 'instant' })); // From the top, so that pressing the button scrolls nothing.
+    await atRest(page);
+    const before = await card(page);
+    expect(before.above.length, `${where}: something above the filters`).toBeGreaterThan(5);
+    await press(page, true);
+    const after = await card(page), height = after.row.bottom - after.row.top;
+    expect(after.above, `${where}: what is above the filters`).toEqual(before.above);
+    expect(height, `${where}: the filters`).toBeGreaterThan(40);
+    expect([after.row.top - after.title.bottom, after.pager.top - after.row.bottom, after.pager.top - before.pager.top - height, after.table.top - before.table.top - height].map((v) => Math.abs(v) <= 1),
+      `${where}: ${JSON.stringify({ before: { ...before, above: 0 }, after: { ...after, above: 0 } })}`).toEqual([true, true, true, true]);
+    return { closed: before.table.top, open: after.table.top };
+  };
+  /** Every date, and every word on a button of the filters, that has less room than it needs. */
+  const cut = (page: Page) => page.evaluate((selector) => [...document.querySelectorAll<HTMLElement>(`${selector} :is([data-date-display], button)`)]
+    .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().width < 1).map((el) => el.textContent), FILTERS.root);
   const viewButton = (page: Page, id: string) => page.locator(`tr[data-adjustment="${id}"] button`).first();
   const drawerOf = (page: Page) => page.getByRole('dialog');
   const centre = (el: Locator) => el.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'center' }));
@@ -237,9 +282,17 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     const { context, page } = await session(width, height);
     await open(page, ADJUSTMENTS_HREF);
     expect(await page.locator('tr[data-adjustment]').count(), 'a full page').toBe(25);
+    expect([await page.locator(FILTERS_BUTTON).getAttribute('aria-expanded'), await page.locator(FILTERS.root).isVisible(), await says(page)], `${device}: closed`).toEqual(['false', false, M.filters.button]);
     await shot(page, `01-list-${device}`, true);
     expect(await sideways(page), `${device}: nothing wider than the window`).toBeLessThanOrEqual(0);
-    await apart(page, FILTERS.root, 'the filters', device === 'desktop' ? [1280, 1100, 1024, 700, 360] : []);
+    const tops = await openFilters(page, device);
+    tableTops[`${device}, closed`] = tops.closed;
+    tableTops[`${device}, open`] = tops.open;
+    await shot(page, `01-list-filters-open-${device}`, true);
+    expect(await sideways(page), `${device}: nor with the filters open`).toBeLessThanOrEqual(0);
+    await apart(page, FILTERS.root, 'the filters');
+    await press(page, false);
+    expect((await card(page)).table.top, `${device}: closed again`).toBeCloseTo(tops.closed, 0);
     const button = viewButton(page, target.id);
     await centre(button);
     const list = await positions(page, BEHIND);
@@ -291,6 +344,30 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     await context.close();
   }
 
+  // ── The filters at every width, with the side menu wide and as icons, in the shortest and the longest language ────────
+  for (const locale of ['en', 'ta'] as const) for (const icons of ['0', '1'] as const) {
+    const { context, cookie, page } = await session(1440, 900);
+    await cookie(LOCALE_COOKIE, locale);
+    await cookie('rail_collapsed', icons);
+    const where = `${locale}, menu ${icons === '1' ? 'as icons' : 'wide'}`;
+    // Four filters in use and every box filled: the page still opens with them closed, and the button says so.
+    await open(page, `${ADJUSTMENTS_HREF}?direction=add&from=${yesterday}&to=${today}&q=Fictional&leaveType=${annual.id}`);
+    expect(await page.locator(FILTERS.root).isVisible(), `${where}: closed`).toBe(false);
+    expect(await says(page), where).toContain('4');
+    const tops = await openFilters(page, where);
+    tableTops[`${where}, 1440, closed`] = tops.closed;
+    tableTops[`${where}, 1440, open`] = tops.open;
+    // 720 is a window of 1440 at a zoom of 200%.
+    for (const width of [1440, 1280, 1100, 1024, 820, 720, 700, 390, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await apart(page, FILTERS.root, `${where}: the filters`);
+      expect(await cut(page), `${where}: words cut at ${width} px`).toEqual([]);
+      expect(await sideways(page), `${where}: wider than the window at ${width} px`).toBeLessThanOrEqual(0);
+      await shot(page, `09-filters-${locale}-${icons === '1' ? 'icons' : 'wide'}-${width}`);
+    }
+    await context.close();
+  }
+
   // ── Every theme, light and dark: the list behind the drawer stays ────────────────────────────────────────────────────
   {
     const { context, cookie, page } = await session(1440, 900);
@@ -300,6 +377,10 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
       for (const dark of [false, true]) {
         const where = `${theme} ${dark ? 'dark' : 'light'}`;
         await page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark);
+        await openFilters(page, where);
+        await apart(page, FILTERS.root, `${where}: the filters`);
+        await shot(page, `04-filters-${theme}-${dark ? 'dark' : 'light'}`);
+        await press(page, false);
         // Every button of a row is in view without scrolling the list sideways.
         checks[`list at 1440 px, ${where}`] = await page.getByTestId('adjustment-list').evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth);
         const button = viewButton(page, target.id);
@@ -322,6 +403,12 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     const { context, page } = await session(1440, 900);
     await open(page, ADJUSTMENTS_HREF);
     const filters = page.getByTestId('adjustment-filters');
+    // With the keyboard: the button, then straight to the first filter.
+    await page.locator(FILTERS_BUTTON).focus();
+    await page.keyboard.press('Enter');
+    await filters.waitFor();
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate((root) => document.activeElement?.closest(root) !== null, FILTERS.root), 'Tab goes from the button into the filters').toBe(true);
     const still = async (label: string, act: () => Promise<unknown>) => { movements[`filters: ${label}`] = await movement(page, act, FILTERS); };
     await still('leave type', () => filters.getByLabel(M.filters.leaveType, { exact: true }).selectOption(annual.id));
     await still('type', () => filters.getByLabel(M.filters.type, { exact: true }).selectOption('deduct'));
@@ -330,12 +417,21 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
       await filters.locator('input[type="date"]').last().fill(today);
     });
     await still('employee', () => filters.getByRole('searchbox').fill('Fictional Person 04'));
+    // Closed and opened again: what was chosen and not applied is still there, and is not counted.
+    expect(await says(page)).toBe(M.filters.button);
+    await press(page, false);
+    await press(page, true);
+    expect([await filters.getByRole('searchbox').inputValue(), await filters.getByLabel(M.filters.type, { exact: true }).inputValue(), new URL(page.url()).search]).toEqual(['Fictional Person 04', 'deduct', '']);
+    const title = await card(page);
     await still('apply', async () => {
       await filters.getByRole('button', { name: M.filters.apply }).click();
       await page.waitForURL((url) => url.searchParams.get('direction') === 'deduct');
       await expect.poll(() => page.locator('tr[data-adjustment]').count(), { timeout: 30_000 }).toBe(1);
     });
     const address = new URL(page.url()).search;
+    // Applied: they stay open, and the number moved nothing beside it.
+    expect([await filters.isVisible(), await says(page)]).toEqual([true, M.filters.buttonCount.replace('{count, number}', '4')]);
+    expect((await card(page)).above, 'the number on the button').toEqual(title.above);
     const correction = await batchOf('Fictional correction 3');
     const row = page.locator(`tr[data-adjustment="${correction.id}"]`);
     await shot(page, '06-filtered', true);
@@ -522,12 +618,18 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
       await drawerOf(page).waitFor({ state: 'detached' });
       expect(await sideways(page), `${device} ${locale}: the list`).toBeLessThanOrEqual(0);
       await shot(page, `22-list-${device}-${locale}`, true);
+      await openFilters(page, `${device} ${locale}`);
+      await apart(page, FILTERS.root, `${device} ${locale}: the filters`);
+      expect(await cut(page), `${device} ${locale}: words cut`).toEqual([]);
+      expect(await sideways(page), `${device} ${locale}: the list with its filters`).toBeLessThanOrEqual(0);
+      await shot(page, `23-filters-${device}-${locale}`);
     }
     await context.close();
   }
   await preview.stop();
 
-  writeFileSync(join(evidence, '864b2f2d-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, movements, browserErrors }, null, 2));
+  writeFileSync(join(evidence, '864b2f2d-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, tableTops, movements, browserErrors }, null, 2));
+  console.log('LEAVE_ADJUSTMENT_TABLE_TOPS ' + JSON.stringify(tableTops));
   console.log('LEAVE_ADJUSTMENT_MOVEMENT ' + JSON.stringify(Object.fromEntries(Object.entries(movements).filter(([, m]) => m.length))));
   expect(Object.fromEntries(Object.entries(movements).filter(([, m]) => m.length)), 'nothing moved').toEqual({});
   expect(Object.keys(movements).length).toBeGreaterThan(60);

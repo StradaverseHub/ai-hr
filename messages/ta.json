@@ -18331,6 +18331,8 @@
       "appliedToast": "{targeted} இல் {written} சரிசெய்யப்பட்டது",
       "reversedToast": "{count} மாற்றியமைக்கப்பட்டது",
       "filters": {
+        "button": "வடிப்பான்கள்",
+        "buttonCount": "வடிப்பான்கள் ({count, number})",
         "label": "விடுப்பு சரிசெய்தல்களை வடிகட்டு",
         "company": "[[legalEntity.one]]",
         "allCompanies": "அனைத்து [[legalEntity.other]]",

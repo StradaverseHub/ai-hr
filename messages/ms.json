@@ -18331,6 +18331,8 @@
       "appliedToast": "{written} daripada {targeted} dilaraskan",
       "reversedToast": "{count} dibalikkan",
       "filters": {
+        "button": "Penapis",
+        "buttonCount": "Penapis ({count, number})",
         "label": "Tapis pelarasan cuti",
         "company": "[[legalEntity.one]]",
         "allCompanies": "Semua [[legalEntity.otherLower]]",
