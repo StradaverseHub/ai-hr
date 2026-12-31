@@ -18,6 +18,8 @@ const AGREED_MEANWHILE = "This Budget was agreed while the file was being read, 
 /** One Budget this person may upload. `companyId` null = the group's own; `member` = a co-signing company's own page. `why` = why the file gave no figures. */
 export interface BudgetSlot {
   groupId: string; companyId: string | null; member: boolean; group: string; unit: string | null; agreed: boolean;
+  /** Whether the one-page figures are on file, the last change of this Budget, and whether this person also reads it. */
+  hasLines: boolean; version: number; reads: boolean;
   file: { seen: string; name: string; size: number; pages: number; on: string; by: string | null; why: string | null } | null;
 }
 export interface BudgetPage { fy: number; years: number[]; slots: BudgetSlot[] }
@@ -28,7 +30,7 @@ export const loadBudgetPage = (session: SessionContext, asked?: number): Promise
   const fy = asked !== undefined && years.includes(asked) ? asked : years[0];
   if (fy === undefined) return null;
   type Row = Omit<BudgetSlot, "file"> & { file: (Omit<NonNullable<BudgetSlot["file"]>, "why"> & { note: string | null }) | null };
-  const slotsOf = async (year: number) => [...await tx.execute<{ page: Row[] }>(sql`SELECT app.onehr_csf_budget_page(${year}::integer) AS page`)][0]?.page ?? [];
+  const slotsOf = async (year: number) => [...await tx.execute<{ page: Row[] }>(sql`SELECT app.onehr_csf_budget_lines_page(${year}::integer) AS page`)][0]?.page ?? [];
   const rows = await slotsOf(fy);
   if (rows.length === 0) {
     let elsewhere = false;

@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { requireModule } from '@/lib/authz';
+import { isSuperSession } from '@/packs/performance/onehr/role-admin-service';
 import { loadBudgetPage } from '@/packs/strategy-scorecard/onehr/csf-budget-store';
 import { BudgetScreen } from './screen';
 
@@ -9,5 +10,5 @@ export default async function CsfBudgetPage({ searchParams }: { searchParams: Pr
   const { fy } = await searchParams;
   const view = await loadBudgetPage(session, typeof fy === 'string' && /^\d{4}$/.test(fy) ? Number(fy) : undefined);
   if (!view) notFound();
-  return <BudgetScreen view={view} />;
+  return <BudgetScreen view={view} history={isSuperSession(session)} />;
 }
