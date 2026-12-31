@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listReplacementHolidayPolicies, reconcileReplacementHolidays } from '../core/holiday-replacements';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
+import { runProvisionPass } from '../scripts/provision-runner';
 import { REPLACEMENT_SWEEP_BUDGET_MS, sweepReplacementHolidayQueue } from '../scripts/replacement-holiday-sweep';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
@@ -115,6 +116,14 @@ describe('11180 at group scale (71 companies, 5,000 employments)', () => {
     expect(pass.processed).toBeGreaterThan(50);
     expect(ms).toBeLessThanOrEqual(REPLACEMENT_SWEEP_BUDGET_MS + 5_000);
     expect((await owner.client`select count(*)::int as n from replacement_holiday_queue where claimed_at is not null`)[0].n, 'nobody stays claimed').toBe(0);
+    // The whole minute pass while thousands still wait: provisioning and the reports first, then this check until its time is up.
+    const passStarted = performance.now();
+    expect(await runProvisionPass(owner)).toBe(0);
+    const passMs = Math.round(performance.now() - passStarted);
+    const waiting = (await owner.client`select count(*)::int as n from replacement_holiday_queue where tenant_id = ${b.tenantId}::uuid and reconciled_at is null`)[0].n as number;
+    console.log('MINUTE_PASS_11180 ' + JSON.stringify({ ms: passMs, otherStagesMs: passMs - REPLACEMENT_SWEEP_BUDGET_MS, waiting }));
+    expect(waiting, 'the queue was full to the end of the pass').toBeGreaterThan(1_000);
+    expect(passMs).toBeLessThanOrEqual(REPLACEMENT_SWEEP_BUDGET_MS + 10_000);
   }, 300_000);
 
   it('the reads of the page and of the question on screen are set-based and bounded for every administrator', async () => {
