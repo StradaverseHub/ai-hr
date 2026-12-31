@@ -103,7 +103,8 @@ export interface ResetPick { key: string; role: string; company: string | null; 
 export interface ClearedSign { role: string; company: string | null; branch: string | null; signer: string; signedOn: string; clearedOn: string; clearedBy: string; reason: string }
 /** One unit's document, or (companyId null) the group's own signatures. */
 export interface ResetUnit { groupId: string; group: string; companyId: string | null; unit: string; seen: string; picks: ResetPick[]; owed: string[]; history: ClearedSign[] }
-export interface ResetPage { fy: number; units: ResetUnit[] }
+/** `years`: every year with a plan, newest first. */
+export interface ResetPage { fy: number; years: number[]; units: ResetUnit[] }
 
 /** What the rules would answer to resetting this one alone, on a copy whose writes go nowhere. */
 function refusalFor(d: DbWorld, facts: ResetFacts, unit: string, fy: number, rule: string): string | null {
@@ -131,32 +132,32 @@ async function historyOf(tx: Tx, groupId: string, fy: number): Promise<Map<strin
   return out;
 }
 
-/** The newest signing year with a plan, unit by unit. Null for anyone but the super admin, and while CSF is off. */
-export const loadResetPage = (session: SessionContext): Promise<ResetPage | null> => withTenant(session, async (tx) => {
+/** One year with a plan, unit by unit: `wanted`, or the newest (source: admin_csf_commit, _commit_fy). Null for anyone but the super admin, and while
+ * CSF is off. */
+export const loadResetPage = (session: SessionContext, wanted?: number): Promise<ResetPage | null> => withTenant(session, async (tx) => {
   if (!isSuperSession(session)) return null;
-  const head = [...await tx.execute<{ on: boolean; groups: string[] | null; year: number }>(sql`SELECT app.onehr_csf_flag('onehr_csf') AS "on",
-    to_json(app.onehr_csf_sign_groups()) AS groups, extract(year FROM now() AT TIME ZONE 'Asia/Kuala_Lumpur')::integer AS year`)][0]!;
-  if (!head.on) return null;
+  const head = [...await tx.execute<{ on: boolean; groups: string[] | null; years: number[] | null }>(sql`SELECT app.onehr_csf_flag('onehr_csf') AS "on",
+    to_json(app.onehr_csf_sign_groups()) AS groups, (SELECT json_agg(y.fy ORDER BY y.fy DESC) FROM (SELECT DISTINCT p.fy FROM public.onehr_csf_plan p) y) AS years`)][0]!;
+  const years = head.years ?? [];
+  if (!head.on || years.length === 0) return null;
+  const fy = wanted !== undefined && years.includes(wanted) ? wanted : years[0]!;
   const names = new Map([...await tx.execute<{ id: number; n: string }>(sql`SELECT id, full_name AS n FROM public.onehr_ye_person`)].map((r) => [r.id, String(properName(r.n))] as const));
-  for (const fy of [head.year + 1, head.year, head.year - 1, head.year - 2]) {
-    const units: ResetUnit[] = [];
-    for (const groupId of head.groups ?? []) {
-      const d = await readWorld(tx, groupId, fy);
-      const facts = [...await tx.execute<{ f: ResetFacts | null }>(sql`SELECT app.onehr_csf_reset_world(${groupId}::uuid, ${fy}::integer) AS f`)][0]?.f ?? null;
-      if (!d || !facts || d.plans.length === 0) continue;
-      const past = await historyOf(tx, groupId, fy);
-      const planned = new Set(d.plans.map((p) => p.unit));
-      const own = d.units.filter((u) => planned.has(u.id)).sort((a, b) => a.name.localeCompare(b.name));
-      for (const u of [{ id: null as string | null, name: "" }, ...own]) {
-        const { list, rule } = listOf(d, storeOf(d, facts).store, u.name, fy);
-        const picks = list.choices.map((c): ResetPick => ({ key: c.key, role: c.role, company: c.company === u.name ? null : c.company, branch: c.branch,
-          name: names.get(c.personId) ?? "", agreedOn: mytDay(c.agreedAt), signedOn: mytDay(c.signedAt), why: refusalFor(d, facts, u.name, fy, rule.get(c.key)!) }));
-        const history = past.get(u.id ?? "") ?? [];
-        if (u.id === null && picks.length === 0 && history.length === 0) continue;
-        units.push({ groupId, group: d.group, companyId: u.id, unit: u.name, seen: list.seen, picks, owed: d.owed.filter((o) => o.unit === u.id).map((o) => o.role), history });
-      }
+  const units: ResetUnit[] = [];
+  for (const groupId of head.groups ?? []) {
+    const d = await readWorld(tx, groupId, fy);
+    const facts = [...await tx.execute<{ f: ResetFacts | null }>(sql`SELECT app.onehr_csf_reset_world(${groupId}::uuid, ${fy}::integer) AS f`)][0]?.f ?? null;
+    if (!d || !facts || d.plans.length === 0) continue;
+    const past = await historyOf(tx, groupId, fy);
+    const planned = new Set(d.plans.map((p) => p.unit));
+    const own = d.units.filter((u) => planned.has(u.id)).sort((a, b) => a.name.localeCompare(b.name));
+    for (const u of [{ id: null as string | null, name: "" }, ...own]) {
+      const { list, rule } = listOf(d, storeOf(d, facts).store, u.name, fy);
+      const picks = list.choices.map((c): ResetPick => ({ key: c.key, role: c.role, company: c.company === u.name ? null : c.company, branch: c.branch,
+        name: names.get(c.personId) ?? "", agreedOn: mytDay(c.agreedAt), signedOn: mytDay(c.signedAt), why: refusalFor(d, facts, u.name, fy, rule.get(c.key)!) }));
+      const history = past.get(u.id ?? "") ?? [];
+      if (u.id === null && picks.length === 0 && history.length === 0) continue;
+      units.push({ groupId, group: d.group, companyId: u.id, unit: u.name, seen: list.seen, picks, owed: d.owed.filter((o) => o.unit === u.id).map((o) => o.role), history });
     }
-    if (units.length) return { fy, units };
   }
-  return null;
+  return { fy, years, units };
 });
