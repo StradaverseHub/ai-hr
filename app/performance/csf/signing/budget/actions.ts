@@ -2,6 +2,7 @@
 /** The uploads and the edit of the figures. The service checks who is asking, the file and every rule; its words are what the page shows. */
 import { revalidatePath } from 'next/cache';
 import { requireModule } from '@/lib/authz';
+import { requireCsf } from '@/app/performance/csf/gate';
 import { budgetEditOf, editBudgetLines, uploadBudgetLines, type BudgetEdit } from '@/packs/strategy-scorecard/onehr/csf-budget-lines-store';
 import { uploadBudget } from '@/packs/strategy-scorecard/onehr/csf-budget-store';
 import { NOT_IN_GROUP, signScopeOf, type SignScope } from '@/packs/strategy-scorecard/onehr/csf-signing-store';
@@ -9,6 +10,7 @@ import type { Answer } from '../actions';
 
 export async function uploadCsfBudget(at: SignScope, member: boolean, seen: string | null, version: number, sent: FormData): Promise<Answer> {
   const session = await requireModule('performance');
+  await requireCsf(session, '/csf/commit/budget', 'POST');
   const scope = signScopeOf(at);
   if (!scope) return { ok: false, message: NOT_IN_GROUP };
   const file = sent instanceof FormData ? sent.get('file') : null;
@@ -26,6 +28,7 @@ const refresh = () => {
 
 export async function uploadCsfBudgetLines(at: SignScope, member: boolean, seen: number, sent: FormData): Promise<Answer> {
   const session = await requireModule('performance');
+  await requireCsf(session, '/csf/commit/budget/lines', 'POST');
   const scope = signScopeOf(at);
   if (!scope) return { ok: false, message: NOT_IN_GROUP };
   const file = sent instanceof FormData ? sent.get('file') : null;
@@ -36,6 +39,7 @@ export async function uploadCsfBudgetLines(at: SignScope, member: boolean, seen:
 
 export async function editCsfBudgetLines(at: SignScope, seen: number, sent: BudgetEdit, reason: string): Promise<Answer> {
   const session = await requireModule('performance');
+  await requireCsf(session, '/csf/commit/budget/lines', 'POST');
   const scope = signScopeOf(at);
   if (!scope) return { ok: false, message: NOT_IN_GROUP };
   const edit = budgetEditOf(sent);
