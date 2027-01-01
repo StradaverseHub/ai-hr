@@ -129,7 +129,8 @@ describe('4b0e76ae · the Generate Entitlement page is REACHABLE', () => {
     // ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: "Leave year", as its pictures say, in place of admin.leave.yearLabel
     // ("Year"). One key, so the three places cannot come to differ. fed8129b: in the list of records the year shares a column with the
     // leave types; the word stands in View Results.
-    for (const rel of [GENERATE_FORM, 'components/leave/generate-validation.tsx', 'components/leave/generate-run-results.tsx']) {
+    // 470dbc9d: the choices stand in Process, beside the button that starts the run.
+    for (const rel of [GENERATE_FORM, 'components/leave/generate-choices.tsx', 'components/leave/generate-run-results.tsx']) {
       expect(read(rel), rel).toContain("tGenerate('year')");
     }
     for (const loc of LOCALES) {

@@ -18,6 +18,7 @@ import { requireAdmin } from '@/lib/authz';
 import type { PayRule } from '@/core/pay-rule';
 import { Card, ErrorBanner, Field, PageHeader, btnGhost, btnPrimary, inputCls, pageWideCls } from '@/components/ui';
 import { OrpConfig } from './orp-config';
+import { OrpDraftProvider } from './orp-draft';
 import { PayRuleEditor } from './pay-rule-editor';
 import { StatutoryConfig } from './statutory-config';
 import { createComponentAction, updateComponentAction } from './actions';
@@ -82,6 +83,18 @@ export async function ComponentForm({
     // blank new code cannot yet do).
     .filter((c) => c.pendingInputKind == null && (copy || c.code !== component?.code) && !isStatutoryComponent(c.code, c.kind))
     .map((c) => ({ code: c.code, name: c.label ?? c.name }));
+  // db45b286 — every saved pay item with what decides its place in the two ORP totals, so the screen can list what a
+  // total counts. An item whose calculation is not finished cannot be paid, so it is not listed.
+  const orpItems = allItems
+    .filter((c) => c.pendingInputKind == null)
+    .map((c) => ({ code: c.code, name: c.label ?? c.name, kind: c.kind, rule: (c.rule ?? null) as PayRule | null, nonPayable: c.isNonPayable, orpUnpaidLeave: c.orpUnpaidLeave, orpOvertime: c.orpOvertime }));
+  const orpUnpaidLeave = component?.orpUnpaidLeave ?? PAY_COMPONENT_DEFAULTS.orpUnpaidLeave;
+  // ⚠️ KIND-AWARE, and it was not. `?? true` pre-ticked Overtime on EVERY new item, so creating
+  // the reporter's own pairing (Category = Non-Payable + Payroll Category = Benefit in Kind) and
+  // saving without ever opening this card stored orp_overtime = true — which then made the admin
+  // preview quote a figure the run does not pay. The pre-0456 answer was the KIND test, and this
+  // is that test: a new Earning fed the aggregate, nothing else did.
+  const orpOvertime = component?.orpOvertime ?? payComponentOvertimeDefault(component?.kind ?? PAY_COMPONENT_DEFAULTS.kind);
 
   return (
     // 711adcd2 — FULL WIDTH, THROUGH THE SHARED CONSTANT. The screen used to carry a width cap here, which
@@ -175,6 +188,9 @@ export async function ComponentForm({
           </div>
         </Card>
 
+        {/* db45b286 — the two cards below read each other: the ticks decide what a formula's ORP total counts, and the
+            formula decides whether this item can be part of a total it is ticked for. */}
+        <OrpDraftProvider items={orpItems} initial={{ code: copy ? '' : (component?.code ?? ''), kind: component?.kind ?? PAY_COMPONENT_DEFAULTS.kind, rule: (component?.rule ?? null) as PayRule | null, orpUnpaidLeave, orpOvertime }}>
         {/* 711adcd2 — ORDINARY RATE OF PAY. Second card, exactly where the reporter drew it: the two
             questions it asks are about the item's IDENTITY (what kind of money is this, and which rates
             does it feed), so they belong beside Category, above the mechanics of how the amount is worked
@@ -186,13 +202,8 @@ export async function ComponentForm({
             // Earning fed the overtime aggregate automatically, and nothing at all fed the unpaid-leave
             // base. An operator who creates an item and never opens this card therefore gets exactly the
             // pre-0456 behaviour, which is the same promise migration 0456 keeps for the existing 29.
-            orpUnpaidLeave={component?.orpUnpaidLeave ?? PAY_COMPONENT_DEFAULTS.orpUnpaidLeave}
-            // ⚠️ KIND-AWARE, and it was not. `?? true` pre-ticked Overtime on EVERY new item, so creating
-            // the reporter's own pairing (Category = Non-Payable + Payroll Category = Benefit in Kind) and
-            // saving without ever opening this card stored orp_overtime = true — which then made the admin
-            // preview quote a figure the run does not pay. The pre-0456 answer was the KIND test, and this
-            // is that test: a new Earning fed the aggregate, nothing else did.
-            orpOvertime={component?.orpOvertime ?? payComponentOvertimeDefault(component?.kind ?? PAY_COMPONENT_DEFAULTS.kind)}
+            orpUnpaidLeave={orpUnpaidLeave}
+            orpOvertime={orpOvertime}
             kind={component?.kind ?? 'allowance'}
           />
         </Card>
@@ -236,6 +247,7 @@ export async function ComponentForm({
             />
           </div>
         </Card>
+        </OrpDraftProvider>
 
         {/* Government Statutory Configuration (13b7517b rename) — statutory mappings ONLY: EPF (KWSP),
             SOCSO (PERKESO) / EIS, PCB and HRDF, with room for future schemes. */}

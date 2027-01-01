@@ -9,19 +9,19 @@
  * What the picker itself does (its pages, its late answers, what it posts) is in test/employee-picker.dom.test.tsx, and the rule
  * that turns a pasted list into employees in test/employee-pick.test.ts and test/r287-employment-selection.test.ts. Pinned here:
  * the three endings a search can have on THIS screen, that nobody chosen stops HR from going on, and that both ways in give the
- * rehearsal ONE list. A rehearsal that fails says so: test/30c294cc-generate-live-count.dom.test.tsx.
+ * server ONE list. An answer that fails is said: test/30c294cc-generate-live-count.dom.test.tsx.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import {
-  DANIEL, IRWIN, L, NADIA, PICKER, answerOf, hidden, mountGenerate, nextButton, openStep, pasteBox, person, pickMethod, settled, stubServer,
+  DANIEL, IRWIN, L, NADIA, PICKER, hidden, mountGenerate, nextButton, openStep, pasteBox, pickMethod, section, settled, stubServer,
   type StubServer,
 } from './helpers/generate-form';
 
 let server: StubServer;
 beforeEach(() => {
   window.localStorage.clear();
-  server = stubServer((question) => answerOf(question.employmentIds.map((id, i) => person(i, 'granted', { employmentId: id }))));
+  server = stubServer();
 });
 
 async function openPick() {
@@ -73,8 +73,9 @@ describe('r287 §A · how a search can end', () => {
   it('BY CRITERIA is NOT stopped: no filter means everyone, and the warning covers it', async () => {
     const { user } = mountGenerate(server);
     await openStep(user, 'employees');
+    await pickMethod(user, 'criteria');
     expect(nextButton()!.disabled).toBe(false);
-    expect(screen.getByText(L.generateEveryoneWarning)).toBeTruthy();
+    expect(within(section('employees')).getByText(L.generateEveryoneWarning)).toBeTruthy();
   });
 });
 
@@ -104,7 +105,7 @@ describe('r287 §B · pick, keep typing, remove, without leaving the screen', ()
 });
 
 describe('r287 §C · two ways in, ONE list out', () => {
-  it('picking two people and pasting the same two rehearse an IDENTICAL list', async () => {
+  it('picking two people and pasting the same two select an IDENTICAL list', async () => {
     const picked = await openPick();
     await picked.user.click(screen.getByRole('checkbox', { name: /Irwin Tan/ }));
     await picked.user.click(screen.getByRole('checkbox', { name: /Nadia Rahim/ }));

@@ -7,8 +7,9 @@
  * The order of the questions is the submission's own (core/leave.ts requestLeave, the balance checks), so the list never
  * promises what sending the application would refuse:
  *
- *   1. HR hides the available days             → `hidden`: the name only. The figure is not in the answer at all.
- *      A No Balance type (ea12f4c1)             → `unpaid`: no balance is asked, days left from an earlier setting included.
+ *   1. A No Balance type (ea12f4c1, d5444f97)   → `paid` or `unpaid`, as its Allow Unpaid Leave says: no balance is asked, days left
+ *                                                from an earlier setting included. Asked before the next one: it says no figure.
+ *      HR hides the available days             → `hidden`: the name only. The figure is not in the answer at all.
  *   2. Emergency Leave with no balance source  → `other_leave`: it is taken from other leave types.
  *   3. days left (or left of an event quota)   → `days`.
  *   4. none left, and an override rule         → `none` when it blocks, `unpaid` when it splits.
@@ -24,6 +25,7 @@
  * The browser gets `LeaveTypeOffer` and nothing else of this file's inputs.
  */
 import { leaveTypeHasNoBalance } from './leave-entitlement-type';
+import { leaveDaysFromBalance } from './leave-recorded-days';
 
 /** What the list says beside a leave type. `days` of `none` is the figure as it stands: zero, or below it. */
 export type LeaveTypeOffer =
@@ -32,6 +34,8 @@ export type LeaveTypeOffer =
   | { kind: 'other_leave' }
   /** `paid`: a paid type whose days without a balance become unpaid; false for a type that is unpaid altogether. */
   | { kind: 'unpaid'; paid: boolean }
+  /** d5444f97 — a No Balance type with Allow Unpaid Leave not ticked: every day is paid, and no balance is asked. */
+  | { kind: 'paid' }
   | { kind: 'advance'; days: number }
   | { kind: 'none'; days: number };
 
@@ -41,7 +45,7 @@ export type LeaveTypeOfferFacts = {
   sourceTypeId: string;
   /** Emergency Leave with no balance source: taken from other leave types when it is sent. */
   emergencySplit: boolean;
-  /** ea12f4c1 — a No Balance type: every day is unpaid leave, whatever figure or setting it kept from before. */
+  /** ea12f4c1 — a No Balance type: no balance is asked, whatever figure or setting it kept from before. `paid` says the rest. */
   noBalance: boolean;
   paid: boolean;
   allowNegativeBalance: boolean;
@@ -100,10 +104,13 @@ function offerFor(facts: LeaveTypeOfferFacts, available: number): LeaveTypeOffer
   return { kind: 'none', days: available };
 }
 
+/** d5444f97 — a No Balance type is paid or unpaid for every day, and that is not a figure HR can hide. */
+const noBalanceOffer = (facts: LeaveTypeOfferFacts): LeaveTypeOffer => (facts.paid ? { kind: 'paid' } : { kind: 'unpaid', paid: false });
+
 /** Beside a leave type on Apply for Leave and Edit & Resubmit: a new application. */
 export function leaveTypeOffer(facts: LeaveTypeOfferFacts): LeaveTypeOffer {
+  if (facts.noBalance) return noBalanceOffer(facts);
   if (facts.available == null) return { kind: 'hidden' };
-  if (facts.noBalance) return { kind: 'unpaid', paid: false };
   if (facts.emergencySplit) return { kind: 'other_leave' };
   return offerFor(facts, facts.available);
 }
@@ -115,16 +122,16 @@ export function leaveTypeOffer(facts: LeaveTypeOfferFacts): LeaveTypeOffer {
  * depends on the event's date, which this form does not ask for.
  */
 export function leaveTypeEditOffer(facts: LeaveTypeOfferFacts, own: { sourceTypeId: string; days: string | number; unpaidDays: string | number | null }): LeaveTypeOffer | null {
+  if (facts.noBalance) return noBalanceOffer(facts);
   if (facts.available == null) return { kind: 'hidden' };
-  if (facts.noBalance) return { kind: 'unpaid', paid: false };
   if (facts.eventQuota || facts.emergencySplit) return null;
-  const waiting = Number(own.days) - Number(own.unpaidDays ?? 0);
+  const waiting = leaveDaysFromBalance(own.days, own.unpaidDays);
   const available = facts.sourceTypeId === own.sourceTypeId ? round2(facts.available + waiting) : facts.available;
   return offerFor({ ...facts, balanceRule: null }, available);
 }
 
 /** Days first (a hidden figure stands with them, so its place says nothing), then no balance needed, then none left. */
-const RANK: Record<LeaveTypeOffer['kind'], number> = { days: 0, hidden: 0, other_leave: 1, unpaid: 1, advance: 1, none: 2 };
+const RANK: Record<LeaveTypeOffer['kind'], number> = { days: 0, hidden: 0, other_leave: 1, unpaid: 1, paid: 1, advance: 1, none: 2 };
 
 /**
  * The list's order, fixed when the page is read: by what stands beside each type, then by name. A shared leave group stays

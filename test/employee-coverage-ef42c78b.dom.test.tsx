@@ -33,8 +33,9 @@ import { DefaultTableRow } from '../app/admin/leave-config/entitlement-tables/de
 import { EntitlementTableList } from '../app/admin/leave-config/entitlement-tables/entitlement-table-list';
 import { GoToLinkedPart } from '../app/admin/leave-config/entitlement-tables/go-to-linked-part';
 import { EmployeeLookUp } from '../app/admin/leave-config/entitlement-tables/look-up';
+import { TabSaveBar, TabSavePanel, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import { employeeCoverageHref, employeeEntitlementHref, entitlementTableHref } from '../lib/leave-configuration-tabs';
-import { addressNow, openAddress, router } from './helpers/address-store';
+import { addressNow as wholeAddress, openAddress, router } from './helpers/address-store';
 import {
   ANNUAL, CLERKS, COMPANY, COVERAGE_PATH, COVERED, EVERYONE_ELSE, EXECUTIVES, GRADE, MISSING, NOBODY, SECTIONS, SEVERAL, TABLES, TODAY,
   detailOf, rowOf, serviceRange, tableRow, uuid,
@@ -42,6 +43,12 @@ import {
 
 const c = en.admin.entitlementCoverage;
 const tt = en.admin.entitlementTemplates;
+/** The address without the leave type and its step (10581fd1), which nothing here may leave; the look-up is on every leave type's page. */
+function addressNow() {
+  const { view, ...rest } = wholeAddress();
+  expect(view, 'still on Entitlement Table').toBe(new URLSearchParams(window.location.search).has('leaveType') ? 'tables' : undefined);
+  return rest;
+}
 const pageOf = (rows: unknown[], over: object = {}) => ({ ok: true, value: { rows, total: rows.length, totalIsCapped: false, nextCursor: null, ...over } });
 const show = (node: ReactNode) =>
   render(
@@ -459,25 +466,39 @@ describe('look up one employee, for every leave type', () => {
   });
 });
 
+// 10581fd1 — a card of the leave type's one Save: it has no Save of its own.
 describe('the default table', () => {
-  const row = (saved: Parameters<typeof DefaultTableRow>[0]['saved']) => <DefaultTableRow leaveTypeId={ANNUAL.id} returnFields={<input type="hidden" name="tablesLeaveTypeId" value={ANNUAL.id} />} tables={TABLES} saved={saved} />;
-  it('waits for a change, then posts what the old form posted', async () => {
+  const saveTab = vi.fn<SaveLeaveTypeTab>();
+  beforeEach(() => void saveTab.mockReset().mockImplementation(async (input) => ({ ok: true, saved: input.cards.length })));
+  const underTheBar = (node: ReactNode) => (
+    <TabSavePanel leaveTypeId={ANNUAL.id} saveTab={saveTab} step="tables" steps={[{ view: 'tables', label: 'Entitlement Table' }]} onDiscard={() => {}} onSaved={() => {}}>
+      <TabSaveBar />
+      <div data-leave-step="tables">{node}</div>
+    </TabSavePanel>
+  );
+  const row = (saved: Parameters<typeof DefaultTableRow>[0]['saved']) => underTheBar(<DefaultTableRow leaveTypeId={ANNUAL.id} returnFields={<input type="hidden" name="tablesLeaveTypeId" value={ANNUAL.id} />} tables={TABLES} saved={saved} />);
+  const topSave = () => screen.getByRole('button', { name: en.admin.leave.save });
+  it('waits for a change, then the one Save posts what the old form posted', async () => {
     const user = userEvent.setup();
     show(row({ ...EVERYONE_ELSE, inForce: true }));
     const select = screen.getByRole('combobox', { name: tt.defaultRow.title });
-    const save = screen.getByRole('button', { name: tt.defaultTableSave });
+    expect(screen.getAllByRole('button', { name: /save/i }), 'the one Save').toEqual([topSave()]);
     expect(select).toHaveValue(EVERYONE_ELSE.lineageId);
-    expect(save).toBeDisabled();
+    expect(topSave()).toBeDisabled();
     expect(screen.queryByTestId('default-table-note')).toBeNull();
     await user.selectOptions(select, EXECUTIVES.name);
-    await user.click(save);
-    expect(ask.saveDefault).toHaveBeenCalledTimes(1);
-    expect([...(ask.saveDefault.mock.calls[0][0] as FormData).entries()]).toEqual([['tablesLeaveTypeId', ANNUAL.id], ['leaveTypeId', ANNUAL.id], ['defaultTemplateLineageId', EXECUTIVES.lineageId]]);
+    await waitFor(() => expect(topSave()).toBeEnabled());
+    await user.click(topSave());
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    expect(ask.saveDefault).not.toHaveBeenCalled();
+    const [{ cards }] = saveTab.mock.calls[0];
+    expect(cards.map((card) => card.kind)).toEqual(['defaultTable']);
+    expect(cards[0].entries).toEqual([['tablesLeaveTypeId', ANNUAL.id], ['leaveTypeId', ANNUAL.id], ['defaultTemplateLineageId', EXECUTIVES.lineageId]]);
   });
   it('that is stopped stays chosen and says so; none says so', () => {
     const { unmount } = show(row({ lineageId: uuid(39), name: 'Old Table', inForce: false }));
     expect(screen.getByRole('combobox')).toHaveDisplayValue('Old Table (not in use today)');
-    expect(screen.getByRole('button', { name: tt.defaultTableSave }), 'opening it is no change').toBeDisabled();
+    expect(topSave(), 'opening it is no change').toBeDisabled();
     expect(screen.getByTestId('default-table-note')).toHaveTextContent('Old Table is the default table, but it is not in use today.');
     unmount();
     show(row(null));

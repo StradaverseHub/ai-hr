@@ -234,6 +234,11 @@ const REGISTRY: Record<string, RegistryTable> = {
       },
       {
         reason:
+          '80f9d462: the moment a last day was recorded, written by the database itself (migration 11170) whenever one is recorded, moved or taken back, by an import too. A file that could state it would choose the leave rule that counts for the employee',
+        fields: ['endRecordedAt'],
+      },
+      {
+        reason:
           'the redesigned value+unit period pair (955c7de4) alongside the month/day columns this file carries; importing BOTH shapes of the same period would let one file state two different probation lengths',
         fields: [
           'probationValue',

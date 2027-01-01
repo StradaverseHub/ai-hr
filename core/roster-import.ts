@@ -133,6 +133,11 @@ export function rosterImportPlan(ctx:SessionContext,p:RosterImportInput):Promise
   });
 }
 
+/** The cells an upload would change, for a question before it is queued (274894d1). It takes no lock: the job plans the file again. */
+export async function rosterImportChanges(ctx:SessionContext,p:Omit<RosterImportInput,'dryRun'>):Promise<RosterImportCell[]>{
+  return withTenant(ctx,async tx=>(await planRosterImport(ctx,{...p,dryRun:true},tx)).changes);
+}
+
 /**
  * Employee number (case-folded) → the employment a roster row means, among the company's employments that are
  * not terminated. a1412a3d: one number may name several periods of ONE person (Rehired, Keep existing Employee

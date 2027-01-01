@@ -1,28 +1,43 @@
 'use client';
 /**
- * ea12f4c1 — ENTITLEMENT TYPE, on Basic Information: Balance-Based (employees are given days) or No Balance (no days are given,
- * every day taken is unpaid leave).
+ * ea12f4c1 — ENTITLEMENT TYPE, on Basic Information: Balance-Based (employees are given days) or No Balance (no days are given and
+ * no balance is checked). Whether the days are paid is not decided here: that is Allow Unpaid Leave, on Leave Policy (d5444f97).
  *
- * It is part of the details card, so the tab's one Save sends it with the name and the code, and it asks "Save changes?" like
- * they do. The value travels in one hidden field, `entitlementType`; a form without it leaves the setting as stored.
+ * It is part of the details card, so the tab's one Save sends it with the name and the code. A change keeps Allow Unpaid Leave as
+ * it is, and the Save says what the two mean together, paid or unpaid, and asks (`useUnpaidResult`, `onChoice`). The value
+ * travels in one hidden field, `entitlementType`; a form without it leaves the setting as stored.
  *
  * CHOOSING NO BALANCE ASKS THE SERVER FIRST (`checkNoBalanceAction`): refused, the reason is said and the choice goes back;
  * employees who still have a balance are counted, and HR confirms the number, which is sent with the save. Nothing here
  * decides: the save asks every condition again (core/leave-no-balance.ts).
  *
+ * 10581fd1 (D6) — A NO BALANCE LEAVE TYPE HAS NO ENTITLEMENT TABLE AND ONLY PART OF LEAVE POLICY. What HR changed there and has not
+ * saved is named in the same question, and is not sent while No Balance is chosen: those cards are out of use (`needsBalance` of
+ * tab-save.tsx) and keep what was typed, so choosing Balance-Based again before the Save brings it back. With no balance to report the
+ * question is asked only when there is such a change. The draft of a new table is no change the Save sends, but it goes with the
+ * step, so it is named too.
+ *
  * THE PAGE HOLDS STILL. The two choices and the line under them are drawn from what is stored, so choosing moves nothing.
- * The steps above and Next below follow what is stored too: they change once the save has.
+ * The steps above follow what is stored too: they change once the save has.
  */
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { NEW_TABLE_DRAFT, useLeaveTypeHolds } from '@/components/leave-type-unsaved';
 import { ConfirmDialog, NoticeDialog } from '@/components/ui/confirm-submit';
 import { LEAVE_ENTITLEMENT_TYPES, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
 import { cn } from '@/lib/utils';
 import type { NoBalanceCheck } from './leave-type-check-actions';
+import { useChangesOfABalance } from './tab-save';
+
+/** d5444f97 — what an Entitlement Type and Allow Unpaid Leave mean together, in one sentence: said before either is saved. */
+export function useUnpaidResult(name: string): (type: LeaveEntitlementType, allowsUnpaid: boolean) => string {
+  const t = useTranslations('admin.leaveConfigTypes.entitlementType.result');
+  return (type, allowsUnpaid) => t(`${type}.${allowsUnpaid ? 'ticked' : 'notTicked'}`, { name });
+}
 
 export type CheckNoBalance = (leaveTypeId: string) => Promise<NoBalanceCheck>;
 
-type Prompt = { kind: 'confirm'; employees: number } | { kind: 'refused'; reason: string };
+type Prompt = { kind: 'confirm'; employees: number; notSaved: string[] } | { kind: 'refused'; reason: string };
 
 const WORDS: Record<LeaveEntitlementType, { label: 'balance' | 'none'; help: 'balanceHelp' | 'noneHelp' }> = {
   balance: { label: 'balance', help: 'balanceHelp' },
@@ -35,6 +50,7 @@ export function EntitlementTypeChoice({
   stored,
   refused,
   check,
+  onChoice,
 }: {
   id: string;
   /** The leave type's saved name, for the question about balances. */
@@ -43,9 +59,17 @@ export function EntitlementTypeChoice({
   /** Why No Balance cannot be chosen for this leave type, in words, or null. Decided on the server. */
   refused: string | null;
   check: CheckNoBalance;
+  /** Told of every change of the choice, so the card's question is about what is chosen now. */
+  onChoice: (choice: LeaveEntitlementType) => void;
 }) {
   const t = useTranslations('admin.leaveConfigTypes.entitlementType');
-  const [choice, setChoice] = useState<LeaveEntitlementType>(stored);
+  const changesOfABalance = useChangesOfABalance();
+  const holds = useLeaveTypeHolds();
+  const [choice, setChoiceHere] = useState<LeaveEntitlementType>(stored);
+  const setChoice = (next: LeaveEntitlementType) => {
+    setChoiceHere(next);
+    onChoice(next);
+  };
   /** The number of employees with a balance HR has confirmed, sent with the save. */
   const [confirmed, setConfirmed] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);
@@ -59,6 +83,8 @@ export function EntitlementTypeChoice({
 
   const choose = async (next: LeaveEntitlementType) => {
     const asked = ++turn.current;
+    // Before the choice puts them out of use.
+    const notSaved = next === 'none' && stored !== 'none' ? [...changesOfABalance(), ...(holds(NEW_TABLE_DRAFT) ? [t('newTableDraft')] : [])] : [];
     setChoice(next);
     setConfirmed(null);
     setAsking(false);
@@ -76,9 +102,9 @@ export function EntitlementTypeChoice({
     if (!answer.ok) {
       setChoice(stored);
       setPrompt({ kind: 'refused', reason: answer.error });
-    } else if (answer.employees > 0) {
+    } else if (answer.employees > 0 || notSaved.length > 0) {
       accepted.current = false;
-      setPrompt({ kind: 'confirm', employees: answer.employees });
+      setPrompt({ kind: 'confirm', employees: answer.employees, notSaved });
     }
   };
   const backToTheChoice = (event: Event) => {
@@ -141,11 +167,12 @@ export function EntitlementTypeChoice({
         <ConfirmDialog
           variant="default"
           title={t('confirmTitle')}
-          description={t('confirmBody', { count: prompt.employees, name })}
+          description={prompt.employees > 0 ? t('confirmBody', { count: prompt.employees, name }) : undefined}
           confirmLabel={t('confirmButton')}
           onConfirm={() => {
             accepted.current = true;
-            setConfirmed(prompt.employees);
+            // Nobody had a balance: the save is told no number, as before.
+            if (prompt.employees > 0) setConfirmed(prompt.employees);
             setPrompt(null);
           }}
           onCancel={() => {
@@ -154,7 +181,20 @@ export function EntitlementTypeChoice({
             setPrompt(null);
           }}
           onCloseAutoFocus={backToTheChoice}
-        />
+          bodyIsWords={prompt.notSaved.length > 0}
+        >
+          {prompt.notSaved.length > 0 ? (
+            <div data-testid="no-balance-not-saved" className="mt-3 space-y-1.5 text-sm text-muted-foreground">
+              <p>{t('notSavedTitle')}</p>
+              <ul className="list-disc space-y-1 pl-5 text-foreground">
+                {prompt.notSaved.map((change) => (
+                  <li key={change}>{change}</li>
+                ))}
+              </ul>
+              <p>{t('notSavedBack')}</p>
+            </div>
+          ) : null}
+        </ConfirmDialog>
       ) : null}
       {prompt?.kind === 'refused' ? (
         <NoticeDialog

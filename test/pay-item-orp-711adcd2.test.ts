@@ -24,6 +24,10 @@
  * less: the unpaid deduction is PRE-statutory (wagesExOt and hrdfBase subtract it), so a wrong `true`
  * would have moved EPF, SOCSO, EIS, PCB and HRDF along with the deduction.
  *
+ * db45b286 — what a ticked item then does changed: both boxes now also feed the two ORP totals, which count what was
+ * entered in the payroll, one month's entries included. Everything about `fixed_allowances` below is still exactly as it
+ * was; the unpaid-leave predicate moved into planOrpTotals, and the cases that pinned it now pin that.
+ *
  * ── THE TEST THAT MATTERS MOST is `THE GOLDEN` below: over a catalog holding every pay-item shape that
  * exists, the resolved figures with 0456's backfilled flags are BYTE-IDENTICAL (toEqual, not toBeCloseTo)
  * to the figures the pre-0456 code produced from the same rows. That is the promise the customer approved.
@@ -38,7 +42,8 @@ import * as schema from '../db/schema';
 import {
   isFixedAllowanceComponent,
   payItemFeedsOvertimeOrp,
-  payItemFeedsUnpaidLeaveOrp,
+  payItemMayCountInOrpTotal,
+  planOrpTotals,
   resolvePayComponentSet,
   STATUTORY_COMPONENT_CODES,
   type PayRule,
@@ -51,6 +56,10 @@ import { createBatch, generatePayslips } from '../core/payroll';
 import { saveTaxSelectionMY } from '../localization/my/tax-selection';
 import { setEmploymentPayComponent } from '../core/pay-components';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+
+/** db45b286 — is this one item, ticked or not for unpaid leave, in the Unpaid Leave ORP? */
+const inUnpaidLeaveOrp = (code: string, kind: string | null, ticked: boolean | undefined, nonPayable = false): boolean =>
+  planOrpTotals([{ code, kind, rule: null, orpUnpaidLeave: ticked, nonPayable }]).members.unpaid_leave_orp.has(code.toUpperCase());
 
 const ROOT = join(__dirname, '..');
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
@@ -195,7 +204,8 @@ describe('711adcd2 — the switch is real, not decorative', () => {
     // The tick is STORED (the column round-trips, and the screen renders it back ticked) but the predicate
     // both bases read refuses it, on the same clause and for the same reason on both sides.
     expect(payItemFeedsOvertimeOrp('PARKING', 'deduction', null, true)).toBe(false);
-    expect(payItemFeedsUnpaidLeaveOrp('PARKING', 'deduction', true)).toBe(false);
+    expect(payItemMayCountInOrpTotal('PARKING', 'deduction')).toBe(false);
+    expect(inUnpaidLeaveOrp('PARKING', 'deduction', true)).toBe(false);
   });
 
   it('the STRUCTURAL clauses are not the operator’s to switch off', () => {
@@ -211,44 +221,48 @@ describe('711adcd2 — the switch is real, not decorative', () => {
 
   it('the unpaid-leave box answers FALSE for every caller that has no flag', () => {
     for (const c of CATALOG) {
-      expect(payItemFeedsUnpaidLeaveOrp(c.code, c.kind, undefined), `${c.code}`).toBe(false);
-      expect(payItemFeedsUnpaidLeaveOrp(c.code, c.kind, false)).toBe(false);
+      expect(inUnpaidLeaveOrp(c.code, c.kind, undefined), `${c.code}`).toBe(false);
+      expect(inUnpaidLeaveOrp(c.code, c.kind, false)).toBe(false);
     }
     // …and BASIC and a statutory line stay out even when ticked, for the same reasons as above.
-    expect(payItemFeedsUnpaidLeaveOrp('BASIC', 'allowance', true)).toBe(false);
-    expect(payItemFeedsUnpaidLeaveOrp('EPF', 'allowance', true)).toBe(false);
-    expect(payItemFeedsUnpaidLeaveOrp('HOUSING', 'allowance', true)).toBe(true);
+    expect(inUnpaidLeaveOrp('BASIC', 'allowance', true)).toBe(false);
+    expect(inUnpaidLeaveOrp('EPF', 'allowance', true)).toBe(false);
+    expect(inUnpaidLeaveOrp('HOUSING', 'allowance', true)).toBe(true);
   });
 
   /**
    * ⚠️ THE VERIFY PASS FOUND THIS ONE AND IT MOVED REAL MONEY, SO IT IS PINNED HERE RATHER THAN LEFT TO
    * the two engines to agree by coincidence.
    *
-   * `payItemFeedsUnpaidLeaveOrp` shipped with three structural clauses (not BASIC, not statutory, not a
-   * deduction) and NO nonPayable/oneOff clause, while its overtime sibling refused exactly those rows at
-   * its CALL SITE. That asymmetry is what let a RECORD-ONLY item through: measured on this branch, basic
-   * 6000 with a ticked non-payable of 500 and 2 unpaid days wrote otherDeductions 419.35 instead of
-   * 387.10 — and because the unpaid deduction is PRE-statutory (it reduces wagesExOt and hrdfBase), EPF,
-   * SOCSO, EIS, PCB and HRDF all moved with it.
+   * The first unpaid-leave predicate had NO non-payable clause, while its overtime sibling refused exactly those rows.
+   * That asymmetry is what let a RECORD-ONLY item through: measured on this branch, basic 6000 with a ticked non-payable
+   * of 500 and 2 unpaid days wrote otherDeductions 419.35 instead of 387.10 — and because the unpaid deduction is
+   * PRE-statutory (it reduces wagesExOt and hrdfBase), EPF, SOCSO, EIS, PCB and HRDF all moved with it.
    *
-   * The rule now lives in ONE place for both engines. What the operator ticks is a preference; what the
-   * engine may pay out of the catalog is not theirs to switch off.
+   * What the operator ticks is a preference; what the engine may pay out of the catalog is not theirs to switch off.
    */
-  it('a RECORD-ONLY or ONE-OFF row is refused however it is ticked — both engines, one rule', () => {
-    // The row that shipped the defect: a ticked non-payable, which the accumulator used to total.
-    expect(
-      payItemFeedsUnpaidLeaveOrp('BIKCAR', 'non_payable', true, true, false),
-      'a non-payable raised the unpaid-leave rate out of money nobody is paid',
-    ).toBe(false);
-    expect(
-      payItemFeedsUnpaidLeaveOrp('ADHOC', 'allowance', true, false, true),
-      'a one-off is not recurring wages and cannot be part of a daily rate',
-    ).toBe(false);
+  it('a RECORD-ONLY item is refused however it is ticked — both totals, one rule', () => {
+    expect(inUnpaidLeaveOrp('BIKCAR', 'non_payable', true, true), 'a non-payable raised the unpaid-leave rate out of money nobody is paid').toBe(false);
     // The kind alone is not the test — an ALLOWANCE row flagged non-payable is still refused.
-    expect(payItemFeedsUnpaidLeaveOrp('HOUSING', 'allowance', true, true, false)).toBe(false);
+    expect(inUnpaidLeaveOrp('HOUSING', 'allowance', true, true)).toBe(false);
     // …and the honest positive still passes, so the clause narrows nothing it should not.
-    expect(payItemFeedsUnpaidLeaveOrp('HOUSING', 'allowance', true, false, false)).toBe(true);
-    expect(payItemFeedsUnpaidLeaveOrp('HOUSING', 'allowance', true), 'flags omitted ⇒ still admitted').toBe(true);
+    expect(inUnpaidLeaveOrp('HOUSING', 'allowance', true, false)).toBe(true);
+    const both = planOrpTotals([{ code: 'BIKCAR', kind: 'non_payable', rule: null, nonPayable: true, orpOvertime: true, orpUnpaidLeave: true }]);
+    expect(both.members.overtime_orp.size + both.members.unpaid_leave_orp.size).toBe(0);
+  });
+
+  it('db45b286 — a ONE-OFF row stays out of `fixed_allowances`, and an ORP total counts it', () => {
+    // 711adcd2 kept every one-month entry out of both bases. The reporter then asked for the opposite, in two new totals
+    // (db45b286), and approved that the existing "All fixed allowances" stays as it is. Both halves, on one set of rows:
+    // Travel 400 recurring and a one-month Bonus of 100, ticked for overtime.
+    const rows: ResolvablePayComponent[] = [
+      { code: 'TRAVEL', kind: 'allowance', rule: null, amount: 400, resolutionOrder: 0, orpOvertime: true },
+      { code: 'BONUS', kind: 'allowance', rule: null, amount: 100, resolutionOrder: 0, orpOvertime: true, oneOff: true },
+      { code: 'READS_FIXED', kind: 'allowance', rule: { kind: 'formula', start: { ref: 'fixed_allowances' }, terms: [] }, amount: 0, resolutionOrder: 1 },
+      { code: 'READS_ORP', kind: 'allowance', rule: { kind: 'formula', start: { ref: 'overtime_orp' }, terms: [] }, amount: 0, resolutionOrder: 1 },
+    ];
+    const { members } = planOrpTotals(rows);
+    expect(resolvePayComponentSet(rows, { ...SCOPE, orpTotals: { basic: 5000, members } })).toEqual([400, 100, 400, 5500]);
   });
 });
 

@@ -34,8 +34,6 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import LeaveConfigTypesPage from '../app/admin/leave-config/types/page';
-import EntitlementTablesPage from '../app/admin/leave-config/entitlement-tables/page';
-import {LEAVE_POLICY_VIEW} from '../app/admin/leave-config/types/leave-configuration-view';
 import {checkFollowReplacementCreditAction} from '../app/admin/leave-config/types/leave-type-check-actions';
 import {eligibleLeaveTypeIdsFor} from '../core/read';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
@@ -119,8 +117,8 @@ describe('b3a88b4c at group scale (71 companies, 2,000 employments)',()=>{
  it('Replacement Leave\'s Leave Policy and Entitlement Table steps, ticked: 71 companies cost no more than one',async()=>{
   await follow(true);
   const screens={
-   policyScreen:()=>LeaveConfigTypesPage({searchParams:Promise.resolve({leaveType:rl,[LEAVE_POLICY_VIEW]:true})}).then(node=>serverTreeSnapshot(node)),
-   tablesScreen:()=>EntitlementTablesPage({searchParams:Promise.resolve({leaveType:rl})}).then(node=>serverTreeSnapshot(node)),
+   policyScreen:()=>LeaveConfigTypesPage({searchParams:Promise.resolve({leaveType:rl,view:'policy'})}).then(node=>serverTreeSnapshot(node)),
+   tablesScreen:()=>LeaveConfigTypesPage({searchParams:Promise.resolve({leaveType:rl,view:'tables'})}).then(node=>serverTreeSnapshot(node)),
   } as const;
   for(const key of ['policyScreen','tablesScreen'] as const){
    const cost:Record<Persona,number>={} as never;

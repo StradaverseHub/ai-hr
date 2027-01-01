@@ -572,7 +572,6 @@ describe('§C · the sentences that made a scheme a precondition are gone, in si
       'admin.entitlementTemplates.defaultTableIntro',
       'admin.entitlementTemplates.defaultTableNone',
       'admin.entitlementTemplates.defaultTableNoTables',
-      'admin.entitlementTemplates.defaultTableSave',
       'admin.entitlementTemplates.defaultTableBadge',
       'admin.entitlementTemplates.createWithDefaultTableNote',
       'admin.entitlementTemplates.healthDefaultTable',

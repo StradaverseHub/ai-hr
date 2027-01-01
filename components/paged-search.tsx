@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { inputCls, pagerStepButtonCls } from '@/components/ui';
+import { Button, inputCls, pagerStepButtonCls } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import type { ListTotal } from '@/lib/pagination';
 
@@ -128,9 +128,11 @@ export function PagedSearchBox({ list, label, placeholder, className, id }: { li
   );
 }
 
-/** "1 to 20 of 186", Previous and Next. Always drawn, at one height, so a shorter page or a slow answer moves nothing. */
-export function PagedSearchPager({ list, className }: { list: PagedSearch; className?: string }) {
+/** "1 to 20 of 186", Previous and Next. Always drawn, at one height, so a shorter page or a slow answer moves nothing. `outlined`:
+ *  "Previous page" and "Next page" as buttons, for a step that has a Next of its own (470dbc9d). */
+export function PagedSearchPager({ list, className, outlined = false }: { list: PagedSearch; className?: string; outlined?: boolean }) {
   const t = useTranslations('components.pagedSearch');
+  const tPages = useTranslations('pagination');
   const shown = list.page?.rows.length ?? 0;
   const total = list.page?.total;
   return (
@@ -153,14 +155,21 @@ export function PagedSearchPager({ list, className }: { list: PagedSearch; class
           t('range', { from: list.from, to: list.from + shown - 1, total: total.count })
         )}
       </p>
-      <div className="flex shrink-0 gap-4">
-        <button type="button" disabled={!list.previous} onClick={() => list.previous?.()} className={pagerStepButtonCls}>
-          {t('previous')}
-        </button>
-        <button type="button" disabled={!list.next} onClick={() => list.next?.()} className={pagerStepButtonCls}>
-          {t('next')}
-        </button>
-      </div>
+      {outlined ? (
+        <div className="flex shrink-0 gap-2">
+          <Button type="button" variant="outline" size="sm" disabled={!list.previous} onClick={() => list.previous?.()}>{tPages('previousPage')}</Button>
+          <Button type="button" variant="outline" size="sm" disabled={!list.next} onClick={() => list.next?.()}>{tPages('nextPage')}</Button>
+        </div>
+      ) : (
+        <div className="flex shrink-0 gap-4">
+          <button type="button" disabled={!list.previous} onClick={() => list.previous?.()} className={pagerStepButtonCls}>
+            {t('previous')}
+          </button>
+          <button type="button" disabled={!list.next} onClick={() => list.next?.()} className={pagerStepButtonCls}>
+            {t('next')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

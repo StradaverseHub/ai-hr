@@ -511,11 +511,16 @@ describe('audit-chain key holders', () => {
     }));
     const latencies = { login: [] as number[], clock: [] as number[] };
     const keyHolds: number[] = [];
+    const loginHolds: number[] = [];
+    // A login seals its own event, so it holds the key too, for as long as its commit takes. Named as the watch names them.
+    const logins = new Set<string>();
     let importing = true;
     const login = (async () => {
       while (importing) {
         const start = performance.now();
         await appClient.begin(async (tx) => {
+          const [own] = await tx`select pg_backend_pid()::text||':'||extract(epoch from now())::text who`;
+          logins.add(own.who as string);
           await tx`select app.append_auth_event(${b.tenantId}::uuid,'app-user',${randomUUID()}::uuid,'app-user.login','system',null,null)`;
         });
         latencies.login.push(performance.now() - start);
@@ -552,7 +557,7 @@ describe('audit-chain key holders', () => {
       };
       while (importing) {
         const now = performance.now();
-        for (const row of await ownerClient`select l.pid::text||':'||coalesce(a.xact_start::text,'') who,l.granted from pg_locks l join pg_stat_activity a on a.pid=l.pid
+        for (const row of await ownerClient`select l.pid::text||':'||coalesce(extract(epoch from a.xact_start)::text,'') who,l.granted from pg_locks l join pg_stat_activity a on a.pid=l.pid
           cross join (select hashtext('audit-chain:'||${b.tenantId}::uuid::text)::bigint k) key
           where l.locktype='advisory' and l.objsubid=1 and l.classid::bigint=((key.k>>32)&4294967295) and l.objid::bigint=(key.k&4294967295)`) {
           track(row.granted ? held : waited, row.who as string, now);
@@ -566,7 +571,7 @@ describe('audit-chain key holders', () => {
           where not w.granted and w.pid<>pg_backend_pid()`) clockWaits.add(row.lock as string);
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
-      for (const span of held.values()) keyHolds.push(span.last - span.first);
+      for (const [who, span] of held) (logins.has(who) ? loginHolds : keyHolds).push(span.last - span.first);
       for (const span of waited.values()) keyWaits.push(span.last - span.first);
     })();
     const started = performance.now();
@@ -580,7 +585,7 @@ describe('audit-chain key holders', () => {
     const max = (values: number[]) => Math.max(...values);
     const sorted95 = (values: number[]) => [...values].sort((x, y) => x - y)[Math.floor(values.length * 0.95)];
     process.stderr.write(`[audit-commit-seal] import ${importMs.toFixed(0)} ms; ${latencies.login.length} logins max ${max(latencies.login).toFixed(1)} ms; `
-      + `p95 ${sorted95(latencies.login).toFixed(1)} ms; ${latencies.clock.length} clock-ins max ${max(latencies.clock).toFixed(1)} ms; longest key hold ${keyHolds.length ? max(keyHolds).toFixed(1) : 0} ms; `
+      + `p95 ${sorted95(latencies.login).toFixed(1)} ms; ${latencies.clock.length} clock-ins max ${max(latencies.clock).toFixed(1)} ms; longest key hold ${keyHolds.length ? max(keyHolds).toFixed(1) : 0} ms, by a login ${loginHolds.length ? max(loginHolds).toFixed(1) : 0} ms; `
       + `longest key wait ${keyWaits.length ? max(keyWaits).toFixed(1) : 0} ms; about ${sealed.n} import events sealed; other waits seen: ${[...clockWaits].join(', ') || 'none'}\n`);
     expect(importMs).toBeGreaterThan(1000);
     expect(latencies.login.length).toBeGreaterThan(5);
@@ -590,7 +595,8 @@ describe('audit-chain key holders', () => {
     expect(sorted[Math.floor(sorted.length * 0.95)]).toBeLessThan(200);
     expect(latencies.clock.length).toBeGreaterThan(0);
     expect(keyHolds.filter((span) => span >= 100).length).toBeLessThanOrEqual(1);
-    expect(keyHolds.every((span) => span < 1000)).toBe(true);
+    // A login's own commit can stall on a busy disk. That is not the import holding the key, and has the same upper limit.
+    expect([...keyHolds, ...loginHolds].every((span) => span < 1000)).toBe(true);
     const [count] = await ownerClient`select count(*)::int n from public.domain_event where tenant_id=${b.tenantId}::uuid and chain_seq is not null`;
     await assertChainIntact(b.tenantId, count.n as number);
   }, 120_000);

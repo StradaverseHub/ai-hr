@@ -15,7 +15,8 @@ export const EXECUTIVES = { lineageId: uuid(31), name: 'Executives Table' };
 export const CLERKS = { lineageId: uuid(32), name: 'Clerks Table' };
 export const EVERYONE_ELSE = { lineageId: uuid(33), name: 'Standard Table' };
 export const TABLES = [EXECUTIVES, CLERKS, EVERYONE_ELSE];
-export const COVERAGE_PATH = `/admin/leave-config/entitlement-tables?leaveType=${ANNUAL.id}`;
+/** 10581fd1 — the Entitlement Table step of the leave type's one screen. */
+export const COVERAGE_PATH = `/admin/leave-config/types?view=tables&leaveType=${ANNUAL.id}`;
 
 export const sectionsIn = (label: { company: string; grade: string; type: string; hiredFrom: string; service: string; types: Record<string, string> }): CriteriaSection[] => [
   {

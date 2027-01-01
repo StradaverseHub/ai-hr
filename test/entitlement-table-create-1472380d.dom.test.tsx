@@ -34,7 +34,7 @@ vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => sel
 import { CreateTable } from '../app/admin/leave-config/entitlement-tables/create-table';
 import { NEW_TABLE_ID } from '../lib/entitlement-table-draft';
 import type { EntitlementSelectionPage, SelectionCheckRow } from '../packs/leave/service';
-import { CREATE_TODAY, GROUP, createProps, createServer, type CreateAsk } from './helpers/entitlement-create-screens';
+import { CREATE_TODAY, GROUP, TYPE_CARRY, createProps, createServer, type CreateAsk } from './helpers/entitlement-create-screens';
 import { ALL_STAFF, LEAVE_TYPE, NAMES } from './helpers/entitlement-overlap-screens';
 
 const words = en.admin.entitlementSelection.create;
@@ -69,12 +69,12 @@ const selectionPage = (): EntitlementSelectionPage => ({
 
 const RAW = { en, ms, zh, ta, th, vi: vietnamese } as const;
 const faults = vi.fn();
-const draw = (over: Parameters<typeof createProps>[0] = {}, locale: keyof typeof RAW = 'en') =>
-  render(
-    <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never} onError={faults}>
-      <CreateTable {...createProps(over)} />
-    </NextIntlClientProvider>,
-  );
+const page = (over: Parameters<typeof createProps>[0] = {}, locale: keyof typeof RAW = 'en') => (
+  <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never} onError={faults}>
+    <CreateTable {...createProps(over)} />
+  </NextIntlClientProvider>
+);
+const draw = (...how: Parameters<typeof page>) => render(page(...how));
 async function fill() {
   await type(nameBox(), NAME);
   await type(box(1, DAYS), '8');
@@ -188,6 +188,62 @@ describe('the form', () => {
     await settle();
     await press(byId('entitlement-create-confirm'));
     expect(actions.createEntitlementTableAction.mock.calls[0][0].carry).toMatchObject({ tableCarry: '1', carryMethod: 'fixed', carryDays: '7', carryExpiryMonths: '3' });
+  });
+});
+
+/** 10581fd1 — the leave type is saved while the draft is open: by the one Save of the screen, or by another administrator. */
+describe('the leave type\'s own Carry Forward changes while the draft is open', () => {
+  const EIGHT = { ...TYPE_CARRY, days: 8 };
+  const line = () => text('entitlement-create-carry-line');
+  const days = () => byId('entitlement-create-carry-section').querySelector<HTMLInputElement>('input[name="carryDays"]')!;
+  const sent = () => { const { carry, sameCarry } = actions.createEntitlementTableAction.mock.calls.at(-1)![0]; return [carry.carryDays, sameCarry]; };
+  const toConfirm = async () => { await press(reviewButton()); await settle(); await press(byId('entitlement-create-confirm')); await settle(); };
+
+  it('a draft that says "Same as the leave type" follows it, with everything else HR typed', async () => {
+    const view = draw();
+    await fill();
+    expect([line(), days().value]).toEqual(['Same as the leave type: up to 5 days, expires 3 months after the year ends, no maximum balance', '5']);
+    view.rerender(page({ seedCarry: EIGHT }));
+    await settle();
+    expect([line(), days().value]).toEqual(['Same as the leave type: up to 8 days, expires 3 months after the year ends, no maximum balance', '8']);
+    expect([nameBox().value, box(1, DAYS).value]).toEqual([NAME, '8']);
+    const server = createServer({ check: { typeCarry: EIGHT } });
+    actions.checkNewEntitlementTableAction.mockImplementation(async (ask: CreateAsk) => server(ask));
+    await toConfirm();
+    expect(sent()).toEqual(['8', true]);
+  });
+
+  it('settings HR gave this table stay, and are the table\'s own', async () => {
+    const view = draw();
+    await fill();
+    await press(byId('entitlement-create-carry-open'));
+    await type(days(), '7');
+    view.rerender(page({ seedCarry: EIGHT }));
+    await settle();
+    expect([line(), days().value]).toEqual(['up to 7 days, expires 3 months after the year ends, no maximum balance', '7']);
+    const server = createServer({ check: { typeCarry: EIGHT } });
+    actions.checkNewEntitlementTableAction.mockImplementation(async (ask: CreateAsk) => server(ask));
+    await toConfirm();
+    expect(sent()).toEqual(['7', false]);
+  });
+
+  it('not known to the page yet: the creation is refused, the page shows the new settings, and HR creates with those', async () => {
+    draw();
+    await fill();
+    await press(reviewButton());
+    await settle();
+    const server = createServer({ check: { typeCarry: EIGHT } });
+    actions.checkNewEntitlementTableAction.mockImplementation(async (ask: CreateAsk) => server(ask));
+    actions.createEntitlementTableAction.mockResolvedValueOnce({ ok: false, error: words.refused.carryChanged, stale: true });
+    await press(byId('entitlement-create-confirm'));
+    await settle();
+    expect(sent()).toEqual(['5', true]);
+    expect(screen.queryByTestId('entitlement-create-confirm'), 'the review is closed: its settings are not right any more').toBeNull();
+    expect(document.body.textContent).toContain(words.refused.carryChanged);
+    expect([line(), days().value, nameBox().value]).toEqual(['Same as the leave type: up to 8 days, expires 3 months after the year ends, no maximum balance', '8', NAME]);
+    await toConfirm();
+    expect(sent()).toEqual(['8', true]);
+    expect(text('entitlement-table-created')).toContain(NAME);
   });
 });
 

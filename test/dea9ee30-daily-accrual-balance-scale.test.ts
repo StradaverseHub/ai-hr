@@ -127,7 +127,14 @@ async function measure(step: Step) {
     await read(); // the first one of a process prepares statements and caches
     const seen = await observeStatements(read);
     const times = [seen.ms, (await observeStatements(read)).ms, (await observeStatements(read)).ms].sort((x, y) => x - y);
-    const explained = (await explainStatements(seen.statements, 3)).filter((e) => /leave_ledger/.test(e.sql) || e.hotspots.some((h) => h.relation?.startsWith('leave_ledger')));
+    // The server's own time is the best of three, as in test/a90db304-execution-records-scale.test.ts: one EXPLAIN on a busy runner said
+    // 53 ms of a read that took 3.4 ms before and after it. An error in any of the three still fails the check below.
+    let plans = await explainStatements(seen.statements, 3);
+    for (let i = 0; i < 2; i += 1) {
+      const again = await explainStatements(seen.statements, 3);
+      plans = plans.map((p, at) => (p.error ? p : again[at].error || (again[at].executionMs ?? Infinity) < (p.executionMs ?? Infinity) ? again[at] : p));
+    }
+    const explained = plans.filter((e) => /leave_ledger/.test(e.sql) || e.hotspots.some((h) => h.relation?.startsWith('leave_ledger')));
     expect(explained.length, `${label} reads the ledger`).toBeGreaterThan(0);
     expect(explained.filter((e) => e.error), label).toEqual([]);
     const figure = { statements: seen.statements.length, transactions: seen.transactions, ms: Math.round(times[1]), ledgerMs: explained.map((e) => e.executionMs!) };
