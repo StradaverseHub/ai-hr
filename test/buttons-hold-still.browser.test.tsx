@@ -35,6 +35,7 @@ import { WorkEmailRow, useWorkEmail } from '../components/work-email-field';
 import { Field } from '../components/ui';
 import { ConfirmDialog } from '../components/ui/confirm-submit';
 import type { WorkEmailSuggestion } from '../core/work-email-generator';
+import { drawn } from './helpers/drawn-screen';
 
 const RAW = { en, ta } as const;
 type Locale = keyof typeof RAW;
@@ -149,7 +150,10 @@ describe('a button that works keeps its width', () => {
 
 describe('10581fd1 · a question whose answer takes a moment', () => {
   const looks = (button: Element) => { const { color, backgroundColor, borderTopWidth, borderTopColor, fontSize, fontWeight, opacity, textDecorationLine } = getComputedStyle(button); return { color, backgroundColor, borderTopWidth, borderTopColor, fontSize, fontWeight, opacity, textDecorationLine }; };
-  const still = () => waitFor(() => expect(document.getAnimations().filter((one) => one.playState === 'running' && one.effect?.getComputedTiming().iterations !== Infinity)).toEqual([]));
+  const still = async () => {
+    await waitFor(() => expect(document.getAnimations().filter((one) => one.playState === 'running' && one.effect?.getComputedTiming().iterations !== Infinity)).toEqual([]));
+    await drawn();
+  };
 
   it.each(cases)('%s at %i pixels: it looks as every question does, and holds still while it waits', async (theme, width) => {
     for (const locale of LOCALES) {
@@ -183,7 +187,9 @@ describe('10581fd1 · a question whose answer takes a moment', () => {
       rerender(ask(true));
       await still();
       expect(all(), 'while it waits').toEqual(usual);
-      expect([looks(button()).opacity, button().getAttribute('aria-busy'), button().getAttribute('aria-disabled'), document.activeElement === button()]).toEqual(['0.5', 'true', 'true', true]);
+      // Every button fades. WebKit can name no fade any more and still give the value of its last step, 0.50012.
+      await waitFor(() => expect(looks(button()).opacity).toBe('0.5'));
+      expect([button().getAttribute('aria-busy'), button().getAttribute('aria-disabled'), document.activeElement === button()]).toEqual(['true', 'true', true]);
       await userEvent.keyboard('{Enter}');
       expect([confirm.mock.calls.length, cancel.mock.calls.length], 'pressed once').toEqual([1, 0]);
       await userEvent.keyboard('{Escape}');
