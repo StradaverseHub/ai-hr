@@ -946,6 +946,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23430,version:'7',when:1795495020030,tag:'20030_onehr_csf_setup_pages',breakpoints:true},
  {idx:23431,version:'7',when:1795495020031,tag:'20031_onehr_chair_talent',breakpoints:true},
  {idx:23432,version:'7',when:1795495020032,tag:'20032_onehr_plan_remark_line_manager',breakpoints:true},
+ {idx:23433,version:'7',when:1795495020033,tag:'20033_onehr_chair_talent_past',breakpoints:true},
+ {idx:23434,version:'7',when:1795495020034,tag:'20034_onehr_chair_question_words',breakpoints:true},
+ {idx:23435,version:'7',when:1795495020035,tag:'20035_onehr_gradeh_conversation',breakpoints:true},
+ {idx:23436,version:'7',when:1795495020036,tag:'20036_onehr_chair_talent_last',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2983,6 +2987,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_chair_chats()',app:true},
    {fn:'app.onehr_chair_chat_hide(uuid)',app:true},
    {fn:'app.onehr_chair_chats_purge()',app:false},
+   // 20033 to 20035: his earlier Year-Ends, the words of his questions in the log, and the Grade H helper's kept conversations.
+   {fn:'app.onehr_chair_talent_past(boolean)',app:true},
+   {fn:'app.onehr_chair_chat_ask(text)',app:true},
+   {fn:'app.onehr_chair_talent_rows(integer[],integer,integer,integer)',app:false},
+   {fn:'app.onehr_chair_talent_last()',app:true},
+   {fn:'app.onehr_gradeh_chat_mine(uuid,text,uuid)',app:false},
+   {fn:'app.onehr_gradeh_chat_save(uuid,text,uuid,text,text,jsonb)',app:true},
+   {fn:'app.onehr_gradeh_chat(uuid,text,uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

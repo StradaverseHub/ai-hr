@@ -6,11 +6,12 @@ import { useTranslations } from 'next-intl';
 import { Button, Card, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import type { GradehHodStage } from '@/packs/performance/onehr/gradeh-hod-service';
+import type { HelperTurn } from '@/packs/performance/onehr/gradeh-agent-model';
 import { askGradehHodHelperAction } from '../../gradeh-helper/actions';
 import { GradehHelperBox } from '../../gradeh-helper/helper-box';
 import { agreeGradehHodAction, moveGradehHodAction, signGradehHodAction } from './actions';
 
-export function HodStageReview({ cycleId, stage, signedOn, helperOn }: { cycleId: string; stage: GradehHodStage; signedOn: string | null; helperOn: boolean }) {
+export function HodStageReview({ cycleId, stage, signedOn, helperOn, kept }: { cycleId: string; stage: GradehHodStage; signedOn: string | null; helperOn: boolean; kept: HelperTurn[] }) {
   const t = useTranslations('gradehHod'), router = useRouter(), help = useTranslations('gradehHelper');
   const [moving, setMoving] = useState<string | null>(null), [band, setBand] = useState(''), [remark, setRemark] = useState('');
   const [asking, setAsking] = useState(false), [error, setError] = useState<{ at: string; text: string } | null>(null);
@@ -124,7 +125,7 @@ export function HodStageReview({ cycleId, stage, signedOn, helperOn }: { cycleId
         </table>
       </div>
       <GradehHelperBox
-        on={helperOn} locked={final && stage.over !== null} chips={final ? [help('chipNoManager')] : [help('chipNoManager'), help('chipBeforeSubmit')]}
+        on={helperOn} kept={kept} locked={final && stage.over !== null} chips={final ? [help('chipNoManager')] : [help('chipNoManager'), help('chipBeforeSubmit')]}
         ask={(message) => askGradehHodHelperAction({ message, stage: stage.key })}
         onCard={(card) => (card.type === 'move' ? openMove(card.employmentId, card.bands[stage.key]) : setAsking(true))}
       />

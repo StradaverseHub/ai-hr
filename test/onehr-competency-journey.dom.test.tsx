@@ -158,3 +158,20 @@ it('locks the reply box when the part is shut or the assistant is off, and says 
   open(undefined, { talk: null });
   expect([box().disabled, box().placeholder]).toEqual([true, 'The assistant is switched off for this cycle.']);
 });
+
+it('opens the check when the words typed are the sign-off, and only its Confirm submits', async () => {
+  saved = card('yes', 'yes');
+  server.askCompetencyAgentAction.mockResolvedValueOnce({ ok: true, revision: 7, say: 'Carry on.', card: saved, openSignOff: false })
+    .mockResolvedValueOnce({ ok: true, revision: 8, say: 'Here is the confirmation.', card: saved, openSignOff: true });
+  open(card('yes', 'yes', { overallRemark: WORDS }));
+  const send = async (words: string) => {
+    const at = screen.getAllByRole('textbox').at(-1)!;
+    await act(async () => { fireEvent.change(at, { target: { value: words } }); });
+    await act(async () => { fireEvent.keyDown(at, { key: 'Enter' }); });
+  };
+  await send('How do I submit?');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await send('confirm & submit');
+  expect(await screen.findByRole('dialog')).toBeTruthy();
+  expect(server.submitCompetencySelfAction).not.toHaveBeenCalled();
+});

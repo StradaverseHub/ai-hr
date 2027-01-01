@@ -6,8 +6,8 @@ import { z } from 'zod';
 import { withTenant, type SessionContext, type Tx } from '@/db/client';
 import { scopedSession } from '@/lib/scope';
 import { todayInKualaLumpur } from '@/lib/hr-date';
-import { CHAIR_CHIPS, CHAIR_TALENT, EMPTY_STATE, chairInsight, chairTalentLeaks, insightPeople, readCommand, runTool, talentWorld, type ChairRender, type ChairState, type Say, type TalentJobs, type TalentRow, type ToolResult } from './chair-talent-model';
-import { chairView, type ChairPick, type ChairReview, type ChairView } from './chair-review-model';
+import { CHAIR_CHIPS, CHAIR_TALENT, EMPTY_STATE, NO_PAST, chairInsight, chairLastInsight, chairTalentLeaks, insightPeople, readCommand, runTool, talentWorld, type ChairInsightCard, type ChairRender, type ChairState, type Say, type TalentJobs, type TalentLast, type TalentPast, type TalentRow, type ToolResult } from './chair-talent-model';
+import { chairView, type ChairPick, type ChairRead, type ChairReview, type ChairView } from './chair-review-model';
 import { loadChairReview } from './chair-review-service';
 import { chairOn } from './core-live-result';
 import { audit } from './review-access';
@@ -31,13 +31,21 @@ const words = async (): Promise<Say> => {
 };
 const onTx = async (tx: Tx): Promise<boolean> => (await tx.execute<{ ok: boolean }>(sql`select app.onehr_chair_talent_on() as ok`))[0]?.ok === true;
 
-async function loadWorld(s: SessionContext, review: ChairReview, say: Say) {
+/** Earlier Year-Ends' talent status. This is the app's only way to it, for his chat and the insight on his page; the database answers
+ * him alone. Nothing else may call it (test/onehr-chair-talent.test.ts). */
+async function pastTalent(tx: Tx, forInsight: boolean): Promise<TalentPast> {
+  const [row] = await tx.execute<{ past: TalentPast | null }>(sql`select app.onehr_chair_talent_past(${forInsight}) as past`);
+  return row?.past ?? NO_PAST;
+}
+const yearOf = (read: ChairRead): number | null => Number(read.cycle?.year) || Number(/\b(20\d\d)\b/.exec(read.cycle?.name ?? '')?.[1]) || null;
+
+async function loadWorld(s: SessionContext, read: ChairRead, review: ChairReview, say: Say) {
   const got = await withTenant(s, async (tx) => {
     const [row] = await tx.execute<{ people: TalentRow[] | null; jobs: TalentJobs | null }>(sql`select app.onehr_chair_talent_people() as people, app.onehr_chair_talent_jobs() as jobs`);
-    return row;
+    return row?.people ? { people: row.people, jobs: row.jobs, past: await pastTalent(tx, false) } : null;
   });
-  if (!got?.people) return null;
-  return talentWorld(got.people, got.jobs ?? { profiles: [], skills: [], careerRoutes: [], keyRule: {} }, review, todayInKualaLumpur(), say);
+  if (!got) return null;
+  return talentWorld(got.people, got.jobs ?? { profiles: [], skills: [], careerRoutes: [], keyRule: {} }, review, yearOf(read), got.past, todayInKualaLumpur(), say);
 }
 
 /** What the panel opens with: the chips and his kept chats. Null for anyone else and while the switch is off. */
@@ -50,7 +58,7 @@ export async function chairTalentPanel(s: SessionContext): Promise<ChairPanel | 
   });
 }
 
-/** One question. In live OneHR's order: the seat, the six a minute (counted and logged before anything reads the words), the screen, the
+/** One question. In live OneHR's order: the seat, the six a minute (counted, with its first 200 characters logged, before anything reads the words), the screen, the
  * tool, the leak check, and only then is it kept and shown. */
 export async function askChairTalent(s: SessionContext, raw: unknown): Promise<ChairReply | null> {
   if (!chairOn(process.env)) return null;
@@ -58,7 +66,7 @@ export async function askChairTalent(s: SessionContext, raw: unknown): Promise<C
   const counted = await withTenant(s, async (tx) => {
     if (!await onTx(tx)) return null;
     if (!message) return 'empty' as const;
-    const [row] = await tx.execute<{ ok: boolean | null }>(sql`select app.onehr_chair_chat_ask() as ok`);
+    const [row] = await tx.execute<{ ok: boolean | null }>(sql`select app.onehr_chair_chat_ask(${message}) as ok`);
     return row?.ok ?? null;
   });
   if (counted === null) return null;
@@ -71,7 +79,7 @@ export async function askChairTalent(s: SessionContext, raw: unknown): Promise<C
   if (blocked) done = { say: say(blocked === 'not_allowed' ? 'notAllowed' : 'outside'), quick: [], state: { ...input.state, waiting: null } };
   else {
     const got = await loadChairReview(s);
-    const world = got && await loadWorld(s, got.review, say);
+    const world = got && await loadWorld(s, got.read, got.review, say);
     if (!world) return null;
     const command = readCommand(world, message, input.state, say);
     done = command ? runTool(world, command, input.state, say) : { say: say('unread'), quick: [...CHAIR_CHIPS], state: { ...EMPTY_STATE, reading: input.state.reading } };
@@ -102,12 +110,21 @@ export async function hideChairChat(s: SessionContext, id: unknown): Promise<boo
   });
 }
 
+/** The latest Year-End released to leaders, or Group People's newest record: counts only, for the insight before this one's first release. */
+async function lastTalent(tx: Tx): Promise<TalentLast | null> {
+  const [row] = await tx.execute<{ last: TalentLast | null }>(sql`select app.onehr_chair_talent_last() as last`);
+  return row?.last ?? null;
+}
+
 /** His Talent Box page: the box, the insight over it, the people an insight's link narrows it to, and the chat while it is on. */
 export async function chairTalentPage(pick: ChairPick, show?: string): Promise<{
-  view: ChairView; insight: ReturnType<typeof chairInsight>; only: ReadonlySet<number> | null; chat: ChairPanel | null;
+  view: ChairView; insight: ChairInsightCard | null; only: ReadonlySet<number> | null; chat: ChairPanel | null;
 } | null> {
   const { s } = await scopedSession();
   const got = await loadChairReview(s);
   if (!got) return null;
-  return { view: chairView(got.review, pick), insight: chairInsight(got.review, await words()), only: insightPeople(got.review, show), chat: await chairTalentPanel(s) };
+  const year = yearOf(got.read), say = await words(), live = got.review.people.length > 0;
+  const past = live ? await withTenant(s, (tx) => pastTalent(tx, true)) : NO_PAST;
+  const last = live ? null : await withTenant(s, lastTalent);
+  return { view: chairView(got.review, pick), insight: last ? chairLastInsight(last, got.read.joins, say) : chairInsight(got.review, year, past, say), only: insightPeople(got.review, year, past, show), chat: await chairTalentPanel(s) };
 }

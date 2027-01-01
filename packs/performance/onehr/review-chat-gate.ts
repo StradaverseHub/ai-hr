@@ -8,8 +8,11 @@ import type { SessionContext, Tx } from '../../../db/client';
 import { assessmentConversation, calibrationConversation } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { RequestBudgetExceeded, takeRequestBudget } from '../../../lib/request-budget';
+import { audit } from './review-access';
 import { screenMessage } from './source-screen';
 
+/** Whose chat it was said in: their own review, a manager's over their team, or a leader's view. */
+export type ChatRole = 'employee' | 'manager' | 'leader';
 export const CHAT_PER_MINUTE = 20;
 export const CHAT_SLOW_SAY = "That's a few at once, give it a moment.";
 
@@ -30,8 +33,17 @@ async function sentLastMinute(tx: Tx, userId: string, now: Date): Promise<number
     .filter((m) => m.role === 'user' && Date.parse(m.at) > since).length;
 }
 
+/** live `_screen_trace`: a message that tried to change the AI, or asked for what is not allowed, leaves one log row: its kind and where
+ * it was said, never its words. A failed trace never breaks the chat. */
+async function trace(ctx: SessionContext, kind: string, role: ChatRole): Promise<void> {
+  if (kind !== 'injection' && kind !== 'not_allowed') return;
+  try {
+    await withPerformanceTenant(ctx, (tx) => audit(tx, ctx, ctx.tenantId, 'screen-blocked', { kind, role }));
+  } catch { /* the refusal is still given */ }
+}
+
 /** Throws when they are sending too fast (nothing is kept); else the refusal to answer with, or null to carry on. */
-export async function chatGate(ctx: SessionContext, words: string): Promise<string | null> {
+export async function chatGate(ctx: SessionContext, words: string, role: ChatRole): Promise<string | null> {
   // Taken and committed before any model call, so messages sent together are counted too. The kept messages are counted
   // as well: the budget refills as the minute passes.
   try {
@@ -43,5 +55,7 @@ export async function chatGate(ctx: SessionContext, words: string): Promise<stri
   const sent = await withPerformanceTenant(ctx, (tx) => sentLastMinute(tx, ctx.userId!, new Date()));
   if (sent >= CHAT_PER_MINUTE) throw Error(CHAT_SLOW_SAY);
   const kind = screenMessage(words);
-  return kind ? SCREEN_DECLINE[kind] : null;
+  if (!kind) return null;
+  await trace(ctx, kind, role);
+  return SCREEN_DECLINE[kind];
 }

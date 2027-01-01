@@ -10,7 +10,8 @@ export type ConversationCycle = {
   id: string; name: string; own: { n: number; theirs: number }; lead: { n: number; theirs: number };
 };
 const PARTS = ['setting', 'evidence', 'journey', 'results', 'moderation', 'competency', 'career', 'feedback',
-  'calibration-performance', 'calibration-potential', 'calibration-both', 'chairman'] as const;
+  'calibration-performance', 'calibration-potential', 'calibration-both', 'chairman',
+  'gradeh-potential', 'gradeh-performance', 'gradeh-unit'] as const;
 export type ConversationPart = (typeof PARTS)[number];
 const saidSchema = z.array(z.object({ role: z.enum(['user', 'assistant']), text: z.string(), at: z.string(), drafted: z.boolean().nullable() }));
 export type ConversationMessage = z.infer<typeof saidSchema>[number];
