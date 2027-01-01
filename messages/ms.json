@@ -63186,5 +63186,51 @@
     "resetConfirmBudgets": "Belanjawan ini kehilangan angka Hasil dan PAT, dan Kewangan perlu memasukkannya semula: {budgets}. Angka lama disimpan dalam sejarah.",
     "owedNotice": "Pentadbir super telah menetapkan semula tandatangan ini. Satu tandatangan menandatangani semuanya semula.",
     "signOwedConfirm": "{name}, anda menandatangani semula pelan CSF TK{fy} sebagai {role}, untuk: {units}. Tandatangan adalah muktamad."
+  },
+  "signinHelp": {
+    "title": "Help signing in",
+    "subtitle": "Tell Group People what is happening. Nobody is signed in by this form.",
+    "sent": "Your request is in. Group People will reply by email if the details match their records.",
+    "organization": "Organisation code",
+    "issueLabel": "What is happening?",
+    "issue": {
+      "password": "Forgot my password",
+      "locked": "Account locked",
+      "first": "First time signing in",
+      "id": "Employee ID isn't recognised",
+      "email": "Reset email didn't arrive",
+      "code": "I can't get my code",
+      "other": "Something else"
+    },
+    "name": "Your name",
+    "employeeId": "Employee ID",
+    "email": "Work email",
+    "detail": "Anything else (up to 500 characters)",
+    "send": "Send",
+    "back": "Back to sign in",
+    "link": "Get help signing in",
+    "problem": {
+      "name": "Put in your name.",
+      "employeeId": "Put in your Employee ID.",
+      "email": "That doesn't look like an email address.",
+      "detail": "Keep it to 500 characters.",
+      "organization": "That organisation code was not recognised."
+    },
+    "admin": {
+      "title": "Sign-in help",
+      "subtitle": "Requests sent from the sign-in page. The details are as the person typed them.",
+      "none": "No requests.",
+      "closed": "Closed {when}.",
+      "emailed": "The reply was emailed.",
+      "notEmailed": "No email went.",
+      "did": "What you did (optional)",
+      "reply": "Your reply",
+      "canReply": "Your reply will be emailed to the address on their account.",
+      "cannotReply": "The address they typed is not the one on an open account for that Employee ID, so nothing will be emailed.",
+      "close": "Close request",
+      "confirmTitle": "Close {ref} from {name} ({code})?",
+      "confirmEmail": "Your reply will be emailed to {email}.",
+      "confirmNoEmail": "No email will be sent."
+    }
   }
 }
