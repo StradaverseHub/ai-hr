@@ -217,7 +217,8 @@ describe('4c63b37e · (a) the column is on the screen and in the export, immedia
     // same balances owner, with the same dated audience options, and perform exactly one read per run.
     expect(rows.match(/\bleaveBalances(?:Tx)?\(/g) ?? []).toHaveLength(2);
     expect(rows).toContain('const balanceOptions = self ? { includeHidden: false, includeArchived: true, includeIneligible: false, asOf } : { includeHidden: true, includeArchived: true, includeIneligible: true, asOf };');
-    expect(rows).toContain('const balances = opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions) : await leaveBalances(ctx, employmentId, locale, balanceOptions);');
+    // 0c66303a: with the employment's own leave rows, where the caller has read them in that snapshot (Leave Management).
+    expect(rows).toContain('const balances = opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs) : await leaveBalances(ctx, employmentId, locale, balanceOptions);');
     // The no-tx entry point still opens its own tenant transaction; the explicit-tx seam added for
     // canonical AI readers delegates to the SAME owner after re-checking the principal, never a copy.
     const read = code('core/read.ts');

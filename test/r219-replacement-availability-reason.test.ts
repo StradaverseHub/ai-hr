@@ -300,9 +300,11 @@ describe('r219: the employee and the admin looking that employee up are told the
   it("the admin's Leave Entitlement tab renders it for the ADMIN audience, about the selected employee", () => {
     const src = read(ADMIN_PAGE);
     expect(src).toContain('<ReplacementAvailabilityNotice availability={replacement} audience="admin" />');
-    // Asked only when the tenant has Replacement Leave, for the employee the screen's own scope check admitted.
-    expect(src).toContain('every && leaveTypes.some(isReplacementLeaveType) ? await replacementAvailabilityTx(tx, session, scope, query, today) : null');
+    // Asked only when the tenant has Replacement Leave, for the employee the screen's own scope check admitted: the one whose
+    // overview was read under that check (`every`).
+    expect(src).toContain('every?.hasReplacementLeave ? await replacementAvailabilityTx(tx, session, every, today) : null');
     const data = read('app/admin/leave-config/leave-management/overview-data.ts');
+    expect(data).toContain('inputs.types.some((type) => type.archivedAt === null && isReplacementLeaveType(type))');
     // Asked as of TODAY, never as of the leave year on the screen: every figure there answers for a year, but "can this
     // person press the button" is a question about now.
     expect(data).toContain('replacementRequestAvailability(ctx, employmentId, today, savepoint)');

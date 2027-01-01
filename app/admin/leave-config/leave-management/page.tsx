@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
-import { isReplacementLeaveType } from '@/core/ess-view';
 import { listLeaveTypes } from '@/core/read';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { Card, PageHeader, StatusBadge, pageWideCls } from '@/components/ui';
@@ -123,8 +122,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
       const details = overview ? await leaveEntitlementDetailsTx(tx, session, scope, query, overview, rawType) : null;
       const report = scope.selected && tab !== 'entitlement' ? await readReportTabTx(tx, session, scope, query, { tab, sp, today, locale }) : null;
       const leaveTypes = await listLeaveTypes(session, { locale }, tx);
-      // r219 — whether the tenant has Replacement Leave at all is read from the whole catalogue: without it there is nothing to explain.
-      const replacement = every && leaveTypes.some(isReplacementLeaveType) ? await replacementAvailabilityTx(tx, session, scope, query, today) : null;
+      // r219 — without an active Replacement Leave type there is nothing to explain, and nothing is asked.
+      const replacement = every?.hasReplacementLeave ? await replacementAvailabilityTx(tx, session, every, today) : null;
       return { picker, profile, overview, details, report, replacement, notCovered: own?.notCovered ?? 0,
         exported: { companies: scope.companies.map((c) => c.name), leaveTypes: leaveTypes.map(({ id, name }) => ({ id, name })) } };
     });
