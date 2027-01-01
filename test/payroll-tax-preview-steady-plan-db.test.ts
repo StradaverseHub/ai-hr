@@ -1,6 +1,6 @@
 /** The income-tax recalculation preview stays fast while autovacuum has analyzed only the payroll runs.
- * Just after an import the payslips and history records have no statistics yet. The payslip row rule
- * (app.payroll_history_effective) then read every imported payslip again for every payslip it was asked about, in each
+ * Just after an import the payslips and history records have no statistics yet. Before migration 11190 the payslip row rule
+ * (app.payroll_history_effective, through app.payroll_history_effective_ids) then read every imported payslip again for every payslip it was asked about, in each
  * payslip statement of the preview, and a preview of 60 employees took 16 s (release check of 1 January 2027).
  * Counted in payslip rows read, so a slow runner cannot change the answer. */
 import {afterAll,beforeAll,expect,it,vi} from 'vitest';
@@ -38,7 +38,7 @@ async function analyzeOnly(tables:readonly string[]){
  for(const table of tables)await owner.client.unsafe(`analyze public.${table}`);
 }
 
-it('reads each payslip a few times, not once per other payslip, when only the payroll runs are analyzed',async()=>{
+it('reads each payslip a few times, not once per other payslip, whichever payroll tables have been analyzed',async()=>{
  await resetDb();const b=await seedBase();await setModule(b.tenantId,'payroll','active');const ctx:SessionContext=await entitledCtx(b);
  await owner.db.update(schema.company).set({companyLabel:'TAXCO'}).where(eq(schema.company.id,b.companyId));await seedPayrollCycleCatalog(ctx,b.companyId);
  const [travel]=await owner.db.insert(schema.payComponent).values({tenantId:b.tenantId,code:'TRV',name:'Travel allowance',kind:'allowance',displayCategory:'allowance',includedInPcb:false,pcbRemunerationType:'normal',pcbExemptionCode:'PCB_TAXABLE'}).returning({id:schema.payComponent.id});
@@ -74,10 +74,9 @@ it('reads each payslip a few times, not once per other payslip, when only the pa
  const analyzed=await state(TABLES),runsOnly=await state(['payroll_batch']),none=await state([]);
  console.error(`tax preview payslip rows ${JSON.stringify({analyzed,runsOnly,none})}`);
  // The counters moved, so a zero cannot pass as steady.
- expect(analyzed.reads).toBeGreaterThanOrEqual(EMPLOYEES*MONTHS);
+ expect(analyzed.reads).toBeGreaterThanOrEqual(EMPLOYEES*MONTHS);expect(analyzed.list).toBeGreaterThanOrEqual(EMPLOYEES*MONTHS);
  // One statement in the slow plan alone reads (EMPLOYEES*MONTHS)^2 = 291,600 rows.
- expect(runsOnly.reads).toBeLessThan(4*analyzed.reads);
- // With nothing analyzed the planner may still scan the small payslip table (a tenth of the slow plan's time); that state
- // is logged above and held to the same figures here, not to a row count. The same figures, in the same order, in every state.
+ for(const state of [runsOnly,none]){expect(state.reads).toBeLessThan(2*analyzed.reads);expect(state.list).toBeLessThan(2*analyzed.list);}
+ // The same figures, in the same order, in every state.
  expect(runsOnly.hash).toBe(analyzed.hash);expect(none.hash).toBe(analyzed.hash);
 },300_000);
