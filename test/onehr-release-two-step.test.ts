@@ -125,7 +125,8 @@ async function freeze(review: string) {
 beforeEach(async () => {
   await resetDb(); b = await seedBase();
   await setModule(b.tenantId, 'performance', 'active'); await setModule(b.tenantId, 'notifications', 'active');
-  a = await entitledCtx(b);
+  // Starting a cycle and picking an HOD from any unit are the super admin's.
+  a = { ...await entitledCtx(b, ['super_admin']), userId: await createAppUser(b.tenantId, null, 'super_admin'), personId: null, grants: [{ role: 'super_admin', companyId: null }] };
   ({ id: holding } = await createCompany(a, { legalName: 'Holding Group Bhd' }));
   await owner.db.update(schema.company).set({ parentCompanyId: holding }).where(eq(schema.company.id, b.companyId));
   for (const name of LEADERS) P[name] = await hire(`Leader ${name}`);
@@ -160,6 +161,9 @@ async function refusal(p: Promise<unknown>): Promise<string> {
   }
   throw new Error('expected the operation to be refused, but it succeeded');
 }
+
+/** A CEO's "What you led" opens with the first Year-End result out to that seat's leaders: here someone no case below reads. */
+const openSeatTabs = async () => owner.db.insert(schema.assessmentRelease).values({ tenantId: b.tenantId, reviewId: await reviewOf(cycleId, S[3]), performanceLeaderReleasedAt: new Date(), potentialLeaderReleasedAt: new Date() });
 
 describe('the release contracts', () => {
   it('REA-BC-CAL-044: release three to leaders reaches each leader once with a count; leaders read the whole chain; nobody is told twice', async () => {
@@ -273,6 +277,8 @@ describe('the release contracts', () => {
       expect(full!.talent).toBe('Super Star');
     }
     expect([await roleOf(U.bgCeo, review), await roleOf(U.chief, review), await roleOf(U.hod, review), await roleOf(U.lm, review)]).toEqual(['bg', 'group', 'hod', 'lm']);
+    expect((await perf.listOnehrLedPeople(U.buCeo, { cycleId })).tabs, 'shut until something of theirs is out').toEqual([]);
+    await openSeatTabs();
     const led = await perf.listOnehrLedPeople(U.buCeo, { cycleId });
     expect(led.tabs.map((t) => t.key)).toEqual(['bu']);
     expect(led.people.find((p) => p.reviewId === review)).toMatchObject({ role: 'bu', summary: { performance: 'AE', potential: 'High', full: false, talent: null }, release: { key: 'inCalibration' } });
@@ -392,6 +398,7 @@ describe('W3-F6: leader-off while a unit is out of the cycle (D-P1-22 E7)', () =
     const out = await leftOut();
     const inUnit = await hireEmployee(a, { person: { fullName: 'HR administrator in the unit', primaryEmail: `${randomUUID()}@two-step.test` }, companyId: b.companyId, departmentId: out, employmentType: 'full_time', hiredOn: `${year - 2}-01-01` });
     const hr: SessionContext = { ...a, userId: await createAppUser(b.tenantId, inUnit.personId, 'hr_admin'), personId: inUnit.personId, roles: ['hr_admin'] };
+    await openSeatTabs();
     const excluded = [U.hod, U.buCeo, U.bgCeo];
     expect([await roleOf(U.hod, review), await roleOf(U.buCeo, review), await roleOf(U.bgCeo, review)], 'non-vacuous: each leader before the rule').toEqual(['hod', 'bu', 'bg']);
     expect(await ledReviews(U.hod), 'non-vacuous: the HOD lists the person before the rule').toContain(review);
@@ -441,6 +448,7 @@ describe('W3-F6: leader-off while a unit is out of the cycle (D-P1-22 E7)', () =
     const second = await hireEmployee(a, { person: { id: P.buCeo.personId }, companyId: b.companyId, departmentId: out, employmentType: 'full_time', hiredOn: `${year - 2}-01-01` });
     await assignHod([S[0]], second);
     const review = await calibrated(cycleId, S[0]);
+    await openSeatTabs();
     expect(await reach(review), 'non-vacuous: both rights before the rule').toEqual([['bu', P.buCeo.employmentId], ['hod', second.employmentId], ['lm', P.lm.employmentId]]);
     expect(await ledTabs(U.buCeo)).toEqual(['bu', 'dept']);
     const { saved } = await exclude(a, cycleId, b.companyId, out);
@@ -468,6 +476,7 @@ describe('W3-F6: leader-off while a unit is out of the cycle (D-P1-22 E7)', () =
       const led = await perf.listOnehrLedPeople(ctx, { cycleId });
       return { cycle: led.cycles.find((c) => c.id === cycleId)?.people ?? 0, tabs: Object.fromEntries(led.tabs.map((t) => [t.key, t.n])) };
     };
+    await openSeatTabs();
     const before = { lm: await counts(U.lm), bu: await counts(U.buCeo) };
     expect(before, 'non-vacuous: the four subjects (and, for the BU CEO, the leaders) before the rule').toMatchObject({ lm: { cycle: 4, tabs: { direct: 4 } }, bu: { tabs: { bu: before.bu.cycle } } });
     for (const ctx of [U.lm, U.buCeo]) expect(await ledReviews(ctx)).toEqual(expect.arrayContaining([frozen, working]));

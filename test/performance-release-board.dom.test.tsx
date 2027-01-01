@@ -12,6 +12,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock('../app/performance/onehr-actions', () => ({ bulkReleaseAction: vi.fn() }));
 import { ReleaseBoard } from '../app/performance/onehr/release-board';
 import { LedPeople } from '../app/performance/onehr/led-people';
+import { LedHistory } from '../app/performance/onehr/led-history';
 import { bulkReleaseAction } from '../app/performance/onehr-actions';
 import type { ReleaseBoardRow } from '../packs/performance/service';
 
@@ -171,4 +172,37 @@ it('What you led: after step 1 the final bands, talent status and every tier’s
 it('What you led: a viewer who leads nobody sees an empty page, not a refusal', () => {
   render(<NextIntlClientProvider locale="en" messages={en}><LedPeople data={{ cycles: [], cycle: null, tabs: [], tab: null, state: 'before', atOnce: false, nFull: 0, nRes: 0, midYear: false, filter: null, people: [] } as never}/></NextIntlClientProvider>);
   expect(screen.getByText(L.none)).toBeTruthy();
+});
+
+const pastRow = (name: string, over: object = {}) => ({ reviewId: name, name, department: 'Stores', state: 'released', performance: 'ME', potential: 'Mid', talent: 'Solid Core', moves: 1, midYear: false, ...over });
+const past = (over: object = {}) => ({ cycles: [{ id: 'c1', name: 'Annual review', closedOn: '2026-12-15' }], cycle: { id: 'c1', name: 'Annual review', closedOn: '2026-12-15' }, tabs: [{ key: 'bu', n: 4 }], tab: 'bu',
+  people: [pastRow('Asha'), pastRow('Bo', { performance: 'OU', potential: 'High', talent: null, moves: 0 }), pastRow('Cy', { state: 'waiting', performance: null, potential: null, talent: null, moves: null }), pastRow('Di', { state: 'none', performance: null, potential: null, talent: null, moves: null })], ...over });
+const showPast = (data: object) => render(<NextIntlClientProvider locale="en" messages={en}><LedHistory data={data as never} keep={{}}/></NextIntlClientProvider>);
+
+it('History opens a unit on the Talent Box, numbers only; a box opens its people, and the Table says what is not released', () => {
+  const { container } = showPast(past());
+  expect(screen.getByText('2 of 4 released')).toBeTruthy();
+  expect(screen.queryByText('Asha')).toBeNull();
+  // Someone whose talent status is not out is in no box: the box would say it.
+  expect([...container.querySelectorAll<HTMLButtonElement>('[data-history-box]')].filter((x) => !x.disabled).map((x) => x.dataset.historyBox)).toEqual(['mid|Mid']);
+  fireEvent.click(container.querySelector('[data-history-box="mid|Mid"]')!);
+  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  expect(screen.getByText('Asha')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+  const rows = screen.getAllByRole('listitem').map((x) => x.textContent);
+  expect(rows).toHaveLength(4);
+  expect(rows[0]).toContain('Solid Core');
+  expect(rows[1]).toContain('No moves');
+  expect(rows[2]).toBe('CyStoresNot released');
+  expect(rows[3]).toBe('DiStoresNo result');
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'asha' } });
+  expect(screen.getByText('1 of 4 shown')).toBeTruthy();
+});
+
+it('History of a team opens on its list, with no Talent Box, and shows nothing when there is no closed cycle', () => {
+  const { container } = showPast(past({ tabs: [{ key: 'team', n: 1 }], tab: 'team', people: [pastRow('Asha', { potential: null, talent: null, midYear: true })] }));
+  expect(screen.queryByRole('button', { name: 'Talent Box' })).toBeNull();
+  expect(container.textContent).toContain('No potential this cycle');
+  cleanup();
+  expect(showPast(past({ cycles: [], cycle: null, tabs: [], tab: null, people: [] })).container.textContent).toBe('');
 });

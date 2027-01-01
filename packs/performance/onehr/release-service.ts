@@ -35,7 +35,7 @@ import { actorOf, appendEvent } from '../../../db/events';
 import { assessmentRelease, assessmentReleaseNotice, notificationEmailPolicy } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { isModuleEnabled } from '../../../core/entitlements';
-import { minimumRaters, isEarlyYearCycle, policySchema, type Policy } from './model';
+import { minimumRaters, isEarlyYearCycle, policySchema, type PMBand, type Policy, type PotentialBand, type Talent } from './model';
 import { cycleMembers } from './panel-membership';
 import { remark } from './gradeh-appraisal-model';
 import { onehrGradehSetting as onehrSetting } from '../../../db/onehr-gradeh-schema';
@@ -45,8 +45,8 @@ import { GRADEH_PERF_BANDS } from './gradeh-model';
 import { gradehSwitchedOn, open as openGradeh, yearEnd } from './gradeh-people-service';
 import { NOT_RUNNING, dayWords } from './gradeh-reopen-model';
 import {
-  chainSteps, decideRelease, ledRelease, ledSummary, ledTabs, leaderComponents, matchesReleaseStatus, releaseResults, releaseRowState, releaseStatuses, releaseSteps,
-  requestedComponents, seesAtOnce, type BoardCell, type LedTab, type LeaderChain, type LeaderComponent, type ReleaseAction, type ReleaseComponent, type ReleaseOutcome,
+  chainSteps, decideRelease, historyTabs, ledRelease, ledSummary, ledTabs, leaderComponents, matchesReleaseStatus, releaseResults, releaseRowState, releaseStatuses, releaseSteps,
+  requestedComponents, seesAtOnce, type BoardCell, type HistoryState, type HistoryTab, type LedTab, type LeaderChain, type LeaderComponent, type ReleaseAction, type ReleaseComponent, type ReleaseOutcome,
   type ReleaseRow, type ReleaseStatus, type ReleaseStep,
 } from './release-model';
 
@@ -391,9 +391,10 @@ type LedRaw = { review_id: string; tabs: string[]; full_name: string; employee_c
 export async function listOnehrLedPeople(ctx: SessionContext, raw: z.input<typeof ledSchema> = {}) {
   const p = ledSchema.parse(raw);
   return withPerformanceTenant(ctx, async (tx) => {
-    const cycles = (await tx.execute<{ cycle_id: string; name: string; period_end: string | Date; status: string; people: number }>(sql`select * from app.onehr_led_cycles() where people > 0`))
-      .map((c) => ({ id: c.cycle_id, name: c.name, periodEnd: c.period_end instanceof Date ? c.period_end.toISOString().slice(0, 10) : String(c.period_end).slice(0, 10), status: c.status, people: c.people }));
-    const cycle = cycles.find((c) => c.id === p.cycleId) ?? cycles[0] ?? null;
+    const read = await tx.execute<{ cycle_id: string; name: string; period_end: string | Date; status: string; people: number; released: boolean }>(sql`select * from app.onehr_led_open_cycles()`);
+    const cycles = read.map((c) => ({ id: c.cycle_id, name: c.name, periodEnd: c.period_end instanceof Date ? c.period_end.toISOString().slice(0, 10) : String(c.period_end).slice(0, 10), status: c.status, people: c.people }));
+    // as OneHR: the newest cycle with something released, else the newest
+    const cycle = cycles.find((c) => c.id === p.cycleId) ?? cycles.find((c) => c.id === read.find((r) => r.released)?.cycle_id) ?? cycles[0] ?? null;
     if (!cycle) return { cycles, cycle: null, tabs: [], tab: null, state: 'before' as const, atOnce: false, nFull: 0, nRes: 0, midYear: false, filter: null, people: [] };
     const rows = await tx.execute<LedRaw>(sql`select * from app.onehr_led_people(${cycle.id}::uuid)`);
     const tabs = ledTabs.map((key) => ({ key, n: rows.filter((r) => r.tabs.includes(key)).length })).filter((t) => t.n > 0);
@@ -421,17 +422,39 @@ export async function listOnehrLedPeople(ctx: SessionContext, raw: z.input<typeo
 export async function getOnehrLedPerson(ctx: SessionContext, reviewId: string) {
   uuid.parse(reviewId);
   return withPerformanceTenant(ctx, async (tx) => {
-    const [row] = await tx.execute<{ chain: LeaderChain | null }>(sql`select app.onehr_leader_result(${reviewId}::uuid) as chain`);
+    const [row] = await tx.execute<{ chain: LeaderChain | null }>(sql`select app.onehr_leader_result(${reviewId}::uuid) as chain where app.onehr_led_person_open(${reviewId}::uuid)`);
     const chain = row?.chain;
     if (!chain) return null;
     return { reviewId, role: chain.role, midYear: chain.midYear, talent: chain.talent, axes: chain.axes.map((a) => ({ axis: a.axis, final: a.final, full: a.full, hasResult: a.hasResult, steps: chainSteps(a, chain.role) })) };
   });
 }
 
-/** Does the viewer lead anyone in a OneHR cycle? (The /performance link and entry.) */
+const historySchema = z.object({ cycleId: uuid.optional(), tab: z.enum(historyTabs).optional() });
+type HistoryRaw = { review_id: string; tabs: string[]; full_name: string; department: string | null; state: HistoryState; performance: PMBand | null; potential: PotentialBand | null; talent: Talent | null; moves: number | null; mid_year: boolean };
+const dateOnly = (v: string | Date | null) => (v === null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+
+/** A closed cycle as its leaders of that time read it, former leaders included: released results only, one tab per role held then. */
+export async function listOnehrHistory(ctx: SessionContext, raw: z.input<typeof historySchema> = {}) {
+  const p = historySchema.parse(raw);
+  return withPerformanceTenant(ctx, async (tx) => {
+    const cycles = (await tx.execute<{ cycle_id: string; name: string; closed_on: string | Date | null }>(sql`select * from app.onehr_history_cycles()`))
+      .map((c) => ({ id: c.cycle_id, name: c.name, closedOn: dateOnly(c.closed_on) }));
+    const cycle = cycles.find((c) => c.id === p.cycleId) ?? cycles[0] ?? null;
+    if (!cycle) return { cycles, cycle: null, tabs: [], tab: null, people: [] };
+    const rows = await tx.execute<HistoryRaw>(sql`select * from app.onehr_history_people(${cycle.id}::uuid)`);
+    const tabs = historyTabs.map((key) => ({ key, n: rows.filter((r) => r.tabs.includes(key)).length })).filter((t) => t.n > 0);
+    const tab: HistoryTab | null = tabs.find((t) => t.key === p.tab)?.key ?? tabs.at(-1)?.key ?? null;
+    const people = rows.filter((r) => tab && r.tabs.includes(tab)).map((r) => ({
+      reviewId: r.review_id, name: r.full_name, department: r.department, state: r.state, performance: r.performance, potential: r.potential, talent: r.talent, moves: r.moves, midYear: r.mid_year,
+    }));
+    return { cycles, cycle, tabs, tab, people };
+  });
+}
+
+/** Does the viewer lead anyone in a OneHR cycle, or did they when one closed? (The /performance link and entry.) */
 export async function hasLedPeople(ctx: SessionContext): Promise<boolean> {
   if (!ctx.userId || !isModuleEnabled(ctx, 'performance')) return false;
-  return withPerformanceTenant(ctx, async (tx) => ((await tx.execute<{ n: number }>(sql`select count(*)::int as n from app.onehr_led_cycles() where people > 0`))[0]?.n ?? 0) > 0);
+  return withPerformanceTenant(ctx, async (tx) => ((await tx.execute<{ n: number }>(sql`select (exists(select 1 from app.onehr_led_open_cycles()) or exists(select 1 from app.onehr_history_cycles()))::int as n`))[0]?.n ?? 0) > 0);
 }
 
 /** How many of the caller's own people have any result out, to their leaders and to themselves: counts only,

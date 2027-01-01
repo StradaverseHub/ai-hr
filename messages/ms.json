@@ -35343,7 +35343,65 @@
       "talentFilter": "Status bakat",
       "filterCompany": "[[legalEntity.one]]",
       "filterDepartment": "Jabatan",
-      "all": "Semua"
+      "all": "Semua",
+      "history": {
+        "title": {
+          "team": "Your people's results",
+          "dept": "Your department's results",
+          "bu": "Your [[legalEntity.oneLower]]'s results",
+          "bg": "Your [[groupRoot.oneLower]]'s results"
+        },
+        "sub": {
+          "team": "Direct reports · released by Group People",
+          "dept": "Department when it closed · released by Group People",
+          "bu": "[[legalEntity.one]] when it closed · released by Group People",
+          "bg": "[[groupRoot.one]] when it closed · released by Group People"
+        },
+        "closed": "Closed {date} · read-only",
+        "cycle": "Closed cycle",
+        "tabsLabel": "History by role",
+        "tab": "{label} · {count}",
+        "tabs": {
+          "team": "Team",
+          "dept": "Department",
+          "bu": "[[legalEntity.one]]",
+          "bg": "[[groupRoot.one]]"
+        },
+        "showAs": "Show as",
+        "view": {
+          "grid": "Talent Box",
+          "list": "Table"
+        },
+        "released": "{released} of {total} released",
+        "share": "{count} · {pct}%",
+        "box": "{category}, {count, plural, one {# person} other {# people}}",
+        "back": "Back to Talent Box",
+        "performance": {
+          "low": "Low performance",
+          "mid": "Mid performance",
+          "high": "High performance"
+        },
+        "potential": {
+          "Low": "Low potential",
+          "Mid": "Mid potential",
+          "High": "High potential"
+        },
+        "status": "Status",
+        "all": "All",
+        "state": {
+          "waiting": "Not released",
+          "none": "No result"
+        },
+        "search": "Search a name or department",
+        "shown": "{shown} of {total} shown",
+        "finalPerformance": "Final performance",
+        "noPotential": "No potential result",
+        "noPotentialCycle": "No potential this cycle",
+        "moves": "{count, plural, =0 {No moves} one {# move} other {# moves}}",
+        "noMatch": "No one matches.",
+        "nobody": "No one to show.",
+        "more": "Show {count} more"
+      }
     },
     "unitExclusion": {
       "title": "Units not taking part",

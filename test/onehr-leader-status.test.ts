@@ -21,7 +21,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { createCompany, createDepartment } from '../core/admin';
-import { hireEmployee } from '../core/org';
+import { hireEmployee, setReportingLine } from '../core/org';
 import * as perf from '../packs/performance/service';
 import { loadLpCounts } from '../packs/performance/onehr/leader-progress-counts';
 import { defaultPolicy, type Policy } from '../packs/performance/onehr/model';
@@ -798,5 +798,141 @@ describe('the dashboard and email reads', () => {
       ['onehr_person_takes_part', true, false, false], ['onehr_progress_ratings', true, true, false], ['onehr_ratings_owed', true, false, false], ['onehr_submitted_counts', true, true, false], ['onehr_user_role_gives', true, false, false],
     ]);
     expect(rows.every((r) => (r.proconfig as string[]).some((c) => c.startsWith('search_path=pg_catalog, public, pg_temp')))).toBe(true);
+  });
+});
+
+/**
+ * Two different readers of a closed cycle. "What you led": whoever leads the person today, from before their time too; a former leader reads
+ * nothing there. "History": whoever led them when it closed, former leaders included; released bands only.
+ * Everything here was held from ten days back, the cycle closed five days ago, and every seat and line changed hands today.
+ * Out to leaders: A1 (ME/Mid, with talent status) and A2 (OU/High, without). A3 waits. Everyone else has no result.
+ */
+describe('past cycles: who leads today, and who led then', () => {
+  const N = {} as Record<'lm' | 'hod' | 'bu' | 'bg', SessionContext>;
+  let lmThen: SessionContext;
+  const day = (ago: number) => sql`((now() at time zone 'Asia/Kuala_Lumpur')::date - ${ago}::int)`;
+  const quietly = (work: (tx: Parameters<Parameters<typeof owner.db.transaction>[0]>[0]) => Promise<unknown>) => owner.db.transaction(async (tx) => { await tx.execute(sql`set local session_replication_role = replica`); await work(tx); });
+  const putOut = (n: Name, talent: boolean) => owner.db.insert(schema.assessmentRelease).values({ tenantId: b.tenantId, reviewId: R[n], performanceLeaderReleasedAt: new Date(), potentialLeaderReleasedAt: new Date(), talentLeaderReleasedAt: talent ? new Date() : null });
+  const led = async (ctx: SessionContext) => { const d = await perf.listOnehrLedPeople(ctx); return Object.fromEntries(await Promise.all(d.tabs.map(async ({ key }) => [key, (await perf.listOnehrLedPeople(ctx, { tab: key })).people.map((p) => p.name.slice(7)).sort()]))); };
+  const history = async (ctx: SessionContext) => { const d = await perf.listOnehrHistory(ctx); return Object.fromEntries(await Promise.all(d.tabs.map(async ({ key }) => [key, (await perf.listOnehrHistory(ctx, { tab: key })).people.map((p) => p.name.slice(7)).sort()]))); };
+  const row = async (ctx: SessionContext, n: Name) => (await perf.listOnehrHistory(ctx)).people.find((p) => p.reviewId === R[n]);
+  const ACME = ['A1', 'A2', 'A3', 'hodA', 'hodA2'], BETA = ['B1', 'B2', 'hodB'];
+
+  beforeEach(async () => {
+    const home = await homeOf(P.outsider), hired = {} as Record<keyof typeof N, Hired>;
+    for (const key of ['lm', 'hod', 'bu', 'bg'] as const) { hired[key] = await hire(`Next ${key}`, home.companyId, home.departmentId); N[key] = await login(hired[key]); }
+    await owner.db.execute(sql`update employment set final_confirmation_date = hired_on where tenant_id = ${b.tenantId}::uuid`);
+    const finals: Partial<Record<Name, object>> = { A1: { performance: 'ME', potential: 'Mid', potentialSource: 'hr', talent: 'Solid Core' }, A2: { performance: 'OU', potential: 'High', potentialSource: 'hr', talent: 'Super Star' }, A3: { performance: 'AE', potential: 'Low', potentialSource: 'hr', talent: 'Solid Core' } };
+    await scope(cycleId, { tier: 'hod', companyId: holding, performanceLockedAt: new Date(), potentialLockedAt: new Date() }, [{ reviewId: R.A1, employmentId: P.A1.employmentId, performance: 'AE', potential: 'Mid' }]);
+    await scope(cycleId, { tier: 'bu', companyId: holding, performanceLockedAt: new Date(), potentialLockedAt: new Date() }, [{ reviewId: R.A1, employmentId: P.A1.employmentId, performance: 'ME', potential: 'Mid' }]);
+    await quietly(async (tx) => {
+      await tx.execute(sql`update performance_leader_seat set valid_from = ${day(10)}`);
+      await tx.execute(sql`update performance_hod_assignment set valid_from = ${day(10)}`);
+      await tx.execute(sql`update performance_calibration_group_member set valid_from = ${day(10)}`);
+      await tx.execute(sql`update performance_review set reviewer_employment_id = ${P.B1.employmentId}::uuid where id = ${R.A1}::uuid`);
+      await tx.insert(schema.onehrResult).values(PEOPLE.map((n) => ({ tenantId: b.tenantId, reviewId: R[n], cycleId, employmentId: P[n].employmentId, result: { version: 1, ...finals[n] }, digest: 'fictional', frozenAt: new Date(Date.now() - 5 * 86_400_000) })));
+      await tx.execute(sql`update review_cycle set status = 'closed' where id = ${cycleId}::uuid`);
+    });
+    lmThen = U.B1;
+    await setReportingLine(a, { subordinateEmploymentId: P.A1.employmentId, managerEmploymentId: hired.lm.employmentId, lineType: 'administrative', validFrom: todayInKualaLumpur() });
+    await assignHod([P.A1, P.A2], hired.hod);
+    for (const [seatType, companyId, holder] of [['bu_ceo', b.companyId, hired.bu], ['bg_ceo', holding, hired.bg]] as const) {
+      const seat = (await perf.listLeaderSeats(a, { seatType, liveOnly: true })).find((x) => x.companyId === companyId)!;
+      await perf.endLeaderSeat(a, seat.id);
+      await seatOn(seatType, companyId, holder);
+    }
+  }, 120_000);
+
+  it('What you led is today\'s leaders\', for a cycle from before their time; History is the leaders\' of that time, and neither reads the other', async () => {
+    await putOut('A1', true); await putOut('A2', false);
+    expect(await led(N.lm)).toEqual({ direct: ['A1'] });
+    expect(await led(N.hod)).toEqual({ dept: ['A1', 'A2'] });
+    expect(await led(N.bu)).toEqual({ bu: ACME });
+    expect(await led(N.bg)).toEqual({ bg: [...ACME, ...BETA].sort() });
+    expect(await led(U.chief)).toEqual({ group: ['A1', 'A2', 'B1'] });
+    for (const ctx of [lmThen, U.hodA, U.buA, U.bgCeo]) { expect(await led(ctx)).toEqual({}); expect(await perf.getOnehrLedPerson(ctx, R.A1)).toBeNull(); }
+    expect(await history(lmThen)).toEqual({ team: ['A1'] });
+    expect(await history(U.hodA)).toEqual({ dept: ['A1', 'A2'] });
+    expect(await history(U.buA)).toEqual({ bu: ACME });
+    expect(await history(U.bgCeo)).toEqual({ bg: [...ACME, ...BETA].sort() });
+    for (const ctx of Object.values(N)) expect(await history(ctx)).toEqual({});
+    // OneHR records a Group Chief's own scope and draws no tab for it; someone with a CEO seat holds no HOD role.
+    expect(await history(U.chief)).toEqual({});
+    expect(await history(U.hodA2)).toEqual({});
+    expect(await led(U.hodA2)).toEqual({});
+    for (const ctx of [U.A2, a, signedOut()]) { expect(await led(ctx)).toEqual({}); expect(await history(ctx)).toEqual({}); }
+    expect(await perf.hasLedPeople(U.hodA)).toBe(true);
+    expect(await perf.hasLedPeople(U.A2)).toBe(false);
+  }, 120_000);
+
+  it('someone who moved unit or left is under today\'s unit in What you led, and stays with the leaders of that time in History', async () => {
+    await putOut('A1', true); await putOut('B1', false);
+    await quietly(async (tx) => {
+      await tx.execute(sql`update employment set company_id = ${beta}::uuid where id = ${P.A2.employmentId}::uuid`);
+      await tx.execute(sql`update employment set terminated_on = ${day(1)} where id = ${P.A3.employmentId}::uuid`);
+    });
+    expect(await led(N.bu)).toEqual({ bu: ['A1', 'hodA', 'hodA2'] });
+    expect(await led(U.buB)).toEqual({ bu: ['A2', ...BETA] });
+    expect(await history(U.buA)).toEqual({ bu: ACME });
+    expect(await history(U.buB)).toEqual({ bu: BETA });
+    // A CEO with a review of their own is on neither list.
+    await quietly((tx) => tx.execute(sql`update performance_leader_seat set holder_employment_id = ${P.hodB.employmentId}::uuid where seat_type = 'bu_ceo' and company_id = ${beta}::uuid`));
+    expect((await led(U.hodB)).bu).toEqual(['A2', 'B1', 'B2']);
+    expect((await history(U.hodB)).bu).toEqual(['B1', 'B2']);
+  }, 120_000);
+
+  it('a CEO\'s tab opens with the first Year-End result out to leaders; a Mid-Year one opens nothing; a line manager, HOD and Group Chief never wait', async () => {
+    for (const ctx of [N.bu, N.bg]) { expect(await led(ctx)).toEqual({}); expect(await perf.getOnehrLedPerson(ctx, R.A1)).toBeNull(); }
+    expect(await led(N.lm)).toEqual({ direct: ['A1'] });
+    expect(await led(N.hod)).toEqual({ dept: ['A1', 'A2'] });
+    expect(await led(U.chief)).toEqual({ group: ['A1', 'A2', 'B1'] });
+    await putOut('A1', false);
+    const kind = (k: string) => quietly((tx) => tx.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{kind}', ${JSON.stringify(k)}::jsonb) where cycle_id = ${cycleId}::uuid`));
+    await kind('mid_year');
+    expect(await led(N.bu)).toEqual({});
+    await kind('year_end');
+    expect(await led(N.bu)).toEqual({ bu: ACME });
+    expect((await perf.getOnehrLedPerson(N.bu, R.A1))?.role).toBe('bu');
+  }, 120_000);
+
+  it('a History row carries bands only once every band is out, talent status only on its own release, and a count of moves, never a step or a reason', async () => {
+    await putOut('A1', true); await putOut('A2', false);
+    const shown = { name: 'Person A1', state: 'released', performance: 'ME', potential: 'Mid', talent: 'Solid Core', moves: 1, midYear: false };
+    expect(await row(U.buA, 'A1')).toMatchObject(shown);
+    expect(Object.keys((await row(U.buA, 'A1'))!).sort()).toEqual(['department', 'midYear', 'moves', 'name', 'performance', 'potential', 'reviewId', 'state', 'talent']);
+    expect(await row(U.buA, 'A2')).toMatchObject({ state: 'released', performance: 'OU', potential: 'High', talent: null });
+    const nothing = { performance: null, potential: null, talent: null, moves: null };
+    expect(await row(U.buA, 'A3')).toMatchObject({ state: 'waiting', ...nothing });
+    expect(await row(U.buA, 'hodA')).toMatchObject({ state: 'none', ...nothing });
+    await quietly((tx) => tx.execute(sql`update performance_assessment_release set potential_leader_released_at = null where review_id = ${R.A1}::uuid`));
+    expect(await row(U.bgCeo, 'A1')).toMatchObject({ state: 'waiting', ...nothing });
+    // A potential worked out from the 360 waits for the 360's own rule when the reader was only the line manager.
+    await quietly(async (tx) => {
+      await tx.execute(sql`update performance_assessment_release set potential_leader_released_at = now() where review_id = ${R.A1}::uuid`);
+      await tx.execute(sql`update performance_onehr_result set result = result || '{"potentialSource":"manager"}' where review_id = ${R.A1}::uuid`);
+    });
+    expect(await row(lmThen, 'A1')).toMatchObject({ state: 'waiting', ...nothing });
+    expect(await row(U.hodA, 'A1')).toMatchObject(shown);
+  }, 120_000);
+
+  it('History needs a role that opens Results and is not Basic, a live login and no admin role; a running cycle is never in it', async () => {
+    await putOut('A1', true);
+    await owner.db.execute(sql`update employment set final_confirmation_date = null where id = ${P.hodA.employmentId}::uuid`);
+    expect(await history(U.hodA), 'the built-in Basic role').toEqual({});
+    await owner.db.execute(sql`update app_user set archived_at = now() where id = ${lmThen.userId}::uuid`);
+    expect(await history(lmThen), 'a closed login').toEqual({});
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: U.buA.userId!, role: 'hr_admin', companyId: null });
+    expect(await history(U.buA), 'an administrator').toEqual({});
+    expect(await history(U.bgCeo)).not.toEqual({});
+    await quietly((tx) => tx.execute(sql`update review_cycle set status = 'open' where id = ${cycleId}::uuid`));
+    expect(await history(U.bgCeo), 'a running cycle').toEqual({});
+  }, 120_000);
+
+  it('only the reads a page calls are granted to the app role; every one is a definer with a pinned search path', async () => {
+    const rows = await owner.client`select p.proname, p.prosecdef, p.proconfig, has_function_privilege('ai_hr_app', p.oid, 'EXECUTE') as app, exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x where x.grantee = 0) as pub
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app' and p.proname in ('onehr_360_result_out', 'onehr_calibrator_on', 'onehr_closed_subject_now', 'onehr_history_cycles', 'onehr_history_people', 'onehr_history_tabs', 'onehr_leader_role_as', 'onehr_led_open_cycles', 'onehr_led_open_tabs', 'onehr_led_person_open', 'onehr_led_shut', 'onehr_result_as', 'onehr_user_role_held')`;
+    expect(rows).toHaveLength(13);
+    expect(rows.filter((r) => r.app).map((r) => r.proname).sort()).toEqual(['onehr_history_cycles', 'onehr_history_people', 'onehr_led_open_cycles', 'onehr_led_person_open']);
+    expect(rows.every((r) => r.prosecdef && !r.pub && (r.proconfig as string[]).some((c) => c.startsWith('search_path=')))).toBe(true);
   });
 });

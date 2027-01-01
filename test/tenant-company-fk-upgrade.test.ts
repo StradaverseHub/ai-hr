@@ -946,6 +946,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23430,version:'7',when:1795495020030,tag:'20030_onehr_csf_setup_pages',breakpoints:true},
   {idx:23431,version:'7',when:1795495020550,tag:'20550_onehr_submitted_counts',breakpoints:true},
   {idx:23432,version:'7',when:1795495020551,tag:'20551_onehr_led_cycle_lines',breakpoints:true},
+  {idx:23433,version:'7',when:1795495020650,tag:'20650_onehr_led_by_todays_leaders',breakpoints:true},
+  {idx:23434,version:'7',when:1795495020651,tag:'20651_onehr_closed_cycle_history',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2982,6 +2984,20 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_progress_ratings(uuid)',app:true},
    {fn:'app.onehr_submitted_counts(uuid)',app:true},
    {fn:'app.onehr_led_cycle_lines()',app:true},
+   // 20650, 20651: What you led by today's leaders, and a closed cycle as its leaders of that time read it; the shared rules are owner only.
+   {fn:'app.onehr_calibrator_on(uuid,date)',app:false},
+   {fn:'app.onehr_closed_subject_now(uuid)',app:false},
+   {fn:'app.onehr_leader_role_as(uuid,boolean)',app:false},
+   {fn:'app.onehr_360_result_out(uuid)',app:false},
+   {fn:'app.onehr_result_as(uuid,text,boolean)',app:false},
+   {fn:'app.onehr_led_shut()',app:false},
+   {fn:'app.onehr_led_open_tabs(uuid)',app:false},
+   {fn:'app.onehr_led_open_cycles()',app:true},
+   {fn:'app.onehr_led_person_open(uuid)',app:true},
+   {fn:'app.onehr_user_role_held(uuid)',app:false},
+   {fn:'app.onehr_history_tabs(uuid)',app:false},
+   {fn:'app.onehr_history_cycles()',app:true},
+   {fn:'app.onehr_history_people(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
