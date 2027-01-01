@@ -18,22 +18,32 @@ administrator can unlock them with a reason. What is stored is what step 1 shows
 2. **Overtime is stored before the monthly maximum**, because that split belongs to the whole cut-off period and is made while Payroll is
    processed. An allowance belongs to a period: it is stored when the last date of its month, week or day is closed, and leaves the current
    revision when one of those dates is unlocked.
-3. **Closing calculates nothing again.** HR runs a check first; it reads the results through step 1's reader and takes a digest of the rows
-   each date comes from. Closing stores the checked result only if the digest is still the same; otherwise the employee stays open and is
-   named. A figure that its owner refuses, a request that waits, a missing clocking or a shift that is not over is an open item, never a
-   zero. HR can accept a missing clocking with a remark.
+3. **What HR checked is what is stored, or nothing.** HR runs a check first; it reads the results through step 1's reader. Once the dates are
+   marked and nobody is writing any more, closing asks the same check again for exactly those dates and compares the whole answer: days,
+   lines, allowances and open items. Where it is equal, the checked result is stored. Where it is not, the employee stays open, with the
+   reason: the attendance changed, or a setting did (a rule, a shift, a group, a holiday, a Pay Item, an allowance policy). A digest of the
+   recorded rows tells the two apart. It names its columns, and a test asks for a decision on every column a later release adds. A date
+   closed earlier still counts towards an allowance unless leave changed after its current close. A figure that its owner refuses, a request
+   that waits, a missing clocking or a shift that is not over is an open item, never a zero. HR can accept a missing clocking with a remark.
 4. **The lock is in the database, once for each statement.** Triggers on the eight tables that hold what was recorded (attendance, clockings,
    requests, day corrections, overtime, roster, dated shift, Replacement Credit) refuse a write that changes a closed date, whatever wrote it. The
    services refuse earlier, in words, through the same question (`app.attendance_closed_days`).
-5. **Writers never wait for a close.** The close (a) marks its dates and commits, so that every new write is refused; (b) lists the
-   transactions that had already written; (c) waits until those have ended, without holding a lock; (d) reads the digests again and stores.
-   The close takes no lock of an employee, and a writer takes no lock of a closed date, so there is no circle to wait in. The price: a close
-   waits for every transaction that is writing attendance at that moment, also another customer's long import.
+5. **Writers never wait for a close, and a close does not wait for ever.** The close (a) marks its dates and commits, so that every new
+   write is refused; (b) lists the transactions that had already written; (c) waits until those have ended, without holding a lock; (d) asks
+   the check again and stores. Its locks make no clocking wait: marking and storing hold a key share lock on the employment rows (foreign
+   key), which only a transaction that locks such a row for update refuses, and then the close waits; a leave note holds one on the closed
+   date, which closing and unlocking leave room for. So there is no circle to wait in. The price: a close waits for every transaction that is
+   writing attendance at that moment, also another customer's long import. After 15 minutes it gives up, stores nothing more, opens its dates
+   again and says so; HR can close again from the same check.
 6. **Unlocking is one transaction**: the payroll runs first, then the closed dates in key order. A date that a closed payroll covers is refused,
-   with the run to unlock first. A processed run is marked Reprocess Required for those employees.
+   with the run to unlock first. A processed run is marked Reprocess Required for those employees. The answer says how
+   many of the chosen employees had nothing to unlock.
 7. **Leave may still be approved or cancelled on a closed date** (owner decision D3). The date keeps its stored result and is marked; the
-   list shows that it has to be unlocked and closed again.
-8. **Settings do not move a closed date**: a rule, a shift, a holiday, a pay item or a transfer can change, and the stored result stays.
+   list shows that it has to be unlocked and closed again. Leave history that is imported is noted as well, also when the opening balances
+   already have it: the day is a day of leave either way.
+8. **Settings do not move a closed date**: a rule, a shift, a holiday, a pay item or a transfer can change, and the stored result stays. The
+   employee's own dated shift decides each date, so it is refused for a closed one. Saving the same entry again writes nothing. Saving
+   another one without an effective date would replace the entry from its own start, so HR is asked for a date after the closed ones.
 9. **Two permissions for each company**: `attendance.close` (HR Admin, Super Admin) and `attendance.unlock` (Super Admin), together with an HR
    administrator role in that company. Payroll administrators of the company read what was stored. Everybody who sees an employee can be told
    that a date is closed, and nothing else.
@@ -52,10 +62,13 @@ administrator can unlock them with a reason. What is stored is what step 1 shows
 - **Locking each employee while closing.** The employee's lock is the one a clocking takes: a close of thousands would make people wait at the
   gate.
 - **Only a check in the services.** More than twenty paths write attendance; one that forgets would change a closed date silently.
-- **Calculating at the moment of closing.** HR would close figures that nobody has seen.
+- **Storing what is worked out at the moment of closing.** HR would close figures that nobody has seen.
+- **Comparing the recorded rows only.** A setting that changed after the check would be stored with the old figure, without a word.
 - **Copying the settings into the closed date.** The stored lines already carry what the settings gave.
 
-Evidence: `test/attendance-close-result-77cc26d7-db.test.ts` (what is stored, unlocking, history), `test/attendance-close-paths-77cc26d7-db.test.ts`
+Evidence: `test/attendance-close-result-77cc26d7-db.test.ts` (what is stored, unlocking, history), `test/attendance-close-compare-77cc26d7.test.ts` (the
+comparison), `test/attendance-close-digest-77cc26d7-db.test.ts` (the digest's columns), `test/attendance-close-payroll-77cc26d7-db.test.ts` (payroll
+over closed dates), `test/attendance-close-paths-77cc26d7-db.test.ts`
 (every way attendance is written), `test/attendance-close-race-77cc26d7.test.ts` (the same moment), `test/attendance-close-access-77cc26d7-db.test.ts`
 (who may), `test/attendance-close-row-rule-77cc26d7.test.ts` and `test/attendance-close-11230-timing.test.ts` (the row rule),
 `test/attendance-close-11230-upgrade.test.ts` (the migration over existing data) and `test/attendance-close-scale-77cc26d7.test.ts` (5,000
