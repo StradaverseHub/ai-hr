@@ -271,6 +271,26 @@ describe('Back Pay with a pay item worked out by a saved formula', () => {
     expect(total).toBe(1000);
   });
 
+  it('lists the item for review when an amount the formula read was corrected after the month was processed', async () => {
+    const site = await item('SITE', { kind: 'fixed' });
+    await saveFormula('WITH_SITE', 'Return {#Basic} * 0.1 + {#PayItemInput}("SITE")');
+    const ann = await hire('Fictional Formula Ann', 5000);
+    await give(ann, site, 200);
+    await give(ann, await item('SITEX', byFormula('WITH_SITE')));
+    // Processed and not yet closed: a closed month refuses the correction below, and Back Pay covers both.
+    const { batchId: march } = await createBatch(ctx, { companyId: base.companyId, payPeriod: MARCH });
+    await generatePayslips(ctx, { batchId: march });
+    expect(await paidLine(march, ann, 'SITEX')).toBe(700);
+    await give(ann, site, 300);
+    await raise(ann, 6000);
+
+    const { row, total } = await calculate();
+    // March's payslip was worked out with 200, so neither 6,000 × 10% + 300 nor a mix of the two amounts is offered.
+    expect(row(ann, 'SITEX')).toMatchObject({ needsReview: true, reviewReason: 'formulaNotReadBack' });
+    expect(row(ann, 'SITEX')?.byPeriod[MARCH]).toMatchObject({ old: 700, new: null, diff: 0 });
+    expect(total).toBe(1000);
+  });
+
   it('lists the item for review when the new salary makes the formula read a figure that month never read', async () => {
     const site = await item('SITE', { kind: 'fixed' });
     await saveFormula('BY_LEVEL', 'If {#Basic} > 5500 Then\n Return {#PayItemInput}("SITE") * 4\nElse\n Return {#Basic} * 0.1\nEnd If');
