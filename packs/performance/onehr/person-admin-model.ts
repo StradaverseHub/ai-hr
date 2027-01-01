@@ -173,6 +173,7 @@ export const PERSON_CHANGES = {
   'onehr.kpi-added': 'kpiAdded', 'onehr.kpi-removed': 'kpiRemoved',
   'onehr.result-released': 'released', 'onehr.result-revoked': 'revoked',
   'onehr.result-released-to-leaders': 'releasedLeaders', 'onehr.result-revoked-from-leaders': 'revokedLeaders',
+  'onehr.email-optout-set': 'emailStopped', 'onehr.email-optout-ended': 'emailBack',
 } as const;
 export type PersonChange = (typeof PERSON_CHANGES)[keyof typeof PERSON_CHANGES];
 export type PersonLogRow = { id: string; at: string; who: string | null; change: PersonChange };

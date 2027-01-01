@@ -1,8 +1,9 @@
 // OneHR's own email switches, saved words and queue (tables of migration 17401, super admin only). Nothing here sends:
-// no sweep reads onehr_email_queue. The hand-over to ai-hr's mail sweep is a go-live step (GO-LIVE.md).
+// email-sender.ts does, run by scripts/onehr-email-sweep.ts, which is not installed until go-live (GO-LIVE.md).
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import { EMAIL_CATALOGUE, type EmailCatalogueEntry } from './email-catalogue';
+import { optedOutUsers, stoppedBy, type OptOutKind } from './email-optout';
 import { emailWaves } from './email-schedule';
 import { EMAIL_TIMING, ROLE_RANK, highestRoleOnly } from './email-rules';
 import { tplWordsFrom } from './midyear-outbox-model';
@@ -15,6 +16,10 @@ export type QueueRow = {
   sendAfter: string | null; batch: string; status: string; error: string | null; createdAt: string;
 };
 export type EmailToQueue = { userId: string; kind: string; subject: string; bodyHtml: string; detail?: Record<string, unknown>;
+  /** A notification address of that account, used instead of the person's own. */
+  toAddress?: string;
+  /** A second account copied on it. */
+  ccUserId?: string;
   /** Kinds of one run sharing one count of waves. */
   waveGroup?: string };
 
@@ -71,7 +76,13 @@ export async function queueEmails(tx: Tx, tenantId: string, actorId: string, ema
   rules?: WaveRules): Promise<{ queued: number; off: number }> {
   const waves = rules ?? await emailWaves(tx, tenantId);
   const on = new Set((await emailSettings(tx, tenantId)).filter((s) => s.on).map((s) => s.kind));
-  const live = emails.filter((e) => on.has(e.kind));
+  const switched = emails.filter((e) => on.has(e.kind));
+  // Before the waves are counted and before the one leader email is picked: an opted-out person takes no place in either.
+  const stopped = new Map<OptOutKind, Set<string>>();
+  for (const kind of new Set(switched.flatMap((e) => stoppedBy(e.kind, 'atQueue')))) {
+    stopped.set(kind, await optedOutUsers(tx, tenantId, [kind], now));
+  }
+  const live = switched.filter((e) => !stoppedBy(e.kind, 'atQueue').some((k) => stopped.get(k)!.has(e.userId)));
   const rows = [
     // One email a person across the four leader roles. The BG admin copy is its own run and is not ranked.
     ...highestRoleOnly(live.filter((e) => isLeaderRole(e.kind))),
@@ -87,18 +98,18 @@ export async function queueEmails(tx: Tx, tenantId: string, actorId: string, ema
     const after = EMAIL_TIMING[e.kind]?.waves ? emailWaveAt(i, waves, now) : null;
     // A kind with a once-only index (the check-in emails) keeps the first.
     queued += [...await tx.execute(sql`
-      INSERT INTO public.onehr_email_queue (tenant_id, kind, recipient_user_id, subject, body_html, detail, send_after, batch, created_by)
-      VALUES (${tenantId}, ${e.kind}, ${e.userId}, ${e.subject}, ${e.bodyHtml}, ${JSON.stringify(e.detail ?? {})}::jsonb,
+      INSERT INTO public.onehr_email_queue (tenant_id, kind, recipient_user_id, cc_user_id, to_address, subject, body_html, detail, send_after, batch, created_by)
+      VALUES (${tenantId}, ${e.kind}, ${e.userId}, ${e.ccUserId ?? null}, ${e.toAddress ?? null}, ${e.subject}, ${e.bodyHtml}, ${JSON.stringify(e.detail ?? {})}::jsonb,
         ${after === null ? null : `${after}+00`}::timestamptz, ${`${e.kind} ${stamp}`}, ${actorId})
       ON CONFLICT DO NOTHING RETURNING 1`)].length;
   }
-  return { queued, off: emails.length - live.length };
+  return { queued, off: emails.length - switched.length };
 }
 
 /** A queued email worked out again just before it would go: `again` returns it as it reads now, or null when nothing is
  * left (or, in words, why it is dropped). Returns false when it was dropped (also when its kind has since been switched off). */
 export async function recheckQueued(tx: Tx, tenantId: string, id: string,
-  again: (kind: string, userId: string, detail: unknown) => Promise<{ subject: string; bodyHtml: string } | string | null>,
+  again: (kind: string, userId: string, detail: unknown) => Promise<{ subject: string; bodyHtml: string; ccUserId?: string | null } | string | null>,
 ): Promise<boolean> {
   await requireYearendSuper(tx, tenantId, 'the email queue');
   const [row] = rowsOf<{ kind: string; recipient_user_id: string; detail: unknown }>(await tx.execute(sql`
@@ -112,6 +123,10 @@ export async function recheckQueued(tx: Tx, tenantId: string, id: string,
   if (!fresh) return drop(tx, tenantId, id, 'nothing left for them when it was due');
   await tx.execute(sql`UPDATE public.onehr_email_queue SET subject = ${fresh.subject}, body_html = ${fresh.bodyHtml}
     WHERE tenant_id = ${tenantId} AND id = ${id}`);
+  if (fresh.ccUserId !== undefined) {
+    await tx.execute(sql`UPDATE public.onehr_email_queue SET cc_user_id = ${fresh.ccUserId}
+      WHERE tenant_id = ${tenantId} AND id = ${id}`);
+  }
   return true;
 }
 

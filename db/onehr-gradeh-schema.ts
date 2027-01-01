@@ -1,6 +1,6 @@
 /** Grade H: Drizzle declarations for the onehr_gradeh_* tables (migrations from 19010). Kept out of db/schema.ts, as
  * db/onehr-core-schema.ts is. The migrations own the keys, checks, defaults, row security and grants. */
-import { bigint, date, boolean, integer, numeric, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, date, boolean, integer, numeric, pgTable, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const onehrGradehPerson = pgTable('onehr_gradeh_person', {
   tenantId: uuid('tenant_id').notNull(),
@@ -10,6 +10,11 @@ export const onehrGradehPerson = pgTable('onehr_gradeh_person', {
   route: text('route').$type<'A' | 'B'>().notNull(),
   appraiserEmploymentId: uuid('appraiser_employment_id'),
   hodEmploymentId: uuid('hod_employment_id'),
+  /** A second head of department, and the first one's share in tens (10 to 90). Both blank with one head. */
+  hod2EmploymentId: uuid('hod2_employment_id'),
+  hodSplit: smallint('hod_split'),
+  /** The language this person's Grade H emails are written in; blank reads as Bahasa Malaysia. */
+  language: text('language').$type<'en' | 'bm'>(),
   addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
   addedBy: uuid('added_by').notNull(),
   addedReason: text('added_reason').notNull(),
@@ -93,6 +98,34 @@ export const onehrGradehHeld = pgTable('onehr_gradeh_held', {
   heldBy: uuid('held_by').notNull(),
 });
 
+/** Results rated on paper. Read by the super admin only; written by `app.onehr_gradeh_offline_set` and `app.onehr_gradeh_offline_take_back` alone. */
+export const onehrGradehOfflineResult = pgTable('onehr_gradeh_offline_result', {
+  ...person(),
+  id: uuid('id').notNull().defaultRandom(),
+  status: text('status').$type<'current' | 'replaced' | 'taken_back'>().notNull().default('current'),
+  perfBand: text('perf_band').notNull(),
+  potBand: text('pot_band').notNull(),
+  ratedByEmploymentId: uuid('rated_by_employment_id'),
+  ratedOn: date('rated_on'),
+  remark: text('remark'),
+  how: text('how').$type<'import' | 'admin'>().notNull(),
+  reason: text('reason'),
+  recordedBy: uuid('recorded_by').notNull(),
+  recordedAt: at('recorded_at').notNull().defaultNow(),
+  endedBy: uuid('ended_by'),
+  endedAt: at('ended_at'),
+  endedWhy: text('ended_why'),
+  replacedBy: uuid('replaced_by'),
+});
+
+/** Who was rated on paper in a unit when it was released, once for each unit, and the bands released. Empty bands: read the result that stands. Read by the super admin only. */
+export const onehrGradehReleaseOffline = pgTable('onehr_gradeh_release_offline', {
+  ...person(),
+  companyId: uuid('company_id').notNull(),
+  perfBand: text('perf_band'),
+  potBand: text('pot_band'),
+});
+
 export const onehrGradehAckInPerson = pgTable('onehr_gradeh_ack_in_person', {
   ...person(),
   talkedOn: date('talked_on').notNull(),
@@ -164,6 +197,9 @@ export const onehrGradehBuMove = pgTable('onehr_gradeh_bu_move', {
   remark: text('remark'),
   movedBy: uuid('moved_by').notNull(),
   movedAt: at('moved_at').notNull().defaultNow(),
+  /** Made by the super admin for the unit's BU CEO, and who that was (empty: no BU CEO in the seat). */
+  onBehalf: boolean('on_behalf').notNull().default(false),
+  forUser: uuid('for_user'),
 });
 
 /** One row per unit signed off. */
@@ -186,3 +222,20 @@ export const onehrGradehBuBand = pgTable('onehr_gradeh_bu_band', {
   band: text('band').notNull(),
   signedBy: uuid('signed_by').notNull(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.cycleId, t.companyId, t.employmentId, t.axis] })]);
+
+/** Each band the BU CEO or the super admin gave someone rated on paper. The recorded result stays as it was. Read by the super admin only. */
+export const onehrGradehOfflineMove = pgTable('onehr_gradeh_offline_move', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  ...person(),
+  resultId: uuid('result_id').notNull(),
+  stage: text('stage').notNull(),
+  axis: text('axis').notNull(),
+  fromBand: text('from_band').notNull(),
+  band: text('band').notNull(),
+  remark: text('remark'),
+  movedBy: uuid('moved_by').notNull(),
+  movedAt: at('moved_at').notNull().defaultNow(),
+  /** Made by the super admin for the unit's BU CEO, and who that was (empty: no BU CEO in the seat). */
+  onBehalf: boolean('on_behalf').notNull().default(false),
+  forUser: uuid('for_user'),
+});

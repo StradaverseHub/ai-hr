@@ -12,6 +12,7 @@ export type EmailTiming = {
 
 const at = (when: string, waves = false, recheck = false): EmailTiming => ({ when, waves, recheck });
 const LEADER_PROGRESS = at('Weekly (Monday) or every N days, at the saved send time (09:00 unless changed)', true);
+const GRADEH_PROGRESS = at('The day their part opens, 3 days before it closes and its last day', true, true);
 const READY = at('Once, from 08:30, when the leader\'s own part can start', true);
 
 export const EMAIL_TIMING: Record<string, EmailTiming> = {
@@ -26,7 +27,9 @@ export const EMAIL_TIMING: Record<string, EmailTiming> = {
   quick_start_open: at('When a part opens early for someone', false),
   kpi27_review: at('From 08:30 on the day the review opens', true),
   kpi27_done: at('From 08:30 on the day after', true),
-  late_pass_reminder: at('Once a day while a late pass is open', false, true),
+  gradeh_reminder: at('The day their part opens, and the reminder days before it ends for them', true, true),
+  gradeh_lp_hod: GRADEH_PROGRESS, gradeh_lp_buceo: GRADEH_PROGRESS,
+  late_pass_reminder: at('Once a day while a late pass is open', true, true),
   kpi27_imported: at('After the KPI import', true),
   idp27_ck_open: at('When the check-in opens', true, true),
   idp27_ck_remind7: at('7 days before the check-in closes', true, true),

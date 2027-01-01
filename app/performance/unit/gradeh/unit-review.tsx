@@ -10,6 +10,8 @@ import { moveGradehBuAction, signGradehBuAction } from './actions';
 
 type Person = GradehBuReview['people'][number];
 
+type Pair = { pot: string; perf: string };
+
 export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
   cycleId: string; companyId: string; unitName: string; review: GradehBuReview; signedOn: string | null;
 }) {
@@ -32,8 +34,37 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
     }
   });
   const shown = (p: Person, axis: 'pot' | 'perf') => p.bands.find((b) => b.axis === axis)?.shown ?? '';
-  const openMove = (p: Person) => { setMoving(p.employmentId); setNext({ pot: shown(p, 'pot'), perf: shown(p, 'perf') }); setRemark(''); setError(null); };
+  const openMove = (employmentId: string, now: Pair) => { setMoving(employmentId); setNext(now); setRemark(''); setError(null); };
+  const setBy = (by: 'final' | 'moved' | null) => by && <div className="text-xs font-medium">{t(by === 'final' ? 'finalByGroup' : 'byGroup')}</div>;
   const refusal = (at: string) => error?.at === at && <p role="alert" className="text-sm font-medium">{error.text}</p>;
+  const moveForm = (employmentId: string, now: Pair) => !final && moving === employmentId && (
+    <tr>
+      <td colSpan={8} className="px-4 py-3">
+        <div className="space-y-3">
+          {review.spreads.map((s) => (
+            <label key={s.axis} className="block text-sm">
+              {t(s.axis)}
+              <select className={inputCls} value={next[s.axis]} onChange={(e) => setNext({ ...next, [s.axis]: e.target.value })}>
+                {s.rows.map((r) => <option key={r.band} value={r.band}>{r.band}</option>)}
+              </select>
+            </label>
+          ))}
+          <label className="block text-sm">
+            {t('remark')}
+            <textarea className={inputCls} rows={3} value={remark} onChange={(e) => setRemark(e.target.value)} />
+          </label>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {refusal(employmentId)}
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setMoving(null)}>{t('cancel')}</Button>
+            <Button type="button" disabled={pending || (next.pot === now.pot && next.perf === now.perf)}
+              onClick={() => run(employmentId, () => moveGradehBuAction({ ...target, employmentId, ...next, remark }))}>
+              {t('save')}
+            </Button>
+          </div>
+        </div>
+      </td>
+    </tr>
+  );
 
   return (
     <div className="space-y-6">
@@ -103,6 +134,7 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
                           <td rowSpan={2} className="px-4 py-3">
                             <div className="font-medium">{p.name}</div>
                             <div className="opacity-70">{p.department}</div>
+                            {setBy(p.setBy)}
                           </td>
                           <td rowSpan={2} className="px-4 py-3">{p.route === 'A' ? t('routeA') : t('routeB')}</td>
                         </>
@@ -111,6 +143,7 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
                       <td className="px-4 py-3">{b.lm === null ? t('noRating') : b.figure === null ? b.lm : `${b.figure} · ${b.lm}`}</td>
                       <td className="px-4 py-3">
                         <div>{b.hod ?? '-'}</div>
+                        {p.sharedHods && <div className="opacity-70">{p.sharedHods}</div>}
                         {b.hodOpen && <div className="opacity-70">{t('waiting')}</div>}
                       </td>
                       <td className="px-4 py-3">
@@ -124,7 +157,8 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
                             <td rowSpan={2} className="px-4 py-3">
                               <div className="flex justify-end">
                                 {p.self ? <span title={t('youTitle')}>{t('you')}</span> : (
-                                  <Button type="button" variant="outline" disabled={pending} onClick={() => openMove(p)}>{t('move')}</Button>
+                                  <Button type="button" variant="outline" disabled={pending || p.block !== null} title={p.block ?? undefined}
+                                    onClick={() => openMove(p.employmentId, { pot: shown(p, 'pot'), perf: shown(p, 'perf') })}>{t('move')}</Button>
                                 )}
                               </div>
                             </td>
@@ -133,41 +167,52 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
                       )}
                     </tr>
                   ))}
-                  {!final && moving === p.employmentId && (
-                    <tr>
-                      <td colSpan={8} className="px-4 py-3">
-                        <div className="space-y-3">
-                          {review.spreads.map((s) => (
-                            <label key={s.axis} className="block text-sm">
-                              {t(s.axis)}
-                              <select className={inputCls} value={next[s.axis]} onChange={(e) => setNext({ ...next, [s.axis]: e.target.value })}>
-                                {s.rows.map((r) => <option key={r.band} value={r.band}>{r.band}</option>)}
-                              </select>
-                            </label>
-                          ))}
-                          <label className="block text-sm">
-                            {t('remark')}
-                            <textarea className={inputCls} rows={3} value={remark} onChange={(e) => setRemark(e.target.value)} />
-                          </label>
-                          <div className="flex flex-wrap items-center justify-end gap-3">
-                            {refusal(p.employmentId)}
-                            <Button type="button" variant="outline" disabled={pending} onClick={() => setMoving(null)}>{t('cancel')}</Button>
-                            <Button type="button" disabled={pending || (next.pot === shown(p, 'pot') && next.perf === shown(p, 'perf'))}
-                              onClick={() => run(p.employmentId, () => moveGradehBuAction({ ...target, employmentId: p.employmentId, ...next, remark }))}>
-                              {t('save')}
-                            </Button>
-                          </div>
-                        </div>
+                  {moveForm(p.employmentId, { pot: shown(p, 'pot'), perf: shown(p, 'perf') })}
+                </Fragment>
+              ))}
+              {review.offline.map((p) => (
+                <Fragment key={p.employmentId}>
+                  {(['pot', 'perf'] as const).map((axis, i) => (
+                    <tr key={axis}>
+                      {i === 0 && (
+                        <>
+                          <td rowSpan={2} className="px-4 py-3">
+                            <div className="font-medium">{p.name}</div>
+                            <div className="opacity-70">{p.department}</div>
+                            {setBy(p.setBy)}
+                          </td>
+                          <td rowSpan={2} className="px-4 py-3"><span title={t('offlineTitle')}>{t('offline')}</span></td>
+                        </>
+                      )}
+                      <td className="px-4 py-3">{t(axis)}</td>
+                      <td className="px-4 py-3">-</td>
+                      <td className="px-4 py-3">-</td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium">{p.bands?.[axis] ?? '-'}</div>
+                        {p.remarks[axis] && <div className="opacity-70">{p.remarks[axis]}</div>}
                       </td>
+                      {i === 0 && <td rowSpan={2} className="px-4 py-3">{p.status ?? t('you')}</td>}
+                      {i === 0 && !final && (
+                        <td rowSpan={2} className="px-4 py-3">
+                          {p.bands && (
+                            <div className="flex justify-end">
+                              <Button type="button" variant="outline" disabled={pending || p.block !== null} title={p.block ?? undefined}
+                                onClick={() => p.bands && openMove(p.employmentId, p.bands)}>{t('move')}</Button>
+                            </div>
+                          )}
+                        </td>
+                      )}
                     </tr>
-                  )}
+                  ))}
+                  {p.bands && moveForm(p.employmentId, p.bands)}
                 </Fragment>
               ))}
             </tbody>
           </table>
         </div>
       </section>
-      <Card>
+      {/* Nobody on the list: the unit is here to read, with nothing to sign. */}
+      {(final || review.people.length > 0) && <Card>
         {final ? <p className="text-sm font-medium">{t('signedOn', { date: signedOn })}</p> : (
           <div className="flex flex-wrap items-center justify-end gap-3">
             {review.block && <p className="text-sm">{review.block}</p>}
@@ -175,7 +220,7 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
             <Button type="button" disabled={pending || review.block !== null} onClick={() => setAsking(true)}>{t('sign')}</Button>
           </div>
         )}
-      </Card>
+      </Card>}
       {asking && (
         <ConfirmDialog
           title={t('sign')} description={[

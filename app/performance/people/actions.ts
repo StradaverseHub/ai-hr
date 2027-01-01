@@ -68,3 +68,23 @@ export async function takeOffKpi(input: Parameters<typeof perf.takeOffPersonKpi>
     return { error: publicErrorMessage(error) };
   }
 }
+
+export async function stopEmails(input: Parameters<typeof perf.setOptOut>[1]): Promise<{ done: true } | { error: string }> {
+  try {
+    await requireOnehrAdminAccess();
+    await perf.setOptOut(await getSession(), input);
+    return { done: true };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
+
+export async function restartEmails(input: Parameters<typeof perf.endOptOut>[1]): Promise<{ done: true } | { error: string }> {
+  try {
+    await requireOnehrAdminAccess();
+    await perf.endOptOut(await getSession(), input);
+    return { done: true };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}

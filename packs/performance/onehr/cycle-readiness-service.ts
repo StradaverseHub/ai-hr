@@ -181,8 +181,8 @@ export const wiredPorts: ReadinessPorts = {
   // The release board's own rows, which answer the super admin only; anyone else reads "not checked".
   gradeH: async (tx, cycleId) => {
     const [row] = await tx.execute<{ super: boolean; unreleased: number; nobu: number }>(sql`
-      select app.onehr_ye_super() as super, coalesce(sum(u.people) filter (where u.seated), 0)::int as unreleased,
-        count(u.company_id) filter (where not u.seated)::int as nobu
+      select app.onehr_ye_super() as super, coalesce(sum(u.people) filter (where u.seated or u.offline = u.people), 0)::int as unreleased,
+        count(u.company_id) filter (where not u.seated and u.offline < u.people)::int as nobu
       from (select 1) one left join app.onehr_gradeh_release_state(${cycleId}::uuid) u on u.released_at is null`);
     return { unreleased: row?.super ? row.unreleased : null, unitsWithoutBuCeo: row?.nobu ?? 0 };
   },

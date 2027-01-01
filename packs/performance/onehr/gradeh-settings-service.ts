@@ -14,7 +14,8 @@ import { AREAS_OFF } from './access-admin-items';
 import { loadAccess } from './access-store';
 import { GRADEH_DEFAULTS, gradehLpMax, gradehPerfCutsError, gradehPoints, gradehPotCutsError, gradehSetting,
   type GradehSettingName } from './gradeh-model';
-import { gradehSwitchedOn } from './gradeh-people-service';
+import { syncGradehCutoff } from './gradeh-confirm-service';
+import { gradehSwitchedOn, onList } from './gradeh-people-service';
 import { reworkGradeh, type GradehRework } from './gradeh-rework';
 import { gradehScales } from './form-text-service';
 import { policySchema } from './model';
@@ -72,7 +73,7 @@ const ratioSeen = (stored: ReadonlyMap<string, string>) => JSON.stringify(ratioR
 async function ratioFollow(tx: Tx, cycleId: string) {
   const units = await tx.select({ id: company.id, parentId: company.parentCompanyId, name: company.legalName, people: sql<number>`count(*)::int` })
     .from(onehrGradehPerson).innerJoin(employment, eq(employment.id, onehrGradehPerson.employmentId)).innerJoin(company, eq(company.id, employment.companyId))
-    .where(eq(onehrGradehPerson.cycleId, cycleId)).groupBy(company.id, company.parentCompanyId, company.legalName);
+    .where(onList(cycleId)).groupBy(company.id, company.parentCompanyId, company.legalName);
   const names = new Map((await tx.select({ id: company.id, name: company.legalName }).from(company)).map((c) => [c.id, c.name]));
   const groups = new Map<string, { bg: string; label: string; people: number; units: { key: string; label: string; people: number }[] }>();
   for (const u of units) {
@@ -143,7 +144,7 @@ export async function getGradehSettings(ctx: SessionContext, scope = '') {
     if (!cycle) return { cycle: null, notOffered: NOT_OFFERED };
     const stored = await readStore(tx), id = cycle.cycleId;
     const get = <K extends GradehSettingName>(n: K, c: string | null = id) => gradehSetting(n, stored, c);
-    const [people] = await tx.select({ n: sql<number>`count(*)::int` }).from(onehrGradehPerson).where(eq(onehrGradehPerson.cycleId, id));
+    const [people] = await tx.select({ n: sql<number>`count(*)::int` }).from(onehrGradehPerson).where(onList(id));
     const points = gradehPoints(get('gradeh_points'));
     const follow = await ratioFollow(tx, id), [askBg = '', askUnit = ''] = scope.split('|');
     const group = follow.find((g) => g.bg === askBg), unit = group?.units.find((u) => u.key === askUnit);
@@ -246,6 +247,12 @@ async function runSetting(ctx: SessionContext, action: GradehSettingAction, f: F
           : `${cycle.name} has no confirmation cut-off: nobody is asked.`;
       }
       await tx.update(onehrCycle).set({ policy: policySchema.parse(policy), revision: cycle.revision + 1 }).where(eq(onehrCycle.cycleId, id));
+      if (action === 'cutoff') {
+        // The list follows a changed cut-off at once.
+        const moved = await syncGradehCutoff(tx, ctx, userId, null);
+        const parts = [...(moved.held.length ? [`${moved.held.length} held out`] : []), ...(moved.broughtIn.length ? [`${moved.broughtIn.length} back on the list`] : [])];
+        if (parts.length) message += ` Grade H Appraisal follows the cut-off: ${parts.join('; ')}.`;
+      }
       return said(message);
     }
 

@@ -1121,6 +1121,11 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:22451,when:1795495019051,tag:'19051_onehr_profile_state_permission'},
  {idx:22452,when:1795495019052,tag:'19052_onehr_bar_next'},
  {idx:22453,when:1795495019053,tag:'19053_onehr_gradeh_past'},
+ {idx:23360,when:1795495019960,tag:'19960_onehr_email_sender'},
+ {idx:23361,when:1795495019961,tag:'19961_onehr_email_reminder_once'},
+ {idx:23362,when:1795495019962,tag:'19962_onehr_email_optout'},
+  {idx:23363,when:1795495019963,tag:'19963_onehr_email_optout_no_delete'},
+ {idx:23364,when:1795495019964,tag:'19964_onehr_email_skip'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1928,6 +1933,11 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '19051_onehr_profile_state_permission':'cfbbc5053aba369ed671cf008d7908fc9259e725b2fd9d9dbf1e783084569372',
  '19052_onehr_bar_next':'91beb5afc1126a8b4e899d3921931d0d82860371e2e10ddf8d56d9cb0b9726c8',
  '19053_onehr_gradeh_past':'6cfc5f0927d3f56b3b858f840b12dbff6d0af1030202bf357c77e8fe4749d01d',
+ '19960_onehr_email_sender':'f10550f0ed0d8b49a7887497b8ab40bd397b561174de303ac81eb12de3d395eb',
+ '19961_onehr_email_reminder_once':'f7a052458f601564d4c7c94d6f8d945ef14c3fa851e64d395f1c71dc1bd9c2c0',
+ '19962_onehr_email_optout':'a093aa804351bd37ebe3a9a3a9fa1cc6d83e3ff0fcfd9ac9d251dfb240edc209',
+ '19963_onehr_email_optout_no_delete':'d5ad1a964e5894e79f80664df4dd4cbd1ee2027b89f79a1cc4c096d0d71de977',
+ '19964_onehr_email_skip':'82036330987b3c93f4f12e741104536bf4d7cdc234292325ae9462c16746ac0a',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);
