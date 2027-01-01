@@ -33,11 +33,12 @@ async function recorded(employmentId:string):Promise<Record<string,unknown[]>>{
  return out;
 }
 const withoutIds=(value:unknown)=>JSON.parse(JSON.stringify(value).replace(/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/g,'id')) as unknown;
-/** What an employee is paid: every figure of the payslip, its lines, the lines from attendance, and the amounts the payroll holds for them. */
+/** What an employee is paid: every figure of the payslip, its lines, the lines from attendance, and the amounts the payroll holds for them. The
+ * lines are put in the order of their codes: Payroll reads them by their random ids, so two employees may have them in another order. */
 async function pay(run:string,employmentId:string){
  const own=await slip(run,employmentId),held=await owner.db.select({code:s.payComponent.code,amount:s.payrollBatchComponent.amount}).from(s.payrollBatchComponent).innerJoin(s.payComponent,eq(s.payComponent.id,s.payrollBatchComponent.componentId))
   .where(and(eq(s.payrollBatchComponent.batchId,run),eq(s.payrollBatchComponent.employmentId,employmentId))).orderBy(asc(s.payComponent.code),asc(s.payrollBatchComponent.amount));
- return {figures:Object.fromEntries(Object.entries(own).filter(([,value])=>typeof value==='string'&&/^-?\d+(?:\.\d+)?$/.test(value))),items:withoutIds(storedComponentLines(own.statutory)),attendance:await lines(employmentId,run),held};
+ return {figures:Object.fromEntries(Object.entries(own).filter(([,value])=>typeof value==='string'&&/^-?\d+(?:\.\d+)?$/.test(value))),items:withoutIds(storedComponentLines(own.statutory).toSorted((one,two)=>String(one.code).localeCompare(String(two.code)))),attendance:await lines(employmentId,run),held};
 }
 /** The closed employee is paid as the open one, and nothing that was recorded or stored for the closed dates has moved. */
 async function samePay(run:string,closed:string,open:string,before:Record<string,unknown[]>,what:string){
