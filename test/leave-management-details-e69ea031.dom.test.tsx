@@ -134,8 +134,9 @@ describe('e69ea031 Leave Entitlement Details', () => {
     const taken = within(screen.getByTestId('leave-details-taken')).getAllByRole('row').slice(1);
     expect(taken.map((r) => r.textContent)).toEqual(['2026-02-10 – 2026-02-112.00Approved']);
     const link = new URL(within(taken[0]).getByRole('link').getAttribute('href')!, 'http://x');
-    expect(link.pathname).toBe('/leave/employee-records');
-    expect(Object.fromEntries(link.searchParams)).toEqual({ emp: EMP, type: AL });
+    // 0c66303a: the employee's Leave History, for the leave type and the year of the leave.
+    expect(link.pathname).toBe('/admin/leave-config/leave-management');
+    expect(Object.fromEntries(link.searchParams)).toEqual({ emp: EMP, tab: 'history', type: AL, year: '2026' });
     expect(within(screen.getByTestId('leave-details-pending')).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['2026-07-011.00Pending']);
   });
 
@@ -166,7 +167,7 @@ describe('e69ea031 Leave Entitlement Details', () => {
       ['system_adjustment', '2026-05-01', '—', '-0.50'],
     ]);
     expect(rows[4].children[1].textContent).toBe('Leave takenApproved');
-    expect(within(rows[4]).getByRole('link').getAttribute('href')).toBe(`/leave/employee-records?emp=${EMP}&type=${AL}`);
+    expect(within(rows[4]).getByRole('link').getAttribute('href')).toBe(`/admin/leave-config/leave-management?emp=${EMP}&tab=history&type=${AL}&year=2026`);
   });
 
   it('says so when a list is empty', async () => {
@@ -200,7 +201,7 @@ describe('e69ea031 Leave Entitlement Details', () => {
 
   it('highlights the open row, and switching leave type hides the previous details but not the overview', async () => {
     const overview: LeaveEntitlementOverview = { employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026], asOf: '2026-06-15',
-      rows: [row(), row({ leaveTypeId: ML, leaveType: 'Fictional Medical', code: 'FML' })], ineligibleWithDays: 0, ineligibleNames: [] };
+      rows: [row(), row({ leaveTypeId: ML, leaveType: 'Fictional Medical', code: 'FML' })], ineligibleWithDays: 0, ineligibleTypes: [] };
     const hidden = { emp: EMP, tab: 'entitlement', type: AL };
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">

@@ -89,8 +89,8 @@ describe('faec69d3 Leave Entitlement Overview', () => {
     expect(rows.has(ineligibleEmpty)).toBe(false);
     // Only the ineligible type that holds days is counted; the empty one is not.
     expect(o.ineligibleWithDays).toBe(1);
-    // 6da9ffc4: the line under the table names it, from the same read.
-    expect(o.ineligibleNames).toEqual(['Fictional Female-only Leave']);
+    // 6da9ffc4: the line under the table names it, with its days (0c66303a), from the same read.
+    expect(o.ineligibleTypes).toEqual([{ name: 'Fictional Female-only Leave', balance: 3 }]);
     // Hand-worked from the ledger above (no pending requests, so Available = the ledger balance at the date).
     expect(rows.get(annual)!.available).toBe(22.5);
     expect(rows.get(annual)!.balance).toBe(22.5);

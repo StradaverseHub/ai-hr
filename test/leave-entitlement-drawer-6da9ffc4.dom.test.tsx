@@ -56,7 +56,7 @@ const rows = [
   row({ leaveTypeId: SL, leaveType: 'Fictional Study', code: 'FSL', available: -0.5, taken: 4.5, overutilized: 0.5, forfeitedBf: 1, pending: 0 }),
 ];
 const overview: LeaveEntitlementOverview = {
-  employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026], asOf: '2026-06-15', rows, ineligibleWithDays: 0, ineligibleNames: [],
+  employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026], asOf: '2026-06-15', rows, ineligibleWithDays: 0, ineligibleTypes: [],
 };
 const hidden = { emp: EMP, tab: 'entitlement' };
 const intl = ({ children }: { children: ReactNode }) => <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">{children}</NextIntlClientProvider>;

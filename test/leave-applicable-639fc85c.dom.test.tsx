@@ -87,7 +87,7 @@ const row = (leaveTypeId: string, over: Partial<LeaveEntitlementOverviewRow> = {
 const pool = { ...uses('P'), contributingLeaveTypes: ['Fictional P', 'Fictional B'], contributions: [{ leaveTypeId: 'B', leaveType: 'Fictional B', code: 'B', share: 0, pendingShare: 0 }] };
 const show = async (rows: LeaveEntitlementOverviewRow[], notCovered: number | undefined, locale: Locale = 'en') => {
   at.locale = locale;
-  const overview: LeaveEntitlementOverview = { employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026], asOf: '2026-06-15', rows, ineligibleWithDays: 0, ineligibleNames: [] };
+  const overview: LeaveEntitlementOverview = { employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026], asOf: '2026-06-15', rows, ineligibleWithDays: 0, ineligibleTypes: [] };
   const drawn = await EntitlementOverview({ overview, notCovered, action: '/admin/leave-config/leave-management', hidden: { emp: EMP, tab: 'entitlement' } });
   const intl = ({ children }: { children: ReactNode }) => <NextIntlClientProvider locale={locale} messages={LOCALES[locale]} timeZone="Asia/Kuala_Lumpur">{children}</NextIntlClientProvider>;
   return rtlRender(<div data-filter-room="">{drawn}</div>, { wrapper: intl });
