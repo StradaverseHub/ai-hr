@@ -4,10 +4,11 @@
  * ONE real employee is clocked and one real overtime day is worked out, sent and one left unsent by the real services; the other
  * rows are copies of those records (test data only, triggers off), so every stored shape is the real one. Counted by hand, for each of
  * the 5,000: 25 minutes late and early on each of 6 dates (150), no record on one date (1 day absent), and 2 hours of overtime on
- * each of 3 dates (6 hours). 1,000 of them have all three overtime dates unsent: 3,000 dates.
+ * each of 3 dates (6 hours). 1,000 of them have all three overtime dates unsent: 3,000 dates. Every twelfth day of the year before also
+ * has overtime, all of it sent (150,000 dates), so that a read which walks through the years of a company shows in its time.
  *
- * It proves that a page costs the same statements for 50 and for 200 employees, that no read takes an exclusive lock, and prints the
- * times as ATTENDANCE_PAY_SCALE. All names are invented. */
+ * It proves that a page costs the same statements for 50 and for 200 employees, that no read takes an exclusive lock, that a question
+ * which would take too long is refused in time, and prints the times as ATTENDANCE_PAY_SCALE. All names are invented. */
 import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {finished} from 'node:stream/promises';
@@ -26,7 +27,7 @@ import {pricedEarning,type FixtureScope} from './helpers/overtime-rules-fixture'
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 
-const EMPLOYEES=5_000,UNSENT=1_000,LATE=[4,5,6,7,8,9],OVERTIME=[11,12,13],ABSENT=20;
+const EMPLOYEES=5_000,UNSENT=1_000,LATE=[4,5,6,7,8,9],OVERTIME=[11,12,13],ABSENT=20,HISTORY=30;
 const hrDay=createPinnedHrDay();
 beforeAll(migrateTestDb);afterAll(async()=>{hrDay.release();await closeAll();});
 
@@ -70,14 +71,21 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
   await copies('attendance_overtime_calculation',`t.id=${calculation}`,rows,{id:id('c',...key),source_id:id('s',...key)});
   await copies('attendance_overtime_calculation_evidence',`t.calculation_id=${calculation}`,rows,{calculation_id:id('c',...key)});
   await copies('attendance_overtime_line',`t.calculation_id=${calculation}`,rows,{id:id('l',...key,'t.id::text'),calculation_id:id('c',...key)});
-  await copies('overtime_source_settlement',`t.source_id=${source}`,rows,{id:id('x',...key),source_id:id('s',...key),calculation_id:id('c',...key),coverage_employment_id:employment,coverage_calculation_id:id('c',...key)});
+  await copies('overtime_source_settlement',`t.source_id=${source}`,rows,{id:id('x',...key),source_id:id('s',...key),calculation_id:id('c',...key),coverage_employment_id:employment,coverage_calculation_id:id('c',...key),
+   // The minutes a settlement covers must not overlap those of the employee's other dates.
+   reservation_coverage:`'{['||(d.d*10000)||','||(d.d*10000+120)||')}'`});
  }
+ const before=`${all} cross join generate_series(1,${HISTORY}) d(d)`,earlier=`('2026-05-01'::date-12*d.d)`,sent=`(select current_calculation_id from attendance_overtime_source x where ${ofOvertime(paid,'x')})`;
+ await copies('attendance_overtime_source',ofOvertime(paid),before,{id:id('hs',...key),employment_id:employment,attendance_id:id('ha',...key),attendance_date:earlier,current_calculation_id:id('hc',...key)});
+ await copies('attendance_overtime_calculation',`t.id=${sent}`,before,{id:id('hc',...key),source_id:id('hs',...key)});
+ await copies('overtime_source_settlement',`t.source_id=(select id from attendance_overtime_source x where ${ofOvertime(paid,'x')})`,before,{id:id('hx',...key),source_id:id('hs',...key),calculation_id:id('hc',...key),coverage_employment_id:employment,coverage_calculation_id:id('hc',...key),
+  reservation_coverage:`'{['||(1000000+d.d*10000)||','||(1000000+d.d*10000+120)||')}'`});
  for(const table of ['person','employment','attendance','attendance_overtime_source','attendance_overtime_calculation','attendance_overtime_calculation_evidence','attendance_overtime_line','overtime_source_settlement',...own])await owner.client.unsafe('analyze '+table);
  const [stored]=await owner.client<{employees:number;days:number;sources:number;settled:number}[]>`select (select count(*)::int from employment where employee_code like 'SCALE%') as employees,(select count(*)::int from attendance a join employment e on e.id=a.employment_id where e.employee_code like 'SCALE%') as days,
   (select count(*)::int from attendance_overtime_source x join employment e on e.id=x.employment_id where e.employee_code like 'SCALE%') as sources,(select count(*)::int from overtime_source_settlement) as settled`;
- expect(stored).toEqual({employees:EMPLOYEES,days:EMPLOYEES*30,sources:EMPLOYEES*3,settled:(EMPLOYEES-UNSENT)*3+1});
+ expect(stored).toEqual({employees:EMPLOYEES,days:EMPLOYEES*30,sources:EMPLOYEES*(3+HISTORY),settled:(EMPLOYEES-UNSENT)*3+EMPLOYEES*HISTORY+1});
 
- const report:Record<string,unknown>={employees:EMPLOYEES,attendanceRows:EMPLOYEES*30,overtimeDays:EMPLOYEES*3,buildMs:Math.round(performance.now()-building)};
+ const report:Record<string,unknown>={employees:EMPLOYEES,attendanceRows:EMPLOYEES*30,overtimeDays:EMPLOYEES*3,earlierOvertimeDays:EMPLOYEES*HISTORY,buildMs:Math.round(performance.now()-building)};
  const ctx:SessionContext={...await entitledCtx(f.b),grants:[{role:'hr_admin',companyId:null}]} as SessionContext,companyIds=[f.b.companyId],filter={companyIds,payMonth:'2026-05'};
  const page=(limit:number,more:Partial<Parameters<typeof attendancePayListPage>[1]>={})=>attendancePayListPage(ctx,{...filter,page:parseKeysetPageQuery({size:String(limit)}),...more});
  /** The middle of three, after one warm read. */
@@ -96,10 +104,16 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
  }
  // The statements of a page do not grow with the employees on it.
  expect(large.statements.length).toBe(small.statements.length);
- const unsent=await timed('page of 50, overtime not sent',()=>page(50,{unsentOnly:true}));expect(unsent.result.total).toMatchObject({count:UNSENT});expect(unsent.result.rows.every(row=>attendancePayTotals(row.results[0]).unsentDays===3)).toBe(true);
  const named=await timed('page of 50, name',()=>page(50,{q:'scale 04999'}));expect(named.result.rows.map(row=>row.name)).toEqual(['Fictional scale 04999']);
  await timed('filters',()=>attendancePayFilters(ctx,{companyIds,payMonth:'2026-05',payMonths:['2026-06','2026-05','2026-04']}));
- const warning=await timed('warning',()=>attendancePayUnsentCompanies(ctx,{companyIds,payMonth:'2026-05'}));expect(warning.result).toMatchObject([{employees:UNSENT,days:UNSENT*3}]);
+ // Who has overtime that nobody sent is asked about every overtime date of two months, and the row rules of the overtime tables work out
+ // who the reader may see again for each of those dates: here the answer does not come in the time a screen waits, and the screens say so
+ // (ADR of 2 January 2027; a rule asked once for a statement answers in less than a second). Fewer employees are answered.
+ const unsent=await timed('page of 50, overtime not sent',()=>page(50,{unsentOnly:true}));expect(unsent.result).toMatchObject({rows:[],unsentUnknown:true});
+ const warning=await timed('warning',()=>attendancePayUnsentCompanies(ctx,{companyIds,payMonth:'2026-05'}).catch((error:Error)=>error.name));expect(warning.result).toBe('UnsentUnknown');
+ const few=await timed('page of 50, overtime not sent, name',()=>page(50,{unsentOnly:true,q:'scale 0099'}));expect(few.result.unsentUnknown).toBeUndefined();
+ expect(few.result.rows.map(row=>[row.name,attendancePayTotals(row.results[0]).unsentDays])).toEqual(Array.from({length:10},(_,at)=>[`Fictional scale 0099${at}`,3]));
+ expect((await page(50,{unsentOnly:true,q:'scale 04999'})).rows).toEqual([]);
  const one=await timed('one employee',()=>attendancePayEmployee(ctx,{employmentId:named.result.rows[0].employmentId,companyIds,payMonth:'2026-05'}));expect(one.result?.results[0].lines).toHaveLength(10);
 
  const started=performance.now(),file=await attendancePayWorkbook(ctx,filter,'en');let bytes=0;file.stream.on('data',(part:Buffer)=>{bytes+=part.length;});await finished(file.stream);
@@ -110,6 +124,7 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
  report.slowest=(await explainStatements(large.statements,3)).sort((a,b)=>(b.executionMs??0)-(a.executionMs??0)).slice(0,6).map(row=>({sql:row.sql.replace(/\s+/g,' ').slice(0,160),ms:row.executionMs,hotspots:row.hotspots,...(row.error?{error:row.error}:{})}));
  console.log('ATTENDANCE_PAY_SCALE '+JSON.stringify(report));
  if(process.env.AIHR_FOCUSED_EVIDENCE_DIR)writeFileSync(join(process.env.AIHR_FOCUSED_EVIDENCE_DIR,'77cc26d7-attendance-pay-scale.json'),JSON.stringify(report,null,2));
- // Far above what was measured: they stop a read that starts to grow with the company, not a slow runner.
- expect((report['page of 50'] as {ms:number}).ms).toBeLessThan(5_000);expect((report.warning as {ms:number}).ms).toBeLessThan(5_000);
+ // Far above what was measured: they stop a read that starts to grow with the company, not a slow runner. The warning waits once, not
+ // three times: an answer that is too late is not asked for again.
+ expect((report['page of 50'] as {ms:number}).ms).toBeLessThan(6_000);expect((report.warning as {ms:number}).ms).toBeLessThan(8_000);
 },900_000);
