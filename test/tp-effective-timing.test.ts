@@ -37,10 +37,11 @@ for(const [EMPLOYEES,MONTHS,ROUNDS] of [[60,9,3],[300,9,2]] as [number,number,nu
  const draft=await previewPayrollHistoryUpload(ctx,{name:'plan.csv',operationKey:randomUUID(),content:Buffer.from(toCsv([Array.from(PAYROLL_HISTORY_HEADERS),...rows]))});
  expect(draft.plan.counts.invalid).toBe(0);
  await confirmPayrollHistoryUpload(ctx,{attemptId:draft.attemptId,previewHash:draft.plan.previewHash,confirmReplacement:true});
- await owner.db.update(schema.payComponent).set({includedInPcb:true}).where(eq(schema.payComponent.id,travel.id));
+ const taxable=(on:boolean)=>owner.db.update(schema.payComponent).set({includedInPcb:on}).where(eq(schema.payComponent.id,travel.id));
  say(`${EMPLOYEES} imported ${Math.round(performance.now()-at)} ms`);at=performance.now();
  const {batchId}=await createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-10'});await generatePayslips(ctx,{batchId});
  say(`${EMPLOYEES} processed ${Math.round(performance.now()-at)} ms`);
+ for(const [v,body] of [['old',BEFORE],['new',AFTER]] as const)await owner.client.begin(async t=>{await t.unsafe(define('t_plan',body));await t`select set_config('app.tenant_id',${b.tenantId},true),set_config('jit','off',true)`;const ids=(await t<{id:string}[]>`select id::text as id from payslip`).map(r=>r.id);for(let i=0;i<5;i++){const plan=(await t.unsafe(`explain (analyze,buffers) select count(*) from app.t_plan('{${ids.join(',')}}'::uuid[])`)).map(r=>String((r as Record<string,string>)['QUERY PLAN']).replace(/'\{.*\}'/g,'IDS').slice(0,200));if(i===4)for(const l of plan)say(`PLAN ${v} ${l}`);}});
  const state=async(name:string)=>{
   for(const t of tables){await owner.client`delete from pg_statistic where starelid=('public.'||${t})::regclass`;await owner.client`update pg_class set reltuples=-1,relpages=0 where oid=('public.'||${t})::regclass`;}
   for(const t of name==='all'?tables:name==='batch'?['payroll_batch']:[])await owner.client.unsafe('analyze public.'+t);
@@ -51,8 +52,8 @@ for(const [EMPLOYEES,MONTHS,ROUNDS] of [[60,9,3],[300,9,2]] as [number,number,nu
  const selection={companyId:b.companyId,year:2026,upToMonth:MONTHS,employmentIds:null};
  for(let round=0;round<ROUNDS;round++)for(const name of ['all','none','batch'])for(const [variant,body,steady] of [['old',BEFORE,false],['842',BEFORE,true],['new',AFTER,false],['new+842',AFTER,true]] as const){
   await owner.client.unsafe(define('payroll_history_effective_ids',body));(globalThis as unknown as {__steady?:boolean}).__steady=steady;await state(name);
-  await time(`${name} ${variant} preview`,async()=>{const p=await calculateTaxBasisPreview(ctx,selection);hashes.add(p.previewHash);expect(p.eligibleCount).toBe(EMPLOYEES);});
-  if(steady)continue;
+  await taxable(true);await time(`${name} ${variant} preview`,async()=>{const p=await calculateTaxBasisPreview(ctx,selection);hashes.add(p.previewHash);expect(p.eligibleCount).toBe(EMPLOYEES);});
+  await taxable(false);if(steady)continue;
   await time(`${name} ${variant} list`,async()=>{lists.add(JSON.stringify((await listProcessedPayslipsAcross(ctx,{companyIds:[b.companyId]})).map(r=>(r as {id:string}).id)).length+'');});
   await time(`${name} ${variant} reprocess50`,async()=>{expect((await reprocessSelectedEmployees(ctx,{batchId,employmentIds:people.slice(0,50),reason:'Fictional timing',idempotencyKey:randomUUID()})).status).toBe('completed');});
  }
