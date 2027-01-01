@@ -68,6 +68,11 @@ const TAB_CONTENT_COMPONENTS = [
   'app/admin/leave-config/types/leave-type-workspace.ts',
   'app/admin/leave-config/types/tab-save.tsx',
   'app/admin/leave-config/types/leave-type-steps.tsx',
+  'app/admin/leave-config/types/leave-type-step-bar.tsx',
+  'app/admin/leave-config/types/leave-type-frame.tsx',
+  'app/admin/leave-config/types/leave-type-screen.tsx',
+  'app/admin/leave-config/types/leave-type-settings.tsx',
+  'app/admin/leave-config/entitlement-tables/leave-type-tables-step.tsx',
   // 030d6d8d — the Add New Leave pop-up moved out of the workspace into its own file; scanned so the convention
   // follows it.
   'components/leave-type-add-dialog.tsx',
@@ -128,6 +133,8 @@ describe('leave configuration — no page-level width caps', () => {
         'app/admin/leave-config/entitlement-tables/page.tsx',
         'app/admin/leave-config/approval-chains/page.tsx',
         'app/admin/leave-config/generate/page.tsx',
+        // fed8129b revision 2 — the History Log, its sub-screen.
+        'app/admin/leave-config/generate/history/page.tsx',
         'app/admin/leave-config/adjustments/page.tsx',
         // 864b2f2d — its two sub-screens. The landing page and the history are drawn by list-screen.tsx, listed below.
         'app/admin/leave-config/adjustments/new/page.tsx',

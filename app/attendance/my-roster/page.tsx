@@ -3,6 +3,7 @@ import {notFound} from 'next/navigation';
 import {ownAttendanceRecordSubject} from '../my-records/subject';
 import {personalCalendarHolidayContext} from './holiday-context';
 import {personalHolidayContext} from '@/lib/personal-holiday-context';
+import {formatDmy} from '@/lib/date-display';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
@@ -79,6 +80,8 @@ export default async function MyRosterPage({
 
   const replacementT=await getTranslations('replacementHoliday');
   const {originals,replacements}=await personalCalendarHolidayContext(s,loaded.employmentId,w.from,w.to);
+  // HR decided that none is required: there is nothing to tell the employee about the day.
+  const shown=replacements.filter(row=>row.replacementDate||row.status==='review');
   const view:CalendarRosterView={...loaded,days:loaded.days.map(day=>({...day,
     selected:day.date===state.selected,isToday:day.date===today,navigation:state,
     holidayNotes:personalHolidayContext(day.date,originals,replacements,{original:replacementT('original'),replacement:replacementT('replacement'),review:replacementT('review')}),
@@ -114,7 +117,7 @@ export default async function MyRosterPage({
     <div className={pageWideCls}>
       <PageHeader title={t('myCalendar.title')} description={subtitleParts.join(' · ')} />
       <PersonalAttendanceTabs state={state} t={t}/>
-      {replacements.length>0&&<Card className="space-y-2 p-4"><h2 className="text-sm font-medium">{replacementT('calendarHint')}</h2><p className="text-xs text-muted-foreground">{replacementT('originalKept')}</p><ul className="space-y-1 text-sm">{replacements.map(r=><li key={r.id}>{r.replacementDate} · {r.sourceName} ({r.sourceDate}){(r.status==='review'||r.coverageReason)&&` · ${replacementT('review')}`}</li>)}</ul></Card>}
+      {shown.length>0&&<Card className="space-y-2 p-4"><h2 className="text-sm font-medium">{replacementT('calendarHint')}</h2><p className="text-xs text-muted-foreground">{replacementT('originalKept')}</p><ul className="space-y-1 text-sm">{shown.map(r=><li key={r.id}>{r.replacementDate&&`${formatDmy(r.replacementDate)} · `}{r.sourceName} ({formatDmy(r.sourceDate)}){(r.status==='review'||r.coverageReason)&&` · ${replacementT('review')}`}</li>)}</ul></Card>}
 
       {/* View switch on the left, window stepper on the right — the approved picture's control row. */}
       <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">

@@ -50,7 +50,7 @@ const leaveHr = new Set(['/admin/leave-config/adjustments',
   '/admin/leave-config/leave-credit','/leave/employee-balances',
   // 73772a36 (revision 3): Leave Management is a Leave > HR entry beside Employee Leave Inquiry, not Configuration.
   '/admin/leave-config/leave-management',
-  // 40efe4ea: Application Status lists every employee's applications, so it sits under Leave > HR, not Mine.
+  // 40efe4ea: Application History lists every employee's applications, so it sits under Leave > HR, not Mine.
   '/leave/application-status',
   // f733bb69: Request on Behalf and Approve on Behalf act for other people, so they sit under Leave > HR, not Mine
   // (60c7dca0 always meant HR). Placement only: same rows, addresses and permission checks.

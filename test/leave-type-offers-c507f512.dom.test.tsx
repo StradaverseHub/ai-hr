@@ -37,6 +37,7 @@ const TYPES: LeaveTypeOption[] = [
   { id: 'travel', label: 'Travel Leave', code: 'TRV', durations: null, offer: { kind: 'advance', days: 2.5 } },
   { id: 'garden', label: 'Garden Leave', code: 'GDN', durations: null, offer: { kind: 'unpaid', paid: true } },
   { id: 'unpaid', label: 'Unpaid Leave', code: 'UNPAID', durations: null, offer: { kind: 'unpaid', paid: false } },
+  { id: 'volunteer', label: 'Volunteer Leave', code: 'VOL', durations: null, offer: { kind: 'paid' } },
   { id: 'emergency', label: 'Emergency Leave', code: 'EMERGENCY', durations: null, offer: { kind: 'other_leave' } },
   { id: 'study', label: 'Study Leave', code: 'STD', durations: null, offer: { kind: 'none', days: 0 } },
 ];
@@ -81,7 +82,8 @@ describe('Apply for Leave · the list', () => {
       ['marriage', 'Marriage Leave', '0.00 days available'],
       ['travel', 'Travel Leave', '2.50 days can be taken in advance'],
       ['garden', 'Garden Leave', 'Taken as unpaid leave'],
-      ['unpaid', 'Unpaid Leave', 'No balance needed (unpaid)'],
+      ['unpaid', 'Unpaid Leave', 'Unpaid, no balance needed'],
+      ['volunteer', 'Volunteer Leave', 'Paid, no balance needed'],
       ['emergency', 'Emergency Leave', 'Taken from your other leave'],
       ['study', 'Study Leave', '0.00 days available'],
     ]);
@@ -98,7 +100,7 @@ describe('Apply for Leave · the list', () => {
       const texts = Object.fromEntries(options().map(([id, , text]) => [id, text]));
       expect(texts.annual, locale).toContain('8.50');
       expect(texts.travel, locale).toContain('2.50');
-      expect(new Set([texts.garden, texts.unpaid, texts.emergency, texts.annual, texts.travel]).size, `${locale}: five different sentences`).toBe(5);
+      expect(new Set([texts.garden, texts.unpaid, texts.volunteer, texts.emergency, texts.annual, texts.travel]).size, `${locale}: six different sentences`).toBe(6);
       expect(texts.secret, locale).toBeNull();
       cleanup();
     }
@@ -134,7 +136,7 @@ describe('Apply for Leave · the list', () => {
     await openList();
     expect(options().every(([, , text]) => text === null)).toBe(true);
     // The order would say as much as the figures, so it is by name: a group in the place of its own name.
-    expect(options().map(([, label]) => label)).toEqual(['Annual Leave', 'Emergency Leave', 'Garden Leave', 'Replacement Leave', 'Sabbatical Leave', 'Compassionate Leave', 'Marriage Leave', 'Study Leave', 'Travel Leave', 'Unpaid Leave']);
+    expect(options().map(([, label]) => label)).toEqual(['Annual Leave', 'Emergency Leave', 'Garden Leave', 'Replacement Leave', 'Sabbatical Leave', 'Compassionate Leave', 'Marriage Leave', 'Study Leave', 'Travel Leave', 'Unpaid Leave', 'Volunteer Leave']);
   });
 
   it('is the plain list of names when no figure could be read, and still sends', async () => {
@@ -158,7 +160,7 @@ describe('Apply for Leave · below the dates', () => {
     expect(screen.getByTestId('leave-no-days').textContent).toBe('You have no days of this leave type. Ask HR about your days before you apply.');
     await userEvent.click(screen.getByRole('button', { name: en.leave.submitRequest }));
     await waitFor(() => expect(submit).toHaveBeenCalled());
-    for (const id of ['unpaid', 'travel', 'garden', 'emergency', 'secret', 'annual']) {
+    for (const id of ['unpaid', 'volunteer', 'travel', 'garden', 'emergency', 'secret', 'annual']) {
       await choose(id);
       expect(screen.queryByTestId('leave-no-days'), id).toBeNull();
       expect(screen.queryByTestId('leave-credits'), id).toBeNull();

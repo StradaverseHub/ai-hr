@@ -1,4 +1,4 @@
-import { ActionButton } from '@/components/ui/action-button';
+import { RosterRowSubmit } from '@/components/roster-replacement-submit';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
@@ -37,6 +37,9 @@ import { RosterEditDates, type EditDate } from './date-picker';
  * `rowAssignAction` → `assignRosterRow`, which loops the PER-DATE primitives so the Audit Trail gets one
  * reversible entry per date with the shift before and after. Nothing about who may write, or what is
  * written, moved with the screen.
+ *
+ * 274894d1 — dates that move a public holiday are asked about first, on this page, with every new date in one list
+ * (components/roster-replacement-submit.tsx). The form post below stays the way without scripts.
  *
  * GUARD: `scopedAdmin()` — `requireAdmin` plus the active company scope, the same two admin roles the
  * matrix derives for requireAdmin (lib/permissions.ts registers this route beside /roster/import for
@@ -186,7 +189,7 @@ export default async function RosterEditPage({
                     <option value="clear">{t('clear')}</option>
                   </select>
                 </label>
-                <ActionButton actionKind="saving" className={btnPrimary}>{t('rowEditSave')}</ActionButton>
+                <RosterRowSubmit today={todayIso} className={btnPrimary}>{t('rowEditSave')}</RosterRowSubmit>
                 <Link href={listHref} className="rounded-md border border-border px-2.5 py-1 text-sm hover:bg-muted">
                   {t('rowEditCancel')}
                 </Link>

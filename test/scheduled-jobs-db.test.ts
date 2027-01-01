@@ -11,12 +11,14 @@ import os from 'node:os';
 import path from 'node:path';
 import postgres from 'postgres';
 import {openScheduledJobLocks,withApplicationName,type ScheduledJobLocks} from '../scripts/lib/scheduled-job-lock';
-import {closeAll,migrateTestDb} from './harness';
+import {closeAll,migrateTestDb,resetDb} from './harness';
 
 const url=()=>process.env.MIGRATION_DATABASE_URL!;
 const opened:ScheduledJobLocks[]=[];const children:ChildProcess[]=[];let probe:postgres.Sql;let dir:string;
 function locks(name:string){const l=openScheduledJobLocks(url(),name);opened.push(l);return l;}
-beforeAll(async()=>{await migrateTestDb();probe=postgres(url(),{max:1,onnotice:()=>{}});},120_000);
+// An empty database: a pass checks everybody a file before this one left waiting, for up to 25 s (REPLACEMENT_SWEEP_BUDGET_MS), and the
+// times below are those of a pass with no work.
+beforeAll(async()=>{await migrateTestDb();await resetDb();probe=postgres(url(),{max:1,onnotice:()=>{}});},120_000);
 afterEach(async()=>{
  for(const child of children.splice(0))if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');
  for(const l of opened.splice(0))await l.end().catch(()=>undefined);

@@ -114,8 +114,8 @@ it('only the table scrolls sideways on a phone, never the page', async ({ signal
   const page = await context.newPage();
   page.setDefaultTimeout(90_000);
   for (const [path, name, there] of [
-    [`/admin/leave-config/policy?leaveType=${b.annualLeaveTypeId}`, 'leave-policy', '[data-tab-save-panel="policy"]'],
-    [`/admin/leave-config/entitlement-tables?leaveType=${b.annualLeaveTypeId}`, 'entitlement-table-step', '[data-testid="entitlement-table-list"]'],
+    [`/admin/leave-config/types?view=policy&leaveType=${b.annualLeaveTypeId}`, 'leave-policy', '[data-tab-save-panel="policy"]'],
+    [`/admin/leave-config/types?view=tables&leaveType=${b.annualLeaveTypeId}`, 'entitlement-table-step', '[data-testid="entitlement-table-list"]'],
     // 939767d3: Audit History, whose table had the hidden heading, is a panel now. The list that stays has none; its page is still held.
     ['/admin/leave-config/leave-credit', 'replacement-credit', '[data-testid="earned-leave-credits"]'],
   ] as const) {

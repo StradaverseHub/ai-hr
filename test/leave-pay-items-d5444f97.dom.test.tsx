@@ -1,11 +1,11 @@
 /**
  * d5444f97 · THE PAY ITEMS ON LEAVE POLICY, as HR uses them (app/admin/leave-config/types/pay-item-cards.tsx):
- *   · Unpaid Leave: "This leave type is unpaid" and "Allow Unpaid Leave when the balance is not enough", and the pay item while
- *     either is ticked, all in one card. It is asked for when that card is saved. A leave type saved without one says so and holds
- *     no other setting back;
+ *   · Unpaid Leave: ONE box, "Allow Unpaid Leave" (revision 5), and the pay item while it is ticked, in one card. It is asked for when
+ *     that card is saved. A leave type saved without one says so and holds no other setting back;
  *   · Negative Balance: allowed, the maximum and the optional pay item in one card;
  *   · "When an employee resigns" is on Annual Leave only, and asks for both of its pay items once one is chosen;
- *   · a No Balance leave type has Unpaid Leave alone, ticked and locked;
+ *   · a No Balance leave type has Unpaid Leave alone: ticked every day is unpaid, not ticked every day is paid, and a change says so
+ *     before it is saved. An older unpaid type with a balance says in one line that it stays unpaid;
  *   · a long list is searched by name and by code, with the keyboard, and each choice reads "Name (CODE)";
  *   · what belongs to a choice that is off is hidden, posts nothing, and is there again when the choice is switched back;
  *   · a pay item switched off since is named and has to be replaced;
@@ -51,7 +51,6 @@ function mount(props: Omit<Parameters<typeof LeavePolicyTab>[0], 'saveTab'>, loc
   return { user: userEvent.setup(), saveTab, errors };
 }
 const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
-const unpaidBox = () => box(T.unpaidTypeLabel);
 const allowBox = () => box(T.unpaidAllowLabel);
 const negativeBox = () => box(en.admin.leave.negativeBalanceHelp);
 /** The Pay item of one setting: both Unpaid Leave and Negative Balance call theirs "Pay item". */
@@ -72,13 +71,12 @@ async function press(user: ReturnType<typeof userEvent.setup>, confirm = false) 
 }
 const sent = (saveTab: ReturnType<typeof mount>['saveTab']) => {
   expect(saveTab).toHaveBeenCalledTimes(1);
-  const { cards, tab } = saveTab.mock.calls[0][0];
-  expect(tab).toBe('policy');
+  const { cards } = saveTab.mock.calls[0][0];
   return cards.map((card) => ({ kind: card.kind, ...('entries' in card ? Object.fromEntries(card.entries) : {}) }));
 };
 
+const LANGUAGES = Object.keys(CATALOGUES) as Locale[];
 describe('d5444f97 · where the pay items are', () => {
-  const LANGUAGES = Object.keys(CATALOGUES) as Locale[];
   it.each(LANGUAGES)('%s: Unpaid Leave and Negative Balance on every leave type, the two for a resignation on Annual Leave only, in that order', (locale) => {
     const words = CATALOGUES[locale].admin.leaveConfigTypes.payrollItems;
     const leave = CATALOGUES[locale].admin.leave;
@@ -89,7 +87,7 @@ describe('d5444f97 · where the pay items are', () => {
       const negative = within(screen.getByTestId('policy-negative-balance')), unpaid = within(screen.getByTestId('policy-unpaid-leave'));
       expect(negative.getByRole('heading', { name: leave.negativeBalanceSectionTitle })).toBeTruthy();
       expect(unpaid.getByRole('heading', { name: words.use.unpaid })).toBeTruthy();
-      expect(unpaid.getAllByRole('checkbox').map((el) => el.closest('label')?.textContent)).toEqual([words.unpaidTypeLabel, words.unpaidAllowLabel]);
+      expect(unpaid.getAllByRole('checkbox').map((el) => el.closest('label')?.textContent)).toEqual([words.unpaidAllowLabel]);
       for (const [use, hint] of [['unpaid', words.unpaidHint], ['negative', words.hint.negative]] as const) {
         const item = screen.getByTestId(`pay-item-${use}`);
         expect(item.querySelector('label')?.textContent, 'the one for a negative balance is optional').toBe(use === 'negative' ? words.payItemLabel : `${words.payItemLabel}*`);
@@ -112,23 +110,41 @@ describe('d5444f97 · where the pay items are', () => {
     }
   });
 
-  it.each(LANGUAGES)('%s: a No Balance leave type has Unpaid Leave alone, ticked and locked with the reason, and is asked for its pay item', (locale) => {
-    const words = CATALOGUES[locale].admin.leaveConfigTypes;
-    // Whatever Allow Negative Balance and Allow Unpaid Leave were before it became one.
-    const { errors } = mount({ annual: false, noBalance: true, paid: false, negative: true, allowUnpaid: true }, locale);
-    for (const id of ['step1-leave-cycle', 'policy-earning', 'policy-negative-balance', 'policy-resignation']) expect(screen.queryByTestId(id), id).toBeNull();
-    const section = within(screen.getByTestId('policy-unpaid-leave'));
-    const ticks = section.getAllByRole<HTMLInputElement>('checkbox');
-    expect(ticks.map((tick) => [tick.closest('label')?.textContent, tick.checked, tick.disabled]), 'there is no balance to be short of').toEqual([[words.payrollItems.unpaidTypeLabel, true, true]]);
-    expect(document.getElementById(ticks[0].getAttribute('aria-describedby')!)?.textContent).toBe(words.entitlementType.alwaysUnpaid);
-    expect(section.getByText(words.payrollItems.chooseFor.replace('{use}', words.payrollItems.use.unpaid))).toBeTruthy();
-    expect(errors, errors.join('\n')).toEqual([]);
+  it.each(LANGUAGES)('%s: a No Balance leave type has Unpaid Leave alone, with one box that says what it does there', (locale) => {
+    const words = CATALOGUES[locale].admin.leaveConfigTypes.payrollItems;
+    for (const ticked of [true, false]) {
+      // Whatever Allow Negative Balance was before it became one.
+      const { errors } = mount({ annual: false, noBalance: true, paid: !ticked, negative: true, allowUnpaid: ticked }, locale);
+      for (const id of ['step1-leave-cycle', 'policy-earning', 'policy-negative-balance', 'policy-resignation']) expect(screen.queryByTestId(id), id).toBeNull();
+      const section = within(screen.getByTestId('policy-unpaid-leave'));
+      const boxes = section.getAllByRole<HTMLInputElement>('checkbox');
+      expect(boxes.map((el) => [el.closest('label')?.textContent, el.checked, el.disabled]), 'HR decides it').toEqual([[words.unpaidAllowLabel, ticked, false]]);
+      expect(document.getElementById(boxes[0].getAttribute('aria-describedby')!)?.textContent).toBe(words.unpaidHelp.none);
+      expect(shown('unpaid'), 'the pay item is there while days are unpaid').toBe(ticked);
+      if (ticked) expect(section.getByText(words.chooseFor.replace('{use}', words.use.unpaid))).toBeTruthy();
+      expect(errors, errors.join('\n')).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it.each(LANGUAGES)('%s: the line under the box is about this leave type, and an older unpaid type with a balance says that it stays unpaid', (locale) => {
+    const words = CATALOGUES[locale].admin.leaveConfigTypes.payrollItems;
+    for (const allowUnpaid of [true, false]) {
+      mount({ annual: false, allowUnpaid }, locale);
+      expect(screen.getByTestId('unpaid-help').textContent).toBe(words.unpaidHelp.balance);
+      cleanup();
+      mount({ annual: false, paid: false, allowUnpaid }, locale);
+      expect(screen.getByTestId('unpaid-help').textContent).toBe(words.unpaidHelp.older);
+      expect(box(words.unpaidAllowLabel).checked, 'the box is as stored').toBe(allowUnpaid);
+      expect(shown('unpaid'), 'its days are deducted, so its pay item is there').toBe(true);
+      cleanup();
+    }
   });
 
   it('Replacement Leave that follows Replacement Credit has no negative balance, and Unpaid Leave stays', () => {
     mount({ annual: false, replacement: FOLLOWS_CREDIT });
     expect(screen.queryByTestId('policy-negative-balance')).toBeNull();
-    expect(unpaidBox().checked).toBe(false);
+    expect(allowBox().checked).toBe(false);
   });
 
   it('a pay item shows only while its setting is on, and is there again, as chosen, when the setting is switched back', async () => {
@@ -138,12 +154,9 @@ describe('d5444f97 · where the pay items are', () => {
     await user.click(allowBox());
     expect(shown('unpaid')).toBe(true);
     await choose(user, 'unpaid', 'UPL');
-    await user.click(unpaidBox());
     await user.click(allowBox());
-    expect(shown('unpaid'), 'one of the two is enough').toBe(true);
-    await user.click(unpaidBox());
     expect(shown('unpaid')).toBe(false);
-    await user.click(unpaidBox());
+    await user.click(allowBox());
     expect(itemOf('unpaid').textContent).toBe(label(UNPAID));
     await user.click(negativeBox());
     expect([shown('unpaid'), shown('negative')]).toEqual([true, true]);
@@ -154,7 +167,7 @@ describe('d5444f97 · where the pay items are', () => {
 describe('d5444f97 · Unpaid Leave and its pay item', () => {
   it('a long list is searched by name or code with the keyboard, and the settings and the pay item are sent as one card', async () => {
     const { user, saveTab } = mount({ annual: false });
-    await user.click(unpaidBox());
+    await user.click(allowBox());
     await user.click(itemOf('unpaid'));
     const search = await screen.findByRole('combobox', { name: T.search });
     await user.type(search, 'upl');
@@ -172,32 +185,39 @@ describe('d5444f97 · Unpaid Leave and its pay item', () => {
     await choose(user, 'unpaid', 'UPL');
     expect(itemOf('unpaid').textContent).toBe(label(UNPAID));
 
-    await press(user, true);
-    await waitFor(() => expect(sent(saveTab)).toMatchObject([
-      { kind: 'unpaidLeave', paidSetting: '1', unpaid: 'on', allowUpl: '1', allowUnpaidLeaveValue: 'no', unpaidPayItemId: UNPAID.id },
+    // With a balance only the days above it become unpaid, so nothing is asked before the save.
+    await press(user);
+    await waitFor(() => expect(sent(saveTab)).toEqual([
+      expect.objectContaining({ kind: 'unpaidLeave', allowUnpaidUnder: 'balance', allowUnpaid: 'yes', unpaidPayItemId: UNPAID.id }),
     ]));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    for (const field of ['paidSetting', 'unpaid', 'allowUpl', 'allowUnpaidLeaveValue']) expect(sent(saveTab)[0], 'fields of the page before').not.toHaveProperty(field);
   });
 
-  it('Allow Unpaid Leave alone needs the pay item too, and asks no "Save changes?"', async () => {
-    const { user, saveTab } = mount({ annual: false });
-    await user.click(allowBox());
-    await press(user);
-    expect(await screen.findByText(forUse('unpaid'))).toBeTruthy();
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(saveTab).not.toHaveBeenCalled();
-    await choose(user, 'unpaid', 'UPL');
-    await press(user);
-    await waitFor(() => expect(sent(saveTab)).toHaveLength(1));
-    const [card] = sent(saveTab);
-    expect(card).toMatchObject({ kind: 'unpaidLeave', paidSetting: '1', allowUpl: '1', allowUnpaidLeaveValue: 'yes', unpaidPayItemId: UNPAID.id });
-    expect(card, 'the leave type itself stays paid').not.toHaveProperty('unpaid');
+  it.each(LANGUAGES)('%s: a change on a No Balance leave type says what the leave will be, and that sent applications stay, before it is saved', async (locale) => {
+    const words = CATALOGUES[locale].admin.leaveConfigTypes, leave = CATALOGUES[locale].admin.leave;
+    for (const ticked of [true, false]) {
+      const { user, saveTab } = mount({ annual: false, noBalance: true, paid: !ticked, allowUnpaid: ticked, items: payItems({ unpaid: { ...UNPAID, active: true } }) }, locale);
+      await user.click(box(words.payrollItems.unpaidAllowLabel));
+      const save = within(screen.getByTestId('tab-save-bar')).getByRole('button', { name: leave.save });
+      await waitFor(() => expect(save).toHaveProperty('disabled', false));
+      await user.click(save);
+      const dialog = within(await screen.findByRole('alertdialog'));
+      const result = words.entitlementType.result.none[ticked ? 'notTicked' : 'ticked'].replace('{name}', 'Study Leave');
+      expect(dialog.getByText(`${result} ${words.payrollItems.unpaidSentStay}`)).toBeTruthy();
+      expect(saveTab, 'nothing is sent before HR agrees').not.toHaveBeenCalled();
+      await user.click(dialog.getByRole('button', { name: leave.saveConfirmConfirm }));
+      await waitFor(() => expect(sent(saveTab)).toEqual([expect.objectContaining({ kind: 'unpaidLeave', allowUnpaidUnder: 'none', allowUnpaid: ticked ? 'no' : 'yes' })]));
+      cleanup();
+    }
   });
 
   it('ticked without a pay item: nothing is sent, the message is at the field and the field has the focus', async () => {
-    const { user, saveTab } = mount({ annual: false });
-    await user.click(unpaidBox());
-    await press(user, true);
+    const { user, saveTab } = mount({ annual: false, noBalance: true });
+    await user.click(allowBox());
+    await press(user);
     const alert = await screen.findByText(forUse('unpaid'));
+    expect(screen.queryByRole('alertdialog'), 'the pay item is asked for first').toBeNull();
     expect(screen.getByTestId('pay-item-unpaid').contains(alert)).toBe(true);
     await waitFor(() => expect(document.activeElement).toBe(itemOf('unpaid')));
     expect(itemOf('unpaid').getAttribute('aria-invalid')).toBe('true');
@@ -210,7 +230,7 @@ describe('d5444f97 · Unpaid Leave and its pay item', () => {
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
   });
 
-  it.each([['unpaid', { paid: false }], ['allowed', { allowUnpaid: true }]] as const)('a leave type saved as %s with no pay item shows a reminder, which holds no other setting back', async (_, stored) => {
+  it.each([['older, unpaid with a balance', { paid: false }], ['allowed', { allowUnpaid: true }]] as const)('a leave type saved as %s with no pay item shows a reminder, which holds no other setting back', async (_, stored) => {
     const first = mount({ annual: false, ...stored });
     const reminder = screen.getByText(forUse('unpaid'));
     expect(reminder.getAttribute('role'), 'a reminder, not a refusal').toBeNull();
@@ -221,18 +241,19 @@ describe('d5444f97 · Unpaid Leave and its pay item', () => {
     await waitFor(() => expect(sent(first.saveTab).map((card) => card.kind)).toEqual(['negativeBalance']));
     cleanup();
 
-    // Changing Unpaid Leave itself does ask for it. Switching both off does not: then there is nothing to name.
     const { user, saveTab } = mount({ annual: false, ...stored });
-    await user.click('paid' in stored ? allowBox() : unpaidBox());
-    await press(user, !('paid' in stored));
-    await waitFor(() => expect(screen.getByText(forUse('unpaid')).getAttribute('role')).toBe('alert'));
-    expect(saveTab).not.toHaveBeenCalled();
-    await user.click('paid' in stored ? allowBox() : unpaidBox());
-    await user.click('paid' in stored ? unpaidBox() : allowBox());
-    await press(user, 'paid' in stored);
+    await user.click(allowBox());
+    await press(user);
+    if ('paid' in stored) {
+      // Its days are unpaid whatever the box says, so changing the box asks for the pay item.
+      await waitFor(() => expect(screen.getByText(forUse('unpaid')).getAttribute('role')).toBe('alert'));
+      expect(saveTab).not.toHaveBeenCalled();
+      return;
+    }
+    // Cleared: then there is nothing to name.
     await waitFor(() => expect(sent(saveTab)).toHaveLength(1));
     expect(sent(saveTab)[0], 'a pay item that is not on the page is not posted').not.toHaveProperty('unpaidPayItemId');
-    expect(sent(saveTab)[0]).toMatchObject({ kind: 'unpaidLeave', allowUnpaidLeaveValue: 'no' });
+    expect(sent(saveTab)[0]).toMatchObject({ kind: 'unpaidLeave', allowUnpaidUnder: 'balance', allowUnpaid: 'no' });
   });
 });
 
@@ -331,9 +352,9 @@ describe('d5444f97 · Negative Balance', () => {
     const first = mount({ annual: false, negative: true, items });
     expect(itemOf('negative').textContent).toBe(T.inactiveOption.replace('{item}', label(OLD)));
     expect(screen.getByText(OLD_WORDS)).toBeTruthy();
-    await first.user.click(unpaidBox());
+    await first.user.click(allowBox());
     await choose(first.user, 'unpaid', 'UPL');
-    await press(first.user, true);
+    await press(first.user);
     await waitFor(() => expect(sent(first.saveTab).map((card) => card.kind)).toEqual(['unpaidLeave']));
     cleanup();
 

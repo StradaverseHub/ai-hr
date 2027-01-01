@@ -190,7 +190,7 @@ describe('Rewards off-cycle company balance (b945f0cc)',()=>{
  it('applies the blackout, the open year and the mid-year window; budget exceptions go on their own through BG',async()=>{
   await postAnnual();await open(offcycleMidyearWindowFixture());
   const set=await request(employments[0],100,{kind:'midyear'}),rev=await revisionOf(set);
-  const y=new Date().getUTCFullYear();
+  const y=year;
   await expect(outsideOffcycleBlackout(()=>decideRewardUnit(actors.bu!,set,rev,'submit','Fictional set'),`${y}-07-15`)).rejects.toThrow(/mid-year window/);
   await expect(outsideOffcycleBlackout(()=>decideRewardUnit(actors.bu!,set,rev,'submit','Fictional set'),`${y}-11-15`)).rejects.toThrow(/from 1 October \d{4} to 31 January \d{4}/);
   await expect(outsideOffcycleBlackout(()=>decideRewardUnit(actors.bu!,set,rev,'submit','Fictional set'),`${y}-01-31`)).rejects.toThrow(/from 1 October \d{4} to 31 January \d{4}/);
@@ -232,7 +232,7 @@ describe('Rewards off-cycle company balance (b945f0cc)',()=>{
 
  it('enforces the blocked window and the Executive Chairman threshold saved for the cycle (c0085e6b)',async()=>{
   await postAnnual();await open(offcycleMidyearWindowFixture());
-  const y=new Date().getUTCFullYear();
+  const y=year;
   // Group Rewards saves the cycle settings: the off-cycle blocked window becomes 10-20 June and the threshold JG 12.
   const settings={...rewardCycleSettingsDefaults(year),offcycleBlockedFrom:`${y}-06-10`,offcycleBlockedTo:`${y}-06-20`,offcycleEcGrade:12};
   await owner.db.transaction(async tx=>{await tx.execute(sql`select set_config('app.tenant_id',${b.tenantId},true)`);

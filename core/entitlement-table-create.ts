@@ -54,17 +54,18 @@ import { configOn, newTableSetup, rulesAfter, selectionMoment, withUnsaved, type
 import { cleanNewTable, createEntitlementTemplateTx } from './entitlement-template';
 import type { ServiceBand } from './leave-compute';
 import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
-import type { TableCarry } from './leave-table-carry';
+import { sameTableCarry, type TableCarry } from './leave-table-carry';
 import { isUnrestrictedOrgCriteria } from './org-criteria';
 
 /**
  * A table that was not created, with nothing written. `stale`: the tables, their selections, the overlap or the figures are not the
- * ones HR confirmed. `unsettled`: employees are in another table too and HR has not chosen. The others are `NewTableCheck.refusal`;
+ * ones HR confirmed. `carry_changed`: nor are the leave type's Carry Forward settings, which the table was to have. `unsettled`:
+ * employees are in another table too and HR has not chosen. The others are `NewTableCheck.refusal`;
  * `tables` names the tables that stand in the way.
  */
 export class NewEntitlementTableError extends Error {
   constructor(
-    readonly code: 'stale' | 'unsettled' | NonNullable<NewTableCheck['refusal']>,
+    readonly code: 'stale' | 'carry_changed' | 'unsettled' | NonNullable<NewTableCheck['refusal']>,
     message: string,
     readonly tables: string[] = [],
   ) {
@@ -204,6 +205,7 @@ function checkOf(p: {
     startsLater: asOf > setup.today,
     // The overlap's own basis, and the figures of the review: HR confirms those too, and somebody may join a group with no overlap.
     basis: createHash('sha256').update(JSON.stringify([p.basis, matching, employees, leaving, moving, losing])).digest('hex').slice(0, 32),
+    typeCarry: stored.typeCarry,
     matching,
     overlapping: { employees: sum(open), tables: perTable(open, (g) => overlappingTables(config, g.ordinals)) },
     settled,
@@ -290,11 +292,15 @@ const refusalText = (refusal: NonNullable<NewTableCheck['refusal']>, tables: rea
  * Without a selection the table is created with nobody in it, as it always could be: a leave type's only table reaches everybody,
  * and a default table needs no selection.
  *
+ * 10581fd1: `sameCarry` says HR set no carry forward of its own, so `carry` is the leave type's as the page showed it. When the leave
+ * type has other settings by now the creation is refused, and the page shows the new ones: a table never starts with settings HR was
+ * told are the leave type's and are not.
+ *
  * The leave dependency configuration is locked before anything is read, waiting its turn (0daeb440).
  */
 export async function createEntitlementTableWithSelection(
   ctx: SessionContext,
-  p: TableDraft & { serviceBands: ServiceBand[]; carry?: TableCarry; basis: string; today?: string },
+  p: TableDraft & { serviceBands: ServiceBand[]; carry?: TableCarry; sameCarry?: boolean; basis: string; today?: string },
 ): Promise<CreatedEntitlementTable> {
   assertHrAdministrator(ctx);
   const draft = cleanDraft(p);
@@ -310,6 +316,9 @@ export async function createEntitlementTableWithSelection(
     const stale = () => new NewEntitlementTableError('stale', 'The entitlement tables or their employees changed after you opened this form, so nothing was saved.');
     // Under the configuration lock above, so no table can change between this comparison and the write.
     if (check.basis !== p.basis || check.settledChanged) throw stale();
+    if (p.sameCarry && table.carry && !sameTableCarry(table.carry, check.typeCarry)) {
+      throw new NewEntitlementTableError('carry_changed', "The leave type's Carry Forward settings changed after you opened this form, so nothing was saved.");
+    }
     if (check.overlapping.employees > 0) {
       const tables = check.overlapping.tables.map((t) => t.name);
       throw new NewEntitlementTableError('unsettled', `${check.overlapping.employees} employee(s) are in ${tables.join(', ')} too. Choose which table they follow.`, tables);

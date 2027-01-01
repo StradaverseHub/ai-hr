@@ -1,7 +1,7 @@
 /** Read-only reference examples for the Pay Formula Builder (feedback 02472802). Code-owned constants:
  * no database rows, no seed and no tenant writes. "Use as template" only pre-fills a new, unsaved draft;
  * nothing exists until the user saves it under their own Formula ID through savePayFormula. */
-export const PAY_FORMULA_TEMPLATE_KEYS=['UNPAID_LEAVE','OT_1_5','OT_2_0','OT_3_0','ABSENT'] as const;
+export const PAY_FORMULA_TEMPLATE_KEYS=['UNPAID_LEAVE','OT_1_5','OT_2_0','OT_3_0','ABSENT','UNPAID_LEAVE_ORP','OT_1_5_ORP'] as const;
 export type PayFormulaTemplateKey=typeof PAY_FORMULA_TEMPLATE_KEYS[number];
 const quoted=(text:string)=>'"'+text.replace(/[\r\n]+/g,' ').replaceAll('"','""')+'"';
 const daily='Return {#Basic} / {#CalendarDays} * {#Input}';
@@ -23,6 +23,9 @@ const SOURCES:Readonly<Record<PayFormulaTemplateKey,(note:string)=>string>>={
  OT_2_0:note=>overtime('2.0',note),
  OT_3_0:note=>overtime('3.0',note),
  ABSENT:()=>daily,
+ // db45b286 — the same two calculations from the ORP totals, which add the ticked Pay Items to Basic Salary by themselves.
+ UNPAID_LEAVE_ORP:()=>'Return {#UnpaidLeaveORP} / {#CalendarDays} * {#Input}',
+ OT_1_5_ORP:note=>['{#Explain}('+quoted(note)+' & {#OvertimeORP} / 26 / 8)','Return {#OvertimeORP} / 26 / 8 * 1.5 * {#Input}'].join('\n'),
 };
 export const isPayFormulaTemplateKey=(value:unknown):value is PayFormulaTemplateKey=>typeof value==='string'&&(PAY_FORMULA_TEMPLATE_KEYS as readonly string[]).includes(value);
 /** `note` is the translated text shown by the overtime examples' Explain line (for example "Hourly rate: "). */

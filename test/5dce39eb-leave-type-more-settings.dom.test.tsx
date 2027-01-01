@@ -106,7 +106,7 @@ function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab =
     >
       <LeaveTypeTabs
         type={data}
-        sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        sweep={{ leaveTypeName: data.name, annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         openTab="identity"
         updateTypeAction={noop}
@@ -180,6 +180,7 @@ describe('e0a606e2 (was 5dce39eb + bcf3c0ce + 808b50ea) · no More settings and 
     expect(note.textContent).toBe(m.leaveConfigTypes.employeeAccessNote);
     expect(m.leaveConfigTypes.employeeAccessNote.trim()).not.toBe('');
     // a32e894e Stage 1 — the payroll card left tab 1; d5444f97: Unpaid Leave is on Leave Policy, which is not drawn here.
+    expect(view.container.querySelector('[name="allowUnpaidUnder"], [name="allowUnpaid"]')).toBeNull();
     for (const marker of ['payrollImpact', 'paidSetting']) expect(formWithMarker(view.container, marker), marker).toBeFalsy();
     // The other tab-1 settings keep their own forms; none of them carries the AI box. 69d66f90 — the Leave Cycle is on
     // Leave Policy now, so the identity card is the one left here.
@@ -243,7 +244,7 @@ describe('e0a606e2 · the save bar counts and sends no hidden AI card', () => {
     const identity = formWithMarker(view.container, 'identity');
     const nameInput = within(identity).getByRole('textbox', { name: m.nameLabel }) as HTMLInputElement;
     await user.type(nameInput, ' Plus');
-    await waitFor(() => expect(screen.getByTestId('tab-save-bar').textContent).toContain('1 card changed'));
+    await waitFor(() => expect(screen.getByTestId('tab-save-bar').textContent).toContain('Not saved yet: Basic Information'));
     await pressSave(user);
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: m.saveConfirmConfirm }));

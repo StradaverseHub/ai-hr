@@ -70,6 +70,10 @@ vi.mock('../core/read',()=>({
  leaveRequestsFor:async()=>{failing('leave');return [
   {id:'lv-pending',leaveTypeId:'lt-annual',leaveType:'Annual Leave',startDate:'2026-11-12',endDate:'2026-11-13',days:'2',status:'pending',hasDocument:false},
   {id:'lv-unpaid',leaveTypeId:'lt-unpaid',leaveType:'Unpaid Leave',startDate:'2026-11-04',endDate:'2026-11-04',days:'1',status:'approved',hasDocument:false},
+  // d5444f97 — what an application recorded decides, not its leave type now: this one was sent as paid leave, the next as unpaid.
+  {id:'lv-was-paid',leaveTypeId:'lt-unpaid',leaveType:'Unpaid Leave',startDate:'2026-11-03',endDate:'2026-11-03',days:'1',unpaidDays:'0.00',status:'approved',hasDocument:false},
+  {id:'lv-was-unpaid',leaveTypeId:'lt-annual',leaveType:'Annual Leave',startDate:'2026-11-05',endDate:'2026-11-05',days:'1',unpaidDays:'1.00',status:'approved',hasDocument:false},
+  {id:'lv-part-unpaid',leaveTypeId:'lt-annual',leaveType:'Annual Leave',startDate:'2026-10-29',endDate:'2026-10-30',days:'2',unpaidDays:'1.00',status:'approved',hasDocument:false},
   {id:'lv-mc',leaveTypeId:'lt-mc',leaveType:'Medical Leave',startDate:'2026-10-27',endDate:'2026-10-28',days:'2',status:'approved',hasDocument:false},
   {id:'lv-mc-ok',leaveTypeId:'lt-mc',leaveType:'Medical Leave',startDate:'2026-10-21',endDate:'2026-10-21',days:'1',status:'approved',hasDocument:false},
   {id:'lv-rejected',leaveTypeId:'lt-annual',leaveType:'Annual Leave',startDate:'2026-11-16',endDate:'2026-11-16',days:'1',status:'rejected',hasDocument:false},
@@ -158,6 +162,7 @@ describe('the person\'s own items, every kind',()=>{
    // Check: worth a look, may need nothing. The TP3 item asks its one-tap question until the person answers it.
    ['tp3_new_joiner','check','2026-03-02',C,'answer:/me/tp3'],
    ['leave_unpaid','check','2026-11-04',C,'/leave'],
+   ['leave_unpaid','check','2026-11-05',C,'/leave'],
    ['late_or_early','check','2026-11-06',C,'/attendance/requests?section=short&fix=2026-11-06'],
    ['overtime_over_cap','check',null,C,'/attendance/plan-ot'],
    // Three children declared for tax relief; the Family register counts two eligible.

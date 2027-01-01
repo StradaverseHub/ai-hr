@@ -77,7 +77,8 @@ it('records no change for any leave type that exists, and changes nothing else',
       await db.client`insert into leave_ledger (tenant_id, employment_id, leave_type_id, entry_type, days, effective_on) values (${tenant}::uuid, ${employment}::uuid, ${id}::uuid, 'accrual', 1.5, '2026-01-01')`;
     }
     // 11070 (board a90db304), in the same run, adds the ledger's generation_run_id; its own upgrade test reads that column.
-    const all = async (relation: string) => (await db.client.unsafe(`select to_jsonb(t) - 'generation_run_id' as value from public.${relation} t order by id`)).map((r) => r.value as Row);
+    // 11170 (board 80f9d462), in the same run too, adds employment.end_recorded_at; its own upgrade test reads that column.
+    const all = async (relation: string) => (await db.client.unsafe(`select to_jsonb(t) - 'generation_run_id' - 'end_recorded_at' as value from public.${relation} t order by id`)).map((r) => r.value as Row);
     const kept = async () => ({ ledger: await all('leave_ledger'), companies: await all('company'), employments: await all('employment') });
     const old = await kept(), oldTypes = new Map((await all('leave_type')).map((r) => [r.id as string, r]));
 

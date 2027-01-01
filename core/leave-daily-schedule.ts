@@ -10,7 +10,7 @@
 import { sql } from 'drizzle-orm';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { addCalendarDays } from '../lib/hr-date-calendar';
-import { employeeGroupOf, nextSlot } from '../lib/leave-schedule';
+import { employeeGroupOf, nextSlot, schedulerReporting } from '../lib/leave-schedule';
 
 /** The leave type whose balance is used, the hour of its run, and since when each employee group is on (null: it is off). */
 export type DailyLeaveSchedule = { leaveTypeId: string; hour: number; existingSince: string | null; newJoinersSince: string | null };
@@ -20,6 +20,26 @@ export const dailyLeaveScheduleSql = sql<DailyLeaveSchedule | null>`(select json
   from leave_type_schedule own join leave_type daily on daily.id = own.leave_type_id and daily.tenant_id = own.tenant_id
   where own.leave_type_id = coalesce(leave_type.balance_source_type_id, leave_type.id) and own.enabled
     and daily.accrual_method = 'earned_daily' and daily.accrual_unconfigured is null and daily.archived_at is null)`;
+
+/**
+ * 80f9d462 — the same for a leave type of any earning method, for an employee's Leave Details, which says when the leave is received.
+ * `daily`: it is one of those above. `savedAt`, `checkedAt`: whether the scheduler has been heard from since.
+ */
+export type LeaveSchedule = DailyLeaveSchedule & { daily: boolean; savedAt: string; checkedAt: string | null };
+export const leaveScheduleSql = sql<LeaveSchedule | null>`(select json_build_object('leaveTypeId', scheduled.id, 'hour', own.run_hour, 'existingSince', own.existing_since, 'newJoinersSince', own.new_joiners_since,
+    'daily', coalesce(scheduled.accrual_method = 'earned_daily' and scheduled.accrual_unconfigured is null, false), 'savedAt', own.saved_at, 'checkedAt', own.checked_at)
+  from leave_type_schedule own join leave_type scheduled on scheduled.id = own.leave_type_id and scheduled.tenant_id = own.tenant_id
+  where own.leave_type_id = coalesce(leave_type.balance_source_type_id, leave_type.id) and own.enabled and scheduled.archived_at is null)`;
+
+/**
+ * Whether an employee may be told that the scheduler adds this leave on `on`: it is on for the employee group they are in on that day,
+ * it has been heard from lately, and they still work here then. A date the run may not keep is not promised (owner decision D8).
+ */
+export function scheduleReaches(schedule: LeaveSchedule | null | undefined, p: { hiredOn: string; lastDay: string | null; on: string; now: Date }): boolean {
+  if (!schedule || (p.lastDay !== null && p.lastDay < p.on)) return false;
+  return dailyScheduleSince(schedule, p.hiredOn, p.on) !== null
+    && schedulerReporting({ checkedAt: schedule.checkedAt === null ? null : new Date(schedule.checkedAt), savedAt: new Date(schedule.savedAt), now: p.now });
+}
 
 /** Since when the schedule covers somebody who joined on `hiredOn`, by the employee group they are in on `day`; null: it does not. */
 export function dailyScheduleSince(schedule: DailyLeaveSchedule, hiredOn: string, day: string): Date | null {

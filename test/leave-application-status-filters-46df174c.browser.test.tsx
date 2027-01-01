@@ -1,5 +1,5 @@
 /**
- * Board 46df174c — THE LINE OF FILTERS ON LEAVE › HR › APPLICATION STATUS, in six languages and three looks, measured in a real
+ * Board 46df174c — THE LINE OF FILTERS ON LEAVE › HR › APPLICATION HISTORY, in six languages and three looks, measured in a real
  * engine (jsdom computes no layout) at the width the list's card has in the app: on a screen of 1280 beside the wide menu, and on
  * a phone of 390.
  *  - Closed it takes no height; open it is one line of fields and buttons as tall as one field with its name, with no word cut,
