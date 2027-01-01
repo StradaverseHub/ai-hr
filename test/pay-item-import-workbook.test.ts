@@ -174,6 +174,15 @@ describe('Pay Items workbook contract', () => {
       { field: 'label', code: 'required' }, { field: 'prorates', code: 'PRORATION_CONFLICT' }, { field: 'epfBonus2012', code: 'epfBonusRequiresEpf' }]));
     expect(row.warnings).toContain('calculationProrates');
   });
+  it('80728604: takes each of the six Rounding methods by its name on the form, in order, and refuses any other', () => {
+    expect(vocabulary.roundingMethod!.map(choice => choice.label)).toEqual(['Exact (no rounding)', 'Nearest cent', 'Nearest 5 Cents', 'Nearest RM', 'Round up (RM)', 'Round down (RM)']);
+    const typed = (name: string) => { const raw = [...valid]; raw[8] = name; return normalizePayItemRow(readPayItemWorkbook(upload([raw]))[0], vocabulary); };
+    expect(['', 'Exact (no rounding)', 'Nearest cent', 'nearest 5 cents', 'Nearest RM', 'Round up (RM)', 'Round down (RM)'].map(name => typed(name).input.roundingMethod))
+      .toEqual(['none', 'none', 'nearest_cent', 'nearest_5_cents', 'nearest', 'up', 'down']);
+    for (const name of ['Nearest sen', 'Nearest 10 Cents', 'Round']) expect(typed(name).errors).toContainEqual({ field: 'roundingMethod', code: 'invalidChoice' });
+    // The server's own check, for a value that did not come through the list.
+    expect(validatePayComponentCreateSettings({ ...typed('').input, roundingMethod: 'nearest_10_cents' })).toContainEqual({ field: 'roundingMethod', code: 'invalidRounding' });
+  });
   it('refuses old unsupported exemptions instead of silently choosing new tax treatment', () => {
     const raw = [...valid]; raw[13] = 'Y'; raw[14] = 'Normal'; raw[15] = 'Mobile phone / telco bill';
     const row = normalizePayItemRow(readPayItemWorkbook(upload([raw]))[0], vocabulary);

@@ -12,14 +12,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import { payrollProrationRatio, payrollRowProrationRatio } from '../lib/payroll-proration';
-import { payrollRoundAmount } from '../lib/payroll-basic';
+import { roundPayItemAmount } from '../lib/pay-item-rounding';
 
 const NOV = '2026-11';
 const JOINED = '2025-01-01';
-/** The kernel's own arithmetic for a prorating row: amount × factor, rounded by the item's method (none ⇒ cents). */
+/** The kernel's own arithmetic for a prorating row: amount × paid days / days, by the item's method (none ⇒ cut to the sen). */
 const paid = (amount: number, hiredOn: string, endsOn: string | null, row: { validFrom: string; validTo: string | null }, opts?: Parameters<typeof payrollProrationRatio>[3], period = NOV) => {
   const ratio = payrollRowProrationRatio(period, hiredOn, endsOn, row, opts) ?? payrollProrationRatio(period, hiredOn, endsOn, opts);
-  return payrollRoundAmount(amount * (ratio.numerator / ratio.denominator), 'none');
+  return Number(roundPayItemAmount(amount, 'none', ratio));
 };
 
 describe('5bca6164 · the worked example (RM 300, November 2026, calendar basis, Prorates on)', () => {
@@ -85,7 +85,7 @@ describe('5bca6164 · the same formula as a joiner or leaver', () => {
   it('working-day basis (Mon–Fri): 1–15 November 2026 holds 10 of the month’s 21 working days', () => {
     const workingDayBasis = { roster: [1, 2, 3, 4, 5], holidays: new Set<string>() };
     expect(payrollRowProrationRatio(NOV, JOINED, null, { validFrom: JOINED, validTo: '2026-11-15' }, { workingDayBasis })).toEqual({ numerator: 10, denominator: 21 });
-    expect(paid(300, JOINED, null, { validFrom: JOINED, validTo: '2026-11-15' }, { workingDayBasis })).toBe(142.86);
+    expect(paid(300, JOINED, null, { validFrom: JOINED, validTo: '2026-11-15' }, { workingDayBasis })).toBe(142.85); // 142.857…, cut
     // A holiday inside the row's days leaves both counts, exactly as for a leaver.
     const withHoliday = { roster: [1, 2, 3, 4, 5], holidays: new Set(['2026-11-09']) };
     expect(payrollRowProrationRatio(NOV, JOINED, null, { validFrom: JOINED, validTo: '2026-11-15' }, { workingDayBasis: withHoliday })).toEqual({ numerator: 9, denominator: 20 });
@@ -102,7 +102,7 @@ describe('5bca6164 · the same formula as a joiner or leaver', () => {
     // Ended 28 October: 26–28 October belong to the November window ⇒ 3/31.
     expect(paid(300, JOINED, null, { validFrom: JOINED, validTo: '2026-10-28' }, { window })).toBe(29.03);
     // Ended 15 November ⇒ 26 October – 15 November = 21/31.
-    expect(paid(300, JOINED, null, { validFrom: JOINED, validTo: '2026-11-15' }, { window })).toBe(203.23);
+    expect(paid(300, JOINED, null, { validFrom: JOINED, validTo: '2026-11-15' }, { window })).toBe(203.22); // 203.225…, cut
     // Ended 28 November, after the window closes ⇒ no cut, the period factor (full).
     expect(payrollRowProrationRatio(NOV, JOINED, null, { validFrom: JOINED, validTo: '2026-11-28' }, { window })).toBeNull();
     // Started 1 November ⇒ 1–25 November = 25/31, the same way a 1 November joiner is paid in that window.

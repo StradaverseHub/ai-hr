@@ -854,6 +854,9 @@ async function analyzeIndividual(
     displayCategory: string | null;
     /** True when the file NAMED the cycle. A named cycle that has no run is refused, not fallen back. */
     cycleStated: boolean;
+    /** 80728604 — set when the SYSTEM worked the amount out: what the same calculation was saved as before the Pay Item's
+     *  Rounding was applied once. Read by the duplicate pass only. */
+    amountBefore?: number;
   };
   const stage: Stage[] = [];
   const digest = fileDigest(records);
@@ -1040,6 +1043,7 @@ async function analyzeIndividual(
     // and any Amount typed on it is replaced (the instructions say so), exactly as on a calculating item.
     const profileEntry = profileEntryOf(rec);
     let pricedByProfile = false;
+    let amountBefore: number | undefined;
     const priceWithTotal = calculationMethod === undefined && totalItems.has(comp.id);
     if (priceWithTotal) unit = ruleInputUnit ?? inputUnit;
     else if ((comp.rule != null || (profileEntry != null && isProfileDailyRateCandidate(comp.rule, inputUnit, quantity))) && calculationMethod === undefined) {
@@ -1058,6 +1062,7 @@ async function analyzeIndividual(
         });
         if (d.derived) {
           amount = d.amount;
+          amountBefore = d.amountBefore;
           unit = d.inputUnit ?? inputUnit;
           pricedByProfile = d.profileDailyRate != null;
         }
@@ -1097,6 +1102,7 @@ async function analyzeIndividual(
       failure: null,
       displayCategory: comp.displayCategory,
       cycleStated: cycleRaw !== '',
+      amountBefore,
       r: {
         employmentId: emp.employmentId,
         companyId: emp.companyId,
@@ -1216,6 +1222,7 @@ async function analyzeIndividual(
         const d = await deriveIndividualTxnAmount(ctx, { ...at, componentId: r.componentId, employmentId: r.employmentId, quantity: r.quantity, unit: r.unit, effectiveDate: r.txnDate, orpTotals });
         if (!d.derived || !(d.amount > 0)) throw new AmountNotPositiveError(d.derived ? d.amount : 0);
         r.amount = d.amount;
+        s.amountBefore = d.amountBefore;
         s.base.amount = d.amount.toFixed(2);
       } catch (e) {
         const { reason, detail } = txnImportReason(e);
@@ -1284,18 +1291,27 @@ async function analyzeIndividual(
     const dated = r.method === 'monthly';
     // In the file every dated row names its cycle, so an unattached row's cycle is part of its in-file key.
     const key = r.method === 'daily' ? dailyKey(r, baseKey) : dated ? [datedKey(keyed), target ? '' : r.intendedCycleId ?? ''].join('|') : baseKey;
-    const onFile = r.method === 'daily' ? onFileDailyKeys.has(key)
+    // 80728604 — an amount the SYSTEM worked out has one more value on a saved row: what the same calculation was saved as
+    // before the Pay Item's Rounding was applied once. An open run keeps such rows until it is processed again, and the same
+    // file must still find them or the employee is paid twice. Everything else of the key stays as it is, the quantity and
+    // its unit are compared even by the older template (undatedKey), and an amount a person typed has no second value.
+    const before = s.amountBefore !== undefined && s.amountBefore.toFixed(2) !== r.amount.toFixed(2) ? { ...keyed, amount: s.amountBefore } : null;
+    const asNow = r.method === 'daily' ? onFileDailyKeys.has(key)
       : dated ? onFileDated.get(datedKey(keyed))?.find((l) => sameCycle(l, r)) : onFileKeys.get(key);
+    const onFile = asNow || (before && (r.method === 'daily' ? onFileDailyKeys.has(dailyKey(r, dupKey(before)))
+      : dated ? onFileDated.get(datedKey(before))?.find((l) => sameCycle(l, r)) : onFileUndated.get(undatedKey(before))?.[0]));
+    // A refusal names the amount that is on the saved row.
+    const savedAmount = before && !asNow ? before.amount : r.amount;
     if (onFile && dated) {
       // 6e53dd5f — every field matches a saved transaction, the Effective Date included.
-      rows.push(fail(s.base, 'duplicateInRunDated', { code: s.base.payItemCode, ...enteredOf(r), date: r.txnDate }));
+      rows.push(fail(s.base, 'duplicateInRunDated', { code: s.base.payItemCode, ...enteredOf({ ...r, amount: savedAmount }), date: r.txnDate }));
       continue;
     }
     if (onFile) {
       // 7b5b1665 — a typed row names the type, the value and what the saved line pays.
       rows.push(r.calculationMethod && onFile !== true
         ? fail(s.base, 'duplicateInRunTyped', { code: s.base.payItemCode, type: entryType(onFile), value, pays: Number(onFile.amount).toFixed(2) })
-        : fail(s.base, 'duplicateInRun', { code: s.base.payItemCode, amount: r.amount.toFixed(2) }));
+        : fail(s.base, 'duplicateInRun', { code: s.base.payItemCode, amount: savedAmount.toFixed(2) }));
       continue;
     }
     const refKey = [r.employmentId, r.txnDate, r.componentId, 'import', r.sourceRef].join('|');
@@ -1324,9 +1340,10 @@ async function analyzeIndividual(
     // 6e53dd5f — the old safeguard as a warning: a SAVED transaction matches everything but the Effective Date. Rows of
     // the same file are ordinary day-by-day entry and are never compared for it. The earliest such date is named.
     if (dated) {
-      const other = (onFileUndated.get(undatedKey(keyed)) ?? []).filter((l) => l.txnDate !== r.txnDate && sameCycle(l, r))
+      const sameValue = [keyed, ...(before ? [before] : [])].flatMap((k) => onFileUndated.get(undatedKey(k)) ?? []);
+      const other = sameValue.filter((l) => l.txnDate !== r.txnDate && sameCycle(l, r))
         .sort((a, b) => a.txnDate.localeCompare(b.txnDate))[0];
-      if (other) warnings.push({ reason: 'sameValueOtherDate', detail: { code: s.base.payItemCode, ...enteredOf(r), date: other.txnDate } });
+      if (other) warnings.push({ reason: 'sameValueOtherDate', detail: { code: s.base.payItemCode, ...enteredOf({ ...r, amount: other.amount }), date: other.txnDate } });
     }
     // The run has already produced payslips. Refusing here was considered and rejected: 5c65367d's
     // approved behaviour is that an imported row lands exactly as a typed one does and marks the run for

@@ -47,7 +47,7 @@ import type { SessionContext } from '../db/client';
 import { calculateBackPayAction } from '../app/payroll/back-pay/actions';
 import { GET as exportBackPay } from '../app/payroll/back-pay/export/route';
 import BackPayPage from '../app/payroll/back-pay/page';
-import { approveAndPostBackPay, backPayRunDetail, calculateBackPay, listBackPayRuns } from '../core/back-pay';
+import { approveAndPostBackPay, backPayRunDetail, calculateBackPay, listBackPayRuns, cancelBackPayRun } from '../core/back-pay';
 import { setCompensation } from '../core/comp';
 import { hireEmployee } from '../core/org';
 import { seedPayComponentCatalog, setEmploymentPayComponent, upsertPayComponent, type PayComponentInput } from '../core/pay-components';
@@ -180,13 +180,13 @@ describe('Back Pay with a pay item worked out by a saved formula', () => {
     const joan = await hire('Fictional Joiner Joan', 5000, `${MARCH}-10`);
     await give(joan, skill, 0, `${MARCH}-10`);
     const march = await runAndClose(MARCH);
-    // 22 of 31 days: 500 × 22 / 31 = 354.84, and 600 × 22 / 31 = 425.81.
-    expect(await paidLine(march, joan, 'SKILL')).toBe(354.84);
+    // 22 of 31 days: 500 × 22 / 31 = 354.838…, and 600 × 22 / 31 = 425.806…; the item is on Exact, which cuts after two decimals.
+    expect(await paidLine(march, joan, 'SKILL')).toBe(354.83);
     await raise(joan, 6000, `${MARCH}-10`);
 
     const { row } = await calculate();
     expect(row(joan, 'SKILL')).toMatchObject({ needsReview: false });
-    expect(row(joan, 'SKILL')?.byPeriod[MARCH]).toMatchObject({ old: 354.84, new: 425.81, diff: 70.97 });
+    expect(row(joan, 'SKILL')?.byPeriod[MARCH]).toMatchObject({ old: 354.83, new: 425.8, diff: 70.97 });
   });
 
   it('prorates the item by its own days when it started in the middle of the month', async () => {
@@ -196,12 +196,52 @@ describe('Back Pay with a pay item worked out by a saved formula', () => {
     await give(ann, skill, 0, `${MARCH}-10`);
     const march = await runAndClose(MARCH);
     // Basic Salary is paid in full; the item for its own 22 of 31 days.
-    expect(await paidLine(march, ann, 'SKILL')).toBe(354.84);
+    expect(await paidLine(march, ann, 'SKILL')).toBe(354.83);
     await raise(ann, 6000);
 
     const { row, total } = await calculate();
-    expect(row(ann, 'SKILL')?.byPeriod[MARCH]).toMatchObject({ old: 354.84, new: 425.81, diff: 70.97 });
+    expect(row(ann, 'SKILL')?.byPeriod[MARCH]).toMatchObject({ old: 354.83, new: 425.8, diff: 70.97 });
     expect(total).toBe(1070.97);
+  });
+
+  /** 80728604 — the month as a payroll before the single rounding saved it: the same calculation, another sen or ringgit. */
+  async function savedAs(batchId: string, code: string, from: string, to: string) {
+    await owner.client.begin(async (sql) => {
+      await sql`set local session_replication_role = replica`;
+      const changed = await sql`update pay_formula_evaluation set amount = ${to} where batch_id = ${batchId}::uuid and component_code = ${code} and amount = ${from} returning id`;
+      expect(changed).toHaveLength(1);
+      await sql`update payslip set statutory = jsonb_set(statutory, '{componentLines}', (select jsonb_agg(case when l->>'code' = ${code} then jsonb_set(l, '{amount}', to_jsonb(${to}::numeric)) else l end order by n)
+        from jsonb_array_elements(statutory->'componentLines') with ordinality as x(l, n))) where batch_id = ${batchId}::uuid`;
+    });
+  }
+
+  it.each([
+    // [Rounding, what the run pays now, what a run before the single rounding saved, the new salary's amount]
+    ['none', 354.83, '354.84', 425.8],
+    // 500.4996 was rounded to 500.50 first, and from there to 501.
+    ['nearest', 500, '501', 600],
+  ] as const)('80728604 — on %s, reads back a month whose amount was rounded twice, and refuses an amount it cannot explain', async (roundingMethod, now, earlier, raised) => {
+    const exact = roundingMethod === 'none';
+    await saveFormula('SKILL_RATE', exact ? 'Return {#Basic} * 0.1' : 'Return {#Basic} * 0.1 + 0.4996');
+    const skill = await item('SKILL', byFormula('SKILL_RATE'), { prorates: exact, roundingMethod });
+    const from = exact ? `${MARCH}-10` : '2026-01-01';
+    const ann = await hire('Fictional Formula Ann', 5000, from);
+    await give(ann, skill, 0, from);
+    const march = await runAndClose(MARCH);
+    expect(await paidLine(march, ann, 'SKILL')).toBe(now);
+    await savedAs(march, 'SKILL', String(now), earlier);
+    expect(await paidLine(march, ann, 'SKILL')).toBe(Number(earlier));
+    await raise(ann, 6000, exact ? from : `${MARCH}-01`);
+
+    // Both amounts are worked out the way payroll does now, so the difference is the salary change and nothing else.
+    const { row, runId } = await calculate();
+    expect(row(ann, 'SKILL')).toMatchObject({ needsReview: false, reviewReason: null });
+    expect(row(ann, 'SKILL')?.byPeriod[MARCH]).toMatchObject({ old: now, new: raised });
+
+    // Ten sen away is not the same calculation: no amount is claimed.
+    await cancelBackPayRun(ctx, { runId });
+    await savedAs(march, 'SKILL', earlier, (Number(earlier) + 0.1).toFixed(2));
+    expect((await calculate()).row(ann, 'SKILL')).toMatchObject({ needsReview: true, reviewReason: 'formulaNotReadBack' });
   });
 
   it('counts a one-off entry and an ORP total in the formula as that month did', async () => {

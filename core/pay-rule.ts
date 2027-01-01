@@ -45,7 +45,7 @@
  * so the order that was validated is the order that pays and two runs of the same payroll cannot disagree.
  */
 import { isTxnUnit, type TxnUnit } from '../lib/payroll-transaction-units';
-import { payrollRoundAmount } from '../lib/payroll-basic';
+import { payablePayItemAmount } from '../lib/pay-item-rounding';
 import type { FormulaOp, FormulaOperand, FormulaTerm, PayRule } from '../db/schema';
 
 export { type PayRule, type FormulaOperand, type FormulaOp, type FormulaTerm } from '../db/schema';
@@ -566,10 +566,10 @@ export function payRuleAcceptsMinutes(rule: PayRule | null | undefined): boolean
  * assert that the other four steps did not happen.
  *
  * NOTHING HERE DECIDES WHETHER IT MAY BE PRINTED. This function reports what the rule multiplied; the
- * kernel stamps it onto the component line only when `round2(qty × rate)` equals the amount that line
- * actually contributed, so a prorated item, a rounding method, or a component whose money split across
- * buckets simply yields no detail. A quantity and a rate that do not multiply out to the figure beside
- * them are worse than no detail at all.
+ * kernel stamps it onto the component line only when qty × rate, to the sen, is the amount that line
+ * actually contributed (cut, or to the nearest sen), so a prorated item, a rounding method that moved the amount
+ * further, or a component whose money split across buckets simply yields no detail. A quantity and a rate that do
+ * not multiply out to the figure beside them are worse than no detail at all.
  *
  * Pure, and it reads the SAME `scope` object `resolvePayRule` was handed — never a second one assembled
  * later, which is how a stated quantity and a paid amount start describing different months.
@@ -888,7 +888,7 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
  */
 export function sumOrpTotal(
   basic: number,
-  rows: readonly { code: string; amount: number; rounding?: string | null }[],
+  rows: readonly { code: string; amount: number; rounding?: string | null; settled?: boolean }[],
   members: ReadonlySet<string>,
 ): OrpTotal {
   const parts = new Map<string, number>();
@@ -896,8 +896,8 @@ export function sumOrpTotal(
   for (const row of rows) {
     const code = normCode(row.code);
     if (!members.has(code)) continue;
-    const amount = payrollRoundAmount(row.amount, row.rounding);
-    if (!Number.isFinite(amount)) throw new PayRuleEvalError();
+    if (!Number.isFinite(row.amount)) throw new PayRuleEvalError();
+    const amount = Number(payablePayItemAmount(row));
     parts.set(code, round2((parts.get(code) ?? 0) + amount));
     extra = round2(extra + amount);
   }
@@ -1347,6 +1347,9 @@ export type ResolvablePayComponent = {
   prorates?:boolean;
   prorateOverride?:boolean|null;
   rounding?:string|null;
+  /** 80728604 — the amount is final money saved on a one-off transaction: paid as saved, never rounded a second time
+   *  (lib/pay-item-rounding.ts payablePayItemAmount). Absent ⇒ a calculated or recurring amount. */
+  settled?:boolean;
   code: string;
   rule: PayRule | null;
   amount: number;
@@ -1506,7 +1509,7 @@ export function resolvePayComponentSet(
     const have = known?.[ref] ?? orpTotals[ref];
     const from = scope.orpTotals;
     if (!have && !from) throw orpTotalUnavailable();
-    const total = have ?? sumOrpTotal(from!.basic, comps.map((c, i) => ({ code: c.code, amount: out[i], rounding: c.rounding })), from!.members[ref]);
+    const total = have ?? sumOrpTotal(from!.basic, comps.map((c, i) => ({ code: c.code, amount: out[i], rounding: c.rounding, settled: c.settled })), from!.members[ref]);
     orpTotals[ref] = total;
     if (totalsRead) totalsRead[ref] = total;
     return total;
