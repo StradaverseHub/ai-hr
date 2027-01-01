@@ -13,6 +13,7 @@ import {join} from 'node:path';
 import {finished} from 'node:stream/promises';
 import {afterAll,beforeAll,expect,it} from 'vitest';
 import type {SessionContext} from '../db/client';
+import * as s from '../db/schema';
 import {attendancePayWorkbook} from '../core/attendance-pay-export';
 import {setPayrollConfig} from '../core/payroll-config';
 import {attendancePayTotals} from '../lib/attendance-pay-results';
@@ -44,8 +45,10 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
  hrDay.pin();const f=await deductionBase(),scope:FixtureScope={b:f.b,ctx:f.ctx,day:hrDay.day};
  const normal=await pricedEarning(scope,{code:'OTN',name:'Fictional Normal Overtime',rule:{kind:'per_hour',rate:40}}),period=await openCutOffPeriod(scope),versionId=await hourPattern(scope,{name:'Fictional hours',itemId:normal});
  const ruleId=await limitGroup(scope,{name:'Fictional scale group'});await savedSetting(f,{ruleId,from:may(1),minutes:await minutesItem(f),absent:await daysItem(f)});
+ // The two fixtures number their fictional identity cards alike, so the first employee gets another one.
+ const overtime=await limitWorker(scope,{ruleId,versionId,name:'Fictional overtime model'});await owner.db.update(s.employeeStatutoryMy).set({icNumber:'900202029999'});
  const model=await worker(f,{ruleId,name:'Fictional model',shift:{weeklyPattern:[1,2,3,4,5,6,7]}});await clocked(f,model.employmentId,may(4),'09:10','17:45');await clocked(f,model.employmentId,may(5),'09:00','18:00');
- const overtime=await limitWorker(scope,{ruleId,versionId,name:'Fictional overtime model'}),[kept,paid]=[period.on(0),period.on(1)];
+ const [kept,paid]=[period.on(0),period.on(1)];
  await overtimeDay(scope,overtime,kept,120);await overtimeDay(scope,overtime,paid,120);const run=await openRun(f.ctx,f.b.companyId,period.period);await sendDays(f.ctx,run,overtime,[paid]);
  // The cut-off of this company was moved for the overtime of the model only: May is a calendar month again.
  await setPayrollConfig(f.ctx,{companyId:f.b.companyId});
