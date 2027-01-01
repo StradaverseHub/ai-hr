@@ -23,6 +23,10 @@ import type { RosterImportReject, RosterImportResult } from '@/core/roster-impor
 import { commitRosterImportAction, dryRunRosterImportAction } from './actions';
 import { RosterBulkJobPanel } from '@/components/roster-bulk-job-panel';
 import type { RosterBulkJobView } from '@/lib/roster-bulk-job';
+import type { RosterReplacementResult } from '@/lib/roster-replacement';
+import { useRosterReplacementQuestion } from '@/components/roster-replacement-dialog';
+import { useRosterChangeFeedback } from '@/components/roster-replacement-feedback';
+import { RosterReplacementOutcome } from '@/components/roster-replacement-outcome';
 
 export function RosterImport({
   companies,
@@ -54,11 +58,16 @@ export function RosterImport({
   const [reading, setReading] = useState(false);
   const [pending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // 274894d1 — an upload that moves public holidays asks first, with every new date in one list; the job then says what became of them.
+  const { run, dialog } = useRosterReplacementQuestion();
+  const { tellFailure } = useRosterChangeFeedback();
+  const [replacements, setReplacements] = useState<RosterReplacementResult | null>(null);
 
   const reset = () => {
     setPreview(null);
     setCommitted(null);
     setJob(null);
+    setReplacements(null);
     setError(null);
   };
 
@@ -106,16 +115,20 @@ export function RosterImport({
   const commit = () =>
     startTransition(async () => {
       setError(null);
-      try {
-        const r = await commitRosterImportAction({ csvText: csv, month, companyId, fileName: fileName ?? '' });
-        if (r.ok) setJob(r.job);
-        else setError(r.error);
-      } catch (e) {
-        setError((e as Error).message);
-      }
+      await run({
+        rest: false,
+        past: 0,
+        post: ({ confirmed }) => commitRosterImportAction({ csvText: csv, month, companyId, fileName: fileName ?? '', ...(confirmed ? { confirmed } : {}) }),
+        settled: (r) => {
+          if (r.ok) setJob(r.job);
+          else setError(r.error);
+        },
+        failed: tellFailure,
+      });
     });
   const finished = (done: RosterBulkJobView) => {
     setJob(null);
+    setReplacements(done.replacements);
     if (done.state === 'completed' && done.importResult) setCommitted(done.importResult);
     else setError(done.error || tJob('saveFailed'));
     router.refresh();
@@ -259,6 +272,9 @@ export function RosterImport({
       )}
 
       {job && <RosterBulkJobPanel endpoint="/roster/jobs" job={job} title={tJob('import')} waitingLabel={tJob('queuedBehind')} onFinished={finished} />}
+
+      {dialog}
+      {replacements && <RosterReplacementOutcome result={replacements} />}
 
       {committed && (
         <Card className="overflow-hidden border-emerald-200 dark:border-emerald-500/30">

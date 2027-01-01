@@ -17,7 +17,7 @@ import {client,declareSharedReadWindow,withSharedReadSnapshot,withTenant,type Se
 import * as s from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {saveEmploymentHolidayCalendarAssignment} from '../core/holiday-calendar-assignment';
-import {holidayDatesFor,originalHolidayCalendarFor} from '../core/holidays';
+import {holidayDatesFor,originalHolidayCalendarFor,originalHolidayCalendarsTx} from '../core/holidays';
 import {replacementHolidayCalendarProjectionsTx} from '../core/holiday-replacement-read';
 import {provenCompanyDatesTx} from '../core/employment-company';
 import {readCalendarWindowInputsTx,withStagedHomeReads,type CalendarWindowInputs} from '../core/calendar-window-inputs';
@@ -166,6 +166,19 @@ describe('the calendar window statement',()=>{
   expect(days('dated calendar')).toEqual(expect.arrayContaining([`${Y0}-12-11`,`${Y1}-01-08`]));
  },240_000);
 
+ it('one statement for many employments answers each original calendar as its owner does, and an odd group alone (274894d1)',async()=>{
+  const ids=[...subjects.map(subject=>subject.employmentId),oddGroupEmployment,randomUUID()];
+  await withTenant(admin,async tx=>{
+   const alone=new Map<string,unknown[]>();
+   for(const [from,to] of narrow){
+    const together=await originalHolidayCalendarsTx(tx,{employmentIds:ids,startDate:from,endDate:to});expect([...together.keys()]).toEqual(ids);
+    for(const id of ids){const own=await originalHolidayCalendarFor(tx,{employmentId:id,startDate:from,endDate:to});expect(together.get(id),`${from} ${id}`).toEqual(own);if(from===W.from&&to===W.to)alone.set(id,own);}
+   }
+   // The fixture gives different answers, and somebody nobody can see has none.
+   expect(new Set([...alone.values()].map(rows=>JSON.stringify(rows))).size).toBeGreaterThan(6);expect(alone.get(ids.at(-1)!)).toEqual([]);
+   const {texts}=await sent(()=>originalHolidayCalendarsTx(tx,{employmentIds:ids.filter(id=>id!==oddGroupEmployment),startDate:W.from,endDate:W.to}));expect(texts).toHaveLength(1);
+  });
+ });
  it('answers the same for an employee reading their own employment under their own row security',async()=>{
   await withTenant(employee,async tx=>{
    const pre=await readCalendarWindowInputsTx(tx,employeeEmployment,W.from,W.to);
