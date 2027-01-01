@@ -2,10 +2,10 @@
  * Board a57a182b — APPROVED SICK LEAVE TAKES ITS DATES OUT OF APPROVED ANNUAL LEAVE, in a real browser against the real pages (preview
  * server, test database, fictional people), from the application to the history:
  *  1. Apply for Leave says which approved Annual Leave is replaced, at 1280, 768 and 375 wide, light and dark, in English and Tamil;
- *     nothing above that box moves when it comes, and half a day is refused with the reason.
+ *     no field moves when that box comes, and half a day is refused with the reason.
  *  2. The approver reads the same in Approvals, HR in Application History, and nothing has changed until Approve is pressed.
  *  3. Afterwards the employee's Approval Status, the calendar, HR's Leave History and the setting say what happened.
- * What is stored is test/sick-replaces-annual-*-a57a182b-db.test.ts. Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR.
+ * What is drawn is checked softly, so one run shows every finding and takes every picture. What is stored is test/sick-replaces-annual-*-a57a182b-db.test.ts. Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -75,7 +75,7 @@ it('the employee, the approver and HR read what is replaced before and after the
     await page.locator(ready).filter({ visible: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => document.fonts.ready);
-    expect(await page.locator('body').innerText(), path).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|annualReplacement\.|\[\[/);
+    expect.soft(await page.locator('body').innerText(), path).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|annualReplacement\.|\[\[/);
   };
   const shot = async (page: Page, name: string) => {
     await page.evaluate(() => document.querySelectorAll<HTMLElement>('nextjs-portal').forEach((el) => { el.style.display = 'none'; }));
@@ -112,10 +112,10 @@ it('the employee, the approver and HR read what is replaced before and after the
     const [size, locale, theme] = look, name = `${size}-${locale}-${theme}`, page = await as(f.employee, look);
     // Opened on two days outside the Annual Leave: no box. Then the dates are changed.
     const dialog = await applied(page, `start=${day(4)}&applyEnd=${day(5)}`);
-    expect(await page.getByTestId('annual-replacement').count(), `${name}: nothing to say about another day`).toBe(0);
+    expect.soft(await page.getByTestId('annual-replacement').count(), `${name}: nothing to say about another day`).toBe(0);
     const places = () => dialog.evaluate((el) => {
       const top = el.getBoundingClientRect().top - el.scrollTop, inner = [...el.querySelectorAll('*')].find((one) => one.scrollHeight > one.clientHeight + 4 && getComputedStyle(one).overflowY !== 'visible');
-      return Object.fromEntries(['input[name="startDate"]', 'input[name="endDate"]', '[name="leaveTypeId"]', '[name="durationType"]', 'input[type="file"]'].map((selector) => {
+      return Object.fromEntries(['input[name="startDate"]', 'input[name="endDate"]', '[name="leaveTypeId"]', '[name="durationType"]', 'input[type="file"]', '[name="reason"]', '[name="employeeRemark"]'].map((selector) => {
         const at = el.querySelector(selector)?.getBoundingClientRect();
         return [selector, at ? [at.left, at.top - top + (inner?.scrollTop ?? 0), at.width, at.height].map(Math.round).join(' ') : 'none'];
       }));
@@ -127,11 +127,11 @@ it('the employee, the approver and HR read what is replaced before and after the
     await dialog.locator('[data-testid="leave-total"][aria-busy="false"]').waitFor();
     checks[`${name} form`] = { before, after: await places(), runsOver: await runsOver(page), said: await said(page) };
     save();
-    expect(await places(), `${name}: nothing above the box moves`).toEqual(before);
-    expect(await runsOver(page), name).toEqual([]);
-    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth), `${name}: the form does not slide sideways`).toBe(true);
-    if (locale === 'en') expect(await said(page)).toBe(`Replaces approved Annual Leave ${both} are in your approved Annual Leave (${period}). When this Medical Leave is approved, 2 days go back to your Annual Leave. Until then nothing changes.`);
-    else expect(await said(page)).toContain(ta.leave.annualReplacement.title);
+    expect.soft(await places(), `${name}: no field moves`).toEqual(before);
+    expect.soft(await runsOver(page), name).toEqual([]);
+    expect.soft(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth), `${name}: the form does not slide sideways`).toBe(true);
+    if (locale === 'en') expect.soft(await said(page)).toBe(`Replaces approved Annual Leave ${both} are in your approved Annual Leave (${period}). When this Medical Leave is approved, 2 days go back to your Annual Leave. Until then nothing changes.`);
+    else expect.soft(await said(page)).toContain(ta.leave.annualReplacement.title);
     await shot(page, `1-form-${name}-top`);
     await page.getByTestId('annual-replacement').scrollIntoViewIfNeeded();
     await whole(page, `1-form-${name}`, size === 1280 ? 1300 : 1700);
@@ -141,13 +141,13 @@ it('the employee, the approver and HR read what is replaced before and after the
   const half = await as(f.employee, [375, 'en', 'light']), halfDialog = await applied(half, `start=${day(1)}&applyDuration=half_day_am`);
   await half.getByTestId('annual-replacement').waitFor();
   const FULL_DAY = `You have a full day of approved Annual Leave on ${formatDmy(day(1))}. Apply for Medical Leave for the full day.`;
-  expect(await said(half)).toBe(`Approved Annual Leave on the same dates ${FULL_DAY}`);
+  expect.soft(await said(half)).toBe(`Approved Annual Leave on the same dates ${FULL_DAY}`);
   await half.getByTestId('annual-replacement').scrollIntoViewIfNeeded();
   await shot(half, '1-form-375-half-day');
   await halfDialog.getByRole('button', { name: 'Submit request' }).click();
   const refusal = halfDialog.getByRole('alert').filter({ hasText: 'full day' });
   await refusal.waitFor();
-  expect(plain(await refusal.innerText())).toContain(FULL_DAY);
+  expect.soft(plain(await refusal.innerText())).toContain(FULL_DAY);
   await refusal.scrollIntoViewIfNeeded();
   await shot(half, '1-form-375-half-day-refused');
   await half.context().close();
@@ -171,16 +171,16 @@ it('the employee, the approver and HR read what is replaced before and after the
     await open(page, '/approvals?category=leave', '[data-testid="annual-replacement"]');
     checks[`${name} approvals`] = { runsOver: await runsOver(page), sideways: await sideways(page), said: await said(page) };
     save();
-    expect(await sideways(page), `${name}: the page does not slide sideways`).toBeLessThanOrEqual(1);
-    if (locale === 'en') expect(await said(page)).toBe(`Replaces approved Annual Leave ${both} are in the approved Annual Leave (${period}). If you approve, 2 days go back to the employee's Annual Leave. Until then nothing changes.`);
+    expect.soft(await sideways(page), `${name}: the page does not slide sideways`).toBeLessThanOrEqual(1);
+    if (locale === 'en') expect.soft(await said(page)).toBe(`Replaces approved Annual Leave ${both} are in the approved Annual Leave (${period}). If you approve, 2 days go back to the employee's Annual Leave. Until then nothing changes.`);
     await whole(page, `2-approvals-${name}`, 1000);
     await page.context().close();
   }
   for (const look of [[1280, 'en', 'light'], [375, 'ta', 'dark']] as Look[]) {
     const page = await as(hr, look), name = `${look[0]}-${look[1]}-${look[2]}`;
     await open(page, `/leave/application-status?request=${illness}`, '[role="dialog"] [data-testid="annual-replacement"]');
-    expect(await runsOver(page), name).toEqual([]);
-    if (look[1] === 'en') expect(await said(page)).toContain('2 days go back to the employee\'s Annual Leave.');
+    expect.soft(await runsOver(page), name).toEqual([]);
+    if (look[1] === 'en') expect.soft(await said(page)).toContain('2 days go back to the employee\'s Annual Leave.');
     await whole(page, `2-hr-panel-${name}`, 1300);
     await page.context().close();
   }
@@ -202,18 +202,18 @@ it('the employee, the approver and HR read what is replaced before and after the
     const lines = (await page.getByTestId('leave-replacement').allInnerTexts()).map(plain);
     checks[`${name} approval status`] = { lines, sideways: await sideways(page) };
     save();
-    expect(await sideways(page), name).toBeLessThanOrEqual(1);
+    expect.soft(await sideways(page), name).toBeLessThanOrEqual(1);
     // The Medical Leave, the part that was replaced, and the two parts that stay.
-    expect(lines.filter((line) => line.startsWith(words.replacedNote)), name).toHaveLength(1);
-    expect(lines.filter((line) => line.startsWith(words.reason_sick_leave_approved)), name).toHaveLength(1);
-    expect(await page.getByTestId('leave-adjusted').allInnerTexts(), name).toEqual([words.adjusted, words.adjusted]);
-    if (locale === 'en') expect(lines.filter((line) => line === `2 of 4 days replaced on ${formatDmy(TODAY)}`)).toHaveLength(2);
+    expect.soft(lines.filter((line) => line.startsWith(words.replacedNote)), name).toHaveLength(1);
+    expect.soft(lines.filter((line) => line.startsWith(words.reason_sick_leave_approved)), name).toHaveLength(1);
+    expect.soft(await page.getByTestId('leave-adjusted').allInnerTexts(), name).toEqual([words.adjusted, words.adjusted]);
+    if (locale === 'en') expect.soft(lines.filter((line) => line === `2 of 4 days replaced on ${formatDmy(TODAY)}`)).toHaveLength(2);
     await whole(page, `3-status-${name}`, size === 1280 ? 1100 : 1900);
     // The link opens the other application here.
     await page.getByTestId('leave-replacement').filter({ hasText: words.replacedNote }).getByRole('link').first().click();
     await page.getByRole('dialog').getByTestId('leave-replacement').waitFor();
     await expect.poll(() => new URL(page.url()).search).toContain(replacedPart);
-    expect(plain(await page.getByRole('dialog').innerText())).toContain(words.reason_sick_leave_approved);
+    expect.soft(plain(await page.getByRole('dialog').innerText())).toContain(words.reason_sick_leave_approved);
     await page.waitForTimeout(500);
     await shot(page, `3-status-panel-${name}`);
     await page.context().close();
@@ -230,18 +230,18 @@ it('the employee, the approver and HR read what is replaced before and after the
     await open(page, `/admin/leave-config/leave-management?emp=${f.employee.employmentId}&tab=history&year=${year}`, '[data-testid="leave-adjusted"]');
     await whole(page, `3-hr-history-${name}`, 1100);
     await open(page, `/admin/leave-config/leave-management?emp=${f.employee.employmentId}&tab=history&year=${year}&open=${annual}`, '[role="dialog"] [data-part="replacement"]');
-    expect(plain(await page.getByRole('dialog').innerText())).toContain(words.reason_sick_leave_approved);
+    expect.soft(plain(await page.getByRole('dialog').innerText())).toContain(words.reason_sick_leave_approved);
     await whole(page, `3-hr-history-panel-${name}`, 1700);
     await page.context().close();
     const setting = await as(hr, look);
     await open(setting, leaveTypeScreenHref(f.medical, 'application'), '[data-testid="replaces-annual-leave"]');
     const tick = setting.getByTestId('replaces-annual-leave').getByRole('checkbox');
-    expect(await tick.isChecked()).toBe(true);
+    expect.soft(await tick.isChecked()).toBe(true);
     await tick.scrollIntoViewIfNeeded();
     await shot(setting, `4-setting-${name}`);
     await setting.context().close();
   }
   await preview.stop();
   save();
-  expect(errors).toEqual([]);
+  expect.soft(errors).toEqual([]);
 }, 1_200_000);

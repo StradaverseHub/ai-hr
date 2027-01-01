@@ -723,8 +723,9 @@ export function LeaveDurationFields({
     </div>
   ) : null;
 
-  /* a57a182b — the approved Annual Leave on the same dates. While other dates are being counted the last answer stays in its place,
-      marked as being read, so the fields below do not jump twice. */
+  /* a57a182b — the approved Annual Leave on the same dates: the last thing before the buttons, so the employee reads it before
+      sending and no field moves when it comes or goes. While other dates are being counted the last answer stays in its place, marked
+      as being read. */
   const replacementNotice = replacement && (
     <div aria-busy={isUpdating} className={`sm:col-span-2 ${isUpdating ? 'opacity-60' : ''}`}>
       <AnnualReplacementBox preview={replacement.preview} typeName={replacement.typeName} audience={forSomeoneElse || !ownLeave ? 'other' : 'own'} />
@@ -1137,8 +1138,6 @@ export function LeaveDurationFields({
 
       {halfDayNotice}
 
-      {replacementNotice}
-
       {unpaidNotice}
 
       {overrideNotice}
@@ -1263,6 +1262,8 @@ export function LeaveDurationFields({
           <textarea name="employeeRemark" rows={2} className={inputCls} />
         </Field>
       )}
+
+      {replacementNotice}
     </>
   );
 }
