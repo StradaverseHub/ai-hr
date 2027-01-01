@@ -39,6 +39,7 @@ import { GET as newRecords } from '../app/leave/application-status/export/route'
 import { GET as oldRecords } from '../app/leave/employee-records/export/route';
 import { GET as oldBalances } from '../app/leave/employee-balances/export/route';
 import { openLeaveYear } from '../core/leave';
+import { leaveApplicationStatus } from '../core/leave-application-status';
 import { hireEmployee } from '../core/org';
 import * as s from '../db/schema';
 import { locales } from '../i18n/config';
@@ -63,7 +64,7 @@ beforeAll(async () => {
   await migrateTestDb();
   await resetDb();
   b = await seedBase();
-  hrOfBoth = adminCtx(b);
+  hrOfBoth = { ...adminCtx(b), grants: [{ role: 'hr_admin', companyId: null }] };
   const t = b.tenantId;
   [{ id: logisticsId }] = await owner.db.insert(s.company).values({ tenantId: t, legalName: LOGISTICS }).returning({ id: s.company.id });
   [{ id: fleetId }] = await owner.db.insert(s.department).values({ tenantId: t, companyId: logisticsId, name: 'Fleet' }).returning({ id: s.department.id });
@@ -110,8 +111,8 @@ beforeAll(async () => {
   hrOfRetail = { ...hrOfBoth, userId: retailHr!.id, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: b.companyId }] };
   const [line] = await owner.db.insert(s.appUser).values({ tenantId: t, workosUserId: 'user_files_manager', personId: ben.personId }).returning({ id: s.appUser.id });
   await owner.db.insert(s.roleAssignment).values({ tenantId: t, appUserId: line!.id, companyId: null, role: 'manager' });
-  manager = { ...hrOfBoth, userId: line!.id, personId: ben.personId, roles: ['manager'] };
-  stranger = adminCtx(await seedBase());
+  manager = { ...hrOfBoth, userId: line!.id, personId: ben.personId, roles: ['manager'], grants: [{ role: 'manager', companyId: null }] };
+  stranger = { ...adminCtx(await seedBase()), grants: [{ role: 'hr_admin', companyId: null }] };
   // The fixture stands on its own: nothing above left a second request behind.
   expect(await owner.db.select({ id: s.leaveRequest.id }).from(s.leaveRequest).where(eq(s.leaveRequest.tenantId, t))).toHaveLength(7);
 }, 240_000);
@@ -198,6 +199,19 @@ describe('the file of leave records', () => {
       expect(path).toBe('/leave/application-status/export');
       expect((await file(newRecords, asked!)).rows).toEqual(rowsOf(rows));
     }
+  });
+
+  it('the page finds an application by the start of its reference, with or without the # and in capitals too, from four characters', async () => {
+    const found = async (q: string, who: SessionContext = hrOfBoth, companies = [b.companyId, logisticsId]) => {
+      const { rows, totals } = await leaveApplicationStatus(who, companies, parseApplicationStatusQuery({ status: 'approved', q }), 'en');
+      return [rows.map((row) => row.id), Object.values(totals).reduce((sum, total) => sum + total.count, 0)];
+    };
+    for (const q of ['#a1b2c3d4', 'a1b2c3d4', '#A1B2', 'a1b2', TRIP]) expect(await found(q), q).toEqual([[TRIP], 1]);
+    // Three characters are not a reference, and neither is a part from the middle of one.
+    for (const q of ['a1b', '#a1b', '5a6b', '0a1b2c3d']) expect(await found(q), q).toEqual([[], 0]);
+    // Somebody of a company HR does not have is not found by the reference either.
+    expect(await found('#f6a7b8c9')).toEqual([[URGENT], 1]);
+    expect(await found('#f6a7b8c9', hrOfRetail, [b.companyId])).toEqual([[], 0]);
   });
 
   it('of leave that waits to be cancelled, and for an approver', async () => {

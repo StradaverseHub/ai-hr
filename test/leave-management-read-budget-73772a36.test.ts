@@ -52,26 +52,29 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-/** Measured on CI (run 50014821056): 2 transactions and 34 statements with an employee selected, 27 without. */
+/** The page with nobody chosen. Measured on CI (run 50014821056): 2 transactions and 27 statements.
+ *  0c66303a: every view also reads the leave types Export Balances can be narrowed by, one statement. Measured on CI (run 53196547640): 28. */
 const BUDGETS={
- // 0c66303a: every view also reads the leave types Export Balances can be narrowed by (one statement).
- page:{transactions:2,statements:36},
+ page:{transactions:2,statements:28},
  // faec69d3: the Leave Entitlement tab adds the overview (Employee Balances' row read, the year inputs and the leave
  // years, and the ineligible-type count) to the same snapshot. Measured on CI (run 50018265680): 63 for every persona.
- // 0c66303a: and whether the employee may ask for Replacement Leave today, in one savepoint.
- entitlement:{transactions:2,statements:80},
+ // 0c66303a: and, where the customer has Replacement Leave, the answer whether the employee may ask for it today, in one savepoint:
+ // the same read as on Employee Balances before. 19 statements for one employee, whatever the number of companies or employees.
+ // Measured on CI (run 53196547640): 83.
+ entitlement:{transactions:2,statements:83},
  // e69ea031: an open Details section adds one savepoint and up to three bounded record reads to that same snapshot
- // (63 + savepoint + 3 reads + release = 68). First-measurement ceiling, confirmed on CI.
- details:{transactions:2,statements:85},
+ // (63 + savepoint + 3 reads + release = 68). With the two of 0c66303a above, measured on CI (run 53196547640): 88.
+ details:{transactions:2,statements:88},
  // acb42d8f: one tab does what Leave History (43) and Leave Taken (67) did. It reads the years with leave, Employee Leave
  // Record's keyset page with the parts and the type list, and the approved leave of the year with the leave owner's day
  // weights (schedule and holidays once). An open application adds four bounded reads of its record and, in one savepoint, the
- // balance of its leave type. Measured on CI (run 52502080289): 52, and 78 with an application open, for every persona.
- history:{transactions:2,statements:54},
- historyOpen:{transactions:2,statements:80},
+ // balance of its leave type. Measured on CI (run 52502080289): 52, and 78 with an application open, for every persona; since
+ // 0c66303a 53 and 79 (run 53196547640).
+ history:{transactions:2,statements:53},
+ historyOpen:{transactions:2,statements:79},
  // a8ccc5ab: Adjustment History adds one ledger read. Measured on CI (run 50288221615): 38 for every persona.
- // 0c66303a: and the entitlement recalculations under the list, with the employment they belong to.
- adjustments:{transactions:2,statements:44}};
+ // 0c66303a: and the entitlement recalculations under the list, with the employment they belong to. Measured (run 53196547640): 43.
+ adjustments:{transactions:2,statements:43}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 /** 0c66303a: the tenant has Replacement Leave, so its tab says whether the employee may ask for it. */

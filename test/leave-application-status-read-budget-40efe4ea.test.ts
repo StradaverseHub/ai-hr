@@ -302,17 +302,21 @@ describe('40efe4ea: Application History at group scale',()=>{
   expect(nodes(first).filter(n=>n.type==='TickApplication').map(n=>[n.props.id,n.props.why])).toEqual(rows.map(r=>[r.id,null]));
   expect([native(nodes(first)),acting(nodes(first)),controls(nodes(first))]).toEqual([[],[],
    ['ApplicationSelection','ApplicationStatusDrawer','ApplicationStatusFilters','DecisionResults','PageSizeSelect','SelectionBar','TickApplication','TickPage']]);
-  // The panel: Approve and Reject of Approvals, once, with the step a decision would close.
+  // The panel: Approve and Reject of Approvals, once, with the step a decision would close, and (0c66303a) the form of Cancel Leave,
+  // which posts the application and nothing else the page decided: no company, no days, no address to go back to.
   const tree=await render({request:rows[0]!.id}),drawn=nodes(tree);
   expect(byTestId(tree,'application-status-details')).toHaveLength(1);
   expect(drawn.length).toBeGreaterThan(100);
-  expect([native(drawn),acting(drawn)]).toEqual([[],['LeaveDecideControls']]);
+  const cancelForm=(id:string)=>[['input',{type:'hidden',name:'id',value:id}]];
+  expect([native(drawn),acting(drawn)]).toEqual([cancelForm(rows[0]!.id),['LeaveDecideControls','DecisionForm']]);
   expect(drawn.find(n=>n.type==='LeaveDecideControls')!.props).toMatchObject({id:rows[0]!.id,fields:{expectedStep:rows[0]!.stepIndex??''}});
   // Approved leave has no tick boxes, and leave that waits for nothing has no decision.
   for(const status of ['approved','rejected','cancelled']){
-   const other=await render({status}),panel=nodes(await render({status,request:listed(other).at(-1)!}));
+   const other=await render({status}),last=listed(other).at(-1)!,panel=nodes(await render({status,request:last}));
    expect(controls(nodes(other)),status).toEqual(['ApplicationSelection','ApplicationStatusDrawer','ApplicationStatusFilters','DecisionResults','PageSizeSelect']);
    if(status!=='approved')expect([native(panel),acting(panel),controls(panel).filter(name=>/Decision$|^Leave/.test(name))],status).toEqual([[],[],[]]);
+   // 0c66303a: approved leave can still be cancelled; rejected and cancelled leave cannot.
+   else expect([native(panel),acting(panel).includes('DecisionForm')],status).toEqual([cancelForm(last),true]);
   }
  },300_000);
 
