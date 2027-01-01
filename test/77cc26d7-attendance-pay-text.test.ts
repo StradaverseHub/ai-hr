@@ -22,7 +22,7 @@ const WRITTEN=[...new Set(SOURCES.flatMap(source=>[...source.matchAll(/\b(?:say|
 const VALUES={name:'Aina',date:'04-May-2026',month:'May 2026',from:'01-May-2026',to:'31-May-2026',period:'01-May-2026 to 31-May-2026',hours:'2.00',count:2,in:'09:10',out:'17:45',start:'09:00',end:'18:00',shift:'N1',dayType:'Working day'};
 /** The words a text has of its own, without the values put into it: a text of values only reads the same in every language. */
 const ownWords=(text:string)=>Object.values(VALUES).map(String).sort((a,b)=>b.length-a.length).reduce((rest,value)=>rest.replaceAll(value,' '),text).match(/[A-Za-z]{2,}/g)??[];
-const render=(messages:unknown,locale:string,element:Parameters<typeof createElement>[0],props:Record<string,unknown>)=>renderToStaticMarkup(createElement(NextIntlClientProvider,{locale,messages,timeZone:'Asia/Kuala_Lumpur',onError:(error:Error)=>{throw error;}} as never,createElement(element as never,props as never)));
+const render=(messages:unknown,locale:string,element:unknown,props:Record<string,unknown>)=>renderToStaticMarkup(createElement(NextIntlClientProvider,{locale,messages,timeZone:'Asia/Kuala_Lumpur',onError:(error:Error)=>{throw error;}} as never,createElement(element as never,props as never)));
 const words=(html:string)=>html.replace(/<[^>]+>/g,' ').replace(/&#x27;/g,"'").replace(/\s+/g,' ').trim();
 
 describe('77cc26d7 · every text in six languages',()=>{

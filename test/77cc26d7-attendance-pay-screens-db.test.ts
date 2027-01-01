@@ -138,7 +138,7 @@ describe('77cc26d7 · the list, one employee and the file',()=>{
   }
   // An HR Admin of the other company: their own list, without this employee, also when the address asks for the first company.
   as(await roleOf('hr_admin',[other.companyId]));
-  for(const search of [{month:'2026-05'},{month:'2026-05',company:f.b.companyId}]){const page=await list(search);expect(row(page,id)).toEqual([]);expect(page).not.toContain('Fictional Aina');}
+  for(const search of [{month:'2026-05'},{month:'2026-05',company:f.b.companyId}] as Record<string,string>[]){const page=await list(search);expect(row(page,id)).toEqual([]);expect(page).not.toContain('Fictional Aina');}
   await expect(employeePage(id,{month:'2026-05',company:f.b.companyId})).rejects.toThrow('NEXT_NOT_FOUND');
   // Another customer.
   const foreign=await seedBase();await setModule(foreign.tenantId,'attendance','active');as(await groupAdmin(foreign));
