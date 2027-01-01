@@ -13,6 +13,7 @@ import { HOD_STAGES, type HodStage } from './gradeh-hod-model';
 import { gradehSetting } from './gradeh-model';
 import { firstOpen, sendDays } from './gradeh-progress-days';
 import { gradehRunning } from './gradeh-reminder-people';
+import { gradehWindowShut } from './gradeh-window';
 import { GH_PROG_KIND, GH_READY_KIND } from './midyear-outbox-model';
 
 export type ProgressLeader = { userId: string; fullName: string; firstName: string | null; preferredName: string | null; language: string | null };
@@ -46,7 +47,14 @@ const total = <T>(rows: readonly T[], of: (r: T) => number) => rows.reduce((n, r
 const HOD_CELL = { pot: 'gradeh_hod_pot', perf: 'gradeh_hod_perf' } as const;
 
 /** One leader's email: the days it goes on, and what it says on one of them. */
-export type ProgressCandidate = { userId: string; kind: 'hod' | 'buceo'; days: ReadonlySet<string>; on: (day: string) => GradehProgress };
+/** A Grade H leader's line in Everyone's reminder: counts only. */
+export type GradehLeadLine = { people: number; closesAt: Date | null } & ({ kind: 'hod' } | { kind: 'buceo'; companyId: string; unit: string });
+
+export type ProgressCandidate = {
+  userId: string; kind: 'hod' | 'buceo'; days: ReadonlySet<string>; on: (day: string) => GradehProgress;
+  /** Opted out of the progress email. `lines` is their open work on a day that is one of theirs. */
+  stopped: boolean; lines: (day: string, now: Date) => GradehLeadLine[];
+};
 
 /** The "ready for you" notes of a day, as `kind:user`: one takes that day's progress email's place. */
 export async function notedOn(tx: Tx, tenantId: string, day: string): Promise<Set<string>> {
@@ -66,13 +74,19 @@ export async function gradehProgressPlan(tx: Tx, tenantId: string, day: string, 
 
 /** Every leader it would go to on some day, as things stand at `now`: the one pick, for the sweep and the calendar. */
 export async function gradehProgressCandidates(tx: Tx, tenantId: string, now: Date, userId?: string) {
+  const found = await everyGradehLeader(tx, tenantId, now, userId);
+  return found && { cycle: found.cycle, candidates: found.candidates.filter((c) => !c.stopped) };
+}
+
+/** The same leaders, those who opted out of the progress email included and marked: their work is still theirs. */
+export async function everyGradehLeader(tx: Tx, tenantId: string, now: Date, userId?: string) {
   const running = await gradehRunning(tx, tenantId);
   if (!running) return null;
   const { cycle, policy, stored, deemed } = running;
   const { sendTime } = await reminderTiming(tx, tenantId);
   const { chair } = await chairState(tx);
   const stopped = await optedOutUsers(tx, tenantId, OPT_OUT_KINDS, now);
-  const goes = (r: LeaderRow) => Boolean(r.email?.includes('@')) && !stopped.has(r.user_id);
+  const goes = (r: LeaderRow) => Boolean(r.email?.includes('@'));
   const candidates: ProgressCandidate[] = [];
 
   // A fixed time, or whole days after the appraisal was submitted; neither when it never counts by itself.
@@ -86,6 +100,7 @@ export async function gradehProgressCandidates(tx: Tx, tenantId: string, now: Da
     const r = rows[0]!;
     const signed = { pot: r.pot_signed, perf: r.perf_signed }, reviewed = { pot: r.pot_reviewed, perf: r.perf_reviewed };
     if (!goes(r) || (signed.pot && signed.perf)) continue;
+    const people = total(rows, (t) => t.people);
     const waits = { all: total(rows, (t) => t.acknowledged) === total(rows, (t) => t.people), last: latest(rows.map((t) => t.last_acknowledged_at)) };
     const opened = (stage: HodStage) => firstOpen(policy.windows[HOD_CELL[stage]], hodFallback, waits);
     const days = new Set(HOD_STAGES.flatMap((s) => [...sendDays(policy.windows[HOD_CELL[s]], opened(s), sendTime)]));
@@ -97,7 +112,19 @@ export async function gradehProgressCandidates(tx: Tx, tenantId: string, now: Da
         return { stage, signed: signed[stage], reviewed: reviewed[stage], closesAt: closes ? new Date(closes) : null };
       }),
     };
-    candidates.push({ userId: r.user_id, kind: 'hod', days, on: () => mail });
+    candidates.push({
+      userId: r.user_id, kind: 'hod', days, on: () => mail, stopped: stopped.has(r.user_id),
+      // One line while a stage is open and not submitted, on the days of the stages still open.
+      lines: (day, at) => {
+        const pending = HOD_STAGES.filter((s) => {
+          const from = opened(s);
+          return !signed[s] && from !== null && from <= at && !gradehWindowShut(policy, HOD_CELL[s], at);
+        });
+        if (!pending.some((s) => sendDays(policy.windows[HOD_CELL[s]], opened(s), sendTime).has(day))) return [];
+        const closes = pending.flatMap((s) => policy.windows[HOD_CELL[s]]?.closesAt ?? []).sort()[0];
+        return [{ kind: 'hod', people, closesAt: closes ? new Date(closes) : null }];
+      },
+    });
   }
 
   const units = await tx.execute<BuCeoRow>(sql`SELECT * FROM app.onehr_gradeh_progress_buceos(${cycle.id}::uuid, ${userId ?? null}::uuid,
@@ -108,10 +135,16 @@ export async function gradehProgressCandidates(tx: Tx, tenantId: string, now: Da
     // Each unit opens on its own, so only the units whose day it is are in the email.
     const own = grouped(mine, (r) => r.company_id).map((rows) => {
       const waits = { all: total(rows, (d) => d.finished) === total(rows, (d) => d.people), last: latest(rows.map((d) => d.last_finished_at)) };
-      return { rows, days: sendDays(buWindow, firstOpen(buWindow, buFallback, waits), sendTime) };
+      const from = firstOpen(buWindow, buFallback, waits);
+      return { rows, from, days: sendDays(buWindow, from, sendTime) };
     });
     candidates.push({
-      userId: mine[0]!.user_id, kind: 'buceo', days: new Set(own.flatMap((u) => [...u.days])),
+      userId: mine[0]!.user_id, kind: 'buceo', days: new Set(own.flatMap((u) => [...u.days])), stopped: stopped.has(mine[0]!.user_id),
+      lines: (day, at) => own.filter((u) => u.days.has(day) && u.from !== null && u.from <= at && !gradehWindowShut(policy, 'gradeh_buceo', at))
+        .map(({ rows }) => ({
+          kind: 'buceo', companyId: rows[0]!.company_id, unit: rows[0]!.unit, people: total(rows, (d) => d.people),
+          closesAt: buWindow?.closesAt ? new Date(buWindow.closesAt) : null,
+        })),
       on: (day) => ({
         kind: 'buceo', leader: leaderOf(mine[0]!), closesAt: buWindow?.closesAt ? new Date(buWindow.closesAt) : null,
         units: own.filter((u) => u.days.has(day)).map(({ rows }) => ({ companyId: rows[0]!.company_id, name: rows[0]!.unit,
