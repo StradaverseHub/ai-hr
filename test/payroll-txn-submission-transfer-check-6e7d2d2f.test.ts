@@ -425,6 +425,28 @@ describe('6e7d2d2f stage 2: the amount that is written', () => {
     expect(await same()).toBe(keyed);
   });
 
+  it('also by the amount the same quantity was saved with before the Rounding of its Pay Item was applied once (80728604)', async () => {
+    // 3 hours x 55.5555 is 166.6665: RM166.66 on Exact now, saved as 166.67 before. 166.66 and 166.67 typed are two amounts.
+    await perHour(comm, 55.5555);
+    const plain = await w.payItem('TC_TYPED');
+    await permit(plain);
+    const { id } = await w.send(clerk, { lines: [typed(null, 'hours', '3'), lineOf(worker.id, plain, '166.66')] });
+    await w.confirm(hr, id);
+    const key = async (componentId: string, n: number, quantity: number | null) => (await createIndividualTxnsBulk(hr, { companyId: w.companyA, payPeriod: PERIOD, employmentIds: [worker.id],
+      rows: [{ kind: 'earning', txnDate: `${PERIOD}-0${n}`, amount: 166.67, ...(quantity === null ? {} : { quantity, unit: 'hours' }), componentId, notes: null }] } as never)).ids[0];
+    const same = async () => { await check(hr, id); return (await detail(id)).lines.map((l) => [l.check!.amount, l.check!.sameTxnId]); };
+    await key(plain, 1, null);
+    // RM166.67 for other hours is somebody's own figure, and not this row.
+    await key(comm, 2, 2);
+    expect(await same()).toEqual([['166.66', null], ['166.66', null]]);
+    const before = await key(comm, 3, 3);
+    expect(await same()).toEqual([['166.66', before], ['166.66', null]]);
+    // An entry at exactly today's amount is named first, though it was made later.
+    const today = await key(comm, 4, 3);
+    await owner.db.update(schema.payrollIndividualTxn).set({ amount: '166.66' }).where(eq(schema.payrollIndividualTxn.id, today));
+    expect(await same()).toEqual([['166.66', today], ['166.66', null]]);
+  });
+
   it('checks and transfers a deduction for the payroll cycle HR chose', async () => {
     const deduction = await w.payItem('TC_DEDUCT', 'deduction'), bonus = await w.cycle('Fictional Bonus', 'bonus');
     await permit(deduction);

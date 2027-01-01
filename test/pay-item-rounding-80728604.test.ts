@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  ROUNDING_METHODS, isRoundingMethod, payablePayItemAmount, payItemAmountBeforeSingleRounding, payItemAmountForMinimum, roundPayItemAmount,
+  ROUNDING_METHODS, isRoundingMethod, payablePayItemAmount, payItemAmountBeforeSingleRounding, exactPayItemToNearestCent, roundPayItemAmount,
   UnknownRoundingMethodError, type RoundingMethod,
 } from '../lib/pay-item-rounding';
 import { payItemIssueMessage } from '../lib/pay-item-import-messages';
@@ -159,11 +159,11 @@ describe('the amounts around it', () => {
     expect(payablePayItemAmount({ amount: 10.43, rounding: 'nearest', settled: true }, { numerator: 15, denominator: 30 })).toBe('5');
     expect(payablePayItemAmount({ amount: 10.43, rounding: 'nearest' })).toBe('10');
   });
-  it('a legal minimum is compared with Exact to the nearest sen, and with every other method as it pays', () => {
-    // 4.6875 is the legal rate itself, and the minimum is published as 4.69. Exact pays 4.68.
-    expect(ROUNDING_METHODS.map((m) => payItemAmountForMinimum('4.6875', m))).toEqual(['4.69', '4.69', '4.7', '5', '5', '4']);
-    // A whole sen short stays short.
-    expect(payItemAmountForMinimum('4.6799', 'none')).toBe('4.68');
+  it('only Exact has a nearest-sen amount to pay where its cut is below a legal minimum', () => {
+    // 4.6875 is 4.68 on Exact and 4.69 to the nearest sen; part of a month is worked out before it is rounded.
+    expect(ROUNDING_METHODS.map((m) => exactPayItemToNearestCent('4.6875', m))).toEqual(['4.69', null, null, null, null, null]);
+    expect(exactPayItemToNearestCent('4.6799', null)).toBe('4.68');
+    expect(exactPayItemToNearestCent('9.375', 'none', { numerator: 15, denominator: 30 })).toBe('4.69');
   });
   it('recognises what a payroll paid before: the nearest sen first, then the method', () => {
     expect([['none', '1.33555555'], ['nearest', '100.4996'], ['down', '1.99999999'], ['up', '100.004']].map(([m, a]) => payItemAmountBeforeSingleRounding(a, m)))

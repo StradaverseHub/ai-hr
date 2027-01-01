@@ -176,6 +176,37 @@ describe('e51a0471 · the legal minimum covers both parts of a day',()=>{
   expect(error).toMatchObject({code:'statutoryFloor'});expect(limit).toMatchObject({reason:'floor',item:ITEM,date:period.on(1)});
   expect(error.message).toContain('Fictional item worker');expect(error.message).toContain(formatDmy(period.on(1)));
  },240_000);
+ // 80728604, owner decision of 1 January 2027: an Exact item whose cut takes a date below its minimum pays to the nearest sen. The
+ // everyday item is a Formula ID and the chosen item an hourly rate, both at exactly the legal 21.63 an hour.
+ const atTheLegalRate=async()=>{
+  await savePayFormula(ctx,{formulaId:'FICTIONAL_LEGAL',description:'Fictional legal rate',method:'write',source:'Return {#Input} * 21.63'});
+  normal=await pricedEarning(f,{code:'OTF',name:'Fictional Formula Overtime',rule:{kind:'formula_builder',formulaId:'FICTIONAL_LEGAL',dependencies:[]}});
+  return limited({excess:await excessItem({kind:'per_hour',rate:21.63}),salary:3000});
+ };
+ it('two Exact items on one date: the part above is paid 32.45 where the minimum applies and 32.44 above the wage ceiling',async()=>{
+  const {run,worker,ruleId,versionId}=await atTheLegalRate();
+  // Basic salary 5,000.00, above the RM 4,000.00 ceiling.
+  const colleague=await limitWorker(f,{ruleId,versionId,name:'Fictional higher paid worker'});
+  for(const id of [worker,colleague])await workAndSend(f,run,id,[[period.on(0),330]]);
+  await generatePayslips(ctx,{batchId:run});
+  // 4 x 21.63 = 86.52 within and 1.5 x 21.63 = 32.445 above. The day's minimum is 5.5 x 21.63 = 118.965, kept as 118.97.
+  const kept=await payslipOf(run,worker),cut=await payslipOf(run,colleague);
+  expect(overtimeItems(kept.statutory)).toMatchObject({OTF:{qty:4,amount:'86.52'},OTX:{qty:1.5,amount:'32.45'}});expect(kept.overtimePay).toBe('118.97');
+  expect(overtimeItems(cut.statutory)).toMatchObject({OTF:{qty:4,amount:'86.52'},OTX:{qty:1.5,amount:'32.44'}});expect(cut.overtimePay).toBe('118.96');
+ },240_000);
+ it('the part above over two dates adds up to what the item pays, and processing again pays the same',async()=>{
+  const {run,worker}=await atTheLegalRate();
+  await workAndSend(f,run,worker,[[period.on(0),300],[period.on(1),90]]);
+  // Above: 1 hour of the first day and the 1.5 of the second, 2.5 x 21.63 = 54.075. Cut, 54.07 is 21.63 + 32.44 and the second day is
+  // short of 32.45; to the nearest sen 54.08 is 21.63 + 32.45. Within: 86.52, so the first day has its 5 x 21.63 = 108.15.
+  const paid=async()=>{const slip=await payslipOf(run,worker),cash=await withTenant(ctx,tx=>readPayrollOvertimePatternCashTx(tx,ctx,{batchId:run}));
+   return {overtime:slip.overtimePay,items:overtimeItems(slip.statutory),lines:cash.lines.map(line=>[line.date,line.earningItemCode,line.amountMinorUnits].join(' ')).sort()};};
+  await generatePayslips(ctx,{batchId:run});const first=await paid();
+  expect(first).toMatchObject({overtime:'140.60',items:{OTF:{qty:4,amount:'86.52'},OTX:{qty:2.5,amount:'54.08'}}});
+  expect(first.lines).toEqual([`${period.on(0)} OTF 8652`,`${period.on(0)} OTX 2163`,`${period.on(1)} OTX 3245`]);
+  await resetProcessedBatch(ctx,{batchId:run,reason:REASON});await generatePayslips(ctx,{batchId:run});
+  expect(await paid()).toEqual(first);
+ },240_000);
 });
 
 describe('e51a0471 · what else decides the pay',()=>{

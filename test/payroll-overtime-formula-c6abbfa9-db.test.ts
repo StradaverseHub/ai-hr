@@ -243,21 +243,53 @@ describe('80728604 · the Rounding of the Pay Item on overtime from attendance',
   await transferOvertimePatternToPayroll(f.ctx,transfer);await generatePayslips(f.ctx,{batchId:f.batch.batchId});
   expect((await slip(f.batch.batchId)).overtimePay).toBe(expected);
  },120_000);
- it('pays a formula at exactly the legal rate under Exact (32.445 is 32.44, the minimum is 32.45), and still refuses a lower one',async()=>{
-  // Basic 3,000: the hourly rate is 3,000 / 26 / 8 = 14.42, and the legal minimum for 1.5 hours is 1.5 x 1.5 x 14.42 = 32.445, kept as 32.45.
-  const f=await fixture({date:hrDay.today(),out:'10:30',basicSalary:3000,item:ctx=>formulaItem(ctx,'Return {#Input} * 14.42 * 1.5'),settings:oneRange('hours')});
-  await activate(f);
-  const {transfer}=await calculate(f,f.date);
+});
+
+/** Board 80728604, owner decision of 1 January 2027: where the cut of an Exact item takes overtime below its legal minimum, the item pays
+ * the same calculation to the nearest sen. Basic 3,000: the hourly rate is 3,000 / 26 / 8 = 14.42, so an hour of overtime is at least
+ * 21.63, 1.5 hours 32.445, kept as 32.45, and 2 hours 43.26. Above the wage ceiling (Basic 5,000) there is no minimum. */
+describe('80728604 · an Exact item keeps overtime at its legal minimum',()=>{
+ const LEGAL='Return {#Input} * 14.42 * 1.5',byFormula=(source:string,rounding?:RoundingMethod)=>(ctx:Ctx)=>formulaItem(ctx,source,'overtime',rounding);
+ const byRate=(rate:number,rounding?:RoundingMethod)=>async(ctx:Ctx)=>({item:await payItem(ctx,{kind:'per_hour',rate},'overtime','Fictional OT hourly',rounding)});
+ const worked=async(basicSalary:number,item:(ctx:Ctx)=>Promise<{item:{id:string;code:string}}>)=>{const f=await fixture({date:hrDay.today(),out:'10:30',basicSalary,item,settings:oneRange('hours')});await activate(f);return {f,...await calculate(f,f.date)};};
+ it.each([
+  ['a formula at exactly the legal rate (32.445)',3000,byFormula(LEGAL),'32.45','3245'],
+  ['an hourly rate at exactly the legal rate (32.445)',3000,byRate(21.63),'32.45','3245'],
+  ['the same formula for somebody above the wage ceiling',5000,byFormula(LEGAL),'32.44','0'],
+  ['the same hourly rate for somebody above the wage ceiling',5000,byRate(21.63),'32.44','0'],
+  // 1.5 x 21.638 = 32.457: cut to 32.45 it is still the minimum, so it is not paid as 32.46.
+  ['a rate whose cut is still at the minimum (32.457)',3000,byRate(21.638),'32.45','3245'],
+ ] as const)('%s',async(_,basicSalary,item,expected,minimum)=>{
+  const {f,transfer}=await worked(basicSalary,item);
   await transferOvertimePatternToPayroll(f.ctx,transfer);await generatePayslips(f.ctx,{batchId:f.batch.batchId});
-  const paid=await slip(f.batch.batchId);
-  expect(paid.overtimePay).toBe('32.44');
-  expect(cashLines(paid.statutory)[0].floorEvidence).toMatchObject({countryMinimumApplicable:true,minimumMinorUnits:'3245'});
+  const paid=await slip(f.batch.batchId),cents=String(Math.round(Number(expected)*100));
+  expect(paid.overtimePay).toBe(expected);
+  expect(cashLines(paid.statutory).map(line=>line.amountMinorUnits)).toEqual([cents]);
+  expect(storedComponentLines(paid.statutory).filter(row=>row.code===f.item.code).map(row=>Number(row.amount).toFixed(2))).toEqual([expected]);
+  expect(cashLines(paid.statutory)[0].floorEvidence).toMatchObject({countryMinimumApplicable:minimum!=='0',minimumMinorUnits:minimum});
  },120_000);
- it.each([['none','Return {#Input} * 14.41 * 1.5'],['down','Return {#Input} * 14.42 * 1.5']] as const)('a %s item whose pay is below the legal minimum is still refused',async(roundingMethod,source)=>{
-  // 1.5 x 1.5 x 14.41 = 32.4225; and 32.445 on Round down pays 32.00.
-  const f=await fixture({date:hrDay.today(),out:'10:30',basicSalary:3000,item:ctx=>formulaItem(ctx,source,'overtime',roundingMethod),settings:oneRange('hours')});
+ it('two dates of one item where the cut leaves only the first short: both are paid from 75.71, not 75.70',async()=>{
+  // 1.5 + 2 hours at 21.63 are 75.705. Cut, 75.70 is 32.44 + 43.26, and 32.44 is short of 32.45. To the nearest sen 75.71 is 32.45 + 43.26.
+  const [d1,d2]=hrDay.day(1).slice(0,7)===hrDay.day(2).slice(0,7)?[hrDay.day(1),hrDay.day(2)]:[hrDay.day(2),hrDay.day(3)];
+  const f=await fixture({date:d1,clock:hrDay.today(),out:'10:30',basicSalary:3000,item:byFormula(LEGAL),settings:oneRange('hours')});
   await activate(f);
-  const {transfer}=await calculate(f,f.date);
+  await transferOvertimePatternToPayroll(f.ctx,(await calculate(f,d1)).transfer);
+  await checkIn(f.ctx,{employmentId:f.e.employmentId,date:d2,time:'09:00'});await checkOut(f.ctx,{employmentId:f.e.employmentId,date:d2,time:'11:00'});
+  await transferOvertimePatternToPayroll(f.ctx,(await calculate(f,d2)).transfer);
+  await generatePayslips(f.ctx,{batchId:f.batch.batchId});
+  const paid=await slip(f.batch.batchId);
+  expect(paid.overtimePay).toBe('75.71');
+  expect(Object.fromEntries(cashLines(paid.statutory).map(line=>[line.date,line.amountMinorUnits]))).toEqual({[d1]:'3245',[d2]:'4326'});
+ },120_000);
+ it.each([
+  // 1.5 x 1.5 x 14.41 = 32.4225, 32.42 to the nearest sen.
+  ['a formula below the legal rate on Exact',byFormula('Return {#Input} * 14.41 * 1.5')],
+  ['an hourly rate below the legal rate on Exact',byRate(21.615)],
+  ['the same on Nearest cent',byFormula('Return {#Input} * 14.41 * 1.5','nearest_cent')],
+  // 32.445 pays 32.00 on both, and 1.5 x 21.61 = 32.415 pays 32.40.
+  ['the legal rate on Round down',byFormula(LEGAL,'down')],['the legal rate on Nearest RM',byRate(21.63,'nearest')],['a lower rate on Nearest 5 Cents',byRate(21.61,'nearest_5_cents')],
+ ] as const)('%s is still refused',async(_,item)=>{
+  const {f,transfer}=await worked(3000,item);
   await expect(transferOvertimePatternToPayroll(f.ctx,transfer)).rejects.toMatchObject({code:'statutoryFloor'});
  },120_000);
 });
