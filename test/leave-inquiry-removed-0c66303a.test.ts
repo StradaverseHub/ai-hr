@@ -66,7 +66,7 @@ describe('nothing leads to Employee Leave Inquiry', () => {
     const naming = files.filter((file) => { const source = read(file); return GONE.some((address) => source.includes(address)) && GONE.some((address) => code(source).includes(address)); });
     // The page index lists them once, as addresses that only forward.
     expect(naming).toEqual(['lib/product-context/destinations.ts']);
-    expect(runners.map((runner) => runner.destination).filter((to) => (GONE as readonly string[]).includes(to))).toEqual([]);
+    expect(runners.map((runner) => runner.destination).filter((to) => to !== null && (GONE as readonly string[]).includes(to))).toEqual([]);
     expect(runners.find((runner) => runner.id === 'accrual')?.destination).toBe(LEAVE_MANAGEMENT_PATH);
   });
 

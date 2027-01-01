@@ -104,7 +104,7 @@ it('HR finds every part of Employee Leave Inquiry in its new place', async ({ si
 
   const visit = async ({ width, height, locale = 'en', theme = 'atelier', colours = 'light' }: { width: number; height: number; locale?: Locale; theme?: string; colours?: 'light' | 'dark' }) => {
     const context = await browser!.newContext({ viewport: { width, height } });
-    await context.addCookies([{ name: 'dev_user', value: hana.ctx.userId, url: origin }, { name: LOCALE_COOKIE, value: locale, url: origin }, { name: UI_THEME_COOKIE, value: theme, url: origin }]);
+    await context.addCookies([{ name: 'dev_user', value: hana.ctx.userId!, url: origin }, { name: LOCALE_COOKIE, value: locale, url: origin }, { name: UI_THEME_COOKIE, value: theme, url: origin }]);
     await context.addInitScript((colour) => { try { localStorage.setItem('theme', colour); } catch { /* blank page */ } }, colours);
     const page = await context.newPage();
     page.setDefaultTimeout(60_000);
