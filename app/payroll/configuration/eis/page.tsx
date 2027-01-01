@@ -6,9 +6,8 @@ import { settingsBack } from '@/app/payroll/setup/back';
 import { StatutoryTabs } from '@/components/statutory-tabs';
 import { StatutoryConfigForm } from '@/components/statutory-config-form';
 import type { StatutorySource } from '@/localization/my/statutory-config';
-import type { ContribBand } from '@/localization/my/statutory-tables';
 import Link from 'next/link';
-import { pct, rm, fmtUpTo, Row, SourceMeta, VersionBadge, OverrideHistoryTable } from '../shared';
+import { pct, rm, fmtBandRange, Row, SourceMeta, VersionBadge, OverrideHistoryTable } from '../shared';
 
 const BASE = '/payroll/configuration';
 const SELF = `${BASE}/eis`;
@@ -65,7 +64,7 @@ export default async function EisConfigPage({
     );
   }
 
-  const sampleBands = (bands: ContribBand[]) => [bands[0], bands[bands.length - 1]];
+  const bands = ruleset.eis.bands;
   const eisOverrides = componentOverrides.filter((co) => co.body === 'eis');
 
   return (
@@ -93,8 +92,8 @@ export default async function EisConfigPage({
         <div className="mt-2 divide-y divide-border">
           <Row label={`${t('rate')} (employer / employee)`} value={`${pct(ruleset.eis.rates.employer)} / ${pct(ruleset.eis.rates.employee)}`} />
           <Row label="Bands" value={String(ruleset.eis.bands.length)} />
-          {sampleBands(ruleset.eis.bands).map((b, i) => (
-            <Row key={i} label={`≤ ${fmtUpTo(b.upTo, t('topBand'))}`} value={`${rm(b.employer)} / ${rm(b.employee)}`} />
+          {[0, bands.length - 1].map((i) => (
+            <Row key={i} label={fmtBandRange(bands, i, i, t('topBand'))} value={`${rm(bands[i].employer)} / ${rm(bands[i].employee)}`} />
           ))}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{t('bandsReadOnly', { count: ruleset.eis.bands.length })}</p>

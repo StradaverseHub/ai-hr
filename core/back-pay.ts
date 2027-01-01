@@ -56,7 +56,21 @@ import {lockPayComponentCatalogTx} from './pay-component-catalog-lock';
  * have set up as a calculation off basic salary follows the new figure automatically" is therefore a
  * difference of two calls to the SAME evaluator the payroll run uses — no second formula engine, and no
  * chance of the two disagreeing. Transitive dependencies and the `fixed_allowances` aggregate come along
- * because it is the whole SET that is resolved twice, not one rule at a time.
+ * because it is the whole SET that is resolved twice, not one rule at a time. Both results become money the way payroll
+ * does it now: each row once, by its item's Rounding, from the calculated amount and the exact part of the month
+ * (lib/pay-item-rounding.ts). So the difference is the salary change alone, however the paid month was rounded.
+ *
+ * ── ONE PAID MONTH IS WORKED OUT ONCE, HOWEVER MANY CHANGES REACH IT ──────────────────────────────────
+ *
+ * The month owes what it should have paid, less what was paid for it so far: by its payslip, and by every live (not
+ * cancelled) back pay. So two changes keyed together, two changes ticked in separate runs, and a change keyed after an
+ * earlier back pay all end at the same total, in any order.
+ *  - A change HR LEFT OUT is not counted: its days keep the salary in force without it (salaryWithout). It stays on the
+ *    list, and the run that takes it later pays what is then left.
+ *  - EVERY TICKED CHANGE GETS A LINE, because `source_compensation_id` is the guard against paying it again. Basic Salary
+ *    has one line for each change: `old_amount` and `new_amount` are the month's, `difference` is that change's share,
+ *    and the shares add up to new − old. A month or an item that needs review has one line for each change too, without a
+ *    figure. Any other item has one line, on the last change.
  *
  * ── WHAT THIS ENGINE HONESTLY CANNOT DO, AND SAYS SO ──────────────────────────────────────────────────
  *
@@ -67,7 +81,8 @@ import {lockPayComponentCatalogTx} from './pay-component-catalog-lock';
  *  - `overtimeDeferred` — attendance-sourced OT IS re-priceable, but the approved plan sequences overtime
  *                         arrears into pass 2, after the Attendance Calculation Engine item that changes
  *                         how OT is categorised. Computing it now would mean verifying it twice.
- *  - `hoursNotStored`   — a pay item whose rule reads `hours`. days_worked is on the payslip; hours are not.
+ *  - `hoursNotStored`   — a pay item whose rule reads `hours` and the salary. days_worked is on the payslip; hours are
+ *                         not. An item that reads hours and not the salary does not move with it and is not listed.
  *  - `blendedOriginal`  — more than one salary record was visible to the run for that period (the kernel's
  *                         mid-period increment blend), so `paidBasic / oldBasic` is not a proration factor
  *                         and the anchor does not hold. Refusing beats guessing.
@@ -91,7 +106,7 @@ import {lockPayComponentCatalogTx} from './pay-component-catalog-lock';
  * test that assumes arrears are owed to the employee is wrong about this data.
  */
 import { readPayrollSalaryBasis } from './comp';
-import { and, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { type SessionContext, type Tx } from '../db/client';
 // ADR-0077 D3 SERVICE GATE (r294, closing r292's stated gap). `withTenant` here is
 // `withPayrollTenant`: detect / calculate / verify / approve-and-post / cancel all refuse a tenant
@@ -130,6 +145,8 @@ import {
   orpTotalClosure,
   payRuleDependencies,
   PayRuleEvalError,
+  payRuleOrpTotals,
+  payRuleReadsOperand,
   planOrpTotals,
   resolvePayComponentSet,
   type PayRuleFormulaRuntime,
@@ -325,6 +342,22 @@ type ComputedLine = {
 };
 
 type CompRowLite = { basic: number; validFrom: string; validTo: string | null; recordedAt: Date; payMode: string };
+type SalaryRecord = CompRowLite & { id: string };
+
+/**
+ * The salary history of a paid month as if the changes in `left` had never been keyed. Their days keep the salary in force
+ * without them: the last change before them that does count, or the salary the month was paid at.
+ */
+function salaryWithout(history: readonly SalaryRecord[], left: ReadonlySet<string>, paid: { at: Date; basic: number }): CompRowLite[] {
+  let inForce = paid.basic;
+  return [...history]
+    .sort((a, b) => a.validFrom.localeCompare(b.validFrom) || a.recordedAt.getTime() - b.recordedAt.getTime())
+    .map((r) => {
+      if (left.has(r.id)) return { ...r, basic: inForce };
+      if (r.recordedAt.getTime() > paid.at.getTime()) inForce = r.basic;
+      return r;
+    });
+}
 
 /**
  * The day-weighted average monthly basic in force across [start, end], over the rows given.
@@ -373,6 +406,11 @@ export function ruleReadsHours(
   return payRuleDependencies(rule).some((dep) => ruleReadsHours(dep, byCode, seen));
 }
 
+/** Does this rule read the salary itself? A saved formula does not say so, except for the ORP totals it reads. */
+const ruleReadsSalary = (rule: PayRule | null | undefined): boolean =>
+  (rule?.kind === 'percent_of' && rule.base === 'basic')
+  || payRuleReadsOperand(rule, 'basic') || payRuleReadsOperand(rule, 'prorated_basic') || payRuleOrpTotals(rule).length > 0;
+
 /** What the payslip itself says it paid for one pay item: a processed run's lines, or an imported month's. */
 function paidOnPayslip(statutory: unknown, code: string): number {
   const saved = (statutory ?? {}) as { componentLines?: unknown; importedLines?: unknown };
@@ -382,7 +420,7 @@ function paidOnPayslip(statutory: unknown, code: string): number {
 
 /** One value a formula read while it was calculated: what it asked for, and the answer. */
 type FormulaRead = { code: string; args: { type: string; value: unknown }[]; value: { type: string; value: unknown } };
-type FormulaCalculation = Pick<Awaited<ReturnType<typeof preparePayFormulaRuntimeTx>>, 'runtime' | 'applied' | 'evaluations'>;
+type FormulaCalculation = Pick<Awaited<ReturnType<typeof preparePayFormulaRuntimeTx>>, 'runtime' | 'applied' | 'nearestCent' | 'evaluations'>;
 const readKey = (r: FormulaRead) => JSON.stringify([r.code, ...r.args.map((a) => [a.type, a.value])]);
 /** Everything one calculation of an item stands on: the formula revision, each value it read, and the amount. */
 type FormulaProof = { revisionId: string; amount: string; reads: FormulaRead[] };
@@ -512,20 +550,26 @@ async function paidMonthFormulasTx(
     atNew: runtimeOf(atNew),
     /** Ask only after both calculations: the pay codes no figure can be given for. */
     notReadBack: () => new Set([...refused, ...[...codes].filter((code) => !proven(code))]),
-    /** What the runtime pays for one formula row, proration and rounding included; undefined for any other row. */
+    /** What the runtime pays for one formula row, proration and rounding included, and the same to the nearest sen;
+     *  undefined for any other row. */
     amounts: (row: ResolvablePayComponent) => {
-      const old = atOld?.applied.get(row), reworked = atNew?.applied.get(row);
-      return old === undefined || reworked === undefined ? undefined : { old: Number(old), new: Number(reworked) };
+      const at = (calculation: FormulaCalculation | null) => {
+        const amount = calculation?.applied.get(row), nearestCent = calculation?.nearestCent.get(row);
+        return amount === undefined || nearestCent === undefined ? null : { amount, nearestCent };
+      };
+      const old = at(atOld), reworked = at(atNew);
+      return old && reworked ? { old, new: reworked } : undefined;
     },
   };
 }
 
 /**
- * Compute every arrears line for one company, for the given compensation revisions.
+ * Compute every arrears line for one company, for the given compensation revisions. `leftOut` are the detected ones that
+ * are not part of this run.
  *
  * Read-only: it opens no batch, writes no payslip and touches nothing the payroll engine owns.
  */
-async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: ArrearsCandidate[] }): Promise<ComputedLine[]> {
+async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: ArrearsCandidate[]; leftOut: ArrearsCandidate[] }): Promise<ComputedLine[]> {
   const out: ComputedLine[] = [];
   const empIds = [...new Set(p.candidates.map((c) => c.employmentId))];
   if (empIds.length === 0) return out;
@@ -533,6 +577,7 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
   // The whole (non-superseded) salary history of every affected employee, once.
   const histRows = await tx
     .select({
+      id: compensation.id,
       employmentId: compensation.employmentId,
       basic: compensation.basicSalary,
       validFrom: compensation.validFrom,
@@ -542,12 +587,28 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
     })
     .from(compensation)
     .where(and(inArray(compensation.employmentId, empIds), isNull(compensation.supersededAt)));
-  const historyByEmp = new Map<string, CompRowLite[]>();
+  const historyByEmp = new Map<string, SalaryRecord[]>();
   for (const r of histRows) {
     const list = historyByEmp.get(r.employmentId) ?? [];
-    list.push({ basic: Number(r.basic), validFrom: r.validFrom, validTo: r.validTo, recordedAt: r.recordedAt, payMode: r.payMode });
+    list.push({ id: r.id, basic: Number(r.basic), validFrom: r.validFrom, validTo: r.validTo, recordedAt: r.recordedAt, payMode: r.payMode });
     historyByEmp.set(r.employmentId, list);
   }
+
+  // What earlier back pay already paid for these employees, by month and pay item, once. A run that is not cancelled counts
+  // whether or not it is posted yet: cancelling it releases its changes again.
+  const earlierKey = (employmentId: string, period: string, payCode: string) => `${employmentId}|${period}|${payCode.trim().toUpperCase()}`;
+  const earlierRows = await tx
+    .select({
+      employmentId: backPayLine.employmentId,
+      period: backPayLine.affectedPeriod,
+      payCode: backPayLine.payCode,
+      amount: sql<string>`sum(${backPayLine.difference})`,
+    })
+    .from(backPayLine)
+    .innerJoin(backPayRun, eq(backPayRun.id, backPayLine.runId))
+    .where(and(inArray(backPayLine.employmentId, empIds), ne(backPayRun.status, 'cancelled'), eq(backPayLine.needsReview, false)))
+    .groupBy(backPayLine.employmentId, backPayLine.affectedPeriod, backPayLine.payCode);
+  const paidEarlier = new Map(earlierRows.map((r) => [earlierKey(r.employmentId, r.period, r.payCode), Number(r.amount)]));
 
   // The catalog, once — rule + rank + flags, exactly the columns the kernel reads.
   const catalog = await tx
@@ -570,16 +631,32 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
   const { members: orpMembers } = planOrpTotals(catalog);
   const ruleByCode = new Map<string, PayRule | null>(catalog.map((c) => [c.code.trim().toUpperCase(), c.rule]));
   const catalogById = new Map(catalog.map((c) => [c.id, c]));
+  // Everything an item is worked out from, itself included. One worked out from an ORP total also reads whatever the items
+  // of that total read.
+  const closures = new Map<string, string[]>();
+  const readsOf = (code: string): string[] => {
+    const known = closures.get(code) ?? [...orpTotalClosure(catalog, { codes: [code] }).codes];
+    closures.set(code, known);
+    return known;
+  };
 
-  const changedFrom = new Map<string, string>();
-  for (const c of p.candidates) for (const period of c.affectedPeriods) {
-    const first = changedFrom.get(c.employmentId);
-    if (!first || period < first) changedFrom.set(c.employmentId, period);
-  }
+  const byEmployee = (list: readonly ArrearsCandidate[]) => {
+    const own = new Map<string, ArrearsCandidate[]>();
+    for (const c of list) own.set(c.employmentId, [...(own.get(c.employmentId) ?? []), c]);
+    return own;
+  };
+  const oldestFirst = [...p.candidates].sort((a, b) => a.validFrom.localeCompare(b.validFrom) || a.recordedAt.getTime() - b.recordedAt.getTime());
+  const changesOf = byEmployee(oldestFirst);
+  const leftOutOf = byEmployee(p.leftOut);
 
-  for (const cand of p.candidates) {
-    const history = historyByEmp.get(cand.employmentId) ?? [];
-    for (const period of cand.affectedPeriods) {
+  for (const [employmentId, ownChanges] of changesOf) {
+    const history = historyByEmp.get(employmentId) ?? [];
+    const periods = [...new Set(ownChanges.flatMap((c) => c.affectedPeriods))].sort();
+    for (const period of periods) {
+      // Every change of this run that reaches the month, oldest first, and the ones HR left out of it.
+      const changes = ownChanges.filter((c) => c.affectedPeriods.includes(period));
+      const leftOut = (leftOutOf.get(employmentId) ?? []).filter((c) => c.affectedPeriods.includes(period));
+      const earlier = (payCode: string) => paidEarlier.get(earlierKey(employmentId, period, payCode)) ?? 0;
       const { start: periodStart, end: periodEnd, dim } = periodBounds(period);
       // The payslip that PAID this period for this employee. Newest first: a period can carry more than
       // one run (an additional-remuneration run), and the REGULAR run is the one that paid basic.
@@ -597,7 +674,7 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
         .innerJoin(payrollBatch, eq(payrollBatch.id, payslip.batchId))
         .where(
           and(
-            eq(payslip.employmentId, cand.employmentId),
+            eq(payslip.employmentId, employmentId),
             eq(payrollBatch.payPeriod, period),
             inArray(payrollBatch.status, ['processed', 'closed']),
           ),
@@ -605,9 +682,10 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
       const slip = slips.find((s) => s.runType === 'regular') ?? slips[0];
       if (!slip) continue;
 
-      const line = (over: Partial<ComputedLine> & Pick<ComputedLine, 'payCode' | 'payItemName'>): ComputedLine => ({
-        employmentId: cand.employmentId,
-        sourceCompensationId: cand.compensationId,
+      type LineOf = Partial<ComputedLine> & Pick<ComputedLine, 'payCode' | 'payItemName'>;
+      const line = (over: LineOf, change = changes[changes.length - 1]): ComputedLine => ({
+        employmentId,
+        sourceCompensationId: change.compensationId,
         affectedPeriod: period,
         oldAmount: 0,
         newAmount: null,
@@ -616,6 +694,10 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
         reviewReason: null,
         ...over,
       });
+      /** Listed without a figure, once for each change, so that each stays behind the duplicate guard. */
+      const review = (reviewReason: BackPayReviewReason, over: LineOf) => {
+        for (const change of changes) out.push(line({ ...over, needsReview: true, reviewReason }, change));
+      };
 
       // What the run could SEE. `recorded_at <= the payslip's created_at` is the same test detection uses,
       // read the other way round.
@@ -635,11 +717,11 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
         : legacyBaseline && legacyBaseline.validFrom <= periodEnd ? legacyBaseline : null;
 
       if (!baseline) {
-        out.push(line({ payCode: BASIC_PAY_CODE, payItemName: 'Basic Salary', needsReview: true, reviewReason: 'noBaselineSalary' }));
+        review('noBaselineSalary', { payCode: BASIC_PAY_CODE, payItemName: 'Basic Salary' });
         continue;
       }
       if (baseline.payMode !== 'monthly' && baseline.payMode !== 'custom_period') {
-        out.push(line({ payCode: BASIC_PAY_CODE, payItemName: 'Basic Salary', needsReview: true, reviewReason: 'nonMonthlyPayMode' }));
+        review('nonMonthlyPayMode', { payCode: BASIC_PAY_CODE, payItemName: 'Basic Salary' });
         continue;
       }
       // ── UNPAID LEAVE IN THE MONTH ⇒ REFUSE THE MONTH ──────────────────────────────────────────────
@@ -650,43 +732,57 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
       // re-deriving proration settings, cut-off windows and working-day bases — exactly the drift the
       // payslip-as-anchor design exists to avoid — and the approved plan sequences unpaid-leave arrears
       // into pass 2 regardless. So the month is REFUSED with its reason rather than silently overpaid.
-      const unpaid = await unpaidDaysByEmployment(tx, periodStart, periodEnd, [cand.employmentId]);
-      if ((unpaid.get(cand.employmentId) ?? 0) > 0) {
-        out.push(line({ payCode: 'UNPAID', payItemName: 'Unpaid leave', needsReview: true, reviewReason: 'unpaidLeaveInPeriod' }));
+      const unpaid = await unpaidDaysByEmployment(tx, periodStart, periodEnd, [employmentId]);
+      if ((unpaid.get(employmentId) ?? 0) > 0) {
+        review('unpaidLeaveInPeriod', { payCode: 'UNPAID', payItemName: 'Unpaid leave' });
         continue;
       }
       if (overlapping.length > 1) {
         // The run blended two straddling records itself, so paidBasic / oldBasic is not a proration
         // factor and the anchor does not hold. Refuse rather than guess.
-        out.push(line({ payCode: BASIC_PAY_CODE, payItemName: 'Basic Salary', needsReview: true, reviewReason: 'blendedOriginal' }));
+        review('blendedOriginal', { payCode: BASIC_PAY_CODE, payItemName: 'Basic Salary' });
         continue;
       }
 
       const oldBasic = baseline.basic;
       const paidBasic = Number(slip.basicSalary);
       if (!(oldBasic > 0)) {
-        out.push(line({ payCode: BASIC_PAY_CODE, payItemName: 'Basic Salary', needsReview: true, reviewReason: 'noBaselineSalary' }));
+        review('noBaselineSalary', { payCode: BASIC_PAY_CODE, payItemName: 'Basic Salary' });
         continue;
       }
       // See the file header: this reproduces whatever the run did to the monthly figure without
       // re-deriving any of it.
       const factor = paidBasic / oldBasic;
       const ratio = paidPart(slip.statutory, { paidBasic, oldBasic, dim });
-      const newBasic = weightedMonthlyBasic(history, period);
+      /** The month's basic with only the first `count` changes of this run counted. */
+      const basicAfter = (count: number) => weightedMonthlyBasic(
+        salaryWithout(history, new Set([...leftOut, ...changes.slice(count)].map((c) => c.compensationId)), { at: slip.createdAt, basic: oldBasic }),
+        period,
+      );
+      const newBasic = basicAfter(changes.length);
       if (newBasic == null) continue;
 
       const reworkedBasic = round2(newBasic * factor);
-      const basicDiff = round2(reworkedBasic - paidBasic);
-      if (Math.abs(basicDiff) >= 0.01) {
-        out.push(
-          line({
-            payCode: BASIC_PAY_CODE,
-            payItemName: 'Basic Salary',
-            oldAmount: paidBasic,
-            newAmount: reworkedBasic,
-            difference: basicDiff,
-          }),
-        );
+      const basicSoFar = round2(paidBasic + earlier(BASIC_PAY_CODE));
+      const salaryMoved = Math.abs(reworkedBasic - basicSoFar) >= 0.01;
+      if (salaryMoved) {
+        let reached = basicSoFar;
+        for (const [i, change] of changes.entries()) {
+          const next = round2((basicAfter(i + 1) ?? newBasic) * factor);
+          out.push(
+            line(
+              {
+                payCode: BASIC_PAY_CODE,
+                payItemName: 'Basic Salary',
+                oldAmount: basicSoFar,
+                newAmount: reworkedBasic,
+                difference: round2(next - reached),
+              },
+              change,
+            ),
+          );
+          reached = next;
+        }
       }
 
       // ── Every pay item calculated off basic salary, for free ──────────────────────────────────────
@@ -701,7 +797,7 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
         .from(employmentPayComponent)
         .where(
           and(
-            eq(employmentPayComponent.employmentId, cand.employmentId),
+            eq(employmentPayComponent.employmentId, employmentId),
             lte(employmentPayComponent.validFrom, periodEnd),
             or(isNull(employmentPayComponent.validTo), gte(employmentPayComponent.validTo, periodStart)),
             isNull(employmentPayComponent.supersededAt),
@@ -713,7 +809,7 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
         .where(
           and(
             eq(payrollBatchComponent.batchId, slip.batchId),
-            eq(payrollBatchComponent.employmentId, cand.employmentId),
+            eq(payrollBatchComponent.employmentId, employmentId),
           ),
         );
 
@@ -786,7 +882,7 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
         const needsOneOffs = entries.some((e) => e.rule?.kind === 'formula_builder')
           || orpTotalClosure(catalog, { codes: entries.map((e) => e.code), withoutMembers: true }).totals.size > 0;
         const oneOffs: ResolvablePayComponent[] = !needsOneOffs ? []
-          : payrollComponentRows({ recurring: [], batch: [], ledger: await readPayrollIndividualLedgerTx(tx, { batchId: slip.batchId, employmentIds: [cand.employmentId] }) });
+          : payrollComponentRows({ recurring: [], batch: [], ledger: await readPayrollIndividualLedgerTx(tx, { batchId: slip.batchId, employmentIds: [employmentId] }) });
         const paid = [...entries, ...oneOffs];
         const scopeAt = (basic: number, proratedBasic: number): PayRuleScope => ({
           ...base, basic, proratedBasic, components: { [BASIC_PAY_CODE]: basic }, orpTotals: { basic, members: orpMembers },
@@ -796,47 +892,68 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
         // An item worked out by a saved formula needs the sources the payroll run gave the same evaluator.
         const formulas = paid.some((c) => c.rule?.kind === 'formula_builder')
           ? await paidMonthFormulasTx(tx, ctx, {
-            slip, employmentId: cand.employmentId, period, ratio, changedFrom: changedFrom.get(cand.employmentId) ?? period, rows: paid, oldScope, newScope,
+            slip, employmentId, period, ratio, changedFrom: periods[0], rows: paid, oldScope, newScope,
           })
           : null;
         const oldResolved = resolvePayComponentSet(paid, { ...oldScope, formulaBuilder: formulas?.atOld });
         const newResolved = resolvePayComponentSet(paid, { ...newScope, formulaBuilder: formulas?.atNew });
         const notReadBack = formulas?.notReadBack() ?? new Set<string>();
-        const listed = new Set<string>();
+        // Hours are not on the payslip. An item the run paid nothing for, that one hour would have paid, had no hours that
+        // month, so there is nothing to rework. Worked out only when asked; a saved formula cannot be asked, and answers 0.
+        let atOneHour: number[] | null = null;
+        const hadNoHours = (code: string, rows: readonly number[]) => {
+          if (!Array.isArray((slip.statutory as { componentLines?: unknown } | null)?.componentLines) || paidOnPayslip(slip.statutory, code) !== 0) return false;
+          const paidForOne = (atOneHour ??= resolvePayComponentSet(paid.map((c) => (c.rule?.kind === 'formula_builder' ? { ...c, rule: null, amount: 0 } : c)), { ...oldScope, hours: 1 }));
+          return rows.every((i) => paidForOne[i] > 0);
+        };
+
+        // One pay item can have more than one row in a month; the month has one figure for it.
+        const rowsOf = new Map<string, number[]>();
         for (const [i, e] of entries.entries()) {
           const code = e.code.trim().toUpperCase();
           if (code === BASIC_PAY_CODE) continue; // inert in the kernel; already paid above
-          // An item worked out from an ORP total also reads whatever the items of that total read.
-          const reads = () => [...orpTotalClosure(catalog, { codes: [e.code] }).codes];
-          const readsHours = () => reads().some((c) => ruleReadsHours(c, ruleByCode));
-          if (notReadBack.size > 0 && reads().some((c) => notReadBack.has(c))) {
-            // No figure of this item can be stood behind, so the line shows what the payslip paid and claims nothing.
-            if (listed.has(code)) continue;
-            listed.add(code);
-            out.push(line({
-              payCode: e.code, payItemName: e.name, oldAmount: paidOnPayslip(slip.statutory, code), needsReview: true,
-              reviewReason: readsHours() ? 'hoursNotStored' : e.isNonPayable ? 'nonPayableItem' : 'formulaNotReadBack',
-            }));
+          rowsOf.set(code, [...(rowsOf.get(code) ?? []), i]);
+        }
+        for (const [code, rows] of rowsOf) {
+          const e = entries[rows[0]];
+          const reads = readsOf(code);
+          const readsHours = reads.some((c) => ruleReadsHours(c, ruleByCode));
+          // No figure of a listed item can be stood behind, so its line shows what the payslip paid and claims nothing.
+          const asPaid = { payCode: e.code, payItemName: e.name, oldAmount: paidOnPayslip(slip.statutory, code) };
+          if (reads.some((c) => notReadBack.has(c))) {
+            review(readsHours ? 'hoursNotStored' : e.isNonPayable ? 'nonPayableItem' : 'formulaNotReadBack', asPaid);
             continue;
           }
-          const byFormula = formulas?.amounts(e);
-          // Both amounts are worked out as payroll does now (80728604), so their difference is the salary change alone: an
-          // item that does not follow the salary never shows a sen of its own because a paid month was rounded another way.
-          const payable = (resolved: number) => Number(roundPayItemAmount(resolved, e.rounding, e.prorate ? ratio : null));
-          const oldVal = byFormula ? byFormula.old : payable(oldResolved[i]);
-          const newVal = byFormula ? byFormula.new : payable(newResolved[i]);
-          if (Math.abs(newVal - oldVal) < 0.01) continue; // this item does not follow basic — nothing to pay
-          if (readsHours()) {
-            out.push(line({ payCode: e.code, payItemName: e.name, oldAmount: oldVal, needsReview: true, reviewReason: 'hoursNotStored' }));
+          // Both calculations below read 0 hours, so the difference they would show is not the item's. A saved formula that
+          // came this far gave back what the run saved, hours included.
+          if (salaryMoved && readsHours && e.rule?.kind !== 'formula_builder'
+            && reads.some((c) => c === BASIC_PAY_CODE || ruleReadsSalary(ruleByCode.get(c))) && !hadNoHours(code, rows)) {
+            review('hoursNotStored', asPaid);
             continue;
           }
-          if (e.isNonPayable) {
-            out.push(line({ payCode: e.code, payItemName: e.name, oldAmount: oldVal, needsReview: true, reviewReason: 'nonPayableItem' }));
-            continue;
-          }
+          // Each row is rounded on its own, as the payslip paid it, and then they are added. Both the old and the new amount
+          // are worked out as payroll does now (80728604), from the calculated amount and the exact part of the month, so
+          // their difference is the salary change alone. The old one is not read as an earlier payroll rounded it: an item
+          // that does not follow the salary would then show a sen of its own. `asBefore` only recognises what was paid.
+          const amountOf = (which: 'old' | 'new', asBefore = false) => round2(rows.reduce((sum, i) => {
+            const row = entries[i], byFormula = formulas?.amounts(row)?.[which];
+            const resolved = (which === 'old' ? oldResolved : newResolved)[i], part = row.prorate ? ratio : null;
+            return sum + Number(asBefore
+              ? payItemAmountBeforeSingleRounding(byFormula?.nearestCent ?? resolved, row.rounding, byFormula ? null : part)
+              : byFormula?.amount ?? roundPayItemAmount(resolved, row.rounding, part));
+          }, 0));
           // A deduction that grows takes MORE pay away, so its arrears sign is inverted.
-          const signed = e.catalogKind === 'deduction' ? round2(oldVal - newVal) : round2(newVal - oldVal);
-          out.push(line({ payCode: e.code, payItemName: e.name, oldAmount: oldVal, newAmount: newVal, difference: signed }));
+          const sign = e.catalogKind === 'deduction' ? -1 : 1;
+          const paidSince = sign * earlier(code);
+          const oldVal = round2(amountOf('old') + paidSince);
+          const newVal = amountOf('new');
+          if (round2(newVal - oldVal) === 0) continue; // this item does not follow basic — nothing to pay
+          // A back pay from before the single rounding can have paid a sen (or a ringgit) more or less than today's figure. A
+          // change that moves the salary settles that with it. One that leaves the salary where it is gets no line for it.
+          if (!salaryMoved && paidSince !== 0 && round2(amountOf('old', true) + paidSince) === amountOf('new', true)) continue;
+          if (readsHours) review('hoursNotStored', asPaid);
+          else if (e.isNonPayable) review('nonPayableItem', { payCode: e.code, payItemName: e.name, oldAmount: oldVal });
+          else out.push(line({ payCode: e.code, payItemName: e.name, oldAmount: oldVal, newAmount: newVal, difference: round2(sign * (newVal - oldVal)) }));
         }
       }
 
@@ -844,21 +961,13 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
       const [input] = await tx
         .select({ overtimeAmount: payrollInput.overtimeAmount, otSource: payrollInput.otSource })
         .from(payrollInput)
-        .where(and(eq(payrollInput.batchId, slip.batchId), eq(payrollInput.employmentId, cand.employmentId)))
+        .where(and(eq(payrollInput.batchId, slip.batchId), eq(payrollInput.employmentId, employmentId)))
         .limit(1);
       const ot = input ? Number(input.overtimeAmount) : 0;
       if (ot > 0) {
-        out.push(
-          line({
-            payCode: 'OVERTIME',
-            payItemName: 'Overtime',
-            oldAmount: ot,
-            needsReview: true,
-            // Manual OT can NEVER be reworked (only RM was kept). Attendance OT can, but the plan
-            // sequences it after the Attendance Calculation Engine item — a different, honest reason.
-            reviewReason: input?.otSource === 'manual' ? 'manualOvertime' : 'overtimeDeferred',
-          }),
-        );
+        // Manual OT can NEVER be reworked (only RM was kept). Attendance OT can, but the plan
+        // sequences it after the Attendance Calculation Engine item — a different, honest reason.
+        review(input?.otSource === 'manual' ? 'manualOvertime' : 'overtimeDeferred', { payCode: 'OVERTIME', payItemName: 'Overtime', oldAmount: ot });
       }
     }
   }
@@ -913,7 +1022,7 @@ export function calculateBackPay(
     const candidates = await detectArrearsTx(tx, { companyId: p.companyId });
     const wanted = p.compensationIds && p.compensationIds.length > 0 ? new Set(p.compensationIds) : null;
     const selected = wanted ? candidates.filter((c) => wanted.has(c.compensationId)) : candidates;
-    const lines = await computeLinesTx(tx, ctx, { candidates: selected });
+    const lines = await computeLinesTx(tx, ctx, { candidates: selected, leftOut: candidates.filter((c) => !selected.includes(c)) });
     if (lines.length === 0) throw new BackPayNothingToCalculateError();
 
     const [run] = await tx
@@ -1056,12 +1165,18 @@ export function backPayRunDetail(ctx: SessionContext, runId: string): Promise<Ba
           hasFigure: false,
           reviewReason: null,
         } satisfies BackPayGridRow);
-      row.byPeriod[l.affectedPeriod] = {
-        old: Number(l.oldAmount),
-        new: l.newAmount == null ? null : Number(l.newAmount),
-        diff: Number(l.difference),
-        needsReview: l.needsReview,
-      };
+      // Basic Salary has a line for each change that reached the month: the cell adds their shares, as the total does.
+      const cell = row.byPeriod[l.affectedPeriod];
+      if (!cell || cell.needsReview) {
+        row.byPeriod[l.affectedPeriod] = {
+          old: Number(l.oldAmount),
+          new: l.newAmount == null ? null : Number(l.newAmount),
+          diff: Number(l.difference),
+          needsReview: l.needsReview,
+        };
+      } else {
+        cell.diff = round2(cell.diff + Number(l.difference));
+      }
       row.total = round2(row.total + Number(l.difference));
       if (l.needsReview) {
         row.needsReview = true;

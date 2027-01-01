@@ -382,8 +382,9 @@ export function StatutoryConfigForm({
         </div>
 
         {/* Third Schedule band tables — amounts are RM per wage band (not %), rounded up to the ringgit.
-            The wage range each row covers runs from the previous row's "Wage To" up to this row's; the
-            open-ended top band ("and above") is the exact-percentage tail beyond RM20,000. */}
+            The wage range each row covers runs from one sen above the previous row's "Wage To" (RM0.01 for the
+            first row, shown in the read-only "From" column) up to this row's; the open-ended top band
+            ("and above") is the exact-percentage tail beyond RM20,000. */}
         <p className="mt-3 text-sm text-muted-foreground">{t('childQualificationQNote')}</p>
         <h3 className="mb-2 mt-5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('epfPartA')}</h3>
         <p className="mb-2 text-xs text-muted-foreground">{t('epfBandsNote')}</p>
@@ -394,6 +395,7 @@ export function StatutoryConfigForm({
           onAddRow={addEpfRow('epfPartA')}
           onRemoveRow={removeEpfRow('epfPartA')}
           inputCls={inputCls}
+          fromHeader={t('colWageFrom')}
           topBandLabel={t('topBand')}
           addRowLabel={t('addBand')}
           removeRowLabel={t('removeBand')}
@@ -409,6 +411,7 @@ export function StatutoryConfigForm({
           onAddRow={addEpfRow('epfPartE')}
           onRemoveRow={removeEpfRow('epfPartE')}
           inputCls={inputCls}
+          fromHeader={t('colWageFrom')}
           topBandLabel={t('topBand')}
           addRowLabel={t('addBand')}
           removeRowLabel={t('removeBand')}

@@ -197,17 +197,19 @@ describe('2333b7fb — the size of the movement, in ringgit', () => {
 
   /**
    * A deduction CAN exceed the month's wage (a full unpaid month with a fixed deduction still on the
-   * employee). Every base clamps at zero rather than going negative, which for SOCSO/EIS means the
-   * FIRST BAND — the RM0–30 band charges RM0.10 / RM0.40, not nothing. Asserted as equality with a
-   * genuine zero-wage call rather than against hand-written figures, so the statement is "the base
-   * became zero" and not a copy of today's first-band rates.
+   * employee). Every base clamps at zero rather than going negative, and no wages are charged nothing.
+   *
+   * CHANGED ON PURPOSE BY BOARD db78f269. This case used to record that SOCSO and EIS charged their first
+   * row (RM0.10 / RM0.40 and RM0.05 / RM0.05) on a base of zero. The PERKESO tables start at RM0.01.
    */
   it('a carve-out larger than the wage clamps the base at zero, never negative', () => {
     const clamped = statutory(1000, undefined, 0, 0, { month: 1 }, {
       epfWageDeduction: 5000, socsoWageDeduction: 5000, pcbWageDeduction: 5000,
     });
     expect(clamped).toEqual(statutory(0, undefined, 0, 0, { month: 1 }, {}));
-    expect(clamped.epfEmployee).toBe(0);
+    expect([clamped.epfEmployee, clamped.epfEmployer]).toEqual([0, 0]);
+    expect([clamped.socsoEmployee, clamped.socsoEmployer, clamped.socsoSkbbk]).toEqual([0, 0, 0]);
+    expect([clamped.eisEmployee, clamped.eisEmployer]).toEqual([0, 0]);
     expect(Number(clamped.pcb)).toBe(0);
   });
 });

@@ -3,6 +3,7 @@ import type { EpfRateRounding } from './epf-rounding';
 import type { SocsoCategoryBasisV1, SocsoEisResidencyV1 } from './socso-category';
 import {type SavedTaxCircumstance,readSavedTaxCircumstance} from './tax-circumstance';
 import { readPcbNonCash, type NonCashAmounts } from '../noncash-benefits';
+import { bandFrom, belowFirstBand } from '../contribution-band';
 /**
  * Malaysia statutory payroll calculators (MY localization pack, ADR-0008).
  *
@@ -328,7 +329,10 @@ export function epf(
 
   // Statutory floor: exact Third Schedule band (incl. the NIL first band), or the percentage rounded
   // up where the schedule ends (> RM20,000).
-  const banded = base <= scheduleMax ? bandWithRow(partA, base) : null;
+  // Board db78f269 — a month with no EPF wages is below the first row (RM0.01), so it reads no row at all: the
+  // formula on RM0 is 0 / 0, whatever amount a company has saved on its first row.
+  const noWage = belowFirstBand(base);
+  const banded = !noWage && base <= scheduleMax ? bandWithRow(partA, base) : null;
   const band = banded ? banded.row : null;
   let employee = band ? band.employee : ceilRinggit(base * cfg.employeeRate);
   let employer = band ? band.employer : ceilRinggit(base * statEmployerRate);
@@ -340,7 +344,9 @@ export function epf(
   const bonusRule = partABonusRetainedEmployer(wage, additional, cfg);
   if (bonusRule) employer = bonusRule.amount;
   if (sink) {
-    sink.lookup = banded
+    sink.lookup = noWage
+      ? { method: 'no_contribution', base, scheduleEmployee: employee, scheduleEmployer: employer }
+      : banded
       ? { method: 'schedule_row', base, band: banded.band, scheduleEmployee: employee, scheduleEmployer: employer }
       : { method: 'schedule_formula', base, employeeRate: cfg.employeeRate, employerRate: bonusRule ? bonusRule.rate : statEmployerRate, scheduleEmployee: employee, scheduleEmployer: employer };
     if (bonusRule) sink.employerBonusRule = bonusRule;
@@ -399,15 +405,16 @@ export type EpfCitizenship = 'citizen' | 'pr' | 'non_citizen';
 // The trace is display evidence. It is not a DELTA_KEY, not a STATUTORY_LINE_KEY, and no money is ever
 // read back out of it except the two per-run figures the kernel stamps for later same-month runs.
 
-/** One schedule row as the lookup used it. `from` is the row below's ceiling plus one sen (0 for the first
- *  row). `aboveTable` marks a wage past the last row, which the schedule charges at that last row. */
+/** One schedule row as the lookup used it. `from` is the row below's ceiling plus one sen, and RM0.01 for the
+ *  first row (board db78f269; traces written before it recorded 0 there and keep it). `aboveTable` marks a wage
+ *  past the last row, which the schedule charges at that last row. */
 export type StatutoryTraceBand = { from: number; upTo: number; aboveTable?: true };
 
 export type EpfTraceMethod =
   | 'schedule_row'       // a Third Schedule row (Part A, or Part E on the normal wage)
   | 'schedule_formula'   // past the end of the schedule (> RM20,000): the percentage, rounded up to RM1
   | 'flat_rate'          // non-citizen / PR 60+: the flat percentage on each stream, rounded up to RM1
-  | 'no_contribution'    // age 75+
+  | 'no_contribution'    // age 75+, or no wages to look up (board db78f269)
   | 'exempt'             // the employee's EPF category is Exempt
   | 'election_working';  // an entered-rate / i-Topup category: the full working is `epfWorking`
 
@@ -435,7 +442,8 @@ type EpfRuleSink = EpfLookupSink & {
   employerBonusRule?: EpfEmployerBonusRule;
   /** Flat rate: each stream is rounded separately, so both legs are recorded. */
   flatLegs?: { normal: { employee: number; employer: number }; bonus: { employee: number; employer: number } };
-  notApplicable?: 'age_75_plus' | 'exempt';
+  /** `no_wage` (board db78f269): the month has no EPF wages, so no row was read and nothing was charged. */
+  notApplicable?: 'age_75_plus' | 'exempt' | 'no_wage';
   manualEmployee?: true;
   manualEmployer?: true;
 };
@@ -453,9 +461,10 @@ export type EpfTraceV1 = EpfLookupTrace & Omit<EpfRuleSink, 'lookup'> & {
   /** Kₜ, the employee EPF attributable to the bonus stream (the PCB relief split). */
   employeeOnBonus: number;
 };
-export type SocsoNotApplicableReason = 'not_subject' | 'category_none';
-export type SkbbkNotApplicableReason = 'not_subject' | 'not_in_ruleset';
-export type EisNotApplicableReason = 'age_60_plus' | 'non_citizen' | 'category_none' | 'not_eligible';
+// `no_wage` (board db78f269) is the pack's own reason: the employee is subject, but the month has no wages for it.
+export type SocsoNotApplicableReason = 'not_subject' | 'category_none' | 'no_wage';
+export type SkbbkNotApplicableReason = 'not_subject' | 'not_in_ruleset' | 'no_wage';
+export type EisNotApplicableReason = 'age_60_plus' | 'non_citizen' | 'category_none' | 'not_eligible' | 'no_wage';
 export type ScheduleTraceV1<R extends string> = {
   wage: number;
   /** Absent when not applicable: a wage range the employee was not charged on would mislead. */
@@ -925,13 +934,17 @@ function epfContributionByRule(
     const partE = cfg.partE ?? MY_EPF_THIRD_SCHEDULE_PART_E;
     const scheduleMax = cfg.scheduleMax ?? EPF_SCHEDULE_MAX;
     const erRate = cfg.seniorEmployerRate ?? 0.04;
-    const banded = wage <= scheduleMax ? bandWithRow(partE, wage) : null;
+    // Board db78f269 — no normal wages read no Part E row; a bonus keeps its own 4% below, as before.
+    const noWage = belowFirstBand(wage);
+    const banded = !noWage && wage <= scheduleMax ? bandWithRow(partE, wage) : null;
     const band = banded ? banded.row : null;
-    const wageEmployer = band ? band.employer : ceilRinggit(wage * erRate);
+    const wageEmployer = noWage ? 0 : band ? band.employer : ceilRinggit(wage * erRate);
     const bonusEmployer = bonus > 0 ? ceilRinggit(bonus * erRate) : 0;
     if (sink) {
       sink.part = 'E';
-      sink.lookup = banded
+      sink.lookup = noWage
+        ? { method: 'no_contribution', base: Math.max(0, wage), scheduleEmployee: 0, scheduleEmployer: 0 }
+        : banded
         ? { method: 'schedule_row', base: wage, band: banded.band, scheduleEmployee: 0, scheduleEmployer: wageEmployer }
         : { method: 'schedule_formula', base: wage, employeeRate: 0, employerRate: erRate, scheduleEmployee: 0, scheduleEmployer: wageEmployer };
       if (bonus > 0) sink.bonusEmployer = { rate: erRate, amount: bonusEmployer };
@@ -1029,7 +1042,7 @@ function bandFor(bands: ContribBand[], wage: number): ContribBand {
 function bandWithRow<B extends ContribBand>(bands: B[], wage: number): { row: B; band: StatutoryTraceBand } {
   const row = bandFor(bands, wage) as B;
   const i = bands.indexOf(row);
-  const from = i > 0 ? round2(bands[i - 1].upTo + 0.01) : 0;
+  const from = i > 0 ? bandFrom(bands[i - 1].upTo) : bandFrom();
   return { row, band: { from, upTo: row.upTo, ...(wage > row.upTo ? { aboveTable: true as const } : {}) } };
 }
 
@@ -1040,10 +1053,15 @@ export function socso(wage: number, category: 1 | 2 = 1, cfg: StatutoryRuleset['
   const { employer, employee, skbbk } = socsoLookup(wage, category, cfg);
   return { employer, employee, skbbk };
 }
-/** `socso()` with the row it read (item 69d6ed3c). `socso()` is this function minus the trace fields. */
+/** `socso()` with the row it read (item 69d6ed3c). `socso()` is this function minus the trace fields.
+ *
+ *  Board db78f269 — THE TABLE STARTS AT RM0.01. No wages for the month match no row, so SOCSO and SKBBK are
+ *  nothing and `range` is null. The guard sits here rather than at the call sites so no caller can charge the
+ *  first row for a month without wages. (Act 4 s.9: contributions are due for a month in which wages are payable.) */
 function socsoLookup(wage: number, category: 1 | 2, cfg: StatutoryRuleset['socso']) {
   const { row, band: range } = bandWithRow(category === 2 ? cfg.category2 : cfg.category1, wage);
   const band = row as SocsoBand;
+  if (belowFirstBand(wage)) return { employer: 0, employee: 0, skbbk: 0, skbbkInRuleset: band.skbbk != null, range: null };
   // SKBBK (Lindung 24 Jam, eff 1 Jun 2026) — employee-paid leg on top of the standard SOCSO; 0 for any
   // pre-2026.3 ruleset/DB override that lacks the column.
   return { employer: band.employer, employee: band.employee, skbbk: band.skbbk ?? 0, skbbkInRuleset: band.skbbk != null, range };
@@ -1054,9 +1072,10 @@ export function eis(wage: number, cfg: StatutoryRuleset['eis'] = DEFAULT_MY_STAT
   const { employer, employee } = eisLookup(wage, cfg);
   return { employer, employee };
 }
-/** `eis()` with the row it read (item 69d6ed3c). */
+/** `eis()` with the row it read (item 69d6ed3c). No wages match no row (board db78f269), as in `socsoLookup`. */
 function eisLookup(wage: number, cfg: StatutoryRuleset['eis']) {
   const { row, band: range } = bandWithRow(cfg.bands, wage);
+  if (belowFirstBand(wage)) return { employer: 0, employee: 0, range: null };
   return { employer: row.employer, employee: row.employee, range };
 }
 
@@ -2087,12 +2106,17 @@ export function statutory(
   // Item 69d6ed3c — the trace, assembled from the figures above and the rows their lookups recorded. Every
   // amount in it is a variable this function already returns; nothing here looks anything up again.
   const { lookup: epfLookup, ...epfRuleTrace } = epfSink ?? {};
+  // Board db78f269 — `no_wage` names a month without EPF wages. A more specific reason (age 75+, Exempt) and a typed
+  // EPF amount, which is charged whatever the wage, both keep their own explanation.
+  const epfNoWage = belowFirstBand(round2(epfWage + epfAdditional)) && !epfRuleTrace.notApplicable
+    && !epfRuleTrace.manualEmployee && !epfRuleTrace.manualEmployer;
   const traceOut: { statutoryTrace?: StatutoryTraceV1 } = opts?.trace && epfLookup ? { statutoryTrace: {
     version: 1,
     rulesetVersion: rules.version,
     epf: {
       ...epfLookup,
       ...epfRuleTrace,
+      ...(epfNoWage ? { notApplicable: 'no_wage' as const } : {}),
       part: epfRuleTrace.part ?? null,
       mode: opts.epfElection?.mode ?? 'auto',
       age: opts.epfAge ?? null,
@@ -2104,18 +2128,18 @@ export function statutory(
       employeeOnBonus: epfOnBonus,
     },
     socso: {
-      ...(socsoOn
+      ...(socsoOn && sRaw.range
         ? { category: socsoCategory, wage: socsoWage, band: sRaw.range, scheduleEmployee: sRaw.employee, scheduleEmployer: sRaw.employer, employee: s.employee, employer: s.employer }
-        : { category: socsoCategory, wage: socsoWage, employee: 0, employer: 0, notApplicable: opts.trace.socsoNotApplicable ?? 'not_subject' }),
+        : { category: socsoCategory, wage: socsoWage, employee: 0, employer: 0, notApplicable: socsoOn ? 'no_wage' as const : opts.trace.socsoNotApplicable ?? 'not_subject' }),
       // Board f9b437f4 — only a non-citizen on Auto carries it, so every other trace is unchanged.
       ...(opts.trace.socsoCategoryBasis ? { categoryBasis: { ...opts.trace.socsoCategoryBasis } } : {}),
     },
-    skbbk: skbbkOn && sRaw.skbbkInRuleset
+    skbbk: skbbkOn && sRaw.skbbkInRuleset && sRaw.range
       ? { wage: socsoWage, band: sRaw.range, scheduleEmployee: sRaw.skbbk, scheduleEmployer: 0, employee: s.skbbk, employer: 0 }
-      : { wage: socsoWage, employee: 0, employer: 0, notApplicable: !skbbkOn ? 'not_subject' : 'not_in_ruleset' },
-    eis: eisRow
+      : { wage: socsoWage, employee: 0, employer: 0, notApplicable: !skbbkOn ? 'not_subject' : !sRaw.skbbkInRuleset ? 'not_in_ruleset' : 'no_wage' },
+    eis: eisRow?.range
       ? { wage: socsoWage, band: eisRow.range, scheduleEmployee: eisRow.employee, scheduleEmployer: eisRow.employer, employee: i.employee, employer: i.employer }
-      : { wage: socsoWage, employee: 0, employer: 0, notApplicable: opts.trace.eisNotApplicable ?? 'not_eligible' },
+      : { wage: socsoWage, employee: 0, employer: 0, notApplicable: eisRow ? 'no_wage' : opts.trace.eisNotApplicable ?? 'not_eligible' },
     // Board f9b437f4 revision 3 — recorded whenever the kernel named it (every run from revision 3 on).
     ...(opts.trace.socsoEisResidency ? { socsoEisResidency: { residency: opts.trace.socsoEisResidency.residency, basis: opts.trace.socsoEisResidency.basis } } : {}),
   } } : {};

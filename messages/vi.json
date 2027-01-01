@@ -10882,6 +10882,7 @@
       "traceEpfModeAuto": "Tự động (bảng luật định)",
       "traceEpfModeElection": "Loại EPF riêng của nhân viên (xem phép tính EPF đã lưu bên dưới)",
       "traceNotApplicable": "Không áp dụng",
+      "traceNoWage": "Tháng này không có lương để tính khoản đóng này, nên không phải đóng",
       "traceEpfAge75": "Không đóng EPF từ 75 tuổi",
       "traceEpfExempt": "Loại EPF của nhân viên là Miễn",
       "traceEpfNormalWages": "Lương EPF thông thường",

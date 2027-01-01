@@ -10882,6 +10882,7 @@
       "traceEpfModeAuto": "Auto (jadual berkanun)",
       "traceEpfModeElection": "Kategori KWSP pekerja sendiri (lihat pengiraan KWSP direkodkan di bawah)",
       "traceNotApplicable": "Tidak terpakai",
+      "traceNoWage": "Tiada upah untuk caruman ini pada bulan ini, jadi tiada caruman dikenakan",
       "traceEpfAge75": "Tiada caruman KWSP dari umur 75",
       "traceEpfExempt": "Kategori KWSP pekerja ialah Dikecualikan",
       "traceEpfNormalWages": "Upah KWSP biasa",
