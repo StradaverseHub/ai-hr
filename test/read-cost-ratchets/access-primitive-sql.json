@@ -60,7 +60,6 @@
  "core/hire-correction.ts | is_admin_for": 1,
  "core/hire-employment-information.ts | access_workforce_company": 1,
  "core/hire-employment-information.ts | is_admin_for": 1,
- "core/holiday-replacements.ts | is_admin_for": 1,
  "core/import-history.ts | access_workforce_company": 2,
  "core/import-history.ts | is_admin_for": 2,
  "core/information-correction-import.ts | access_workforce_company": 1,
