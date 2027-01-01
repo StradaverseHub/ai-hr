@@ -411,7 +411,8 @@ export async function planTaxBasisPreviewTx(tx:Tx,selection:TaxBasisSelection,ch
  return chunks.length?chunks:[{...selection,employmentIds:[]}];
 }
 async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):Promise<Omit<TaxBasisPreview,'previewId'|'previewHash'|'createdAt'|'expiresAt'>>{
- const diag=(globalThis as {__taxPlan?:{explain:boolean;out:(s:string)=>void}}).__taxPlan;
+ const diag=(globalThis as {__taxPlan?:{explain:boolean;out:(s:string)=>void;set?:[string,string][]}}).__taxPlan;
+ for(const [k,v] of diag?.set??[])await tx.execute(sql`select set_config(${k},${v},true)`);
  if(diag){const real=tx;tx=new Proxy(real,{get(t,k){if(k!=='execute'){const v=Reflect.get(t,k);return typeof v==='function'?v.bind(t):v;}
   return async(q:ReturnType<typeof sql>)=>{const head=JSON.stringify((q as unknown as {queryChunks:unknown[]}).queryChunks?.map(c=>(c as {value?:unknown}).value??'').flat().join('?')).slice(0,150);
    const at=performance.now(),rows=await t.execute(q),ms=Math.round(performance.now()-at);
