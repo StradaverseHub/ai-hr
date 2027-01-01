@@ -11,7 +11,7 @@ The mobile live experience can also offer clocking. A design preview demonstrate
 
 ## Check your schedule and records
 
-[My roster](/attendance/my-roster) shows your planned schedule. If a public holiday falls on your rest day and HR gives you another day for it, that day is marked as a replacement public holiday. In My records, open the date to review punches, breaks and calculated hours. Worked hours and payable overtime are different: the schedule, day type, rounding, eligibility and approvals can affect the final result.
+[My roster](/attendance/my-roster) shows your planned schedule. If a public holiday falls on your rest day, you get the next working day as a replacement public holiday, and it is paid. Each date shows one day type that counts for attendance and pay: **RD** is a rest day, **PH** a public holiday and **RPH** a replacement public holiday. The smaller text is for reference only. Work on the original date then counts as work on a rest day, and work on the replacement date as work on a public holiday. In My records, open the date to review punches, breaks and calculated hours. Worked hours and payable overtime are different: the schedule, day type, rounding, eligibility and approvals can affect the final result.
 
 ## Missed punch or correction
 

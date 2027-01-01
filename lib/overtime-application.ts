@@ -1,4 +1,5 @@
 import { isCalendarDate } from './calendar-date';
+import type { DayUse } from './day-type';
 import type { OvertimeClaimRefusal } from './overtime-claim';
 import { plannedOvertimeMinutes } from './overtime-duration';
 
@@ -46,6 +47,8 @@ export type OvertimeApplicationRow = {
   date: string;
   /** Null where no employer, and so no schedule, is known for the date. */
   kind: OvertimeDayKind | null;
+  /** 274894d1: the day type used and the other one true of the date. Absent when the date has one only. */
+  dayUse?: DayUse;
   shiftCode: string | null;
   shiftName: string | null;
   shiftStart: string | null;

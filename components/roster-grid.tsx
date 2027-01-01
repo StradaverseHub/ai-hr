@@ -89,6 +89,7 @@ import { useRosterChangeFeedback } from '@/components/roster-replacement-feedbac
 import type { RosterReplacementRow } from '@/lib/roster-replacement';
 import { RosterLegend } from '@/components/roster-legend';
 import { EmployeeCode } from '@/components/ui';
+import { dayReferenceText, dayUsedText } from '@/lib/day-type-text';
 import { shiftChipClass, shiftChipStyle } from '@/lib/shift-visual';
 import {
   ROSTER_TEMPLATE_ID_COLUMNS,
@@ -98,8 +99,10 @@ import {
   isWeekendDate,
   resolveRosterCell,
   shiftCodeOf,
+  rosterDayUse,
   type AssignedCell,
   type ResolvedCell,
+  type RosterHoliday,
   type UsualShift,
 } from '@/lib/roster-month';
 
@@ -159,7 +162,7 @@ const DATE_W = 88;
 const HEAD_CLS = 'truncate bg-muted px-2 py-2 text-left text-[11px] font-medium uppercase tracking-wide';
 const CELL_MUTED = 'truncate bg-background px-2 py-1.5 text-xs text-muted-foreground';
 
-type DayContext = Record<string, { publicHoliday?: true; replacementHoliday?: true; approvedLeave?: 'full_day' | 'part_day' }>;
+type DayContext = Record<string, RosterHoliday & { approvedLeave?: 'full_day' | 'part_day' }>;
 const NO_CONTEXT: DayContext = {};
 /** 274894d1 — this many days either side of a cell are looked at for a public holiday before it is painted ahead of the server. It is
  *  only a guess about what to draw first; whether a public holiday moves is the server's answer, always. */
@@ -220,6 +223,7 @@ export function RosterGrid({
   serverPaged?: boolean;
 }) {
   const t = useTranslations('roster');
+  const tDay = useTranslations('dayType');
   const tJob = useTranslations('bulkJobs.roster');
   const [cells, setCells] = useState<Record<string, AssignedCell>>(initial);
   const [brush, setBrush] = useState<Brush>(shifts[0]?.id ?? 'rest');
@@ -234,8 +238,8 @@ export function RosterGrid({
   const [checking, setChecking] = useState<ReadonlySet<string>>(new Set());
   const bulkUnderWay = useRef(false);
   /** Replacement public holidays given, moved or taken back on this screen, until the page is read again. */
-  const [moved, setMoved] = useState<{ base: DayContext; days: Record<string, boolean> }>({ base: dayContext, days: {} });
-  const isReplacement = (key: string) => (moved.base === dayContext ? moved.days[key] : undefined) ?? !!dayContext[key]?.replacementHoliday;
+  const [moved, setMoved] = useState<{ base: DayContext; days: Record<string, RosterHoliday> }>({ base: dayContext, days: {} });
+  const holidayOf = (key: string): RosterHoliday | undefined => (moved.base === dayContext ? moved.days[key] : undefined) ?? dayContext[key];
 
   const shiftById = useMemo(() => new Map(shifts.map((s) => [s.id, s])), [shifts]);
   const shiftIndex = (id: string) => shifts.findIndex((s) => s.id === id);
@@ -255,7 +259,7 @@ export function RosterGrid({
   /** Only an HR administrator can change the roster AT ALL — the database, not this flag, is the guard. */
   const canEdit = isAdmin;
   const isPast = (iso: string) => iso <= today;
-  const isHoliday = (key: string) => !!dayContext[key]?.publicHoliday || isReplacement(key);
+  const isHoliday = (key: string) => { const holiday = holidayOf(key); return !!holiday?.publicHoliday || !!holiday?.replacementHoliday; };
   const nearHoliday = (employmentId: string, iso: string) => {
     const at = dates.findIndex((d) => d.iso === iso);
     return dates.slice(Math.max(0, at - HOLIDAY_REACH), at + HOLIDAY_REACH + 1).some((d) => isHoliday(cellKey(employmentId, d.iso)));
@@ -264,9 +268,16 @@ export function RosterGrid({
     if (rows.length === 0) return;
     setMoved((m) => {
       const days = { ...(m.base === dayContext ? m.days : {}) };
+      const change = (employmentId: string, iso: string, facts: RosterHoliday) => {
+        const key = cellKey(employmentId, iso), { publicHoliday, movedTo, replacementHoliday } = days[key] ?? dayContext[key] ?? {};
+        days[key] = { publicHoliday, movedTo, replacementHoliday, ...facts };
+      };
       // One holiday can take the day another one leaves: first every day that is given up, then every new one.
-      for (const row of rows) if (row.from) days[cellKey(row.employmentId, row.from)] = false;
-      for (const row of rows) if (row.to) days[cellKey(row.employmentId, row.to)] = true;
+      for (const row of rows) {
+        if (row.from) change(row.employmentId, row.from, { replacementHoliday: undefined });
+        change(row.employmentId, row.holidayDate, { movedTo: row.to ?? undefined });
+      }
+      for (const row of rows) if (row.to) change(row.employmentId, row.to, { replacementHoliday: true });
       return { base: dayContext, days };
     });
   };
@@ -419,6 +430,8 @@ export function RosterGrid({
     { value: 'rest', code: t('rdCode'), name: t('restDay'), hint: '', className: 'bg-muted text-muted-foreground' },
     { value: 'clear', code: t('clear'), name: t('clearHint'), hint: '', className: 'bg-background text-muted-foreground' },
     { value: null, code: t('offCode'), name: t('offHint'), hint: '', className: 'bg-background text-muted-foreground border-dashed' },
+    { value: null, code: tDay('codes.public_holiday'), name: tDay('kinds.public_holiday'), hint: '', className: HOLIDAY_CELL },
+    { value: null, code: tDay('codes.replacement_holiday'), name: tDay('kinds.replacement_holiday'), hint: '', className: HOLIDAY_CELL },
   ];
 
   const pinned = pinnedLayout(canEdit);
@@ -427,10 +440,7 @@ export function RosterGrid({
     <>
     {dialog}
     <div className="space-y-3" aria-busy={rosterPending} data-action-region>
-      <div className="flex flex-wrap items-center gap-3">
-        <RosterLegend entries={legendEntries} active={brush} onChoose={canEdit ? setBrush : undefined} />
-        <p className="text-xs text-muted-foreground">{t('dayContextHelp')}</p>
-      </div>
+      <RosterLegend entries={legendEntries} active={brush} onChoose={canEdit ? setBrush : undefined} />
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         {canEdit ? (
@@ -579,19 +589,26 @@ export function RosterGrid({
                   const cell = resolve(e.employmentId, d.iso);
                   const weekend = isWeekendDate(d.iso);
                   const key = cellKey(e.employmentId, d.iso);
-                  const context = dayContext[key];
-                  const notes = [
-                    ...(context?.publicHoliday ? [t('publicHoliday')] : []),
-                    ...(isReplacement(key) ? [t('replacementHoliday')] : []),
-                    ...(context?.approvedLeave ? [t(context.approvedLeave === 'full_day' ? 'approvedLeave' : 'approvedPartLeave')] : []),
-                  ];
-                  const label = rosterCellLabel(cell, codeOf, t('rdCode'), t('offCode'));
-                  const box = `min-h-[26px] w-full truncate rounded px-0.5 py-1 text-[11px] font-medium ${cellClass(cell, shiftColor)}`;
+                  const leave = dayContext[key]?.approvedLeave;
+                  const leaveNote = leave ? t(leave === 'full_day' ? 'approvedLeave' : 'approvedPartLeave') : null;
+                  // 274894d1 — the large label is the day type that counts; the other one true of the date stands small below it, and
+                  // for a working day that is its shift. A date with one day type shows its shift, RD or OFF as before.
+                  const day = rosterDayUse(d.iso, cell, usual[e.employmentId], holidayOf(key));
+                  const holiday = day?.used === 'public_holiday' || day?.used === 'replacement_holiday';
+                  // A rest day nobody rostered reads OFF, as it always has; where it counts instead of a public holiday it is named.
+                  const shown: ResolvedCell = day?.used === 'rest_day' ? { kind: 'rest' } : cell;
+                  const scheduled = rosterCellLabel(shown, codeOf, t('rdCode'), t('offCode'));
+                  const label = day && holiday ? tDay(`codes.${day.used}`) : scheduled;
+                  const small = !day?.also ? '' : day.also.kind === 'public_holiday' ? tDay('kinds.public_holiday') : day.also.kind === 'workday' ? scheduled : tDay(`kinds.${day.also.kind}`);
+                  const words = day ? [dayUsedText(tDay, day.used), day.also && dayReferenceText(tDay, { used: day.used, also: day.also }, scheduled)].filter(Boolean).join('. ') : '';
+                  const tint = cell.kind === 'shift' && !holiday ? shiftChipStyle(shiftById.get(cell.shiftId)?.color) : undefined;
+                  const box = `min-h-[26px] w-full truncate rounded px-0.5 py-1 text-[11px] font-medium ${holiday ? HOLIDAY_CELL : cellClass(shown, shiftColor)}`;
                   return (
                     <td
                       key={d.iso}
-                      title={notes.join(' · ')}
-                      className={`p-0.5 text-center ${weekend ? 'bg-amber-50 dark:bg-amber-500/10' : ''}`}
+                      title={[words, leaveNote].filter(Boolean).join(' · ') || undefined}
+                      // 274894d1 — Atelier's wide cell padding would leave the small label no room: "Public holiday" is read whole.
+                      className={`p-0.5 px-0.5! text-center ${weekend ? 'bg-amber-50 dark:bg-amber-500/10' : ''}`}
                       style={{ width: DATE_W, minWidth: DATE_W, maxWidth: DATE_W }}
                     >
                       {canEdit ? (
@@ -599,7 +616,8 @@ export function RosterGrid({
                           type="button"
                           onClick={() => paint(e.employmentId, d.iso)}
                           aria-busy={checking.has(key) || undefined}
-                          style={cell.kind === 'shift' ? shiftChipStyle(shiftById.get(cell.shiftId)?.color) : undefined}
+                          aria-label={words ? `${label}: ${words}` : undefined}
+                          style={tint}
                           className={`${box} transition hover:ring-1 hover:ring-foreground/30 aria-busy:cursor-progress aria-busy:opacity-60`}
                         >
                           {label}
@@ -608,9 +626,11 @@ export function RosterGrid({
                         // TEXT, not a disabled control. A supervisor is not momentarily blocked from
                         // painting this cell — a supervisor does not paint cells, and a greyed-out button
                         // says "not yet" where the truth is "not you".
-                        <span style={cell.kind === 'shift' ? shiftChipStyle(shiftById.get(cell.shiftId)?.color) : undefined} className={`${box} block`}>{label}</span>
+                        <span style={tint} className={`${box} block`}>{label}</span>
                       )}
-                      {notes.map(note => <span key={note} className="mt-0.5 block whitespace-normal rounded border border-border bg-card px-0.5 py-0.5 text-[10px] leading-tight text-foreground">{note}</span>)}
+                      {/* One line, and there on every date with two day types: a day that moves keeps the height of its row. */}
+                      {day && <span data-day-also className={`mt-0.5 block h-[18px] truncate rounded border px-0.5 text-[10px] leading-4 ${small ? `border-border bg-card text-foreground ${cell.kind === 'usual' && day.also?.kind === 'workday' ? 'italic' : ''}` : 'border-transparent'}`}>{small}</span>}
+                      {leaveNote && <span className="mt-0.5 block whitespace-normal rounded border border-border bg-card px-0.5 py-0.5 text-[10px] leading-tight text-foreground">{leaveNote}</span>}
                     </td>
                   );
                 })}
@@ -619,10 +639,14 @@ export function RosterGrid({
           </tbody>
         </table>
       </div>
+      <p className="text-xs text-muted-foreground">{tDay('legend', { rd: t('rdCode'), ph: tDay('codes.public_holiday'), rph: tDay('codes.replacement_holiday') })} {t('dayContextHelp')}</p>
     </div>
     </>
   );
 }
+
+/** A date paid as a public holiday, on its own day or on its replacement. */
+const HOLIDAY_CELL = 'bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/25 dark:text-amber-200 dark:ring-amber-500/40';
 
 function cellClass(cell: ResolvedCell, shiftColor: (id: string) => string): string {
   switch (cell.kind) {

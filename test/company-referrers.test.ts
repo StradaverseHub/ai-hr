@@ -81,7 +81,6 @@ import { createMovementEvent } from '../core/movement';
 import {setCompensation} from '../core/comp';
 import {savePayFormula,testPayFormula,setPayFormulaActive,loadActiveFormulaProgramTx,recordFormulaEvaluationTx,getPayFormula,getFormulaEvaluation} from '../core/pay-formula';
 import {seedPayComponentCatalog,createBatch,deleteDraftBatch} from '../packs/payroll/service';
-import { saveReplacementHolidayPolicy } from '../core/holiday-replacements';
 import { saveOvertimePatternDraft } from '../packs/attendance/service';
 import { adminCtx, entitledCtx, createAppUser, setModule, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import {
@@ -351,9 +350,10 @@ describe('§1 the declared referrer set is the live schema', () => {
 type Case = { name: string; expected: CompanyDeleteBlock | null; setup: (id: string) => Promise<void> };
 const CASES: Case[] = [
   { name: 'a published replacement holiday policy', expected: 'other', setup: async id => {
-    await saveReplacementHolidayPolicy(ADMIN(), { companyId: id, effectiveFrom: todayInKualaLumpur(),
+    // Since 274894d1, revision 2, no company saves one; those that exist stay as history.
+    await owner.db.insert(schema.replacementHolidayPolicy).values({ tenantId: b.tenantId, companyId: id, effectiveFrom: todayInKualaLumpur(),
       regime: 'company_confirmed', confirmed: true, restMode: 'scheduled_rest', halfEligible: false,
-      searchDays: 30, reason: 'Fictional retained company policy.' });
+      searchDays: 30, reason: 'Fictional retained company policy.', createdBy: 'fixture' });
   } },
   ...(['origin', 'scope'] as const).map(kind => ({ name: `retained overtime ${kind} company`, expected: 'payroll' as const, setup: async (id: string) => {
     await saveOvertimePatternDraft(ADMIN(), { draft: { code: 'RET_' + randomUUID().slice(0, 8),

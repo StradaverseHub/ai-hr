@@ -7,10 +7,10 @@ import {caseRow} from './helpers/replacement-holiday-page-data';
 vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn(),replace:vi.fn()}),usePathname:()=>'/admin/holidays/replacements',useSearchParams:()=>new URLSearchParams()}));
 function resultCopy(reason:string,manual:boolean,coverageReason:string|null=null){
   // The reader (core/replacement-holiday-cases.ts) puts an unclear company in the place of the stored reason.
-  render(<NextIntlClientProvider locale="en" messages={messages}><ReplacementCases rows={[caseRow({name:'Fixture holiday employee',code:'FIX-HOLIDAY',reason:coverageReason??reason,manual,result:coverageReason?'hr':'assigned'})]} filters={{}} companies={[]} years={[]} size="" history={null} adjust={vi.fn()}>{null}</ReplacementCases></NextIntlClientProvider>);
+  render(<NextIntlClientProvider locale="en" messages={messages}><ReplacementCases rows={[caseRow({name:'Fixture holiday employee',code:'FIX-HOLIDAY',reason:coverageReason??reason,manual,result:coverageReason?'hr':'assigned'})]} filters={{}} companies={[]} years={[]} size="" history={null} adjust={vi.fn()} statement={null}>{null}</ReplacementCases></NextIntlClientProvider>);
   const cells=within(screen.getByRole('row',{name:/Fixture holiday employee/})).getAllByRole('cell');
-  expect(cells[3]).toHaveTextContent(coverageReason?messages.replacementHoliday.list.results.hr:messages.replacementHoliday.list.results.assigned);
-  return [...cells[4].firstElementChild!.children].map(line=>line.textContent);
+  expect(cells[4]).toHaveTextContent(coverageReason?messages.replacementHoliday.list.results.hr:messages.replacementHoliday.list.results.assigned);
+  return [...cells[5].firstElementChild!.children].map(line=>line.textContent);
 }
 describe('replacement holiday manual result copy',()=>{
   it.each(['manual_adjustment','manual_retained'])('%s names the manual decision once',reason=>{

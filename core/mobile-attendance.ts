@@ -100,7 +100,7 @@ export function attendanceDayOf(r: RangeRow, punches: PunchMap, today: string): 
     date: r.date,
     schedule: {
       shiftCode: r.shiftCode, start, end, crossesMidnight: crosses(start, end), scheduledMinutes: r.scheduledMinutes,
-      rosteredRest: r.isRosterRest, dayType: r.dayType, context: r.context,
+      rosteredRest: r.isRosterRest, dayType: r.dayType, context: r.context, ...(r.dayUse ? { dayUse: r.dayUse } : {}),
     },
     // Keyed by attendance id, exactly as the web's day screen reads it — no second shape for one fact.
     punches: (r.attendanceId ? punches.get(r.attendanceId) ?? [] : []).map((p) => ({ at: p.punchAt.slice(0, 5), direction: p.direction })),
@@ -140,7 +140,7 @@ export async function ownAttendanceRoster(ctx: SessionContext, employmentId: str
       return {
         date: d.date, kind: d.cell.kind,
         shift: d.shift ? { code: d.shift.code, name: d.shift.name, start, end, crossesMidnight: crosses(start, end), workingMinutes: d.shift.workingMinutes } : null,
-        plannedMinutes: d.plannedMinutes, note: d.note,
+        plannedMinutes: d.plannedMinutes, note: d.note, ...(d.dayUse ? { dayUse: d.dayUse } : {}),
       };
     }),
     totals: { workDays: view.workDays, rosteredDays: view.rosteredDays, restDays: view.restDays, plannedMinutes: view.plannedMinutes },

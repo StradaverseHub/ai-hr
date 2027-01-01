@@ -1,3 +1,23 @@
+# Replacement public holidays are always on (board 274894d1, revision 2), 2 January 2027
+
+Reserve `11200_replacement_holidays_always_on`, journal index `14600`, timestamp `1795495011200`, SQL SHA-256
+`258c94c7164ac56a68a480bff80129fa5d2d0c95ff42ee06fe74059fc2dde022`. PROVISIONAL: allocated by the release
+coordinator on 1 January 2027. Follows `11190_payroll_history_effective_steady_plan` (index `14590`). A lower number arriving after a
+higher one is applied would be silently skipped, so nothing below 11200 may be installed after it. It needs `11180` and none of its
+neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner.
+
+It writes rows: each organisation whose latest own version in `replacement_holiday_policy` on 1 November 2026 (or on 1 January of last
+year, when that is later) is missing or switched off gets a confirmed one from that date, and the trigger of 11180 queues that
+organisation's employees once. An organisation that is switched on already gets nothing, and nobody of it is queued: on staging, whose
+version starts on 1 November 2026, no row of this table, no case and no queue row changes. Versions of companies, and versions that are
+switched off, stay as history. The unique index of the organisation's versions is replaced by one that also names `confirmed`.
+`app.replacement_holiday_cases` is restated behind a check of its installed source: a public holiday before the start is found under
+"Not required". The kind `replacement_holiday_effect` leaves `bulk_job_kind`, with the finished calculations of that kind.
+`app.validate_replacement_holiday` is not changed. No case, attendance, payroll or leave row is written. `lock_timeout` is 5 seconds.
+Rollback: leave it; the previous build reads the version as an organisation rule that is switched on. Evidence:
+`test/replacement-holidays-always-on-11200-upgrade.test.ts`. This record carries no deployment authority.
+
 # The payslip history filter keeps a steady plan, 1 January 2027
 
 Reserve `11190_payroll_history_effective_steady_plan`, journal index `14590`, timestamp `1795495011190`, SQL SHA-256

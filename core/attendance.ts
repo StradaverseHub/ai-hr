@@ -80,7 +80,7 @@ import { applyOtRuleRows, resolveRuleTx, resolvedAttendanceRuleFrom, type Resolv
 // A leaf module with no imports, so the rule service can enforce the write-side half of the same
 // rule without a cycle through this file. Re-exported below for every caller that had it from here.
 import { weekDayKindFor, weekPatternFor, type WeekDayKind, type WeekPattern } from './week-pattern';
-import { isAttendanceTrace, ATTENDANCE_TRACE_VERSION, type AttendanceTraceV1, type TraceClockPolicy, type TraceOtWindow } from './attendance-trace';
+import { isAttendanceTrace, traceDayUse, ATTENDANCE_TRACE_VERSION, type AttendanceTraceV1, type TraceClockPolicy, type TraceOtWindow } from './attendance-trace';
 // 7c834696 stage 1 — the pure per-day arithmetic lives in its own module so the release gate ("no bands,
 // deductions off ⇒ every figure byte-identical") can be asserted on the functions directly, without
 // fixtures. The two measurement helpers are aliased because `earlyOutMinutes` is also a local variable name
@@ -108,7 +108,8 @@ import {
   DEDUCT_POLICY_FIELDS,
   type AbsenceBreakdown,
 } from './absence-days';
-import { holidayDatesByEmployment, holidayDatesFor, holidayCalendarProvenanceFor } from './holidays';
+import { holidayCalendarFactsByEmployment, holidayDaysFor, holidayCalendarProvenanceFor } from './holidays';
+import { decideDay, dayUseOf, holidayOnDay, recordedDayType, scheduledDayOf, NO_HOLIDAY_DAYS, type DayDecision, type DayUse, type HolidayDays, type ScheduledDay } from '../lib/day-type';
 import type {PolicyCalendarProof} from '../lib/attendance-policy-calendar';
 import {attendanceGroupPolicyOnTx,hasAttendanceBackdateLimitRevisionTx,attendancePolicyWithoutOwnRules,withAttendancePolicyPattern,type ResolvedAttendanceGroupPolicy} from './attendance-group-policy';
 import {OvertimeBackdateNotAllowedError,overtimeBackdateEarliestDate} from '../lib/overtime-backdate';
@@ -498,7 +499,7 @@ type Policy = typeof DEFAULTS;
  * DEFAULTS where none exists yet. This is the schedule for a day with NO shift — a shift cannot supply hours
  * for a day it was never assigned to — which is why 6da67ab7 left it company-scoped while moving the
  * CALCULATION rules tenant-wide. Holiday resolution no longer lives here — it is delegated to the unified
- * resolver `holidayDatesFor` (ADR-0055), so attendance classifies the same calendar leave does and the
+ * resolver `holidayDaysFor` (ADR-0055), so attendance classifies the same calendar leave does and the
  * country/state inputs that used to be carried on the Policy are gone.
  */
 async function policyFor(tx: Tx, employmentId: string, includeScheduleGroup = false): Promise<Policy & { scheduleGroupId: string | null }> {
@@ -745,6 +746,8 @@ type ResolvedSchedule = {
   displayShiftName?: string | null;
   displayWeeklyPattern?:number[]|null;
   dayType: DayType;
+  /** 274894d1: the day type used and the other one true of the date (lib/day-type.ts). Absent when the calendar says nothing, or HR set the day. */
+  dayUse?: DayUse;
   lateAfter: string; // time-of-day after which check-in is "late" (shift start + policy grace, or policy)
   halfDayBefore: string; // checkout before this on a workday ⇒ half-day (policy / shift midpoint)
   scheduledMinutes: number; // net scheduled work minutes (workday OT = worked − this, unless overridden)
@@ -1010,12 +1013,12 @@ const nullShiftRow = () => Object.fromEntries(Object.keys(getTableColumns(shift)
  * memoized read in scheduleBaseFor would have produced from the same rows (the policy row, every rule, OT row and
  * exception revision, the arrangements, every shift it can name with its OT windows, the default shift, every
  * rotation version with its allowed shifts, the roster row, the day adjustment and its dated shift). The holiday
- * calendar is answered only when the caller hands it in: `holidays` is holidayDatesFor(employmentId, date, date) computed
+ * calendar is answered only when the caller hands it in: `holidays` is holidayDaysFor(employmentId, date, date) computed
  * from the bundled calendar window (core/calendar-window-inputs.ts), which is what scheduleBaseFor's own read for
  * from = to = date returns; without it scheduleBaseFor reads it exactly as it does without a memo.
  * A key this bundle did not read falls through to its live read.
  */
-export function ownClockScheduleMemo(rows: OwnClockSchedule, employmentId: string, date: string, holidays?: Promise<Set<string>>): ScheduleMemo {
+export function ownClockScheduleMemo(rows: OwnClockSchedule, employmentId: string, date: string, holidays?: Promise<HolidayDays>): ScheduleMemo {
   const cache = new Map<string, Promise<unknown>>();
   const put = (key: string, value: unknown) => { cache.set(key, Promise.resolve(value)); };
   if (holidays) put(`hol|${employmentId}`, holidays);
@@ -1074,9 +1077,10 @@ function memoized<T>(memo: ScheduleMemo | undefined, key: string, f: () => Promi
   return v;
 }
 
-/** Resolve the schedule for one employee+date: rostered shift > holiday (calendar) > rostered rest-day >
+/** Resolve the schedule for one employee+date: rostered shift > rostered rest-day >
  *  DEFAULT shift (employment.default_shift_id, ec4cbf63 — its weekly_pattern decides working vs rest) >
- *  company policy. No roster row and no default shift ⇒ the policy branch, which reproduces the
+ *  company policy. Each of them states what the schedule says; whether that or the holiday calendar counts is
+ *  `decideDay`'s answer (lib/day-type.ts), the same for all of them. No roster row and no default shift ⇒ the policy branch, which reproduces the
  *  pre-Phase-C engine exactly. `memo` (r424) is an optional read cache; see ScheduleMemo. */
 async function scheduleFor(tx: Tx, employmentId: string, date: string, memo?: ScheduleMemo): Promise<ResolvedSchedule> {
   const adjustment=memo?.adjustments ? memo.adjustments.get(`${employmentId}|${date}`)
@@ -1085,6 +1089,8 @@ async function scheduleFor(tx: Tx, employmentId: string, date: string, memo?: Sc
   if(!adjustment)return base;
   const kind=adjustment.dayKind;
   return {...base,manualOtRows:adjustment.manualOtRows,...(kind ? {
+    // HR's own statement of the day is the day: nothing else is shown beside it.
+    dayUse:undefined,
     dayType:kind==='holiday'?'holiday':kind==='rest_day'?'rest_day':'workday',
     ...(kind==='off_day'||kind==='rest_day'?{scheduledMinutes:0,scheduledStart:null,scheduledEnd:null,
       normalMinutesOverride:kind==='off_day'?0:null,flexiDuration:kind==='off_day',scheduleDayKind:kind==='off_day'?'off' as const:'rest' as const,
@@ -1101,13 +1107,12 @@ async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?
   // national, single-winner replacement — the SAME calendar the leave engine resolves (leave.ts
   // resolveHolidaySet), so attendance OT day-type classification can never disagree with leave. A
   // business-group override REPLACES nat+state; no company/state rows ⇒ national-only = today's behaviour.
-  const isHoliday = memo?.originalSchedule?false:memo
-    ? (
-        await memoized(memo, `hol|${employmentId}`, () =>
-          holidayDatesFor(tx, { employmentId, startDate: memo.from, endDate: memo.to }),
-        )
-      ).has(date)
-    : (await holidayDatesFor(tx, { employmentId, startDate: date, endDate: date })).has(date);
+  const holidays = memo?.originalSchedule?NO_HOLIDAY_DAYS:memo
+    ? await memoized(memo, `hol|${employmentId}`, () =>
+        holidayDaysFor(tx, { employmentId, startDate: memo.from, endDate: memo.to }),
+      )
+    : await holidayDaysFor(tx, { employmentId, startDate: date, endDate: date });
+  const decide = (scheduled: ScheduledDay) => decideDay(scheduled, holidayOnDay(holidays, date));
   // 88e94371 — the Standard ("Lateness, Early Out & Overtime Settings") rule. Used by the policy/rest branches
   // AND as the fallback when a resolved shift carries no explicit rule_id. Null when the tenant has no rule
   // yet ⇒ byte-identical legacy behaviour. 6da67ab7: one Standard per TENANT, not per company — the rule is
@@ -1228,11 +1233,18 @@ async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?
     // A policy half marker classifies the day but retains the legacy full required minutes.
     scheduleDayKind: pol.halfWorkingDays.includes(isoWeekday(date)) ? 'half' : 'full',
   });
+  /** A day without a shift of its own: a holiday that counts reads the company policy, whatever rung of the schedule it fell on. */
+  const dayWithoutShift = (scheduled: ScheduledDay, own: Partial<ResolvedSchedule> = {}): ResolvedSchedule => {
+    const day = decide(scheduled);
+    return { ...policyBranch(day.dayType), ...(day.dayType === 'holiday' ? {} : own), ...dayUseOf(day) };
+  };
 
   const fullFlexiSchedule=(row:{pattern?:number[]|null;shiftId:string|null;code:string|null;name:string|null;override:number|null;brk:number|null;periods:BreakPeriod[]|null;cutoffOn:boolean|null;cutoffAt:string|null;flexOn:boolean|null;flexMin:number|null;otRule:ShiftOtRule|null},rule:ResolvedAttendanceRule|null,kind:'full'|'half'|'off'|'rest',source:'roster-shift'|'default-shift'):ResolvedSchedule=>{
    if(row.override==null||row.override<=0)throw new FullFlexiHoursUnavailableError();
    const required=kind==='half'?Math.floor(row.override/2):kind==='full'?row.override:0;
-   return {dayType:isHoliday?'holiday':isWorkingDayKind(kind)?'workday':'rest_day',lateAfter:pol.lateAfter,halfDayBefore:pol.halfDayBefore,
+   // A Full Flexi Off day is paid on the rest day, as it always was; every other day is what the one owner answers.
+   const day=decide(scheduledDayOf(kind));
+   return {dayType:day.used==='off_day'?'rest_day':day.dayType,...dayUseOf(day),lateAfter:pol.lateAfter,halfDayBefore:pol.halfDayBefore,
     scheduledMinutes:required,normalMinutesOverride:required,fullDayNormalMinutes:row.override,breakMinutes:row.brk??0,breakPeriods:row.periods,
     shiftStart:null,shiftEnd:null,scheduledStart:null,scheduledEnd:null,crossesMidnight:false,
     dailyCutoffMinutes:row.cutoffOn&&row.cutoffAt?toMinutes(row.cutoffAt):null,flexibleBreakMinutes:row.flexOn?row.flexMin:null,
@@ -1245,7 +1257,7 @@ async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?
   }
 
   // A rostered shift defines the schedule even on a calendar holiday or weekend; the day TYPE still comes
-  // from the calendar (holiday) so OT is classified at the right premium.
+  // from the calendar (a working day on a holiday is that holiday) so OT is classified at the right premium.
   if (ra && !ra.isRestDay && ra.start && ra.end) {
     const sched = netScheduledMinutes(ra.start, ra.end, ra.crosses!, ra.brk!, ra.rounding);
     const rule = await ruleFor(ra.ruleId);
@@ -1257,8 +1269,10 @@ async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?
     // Early grace only OVERRIDES the midpoint heuristic when explicitly set (>0); the Standard/converted rule
     // carries early grace 0 (= "unset"), so it keeps the legacy midpoint — no silent half-day reclassification.
     const earlyGrace = ra.earlyLeaveGrace ?? (rule && rule.earlyGracePeriodMinutes > 0 ? rule.earlyGracePeriodMinutes : null);
+    const day = decide('work');
     return {
-      dayType: isHoliday ? 'holiday' : 'workday',
+      dayType: day.dayType,
+      ...dayUseOf(day),
       lateAfter: addGrace(ra.start, lateGrace),
       // cf21e554 stage 1 — the shift's OWN half-day clock-out wins when it is set. It is the per-shift
       // replacement for attendance_policy.half_day_before, which is one value for the whole company; a
@@ -1299,12 +1313,9 @@ async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?
       displayShiftName: ra.name,
     };
   }
-  // A rostered REST day: the calendar-holiday class still wins (premium 3× beats rest-day 2×) — unchanged
-  // ordering from before the default-shift step below.
-  if (ra?.isRestDay) {
-    if (isHoliday) return policyBranch('holiday');
-    return { ...policyBranch('rest_day'), source: 'roster-rest' };
-  }
+  // A rostered REST day: an ordinary rest day also when the public holiday on it was given another date, which pays
+  // the holiday (274894d1). Without that date the holiday counts here.
+  if (ra?.isRestDay) return dayWithoutShift('rest', { source: 'roster-rest' });
 
   // ec4cbf63 — NO roster row: the employee's DEFAULT shift (profile assignment) resolves next, BEFORE the
   // flat company policy. Its weekly_pattern decides working vs rest day (a shift with no pattern has no
@@ -1373,8 +1384,10 @@ async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?
       const otWindows = await otWindowsFor(ds.shiftId);
       const lateGrace = ds.lateGrace ?? rule?.lateGracePeriodMinutes ?? grace;
       const earlyGrace = ds.earlyLeaveGrace ?? (rule && rule.earlyGracePeriodMinutes > 0 ? rule.earlyGracePeriodMinutes : null);
+      const day = decide('work');
       return {
-        dayType: isHoliday ? 'holiday' : 'workday',
+        dayType: day.dayType,
+        ...dayUseOf(day),
         lateAfter: addGrace(ds.start, lateGrace),
         // cf21e554 — same per-shift half-day override as the roster branch above; the two branches mirror
         // each other byte-for-byte on purpose.
@@ -1417,9 +1430,8 @@ async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?
       };
     }
     // The default shift's own rest day wins over the flat company working-days list (matching how a
-    // rostered rest day wins) — but a calendar holiday still classifies at the holiday premium.
-    if (isHoliday) return policyBranch('holiday');
-
+    // rostered rest day wins), and a holiday counts on it exactly when it does on a rostered one.
+    //
     // b8aa3466 — an OFF DAY is not the statutory rest day, and it must not be paid like one. EA s.60A(3)(a)
     // says work on a non-rest, non-holiday day off is ordinary OVERTIME at 1.5x the hourly rate; s.60(3)
     // rest-day pay (half/full day ORP plus 2x on the excess) is a different and much larger number.
@@ -1435,17 +1447,14 @@ async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?
     // allowlist — a second money-bearing change across core/payroll.ts and localization/, for a value the
     // statute already pays on the leg that exists. The day is REPORTED as a workday; it is PAID correctly.
     if (kind === 'off') {
-      return { ...policyBranch('workday'), scheduledMinutes: 0, normalMinutesOverride: null, scheduleDayKind: 'off', source: 'default-shift-rest' };
+      return dayWithoutShift('off', { scheduledMinutes: 0, normalMinutesOverride: null, scheduleDayKind: 'off', source: 'default-shift-rest' });
     }
-    return { ...policyBranch('rest_day'), scheduleDayKind: 'rest', source: 'default-shift-rest' };
+    return dayWithoutShift('rest', { scheduleDayKind: 'rest', source: 'default-shift-rest' });
   }
 
-  if (isHoliday) return policyBranch('holiday');
   // No roster for this employee+date ⇒ company policy (working-days → workday/rest_day). A Half-day marker
   // (D2) counts as a WORKING day here — only leave.ts's deduction math distinguishes Full vs Half.
-  return policyBranch(
-    unionWorkingDays(pol.workingDays, pol.halfWorkingDays).includes(isoWeekday(date)) ? 'workday' : 'rest_day',
-  );
+  return dayWithoutShift(unionWorkingDays(pol.workingDays, pol.halfWorkingDays).includes(isoWeekday(date)) ? 'work' : 'rest');
 }
 
 /**
@@ -1562,6 +1571,8 @@ function deriveAttendance(
       shiftId: s.displayShiftId ?? null,
       dailyCutoffMinutes: s.dailyCutoffMinutes,
       dayType: s.dayType,
+      // A day worked out again on the day type it was recorded with says nothing of what the calendar says now.
+      ...(s.dayUse&&recordedDayType(s.dayUse.used)===s.dayType?{dayUse:s.dayUse}:{}),
       fixedClockApplicable:s.dayType==='workday'&&!s.flexiDuration,
       ...(s.fullDayNormalMinutes==null?{}:{fullDayNormalMinutes:s.fullDayNormalMinutes}),
       startAbs: schedStartAbs,
@@ -2897,6 +2908,20 @@ function classifyScheduleDay(
   return companyWorkingDay ? 'policy_work' : 'policy_rest';
 }
 
+/** What the schedule says of the date, for lib/day-type.ts. Only the default shift's own week knows an off day. */
+function scheduledDayOn(cls: ScheduleClass, def: DefaultShiftRow | undefined, date: string): ScheduledDay {
+  if (cls === 'default_rest') return shiftDayKindFor(def!, date) === 'off' ? 'off' : 'rest';
+  return cls === 'roster_rest' || cls === 'policy_rest' ? 'rest' : 'work';
+}
+
+/** What counts on a date the holiday calendar knows, for a day nobody has recorded; null on every other date, which the schedule
+ *  alone answers. A rest day whose public holiday moved is a rest day on EVERY roster, before the absence deduction is switched on
+ *  too: until 274894d1 the holiday explained the missing row, so leaving it to `isScheduledOffDay` would print a new "Absent". */
+function holidayDecisionOn(days: HolidayDays | undefined, date: string, roster: RosterDisplayRow | undefined, def: DefaultShiftRow | undefined, companyWorkingDay: boolean): DayDecision | null {
+  const holiday = holidayOnDay(days ?? NO_HOLIDAY_DAYS, date);
+  return holiday.original || holiday.replacementFor ? decideDay(scheduledDayOn(classifyScheduleDay(date, roster, def, companyWorkingDay), def, date), holiday) : null;
+}
+
 /**
  * e2632276 — true when this employee has NO work on this date, i.e. a missing attendance row is explained
  * by a rest day rather than being a real absence. The Records loaders use it to set `context='rest_day'`
@@ -3350,20 +3375,14 @@ async function attendanceDayRowsTx(
     // → state → national), the SAME calendar leave + checkIn use — so a group/state holiday explains a
     // missing row exactly as it freezes the day-type. Only no-row employees need this context.
     // r298 (b6a995c1): this used to be one resolver call per no-row employee, awaited in turn — 1,000 of
-    // them before anyone clocks in. holidayDatesByEmployment answers them all at once: the same
-    // `holidayDatesFor`, called once per distinct set of the inputs that decide a calendar (company, work
+    // them before anyone clocks in. holidayCalendarFactsByEmployment answers them all at once: the same
+    // resolver, called once per distinct set of the inputs that decide a calendar (company, work
     // state, holiday group, open-assignment location), with an entry for every id asked.
-    const holidaysByEmp = await holidayDatesByEmployment(tx, {
+    const { days: holidaysByEmp } = await holidayCalendarFactsByEmployment(tx, {
       employmentIds: rows.filter((r) => !r.attendanceId).map((r) => r.employmentId),
       startDate: date,
       endDate: date,
     });
-    const holidayEmp = new Set<string>();
-    for (const r of rows) {
-      if (r.attendanceId) continue;
-      const hs = holidaysByEmp.get(r.employmentId);
-      if (hs && hs.has(date)) holidayEmp.add(r.employmentId);
-    }
 
     // e2632276 — the absence GATE, per employment (it lives on the assigned PAYROLL POLICY, so two
     // employees of one company can differ). Empty for every company until somebody ticks the box, and an
@@ -3385,16 +3404,18 @@ async function attendanceDayRowsTx(
       const def = defaultShiftByEmp.get(r.employmentId);
       const dated=datedOverrides.get(`${r.employmentId}|${date}`);
       const shiftDisplay = dated?.shiftDisplay??resolveShiftDisplay(date, roster, def, policyScheduled);
+      const counts = r.attendanceId ? null : holidayDecisionOn(holidaysByEmp.get(r.employmentId), date, roster, def, isWorkingDay);
+      const dayUse = dated ? dated.calendar.dayUse : r.attendanceId ? traceDayUse(r.calcTrace) : counts ? dayUseOf(counts).dayUse : undefined;
       let context: DayContext = null;
       if (!r.attendanceId) {
         if (leaveSet.has(r.employmentId)) context = 'on_leave';
-        else if (dated ? dated.dayKind==='holiday' : holidayEmp.has(r.employmentId)) context = 'holiday';
+        else if (dated ? dated.dayKind==='holiday' : counts?.dayType === 'holiday') context = 'holiday';
         // e2632276 — the ROSTER WINS, but only once the deduction is switched on for this employment.
         // Off (every company, day one) this is `!isWorkingDay`, byte-identical to before. On, an employee
         // rostered to rest (or whose default-shift pattern excludes the day) on a company working day
         // reads REST instead of a red "Absent", and a rostered SHIFT on a company non-working day becomes
         // a scheduled day that CAN be absent — matching what payroll will charge for.
-        else if (dated ? !dated.working : isScheduledOffDay(date, roster, def, isWorkingDay, deductAbsence.has(r.employmentId)))
+        else if (dated ? !dated.working : counts ? counts.dayType === 'rest_day' : isScheduledOffDay(date, roster, def, isWorkingDay, deductAbsence.has(r.employmentId)))
           context = 'rest_day';
       }
       return { ...r, formulaOvertime:formulaByDay.get(r.employmentId+'|'+date)??null, ...(exceptionOn(r.employmentId,date).enabled?{exceptionExempt:true,exceptionRevisionId:exceptionOn(r.employmentId,date).revisionId}:{}), ...(dated?{dayType:dated.dayKind==='holiday'?'holiday' as const:dated.dayKind==='rest_day'?'rest_day' as const:'workday' as const}:{}),context, ...shiftDisplay };
@@ -3410,6 +3431,9 @@ export type AttendanceRangeRow = {
   checkOutAt: string | null;
   status: string | null;
   dayType: DayType | null;
+  /** 274894d1: the day type used and the other one true of the date: what was recorded, or for a day without a row what the
+   *  calendar and the schedule say. Absent when the date has one only, and on days recorded before both were kept. */
+  dayUse?: DayUse;
   workedMinutes: number | null;
   otMinutes: number | null;
   // 7c834696 stage 1 — the stored per-day figures (see core/attendance-derive.ts AttendanceDeriveRow for
@@ -3560,7 +3584,7 @@ const rangeShiftIds=(employees:readonly RangeEmployee[],arrangements:ReadonlyMap
 /** Everything attendanceForEmploymentsRangeTx reads, as the projection below takes it. */
 type AttendanceRangeInputs={
   employees:readonly RangeEmployee[];rows:readonly RangeDay[];policies:readonly Awaited<ReturnType<typeof rangePoliciesTx>>[number][];
-  approvedDates:ReadonlyMap<string,Set<string>>;holidaySets:ReadonlyMap<string,Set<string>>;
+  approvedDates:ReadonlyMap<string,Set<string>>;holidaySets:ReadonlyMap<string,HolidayDays>;
   rosters:readonly Awaited<ReturnType<typeof rangeRostersTx>>[number][];arrangements:ReadonlyMap<string,ArrangementPeriod[]>;deducted:ReadonlySet<string>;
   rangeShifts:readonly RangeShift[];rangeWeek:WeekLookup;rangeRotations:Awaited<ReturnType<typeof rotationLookupTx>>;
   datedOverrides:Awaited<ReturnType<typeof attendanceDateOverridesTx>>;exceptionOn:Awaited<ReturnType<typeof exceptionDecisionsTx>>;
@@ -3590,7 +3614,7 @@ async function attendanceForEmploymentsRangeTx(
       }).from(attendance).where(rangeDayWhere(ids,from,to)) as unknown as Promise<RangeDay[]>,
       ()=>rangePoliciesTx(tx,companyIds),
       ()=>facts.approvedLeaveDates(tx,ids,from,to),
-      ()=>facts.holidayDates(tx,{employmentIds:ids,startDate:from,endDate:to}),
+      ()=>facts.holidayDays(tx,{employmentIds:ids,startDate:from,endDate:to}),
       ()=>rangeRostersTx(tx,ids,from,to),
       ()=>liveArrangementsTx(tx,ids),()=>deductAbsentDaysByEmployment(tx,ids),
     ]);
@@ -3619,7 +3643,7 @@ function attendanceRangeRowsFrom(inputs:AttendanceRangeInputs,from:string,to:str
       const byDate=new Map((rowsByEmployment.get(emp.id)??[]).map(r=>[r.date,r]));
       const policy=policies.find(p=>p.companyId===emp.companyId);
       const leaveSet=approvedDates.get(emp.id)??new Set<string>();
-      const holidays=holidaySets.get(emp.id)??new Set<string>();
+      const holidays=holidaySets.get(emp.id)??NO_HOLIDAY_DAYS;
       const workDays=policy ? unionWorkingDays(policy.workingDays,policy.halfWorkingDays) : DEFAULTS.workingDays;
       const policyScheduledMin=policy ? scheduledMinutes({...DEFAULTS,workStart:policy.workStart,
         workEnd:policy.workEnd,breakMinutes:policy.breakMinutes}) : scheduledMinutes(DEFAULTS);
@@ -3643,13 +3667,15 @@ function attendanceRangeRowsFrom(inputs:AttendanceRangeInputs,from:string,to:str
       const row = byDate.get(d);
       const dated=datedOverrides.get(`${employmentId}|${d}`);
       const isWorkingDay = workDays.includes(isoWeekday(d));
+      const counts = row ? null : holidayDecisionOn(holidays, d, rosterByDate.get(d), defShiftOn(d), isWorkingDay);
+      const dayUse = dated ? dated.calendar.dayUse : row ? traceDayUse(row.calcTrace) : counts ? dayUseOf(counts).dayUse : undefined;
       let context: DayContext = null;
       if (!row) {
         if (leaveSet.has(d)) context = 'on_leave';
-        else if (dated ? dated.dayKind==='holiday' : holidays.has(d)) context = 'holiday';
+        else if (dated ? dated.dayKind==='holiday' : counts?.dayType === 'holiday') context = 'holiday';
         // e2632276 — the ROSTER WINS once the deduction is on (same gate as attendanceForDate above; see
         // isScheduledOffDay). Off ⇒ `!isWorkingDay`, byte-identical to before.
-        else if (dated ? !dated.working : isScheduledOffDay(d, rosterByDate.get(d), defShiftOn(d), isWorkingDay, deductAbsence))
+        else if (dated ? !dated.working : counts ? counts.dayType === 'rest_day' : isScheduledOffDay(d, rosterByDate.get(d), defShiftOn(d), isWorkingDay, deductAbsence))
           context = 'rest_day';
       }
       // bbada39c — per-date shift display (code / scheduled minutes / start-end / rostered-rest).
@@ -3665,6 +3691,7 @@ function attendanceRangeRowsFrom(inputs:AttendanceRangeInputs,from:string,to:str
         checkOutAt: row?.checkOutAt ?? null,
         status: row?.status ?? null,
         dayType: dated ? dated.dayKind==='holiday'?'holiday':dated.dayKind==='rest_day'?'rest_day':'workday' : row?.dayType ?? null,
+        ...(dayUse?{dayUse}:{}),
         workedMinutes: row?.workedMinutes ?? null,
         otMinutes: row?.otMinutes ?? null,
         formulaOvertime:formulaByDay.get(employmentId+'|'+d)??null,
@@ -3696,20 +3723,20 @@ function attendanceRangeRowsFrom(inputs:AttendanceRangeInputs,from:string,to:str
 
 /** The two date-local facts the range classifies a day with that another owner reads: approved full-day leave
  * presence (core/leave.ts approvedLeaveDates) and the holiday calendar with retained replacements
- * (core/holidays.ts holidayDatesByEmployment). The Before payroll bundle answers every other input of the range from
+ * (core/holidays.ts holidayCalendarFactsByEmployment, its days). The Before payroll bundle answers every other input of the range from
  * its one statement and reads these two through this seam, so a one-statement reader of both can replace them. */
 export type AttendanceRangeDatedFacts=Readonly<{
   approvedLeaveDates:(tx:Tx,employmentIds:string[],from:string,to:string)=>Promise<Map<string,Set<string>>>;
-  holidayDates:(tx:Tx,p:{employmentIds:readonly string[];startDate:string;endDate:string})=>Promise<Map<string,Set<string>>>;
+  holidayDays:(tx:Tx,p:{employmentIds:readonly string[];startDate:string;endDate:string})=>Promise<Map<string,HolidayDays>>;
 }>;
 // Called through, not captured: these owners and this module import each other.
 export const LIVE_ATTENDANCE_RANGE_DATED_FACTS:AttendanceRangeDatedFacts=Object.freeze({
   approvedLeaveDates:(tx:Tx,employmentIds:string[],from:string,to:string)=>approvedLeaveDates(tx,employmentIds,from,to),
-  holidayDates:(tx:Tx,p:{employmentIds:readonly string[];startDate:string;endDate:string})=>holidayDatesByEmployment(tx,p)});
+  holidayDays:async(tx:Tx,p:{employmentIds:readonly string[];startDate:string;endDate:string})=>(await holidayCalendarFactsByEmployment(tx,p)).days});
 /** The same two facts answered from one calendar window statement (core/calendar-window-inputs.ts) that covers the range:
  *  - approved full-day leave: approvedLeaveDates itself, answered from the window's presence rows (its own full-day filter);
- *  - the holiday calendar: holidayDatesFor with the window, the originals and retained replacements of that employment,
- *    which for a visible employment is holidayDatesByEmployment's set (the same two owners, unioned the same way).
+ *  - the holiday calendar: holidayDaysFor with the window, the originals and retained replacements of that employment,
+ *    which for a visible employment are holidayCalendarFactsByEmployment's days (the same two owners).
  * A request the window does not answer (another employment, a wider range) reads the live owners. */
 export function calendarWindowDatedFacts(pre:CalendarWindowInputs):AttendanceRangeDatedFacts{
   return Object.freeze({
@@ -3719,10 +3746,10 @@ export function calendarWindowDatedFacts(pre:CalendarWindowInputs):AttendanceRan
       // half-day-edge request stays relieved (b19e17cd), where the display presence would show it as a half day.
       return approvedLeaveDates(tx,employmentIds,from,to,pre);
     },
-    holidayDates:async(tx:Tx,p:{employmentIds:readonly string[];startDate:string;endDate:string})=>{
-      if(p.employmentIds.length!==1||!pre.answers(tx,p.employmentIds[0],p.startDate,p.endDate))return holidayDatesByEmployment(tx,p);
+    holidayDays:async(tx:Tx,p:{employmentIds:readonly string[];startDate:string;endDate:string})=>{
+      if(p.employmentIds.length!==1||!pre.answers(tx,p.employmentIds[0],p.startDate,p.endDate))return LIVE_ATTENDANCE_RANGE_DATED_FACTS.holidayDays(tx,p);
       const id=p.employmentIds[0];
-      return new Map([[id,await holidayDatesFor(tx,{employmentId:id,startDate:p.startDate,endDate:p.endDate},pre)]]);
+      return new Map([[id,await holidayDaysFor(tx,{employmentId:id,startDate:p.startDate,endDate:p.endDate},pre)]]);
     },
   });
 }
@@ -3788,7 +3815,7 @@ export async function attendanceRangeChecklistFromBundle(tx:Tx,value:unknown,emp
   const employees=decodeJsonFieldRows(RANGE_EMPLOYEE_FIELDS,raw.employees) as RangeEmployee[];
   if(employees.length===0)return [];
   const ids=employees.map(e=>e.id);
-  const [approvedDates,holidaySets]=await Promise.all([facts.approvedLeaveDates(tx,ids,from,to),facts.holidayDates(tx,{employmentIds:ids,startDate:from,endDate:to})]);
+  const [approvedDates,holidaySets]=await Promise.all([facts.approvedLeaveDates(tx,ids,from,to),facts.holidayDays(tx,{employmentIds:ids,startDate:from,endDate:to})]);
   const arrangements=groupArrangementPeriods(decodeJsonFieldRows(ARRANGEMENT_PERIOD_FIELDS,raw.arrangements) as ArrangementPeriod[]);
   const deducted=deductAbsentDaysFrom(decodeJsonFieldRows(DEDUCT_EMPLOYMENT_FIELDS,raw.deductEmployments) as {employmentId:string;companyId:string;policyId:string|null}[],
     decodeJsonFieldRows(DEDUCT_COMPANY_DEFAULT_FIELDS,raw.deductDefaults) as {companyId:string;def:string|null}[],
@@ -5921,6 +5948,8 @@ export function listAttendanceCorrections(
 
 /** The three day classifications a plan can be filed against. Same vocabulary as attendance.day_type. */
 export type PlanOtDayType = 'workday' | 'rest_day' | 'holiday';
+/** The same, with the day type used and the other one true of the date when it has two (274894d1). */
+export type PlanOtDay = { dayType: PlanOtDayType; dayUse?: DayUse };
 
 type AttendanceWorkflowRead = NonNullable<ReturnType<Awaited<ReturnType<typeof attendanceWorkflowsForTx>>['get']>>;
 /** One row of the Plan OT list. */
@@ -6022,7 +6051,7 @@ export function dayTypeFor(ctx: SessionContext, employmentId: string, date: stri
  * an ordinary working day, a rest day, an OFF day, or a public holiday.
  *
  * THE SAME LADDER THE CLOCKING PATH FREEZES ONTO AN ATTENDANCE ROW, not a second one. `scheduleFor` resolves
- * rostered shift → public holiday (holidayDatesFor, the unified calendar) → rostered rest → the default
+ * rostered shift → rostered rest → the default
  * shift's four-way weekly pattern → company working days, which is the precedence `classifyScheduleDay`
  * (the Daily Attendance / Records ladder) states it mirrors. Reading it here means a credit's day kind can
  * never disagree with the day type an attendance row for the same date would carry.
@@ -6235,10 +6264,10 @@ export async function allowanceScheduleFactsTx(tx: Tx, employmentId: string, dat
  * working week → default-shift rest → company policy", and it is what both `resolveShiftDisplay` and
  * `isScheduledOffDay` already read. This function adds exactly two things on top of it, in the order
  * `scheduleFor` adds them:
- *   · the PUBLIC HOLIDAY overlay — a rostered shift still defines the schedule on a holiday (the day is
- *     classified 'holiday' so the premium is right), and every no-shift rung falls to policyBranch('holiday'),
- *     which is why `source` reads 'policy' on a holiday that lands on a rest or off day. That is not a
- *     rounding of the answer, it is the rung `scheduleFor` actually returns.
+ *   · WHAT COUNTS ON THE DATE, which `decideDay` (lib/day-type.ts) answers for both — a rostered shift still
+ *     defines the schedule on a holiday (the day is classified 'holiday' so the premium is right), and every
+ *     no-shift rung falls to policyBranch('holiday') when a holiday counts on it, which is why `source` reads
+ *     'policy' there. That is not a rounding of the answer, it is the rung `scheduleFor` actually returns.
  *   · the REST-vs-OFF split on the default-shift branch, which `classifyScheduleDay` folds into one
  *     'default_rest' because the DISPLAY ladder does not care. `workedDayKindForTx` reads it off
  *     `source === 'default-shift-rest'`; the four-way weekly row (`shiftDayKindFor`) is what says which of
@@ -6260,6 +6289,8 @@ export type OtPlanDaySource = 'roster-shift' | 'roster-rest' | 'default-shift' |
 export type OtPlanCalendarDay = {
   date: string;
   kind: WorkedDayKind;
+  /** 274894d1: the day type used and the other one true of the date. Absent when the date has one only. */
+  dayUse?: DayUse;
   source: OtPlanDaySource;
   /** The resolved shift's code and name. NULL on every rung that resolves no shift. */
   shiftCode: string | null;
@@ -6292,7 +6323,7 @@ export async function otPlanCalendarRangeTx(tx: Tx, employmentId: string, from: 
     const workDays = unionWorkingDays(pol.workingDays, pol.halfWorkingDays);
 
     const [holidays, rosterRows, empRow, periods] = await Promise.all([
-      holidayDatesFor(tx, { employmentId, startDate: from, endDate: to }),
+      holidayDaysFor(tx, { employmentId, startDate: from, endDate: to }),
       tx
         .select({
           shiftDate: rosterAssignment.shiftDate,
@@ -6386,15 +6417,17 @@ export async function otPlanCalendarRangeTx(tx: Tx, employmentId: string, from: 
       const roster = rosterByDate.get(d);
       const def = defaultOn(d);
       const isWorkingDay = workDays.includes(isoWeekday(d));
-      const isHoliday = holidays.has(d);
       const cls = classifyScheduleDay(d, roster, def, isWorkingDay);
+      const day = decideDay(scheduledDayOn(cls, def, d), holidayOnDay(holidays, d));
+      const kind: WorkedDayKind = day.used === 'off_day' ? 'off_day' : day.dayType, isHoliday = kind === 'holiday', use = dayUseOf(day);
       const noShift = { shiftCode: null, shiftName: null, scheduleStart: null, scheduleEnd: null, breakStart: null, breakEnd: null, breakMinutes: null };
 
       if (cls === 'roster_shift') {
         const b = firstBreak(roster!.periods);
         out.push({
           date: d,
-          kind: isHoliday ? 'holiday' : 'workday',
+          kind,
+          ...use,
           source: 'roster-shift',
           shiftCode: roster!.code ?? null,
           shiftName: roster!.name ?? null,
@@ -6407,9 +6440,8 @@ export async function otPlanCalendarRangeTx(tx: Tx, employmentId: string, from: 
         continue;
       }
       if (cls === 'roster_rest') {
-        // scheduleFor: `if (isHoliday) return policyBranch('holiday')` — the holiday premium beats the
-        // rest-day one, and the rung it returns from IS the policy branch.
-        out.push({ date: d, kind: isHoliday ? 'holiday' : 'rest_day', source: isHoliday ? 'policy' : 'roster-rest', ...noShift });
+        // scheduleFor's dayWithoutShift: the rung a holiday that counts returns from IS the policy branch.
+        out.push({ date: d, kind, ...use, source: isHoliday ? 'policy' : 'roster-rest', ...noShift });
         continue;
       }
       if (cls === 'default_shift') {
@@ -6422,7 +6454,8 @@ export async function otPlanCalendarRangeTx(tx: Tx, employmentId: string, from: 
         const b = firstBreak(def!.periods);
         out.push({
           date: d,
-          kind: isHoliday ? 'holiday' : 'workday',
+          kind,
+          ...use,
           source: 'default-shift',
           shiftCode: def!.code ?? null,
           shiftName: def!.name ?? null,
@@ -6435,24 +6468,16 @@ export async function otPlanCalendarRangeTx(tx: Tx, employmentId: string, from: 
         continue;
       }
       if (cls === 'default_rest') {
-        if (isHoliday) {
-          out.push({ date: d, kind: 'holiday', source: 'policy', ...noShift });
-          continue;
-        }
-        // The ONLY place an off day is representable: the default shift's own four-way weekly row.
-        out.push({
-          date: d,
-          kind: shiftDayKindFor(def!, d) === 'off' ? 'off_day' : 'rest_day',
-          source: 'default-shift-rest',
-          ...noShift,
-        });
+        // The ONLY place an off day is representable: the default shift's own four-way weekly row (scheduledDayOn).
+        out.push({ date: d, kind, ...use, source: isHoliday ? 'policy' : 'default-shift-rest', ...noShift });
         continue;
       }
       // The company-policy rung. A working day carries the company's standard hours (which is what
       // scheduleFor's policyBranch schedules); a rest day carries none.
       out.push({
         date: d,
-        kind: isHoliday ? 'holiday' : isWorkingDay ? 'workday' : 'rest_day',
+        kind,
+        ...use,
         source: 'policy',
         ...noShift,
         ...(!isHoliday && isWorkingDay
@@ -6862,9 +6887,9 @@ export function dayTypesForPairs(
   ctx: SessionContext,
   pairs: { employmentId: string; date: string }[],
   limit = 60,
-): Promise<Map<string, PlanOtDayType>> {
+): Promise<Map<string, PlanOtDay>> {
   return withTenant(ctx, async (tx) => {
-    const out = new Map<string, PlanOtDayType>();
+    const out = new Map<string, PlanOtDay>();
     // De-duplicate first: two plans for one employee-day resolve to the same schedule.
     const seen = new Set<string>();
     const unique: { employmentId: string; date: string }[] = [];
@@ -6875,7 +6900,8 @@ export function dayTypesForPairs(
       unique.push(p);
     }
     for (const p of unique.slice(0, limit)) {
-      out.set(`${p.employmentId}|${p.date}`, (await scheduleFor(tx, p.employmentId, p.date)).dayType);
+      const { dayType, dayUse } = await scheduleFor(tx, p.employmentId, p.date);
+      out.set(`${p.employmentId}|${p.date}`, { dayType, ...(dayUse ? { dayUse } : {}) });
     }
     return out;
   });
@@ -8785,15 +8811,15 @@ export async function attendanceDateOverridesTx(tx:Tx,employmentIds:string[],fro
 /** attendanceDateOverridesTx for ONE employment over bundled rows: its adjustments in the range, the range-shaped schedule
  * inputs of draft 5083 (app.home_own_schedule_range) and the range's holiday calendar. Each adjusted day resolves through
  * scheduleFor on ownClockScheduleMemo, the memo whose entries are the values scheduleFor's memoized reads produce from
- * those rows, with the holiday calendar the range already read for the same window (holidayDatesByEmployment's set for
- * a visible employment is holidayDatesFor's: the same originals and retained replacements). */
+ * those rows, with the holiday calendar the range already read for the same window (holidayCalendarFactsByEmployment's days
+ * for a visible employment are holidayDaysFor's: the same originals and retained replacements). */
 async function attendanceDateOverridesFrom(tx:Tx,employmentId:string,rows:readonly (typeof attendanceDayAdjustment.$inferSelect)[],
-  schedule:OwnClockSchedule|null,holidays:ReadonlyMap<string,Set<string>>){
+  schedule:OwnClockSchedule|null,holidays:ReadonlyMap<string,HolidayDays>){
   if(!rows.length)return new Map<string,DateOverride>();
   if(rows.some(row=>row.employmentId!==employmentId))throw new Error('The bundled day adjustments belong to another employment.');
   if(rows.some(row=>row.shiftId||row.dayKind)&&!schedule)throw new Error('The bundled schedule range is unavailable.');
   return dateOverridesFor(tx,rows,row=>{
-    return ownClockScheduleMemo(schedule!,employmentId,row.attendanceDate,Promise.resolve(holidays.get(employmentId)??new Set<string>()));
+    return ownClockScheduleMemo(schedule!,employmentId,row.attendanceDate,Promise.resolve(holidays.get(employmentId)??NO_HOLIDAY_DAYS));
   });
 }
 async function dateOverridesFor(tx:Tx,rows:readonly (typeof attendanceDayAdjustment.$inferSelect)[],memoFor:(row:typeof attendanceDayAdjustment.$inferSelect)=>ScheduleMemo){
@@ -8805,7 +8831,7 @@ async function dateOverridesFor(tx:Tx,rows:readonly (typeof attendanceDayAdjustm
     result.set(`${row.employmentId}|${row.attendanceDate}`,{dayKind,working:dayKind==='workday',shiftId:schedule.displayShiftId??null,
       shiftDisplay:{shiftCode:schedule.displayShiftCode??null,scheduledMinutes:dayKind==='rest_day'||dayKind==='off_day'?null:schedule.scheduledMinutes,
         shiftStart:dayKind==='rest_day'||dayKind==='off_day'?null:schedule.shiftStart?.slice(0,5)??null,
-        shiftEnd:dayKind==='rest_day'||dayKind==='off_day'?null:schedule.shiftEnd?.slice(0,5)??null,isRosterRest:dayKind==='rest_day'},calendar:{source:schedule.source,shiftCode:schedule.displayShiftCode??null,
+        shiftEnd:dayKind==='rest_day'||dayKind==='off_day'?null:schedule.shiftEnd?.slice(0,5)??null,isRosterRest:dayKind==='rest_day'},calendar:{...(schedule.dayUse?{dayUse:schedule.dayUse}:{}),source:schedule.source,shiftCode:schedule.displayShiftCode??null,
         shiftName:schedule.displayShiftName??null,scheduleStart:dayKind==='off_day'||dayKind==='rest_day'?null:schedule.shiftStart?.slice(0,5)??null,
         scheduleEnd:dayKind==='off_day'||dayKind==='rest_day'?null:schedule.shiftEnd?.slice(0,5)??null,
         breakStart:schedule.breakPeriods?.length===1?schedule.breakPeriods[0].start.slice(0,5):null,

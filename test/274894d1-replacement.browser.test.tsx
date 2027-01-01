@@ -1,8 +1,9 @@
 /**
- * Board 274894d1: THE QUESTION IN THE ROSTER AND THE PAGE "REPLACEMENT PUBLIC HOLIDAYS", drawn by a real engine (jsdom computes no layout),
- * at 1280, 768 and 375 pixels:
+ * Board 274894d1: THE TWO LABELS AND THE QUESTION IN THE ROSTER, AND THE PAGE "REPLACEMENT PUBLIC HOLIDAYS", drawn by a real engine
+ * (jsdom computes no layout), at 1280, 768 and 375 pixels:
+ *   · a date with two day types shows the one that counts large and the other one small below it, and giving a day moves nothing;
  *   · the question, for one day, with skipped days and for many employees, is inside the window, with Cancel and Confirm in sight;
- *   · in every look, in English and Tamil: a message, a busy button and an effect that arrives move nothing, in any frame on the way;
+ *   · in every look, in English and Tamil: a message, a busy button and the end of the check move nothing, in any frame on the way;
  *   · Cancel, Escape, a lost connection and an ended session leave the grid as it was, and the focus goes back to where it came from;
  *   · a double click writes once; no words come out of their box in six languages, and every word can be read, light and dark.
  * The pictures are printed once, for whoever compares them with the approved ones. Fictional data only; 08 Nov 2026 is a Sunday.
@@ -12,7 +13,7 @@ import { page, userEvent } from 'vitest/browser';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
-const server = vi.hoisted(() => ({ cell: vi.fn(), bulk: vi.fn(), row: vi.fn(), generate: vi.fn(), copy: vi.fn(), adjust: vi.fn(), save: vi.fn() }));
+const server = vi.hoisted(() => ({ cell: vi.fn(), bulk: vi.fn(), row: vi.fn(), generate: vi.fn(), copy: vi.fn(), adjust: vi.fn() }));
 vi.mock('../app/roster/actions', () => ({ assignCellAction: server.cell, bulkAssignAction: server.bulk, rowAssignAction: server.row, generateRosterAction: server.generate, copyRosterAction: server.copy }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
@@ -31,17 +32,16 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { ReplacementCases } from '../app/admin/holidays/replacements/case-list';
-import { ReplacementRulePanel } from '../app/admin/holidays/replacements/rule-panel';
+import { AlwaysOnStatement } from '../app/admin/holidays/replacements/statement';
 import { ActionFeedbackProvider } from '../components/action-feedback';
 import { RosterGrid } from '../components/roster-grid';
-import type { ReplacementRuleView } from '../core/replacement-holiday-rule';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import type { ReplacementHistory } from '../lib/replacement-holiday-list';
-import { cellKey, monthDates } from '../lib/roster-month';
+import { cellKey, monthDates, type AssignedCell, type RosterHoliday, type UsualShift } from '../lib/roster-month';
 import type { RosterReplacementRow } from '../lib/roster-replacement';
 import { UI_THEMES, type UiTheme } from '../lib/ui-theme';
 import { at, drawnOnce, movedIn, overruns, picture, spills, unreadable, wordsOf } from './helpers/drawn-screen';
-import { COMPANIES, HISTORY, ROWS, caseRow, effectOf, ruleView, stateOf, version } from './helpers/replacement-holiday-page-data';
+import { COMPANIES, HISTORY, ROWS, caseRow } from './helpers/replacement-holiday-page-data';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
@@ -60,7 +60,7 @@ async function open_(width: Width, look: UiTheme, dark = false) {
 const Frame = ({ width, locale, children }: { width: Width; locale: Locale; children: React.ReactNode }) => (
   <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
     <ActionFeedbackProvider>
-      <main data-testid="main" className="space-y-6" style={{ boxSizing: 'border-box', width: width >= 1280 ? width - 248 : width, padding: width === 375 ? '16px' : '16px 32px', background: 'var(--background)' }}>{children}</main>
+      <main data-testid="main" lang={locale} className="space-y-6" style={{ boxSizing: 'border-box', width: width >= 1280 ? width - 248 : width, padding: width === 375 ? '16px' : '16px 32px', background: 'var(--background)' }}>{children}</main>
     </ActionFeedbackProvider>
   </NextIntlClientProvider>
 );
@@ -80,14 +80,18 @@ const DATES = monthDates('2026-11');
 const answered = (over: Partial<RosterReplacementRow> = {}): RosterReplacementRow => ({ employmentId: 'e1', name: 'Ahmad Zulkifli', code: 'A0001', holidayId: 'h1', holidayName: 'Deepavali', holidayDate: '2026-11-08', kind: 'assign', from: null, to: '2026-11-09', proposed: '2026-11-09', reason: 'public_holiday_on_rest', skipped: [], ...over });
 const ask = (rows: RosterReplacementRow[], notes: RosterReplacementRow[] = []) => ({ ok: false as const, question: { rows, notes, digest: 'digest-1', employees: rows.length + notes.length } });
 const PEOPLE = ['Ahmad Zulkifli', 'Nurul Ain binti Hassan', 'Siti Rahman', 'Lee Wei Ming'];
-const roster = (width: Width, locale: Locale) => (
+const SHIFTS = [{ id: 'sh1', code: 'MB28', name: 'Morning', startTime: '08:00:00', endTime: '17:00:00' }, { id: 'sh2', code: 'DAY', name: 'Day', startTime: '09:00:00', endTime: '18:00:00', color: 'blue' }];
+type Month = { initial?: Record<string, AssignedCell>; usual?: Record<string, UsualShift>; dayContext?: Record<string, RosterHoliday>; isAdmin?: boolean };
+const roster = (width: Width, locale: Locale, { initial = {}, usual = {}, dayContext = { [cellKey('e1', '2026-11-08')]: { publicHoliday: true } }, isAdmin = true }: Month = {}) => (
   <Frame width={width} locale={locale}>
     <RosterGrid dates={DATES.map((iso) => ({ iso, dow: 'Mon', day: iso.slice(8) }))} employees={PEOPLE.map((name, i) => ({ employmentId: `e${i + 1}`, name, code: `A000${i + 1}`, occupation: 'EXECUTIVE' }))}
-      shifts={[{ id: 'sh1', code: 'MB28', name: 'Morning', startTime: '08:00:00', endTime: '17:00:00' }]} initial={{}} usual={{}} isAdmin today="2026-11-01" editQuery="month=2026-11"
-      dayContext={{ [cellKey('e1', '2026-11-08')]: { publicHoliday: true } }} />
+      shifts={SHIFTS} initial={initial} usual={usual} isAdmin={isAdmin} today="2026-11-01" editQuery="month=2026-11" dayContext={dayContext} />
   </Frame>
 );
-const cell = (iso: string) => document.querySelector(`tr[data-roster-employment-id="e1"]`)!.children[4 + DATES.indexOf(iso)]!.querySelector('button')!;
+const box = (iso: string, who = 'e1') => { const row = document.querySelector(`tr[data-roster-employment-id="${who}"]`)!; return row.children[row.children.length - DATES.length + DATES.indexOf(iso)]!; };
+const cell = (iso: string) => box(iso).querySelector('button')!;
+/** What one date shows: the large label, and the small one below it ('' when its line is empty, null when there is none). */
+const labels = (iso: string, who = 'e1') => [box(iso, who).firstElementChild!.textContent, box(iso, who).querySelector('[data-day-also]')?.textContent ?? null];
 const question = () => document.querySelector<HTMLDialogElement>('dialog[data-replacement-question]')!;
 const footer = (box: HTMLElement) => [...box.querySelectorAll('button')].slice(-2) as HTMLButtonElement[];
 async function openQuestion(width: Width, locale: Locale, look: UiTheme, reply: object, dark = false) {
@@ -111,12 +115,79 @@ const ONE = ask([answered({ to: '2026-11-11', proposed: '2026-11-11', skipped: [
 const MANY = ask([answered(), answered({ employmentId: 'e2', name: PEOPLE[1], code: 'A0002', to: '2026-11-10', skipped: [{ date: '2026-11-09', kind: 'rest' }] }), answered({ employmentId: 'e4', name: PEOPLE[3], code: 'A0004', kind: 'move', from: '2026-11-09', to: '2026-11-10' })],
   [answered({ employmentId: 'e3', name: PEOPLE[2], code: 'A0003', kind: 'review', to: null, reason: 'recorded_attendance' })]);
 
+/** The approved picture's month: Ahmad and Nurul rest on 08 Nov and have a replacement, Siti works on the holiday, Lee's holiday waits for its date. */
+const SKETCH: Required<Omit<Month, 'isAdmin'>> = {
+  usual: Object.fromEntries(['e1', 'e2', 'e3', 'e4'].map((id) => [id, { shiftId: 'sh2', pattern: [1, 2, 3, 4, 5, 6] }])),
+  initial: { [cellKey('e1', '2026-11-08')]: { kind: 'rest' }, [cellKey('e1', '2026-11-09')]: { kind: 'shift', shiftId: 'sh1' }, [cellKey('e2', '2026-11-09')]: { kind: 'rest' }, [cellKey('e3', '2026-11-08')]: { kind: 'shift', shiftId: 'sh2' } },
+  dayContext: {
+    [cellKey('e1', '2026-11-08')]: { publicHoliday: true, movedTo: '2026-11-09' }, [cellKey('e1', '2026-11-09')]: { replacementHoliday: true },
+    [cellKey('e2', '2026-11-08')]: { publicHoliday: true, movedTo: '2026-11-10' }, [cellKey('e2', '2026-11-10')]: { replacementHoliday: true },
+    [cellKey('e3', '2026-11-08')]: { publicHoliday: true }, [cellKey('e4', '2026-11-08')]: { publicHoliday: true },
+  },
+};
+describe('the two labels of a date', () => {
+  it('the day type that counts is the large label, the other one the small label, and both are in the tooltip', async () => {
+    for (const isAdmin of [true, false]) {
+      await open_(1280, 'atelier');
+      await act(async () => { render(roster(1280, 'en', { ...SKETCH, isAdmin })); });
+      expect([labels('2026-11-07'), labels('2026-11-08'), labels('2026-11-09'), labels('2026-11-10')]).toEqual([['DAY', null], ['RD', 'Public holiday'], ['RPH', 'MB28'], ['DAY', null]]);
+      expect([labels('2026-11-08', 'e2'), labels('2026-11-09', 'e2'), labels('2026-11-10', 'e2')]).toEqual([['RD', 'Public holiday'], ['RD', null], ['RPH', 'DAY']]);
+      expect(labels('2026-11-08', 'e3'), 'a public holiday on a working day').toEqual(['PH', 'DAY']);
+      expect(labels('2026-11-08', 'e4'), 'without a replacement date the public holiday counts (D2)').toEqual(['PH', 'Rest day']);
+      expect(box('2026-11-08').getAttribute('title')).toBe('Rest day. Public holiday, moved to 09-Nov-2026 (for reference only)');
+      expect(box('2026-11-09').getAttribute('title')).toBe('Replacement public holiday. Working day, MB28 (for reference only)');
+      expect(box('2026-11-07').getAttribute('title')).toBeNull();
+      expect(document.querySelectorAll('[data-roster-employment-id] button').length > 0, 'only HR can change a cell').toBe(isAdmin);
+      cleanup();
+    }
+  }, 60_000);
+
+  it.each(LOOKS)('%s, %s, %i pixels: every date keeps its width, a small label stays inside it, and the page does not scroll sideways', async (look, locale, width) => {
+    await open_(width, look);
+    await act(async () => { render(roster(width, locale, SKETCH)); });
+    await document.fonts.ready;
+    for (const who of ['e1', 'e2', 'e3', 'e4']) for (const iso of DATES) expect(at(box(iso, who)).width, `${who} ${iso}`).toBeCloseTo(88, 0);
+    const small = [...document.querySelectorAll<HTMLElement>('[data-day-also]')];
+    expect(small).toHaveLength(6);
+    for (const line of small) {
+      const cellBox = at(line.closest('td')!), is = at(line);
+      expect([is.left >= cellBox.left, is.right <= cellBox.right, is.bottom <= cellBox.bottom + 0.5, Math.round(is.height)]).toEqual([true, true, true, 18]);
+      if (locale === 'en') expect(line.scrollWidth, `${line.textContent} is whole`).toBeLessThanOrEqual(line.clientWidth);
+    }
+    inWindow(width);
+  }, 60_000);
+
+  it.each(UI_THEMES.flatMap((look) => [false, true].map((dark) => [look, dark] as const)))('%s, dark %s: every label can be read', async (look, dark) => {
+    await open_(1280, look, dark);
+    await act(async () => { render(roster(1280, 'en', SKETCH)); });
+    await drawnOnce();
+    // The dates with two labels. The usual shift of an ordinary date is a faint grey, as the roster has always drawn it.
+    const cells = [...document.querySelectorAll('[data-day-also]')].map((line) => line.closest('td')!);
+    expect(cells).toHaveLength(6);
+    expect(cells.flatMap((td) => unreadable(td))).toEqual([]);
+  }, 60_000);
+
+  it('pictures, for whoever compares them with the approved ones', async () => {
+    for (const [name, width, locale] of [['1280', 1280, 'en'], ['768', 768, 'en'], ['375', 375, 'en'], ['1280-ta', 1280, 'ta']] as const) {
+      await open_(width, 'atelier');
+      await act(async () => { render(roster(width, locale, SKETCH)); });
+      await document.fonts.ready;
+      // The week of the holiday, as the approved picture shows it.
+      const grid = document.querySelector<HTMLElement>('table')!.parentElement!;
+      grid.scrollLeft = (DATES.indexOf('2026-11-07') - (width === 1280 ? 1 : 0)) * 88;
+      await picture('274894d1', `grid-${name}`, grid);
+      cleanup();
+    }
+  }, 60_000);
+});
+
 describe('the question in the roster', () => {
   it.each(LOOKS)('%s, %s, %i pixels: in sight, and a busy button moves nothing', async (look, locale, width) => {
     for (const reply of [ONE, MANY]) {
       await openQuestion(width, locale, look, reply);
       inSight(question(), width);
-      expect(cell('2026-11-08').textContent, 'nothing is painted before the answer').toContain('—');
+      const grid = () => box('2026-11-08').closest('table')!, [holiday, high] = [fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]).dayType.kinds.public_holiday, at(grid()).height];
+      expect(labels('2026-11-08'), 'nothing is painted before the answer').toEqual(['PH', '']);
       const saving = deferred<object>();
       server.cell.mockReturnValueOnce(saving.promise);
       const [, confirm] = footer(question());
@@ -128,7 +199,9 @@ describe('the question in the roster', () => {
       expect(server.cell).toHaveBeenCalledTimes(2);
       await act(async () => { saving.resolve({ ok: true, rows: reply.question.rows.slice(0, 1) }); });
       await waitFor(() => expect(question().open).toBe(false));
-      expect(cell('2026-11-08').textContent).toContain('RD');
+      expect(labels('2026-11-08')).toEqual(['RD', holiday]);
+      expect(labels(reply.question.rows[0].to!), 'the day that was given').toEqual(['RPH', '']);
+      expect(at(grid()).height, 'the new labels have their room already').toBe(high);
       cleanup();
       server.cell.mockReset();
     }
@@ -177,58 +250,27 @@ describe('the question in the roster', () => {
 });
 
 // ── The page ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const CHOICE = { companyId: null, action: 'on' as const, effectiveFrom: '2026-01-01' };
 const LEAVE = { requestId: 'c0000000-0000-4000-8000-000000000001', from: '2026-11-09', to: '2026-11-11' };
 /** The approved rows, and one with everything a row can say. */
 const LONG = [...ROWS, caseRow({ id: 'b1', name: 'Muhammad Hafizuddin bin Abdul Rahman Al-Hafiz', code: 'WAREHOUSE-000123', manual: true, reason: 'manual_adjustment', manualReason: 'The shop is closed on this day, and the employee agreed to another one.', movedTo: '2026-11-15', leave: [{ ...LEAVE, status: 'approved' }, { ...LEAVE, requestId: 'c0000000-0000-4000-8000-000000000002', status: 'pending' }] })];
-const screenOf = (width: Width, locale: Locale, view: ReplacementRuleView, history: ReplacementHistory | null = null) => (
+const screenOf = (width: Width, locale: Locale, { history = null, checking = false }: { history?: ReplacementHistory | null; checking?: boolean } = {}) => (
   <Frame width={width} locale={locale}>
-    <div data-testid="rule"><ReplacementRulePanel view={view} companies={COMPANIES} save={server.save} /></div>
-    <div data-testid="list"><ReplacementCases rows={LONG} filters={{}} companies={COMPANIES} years={['2027', '2026', '2025']} size="" history={history} adjust={server.adjust}><p className="p-4 text-sm">1-5</p></ReplacementCases></div>
+    <div data-testid="list"><ReplacementCases rows={LONG} filters={{}} companies={COMPANIES} years={['2027', '2026', '2025']} size="" history={history} adjust={server.adjust}
+      statement={<AlwaysOnStatement since="2026-11-01" progress={{ active: checking, checked: checking ? 1_250 : 4_900, employees: 4_900 }} />}><div data-ui-pager data-ui-pager-compact className="atelier-pager">1–5 / 5</div></ReplacementCases></div>
   </Frame>
 );
-const rule = () => screen.getByTestId('rule');
 const list = () => screen.getByTestId('list');
-const status = () => rule().querySelector('[data-rule-status]')!.getAttribute('data-rule-status');
 const adjusting = () => document.querySelector<HTMLDialogElement>('dialog[data-adjust-replacement]')!;
-const OWN = { companyId: COMPANIES[1].value, name: COMPANIES[1].label, state: stateOf(version({ id: 'v2', companyId: COMPANIES[1].value, confirmed: false, effectiveFrom: '2026-03-01' })) };
 const openAdjust = async (n: number) => { const button = list().querySelectorAll<HTMLElement>('tbody tr')[n].querySelector('button')!; await act(async () => { button.focus(); button.click(); }); await waitFor(() => expect(adjusting().open).toBe(true)); return button; };
 
 describe('the page', () => {
-  it.each(LOOKS)('%s, %s, %i pixels: an effect that arrives, a busy button and a refusal move nothing', async (look, locale, width) => {
+  it.each(LOOKS)('%s, %s, %i pixels: the end of the check moves nothing, and the answer to a decision comes in its own room', async (look, locale, width) => {
     await open_(width, look);
-    // HR chose the date and asked for the effect; it is being worked out.
-    const running = ruleView({ own: [OWN], effect: effectOf(CHOICE, { state: 'running', active: true, percent: 7, result: null, current: false }) });
     let view!: ReturnType<typeof render>;
-    await act(async () => { view = render(screenOf(width, locale, running)); });
+    await act(async () => { view = render(screenOf(width, locale, { checking: true })); });
     await document.fonts.ready;
-    expect(status()).toBe('running');
-    const draw = (next: ReplacementRuleView) => async () => { await act(async () => { view.rerender(screenOf(width, locale, next)); }); };
-    const ready = ruleView({ own: [OWN], effect: effectOf(CHOICE) });
-    const moved: Record<string, string[]> = {};
-    moved['more of it is done'] = await movedIn(rule, draw(ruleView({ own: [OWN], effect: effectOf(CHOICE, { state: 'running', active: true, percent: 93, result: null, current: false }) })));
-    moved['the effect arrives'] = await movedIn(rule, draw(ready));
-    expect(status()).toBe('ready');
-    moved['the other rest days'] = await movedIn(rule, async () => { await act(async () => { within(rule()).getAllByRole<HTMLInputElement>('radio')[1].click(); }); });
-    moved['the effect is out of date'] = await movedIn(rule, draw(ruleView({ own: [OWN], effect: effectOf(CHOICE, { current: false }) })));
-    moved['and good again'] = await movedIn(rule, draw(ready));
-    const saving = deferred<object>();
-    server.save.mockReturnValueOnce(saving.promise);
-    const words = fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]).replacementHoliday.rule;
-    const press = within(rule()).getAllByRole('button').find((el) => el.textContent?.includes(words.switchOnAll))!;
-    moved['saving'] = await movedIn(rule, async () => { await act(async () => { press.click(); press.click(); }); await waitFor(() => expect(press.getAttribute('aria-busy')).toBe('true')); });
-    expect(server.save).toHaveBeenCalledTimes(1);
-    moved['refused'] = await movedIn(rule, async () => { await act(async () => { saving.resolve({ ok: false, message: words.refused.effect }); }); await waitFor(() => expect(press.getAttribute('aria-busy')).toBeNull()); });
-    expect(moved).toEqual(Object.fromEntries(Object.keys(moved).map((key) => [key, []])));
-    expect([...overruns(screen.getByTestId('main')), ...spills(screen.getByTestId('main'))]).toEqual([]);
-    inWindow(width);
-    if (width === 1280) for (const table of screen.getByTestId('main').querySelectorAll('table')) expect(table.parentElement!.scrollWidth, 'the last column is on the screen').toBeLessThanOrEqual(table.parentElement!.clientWidth);
-  }, 60_000);
-
-  it.each(LOOKS)('%s, %s, %i pixels: the answer to a decision comes in its own room', async (look, locale, width) => {
-    await open_(width, look);
-    await act(async () => { render(screenOf(width, locale, ruleView())); });
-    await document.fonts.ready;
+    expect(await movedIn(list, async () => { await act(async () => { view.rerender(screenOf(width, locale)); }); })).toEqual([]);
+    expect(list().querySelector('[data-replacement-check]')!.getAttribute('data-replacement-check')).toBe('done');
     const opener = await openAdjust(4), box = adjusting();
     inSight(box, width);
     const answer = deferred<object>(), buttons = [...box.querySelectorAll('button')], send = buttons.at(-1)!;
@@ -247,21 +289,28 @@ describe('the page', () => {
     expect(document.activeElement, 'the focus is back on the row').toBe(opener);
   }, 60_000);
 
-  it.each(LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const)))('%s at %i pixels: every state is inside the window', async (locale, width) => {
-    await open_(width, 'atelier');
-    const on = ruleView({ organisation: stateOf(version(), version({ id: 'v3', effectiveFrom: '2027-06-01', confirmed: false })), own: [OWN], lastSaved: { '': '2027-06-01', [COMPANIES[1].value]: '2026-03-01' } });
-    for (const view of [ruleView(), on, ruleView({ effect: effectOf(CHOICE) }), { ...on, mayEditAll: false }]) {
-      await act(async () => { render(screenOf(width, locale, view)); });
+  it.each(LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const)))('%s at %i pixels: the list and both day types of a row are inside the window', async (locale, width) => {
+    for (const look of UI_THEMES) {
+      await open_(width, look);
+      await act(async () => { render(screenOf(width, locale)); });
+      await document.fonts.ready;
       const main = screen.getByTestId('main');
       expect([...overruns(main), ...spills(main)]).toEqual([]);
       inWindow(width);
+      // What is always done is read first, in every look: Atelier draws a card's filters and pager before the rest of it.
+      const [said, filters, pager, table] = ['[data-replacement-statement]', 'form[role="search"]', '[data-ui-pager]', 'table'].map((part) => at(list().querySelector(part)!));
+      expect([said.bottom <= filters.top, filters.bottom <= table.top, pager.bottom <= table.top], `${look}: the order of the card`).toEqual([true, true, true]);
+      const days = [...list().querySelectorAll<HTMLElement>('[data-case-days]')];
+      expect(days).toHaveLength(LONG.length);
+      for (const day of days) expect(day.scrollWidth).toBeLessThanOrEqual(day.clientWidth);
+      if (width === 1280) for (const table of main.querySelectorAll('table')) expect(table.parentElement!.scrollWidth, 'the last column is on the screen').toBeLessThanOrEqual(table.parentElement!.clientWidth);
       cleanup();
     }
   }, 60_000);
 
   it.each(UI_THEMES.flatMap((look) => [false, true].map((dark) => [look, dark] as const)))('%s, dark %s: every word can be read', async (look, dark) => {
     await open_(1280, look, dark);
-    await act(async () => { render(screenOf(1280, 'en', ruleView({ own: [OWN], effect: effectOf(CHOICE) }))); });
+    await act(async () => { render(screenOf(1280, 'en')); });
     await drawnOnce();
     expect(unreadable(screen.getByTestId('main'))).toEqual([]);
     await openAdjust(4);
@@ -272,10 +321,8 @@ describe('the page', () => {
   it('pictures, for whoever compares them with the approved ones', async () => {
     for (const [name, width, locale] of [['1280', 1280, 'en'], ['768', 768, 'en'], ['375', 375, 'en'], ['1280-ta', 1280, 'ta']] as const) {
       await open_(width, 'atelier');
-      await act(async () => { render(screenOf(width, locale, ruleView({ own: [OWN], effect: effectOf(CHOICE) }), HISTORY)); });
+      await act(async () => { render(screenOf(width, locale, { history: HISTORY })); });
       await document.fonts.ready;
-      await picture('274894d1', `rule-${name}`, rule());
-      await page.viewport(width, 800);
       await picture('274894d1', `list-${name}`, list());
       await openAdjust(4);
       await picture('274894d1', `adjust-${name}`, adjusting());

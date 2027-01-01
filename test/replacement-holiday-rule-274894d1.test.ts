@@ -1,14 +1,15 @@
-/** Board 274894d1, stage 1 — one replacement public holiday rule for every company, with a start date in the past (migration 11180).
- * Who may save and read it, which rule decides a day, what a company keeps, what switching off leaves alone, what HR may still decide on
- * a day that payroll or attendance holds, and that an employee whose answer is the same is never written again.
- * Dates: 08 Nov 2026 is a Sunday. */
+/** Board 274894d1 — the replacement public holiday rule for every company. Since revision 2 it is always on, from 1 November 2026 and for
+ * every rest day: no version that was saved earlier switches it off, changes it or keeps a company out of it. Versions still decide the
+ * public holidays before that date. Also: who the table takes a version from and shows it to, what HR may still decide on a day that
+ * payroll or attendance holds, and that an employee whose answer is the same is never written again.
+ * Dates: 04 Oct, 08 Nov and 06 Dec 2026 are Sundays. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {withTenant} from '../db/client';
 import * as schema from '../db/schema';
 import {createHoliday,deleteHoliday,updateHoliday} from '../core/admin';
-import {adjustReplacementHoliday,earliestReplacementRuleStart,listReplacementHolidayPolicies,reconcileReplacementHolidays,ReplacementAdjustmentRefused} from '../core/holiday-replacements';
+import {adjustReplacementHoliday,earliestReplacementRuleStart,reconcileReplacementHolidays,ReplacementAdjustmentRefused} from '../core/holiday-replacements';
 import {openReplacementPlannerTx,replacementRowsTx,type ReplacementPlan} from '../core/holiday-replacement-plan';
 import {holidayDatesFor} from '../core/holidays';
 import {assignShift,createShift,setRestDay} from '../core/roster';
@@ -18,8 +19,8 @@ import {sweepReplacementHolidayQueue} from '../scripts/replacement-holiday-sweep
 import {checkIn,checkOut} from '../packs/attendance/service';
 import {createBatch,generatePayslips} from '../packs/payroll/service';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
-import {companyAdmin,employeeSession,holidayEventCount,publicHoliday,replacementBase,revisionCount,rosteredEmployee,ruleInput,saveRule,secondCompany,storedCases,weekShift,workingPolicy} from './helpers/replacement-holiday-fixture';
-import {MONTH_END,NEXT_YEAR,YEAR,daysAfter,on} from './helpers/replacement-holiday-dates';
+import {alwaysOn,companyAdmin,employeeSession,holidayEventCount,publicHoliday,replacementBase,revisionCount,rosteredEmployee,ruleInput,saveRule,secondCompany,storedCases,storedVersion,weekShift,workingPolicy} from './helpers/replacement-holiday-fixture';
+import {ALWAYS_ON,MONTH_END,NEXT_YEAR,RULE_START,YEAR,daysAfter,on} from './helpers/replacement-holiday-dates';
 import {observeStatements} from './helpers/statement-observer';
 
 let b:Base;
@@ -56,50 +57,59 @@ describe('the rule for every company',()=>{
   const [outcome]=(await planOf(e.employmentId)).outcomes;
   expect(outcome).toMatchObject({changed:true,values:{replacementDate:on('2026-11-11')},skipped:[{date:on('2026-11-09'),kind:'holiday'},{date:on('2026-11-10'),kind:'rest'}]});
  });
- it('can start on 1 January of last year and not a day earlier, in the service and in the database',async()=>{
+ it('can start on 1 January of last year and not a day earlier; one switched-on and one switched-off version for a date',async()=>{
   const first=earliestReplacementRuleStart(),before=`${Number(first.slice(0,4))-1}-12-31`;
-  await expect(saveRule(b,{effectiveFrom:before})).rejects.toThrow('from 1 January of last year');
-  const raw=(effectiveFrom:string)=>owner.db.insert(schema.replacementHolidayPolicy).values({tenantId:b.tenantId,companyId:null,effectiveFrom,regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:true,searchDays:366,reason:'Fictional',createdBy:'fixture'});
-  expect(await message(raw(before))).toContain('cannot start before 1 January of last year');
+  expect(await message(saveRule(b,{effectiveFrom:before}))).toContain('cannot start before 1 January of last year');
   await saveRule(b,{effectiveFrom:first});
-  // One version of the organisation's rule for a date. UNIQUE does not compare empty companies, the index of 11180 does.
-  expect(await code(raw(first))).toBe('23505');
-  await expect(saveRule(b,{effectiveFrom:first})).rejects.toThrow('later than every saved policy version');
+  // UNIQUE does not compare empty companies, the index of 11200 does.
+  expect(await code(saveRule(b,{effectiveFrom:first}))).toBe('23505');
+  expect(await code(saveRule(b,{effectiveFrom:first,confirmed:false}))).toBe('saved');
+  expect(await code(saveRule(b,{effectiveFrom:first,confirmed:false}))).toBe('23505');
  });
- it('is saved only by an administrator of every company; a company administrator reads it, an employee does not',async()=>{
+ it('is taken from an administrator of every company only; a company administrator reads it, an employee does not',async()=>{
   const scoped=await companyAdmin(b,b.companyId),e=await rosteredEmployee(b,{shiftId:await weekShift(b)}),employee=await employeeSession(b,e);
-  await expect(saveRule(b,{},scoped)).rejects.toThrow('Only an administrator of every company');
-  await expect(async()=>saveRule(b,{},employee)).rejects.toThrow('Only an HR administrator');
-  expect(await code(withTenant(scoped,tx=>tx.insert(schema.replacementHolidayPolicy).values({...ruleInput(),tenantId:b.tenantId,createdBy:'forged'})))).toBe('42501');
+  for(const who of [scoped,employee])expect(await code(withTenant(who,tx=>tx.insert(schema.replacementHolidayPolicy).values({...ruleInput(),tenantId:b.tenantId,createdBy:'forged'})))).toBe('42501');
   await saveRule(b);
-  expect((await listReplacementHolidayPolicies(scoped,[b.companyId])).map(row=>row.companyId)).toEqual([null]);
-  expect(await listReplacementHolidayPolicies(employee,[b.companyId])).toEqual([]);
-  expect(await listReplacementHolidayPolicies(adminCtx(await seedBase()),[b.companyId])).toEqual([]);
+  const read=(who:Parameters<typeof withTenant>[0])=>withTenant(who,async tx=>(await tx.select().from(schema.replacementHolidayPolicy)).map(row=>row.companyId));
+  expect(await read(scoped)).toEqual([null]);
+  expect(await read(employee)).toEqual([]);
+  expect(await read(adminCtx(await seedBase()))).toEqual([]);
  });
- it('reaches a company that is created later, and yields to a company with a rule of its own',async()=>{
+ it('is there for a new organisation from the start, once, and leaves an earlier start alone',async()=>{
+  const versions=async(tenantId:string)=>(await owner.db.select().from(schema.replacementHolidayPolicy).where(eq(schema.replacementHolidayPolicy.tenantId,tenantId))).map(row=>[row.companyId,row.effectiveFrom,row.confirmed,row.restMode,row.halfEligible,row.searchDays]);
+  const fresh=await seedBase();
+  await alwaysOn(fresh.tenantId);await alwaysOn(fresh.tenantId);
+  expect(await versions(fresh.tenantId)).toEqual([[null,ALWAYS_ON,true,'scheduled_rest',true,366]]);
+  await saveRule(b);await alwaysOn(b.tenantId);
+  expect(await versions(b.tenantId)).toEqual([[null,RULE_START,true,'scheduled_rest',true,366]]);
+ });
+ it('reaches a company that is created later, also one that has a rule of its own',async()=>{
   await saveRule(b);
   const later=await secondCompany(b),shiftId=await weekShift(b,[1,2,3,4,5]);
-  const here=await rosteredEmployee(b,{shiftId}),there=await rosteredEmployee(b,{shiftId,...later});
-  for(const companyId of [b.companyId,later.companyId]){await publicHoliday(b,on('2026-11-07'),'Fictional Saturday',companyId);await publicHoliday(b,on('2026-11-08'),'Fictional Sunday',companyId);}
+  const there=await rosteredEmployee(b,{shiftId,...later});
+  for(const date of [on('2026-11-07'),on('2026-11-08')])await publicHoliday(b,date,'Fictional weekend',later.companyId);
   // Saturday and Sunday are rest days: both holidays move, one after the other.
-  await reconcile(there.employmentId);
-  expect(await brief(there.employmentId)).toEqual([[on('2026-11-07'),'allocated',on('2026-11-09'),'public_holiday_on_rest'],[on('2026-11-08'),'allocated',on('2026-11-10'),'public_holiday_on_rest']]);
-  // Its own rule: only the last rest day of the week counts. The other company is not touched by it.
-  await saveRule(b,{companyId:later.companyId,restMode:'last_weekly_rest'});
-  await reconcile(there.employmentId);await reconcile(here.employmentId);
-  expect(await brief(there.employmentId)).toEqual([[on('2026-11-07'),'not_required',null,'not_designated_weekly_rest'],[on('2026-11-08'),'allocated',on('2026-11-09'),'public_holiday_on_rest']]);
-  expect((await brief(here.employmentId)).map(row=>row[2])).toEqual([on('2026-11-09'),on('2026-11-10')]);
+  const both=[[on('2026-11-07'),'allocated',on('2026-11-09'),'public_holiday_on_rest'],[on('2026-11-08'),'allocated',on('2026-11-10'),'public_holiday_on_rest']];
+  await reconcile(there.employmentId);expect(await brief(there.employmentId)).toEqual(both);
+  // Its own rule, for the last rest day of the week only, was saved before the rule was always on. Nor does one that is switched off count.
+  await saveRule(b,{companyId:later.companyId,restMode:'last_weekly_rest'});await saveRule(b,{companyId:later.companyId,effectiveFrom:on('2026-11-02'),confirmed:false});
+  expect(await reconcile(there.employmentId)).toMatchObject({changed:0});expect(await brief(there.employmentId)).toEqual(both);
  });
- it('a company whose own rule is off is not reached by the rule for every company until it follows it again',async()=>{
-  await saveRule(b,{companyId:b.companyId,confirmed:false});await saveRule(b);
-  const e=await rosteredEmployee(b,{shiftId:await weekShift(b)});await publicHoliday(b,on('2026-11-08'));await publicHoliday(b,on('2026-12-06'));
-  await reconcile(e.employmentId);
-  expect((await brief(e.employmentId)).map(row=>row.slice(1))).toEqual([['review',null,'policy_unconfirmed'],['review',null,'policy_unconfirmed']]);
-  await saveRule(b,{companyId:b.companyId,confirmed:false,followsOrganisation:true,effectiveFrom:on('2026-12-01')});
-  await reconcile(e.employmentId);
-  expect(await brief(e.employmentId)).toEqual([[on('2026-11-08'),'review',null,'policy_unconfirmed'],[on('2026-12-06'),'allocated',on('2026-12-07'),'public_holiday_on_rest']]);
-  await expect(saveRule(b,{companyId:null,confirmed:false,followsOrganisation:true,effectiveFrom:on('2026-12-02')})).rejects.toThrow('Only a company can follow');
-  await expect(saveRule(b,{companyId:b.companyId,confirmed:true,followsOrganisation:true,effectiveFrom:on('2026-12-02')})).rejects.toThrow('Only a company can follow');
+ it('leaves the public holidays before 1 November 2026 to the versions that were saved for them',async()=>{
+  const own=await secondCompany(b),off=await secondCompany(b,'Fictional Gamma Sdn Bhd'),shiftId=await weekShift(b,[1,2,3,4,5]);
+  await storedVersion(b,{effectiveFrom:'2026-01-01'});
+  // One company counted the last rest day of the week only; another had the rule switched off and followed the organisation from September.
+  await storedVersion(b,{companyId:own.companyId,effectiveFrom:'2026-01-01',restMode:'last_weekly_rest'});
+  await storedVersion(b,{companyId:off.companyId,effectiveFrom:'2026-01-01',confirmed:false});await storedVersion(b,{companyId:off.companyId,effectiveFrom:'2026-09-01',confirmed:false,followsOrganisation:true});
+  const [there,stopped]=[await rosteredEmployee(b,{shiftId,...own}),await rosteredEmployee(b,{shiftId,...off})];
+  for(const date of ['2026-08-30','2026-10-03','2026-10-04','2026-11-07','2026-11-08'])for(const {companyId} of [own,off])await publicHoliday(b,date,'Fictional weekend',companyId);
+  await reconcile(there.employmentId);await reconcile(stopped.employmentId);
+  // Its rule gave nothing for the Saturday of October.
+  expect(await brief(there.employmentId)).toEqual([['2026-08-30','allocated','2026-08-31','public_holiday_on_rest'],['2026-10-04','allocated','2026-10-05','public_holiday_on_rest'],
+   ['2026-11-07','allocated','2026-11-09','public_holiday_on_rest'],['2026-11-08','allocated','2026-11-10','public_holiday_on_rest']]);
+  expect(await brief(stopped.employmentId)).toEqual([['2026-08-30','review',null,'policy_unconfirmed'],
+   ['2026-10-03','allocated','2026-10-05','public_holiday_on_rest'],['2026-10-04','allocated','2026-10-06','public_holiday_on_rest'],
+   ['2026-11-07','allocated','2026-11-09','public_holiday_on_rest'],['2026-11-08','allocated','2026-11-10','public_holiday_on_rest']]);
  });
  it('follows a public holiday that HR adds, moves to another date, and removes',async()=>{
   await saveRule(b);const e=await rosteredEmployee(b,{shiftId:await weekShift(b)}),admin=adminCtx(b);
@@ -120,50 +130,41 @@ describe('the rule for every company',()=>{
   await updateHoliday(admin,{id:added.id,active:false});
   expect(await check()).toEqual([[on('2026-11-15'),'review',on('2026-11-16'),'source_unconfirmed']]);
  });
- it('changes on the date of its next version, and takes back what the new choice no longer gives',async()=>{
+ it('is not changed and not switched off by a version that was saved for 1 November 2026 or later',async()=>{
   await saveRule(b);const e=await rosteredEmployee(b,{shiftId:await weekShift(b,[1,2,3,4,5])});
-  for(const date of [on('2026-10-03'),on('2026-11-07'),on('2026-11-08')])await publicHoliday(b,date);
-  await reconcile(e.employmentId);
-  expect((await brief(e.employmentId)).map(row=>row[2])).toEqual([on('2026-10-05'),on('2026-11-09'),on('2026-11-10')]);
-  await saveRule(b,{effectiveFrom:on('2026-11-01'),restMode:'last_weekly_rest'});
-  expect(planned(await planOf(e.employmentId)).map(row=>row.slice(1,4))).toEqual([[on('2026-10-03'),'allocated',on('2026-10-05')],[on('2026-11-07'),'not_required',null],[on('2026-11-08'),'allocated',on('2026-11-09')]]);
-  await reconcile(e.employmentId);
-  expect(await brief(e.employmentId)).toEqual([[on('2026-10-03'),'allocated',on('2026-10-05'),'public_holiday_on_rest'],[on('2026-11-07'),'not_required',null,'not_designated_weekly_rest'],[on('2026-11-08'),'allocated',on('2026-11-09'),'public_holiday_on_rest']]);
+  for(const date of [on('2026-11-07'),on('2026-11-08'),on('2026-12-05')])await publicHoliday(b,date);
+  const given=[[on('2026-11-07'),'allocated',on('2026-11-09'),'public_holiday_on_rest'],[on('2026-11-08'),'allocated',on('2026-11-10'),'public_holiday_on_rest'],[on('2026-12-05'),'allocated',on('2026-12-07'),'public_holiday_on_rest']];
+  await reconcile(e.employmentId);expect(await brief(e.employmentId)).toEqual(given);
+  await saveRule(b,{effectiveFrom:on('2026-11-01'),restMode:'last_weekly_rest',halfEligible:false,searchDays:1});await saveRule(b,{effectiveFrom:on('2026-12-01'),confirmed:false});
+  expect(planned(await planOf(e.employmentId)).map(row=>row.slice(1,4))).toEqual(given.map(row=>row.slice(0,3)));
+  await reconcile(e.employmentId);expect(await brief(e.employmentId)).toEqual(given);
  });
- it('creates no case for a year in which no rule is in force',async()=>{
-  const e=await rosteredEmployee(b,{shiftId:await weekShift(b),hiredOn:'2024-01-01'}),year=Number(earliestReplacementRuleStart().slice(0,4));
-  const sunday=(y:number)=>{const d=new Date(Date.UTC(y,5,1));while(d.getUTCDay())d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);};
-  for(const y of [year-1,year,year+1])await publicHoliday(b,sunday(y));
+ it('creates no case for a public holiday before its start in a year that is over',async()=>{
+  const e=await rosteredEmployee(b,{shiftId:await weekShift(b),hiredOn:'2024-01-01'}),sunday=(from:string)=>{let date=from;while(new Date(date+'T00:00:00Z').getUTCDay())date=daysAfter(date,1);return date;};
+  const thisYear=`${Number(earliestReplacementRuleStart().slice(0,4))+1}-06-01`,[early,first,current]=[sunday(daysAfter(ALWAYS_ON,-20)),sunday(daysAfter(ALWAYS_ON,20)),sunday(thisYear)];
+  for(const date of [early,first,current])await publicHoliday(b,date);
+  // An organisation without any version, which no installation has: this year and next only, and HR is asked.
   await reconcile(e.employmentId);
-  // Without a rule: this year and next, as before. A rule from the middle of last year adds the days from its start only.
-  expect((await brief(e.employmentId)).map(row=>row[0])).toEqual([sunday(year+1)]);
-  await saveRule(b,{effectiveFrom:`${year}-07-01`});await reconcile(e.employmentId);
-  expect((await brief(e.employmentId)).map(row=>row[0])).toEqual([sunday(year+1)]);
-  const other=await rosteredEmployee(b,{shiftId:await weekShift(b),hiredOn:'2024-01-01'});
-  await saveRule(b,{companyId:b.companyId,effectiveFrom:`${year}-01-01`});await reconcile(other.employmentId);
-  expect((await brief(other.employmentId)).map(row=>[row[0],row[1]])).toEqual([[sunday(year),'allocated'],[sunday(year+1),'allocated']]);
+  expect(await brief(e.employmentId)).toEqual([[current,'review',null,'policy_unconfirmed']]);
+  await alwaysOn(b.tenantId);await reconcile(e.employmentId);
+  expect(await brief(e.employmentId)).toEqual([[first,'allocated',daysAfter(first,1),'public_holiday_on_rest'],[current,'allocated',daysAfter(current,1),'public_holiday_on_rest']]);
  });
 });
 
-describe('switching the rule off',()=>{
- it('leaves every assigned day as it is, writes nothing, and gives nothing new',async()=>{
-  await saveRule(b);const e=await rosteredEmployee(b,{shiftId:await weekShift(b)});await publicHoliday(b,on('2026-11-08'));await reconcile(e.employmentId);
+describe('a day before 1 November 2026 whose rule was switched off later',()=>{
+ it('stays as it is, and HR can still change it; one that is no longer a working day is HR\'s to decide',async()=>{
+  const version=await storedVersion(b,{effectiveFrom:'2026-01-01'}),e=await rosteredEmployee(b,{shiftId:await weekShift(b)});
+  for(const date of ['2026-10-04','2026-10-11'])await publicHoliday(b,date);
+  await reconcile(e.employmentId);
   const before=await storedCases(e.employmentId),revisions=await revisionCount(e.employmentId);
-  await saveRule(b,{effectiveFrom:on('2026-11-01'),confirmed:false});
+  expect(before.map(row=>[row.replacementDate,row.policyId])).toEqual([['2026-10-05',version.id],['2026-10-12',version.id]]);
+  await storedVersion(b,{effectiveFrom:'2026-10-01',confirmed:false});
   const events=await holidayEventCount(b.tenantId);
   expect(await reconcile(e.employmentId)).toMatchObject({changed:0,review:0});
   expect(await storedCases(e.employmentId)).toEqual(before);expect(await revisionCount(e.employmentId)).toBe(revisions);expect(await holidayEventCount(b.tenantId)).toBe(events);
-  await publicHoliday(b,on('2026-12-06'));await reconcile(e.employmentId);
-  expect((await brief(e.employmentId))[1]).toEqual([on('2026-12-06'),'review',null,'policy_unconfirmed']);
-  // HR can still decide each one, and the decision needs no rule that is on.
-  await adjustReplacementHoliday(adminCtx(b),{allocationId:before[0].id,date:on('2026-11-10'),reason:'Fictional decision after the rule was switched off.'});
-  expect((await storedCases(e.employmentId))[0]).toMatchObject({manual:true,status:'allocated',replacementDate:on('2026-11-10')});
- });
- it('asks HR about an assigned day that is no longer a working day',async()=>{
-  await saveRule(b);const e=await rosteredEmployee(b,{shiftId:await weekShift(b)});await publicHoliday(b,on('2026-11-08'));await reconcile(e.employmentId);
-  await saveRule(b,{effectiveFrom:on('2026-11-01'),confirmed:false});
-  await setRestDay(adminCtx(b),{employmentId:e.employmentId,shiftDate:on('2026-11-09')});await reconcile(e.employmentId);
-  expect(await brief(e.employmentId)).toEqual([[on('2026-11-08'),'review',on('2026-11-09'),'policy_unconfirmed']]);
+  await adjustReplacementHoliday(adminCtx(b),{allocationId:before[0].id,date:'2026-10-06',reason:'Fictional decision after the rule was switched off.'});
+  await setRestDay(adminCtx(b),{employmentId:e.employmentId,shiftDate:'2026-10-12'});await reconcile(e.employmentId);
+  expect((await storedCases(e.employmentId)).map(row=>[row.status,row.replacementDate,row.manual,row.reason])).toEqual([['allocated','2026-10-06',true,'manual_adjustment'],['review','2026-10-12',false,'policy_unconfirmed']]);
  });
 });
 

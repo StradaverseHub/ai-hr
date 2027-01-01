@@ -27,8 +27,8 @@ const row=(id:string,attendanceDate:string,over:Record<string,unknown>={})=>({id
  hasAttachment:false,canDecide:true,workflow:null,createdAt:new Date('2027-01-05T03:00:00Z'),...over}) as unknown as Row;
 const DATES=[row('a','2027-01-11'),row('b','2027-01-12',{plannedStartTime:'22:00:00',plannedEndTime:'01:00:00',requestedOtMinutes:180}),row('c','2027-01-13',{hasAttachment:true})];
 
-async function draw(rows:Row[]=DATES,options:{decidable?:(row:Row)=>boolean;own?:boolean}={}){
- const decidable=options.decidable??(()=>true),card=await OvertimeApplicationCard({rows,dayTypes:new Map([['employment-1|2027-01-12','rest_day' as const]]),decidable,own:options.own??false});
+async function draw(rows:Row[]=DATES,options:{decidable?:(row:Row)=>boolean;own?:boolean;days?:Parameters<typeof OvertimeApplicationCard>[0]['dayTypes']}={}){
+ const decidable=options.decidable??(()=>true),card=await OvertimeApplicationCard({rows,dayTypes:options.days??new Map([['employment-1|2027-01-12',{dayType:'rest_day'}]]),decidable,own:options.own??false});
  const selectable=options.own?[]:rows.filter(decidable);
  return render(<NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kuala_Lumpur">
   <BulkSelectionProvider rows={[...selectable.map(r=>({id:r.id,type:'attendance' as const,category:'overtime' as const})),{id:'other',type:'attendance' as const,category:'overtime' as const}]}>
@@ -58,6 +58,15 @@ describe('the card',()=>{
   expect(line('2027-01-12').textContent).toContain('22:00 – 01:00 (');
   expect(line('2027-01-12').textContent).toContain(en.approvals.otDayRestDay);
   expect(line('2027-01-11').textContent).not.toContain(en.approvals.otDayRestDay);
+ });
+ // 274894d1: the approver reads the day type that is paid. 11 Jan 2027: the rest day whose public holiday moved; 12 Jan: its replacement.
+ it('names the day type that counts on a moved public holiday and on its replacement',async()=>{
+  await draw(DATES,{days:new Map([
+   ['employment-1|2027-01-11',{dayType:'rest_day',dayUse:{used:'rest_day',also:{kind:'public_holiday',movedTo:'2027-01-12'}}}],
+   ['employment-1|2027-01-12',{dayType:'holiday',dayUse:{used:'replacement_holiday',also:{kind:'workday'}}}],
+   ['employment-1|2027-01-13',{dayType:'holiday',dayUse:{used:'public_holiday',also:{kind:'rest_day'}}}]])});
+  const named=(date:string)=>['Rest day','Replacement public holiday','Public holiday'].filter(text=>line(date).textContent!.includes(text));
+  expect(['2027-01-11','2027-01-12','2027-01-13'].map(named)).toEqual([['Rest day'],['Replacement public holiday'],['Public holiday']]);
  });
  it('approves some dates: only the ticked ones are sent, and nothing of another request',async()=>{
   await draw();

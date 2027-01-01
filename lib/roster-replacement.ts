@@ -40,5 +40,7 @@ export function replacementListHref(p:{code?:string|null;year?:string}={}){
  const query=new URLSearchParams({...(p.code?{q:p.code}:{}),...(p.year?{year:p.year}:{})}).toString();
  return REPLACEMENT_LIST_PATH+(query?`?${query}`:'');
 }
-/** Reasons that mean "no rule decides this day": the case waits for the rule or for the holiday, not for a decision of HR. */
-export const REPLACEMENT_WAITING_REASONS:readonly string[]=['policy_unconfirmed','source_unconfirmed'];
+/** The public holiday is before the date public holidays move from: it stays where it is, and nobody has to decide anything. */
+export const REPLACEMENT_BEFORE_START='policy_unconfirmed';
+/** Reasons that wait for no decision of HR: the public holiday is before the start, or its date is not confirmed yet. */
+export const REPLACEMENT_WAITING_REASONS:readonly string[]=[REPLACEMENT_BEFORE_START,'source_unconfirmed'];

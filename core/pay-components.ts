@@ -58,7 +58,7 @@ import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 // holiday owner and payroll's employment-end definition, so the entry screen's note counts what the run pays.
 import { eligibleWorkingDays, payrollRateBasic } from '../lib/payroll-basic';
 import { exactPayItemToNearestCent, isRoundingMethod, roundPayItemAmount, type RoundingMethod } from '../lib/pay-item-rounding';
-import { holidayDatesFor } from './holidays';
+import { originalHolidayDatesFor } from './holidays';
 import { payrollEmploymentEnd, payrollPeriodBounds } from './payroll-employment-eligibility';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { loadOrpTotalsTx, OrpTotalUnavailableError, type OrpTotals, type OrpTotalsReader } from './payroll-orp-totals';
@@ -1829,7 +1829,7 @@ export async function employeeDailyRateBasisTx(
   const fact = (await employeeDailyRateFactsTx(tx, ctx, [{ employmentId: p.employmentId, date: p.date }])).get(employeeDailyRateKey(p.employmentId, p.date));
   if (fact?.payMode !== 'daily') return null;
   const { start, end } = payrollPeriodBounds(p.payPeriod);
-  const holidays = await holidayDatesFor(tx, { employmentId: p.employmentId, startDate: start, endDate: end });
+  const holidays = await originalHolidayDatesFor(tx, { employmentId: p.employmentId, startDate: start, endDate: end });
   return {
     rate: fact.rate != null && fact.rate > 0 ? fact.rate : null,
     automaticWorkingDays: eligibleWorkingDays(p.payPeriod, emp.hiredOn, emp.endOn, holidays),

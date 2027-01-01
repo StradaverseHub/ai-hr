@@ -120,7 +120,7 @@ function otFixture(post: (body: any) => Promise<any>) {
     './leave-request-form': { PickerField: (p: any) => <button onClick={() => p.onChange(p.mode === 'date' ? '2026-11-02' : p.label === 'otStart' ? '18:00' : '20:30')}>{p.label}</button> },
     './session': { useSession: () => ({ signOut: vi.fn(), employmentId: null }) },
     './attendance-format': { fmtCalendarDate: (d: string) => d, fmtMinutes: (m: number) => `${m}min` },
-    './attendance-records': { TimeZoneNote: () => null, scheduleText: (s: any) => `${s.shiftCode} ${s.start}-${s.end}` },
+    './attendance-records': { TimeZoneNote: () => null, dayUseLines: () => [], scheduleText: (s: any) => `${s.shiftCode} ${s.start}-${s.end}` },
     './attendance-applications': { attendanceRefusalText: (r: any) => `refused:${r.code}` },
     './icon': { Icon: () => null }, './home-hero': { tint: (c: string) => c },
     './ui': { Button: (p: any) => <button disabled={p.disabled} onClick={p.onPress}>{p.title}</button>, Card: View, LoadState: () => null, Muted: Text, Screen: View, Title: Text },

@@ -270,6 +270,10 @@ export async function openReplacementPlannerTx(tx:Tx,input:ReplacementPlanInput)
 
  return {
   policies:storedPolicies,people,plan,
+  /** What the schedule says of these days, without any holiday: read once, like the days a search asks about. */
+  async scheduleOn(points:readonly {employmentId:string;date:string}[]):Promise<(employmentId:string,date:string)=>RawScheduleDayFact['kind']>{
+   await loadDays(points);return (employmentId,date)=>facts.get(key(employmentId,date))?.kind??'unknown';
+  },
   /** After the writer locked: read recorded attendance and payroll again. */
   refresh(){recorded.clear();held=null;},
  };

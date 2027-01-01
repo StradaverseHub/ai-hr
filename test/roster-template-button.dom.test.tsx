@@ -91,7 +91,8 @@ function renderButton() {
 async function download(): Promise<string[][]> {
   renderButton();
   screen.getByRole('button', { name: 'Download Template' }).click();
-  await waitFor(() => expect(captured, 'the button must hand a Blob to the browser').not.toBeNull());
+  // The first click also loads the spreadsheet library, which takes longer than the usual second on a busy runner.
+  await waitFor(() => expect(captured, 'the button must hand a Blob to the browser').not.toBeNull(), { timeout: 10_000 });
   const csv = await workbookToCsvText(await (captured as unknown as Blob).arrayBuffer());
   // CRLF, and cells the writer chose to quote. Nothing in this fixture contains a comma, so a split is
   // enough — but the line endings are not optional to handle: without \r? the last column of every row

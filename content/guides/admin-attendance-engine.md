@@ -58,37 +58,56 @@ A Schedule Group that still holds its own overtime rules does not pay a pattern 
 
 ## Move a public holiday that falls on a rest day
 
-When a public holiday falls on an employee's rest day, the employee can get the next working day as a paid public holiday. This day is called the replacement public holiday. It is not Replacement Credit, which employees earn by working on a rest day or a public holiday.
+When a public holiday falls on an employee's rest day, the employee gets the next working day as a paid public holiday. This day is called the replacement public holiday. It is not Replacement Credit, which employees earn by working on a rest day or a public holiday.
 
-Open [Replacement public holidays](/admin/holidays/replacements) from the public holidays page. Nothing is assigned until HR switches the rule on.
+This is always on, for every company, every employee and every rest day, for public holidays from 01-Nov-2026. If HR had switched the earlier rule on from an earlier date, that date stays. There is nothing to switch on. An off day is not a rest day: a public holiday on an off day stays where it is.
 
-1. Switch on **Move a public holiday that falls on a rest day to the next working day** and choose a **Start date**. The earliest is 1 January of last year.
-2. Under **Which rest days count**, choose **Every rest day** or **Only the last rest day of the week**. An off day is not a rest day.
-3. Choose **Show the effect**. The page then shows, for each year, how many employees get a day, how many paid days that is, and how many cases HR decides. Nothing is changed by looking.
-4. Choose **Switch on for all companies**. Only an administrator of every company can do this. An HR administrator of some companies can set a different rule for one of them with **Set a different rule for one company**.
+The next working day is a day with a shift, also a half working day, that is not a rest day, an off day, another public holiday or another replacement public holiday. The original public holiday stays in the calendar.
 
-The page then checks existing records from the start date in the background and shows how far it is. The next working day is a day with a shift, also a half working day, that is not a rest day, an off day, another public holiday or another replacement public holiday. The original public holiday stays in the calendar.
+### Which day type is used
+
+Every date has one day type that counts. Attendance, overtime, approval and payroll all use it. What else is true of the date is shown beside it for reference and changes nothing.
+
+| The date | Day type used | Also shown |
+| --- | --- | --- |
+| Rest day and public holiday, and the replacement date is given | Rest day | Public holiday, and where it moved to |
+| The replacement date, a working day | Replacement public holiday | Working day and its shift |
+| Rest day and public holiday, without a replacement date | Public holiday | Rest day |
+| Working day and public holiday | Public holiday | Working day and its shift |
+| Off day and public holiday | Public holiday | Off day |
+
+For example, 08-Nov-2026 is a public holiday and a rest day, and 09-Nov-2026 is given instead. Overtime on 08-Nov-2026 is paid at the rest day rate, and overtime on 09-Nov-2026 at the public holiday rate. The public holiday rate is not paid for both dates.
+
+The [Roster](/roster) shows the day type used as the large label: **RD** for a rest day, **PH** for a public holiday, **RPH** for a replacement public holiday, otherwise the shift. The small label below it is for reference. Downloads and the import template keep the shift code. In attendance, an opened day and the Attendance Breakdown show **Day type used** and **Also on this date**.
+
+When HR corrects the day type of one date for an employee, that correction counts for the date.
+
+Open [Replacement public holidays](/admin/holidays/replacements) from the public holidays page to see every public holiday that falls on a rest day. A line on the page says how far the check of existing records is.
 
 ### What the list shows
 
-- **Assigned**: the employee has the day. It counts as a public holiday in attendance, overtime and leave.
-- **HR decides**: the system does not change a day with recorded attendance or processed payroll. It shows the date it proposes, and the reason. Choose **Adjust** to give another working day, or **No replacement public holiday required**. Both need a reason.
-- **Waiting**: the date of the public holiday is not confirmed yet, or no rule is on for it. A holiday with a tentative date gets its replacement public holiday after you confirm the date.
-- **Not required**: HR decided that no day is given. The row stays with its reason.
+**Day type used** says what each of the two dates counts as. The results are:
+
+- **Assigned**: the employee has the day. It counts as a public holiday in attendance, overtime and leave, and the original date counts as a rest day.
+- **HR decides**: the system does not change a day with recorded attendance or processed payroll. It shows the date it proposes, and the reason. Choose **Adjust** to give another working day, or **No replacement public holiday required**. Both need a reason. Until HR decides, the original date counts as a public holiday.
+- **Waiting**: the date of the public holiday is not confirmed yet. It gets its replacement public holiday after you confirm the date. Until then the date counts as a public holiday.
+- **Not required**: no day is given, because HR decided so or because the public holiday is before the start date. The row stays with its reason, and the date counts as a public holiday.
+
+To hand a case you adjusted back, choose **Let the system decide again**.
 
 Leave that was sent before the day was given still counts that day. The list says so and links the leave request; the system does not change leave. Leave that is sent afterwards does not count the day. **History** shows every earlier date, who changed it and why.
 
 A public holiday that moves to another date takes its replacement public holidays with it at the next check. A public holiday that no longer applies to an employee, for example because its location changed, takes the replacement public holiday back. Both leave a day alone that attendance or payroll holds. When you clear **Active**, the day stays and the row says **HR decides**. Remove is refused when the public holiday already has a row in this list.
 
+### Days that are already recorded or paid
+
+Recorded attendance and processed payroll never change by themselves. When the day type of a recorded date is not the one the calendar has now, the page names the employee and the date under **Employees to check**. If payroll for the date is not processed yet, use [Recompute attendance](/attendance/recompute) for it: the day then takes the day type used, and its overtime follows. If payroll is processed, correct a difference in pay in a later pay period.
+
 ### When you change the roster
 
 In [Roster](/roster), a rest day on a public holiday opens one question before anything is saved. It names the public holiday, the days that are skipped and the replacement public holiday. **Confirm** saves both. **Cancel** saves neither, also not the rest day. For many employees, a copy, a generated month or an uploaded file you get one list and confirm once. If the rest day is taken away later, the replacement public holiday is taken back in the same step and the message says so.
 
-If no rule is on, the rest day is saved as before and the message says that no replacement public holiday is assigned, and why.
-
-### Switch the rule off
-
-Choose the date from which the rule is off. The page first says how many assigned days stay. They are not taken back; use **Adjust** for a single one. A company with its own rule can later follow the rule for all companies again.
+For a public holiday before the start date the rest day is saved as before, and the message says that no replacement public holiday is assigned, and why.
 
 ## Decide who may claim overtime pay or replacement leave
 

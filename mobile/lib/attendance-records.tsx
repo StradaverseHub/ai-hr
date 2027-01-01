@@ -13,7 +13,7 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { DesignText as Text, useTenantDesign } from './design';
 import { useApiV2 } from './api';
-import { t } from './i18n';
+import { t, type MessageKey } from './i18n';
 import { useSession } from './session';
 import { requestShiftReminderRefresh } from './shift-reminder-signal';
 import { Button, Card, LoadState, Muted, Row, Screen, SectionLabel, Title } from './ui';
@@ -23,7 +23,7 @@ import {
 } from './attendance-format';
 import {
   AttendanceDayResult, AttendanceRecordsV2, AttendanceRosterV2,
-  type AttendanceApplicationSummaryV2, type AttendanceDayV2, type AttendanceRosterDayV2,
+  type AttendanceApplicationSummaryV2, type AttendanceDayV2, type AttendanceRosterDayV2, type DayUseV2,
 } from '../../lib/mobile-api/v2/attendance';
 
 export function TimeZoneNote({ zone }: { zone: string }) {
@@ -40,6 +40,17 @@ export function scheduleText(s: AttendanceDayV2['schedule']): string {
   return t('attNoShift');
 }
 
+const DAY_USED: Record<DayUseV2['used'], MessageKey> = {
+  workday: 'attWorkingDay', rest_day: 'attRestDay', off_day: 'attOffDay', public_holiday: 'attHoliday', replacement_holiday: 'attReplacementHoliday',
+};
+/** The day type that counts on a date with two, and the other one for reference: one line each, as the web shows them. */
+export function dayUseLines(use: DayUseV2 | undefined, shiftCode: string | null | undefined): string[] {
+  if (!use) return [];
+  const also = use.also && (use.also.kind === 'public_holiday' && use.also.movedTo ? t('attHolidayMoved', { date: fmtCalendarDate(use.also.movedTo) })
+    : [t(DAY_USED[use.also.kind]), use.also.kind === 'workday' ? shiftCode : null].filter(Boolean).join(', '));
+  return [t('attDayUsed', { day: t(DAY_USED[use.used]) }), ...(also ? [t('attDayAlso', { day: also })] : [])];
+}
+
 function MonthStepper({ month, onMonth }: { month: string | null; onMonth: (m: string | null) => void }) {
   const { palette } = useTenantDesign();
   return <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -54,11 +65,13 @@ export function DayRow({ day, today, onPress }: { day: AttendanceDayV2; today: s
   const { palette } = useTenantDesign();
   const status = day.outcome.status ? t(DAY_STATUS[day.outcome.status]) : '';
   const exception = day.exception ? t(EXCEPTION[day.exception]) : null;
-  const label = [fmtCalendarDate(day.date), scheduleText(day.schedule), status, exception].filter(Boolean).join(', ');
+  const types = dayUseLines(day.schedule.dayUse, day.schedule.shiftCode);
+  const label = [fmtCalendarDate(day.date), scheduleText(day.schedule), ...types, status, exception].filter(Boolean).join(', ');
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: palette.border, gap: 4 }}>
     <Text style={{ color: palette.text, fontSize: 16, fontWeight: day.date === today ? '700' : '600' }}>{fmtCalendarDate(day.date)}</Text>
     <Muted>{scheduleText(day.schedule)}</Muted>
+    {types.map((line) => <Muted key={line}>{line}</Muted>)}
     {day.outcome.recorded && <Muted>{t('attInOut', { in: day.outcome.checkIn ?? '—', out: day.outcome.checkOut ?? '—' })}</Muted>}
     {status ? <Text style={{ color: palette.text }}>{status}</Text> : null}
     {exception && <Text style={{ color: palette.accent, fontWeight: '600' }}>{t('attException', { what: exception })}</Text>}
@@ -70,7 +83,8 @@ function rosterText(d: AttendanceRosterDayV2): string {
     const times = fmtShiftTimes(d.shift.start, d.shift.end, d.shift.crossesMidnight);
     return [d.shift.code, times, t(d.kind === 'shift' ? 'attRosterRostered' : 'attRosterUsual')].filter(Boolean).join(' · ');
   }
-  return t(d.kind === 'rest' ? 'attRosterRest' : d.kind === 'off' ? 'attRosterOff' : 'attRosterNone');
+  // A rest day nobody rostered reads as off, as it always has; where it counts instead of a public holiday it is named.
+  return t(d.kind === 'rest' || d.dayUse?.used === 'rest_day' ? 'attRosterRest' : d.kind === 'off' ? 'attRosterOff' : 'attRosterNone');
 }
 
 function RecordsTab({ month, onMonth }: { month: string | null; onMonth: (m: string | null) => void }) {
@@ -108,10 +122,11 @@ function RosterTab({ month, onMonth }: { month: string | null; onMonth: (m: stri
     {data && data.enabled && data.employmentId && <>
       <TimeZoneNote zone={data.timeZone} />
       <Muted>{t('attRosterTotals', { work: data.totals.workDays, rest: data.totals.restDays, hours: fmtMinutes(data.totals.plannedMinutes) })}</Muted>
-      {data.days.map((d) => <View key={d.date} accessibilityLabel={`${fmtCalendarDate(d.date)}, ${rosterText(d)}`}
+      {data.days.map((d) => <View key={d.date} accessibilityLabel={[fmtCalendarDate(d.date), rosterText(d), ...dayUseLines(d.dayUse, d.shift?.code)].join(', ')}
         style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: palette.border, gap: 2 }}>
         <Text style={{ color: palette.text, fontWeight: '600' }}>{fmtCalendarDate(d.date)}</Text>
         <Muted>{rosterText(d)}</Muted>
+        {dayUseLines(d.dayUse, d.shift?.code).map((line) => <Muted key={line}>{line}</Muted>)}
         {d.note ? <Muted>{d.note}</Muted> : null}
       </View>)}
     </>}
@@ -164,6 +179,7 @@ export function AttendanceDayScreen({ date }: { date: string }) {
       <Card>
         <Text style={{ color: palette.text, fontSize: 16, fontWeight: '600' }}>{t('attSchedule')}</Text>
         <Muted>{scheduleText(d.schedule)}</Muted>
+        {dayUseLines(d.schedule.dayUse, d.schedule.shiftCode).map((line) => <Muted key={line}>{line}</Muted>)}
         {d.schedule.scheduledMinutes != null && <Row label={t('attScheduled')} value={fmtMinutes(d.schedule.scheduledMinutes)} />}
         {d.schedule.crossesMidnight && <Muted>{t('attOvernightNote')}</Muted>}
       </Card>

@@ -13063,7 +13063,8 @@ export const replacementHolidayPolicy=pgTable('replacement_holiday_policy',{
  // 11180: with this version the company gives its own rule up and follows the organisation's again. Never confirmed.
  followsOrganisation:boolean('follows_organisation').notNull().default(false),
 },t=>[uniqueIndex('replacement_holiday_policy_date_uq').on(t.tenantId,t.companyId,t.effectiveFrom),
- uniqueIndex('replacement_holiday_policy_organisation_uq').on(t.tenantId,t.effectiveFrom).where(sql`${t.companyId} IS NULL`)]);
+ // 11200: a version that is switched on may start on the very date another one was switched off from.
+ uniqueIndex('replacement_holiday_policy_organisation_version_uq').on(t.tenantId,t.effectiveFrom,t.confirmed).where(sql`${t.companyId} IS NULL`)]);
 export const replacementHoliday=pgTable('replacement_holiday',{
  id:id(),tenantId:tenantId(),employmentId:uuid('employment_id').notNull().references(()=>employment.id),companyId:uuid('company_id').notNull().references(()=>company.id),
  sourceHolidayId:uuid('source_holiday_id').notNull().references(()=>holiday.id),sourceDate:date('source_date').notNull(),sourceName:text('source_name').notNull(),
@@ -13078,7 +13079,7 @@ export const replacementHolidayRevision=pgTable('replacement_holiday_revision',{
 },t=>[index('replacement_holiday_revision_allocation_idx').on(t.allocationId,t.createdAt)]);
 export const replacementHolidayQueue=pgTable('replacement_holiday_queue',{
  tenantId:tenantId(),employmentId:uuid('employment_id').notNull().references(()=>employment.id,{onDelete:'cascade'}),generation:bigint('generation',{mode:'number'}).notNull().default(1),
- requestedAt:timestamp('requested_at',{withTimezone:true}).notNull().defaultNow(),claimedAt:timestamp('claimed_at',{withTimezone:true}),claimedGeneration:bigint('claimed_generation',{mode:'number'}),lastError:text('last_error'),calendarConflicts:jsonb('calendar_conflicts').$type<{date:string;recorded:string|null;holiday:boolean}[]>().notNull().default([]),
+ requestedAt:timestamp('requested_at',{withTimezone:true}).notNull().defaultNow(),claimedAt:timestamp('claimed_at',{withTimezone:true}),claimedGeneration:bigint('claimed_generation',{mode:'number'}),lastError:text('last_error'),calendarConflicts:jsonb('calendar_conflicts').$type<{date:string;recorded:string|null;/** Absent on rows of an earlier build. */expected?:string|null}[]>().notNull().default([]),
  // 11180: when the employee was last checked (cleared when a rule is saved), and whether a change of this employee alone waits.
  reconciledAt:timestamp('reconciled_at',{withTimezone:true}),individual:boolean('individual').notNull().default(false),
 },t=>[primaryKey({columns:[t.tenantId,t.employmentId]})]);
