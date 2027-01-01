@@ -9,7 +9,7 @@ import {employeeChoiceKey,isEmployeeChoicePage,type EmployeeChoicePage,type Empl
 import { EMPLOYEE_PANEL_SELECT_EVENT, type EmployeePanelSelectDetail } from '@/lib/employee-panel-events';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Card, EmployeeName, Field, inputCls } from '@/components/ui';
+import { Card, EmployeeCode, EmployeeName, Field, inputCls } from '@/components/ui';
 
 /** True once the page runs in the browser; false in the server's HTML and while React takes that over. */
 const neverChanges = () => () => {};
@@ -752,12 +752,17 @@ export function EmployeeScopePanel({
               <span className="min-w-0 flex-1">
                 {/* Every row keeps the room of the word, so the one that gets it does not break its lines anew. */}
                 {besideWorkspace && <span aria-hidden={!active} className={`float-right ml-2 text-xs/5 font-medium text-primary ${active ? '' : 'invisible'}`}>{t('selectedTag')}</span>}
-                <EmployeeName
-                  code={e.employeeCode}
-                  name={e.name}
-                  wrap={besideWorkspace}
-                  className={`font-medium text-foreground ${besideWorkspace ? 'line-clamp-none' : 'flex truncate'}`}
-                />
+                {besideWorkspace ? (
+                  // The ID first, then the whole name. `wbr`: with a long word for "Selected" beside it the name begins a new line, and is
+                  // not broken inside a word.
+                  <span className="block min-w-0 break-words font-medium text-foreground"><EmployeeCode code={e.employeeCode} className="mr-1.5" /><wbr /><span>{e.name}</span></span>
+                ) : (
+                  <EmployeeName
+                    code={e.employeeCode}
+                    name={e.name}
+                    className="flex truncate font-medium text-foreground"
+                  />
+                )}
                 <span className={`block text-xs text-muted-foreground ${besideWorkspace ? 'break-words' : 'truncate'}`}>
                   {e.company} · {e.businessUnit ?? '—'} · {e.department ?? '—'}
                 </span>
