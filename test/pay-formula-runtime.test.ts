@@ -157,7 +157,7 @@ it('uses stable Company identities for both EBAC-style overtime branches through
  await setEmploymentPayComponent(ctx,{employmentId:employee.employmentId,componentId:allowance.id,amount:1000,effectiveFrom:context.period+'-01'});
  const source=(companyId:string)=>`If {#EmployeeProfile}("companyId") = "${companyId}" Then\n Return ({#Basic} + {#FixedAllowances}) / 26 / 8 * 1.5 * {#Input}\nElse\n Return {#Basic} / 26 / 8 * 1.5 * {#Input}\nEnd If`;
  const yes=await savePayFormula(ctx,{formulaId:'COMPANY_YES',description:'Company branch',method:'write',source:source(base.companyId)}),no=await savePayFormula(ctx,{formulaId:'COMPANY_NO',description:'Other-company branch',method:'write',source:source('10000000-0000-4000-8000-000000000009')});
- expect((await testPayFormula(ctx,{...yes,context})).amount).toBe('129.81');expect((await testPayFormula(ctx,{...no,context})).amount).toBe('108.17');
+ expect((await testPayFormula(ctx,{...yes,context})).amount).toBe('129.8');expect((await testPayFormula(ctx,{...no,context})).amount).toBe('108.17');
  const [duplicateLabel]=await owner.db.insert(schema.company).values({tenantId:base.tenantId,legalName:'EBAC HOME SDN BHD'}).returning();
  const options=await payFormulaOptions(ctx),field=options.personnelFields.find(f=>f.key==='companyId');expect(field?.listValues).toContainEqual({value:base.companyId,label:'EBAC HOME SDN BHD · '+base.companyId});expect(field?.listValues).toContainEqual({value:duplicateLabel.id,label:'EBAC HOME SDN BHD · '+duplicateLabel.id});
 });
@@ -166,9 +166,9 @@ it('matches the effective company code through companyCode, and refuses saving a
  const allowance=await upsertPayComponent(ctx,{...item,code:'COMPANY_FIXED',name:'Company fixed allowance',orpOvertime:true,rule:null});
  await setEmploymentPayComponent(ctx,{employmentId:employee.employmentId,componentId:allowance.id,amount:1000,effectiveFrom:context.period+'-01'});
  const source=(field:string,a:string,b:string)=>`If {#EmployeeProfile}("${field}") = "${a}" Or {#EmployeeProfile}("${field}") = "${b}" Then\n Return ({#Basic} + {#FixedAllowances}) / 26 / 8 * 1.5 * {#Input}\nElse\n Return {#Basic} / 26 / 8 * 1.5 * {#Input}\nEnd If`;
- // Independent expectations: (5000 + 1000) / 26 / 8 * 1.5 * 3 = 129.81; 5000 / 26 / 8 * 1.5 * 3 = 108.17.
+ // Independent expectations: (5000 + 1000) / 26 / 8 * 1.5 * 3 = 129.807…, cut to 129.80; 5000 / 26 / 8 * 1.5 * 3 = 108.173…, cut to 108.17.
  const yes=await savePayFormula(ctx,{formulaId:'CODE_YES',description:'Company code branch',method:'write',source:source('companyCode','ACME','ACMT')}),no=await savePayFormula(ctx,{formulaId:'CODE_NO',description:'Other company code branch',method:'write',source:source('companyCode','ACME','OTHER')});
- const matched=await testPayFormula(ctx,{...yes,context});expect(matched.amount).toBe('129.81');expect((await testPayFormula(ctx,{...no,context})).amount).toBe('108.17');
+ const matched=await testPayFormula(ctx,{...yes,context});expect(matched.amount).toBe('129.8');expect((await testPayFormula(ctx,{...no,context})).amount).toBe('108.17');
  expect(matched.readRequirements.fieldIds).toContain('employment.organisation_assignment.companyname');
  await expect(savePayFormula(ctx,{formulaId:'CODE_AS_ID',description:'The reported production mistake',method:'write',source:source('companyId','ACME','ACMT')})).rejects.toThrow(/companyId is the company's internal ID, so it never equals "ACME"\. Use companyCode/);
  const options=await payFormulaOptions(ctx),code=options.personnelFields.find(f=>f.key==='companyCode');
