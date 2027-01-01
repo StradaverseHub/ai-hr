@@ -85,7 +85,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
  FROM app.leave_request_turn_targets(p_request) t
  JOIN public.leave_request q ON q.id=t.target_id AND q.status='pending'
  JOIN public.leave_type qt ON qt.id=q.leave_type_id AND qt.tenant_id=q.tenant_id AND qt.replaces_annual_leave AND qt.entitlement_type<>'none'
-  AND NOT (qt.role IN ('annual','emergency') OR (coalesce(qt.role,'')='' AND upper(qt.code) IN ('ANNUAL','EMERGENCY')))
+  AND NOT (coalesce(qt.role,'') IN ('annual','emergency') OR (coalesce(qt.role,'')='' AND upper(qt.code) IN ('ANNUAL','EMERGENCY')))
  JOIN public.leave_request a ON a.tenant_id=q.tenant_id AND a.employment_id=q.employment_id AND a.status='approved'
   AND a.start_date<=q.end_date AND a.end_date>=q.start_date
  JOIN public.leave_type ant ON ant.id=a.leave_type_id AND ant.tenant_id=a.tenant_id

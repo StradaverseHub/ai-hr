@@ -1,7 +1,7 @@
 # Approved Sick Leave takes its dates out of approved Annual Leave (board a57a182b), 2 January 2027
 
 Reserve `11220_leave_replaces_annual_leave`, journal index `14620`, timestamp `1795495011220`, SQL SHA-256
-`cc836389255b7bb364e5ad9e9135e162f6f7c9855308c6841847de45dc6c8730`. PROVISIONAL: allocated by the release
+`05a7daf3c51aa1f39145cc796ddef7982c9cd45d6bc251bbdedc3aa8b06141a7`. PROVISIONAL: allocated by the release
 coordinator on 2 January 2027, after `11200` (index `14600`) and `11210` (index `14610`), which belong to other branches. A lower number
 arriving after a higher one is applied would be silently skipped, so nothing below 11220 may be installed after it. It needs `10580` (the
 key of an application it refers to), `10910` (the Entitlement Type) and the turns of `10420` and `10430`, and none of its neighbours.

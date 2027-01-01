@@ -29,8 +29,9 @@ describe('which leave types may replace Annual Leave', () => {
       .toEqual(['annual', 'annual', 'emergency', 'noBalance', null]);
   });
   it('only with the tick, and a tick on one that may not have it does nothing', () => {
-    expect([{ code: 'X', replacesAnnualLeave: true }, { code: 'X', replacesAnnualLeave: false }, { code: 'X' }, { role: 'annual', code: 'X', replacesAnnualLeave: true }, { code: 'X', entitlementType: 'none', replacesAnnualLeave: true }, null].map(leaveTypeReplacesAnnualLeave))
-      .toEqual([true, false, false, false, false, false]);
+    const type = { role: null, code: 'X', entitlementType: 'balance', replacesAnnualLeave: true };
+    expect([type, { ...type, role: 'sick' }, { ...type, replacesAnnualLeave: false }, { ...type, replacesAnnualLeave: null }, { ...type, role: 'annual' }, { ...type, entitlementType: 'none' }, null].map(leaveTypeReplacesAnnualLeave))
+      .toEqual([true, true, false, false, false, false, false]);
   });
   it('starts on for the three by role, or by the whole code when there is no role', () => {
     const on = (role: string | null, code: string) => leaveTypeStartsReplacingAnnualLeave({ role, code });
@@ -106,8 +107,10 @@ type Locale = keyof typeof CATALOGUES;
 const LOCALES = Object.keys(CATALOGUES) as Locale[];
 /** A missing sentence, or a value one of them needs, fails here. */
 const words = (locale: Locale) => {
-  const t = createTranslator({ locale, messages: CATALOGUES[locale], namespace: 'leave.annualReplacement', onError: (error) => { throw error; } });
-  return (key: string, values?: Record<string, unknown>) => t.markup(key as never, values as never) as string;
+  // Six whole catalogues as one type are more than the compiler follows; the sentences are asked for by name.
+  const open = createTranslator as unknown as (from: object) => { markup: (key: string, values?: Record<string, unknown>) => string };
+  const t = open({ locale, messages: CATALOGUES[locale], namespace: 'leave.annualReplacement', onError: (error: Error) => { throw error; } });
+  return (key: string, values?: Record<string, unknown>) => t.markup(key, values);
 };
 const overlap = (over: Partial<AnnualReplacementOverlap> = {}): AnnualReplacementOverlap => ({ annualStart: day(18), annualEnd: day(21), dates: [day(18), day(19)], days: 2, unpaidDays: 0, block: null, ...over });
 const said = (preview: AnnualReplacementPreview, audience: ReplacementAudience, last = true, locale: Locale = 'en') =>

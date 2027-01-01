@@ -36,6 +36,8 @@ type Values = typeof schema.leaveType.$inferInsert;
 const add = async (values: Partial<Values> & { code: string; name: string }, tenantId = b.tenantId) =>
   (await owner.db.insert(schema.leaveType).values({ tenantId, counting: 'working_days', ...values } as Values).returning({ id: schema.leaveType.id }))[0]!.id;
 const stored = async (id: string) => { const [row] = await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id, id)); return row!; };
+/** Not a column the application names; the database moves it. */
+const ruleVersion = async (id: string) => Number((await owner.client`select rule_version from leave_type where id=${id}::uuid`)[0]!.rule_version);
 const lastEvent = async () => (await owner.db.select({ at: max(schema.domainEvent.sequence) }).from(schema.domainEvent))[0]!.at ?? 0;
 const eventsSince = async (id: string, at: number) => (await owner.db.select({ type: schema.domainEvent.eventType, payload: schema.domainEvent.payload }).from(schema.domainEvent)
   .where(and(eq(schema.domainEvent.aggregateId, id), gt(schema.domainEvent.sequence, at)))) as { type: string; payload: { before?: Record<string, unknown>; after?: Record<string, unknown> } }[];
@@ -49,14 +51,14 @@ const save = (row: { id: string; name: string }, tick: boolean | 'not drawn') =>
 
 describe('the page’s save', () => {
   it('switches it on and off, and records what it was and who changed it', async () => {
-    const id = await add({ code: 'FICTIONAL', name: 'Fictional Care Leave' }), before = await stored(id);
+    const id = await add({ code: 'FICTIONAL', name: 'Fictional Care Leave' }), before = await stored(id), version = await ruleVersion(id);
     expect(before.replacesAnnualLeave, 'off for every other leave type').toBe(false);
     let at = await lastEvent();
     expect(await save(before, true)).toMatchObject({ ok: true, saved: 1 });
     const on = await stored(id);
     expect(on.replacesAnnualLeave).toBe(true);
     // A preview made before the change is refused at the submission: every change of a leave type moves its version.
-    expect(on.ruleVersion).toBeGreaterThan(before.ruleVersion);
+    expect(await ruleVersion(id)).toBeGreaterThan(version);
     let [event] = await eventsSince(id, at);
     expect([event!.payload.before?.replacesAnnualLeave, event!.payload.after?.replacesAnnualLeave]).toEqual([false, true]);
     at = await lastEvent();

@@ -24,8 +24,11 @@ export function replacesAnnualLeaveRefusedFor(type: ReplacingType): ReplacesAnnu
 }
 
 /** Does approving an application of this leave type take its dates out of approved Annual Leave? A tick stored on a type that
- *  cannot have it does nothing, so a type changed to No Balance stops replacing and starts again when it is changed back. */
-export function leaveTypeReplacesAnnualLeave(type: (ReplacingType & { replacesAnnualLeave?: boolean | null }) | null | undefined): boolean {
+ *  cannot have it does nothing, so a type changed to No Balance stops replacing and starts again when it is changed back. Every
+ *  column is required: a read without one of them would answer "no" for a type that has the tick. */
+export function leaveTypeReplacesAnnualLeave(
+  type: { role: string | null; code: string; entitlementType: string | null; replacesAnnualLeave: boolean | null } | null | undefined,
+): boolean {
   return type?.replacesAnnualLeave === true && replacesAnnualLeaveRefusedFor(type) === null;
 }
 

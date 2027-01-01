@@ -58,11 +58,12 @@ export function annualReplacementRefusal(error: unknown, own: boolean): { key: s
   return error instanceof AnnualLeaveDateTakenError ? { key: 'annualTaken', type: error.type, dates: error.dates } : null;
 }
 
-/** leaveTypeIs(type, 'annual') in SQL, for the leave type read as `alias`. */
-export const annualLeaveTypeSql = (alias: string): SQL<boolean> => sql.raw(`(${alias}.role='annual' or (coalesce(${alias}.role,'')='' and upper(${alias}.code)='ANNUAL'))`) as SQL<boolean>;
+/** leaveTypeIs(type, 'annual') in SQL, for the leave type read as `alias`. True or false, also for a type without a role (a customer's
+ *  Medical Leave has none), so that `not` of it holds: role='annual' alone would answer NULL for it. */
+export const annualLeaveTypeSql = (alias: string): SQL<boolean> => sql.raw(`(coalesce(${alias}.role,'')='annual' or (coalesce(${alias}.role,'')='' and upper(${alias}.code)='ANNUAL'))`) as SQL<boolean>;
 /** leaveTypeReplacesAnnualLeave in SQL, for the leave type read as `alias`. */
 export const replacesAnnualLeaveSql = (alias: string): SQL<boolean> => sql`(${sql.raw(alias)}.replaces_annual_leave and ${sql.raw(alias)}.entitlement_type<>'none'
-  and not ${annualLeaveTypeSql(alias)} and not ${sql.raw(`(${alias}.role='emergency' or (coalesce(${alias}.role,'')='' and upper(${alias}.code)='EMERGENCY'))`)})`;
+  and not ${annualLeaveTypeSql(alias)} and not ${sql.raw(`(coalesce(${alias}.role,'')='emergency' or (coalesce(${alias}.role,'')='' and upper(${alias}.code)='EMERGENCY'))`)})`;
 
 /** What is needed to count the days of an application, saved or not. */
 export type ChargeableLeave = {

@@ -102,7 +102,7 @@ it('ticks Medical, Hospitalization and Maternity Leave by what they are, and cha
       const apply = async (worker: string, code: string, from: string, to: string, days: number, status: string) => {
         const [row] = await db.client<{ id: string }[]>`insert into leave_request (tenant_id, employment_id, leave_type_id, start_date, end_date, days, duration_type, status)
           values (${tenant}::uuid, ${worker}::uuid, ${typeOf(code)}::uuid, ${from}, ${to}, ${days}, 'full_day', ${status}) returning id`;
-        if (status === 'approved') await db.client`insert into leave_ledger (tenant_id, employment_id, leave_type_id, entry_type, days, effective_on, source_request_id) values (${tenant}::uuid, ${worker}::uuid, ${typeOf(code)}::uuid, 'usage', ${-days}, ${from}, ${row!.id}::uuid)`;
+        if (status === 'approved') await db.client`insert into leave_ledger (tenant_id, employment_id, leave_type_id, entry_type, days, effective_on, source_request_id) values (${tenant}::uuid, ${worker}::uuid, ${typeOf(code)}::uuid, 'debit', ${-days}, ${from}, ${row!.id}::uuid)`;
         return row!.id;
       };
       const annual = await apply(workers[0]!, 'ANNUAL', '2026-01-12', '2026-01-15', 4, 'approved');
