@@ -10,6 +10,8 @@ import { formatPayPeriodMonth } from '@/lib/hr-date';
 // its own filter query as `?from=…`, whitelisted BY SHAPE here, never echoed raw.
 import { payrollListReturnTo } from '@/lib/return-to';
 import { closeAction } from '../../actions';
+import { overtimeNotSent } from '@/app/attendance/payroll-results/not-sent';
+import { OvertimeNotSent } from '@/components/overtime-not-sent';
 
 /**
  * cdb1c6ca — CLOSE BATCH, a screen of its own, reached from the Payroll Process list's row menu.
@@ -99,12 +101,16 @@ export default async function ClosePayrollPage({
     );
   }
 
+  // 77cc26d7 — approved overtime of the month that this payroll does not have. A warning: Yes stays as it is.
+  const notSent = batch.runType === 'regular' && !batch.historyImportAttemptId ? await overtimeNotSent(s, { companyIds: [batch.companyId], payMonth: batch.payPeriod }) : [];
+
   return (
     <div className={pageWideCls}>
       {header}
 
       {/* A refused close comes back HERE with the translated reason (closeAction, `surface` flag). */}
       <ErrorBanner message={sp.error} />
+      <OvertimeNotSent rows={notSent} closing />
 
       <Card className="px-4 py-3">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

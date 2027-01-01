@@ -3,6 +3,8 @@ import {DerivedOrganisationPayroll} from '@/components/derived-organisation-payr
 import { ExportDownloadLink } from '@/components/export-download-link';
 import { recordPayrollAccess, recordPayrollAccessRefused } from '@/core/payroll-audit/access-log';
 import { PAYROLL_COMPANY_REFUSED_HREF } from '@/core/payroll-company-access';
+import { overtimeNotSent } from '@/app/attendance/payroll-results/not-sent';
+import { OvertimeNotSent } from '@/components/overtime-not-sent';
 import Link from 'next/link';
 import { payrollCloseCycleLabel, payrollRunLabel } from '@/core/payslip-cycle-label';
 import { notFound, redirect } from 'next/navigation';
@@ -266,6 +268,9 @@ export default async function BatchPage({
           ),
         }
       : null;
+  // 77cc26d7 — before this payroll is closed: approved overtime of the month that it does not have. A warning only.
+  const notSent = batch.status === 'processed' && batch.runType === 'regular' && !batch.historyImportAttemptId
+    ? await overtimeNotSent(s, { companyIds: [batch.companyId], payMonth: batch.payPeriod }) : [];
   const configReadiness: PayrollReadiness | null =
     batch.status === 'draft'
       ? await payrollReadiness(s, {
@@ -589,6 +594,7 @@ export default async function BatchPage({
       />
 
       <ErrorBanner message={error} />
+      <OvertimeNotSent rows={notSent} closing />
       {taxHeld.length > 0 && (
         <section aria-label={t('taxHeldTitle', { n: taxHeld.length })} className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950">
           <div className="flex flex-wrap items-start gap-3">
