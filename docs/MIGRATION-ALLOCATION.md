@@ -1,3 +1,27 @@
+# Approved Sick Leave takes its dates out of approved Annual Leave (board a57a182b), 2 January 2027
+
+Reserve `11220_leave_replaces_annual_leave`, journal index `14620`, timestamp `1795495011220`, SQL SHA-256
+`cc836389255b7bb364e5ad9e9135e162f6f7c9855308c6841847de45dc6c8730`. PROVISIONAL: allocated by the release
+coordinator on 2 January 2027, after `11200` (index `14600`) and `11210` (index `14610`), which belong to other branches. A lower number
+arriving after a higher one is applied would be silently skipped, so nothing below 11220 may be installed after it. It needs `10580` (the
+key of an application it refers to), `10910` (the Entitlement Type) and the turns of `10420` and `10430`, and none of its neighbours.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted
+owner.
+
+Two columns with a constant default, so neither table is rewritten. `leave_type.replaces_annual_leave` (false) is the tick "Replace
+approved Annual Leave on the same dates". It is switched on for every leave type with a balance whose role is sick, hospitalization or
+maternity, or that has no role and the code SICK, HOSPITALIZATION, MATERNITY or MC; no name is read, and each such type gets one system
+`leave-type.updated` event. `leave_request.replaced_by_request_id` (null) is set only on the cancelled part of an Annual Leave
+application: a key on tenant, employment and application, a CHECK and a partial index. One function is new,
+`app.leave_replacement_waiting_outside(uuid)`, read only, for the approver outside the reporting line: the dates and days of the Annual
+Leave concerned, for exactly the requests `10430` opens to the caller. No policy, trigger or existing function changes, and no
+application, balance or payroll row is read or written. The previous build ignores both columns. `DISCARD PLANS` for the reason of
+`10950`. `lock_timeout` is 5 seconds. Populated-table evidence: `test/leave-replaces-annual-11220-upgrade.test.ts`, in one run with the
+migrations after `10430` `test/leave-proration-11170-upgrade.test.ts`, as the restricted owner on the installed roles
+`test/restricted-owner-release-upgrade.test.ts`. What an installation has and what it gets:
+`scripts/list-leave-types-a57a182b.sql` (read only). Decision: `docs/adr/2027-01-02-approved-sick-leave-replaces-annual-leave.md`. This
+record carries no deployment authority.
+
 # The payslip history filter keeps a steady plan, 1 January 2027
 
 Reserve `11190_payroll_history_effective_steady_plan`, journal index `14590`, timestamp `1795495011190`, SQL SHA-256

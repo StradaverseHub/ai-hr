@@ -25,6 +25,7 @@ import {seedCatalogsAt} from '../scripts/seed-catalogs';
 import {closeAll,entitledCtx,owner,resetDb,seedBase,setModule} from './harness';
 import {assertApprovedUpgradeTail} from './helpers/approved-upgrade';
 import {changedBy10950,dropsBalanceRule10950,minimumAfter10950} from './helpers/leave-minimum-10950';
+import {tickedBy11220} from './helpers/leave-replaces-annual-11220';
 import {copyTenantRowsAtPrefix} from './helpers/prefix-seed';
 import {PROJECT_INSTALLED_OWNERSHIP} from './helpers/installed-owner-projection';
 import {pgSqlState} from '../lib/db-error';
@@ -442,6 +443,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14580,version:'7',when:1795495011180,tag:'11180_replacement_holiday_organisation_rule',breakpoints:true},
  // 1 Jan 2027 (11190, PROVISIONAL) — app.payroll_history_effective_ids finds the payslips asked about by id before it meets the history tables: one restated function body, the same answers. No table, policy, grant or row changes.
  {idx:14590,version:'7',when:1795495011190,tag:'11190_payroll_history_effective_steady_plan',breakpoints:true},
+ // 2 Jan 2027 (board a57a182b, 11220, PROVISIONAL) — approved Sick Leave takes its dates out of approved Annual Leave: leave_type.replaces_annual_leave (not null, default false; on for the sick, hospitalization and maternity roles, and for a type without a role whose code is SICK, HOSPITALIZATION, MATERNITY or MC, one system leave-type.updated event each), leave_request.replaced_by_request_id (null on every existing row) with a self key on the (tenant, employment, id) key of 10580, a CHECK and a partial index, and one new read-only definer for an approver outside the reporting line. No other row, policy, grant, trigger or function changes.
+ {idx:14620,version:'7',when:1795495011220,tag:'11220_leave_replaces_annual_leave',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -878,7 +881,8 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // the cycle every company of its tenant uses, c2c for calendar and a2a for anniversary; a tenant with mixed cycles or
     // no company keeps NULL. The 0925/9500 trigger moves rule_version on each such row. Every original row is still
     // there, the expected cycle is derived here from the original company rows, and nothing else in any row changes.
-    // 10950 (54667f1a) is another: the minimum that stands for the row's durations, moving rule_version once more.
+    // 10950 (54667f1a) is another: the minimum that stands for the row's durations, moving rule_version once more. So is 11220
+    // (a57a182b) for the sick, hospitalization and maternity types: its column is not one of these, its rule_version is.
     if(table==='public.leave_type'){
      type TypeRow={id:string;tenant_id:string;year_cycle_override?:string|null;rule_version?:number};
      const cycles=new Map<string,Set<string>>();
@@ -889,7 +893,7 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
      expect(before.size,table+' has one row per id').toBe(original.rows.length);expect(after.size,table+' keeps every leave type').toBe(before.size);
      for(const [id,row]of before){
       const to=backfill(row);expect(dropsBalanceRule10950(row),table+' '+id+' has no rule 10950 drops').toBe(false);
-      const moves=(to===null?0:1)+(changedBy10950(row)?1:0);
+      const moves=(to===null?0:1)+(changedBy10950(row)?1:0)+(tickedBy11220(row)?1:0);
       expect(after.get(id),table+' keeps '+id).toEqual({...row,...(to===null?{}:{year_cycle_override:to}),...('min_days_per_application' in row?{min_days_per_application:minimumAfter10950(row)}:{}),...(moves>0&&'rule_version' in row?{rule_version:Number(row.rule_version)+moves}:{})});
      }
      continue;

@@ -936,6 +936,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14580,when:1795495011180,tag:'11180_replacement_holiday_organisation_rule'},
  // 1 Jan 2027 (11190, PROVISIONAL) — app.payroll_history_effective_ids finds the payslips asked about by id before it meets the history tables: one restated function body, the same answers. No table, policy, grant or row changes.
  {idx:14590,when:1795495011190,tag:'11190_payroll_history_effective_steady_plan'},
+ // 2 Jan 2027 (board a57a182b, 11220, PROVISIONAL) — approved Sick Leave takes its dates out of approved Annual Leave: leave_type.replaces_annual_leave (not null, default false; on for the sick, hospitalization and maternity roles, and for a type without a role whose code is SICK, HOSPITALIZATION, MATERNITY or MC, one system leave-type.updated event each), leave_request.replaced_by_request_id (null on every existing row) with a self key on the (tenant, employment, id) key of 10580, a CHECK and a partial index, and one new read-only definer for an approver outside the reporting line. No other row, policy, grant, trigger or function changes.
+ {idx:14620,when:1795495011220,tag:'11220_leave_replaces_annual_leave'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1134,6 +1136,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11170_leave_type_proration_rule':'3c1e0a7a142a48fcfc2f6a1cfaae037ee6520ccc20a25ef5e293182127794980',
  '11180_replacement_holiday_organisation_rule':'c44310fb58fc2f144263c8266ebe9fc35da5e34a671d362f31c0216c4eafd67a',
  '11190_payroll_history_effective_steady_plan':'83439aba85a63702d1767f71f006965f0e8f636f5b50ada78843a337f387cc99',
+ '11220_leave_replaces_annual_leave':'cc836389255b7bb364e5ad9e9135e162f6f7c9855308c6841847de45dc6c8730',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1733,6 +1736,8 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // 8c6b510b (11090): no cancellation or step that predates it records how it was decided on behalf of its approver.
  {tag:'11090_leave_cancellation_on_behalf',table:'leave_cancellation_step',columns:['acting_mode','on_behalf_of_employment_id','decided_by_user_id']},
  {tag:'11090_leave_cancellation_on_behalf',table:'leave_cancellation_request',columns:['decided_acting_mode','decided_on_behalf_of_employment_id','decided_by_user_id']},
+ // a57a182b (11220): no application that predates it was replaced by approved Sick Leave.
+ {tag:'11220_leave_replaces_annual_leave',table:'leave_request',columns:['replaced_by_request_id']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.
@@ -1750,7 +1755,10 @@ export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_a
  // a90db304 (11070): every run that predates it was started by a person and finished; nobody was counted as failed.
  {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',column:'execution_type',value:'manual'},
  {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',column:'status',value:'completed'},
- {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',column:'employees_errored',value:0}] as const);
+ {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',column:'employees_errored',value:0},
+ // a57a182b (11220): no leave type of these fixtures is sick, hospitalization or maternity leave, so none replaces Annual Leave. The
+ // types the migration does tick are proved in test/leave-replaces-annual-11220-upgrade.test.ts.
+ {tag:'11220_leave_replaces_annual_leave',table:'leave_type',column:'replaces_annual_leave',value:false}] as const);
 /** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
  * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
  * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same

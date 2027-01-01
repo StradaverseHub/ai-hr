@@ -17,6 +17,7 @@ import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { expect, it } from 'vitest';
 import { createDb, type SessionContext, type Tx } from '../db/client';
+import { tickedBy11220 } from './helpers/leave-replaces-annual-11220';
 
 const TAG = '11170_leave_type_proration_rule';
 
@@ -107,7 +108,8 @@ it('gives every leave type its first rule for the day after, moves nothing, and 
   expect((await db.client`select count(*)::int as n from leave_type_proration_rule`)[0].n).toBe(8);
   for (const g of groups) for (const [code, , , cycle, , keeps] of KINDS) expect(await history(g.types[code]), code).toEqual([[cycle, true, true, keeps, day.next, null]]);
   const now = await kept();
-  same(now.types, old.types); same(now.ledger, old.ledger); same(now.employments, old.employments);
+  // 11220 (board a57a182b), in the same run, ticks the sick leave type, which moves its rule version once.
+  same(now.types, old.types.map((row) => ({ ...row, rule_version: Number(row.rule_version) + (tickedBy11220(row) ? 1 : 0) }))); same(now.ledger, old.ledger); same(now.employments, old.employments);
   expect(now.employments.map((row) => row.end_recorded_at), 'also not for whoever has a last day already').toEqual([null, null, null, null]);
   expect((await db.client`select relrowsecurity as on from pg_class where oid = 'public.leave_type_proration_rule'::regclass`)[0].on).toBe(true);
   expect((await db.client`select privilege_type as p from information_schema.role_table_grants where table_name = 'leave_type_proration_rule' and grantee = 'ai_hr_app' order by 1`).map((r) => r.p)).toEqual(['INSERT', 'SELECT']);
@@ -210,6 +212,8 @@ it('in one run from an earlier level, with a later migration that writes to the 
     for (const row of await rows('leave_type')) {
       expect(String(row.name)).toMatch(/ 2$/);
       for (const column of required) expect(row[column], `${row.code}: ${column}`).not.toBeNull();
+      // 11220 writes its tick in the same run, and the later statements above keep it.
+      expect(row.replaces_annual_leave, `${row.code}: replaces_annual_leave`).toBe(row.code === 'SICK');
     }
   });
 }, 420_000);

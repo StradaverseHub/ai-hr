@@ -105,14 +105,15 @@ it('makes Not shown Optional, clears ticks nobody read, and changes no other for
       groups.push({ tenant, types, reasons });
     }
 
-    // 11170 (board 80f9d462), in the same run, adds employment.end_recorded_at; its own upgrade test reads that column.
-    const digest = async (relation: string, order = 'id') => (await db.client.unsafe(`select count(*)::int as rows, md5(string_agg((to_jsonb(t) - 'end_recorded_at')::text, '|' order by ${order})) as digest from public.${relation} t`)).map((r) => ({ ...r }))[0]!;
+    // 11170 (board 80f9d462), in the same run, adds employment.end_recorded_at; its own upgrade test reads that column. So does
+    // 11220 (board a57a182b) for leave_request.replaced_by_request_id and leave_type.replaces_annual_leave.
+    const digest = async (relation: string, order = 'id') => (await db.client.unsafe(`select count(*)::int as rows, md5(string_agg((to_jsonb(t) - 'end_recorded_at' - 'replaced_by_request_id')::text, '|' order by ${order})) as digest from public.${relation} t`)).map((r) => ({ ...r }))[0]!;
     const ofThis = `coalesce(payload->>'migration', '') = '${TAG}'`;
     const kept = async () => ({
       applications: await digest('leave_request'), reasons: await digest('leave_reason'), companies: await digest('company'), employments: await digest('employment'),
       otherEvents: (await db.client.unsafe(`select count(*)::int as rows from public.domain_event where not (${ofThis})`))[0]!.rows,
     });
-    const readTypes = async () => new Map((await db.client`select to_jsonb(t) as value from public.leave_type t`).map((r) => [(r.value as Row).id as string, r.value as Row] as const));
+    const readTypes = async () => new Map((await db.client`select to_jsonb(t) - 'replaces_annual_leave' as value from public.leave_type t`).map((r) => [(r.value as Row).id as string, r.value as Row] as const));
     const ticksOf = async () => (await db.client<{ type: string; reason: string }[]>`select leave_type_id as type, leave_reason_id as reason from leave_type_reason order by 1, 2`).map((r) => `${r.type} ${r.reason}`);
     const events = async () => (await db.client.unsafe(`select tenant_id, aggregate_type, aggregate_id, event_type, actor_type, actor_id, subject_employment_id, payload from public.domain_event where ${ofThis} order by tenant_id, aggregate_id`)).map((r) => ({ ...r }));
     const old = await kept(), oldTypes = await readTypes(), oldTicks = await ticksOf(), oldEvents = await events();
