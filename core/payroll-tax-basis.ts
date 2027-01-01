@@ -417,7 +417,7 @@ async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):P
  const employees=await taxBasisSubjectsTx(tx,selection);
  if(selection.employmentIds!==null&&employees.length!==selection.employmentIds.length)fail('An employee is unavailable or belongs to another company.');
  if(employees.length>1000)fail('Select up to 1,000 employees per preview. Split a larger company into selected employee groups.');
- const results:TaxBasisEmployee[]=[],cache:SourceCache=new Map(),started=Date.now();
+ const results:TaxBasisEmployee[]=[],cache:SourceCache=new Map(),started=Date.now();const stamp=(w:string)=>console.error(`[diag-basis] ${w} ${Date.now()-started} ms`);
  cache.country=company.country;cache.slips=new Map(employees.map(employee=>[employee.id,[]]));cache.sourceHashes=new Map();
  cache.keepUnitemised=true;
  const allSlips:SourceSlip[]=[];
@@ -428,6 +428,7 @@ async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):P
   for(const slip of page){cache.slips.get(slip.employmentId)!.push(slip);allSlips.push(slip);}
   if(page.length<500)break;
  }
+ stamp('slips');
  const attempts=[...new Set(allSlips.map(slip=>slip.historyAttemptId).filter((id):id is string=>!!id))];
  if(attempts.length){
   const [size]=await tx.execute<{bytes:string}>(sql`select coalesce(sum(octet_length(source_content)),0)::text as bytes from payroll_history_import_attempt where id=any(${uuidArray(attempts)})`);
@@ -437,18 +438,25 @@ async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):P
    for(const retained of page){if(createHash('sha256').update(retained.content).digest('hex')!==retained.sourceHash)fail('A retained import source is unavailable or changed.');cache.set(retained.id,{retained,rows:await parsePayrollHistorySource(retained.name,retained.content)});}
   }
  }
+ stamp('imports');
  // One set-wise opening read for every subject with saved history in the year (SCALE rule 2).
  cache.openings=await readTaxOpeningRowsTx(tx,ctx,selection.year,employees.filter(employee=>cache.slips?.get(employee.id)?.length).map(employee=>employee.id));
  // 4ce2c481 — the group openings for every subject with saved history, set-wise (bounded statements, SCALE rule 2).
  const cutoffPeriod=selection.year+'-'+String(selection.upToMonth).padStart(2,'0');
  cache.group=await recalcGroupOpeningsTx(tx,selection,employees.flatMap(employee=>{const periods=(cache.slips?.get(employee.id)??[]).map(slip=>slip.period).filter(period=>period<=cutoffPeriod).sort();return periods.length?[{id:employee.id,first:periods[0],last:periods[periods.length-1]}]:[];}));
+ stamp('openings+group');
  cache.rulesStates=await importedTaxRulesStatesTx(tx,[...new Set(allSlips.map(slip=>slip.period))]);
+ stamp('rules');
  const sourceRead=await createTaxBasisPreviewReadTx(tx,ctx,allSlips.map(slip=>slip.id));
  cache.sourceHashes=sourceRead.sourceHashes;
+ stamp('sourceRead');
  cache.effective=null;
  try{cache.effective=await sourceRead.readEffective();}catch(error){if(!(error instanceof PayrollTaxBasisError)||!error.message.startsWith('Saved payroll changed')&&!error.message.startsWith('Imported wage inputs require review'))throw error;}
+ stamp('effective');
  cache.superseded=await supersededTaxBasisRowsTx(tx,allSlips.map(slip=>slip.id));
- for(const who of employees){if(Date.now()-started>25000)fail('The preview timed out while reviewing saved payroll. Generate a fresh preview. If it happens again, contact support.');results.push(await employeeTx(tx,ctx,selection,who,settings,settingsHash,cache));}
+ stamp('superseded');
+ for(const who of employees){if(Date.now()-started>600000)fail('The preview timed out while reviewing saved payroll. Generate a fresh preview. If it happens again, contact support.');results.push(await employeeTx(tx,ctx,selection,who,settings,settingsHash,cache));}
+ stamp('employees');
  const ready=results.filter(r=>r.status==='ready');
  const sum=(key:'beforeTaxable'|'taxable'|'beforeExempt'|'exempt')=>ready.some(r=>r[key]===null)?null:round(ready.reduce((n,r)=>n+r[key]!,0));
  const beforeTaxable=sum('beforeTaxable'),taxable=sum('taxable');

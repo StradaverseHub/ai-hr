@@ -63,6 +63,9 @@ describe('app.payroll_tax_basis_source_digest',()=>{
   expect(draft.plan.counts.invalid).toBe(0);
   await confirmPayrollHistoryUpload(ctx,{attemptId:draft.attemptId,previewHash:draft.plan.previewHash,confirmReplacement:true});
   await owner.db.update(schema.payComponent).set({includedInPcb:true}).where(eq(schema.payComponent.id,travel.id));
+  const stats=await owner.client`select relname,n_live_tup::int live,n_mod_since_analyze::int modified,last_autoanalyze::text at,(select reltuples::int from pg_class c where c.oid=s.relid) planned from pg_stat_user_tables s where relname like 'payroll_%' or relname in ('payslip','employment','person') order by n_live_tup desc limit 14`;
+  console.error('[diag-basis] stats '+JSON.stringify(stats));
+  for(const round of ['as it is','again','after analyze']){if(round==='after analyze')await owner.client`analyze`;console.error('[diag-basis] == '+round);await previewTaxBasisRecalculation(ctx,{companyId:b.companyId,year:2026,upToMonth:MONTHS,employmentIds:null});}
   const preview=await previewTaxBasisRecalculation(ctx,{companyId:b.companyId,year:2026,upToMonth:MONTHS,employmentIds:null});
   expect(preview.eligibleCount).toBe(EMPLOYEES);
   const opened=await confirmTaxBasisRecalculation(ctx,{previewId:preview.previewId,previewHash:preview.previewHash});
