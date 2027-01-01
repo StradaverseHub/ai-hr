@@ -119,6 +119,7 @@ export {readPersonLine,previewPersonLine,applyPersonLine} from './onehr/person-l
 export * from './onehr/admin-lists';
 export * from './onehr/people-find-service';
 export {readPersonAdmin,type PersonAdmin,type PersonAdminPorts} from './onehr/person-admin-service';
+export {listPersonConversations,openPersonConversation} from './onehr/person-conversations';
 export {readJoiners,type Joiners} from './onehr/joiners-service';
 export {readDataCheck,exportDataCheck,clearEmptyPanelPlaces,type DataCheck} from './onehr/data-check-service';
 export {findPersonCompetencies,addPersonCompetency,type CompetencyFinds} from './onehr/competency-add-service';
