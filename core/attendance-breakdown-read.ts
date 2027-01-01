@@ -137,7 +137,7 @@ export async function readAttendanceBreakdownFactsTx(
   if (!employmentIds.length) return empty;
   const employments = ids(employmentIds);
   // 1. Each employment's company, and 2. payroll rights for each of those companies, resolved once per company.
-  const companies = await tx.execute<{id: string; company_id: string}>(sql`select id, company_id from employment where id in ${uuidList(employments)}`);
+  const companies = await tx.execute<{id: string; company_id: string}>(sql`select id, company_id from employment where id = any(${uuidArrayParam(employmentIds)})`);
   const companyOf = new Map(companies.map((row) => [row.id, row.company_id]));
   const companyIds = [...new Set([...companyOf.values(), ...earlierCompanies])];
   const rights = companyIds.length ? await tx.execute<{id: string; visible: boolean}>(sql`
