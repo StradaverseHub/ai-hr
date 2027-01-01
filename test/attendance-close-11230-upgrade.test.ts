@@ -107,8 +107,10 @@ it('11230 applies as the restricted owner over existing rows, changes none of th
    await tx.execute(sql`update attendance_close set state='closed',revision=1,closed_by=${closes.session.userId!}::uuid`);
   });
   expect(await late(closes)).toBe(LOCKED);
-  for(const [relation,change] of [['attendance_punch',"punch_at='09:05'"],['attendance_correction','requested_ot_minutes=45'],['attendance_day_adjustment',"day_kind='off_day'"],['attendance_overtime_source','revision=revision+1,current_calculation_id=null'],['roster_assignment','is_rest_day=true,shift_id=null'],['toil_accrual',"status='reversed'"],['employment_shift_arrangement','superseded_at=now()']] as const)
-   expect(await outcome(db.client.unsafe(`update ${relation} set ${change} where employment_id='${closes.worker}'::uuid`)),relation).toBe(LOCKED);
+  // With HR signed in: under this owner the guards of Attendance that came before ask who is writing, before the change reaches this one.
+  const changed:Record<string,string>={};for(const [relation,change] of [['attendance_punch',"punch_at='09:05'"],['attendance_correction','requested_ot_minutes=45'],['attendance_day_adjustment',"day_kind='off_day'"],['attendance_overtime_source','revision=revision+1,current_calculation_id=null'],['roster_assignment','is_rest_day=true,shift_id=null'],['toil_accrual',"status='reversed'"],['employment_shift_arrangement','superseded_at=now()']] as const)
+   changed[relation]=await outcome(db.withTenant(closes.session,tx=>tx.execute(sql.raw(`update ${relation} set ${change} where employment_id='${closes.worker}'::uuid`))));
+  expect(changed).toEqual(Object.fromEntries(SOURCES.filter(relation=>relation!=='attendance').map(relation=>[relation,LOCKED])));
   // The next date, the other customer, and a date nobody closed: as before.
   expect(await clock(closes,NEXT)).toBe('accepted');expect(await late(never)).toBe('accepted');expect(await clock(never,NEXT)).toBe('accepted');
   const closedDays=(who:Customer)=>asApp(who,async tx=>Array.from(await tx.execute<{date:string}>(sql`select attendance_date::text as date from app.attendance_closed_days(array[${closes.worker}::uuid,${never.worker}::uuid],'2026-01-01','2026-12-31')`),row=>row.date));

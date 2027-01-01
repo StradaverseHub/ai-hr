@@ -230,7 +230,8 @@ describe('77cc26d7 · changes that stay allowed do not move what was stored',()=
   let review:readonly string[]=[];
   await unmoved('22 · the employee\'s holiday calendar',async()=>{review=(await saveEmploymentHolidayCalendarAssignment(f.ctx,{employmentId:id,startDate:may(1),endDate:may(31),selection:{kind:'state',state:'Johor'}})).reviewDates;});
   expect(review).toContain(may(4));
-  await unmoved('25 · a Payroll Exclusion',()=>addPayrollExclusion(f.ctx,{companyId:f.b.companyId,employmentId:id,from:may(20),to:may(22),reason:'Fictional reason'}));
+  // To the end of the month: Payroll refuses one with paid days on both sides.
+  await unmoved('25 · a Payroll Exclusion',()=>addPayrollExclusion(f.ctx,{companyId:f.b.companyId,employmentId:id,from:may(20),to:may(31),reason:'Fictional reason'}));
   const next=await secondCompany(f);
   await unmoved('25 · a transfer',()=>createMovementEvent(f.ctx,{employmentId:id,kind:'entityTransfer',effectiveDate:addCalendarDays(todayInKualaLumpur(),1),companyId:next.companyId,departmentId:next.departmentId}));
   await unmoved('25 · leaving',()=>owner.db.update(s.employment).set({terminatedOn:may(28)}).where(eq(s.employment.id,id)));

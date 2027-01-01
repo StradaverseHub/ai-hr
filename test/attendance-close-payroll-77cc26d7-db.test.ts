@@ -61,9 +61,10 @@ describe('77cc26d7 · payroll over closed dates',()=>{
   const run=await openRun(f);await prefillShiftDifferentialFromRoster(f.ctx,{batchId:run});
   const preview=await evaluateAllowancesForPeriod(f.ctx,{policyId,month:PERIOD,batchId:run});await transferAllowancesToBatch(f.ctx,{policyId,batchId:run,expectedDigest:preview.inputDigest});
   await generatePayslips(f.ctx,{batchId:run});const first=await samePay(run,closed,open,before,'processed');
-  // By hand: 10 + 15 and 20 minutes at RM 0.50, one day at RM 100.00, and 17 h 15 of two rostered shifts at RM 1.25.
+  // By hand: 10 + 15 and 20 minutes at RM 0.50, one day at RM 100.00, 17 h 15 of two rostered shifts at RM 1.25, and RM 0.10 for each of the two
+  // days with both clock times.
   expect(first.attendance.map(line=>[line.kind,line.quantity,line.amount,line.days])).toEqual([['absent','1.00','100.00',[[may(6),1]]],['late_early','45.00','22.50',[[may(4),25],[may(5),20]]]]);
-  expect(first.held).toContainEqual({code:'SHIFT_DIFFERENTIAL',amount:'21.56'});expect(first.held.find(row=>row.code==='ATTENDANCE')?.amount).toMatch(/^[1-9]/);
+  expect(first.held).toContainEqual({code:'SHIFT_DIFFERENTIAL',amount:'21.56'});expect(first.held).toContainEqual({code:'ATTENDANCE',amount:'0.20'});
   await again(f,run,[closed,open]);expect(await samePay(run,closed,open,before,'processed again')).toEqual(first);
   await closeBatch(f.ctx,{batchId:run});expect(await samePay(run,closed,open,before,'closed')).toEqual(first);
  },300_000);
