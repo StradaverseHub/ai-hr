@@ -68,8 +68,8 @@ it('5,000 employees and 31 days are closed by short steps, once, and a clocking 
  const triggerMs=async(name:string,statement:ReturnType<typeof sql>)=>{
   const seen:number[]=[];let rows=0;
   for(let round=0;round<4;round++)await withTenant(ctx,async tx=>{
-   const [plan]=await tx.execute<Record<string,[{Plan:{Plans?:{'Actual Rows':number}[]};Triggers?:{'Trigger Name':string;Time:number}[]}]>>(sql`explain (analyze,format json) ${statement}`),root=plan['QUERY PLAN'][0];
-   const own=(root.Triggers??[]).filter(row=>row['Trigger Name'].startsWith('zz_attendance_closed'));expect(own,name).toHaveLength(1);rows=root.Plan.Plans?.[0]['Actual Rows']??0;
+   const [plan]=await tx.execute<Record<string,[{Plan:{Plans?:{'Parent Relationship':string;'Actual Rows':number}[]};Triggers?:{'Trigger Name':string;Time:number}[]}]>>(sql`explain (analyze,format json) ${statement}`),root=plan['QUERY PLAN'][0];
+   const own=(root.Triggers??[]).filter(row=>row['Trigger Name'].startsWith('zz_attendance_closed'));expect(own,name).toHaveLength(1);rows=root.Plan.Plans?.find(plan=>plan['Parent Relationship']==='Outer')?.['Actual Rows']??0;
    if(round)seen.push(own[0].Time);throw TAKEN_BACK;
   }).catch(error=>{if(error!==TAKEN_BACK)throw error;});
   const ms=Math.round([...seen].sort((a,b)=>a-b)[1]*1000)/1000;note(`triggers, ${name}`,{rows,ms});return {rows,ms};
