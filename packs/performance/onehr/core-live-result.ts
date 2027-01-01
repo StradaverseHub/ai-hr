@@ -11,9 +11,10 @@
  * the rows once for the whole population and hands each person's in.
  */
 import {
-  type Band, type BandSnapshot, type EffectiveBand, type FinalResult, type PmTier, MID_YEAR_SKIP, RESULT_TIER_LABEL,
+  type Band, type BandSnapshot, type EffectiveBand, type FinalResult, type PmTier, BU_CAME_IN_SKIP, MID_YEAR_SKIP, RESULT_TIER_LABEL,
   latePinRaw, pmEffectiveBand, rrTierBands, scopeKeys, sessionOf,
 } from './core-bands';
+import { buPanelCall, type BuPart } from './yearend-bu-panel';
 
 const truthy = (v: string | null | undefined): v is string => typeof v === 'string' && v.length > 0;
 
@@ -145,8 +146,13 @@ export interface LiveRows {
   latePins: readonly { subjectId: Id; axis: Axis; band: Band | null; locks: string | null }[];
   lmOverall: readonly { subjectId: Id; label: Band | null }[];
   chairLocks: readonly ChairLock[];
+  /** The loaded overalls, when `lmOverall` holds a caller's own: a late pin's lock check reads these. */
+  holdsOverall?: readonly { subjectId: Id; label: Band | null }[];
   buPanels: readonly { subjectId: Id; axis: Axis; band: Band; note: string | null; lockedAt: string | null }[];
   pot360: readonly { subjectId: Id; band: Band | null; scoreValid: boolean }[];
+  /** A shared person's calibrator parts (`loadBuPanels`); given, the panel is worked out here, `buPanels` is not read,
+   *  and every shared person in `people` must have an entry on BOTH axes (`liveSnapshots` throws otherwise). */
+  buParts?: readonly { subjectId: Id; axis: Axis; parts: readonly BuPart[] }[];
 }
 export interface LivePerson { pm: BandSnapshot; pot: BandSnapshot; potInput: PotInput }
 
@@ -170,7 +176,9 @@ export function liveSnapshots(rows: LiveRows, chairIsOn: boolean): Map<string, L
   const glock = by(rows.groupLocks, (r) => `${r.axis}|${k(r.groupId)}|${k(r.subjectId)}`);
   const late = by(rows.latePins, (r) => `${r.axis}|${k(r.subjectId)}`);
   const lm = new Map(rows.lmOverall.map((r) => [k(r.subjectId), r.label]));
+  const loaded = rows.holdsOverall ? new Map(rows.holdsOverall.map((r) => [k(r.subjectId), r.label])) : lm;
   const panel = by(rows.buPanels, (r) => `${r.axis}|${k(r.subjectId)}`);
+  const parts = new Map((rows.buParts ?? []).map((r) => [`${r.axis}|${k(r.subjectId)}`, r.parts]));
   const p360 = new Map(rows.pot360.map((r) => [k(r.subjectId), r]));
   const out = new Map<string, LivePerson>();
   for (const u of rows.people) {
@@ -196,10 +204,30 @@ export function liveSnapshots(rows: LiveRows, chairIsOn: boolean): Map<string, L
         latePin: null,
         lmOverall: ax === 'pm' ? lm.get(id) ?? null : null,
         chairBand: chair?.band ?? null, chairLockedAt: chair?.lockedAt ?? null,
-        buPanel: pa ? { band: pa.band, note: pa.note, lockedAt: pa.lockedAt } : null,
+        buPanel: pa && !rows.buParts ? { band: pa.band, note: pa.note, lockedAt: pa.lockedAt } : null,
       };
+      const own = parts.get(`${ax}|${id}`);
+      const raw360 = p360.get(id)?.band ?? null;
+      // the raw band of this axis, as OneHR reads it for the panel and the late pin
+      const raw = ax === 'pm' ? s.lmOverall : raw360;
+      if (rows.buParts && u.buShared && !own) throw new Error(`buParts has no ${ax} entry for shared person ${id}`);
+      if (own) {
+        s.bu = { call: (cameIn) => buPanelCall(own, ax, () => cameIn), fallbackRaw: ax === 'pm' ? null : raw360 };
+      }
       // the pin holds only while a lock it was taken under stands, worked out without the pin (OneHR's recursion guard)
-      if (lp) s.latePin = { band: lp.band, holds: latePinHolds(s, lp.locks) };
+      if (lp) {
+        // OneHR reads this check over the loaded overall, never a caller's: swap it in, then put the caller's back
+        const callers = s.lmOverall;
+        if (ax === 'pm') s.lmOverall = loaded.get(id) ?? null;
+        {
+          const raw = ax === 'pm' ? s.lmOverall : raw360;
+          // whether the panel decided this person, and when, is read without the pin too
+          if (s.bu) { const held = rrTierBands(s, raw).buceo; s.buPanel = held ? s.bu.call(held) : null; }
+          s.latePin = { band: lp.band, holds: latePinHolds(s, lp.locks) };
+        }
+        s.lmOverall = callers;
+      }
+      if (s.bu) s.buPanel = s.bu.call(pmEffectiveBand(s, raw, BU_CAME_IN_SKIP).band);
       return s;
     };
     const pm = axis('pm');

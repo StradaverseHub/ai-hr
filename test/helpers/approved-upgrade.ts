@@ -934,6 +934,14 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14570,when:1795495011170,tag:'11170_leave_type_proration_rule'},
  // 31 Dec 2026 (board 274894d1, 11180, PROVISIONAL) — one replacement public holiday rule for every company: replacement_holiday_policy.company_id may be empty and follows_organisation is new, the check queue gets reconciled_at and individual, an administrator reads the organisation's version, the owner reads the cases first, five read-only functions, two replaced trigger functions and one bulk_job_kind row. No row is written or changed: no rule is saved and nothing is assigned.
  {idx:14580,when:1795495011180,tag:'11180_replacement_holiday_organisation_rule'},
+ // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
+ {idx:15410,when:1795495012010,tag:'12010_onehr_yearend_release'},
+ // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
+ {idx:15420,when:1795495012020,tag:'12020_onehr_yearend_inputs'},
+ // 29 Dec 2026 (Performance Year-End, 12030, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
+ {idx:15430,when:1795495012030,tag:'12030_onehr_yearend_repin_queue'},
+ // 29 Dec 2026 (Performance Year-End, 12040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
+ {idx:15440,when:1795495012040,tag:'12040_onehr_yearend_released_talent'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1582,6 +1590,10 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '6641_lifecycle_manager_recovery_job':'1768a82495459e936190d23d163ef4e344663ef8afd6f426d463b8877719eb01',
  '6650_pay_formula_business_code_registration':'b416b1d6177fb3ffcb4d60b1ff422c49c9af653949929d313910486f9aeadd34',
  '6630_lifecycle_task_documents':'292722980ca749eb22705c835a4cd1648a8e5fd29af72a14e89c7b0b7c311e33',
+ '12010_onehr_yearend_release':'d6fd6d76c5bde65816c5b4c0b2cd48085926c26a37e532338137b9c66a698092',
+ '12020_onehr_yearend_inputs':'f26a83892d77368ccd2b8824e556fa73f46ecc9b2b13884197041c55e86293a1',
+ '12030_onehr_yearend_repin_queue':'6a190d076ea9bfb9f058f5ec6e7de6afc1fab5c6a05780e2ea21b75a6ec43b54',
+ '12040_onehr_yearend_released_talent':'dee9f7fa4ee1943bbecb48cc8411c22f1cc094d6399948fdd5af3c537befd069',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

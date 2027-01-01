@@ -1,0 +1,4592 @@
+{
+ "cases": [
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pmNoOver": null,
+    "pmNoPin": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "raw"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "nothing",
+   "uid": 1,
+   "world": {
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "group"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "group-after",
+   "uid": 1,
+   "world": {
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoPin": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "hod"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "group-blend",
+   "uid": 1,
+   "world": {
+    "app_settings": [
+     {
+      "key": "calib_group_mode:5",
+      "value": "{\"mode\": \"blend\", \"bg\": 40}"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "group"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "blend-no-bgceo",
+   "uid": 1,
+   "world": {
+    "app_settings": [
+     {
+      "key": "calib_group_mode:5",
+      "value": "{\"mode\": \"blend\", \"bg\": 40}"
+     },
+     {
+      "key": "calib_group_nobgceo:5",
+      "value": "1"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoPin": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "hod"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "blend-nobgceo-off",
+   "uid": 1,
+   "world": {
+    "app_settings": [
+     {
+      "key": "calib_group_mode:5",
+      "value": "{\"mode\": \"blend\", \"bg\": 40}"
+     },
+     {
+      "key": "calib_group_nobgceo:5",
+      "value": "0"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoPin": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "hod"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "blend-seated",
+   "uid": 1,
+   "world": {
+    "app_settings": [
+     {
+      "key": "calib_group_mode:5",
+      "value": "{\"mode\": \"blend\", \"bg\": 40}"
+     },
+     {
+      "key": "calib_group_nobgceo:5",
+      "value": "1"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     },
+     {
+      "bgceo_bg": "  BGA ",
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "id": 7,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "group"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "blend-seat-left",
+   "uid": 1,
+   "world": {
+    "app_settings": [
+     {
+      "key": "calib_group_mode:5",
+      "value": "{\"mode\": \"blend\", \"bg\": 40}"
+     },
+     {
+      "key": "calib_group_nobgceo:5",
+      "value": "1"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     },
+     {
+      "bgceo_bg": "BGA",
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "id": 7,
+      "left_at": "2030-01-01 09:00:00",
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "group"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "blend-seat-admin",
+   "uid": 1,
+   "world": {
+    "app_settings": [
+     {
+      "key": "calib_group_mode:5",
+      "value": "{\"mode\": \"blend\", \"bg\": 40}"
+     },
+     {
+      "key": "calib_group_nobgceo:5",
+      "value": "1"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     },
+     {
+      "bgceo_bg": "BGA",
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "id": 7,
+      "role": "admin"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "group"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "blend-seat-elsewhere",
+   "uid": 1,
+   "world": {
+    "app_settings": [
+     {
+      "key": "calib_group_mode:5",
+      "value": "{\"mode\": \"blend\", \"bg\": 40}"
+     },
+     {
+      "key": "calib_group_nobgceo:5",
+      "value": "1"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     },
+     {
+      "bgceo_bg": "BGB",
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "id": 7,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "group"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "blend-own-seat-only",
+   "uid": 1,
+   "world": {
+    "app_settings": [
+     {
+      "key": "calib_group_mode:5",
+      "value": "{\"mode\": \"blend\", \"bg\": 40}"
+     },
+     {
+      "key": "calib_group_nobgceo:5",
+      "value": "1"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bgceo_bg": "BGA",
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "group"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "calib-unit-off",
+   "uid": 1,
+   "world": {
+    "app_settings": [
+     {
+      "key": "calib_group_mode:5",
+      "value": "{\"mode\": \"blend\", \"bg\": 40}"
+     },
+     {
+      "key": "calib_group_nobgceo:5",
+      "value": "1"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "calib_business_group": "BGB",
+      "calib_company": "CoB",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     },
+     {
+      "bgceo_bg": "BGB",
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "id": 7,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "OU",
+     "source": "group"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "highest-group",
+   "uid": 1,
+   "world": {
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "OU",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 6,
+      "subject_id": 1
+     },
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     },
+     {
+      "cycle_id": 1,
+      "id": 5,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "6",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "group"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "group-person-lock",
+   "uid": 1,
+   "world": {
+    "calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "High",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 6,
+      "subject_id": 1
+     }
+    ],
+    "calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 6,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pm_group_locks": [
+     {
+      "cycle_id": 1,
+      "group_id": 5,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "subject_id": 1
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoPin": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potNoPin": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "hod"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potEffective": {
+     "band": "High",
+     "source": "group"
+    }
+   },
+   "id": "group-person-lock-pot",
+   "uid": 1,
+   "world": {
+    "calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "High",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 6,
+      "subject_id": 1
+     }
+    ],
+    "calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 6,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 2,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 2,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "5",
+      "tier": "group"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "pot_group_locks": [
+     {
+      "cycle_id": 1,
+      "group_id": 5,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "OU",
+     "source": "bgceo"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "bu-lock-pm",
+   "uid": 1,
+   "world": {
+    "calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "High",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 4,
+      "subject_id": 1
+     }
+    ],
+    "calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 4,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "BGA",
+      "tier": "bgceo"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "OU",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 3,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 3,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "BGA",
+      "tier": "bgceo"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "cycle_id": 99,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "period_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoPin": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potNoPin": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "hod"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potEffective": {
+     "band": "High",
+     "source": "bgceo"
+    }
+   },
+   "id": "bu-lock-pot",
+   "uid": 1,
+   "world": {
+    "calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "High",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 4,
+      "subject_id": 1
+     }
+    ],
+    "calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 4,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "BGA",
+      "tier": "bgceo"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "OU",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 3,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 3,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "BGA",
+      "tier": "bgceo"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "cycle_id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "period_id": 99
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potNoPin": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "OU",
+     "source": "bgceo"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potEffective": {
+     "band": "High",
+     "source": "bgceo"
+    }
+   },
+   "id": "bu-lock-both",
+   "uid": 1,
+   "world": {
+    "calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "High",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 4,
+      "subject_id": 1
+     }
+    ],
+    "calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 4,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "BGA",
+      "tier": "bgceo"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "OU",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 3,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 3,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "BGA",
+      "tier": "bgceo"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "cycle_id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "period_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoPin": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "hod"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "bu-lock-other-unit",
+   "uid": 1,
+   "world": {
+    "calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "High",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 4,
+      "subject_id": 1
+     }
+    ],
+    "calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 4,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "BGA",
+      "tier": "bgceo"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "OU",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 3,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 3,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "BGA",
+      "tier": "bgceo"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "cycle_id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "period_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "AE",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": {
+     "band": "AE",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmNoPin": {
+     "band": "AE",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "AE",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "Low",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "potNoPin": {
+     "band": "Low",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "AE",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "buceo"
+    },
+    "pot": {
+     "band": "Low",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "potEffective": {
+     "band": "Low",
+     "source": "buceo"
+    }
+   },
+   "id": "buceo-scope-is-company",
+   "uid": 1,
+   "world": {
+    "calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "Low",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 8,
+      "subject_id": 1
+     }
+    ],
+    "calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 8,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "CoA",
+      "tier": "buceo"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 7,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 7,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "CoA",
+      "tier": "buceo"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": true,
+   "direct": {
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoPin": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "hod"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "other-cycle-ignored",
+   "uid": 1,
+   "world": {
+    "chair_locks": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 2,
+      "locked_at": "2030-01-05 09:00:00",
+      "subject_id": 1
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 9,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 2,
+      "id": 9,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "*",
+      "tier": "super"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "result_pins": [
+     {
+      "band": "OU",
+      "cycle_id": 2,
+      "detail": null,
+      "kind": "pm",
+      "stage": "Final",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "BE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "BE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "BE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD review not submitted yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD review not submitted yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "BE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "hod"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD review not submitted yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "mid-year",
+   "uid": 1,
+   "world": {
+    "calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "High",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 4,
+      "subject_id": 1
+     }
+    ],
+    "calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 4,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "BGA",
+      "tier": "bgceo"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 1,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     },
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "OU",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 3,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     },
+     {
+      "cycle_id": 1,
+      "id": 3,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "BGA",
+      "tier": "bgceo"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "cycle_id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "period_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoPin": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "hod"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "no-potential",
+   "uid": 1,
+   "world": {
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "result_pins": [
+     {
+      "band": "High",
+      "cycle_id": 1,
+      "detail": null,
+      "kind": "pot",
+      "stage": "Final",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": true,
+   "direct": {
+    "pm": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmOver": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potNoPin": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "OU",
+     "source": "top"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potEffective": {
+     "band": "High",
+     "source": "top"
+    }
+   },
+   "id": "chair-on",
+   "uid": 1,
+   "world": {
+    "chair_locks": [
+     {
+      "axis": "pm",
+      "band": "OU",
+      "cycle_id": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "subject_id": 1
+     },
+     {
+      "axis": "pot",
+      "band": "High",
+      "cycle_id": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "subject_id": 1
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoPin": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "hod"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "chair-off",
+   "uid": 1,
+   "world": {
+    "chair_locks": [
+     {
+      "axis": "pm",
+      "band": "OU",
+      "cycle_id": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "subject_id": 1
+     },
+     {
+      "axis": "pot",
+      "band": "High",
+      "cycle_id": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "subject_id": 1
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "UA",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": {
+     "band": "UA",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoPin": {
+     "band": "UA",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "UA",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {
+     "pm": true
+    },
+    "pm": {
+     "band": "UA",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "UA",
+     "source": "raw"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "late-pin-holds",
+   "uid": 1,
+   "world": {
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"hod\": \"2030-01-01 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmNoOver": null,
+    "pmNoPin": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {
+     "pm": false
+    },
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "raw"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "late-pin-lapsed",
+   "uid": 1,
+   "world": {
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"hod\": \"2030-01-05 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pmNoOver": null,
+    "pmNoPin": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pmOver": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pot": {
+     "band": "Low",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potNoPin": {
+     "band": "Low",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {
+     "pot": true
+    },
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "raw"
+    },
+    "pot": {
+     "band": "Low",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    },
+    "potEffective": {
+     "band": "Low",
+     "source": "raw"
+    }
+   },
+   "id": "late-pin-pot",
+   "uid": 1,
+   "world": {
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pot",
+      "band": "Low",
+      "cycle_id": 1,
+      "locks": "{}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "calibu": false,
+   "chair": false,
+   "direct": {
+    "pm": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoOver": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmNoPin": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "HOD locked \u2014 BG CEO still to lock"
+    },
+    "pmOver": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potNoPin": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "Not calibrated yet"
+    }
+   },
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "OU",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "hod"
+    },
+    "pot": {
+     "band": "High",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "raw"
+    }
+   },
+   "id": "released-pins",
+   "uid": 1,
+   "world": {
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1,
+      "no_potential": 0
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "result_pins": [
+     {
+      "band": "OU",
+      "cycle_id": 1,
+      "detail": null,
+      "kind": "pm",
+      "stage": "Final",
+      "subject_id": 1
+     },
+     {
+      "band": "High",
+      "cycle_id": 1,
+      "detail": null,
+      "kind": "pot",
+      "stage": "Final",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1,
+      "role": "user"
+     },
+     {
+      "bu_key": "CoA",
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2,
+      "role": "user"
+     }
+    ]
+   }
+  }
+ ],
+ "comment": "Generated by yearend_6b.py from OneHR's own code; never hand-edited.",
+ "provenance": {
+  "definitions": {
+   "CALIB_NOBGCEO_KEY": {
+    "file": "app.py",
+    "line": 110472,
+    "sourceSha256": "b093ffd4521fe1f81e0796fa6a7b29fa1fa33a00080bb1571cf750525cdea26b"
+   },
+   "CALIB_UNIT_LIVE": {
+    "file": "app.py",
+    "line": 13358,
+    "sourceSha256": "7666508218573ca4941f4c05349f4e3ff9c6e618c9afc3ed0564789fa4476e4e"
+   },
+   "CHAIR_SOURCE": {
+    "file": "app.py",
+    "line": 16045,
+    "sourceSha256": "be963df7bb89d44c52f3c78af6928d0d29d97566bbfa91f4d069be902f251356"
+   },
+   "CHAIR_TIER": {
+    "file": "app.py",
+    "line": 16042,
+    "sourceSha256": "423faa98b374bba10c0ccc2e62ea99cbe139e2eb55dadbf86a2029f123a0ec11"
+   },
+   "GROUP_MODES": {
+    "file": "app.py",
+    "line": 110431,
+    "sourceSha256": "40a125ef0f53d764d9df512c784a2db5b45268561af778f0272d211b70395e18"
+   },
+   "PM_SUPER_SCOPE_KEY": {
+    "file": "app.py",
+    "line": 44601,
+    "sourceSha256": "f79a5a6fffb7b10d9b9357eeabc1c30bcdf92c184874011197067c3236077bbc"
+   },
+   "POT_SUPER_SCOPE_KEY": {
+    "file": "app.py",
+    "line": 44602,
+    "sourceSha256": "199bb4a0c89e23276a6943d2ee301aa76f0118e9c7a03944136d37b44770c09e"
+   },
+   "_CALIB_NO_COL": {
+    "file": "app.py",
+    "line": 13279,
+    "sourceSha256": "92f82dc202bb787ce923cdda5f9b50c52261c1c9d4cc4c9416ef8caea0167fde"
+   },
+   "_MY_SKIP_TIERS": {
+    "file": "app.py",
+    "line": 47302,
+    "sourceSha256": "fb1b7a67f7151ff7ae148f837b7ef3cfb627a97c88c0bb3add925ac99913a740"
+   },
+   "_RESULT_TIER_LABEL": {
+    "file": "app.py",
+    "line": 46730,
+    "sourceSha256": "3d013de1742f78537b56c30b7c84b9531c6fdcb43b855f2124ad4680b4b42b0d"
+   },
+   "_RR_PM_TIERS": {
+    "file": "app.py",
+    "line": 46658,
+    "sourceSha256": "40d87800fb399405eae03cb7dd40a2fe7eef1a096e0dd9ca93ac4ed8ff2ec83b"
+   },
+   "_RR_POT_TIERS": {
+    "file": "app.py",
+    "line": 46659,
+    "sourceSha256": "8ecd753b629e250c56b4dc0d7175b9a8286333b6f6b89f74aa8c39e13d918c63"
+   },
+   "_bgceo_seats_by_bg": {
+    "file": "app.py",
+    "line": 110487,
+    "sourceSha256": "59d6d8e5bc18a57dd0a5767d6489b9613933f1fe70b685f53ef755c707bbb765"
+   },
+   "_calib_group_map_read": {
+    "file": "app.py",
+    "line": 24797,
+    "sourceSha256": "2c69c8a6bd6f603c3c0a8ee89671dddeb60ac5eb7cef4a00977a5882147bba70"
+   },
+   "_calib_group_mode_of": {
+    "file": "app.py",
+    "line": 110455,
+    "sourceSha256": "51e2e09c303bc8b033910fa30203f405199090ef96f380658390ad5124b183ce"
+   },
+   "_chair_locked_band": {
+    "file": "app.py",
+    "line": 16077,
+    "sourceSha256": "548b5c09dfbeb4e0b9956114da4ec8ab0c8f2cbba6bc3799225a3561b0543d00"
+   },
+   "_chair_locks": {
+    "file": "app.py",
+    "line": 16054,
+    "sourceSha256": "20b155422dac26af98a193ba134faa95d76c84bb28dca89d4873c447bef34485"
+   },
+   "_chair_tier_counts": {
+    "file": "app.py",
+    "line": 16048,
+    "sourceSha256": "6e7b42ba44e0a2ba59a6bb493bcb4d352fbf44f49fe655bfae6d876c26011296"
+   },
+   "_late_band_decided": {
+    "file": "app.py",
+    "line": 24680,
+    "sourceSha256": "045dc2eede55345a07ff2403f60e3b79f6e6be4de73f8ce5a94addd10a7c0643"
+   },
+   "_late_band_pin": {
+    "file": "app.py",
+    "line": 24605,
+    "sourceSha256": "75f15425df702e4101d3e77fb3a25f63863d33cfbcfecc4809219b2c7fe33bb9"
+   },
+   "_late_band_pin_row": {
+    "file": "app.py",
+    "line": 24587,
+    "sourceSha256": "7726366d72a7705e3cfa07e892ce9ac151e274cf7edc2e7b91a5cc58841a0086"
+   },
+   "_late_pin_guards": {
+    "file": "app.py",
+    "line": 24666,
+    "sourceSha256": "89e8b7a35a9bc0a8ee9f0e47aef9dd836ea1b27db9f973b928416eb1b9c98e7d"
+   },
+   "_late_pin_holds": {
+    "file": "app.py",
+    "line": 24614,
+    "sourceSha256": "3a0d50e546a60e4423ddbac8d04ac4f03ead1cfe94292922154a28b92483a6eb"
+   },
+   "_late_pin_raw": {
+    "file": "app.py",
+    "line": 24719,
+    "sourceSha256": "ab028252fa127fa31a1586fb895cacaa8786ea01c962e1c43a2f221cf5c8abe6"
+   },
+   "_row_get": {
+    "file": "app.py",
+    "line": 20912,
+    "sourceSha256": "4098a20f6b5adf7576b4e30b115a483559a24be9c799a10c462f45b7a5345bf6"
+   },
+   "_rr_tier_bands": {
+    "file": "app.py",
+    "line": 46668,
+    "sourceSha256": "881e675731299e01599e274326874b71010d9276903bd02fc971c1691c451d1e"
+   },
+   "_rr_tier_keys": {
+    "file": "app.py",
+    "line": 46662,
+    "sourceSha256": "46cdb3bdd9ea65dc87fcd5395f35437e1e7c32f97404b3c5081be66da6ec9c66"
+   },
+   "calib_group_mode": {
+    "file": "app.py",
+    "line": 110434,
+    "sourceSha256": "a4702399394cf012b8c0eceae13dbfd54af761a2379a9245c722555c248115be"
+   },
+   "calib_group_mode_for": {
+    "file": "app.py",
+    "line": 110507,
+    "sourceSha256": "43ede833dc561668333d60084497825e3fae080fd04e1c1d0657f50caa78a039"
+   },
+   "calib_group_nobgceo_on": {
+    "file": "app.py",
+    "line": 110476,
+    "sourceSha256": "c439dda702cf36e0bf0bb392b3cd28d66ea5be7b307ba88cbb7a95550bab8ec9"
+   },
+   "calib_has_no_bgceo": {
+    "file": "app.py",
+    "line": 110499,
+    "sourceSha256": "e384c41e53316884bc43bbdab5f54f96842223361ac386b598bcce04db663bd6"
+   },
+   "calib_unit": {
+    "file": "app.py",
+    "line": 13271,
+    "sourceSha256": "732f413d860098d3254c4c495bdec69cbbc82e12e41a264a304f02fe529067a4"
+   },
+   "calib_unit_live": {
+    "file": "app.py",
+    "line": 13361,
+    "sourceSha256": "d8b63f489f687943cb2d4c2d011ca342aa9d5e755532281dad9a0f18d7356094"
+   },
+   "calib_unit_of": {
+    "file": "app.py",
+    "line": 13296,
+    "sourceSha256": "c4947086a1ab396c6b3599704c21820860f8413fcb01cba4e8c67531a4bedbf2"
+   },
+   "calibration_group_of": {
+    "file": "app.py",
+    "line": 24758,
+    "sourceSha256": "e1f6eb3b0777ed32bcc448430edcf79f739de27d98ca34729dccc2ff876a741a"
+   },
+   "chair_on": {
+    "file": "app.py",
+    "line": 15477,
+    "sourceSha256": "03f7bfc0a242b7dddb268b690e4811fc609227a44d30ea64732edb24269bcf82"
+   },
+   "cycle_has_potential": {
+    "file": "app.py",
+    "line": 47420,
+    "sourceSha256": "0ca46986b5ecc488741051efdf89bc6abc1f07052cacecb573dae9f25a0146b2"
+   },
+   "cycle_is_mid_year": {
+    "file": "app.py",
+    "line": 47305,
+    "sourceSha256": "1fccf6ad2f519aeed03b7f2991a007e74ee48a0ee527cb14c6f0c96960c2d00d"
+   },
+   "effective_band": {
+    "file": "app.py",
+    "line": 24815,
+    "sourceSha256": "5a2a32b2d6a137a8c644a3af7e48a71329ce52250521bc667c9d78bcfed106cb"
+   },
+   "final_result": {
+    "file": "app.py",
+    "line": 47099,
+    "sourceSha256": "6e185524e3bc11adda761ba4769fd624a99be70b42ef2418b9a6a0d3b1d0d785"
+   },
+   "pm_effective_band": {
+    "file": "app.py",
+    "line": 46551,
+    "sourceSha256": "9970c60effdda03f0b45f8a62343b130f6370c89e559b5f2d692d43a166b4d5e"
+   },
+   "pot_band_places": {
+    "file": "app.py",
+    "line": 24802,
+    "sourceSha256": "3be25ed5ed958c05d062098364e70e4c177f6691919e849a1ff1a435881b9273"
+   }
+  },
+  "fileSha256": {
+   "app.py": "f7b3575b0bece4090e35b2f477ffe9f937e3a910a2b1ccfb8c2a157d2581d949"
+  },
+  "onehrCommit": "1b5dee4a"
+ }
+}

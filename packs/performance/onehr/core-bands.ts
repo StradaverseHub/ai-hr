@@ -75,11 +75,20 @@ export interface BandSnapshot {
   /** chair_locks.locked_at of that band, read only by the late-pin check. */
   chairLockedAt?: string | null;
   /** `bu_panel_call`'s weighted call where buShared. */
-  buPanel: { band: Band; note: string | null; lockedAt?: string | null } | null;
+  buPanel: BuCall | null;
+  /**
+   * The shared panel worked out per question, as OneHR `bu_panel_call`: a locked calibrator who kept counts as "the band as
+   * it came in", which differs by caller. `fallbackRaw` is the raw band `_bu_came_in` reads when the running band is empty.
+   * Given, it replaces `buPanel` in pmEffectiveBand and rrTierBands.
+   */
+  bu?: { call(cameIn: Band | null): BuCall | null; fallbackRaw: Band | null };
   /** The potential side's live result (core-live-result.ts `potLiveResult`); used only for kind 'pot' with no pin. */
   potLive?: FinalResult | null;
 }
 
+export interface BuCall { band: Band; note: string | null; lockedAt?: string | null }
+/** OneHR `_bu_came_in`: "the band as it came in" reads no BU, BG, group or super tier. */
+export const BU_CAME_IN_SKIP: readonly PmTier[] = ['super', 'group', 'bgceo', 'buceo'];
 export interface EffectiveBand { band: Band | null; source: BandSource; note: string }
 export interface FinalResult { band: Band; final: boolean; stage: string; scoreValid: boolean }
 
@@ -137,7 +146,9 @@ export function pmEffectiveBand(s: BandSnapshot, rawBand: Band | null, skipTiers
     if (!key || skip.has(tier)) continue;
     if (tier === 'group' && s.subject.groupMode === 'blend') continue; // a blend only suggests
     if (tier === 'buceo' && s.subject.buShared) {
-      if (s.buPanel) return { band: s.buPanel.band, source: 'buceo', note: s.buPanel.note ?? '' };
+      // came_in is this caller's pin-resolved band through the tiers under the BU CEO (the skip ends the recursion)
+      const sh = s.bu ? s.bu.call(pmEffectiveBand(s, rawBand, BU_CAME_IN_SKIP).band) : s.buPanel;
+      if (sh) return { band: sh.band, source: 'buceo', note: sh.note ?? '' };
       continue;
     }
     const ses = sessionOf(s, tier, key);
@@ -162,7 +173,9 @@ export function rrTierBands(s: BandSnapshot, rawBand: Band | null): Record<(type
     const ses = sessionOf(s, tier, key);
     if (tier === 'group' && s.subject.groupMode === 'blend') continue;
     if (tier === 'buceo' && s.subject.buShared) {
-      if (s.buPanel) cur = bands.buceo = s.buPanel.band;
+      // `_rr_tier_bands` passes the RUNNING band as came_in; only an empty one falls back to `_bu_came_in` on no raw band
+      const sh = s.bu ? s.bu.call(cur ?? pmEffectiveBand(s, s.bu.fallbackRaw, BU_CAME_IN_SKIP).band) : s.buPanel;
+      if (sh) cur = bands.buceo = sh.band;
       continue;
     }
     if (!ses || !counts(s, ses)) continue;

@@ -1,0 +1,7571 @@
+{
+ "cases": [
+  {
+   "id": "no-users",
+   "guards": [
+    "no-ids",
+    "skip-empty"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {},
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      []
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "overalls-and-final-keys",
+   "guards": [
+    "overalls-period",
+    "final-pm-period",
+    "final-pot-cycle",
+    "overalls-passed",
+    "use-pin"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "p",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21,
+       22
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "order-kept",
+   "guards": [
+    "order"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pm": {
+      "band": "AE",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pot": {
+      "band": "Low",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       22,
+       21,
+       24
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "released-each-own-key",
+   "guards": [
+    "rel-pm",
+    "rel-pot",
+    "rel-talent",
+    "rel-report",
+    "released-attached"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 3,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 4,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "report_releases": [
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "p",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "released-decoy-cycles",
+   "guards": [
+    "rel-pm-cycle",
+    "rel-pot-cycle",
+    "rel-talent-cycle",
+    "rel-report-cycle"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 3,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 4,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "report_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "p",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "released-kind-split",
+   "guards": [
+    "rel-kind"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "p",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "released-other-person",
+   "guards": [
+    "rel-subject"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "p",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "leaders-each-own-key",
+   "guards": [
+    "lead-pm",
+    "lead-pot",
+    "lead-talent",
+    "lead-attached"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "p",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "leaders-decoy-cycles",
+   "guards": [
+    "lead-pm-cycle",
+    "lead-pot-cycle",
+    "lead-talent-cycle"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "p",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "leaders-kind-split",
+   "guards": [
+    "lead-kind",
+    "lead-attached"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "p",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "report-counts",
+   "guards": [
+    "count-status",
+    "count-archived",
+    "count-cycle",
+    "count-per-subject",
+    "report-fields"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 3,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 4,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 5,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 25,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "pending",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 26,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 1
+     },
+     {
+      "cycle_id": 8,
+      "assessor_id": 24,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 22,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 3,
+      "subject_id": 22,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 4,
+      "subject_id": 23,
+      "relationship": "peer",
+      "status": "pending",
+      "archived": 0
+     }
+    ]
+   },
+   "stubs": {},
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21,
+       22,
+       23
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "report-at-need",
+   "guards": [
+    "need-boundary",
+    "stage-final"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 3,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 4,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ]
+   },
+   "stubs": {},
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "report-below-need",
+   "guards": [
+    "stage-short"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 3,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ]
+   },
+   "stubs": {},
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "report-min-valid",
+   "guards": [
+    "need-min-valid"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 3,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 4,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ]
+   },
+   "stubs": {
+    "min_valid": 5
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "report-lettered-grade",
+   "guards": [
+    "need-letter"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 25,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 26,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ]
+   },
+   "stubs": {
+    "min_valid": 5
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       25,
+       26
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "report-text-grade",
+   "guards": [
+    "need-min-valid"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "15",
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": " 15 ",
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "GM",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 3,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 4,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 22,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 3,
+      "subject_id": 22,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 4,
+      "subject_id": 22,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 25,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ]
+   },
+   "stubs": {
+    "min_valid": 5
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21,
+       22,
+       25
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "report-grade-kept-text",
+   "guards": [
+    "grade-kept-text"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "1_3",
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "\u00a015",
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": "\ufeff15",
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 22,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 23,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ]
+   },
+   "stubs": {
+    "min_valid": 5
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21,
+       22,
+       23
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "report-grade-real-number",
+   "guards": [
+    "grade-real-number"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "1e999",
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ]
+   },
+   "stubs": {
+    "min_valid": 5
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "report-only-row",
+   "guards": [
+    "keep-report",
+    "state-empty",
+    "skip-empty"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ],
+    "report_releases": [
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {},
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21,
+       22
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "talent-final",
+   "guards": [
+    "talent-made",
+    "talent-slug",
+    "talent-stage"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "AE",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "talent-pm-open",
+   "guards": [
+    "talent-final-pm"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "talent-pot-open",
+   "guards": [
+    "talent-final-pot"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "talent-missing-cells",
+   "guards": [
+    "talent-needs-pm",
+    "talent-needs-pot"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21,
+       22
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "talent-blank-band",
+   "guards": [
+    "talent-band-pm",
+    "talent-band-pot"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": null,
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pot": {
+      "band": "",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21,
+       22
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "talent-unknown-pair",
+   "guards": [
+    "talent-category"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ZZ",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "leader-names",
+   "guards": [
+    "name-manager",
+    "name-hod",
+    "name-absent"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21,
+       22,
+       23,
+       24
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "seat-left-dropped",
+   "guards": [
+    "seat-left",
+    "seat-scope"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       23,
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "state-ready",
+   "guards": [
+    "state-ready",
+    "state-lead-open"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "state-with-leaders",
+   "guards": [
+    "state-with-leaders",
+    "state-lead-all"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "state-released-with-leaders",
+   "guards": [
+    "state-to-emp",
+    "state-with-leaders-released"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "state-not-final",
+   "guards": [
+    "state-ready-final",
+    "state-not-final"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "state-mixed",
+   "guards": [
+    "state-any",
+    "state-all"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "state-mixed-open",
+   "guards": [
+    "state-any",
+    "state-all"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "state-all-released",
+   "guards": [
+    "state-to-emp",
+    "state-lead-all"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "21|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "p",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "state-report-excluded",
+   "guards": [
+    "state-report-excluded"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 1,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 3,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 4,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 21,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "state-blank-band",
+   "guards": [
+    "state-blank-band"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "full_name": "Hod Three",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u3@syn.test"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "full_name": "Lm Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u4@syn.test"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "full_name": "Buceo Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u5@syn.test"
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "full_name": "Buceo Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u6@syn.test"
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "full_name": "Buceo Nine",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u9@syn.test",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Member One",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "manager_id": 4,
+      "hod_id": 3
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Member Two",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "manager_id": 4
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Member Three",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "hod_id": 3
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Member Four",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u24@syn.test"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Member Five",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": "H",
+      "email": "u25@syn.test",
+      "manager_id": 25,
+      "hod_id": 25
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Member Six",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": null,
+      "email": "u26@syn.test"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "user_id": 5
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoB",
+      "user_id": 9
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": null,
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     }
+    }
+   },
+   "calls": [
+    {
+     "fn": "rows_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "id": 8
+      },
+      {
+       "id": 7
+      },
+      [
+       21
+      ]
+     ],
+     "me": 1
+    }
+   ]
+  }
+ ]
+}

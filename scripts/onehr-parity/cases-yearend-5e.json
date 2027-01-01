@@ -1,0 +1,9780 @@
+{
+ "cases": [
+  {
+   "id": "status-none",
+   "guards": [
+    "counts",
+    "status-none"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": ""
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-pending",
+   "guards": [
+    "counts",
+    "status-pending"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": "pending"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-released",
+   "guards": [
+    "counts",
+    "status-released"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": "released"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-ready",
+   "guards": [
+    "counts",
+    "status-ready"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": "ready"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-with_leaders",
+   "guards": [
+    "counts",
+    "status-with_leaders"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": "with_leaders"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-to_emp",
+   "guards": [
+    "counts",
+    "status-to_emp"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": "to_emp"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-notfinal",
+   "guards": [
+    "counts",
+    "status-notfinal"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": "notfinal"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-lead_all",
+   "guards": [
+    "counts",
+    "status-lead_all"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": "lead_all"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-lead_open",
+   "guards": [
+    "counts",
+    "status-lead_open"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": "lead_open"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-bogus",
+   "guards": [
+    "counts",
+    "status-bogus"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": "bogus"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-spaces",
+   "guards": [
+    "status-strip"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "leader_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 22,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "talent",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "result_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 23,
+      "kind": "pot",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 26,
+      "kind": "pm",
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "talent_releases": [
+     {
+      "cycle_id": 8,
+      "subject_id": 23,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pot": {
+      "band": "High",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": false,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pot": {
+      "band": "Mid",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": " ready "
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-report-pending",
+   "guards": [
+    "pending-report"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 23,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 24,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 25,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ]
+   },
+   "stubs": {
+    "pop": [
+     21,
+     22
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": "pending"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "status-report-released",
+   "guards": [
+    "released-count",
+    "pending-report"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "report_releases": [
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "released_at": "2026-12-05 09:00:00",
+      "released_by": 1
+     }
+    ],
+    "assignments": [
+     {
+      "cycle_id": 7,
+      "assessor_id": 23,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 24,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 25,
+      "subject_id": 21,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 23,
+      "subject_id": 22,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 24,
+      "subject_id": 22,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     },
+     {
+      "cycle_id": 7,
+      "assessor_id": 25,
+      "subject_id": 22,
+      "relationship": "peer",
+      "status": "submitted",
+      "archived": 0
+     }
+    ]
+   },
+   "stubs": {
+    "pop": [
+     21,
+     22
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "status": "released"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "unfiltered",
+   "guards": [
+    "sorted-names",
+    "bgs",
+    "bus",
+    "default-pop"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "empty-population",
+   "guards": [
+    "no-rows",
+    "pop-filter"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": []
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "bg",
+   "guards": [
+    "bg-filter",
+    "bus-after-bg"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "bg": "BGB"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "bg-spaces",
+   "guards": [
+    "bg-strip"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "bg": " BGB "
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "bg-unknown",
+   "guards": [
+    "bg-unknown"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "bg": "Nope"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "bg-case",
+   "guards": [
+    "bg-unknown"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "bg": "bga"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "bu",
+   "guards": [
+    "bu-filter"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "bu": "CoB"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "bu-spaces",
+   "guards": [
+    "bu-strip"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "bu": " CoB "
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "bu-outside-bg",
+   "guards": [
+    "bu-unknown",
+    "bus-after-bg"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "bg": "BGB",
+       "bu": "CoB"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "bg-and-bu",
+   "guards": [
+    "bg-filter",
+    "bu-filter"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "bg": "BGA",
+       "bu": "CoA"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "dept",
+   "guards": [
+    "dept-filter",
+    "dept-row-strip"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "dept": "DeptB"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "dept-spaces",
+   "guards": [
+    "dept-strip"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "dept": " DeptB "
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "dept-unknown",
+   "guards": [
+    "dept-unknown",
+    "no-rows"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8",
+       "dept": "Nope"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "period-none",
+   "guards": [
+    "period-default"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {}
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "period-old",
+   "guards": [
+    "period-pick",
+    "no-cyc-name"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "5"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "period-junk",
+   "guards": [
+    "period-junk"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "x"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "period-zero",
+   "guards": [
+    "period-default"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "0"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "period-missing",
+   "guards": [
+    "period-missing",
+    "no-rows"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "99"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "period-mid",
+   "guards": [
+    "period-pick"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "6"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "period-pot",
+   "guards": [
+    "period-pick"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "7"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "period-spaces",
+   "guards": [
+    "period-pick"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": " 8 "
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "period-lone-name",
+   "guards": [
+    "period-pick"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     },
+     {
+      "id": 9,
+      "code": "SYN-9",
+      "name": "Lone",
+      "is_active": 0,
+      "year": 2024,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "bg": " X ",
+       "period": "9"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "chair-on",
+   "guards": [
+    "chair",
+    "chair-left",
+    "chair-demo",
+    "chair-admin",
+    "chair-cycle"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     },
+     {
+      "id": 31,
+      "role": "user",
+      "full_name": "Ann Chair",
+      "business_group": "BGZ",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u31@syn.test",
+      "employee_id": "SYN31"
+     },
+     {
+      "id": 32,
+      "role": "user",
+      "full_name": "Left",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u32@syn.test",
+      "employee_id": "SYN32",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 33,
+      "role": "user",
+      "full_name": "Demo",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u33@syn.test",
+      "employee_id": "SYN33",
+      "is_demo": 1
+     },
+     {
+      "id": 34,
+      "role": "admin",
+      "full_name": "Adm",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u34@syn.test",
+      "employee_id": "SYN34"
+     },
+     {
+      "id": 35,
+      "role": "user",
+      "full_name": "Other Cycle",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u35@syn.test",
+      "employee_id": "SYN35"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "chair_locks": [
+     {
+      "cycle_id": 7,
+      "subject_id": 31,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 32,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 33,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 34,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 35,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "31|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "32|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "33|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "34|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "35|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21
+    ],
+    "chair": true
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "chair-off",
+   "guards": [
+    "chair-off"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     },
+     {
+      "id": 31,
+      "role": "user",
+      "full_name": "Ann Chair",
+      "business_group": "BGZ",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u31@syn.test",
+      "employee_id": "SYN31"
+     },
+     {
+      "id": 32,
+      "role": "user",
+      "full_name": "Left",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u32@syn.test",
+      "employee_id": "SYN32",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 33,
+      "role": "user",
+      "full_name": "Demo",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u33@syn.test",
+      "employee_id": "SYN33",
+      "is_demo": 1
+     },
+     {
+      "id": 34,
+      "role": "admin",
+      "full_name": "Adm",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u34@syn.test",
+      "employee_id": "SYN34"
+     },
+     {
+      "id": 35,
+      "role": "user",
+      "full_name": "Other Cycle",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u35@syn.test",
+      "employee_id": "SYN35"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ],
+    "chair_locks": [
+     {
+      "cycle_id": 7,
+      "subject_id": 31,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 32,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 33,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 34,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     },
+     {
+      "cycle_id": 8,
+      "subject_id": 35,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     },
+     {
+      "cycle_id": 7,
+      "subject_id": 21,
+      "axis": "pm",
+      "band": "ME",
+      "locked_by": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "31|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "32|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "33|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "34|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "35|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "flags-on",
+   "guards": [
+    "mid",
+    "no-pot",
+    "show-band",
+    "mail-on",
+    "top-cyc"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ],
+    "mid": true,
+    "has_potential": false,
+    "show_band": true,
+    "mail_on": false,
+    "viewed": 5,
+    "outbox": {
+     "queued": 3
+    },
+    "gh": {
+     "gh": 2
+    }
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "flags-off",
+   "guards": [
+    "mid",
+    "no-pot",
+    "show-band",
+    "mail-on",
+    "top-cyc"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ],
+    "viewed": 0
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8"
+      }
+     ],
+     "me": 1
+    }
+   ]
+  },
+  {
+   "id": "gate-signed-out",
+   "guards": [
+    "gate-login"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "full_name": "Group Admin"
+     },
+     {
+      "id": 4,
+      "role": "admin",
+      "admin_bg": null,
+      "full_name": "Super Two"
+     },
+     {
+      "id": 5,
+      "role": "admin",
+      "admin_bg": "",
+      "full_name": "Super Empty"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8"
+      }
+     ],
+     "me": null
+    }
+   ]
+  },
+  {
+   "id": "gate-user",
+   "guards": [
+    "gate-403"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "full_name": "Group Admin"
+     },
+     {
+      "id": 4,
+      "role": "admin",
+      "admin_bg": null,
+      "full_name": "Super Two"
+     },
+     {
+      "id": 5,
+      "role": "admin",
+      "admin_bg": "",
+      "full_name": "Super Empty"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8"
+      }
+     ],
+     "me": 21
+    }
+   ]
+  },
+  {
+   "id": "gate-bg-admin",
+   "guards": [
+    "gate-403",
+    "gate-bg-admin"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "full_name": "Group Admin"
+     },
+     {
+      "id": 4,
+      "role": "admin",
+      "admin_bg": null,
+      "full_name": "Super Two"
+     },
+     {
+      "id": 5,
+      "role": "admin",
+      "admin_bg": "",
+      "full_name": "Super Empty"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8"
+      }
+     ],
+     "me": 2
+    }
+   ]
+  },
+  {
+   "id": "gate-empty-bg",
+   "guards": [
+    "gate-empty-bg"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "full_name": "Group Admin"
+     },
+     {
+      "id": 4,
+      "role": "admin",
+      "admin_bg": null,
+      "full_name": "Super Two"
+     },
+     {
+      "id": 5,
+      "role": "admin",
+      "admin_bg": "",
+      "full_name": "Super Empty"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8"
+      }
+     ],
+     "me": 5
+    }
+   ]
+  },
+  {
+   "id": "gate-actor",
+   "guards": [
+    "actor-id"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "full_name": "Super One",
+      "email": "a1@syn.test",
+      "business_group": "",
+      "company": null
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "full_name": "Zed",
+      "business_group": "BGA",
+      "company": "CoB",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u21@syn.test",
+      "employee_id": "SYN21"
+     },
+     {
+      "id": 22,
+      "role": "user",
+      "full_name": "Amy",
+      "business_group": "BGA",
+      "company": "CoA",
+      "department": " DeptB ",
+      "job_grade": 15,
+      "email": "u22@syn.test",
+      "employee_id": "SYN22"
+     },
+     {
+      "id": 23,
+      "role": "user",
+      "full_name": "Bob",
+      "business_group": "BGB",
+      "company": "CoC",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u23@syn.test",
+      "employee_id": "SYN23"
+     },
+     {
+      "id": 24,
+      "role": "user",
+      "full_name": "Cat",
+      "business_group": "bgc",
+      "company": "coa",
+      "department": null,
+      "job_grade": 15,
+      "email": "u24@syn.test",
+      "employee_id": "SYN24"
+     },
+     {
+      "id": 25,
+      "role": "user",
+      "full_name": "Dan",
+      "business_group": "BGB",
+      "company": "",
+      "department": "DeptB",
+      "job_grade": 15,
+      "email": "u25@syn.test",
+      "employee_id": "SYN25"
+     },
+     {
+      "id": 26,
+      "role": "user",
+      "full_name": "Eve",
+      "business_group": null,
+      "company": null,
+      "department": "",
+      "job_grade": 15,
+      "email": "u26@syn.test",
+      "employee_id": "SYN26"
+     },
+     {
+      "id": 27,
+      "role": "user",
+      "full_name": "Fay",
+      "business_group": "",
+      "company": "CoA",
+      "department": "DeptA",
+      "job_grade": 15,
+      "email": "u27@syn.test",
+      "employee_id": "SYN27"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "full_name": "Group Admin"
+     },
+     {
+      "id": 4,
+      "role": "admin",
+      "admin_bg": null,
+      "full_name": "Super Two"
+     },
+     {
+      "id": 5,
+      "role": "admin",
+      "admin_bg": "",
+      "full_name": "Super Empty"
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Syn YE",
+      "is_active": 0,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Syn YE",
+      "is_active": 1,
+      "year": 2026,
+      "half": 2
+     },
+     {
+      "id": 5,
+      "code": "SYN-5",
+      "name": "Syn Old",
+      "is_active": 0,
+      "year": 2025,
+      "half": 2
+     },
+     {
+      "id": 6,
+      "code": "SYN-6",
+      "name": "Syn Mid",
+      "is_active": 0,
+      "year": 2026,
+      "half": 1
+     }
+    ]
+   },
+   "stubs": {
+    "final": {
+     "21|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "22|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "23|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "24|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "25|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "26|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     },
+     "27|pm": {
+      "band": "ME",
+      "final": true,
+      "stage": "s",
+      "score_valid": true
+     }
+    },
+    "pop": [
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "calls": [
+    {
+     "fn": "view_for",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "period": "8"
+      }
+     ],
+     "me": 4
+    }
+   ]
+  }
+ ]
+}

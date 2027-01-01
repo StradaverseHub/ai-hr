@@ -130,7 +130,7 @@ const BAND_MUTANTS: [string, string, string][] = [
   ['blend', "if (tier === 'group' && s.subject.groupMode === 'blend') continue; // a blend only suggests", ''],
   ['bu-lock', "l.company === (s.subject.company ?? '')", "l.company !== (s.subject.company ?? '')"],
   ['group-person-lock', "if (ses.tier === 'group') return s.groupPersonLocked;", ''],
-  ['bu-shared', "if (tier === 'buceo' && s.subject.buShared) {\n      if (s.buPanel) return", "if (false) {\n      if (s.buPanel) return"],
+  ['bu-shared', "if (tier === 'buceo' && s.subject.buShared) {\n      // came_in", "if (false) {\n      // came_in"],
   ['chair', "if (truthy(cb)) return { band: cb, source: CHAIR_SOURCE, note: '' };", ''],
   ['skip-tiers', 'if (!key || skip.has(tier)) continue;', 'if (!key) continue;'],
   ['mid-year', 'new Set<PmTier>(s.cycle.midYear ? [...skipTiers, ...MID_YEAR_SKIP] : skipTiers)', 'new Set<PmTier>(skipTiers)'],

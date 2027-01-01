@@ -4,6 +4,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import * as bands from '../packs/performance/onehr/core-bands';
 import * as live from '../packs/performance/onehr/core-live-result';
+import * as panel from '../packs/performance/onehr/yearend-bu-panel';
 import casesDoc from '../scripts/onehr-parity/cases-slice-c.json';
 import fixture from '../scripts/onehr-parity/fixtures/slice-c-cc994df2.json';
 
@@ -94,7 +95,7 @@ function load<T>(file: string, from: string, to: string, deps: Record<string, un
   return mod.exports as T;
 }
 const LIVE_MUTANTS: [string, string, string][] = [
-  ['late-holds', 'if (lp) s.latePin = { band: lp.band, holds: latePinHolds(s, lp.locks) };', 'if (lp) s.latePin = { band: lp.band, holds: true };'],
+  ['late-holds', 's.latePin = { band: lp.band, holds: latePinHolds(s, lp.locks) };', 's.latePin = { band: lp.band, holds: true };'],
   ['same-lock', 't in now && now[t] === at', 't in now'],
   ['same-tier', 't in now && now[t] === at', 'Object.values(now).includes(at as string)'],
   ['any-lock', 'Object.entries(taken as Record<string, unknown>).some(', 'Object.entries(taken as Record<string, unknown>).every('],
@@ -137,12 +138,12 @@ const BAND_MUTANTS: [string, string, string][] = [
 
 describe('slice C falsification', () => {
   it.each(LIVE_MUTANTS)('the live result without %s fails a tagged case', (guard, from, to) => {
-    const L = load<Live>('core-live-result.ts', from, to, { './core-bands': bands });
+    const L = load<Live>('core-live-result.ts', from, to, { './core-bands': bands, './yearend-bu-panel': panel });
     expect(drift(bands, L).filter((id) => cases.find((c) => c.id === id)!.guards.includes(guard)).length).toBeGreaterThan(0);
   });
   it.each(BAND_MUTANTS)('the band reader without %s fails a tagged slice C case', (guard, from, to) => {
     const B = load<Bands>('core-bands.ts', from, to, {});
-    const L = load<Live>('core-live-result.ts', 'export function chairOn', 'export function chairOn', { './core-bands': B });
+    const L = load<Live>('core-live-result.ts', 'export function chairOn', 'export function chairOn', { './core-bands': B, './yearend-bu-panel': panel });
     expect(drift(B, L).filter((id) => cases.find((c) => c.id === id)!.guards.includes(guard)).length).toBeGreaterThan(0);
   });
   it('every guard tag has a mutant', () => {
