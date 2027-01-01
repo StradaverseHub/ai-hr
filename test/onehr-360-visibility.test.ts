@@ -395,6 +395,40 @@ describe('the 360 answers stay with who may read them',()=>{
     await seed(tx=>tx.execute(sql`update performance_onehr_reopen set closed_at=now() where until_at>now()`));expect(await both()).toEqual([true,1]);
   });
 
+  type Led={axes:{axis:string;steps:{tier:string;band:string|null}[];final:string|null}[];talent:string|null};
+  /** What the line manager reads: the potential axis's own step and final band, the talent status, and the 360 score. */
+  const ledAndScore=async()=>{
+    const led=(await inside<{v:Led}>(mgr,sql`select app.onehr_leader_result(${reviewId}::uuid) as v`))[0].v,pot=led.axes.find(x=>x.axis==='potential')!;
+    return {lm:pot.steps.find(s=>s.tier==='lm')?.band??null,final:pot.final,talent:led.talent,scores:(await inputs(mgr))?.leadership?.length??0};
+  };
+  const BAND={lm:'High',final:'High',talent:'Star'},HIDDEN={lm:null,final:null,talent:null,scores:0};
+  const toLeaders=()=>seed(tx=>tx.execute(sql`insert into performance_assessment_release(tenant_id,review_id,potential_leader_released_at,talent_leader_released_at,updated_by) values (${b.tenantId},${reviewId},now(),now(),${a.userId})`));
+  const answered=async()=>{await assignAll();for(let i=0;i<4;i++)await submitWorth(i);await rate('ME');};
+
+  it('keeps the released band and talent status with the leader switch for the 360 off',async()=>{
+    await answered();
+    const see360=(allowed:boolean)=>seed(tx=>tx.execute(sql`insert into onehr_leader_ability(tenant_id,ability,allowed) values (${b.tenantId},'lm.see_360',${allowed}) on conflict (tenant_id,ability) do update set allowed=excluded.allowed`));
+    await see360(false);expect(await ledAndScore()).toEqual(HIDDEN);await see360(true);expect(await ledAndScore()).toEqual(HIDDEN);
+    await toLeaders();expect(await ledAndScore()).toEqual({...BAND,scores:1});
+    await see360(false);expect(await ledAndScore()).toEqual({...BAND,scores:0});
+  });
+
+  it('keeps the released band and talent status while a 360 reopen is open',async()=>{
+    await answered();
+    await seed(tx=>tx.execute(sql`insert into performance_onehr_reopen(tenant_id,cycle_id,part,subject_employment_id,holder_employment_id,reason,until_at,reopened_by) values (${b.tenantId},${cycleId},'f360',${subject.employmentId},${peers[0].employmentId},'Invented reason',${later().toISOString()}::timestamptz,${a.userId})`));
+    expect(await ledAndScore()).toEqual(HIDDEN);
+    await toLeaders();expect(await ledAndScore()).toEqual({...BAND,scores:0});
+  });
+
+  it('follows the chair\'s competency tick for the 360 score only',async()=>{
+    await answered();
+    await seed(tx=>tx.execute(sql`insert into performance_chair_seat(tenant_id,holder_employment_id,valid_from,created_by) values (${b.tenantId},${manager.employmentId},(now() at time zone 'Asia/Kuala_Lumpur')::date,${a.userId})`));
+    const tick=(on:boolean)=>seed(tx=>tx.execute(sql`insert into performance_chair_team(tenant_id,competency) values (${b.tenantId},${on}) on conflict (tenant_id) do update set competency=excluded.competency`));
+    await tick(false);expect(await ledAndScore()).toEqual(HIDDEN);
+    await toLeaders();expect(await ledAndScore()).toEqual({...BAND,scores:0});expect(await ready(mgr)).toBe(false);
+    await tick(true);expect(await ledAndScore()).toEqual({...BAND,scores:1});expect(await ready(mgr)).toBe(true);
+  });
+
   it('counts results as out once they went to the leaders',async()=>{
     const out=async()=>(await inside<{v:boolean}>(a,sql`select app.onehr_subject_released(${cycleId}::uuid,${subject.employmentId}::uuid) as v`))[0].v;
     expect(await out()).toBe(false);

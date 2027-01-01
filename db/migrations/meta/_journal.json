@@ -10564,6 +10564,13 @@
       "when": 1795495121500,
       "tag": "19854_onehr_leader_360_reading",
       "breakpoints": true
+    },
+    {
+      "idx": 22806,
+      "version": "7",
+      "when": 1795495122000,
+      "tag": "19855_onehr_leader_released_band",
+      "breakpoints": true
     }
   ]
 }
