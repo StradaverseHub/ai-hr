@@ -59,13 +59,13 @@ it('renders Organisation & route and Eligibility & dates for the v42 users',asyn
   await context.addCookies([{name:'dev_user',value:f.who[persona].userId!,url:origin},{name:LOCALE_COOKIE,value:'en',url:origin}]);
   const page=await context.newPage();page.setDefaultTimeout(90000);
   // Organisation & route.
-  const org=await page.goto(origin+'/admin/rewards/organisation',{waitUntil:'domcontentloaded',timeout:180000});
+  const org=await preview.goto(page,'/admin/rewards/organisation',{waitUntil:'domcontentloaded',timeout:180000});
   expect(org?.status(),`${persona} organisation`).toBe(200);
   if(want==='none'){
    await page.getByText(O.noAccess,{exact:true}).first().waitFor();await settle(page);
    expect(await page.locator('main table').count(),`${persona} must not see the companies table`).toBe(0);
    expect(await page.locator('main').innerText()).not.toContain(f.units.B.company);
-   await page.goto(origin+'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
+   await preview.goto(page,'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
    await page.getByText(E.noAccess,{exact:true}).first().waitFor();
    expect(await page.locator('main input[type=date]').count()).toBe(0);
    await page.screenshot({path:join(evidence,`rd42-orgdates-refused-${persona}.png`),fullPage:true});
@@ -87,12 +87,12 @@ it('renders Organisation & route and Eligibility & dates for the v42 users',asyn
    expect(main).toContain(O.viewOnly);
   }else{
    // The fixture's calendars are out of order: Group Rewards first resets the cycle to v42's dates on Eligibility & dates.
-   await page.goto(origin+'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
+   await preview.goto(page,'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
    await page.getByRole('heading',{name:E.title}).first().waitFor();await settle(page);await clean(page);
    await page.screenshot({path:join(evidence,`rd42-orgdates-eligibility-before-${persona}.png`),fullPage:true});
    await page.getByRole('button',{name:E.reset}).click();
    await page.getByText(E.lastSaved.split('{')[0].trim()).first().waitFor();await settle(page);
-   await page.goto(origin+'/admin/rewards/organisation',{waitUntil:'domcontentloaded',timeout:180000});
+   await preview.goto(page,'/admin/rewards/organisation',{waitUntil:'domcontentloaded',timeout:180000});
    await page.getByRole('heading',{name:O.title}).first().waitFor();await settle(page);
    // 27025296: pick company A's Company CEO and type its PAT in ringgit and sen; nothing is saved until Save changes.
    const A=f.units.A,ceoName='Fictional Home Employee B0';
@@ -134,7 +134,7 @@ it('renders Organisation & route and Eligibility & dates for the v42 users',asyn
     stored:stored.map(r=>r.payroll)};
    writeFileSync(join(evidence,'rd42-orgdates-route-move.json'),JSON.stringify(diagnosis,null,2));
    expect(diagnosis,'route move').toMatchObject({moved:true,alerts:[],field:after,stored:[after]});
-   await page.goto(origin+'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
+   await preview.goto(page,'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
    await page.getByRole('heading',{name:E.title}).first().waitFor();await settle(page);await clean(page);
    expect(await page.locator('#ed-due-payroll').inputValue()).toBe(after);
    const banner=await page.getByTestId('eligibility-checks').innerText();
@@ -149,7 +149,7 @@ it('renders Organisation & route and Eligibility & dates for the v42 users',asyn
    expect(await page.locator('#ed-caseDecisionBy').inputValue()).not.toBe(bu);
   }
   if(want==='read'){
-   await page.goto(origin+'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
+   await preview.goto(page,'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
    await page.getByRole('heading',{name:E.title}).first().waitFor();await settle(page);await clean(page);
    expect(await page.locator('main input[type=date]').count()).toBe(0);
    await page.screenshot({path:join(evidence,`rd42-orgdates-eligibility-${persona}.png`),fullPage:true});
