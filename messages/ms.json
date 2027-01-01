@@ -6461,6 +6461,7 @@
       "waitingHours": "{hours} jam menunggu kelulusan",
       "notCalculatedYet": "Belum dikira",
       "pricedByPayroll": "Nilainya dikira oleh Gaji",
+      "notPaidByPayroll": "Tidak dibayar oleh Gaji",
       "amountHidden": "Amaun disembunyikan",
       "category": {
         "overtime": "Kerja lebih masa",
@@ -6473,6 +6474,7 @@
       "payItem": {
         "payroll": "Dipilih oleh Gaji",
         "hidden": "Disembunyikan",
+        "none": "Tiada Item Gaji",
         "policy": "Gaji pokok"
       },
       "inputType": {
@@ -6514,6 +6516,7 @@
         "excluded": "Dikecualikan daripada Gaji untuk sebahagian tempoh ini. Tarikh itu tidak dikira.",
         "imported": "Gaji bulan ini telah diimport, jadi ia tidak menyatakan keputusan mana yang digunakan.",
         "olderOvertimeNotPaid": "Gaji {month} telah diproses tanpa kerja lebih masa ini. Gaji tidak mengambilnya apabila gaji pekerja melebihi had gaji kerja lebih masa, atau apabila amaun kerja lebih masa telah dimasukkan sendiri.",
+        "olderOvertimeNoItem": "Gaji di sini membayar mengikut Item Gaji. Kerja lebih masa ini tiada Corak Kerja Lebih Masa, jadi tiada Item Gaji dan Gaji tidak membayarnya. Berikan pekerja Corak Kerja Lebih Masa, atau masukkan kerja lebih masa itu dalam Gaji.",
         "leaverAfterPeriod": "Pekerja ini berhenti selepas tarikh tutup. Tarikh mulai {date} tergolong dalam bulan gaji berikutnya, yang tidak lagi merangkumi pekerja ini. Semak sama ada ia perlu dibayar secara berasingan.",
         "chargedEarlier": "{date} sudah dipotong dalam gaji {month}.",
         "absentDiffers": "Gaji memotong {count, plural, other {# hari tidak hadir}}, tetapi kehadiran kini menunjukkan bilangan yang berbeza."

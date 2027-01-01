@@ -169,7 +169,7 @@ describe('77cc26d7 · the list, one employee and the file',()=>{
  },240_000);
 
  it('the same number of statements for one employee and for four, inside the recorded budget',async()=>{
-  const measure=async(read:string,work:()=>Promise<unknown>)=>{const seen=await observeStatements(work);console.log('ATTENDANCE_PAY_BUDGET '+JSON.stringify({read,transactions:seen.transactions,statements:seen.statements.length}));return {transactions:seen.transactions,statements:seen.statements.length};};
+  const measure=async(read:string,work:()=>Promise<unknown>)=>{const seen=await observeStatements(work);console.log('ATTENDANCE_PAY_BUDGET '+JSON.stringify({read,transactions:seen.transactions,statements:seen.statements.length}));if(process.env.CI)console.log('ATTENDANCE_PAY_LIST '+read+'\n'+seen.statements.map((one,at)=>`${at} ${one.sql.replace(/\s+/g,' ').replace(/^select .{60,}? from /i,found=>found.slice(0,60)+'… from ').slice(0,170)}`).join('\n'));return {transactions:seen.transactions,statements:seen.statements.length};};
   const one=await measure('list, 1 employee',()=>list({month:'2026-05'})),person=await measure('one employee',()=>employeePage(id,{month:'2026-05'}));
   for(const name of ['Fictional Citra','Fictional Devi','Fictional Edwin']){const more=(await worker(f,{ruleId,name})).employmentId;await clocked(f,more,may(4),'09:12','17:50');await present(f,more,{except:[may(4),may(8)]});}
   const four=await measure('list, 4 employees',()=>list({month:'2026-05'}));
@@ -195,9 +195,11 @@ describe('77cc26d7 · approved overtime that Payroll does not have',()=>{
   // The link opens exactly those employees.
   const opened=await list({month:period.period,company:f.b.companyId,show:'unsent'});expect(workers.map(one=>row(opened,one).length>0)).toEqual([true,true]);expect(row(opened,workers[0]).join(' ')).toContain('3.00 hours 2 dates not sent to Payroll');
 
-  // Somebody who only runs payroll gets the count without a link; nobody asks about a company whose payroll is not theirs.
-  as(await roleOf('payroll_partner',[f.b.companyId]));expect(await checkOvertimeNotSent(ask)).toEqual([{companyId:f.b.companyId,company:legalName,employees:2,days:3,href:null}]);
-  const other=await secondCompany(f);as(await roleOf('hr_admin',[other.companyId]));await expect(checkOvertimeNotSent(ask)).rejects.toThrow();
+  // Somebody who only runs payroll cannot read the cut-off days: the check is not made, and never answers "nothing". A company
+  // outside the ones chosen in the header is answered without a link; nobody asks about a company whose payroll is not theirs.
+  as(await roleOf('payroll_partner',[f.b.companyId]));expect(await checkOvertimeNotSent(ask)).toBeNull();
+  const other=await secondCompany(f);as(admin,{company_scope:other.companyId});expect(await checkOvertimeNotSent(ask)).toEqual([{companyId:f.b.companyId,company:legalName,employees:2,days:3,href:null}]);
+  as(await roleOf('hr_admin',[other.companyId]));await expect(checkOvertimeNotSent(ask)).rejects.toThrow();
   // A check that fails is said, never read as "nothing is missing".
   const quiet=vi.spyOn(console,'error').mockImplementation(()=>undefined);expect(await overtimeNotSent(admin,{companyIds:['not-a-company'],payMonth:period.period})).toBeNull();quiet.mockRestore();
   expect(await overtimeNotSent({...admin,entitlements:{...harnessSnapshot(f.b.tenantId),enabledModules:['payroll']}} as never,{companyIds:[f.b.companyId],payMonth:period.period})).toEqual([]);

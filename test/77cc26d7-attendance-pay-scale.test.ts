@@ -70,7 +70,9 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
   await copies('attendance_overtime_calculation',`t.id=${calculation}`,rows,{id:id('c',...key),source_id:id('s',...key)});
   await copies('attendance_overtime_calculation_evidence',`t.calculation_id=${calculation}`,rows,{calculation_id:id('c',...key)});
   await copies('attendance_overtime_line',`t.calculation_id=${calculation}`,rows,{id:id('l',...key,'t.id::text'),calculation_id:id('c',...key)});
-  await copies('overtime_source_settlement',`t.source_id=${source}`,rows,{id:id('x',...key),source_id:id('s',...key),calculation_id:id('c',...key),coverage_employment_id:employment,coverage_calculation_id:id('c',...key)});
+  await copies('overtime_source_settlement',`t.source_id=${source}`,rows,{id:id('x',...key),source_id:id('s',...key),calculation_id:id('c',...key),coverage_employment_id:employment,coverage_calculation_id:id('c',...key),
+   // The minutes a settlement covers must not overlap those of the employee's other dates.
+   reservation_coverage:`'{['||(d.d*10000)||','||(d.d*10000+120)||')}'`});
  }
  for(const table of ['person','employment','attendance','attendance_overtime_source','attendance_overtime_calculation','attendance_overtime_calculation_evidence','attendance_overtime_line','overtime_source_settlement',...own])await owner.client.unsafe('analyze '+table);
  const [stored]=await owner.client<{employees:number;days:number;sources:number;settled:number}[]>`select (select count(*)::int from employment where employee_code like 'SCALE%') as employees,(select count(*)::int from attendance a join employment e on e.id=a.employment_id where e.employee_code like 'SCALE%') as days,

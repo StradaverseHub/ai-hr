@@ -24,7 +24,7 @@ export const payCategoryText=(line:Pick<AttendancePayLine,'category'>,t:Attendan
 /** The Pay Item, or the plain reason there is none to show. */
 export const payItemText=(line:AttendancePayLine,t:AttendancePaySay):{name:string;code:string|null}=>line.payItem?{name:line.payItem.name||line.payItem.code,code:line.payItem.code}:{name:t(`payItem.${line.payItemState==='known'?'payroll':line.payItemState}`),code:null};
 export function payAmountText(amount:AttendancePayAmount,t:AttendancePaySay,effect:AttendancePayLine['effect']='earning'):string{
- return amount.state==='hidden'?t('amountHidden'):amount.state==='priced_at_payroll'?t('pricedByPayroll'):`${effect==='deduction'?'-':''}RM ${Number(amount.amount).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+ return amount.state==='hidden'?t('amountHidden'):amount.state==='priced_at_payroll'?t('pricedByPayroll'):amount.state==='not_paid'?t('notPaidByPayroll'):`${effect==='deduction'?'-':''}RM ${Number(amount.amount).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 }
 /** Input Type, Result and Unit of one line. Overtime without a Pay Item yet is shown in hours. */
 export function payResultText(line:AttendancePayLine,t:AttendancePaySay):{inputType:string;result:string;unit:string|null;amount:string|null}{
@@ -69,10 +69,10 @@ export function payNoteText(note:AttendancePayNote,result:Pick<AttendancePayResu
 /** Every key read above by a computed name, so that a test can hold each of them to all six languages. */
 export const ATTENDANCE_PAY_TEXT_KEYS=[
  ...ATTENDANCE_PAY_CATEGORIES.map(category=>`category.${category}`),
- ...['payroll','hidden','policy'].map(state=>`payItem.${state}`),...['quantity','amount'].map(type=>`inputType.${type}`),...['minutes','hours','days'].map(unit=>`unit.${unit}`),
+ ...['payroll','hidden','none','policy'].map(state=>`payItem.${state}`),...['quantity','amount'].map(type=>`inputType.${type}`),...['minutes','hours','days'].map(unit=>`unit.${unit}`),
  ...['waiting','rejected','ineligible','time_off'].flatMap(state=>[`overtimeState.${state}`,`overtimeStateOnly.${state}`]),
  ...['leaveUnknown','overtimeUnsettled','leaveHidden','overtimeRefused','payHidden'].map(reason=>`refusal.${reason}`),
- ...['hourly','daily','noSalary','deductionsOff','attendanceOff','allowanceNotCalculated','monthlyLimit','excluded','imported','olderOvertimeNotPaid','leaverAfterPeriod','chargedEarlier','absentDiffers'].map(kind=>`note.${kind}`),
+ ...['hourly','daily','noSalary','deductionsOff','attendanceOff','allowanceNotCalculated','monthlyLimit','excluded','imported','olderOvertimeNotPaid','olderOvertimeNoItem','leaverAfterPeriod','chargedEarlier','absentDiffers'].map(kind=>`note.${kind}`),
  ...['notSent','atProcessing','sent','final'].map(state=>`posting.${state}`),
  ...['requestApproved','noApproval','recordedOvertime','pattern','allowanceDays','shiftPremium','lateInClock','earlyOutClock','leave','overtimeOffset','exempted','absent','absentPolicy','formula'].map(key=>`source.${key}`),
- 'period','amountHidden','pricedByPayroll','lateInMinutes','earlyOutMinutes'];
+ 'period','amountHidden','pricedByPayroll','notPaidByPayroll','lateInMinutes','earlyOutMinutes'];

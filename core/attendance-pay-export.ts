@@ -12,7 +12,7 @@ import {attendancePayTotals} from '../lib/attendance-pay-results';
 import {payAmountText,payCategoryText,payHours,payItemText,payNoteText,payPostingText,payRefusalTexts,payResultText,paySourceText,type AttendancePaySay} from '../lib/attendance-pay-text';
 import {formatPayPeriodMonth} from '../lib/hr-date';
 import {workbookXlsxStream,type TransactionCell} from '../lib/transaction-xlsx-stream';
-import {ATTENDANCE_PAY_PAGE_MAX,attendancePayChunkTx,type AttendancePayFilter} from '../packs/attendance/service';
+import {ATTENDANCE_PAY_PAGE_MAX,attendancePayChunkTx,type AttendancePayFilter,type AttendancePayListRow} from '../packs/attendance/service';
 import {withAttendanceTenant} from './module-gate';
 import {listCompanies} from './read';
 

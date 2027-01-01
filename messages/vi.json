@@ -6461,6 +6461,7 @@
       "waitingHours": "{hours} giờ chờ duyệt",
       "notCalculatedYet": "Chưa tính",
       "pricedByPayroll": "Lương tính số tiền",
+      "notPaidByPayroll": "Lương không trả",
       "amountHidden": "Số tiền bị ẩn",
       "category": {
         "overtime": "Tăng ca",
@@ -6473,6 +6474,7 @@
       "payItem": {
         "payroll": "Do Lương chọn",
         "hidden": "Bị ẩn",
+        "none": "Không có khoản lương",
         "policy": "Lương cơ bản"
       },
       "inputType": {
@@ -6514,6 +6516,7 @@
         "excluded": "Không tính lương trong một phần của kỳ này. Các ngày đó không được tính.",
         "imported": "Bảng lương tháng này được nhập vào, nên không cho biết đã dùng kết quả nào trong số này.",
         "olderOvertimeNotPaid": "Lương {month} đã được xử lý mà không có giờ tăng ca này. Lương bỏ qua khi mức lương cao hơn giới hạn lương tính tăng ca, hoặc khi có người đã nhập số tiền tăng ca.",
+        "olderOvertimeNoItem": "Ở đây Lương trả theo khoản lương. Giờ tăng ca này không có Mẫu tăng ca nên không có khoản lương và Lương không trả. Hãy gán Mẫu tăng ca cho nhân viên, hoặc nhập giờ tăng ca trong Lương.",
         "leaverAfterPeriod": "Nhân viên nghỉ việc sau ngày chốt. Các ngày từ {date} thuộc tháng lương tiếp theo, tháng này không còn bao gồm nhân viên. Hãy kiểm tra xem có cần trả riêng không.",
         "chargedEarlier": "{date} đã được khấu trừ trong bảng lương {month}.",
         "absentDiffers": "Bảng lương đã khấu trừ {count, plural, other {# ngày vắng mặt}}, nhưng chấm công hiện cho thấy số ngày khác."

@@ -6461,6 +6461,7 @@
       "waitingHours": "{hours} hours waiting for approval",
       "notCalculatedYet": "Not calculated yet",
       "pricedByPayroll": "Priced by Payroll",
+      "notPaidByPayroll": "Not paid by Payroll",
       "amountHidden": "Amount hidden",
       "category": {
         "overtime": "Overtime",
@@ -6473,6 +6474,7 @@
       "payItem": {
         "payroll": "Chosen by Payroll",
         "hidden": "Hidden",
+        "none": "No Pay Item",
         "policy": "Basic pay"
       },
       "inputType": {
@@ -6514,6 +6516,7 @@
         "excluded": "Excluded from Payroll for part of this period. Those dates are not counted.",
         "imported": "The payroll of this month was imported, so it does not say which of these results it used.",
         "olderOvertimeNotPaid": "The payroll of {month} was processed without this overtime. Payroll leaves it out when the salary is above the overtime wage limit, or when somebody entered an overtime amount.",
+        "olderOvertimeNoItem": "Payroll pays by Pay Item here. This overtime has no Overtime Pattern, so it has no Pay Item and Payroll does not pay it. Give the employee an Overtime Pattern, or enter the overtime in Payroll.",
         "leaverAfterPeriod": "The employee left after the cut-off. The dates from {date} belong to the next payroll month, which no longer includes this employee. Check whether they must be paid separately.",
         "chargedEarlier": "{date} was already deducted in the payroll of {month}.",
         "absentDiffers": "The payroll deducted {count, plural, one {# absent day} other {# absent days}}, but attendance now shows a different number."

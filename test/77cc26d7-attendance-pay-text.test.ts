@@ -20,6 +20,8 @@ const SOURCES=['app/attendance/payroll-results/page.tsx','app/attendance/payroll
 /** The keys written out in the sources: say('x') and t('x'). */
 const WRITTEN=[...new Set(SOURCES.flatMap(source=>[...source.matchAll(/\b(?:say|t)\('([a-zA-Z_.]+)'/g)].map(found=>found[1])))];
 const VALUES={name:'Aina',date:'04-May-2026',month:'May 2026',from:'01-May-2026',to:'31-May-2026',period:'01-May-2026 to 31-May-2026',hours:'2.00',count:2,in:'09:10',out:'17:45',start:'09:00',end:'18:00',shift:'N1',dayType:'Working day'};
+/** The words a text has of its own, without the values put into it: a text of values only reads the same in every language. */
+const ownWords=(text:string)=>Object.values(VALUES).map(String).sort((a,b)=>b.length-a.length).reduce((rest,value)=>rest.replaceAll(value,' '),text).match(/[A-Za-z]{2,}/g)??[];
 const render=(messages:unknown,locale:string,element:Parameters<typeof createElement>[0],props:Record<string,unknown>)=>renderToStaticMarkup(createElement(NextIntlClientProvider,{locale,messages,timeZone:'Asia/Kuala_Lumpur',onError:(error:Error)=>{throw error;}} as never,createElement(element as never,props as never)));
 const words=(html:string)=>html.replace(/<[^>]+>/g,' ').replace(/&#x27;/g,"'").replace(/\s+/g,' ').trim();
 
@@ -29,7 +31,7 @@ describe('77cc26d7 · every text in six languages',()=>{
   const messages=await messagesForLocale(locale),english=await messagesForLocale('en');
   const say=(from:unknown,language:string)=>createTranslator({locale:language,messages:from as never,namespace:'attendance.payResults' as never,onError:(error:Error)=>{throw error;}}) as unknown as AttendancePaySay;
   const t=say(messages,locale),en=say(english,'en');
-  for(const key of [...new Set([...WRITTEN,...ATTENDANCE_PAY_TEXT_KEYS])]){const text=t(key,VALUES);expect(text.trim(),key).not.toBe('');expect(text,key).not.toMatch(/\[\[|\{/);if(locale!=='en'&&en(key,VALUES).split(' ').length>4)expect(text,key).not.toBe(en(key,VALUES));}
+  for(const key of [...new Set([...WRITTEN,...ATTENDANCE_PAY_TEXT_KEYS])]){const text=t(key,VALUES);expect(text.trim(),key).not.toBe('');expect(text,key).not.toMatch(/\[\[|\{/);if(locale!=='en'&&ownWords(en(key,VALUES)).length>3)expect(text,key).not.toBe(en(key,VALUES));}
   // The screens themselves, with every state, and both warnings.
   for(const html of [render(messages,locale,AttendancePayTable,{rows:ROWS,showCompany:true}),...[FULL,REFUSED,HIDDEN].flatMap(result=>attendancePayDates([result]).map(day=>render(messages,locale,AttendancePayLines,{day}))),
    render(messages,locale,OvertimeNotSent,{rows:null}),render(messages,locale,OvertimeNotSent,{rows:[{companyId:COMPANY_A,company:'Contoh Retail',employees:2,days:3,href:'/x'}],closing:true})])expect(words(html)).not.toMatch(/payResults\.|\[\[/);
@@ -39,7 +41,7 @@ describe('77cc26d7 · every text in six languages',()=>{
 describe('77cc26d7 · totals, dates and reasons',()=>{
  it('adds the days as Payroll does: premium rounded once, late and early apart with one deduction, approved and waiting overtime apart',()=>{
   // 9.895833 twice is 19.791666, so 19.79, although each day reads 9.90. 2 h and 30 min approved; 1 h 30 waiting.
-  expect(attendancePayTotals(FULL)).toEqual({overtime:{numerator:'150',denominator:'1'},overtimeDays:2,overtimeAtPayroll:false,waiting:{numerator:'90',denominator:'1'},waitingDays:1,unsentDays:1,allowances:{state:'shown',amount:'112.50'},
+  expect(attendancePayTotals(FULL)).toEqual({overtime:{numerator:'150',denominator:'1'},overtimeDays:2,overtimeAtPayroll:false,overtimeNotPaid:false,waiting:{numerator:'90',denominator:'1'},waitingDays:1,unsentDays:1,allowances:{state:'shown',amount:'112.50'},
    lateIn:10,earlyOut:15,deducted:25,absentDays:1,absentDeduction:'pay_item',absentDeducted:1,other:[{category:'shift_premium',code:'SHIFT_DIFFERENTIAL',name:'Shift differential',effect:'earning',amount:{state:'shown',amount:'19.79'}}]});
   expect(attendancePayDates([FULL]).map(day=>[day.date,day.lines.map(line=>line.key),day.within.map(line=>line.key)])).toEqual([['2026-05-04',['ot1','late','al1','pr'],['al2']],['2026-05-05',['ot2','pr2'],['al2']],['2026-05-06',['abs'],[]],['2026-05-07',[],[]]]);
   expect(attendancePayDates([FULL],{from:'2026-05-05',to:'2026-05-05'}).map(day=>day.date)).toEqual(['2026-05-05']);
@@ -54,6 +56,10 @@ describe('77cc26d7 · totals, dates and reasons',()=>{
   // No invented figure beside a reason.
   expect(row('e2')).not.toMatch(/0\.00 hours|0 minutes|RM 0\.00|Not deducted/);
   expect(row('e3')).toContain('2.50 hours Priced by Payroll Amount hidden');expect(row('e3')).not.toMatch(/RM \d/);
+  // The same overtime where Payroll pays by Pay Item: not "Priced by Payroll", because nothing prices it.
+  const unpaid={...HIDDEN,lines:HIDDEN.lines.map(line=>({...line,payItemState:'none' as const,amount:{state:'not_paid' as const}})),notes:[{kind:'olderOvertimeNoItem' as const}]};
+  const said=words(render(messages,'en',AttendancePayTable,{rows:[{...ROWS.find(one=>one.employmentId==='e3')!,results:[{...ROWS.find(one=>one.employmentId==='e3')!.results[0],result:unpaid}]}],showCompany:true}));
+  expect(said).toContain('2.50 hours Not paid by Payroll');expect(said).not.toContain('Priced by Payroll');expect(said).toContain('This overtime has no Overtime Pattern, so it has no Pay Item and Payroll does not pay it.');
   // Different cut-off periods are both shown, on the row that has them.
   expect(row('e3')).toContain('Overtime: 16-Apr-2026 to 15-May-2026 Attendance: 21-Apr-2026 to 20-May-2026');
   // Nothing of the later steps.

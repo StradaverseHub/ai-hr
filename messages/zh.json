@@ -6461,6 +6461,7 @@
       "waitingHours": "{hours} 小时等待批准",
       "notCalculatedYet": "尚未计算",
       "pricedByPayroll": "由薪资计算金额",
+      "notPaidByPayroll": "薪资不支付",
       "amountHidden": "金额已隐藏",
       "category": {
         "overtime": "加班",
@@ -6473,6 +6474,7 @@
       "payItem": {
         "payroll": "由薪资选择",
         "hidden": "已隐藏",
+        "none": "没有薪资项目",
         "policy": "基本工资"
       },
       "inputType": {
@@ -6514,6 +6516,7 @@
         "excluded": "此期间的一部分不计入薪资。这些日期不计算。",
         "imported": "本月薪资是导入的，因此没有说明使用了哪些结果。",
         "olderOvertimeNotPaid": "{month} 的薪资处理时未包含此加班。当工资超过加班工资上限，或有人手动输入加班金额时，薪资不会计入。",
+        "olderOvertimeNoItem": "此处薪资按薪资项目支付。此加班没有加班模式，因此没有薪资项目，薪资不会支付。请为员工设置加班模式，或在薪资中输入该加班。",
         "leaverAfterPeriod": "该员工在截止日之后离职。从 {date} 起的日期属于下一个薪资月份，而该月份不再包括此员工。请检查是否需要另行支付。",
         "chargedEarlier": "{date} 已在 {month} 的薪资中扣除。",
         "absentDiffers": "薪资扣除了 {count, plural, other {# 天缺勤}}，但考勤现在显示的天数不同。"

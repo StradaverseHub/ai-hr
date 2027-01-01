@@ -29,6 +29,7 @@ export function AttendancePayFigures({result, only}: {result: AttendancePayResul
     return <>{hasOvertime ? <span className="tabular-nums">{say('hours', {hours: payHours(totals.overtime)})}</span> : blocked.length ? null : <span>-</span>}
       {blocked.length > 0 && <span className={warn}>{say('cannotWorkOutDays', {count: dates(blocked)})}</span>}
       {totals.overtimeAtPayroll && <span className={small}>{say('pricedByPayroll')}</span>}
+      {totals.overtimeNotPaid && <span className={warn}>{say('notPaidByPayroll')}</span>}
       {totals.unsentDays > 0 && <span className={warn} data-pay-unsent={totals.unsentDays}>{say('unsentDays', {count: totals.unsentDays})}</span>}
       {totals.waitingDays > 0 && <span className={small}>{say('waitingHours', {hours: payHours(totals.waiting)})}</span>}</>;
   }
