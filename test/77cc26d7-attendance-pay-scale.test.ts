@@ -97,31 +97,22 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
   seen.sort((a,b)=>a.ms-b.ms);const middle=seen[1];expect(settled(middle.statements),`${name} takes no exclusive lock`).toEqual([]);
   report[name]={ms:Math.round(middle.ms),statements:middle.statements.length,transactions:middle.transactions};say(`${name}: ${JSON.stringify(report[name])}`);return middle;
  };
- const small=await timed('page of 50',()=>page(50)),large=await timed('page of 200',()=>page(200));
- const mine=(rows:typeof small.result.rows)=>rows.filter(row=>row.name.startsWith('Fictional scale'));
- expect(small.result.rows).toHaveLength(50);expect(large.result.rows).toHaveLength(200);expect(small.result.total.count).toBeGreaterThanOrEqual(1_000);
- for(const row of [...mine(small.result.rows),...mine(large.result.rows)]){
-  expect(row.results).toHaveLength(1);const totals=attendancePayTotals(row.results[0]);
-  expect(totals).toMatchObject({overtime:{numerator:'360',denominator:'1'},overtimeDays:3,lateIn:60,earlyOut:90,deducted:150,absentDays:1,absentDeducted:1});
-  expect(row.results[0].refusals).toEqual([]);
- }
- // The statements of a page do not grow with the employees on it.
- expect(large.statements.length).toBe(small.statements.length);
- const unsent=await timed('page of 50, overtime not sent',()=>page(50,{unsentOnly:true}));expect(unsent.result.total).toMatchObject({count:UNSENT});expect(unsent.result.rows.every(row=>attendancePayTotals(row.results[0]).unsentDays===3)).toBe(true);
- const named=await timed('page of 50, name',()=>page(50,{q:'scale 04999'}));expect(named.result.rows.map(row=>row.name)).toEqual(['Fictional scale 04999']);
- await timed('filters',()=>attendancePayFilters(ctx,{companyIds,payMonth:'2026-05',payMonths:['2026-06','2026-05','2026-04']}));
- const warning=await timed('warning',()=>attendancePayUnsentCompanies(ctx,{companyIds,payMonth:'2026-05'}));expect(warning.result).toMatchObject([{employees:UNSENT,days:UNSENT*3}]);
- const one=await timed('one employee',()=>attendancePayEmployee(ctx,{employmentId:named.result.rows[0].employmentId,companyIds,payMonth:'2026-05'}));expect(one.result?.results[0].lines).toHaveLength(10);
-
- step='file';const started=performance.now(),file=await attendancePayWorkbook(ctx,filter,'en');let bytes=0;file.stream.on('data',(part:Buffer)=>{bytes+=part.length;});await finished(file.stream);
- const {rows}=await file.done;report.file={ms:Math.round(performance.now()-started),rows,bytes};
- // Ten lines for each copied employee, and the two of the clocked model employee and more for its days without a record.
- expect(rows).toBeGreaterThanOrEqual(EMPLOYEES*10);
-
- report.slowest=(await explainStatements(large.statements,3)).sort((a,b)=>(b.executionMs??0)-(a.executionMs??0)).slice(0,6).map(row=>({sql:row.sql.replace(/\s+/g,' ').slice(0,160),ms:row.executionMs,hotspots:row.hotspots,...(row.error?{error:row.error}:{})}));
- console.log('ATTENDANCE_PAY_SCALE '+JSON.stringify(report));
- if(process.env.AIHR_FOCUSED_EVIDENCE_DIR)writeFileSync(join(process.env.AIHR_FOCUSED_EVIDENCE_DIR,'77cc26d7-attendance-pay-scale.json'),JSON.stringify(report,null,2));
- // Far above what was measured: they stop a read that starts to grow with the company, not a slow runner.
- expect((report['page of 50'] as {ms:number}).ms).toBeLessThan(5_000);expect((report.warning as {ms:number}).ms).toBeLessThan(5_000);
+ // EXPERIMENT (never merge): each read once cold and twice warm with the row rule of today, then with the rule asked once for a statement.
+ const [{id:one0}]=await owner.client<{id:string}[]>`select id from employment where employee_code='SCALE04999'`;
+ const cancel=()=>owner.client`select pg_cancel_backend(pid) from pg_stat_activity where state='active' and pid<>pg_backend_pid() and datname=current_database()`;
+ const phase=async(rule:string)=>{const reads:[string,()=>Promise<unknown>][]=[
+   ['one employee',()=>attendancePayEmployee(ctx,{employmentId:one0,companyIds,payMonth:'2026-05'})],['page of 50',()=>page(50)],['page of 200',()=>page(200)],['page of 50, name',()=>page(50,{q:'scale 04999'})],
+   ['filters',()=>attendancePayFilters(ctx,{companyIds,payMonth:'2026-05',payMonths:['2026-06','2026-05','2026-04']})],['warning',()=>attendancePayUnsentCompanies(ctx,{companyIds,payMonth:'2026-05'})],['page of 50, overtime not sent',()=>page(50,{unsentOnly:true})]];
+  for(const [name,work] of reads){step=`${rule} ${name}`;const ms:(number|string)[]=[];let slow:readonly Captured[]=[];
+   for(let round=0;round<3;round++){const at=performance.now();let stop:ReturnType<typeof setTimeout>|undefined;
+    try{const seen=await Promise.race([observeStatements(work),new Promise<never>((_,no)=>{stop=setTimeout(()=>no(new Error('more than 60 s')),60_000);})]);ms.push(Math.round(performance.now()-at));slow=seen.statements;}
+    catch(error){ms.push(`${Math.round(performance.now()-at)} ${String((error as {cause?:unknown}).cause??error).slice(0,90)}`);await cancel();await new Promise(go=>setTimeout(go,500));break;}finally{clearTimeout(stop);}}
+   say(`${rule} | ${name} | ${JSON.stringify(ms)} | ${slow.length} statements`);
+   if(name==='page of 200'&&slow.length)for(const row of (await explainStatements(slow,3)).sort((a,b)=>(b.executionMs??0)-(a.executionMs??0)).slice(0,4))say(`${rule} | slow ${row.executionMs} ${row.sql.replace(/\s+/g,' ').slice(0,130)} ${JSON.stringify(row.hotspots.slice(0,2)).slice(0,400)}`);}
+  step=`${rule} file`;const at=performance.now(),file=await attendancePayWorkbook(ctx,filter,'en');let bytes=0;file.stream.on('data',(part:Buffer)=>{bytes+=part.length;});
+  try{await Promise.race([finished(file.stream),new Promise<never>((_,no)=>setTimeout(()=>no(new Error('more than 240 s')),240_000))]);const {rows}=await file.done;say(`${rule} | file | ${Math.round(performance.now()-at)} ms, ${rows} rows, ${bytes} bytes`);}catch(error){say(`${rule} | file | ${String(error)}, ${bytes} bytes`);file.done.catch(()=>undefined);await cancel();await new Promise(go=>setTimeout(go,1000));}};
+ await phase('today');
+ await owner.client.unsafe(`alter policy overtime_source_subject on attendance_overtime_source using (tenant_id=app.current_tenant_id() and (employment_id = any((select app.visible_employment_ids())::uuid[]) or app.can_admin_payroll_employment(employment_id) or app.can_admin_payroll_for(company_id)))`);
+ await phase('once');
  }finally{clearInterval(watch);}
-},900_000);
+},1_300_000);
