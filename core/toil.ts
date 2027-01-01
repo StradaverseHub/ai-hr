@@ -15,6 +15,7 @@ import {remainingDatedToilCredit,calculateDatedToilCredit,toilMeasuredCreditDays
  * prefill (core/payroll.ts) excludes any day with a non-lapsed accrual.
  */
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { assertAttendanceOpenTx } from './attendance-close-guard';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { daysEnteredByHr } from '../db/toil-accrual-sql';
@@ -1388,6 +1389,9 @@ export async function bankToilCreditTx(
 
   if(dated&&await payrollStartedForDatesTx(tx,[p.workedDate,...dated.parts.map(part=>part.date)]))
     throw new ToilNotEligibleError('Payroll for this worked period has already started. Release and remove an unfinalized draft run before electing Replacement Credit; closed Payroll cannot be changed.');
+
+  // 77cc26d7 — a credit takes the worked day's overtime out of pay: not for a day whose attendance HR closed.
+  await assertAttendanceOpenTx(tx, p.employmentId, p.workedDate);
 
   // 2 · the company policy must be enabled.
   const [policy] = await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, p.companyId)).limit(1);
@@ -3504,6 +3508,8 @@ export async function reverseLeaveCredit(
     if (acc.status === 'converted_to_pay')
       throw new LeaveCreditError(`That Replacement Credit was paid out when it expired on ${acc.expiresOn} and cannot be reversed.`);
     if (acc.expiresOn < today) throw new LeaveCreditError(`That Replacement Credit expired on ${acc.expiresOn} and cannot be reversed.`);
+    // 77cc26d7 — the credit decides whether the worked day's overtime is paid, so it stays while that day's attendance is closed.
+    await assertAttendanceOpenTx(tx, acc.employmentId, acc.workedDate);
     // r299 fix pass — a reversal only puts the overtime back if payroll has not already worked that date out
     // without it. See payrollRunHoldingOvertimeTx.
     const {readOvertimeSettlementForDayTx,readOvertimeToilSettlementDatesTx,releaseOvertimeSettlementTx}=await import('../packs/attendance/service');

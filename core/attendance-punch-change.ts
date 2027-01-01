@@ -3,6 +3,7 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
 import { attendancePunch } from '../db/schema';
 import { actorOf, appendEvent, appendEvents, type AppendEventArgs } from '../db/events';
+import { assertAttendanceOpenTx } from './attendance-close-guard';
 import { lockPayrollForAttendanceChange, markPayrollForAttendanceChange } from '../packs/payroll/service';
 export type ClockEntry = {
   id?: string;
@@ -49,6 +50,8 @@ export function punchesForCorrectionTx(tx: Tx, employmentId: string, date: strin
 export async function lockAttendancePayrollTx(tx: Tx, employmentId: string, date: string|readonly string[]) {
   const batches = await lockPayrollForAttendanceChange(tx, employmentId, date);
   if (batches.some(batch => batch.status === 'closed')) throw new AttendancePayrollClosedError();
+  // 77cc26d7 — and a date whose attendance HR closed.
+  await assertAttendanceOpenTx(tx, employmentId, date);
   return batches;
 }
 export async function markAttendancePayrollTx(tx: Tx, ctx: SessionContext, batches: Awaited<ReturnType<typeof lockAttendancePayrollTx>>, employmentId: string) {

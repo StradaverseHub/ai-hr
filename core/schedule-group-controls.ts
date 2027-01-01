@@ -1,3 +1,4 @@
+import {AttendanceClosedError,closedAttendanceDatesTx} from './attendance-close-guard';
 import {rosterUuidSet} from './roster-write-batches';
 import { liveArrangementsTx, pickArrangementOn, type ArrangementPeriod } from './shift-arrangement-resolve';
 /** Canonical group controls. Exception revisions are immutable and forward dated. */
@@ -146,6 +147,9 @@ export async function assertDutyRosterWriteTx(tx:Tx,ctx:SessionContext,changes:r
   // employment. Repeating that same native Payroll query per date is unnecessary.
   const batches=await lockPayrollForAttendanceChange(tx,emp.id,dates);
   if(batches.some(b=>b.status==='closed'))throw new DutyRosterWriteRefusal('validation','The roster change touches a closed payroll attendance period.');
+  // 77cc26d7 — the same for a date whose attendance HR closed.
+  const attendanceClosed=await closedAttendanceDatesTx(tx,emp.id,dates);
+  if(attendanceClosed.length)throw new DutyRosterWriteRefusal('validation',new AttendanceClosedError(attendanceClosed).message);
   await markPayrollForAttendanceChange(tx,ctx,batches,emp.id);
   const before=await tx.select().from(rosterAssignment).where(and(eq(rosterAssignment.employmentId,emp.id),inArray(rosterAssignment.shiftDate,dates))).orderBy(asc(rosterAssignment.shiftDate));
   await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'employment',aggregateId:emp.id,eventType:'roster.manual-changes',subjectEmploymentId:emp.id,actor:actorOf(ctx),payload:{groupId:group?.id??null,changes:own.map(c=>({date:c.shiftDate,before:before.find(r=>r.shiftDate===c.shiftDate)??null,after:c.clear?null:{shiftId:c.shiftId??null,isRestDay:c.isRestDay??false,note:c.note??null}}))}});

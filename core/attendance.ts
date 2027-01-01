@@ -40,6 +40,7 @@ import { removalPreservesSequence } from '../lib/attendance-removal';
  * (approved leave / holiday / rest day are not "absent"). Each mutation appends a
  * domain event (ADR-0006).
  */
+import { assertAttendanceOpenTx } from './attendance-close-guard';
 import { applyClockChangesTx, clockFingerprint, punchesForCorrectionTx, validateClockEntries, lockAttendancePayrollTx, markAttendancePayrollTx, ClockDataChangedError, AttendancePayrollClosedError, type ClockChanges } from './attendance-punch-change';
 import { rotationLookupFrom, rotationLookupTx, rotationScheduleRow } from './attendance-rotation';
 import { isDeepStrictEqual } from 'node:util';
@@ -2445,6 +2446,9 @@ export async function checkInTx(
     // any other caller (the administrator's manual checkIn/checkOut, which has no screen since r435) never
     // sets it, so that path stays fully policy-gated.
     if (!p.deviceGateExempt) await enforceDeviceGateTx(tx, { employmentId: p.employmentId, deviceToken: p.deviceToken });
+    // 77cc26d7 — an overnight clock-out or an entry for an earlier date: HR may have closed it. Today can never be closed, so a
+    // clocking of today asks nothing.
+    if (p.date < todayInKualaLumpur()) await assertAttendanceOpenTx(tx, p.employmentId, p.date);
     // r434 — an approved correction owns its day: refuse BEFORE anything is read or written.
     await assertDayNotOwnedByCorrectionTx(tx, p.employmentId, p.date);
 
@@ -2587,6 +2591,9 @@ export async function checkOutTx(
     // Feedback 5249d43f: same registered-device gate as checkInTx — see the comment there (r430: same
     // deviceGateExempt escape hatch).
     if (!p.deviceGateExempt) await enforceDeviceGateTx(tx, { employmentId: p.employmentId, deviceToken: p.deviceToken });
+    // 77cc26d7 — an overnight clock-out or an entry for an earlier date: HR may have closed it. Today can never be closed, so a
+    // clocking of today asks nothing.
+    if (p.date < todayInKualaLumpur()) await assertAttendanceOpenTx(tx, p.employmentId, p.date);
     // r434 — an approved correction owns its day: refuse BEFORE anything is read or written.
     await assertDayNotOwnedByCorrectionTx(tx, p.employmentId, p.date);
 
@@ -3958,7 +3965,7 @@ const WEEK_LIMIT_MINUTES = 45 * 60;
 /** Per-employee month roll-up: status counts, hours, OT split by day type, compliance flags. */
 export function attendanceMonthSummary(
   ctx: SessionContext,
-  p: { month: string; companyIds?: string[]; today?: string; measurement?:'raw' },
+  p: { month: string; companyIds?: string[]; today?: string; measurement?:'raw'; employmentIds?: readonly string[] },
   existingTx?: Tx,
 ): Promise<MonthSummaryRow[]> {
   return withCanonicalAiReadTx(ctx, existingTx, 'attendance', withTenant, async (tx) => {
@@ -3967,7 +3974,7 @@ export function attendanceMonthSummary(
     const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
     const today = p.today ?? todayInKualaLumpur(); // absence only up to today (clamped in absence-days.ts)
 
-    const emps = await attendanceMonthEmployeesSourceTx(tx,p.companyIds).orderBy(person.fullName);
+    const emps = await attendanceMonthEmployeesSourceTx(tx,p.companyIds,p.employmentIds?anyUuid(employment.id,[...p.employmentIds]):undefined).orderBy(person.fullName);
     return hydrateAttendanceMonthEmployeesTx(tx,ctx,p,emps,{monthStart,monthEnd,today});
   });
 }
@@ -4412,6 +4419,8 @@ async function prepareAttendanceCorrectionInputTx(
   throw error;
  }
  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.tenantId+':'+p.employmentId},0))`);
+ // 77cc26d7 — no request for a date whose attendance HR closed.
+ await assertAttendanceOpenTx(tx,p.employmentId,p.date);
  if(sharedAccess){
   // Unavailable, ambiguous or different dated employers retain the original exclusive path.
   // This routing proof grants no write authority and does not replace native epoch capture.
@@ -4644,6 +4653,8 @@ export async function submitOvertimeDatesTx(tx: Tx, ctx: SessionContext, p: {
   assertModuleGate(current, 'attendance');
   if (!current.userId || p.dates.length === 0) throw new Error('Choose at least one date.');
   if (p.attachment) assertAttendanceAttachmentAccepted(p.attachment);
+  // 77cc26d7 — the caller's check names each closed date; this is the owner's own refusal.
+  await assertAttendanceOpenTx(tx, p.employmentId, p.dates.map(({ date }) => date));
   const requests = p.dates.map(({ date, start, end }): AttendanceCorrectionRequestInput => {
     const requestedOtMinutes = plannedOvertimeMinutes(start, end);
     if (requestedOtMinutes == null) throw new Error('Enter different valid start and end times.');
@@ -5029,6 +5040,8 @@ async function lockAttendanceApplicationTx(
     if (sharedApproval && (!locked || locked.adminAmendment || !isOrdinaryNonOvertimeRejection(locked))) {
       throw retryAttendanceApprovalExclusively;
     }
+    // 77cc26d7 — a closed date keeps its requests as they are: nobody approves, rejects, withdraws or cancels one.
+    if (locked) await assertAttendanceOpenTx(tx, locked.employmentId, locked.attendanceDate);
     return locked;
   } catch (error) {
     if (sharedApproval && error instanceof LeaveDependencyUnavailable && error.reason === 'busy') {
@@ -9020,6 +9033,7 @@ export async function requestOwnClockRemoval(ctx:SessionContext,p:{punchId:strin
     // Payroll precedes attendance row locks, matching the final correction effect.
     const payroll=await lockPayrollForOwnAttendanceRemoval(tx,me.employmentId,date);
     if(payroll.some(batch=>batch.status==='closed'))throw new AttendancePayrollClosedError();
+    await assertAttendanceOpenTx(tx,me.employmentId,date);
     await tx.select({id:attendance.id}).from(attendance).where(eq(attendance.id,target.punch.attendanceId)).for('update');
     await assertDayNotOwnedByCorrectionTx(tx,me.employmentId,date);
     await assertNothingWaitingTx(tx,me.employmentId,date,{auto:false,overtime:false});

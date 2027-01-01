@@ -30,6 +30,7 @@
 import { and, asc, desc, eq, ilike, isNull, or } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
+import { assertAttendanceOpenFromTx } from './attendance-close-guard';
 import { lockLeaveDependenciesWaitTx } from '../packs/leave/service';
 import { lockAccessConfigurationTx } from './access-configuration-lock';
 // 8cd601d0 — `attendanceRule` is the SCHEDULE GROUP table (870b79e2 named it; there is no second table
@@ -215,6 +216,8 @@ export async function assignEmployeeShiftDated(
     }
 
     await assertShiftsAllowedForEmploymentsTx(tx, [{ employmentId: p.employmentId, shiftId, shiftDate:effectiveFrom }]);
+    // 77cc26d7 — the shift of a date whose attendance HR closed stays as it is. The new entry decides every date from its own on.
+    await assertAttendanceOpenFromTx(tx, p.employmentId, effectiveFrom, null);
 
     if (last && effectiveFrom === last.validFrom) {
       // SAME DATE ⇒ REPLACE. Supersede FIRST so the row leaves the partial unique index
@@ -401,6 +404,7 @@ export async function removeShiftArrangement(
     if (i !== rows.length - 1) throw new ShiftArrangementNotNewestError(rows[rows.length - 1].validFrom);
     const target = rows[i];
     const prev = i > 0 ? rows[i - 1] : undefined;
+    await assertAttendanceOpenFromTx(tx, p.employmentId, target.validFrom, null);
 
     await tx
       .update(employmentShiftArrangement)

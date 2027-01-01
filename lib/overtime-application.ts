@@ -30,6 +30,8 @@ export type OvertimeDateBlock =
   /** OT Claimable Condition: neither may be claimed for the date, or only Replacement Leave, which is asked for in My Leave. */
   | 'notClaimable'
   | 'leaveOnly'
+  /** HR closed the attendance of the date (77cc26d7). */
+  | 'attendanceClosed'
   /** No employer is recorded for the employee on this date. */
   | 'notEmployed';
 /** Why a date is shown but not ticked: the employee ticks it only if they will work it. */
@@ -84,6 +86,8 @@ export type OvertimeDateFacts = {
   tooLate: boolean;
   /** What OT Claimable Condition refuses for the date (lib/overtime-claim.ts). */
   claim: OvertimeClaimRefusal | null;
+  /** HR closed the attendance of the date. */
+  attendanceClosed?: boolean;
 };
 
 const REASON_OF_KIND = { rest_day: 'restDay', off_day: 'offDay', holiday: 'holiday' } as const;
@@ -91,6 +95,7 @@ const REASON_OF_KIND = { rest_day: 'restDay', off_day: 'offDay', holiday: 'holid
 /** The one answer for one date. The blocking facts come first, in the order the single request refuses them. */
 export function overtimeDateCheck(f: OvertimeDateFacts): OvertimeDateCheck {
   if (f.kind === null) return { state: 'blocked', reason: 'notEmployed' };
+  if (f.attendanceClosed) return { state: 'blocked', reason: 'attendanceClosed' };
   if (f.approved) return { state: 'blocked', reason: 'overtimeApproved' };
   if (f.counted) return { state: 'blocked', reason: 'overtimeCounted' };
   if (f.creditRequested) return { state: 'blocked', reason: 'creditRequested' };

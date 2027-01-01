@@ -53,6 +53,7 @@ export {startNightlyAutoPreplannedOvertime} from '../../core/attendance-auto-ove
 
 export * from '../../core/attendance-clock-data';
 export { ClockDataChangedError, AttendancePayrollClosedError } from '../../core/attendance-punch-change';
+export { AttendanceClosedError, isAttendanceClosedRefusal } from '../../core/attendance-close-guard';
 
 export * from '../../core/attendance-rotation';
 export * from '../../core/attendance-workflow';

@@ -292,6 +292,8 @@ export function attendanceCommandRefusal(e: unknown): AttendanceCommandRefusal {
   if (e instanceof att.AttendanceCorrectionFutureDateError) return refuse('future');
   if (e instanceof att.AttendanceCorrectionPendingError) return refuse('pending_exists');
   if (e instanceof att.AttendancePayrollClosedError) return refuse('payroll_closed');
+  // 77cc26d7 — HR closed the date's attendance. Installed apps read the codes strictly, so no new one is sent; the sentence travels as the message.
+  if (e instanceof att.AttendanceClosedError) return refuse('invalid');
   if (e instanceof AttendanceWorkflowSubmissionError) return {...refuse('workflow_unavailable'),workflowReason:e.reason};
   if (e instanceof AttendanceLevelError || e instanceof AttendanceWorkflowError) return refuse('workflow_unavailable');
   // The overtime plan's two dated refusals (an approved plan still waiting for the day; overtime already counted on

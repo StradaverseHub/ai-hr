@@ -29,6 +29,7 @@ const BLOCK_NOTE = {
   overtimeCounted: 'otRangeHasCounted',
   creditRequested: 'otRangeHasCreditRequest',
   creditGiven: 'otRangeHasCredit',
+  attendanceClosed: 'otRangeAttendanceClosed',
   notEmployed: 'otRangeNoEmployer',
   notClaimable: 'otRangeNotClaimable',
   leaveOnly: 'otRangeLeaveOnly',

@@ -7261,6 +7261,7 @@
     "otRangeFollowsShift": "Start follows this day's shift.",
     "otRangeHasOvertime": "You already have an overtime application for this date.",
     "otRangeHasRequest": "Another attendance request for this date is waiting.",
+    "otRangeAttendanceClosed": "HR has closed attendance for this date.",
     "otRangeHasApproved": "Overtime is already approved for this date.",
     "otRangeHasCounted": "Overtime for this date is already approved and counted.",
     "otRangeHasCreditRequest": "You have an open Replacement Credit request for this date.",

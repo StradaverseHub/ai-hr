@@ -7261,6 +7261,7 @@
     "otRangeFollowsShift": "Masa mula mengikut syif hari ini.",
     "otRangeHasOvertime": "Anda sudah mempunyai permohonan kerja lebih masa bagi tarikh ini.",
     "otRangeHasRequest": "Permohonan kehadiran lain bagi tarikh ini sedang menunggu.",
+    "otRangeAttendanceClosed": "HR telah menutup kehadiran bagi tarikh ini.",
     "otRangeHasApproved": "Kerja lebih masa sudah diluluskan bagi tarikh ini.",
     "otRangeHasCounted": "Kerja lebih masa bagi tarikh ini sudah diluluskan dan dikira.",
     "otRangeHasCreditRequest": "Anda mempunyai permohonan Kredit Ganti yang masih terbuka bagi tarikh ini.",

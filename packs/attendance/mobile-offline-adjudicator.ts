@@ -4,6 +4,7 @@
  * UNMOUNTED: no route or production wiring passes it to createOfflineClaimService, and no company enables offline. */
 import {eq,sql} from 'drizzle-orm';
 import {z} from 'zod';
+import {closedAttendanceDatesTx} from '../../core/attendance-close-guard';
 import type {SessionContext,Tx} from '../../db/client';
 import {employment} from '../../db/schema';
 import type {OfflineClaimFacts,OfflineClaimPhoto,OfflineClaimPorts} from '../../core/mobile-offline-claim';
@@ -119,6 +120,9 @@ export function createOfflineAdjudicator(ports:{snapshot:OfflineContextIssuePort
   // Payroll before the attendance row locks the plan takes, as the correction and removal effects order them.
   // Processed or closed payroll on that day is review: the SQL guards behind the writer are never reached.
   if((await lockPayrollForOwnAttendanceRemoval(tx,employmentId,date)).length)return review('payroll_locked');
+  // 77cc26d7 — HR closed the day before this clocking arrived: it waits for HR, who unlocks the day or refuses it.
+  // Installed apps read the reasons strictly, so the general one is sent and no new one.
+  if((await closedAttendanceDatesTx(tx,employmentId,date)).length)return review('review_required');
   if((await readOvertimeSettlementForDayTx(tx,ctx,{employmentId,date}))?.settlement)return review('overtime_settled');
   try{await assertDayNotOwnedByCorrectionTx(tx,employmentId,date);}catch(error){if(error instanceof CorrectedClockConflictError)return review('corrected_day');throw error;}
   // The canonical read-only plan: ordering, geofence, photo, location and every other online rule.

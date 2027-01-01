@@ -9,9 +9,11 @@ import { absenceBreakdownByEmployment } from './absence-days';
 import { approvedLeaveMeasurementsTx } from '../packs/leave/service';
 import type { AllowanceDay, AllowanceEmployeeFacts } from '../lib/attendance-allowance-rules';
 import { payrollEmploymentEnd, payrollExclusionWindowCovers, payrollExclusionWindowsTx } from '../packs/payroll/service';
-export async function allowanceInputsTx(tx:Tx,companyId:string,from:string,to:string,today:string,version:2|3=2){
+/** `employmentIds` narrows the company to these employees; without it every employee of the company is read. */
+export async function allowanceInputsTx(tx:Tx,companyId:string,from:string,to:string,today:string,version:2|3=2,employmentIds?:readonly string[]){
+  if(employmentIds&&!employmentIds.length)return [];
   const employees=await tx.select({id:employment.id,name:person.fullName,companyId:employment.companyId,hiredOn:employment.hiredOn,terminatedOn:employment.terminatedOn,payEnd:payrollEmploymentEnd,gradeId:employment.gradeId,branch:employment.orgBranch,division:employment.orgDivision,region:employment.orgRegion,line:employment.orgLine,section:employment.orgSection,team:employment.orgTeam,base:employment.orgBase,employmentCategory:employment.employmentCategory,allowed:sql<boolean>`app.can_admin_employment(${employment.id})`})
-    .from(employment).innerJoin(person,eq(person.id,employment.personId)).where(and(employedByCompanyDuring(companyId,from,to),lte(employment.hiredOn,to),or(isNull(employment.terminatedOn),gte(employment.terminatedOn,from)))).orderBy(asc(employment.id));
+    .from(employment).innerJoin(person,eq(person.id,employment.personId)).where(and(employmentIds?inArray(employment.id,[...employmentIds]):undefined,employedByCompanyDuring(companyId,from,to),lte(employment.hiredOn,to),or(isNull(employment.terminatedOn),gte(employment.terminatedOn,from)))).orderBy(asc(employment.id));
   // A payroll calculation must not silently turn a hidden subordinate into an eligible recipient.
   if(employees.some(e=>!e.allowed)) throw new Error('Allowance preview requires administrative access to every selected employee');
   if(employees.length>2000)throw new Error('Allowance calculations support at most 2,000 employees per company; narrow the policy company before transferring');

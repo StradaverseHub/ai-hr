@@ -7261,6 +7261,7 @@
     "otRangeFollowsShift": "เวลาเริ่มตามกะของวันนี้",
     "otRangeHasOvertime": "คุณมีคำขอล่วงเวลาสำหรับวันนี้แล้ว",
     "otRangeHasRequest": "มีคำขอเวลาทำงานอื่นของวันนี้รออยู่",
+    "otRangeAttendanceClosed": "HR ปิดเวลาทำงานของวันนี้แล้ว",
     "otRangeHasApproved": "อนุมัติล่วงเวลาสำหรับวันนี้แล้ว",
     "otRangeHasCounted": "ล่วงเวลาของวันนี้อนุมัติและนับแล้ว",
     "otRangeHasCreditRequest": "คุณมีคำขอเครดิตทดแทนของวันนี้ที่ยังเปิดอยู่",

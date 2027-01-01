@@ -29,6 +29,7 @@ import {
   withOvertimeDatesWrite,
   type ScheduleMemo,
 } from '../../core/attendance';
+import { AttendanceClosedError, closedAttendanceDatesTx, isAttendanceClosedRefusal } from '../../core/attendance-close-guard';
 import { AttendanceOnBehalfError, attendanceOnBehalfSubjectTx } from '../../core/attendance-on-behalf';
 import { ClaimOverlapError } from '../../core/credit-ot-overlap';
 import { withAttendanceTenant } from '../../core/module-gate';
@@ -119,16 +120,19 @@ export async function withdrawOvertimeApplication(ctx: SessionContext, p: { appl
     .innerJoin(employment, and(eq(employment.id, attendanceCorrection.employmentId), eq(employment.personId, personId)))
     .where(and(eq(attendanceCorrection.overtimeApplicationId, applicationId), inArray(attendanceCorrection.status, ['pending', 'approved'])))
     .orderBy(asc(attendanceCorrection.attendanceDate), asc(attendanceCorrection.id)), { readOnlySnapshot: true });
-  let withdrawn = 0, kept = 0;
+  let withdrawn = 0, kept = 0, closed: AttendanceClosedError | null = null;
   for (const { id } of rows) {
     try {
       await cancelPlannedOvertime(ctx, { correctionId: id, today });
       withdrawn++;
     } catch (error) {
-      if (!(error instanceof OvertimePlanWithdrawNotAllowedError)) throw error;
+      // 77cc26d7 — a date whose attendance is closed keeps its request; the others are withdrawn.
+      if (error instanceof AttendanceClosedError) closed = error;
+      else if (!(error instanceof OvertimePlanWithdrawNotAllowedError)) throw error;
       kept++;
     }
   }
+  if (withdrawn === 0 && closed) throw closed;
   if (withdrawn === 0) throw new OvertimePlanWithdrawNotAllowedError('No date of this application can be withdrawn any more.');
   return { withdrawn, kept };
 }
@@ -147,7 +151,7 @@ const onBehalfSubmissionTx = (tx: Tx, value: string) => tx.execute(sql`select se
 
 const isDateRefusal = (error: unknown) => error instanceof AttendanceCorrectionPendingError || error instanceof OvertimePlanAlreadyApprovedError
   || error instanceof OvertimeAlreadyCountedError || error instanceof OvertimeBackdateNotAllowedError || error instanceof ClaimOverlapError
-  || error instanceof OvertimeClaimNotAllowedError;
+  || error instanceof OvertimeClaimNotAllowedError || isAttendanceClosedRefusal(error);
 
 /** The sent dates that may not be applied for any more, or whose day is another one than the person saw. */
 function changedDates(rows: readonly OvertimeApplicationRow[], sent: readonly OvertimeApplicationDateInput[]): string[] {
@@ -165,10 +169,11 @@ async function applicationRowsTx(tx: Tx, ctx: SessionContext, employmentId: stri
   claims: ReadonlyMap<string, OvertimeClaim>;
 }> {
   const from = dates[0], after = addDaysIso(dates[dates.length - 1], 1), all = [...dates, after];
-  const [calendar, standings, closed] = await Promise.all([
+  const [calendar, standings, closed, attendanceClosed] = await Promise.all([
     otPlanCalendarRangeTx(tx, employmentId, from, after),
     overtimeDateStandingsTx(tx, ctx, { employmentId, dates: all, claimDates: dates, schedules }),
     closedOvertimeDatesTx(tx, employmentId, dates),
+    closedAttendanceDatesTx(tx, employmentId, dates),
   ]);
   const days = new Map(calendar.map((day) => [day.date, day]));
   const shiftOf = (date: string) => ({ start: days.get(date)?.scheduleStart ?? null, end: days.get(date)?.scheduleEnd ?? null });
@@ -185,7 +190,8 @@ async function applicationRowsTx(tx: Tx, ctx: SessionContext, employmentId: stri
       date, kind, ...(kind && day?.dayUse ? { dayUse: day.dayUse } : {}),
       shiftCode: day?.shiftCode ?? null, shiftName: day?.shiftName ?? null, shiftStart: day?.scheduleStart ?? null, shiftEnd: day?.scheduleEnd ?? null,
       onLeave: standing.onLeave,
-      check: overtimeDateCheck({ ...standing, kind, tooLate: standing.tooLate !== null, claim: standing.claim && overtimePayRefusal(standing.claim) }),
+      check: overtimeDateCheck({ ...standing, kind, tooLate: standing.tooLate !== null, claim: standing.claim && overtimePayRefusal(standing.claim),
+        attendanceClosed: attendanceClosed.includes(date) }),
       existing: standing.plans[0] ?? null,
       backdate: standing.tooLate,
       payrollClosed: closed.has(date),
