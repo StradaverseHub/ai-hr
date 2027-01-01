@@ -974,7 +974,9 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // 11170 (80f9d462) writes the first rule of each leave type, with a fresh id and the time it ran.
     'public.leave_type_proration_rule':()=>['id','saved_at'],
     // 11200 (274894d1) gives each organisation the version of the replacement holiday rule that is always on, with a fresh id at the time it ran.
+    // That version asks for a check of its employees, at the time it ran.
     'public.replacement_holiday_policy':row=>row.created_by==='system'?['id','created_at']:[],
+    'public.replacement_holiday_queue':()=>['requested_at'],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

@@ -63,8 +63,9 @@ describe('a public holiday on a rest day without its replacement date stays a pu
    const [row]=await owner.db.insert(schema.holiday).values({tenantId:b.tenantId,country:'MY',companyId:b.companyId,holidayDate:SUN,name:'Fictional tentative holiday',tentative:true}).returning();
    return ()=>updateHoliday(ctx,{id:row.id,tentative:false});}},
   {name:'HR has to decide: two public holidays on the same date',reason:'source_collision_unclear',open:async()=>{
-   await publicHoliday(b,SUN,'Fictional first holiday');
-   const [second]=await owner.db.insert(schema.holiday).values({tenantId:b.tenantId,country:'MY',state:'Selangor',holidayDate:SUN,name:'Fictional second holiday'}).returning();
+   // One of the country and one of the state: a holiday of the company's own calendar would hide both.
+   const gazetted=async(name:string,state:string|null)=>(await owner.db.insert(schema.holiday).values({tenantId:b.tenantId,country:'MY',state,holidayDate:SUN,name}).returning())[0];
+   await gazetted('Fictional first holiday',null);const second=await gazetted('Fictional second holiday','Selangor');
    // HR moves the second one to the Wednesday, a working day.
    return ()=>updateHoliday(ctx,{id:second.id,holidayDate:WED});}},
   {name:'HR recorded that none is required',reason:'manual_adjustment',open:async ids=>{
