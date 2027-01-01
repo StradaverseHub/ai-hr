@@ -49,8 +49,6 @@ LANGUAGE sql STABLE AS $$
   JOIN public.payroll_history_import_revision adopted ON adopted.record_id=c.record_id AND adopted.ordinal=1
    AND adopted.snapshot_id=c.snapshot_id AND adopted.kind='adopted' AND adopted.native_source=app.payroll_history_native_proof(c)
   WHERE p.company_id=identity.company_id AND p.pay_period=identity.period
-   AND(p.payroll_cycle_id IS NULL OR p.payroll_cycle_id=identity.cycle_id)
-   AND NOT EXISTS(SELECT 1 FROM hidden_revisions hidden WHERE hidden.row_id=adopted.id)
  ), native_records AS MATERIALIZED(SELECT DISTINCT record_id FROM native_candidates),
  native_latest AS MATERIALIZED(
   SELECT DISTINCT ON(r.record_id) r.record_id,r.snapshot_id,r.id AS revision_id FROM public.payroll_history_import_revision r
