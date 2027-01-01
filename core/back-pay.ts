@@ -106,6 +106,7 @@ import { withPayrollTenant as withTenant } from './module-gate';
 import { actorOf, appendEvent } from '../db/events';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
 import { payFormulaRowInputs } from '../lib/pay-formula-input';
+import { payItemAmountBeforeSingleRounding, roundPayItemAmount, type PayItemProration } from '../lib/pay-item-rounding';
 import { divideFormulaDecimal, PayFormulaError as FormulaLanguageError } from '../lib/pay-formula-language';
 import { PayFormulaError } from '../lib/pay-formula-model';
 import {
@@ -384,7 +385,8 @@ type FormulaRead = { code: string; args: { type: string; value: unknown }[]; val
 type FormulaCalculation = Pick<Awaited<ReturnType<typeof preparePayFormulaRuntimeTx>>, 'runtime' | 'applied' | 'evaluations'>;
 const readKey = (r: FormulaRead) => JSON.stringify([r.code, ...r.args.map((a) => [a.type, a.value])]);
 /** Everything one calculation of an item stands on: the formula revision, each value it read, and the amount. */
-const calculationProof = (c: { revisionId: string; amount: string; reads: FormulaRead[] }) =>
+type FormulaProof = { revisionId: string; amount: string; reads: FormulaRead[] };
+const calculationProof = (c: FormulaProof) =>
   JSON.stringify([c.revisionId, c.amount, c.reads.map((r) => [readKey(r), r.value.type, r.value.value])]);
 /** The formula runtime's own "I cannot answer that". Anything else, a database error above all, is a real failure. */
 const isFormulaRefusal = (error: unknown) =>
@@ -412,7 +414,8 @@ async function paidMonthFormulasTx(
     slip: { id: string; batchId: string; statutory: unknown };
     employmentId: string;
     period: string;
-    factor: number;
+    /** The part of the month the payslip paid (paidPart). */
+    ratio: PayItemProration;
     /** The earliest month this back pay changes for the employee. */
     changedFrom: string;
     rows: readonly ResolvablePayComponent[];
@@ -448,7 +451,6 @@ async function paidMonthFormulasTx(
   let atNew: FormulaCalculation | null = null;
   if (saved.length > 0) {
     const { companyId, cycleId, asOf } = saved[0];
-    const proration = (p.slip.statutory as { reportContext?: { proration?: { factor?: unknown } } } | null)?.reportContext?.proration?.factor;
     const basic = String(p.oldScope.basic), proratedBasic = String(p.oldScope.proratedBasic);
     try {
       const prepared = await preparePayFormulaRuntimeTx(
@@ -456,8 +458,8 @@ async function paidMonthFormulasTx(
         { companyId, employmentId: p.employmentId, period: p.period, cycleId, asOf, currentCode: '', input: '0' },
         {
           components: p.rows, scope: p.oldScope, basic, proratedBasic, batchId: p.slip.batchId,
-          legacyFactor: typeof proration === 'number' ? proration : p.factor,
-          // The run's own exact factor, saved with every row it prorated. Without one, no formula row used a factor.
+          ratio: p.ratio,
+          // The factor as the run saved it with every row it prorated. Without one, no formula row used a factor.
           factor: saved.find((s) => s.factor != null && !s.rowProration)?.factor ?? divideFormulaDecimal(proratedBasic, basic),
         },
       );
@@ -490,14 +492,19 @@ async function paidMonthFormulasTx(
   });
   const calculated = (calculation: FormulaCalculation | null, code: string) =>
     (calculation?.evaluations ?? []).filter((e) => keyOf(e.componentCode) === code)
-      .map((e) => ({ revisionId: e.formula.revisionId, amount: e.amount, reads: e.reads as FormulaRead[] }));
+      .map((e) => ({ revisionId: e.formula.revisionId, amount: e.amount, nearestCent: e.nearestCent, reads: e.reads as FormulaRead[] }));
   const proven = (code: string) => {
     const before = calculated(atOld, code);
     const known = new Set(before.flatMap((c) => c.reads.map(readKey)));
     const stands = (r: FormulaRead) =>
       r.code === 'Basic' || (known.has(readKey(r)) && !(r.code === 'AnotherPayItems' && String(r.args[1]?.value) >= p.changedFrom));
-    const proofs = (list: Parameters<typeof calculationProof>[0][]) => list.map(calculationProof).sort().join('\n');
-    return before.length > 0 && proofs(before) === proofs(savedOf(code))
+    const proofs = (list: FormulaProof[]) => list.map(calculationProof).sort().join('\n');
+    // 80728604 — a month processed before an amount was rounded once saved it to the nearest sen and then by the item's
+    // method, so the same calculation may have saved a sen (or a ringgit) more. It is still the same calculation.
+    const rounding = byFormula.find((r) => keyOf(r.code) === code)?.rounding;
+    const beforeSingleRounding = before.map((c) => ({ ...c, amount: payItemAmountBeforeSingleRounding(c.nearestCent, rounding) }));
+    const own = proofs(savedOf(code));
+    return before.length > 0 && (proofs(before) === own || proofs(beforeSingleRounding) === own)
       && calculated(atNew, code).every((c) => c.reads.every(stands));
   };
   return {
@@ -664,6 +671,7 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
       // See the file header: this reproduces whatever the run did to the monthly figure without
       // re-deriving any of it.
       const factor = paidBasic / oldBasic;
+      const ratio = paidPart(slip.statutory, { paidBasic, oldBasic, dim });
       const newBasic = weightedMonthlyBasic(history, period);
       if (newBasic == null) continue;
 
@@ -788,7 +796,7 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
         // An item worked out by a saved formula needs the sources the payroll run gave the same evaluator.
         const formulas = paid.some((c) => c.rule?.kind === 'formula_builder')
           ? await paidMonthFormulasTx(tx, ctx, {
-            slip, employmentId: cand.employmentId, period, factor, changedFrom: changedFrom.get(cand.employmentId) ?? period, rows: paid, oldScope, newScope,
+            slip, employmentId: cand.employmentId, period, ratio, changedFrom: changedFrom.get(cand.employmentId) ?? period, rows: paid, oldScope, newScope,
           })
           : null;
         const oldResolved = resolvePayComponentSet(paid, { ...oldScope, formulaBuilder: formulas?.atOld });
@@ -812,8 +820,11 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
             continue;
           }
           const byFormula = formulas?.amounts(e);
-          const oldVal = byFormula ? byFormula.old : round2(applyProration(oldResolved[i], e.prorate, factor, e.rounding));
-          const newVal = byFormula ? byFormula.new : round2(applyProration(newResolved[i], e.prorate, factor, e.rounding));
+          // Both amounts are worked out as payroll does now (80728604), so their difference is the salary change alone: an
+          // item that does not follow the salary never shows a sen of its own because a paid month was rounded another way.
+          const payable = (resolved: number) => Number(roundPayItemAmount(resolved, e.rounding, e.prorate ? ratio : null));
+          const oldVal = byFormula ? byFormula.old : payable(oldResolved[i]);
+          const newVal = byFormula ? byFormula.new : payable(newResolved[i]);
           if (Math.abs(newVal - oldVal) < 0.01) continue; // this item does not follow basic — nothing to pay
           if (readsHours()) {
             out.push(line({ payCode: e.code, payItemName: e.name, oldAmount: oldVal, needsReview: true, reviewReason: 'hoursNotStored' }));
@@ -854,21 +865,19 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
   return out;
 }
 
-/** The kernel's own post-resolution shaping: the per-employee prorate override wins over the catalog
- *  flag, then the component's rounding method. Mirrors core/payroll.ts's `roundAmount(prorate ? resolved
- *  * factor : resolved, c.rounding)` so a reworked figure is shaped exactly like the paid one. */
-function applyProration(resolved: number, prorate: boolean, factor: number, rounding: string): number {
-  const v = prorate ? resolved * factor : resolved;
-  switch (rounding) {
-    case 'up':
-      return Math.ceil(v);
-    case 'down':
-      return Math.floor(v);
-    case 'nearest':
-      return Math.round(v);
-    default:
-      return round2(v);
-  }
+/**
+ * The part of the month a payslip paid, as exactly as it is still known. `paidBasic / oldBasic` alone is not exact: the
+ * Basic Salary it divides was already rounded, and an amount that is CUT to the sen would lose one to that.
+ * First the run's own saved factor; then, for a payslip from before it was saved, the calendar days that give the Basic
+ * Salary it paid; else the two salaries. The first two are used only when they give back exactly that Basic Salary.
+ */
+function paidPart(statutory: unknown, p: { paidBasic: number; oldBasic: number; dim: number }): PayItemProration {
+  const saved = (statutory as { reportContext?: { proration?: { factor?: unknown } } } | null)?.reportContext?.proration?.factor;
+  if (typeof saved === 'number' && round2(p.oldBasic * saved) === round2(p.paidBasic)) return { numerator: saved, denominator: 1 };
+  const days = Math.round((p.paidBasic / p.oldBasic) * p.dim);
+  return round2((p.oldBasic * days) / p.dim) === round2(p.paidBasic)
+    ? { numerator: days, denominator: p.dim }
+    : { numerator: p.paidBasic, denominator: p.oldBasic };
 }
 
 // ───────────────────────────────── run lifecycle ─────────────────────────────────

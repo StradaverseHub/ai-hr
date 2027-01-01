@@ -759,8 +759,8 @@ export async function previewTxnAmountsAction(input: {
       // The FIRST zero divisor wins: it is one explanation about this employee and this month, not a
       // per-line fault, so reporting it once is reporting it correctly.
       if (d.zeroDivisor && !zeroDivisor) zeroDivisor = d.zeroDivisor;
-      // PER-DAY ROUNDING, and it happens HERE, once, in the same `toFixed(2)` the single-entry preview and
-      // the write both use. This is why five days of a split can total a cent away from the same hours
+      // PER-DAY ROUNDING: the pricing owner applied the pay item's own Rounding to this date's amount, once (80728604),
+      // as it does for the single-entry preview and the write; `toFixed(2)` only writes it out. This is why five days of a split can total a cent away from the same hours
       // keyed as one figure — the amount shown against a date is the amount that date is worth.
       results.push({ txnDate, quantity: q, amount: d.amount.toFixed(2), ...(d.profileDailyRate && d.dailyRate != null ? { rate: d.dailyRate.toFixed(2) } : {}) });
     }

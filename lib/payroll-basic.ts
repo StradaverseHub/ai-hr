@@ -86,17 +86,3 @@ export function eligibleWorkingDays(
   }
   return days;
 }
-
-
-export const payrollRoundAmount = (n: number, method?: string | null): number => {
-  switch (method) {
-    case 'up':
-      return Math.ceil(round2(n));
-    case 'down':
-      return Math.floor(round2(n));
-    case 'nearest':
-      return Math.round(round2(n));
-    default:
-      return round2(n);
-  }
-};

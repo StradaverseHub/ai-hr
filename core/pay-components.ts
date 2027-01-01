@@ -56,7 +56,8 @@ import { cutOffWindowFor } from './payroll-policy-config';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 // 7fbcc1e0 — the employee-daily-rate pricing source: the engine's own day-rate rounding and working-day owners, the
 // holiday owner and payroll's employment-end definition, so the entry screen's note counts what the run pays.
-import { eligibleWorkingDays, payrollRateBasic, payrollRoundAmount } from '../lib/payroll-basic';
+import { eligibleWorkingDays } from '../lib/payroll-basic';
+import { isRoundingMethod, payItemAmountForMinimum, roundPayItemAmount, type RoundingMethod } from '../lib/pay-item-rounding';
 import { holidayDatesFor } from './holidays';
 import { payrollEmploymentEnd, payrollPeriodBounds } from './payroll-employment-eligibility';
 import { uuidArrayParam } from '../db/sql-arrays';
@@ -160,17 +161,23 @@ export const EA_FORM_LINES = [
 ] as const;
 export type EaFormLine = (typeof EA_FORM_LINES)[number];
 
-// Per-component rounding of the payable amount (#15). 'none' = exact 2dp (legacy ⇒ byte-identical).
-export const ROUNDING_METHODS = ['none', 'up', 'down', 'nearest'] as const;
-export type RoundingMethod = (typeof ROUNDING_METHODS)[number];
+// Per-component rounding of the payable amount (#15, 80728604). The list, its order on screen and the one function
+// that applies it are lib/pay-item-rounding.ts.
+export { ROUNDING_METHODS, type RoundingMethod } from '../lib/pay-item-rounding';
 
 const cleanEaLine = (v: unknown): string | null => {
   if (v == null || v === '') return null;
   if (!EA_FORM_LINES.includes(v as EaFormLine)) throw new Error('Unknown EA reporting classification');
   return v as string;
 };
-const cleanRounding = (v: unknown): RoundingMethod =>
-  ROUNDING_METHODS.includes(v as RoundingMethod) ? (v as RoundingMethod) : 'none';
+/** Not supplied, or left blank, is Exact, as it always was. Anything else must be a method on the list: read as Exact, a typing mistake or
+ *  a method from a newer version would quietly pay another amount (80728604). */
+const roundingIssue = (v: unknown) => (v == null || v === '' || isRoundingMethod(v) ? null : { field: 'roundingMethod', code: 'invalidRounding' });
+const cleanRounding = (v: unknown): RoundingMethod => {
+  const issue = roundingIssue(v);
+  if (issue) throw new PayComponentInputError([issue]);
+  return isRoundingMethod(v) ? v : 'none';
+};
 
 // Fixed Transaction screen (feedback b7fc8583) — the Payroll Cycle taxonomy. REUSES the existing
 // payroll_run_type enum values (the product's real cycle master keyed by the multi-cycle engine); no new
@@ -675,6 +682,8 @@ export function validatePayComponentCreateSettings(p: PayComponentInput): { fiel
     issues.push({ field: 'pcbRemunerationType', code: 'pcbFieldsRequirePcb' });
   const benefit = unsupportedTaxableReason(p);
   if (benefit) issues.push({ field: 'displayCategory', code: benefit });
+  const rounding = roundingIssue(p.roundingMethod);
+  if (rounding) issues.push(rounding);
   return issues;
 }
 
@@ -1073,6 +1082,8 @@ export type PayRulePreviewCandidate = { employmentId: string; name: string; empl
 export type PayRulePreviewResult =
   | {
       ok: true;
+      /** What a full month pays: `amount` with the item's Rounding applied once. The figure the panel shows. */
+      payable: number;
       /** What this pay item would resolve to for this employee, in ringgit (unrounded — the kernel applies
        *  the component's own rounding and the tenure factor afterwards). */
       amount: number;
@@ -1164,11 +1175,11 @@ export function listPayRulePreviewCandidates(ctx: SessionContext, p: { query?: s
  *
  * KNOWN, DELIBERATE DIVERGENCE — read before trusting this for a mid-period joiner. The kernel's scope uses
  * `daysWorked = prorationFactor × daysInMonth`, i.e. the EA-1955 tenure factor is baked into the day count;
- * this preview uses the FULL period (factor 1), and it does not apply the component's rounding either. For a
- * full-tenure employee — the ordinary case — preview and run therefore agree exactly. For a joiner/leaver
+ * this preview uses the FULL period (factor 1). For a full-tenure employee — the ordinary case — `payable` (the
+ * worked-out `amount` with the item's Rounding, 80728604) is exactly what the run pays. For a joiner/leaver
  * whose rule reads `days`, the preview is the full-period figure and the run will be the prorated one.
  * That is why the returned `scope` reports the day count it used and the panel is labelled "for a FULL
- * period, before proration and rounding": the difference is stated on screen rather than hidden. Replicating
+ * period, before proration": the difference is stated on screen rather than hidden. Replicating
  * prorationFactor here would mean re-resolving the employee's payroll policy, which is the parallel
  * implementation this design is trying to avoid — the ARITHMETIC is shared, and the period scaling is
  * declared. The returned `scope` makes every input visible so the number is checkable rather than magic.
@@ -1181,11 +1192,15 @@ export function previewPayRule(
     kind: PayComponentInput['kind'];
     prorates: boolean;
     employmentId: string;
+    /** The item's Rounding as it is about to be saved. Absent ⇒ Exact. */
+    roundingMethod?: string | null;
     /** Defaults to the current calendar month. */
     periodStart?: string;
     periodEnd?: string;
   },
 ) {
+  /** What payroll pays for the worked-out amount in a full month: its own rounding, once. */
+  const payableOf = (amount: number) => Number(roundPayItemAmount(amount, p.roundingMethod));
   return withTenant(ctx, async (tx): Promise<PayRulePreviewResult> => {
     if(p.rule?.kind==='formula_builder')throw new Error('Use Formula Builder Test Formula with the employee, payroll period and cycle.');
     const code = p.code.trim().toUpperCase();
@@ -1212,9 +1227,11 @@ export function previewPayRule(
       } catch {
         return { ok: false, code: 'OUT_OF_RANGE' };
       }
+      const amount = resolvePayRule(p.rule, { basic: base.basic, daysWorked: base.days, hours: base.hours, employeeDailyRate: fact!.rate }, 0);
       return {
         ok: true,
-        amount: resolvePayRule(p.rule, { basic: base.basic, daysWorked: base.days, hours: base.hours, employeeDailyRate: fact!.rate }, 0),
+        amount,
+        payable: payableOf(amount),
         scope: { basic: base.basic, days: base.days, hours: base.hours },
         inputs: [],
         zeroDivisor: null,
@@ -1266,6 +1283,7 @@ export function previewPayRule(
     return {
       ok: true,
       amount: r.amount,
+      payable: payableOf(r.amount),
       scope: { basic: r.basic, days: r.days, hours: r.hours },
       inputs,
       zeroDivisor: r.zeroDivisor,
@@ -1584,8 +1602,11 @@ export type IndividualTxnAmountDerivation =
   | { derived: false }
   | {
       derived: true;
-      /** The figure this item pays for these inputs, unrounded — the amount the row is written with. */
+      /** The figure this item pays for these inputs, with the item's Rounding applied once — the amount the row is
+       *  written with, and the amount the run pays. */
       amount: number;
+      /** The same calculation as a legal minimum is compared with it (lib/pay-item-rounding.ts). Never paid. */
+      amountForMinimum: number;
       code: string;
       ruleKind: string;
       /** The input the quantity supplied (null when the rule needs nothing from the operator). */
@@ -1886,7 +1907,7 @@ export async function deriveIndividualTxnAmountTx(
     if (!emp || (emp.companyId !== p.companyId && !p.employedInPeriod)) return { derived: false };
 
     const [item] = await tx
-      .select({ code: payComponent.code, kind: payComponent.kind, rule: payComponent.rule, archivedAt: payComponent.archivedAt, pendingInputKind: payComponent.pendingInputKind })
+      .select({ code: payComponent.code, kind: payComponent.kind, rule: payComponent.rule, roundingMethod: payComponent.roundingMethod, archivedAt: payComponent.archivedAt, pendingInputKind: payComponent.pendingInputKind })
       .from(payComponent)
       .where(and(eq(payComponent.tenantId, ctx.tenantId), eq(payComponent.id, p.componentId)))
       .limit(1);
@@ -1896,6 +1917,12 @@ export async function deriveIndividualTxnAmountTx(
     if (!item || item.archivedAt != null) return { derived: false };
     assertPayComponentReady(item);
     const rule = item.rule as PayRule | null;
+    // 80728604 — every amount below is saved on the transaction and paid as saved, so the item's Rounding is applied here,
+    // once, to the full calculated amount. The run does not round it again (ResolvablePayComponent.settled).
+    const payable = (calculated: number) => ({
+      amount: Number(roundPayItemAmount(calculated, item.roundingMethod)),
+      amountForMinimum: Number(payItemAmountForMinimum(calculated, item.roundingMethod)),
+    });
     // Builder inputs are persisted verbatim and evaluated by the payroll provider in its real cycle.
     // A one-off entry cannot substitute a guessed cycle or replace its raw input with a preview result.
     if (rule?.kind==='formula_builder') return { derived: false };
@@ -1903,7 +1930,7 @@ export async function deriveIndividualTxnAmountTx(
       // 7fbcc1e0 (plan revision 2) — a pay item with no calculation of its own, keyed in Days, for a DAILY-PAID
       // employee: days × the daily rate in their profile, no pay item set-up needed. The rate is the compensation in
       // force on the entry style's date (ADR-0078, the same facts read as the `employee_daily_rate` rule), multiplied
-      // and rounded by the engine's own daily-pay owner (payrollRateBasic: round2(rate × days)), so 100 × 30 is
+      // by the days and rounded by the pay item's own Rounding (80728604), so 100 × 30 is
       // 3,000.00 on the preview, the save, both import passes and open-run re-pricing alike. Anyone not paid by the
       // day keeps today's typed amount; a daily-paid employee with no positive rate is refused before anything is saved.
       if (!p.profileDailyRate || !isProfileDailyRateCandidate(rule, p.unit, p.quantity)) return { derived: false };
@@ -1919,7 +1946,7 @@ export async function deriveIndividualTxnAmountTx(
       const rate = fact!.rate!;
       return {
         derived: true,
-        amount: payrollRateBasic(rate, p.quantity!),
+        ...payable(rate * p.quantity!),
         code,
         ruleKind: rule?.kind ?? 'none',
         inputUnit: 'days',
@@ -1941,7 +1968,7 @@ export async function deriveIndividualTxnAmountTx(
 
     // 7fbcc1e0 — "per day, at the employee's own daily rate". The rate is the employee's, in force on the line's
     // Effective Date, so this item never reads the recurring set (which refuses it — PayRuleOneOffOnlyError). The SAME
-    // evaluator multiplies it (resolvePayRule) and the engine's 2 dp owner rounds it, so 100 × 30 is 3,000.00 here,
+    // evaluator multiplies it (resolvePayRule) and the pay item's Rounding is applied once, so 100 × 30 is 3,000.00 here,
     // on the preview, in the import and when an open run re-prices the row.
     if (isEmployeeDailyRateRule(rule)) {
       const code = item.code.trim().toUpperCase();
@@ -1953,8 +1980,8 @@ export async function deriveIndividualTxnAmountTx(
       const refusal = employeeDailyRateRefusal(fact, rateDate, code);
       if (refusal) throw refusal;
       const rate = fact!.rate!;
-      const amount = payrollRoundAmount(resolvePayRule(rule, { basic: 0, daysWorked: p.quantity!, hours: 0, employeeDailyRate: rate }, 0));
-      return { derived: true, amount, code, ruleKind: 'per_day', inputUnit: 'days', zeroDivisor: null, dailyRate: rate };
+      const calculated = resolvePayRule(rule, { basic: 0, daysWorked: p.quantity!, hours: 0, employeeDailyRate: rate }, 0);
+      return { derived: true, ...payable(calculated), code, ruleKind: 'per_day', inputUnit: 'days', zeroDivisor: null, dailyRate: rate };
     }
 
     const code = item.code.trim().toUpperCase();
@@ -1978,7 +2005,7 @@ export async function deriveIndividualTxnAmountTx(
     });
     return {
       derived: true,
-      amount: r.amount,
+      ...payable(r.amount),
       code,
       ruleKind: rule!.kind,
       inputUnit,
