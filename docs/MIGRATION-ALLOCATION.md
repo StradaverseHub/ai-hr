@@ -9884,5 +9884,9 @@ Grade H appraisal, profile and added item steps, event records, journey feedback
 | `20035_onehr_gradeh_conversation` | `23435` | `1795495020035` | `d66907d15f57fc3dfb2314767c90cb2a4a09b2e8808e9d2d6ce4c693fc1555ab` |
 | `20036_onehr_chair_talent_last` | `23436` | `1795495020036` | `b0c8c830a8a3038117dbfd75bec9af524c7ad0e4600f02231729eb1bef970351` |
 
+# Performance: dashboard submitted counts and cycles led, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
 | `20037_onehr_submitted_counts` | `23437` | `1795495020037` | `a8e8f90afe8a650d574b76d75649969a8c9c2554dda8579fec6b843a88c72b6b` |
 | `20038_onehr_led_cycle_lines` | `23438` | `1795495020038` | `d10692490f939ac245d21f50451a4ea9823f41690552d19c4668cfd0a41b1505` |

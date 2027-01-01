@@ -22,8 +22,27 @@ const COMMON = words([...ORDINARY].join(' ') + ' next last this every each any s
   + 'example examples instance reference information info context detail details feedback advice comment comments remark remarks notes reason reasons evidence attention credit guidance ideas idea tips summary draft reply answer question thought thoughts '
   + 'team teams company business department unit group customer customers client clients employee employee\'s colleague colleagues person people everyone everybody someone anyone staff manager himself herself themselves myself yourself me them '
   + 'delivery quality safety cost costs revenue profit budget project projects process service compliance efficiency productivity attendance above below met exceeded zero 明年 今年 下年 将来 未来 大家');
-const LED = words('for of to about re regarding on 给 給 为 為 致 对 對');
+/** Malay "for" and "to". "pada" and "buat" are left out: they are ordinary words. */
+const MALAY = 'untuk kepada bagi';
+const LED = words(`for of to about re regarding on 给 給 为 為 致 对 對 ${MALAY}`);
+/** After these a name nobody has is reported. */
 const STRICT = words('for of to 给 給 为 為 致 对 對');
+/** After these a teammate's name needs no break. */
+const RUNS_ON = words([...STRICT, MALAY].join(' '));
+/** The word after one of these is written as a name, as after "for". */
+const MARKS = words(`${MALAY} 给 給 为 為 对 對 致 cho gui den toi cua ve voi สำหรับคุณ สำหรับ ถึง ของ เรียน คุณ เกี่ยวกับ`.normalize('NFKD'));
+/** Vietnamese and Thai, matched as written: folded, "chờ" (wait) would read as "cho" (for). */
+const VIETNAMESE = 'dành cho|cho|gửi cho|gửi đến|gửi tới|gửi|đến|tới|về|của|đối với'.normalize('NFKC');
+const THAI = 'สำหรับ|ถึง|ของ|เกี่ยวกับ|เรียน'.normalize('NFKC');
+const OTHER_LEAD = new RegExp(`^\\s*(?:(?:${VIETNAMESE})(?=\\s)|(?:${THAI})(?:\\s*${'คุณ'.normalize('NFKC')})?)\\s*(?=\\S)`, 'iu');
+/** Tamil puts "to", "for" and "of" after the name, joined, hyphenated or apart. */
+const TAMIL_JOIN = '(?:(?:ுக்|உக்|விற்|ிற்|க்)(?:கு|காக)|(?:யு|ு)டைய|உடைய|யின்|ின்|இன்)(?![\\p{L}\\p{M}])';
+const TAMIL_WORD = new RegExp(`^${TAMIL_JOIN}$`, 'u');
+const TAMIL_AFTER = new RegExp(`^(\\s*(?:\\p{L}[\\p{L}\\p{M}']*[ \\-]*){1,3}?)[ \\-]*${TAMIL_JOIN}`, 'u');
+/** Where a name in another script touches Thai or Tamil letters. */
+const SCRIPT_EDGE = /(?<=[\p{Script=Thai}\p{Script=Tamil}]\p{M}*)(?=\p{Script=Latin})|(?<=\p{Script=Latin}\p{M}*)(?=[\p{Script=Thai}\p{Script=Tamil}])|(?<=\p{Script=Thai}\p{M}*)(?=[\p{Script=Tamil}\p{Script=Han}])|(?<=[\p{Script=Tamil}\p{Script=Han}]\p{M}*)(?=\p{Script=Thai})/gu;
+const LEADS = `for|of|to|${MALAY.replaceAll(' ', '|')}|${VIETNAMESE}`;
+const IN_TITLE = new RegExp(`\\s(?:(?:(?:${LEADS})\\s+|(?:${THAI}|[给給为為致对對])\\s*)(?:(?!\\s(?:${LEADS}|${THAI})\\s).)+|\\p{L}[\\p{L}\\p{M}']*[ \\-]*${TAMIL_JOIN})$`, 'iu');
 const GREET = words('please ok okay hi hello hey dear note comment remark feedback this is');
 const FILLER = words([...FILL].join(' ') + ' goal goals comment remark 的');
 const GIVEN = /^(?:to|give|award|score|rate|tell|send)$/;
@@ -34,7 +53,7 @@ const RECORDS = /^\W*(?:(?:please|ok(?:ay)?|yes|now|and|can|could|would|you|let'
 const HAN_COMMAND = /^\W*(?:请|請)?(?:批准|核准|确认|確認|锁定|鎖定|关闭|關閉|给|給)\s*(\p{Script=Han}{2,4}?)(?=的|\P{Script=Han}|$)/u;
 const HAN_COMMON = /计划|計劃|能力|结果|結果|目标|目標|绩效|績效|评|評|发展|發展|全部|所有|一切|这|這|那|他|她|它|我|你|大家|意见|意見|建议|建議|分/;
 
-export type Said = { word: string; owned: boolean; after: boolean; given: boolean; capital: boolean };
+export type Said = { word: string; owned: boolean; after: boolean; led: boolean; given: boolean; capital: boolean };
 /** A text's words, marks folded ("Zoë" is "zoe"), each with how it was written. Names are split the same way. */
 export function saidIn(raw: string): Said[] {
   const text = raw.normalize('NFKC').replace(/[’‘ʼ`]/g, "'").replace(/(?<![\p{L}\p{N}])[asd]\/[lpo](?![\p{L}\p{N}])/giu, ' ');
@@ -44,7 +63,8 @@ export function saidIn(raw: string): Said[] {
     const word = m[0].replace(/'s$/i, '').replace(/'+$/, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('en').replace(/đ/g, 'd');
     const last = out.at(-1), before = out.at(-2);
     const after = !!last && (/^(?:for|of)$/.test(last.word) || /^(?:and|or)$/.test(last.word) && !!before?.after);
-    out.push({ word, owned, after, given: !!last && GIVEN.test(last.word), capital: /^\p{Lu}/u.test(m[0]) && !!last && !/[.!?:：\n]\s*$/.test(text.slice(0, m.index)) });
+    out.push({ word, owned, after, led: !!last && MARKS.has(last.word), given: !!last && GIVEN.test(last.word), capital: /^\p{Lu}/u.test(m[0]) && !!last && !/[.!?:：\n]\s*$/.test(text.slice(0, m.index)) });
+    if (last && TAMIL_WORD.test(word)) last.led = true;
   }
   return out;
 }
@@ -99,7 +119,7 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
       const run = said.slice(i, Math.max(end, i + 1)), spoken = run.map((t) => t.word), next = said[i + run.length]?.word, first = i === 0;
       i += run.length;
       const whole = end > i - run.length ? holding(spoken) : [];
-      const marked = (t: Said) => t.after || t.owned || address || how === 'records' && t.given;
+      const marked = (t: Said) => t.after || t.led || t.owned || address || how === 'records' && t.given;
       if (whole.length) {
         const full = whole.filter((n) => n.base.length === spoken.length && n.base.every((p) => spoken.some((w) => isPart(p, w))));
         const asName = run.some((t) => !ORDINARY.has(t.word) || marked(t) || t.capital) || first && isNumber(next) || run.length > 1 && full.length > 0;
@@ -118,19 +138,26 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
     return use.length ? { fits: another.length ? 'another' : 'both', people: [...new Set(use.flat().map((n) => n.person))] } : null;
   }
 
-  /** The words after "for", "to", "please" and the like. `strict`: the last of them was "for", "of" or "to". */
-  function afterLead(segment: string): { said: Said[]; led: boolean; strict: boolean } {
-    const said = saidIn(split(segment).replace(/^(\s*)([给給为為致对對])(?=\p{L})/u, '$1$2 '));
-    let led = false, strict = false;
-    while (said.length && (LED.has(said[0].word) || GREET.has(said[0].word)) && !(said.length === 1 && known(said[0].word))) { const { word } = said.shift()!; led ||= LED.has(word); strict = STRICT.has(word); }
-    return { said, led, strict };
+  /** The words after "for", "to", "please" and the like. `strict`: the last of them was "for", "of" or "to".
+      `runs`: it was one of those, or the same in another language. */
+  function afterLead(segment: string): { said: Said[]; led: boolean; strict: boolean; runs: boolean } {
+    let text = split(segment).replace(SCRIPT_EDGE, ' ').replace(/^(\s*)([给給为為致对對])(?=\p{L})/u, '$1$2 ');
+    // A teammate may be called what a lead word is spelt as: both words together are then the name.
+    const two = saidIn(text).slice(0, 2).map((t) => t.word);
+    const plain = (two.length === 2 && holding(two).length ? text : text.replace(OTHER_LEAD, '')).replace(TAMIL_AFTER, '$1 ');
+    const other = plain !== text;
+    text = plain;
+    const said = saidIn(text);
+    let led = other, strict = false, runs = other;
+    while (said.length && (LED.has(said[0].word) || GREET.has(said[0].word)) && !(said.length === 1 && known(said[0].word))) { const { word } = said.shift()!; led ||= LED.has(word); strict = STRICT.has(word); runs = RUNS_ON.has(word); }
+    return { said, led, strict, runs };
   }
 
   /** "for Ng good": a teammate straight after "for", "of" or "to", with no break. An ordinary word with no capital
       ("for an early start") counts only as somebody's first name, and a name nobody has is only words here. */
   function runsOn(text: string): Clash<T> | null {
-    const { said, strict } = afterLead(text);
-    if (!strict || !said.length) return null;
+    const { said, runs } = afterLead(text);
+    if (!runs || !said.length) return null;
     let end = 0;
     while (end < said.length && holding(said.slice(0, end + 1).map((t) => t.word)).length) end += 1;
     const [t] = said;
@@ -168,8 +195,9 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
   /** The same from its last words: "good - Ng", "good, for Ng". `title`: a KPI's or goal's name, where "for Ng" needs no break. */
   function atEnd(body: string, title = false): Clash<T> | null {
     const text = body.normalize('NFKC').replace(/[\s.!?)\]。"']+$/, ''), breaks = [...text.matchAll(BREAK)].slice(-4);
-    const inTitle = title ? text.match(/\s(?:for|of|to)\s+(?:(?!\s(?:for|of|to)\s).)+$/iu) : null;
-    if (inTitle) { const who = addressed(inTitle[0], { bare: 'never', strangers: 'capital' }); if (who) return who; }
+    const inTitle = title ? text.match(IN_TITLE) : null;
+    // A name nobody has is reported only after the English words.
+    if (inTitle) { const who = addressed(inTitle[0], { bare: 'never', strangers: /^\s(?:for|of|to)\s/i.test(inTitle[0]) ? 'capital' : 'never' }); if (who) return who; }
     // The longest reading wins here too: "- Anne-Marie" is not "Marie".
     for (const at of breaks) {
       const tail = text.slice(at.index + at[0].length), hard = !SOFT.test(at[0]) && !/[:;∶]/.test(at[0]) && !/\b(?:and|or)\b|&/i.test(tail);
@@ -182,8 +210,8 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
   /** A message for the review chat: every word is read, and a figure for a name nobody has is not passed on. */
   function passedOn(raw: string, opens: boolean): Clash<T> | null {
     // A KPI's or goal's own name is not a person's: "Set Grace period to 95".
-    let text = split(raw);
-    for (const title of titles) if (title.trim()) text = text.replace(new RegExp(title.normalize('NFKC').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), ' - ');
+    let text = split(raw).replace(SCRIPT_EDGE, ' ');
+    for (const title of titles) if (title.trim()) text = text.replace(new RegExp(title.normalize('NFKC').replace(SCRIPT_EDGE, ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), ' - ');
     const said = saidIn(text), records = RECORDS.test(text) || said.some((t) => isNumber(t.word));
     const who = whom(said, records ? 'records' : 'passed') ?? atStart(text, true) ?? (records ? atStart(text.slice(text.search(/[:：]/) + 1), true) : null) ?? atEnd(text);
     if (who) return who;
@@ -196,5 +224,5 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
     return stranger ? { fits: 'unknown', people: [] } : null;
   }
 
-  return { command: (raw: string) => whom(saidIn(split(raw)), 'command'), atStart, atEnd, passedOn };
+  return { command: (raw: string) => whom(saidIn(split(raw).replace(SCRIPT_EDGE, ' ')), 'command'), atStart, atEnd, passedOn };
 }

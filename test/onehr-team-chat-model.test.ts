@@ -1,7 +1,8 @@
 /** How the team chat reads who and what a message means. Every name here is invented. */
 import { describe, expect, it } from 'vitest';
+import { locales } from '../i18n/config';
 import { namesAnother, readTeamIntent, type TeamIntent } from '../packs/performance/onehr/team-chat-model';
-import { CROSSED, FORMS, NAMES, OPEN_NAME } from './onehr-team-chat-name-table';
+import { CROSSED, ENGLISH_LEAD, FORMS, LEADS, LED_CROSSED, NAMES, OPEN_NAME } from './onehr-team-chat-name-table';
 
 const people = (...names: string[]) => names.map((name) => ({ name }));
 /** What becomes of a message with the first person open: an act on them, a refusal, or whom it names instead. */
@@ -102,6 +103,56 @@ describe('every kind of name, in every place, in every kind of message', () => {
       expect([words, clashOf(words, team, known)]).toEqual([words, null]);
     }
     expect(clashOf('Goal comment: May: for Grace: good', team, known)).toMatchObject({ fits: 'another', people: [{ name: 'Grace Sample' }] });
+  });
+});
+
+describe("a name led by a word in the app's other languages", () => {
+  const titles = ['Facilitation', 'Example delivery'];
+  const clashOf = (words: string, names: string[]) => { const team = people(...names); return namesAnother(words, readTeamIntent(words, names[0]).kind, team[0], team, titles); };
+
+  it('has rows for every language and every English lead', () => {
+    expect(Object.keys(LEADS).sort()).toEqual(locales.filter((l) => l !== 'en').sort());
+    const used = new Set(Object.values(FORMS).flat().map((f) => ENGLISH_LEAD.exec(f.words)?.[1]).filter(Boolean));
+    expect([...used].sort()).toEqual(['for', 'of', 'to']);
+    for (const [language, leads] of Object.entries(LEADS)) for (const lead of used) {
+      const said = leads[lead as keyof typeof leads];
+      expect(Array.isArray(said) ? said.length : said.none.length, `${language} ${lead}`).toBeGreaterThan(0);
+    }
+  });
+
+  it.each(Object.keys(LEADS))('is never for the open person: %s', (language) => {
+    const mine = LED_CROSSED.filter((c) => c.language === language), wrong: string[] = [];
+    for (const { row, kind, words } of mine) {
+      const clash = clashOf(words, [OPEN_NAME, ...row.team]);
+      const got = clash ? clash.fits === 'another' && clash.people.length > 1 ? 'several' : clash.fits : readTeamIntent(words, OPEN_NAME).kind;
+      // An act or a lock with a foreign word in it may be refused as unread, without a name; a comment names the person.
+      if (got !== row.expected && !(got === 'unread' && !kind.endsWith('comment'))) wrong.push(`${words} => ${got}`);
+    }
+    expect(mine.length).toBeGreaterThan(0);
+    expect(wrong).toEqual([]);
+  });
+
+  it.each([
+    'Plan comment: untuk Ali bagus', 'Plan comment: untuk Ali: bagus', 'Plan comment: kepada Ali bagus', 'Plan comment: kepada Ali, bagus', 'Plan comment: bagi Ali kerja baik', 'Plan comment: bagus (untuk Ali)',
+  ])('names the teammate: "%s"', (words) => {
+    expect(clashOf(words, [OPEN_NAME, 'Ali Sample', 'Siti Sample'])).toMatchObject({ fits: 'another', people: [{ name: 'Ali Sample' }] });
+  });
+
+  it("finds the name in a goal's title too", () => {
+    for (const words of ['Goal comment: Sales growth: untuk Siti bagus', 'Goal comment: Sales growth untuk Siti: bagus', 'Goal comment: Sales growth cho Siti: tốt', 'Goal comment: Sales growth สำหรับ Siti: ดี', 'Goal comment: Sales growth Siti-க்கு: நல்லது']) {
+      expect(clashOf(words, [OPEN_NAME, 'Ali Sample', 'Siti Sample']), words).toMatchObject({ fits: 'another', people: [{ name: 'Siti Sample' }] });
+    }
+  });
+
+  it('still takes an ordinary comment', () => {
+    const team = [OPEN_NAME, 'Ali Sample', 'Siti Sample', 'Cho Example'];
+    for (const words of [
+      'Plan comment: bagus untuk Ali', 'Plan comment: untuk projek ini', 'Plan comment: untuk projek ini: bagus', 'Plan comment: kepada pelanggan', 'Plan comment: Kepada pelanggan: sentiasa mesra', 'Plan comment: bagi tahun 2027', 'Plan comment: Bagi tahun 2027: tingkatkan jualan',
+      'Plan comment: untuk tahun depan, belajar daripada Ali', 'Plan comment: kerja baik untuk Ali dan pasukan', 'Plan comment: teruskan usaha', 'Plan comment: pada Ali ada banyak contoh', 'Plan comment: buat kursus bersama Siti', 'Goal comment: Facilitation: untuk suku kedua', 'Goal comment: Facilitation: bimbing Siti setiap minggu', 'Career comment: sedia untuk peranan lebih besar',
+      'Plan comment: cho năm sau', 'Plan comment: cho năm sau: cần cố gắng', 'Plan comment: về dự án này: tốt', 'Plan comment: đối với khách hàng: luôn đúng hẹn', 'Plan comment: chờ Ali phản hồi', 'Plan comment: làm việc tốt với Ali', 'Plan comment: Cho Example học thêm',
+      'Plan comment: สำหรับปีหน้า', 'Plan comment: สำหรับปีหน้า: พัฒนาต่อ', 'Plan comment: ถึงเป้าหมายแล้ว', 'Plan comment: ทำงานร่วมกับ Ali ได้ดี',
+      'Plan comment: அடுத்த ஆண்டுக்கு', 'Plan comment: அடுத்த ஆண்டுக்கு: மேலும் கற்க', 'Plan comment: வாடிக்கையாளர்களுக்கு நல்ல சேவை', 'Plan comment: Ali உடன் நன்றாக வேலை செய்தார்', 'Plan comment: நல்ல வேலை Ali க்காக',
+    ]) expect([words, clashOf(words, team)]).toEqual([words, null]);
   });
 });
 

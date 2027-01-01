@@ -66,3 +66,22 @@ export const CROSSED: Crossed[] = NAMES.flatMap((row) => [
   ...Object.entries(FORMS).flatMap(([kind, forms]) => forms.filter((f) => !f.known || row.expected !== 'unknown').map((f) => ({ row, kind, place: f.place, words: f.words.replace('@', row.said) }))),
   ...(row.kind.startsWith('Chinese') ? RUNS.map((words) => ({ row, kind: 'passed on', place: 'no spaces', words: words.replace('@', row.said) })) : []),
 ]);
+
+type Lead = 'for' | 'of' | 'to';
+/** An English lead before a name, as the forms above write it. "@'s" is English grammar and is left to those forms. */
+export const ENGLISH_LEAD = /\b(for|of|to) @(?!')/;
+/** The same in each other language of the app, `@` the name. `none`: the language has no such word. */
+export const LEADS: Record<string, Record<Lead, string[] | { none: string }>> = {
+  zh: { for: ['给 @', '为 @'], of: { none: 'the owner comes before 的, with no lead word' }, to: ['对 @', '致 @'] },
+  ms: { for: ['untuk @', 'bagi @'], of: { none: 'the owner follows the noun, with no word between' }, to: ['kepada @'] },
+  vi: { for: ['cho @', 'dành cho @'], of: ['của @', 'về @'], to: ['gửi @', 'gửi đến @', 'đến @', 'tới @', 'đối với @'] },
+  th: { for: ['สำหรับ @', 'สำหรับ@', 'สำหรับคุณ@'], of: ['ของ @', 'เกี่ยวกับ @'], to: ['ถึง @', 'เรียน คุณ @'] },
+  ta: { for: ['@-க்காக', '@ க்காக', '@க்காக'], of: ['@ உடைய', '@-இன்'], to: ['@-க்கு', '@ க்கு', '@க்கு'] },
+};
+export type Led = { language: string; row: NameRow; kind: string; words: string };
+/** Every form with an English lead, in every language. A name nobody has is only reported after English and Chinese. */
+export const LED_CROSSED: Led[] = Object.entries(LEADS).flatMap(([language, leads]) => NAMES.filter((row) => row.expected !== 'unknown').flatMap((row) =>
+  Object.entries(FORMS).flatMap(([kind, forms]) => forms.flatMap((f) => {
+    const lead = ENGLISH_LEAD.exec(f.words)?.[1] as Lead | undefined, said = lead ? leads[lead] : [];
+    return Array.isArray(said) ? said.map((phrase) => ({ language, row, kind, words: f.words.replace(ENGLISH_LEAD, phrase).replace('@', row.said) })) : [];
+  }))));
