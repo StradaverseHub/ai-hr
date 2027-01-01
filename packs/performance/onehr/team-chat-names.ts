@@ -1,6 +1,6 @@
 /**
  * Who a typed message means (the line manager's team chat). Pure, as team-chat-model.ts. Whom a command names is read
- * from its own words; whom a comment is for is read from its start ("for Ng: good", "Ng - good") or its end
+ * from its own words; whom a comment is for is read from its start ("for Ng: good", "Ng - good", "for Ng good") or its end
  * ("good (for Ng)"). A colleague mentioned inside a comment stays a mention.
  */
 const words = (list: string) => new Set(list.split(' '));
@@ -118,11 +118,30 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
     return use.length ? { fits: another.length ? 'another' : 'both', people: [...new Set(use.flat().map((n) => n.person))] } : null;
   }
 
-  /** "for Ng's plan" is for someone; "Learn from Ng" is not. Undefined: not an address. Null: the open person's. */
-  function addressed(segment: string, rule: { bare: 'any' | 'rare' | 'never'; strangers: 'any' | 'capital' | 'never' }): Clash<T> | null | undefined {
+  /** The words after "for", "to", "please" and the like. `strict`: the last of them was "for", "of" or "to". */
+  function afterLead(segment: string): { said: Said[]; led: boolean; strict: boolean } {
     const said = saidIn(split(segment).replace(/^(\s*)([给給为為致对對])(?=\p{L})/u, '$1$2 '));
     let led = false, strict = false;
     while (said.length && (LED.has(said[0].word) || GREET.has(said[0].word)) && !(said.length === 1 && known(said[0].word))) { const { word } = said.shift()!; led ||= LED.has(word); strict = STRICT.has(word); }
+    return { said, led, strict };
+  }
+
+  /** "for Ng good": a teammate straight after "for", "of" or "to", with no break. An ordinary word with no capital
+      ("for an early start") counts only as somebody's first name, and a name nobody has is only words here. */
+  function runsOn(text: string): Clash<T> | null {
+    const { said, strict } = afterLead(text);
+    if (!strict || !said.length) return null;
+    let end = 0;
+    while (end < said.length && holding(said.slice(0, end + 1).map((t) => t.word)).length) end += 1;
+    const [t] = said;
+    if (!end) return t.word.length >= 3 && !COMMON.has(t.word) ? whom([t], 'address') : null;
+    if (end === 1 && COMMON.has(t.word) && !t.capital && !names.some((n) => isPart(n.base[0], t.word))) return null;
+    return whom(said.slice(0, end), 'address');
+  }
+
+  /** "for Ng's plan" is for someone; "Learn from Ng" is not. Undefined: not an address. Null: the open person's. */
+  function addressed(segment: string, rule: { bare: 'any' | 'rare' | 'never'; strangers: 'any' | 'capital' | 'never' }): Clash<T> | null | undefined {
+    const { said, led, strict } = afterLead(segment);
     const people = said.filter((t) => known(t.word));
     if (people.length && said.every((t) => known(t.word) || FILLER.has(t.word))) {
       const fits = led || rule.bare === 'any' || rule.bare === 'rare' && people.some((t) => !ORDINARY.has(t.word));
@@ -134,15 +153,17 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
     return stranger ? { fits: 'unknown', people: [] } : undefined;
   }
 
-  /** Whom a comment, the talk or a KPI is for, from its first words. The longest reading wins: "Anne-Marie:" is not "Anne". */
-  function atStart(body: string): Clash<T> | null {
+  /** Whom a comment, the talk or a KPI is for, from its first words. The longest reading wins: "Anne-Marie:" is not "Anne".
+      `breaks`: only a name set off by a colon, a dash or the like. */
+  function atStart(body: string, breaks = false): Clash<T> | null {
     const text = body.normalize('NFKC').replace(/^[\s@([{"'*]+/, '');
     for (const m of [...text.slice(0, 90).matchAll(BREAK)].reverse()) {
       const soft = SOFT.test(m[0]), who = addressed(text.slice(0, m.index), { bare: soft ? 'rare' : 'any', strangers: soft ? 'never' : 'any' });
       if (who !== undefined) return who;
     }
     const [first, second] = saidIn(split(text));
-    return first?.owned && known(first.word) && /^(?:plans?|goals?|review|results?|kpis?|competenc\w+|career|scorecard)$/.test(second?.word ?? '') ? whom([first], 'address') : null;
+    if (first?.owned && known(first.word) && /^(?:plans?|goals?|review|results?|kpis?|competenc\w+|career|scorecard)$/.test(second?.word ?? '')) return whom([first], 'address');
+    return breaks ? null : runsOn(text);
   }
   /** The same from its last words: "good - Ng", "good, for Ng". `title`: a KPI's or goal's name, where "for Ng" needs no break. */
   function atEnd(body: string, title = false): Clash<T> | null {
@@ -164,7 +185,7 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
     let text = split(raw);
     for (const title of titles) if (title.trim()) text = text.replace(new RegExp(title.normalize('NFKC').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), ' - ');
     const said = saidIn(text), records = RECORDS.test(text) || said.some((t) => isNumber(t.word));
-    const who = whom(said, records ? 'records' : 'passed') ?? atStart(text) ?? (records ? atStart(text.slice(text.search(/[:：]/) + 1)) : null) ?? atEnd(text);
+    const who = whom(said, records ? 'records' : 'passed') ?? atStart(text, true) ?? (records ? atStart(text.slice(text.search(/[:：]/) + 1), true) : null) ?? atEnd(text);
     if (who) return who;
     const han = text.match(HAN_COMMAND)?.[1];
     if (han && !HAN_COMMON.test(han) && !mine.includes(han) && !titled.has(han)) return { fits: 'unknown', people: [] };

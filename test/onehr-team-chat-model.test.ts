@@ -90,6 +90,9 @@ describe('every kind of name, in every place, in every kind of message', () => {
     const team = [OPEN_NAME, 'Ng Sample', 'May Colleague', 'Mark An', 'Anne-Marie Tan'];
     for (const words of ["Plan comment: Learn from Ng and do May's course.", 'Plan comment: Shadow Ng - twice a month', 'Plan comment: Good work - keep going', 'Plan comment: a well-run year', 'Plan comment: For next year: improve', 'Plan comment: Strengths: clear; to improve: speed', 'Plan comment: To improve delivery - join the May course',
       'Plan comment: In May: start the course', 'Career comment: Ready for more, with support from Ng.', `Plan comment: ${OPEN_NAME}: good`, 'Plan comment: for Example: good', 'Goal comment: Leadership: good', 'Goal comment: [Facilitation]: Run one for May.', 'Goal comment: Facilitation: For next year: lead two', 'Career comment: To be promoted: needs two projects']) expect([words, clashOf(words, team)]).toEqual([words, null]);
+    // No break after the first words: a teammate mentioned further in, the open person, an ordinary word, or nobody's name.
+    for (const words of ['Plan comment: Good work for Ng and the team', 'Plan comment: for the work with Ng this year', 'Plan comment: To work with Ng on delivery', 'Plan comment: for Example good', `Plan comment: for ${OPEN_NAME} good`, 'Plan comment: for an early start next year', 'Plan comment: To improve delivery with Mark',
+      'Plan comment: for Zorro good', 'Plan comment: for next year improve speed', 'Goal comment: Facilitation: to lead two sessions with May', 'close the plan: we spoke for Ng']) expect([words, clashOf(words, team)]).toEqual([words, null]);
     for (const words of ['Record 95 for sales', 'Give sales 95', 'Sales: 95', 'Set Example to 95', 'Give me ideas', '批准计划', '给他95分']) expect([words, clashOf(words, team)]).toEqual([words, null]);
   });
 

@@ -28,6 +28,7 @@ const comment = (lead: string): Form[] => [
   ...[`${lead} for @: good`, `${lead} (@): good`].map((words) => ({ place: 'before the colon', words })),
   ...COLONS.map((c) => ({ place: 'just after the colon', words: `${lead}: for @${c}good` })),
   ...['of', 'to'].map((w) => ({ place: 'just after the colon', words: `${lead}: ${w} @: good` })),
+  ...['for', 'of', 'to'].map((w) => ({ place: 'just after the colon, no break', words: `${lead}: ${w} @ good`, known: true as const })),
   ...COLONS.map((c) => ({ place: 'just after the colon', words: `${lead}: @${c}good`, known: true as const })),
   ...[`${lead}: good - for @`, `${lead}: good (for @)`].map((words) => ({ place: 'at the end', words, known: true as const })),
   { place: 'at the end', words: `${lead}: good - @`, known: true },
@@ -38,12 +39,14 @@ const comment = (lead: string): Form[] => [
 const afterTitle = ['Facilitation', '[Facilitation]'].flatMap((goal): Form[] => [
   ...COLONS.map((c) => ({ place: 'after the goal title', words: `Goal comment: ${goal}: for @${c}good` })),
   ...COLONS.map((c) => ({ place: 'after the goal title', words: `Goal comment: ${goal}: @${c}good`, known: true as const })),
+  ...['for', 'of', 'to'].map((w) => ({ place: 'after the goal title, no break', words: `Goal comment: ${goal}: ${w} @ good`, known: true as const })),
   { place: 'at the end', words: `Goal comment: ${goal}: good - for @`, known: true },
   { place: 'possessive', words: `Goal comment: ${goal}: for @'s plan: good` },
 ]);
 const act = (lead: string, thing: string): Form[] => [
   { place: 'before the colon', words: `${lead} ${thing} for @: good` }, { place: 'at the end', words: `${lead} ${thing} for @` }, { place: 'possessive', words: `${lead} @'s ${thing}` },
   { place: 'just after the colon', words: `${lead} ${thing}: for @: good` }, { place: 'just after the colon', words: `${lead} ${thing}: @ - good`, known: true },
+  { place: 'just after the colon, no break', words: `${lead} ${thing}: for @ good`, known: true },
 ];
 export const FORMS: Record<string, Form[]> = {
   'plan comment': comment('Plan comment'), 'career comment': comment('Career comment'), 'goal comment': [...comment('Goal comment'), ...afterTitle],
