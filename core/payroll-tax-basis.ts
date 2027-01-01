@@ -416,7 +416,8 @@ export async function planTaxBasisPreviewTx(tx:Tx,selection:TaxBasisSelection,ch
  * records not, PostgreSQL believed the tenant had a handful of records and started there: every payslip then read every
  * record and payslip of the import (540 payslips: about 10,000 buffers and 5 ms each, 2.8 s a statement instead of 0.1 s).
  * join_collapse_limit 3 keeps the function's first three tables (the id, its payslip, its run) as one unit that is joined
- * first, and still lets the planner order the rest. It changes how a statement is planned, never its rows, and is put back
+ * first, and still lets the planner order the rest (fixing the whole order, limit 1, made a large run corrected by an import
+ * read every captured payslip of that run for each payslip). It changes how a statement is planned, never its rows, and is put back
  * before any other statement. Only statements that join at most three tables themselves may run inside. */
 async function steadyPayslipReadsTx<T>(tx:Tx,read:()=>Promise<T>):Promise<T>{
  const [planner]=await tx.execute<{before:string}>(sql`select current_setting('join_collapse_limit') as before`);
