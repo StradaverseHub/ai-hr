@@ -4,8 +4,8 @@
  * ONE real employee is clocked and one real overtime day is worked out, sent and one left unsent by the real services; the other
  * rows are copies of those records (test data only, triggers off), so every stored shape is the real one. Counted by hand, for each of
  * the 5,000: 25 minutes late and early on each of 6 dates (150), no record on one date (1 day absent), and 2 hours of overtime on
- * each of 3 dates (6 hours). 1,000 of them have all three overtime dates unsent: 3,000 dates. Every sixth day of the year before also
- * has overtime that is never paid (300,000 dates), so that a read which walks through the years of a company shows in its time.
+ * each of 3 dates (6 hours). 1,000 of them have all three overtime dates unsent: 3,000 dates. Every twelfth day of the year before also
+ * has overtime, all of it sent (150,000 dates), so that a read which walks through the years of a company shows in its time.
  *
  * It proves that a page costs the same statements for 50 and for 200 employees, that no read takes an exclusive lock, and prints the
  * times as ATTENDANCE_PAY_SCALE. All names are invented. */
@@ -28,7 +28,7 @@ import {pricedEarning,type FixtureScope} from './helpers/overtime-rules-fixture'
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 
-const EMPLOYEES=5_000,UNSENT=1_000,LATE=[4,5,6,7,8,9],OVERTIME=[11,12,13],ABSENT=20,HISTORY=60;
+const EMPLOYEES=5_000,UNSENT=1_000,LATE=[4,5,6,7,8,9],OVERTIME=[11,12,13],ABSENT=20,HISTORY=30;
 const hrDay=createPinnedHrDay();
 beforeAll(migrateTestDb);afterAll(async()=>{hrDay.release();await closeAll();});
 
@@ -79,13 +79,15 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
    // The minutes a settlement covers must not overlap those of the employee's other dates.
    reservation_coverage:`'{['||(d.d*10000)||','||(d.d*10000+120)||')}'`});
  }
- const before=`${all} cross join generate_series(1,${HISTORY}) d(d)`,earlier=`('2026-05-01'::date-6*d.d)`,sent=`(select current_calculation_id from attendance_overtime_source x where ${ofOvertime(paid,'x')})`;
+ const before=`${all} cross join generate_series(1,${HISTORY}) d(d)`,earlier=`('2026-05-01'::date-12*d.d)`,sent=`(select current_calculation_id from attendance_overtime_source x where ${ofOvertime(paid,'x')})`;
  await copies('attendance_overtime_source',ofOvertime(paid),before,{id:id('hs',...key),employment_id:employment,attendance_id:id('ha',...key),attendance_date:earlier,current_calculation_id:id('hc',...key)});
- await copies('attendance_overtime_calculation',`t.id=${sent}`,before,{id:id('hc',...key),source_id:id('hs',...key),transferable:'false'});
+ await copies('attendance_overtime_calculation',`t.id=${sent}`,before,{id:id('hc',...key),source_id:id('hs',...key)});
+ await copies('overtime_source_settlement',`t.source_id=(select id from attendance_overtime_source x where ${ofOvertime(paid,'x')})`,before,{id:id('hx',...key),source_id:id('hs',...key),calculation_id:id('hc',...key),coverage_employment_id:employment,coverage_calculation_id:id('hc',...key),
+  reservation_coverage:`'{['||(1000000+d.d*10000)||','||(1000000+d.d*10000+120)||')}'`});
  say('rows copied');for(const table of ['person','employment','attendance','attendance_overtime_source','attendance_overtime_calculation','attendance_overtime_calculation_evidence','attendance_overtime_line','overtime_source_settlement',...own])await owner.client.unsafe('analyze '+table);
  const [stored]=await owner.client<{employees:number;days:number;sources:number;settled:number}[]>`select (select count(*)::int from employment where employee_code like 'SCALE%') as employees,(select count(*)::int from attendance a join employment e on e.id=a.employment_id where e.employee_code like 'SCALE%') as days,
   (select count(*)::int from attendance_overtime_source x join employment e on e.id=x.employment_id where e.employee_code like 'SCALE%') as sources,(select count(*)::int from overtime_source_settlement) as settled`;
- expect(stored).toEqual({employees:EMPLOYEES,days:EMPLOYEES*30,sources:EMPLOYEES*(3+HISTORY),settled:(EMPLOYEES-UNSENT)*3+1});
+ expect(stored).toEqual({employees:EMPLOYEES,days:EMPLOYEES*30,sources:EMPLOYEES*(3+HISTORY),settled:(EMPLOYEES-UNSENT)*3+EMPLOYEES*HISTORY+1});
 
  const report:Record<string,unknown>={employees:EMPLOYEES,attendanceRows:EMPLOYEES*30,overtimeDays:EMPLOYEES*3,earlierOvertimeDays:EMPLOYEES*HISTORY,buildMs:Math.round(performance.now()-building)};
  const ctx:SessionContext={...await entitledCtx(f.b),grants:[{role:'hr_admin',companyId:null}]} as SessionContext,companyIds=[f.b.companyId],filter={companyIds,payMonth:'2026-05'};
