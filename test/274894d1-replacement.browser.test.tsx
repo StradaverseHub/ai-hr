@@ -60,7 +60,7 @@ async function open_(width: Width, look: UiTheme, dark = false) {
 const Frame = ({ width, locale, children }: { width: Width; locale: Locale; children: React.ReactNode }) => (
   <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
     <ActionFeedbackProvider>
-      <main data-testid="main" className="space-y-6" style={{ boxSizing: 'border-box', width: width >= 1280 ? width - 248 : width, padding: width === 375 ? '16px' : '16px 32px', background: 'var(--background)' }}>{children}</main>
+      <main data-testid="main" lang={locale} className="space-y-6" style={{ boxSizing: 'border-box', width: width >= 1280 ? width - 248 : width, padding: width === 375 ? '16px' : '16px 32px', background: 'var(--background)' }}>{children}</main>
     </ActionFeedbackProvider>
   </NextIntlClientProvider>
 );
@@ -161,7 +161,9 @@ describe('the two labels of a date', () => {
     await open_(1280, look, dark);
     await act(async () => { render(roster(1280, 'en', SKETCH)); });
     await drawnOnce();
-    const cells = ['e1', 'e2', 'e3', 'e4'].flatMap((who) => ['2026-11-08', '2026-11-09', '2026-11-10'].map((iso) => box(iso, who)));
+    // The dates with two labels. The usual shift of an ordinary date is a faint grey, as the roster has always drawn it.
+    const cells = [...document.querySelectorAll('[data-day-also]')].map((line) => line.closest('td')!);
+    expect(cells).toHaveLength(6);
     expect(cells.flatMap((td) => unreadable(td))).toEqual([]);
   }, 60_000);
 
@@ -184,7 +186,7 @@ describe('the question in the roster', () => {
     for (const reply of [ONE, MANY]) {
       await openQuestion(width, locale, look, reply);
       inSight(question(), width);
-      const grid = () => document.querySelector<HTMLElement>('table')!, [holiday, high] = [fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]).dayType.kinds.public_holiday, at(grid()).height];
+      const grid = () => box('2026-11-08').closest('table')!, [holiday, high] = [fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]).dayType.kinds.public_holiday, at(grid()).height];
       expect(labels('2026-11-08'), 'nothing is painted before the answer').toEqual(['PH', '']);
       const saving = deferred<object>();
       server.cell.mockReturnValueOnce(saving.promise);

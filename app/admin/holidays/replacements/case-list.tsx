@@ -31,8 +31,10 @@ type Choice={value:string;label:string};
 const linkCls='rounded-sm font-medium text-primary underline underline-offset-4 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring';
 /** How long typing may pause before the list is searched. */
 const SEARCH_PAUSE_MS=600;
-/** Eight columns: on a laptop the gaps between them are narrower, as in Leave › Application History, so Adjust and History stay on the screen. */
-const listCls='@3xl:@max-5xl:[&_:is(td,th):not(:first-child)]:pl-2! @3xl:@max-5xl:[&_:is(td,th):not(:last-child)]:pr-2!';
+/** Eight columns: on a laptop the gaps between them are narrower, and a little narrower again in Tamil, as in Leave › Application History,
+ *  so Adjust and History stay on the screen. */
+const listCls=cn('@3xl:@max-5xl:[&_:is(td,th):not(:first-child)]:pl-2! @3xl:@max-5xl:[&_:is(td,th):not(:last-child)]:pr-2!',
+ '@3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:first-child)]:pl-1.5! @3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:last-child)]:pr-1.5!');
 
 export function ReplacementCases({rows,filters,companies,years,size,history,adjust,statement,children}:{
  rows:readonly ReplacementCaseRow[];filters:ReplacementListFilters;companies:readonly Choice[];years:readonly string[];/** Rows per page, kept when the filters change. */size:string;
