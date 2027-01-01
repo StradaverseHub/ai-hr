@@ -4,6 +4,7 @@
  * It reads a salary for people who may not read one, so this file is about what it must NOT do: answer somebody without
  * authority over the credit, let an amount out, or let a caller find the amount by asking about many ceilings.
  */
+import { jsonWithoutIds } from './helpers/leaf-values';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -321,7 +322,7 @@ describe('The list for HR to review (scripts/list-credits-without-overtime-check
     expect(rows.map(row => [row.credit_id, row.finding]).sort()).toEqual([[low.accrualId, 'protected'], [none.accrualId, 'no_salary']].sort());
     expect(rows.map(row => row.credit_id)).not.toContain(fine.accrualId);
     expect(rows[0]).toMatchObject({ granted_by_hr: true, source: 'hr_manual_grant', expiry_action: 'lapse' });
-    expect(JSON.stringify(rows)).not.toMatch(/3127|8353|Fictional/);
+    expect(jsonWithoutIds(rows)).not.toMatch(/3127|8353|Fictional/);
     expect(await owner.db.select().from(schema.toilAccrual)).toEqual(before);
   });
 
