@@ -6,7 +6,7 @@
  * hour's break is 9 hours: on a rest day one day's wages and one hour at 2 x 12.50 = 125.00; on a public holiday two days' wages and one
  * hour at 3 x 12.50 = 237.50. */
 import {randomUUID} from 'node:crypto';
-import {and,eq} from 'drizzle-orm';
+import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
@@ -50,9 +50,9 @@ const SCHEDULES:Record<string,{out:string;make:()=>Promise<string>}>={
   const group=await createAttendanceRule(ctx,{name:randomUUID(),label:'Fictional rotation',weeklyPattern:[1,2,3,4,5,6,7],halfPattern:[],offPattern:[],lateGracePeriodMinutes:0,lateAfterMinutes:5,lateDeductMinutes:5,includeGraceInLateness:false,
    earlyGracePeriodMinutes:0,earlyAfterMinutes:5,earlyDeductMinutes:5,includeGraceInEarlyOut:false,applyDeductions:false,applyToEarlyOt:false,otRows:[]});
   await setRuleShifts(ctx,{ruleId:group.id,shiftIds:[shiftId]});await setEmploymentScheduleGroup(ctx,{employmentId:id,attendanceRuleId:group.id});
-  // The screen takes a cycle from a coming date only; this one started on the Sunday: one rest day, then six working days.
-  await owner.db.insert(schema.attendanceRotation).values({tenantId:b.tenantId,ruleId:group.id,effectiveFrom:SUN,anchorDate:SUN,unit:'day',length:7,allowedShiftIds:[shiftId],
-   days:[{kind:'rest',shiftId:null},...Array.from({length:6},()=>({kind:'full' as const,shiftId}))],createdBy:'fixture'});
+  // The table takes a cycle from a coming date only; this one is stored as of then, and started on the Sunday: one rest day, six working days.
+  await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);await tx.insert(schema.attendanceRotation).values({tenantId:b.tenantId,ruleId:group.id,effectiveFrom:SUN,anchorDate:SUN,unit:'day',length:7,allowedShiftIds:[shiftId],
+   days:[{kind:'rest',shiftId:null},...Array.from({length:6},()=>({kind:'full' as const,shiftId}))],createdBy:'fixture'});});
   return id;}},
  'the working days of the company':{out:'19:00',make:async()=>{
   await setAttendancePolicy(ctx,{companyId:b.companyId,workStart:'09:00',workEnd:'18:00',breakMinutes:60,lateAfter:'09:00',halfDayBefore:'13:00',workingDays:[1,2,3,4,5,6]});return hire();}},

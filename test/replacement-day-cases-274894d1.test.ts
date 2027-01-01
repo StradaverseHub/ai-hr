@@ -63,7 +63,8 @@ describe('a public holiday on a rest day without its replacement date stays a pu
    const [row]=await owner.db.insert(schema.holiday).values({tenantId:b.tenantId,country:'MY',companyId:b.companyId,holidayDate:SUN,name:'Fictional tentative holiday',tentative:true}).returning();
    return ()=>updateHoliday(ctx,{id:row.id,tentative:false});}},
   {name:'HR has to decide: two public holidays on the same date',reason:'source_collision_unclear',open:async()=>{
-   await publicHoliday(b,SUN,'Fictional first holiday');const second=await publicHoliday(b,SUN,'Fictional second holiday');
+   await publicHoliday(b,SUN,'Fictional first holiday');
+   const [second]=await owner.db.insert(schema.holiday).values({tenantId:b.tenantId,country:'MY',state:'Selangor',holidayDate:SUN,name:'Fictional second holiday'}).returning();
    // HR moves the second one to the Wednesday, a working day.
    return ()=>updateHoliday(ctx,{id:second.id,holidayDate:WED});}},
   {name:'HR recorded that none is required',reason:'manual_adjustment',open:async ids=>{
@@ -106,7 +107,7 @@ describe('other schedules and dates',()=>{
   const id=await employee(await weekShift(b));await publicHoliday(b,SUN);await check();
   const calendar=await withTenant(ctx,tx=>attendancePolicyCalendarTx(tx,{employmentId:id,dates:[SUN,MON]}));
   // 22:00 to 06:00: two hours on the Sunday, six on the Monday.
-  expect(partitionAttendancePolicyWork({sourceDate:SUN,companyId:b.companyId,periodMinutes:1440,splitAtMidnight:true,intervals:[{from:1320,to:1800}],calendar}))
+  expect(partitionAttendancePolicyWork({sourceDate:SUN,companyId:b.companyId,periodMinutes:2880,splitAtMidnight:true,intervals:[{from:1320,to:1800}],calendar}))
    .toMatchObject({status:'ready',minutes:480,parts:[{date:SUN,dayClass:'rest',minutes:120},{date:MON,dayClass:'replacementHoliday',minutes:360}]});
   await work(id,SUN,'22:00','23:00');await correctClocks(id,SUN,{out:'06:00:00'});await recalculate(id,false);
   const row=await recorded(id,SUN);expect(row.dayType).toBe('rest_day');expect(row.workedMinutes).toBeGreaterThan(360);expect(row.ot30Minutes??0).toBe(0);
@@ -118,7 +119,8 @@ describe('other schedules and dates',()=>{
   expect((await days(id)).map(day=>day[0])).toEqual(['holiday','workday']);
   expect(await work(id,SUN)).toMatchObject({dayType:'holiday',ot30Minutes:540});expect(await work(id,MON)).toMatchObject({dayType:'workday'});
   await owner.db.update(schema.replacementHolidayQueue).set({requestedAt:new Date()});await check();
-  expect(await cases(id)).toEqual([[SUN,'allocated',MON,'public_holiday_on_rest']]);expect(await listed(id)).toEqual([]);
+  // The date stays given; HR is asked whether it should, because nobody can say any more what the schedule of the Sunday is.
+  expect(await cases(id)).toEqual([[SUN,'review',MON,'unknown_schedule']]);expect(await listed(id)).toEqual([]);expect((await days(id)).map(day=>day[0])).toEqual(['holiday','workday']);
  },60_000);
  it('a shift that changes afterwards: the rest day becomes a working day, and the replacement becomes a rest day',async()=>{
   const shiftId=await weekShift(b),first=await employee(shiftId),second=await employee(shiftId);await publicHoliday(b,SUN);await check();

@@ -44,7 +44,7 @@ describe('employee replacement owner and shared calendar',()=>{
   expect(await withTenant(f.ctx,tx=>holidayDatesFor(tx,{employmentId:f.e.employmentId,startDate:replacement,endDate:replacement}))).toEqual(new Set([replacement]));
   const provenance=await withTenant(f.ctx,tx=>holidayCalendarProvenanceFor(tx,{employmentId:f.e.employmentId,startDate:f.sourceDate,endDate:replacement}));
   expect(provenance.originals).toContainEqual({id:f.h.id,companyId:b.companyId,date:f.sourceDate,holidayType:'public'});
-  expect(provenance.replacements).toEqual([{id:row.id,employmentId:f.e.employmentId,companyId:b.companyId,sourceDate:f.sourceDate,replacementDate:replacement}]);
+  expect(provenance.replacements).toEqual([{id:row.id,employmentId:f.e.employmentId,companyId:b.companyId,sourceHolidayId:f.h.id,sourceDate:f.sourceDate,replacementDate:replacement}]);
   const calendar=await withTenant(f.ctx,tx=>attendancePolicyCalendarTx(tx,{employmentId:f.e.employmentId,dates:[f.sourceDate,replacement]}));
   // 274894d1, revision 2: the rest day counts on the public holiday that has moved; the public holiday itself is paid on the other date.
   expect(calendar).toMatchObject([{date:f.sourceDate,state:'known',dayClass:'rest',moneyDay:'rest_day'},

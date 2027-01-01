@@ -111,7 +111,7 @@ it('confirms a genuine future Monday override and Auto reset against the retaine
  expect(await business()).toEqual(before);expect(await preserved()).toEqual(retained);expect(await calendar()).toEqual(expectedBefore);
  const done=await store.confirm(ctx,command(review));expect(done.kind).toBe('completed');expect(await store.reopen(ctx,review.actionId)).toEqual(done);
  expect(await withTenant(ctx,tx=>workedDayKindForTx(tx,target.employmentId,monday))).toBe('workday');
- const changed=await calendar();expect(changed).toMatchObject([{date:sunday,state:'known',dayClass:'publicHoliday'},{date:monday,state:'known',dayClass:'normal',moneyDay:'workday'},{date:tuesday,state:'known',dayClass:'normal'}]);
+ const changed=await calendar();expect(changed).toMatchObject([{date:sunday,state:'known',dayClass:'rest',moneyDay:'rest_day'},{date:monday,state:'known',dayClass:'normal',moneyDay:'workday'},{date:tuesday,state:'known',dayClass:'normal'}]);
  expect(changed.filter(row=>row.date!==monday)).toEqual(expectedBefore.filter(row=>row.date!==monday));
  expect((await attendanceDayEditor(ctx,target.employmentId,tuesday))?.schedule).toMatchObject({shiftCode:'FUTURE_BASE',dayKind:'workday'});
  const after=await business();expect(after.days).toEqual(before.days);expect(after.punches).toEqual(before.punches);expect(after.adjustments).toHaveLength(1);expect(after.adjustments[0]).toMatchObject({attendanceDate:monday,version:1});expect(await preserved()).toEqual(retained);
@@ -119,6 +119,6 @@ it('confirms a genuine future Monday override and Auto reset against the retaine
  expect(reset.review.before.resolvedDayKind).toBe('workday');expect(reset.review.after).toMatchObject({resolvedDayKind:'holiday',day:null,override:{shiftId:null,dayKind:null,version:2}});
  const restored=await store.confirm(ctx,command(reset));expect(restored.kind).toBe('completed');expect(await store.reopen(ctx,reset.actionId)).toEqual(restored);
  expect(await withTenant(ctx,tx=>workedDayKindForTx(tx,target.employmentId,monday))).toBe('holiday');
- expect(await calendar()).toMatchObject([{date:sunday,state:'known',dayClass:'publicHoliday'},{date:monday,state:'known',dayClass:'replacementHoliday',moneyDay:'holiday'},{date:tuesday,state:'known',dayClass:'normal'}]);
+ expect(await calendar()).toMatchObject([{date:sunday,state:'known',dayClass:'rest',moneyDay:'rest_day'},{date:monday,state:'known',dayClass:'replacementHoliday',moneyDay:'holiday'},{date:tuesday,state:'known',dayClass:'normal'}]);
  expect(await preserved()).toEqual(retained);const final=await business();expect(final.days).toEqual(before.days);expect(final.punches).toEqual(before.punches);expect(final.adjustments).toHaveLength(1);expect(final.adjustments[0]).toMatchObject({attendanceDate:monday,version:2,shiftId:null,dayKind:null});
 });

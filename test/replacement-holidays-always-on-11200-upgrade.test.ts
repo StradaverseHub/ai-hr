@@ -158,12 +158,13 @@ it('switches every organisation on that is not, and touches nothing of one that 
     const found = (result: string) => asApp(staging.session, async (tx) => (await tx.execute<{ date: string }>(sql`select h.source_date::text date from app.replacement_holiday_cases('', null, ${result}, null, null, null, false, 50) c join replacement_holiday h on h.id = c.id order by 1`)).map((row) => row.date));
     expect({ none: await found('none'), waiting: await found('waiting'), hr: await found('hr'), assigned: await found('assigned') }).toEqual({ none: [at(-30)], waiting: [at(28)], hr: [], assigned: [at(7)] });
     // An assigned day still needs a version that is switched on and in force: the new one carries it, a switched-off one does not.
-    const assign = (group: typeof fresh, policy: string, holiday: string, date: string) => code(asApp(group.session, (tx) => tx.execute(sql`insert into replacement_holiday (tenant_id, employment_id, company_id, source_holiday_id, source_date, source_name, policy_id, input_digest, status, replacement_date, reason)
-      values (${group.tenant}::uuid, ${group.worker}::uuid, ${group.company}::uuid, ${holiday}::uuid, ${date}, 'Fictional Holiday', ${policy}::uuid, 'digest', 'allocated', ${at(8)}, 'public_holiday_on_rest')`)));
-    const [given] = await versions(fresh.tenant), off = groups.get('offOnTheDate')!, switchedOff = (await versions(off.tenant)).find((row) => !row.confirmed)!;
-    const [another] = await db.client<{ id: string }[]>`insert into holiday (tenant_id, country, company_id, holiday_date, name) values (${off.tenant}::uuid, 'MY', ${off.company}::uuid, ${at(7)}, 'Fictional second') returning id`;
-    expect(await assign(fresh, String(given.id), fresh.holidays[1], at(7))).toBe('ok');
-    expect(await assign(off, String(switchedOff.id), another.id, at(7))).toBe('P0001');
+    const assign = (group: typeof fresh, policy: string, holiday: string, date: string, day: string) => code(asApp(group.session, (tx) => tx.execute(sql`insert into replacement_holiday (tenant_id, employment_id, company_id, source_holiday_id, source_date, source_name, policy_id, input_digest, status, replacement_date, reason)
+      values (${group.tenant}::uuid, ${group.worker}::uuid, ${group.company}::uuid, ${holiday}::uuid, ${date}, 'Fictional Holiday', ${policy}::uuid, 'digest', 'allocated', ${day}, 'public_holiday_on_rest')`)));
+    const [given] = await versions(fresh.tenant), off = groups.get('offOnTheDate')!, offVersions = await versions(off.tenant), versionOn = (confirmed: boolean) => String(offVersions.find((row) => row.effective_from === START && row.confirmed === confirmed)!.id);
+    const [another] = await db.client<{ id: string }[]>`insert into holiday (tenant_id, country, company_id, holiday_date, name) values (${off.tenant}::uuid, 'MY', ${off.company}::uuid, ${at(6)}, 'Fictional second') returning id`;
+    expect(await assign(fresh, String(given.id), fresh.holidays[1], at(7), at(8))).toBe('ok');
+    expect(await assign(off, versionOn(false), another.id, at(6), at(9))).toBe('P0001');
+    expect(await assign(off, versionOn(true), another.id, at(6), at(9))).toBe('ok');
     // One switched-on version of the organisation for a date, as before.
     expect(await code(db.client`insert into replacement_holiday_policy (tenant_id, effective_from, regime, confirmed, rest_mode, half_eligible, search_days, reason, created_by) values (${fresh.tenant}::uuid, ${START}, 'company_confirmed', true, 'scheduled_rest', true, 30, 'Fictional basis', 'fixture')`)).toBe('23505');
 
