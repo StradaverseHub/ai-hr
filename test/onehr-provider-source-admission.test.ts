@@ -30,7 +30,7 @@ import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,
 import { switchOnPerformanceAi } from './performance-ai-switches-fixture';
 import {setAiCentreReadControl} from '../core/ai-centre-inventory';
 import {setMandateStopSwitch} from '../core/mandates/mandates';
-let b:Base,a:SessionContext,self:SessionContext,mgr:SessionContext,subject:{employmentId:string;personId:string},manager:{employmentId:string;personId:string},peers:{employmentId:string;ctx:SessionContext}[],cycleId:string,reviewId:string;
+let b:Base,a:SessionContext,cycleOwner:SessionContext,self:SessionContext,mgr:SessionContext,subject:{employmentId:string;personId:string},manager:{employmentId:string;personId:string},peers:{employmentId:string;ctx:SessionContext}[],cycleId:string,reviewId:string;
 let spendPrice:Awaited<ReturnType<typeof installSyntheticSpendCapability>>;
 let beforeAdmission:(()=>Promise<void>)|undefined,sourceChange:Promise<void>|undefined,afterSourceReplay:(()=>Promise<void>)|undefined,alterInput=false;
 let actualGenerateDraft:typeof ai.generateDraft;
@@ -45,9 +45,10 @@ beforeEach(async()=>{
  const [grade]=await owner.db.insert(schema.jobGrade).values({tenantId:b.tenantId,code:'12',name:'Grade 12'}).returning();
  for(const person of [subject,manager,...peers])await owner.db.update(schema.employment).set({gradeId:grade.id}).where(eq(schema.employment.id,person.employmentId));
  for(const person of [subject,...peers])await setReportingLine(a,{subordinateEmploymentId:person.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:`${year-2}-01-01`});
- ({cycleId}=await perf.createCycle(a,{name:'Actual fictional source cycle',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`}));
+ cycleOwner={...await entitledCtx(b,['super_admin']),userId:await createAppUser(b.tenantId,null,'super_admin'),grants:[{role:'super_admin',companyId:null}]};// only the super admin starts a cycle or changes its modules
+ ({cycleId}=await perf.createCycle(cycleOwner,{name:'Actual fictional source cycle',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`}));
  const policy=defaultPolicy(framework);policy.modules.evidence=true;policy.profiles=[{id:randomUUID(),companyId:b.companyId,grade:'12',name:'Engineering',competencies:[{id:'skill-1',principle:'Technical',text:'Current skill',future:false},{id:'skill-2',principle:'Technical',text:'Future skill',future:true}]}];
- await perf.configureOnehrCycle(a,cycleId,null,policy);await perf.openCycle(a,{cycleId});
+ await perf.configureOnehrCycle(cycleOwner,cycleId,null,policy);await perf.openCycle(cycleOwner,{cycleId});
  const [review]=await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId,cycleId),eq(schema.performanceReview.employmentId,subject.employmentId)));reviewId=review.id;
  vi.stubEnv('OPENAI_API_KEY','fictional-admission-transport-never-sent');for(const key of ['ANTHROPIC_API_KEY','GOOGLE_API_KEY','GEMINI_API_KEY'])vi.stubEnv(key,'');beforeAdmission=undefined;sourceChange=undefined;afterSourceReplay=undefined;alterInput=false;
  const issued=await withTenant(a,tx=>resolveActiveAiConfig(tx,a,'performance_review'));if(!issued)throw Error('Missing actual fixture provider');spendPrice=await installSyntheticSpendCapability(a,{provider:issued.provider,model:issued.model});
@@ -231,7 +232,7 @@ describe('native historical review retry stage ownership',()=>{
    const result=await native(ctx,run);
    if(ctx.userId===self.userId&&++userTransactions===1){
     const before=(await perf.getOnehrCycle(a,cycleId))!;expect(before.policy.modules.pm).toBe(true);
-    await perf.updateAssessmentModules(a,cycleId,before.revision,{...before.policy.modules,pm:false});
+    await perf.updateAssessmentModules(cycleOwner,cycleId,before.revision,{...before.policy.modules,pm:false});
     const after=(await perf.getOnehrCycle(a,cycleId))!;expect(after.policy.modules.pm).toBe(false);expect(after.revision).toBe(before.revision+1);changed=true;
    }
    return result;
