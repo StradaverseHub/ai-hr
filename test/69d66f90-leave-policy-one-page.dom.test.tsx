@@ -12,9 +12,10 @@
  *     drawn there, and none is posted by its Save.
  *   · The Leave Cycle and the rule sections are edited on Leave Policy, once; the read-only copies and "Edit in Step 1"
  *     are gone, and the Leave Type tab draws none of them.
- *   · One Save per tab: changed cards in different sections go in ONE call (`tab: 'policy'`), in screen order; a refused
+ *   · Changed cards in different sections go in ONE call, in screen order (10581fd1: of every step at once, tested in
+ *     test/leave-one-save-10581fd1.dom.test.tsx); a refused
  *     card is outlined, its section heading carries the failed dot, nothing is reported saved; unsaved dots sit on the
- *     section headings; Discard asks "Discard your changes on this tab?" and redraws every section from what is stored.
+ *     section headings; Discard asks "Discard your changes?", names the step, and redraws every section from what is stored.
  *   · Name and Code still ask "Save changes?".
  *   · A link to a place on the page scrolls there without leaving the page; `openTab` (an old or saved `?openStep=`
  *     address) does the same.
@@ -301,7 +302,7 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
   });
 
   it.each([['policy', [...POLICY_CARDS], 4], ['application', APPLICATION_FORMS, 11]] as const)(
-    'draws the card forms of %s in screen order; the server accepts 20 in one Save (LEAVE_TYPE_TAB_MAX_CARDS)',
+    'draws the card forms of %s in screen order; the server accepts 22 in one Save (LEAVE_TYPE_TAB_MAX_CARDS)',
     (view, cards, count) => {
       const { container } = mount(view);
       const forms = [...container.querySelectorAll<HTMLFormElement>('form[data-tab-card]')];
@@ -336,11 +337,10 @@ describe('69d66f90 · one Save for the whole tab', () => {
     await user.click(within(screen.getByTestId('pay-item-unpaid')).getByRole('button'));
     await user.type(await screen.findByRole('combobox', { name: T.payrollItems.search }), UNPAID.code);
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(bar().textContent).toContain('2 cards changed'));
+    await waitFor(() => expect(bar().textContent).toContain('Not saved yet: Leave Policy'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const input = saveTab.mock.calls[0][0];
-    expect(input.tab).toBe('policy');
     expect(input.leaveTypeId).toBe(LEAVE_TYPE);
     expect(input.cards.map((c) => c.kind)).toEqual(['negativeBalance', 'unpaidLeave']);
     expect(fieldsOf(input.cards[0])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes', maxNegativeBalance: '2' });
@@ -356,11 +356,10 @@ describe('69d66f90 · one Save for the whole tab', () => {
     await user.clear(backdating);
     await user.type(backdating, '7');
     await user.type(cardWith(container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '5');
-    await waitFor(() => expect(bar().textContent).toContain('2 cards changed'));
+    await waitFor(() => expect(bar().textContent).toContain('Not saved yet: Application Rules'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const input = saveTab.mock.calls[0][0];
-    expect(input.tab).toBe('application');
     expect(input.leaveTypeId).toBe(LEAVE_TYPE);
     expect(input.cards.map((c) => c.kind)).toEqual(['type', 'type']);
     expect(fieldsOf(input.cards[0])).toMatchObject({ minAdvance: '1', minAdvanceDays: '5', minAdvanceDayType: 'calendar_days' });
@@ -402,7 +401,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
     expect(refused.getAttribute('data-card-problem')).toBe('true');
     expect(refused.closest('details')?.open, 'its folded section opened').toBe(true);
     expect(within(cardWith(container, 'minAdvance')).queryByRole('alert'), 'the accepted card is not marked').toBeNull();
-    expect(within(bar()).getByRole('alert').textContent).toBe(BAR.failed);
+    expect(within(bar()).getByRole('alert').textContent).toBe('Nothing was saved. See Application Rules.');
     await waitFor(() => expect(marker(container, 'failed', 'application')).not.toBeNull());
     expect(marker(container, 'failed', 'application')!.textContent).toBe(T.stepFailed);
     expect(barSave().disabled, 'nothing was saved, so the changes are still there').toBe(false);
@@ -428,7 +427,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
     await waitFor(() => expect(marker(container, 'failed', 'application')).not.toBeNull());
   });
 
-  it('Discard asks "Discard your changes on this tab?" and redraws every section from what is stored', async () => {
+  it('Discard asks "Discard your changes?", names the step, and redraws every section from what is stored', async () => {
     const user = userEvent.setup();
     const { container } = mount('application');
     const cancel = () => cardWith(container, 'cancelApproved').querySelector('input[name="employeeCancelApproved"]') as HTMLInputElement;
@@ -441,8 +440,8 @@ describe('69d66f90 · one Save for the whole tab', () => {
     await user.click(barDiscard());
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText(BAR.discardConfirmTitle)).toBeTruthy();
-    expect(BAR.discardConfirmTitle).toBe('Discard your changes on this tab?');
-    expect(within(dialog).getByText(BAR.discardConfirmDescription)).toBeTruthy();
+    expect(BAR.discardConfirmTitle).toBe('Discard your changes?');
+    expect(within(dialog).getByText('Your changes on Application Rules will be lost and the saved settings shown again.')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: en.admin.leave.discardChanges }));
     expect(backdating().value).toBe('3');
     expect(cancel().checked, 'a switch the page itself holds goes back too').toBe(false);
@@ -468,7 +467,6 @@ describe('69d66f90 · one Save for the whole tab', () => {
     await user.click(within(dialog).getByRole('button', { name: en.admin.leave.saveConfirmConfirm }));
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const input = saveTab.mock.calls[0][0];
-    expect(input.tab).toBe('identity');
     expect(input.cards.map((c) => fieldsOf(c))).toEqual([
       expect.objectContaining({ identity: '1', name: 'Fictional Exam Leave' }),
       expect.objectContaining({ partialApproval: '1', perDateApproval: 'on' }),

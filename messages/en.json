@@ -15143,7 +15143,17 @@
       "generateToastNobody": "Leave year {year}: no employee was selected when the run started, so nothing was generated.",
       "generateToastFailed": "{count, plural, one {# employee} other {# employees}} failed. The result shows why.",
       "generateToastReview": "{count, plural, one {# employee still needs} other {# employees still need}} review.",
-      "generateToastForfeits": "{count, plural, one {# carry-forward forfeit was} other {# carry-forward forfeits were}} posted."
+      "generateToastForfeits": "{count, plural, one {# carry-forward forfeit was} other {# carry-forward forfeits were}} posted.",
+      "workspaceSaveFirstTitle": "Save your changes to {name}?",
+      "workspaceSaveFirstDescription": "Not saved yet: {steps}.",
+      "workspaceSaveFirstDescriptionDraft": "Not saved yet: {steps}. The new entitlement table is not created yet, and Save does not create it.",
+      "workspaceLeaveDraftDescription": "The new entitlement table is not created yet. If you leave now, what you entered will be lost.",
+      "workspaceCloseTableTitle": "Close this table without saving?",
+      "workspaceCloseTableDescription": "Your changes to the open entitlement table are not saved yet.",
+      "workspaceCloseTableLeave": "Close without saving",
+      "workspaceDropDraftTitle": "Discard the new table?",
+      "workspaceDropDraftDescription": "The new entitlement table is not created yet. If you open another table, what you entered will be lost.",
+      "workspaceDropDraftLeave": "Discard the new table"
     },
     "holidays": {
       "pageTitle": "Public holidays",
@@ -17278,7 +17288,6 @@
       "defaultTableIntro": "Used for anyone no benefit scheme covers. A scheme chooses between this leave type’s tables; the default is what an employee no scheme names receives, so nobody is left without an entitlement table. Leave it unset and an employee no scheme covers receives nothing, exactly as before.",
       "defaultTableNone": "No default — anyone no scheme covers receives nothing",
       "defaultTableNoTables": "There is no entitlement table in force on this leave type yet, so there is nothing to name as the default.",
-      "defaultTableSave": "Save default table",
       "defaultTableBadge": "Default",
       "createWithDefaultTableNote": "{type} has no benefit scheme in force, and {table} is its default entitlement table — so everyone receives {table} today. A table saved here reaches nobody until a scheme names it, or until you make it the default instead.",
       "healthDefaultTable": "Anyone no benefit scheme covers receives the default table {table}.",
@@ -17812,7 +17821,8 @@
           "unsettled": "Nothing was created. Some employees are in {tables} too. Choose which table they follow.",
           "unknown": "The answer did not arrive, so it is not known whether the table was created. Look at the list of tables before you try again.",
           "busy": "Not created yet.",
-          "again": "What you entered is kept. Try again in about a minute."
+          "again": "What you entered is kept. Try again in about a minute.",
+          "carryChanged": "Nothing was created. The leave type's Carry Forward settings changed in the meantime. The page now shows the current ones. Check them, then create the table again."
         },
         "done": {
           "now": "{table} is created with {count, plural, one {# employee} other {# employees}}.",
@@ -17896,7 +17906,6 @@
       "noOtherLeaveTypes": "There is no other leave type in use.",
       "openProfile": "Open employee profile",
       "onDate": "On date",
-      "eachTableSaves": "Each table has its own Save",
       "invalidAsOf": "“{value}” is not a date. Showing today instead.",
       "rangeOpen": "{from, plural, one {# year} other {# years}} and above",
       "rangeTo": "{from} to less than {to, plural, one {# year} other {# years}}",
@@ -18045,7 +18054,10 @@
           "emergency_unpaid": "{names} takes the days no balance covers as this leave type, so every day of it must stay unpaid.",
           "source_has_no_balance": "{names} has no balance to share. Choose another leave type.",
           "balance_held": "{count, plural, one {# employee has} other {# employees have}} a balance of this leave type. Choose Balance-Based, then No Balance again, to confirm it."
-        }
+        },
+        "newTableDraft": "the new entitlement table that is not created yet",
+        "notSavedTitle": "These changes will not be saved, because a leave type without a balance does not use them:",
+        "notSavedBack": "Choose Balance-Based again before you save, and they are back."
       },
       "moreSettings": {
         "title": "More settings",
@@ -18055,22 +18067,40 @@
         "schemeExplainer": "The conditions already set on the leave type decide whether an employee can take it. A benefit scheme decides WHICH entitlement table an employee receives where there is more than one; anyone no scheme covers receives the default entitlement table named here."
       },
       "saveBar": {
-        "label": "Save this tab",
-        "changed": "{count, plural, one {# card changed} other {# cards changed}}",
+        "label": "Save this leave type",
         "saving": "Saving…",
         "saved": "Saved",
-        "failed": "Nothing on this tab was saved. Fix the highlighted card and press Save again.",
+        "failed": "Nothing was saved. See {steps}.",
         "cardInvalid": "A field in this card is missing or out of range.",
-        "otherTabs": "Save first — these tabs have unsaved changes:",
-        "otherTabsHelp": "Changes are kept until you leave this leave type.",
         "invalid": "Nothing was saved. Reload the page and try again.",
         "eligibilityRemoved": "“Who is eligible” is no longer set on this page. The saved conditions stay as they are and nothing was saved. Reload the page and try again.",
         "pageChanged": "This page has changed since you opened it. Nothing was saved. Reload the page and try again.",
         "notFound": "This leave type no longer exists. Nothing was saved.",
         "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again.",
-        "discardConfirmTitle": "Discard your changes on this tab?",
-        "discardConfirmDescription": "The changes you made on this tab will be lost and the saved settings shown again.",
-        "discardConfirmKeep": "Keep editing"
+        "discardConfirmTitle": "Discard your changes?",
+        "discardConfirmDescription": "Your changes on {steps} will be lost and the saved settings shown again.",
+        "discardConfirmKeep": "Keep editing",
+        "changedMeanwhile": "Someone else changed this section after you opened the page, so nothing was saved. Press Discard Changes to see what is saved now.",
+        "changedPerhapsByYou": "This section was changed after you opened the page, possibly by your own last Save, whose answer did not arrive. Nothing was saved this time. Press Discard Changes to see what is saved now.",
+        "signedOut": "You have been signed out, so nothing was saved. Your changes are still on this page: sign in again in another browser tab, then press Save.",
+        "tableRefused": {
+          "ended": "This entitlement table was ended or deleted after you opened the page. Nothing was saved.",
+          "other_leave_type": "This entitlement table belongs to another leave type. Nothing was saved. Reload the page and try again.",
+          "start_too_early": "This entitlement table has been in force since {since}. Choose that date, or a later one to start a new version.",
+          "overlaps_earlier": "An earlier version of this table runs from {since} until {until}, so this version cannot start on {start}. Choose {until} or a later date."
+        },
+        "notSaved": "Not saved yet: {steps}",
+        "correct": "Nothing was saved. Correct {count, plural, one {# field} other {# fields}} on {steps}.",
+        "offline": "There is no connection, so nothing was saved. Your changes are still on this page. Press Save again when you are back online.",
+        "saveOffline": "There is no connection, so it is not known whether your changes were saved. They are still on this page. Press Save again when you are back online.",
+        "saveNoAnswer": "The answer did not arrive, so it is not known whether your changes were saved. They are still on this page. Press Save again.",
+        "notOpenedOffline": "{step} could not be opened: there is no connection. Your changes are still on this page.",
+        "notOpenedSignedOut": "{step} could not be opened: you have been signed out. Your changes are still on this page. Sign in again in another browser tab, then try again.",
+        "savedAtTheTop": "Saved by the Save at the top.",
+        "saveFirst": {
+          "title": "Save your changes first?",
+          "description": "This action saves by itself. Not saved yet: {steps}. Save these changes, then try again."
+        }
       },
       "employeeAccessNote": "Employees see and can apply for this leave type when they are eligible for it. The Entitlement Table step shows who receives it, and any conditions already set.",
       "employeeAccessNoteNone": "Every employee can see and apply for this leave type.",
@@ -20553,7 +20583,9 @@
       "stateCurrent": "Current",
       "stateCompleted": "Completed",
       "stateNotCompleted": "Not completed",
-      "stateUpcoming": "Upcoming"
+      "stateUpcoming": "Upcoming",
+      "markUnsaved": "Not saved yet",
+      "markFailed": "Needs correction"
     },
     "criteriaFilter": {
       "find": "Find a filter",

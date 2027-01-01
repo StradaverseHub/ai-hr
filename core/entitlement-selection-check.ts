@@ -49,7 +49,8 @@ import {
   type CoverageTypeRow,
 } from './entitlement-coverage';
 import { heldByRule, takenOutOf } from './entitlement-rule-people';
-import { listEntitlementTemplatesTx, type EligibilityRuleRow, type EntitlementTemplateRow } from './entitlement-template';
+import { listEntitlementTemplatesTx, seedCarryColumns, type EligibilityRuleRow, type EntitlementTemplateRow } from './entitlement-template';
+import { tableCarryFromRules, type TableCarry } from './leave-table-carry';
 import { narrowedOrgCriteriaAxes, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 
 // ── The answer ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -134,6 +135,8 @@ export type SelectionSetup = {
   leaveTypeName: string;
   today: string;
   type: CoverageTypeRow;
+  /** 10581fd1 — the carry forward a new table of the leave type starts with. */
+  typeCarry: TableCarry;
   /** This administrator manages the whole group (the rule table's own write policy asks, 0409). */
   groupAdmin: boolean;
   /** Versions of every table of the type, and rules naming one, that have not ended by today. */
@@ -175,6 +178,7 @@ export async function leaveTypeSelectionsTx(tx: Tx, ctx: SessionContext, p: { le
       probation: leaveType.probationEligibility,
       defaultLineageId: leaveType.defaultEntitlementTemplateLineageId,
       groupAdmin: sql<boolean>`(select app.is_group_admin())`,
+      carry: seedCarryColumns,
     })
     .from(leaveType)
     .where(p.leaveType)
@@ -200,6 +204,7 @@ export async function leaveTypeSelectionsTx(tx: Tx, ctx: SessionContext, p: { le
     leaveTypeId: type.id,
     leaveTypeName: type.name,
     type,
+    typeCarry: tableCarryFromRules(type.carry),
     groupAdmin: type.groupAdmin === true,
     versions: versions.filter((v) => v.validTo === null || v.validTo > p.today),
     rules: rules.map((r) => ({ ...eligibilityRuleOf(r), members: r.members, excluded: r.excluded })),

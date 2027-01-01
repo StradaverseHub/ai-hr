@@ -1,6 +1,6 @@
 /**
  * Board 80f9d462, revision 5: ALLOW PRORATION ON LEAVE POLICY, rendered in the leave type's own page with the shipping catalogues, and
- * saved with the tab's one Save.
+ * saved with the leave type's one Save.
  *
  *  §1 two ticks under the scheduler, both on as they start, and the calculation in words;
  *  §2 what is sent: the two ticks, and only when one was changed;
@@ -115,7 +115,7 @@ describe('§2 what is sent', () => {
     await waitFor(() => expect(m.saveButton()).toBeEnabled());
     await m.user.click(m.saveButton());
     await waitFor(() => expect(m.save).toHaveBeenCalledOnce());
-    expect(m.save.mock.calls[0]![0]).toEqual({ leaveTypeId: SCHEDULED_TYPE, tab: 'policy', cards: sent(joiners, leavers) });
+    expect(m.save.mock.calls[0]![0]).toEqual({ leaveTypeId: SCHEDULED_TYPE, cards: sent(joiners, leavers) });
   });
 
   it('put back as it was: there is nothing to save', async () => {

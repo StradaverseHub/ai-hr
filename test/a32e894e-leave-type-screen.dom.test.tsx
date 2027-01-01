@@ -7,7 +7,7 @@
  *     Back to Leave Settings is in test/leave-settings-back-10581fd1.dom.test.tsx;
  *  §B the unsaved-changes question (5bd47b9c stage 1's, moved from the workspace): links, the browser's Back button, the
  *     Duplicate prompt, closing the tab; Stay keeps the edits, Leave goes on;
- *  §C every one of the pages draws that header, and only the leave types page draws the list.
+ *  §C the one page of the steps draws that header and the list; the older addresses of two steps forward to it (10581fd1).
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -37,7 +37,7 @@ const edge = vi.hoisted(() => ({
   deleteCheck: vi.fn(),
   replacement: null as null | { follows: boolean; tables: unknown[] },
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => edge.router, usePathname: () => '/admin/leave-config/types', useSearchParams: () => new URLSearchParams() }));
+vi.mock('next/navigation', () => ({ useRouter: () => edge.router, usePathname: () => '/admin/leave-config/types', useSearchParams: () => new URLSearchParams('leaveType=00000000-0000-4000-8000-000000000003') }));
 vi.mock('next-intl/server', () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: edge.locale, messages: CATALOGUES[edge.locale as Locale] as unknown as typeof en, namespace: namespace as never }),
 }));
@@ -48,10 +48,12 @@ vi.mock('../app/admin/leave-config/types/leave-type-identity', () => ({ replacem
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { LeaveTypeScreenHeader } from '../app/admin/leave-config/types/leave-type-screen-header';
-import { LeaveTypeStepBar } from '../app/admin/leave-config/types/leave-type-steps';
+import { LeaveTypeStepBar } from '../app/admin/leave-config/types/leave-type-step-bar';
+import { leaveTypeStepsOf } from '../app/admin/leave-config/types/leave-type-steps';
 import { LeaveTypeDuplicateButton } from '../app/admin/leave-config/types/leave-type-controls';
-import { LeaveTypeUnsavedGuard, UNSAVED_GUARD_MARK } from '../components/leave-type-unsaved-guard';
+import { LeaveTypeUnsavedGuard } from '../components/leave-type-unsaved-guard';
 import { useReportLeaveTypeUnsaved } from '../components/leave-type-unsaved';
+import './helpers/navigation-api';
 
 /** Off `process.cwd()`: the jsdom project rewrites `import.meta.url` to an http URL. */
 const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf8');
@@ -61,18 +63,23 @@ const TABS = en.admin.leaveConfigMap;
 const ID = '00000000-0000-4000-8000-000000000003';
 const HREF = `/admin/leave-config/types?leaveType=${ID}`;
 const TYPE = { id: ID, name: 'Medical Leave', code: 'MEDICAL', icon: null, color: null, archivedAt: null, balanceSourceName: null, earningNotInUse: false, noBalance: false, completedSteps: { basic: true, policy: true, application: true, tables: false } } as unknown as Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
+/** Each step by its row in the menu's map, and the `?view=` that opens it. */
 const CURRENT = [
-  ['leaveTypes', 'leaveTypes'],
-  ['leavePolicy', 'leavePolicy'],
-  ['leaveApplicationRules', 'leaveApplicationRules'],
-  ['entitlementTables', 'entitlementTables'],
+  ['leaveTypes', 'type'],
+  ['leavePolicy', 'policy'],
+  ['leaveApplicationRules', 'application'],
+  ['entitlementTables', 'tables'],
 ] as const;
+type StepId = (typeof CURRENT)[number][0];
 
 const wrap = (node: React.ReactNode, loc: Locale = 'en', onError: (e: unknown) => void = () => {}) =>
   render(<NextIntlClientProvider locale={loc} messages={CATALOGUES[loc]} onError={onError}>{node}</NextIntlClientProvider>);
 /** An async server component is called for its result, as the server does. */
 const header = () => LeaveTypeScreenHeader({ type: TYPE });
-const stepBar = (current: (typeof CURRENT)[number][0], type = TYPE) => LeaveTypeStepBar({ type, current });
+const stepBar = async (current: StepId, type = TYPE) => {
+  const view = CURRENT.find(([id]) => id === current)![1];
+  return <LeaveTypeStepBar steps={await leaveTypeStepsOf(type, view)} view={view} />;
+};
 
 beforeEach(() => {
   edge.locale = 'en';
@@ -87,7 +94,7 @@ afterEach(() => cleanup());
 describe('§A one header on every step (four since d5444f97)', () => {
   it('reads the same on every step; only the marked step differs', async () => {
     const drawn: string[] = [];
-    for (const [current, label] of CURRENT) {
+    for (const [current] of CURRENT) {
       const { unmount } = wrap(<>{await header()}{await stepBar(current)}</>);
       const top = screen.getByTestId('leave-type-header');
       expect(within(top).getByRole('heading', { level: 1 })).toHaveTextContent(/^Medical Leave$/);
@@ -109,10 +116,11 @@ describe('§A one header on every step (four since d5444f97)', () => {
       expect(items.map((li) => li.firstElementChild!.querySelector('.sr-only')!.textContent)).toEqual(
         CURRENT.map(([id], i) => `${TABS.item[id]}: ${i === at ? 'Current' : id !== 'entitlementTables' ? 'Completed' : i < at ? 'Not completed' : 'Upcoming'}`),
       );
-      expect(nav.querySelector('[aria-current="step"]')).toHaveTextContent(TABS.item[label]);
-      const links = within(nav).getAllByRole('link');
-      expect(links).toHaveLength(3);
-      for (const link of links) expect(new URL(link.getAttribute('href')!, 'http://app.test').searchParams.get('leaveType')).toBe(ID);
+      expect(nav.querySelector('[aria-current="step"]')).toHaveTextContent(TABS.item[current]);
+      // 10581fd1 — one page for the four: a step's link is that page with its `view`, and none on the first.
+      expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
+        CURRENT.filter(([id]) => id !== current).map(([, view]) => (view === 'type' ? HREF : `/admin/leave-config/types?view=${view}&leaveType=${ID}`)),
+      );
       unmount();
     }
     expect(new Set(drawn).size).toBe(1);
@@ -193,8 +201,9 @@ describe('§B unsaved changes', () => {
     return (
       <>
         <input aria-label="field" value={value} onChange={(e) => setValue(e.target.value)} />
-        <section id={`section-application-${ID}`} />
-        <a href="/admin/leave-config/policy?leaveType=x&openStep=application" data-leave-section="application" onClick={(e) => e.preventDefault()}>Fix</a>
+        <a href={`/admin/leave-config/types?view=policy&leaveType=${ID}&openStep=unpaid`} onClick={(e) => e.preventDefault()}>Another step</a>
+        <a href={`/admin/leave-config/policy?leaveType=${ID}`} onClick={(e) => e.preventDefault()}>Its older address</a>
+        <a href="/admin/leave-config/types?leaveType=00000000-0000-4000-8000-000000000004" onClick={(e) => e.preventDefault()}>Another leave type</a>
         <a href="/admin/leave-config/types" onClick={(e) => e.preventDefault()}>Back to the list</a>
       </>
     );
@@ -215,7 +224,6 @@ describe('§B unsaved changes', () => {
     await user.click(screen.getByRole('link', { name: 'Back to the list' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(warnsOnClose()).toBe(false);
-    expect(window.history.state?.[UNSAVED_GUARD_MARK]).toBeUndefined();
   });
 
   it('a link asks first; Stay keeps the edit; the browser warns on close', async () => {
@@ -235,12 +243,17 @@ describe('§B unsaved changes', () => {
     expect(warnsOnClose()).toBe(false);
   });
 
-  it('a link to a place on this page, and one opened in another tab, ask nothing', async () => {
+  it('10581fd1 · a link to another step of this leave type, and one opened in another tab, ask nothing; one to another leave type does', async () => {
     const user = userEvent.setup();
     mount();
     await user.type(field(), 'x');
-    await user.click(screen.getByRole('link', { name: 'Fix' }));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    for (const name of ['Another step', 'Its older address']) {
+      await user.click(screen.getByRole('link', { name }));
+      expect(screen.queryByRole('alertdialog'), name).toBeNull();
+    }
+    await user.click(screen.getByRole('link', { name: 'Another leave type' }));
+    await user.click(within(await question()).getByRole('button', { name: LEAVE.workspaceLeaveUnsavedStay }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     fireEvent.click(screen.getByRole('link', { name: 'Back to the list' }), { metaKey: true });
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
@@ -266,14 +279,14 @@ describe('§B unsaved changes', () => {
     const depth = window.history.length;
     mount();
     await user.type(field(), 'x');
-    expect(window.history.length, 'one spare entry').toBe(depth + 1);
-    expect(window.history.state).toEqual({ entry: 'screen', [UNSAVED_GUARD_MARK]: true });
+    expect(window.history.length, '10581fd1 · no spare entry: Back moves between the steps').toBe(depth);
     await act(async () => { window.history.back(); await new Promise((done) => { setTimeout(done, 50); }); });
     const dialog = within(await question());
     expect(window.location.search).toBe(`?leaveType=${ID}`);
+    expect([window.history.state, window.history.length], 'the entry HR was on, with what the router keeps in it').toEqual([{ entry: 'screen' }, depth]);
     await user.click(dialog.getByRole('button', { name: LEAVE.workspaceLeaveUnsavedStay }));
     expect(field().value).toBe('x');
-    // Asked again the second time; Leave goes back past the spare entry to the list.
+    // Asked again the second time; Leave goes back to the list.
     await act(async () => { window.history.back(); await new Promise((done) => { setTimeout(done, 50); }); });
     await user.click(within(await question()).getByRole('button', { name: LEAVE.workspaceLeaveUnsavedLeave }));
     await waitFor(() => expect(window.location.search).toBe(''));
@@ -282,23 +295,29 @@ describe('§B unsaved changes', () => {
 });
 
 describe('§C the pages', () => {
-  it('all page files draw the shared header, and only the leave types page draws the list', () => {
-    const pages = ['types', 'policy', 'entitlement-tables'].map((p) => [p, read(`app/admin/leave-config/${p}/page.tsx`)] as const);
-    for (const [name, source] of pages) {
-      expect(source.length, name).toBeGreaterThan(500);
-      // Leave Policy is the leave types page drawn with its mark, so its header is that page's.
-      if (name === 'policy') expect(source).toContain('return LeaveTypesPage({');
-      else for (const part of ['<LeaveTypeUnsavedGuard key={', '<LeaveTypeScreenHeader type={', 'await LeaveTypeStepBar(at)', 'className={WORKSPACE_CLS}']) expect(source, `${name}: ${part}`).toContain(part);
-      expect(source.includes('<LeaveTypeListScreen'), name).toBe(name === 'types');
-      expect(source, name).toContain('generateMetadata');
+  it('10581fd1 · one page draws the header, the steps and the list; the older addresses of two steps forward to it', () => {
+    const page = read('app/admin/leave-config/types/page.tsx');
+    for (const part of ['<LeaveTypeUnsavedGuard key={type.id}', '<LeaveTypeScreenHeader type={', 'await leaveTypeStepsOf(type, view)', 'className={WORKSPACE_CLS}', '<LeaveTypeListScreen', 'generateMetadata']) {
+      expect(page, part).toContain(part);
     }
+    for (const name of ['policy', 'entitlement-tables']) {
+      const source = read(`app/admin/leave-config/${name}/page.tsx`);
+      expect(source.length, name).toBeGreaterThan(500);
+      // The permission is asked before the address is forwarded, and nothing is read before that.
+      const [asked, moved, forwards] = ['await requireAdmin()', '= leaveTypeStepMovedHref(', '<ForwardAddress to={moved} />'].map((part) => source.indexOf(part));
+      expect(asked, name).toBeGreaterThan(-1);
+      expect(moved, name).toBeGreaterThan(asked!);
+      expect(forwards, name).toBeGreaterThan(moved!);
+      for (const part of ['<LeaveTypeUnsavedGuard', '<LeaveTypeScreenHeader', '<LeaveTypeListScreen']) expect(source, `${name}: ${part}`).not.toContain(part);
+    }
+    expect(read('app/admin/leave-config/policy/page.tsx'), 'without a leave type: the list').toContain('return LeaveTypesPage({');
   });
   it('the prompts, the switch and the buttons have one owner', () => {
     const list = read('app/admin/leave-config/types/leave-type-list.tsx');
     expect(list).toContain("from './leave-type-controls'");
     expect(list).not.toMatch(/ConfirmDialog|DeleteConfirm|archiveLeaveTypeAction|deleteLeaveTypeAction/);
     // 10581fd1 — and one place: no part of a leave type's own screen draws them.
-    for (const file of ['page.tsx', 'leave-type-tabs.tsx', 'leave-type-screen-header.tsx', '../entitlement-tables/page.tsx']) {
+    for (const file of ['page.tsx', 'leave-type-screen.tsx', 'leave-type-tabs.tsx', 'leave-type-screen-header.tsx', '../entitlement-tables/leave-type-tables-step.tsx']) {
       expect(read(`app/admin/leave-config/types/${file}`), file).not.toMatch(/leave-type-controls|LeaveType(Status|Delete|Duplicate)/);
     }
   });

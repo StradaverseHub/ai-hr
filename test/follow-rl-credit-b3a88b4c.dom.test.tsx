@@ -130,7 +130,6 @@ describe('the box on Leave Policy', () => {
     await click(barSave());
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     const [input] = save.mock.calls[0];
-    expect(input.tab).toBe('policy');
     expect(input.cards.map((c) => c.kind)).toEqual(['type']);
     expect(Object.fromEntries((input.cards[0] as { entries: [string, string][] }).entries)).toEqual({ id: RL, name: 'Replacement Leave', followRlCredit: '1', followRlCreditValue: '1' });
   });

@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
+import { ownPage } from './test/helpers/own-page';
 import { filledCatalogsForTests } from './test/stubs/filled-catalogs-plugin';
 
 /**
@@ -118,6 +119,8 @@ export default defineConfig({
       provider: playwright(),
       headless: true,
       instances: [{ browser: 'chromium' }],
+      // 10581fd1: a second page with a history of its own, for a test of what happens when HR leaves a document.
+      commands: { ownPage },
     },
   },
 });

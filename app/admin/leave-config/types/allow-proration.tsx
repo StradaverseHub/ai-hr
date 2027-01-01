@@ -3,7 +3,7 @@
  * 80f9d462 — ALLOW PRORATION, under the Automatic Entitlement Scheduler on Leave Policy: whether New Joiners get only the part of the
  * year from their joining date, and Resignees keep only the part up to their last day. What a tick means is lib/leave-proration.ts.
  *
- * A card form of its own in the tab's one Save (kind `proration`). The ticks count while the scheduler is off too, because Generate
+ * A card form of its own in the leave type's one Save (kind `proration`). The ticks count while the scheduler is off too, because Generate
  * Entitlement and the days given on joining follow them, so the scheduler's switch does not grey them.
  *
  * A tick that decides nothing with the Leave Cycle and Earning Method chosen on the page is grey, and one line says why. It keeps
@@ -47,7 +47,7 @@ export function AllowProration({
     { key: 'leavers', name: t('leavers'), what: t('leaversWhat'), ticked: leavers, set: setLeavers, block: blocks.leavers },
   ];
   return (
-    <TabCardForm kind="proration" className="rounded-lg">
+    <TabCardForm kind="proration" needsBalance={t('title')} className="rounded-lg">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="prorateJoiners" value={joiners ? '1' : '0'} />
       <input type="hidden" name="prorateLeavers" value={leavers ? '1' : '0'} />

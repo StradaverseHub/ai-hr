@@ -16,7 +16,7 @@
  *
  * The page holds still: a message is drawn under its field, and its line stays until the tab is saved or discarded.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { inputCls } from '@/components/ui';
@@ -24,10 +24,12 @@ import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { RequiredMark } from '@/components/ui/section-card';
 import type { LeavePayItemChoice, LeavePayItemUse, LeaveTypePayItems, ResignationPayItem, SavedLeavePayItem } from '@/core/leave-unpaid-pay-item';
 import { formatDayInput, normalizeDayFieldOnBlur } from '@/lib/day-format';
+import { allowsUnpaidAfterEntitlementChange, leaveTypeAllowsUnpaid, leaveTypeUnpaidWithBalance, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
 import { cn } from '@/lib/utils';
 import { OfLeaveType, type LeaveTypeName } from './application-fields';
 import { useUnpaidResult } from './entitlement-type';
 import { DependentSettings, SettingField, TICK_CLS, TICK_ROW_CLS } from './dependent-settings';
+import { useChosenEntitlementType } from './leave-type-choices';
 import type { Action } from './leave-type-sub-forms';
 import { TabCardForm } from './tab-save';
 
@@ -119,6 +121,9 @@ function PayItemField({
   );
 }
 
+/** The box is for the type chosen on Basic Information: a change of that alone is no change of this card. */
+const FOLLOWS_THE_TYPE = ['allowUnpaidUnder'];
+
 /** The titles of the two sections whose settings show only when needed: the name of those settings. */
 export const UNPAID_TITLE_ID = 'leave-policy-unpaid-title';
 export const NEGATIVE_TITLE_ID = 'leave-policy-negative-title';
@@ -135,22 +140,21 @@ export const NEGATIVE_TITLE_ID = 'leave-policy-negative-title';
  * `allowUnpaidUnder` is the marker and the Entitlement Type this page was drawn for, because the box means something else for each:
  * the service refuses a page that is out of date (core/admin.ts). The lines under the box are there from the start and do not
  * change with it, so nothing beside it moves.
+ *
+ * 10581fd1 — THE TYPE IS THE ONE CHOSEN ON BASIC INFORMATION, also before it is saved: the line under the box and
+ * `allowUnpaidUnder` speak for it, and the box, until HR touches it, stands as a change of the type leaves it. When the type is
+ * changed too, its card asks the one question about paid and unpaid days, with this box as it stands (`unpaidBox`).
  */
 export function UnpaidLeaveCard({
   leaveType,
   payItems,
-  ticked: savedTicked,
-  everyDayUnpaid,
-  noBalance,
+  stored,
   action,
 }: {
   leaveType: LeaveTypeName;
   payItems: LeaveTypePayItems;
-  /** Allow Unpaid Leave as stored (`leaveTypeAllowsUnpaid`). */
-  ticked: boolean;
-  /** The older kind: Balance-Based, and every day unpaid (`leaveTypeUnpaidWithBalance`). */
-  everyDayUnpaid: boolean;
-  noBalance: boolean;
+  /** As saved: `paid`, Allow Unpaid Leave and the Entitlement Type, which are read together (lib/leave-entitlement-type.ts). */
+  stored: { paid: boolean; allowUnpaidLeave: boolean; entitlementType: LeaveEntitlementType };
   action: Action;
 }) {
   const t = useTranslations('admin.leaveConfigTypes.payrollItems');
@@ -159,17 +163,32 @@ export function UnpaidLeaveCard({
   const id = useId();
   const field = `${id}-pay-item`;
   const saved = payItems.saved.unpaid;
-  const [ticked, setTicked] = useState(savedTicked);
+  const choices = useChosenEntitlementType();
+  // Without the screen around it (a test of this card alone) the type is the saved one.
+  const under = choices.stored === stored.entitlementType ? choices.chosen : stored.entitlementType;
+  const typeChanges = under !== stored.entitlementType;
+  const everyDayUnpaid = !typeChanges && leaveTypeUnpaidWithBalance(stored);
+  const savedTicked = typeChanges ? allowsUnpaidAfterEntitlementChange(stored) : leaveTypeAllowsUnpaid(stored);
+  /** What HR set the box to; null while it stands as it is saved. */
+  const [set, setTicked] = useState<boolean | null>(null);
+  const ticked = set ?? savedTicked;
   const [chosen, setChosen] = useState(saved?.id ?? '');
   const [asked, setAsked] = useState(false);
   const needed = ticked || everyDayUnpaid;
-  const under = noBalance ? 'none' : 'balance';
+  const { unpaidBox } = choices;
+  useEffect(() => {
+    unpaidBox.current = { ticked, changed: ticked !== savedTicked };
+    return () => {
+      unpaidBox.current = null;
+    };
+  }, [unpaidBox, ticked, savedTicked]);
   return (
     <TabCardForm
       kind="unpaidLeave"
       action={action}
+      follows={FOLLOWS_THE_TYPE}
       ask={async () =>
-        noBalance && ticked !== savedTicked && (!needed || problemOf(chosen, saved) === null)
+        under === 'none' && !typeChanges && ticked !== savedTicked
           ? { title: tLeave('saveConfirmTitle'), description: `${result(under, ticked)} ${t('unpaidSentStay')}`, confirmLabel: tLeave('saveConfirmConfirm') }
           : null
       }
@@ -191,7 +210,7 @@ export function UnpaidLeaveCard({
             checked={ticked}
             aria-describedby={`${id}-help`}
             aria-controls={`${id}-settings`}
-            onChange={(event) => setTicked(event.target.checked)}
+            onChange={(event) => setTicked(event.target.checked === savedTicked ? null : event.target.checked)}
             className={TICK_CLS}
           />
           {t('unpaidAllowLabel')}
@@ -250,6 +269,7 @@ export function NegativeBalanceCard({
   return (
     <TabCardForm
       kind="negativeBalance"
+      needsBalance={tLeave('negativeBalanceSectionTitle')}
       action={action}
       check={(changed) => {
         if (!changed || !allowed || chosen === '' || problemOf(chosen, saved) === null) return null;
@@ -335,7 +355,7 @@ export function ResignationPayItemsCard({ payItems, action }: { payItems: LeaveT
         const missing = fields.filter(({ use }) => problemOf(chosen[use], payItems.saved[use]) !== null).map(({ use }) => use);
         if (missing.length === 0) return null;
         setAsked((before) => new Set([...before, ...missing]));
-        return `${id}-${missing[0]}`;
+        return missing.map((use) => `${id}-${use}`);
       }}
       className="grid items-start gap-x-8 gap-y-4 rounded-lg lg:grid-cols-2"
     >

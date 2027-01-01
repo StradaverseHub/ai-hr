@@ -15143,7 +15143,17 @@
       "generateToastNobody": "Năm nghỉ phép {year}: không có nhân viên nào được chọn khi lần chạy bắt đầu, nên không có gì được tạo.",
       "generateToastFailed": "{count, number} nhân viên thất bại. Kết quả cho biết lý do.",
       "generateToastReview": "Còn {count} nhân viên cần xem xét.",
-      "generateToastForfeits": "Đã ghi nhận {count} lần hủy số ngày chuyển sang."
+      "generateToastForfeits": "Đã ghi nhận {count} lần hủy số ngày chuyển sang.",
+      "workspaceSaveFirstTitle": "Lưu các thay đổi của bạn cho {name}?",
+      "workspaceSaveFirstDescription": "Chưa lưu: {steps}.",
+      "workspaceSaveFirstDescriptionDraft": "Chưa lưu: {steps}. Bảng định mức mới chưa được tạo, và nút Lưu không tạo bảng đó.",
+      "workspaceLeaveDraftDescription": "Bảng định mức mới chưa được tạo. Nếu rời đi bây giờ, những gì bạn đã nhập sẽ mất.",
+      "workspaceCloseTableTitle": "Đóng bảng này mà không lưu?",
+      "workspaceCloseTableDescription": "Các thay đổi của bạn trong bảng định mức đang mở chưa được lưu.",
+      "workspaceCloseTableLeave": "Đóng không lưu",
+      "workspaceDropDraftTitle": "Bỏ bảng mới?",
+      "workspaceDropDraftDescription": "Bảng định mức mới chưa được tạo. Nếu mở một bảng khác, những gì bạn đã nhập sẽ mất.",
+      "workspaceDropDraftLeave": "Bỏ bảng mới"
     },
     "holidays": {
       "pageTitle": "Ngày lễ",
@@ -17278,7 +17288,6 @@
       "defaultTableIntro": "Dùng cho những người không có chế độ phúc lợi nào áp dụng. Chế độ chọn giữa các bảng của loại nghỉ phép này; bảng mặc định là thứ mà nhân viên không được chế độ nào chỉ định sẽ nhận, nên không ai bị bỏ lại mà không có bảng định mức. Nếu để trống, nhân viên không được chế độ nào áp dụng sẽ không nhận gì, đúng như trước đây.",
       "defaultTableNone": "Không có mặc định — người không có chế độ nào áp dụng sẽ không nhận gì",
       "defaultTableNoTables": "Loại nghỉ phép này chưa có bảng định mức nào đang hiệu lực, nên chưa có gì để chọn làm mặc định.",
-      "defaultTableSave": "Lưu bảng mặc định",
       "defaultTableBadge": "Mặc định",
       "createWithDefaultTableNote": "{type} không có chế độ phúc lợi nào đang hiệu lực, và {table} là bảng định mức mặc định của nó — nên hiện tại mọi người đều nhận {table}. Bảng lưu ở đây sẽ không đến được ai cho tới khi có chế độ chỉ định nó, hoặc cho tới khi bạn đặt nó làm mặc định.",
       "healthDefaultTable": "Người không được chế độ phúc lợi nào áp dụng sẽ nhận bảng mặc định {table}.",
@@ -17812,7 +17821,8 @@
           "unsettled": "Chưa tạo gì. Một số nhân viên cũng thuộc {tables}. Hãy chọn bảng mà họ theo.",
           "unknown": "Không nhận được phản hồi, nên không biết bảng đã được tạo hay chưa. Hãy xem danh sách bảng trước khi thử lại.",
           "busy": "Chưa tạo.",
-          "again": "Những gì bạn đã nhập vẫn được giữ. Hãy thử lại sau khoảng một phút."
+          "again": "Những gì bạn đã nhập vẫn được giữ. Hãy thử lại sau khoảng một phút.",
+          "carryChanged": "Chưa tạo gì. Cài đặt chuyển tiếp của loại nghỉ phép này đã thay đổi trong lúc đó. Trang hiện hiển thị cài đặt mới nhất. Hãy kiểm tra rồi tạo bảng lại."
         },
         "done": {
           "now": "Đã tạo {table} với {count, number} nhân viên.",
@@ -17896,7 +17906,6 @@
       "noOtherLeaveTypes": "Không có loại nghỉ phép nào khác đang dùng.",
       "openProfile": "Mở hồ sơ nhân viên",
       "onDate": "Vào ngày",
-      "eachTableSaves": "Mỗi bảng có nút Lưu riêng",
       "invalidAsOf": "“{value}” không phải là ngày. Đang hiển thị hôm nay thay thế.",
       "rangeOpen": "từ {from} năm trở lên",
       "rangeTo": "từ {from} đến dưới {to} năm",
@@ -18045,7 +18054,10 @@
           "emergency_unpaid": "{names} tính những ngày số dư không đủ vào loại nghỉ phép này, nên mọi ngày của loại này phải giữ là không lương.",
           "source_has_no_balance": "{names} không có số dư để dùng chung. Hãy chọn loại nghỉ phép khác.",
           "balance_held": "{count, plural, other {# nhân viên có}} số dư của loại nghỉ phép này. Hãy chọn “Theo số dư”, rồi chọn lại “Không có số dư” để xác nhận."
-        }
+        },
+        "newTableDraft": "bảng định mức mới chưa được tạo",
+        "notSavedTitle": "Các thay đổi sau sẽ không được lưu, vì loại nghỉ phép không có số dư không dùng đến chúng:",
+        "notSavedBack": "Nếu chọn lại “Theo số dư” trước khi lưu, các thay đổi này sẽ trở lại."
       },
       "moreSettings": {
         "title": "Cài đặt khác",
@@ -18055,22 +18067,40 @@
         "schemeExplainer": "Các điều kiện đã đặt trên loại nghỉ phép quyết định nhân viên có được nghỉ hay không. Chế độ phúc lợi quyết định nhân viên nhận BẢNG định mức nào khi có nhiều hơn một bảng; người không được chế độ nào áp dụng sẽ nhận bảng định mức mặc định chỉ định ở đây."
       },
       "saveBar": {
-        "label": "Lưu tab này",
-        "changed": "{count, plural, other {Đã thay đổi # thẻ}}",
+        "label": "Lưu loại nghỉ phép này",
         "saving": "Đang lưu…",
         "saved": "Đã lưu",
-        "failed": "Chưa có gì trên tab này được lưu. Hãy sửa thẻ được đánh dấu rồi nhấn Lưu lại.",
+        "failed": "Chưa có gì được lưu. Hãy xem {steps}.",
         "cardInvalid": "Một trường trong thẻ này đang trống hoặc nằm ngoài phạm vi.",
-        "otherTabs": "Hãy lưu trước — các tab này có thay đổi chưa lưu:",
-        "otherTabsHelp": "Thay đổi được giữ cho đến khi bạn rời loại nghỉ phép này.",
         "invalid": "Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
         "eligibilityRemoved": "“Ai đủ điều kiện” không còn được đặt trên trang này. Các điều kiện đã lưu giữ nguyên và chưa có gì được lưu. Hãy tải lại trang và thử lại.",
         "pageChanged": "Trang này đã thay đổi kể từ khi bạn mở. Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
         "notFound": "Loại nghỉ phép này không còn tồn tại. Chưa có gì được lưu.",
         "unexpected": "Không thể lưu do sự cố ngoài dự kiến. Chưa có gì được lưu. Vui lòng thử lại.",
-        "discardConfirmTitle": "Hủy các thay đổi trên tab này?",
-        "discardConfirmDescription": "Các thay đổi bạn đã thực hiện trên tab này sẽ bị mất và cài đặt đã lưu sẽ được hiển thị lại.",
-        "discardConfirmKeep": "Tiếp tục chỉnh sửa"
+        "discardConfirmTitle": "Hủy các thay đổi của bạn?",
+        "discardConfirmDescription": "Các thay đổi của bạn ở {steps} sẽ bị mất và cài đặt đã lưu sẽ được hiển thị lại.",
+        "discardConfirmKeep": "Tiếp tục chỉnh sửa",
+        "changedMeanwhile": "Người khác đã thay đổi phần này sau khi bạn mở trang, vì vậy chưa có gì được lưu. Nhấn Hủy thay đổi để xem những gì đang được lưu.",
+        "changedPerhapsByYou": "Phần này đã được thay đổi sau khi bạn mở trang, có thể là do chính lần lưu gần nhất của bạn mà không nhận được phản hồi. Lần này chưa có gì được lưu. Nhấn Hủy thay đổi để xem những gì đang được lưu.",
+        "signedOut": "Bạn đã bị đăng xuất, vì vậy chưa có gì được lưu. Các thay đổi của bạn vẫn còn trên trang này: hãy đăng nhập lại ở một tab trình duyệt khác, rồi nhấn Lưu.",
+        "tableRefused": {
+          "ended": "Bảng định mức này đã bị kết thúc hoặc bị xóa sau khi bạn mở trang. Chưa có gì được lưu.",
+          "other_leave_type": "Bảng định mức này thuộc loại nghỉ phép khác. Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
+          "start_too_early": "Bảng định mức này có hiệu lực từ {since}. Hãy chọn ngày đó, hoặc một ngày muộn hơn để bắt đầu phiên bản mới.",
+          "overlaps_earlier": "Một phiên bản trước của bảng này có hiệu lực từ {since} đến {until}, nên phiên bản này không thể bắt đầu vào {start}. Hãy chọn {until} hoặc một ngày muộn hơn."
+        },
+        "notSaved": "Chưa lưu: {steps}",
+        "correct": "Chưa có gì được lưu. Hãy sửa {count, plural, other {# trường}} ở {steps}.",
+        "offline": "Không có kết nối, vì vậy chưa có gì được lưu. Các thay đổi của bạn vẫn còn trên trang này. Nhấn Lưu lại khi có kết nối.",
+        "saveOffline": "Không có kết nối, nên không biết các thay đổi của bạn đã được lưu hay chưa. Các thay đổi vẫn còn trên trang này. Nhấn Lưu lại khi có kết nối.",
+        "saveNoAnswer": "Không nhận được phản hồi, nên không biết các thay đổi của bạn đã được lưu hay chưa. Các thay đổi vẫn còn trên trang này. Hãy nhấn Lưu một lần nữa.",
+        "notOpenedOffline": "Không mở được {step}: không có kết nối. Các thay đổi của bạn vẫn còn trên trang này.",
+        "notOpenedSignedOut": "Không mở được {step}: bạn đã bị đăng xuất. Các thay đổi của bạn vẫn còn trên trang này. Hãy đăng nhập lại ở một tab trình duyệt khác, rồi thử lại.",
+        "savedAtTheTop": "Được lưu bằng nút Lưu ở phía trên.",
+        "saveFirst": {
+          "title": "Lưu các thay đổi của bạn trước?",
+          "description": "Thao tác này được lưu riêng. Chưa lưu: {steps}. Hãy lưu các thay đổi này rồi thử lại."
+        }
       },
       "employeeAccessNote": "Nhân viên thấy và có thể nộp đơn loại nghỉ phép này khi họ đủ điều kiện. Bước Bảng định mức cho biết ai được nhận và những điều kiện đã đặt.",
       "employeeAccessNoteNone": "Mọi nhân viên đều thấy và có thể nộp đơn loại nghỉ phép này.",
@@ -20553,7 +20583,9 @@
       "stateCurrent": "Hiện tại",
       "stateCompleted": "Đã hoàn thành",
       "stateNotCompleted": "Chưa hoàn thành",
-      "stateUpcoming": "Sắp tới"
+      "stateUpcoming": "Sắp tới",
+      "markUnsaved": "Chưa lưu",
+      "markFailed": "Cần sửa"
     },
     "criteriaFilter": {
       "find": "Tìm bộ lọc",

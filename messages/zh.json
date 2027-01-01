@@ -15143,7 +15143,17 @@
       "generateToastNobody": "假期年度 {year}：运行开始时没有选中任何员工，因此没有生成额度。",
       "generateToastFailed": "{count, number} 名员工失败。原因见结果。",
       "generateToastReview": "仍有 {count} 名员工需要审核。",
-      "generateToastForfeits": "已记录 {count} 项结转作废。"
+      "generateToastForfeits": "已记录 {count} 项结转作废。",
+      "workspaceSaveFirstTitle": "保存对{name}的更改？",
+      "workspaceSaveFirstDescription": "尚未保存：{steps}。",
+      "workspaceSaveFirstDescriptionDraft": "尚未保存：{steps}。新的额度表尚未创建，“保存”不会创建它。",
+      "workspaceLeaveDraftDescription": "新的额度表尚未创建。现在离开，您输入的内容将丢失。",
+      "workspaceCloseTableTitle": "不保存就关闭此额度表？",
+      "workspaceCloseTableDescription": "您对当前打开的额度表所做的更改尚未保存。",
+      "workspaceCloseTableLeave": "不保存并关闭",
+      "workspaceDropDraftTitle": "放弃新的额度表？",
+      "workspaceDropDraftDescription": "新的额度表尚未创建。如果打开另一个额度表，您输入的内容将丢失。",
+      "workspaceDropDraftLeave": "放弃新的额度表"
     },
     "holidays": {
       "pageTitle": "公共假期",
@@ -17278,7 +17288,6 @@
       "defaultTableIntro": "用于任何没有福利方案涵盖的员工。方案在此假期类型的多张额度表之间做选择；默认表则是没有任何方案指名的员工所获得的那一张，因此不会有人没有额度表。留空则没有方案涵盖的员工什么也不会获得，与此前完全一致。",
       "defaultTableNone": "无默认 — 没有方案涵盖的员工不会获得任何天数",
       "defaultTableNoTables": "此假期类型目前没有生效中的额度表，因此还没有可设为默认的表。",
-      "defaultTableSave": "保存默认表",
       "defaultTableBadge": "默认",
       "createWithDefaultTableNote": "{type} 没有生效中的福利方案，而 {table} 是它的默认额度表 — 因此今天所有人都获得 {table}。在此保存的表在有方案指定它、或你改把它设为默认之前，不会触及任何人。",
       "healthDefaultTable": "没有福利方案涵盖的员工将获得默认表 {table}。",
@@ -17812,7 +17821,8 @@
           "unsettled": "没有创建任何内容。部分员工也在{tables}中。请选择他们采用哪个表。",
           "unknown": "未收到答复，因此无法确定额度表是否已创建。请先查看额度表列表，再重试。",
           "busy": "尚未创建。",
-          "again": "您输入的内容已保留。请在约一分钟后重试。"
+          "again": "您输入的内容已保留。请在约一分钟后重试。",
+          "carryChanged": "没有创建任何内容。此休假类型的结转设置在此期间已更改。页面现已显示最新设置。请核对后再次创建。"
         },
         "done": {
           "now": "{table}已创建，包含 {count, number} 名员工。",
@@ -17896,7 +17906,6 @@
       "noOtherLeaveTypes": "没有其他使用中的假期类型。",
       "openProfile": "打开员工资料",
       "onDate": "查看日期",
-      "eachTableSaves": "每个额度表都有自己的保存按钮",
       "invalidAsOf": "“{value}”不是日期。改为显示今天。",
       "rangeOpen": "{from} 年及以上",
       "rangeTo": "{from} 年至未满 {to} 年",
@@ -18045,7 +18054,10 @@
           "emergency_unpaid": "{names}会把余额无法覆盖的天数按此假期类型处理，因此此类型的每一天都必须保持无薪。",
           "source_has_no_balance": "{names}没有可共用的余额。请选择其他假期类型。",
           "balance_held": "{count, plural, other {有 # 名员工}}持有此假期类型的余额。请先选择“按余额”，再重新选择“无余额”以确认。"
-        }
+        },
+        "newTableDraft": "尚未创建的新额度表",
+        "notSavedTitle": "以下更改不会被保存，因为无余额的休假类型不使用这些设置：",
+        "notSavedBack": "在保存之前重新选择“按余额”，这些更改就会恢复。"
       },
       "moreSettings": {
         "title": "更多设置",
@@ -18055,22 +18067,40 @@
         "schemeExplainer": "假期类型上已设定的条件决定员工能否休这种假。当存在多张额度表时，福利方案决定员工获得“哪一张”额度表；没有方案涵盖的员工，则获得此处指定的默认额度表。"
       },
       "saveBar": {
-        "label": "保存此标签页",
-        "changed": "{count, plural, other {已更改 # 张卡片}}",
+        "label": "保存此休假类型",
         "saving": "正在保存…",
         "saved": "已保存",
-        "failed": "此标签页上的内容均未保存。请修正标出的卡片，然后再次点击“保存”。",
+        "failed": "未保存任何内容。请查看：{steps}。",
         "cardInvalid": "此卡片中有字段为空或超出范围。",
-        "otherTabs": "请先保存——以下标签页有未保存的更改：",
-        "otherTabsHelp": "在您离开此休假类型之前，这些更改会一直保留。",
         "invalid": "未保存任何内容。请重新加载页面后重试。",
         "eligibilityRemoved": "“谁可以享有”不再在此页面设置。已保存的条件保持不变，未保存任何内容。请重新加载页面后重试。",
         "pageChanged": "此页面在您打开后已更改。未保存任何内容。请重新加载页面后重试。",
         "notFound": "此休假类型已不存在。未保存任何内容。",
         "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。",
-        "discardConfirmTitle": "放弃此标签上的更改？",
-        "discardConfirmDescription": "您在此标签上所做的更改将丢失，并重新显示已保存的设置。",
-        "discardConfirmKeep": "继续编辑"
+        "discardConfirmTitle": "放弃您的更改？",
+        "discardConfirmDescription": "您在以下步骤所做的更改将丢失，并重新显示已保存的设置：{steps}。",
+        "discardConfirmKeep": "继续编辑",
+        "changedMeanwhile": "在您打开页面之后，其他人更改了此部分，因此未保存任何内容。请点击“放弃更改”查看当前已保存的设置。",
+        "changedPerhapsByYou": "在您打开页面之后，此部分已被更改，可能是您自己上一次未收到答复的保存所致。这次未保存任何内容。请点击“放弃更改”查看当前已保存的设置。",
+        "signedOut": "您已退出登录，因此未保存任何内容。您的更改仍在此页面上：请在另一个浏览器标签页重新登录，然后点击“保存”。",
+        "tableRefused": {
+          "ended": "在您打开页面之后，此额度表已被停用或删除。未保存任何内容。",
+          "other_leave_type": "此额度表属于另一个休假类型。未保存任何内容。请重新加载页面后重试。",
+          "start_too_early": "此额度表自 {since} 起生效。请选择该日期，或选择更晚的日期以开始新版本。",
+          "overlaps_earlier": "此表的较早版本从 {since} 生效至 {until}，因此此版本不能从 {start} 开始。请选择 {until} 或更晚的日期。"
+        },
+        "notSaved": "尚未保存：{steps}",
+        "correct": "未保存任何内容。请修正{count, plural, other {# 个字段}}：{steps}。",
+        "offline": "没有网络连接，因此未保存任何内容。您的更改仍在此页面上。恢复连接后，请再次点击“保存”。",
+        "saveOffline": "没有网络连接，因此无法确定您的更改是否已保存。这些更改仍在此页面上。恢复连接后，请再次点击“保存”。",
+        "saveNoAnswer": "未收到答复，因此无法确定您的更改是否已保存。这些更改仍在此页面上。请再次点击“保存”。",
+        "notOpenedOffline": "无法打开“{step}”：没有网络连接。您的更改仍在此页面上。",
+        "notOpenedSignedOut": "无法打开“{step}”：您已退出登录。您的更改仍在此页面上。请在另一个浏览器标签页重新登录，然后重试。",
+        "savedAtTheTop": "由页面顶部的“保存”一并保存。",
+        "saveFirst": {
+          "title": "先保存您的更改？",
+          "description": "此操作会单独保存。尚未保存：{steps}。请先保存这些更改，然后再操作一次。"
+        }
       },
       "employeeAccessNote": "员工符合资格时即可查看并申请此假期类型。“额度表”步骤会显示谁获得此假期，以及已设定的条件。",
       "employeeAccessNoteNone": "所有员工都可以查看并申请此假期类型。",
@@ -20553,7 +20583,9 @@
       "stateCurrent": "当前",
       "stateCompleted": "已完成",
       "stateNotCompleted": "未完成",
-      "stateUpcoming": "待进行"
+      "stateUpcoming": "待进行",
+      "markUnsaved": "尚未保存",
+      "markFailed": "需要修正"
     },
     "criteriaFilter": {
       "find": "查找筛选条件",

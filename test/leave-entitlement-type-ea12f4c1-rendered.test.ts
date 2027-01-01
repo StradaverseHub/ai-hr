@@ -203,7 +203,7 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       await expect.poll(() => stored(study), soon).toEqual({ type: 'none', paid: true });
       await bar.getByText(words.saveBar.saved, { exact: true }).waitFor();
       await expect.poll(steps, { ...soon, message: `${where}: after Save` }).toEqual(THREE);
-      expect(await page.locator('[data-testid="step-progress"] li[data-step="leavePolicy"] a').getAttribute('href'), `${where}: Leave Policy still opens (d5444f97)`).toBe(`/admin/leave-config/policy?leaveType=${study}`);
+      expect(await page.locator('[data-testid="step-progress"] li[data-step="leavePolicy"] a').getAttribute('href'), `${where}: Leave Policy still opens (d5444f97)`).toBe(`${TYPES}?view=policy&leaveType=${study}`);
       expect(address(), `${where}: the page stays`).toBe(`${TYPES}?leaveType=${study}`);
       expect(await radio('none').isChecked(), where).toBe(true);
       await picture(`after-save-${width}-${locale}`, 1500, true);
@@ -265,9 +265,10 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
     expect(await page.locator('main').innerText()).not.toMatch(/who is eligible/i);
   }
   for (const path of ['/admin/leave-config/policy', '/admin/leave-config/entitlement-tables']) {
+    // 10581fd1 — both are steps of the one screen, which these older addresses open.
     await open(`${path}?leaveType=${maternity}`);
-    expect(address(), 'a Balance-Based type keeps both').toBe(`${path}?leaveType=${maternity}`);
-    expect(await steps()).toEqual(FOUR);
+    await expect.poll(address, { ...soon, message: 'a Balance-Based type keeps both' }).toBe(`${TYPES}?view=${path.endsWith('policy') ? 'policy' : 'tables'}&leaveType=${maternity}`);
+    await expect.poll(steps, soon).toEqual(FOUR);
   }
 
   // ── Every screen of this item, in every language and width ────────────────────────────────────────────────────────
@@ -275,9 +276,9 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
     ['balance', `${TYPES}?leaveType=${maternity}`, FOUR, (l) => [CATALOGUES[l].admin.leaveConfigTypes.entitlementType.refused.statutory, CATALOGUES[l].admin.leaveConfigTypes.employeeAccessNote]],
     ['none', `${TYPES}?leaveType=${unpaid}`, THREE, (l) => [CATALOGUES[l].admin.leaveConfigTypes.entitlementType.none, CATALOGUES[l].admin.leaveConfigTypes.employeeAccessNoteNone]],
     ['none-conditions', `${TYPES}?leaveType=${volunteer}`, THREE, (l) => [CATALOGUES[l].admin.leaveConfigTypes.employeeAccessNoteConditions, CATALOGUES[l].admin.entitlementTemplates.inheritedTitle]],
-    ['policy-unpaid', `/admin/leave-config/policy?leaveType=${unpaid}`, THREE, (l) => [CATALOGUES[l].admin.leaveConfigTypes.payrollItems.unpaidHelp.none]],
-    ['conditions', `/admin/leave-config/entitlement-tables?leaveType=${maternity}`, FOUR, (l) => [CATALOGUES[l].admin.entitlementTemplates.inheritedTitle, CATALOGUES[l].admin.entitlementTemplates.inheritedReadOnly]],
-    ['conditions-no-table', `/admin/leave-config/entitlement-tables?leaveType=${noTable}`, FOUR, (l) => [CATALOGUES[l].admin.entitlementTemplates.inheritedTitle, CATALOGUES[l].admin.entitlementTemplates.inheritedReadOnly]],
+    ['policy-unpaid', `${TYPES}?view=policy&leaveType=${unpaid}`, THREE, (l) => [CATALOGUES[l].admin.leaveConfigTypes.payrollItems.unpaidHelp.none]],
+    ['conditions', `${TYPES}?view=tables&leaveType=${maternity}`, FOUR, (l) => [CATALOGUES[l].admin.entitlementTemplates.inheritedTitle, CATALOGUES[l].admin.entitlementTemplates.inheritedReadOnly]],
+    ['conditions-no-table', `${TYPES}?view=tables&leaveType=${noTable}`, FOUR, (l) => [CATALOGUES[l].admin.entitlementTemplates.inheritedTitle, CATALOGUES[l].admin.entitlementTemplates.inheritedReadOnly]],
   ];
   const fits: Record<string, unknown> = {};
   for (const locale of locales as readonly Locale[]) {
@@ -303,11 +304,11 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
   }
   await cookie(LOCALE_COOKIE, 'en');
   await page.setViewportSize({ width: 1280, height: 900 });
-  await open(`/admin/leave-config/policy?leaveType=${unpaid}`);
+  await open(`${TYPES}?view=policy&leaveType=${unpaid}`);
   const box = page.getByTestId('policy-unpaid-leave').getByRole('checkbox', { name: en.admin.leaveConfigTypes.payrollItems.unpaidAllowLabel, exact: true });
   expect([await box.isChecked(), await box.isDisabled()], 'ticked, and HR decides').toEqual([true, false]);
   // The conditions stand above the tables, and there is nothing in them to change.
-  await open(`/admin/leave-config/entitlement-tables?leaveType=${maternity}`);
+  await open(`${TYPES}?view=tables&leaveType=${maternity}`);
   const conditions = page.getByTestId('saved-conditions');
   expect((await conditions.innerText()).replace(/\s+/g, ' ')).toContain('Gender: Female · Marital status: Married');
   expect(await conditions.locator('button, input, select, a').count()).toBe(0);

@@ -133,10 +133,11 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
 
   // Nothing chosen yet.
   const payroll = `/payroll/${batchId}`;
-  const policyOf = (id: string) => `/admin/leave-config/policy?leaveType=${id}`;
+  const policyOf = (id: string) => `/admin/leave-config/types?view=policy&leaveType=${id}`;
   const policy = policyOf(annual.id);
   /** The address as the page shows it, with what it names in it. */
-  const address = () => { const at = new URL(page.url()); return [at.pathname, at.searchParams.get('leaveType'), at.searchParams.get('openStep')]; };
+  const address = () => { const at = new URL(page.url()); return [at.pathname, at.searchParams.get('view'), at.searchParams.get('leaveType'), at.searchParams.get('openStep')]; };
+  const ON_POLICY = ['/admin/leave-config/types', 'policy', annual.id];
   /** Whether a part of the page is on the screen, once the page has brought it there. */
   const onScreen = (testId: string) => expect.poll(() => page.getByTestId(testId).evaluate((el) => {
     const r = el.getBoundingClientRect();
@@ -155,13 +156,13 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   await shot('leavers-not-set', page.getByTestId('leavers-table'));
   const link = page.getByTestId('leavers-table').getByRole('link', { name: P.payItemChoose }).first();
   const target = new URL((await link.getAttribute('href'))!, origin);
-  expect([target.pathname, target.searchParams.get('leaveType'), target.searchParams.get('openStep')]).toEqual(['/admin/leave-config/policy', annual.id, 'resignation']);
+  expect([target.pathname, target.searchParams.get('view'), target.searchParams.get('leaveType'), target.searchParams.get('openStep')]).toEqual([...ON_POLICY, 'resignation']);
   await open(`${target.pathname}${target.search}`);
   await onScreen('policy-resignation');
 
   // The step that is gone: its address, as a bookmark has it, opens the settings where they are now.
   await open(`/admin/leave-config/types?view=payroll&leaveType=${annual.id}`);
-  expect(address()).toEqual(['/admin/leave-config/policy', annual.id, 'unpaid']);
+  expect(address()).toEqual([...ON_POLICY, 'unpaid']);
   await onScreen('policy-unpaid-leave');
   expect(await page.getByTestId('step-progress').locator('li').evaluateAll((els) => els.map((el) => el.getAttribute('data-step'))))
     .toEqual(['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables']);

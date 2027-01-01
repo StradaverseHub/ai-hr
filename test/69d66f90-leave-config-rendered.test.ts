@@ -176,17 +176,24 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   expect((await owner.db.select({ v: s.leaveType.durations }).from(s.leaveType).where(eq(s.leaveType.id, id)))[0].v, 'full days only').toBeNull();
   await page.screenshot({ path: join(evidence, '565e61c4-application-rules-saved.png'), fullPage: true });
 
-  // A change that is not saved: Leave Policy asks before it opens. Stay keeps the change; Leave drops it.
+  // A change that is not saved: another step opens without a question (10581fd1), and the change is still there on the way back. The way
+  // to the list asks: Stay keeps the change, Leave drops it.
   const answer = (name: string) => page.getByRole('button', { name, exact: true });
+  const stepTo = (key: string) => page.getByTestId('step-progress').locator(`li[data-step="${key}"] a`).click();
   await minDays.fill('2');
-  await page.getByTestId('step-progress').locator('li[data-step="leavePolicy"] a').click();
+  await stepTo('leavePolicy');
+  await page.locator('[data-tab-save-panel="policy"]').waitFor();
+  expect([new URL(page.url()).searchParams.get('view'), await page.getByRole('alertdialog').count(), await minDays.isVisible()]).toEqual(['policy', 0, false]);
+  await stepTo('leaveApplicationRules');
+  await minDays.waitFor();
+  expect(await minDays.inputValue(), 'kept from step to step').toBe('2.00');
+  await page.getByTestId('leave-type-back').click();
   await answer(en.admin.leave.workspaceLeaveUnsavedStay).click();
   expect(new URL(page.url()).search).toContain('view=application');
   expect(await minDays.inputValue(), 'Stay keeps the change').toBe('2.00');
-  await page.getByTestId('step-progress').locator('li[data-step="leavePolicy"] a').click();
+  await page.getByTestId('leave-type-back').click();
   await answer(en.admin.leave.workspaceLeaveUnsavedLeave).click();
-  await page.waitForURL((url) => url.pathname === '/admin/leave-config/policy');
-  await page.locator('[data-tab-save-panel="policy"]').waitFor();
+  await page.waitForURL((url) => url.pathname === '/admin/leave-config/types' && url.search === '');
   expect(await minimum(), 'and nothing was saved').toBe(1);
 
   // Old addresses for the application step, on the Leave Type tab and on Leave Policy, land on Application Rules.
@@ -209,7 +216,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   };
   const at = () => { const url = new URL(page.url()); return url.pathname + url.search + url.hash; };
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(`/admin/leave-config/policy?leaveType=${id}`);
+  await open(`/admin/leave-config/types?view=policy&leaveType=${id}`);
   await page.locator('[data-tab-save-panel="policy"]').waitFor();
   expect(await sideways(), 'phone: Leave Policy').toBeLessThanOrEqual(0);
   await page.screenshot({ path: join(evidence, '4a310717-leave-policy-phone.png'), fullPage: true });
@@ -235,8 +242,8 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
 
   // The step bar, and both tabs, in six languages. Every step of the bar stands at the same place on every tab.
   const TABS_OF_STUDY = [
-    ['type', `/admin/leave-config/types?leaveType=${study}`], ['policy', `/admin/leave-config/policy?leaveType=${study}`],
-    ['application', `/admin/leave-config/types?view=application&leaveType=${study}`], ['tables', `/admin/leave-config/entitlement-tables?leaveType=${study}`],
+    ['type', `/admin/leave-config/types?leaveType=${study}`], ['policy', `/admin/leave-config/types?view=policy&leaveType=${study}`],
+    ['application', `/admin/leave-config/types?view=application&leaveType=${study}`], ['tables', `/admin/leave-config/types?view=tables&leaveType=${study}`],
   ] as const;
   const barBoxes = () => page.evaluate(() => {
     const nav = document.querySelector('[data-testid="step-progress"]')!;
@@ -306,14 +313,16 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await expect.poll(inactive, { timeout: 30000 }).toBe(false);
   await page.screenshot({ path: join(evidence, '565e61c4-switched-on.png'), fullPage: true });
 
-  // Old addresses of what left Leave Policy.
-  const tables = '/admin/leave-config/entitlement-tables';
+  // Old addresses of what left Leave Policy, and (10581fd1) of the two steps that had a page of their own.
+  const tables = `/admin/leave-config/types?view=tables&leaveType=${study}`;
   for (const [old, now] of [
-    [`/admin/leave-config/policy?leaveType=${study}&openStep=tables`, `${tables}?leaveType=${study}`],
-    [`/admin/leave-config/policy?leaveType=${study}&openStep=carry`, `${tables}?leaveType=${study}#table-carry-compare`],
+    [`/admin/leave-config/policy?leaveType=${study}&openStep=tables`, tables],
+    [`/admin/leave-config/policy?leaveType=${study}`, `/admin/leave-config/types?view=policy&leaveType=${study}`],
+    [`/admin/leave-config/entitlement-tables?leaveType=${study}#employee-coverage`, `${tables}#employee-coverage`],
+    [`/admin/leave-config/policy?leaveType=${study}&openStep=carry`, `${tables}#table-carry-compare`],
     [`/admin/leave-config/policy?leaveType=${study}&openStep=review`, `/admin/leave-config/types?leaveType=${study}`],
     [`/admin/leave-config/types?view=review&leaveType=${study}`, `/admin/leave-config/types?leaveType=${study}`],
-    [`/admin/leave-config/policy?leaveType=${study}&editTemplate=${lineages[0]}`, `${tables}?leaveType=${study}&table=${lineages[0]}#table-${lineages[0]}`],
+    [`/admin/leave-config/policy?leaveType=${study}&editTemplate=${lineages[0]}`, `${tables}&table=${lineages[0]}#table-${lineages[0]}`],
   ] as const) {
     await open(old);
     await expect.poll(at, { timeout: 30000, message: old }).toBe(now);
@@ -321,7 +330,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   // A benefit scheme is the table's employee selection now: that panel opens by itself.
   await open(`/admin/leave-config/types?leaveType=${study}&editRule=${scheme}`);
   // The panel stands in the table's form, so the step opens that form and says so in its address (ef42c78b).
-  await expect.poll(at, { timeout: 60000 }).toBe(`${tables}?leaveType=${study}&table=${lineages[0]}&editTemplate=${lineages[0]}#select-${lineages[0]}`);
+  await expect.poll(at, { timeout: 60000 }).toBe(`${tables}&table=${lineages[0]}&editTemplate=${lineages[0]}#select-${lineages[0]}`);
   await page.getByRole('dialog').waitFor();
   await page.screenshot({ path: join(evidence, '4a310717-old-scheme-address.png') });
 

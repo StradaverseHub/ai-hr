@@ -11,12 +11,14 @@
  * the panel the Overlapped Tables label opens (./overlap-panel.tsx).
  *
  * WHAT HR TYPED STAYS until the table is created or HR cancels: a refusal changes nothing on the page but the sentence that says why.
+ * 10581fd1: the draft is no part of the leave type's one Save, which neither sends, empties nor closes it, and it is still here after
+ * going to another step and back. HR is asked about it before leaving the leave type.
  *
  * IT HOLDS STILL: every sentence and figure that changes has its room from the start. One that needs more than that (several long table
  * names) is still read whole: its place grows, and only what stands below it makes room. The section for Carry Forward and Maximum
  * Balance is the one part that opens, and only when HR opens it.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { checkNewEntitlementTableAction, createEntitlementTableAction, type CreatedTable } from '@/app/admin/leave/entitlements/templates/create-actions';
@@ -29,7 +31,8 @@ import { TableCarryFields } from '@/components/leave/table-carry-fields';
 import { inputCls } from '@/components/ui';
 import { DateField } from '@/components/ui/date-field';
 import { useUnsavedChangesGuard } from '@/components/ui/unsaved-changes';
-import { tableCarryExpirySummary, tableCarryFromForm, tableCarrySummary, validateTableCarry } from '@/core/leave-table-carry';
+import { NEW_TABLE_DRAFT, useInLeaveTypeGuard, useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
+import { sameTableCarry, tableCarryExpirySummary, tableCarryFromForm, tableCarrySummary, validateTableCarry } from '@/core/leave-table-carry';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { formatDmy } from '@/lib/date-display';
 import { NEW_TABLE_ID, SETTLED_MAX, type NewTableCheck, type SettledOverlap, type TableDraft } from '@/lib/entitlement-table-draft';
@@ -37,6 +40,7 @@ import { leaveBusyWork } from '@/lib/leave-settings-busy';
 import { splitGroupLimits } from '@/lib/selection-limits';
 import { cn } from '@/lib/utils';
 import type { SelectionOp } from '@/packs/leave/service';
+import { StepShown, useSaveFirst } from '../types/tab-save';
 import { CreateReview } from './create-review';
 import { OverlapDrawer, useSaveOf, type DraftOverlap } from './overlap-panel';
 
@@ -50,7 +54,7 @@ type CreateTableProps = {
   /** `MAX_SERVICE_BANDS`, from the server, so the ceiling has one definition. */
   maxTiers: number;
   ownTierRules: LeaveTypeOwnTierRules | null;
-  /** The carry forward a new table starts with: its leave type's own. */
+  /** The carry forward a new table starts with: its leave type's own, as the page was last drawn. */
   seedCarry: TableCarry;
   carryFromYear: number | null;
   filterFields: SelectionFilterField[];
@@ -179,19 +183,32 @@ function CreateForm({
   /** HR's choices were for an overlap that is not there any more. */
   const [changed, setChanged] = useState(false);
   const [carry, setCarry] = useState<Carry | null>(null);
-  const [carryAtFirst, setCarryAtFirst] = useState<string | null>(null);
   const [carryEdits, setCarryEdits] = useState(0);
   const [carryOpen, setCarryOpen] = useState(false);
   const [open, setOpen] = useState<'select' | 'overlap' | 'review' | null>(null);
   const [tiersAtFirst] = useState(() => JSON.stringify(tiers));
 
+  // 10581fd1 — THE LEAVE TYPE'S OWN CARRY FORWARD CAN CHANGE WHILE THE DRAFT IS OPEN: by the one Save of the screen, or by somebody else.
+  // The page tells it when it is drawn again, and the server with every figure. A draft in which HR set none of its own follows it;
+  // what HR set stays, and is compared with the new one from then on.
+  const [ofPage, setOfPage] = useState(seedCarry);
+  const [typeCarry, setTypeCarry] = useState(seedCarry);
+  if (!sameTableCarry(ofPage, seedCarry)) {
+    setOfPage(seedCarry);
+    setTypeCarry(seedCarry);
+  }
+  /** What the fields started from. A new round starts them again. */
+  const [carryFrom, setCarryFrom] = useState({ carry: seedCarry, round: 0 });
+  const ownCarry = carry !== null && !sameTableCarry(carry.value, carryFrom.carry);
+  if (!sameTableCarry(carryFrom.carry, typeCarry)) {
+    setCarryFrom({ carry: typeCarry, round: carryFrom.round + (ownCarry ? 0 : 1) });
+    if (!ownCarry) setCarry(null);
+  }
+
   // Read once the fields show the change.
   useEffect(() => {
-    if (!form.current || !carrySection.current) return;
-    const read = carryIn(form.current, carrySection.current);
-    setCarry(read);
-    setCarryAtFirst((first) => first ?? JSON.stringify(read.fields));
-  }, [carryEdits, tiers]);
+    if (form.current && carrySection.current) setCarry(carryIn(form.current, carrySection.current));
+  }, [carryEdits, tiers, carryFrom.round]);
 
   // ── The figures ──
   const draft = useMemo<TableDraft>(() => ({ leaveTypeId: leaveType.id, name: '', validFrom, selection: choice, settled }), [leaveType.id, validFrom, choice, settled]);
@@ -201,8 +218,9 @@ function CreateForm({
   const [answer, setAnswer] = useState<{ to: string; check: NewTableCheck } | null>(null);
   const [failed, setFailed] = useState<{ to: string; error: string } | null>(null);
   const request = useRef(0);
-  // Without employees there is nothing to count until HR asks for the review, which needs to say who loses their table.
-  const asks = validFrom !== '' && (choice !== null || open === 'review');
+  // Without employees there is nothing to count until HR asks for the review, which needs to say who loses their table, or until a
+  // creation was refused: the page then shows what is stored now.
+  const asks = validFrom !== '' && (choice !== null || open === 'review' || attempt > Number(answer?.to.split(' ', 1)[0] ?? 0));
   /** One page of the employees HR has not chosen a table for, for the overlap panel. */
   const readDraft = useCallback<DraftOverlap['read']>(
     async (p) => {
@@ -226,6 +244,7 @@ function CreateForm({
       if (!res.value.check) return;
       setFailed(null);
       setAnswer({ to: wanted, check: res.value.check });
+      setTypeCarry(res.value.check.typeCarry);
       if (res.value.check.settledChanged) {
         setSettled([]);
         setChanged(true);
@@ -240,13 +259,25 @@ function CreateForm({
 
   // ── Changing it ──
   const [refused, setRefused] = useState<{ draft: string; refusal: Refusal } | null>(null);
-  const typedKey = JSON.stringify([name, validFrom, choice, tiers, carry?.fields]);
+  const typedKey = JSON.stringify([name, validFrom, choice, tiers, ownCarry ? carry?.fields : null]);
   const unsettle = () => {
     setChanged(settled.length > 0);
     setSettled([]);
   };
-  const dirty = name !== '' || validFrom !== today || choice !== null || JSON.stringify(tiers) !== tiersAtFirst || (carry !== null && carryAtFirst !== JSON.stringify(carry.fields));
-  useUnsavedChangesGuard(dirty, t('discard'), staysHere);
+  const dirty = name !== '' || validFrom !== today || choice !== null || JSON.stringify(tiers) !== tiersAtFirst || ownCarry;
+  // 10581fd1 — on a leave type's screen its guard asks, one question for everything unsaved there; the draft is a part of its own in it,
+  // since no Save writes it.
+  const onScreen = useInLeaveTypeGuard();
+  useReportLeaveTypeUnsaved(NEW_TABLE_DRAFT, dirty ? 1 : 0);
+  useUnsavedChangesGuard(dirty && !onScreen, t('discard'), staysHere);
+  // D2 — creating, and choosing the employees, ask HR to save first while another change of the leave type is unsaved.
+  const saveFirst = useSaveFirst();
+  const openPanel = (panel: 'select' | 'overlap' | 'review') => {
+    if (!saveFirst()) setOpen(panel);
+  };
+  // A panel stands over the page, so it goes when HR leaves the step with the browser's Back.
+  const shown = useContext(StepShown);
+  if (!shown && open !== null) setOpen(null);
   const typing = useRef(onTyping);
   useEffect(() => {
     typing.current = onTyping;
@@ -281,12 +312,12 @@ function CreateForm({
   // ── Creating ──
   const [creating, setCreating] = useState(false);
   const create = async () => {
-    if (creating || !current || !check || !carry || reasons.length) return;
+    if (creating || !current || !check || !carry || reasons.length || saveFirst()) return;
     setCreating(true);
     setRefused(null);
     let res: Awaited<ReturnType<typeof createEntitlementTableAction>>;
     try {
-      res = await createEntitlementTableAction({ draft: { ...draft, name }, serviceBands: toStoredBands([...tiers]), carry: carry.fields, basis: check.basis });
+      res = await createEntitlementTableAction({ draft: { ...draft, name }, serviceBands: toStoredBands([...tiers]), carry: carry.fields, sameCarry: !ownCarry, basis: check.basis });
     } catch {
       res = { ok: false, error: t('refused.unknown') };
     }
@@ -297,9 +328,13 @@ function CreateForm({
     // Its figures are out of date: HR sees the new ones on the page and reviews them again.
     if (res.stale) setOpen(null);
   };
-  const review = (e: FormEvent) => {
+  const review = () => {
+    if (ready) openPanel('review');
+  };
+  // D5 — Enter in a field of a leave type's screen saves what is changed, and never starts creating a table: here it does nothing.
+  const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (ready) setOpen('review');
+    if (!onScreen) review();
   };
   const refusalText = refusal ? (refusal.busy ? `${t('refused.busy')} ${leaveBusyWork(tBusy, refusal.busy)} ${t('refused.again')}` : refusal.error) : null;
 
@@ -350,7 +385,7 @@ function CreateForm({
       return {
         look: 'warn',
         text: t.rich(changed ? 'overlapChanged' : 'overlap', { count: check.overlapping.employees, b: (chunks) => <b className="font-semibold">{chunks}</b> }),
-        button: settled.length >= SETTLED_MAX ? again : { label: t('resolve'), on: () => setOpen('overlap'), testId: 'entitlement-create-resolve' },
+        button: settled.length >= SETTLED_MAX ? again : { label: t('resolve'), on: () => openPanel('overlap'), testId: 'entitlement-create-resolve' },
       };
     }
     const words = follow.map((x) => (x.lineageId === NEW_TABLE_ID ? t('settledHere', { count: x.employees }) : t('settledOther', { count: x.employees, table: x.name }))).join(' ');
@@ -366,8 +401,7 @@ function CreateForm({
   }
 
   // ── Carry Forward and Maximum Balance in one line ──
-  const carryNow = carry?.value ?? seedCarry;
-  const carryChanged = carry !== null && carryAtFirst !== null && carryAtFirst !== JSON.stringify(carry.fields);
+  const carryNow = carry?.value ?? carryFrom.carry;
   const perTier = (column: 'carryForwardDays' | 'maxBalanceDays') => tiers.some((x) => x[column].trim() !== '');
   const carryWords = (() => {
     const c = tableCarrySummary(carryNow);
@@ -397,14 +431,14 @@ function CreateForm({
       .filter((x) => x !== null)
       .join(', ');
   })();
-  const carryLine = carryChanged || perTier('carryForwardDays') || perTier('maxBalanceDays') ? carryWords : t('sameAsType', { settings: carryWords });
+  const carryLine = ownCarry || perTier('carryForwardDays') || perTier('maxBalanceDays') ? carryWords : t('sameAsType', { settings: carryWords });
 
   // A longer name is in the panel, beside the employees who are in that table.
   const also = check?.overlapping;
   const figure = (n: number | undefined) => (n === undefined ? '–' : format.number(n));
   const dim = cn(waiting && 'opacity-50');
   return (
-    <form ref={form} onSubmit={review} noValidate className="space-y-4" data-testid="entitlement-table-create">
+    <form ref={form} onSubmit={onSubmit} noValidate className="space-y-4" data-testid="entitlement-table-create">
       <Section n={1} name="basic" title={t('basic')}>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:max-w-4xl">
           <label className="block min-w-0 text-sm">
@@ -450,7 +484,7 @@ function CreateForm({
               <button type="button" className={cn(selectionBtn, choice === null && 'invisible')} onClick={() => { setChoice(null); setSettled([]); setChanged(false); }}>
                 {tPanel('clearSelection')}
               </button>
-              <button type="button" className={cn(selectionBtn, 'font-medium')} disabled={validFrom === ''} onClick={() => setOpen('select')} data-testid="entitlement-create-select">
+              <button type="button" className={cn(selectionBtn, 'font-medium')} disabled={validFrom === ''} onClick={() => openPanel('select')} data-testid="entitlement-create-select">
                 {tPanel('selectButton')}
               </button>
             </div>
@@ -458,7 +492,7 @@ function CreateForm({
         </div>
         <div className="grid gap-2 sm:grid-cols-3 sm:gap-3" aria-busy={waiting} data-block="figures">
           <Figure n={figure(check?.matching)} label={t('matching')} dim={dim} testId="entitlement-create-matching">
-            <button type="button" className={cn('text-xs leading-4 text-primary underline underline-offset-2', !check?.matching && 'invisible')} onClick={() => setOpen('select')} data-testid="entitlement-create-names">
+            <button type="button" className={cn('text-xs leading-4 text-primary underline underline-offset-2', !check?.matching && 'invisible')} onClick={() => openPanel('select')} data-testid="entitlement-create-names">
               {tPanel('panel.seeTakenOut')}
             </button>
           </Figure>
@@ -526,7 +560,7 @@ function CreateForm({
           data-testid="entitlement-create-carry-section"
         >
           <Section name="carry" title={tTable('form.carry.title')}>
-            <TableCarryFields initial={seedCarry} usedFromYear={carryFromYear}>
+            <TableCarryFields key={carryFrom.round} initial={carryFrom.carry} usedFromYear={carryFromYear}>
               <EntitlementRangeCarry />
             </TableCarryFields>
           </Section>
@@ -550,7 +584,7 @@ function CreateForm({
           <button type="button" className={selectionBtn} onClick={() => (!dirty || window.confirm(t('discard')) ? onCancel() : undefined)} data-testid="entitlement-create-cancel">
             {tPanel('cancel')}
           </button>
-          <button type="submit" className={selectionPrimaryBtn} disabled={!ready} aria-describedby="entitlement-create-off" data-testid="entitlement-create-review">
+          <button type={onScreen ? 'button' : 'submit'} onClick={onScreen ? review : undefined} className={selectionPrimaryBtn} disabled={!ready} aria-describedby="entitlement-create-off" data-testid="entitlement-create-review">
             {t('review.open')}
           </button>
         </div>
