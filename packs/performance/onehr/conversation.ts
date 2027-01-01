@@ -1,5 +1,6 @@
 import { chatGate } from './review-chat-gate';
-import { getKpiSelf,ownKpiWindow } from './kpi-self-service';
+import { ownKpiWindow } from './kpi-self-service';
+import { selfWindow } from './competency-self-world';
 import {withAiCentreFunction} from '../../../core/ai-centre-control';
 import {issuePerformanceMessageSpendTaskTx,type PerformanceMessageSpendTask} from '../../../core/ai-spend-task';
 import {assertPerformanceProviderSourceTx} from './provider-source-authority';
@@ -16,7 +17,7 @@ import { getOnehrReview,getOnehrReviewTx, saveAssessmentDraftTx, saveOnehrKpisTx
 import { assessmentDraftSchema } from './journey-model';
 import { proposeSettingCommands, proposeSettingSuggestion, proposeCareerCommands, proposeJourneyCommands } from './review-command-ai';
 import { assessmentAiQuotaTx,recordAssessmentAiUseTx } from './ai-usage';
-import { careerSchema } from './model';
+import { assertWindow,careerSchema } from './model';
 import { readManagerCommand } from './manager-command-model';
 import { draftOnehrNarrative } from './ai';
 
@@ -40,6 +41,17 @@ async function authorizedTx(tx:Tx,ctx:SessionContext,reviewId:string,stage:Conve
 }
 /** The competency part outlives a worked-out result until the potential result is released; every other part closes with it. */
 const finalizedAt=(view:{finalized:boolean;competencyFinalized:boolean},stage:ConversationStage)=>stage==='competency'?view.competencyFinalized:view.finalized;
+/** Why the person's own part in this chat takes no more words, once its date has passed; null while it is open.
+ * The writers check the same dates again inside each save. */
+export function ownClosed(view:NonNullable<Awaited<ReturnType<typeof getOnehrReview>>>,stage:ConversationStage):string|null{
+ if(!view.self)return null;
+ let note:string|null=null;
+ if(stage==='results')note=ownKpiWindow(view)?.note??null;
+ // Something added after they submitted stays theirs to answer past the date.
+ if(stage==='competency'&&view.competencyStatus==='pending')note=selfWindow(view.policy,new Date())?.note??null;
+ if(stage==='career'&&view.policy.kind==='year_end')try{assertWindow(view.policy,'idp_self');}catch(error){note=(error as Error).message;}
+ return note?`${note} You can still look through it.`:null;
+}
 function commandContext(view:NonNullable<Awaited<ReturnType<typeof getOnehrReview>>>,stage:ConversationStage,text:string){
  const reading=stage==='competency'&&view.self&&/^read saved reflection:/i.test(text.trim());
  if(!reading&&(finalizedAt(view,stage)||view.policy.kind==='quarterly'))return null;
@@ -110,10 +122,9 @@ async function applyHumanManagerCommand(tx:Tx,ctx:SessionContext,view:ReviewView
 async function proposalOrNull<T>(propose:()=>Promise<T>){try{return await propose();}catch{return null;}}
 export async function getReviewConversation(ctx:SessionContext,reviewId:string,stage:ConversationStage){
  const view=await authorized(ctx,reviewId,stage);
- const locked=stage==='results'&&view.self?(await getKpiSelf(ctx,reviewId))?.window?.note??null:null;
  return withPerformanceTenant(ctx,async tx=>{
   const [row]=await tx.select().from(assessmentConversation).where(and(eq(assessmentConversation.reviewId,reviewId),eq(assessmentConversation.actorUserId,ctx.userId!),eq(assessmentConversation.stage,storedStage(stage)),eq(assessmentConversation.contextId,reviewId)));
-  return {revision:row?.revision??null,messages:row?reviewConversationMessages.parse(row.messages):[],locked,...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,`kpi_set:${view.cycle.id}`)}:{})};
+  return {revision:row?.revision??null,messages:row?reviewConversationMessages.parse(row.messages):[],locked:ownClosed(view,stage),...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,`kpi_set:${view.cycle.id}`)}:{})};
  });
 }
 /** Provider proposals stay private. Only an explicit human command may confirm through the canonical writer. */
@@ -138,7 +149,7 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
  const spendTask=()=>spendIntent??=(withPerformanceTenant(ctx,async tx=>{await assertPerformanceProviderSourceTx(tx,ctx);await authorizedTx(tx,ctx,reviewId,stage);return issuePerformanceMessageSpendTaskTx(tx,ctx,{reviewId,contextId:reviewId,requestId,channel:stage});}));
  let reply='';
  // After the deadline nothing is read or kept (app.py review_chat).
- if(stage==='results'&&view.self){const closed=(await getKpiSelf(ctx,reviewId))?.window;if(closed)throw Error(`${closed.note} You can still look through it.`);}
+ const shut=ownClosed(view,stage);if(shut)throw Error(shut);
  const blocked=await chatGate(ctx,words);
  const help=blocked??(intent==='guide'?await assessmentHelp(ctx,words):null);
  const humanInput=intent==='guide'&&!help?humanManagerContext(view,stage,words):null;
@@ -173,6 +184,7 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
    evidence:'Record what happened and when, then link the evidence to an objective or competency. Shared evidence can be endorsed or disputed. Correct a shared entry with a new entry to preserve its history.',
   };
   reply=guides[stage];
+  if(stage==='career'&&view.self)reply+=' To change it here, write for example “Strengths: …”, “Mobility: Open to relocating” or “Goal: … Due on: …”, or “Remove ” followed by a goal’s name.';
   if(view.manager||view.moderator){if(stage==='moderation')reply+=' To lock an entry, type “Confirm KPI: ” followed by its exact name, or “Confirm all KPI results”.';if(stage==='competency'&&view.manager)reply+=' To approve your reviewed answers, type “Approve competency review”.';if(stage==='career')reply='Review the shared plan and career profile. You can write “Career comment: …”, “Goal comment: [exact goal name]: …”, or, if assigned overall feedback, “Plan comment: …”. To record the conversation and close the shared plan, type “Close development plan on YYYY-MM-DD: …”; the date is optional.';}
  }
  // Recheck authority and graph state after a provider call, before persisting its answer.
@@ -192,8 +204,8 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
   const duplicate=messages.findIndex(m=>m.id===requestId);if(duplicate>=0)return {revision:row!.revision,messages,draftUpdated:['update','action'].includes(messages[duplicate+1]?.kind),...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,settingField)}:{})};
   if((row?.revision??null)!==expected)throw Error('This conversation changed. Reload before sending another message.');
   if(messages.length>296)throw Error('This conversation has reached its limit. Your saved review and full conversation remain available.');
-  // The check-in may have closed while the reply was being made.
-  if(stage==='results'&&view.self){const closed=ownKpiWindow(await authorizedTx(tx,ctx,reviewId,stage));if(closed)throw Error(`${closed.note} You can still look through it.`);}
+  // The part may have closed while the reply was being made.
+  if(view.self&&['results','competency','career'].includes(stage)){const closed=ownClosed(await authorizedTx(tx,ctx,reviewId,stage),stage);if(closed)throw Error(closed);}
   if((command&&!reflection||setting||career||evidence)&&!await assessmentAiConfigTx(tx,ctx))throw Error('AI assistance or module access changed.');
   if(intent==='draft'&&!(await assessmentAiFeatureEnabledTx(tx,ctx,stage==='competency'?'tc':stage==='career'?'idp':'pm')))throw Error('AI drafting was switched off.');
   if(humanInput)reply=await applyHumanManagerCommand(tx,ctx,view,humanInput);

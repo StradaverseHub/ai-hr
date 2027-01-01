@@ -1,4 +1,5 @@
 import {describe,expect,it} from 'vitest';
+import {ownClosed} from '../packs/performance/onehr/conversation';
 import {literalCareerProposal,literalSettingProposal,literalReviewProposal,literalEvidenceProposal} from '../packs/performance/onehr/literal-command-parser';
 import {adjudicateSettingCommands,type SettingCommandFacts} from '../packs/performance/onehr/setting-command-model';
 import {adjudicateCareerCommands,type CareerCommandFacts} from '../packs/performance/onehr/career-command-model';
@@ -35,5 +36,28 @@ describe('explicit local Performance command grammar and original adjudicators',
  });
  it('refuses ambiguous exact labels rather than picking an assigned item',()=>{
   const facts=setting('Set Delivery 🧑🏽‍💻 100 weight to 35');facts.kpis.push({...kpi(),id:'00000000-0000-4000-8000-000000000002'});expect(literalSettingProposal(facts)).toBeNull();
+ });
+});
+describe('the career and competency words a person types',()=>{
+ it.each([['Open to relocating.','relocate'],['happy where I am','stay'],['role_in_unit','role_in_unit']])('reads mobility %s as the form choice',(said,value)=>{
+  const facts=career(`Mobility: ${said}`);expect(adjudicateCareerCommands(JSON.stringify(literalCareerProposal(facts)),facts)).toMatchObject({ok:true,career:{mobility:value}});
+ });
+ it('refuses a mobility that is not one of the choices',()=>{
+  const facts=career('Mobility: anywhere really');expect(adjudicateCareerCommands(JSON.stringify(literalCareerProposal(facts)),facts).ok).toBe(false);
+ });
+ it('reads a competency answer and the overall remark, and nothing from loose words',()=>{
+  const facts=(text:string):ReviewCommandFacts=>({text,draft:{kind:'competency_self',sections:{},answers:{},remarks:{},remark:''} as ReviewCommandFacts['draft'],targets:[{id,label:'Leads the huddle'}]});
+  expect(literalReviewProposal(facts('Record Leads the huddle as developing'))).toMatchObject({commands:[{action:'competency_answer',id}]});
+  expect(literalReviewProposal(facts('Remark: A steady year.'))).toMatchObject({commands:[{action:'overall_remark'}]});
+  expect(literalReviewProposal(facts('I think I did fine'))).toBeNull();
+ });
+});
+describe("the chat box closes with the person's own part",()=>{
+ const view=(over:object={},kind='year_end')=>({self:true,competencyStatus:'pending',resultsSubmitted:false,finalized:false,kpis:[],policy:{kind,opensByDate:false,windows:{tc_self:{opensAt:null,closesAt:'2020-01-31T15:59:00.000Z'},idp_self:{opensAt:null,closesAt:'2020-01-31T15:59:00.000Z'}}},...over}) as unknown as Parameters<typeof ownClosed>[0];
+ it.each(['competency','career'] as const)('refuses %s once its date has passed',stage=>{
+  expect(ownClosed(view(),stage)).toContain('You can still look through it.');
+ });
+ it('leaves open what was added after submitting, another person, and a mid-year career talk',()=>{
+  expect(ownClosed(view({competencyStatus:'submitted'}),'competency')).toBeNull();expect(ownClosed(view({self:false}),'career')).toBeNull();expect(ownClosed(view({},'quarterly'),'career')).toBeNull();
  });
 });
