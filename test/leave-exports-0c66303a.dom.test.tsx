@@ -30,7 +30,8 @@ beforeEach(() => {
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.clearAllMocks(); });
-const press = (el: Element) => act(async () => void fireEvent.click(el));
+/** As a browser does it: the button that is pressed has the focus. */
+const press = (el: Element) => act(async () => { (el as HTMLElement).focus(); fireEvent.click(el); });
 const reply = (response: Response) => act(async () => answer(response));
 const file = (name: string) => new Response('a,b', { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${name}"` } });
 const refusal = (words: string) => new Response(words, { status: 400, headers: { 'content-type': 'text/plain; charset=utf-8' } });
@@ -42,7 +43,8 @@ describe('Export on Application History', () => {
   const button = () => screen.getByTestId('application-status-export');
   const box = () => screen.queryByTestId('application-status-export-panel');
   const inBox = (role: string, name: string) => within(box()!).getByRole(role, { name });
-  const format = (name: string) => within(box()!).getByText(name).closest('button')!;
+  /** Its word is there twice, once for while the file is made. */
+  const format = (name: string) => within(box()!).getAllByText(name)[0]!.closest('button')!;
 
   it('offers the status shown and all statuses, and says that the filters count', async () => {
     render(intl(<ApplicationStatusExport query={query} />));
@@ -124,7 +126,7 @@ describe('Export Balances on Leave Management', () => {
   const box = () => screen.getByTestId('leave-balances-export-dialog');
   const inBox = (role: string, name: string | RegExp) => within(box()).getByRole(role, { name });
   /** The button of a file; while it works it says so, and keeps its own word for its width. */
-  const format = (name: string) => within(box()).getByText(name).closest('button')!;
+  const format = (name: string) => within(box()).getAllByText(name)[0]!.closest('button')!;
   const date = () => within(box()).getByLabelText(/^As At Date/) as HTMLInputElement;
   const choose = async (menu: string, ...names: string[]) => {
     await press(inBox('button', menu));

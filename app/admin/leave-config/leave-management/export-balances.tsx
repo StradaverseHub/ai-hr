@@ -63,7 +63,7 @@ export function ExportBalances({ companies, departments, leaveTypes, today }: { 
   const few = companies.length <= 3;
   return (
     <>
-      <button ref={trigger} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} data-testid="leave-balances-export" className={cn(btnGhost, 'whitespace-nowrap')}>{t('button')}</button>
+      <button ref={trigger} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} data-testid="leave-balances-export" className={cn(btnGhost, 'whitespace-nowrap max-sm:px-2.5')}>{t('button')}</button>
       <ModalDialog open={open} opener={trigger.current} onCancel={close} labelledBy={title} data-testid="leave-balances-export-dialog" className="max-w-lg overflow-visible [@media(max-height:34rem)]:overflow-y-auto">
         {open && (
           <form noValidate onSubmit={(e: FormEvent) => e.preventDefault()} className="space-y-4 p-5">
@@ -89,11 +89,11 @@ export function ExportBalances({ companies, departments, leaveTypes, today }: { 
             {menu('department', departments)}
             {menu('type', leaveTypes)}
             {/* The room for a refusal is there from the start, so the buttons stay where they are. */}
-            <div className="flex min-h-16 items-end justify-between gap-4">
-              <p role="alert" className="min-w-0 flex-1 text-xs text-destructive" data-testid="leave-balances-export-refused">{refused}</p>
+            <div className="flex min-h-16 items-end justify-between gap-4 max-sm:flex-col max-sm:gap-2">
+              <p role="alert" className="min-w-0 flex-1 text-xs text-destructive max-sm:min-h-12 max-sm:self-stretch" data-testid="leave-balances-export-refused">{refused}</p>
               <div className="flex shrink-0 gap-2">
-                <SteadyButton busy={format === 'csv'} kind="processing" onClick={() => void send('csv')} className={btnGhost}>CSV</SteadyButton>
-                <SteadyButton busy={format === 'xlsx'} kind="processing" onClick={() => void send('xlsx')} className={cn(btnPrimary, 'bg-(--primary) atelier:rounded-lg')}>Excel</SteadyButton>
+                <SteadyButton busy={format === 'csv'} kind="processing" brief onClick={() => void send('csv')} className={btnGhost}>CSV</SteadyButton>
+                <SteadyButton busy={format === 'xlsx'} kind="processing" brief onClick={() => void send('xlsx')} className={cn(btnPrimary, 'bg-(--primary) atelier:rounded-lg')}>Excel</SteadyButton>
               </div>
             </div>
           </form>

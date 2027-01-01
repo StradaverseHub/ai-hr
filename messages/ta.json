@@ -19876,7 +19876,7 @@
       "ineligibleNames": "தகுதியில்லை: {names}.",
       "viewDetailsFor": "{type} விவரங்களைக் காண்க",
       "exportBalances": {
-        "button": "இருப்புகளை ஏற்றுமதி செய்",
+        "button": "இருப்பு ஏற்றுமதி",
         "everyone": "அனைத்துப் பணியாளர்களும்: {companies}.",
         "everyoneOf": "அனைத்துப் பணியாளர்களும்: {count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}.",
         "names": "பெயர்களைக் காட்டு",

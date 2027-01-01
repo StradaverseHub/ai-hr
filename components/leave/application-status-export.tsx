@@ -36,11 +36,12 @@ export function ApplicationStatusExport({ query }: { query: ApplicationStatusQue
     if (done) close();
   };
   return (
-    <div ref={root} className="relative" onBlur={(e) => { if (open && e.relatedTarget && !root.current?.contains(e.relatedTarget)) setOpen(false); }}>
+    <div ref={root} onBlur={(e) => { if (open && e.relatedTarget && !root.current?.contains(e.relatedTarget)) setOpen(false); }}>
       <button ref={trigger} type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)} data-testid="application-status-export" className={cn(btnGhost, 'whitespace-nowrap')}>{t('button')}</button>
+      {/* Under the row of buttons, not under this one: that is where it has room on a narrow page and beside the menu. */}
       {open && (
         <div id={id} ref={panel} role="group" aria-label={t('button')} data-testid="application-status-export-panel"
-          className="absolute left-0 top-full z-50 mt-1 flex w-[21rem] max-w-[calc(100vw-4rem)] flex-col gap-3 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-lg sm:left-auto sm:right-0">
+          className="absolute left-0 top-full z-50 mt-1 flex w-[21rem] max-w-[calc(100vw-4.75rem)] flex-col gap-3 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-lg lg:left-auto lg:right-0">
           <h2 className="text-sm font-semibold">{t('button')}</h2>
           <div role="radiogroup" aria-label={t('statuses')} className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
             {[false, true].map((all) => (
@@ -52,8 +53,8 @@ export function ApplicationStatusExport({ query }: { query: ApplicationStatusQue
           </div>
           <p className="text-xs text-muted-foreground">{t('note')}</p>
           <div className="flex gap-2">
-            <SteadyButton busy={format === 'csv'} kind="processing" onClick={() => void send('csv')} className={btnGhost}>CSV</SteadyButton>
-            <SteadyButton busy={format === 'xlsx'} kind="processing" onClick={() => void send('xlsx')} className={cn(btnPrimary, 'bg-(--primary) atelier:rounded-lg')}>Excel</SteadyButton>
+            <SteadyButton busy={format === 'csv'} kind="processing" brief onClick={() => void send('csv')} className={btnGhost}>CSV</SteadyButton>
+            <SteadyButton busy={format === 'xlsx'} kind="processing" brief onClick={() => void send('xlsx')} className={cn(btnPrimary, 'bg-(--primary) atelier:rounded-lg')}>Excel</SteadyButton>
           </div>
         </div>
       )}

@@ -76,14 +76,14 @@ export function ApplicationStatusFilters({ range, steps, ...filters }: FilterPro
     <>
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5">
         {range}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex flex-wrap items-center gap-2 lg:ml-auto">
           <button type="button" aria-expanded={open} aria-controls={row} onClick={() => setOpen(!open)} data-testid="application-status-filters" className={cn(btnGhost, 'gap-1.5 whitespace-nowrap tabular-nums')}>
             {/* The number has its room from the start: the buttons beside it stay where they are when it comes and goes. */}
             <SameSpace show={inUse > 0 ? 'some' : 'none'} options={[{ key: 'none', text: t('button') }, { key: 'some', text: t('buttonCount', { count: inUse || 8 }) }]} />
             <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
           </button>
           <ApplicationStatusExport query={filters.query} />
-          {steps}
+          <div className="flex items-center gap-2">{steps}</div>
         </div>
       </div>
       {/* Closed, it takes no height and its fields keep what was typed. Above the table: its last column is a layer of its own. */}

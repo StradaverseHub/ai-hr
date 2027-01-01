@@ -350,7 +350,7 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
  * Leave Management is a Leave > HR row, not a Settings destination (73772a36 revision 3). */
 function WorkspaceFrame({ title, description, actions, children }: { title: string; description: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <div className={pageWideCls}>
+    <div className={pageWideCls} data-steady-width>
       <PageHeader title={title} description={description} actions={actions} actionsStay />
       <LeaveConfigMap current="leaveManagement" />
       {children}
