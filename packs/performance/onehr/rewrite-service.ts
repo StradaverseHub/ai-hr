@@ -11,7 +11,7 @@ import { recordProposal } from '../../../core/agent-proposal';
 import { getOnehrFeedbackTx,getOnehrReviewTx } from './service';
 import { assessmentAiConfigTx,assessmentAiFeatureEnabledTx,type AssessmentAiFeature } from './ai-settings';
 import { assessmentAiQuotaTx,recordAssessmentAiUseTx } from './ai-usage';
-import { assertWindow,policySchema } from './model';
+import {isEarlyYearCycle, assertWindow,policySchema } from './model';
 import { adjudicateAssessmentRewrite,assessmentRewriteTarget,type AssessmentRewriteTarget } from './rewrite-model';
 
 import {assertPerformanceProviderSourceTx} from './provider-source-authority';
@@ -58,7 +58,7 @@ async function rewriteContextTx(tx:Tx,ctx:SessionContext,reviewId:string,target:
   else if('principle' in target){if(!v.competencies.some(c=>c.principle===target.principle))throw Error('Choose an assigned competency section.');label=target.principle;fieldKey+=`:${short(target.principle)}`;}
   else label='Overall technical competency remark';
  }else{
-  if(v.policy.kind==='quarterly'||!v.kpis.length||v.kpis.some(k=>k.setting!=='approved')||manager&&!v.resultsSubmitted||!manager&&v.resultsSubmitted)throw Error('The performance field is read-only.');
+  if(v.policy.kind==='quarterly'||isEarlyYearCycle(v.policy)||!v.kpis.length||v.kpis.some(k=>k.setting!=='approved')||manager&&!v.resultsSubmitted||!manager&&v.resultsSubmitted)throw Error('The performance field is read-only.');
   assertWindow(v.policy,manager?'pm_approve':'pm_results');
   if('id' in target){
    const kpi=v.kpis.find(k=>k.id===target.id&&!k.hrOwned);

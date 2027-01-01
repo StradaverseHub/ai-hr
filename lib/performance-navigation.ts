@@ -8,7 +8,7 @@ import { TALENT_BOX_PATH } from '../packs/performance/onehr/tab-model';
  * small set of scalar selectors is kept; never an arbitrary redirect. The pathname must be one of these exactly,
  * followed by a query.
  */
-const RETURN_PATHS = new Set(['/performance/workspace', ...WORKSPACE_TAB_PATHS, TALENT_BOX_PATH]);
+const RETURN_PATHS = new Set(['/performance/workspace', '/performance/my/check-in', ...WORKSPACE_TAB_PATHS, TALENT_BOX_PATH]);
 const SELECTORS = ['cycle', 'view', 'module', 'review', 'feedback', 'calibration', 'stage'];
 const TALENT_BOX_SELECTORS = ['session'];
 export function assessmentReturnPath(raw:unknown,fallback:string):string {

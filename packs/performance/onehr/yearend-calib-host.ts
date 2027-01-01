@@ -31,8 +31,8 @@ import type { DeptDeps } from './yearend-dept-review-service';
 import type { TableDeps } from './yearend-calib-table-service';
 import type { GroupChiefDeps } from './yearend-calib-group-chief';
 
-type Tx = Parameters<Parameters<typeof withTenant>[1]>[0];
-type Row = Record<string, any>;
+export type Tx = Parameters<Parameters<typeof withTenant>[1]>[0];
+export type Row = Record<string, any>;
 
 export const NO_LOCK = "Locking isn't available here yet.";
 export const RELEASED = "Results are already released, so this can't be changed here.";
@@ -73,8 +73,8 @@ async function readWorld(tx: Tx, tenantId: string) {
   return t;
 }
 
-const byName = (a: Row, b: Row) => String(a.full_name).localeCompare(String(b.full_name));
-const asPerson = (u: Row) => ({ id: Number(u.id), name: String(u.full_name), company: String(u.company ?? '') });
+export const byName = (a: Row, b: Row) => String(a.full_name).localeCompare(String(b.full_name));
+export const asPerson = (u: Row) => ({ id: Number(u.id), name: String(u.full_name), company: String(u.company ?? '') });
 
 async function host(tx: Tx, calcTx: Tx, s: Awaited<ReturnType<typeof scopedSession>>['s']) {
   const tenantId = s.tenantId;
@@ -109,21 +109,28 @@ async function host(tx: Tx, calcTx: Tx, s: Awaited<ReturnType<typeof scopedSessi
   return { tenantId, access, viewerId, users, w, dates, cycle: cycleRef, facts, targets, env, live, textRefusal, calcTx };
 }
 
-type Host = NonNullable<Awaited<ReturnType<typeof host>>>;
+export type Host = NonNullable<Awaited<ReturnType<typeof host>>>;
 
 /**
  * OneHR asks the cycle's switch (cycle_module_on: no row = on) for both axes; performance also needs the
  * viewer's role module, and potential a cycle that has potential. 'calibration' is not a role module.
  */
-function partOn(h: Host, key: 'pm' | 'calibration') {
+export function partOn(h: Host, key: 'pm' | 'calibration') {
   const on = !h.w.onehr_ye_cycle_module.some((r) =>
     Number(r.cycle_id) === h.cycle.id && r.module_key === key && Number(r.active) === 0);
   if (key === 'pm') return on && h.access.module('pm');
   return on && !h.w.onehr_ye_cycle.some((c) => Number(c.id) === h.cycle.id && Number(c.no_potential));
 }
 
+/** The unit's profit-after-tax achievement this cycle; null when none is entered. */
+export function patOf(h: Host, bg: string, company: string): number | null {
+  const row = h.w.onehr_ye_pbt_achievement.find((r) =>
+    Number(r.cycle_id) === h.cycle.id && r.business_group === bg && r.company === company);
+  return row ? Number(row.achievement_pct) : null;
+}
+
 /** One transaction as the app, one as the calculation login; a missing calculation login fails closed. */
-async function withHost<T>(fn: (tx: Tx, h: Host) => Promise<T | null>): Promise<T | null> {
+export async function withHost<T>(fn: (tx: Tx, h: Host) => Promise<T | null>): Promise<T | null> {
   const { s } = await scopedSession();
   return withTenant(s, async (tx) =>
     yearendCalcDb().withTenant({ tenantId: s.tenantId }, async (calcTx) => {
@@ -260,11 +267,7 @@ export function withTableDeps<T>(
       pool = populationOf(unitWhere(env, chosen.bg, units), inPopulation as never) as unknown as Row[];
     }
     const people = pool.sort(byName).map(asPerson);
-    const patFor = (company: string) => {
-      const row = h.w.onehr_ye_pbt_achievement.find((r) =>
-        Number(r.cycle_id) === h.cycle.id && r.business_group === chosen.bg && r.company === company);
-      return row ? Number(row.achievement_pct) : null;
-    };
+    const patFor = (company: string) => patOf(h, chosen.bg, company);
     const followed = (company: string) => calibJoin(env, h.cycle.id, chosen.bg, company)?.curve_of ?? company;
     // The curve follows one unit: the calibration group's picked unit, the joined units' picked unit, or this one.
     // The BG CEO's curves are worked out per unit by `show`, so the whole table carries none.
@@ -299,6 +302,18 @@ export function withTableDeps<T>(
     const show: TableDeps['show'] = pick.seat !== 'bg' ? undefined : (axis, table) => bgView(axis, table, {
       unit, heading: `${chosen.label} overall`, patOf: (company) => patFor(followed(company)),
     });
+    // One read for the page, the writers and the whole box.
+    const reachOf = async (axis: string, ids: number[]) => {
+      const rows = (await tx.execute(sql`SELECT c.subject_id AS id, c.reason
+        FROM app.onehr_ye_calib_closed(${h.cycle.id}::integer, ${axis}::text, 'buceo'::text, ${ids}::integer[]) c`)) as unknown as Row[];
+      const read = new Map(rows.map((r) => [Number(r.id), r.reason as string | null]));
+      return ids.map((id) => {
+        const u = h.users.find((x) => Number(x.id) === id);
+        const bg = String(u?.business_group ?? ''), company = String(u?.company ?? '');
+        return { id, unit: `${bg}\n${company}`, label: String(properName((company || bg) as never)), read: read.get(id) };
+      });
+    };
+    const unitShut = (p: { company: string }) => (lockedUnits.has(p.company) ? UNIT_LOCKED : null);
     const deps: TableDeps = {
       show, tenantId: h.tenantId, cycle: h.cycle, calcTx: h.calcTx, live: h.live, facts: loadCalibFacts,
       access: {
@@ -310,21 +325,16 @@ export function withTableDeps<T>(
       // Read afresh in this transaction, for the page and the writers alike; the database refuses the write too.
       closedByBg: async (axis: string, person?: { id: number; company: string }) => {
         // The BG CEO decides above the unit: a unit already locked on the Talent Box stays as it is.
-        if (pick.seat === 'bg') return person && lockedUnits.has(person.company) ? UNIT_LOCKED : null;
+        if (pick.seat === 'bg') return person ? unitShut(person) : null;
         const reached = person ? [person] : people;
         if (!reached.length) return null;
-        const ids = reached.map((p) => p.id);
-        const rows = (await tx.execute(sql`SELECT c.subject_id AS id, c.reason
-          FROM app.onehr_ye_calib_closed(${h.cycle.id}::integer, ${axis}::text, 'buceo'::text, ${ids}::integer[]) c`)) as unknown as Row[];
-        const read = new Map(rows.map((r) => [Number(r.id), r.reason as string | null]));
-        return round2Refusal({
-          seat: pick.seat,
-          reach: ids.map((id) => {
-            const u = h.users.find((x) => Number(x.id) === id);
-            const bg = String(u?.business_group ?? ''), company = String(u?.company ?? '');
-            return { id, unit: `${bg}\n${company}`, label: String(properName((company || bg) as never)), read: read.get(id) };
-          }),
-        });
+        return round2Refusal({ seat: pick.seat, reach: await reachOf(axis, reached.map((p) => p.id)) });
+      },
+      closedEach: async (axis: string, those: { id: number; company: string }[]) => {
+        const seat = pick.seat;
+        if (seat === 'bg') return new Map(those.map((p) => [p.id, unitShut(p)]));
+        return new Map(those.length
+          ? (await reachOf(axis, those.map((p) => p.id))).map((r) => [r.id, round2Refusal({ seat, reach: [r] })]) : []);
       },
       windowClosed: (axis: string) => wiring.windowClosed ? wiring.windowClosed(axis)
         : h.dates.refusal(pick.seat === 'bg' ? 'tb_bgceo' : axis === 'pm' ? 'pm_buceo' : 'pot_buceo'),

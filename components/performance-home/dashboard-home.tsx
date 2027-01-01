@@ -13,7 +13,8 @@ export async function DashboardHome({ view, unit }: { view: PerformanceHomeView;
   const layout = view.slot?.kind === 'stand' && !role.side ? 'a3' : 'cols';
   const side = role.side ?? (view.slot?.kind === 'notIn'
     ? await NotInCard({ view })
-    : await StandCard({ view, children: layout === 'a3' ? await HistoryRows({ view }) : null }));
+    : await StandCard({ view, children: layout === 'a3'
+      ? <div data-home-card="history" className="flex min-w-0 flex-col gap-3">{await HistoryRows({ view })}</div> : null }));
   return (
     <div data-performance-area-home data-mode={view.mode} className="min-w-0 space-y-4">
       <h1 className="sr-only">{t('home.title')}</h1>

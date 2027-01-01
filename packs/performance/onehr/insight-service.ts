@@ -8,7 +8,7 @@ import { assessmentAiConfigTx,assessmentAiFeatureEnabledTx } from './ai-settings
 import { recordProposal } from '../../../core/agent-proposal';
 import { generateDraft,redactPII,type ResolvedAiConfig } from '../../../lib/ai';
 import { getAssessmentInsightSource,getAssessmentInsightSourceTx } from './insight-source';
-import { getAssessmentFileTexts,getAssessmentFileTextsTx,readAssessmentFileTexts } from './evidence-reading';
+import { getAssessmentFileTexts,getAssessmentFileTextsTx,readAssessmentFileTexts,screenEvidenceTexts } from './evidence-reading';
 import { adjudicatePerformanceInsight,performanceCaseText } from './insight-assessment';
 import { performanceInsightInstruction } from './insight-prompt';
 import { plainPerformanceInsight,type PerformanceInsight } from './performance-insight-model';
@@ -85,7 +85,7 @@ async function getAssessmentPerformanceInsightActivity(ctx:SessionContext,review
 /** Curve fitting consumes a current reading only; it never reads files or calls a provider. */
 export async function getAssessmentPerformanceReadingTx(tx:Tx,ctx:SessionContext,source:Source){
  const ids=source.attachments.map(f=>f.id),rows=ids.length?await tx.select().from(assessmentFileText).where(inArray(assessmentFileText.attachmentId,ids)).orderBy(asc(assessmentFileText.attachmentId)):[];
- const texts=new Map(rows.map(row=>[row.attachmentId,{status:row.status as EvidenceText['status'],method:row.method as EvidenceText['method'],text:row.text}]));
+ const texts=screenEvidenceTexts(new Map(rows.map(row=>[row.attachmentId,{status:row.status as EvidenceText['status'],method:row.method as EvidenceText['method'],text:row.text}])),source.attachments);
  let cfg:ResolvedAiConfig|null=null;try{cfg=await assessmentAiConfigTx(tx,ctx,'pm');}catch{}
  const [cached]=await tx.select().from(assessmentInsight).where(and(eq(assessmentInsight.reviewId,source.reviewId),eq(assessmentInsight.contextId,source.contextId),eq(assessmentInsight.actorUserId,ctx.userId!)));
  return cached?.fingerprint===fingerprint(source,texts,cfg)?cached.data:null;

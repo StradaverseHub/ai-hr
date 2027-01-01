@@ -32,9 +32,9 @@ export type Scoring = z.infer<typeof draftScoringSchema>;
 export function completeScoring(scoring:Scoring){return scoringSchema.parse(scoring.mechanism==='B'?{...scoring,multiple:scoring.multiple??0}:scoring);}
 
 export const checkInAnswers = ['on_track','at_risk','off_track','nothing_yet'] as const;
-export const kpiSchema = z.object({ id:z.uuid(), category:text.optional(), hrOwned:z.boolean().optional(), moderatorSource:z.enum(['line','matrix']).optional(),libraryId:z.uuid().nullable().optional(), title:z.string().trim().min(1).max(300), description:text, weightBp:z.number().int().min(0).max(10000), unit:z.string().max(80), numberSource:z.enum(['history','spread','library','manual','ai']).optional(), scoring:draftScoringSchema, moderatorEmploymentId:z.uuid().nullable(), approvalChain:z.array(z.object({employmentId:z.uuid(),actual:finite.nullable(),remark:text,at:z.iso.datetime().nullable()})).max(10).optional(), setting:z.enum(['draft','proposed','approved','returned']), settingApprovals:z.array(z.object({employmentId:z.uuid(),action:z.enum(['approved','returned']),remark:text,at:z.iso.datetime()})).max(10).optional(), settingRemark:text, checkIn:z.object({answer:z.enum(checkInAnswers),note:text,at:z.iso.datetime(),userId:z.uuid()}).optional(), actual:finite.nullable(), note:text, approvedActual:finite.nullable(), moderationRemark:text, locked:z.boolean() });
+export const kpiSchema = z.object({ id:z.uuid(), category:text.optional(), hrOwned:z.boolean().optional(), moderatorSource:z.enum(['line','matrix']).optional(),libraryId:z.uuid().nullable().optional(), buKpiId:z.uuid().nullable().optional(), buPrev:z.object({added:z.boolean().optional(), title:z.string().max(300).optional(), category:text.optional(), description:text.optional(), weightBp:z.number().int().min(0).max(10000).optional(), unit:z.string().max(80).optional(), libraryId:z.uuid().nullable().optional(), scoring:draftScoringSchema.optional()}).optional(), title:z.string().trim().min(1).max(300), description:text, weightBp:z.number().int().min(0).max(10000), unit:z.string().max(80), numberSource:z.enum(['history','spread','library','manual','ai']).optional(), scoring:draftScoringSchema, mid:draftScoringSchema.optional(), checked:z.string().max(64).optional(), moderatorEmploymentId:z.uuid().nullable(), approvalChain:z.array(z.object({employmentId:z.uuid(),actual:finite.nullable(),remark:text,at:z.iso.datetime().nullable()})).max(10).optional(), setting:z.enum(['draft','proposed','approved','returned']), settingApprovals:z.array(z.object({employmentId:z.uuid(),action:z.enum(['approved','returned']),remark:text,at:z.iso.datetime()})).max(10).optional(), settingRemark:text, checkIn:z.object({answer:z.enum(checkInAnswers),note:text,at:z.iso.datetime(),userId:z.uuid()}).optional(), actual:finite.nullable(), note:text, approvedActual:finite.nullable(), moderationRemark:text, locked:z.boolean() });
 export type KPI = z.infer<typeof kpiSchema>;
-export const kpiSettingInputSchema=kpiSchema.pick({id:true,title:true,category:true,libraryId:true,description:true,weightBp:true,unit:true,numberSource:true,scoring:true,moderatorEmploymentId:true}).extend({approverEmploymentIds:z.array(z.uuid()).max(1).optional()});
+export const kpiSettingInputSchema=kpiSchema.pick({id:true,title:true,category:true,libraryId:true,description:true,weightBp:true,unit:true,numberSource:true,scoring:true,mid:true,moderatorEmploymentId:true}).extend({approverEmploymentIds:z.array(z.uuid()).max(1).optional()});
 export type KpiWork=Pick<KPI,'hrOwned'|'setting'|'locked'|'moderatorEmploymentId'>&{approvalChain?:{employmentId:string;at:string|null}[];settingApprovals?:{action:'approved'|'returned'}[];checkIn?:unknown};
 export function pendingKpiApprover(k:Pick<KpiWork,'locked'|'approvalChain'|'moderatorEmploymentId'>):string|null {return k.locked?null:k.approvalChain?.length?k.approvalChain.find(s=>!s.at)?.employmentId??null:k.moderatorEmploymentId;}
 export function pendingSettingApprover(k:Pick<KpiWork,'setting'|'settingApprovals'|'approvalChain'|'moderatorEmploymentId'>):string|null {return k.setting==='proposed'?kpiApprovers(k)[(k.settingApprovals??[]).filter(s=>s.action==='approved').length]??null:null;}
@@ -44,7 +44,7 @@ export const competencySchema = z.object({ ...statementSchema.shape, selfRemark:
 export type Competency = z.infer<typeof competencySchema>;
 export const policySchema = z.object({
   extremes:z.object({enabled:z.boolean(),bonus:z.number().finite().min(0).max(1000),penalty:z.number().finite().min(0).max(1000)}).default({enabled:false,bonus:5,penalty:5}),
-  version:z.literal(1), kind:z.enum(['mid_year','year_end','quarterly']),
+  version:z.literal(1), kind:z.enum(['mid_year','year_end','quarterly','early_year']), kpiOneWay:z.boolean().optional(),
   modules:z.object({pm:z.boolean(),tm:z.boolean(),idp:z.boolean(),evidence:z.boolean(),calibration:z.boolean().optional(),review:z.boolean().optional()}),
   windows:z.partialRecord(z.enum(windowCells),z.object({opensAt:z.iso.datetime({offset:true}).nullable(),closesAt:z.iso.datetime({offset:true}).nullable()}).refine(w=>!w.opensAt||!w.closesAt||Date.parse(w.opensAt)<Date.parse(w.closesAt),'The window must close after it opens.')),
   // Set on every new cycle: a part with no opening date stays shut. Absent (an earlier cycle) means open.
@@ -81,11 +81,41 @@ export const policySchema = z.object({
   }
 });
 export type Policy = z.infer<typeof policySchema>;
+/** The one Early Year test (app.py cycle_row_is_early_year). An unknown or missing kind is NOT one. SQL twin: app.onehr_is_early_year. */
+export function isEarlyYearCycle(policy:{kind?:unknown}|null|undefined):boolean { return policy?.kind==='early_year'; }
+export const LINKED_KPI_REFUSAL='BU KPIs change on the BU KPI page only.';
+type KpiDefinition={id:string;title:string;category?:string;description:string;weightBp:number;unit:string;scoring:unknown;libraryId?:string|null;buKpiId?:string|null};
+/** A line's KPI details after one parsing, so a value sent back unchanged compares equal: text trimmed, line ends alike,
+ *  a blank number the same as none, the multiplier whole as the form posts it. No node imports: client files use this module. */
+function kpiDetails(k:KpiDefinition):string {
+  const words=(v:string|undefined)=>(v??'').replace(/\r\n?/g,'\n').trim();
+  const scoring=k.scoring as {multiple?:number|null}|null;
+  const parsed=scoring?.multiple==null?scoring:{...scoring,multiple:Math.trunc(scoring.multiple)};
+  return JSON.stringify([words(k.title),words(k.category),words(k.description),k.weightBp,words(k.unit),k.libraryId??'',parsed],
+    (_,x:unknown)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).filter(([,v])=>v!=null).sort(([a],[b])=>a.localeCompare(b))):x);
+}
+/** Every line that came from a BU KPI must still be there with the same definition. */
+export function assertLinkedKpisKept(previous:readonly KpiDefinition[],next:readonly KpiDefinition[]):void {
+  for(const line of previous.filter(k=>k.buKpiId)){
+    const kept=next.find(k=>k.id===line.id);
+    if(!kept||kpiDetails(kept)!==kpiDetails(line))throw Error(LINKED_KPI_REFUSAL);
+  }
+}
+/** The save of a scorecard: refuses a changed BU line, and writes an unchanged one with its stored details, not the form's copy. */
+export function keepLinkedKpis(previous:readonly KPI[],next:readonly KPI[]):KPI[] {
+  assertLinkedKpisKept(previous,next);
+  return next.map(k=>{const line=previous.find(p=>p.id===k.id&&p.buKpiId);return line?{...k,title:line.title,category:line.category,description:line.description,weightBp:line.weightBp,unit:line.unit,libraryId:line.libraryId,scoring:line.scoring,numberSource:line.numberSource}:k;});
+}
+/** In an Early Year only KPI setting runs, so every other step's module is off (competency sits under tm). */
+export function earlyYearPolicy<P extends Pick<Policy,'kind'|'modules'>>(policy:P):P {
+  return isEarlyYearCycle(policy)?{...policy,modules:{...policy.modules,pm:true,tm:false,idp:false,evidence:false,calibration:false,review:false}}:policy;
+}
 export function defaultPolicy(framework: Policy['framework']):Policy {
   return {extremes:{enabled:false,bonus:5,penalty:5},version:1,kind:'year_end',modules:{pm:true,tm:true,idp:true,evidence:false},windows:{},aBands:[1,1.51,2.51,3.51,4.51],bBands:[],lowMaxPct:40,midMaxPct:26/35*100,panelTarget:5,minValid:4,weights:Object.fromEntries([...Array.from({length:12},(_,i)=>String(i+12)),'H'].map(g=>[g,4000])),framework,profiles:[],idpMinGoals:1,idpMaxGoals:6,idpRequireAllActions:false,curveToleranceMode:'people',curveTolerancePct:10,curveTolerancePeople:1,curveStrict:true};
 }
-export function ratedPerformance(policy:Pick<Policy,'modules'|'kind'>):boolean {return policy.modules.pm&&policy.kind!=='quarterly';}
-export function assertWindow(policy:Pick<Policy,'windows'|'opensByDate'>,cell:WindowCell,now=new Date()):void {
+export function ratedPerformance(policy:Pick<Policy,'modules'|'kind'>):boolean {return policy.modules.pm&&policy.kind!=='quarterly'&&!isEarlyYearCycle(policy);}
+export function assertWindow(policy:Pick<Policy,'windows'|'opensByDate'|'kind'>,cell:WindowCell,now=new Date()):void {
+  if(isEarlyYearCycle(policy)&&cell!=='pm_setting'&&cell!=='pm_setting_approve')throw Error('Only KPI setting runs in an Early Year.');
   const w=policy.windows[cell],{refusal}=partState({opensAt:w?.opensAt??null,closesAt:w?.closesAt??null,opensByDate:policy.opensByDate},now);if(refusal)throw Error(refusal);
 }
 export function frameworkFor(policy:Policy,grade:string):Statement[] {

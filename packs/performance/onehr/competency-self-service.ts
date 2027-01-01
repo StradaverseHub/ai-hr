@@ -18,7 +18,8 @@ import { assignmentNumber, rowOf, SELF, selfCard, selfHooks, selfWindow, worldOf
 import { competencySectionsFor } from './competency-section-model';
 import { ownSelf, saveSelfDraft, withSelfDraft, type SelfDraft } from './competency-self-draft';
 import { assessmentOf, cardRemarkTextError, tcDoSubmit, tcSelfEditable, tcSetCompetency, tcWriteOverallNote, type TcHooks, type TcWorld } from './midyear-competency-model';
-import { audit, loadReview, touchReview, writable } from './review-access';
+import { openedPolicy } from './late-pass-store';
+import { audit, loadReview, stepSubmitted, touchReview, writable } from './review-access';
 
 const NOT_YOURS = 'This action is not assigned to you.';
 const answersSchema = z.record(z.string().min(1).max(100), z.enum(['yes', 'no'])).refine((a) => Object.keys(a).length <= 200, 'Too many answers.');
@@ -45,7 +46,7 @@ export async function getCompetencySelf(ctx: SessionContext, reviewId: string): 
     const r = await loadReview(tx, reviewId);
     const mine = await ownSelf(tx, ctx, r.row.employmentId, reviewId);
     if (!mine.isSelf) throw Error(NOT_YOURS);
-    const now = new Date(), { policy } = r.cycle;
+    const now = new Date(), policy = await openedPolicy(tx, ctx, r.row.cycleId, r.cycle.policy, ['tc_self'], [r.row.employmentId], r.row.employmentId, now);
     const card = policy.modules.tm ? selfCard(savedRow(r, mine.draft), policy, now) : null;
     return card && { firstName: r.native.name.trim().split(/\s+/)[0] ?? '', card, window: selfWindow(policy, now), closesOn: lastDay(policy.windows.tc_self?.closesAt), nobodyReviews: false };
   });
@@ -58,7 +59,8 @@ async function changeOwn(tx: Tx, ctx: SessionContext, reviewId: string, change: 
   const review = await loadReview(tx, reviewId, true);
   const mine = await ownSelf(tx, ctx, review.row.employmentId, reviewId);
   if (!mine.isSelf) throw Error(NOT_YOURS);
-  const { policy } = review.cycle, hooks = selfHooks(policy, new Date());
+  const policy = await openedPolicy(tx, ctx, review.row.cycleId, review.cycle.policy, ['tc_self'], [review.row.employmentId], review.row.employmentId);
+  const hooks = selfHooks(policy, new Date());
   // The dates in OneHR's own words, before the shared check says it in general ones.
   const shut = hooks.moduleOff() ?? hooks.windowClosed('tc_self');
   if (shut) return { ok: false, error: shut };
@@ -126,6 +128,7 @@ export async function submitCompetencySelf(ctx: SessionContext, reviewId: string
     if (!done.ok) return done;
     if (already) return { ok: true };
     await tx.delete(assessmentDraft).where(and(eq(assessmentDraft.reviewId, reviewId), eq(assessmentDraft.actorUserId, ctx.userId!), eq(assessmentDraft.kind, 'competency_self')));
+    await stepSubmitted(tx, done.review, 'tc_self', true);
     await audit(tx, ctx, reviewId, 'competencies-submitted');
     return { ok: true };
   });

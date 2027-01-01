@@ -102,7 +102,7 @@ export async function NextCard({ view }: { view: PerformanceHomeView }) {
     <Card data-home-card="next" className={CARD}>
       {head && <p className={SIDE}>{head}</p>}
       {!!rail?.steps.length && (
-        <ol aria-label={tHome('stripLabel')} className="flex flex-wrap gap-x-4 gap-y-2">
+        <ol data-home-card="rail" aria-label={tHome('stripLabel')} className="flex flex-wrap gap-x-4 gap-y-2">
           {rail.steps.map((step, i) => (
             <li key={step.key} data-state={step.state} className="flex items-center gap-2">
               <span className={cn('flex size-6 items-center justify-center rounded-full border border-border text-xs tabular-nums', step.state === 'yourTurn' && 'border-primary bg-primary text-primary-foreground')}>

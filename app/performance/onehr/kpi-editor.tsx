@@ -9,6 +9,22 @@ import { Button, Field, inputCls } from '@/components/ui';
 import type { KPI } from '@/packs/performance/onehr/model';
 import { saveAssessmentKpiSettingAction,onehrReviewAction } from '../onehr-actions';
 type Labels=Record<string,string>;
+/** A line from a BU KPI: shown, never typed. Its stored details post back unchanged with the rest of the scorecard. */
+function BuLine({k,moderator,moderatorName,labels:t}:{k:KPI;moderator:string;moderatorName?:string;labels:Labels}){
+  const copy=useTranslations('onehr');
+  const s=k.scoring;
+  const numbers:[string,number|null|undefined][]=s.mechanism==='A'?[[t.target,s.target],...s.rates.map((n,i):[string,number|null]=>[`${t.threshold} ${i+1}`,n])]:[[t.threshold,s.threshold],[t.target,s.target],s.variant==='base'?[t.multiple,s.multiple]:[t.excellence,s.excellence]];
+  const posted:Record<string,string|number|null|undefined>={libraryId:k.libraryId,category:k.category,title:k.title,weight:k.weightBp/100,description:k.description,unit:k.unit,moderator,mechanism:s.mechanism,method:s.method,target:s.target,...(s.mechanism==='A'?Object.fromEntries(s.rates.map((n,i)=>[`rate.${i}`,n])):{variant:s.variant,threshold:s.threshold,multiple:s.multiple,excellence:s.excellence})};
+  return <fieldset id={`kpi-${k.id}`} className="space-y-2 rounded-lg border border-border p-4"><legend className="px-1 font-medium">{t.kpi}</legend>
+    <input type="hidden" name="kpiId" value={k.id}/>{Object.entries(posted).map(([name,value])=><input key={name} type="hidden" name={`${k.id}.${name}`} value={value??''}/>)}
+    <p className="text-xs font-medium text-muted-foreground">{copy('buLine.head')}</p><h3 className="font-medium">{k.title} · {k.weightBp/100}%</h3>
+    {k.description&&<p className="text-sm">{k.description}</p>}
+    <p className="text-sm">{t.unit}: {k.unit} · {s.method==='more'?t.more:t.less}</p>
+    <p className="text-sm">{numbers.map(([label,n])=>`${label}: ${n??''}`).join(' · ')}</p>
+    <p className="text-sm">{t.moderator}: {moderatorName??''}</p>
+    <p className="text-xs text-muted-foreground">{copy('buLine.note')}</p>
+  </fieldset>;
+}
 export function KpiEditor({reviewId,revision,kpis,moderators,reviewerEmploymentId,mechanism,variant='base',labels:t,returnTo,library=[]}:{reviewId:string;revision:number;kpis:KPI[];moderators:{id:string;name:string}[];reviewerEmploymentId:string|null;mechanism:'A'|'B';variant?:'base'|'excellence';labels:Labels;returnTo?:string;library?:KpiLibraryChoice[]}){
   const copy=useTranslations('onehr');
   const [rows,setRows]=useState(kpis);
@@ -25,10 +41,11 @@ export function KpiEditor({reviewId,revision,kpis,moderators,reviewerEmploymentI
    }catch{setGenerationError(copy('generateTargetsFailed'));}
   }
   const assigned=(k:KPI)=>k.moderatorEmploymentId??reviewerEmploymentId??'';
-  return <AssessmentDraftForm revision={revision} changeKey={`${rows.map(k=>k.id).join('|')}.${epoch}`} save={saveAssessmentKpiSettingAction} action={async data=>{data.set('revision',String(data.get('draftRevision')));await onehrReviewAction(data);}} labels={{saving:copy('settingDraftSaving'),saved:copy('settingDraftSaved'),privateDraft:copy('settingDraftHelp'),failed:copy('draftFailed')}} className="space-y-5">{returnTo&&<input type="hidden" name="returnTo" value={returnTo}/>}<input type="hidden" name="action" value="kpis"/><input type="hidden" name="reviewId" value={reviewId}/><input type="hidden" name="revision" value={revision}/>
+  const hidden=<>{returnTo&&<input type="hidden" name="returnTo" value={returnTo}/>}<input type="hidden" name="action" value="kpis"/><input type="hidden" name="reviewId" value={reviewId}/><input type="hidden" name="revision" value={revision}/></>;
+  const body=<>
     {generationError&&<p role="alert" className="text-sm text-destructive">{generationError}</p>}
     {library.length>0&&<div className="flex flex-wrap items-end gap-3"><Field label={t.library}><select className={inputCls} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">{t.choose}</option>{library.map(l=><option key={l.id} value={l.id}>{l.title}</option>)}</select></Field><Button type="button" variant="secondary" disabled={!selected||rows.some(k=>k.libraryId===selected||k.title===library.find(l=>l.id===selected)?.title)} onClick={addFromLibrary}>{t.addFromLibrary}</Button></div>}
-    {rows.map(k=><fieldset id={`kpi-${k.id}`} key={`${k.id}.${epoch}`} className="space-y-4 rounded-lg border border-border p-4"><input type="hidden" name="kpiId" value={k.id}/><input type="hidden" name={`${k.id}.libraryId`} value={k.libraryId??''}/><input type="hidden" name={`${k.id}.category`} value={k.category??''}/><legend className="px-1 font-medium">{t.kpi}</legend>
+    {rows.map(k=>k.buKpiId?<BuLine key={k.id} k={k} moderator={assigned(k)} moderatorName={moderators.find(m=>m.id===assigned(k))?.name} labels={t}/>:<fieldset id={`kpi-${k.id}`} key={`${k.id}.${epoch}`} className="space-y-4 rounded-lg border border-border p-4"><input type="hidden" name="kpiId" value={k.id}/><input type="hidden" name={`${k.id}.libraryId`} value={k.libraryId??''}/><input type="hidden" name={`${k.id}.category`} value={k.category??''}/><legend className="px-1 font-medium">{t.kpi}</legend>
       <div className="grid gap-4 sm:grid-cols-2"><Field label={t.title}><input required maxLength={300} name={`${k.id}.title`} defaultValue={k.title} className={inputCls}/></Field><Field label={t.weight}><input required type="number" min="0" max="100" step="0.01" name={`${k.id}.weight`} defaultValue={k.weightBp/100} className={inputCls}/></Field></div>
       {k.numberSource&&<p className="text-xs text-muted-foreground">{copy(`numberSources.${k.numberSource}`)}</p>}
       <Field label={t.moderator}><input type="hidden" name={`${k.id}.moderator`} value={assigned(k)}/><p className="py-2 text-sm">{moderators.find(m=>m.id===assigned(k))?.name??t.choose}</p></Field><Field label={t.description}><textarea name={`${k.id}.description`} maxLength={4000} defaultValue={k.description} className={inputCls}/></Field>
@@ -38,5 +55,6 @@ export function KpiEditor({reviewId,revision,kpis,moderators,reviewerEmploymentI
       <Button type="button" variant="secondary" onClick={()=>setRows(r=>r.filter(x=>x.id!==k.id))}>{t.remove}</Button>
     </fieldset>)}
     <p className="text-sm text-muted-foreground">{t.weightHelp}</p><div className="flex flex-wrap gap-3"><Button type="button" variant="secondary" onClick={add}>{t.addKpi}</Button><Button type="submit" formNoValidate variant="secondary">{t.saveDraft}</Button><Button type="submit" name="propose" value="true" disabled={!rows.length}>{t.propose}</Button></div>
-  </AssessmentDraftForm>;
+  </>;
+  return <AssessmentDraftForm revision={revision} changeKey={`${rows.map(k=>k.id).join('|')}.${epoch}`} save={saveAssessmentKpiSettingAction} action={async data=>{data.set('revision',String(data.get('draftRevision')));await onehrReviewAction(data);}} labels={{saving:copy('settingDraftSaving'),saved:copy('settingDraftSaved'),privateDraft:copy('settingDraftHelp'),failed:copy('draftFailed')}} className="space-y-5">{hidden}{body}</AssessmentDraftForm>;
 }

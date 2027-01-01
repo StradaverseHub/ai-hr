@@ -53,7 +53,7 @@ export function calibSelfMsg(tier: string): string {
 }
 
 /** Python str.split() word count. */
-function pyWords(t: string): string[] {
+export function pyWords(t: string): string[] {
   return t.split(/\s+/).filter(Boolean);
 }
 

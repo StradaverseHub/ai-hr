@@ -3,6 +3,7 @@
  * service's (getOnehrReview, saveAssessmentDraft, submitOnehrResults); this adds the card and OneHR's words for what
  * stops a submission. Only submitKpiSelf submits, only what is already saved, and only the person's Confirm calls it.
  */
+import { ratedPerformance } from './model';
 import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
@@ -39,7 +40,7 @@ async function read(ctx: SessionContext, reviewId: string) {
   const view = await getOnehrReview(ctx, reviewId);
   if (!view?.self) throw Error(NOT_YOURS);
   const { policy, kpis } = view;
-  if (policy.kind === 'quarterly' || !kpis.length || kpis.some(k => k.setting !== 'approved')) return null;
+  if (!ratedPerformance(policy) || !kpis.length || kpis.some(k => k.setting !== 'approved')) return null;
   const name = await withPerformanceTenant(ctx, async tx => (await loadReview(tx, reviewId)).native.name);
   const kept = view.drafts.find(d => d.kind === 'results');
   const draft = kept?.payload.kind === 'results' ? kept.payload : null;

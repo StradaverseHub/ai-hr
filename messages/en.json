@@ -20565,6 +20565,13 @@
     "themeToggle": {
       "toggle": "Toggle theme"
     },
+    "textSize": {
+      "label": "Text size",
+      "s": "Small",
+      "m": "Standard",
+      "l": "Larger",
+      "xl": "XL"
+    },
     "uiTheme": {
       "label": "Theme",
       "monolith": "Monolith",
@@ -32688,7 +32695,89 @@
       }
     }
   },
+  "pastReviews": {
+    "title": "My past reviews",
+    "view": "View"
+  },
   "onehr": {
+    "buLine": {
+      "head": "Set by the unit",
+      "note": "It changes only on the BU KPI page."
+    },
+    "setting27": {
+      "save": "Save",
+      "done": "Done",
+      "team": "Your team",
+      "minutes": "About 15 minutes each",
+      "queue": "{done} of {total} done",
+      "pick": "Pick someone from your team on the left.",
+      "tagDone": "Done",
+      "tagProgress": "In progress",
+      "tagNotStarted": "Not started",
+      "view": "View",
+      "start": "Start",
+      "continue": "Continue",
+      "head": "{name}'s {year} KPIs",
+      "midYear": "Mid-Year",
+      "yearEnd": "Year-End",
+      "kpi": "KPI",
+      "description": "Description",
+      "weight": "Weight %",
+      "unit": "Unit",
+      "direction": "Direction",
+      "more": "Higher is better",
+      "less": "Lower is better",
+      "rating": "Rating {n}",
+      "threshold": "Threshold",
+      "target": "Target",
+      "multiple": "Multiple",
+      "excellence": "Excellence",
+      "midBlank": "Blank uses the Year-End figures.",
+      "swap": "Swap",
+      "remove": "Remove",
+      "totalWeight": "Total weight",
+      "addKpi": "+ Add a KPI",
+      "ownKpi": "Write your own",
+      "back": "Back",
+      "checking": "Checking the KPIs…",
+      "kpisSet": "KPIs set",
+      "wentWrong": "That didn't check.",
+      "below": "Your remark and Done are below.",
+      "notFinal": "Nothing is final until you press Done.",
+      "saveOpens": "Save opens once every KPI has its weight and targets, making 100%.",
+      "saveTitle": "Every KPI needs its weight and targets, making 100%, first",
+      "final": "Done: {name}'s KPIs are final.",
+      "kicker": "Check KPIs · {name} · {count, plural, one {# KPI} other {# KPIs}}",
+      "toFix": "{count, plural, one {# thing} other {# things}} to fix before you go on",
+      "ready": "The KPIs are ready to go on",
+      "mustFix": "Must fix · {count}",
+      "goToIt": "Go to it",
+      "pass": "The rules all pass",
+      "passDetail": "Weights make 100%. Every scale steps one way with no two ratings alike. No target of 0.",
+      "fixFirst": "Fix the {count} rule(s) above first",
+      "nextIdp": "Next: IDP",
+      "nextRemark": "Next: your remark and Done",
+      "planNotHere": "The plan page isn't here yet.",
+      "remark": "Your remark for {name}'s year",
+      "words": "{count} of {max} words",
+      "remarkFirst": "Write your remark for {name}'s year first.",
+      "finishTitle": "Finish {name}'s {year} setting?",
+      "finishBody": "Their {count, plural, one {# KPI becomes} other {# KPIs become}} final. No email goes out. After this the KPIs are read only.",
+      "planHead": "{year} · Your KPIs",
+      "planWaiting": "Your line manager is setting your {year} KPIs. They'll show on your dashboard once they're final.",
+      "planWeight": "Weight",
+      "planMid": "Mid-Year target",
+      "planYearEnd": "Year-End target",
+      "planFinal": "Final · set by your line manager {date} · {total}%",
+      "planFinalNoDate": "Final · set by your line manager · {total}%",
+      "planFinalManager": "Final · {date} · {total}%",
+      "planFinalManagerNoDate": "Final · {total}%",
+      "planRemark": "Your line manager's remark for {year}",
+      "planView": "View your {year} KPIs",
+      "planViewOther": "View the plan",
+      "planDoneTitle": "Your {year} KPIs are final",
+      "planWaitTitle": "Your line manager is setting your {year} KPIs"
+    },
     "back": "Back",
     "kpi": "KPI",
     "title": "KPI title",
@@ -32927,6 +33016,7 @@
       "retracted": "Retracted"
     },
     "cycleKinds": {
+      "early_year": "Early Year",
       "mid_year": "Mid-year",
       "year_end": "Year-end",
       "quarterly": "Quarterly"
@@ -33027,6 +33117,7 @@
     "workspace": {
       "title": "Performance",
       "description": "Your reviews, feedback and development in one workspace.",
+      "managerOpen": "Group People gave you until {until} to finish this. It closed for others on {closed}.",
       "cycle": "Review cycle",
       "openCycle": "Open cycle",
       "empty": "No review is assigned yet",
@@ -33361,6 +33452,40 @@
         "competency": "Competency",
         "plan": "Career Plan",
         "plans": "Plan history"
+      },
+      "years": {
+        "title": "Record by year",
+        "yearEnd": "Year-End",
+        "midYear": "Mid-Year",
+        "other": "Other review",
+        "finalTag": "Final · decides your reward",
+        "checkTag": "Checkpoint · after your HOD's review",
+        "checkpoint": "Checkpoint",
+        "releasedToYou": "Year-End result · released to you",
+        "final": "Year-End result",
+        "finalNoMid": "Year-End result · no Mid-Year on record",
+        "pending": "Year-End closed · not released to you yet",
+        "running": "Year-End in progress · closes {date}",
+        "coming": "Year-End still to come",
+        "none": "No Year-End on record",
+        "inProgress": "In progress",
+        "notStarted": "Not started yet",
+        "comesAfter": "Your result comes after calibration and HR's release."
+      },
+      "card": {
+        "title": "{year} record",
+        "part": "Your record",
+        "developing": "Competencies still developing",
+        "towards": "What you are developing towards",
+        "knowledge": "Knowledge",
+        "marked": "Your line manager marked it still developing in the {year} Year-End.",
+        "onKpis": "On your KPIs",
+        "onCompetencies": "On your competencies",
+        "empty": "Nothing more from this Year-End is shown on this card."
+      },
+      "progress": {
+        "title": "Still to do",
+        "none": "Nothing left for you to do in this cycle."
       }
     },
     "evidenceFiles": {
@@ -34653,6 +34778,33 @@
     "protectedOutline": {
       "title": "AI-arranged source outline",
       "help": "AI chose the reading order. These are the original native facts and words; no ratings, decisions or meanings were generated."
+    },
+    "latePass": {
+      "person": "Person",
+      "pick": "Pick a person",
+      "open": "Open",
+      "openTitle": "Give more time or reopen",
+      "openButton": "Give pass and reopen",
+      "openConfirm": "Give {name} more time or reopen: {parts}?",
+      "form": "360 feedback to reopen (about)",
+      "formNone": "None: more time only",
+      "formPick": "Pick one",
+      "formPart": "feedback on {rated}",
+      "managerUntil": "Line manager until (if needed)",
+      "reason": "Reason",
+      "days": "Days (1 to 14, for a step that has closed)",
+      "end": "End pass",
+      "endConfirm": "End the late pass for {name}'s {part}?",
+      "lmOf": "LM of {count}",
+      "teamTitle": "{name}'s direct reports",
+      "teamConfirm": "Reopen or give more time on {parts} for {count} people?",
+      "state_reopen": "Submitted",
+      "state_time": "Closed",
+      "state_none": "Open",
+      "released": "Results out",
+      "notTakingPart": "Not taking part",
+      "openList": "Open late passes",
+      "none": "No late passes are open."
     }
   },
   "performanceCore": {
@@ -42103,7 +42255,8 @@
       "run": "Run",
       "settings": "Settings",
       "schedule": "Schedule",
-      "reports": "Reports"
+      "reports": "Reports",
+      "latePasses": "Late passes"
     },
     "pages": {
       "calendar": "Calendar",
@@ -42128,7 +42281,8 @@
       "careerRoutes": "Career routes",
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
-      "builtByAgent": "Built by the agent"
+      "builtByAgent": "Built by the agent",
+      "latePasses": "Late passes"
     },
     "state": {
       "on": "On for {cycle}",

@@ -16,7 +16,7 @@ import { AssessmentCalibrationView } from '../onehr/calibration-view';
 import { ReviewConversation } from './review-conversation';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import type { scopedSession } from '@/lib/scope';
 import { workspaceTabItems, type WorkspaceTabScope } from '@/packs/performance/onehr/tab-route-model';
 import { hasDepartmentView, performanceWorkspace, getAssessmentPersonalRecord, getOnehrReview, getOnehrFeedback, getOnehrCalibration, getReviewConversation, getFeedbackConversation, getCalibrationConversation, type ConversationStage, type PerformanceWorkspaceItem } from '@/packs/performance/service';
@@ -32,7 +32,7 @@ import { WorkspaceRail } from './workspace-rail';
 
 import { pageGreeting } from '@/packs/performance/onehr/greeting-world';
 import { Greeting } from './greeting';
-export type WorkspaceQuery={cycle?:string;view?:string;module?:string;review?:string;feedback?:string;calibration?:string;stage?:string;record?:string;recordTab?:string;planYear?:string;error?:string};
+export type WorkspaceQuery={cycle?:string;view?:string;module?:string;review?:string;feedback?:string;calibration?:string;stage?:string;record?:string;recordTab?:string;planYear?:string;error?:string;intro?:string};
 /**
  * The review workspace: worklist rail, module journey and the selected item's widget. /performance/workspace
  * renders it whole. A D-P1-32 tab route (PT-X2) passes `scope`: the worklist is narrowed to that tab's items
@@ -62,6 +62,8 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
  }
  const returnTo=href({},selected);
  const review=selected?.kind==='review'?await getOnehrReview(s,selected.id):null;
+ const openNote=review?.manager?review.managerOpen[module==='idp'?'idp_review':module==='tm'?'tc_approve':selected?.stage==='setting'?'':'pm_approve']:undefined;
+ const openWhen=openNote?new Intl.DateTimeFormat(await getLocale(),{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}):null;
  const calibration=selected?.kind==='calibration'?await getOnehrCalibration(s,selected.id,selected.axis??'both','roster'):null;
  const feedback=selected?.kind==='feedback'?await getOnehrFeedback(s,selected.id):null;
  if(selected?.kind==='review'&&!review)notFound();
@@ -101,13 +103,13 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
  const own=review?.self&&stage==='tm'&&selected?.stage==='competency'&&!selected.locked?await ownCompetencyPart(s,review.reviewId,inView,item=>href({module:item.module,stage:item.module==='tm'?item.stage:undefined},item),conversation&&'revision' in conversation?conversation as {revision:number|null;messages:ReviewMessage[]}:null,items.filter(i=>i.cycleId===cycle&&i.view!==view),item=>href({view:item.view,module:undefined,stage:undefined}),item=>viewNames[item.view]):null;
 const kpi=review?.self&&stage==='pm'&&selected?.stage!=='setting'&&!selected?.locked?await ownKpiPart(s,review.reviewId,conversation&&'revision' in conversation?conversation.messages as ReviewMessage[]:[]):null;
  const greeting=selected&&stage!=='record'&&stage!=='evidence'?pageGreeting({items,inView,cards,selected,landing:!scope&&!query.module&&!query.stage&&!requested,
-  untouched:!conversation?.messages.length&&!review?.drafts.length&&!feedback?.draft,policy:review?.policy??null,now:new Date(),
+  untouched:!conversation?.messages.length&&!review?.drafts.length&&!feedback?.draft,policy:review?.policy??null,now:new Date(),replay:query.intro==='1',
   review:review&&selected.module==='pm'?{buOnly:review.kpis.length>0&&review.kpis.every(k=>!!k.hrOwned),answered:stepProgress.answered,total:stepProgress.total,remark:stepProgress.remark,submitted:review.resultsSubmitted,nextKpi:navigation.find(n=>n.id.startsWith('kpi-')&&!n.done)?.title}:null,
   hrefOf:item=>href({view:item.view,module:item.module,stage:item.module==='tm'?item.stage:undefined},item),composerHref:own||kpi?'':'#review-assistant-message'}):null;
  const greeted=greeting?.lines.length&&!own&&!kpi?<><Greeting lines={greeting.lines} links={greeting.links}/>{journeyWidget}</>:journeyWidget;
  return <JourneyProgressProvider key={own||kpi?`${selected?.key}.own`:`${selected?.key}.${stage}.${review?.revision}.${review?.drafts.map(d=>d.revision).join(".")}`} initial={stepProgress} labels={journeyLabels}><div className="mx-auto max-w-[100rem] space-y-3 max-sm:-mx-2">
   <h1 className="sr-only">{t('workspace.title')}</h1>
-  <ErrorBanner message={query.error}/><div className="flex flex-wrap items-center justify-end gap-x-6">{department&&<Link href="/performance/department" className="inline-flex min-h-11 items-center text-sm text-primary underline">{t('department.link')}</Link>}<PerformanceGuide key={`${s.tenantId}.${s.userId}`}/></div>
+  <ErrorBanner message={query.error}/><div className="flex flex-wrap items-center justify-end gap-x-6">{department&&<Link href="/performance/department" className="inline-flex min-h-11 items-center text-sm text-primary underline">{t('department.link')}</Link>}{review?.policy.kind==='year_end'&&<Link lang="en" href={`${basePath}?${new URLSearchParams({...(cycle?{cycle}:{}),intro:'1'})}`} className="inline-flex min-h-11 items-center text-sm text-primary underline">Show the welcome</Link>}<PerformanceGuide key={`${s.tenantId}.${s.userId}`}/></div>
   {!items.length?<section className="rounded-lg border border-border p-8"><h2 className="font-semibold">{t('workspace.empty')}</h2><p className="mt-2 text-sm text-muted-foreground">{t('workspace.emptyHelp')}</p><Link href="/me/performance" className="mt-4 mr-6 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.record')}</Link><Link href="/performance" className="mt-4 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.manageCycles')}</Link></section>:<>
    <div className="grid gap-3 lg:grid-cols-[224px_minmax(0,1fr)]">
     <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><JourneyViews views={availableViews} view={view} names={viewNames} href={v=>href({view:v,module:undefined,stage:undefined})}/></div><div id={TODO_SLOT} className="flex-none empty:hidden"/></div>
@@ -117,6 +119,7 @@ const kpi=review?.self&&stage==='pm'&&selected?.stage!=='setting'&&!selected?.lo
     <WorkspaceRail beside foot={recordTools} label={t('workspace.toDo')} count={navigation.length>0?navigatorItems.filter(n=>!n.done&&!['assessment-overall-remark','assessment-submit-results'].includes(n.id)).length:listGroups(cards).turn.length}>{rail}</WorkspaceRail>
     <main className="min-w-0 rounded-lg border border-border bg-card lg:overflow-hidden">
      <h2 className="sr-only">{selected?.title}</h2>
+     {openNote&&openWhen&&<p role="status" className="border-b border-border bg-muted px-4 py-2 text-sm">{t('workspace.managerOpen',{until:openWhen.format(new Date(openNote.until)),closed:openWhen.format(new Date(openNote.closedAt))})}</p>}
      {conversation&&(review||feedback||calibration)?<ReviewConversation key={`${s.tenantId}.${s.userId}.${feedback?.requestId??review?.reviewId??calibration?.session.id}.${conversationStage}.${selected?.axis??''}`} reviewId={feedback?.reviewId??review?.reviewId??calibration!.session.id} contextId={feedback?.requestId??calibration?.session.id} axis={selected?.axis} stage={conversationStage} initial={conversation} aiEnabled={conversationAiEnabled} labels={conversationLabels}>{greeted}</ReviewConversation>:greeted}
     </main>
    </div>}

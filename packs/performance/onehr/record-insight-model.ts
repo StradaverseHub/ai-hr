@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import reference from './record-insight-source.json';
 import {insightTextGroundingError} from './insight-grounding';
-import type {getAssessmentPersonalRecord} from './personal-record-service';
+import type {getAssessmentPersonalRecordTx} from './personal-record-service';
 export const recordInsightKindSchema=z.enum(['present','cycle','trend']);
 export type RecordInsightKind=z.infer<typeof recordInsightKindSchema>;
 type Feedback={strong:{name:string;words?:string}[];grow:{name:string;words?:string}[];even?:boolean};
@@ -48,7 +48,7 @@ export function recordInsightError(source:string,text:string,kind:RecordInsightK
  if(new RegExp(reference._RECORD_ADVICE_RE,'i').test(t))return 'Advice on pay, promotion or a rating.';
  return insightTextGroundingError(source,'',t,{vocabulary:reference._RECORD_VOCAB,starters:reference._RECORD_STARTERS});
 }
-type PersonalRecord=Awaited<ReturnType<typeof getAssessmentPersonalRecord>>;
+type PersonalRecord=Omit<Awaited<ReturnType<typeof getAssessmentPersonalRecordTx>>,'currentCycleId'>;
 export function personalRecordInsightFacts(v:PersonalRecord,kind:RecordInsightKind){
  const report=(r:PersonalRecord['history'][number]['report']):Feedback|null=>r?{strong:r.strong.map(x=>({name:x.principle,words:{consistent:'seen consistently',most:'seen by most',some:'seen by some',few:'seen by few'}[x.words]})),grow:r.grow.map(x=>({name:x.principle,words:{consistent:'seen consistently',most:'seen by most',some:'seen by some',few:'seen by few'}[x.words]})),even:r.even}:null;
  const plan=(p:PersonalRecord['selectedPlan']):Plan|null=>p?{year:p.planYear,status_label:p.status==='shared'?'Shared with your manager':p.status==='closed'?'Closed':'Draft',goals:p.goals.filter(g=>g.area.trim()).map(g=>({area:g.area})),lm_remark:p.managerComment}:null;

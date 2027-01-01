@@ -20565,6 +20565,13 @@
     "themeToggle": {
       "toggle": "தீம் மாற்று"
     },
+    "textSize": {
+      "label": "எழுத்து அளவு",
+      "s": "சிறியது",
+      "m": "வழக்கமானது",
+      "l": "பெரியது",
+      "xl": "XL"
+    },
     "uiTheme": {
       "label": "தீம்",
       "monolith": "Monolith",
@@ -32688,7 +32695,89 @@
       }
     }
   },
+  "pastReviews": {
+    "title": "எனது கடந்த மதிப்பாய்வுகள்",
+    "view": "பார்"
+  },
   "onehr": {
+    "buLine": {
+      "head": "பிரிவால் நிர்ணயிக்கப்பட்டது",
+      "note": "இது BU KPI பக்கத்தில் மட்டுமே மாறும்."
+    },
+    "setting27": {
+      "save": "Save",
+      "done": "Done",
+      "team": "Your team",
+      "minutes": "About 15 minutes each",
+      "queue": "{done} of {total} done",
+      "pick": "Pick someone from your team on the left.",
+      "tagDone": "Done",
+      "tagProgress": "In progress",
+      "tagNotStarted": "Not started",
+      "view": "View",
+      "start": "Start",
+      "continue": "Continue",
+      "head": "{name}'s {year} KPIs",
+      "midYear": "Mid-Year",
+      "yearEnd": "Year-End",
+      "kpi": "KPI",
+      "description": "Description",
+      "weight": "Weight %",
+      "unit": "Unit",
+      "direction": "Direction",
+      "more": "Higher is better",
+      "less": "Lower is better",
+      "rating": "Rating {n}",
+      "threshold": "Threshold",
+      "target": "Target",
+      "multiple": "Multiple",
+      "excellence": "Excellence",
+      "midBlank": "Blank uses the Year-End figures.",
+      "swap": "Swap",
+      "remove": "Remove",
+      "totalWeight": "Total weight",
+      "addKpi": "+ Add a KPI",
+      "ownKpi": "Write your own",
+      "back": "Back",
+      "checking": "Checking the KPIs…",
+      "kpisSet": "KPIs set",
+      "wentWrong": "That didn't check.",
+      "below": "Your remark and Done are below.",
+      "notFinal": "Nothing is final until you press Done.",
+      "saveOpens": "Save opens once every KPI has its weight and targets, making 100%.",
+      "saveTitle": "Every KPI needs its weight and targets, making 100%, first",
+      "final": "Done: {name}'s KPIs are final.",
+      "kicker": "Check KPIs · {name} · {count, plural, one {# KPI} other {# KPIs}}",
+      "toFix": "{count, plural, one {# thing} other {# things}} to fix before you go on",
+      "ready": "The KPIs are ready to go on",
+      "mustFix": "Must fix · {count}",
+      "goToIt": "Go to it",
+      "pass": "The rules all pass",
+      "passDetail": "Weights make 100%. Every scale steps one way with no two ratings alike. No target of 0.",
+      "fixFirst": "Fix the {count} rule(s) above first",
+      "nextIdp": "Next: IDP",
+      "nextRemark": "Next: your remark and Done",
+      "planNotHere": "The plan page isn't here yet.",
+      "remark": "Your remark for {name}'s year",
+      "words": "{count} of {max} words",
+      "remarkFirst": "Write your remark for {name}'s year first.",
+      "finishTitle": "Finish {name}'s {year} setting?",
+      "finishBody": "Their {count, plural, one {# KPI becomes} other {# KPIs become}} final. No email goes out. After this the KPIs are read only.",
+      "planHead": "{year} · Your KPIs",
+      "planWaiting": "Your line manager is setting your {year} KPIs. They'll show on your dashboard once they're final.",
+      "planWeight": "Weight",
+      "planMid": "Mid-Year target",
+      "planYearEnd": "Year-End target",
+      "planFinal": "Final · set by your line manager {date} · {total}%",
+      "planFinalNoDate": "Final · set by your line manager · {total}%",
+      "planFinalManager": "Final · {date} · {total}%",
+      "planFinalManagerNoDate": "Final · {total}%",
+      "planRemark": "Your line manager's remark for {year}",
+      "planView": "View your {year} KPIs",
+      "planViewOther": "View the plan",
+      "planDoneTitle": "Your {year} KPIs are final",
+      "planWaitTitle": "Your line manager is setting your {year} KPIs"
+    },
     "back": "Back",
     "kpi": "KPI",
     "title": "KPI title",
@@ -32927,6 +33016,7 @@
       "retracted": "Retracted"
     },
     "cycleKinds": {
+      "early_year": "Early Year",
       "mid_year": "Mid-year",
       "year_end": "Year-end",
       "quarterly": "Quarterly"
@@ -33027,6 +33117,7 @@
     "workspace": {
       "title": "Performance",
       "description": "Your reviews, feedback and development in one workspace.",
+      "managerOpen": "Group People gave you until {until} to finish this. It closed for others on {closed}.",
       "cycle": "Review cycle",
       "openCycle": "Open cycle",
       "empty": "No review is assigned yet",
@@ -33361,6 +33452,40 @@
         "competency": "திறன்",
         "plan": "தொழில் திட்டம்",
         "plans": "திட்ட வரலாறு"
+      },
+      "years": {
+        "title": "ஆண்டு வாரியான பதிவு",
+        "yearEnd": "ஆண்டு இறுதி",
+        "midYear": "ஆண்டு நடு",
+        "other": "பிற மதிப்பாய்வு",
+        "finalTag": "இறுதி · உங்கள் வெகுமதியைத் தீர்மானிக்கிறது",
+        "checkTag": "இடைச் சோதனை · உங்கள் HOD மதிப்பாய்வுக்குப் பிறகு",
+        "checkpoint": "இடைச் சோதனை",
+        "releasedToYou": "ஆண்டு இறுதி முடிவு · உங்களுக்கு வெளியிடப்பட்டது",
+        "final": "ஆண்டு இறுதி முடிவு",
+        "finalNoMid": "ஆண்டு இறுதி முடிவு · ஆண்டு நடுப் பதிவு இல்லை",
+        "pending": "ஆண்டு இறுதி மூடப்பட்டது · உங்களுக்கு இன்னும் வெளியிடப்படவில்லை",
+        "running": "ஆண்டு இறுதி நடைபெறுகிறது · {date} அன்று மூடப்படும்",
+        "coming": "ஆண்டு இறுதி இனி வரவுள்ளது",
+        "none": "ஆண்டு இறுதிப் பதிவு இல்லை",
+        "inProgress": "நடைபெறுகிறது",
+        "notStarted": "இன்னும் தொடங்கவில்லை",
+        "comesAfter": "அளவுத்திருத்தம் மற்றும் HR வெளியீட்டுக்குப் பிறகு உங்கள் முடிவு வரும்."
+      },
+      "card": {
+        "title": "{year} பதிவு",
+        "part": "உங்கள் பதிவு",
+        "developing": "இன்னும் வளர்ந்து வரும் திறன்கள்",
+        "towards": "நீங்கள் நோக்கி வளர்வது",
+        "knowledge": "அறிவு",
+        "marked": "{year} ஆண்டு இறுதியில் உங்கள் நேரடி மேலாளர் இது இன்னும் வளர்ந்து வருவதாகக் குறித்தார்.",
+        "onKpis": "உங்கள் KPI பற்றி",
+        "onCompetencies": "உங்கள் திறன்கள் பற்றி",
+        "empty": "இந்த ஆண்டு இறுதியிலிருந்து இந்த அட்டையில் வேறு எதுவும் காட்டப்படவில்லை."
+      },
+      "progress": {
+        "title": "இன்னும் செய்ய வேண்டியவை",
+        "none": "இந்தச் சுழற்சியில் நீங்கள் செய்ய வேண்டியது எதுவும் இல்லை."
       }
     },
     "evidenceFiles": {
@@ -34653,6 +34778,33 @@
     "protectedOutline": {
       "title": "AI வரிசைப்படுத்திய மூல வரைவரிசை",
       "help": "AI வாசிக்கும் வரிசையை மட்டும் தேர்ந்தெடுத்தது. இவை மூல உண்மைகளும் வார்த்தைகளுமே; புதிய மதிப்பீடுகள், முடிவுகள் அல்லது பொருள் உருவாக்கப்படவில்லை."
+    },
+    "latePass": {
+      "person": "Person",
+      "pick": "Pick a person",
+      "open": "Open",
+      "openTitle": "Give more time or reopen",
+      "openButton": "Give pass and reopen",
+      "openConfirm": "Give {name} more time or reopen: {parts}?",
+      "form": "360 feedback to reopen (about)",
+      "formNone": "None: more time only",
+      "formPick": "Pick one",
+      "formPart": "feedback on {rated}",
+      "managerUntil": "Line manager until (if needed)",
+      "reason": "Reason",
+      "days": "Days (1 to 14, for a step that has closed)",
+      "end": "End pass",
+      "endConfirm": "End the late pass for {name}'s {part}?",
+      "lmOf": "LM of {count}",
+      "teamTitle": "{name}'s direct reports",
+      "teamConfirm": "Reopen or give more time on {parts} for {count} people?",
+      "state_reopen": "Submitted",
+      "state_time": "Closed",
+      "state_none": "Open",
+      "released": "Results out",
+      "notTakingPart": "Not taking part",
+      "openList": "Open late passes",
+      "none": "No late passes are open."
     }
   },
   "performanceCore": {
@@ -42103,7 +42255,8 @@
       "run": "Run",
       "settings": "Settings",
       "schedule": "Schedule",
-      "reports": "Reports"
+      "reports": "Reports",
+      "latePasses": "Late passes"
     },
     "pages": {
       "calendar": "Calendar",
@@ -42128,7 +42281,8 @@
       "careerRoutes": "Career routes",
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
-      "builtByAgent": "Built by the agent"
+      "builtByAgent": "Built by the agent",
+      "latePasses": "Late passes"
     },
     "state": {
       "on": "On for {cycle}",
@@ -60362,6 +60516,101 @@
       "approved": "அங்கீகரிக்கப்பட்டது. இப்போது இயக்கு இந்தப் பதிப்பை அனுப்பும்.",
       "rejected": "நிராகரிக்கப்பட்டது.",
       "withdrawn": "கோரிக்கை திரும்பப் பெறப்பட்டது."
+    }
+  },
+  "performanceDashboard": {
+    "agent": {
+      "title": "Ask OneHR",
+      "sub": "Finds things and takes you there",
+      "foot": "I find things and take you there. Results stay in their cards.",
+      "hi": "Hi {name}.",
+      "hiPlain": "Hi.",
+      "closes": {
+        "checkIn": "Your AI check-in closes {date}.",
+        "kpiSetting": "Your KPI setting closes {date}."
+      },
+      "open": {
+        "checkIn": "Your AI check-in is open.",
+        "kpiSetting": "Your KPI setting is open."
+      },
+      "nothing": "Nothing in the {cycle} needs you right now."
+    },
+    "next": {
+      "railTitle": "{cycle} · closes {date}",
+      "noSteps": "Nothing for you to do in it",
+      "srTitle": "Your next step: {title}",
+      "here": "You are here",
+      "titles": {
+        "kpiResults": "Enter your KPI results",
+        "kpiSubmit": "Review and submit your KPI check-in",
+        "kpiSetting": "Set your KPIs",
+        "competency": "Rate your competencies",
+        "careerPlan": "Your Career Plan",
+        "feedback360": "360 feedback for {count, plural, one {# colleague} other {# colleagues}}",
+        "kpiRemark": "Write your overall remark"
+      },
+      "lines": {
+        "kpiResults": "{count, plural, one {# KPI} other {# KPIs}}, then your overall remark.",
+        "kpiSubmit": "Save & submit is at the foot of the KPI card.",
+        "competency": "{done} of {total} answered, then one overall remark.",
+        "careerPlan": "Your goals, where you want to go, and how far you'd move.",
+        "feedback360": "Mark each behaviour Demonstrate or Developing, then submit.",
+        "kpiRemark": "It goes to your BU CEO with your results, with a file for any KPI above target."
+      },
+      "start": "Start your AI check-in",
+      "continue": "Continue with AI check-in",
+      "openRow": "Open",
+      "due": "Due {date}",
+      "more": "{count} more",
+      "less": "Show less",
+      "only360Title": "Your 360 feedback is done",
+      "only360Line": "Thank you. Your feedback for your colleagues is in.",
+      "notRequiredTitle": "Not required this round",
+      "notRequiredLine": "You’re not required to take part in this review round, so there’s nothing for you to fill in. If you think something is wrong, please contact Group People for assistance.",
+      "completeTitle": "Your review is complete",
+      "completeLine": "Thank you. It's with your manager now.",
+      "nothingTitle": "Nothing needs you right now",
+      "nothingLine": "Nothing in the {cycle} is waiting on you. If a colleague asks for your 360 feedback, or your team needs you, it shows here.",
+      "checkIns": "Check-ins",
+      "dates": {
+        "until": "Open for you until {date}",
+        "opens": "Opens {date}",
+        "closes": "Closes {date}",
+        "closed": "Closed {date}"
+      },
+      "closedWord": "Closed",
+      "notYetWord": "Not yet",
+      "closedTitle": "Your {part} has closed",
+      "notOpenTitle": "Your {part} isn’t open yet"
+    },
+    "history": {
+      "title": "History",
+      "full": "Full record ›",
+      "foot": "Each year shows its talent status once it's released.",
+      "empty": "Your past years appear here once you have one: each year's talent status once it's released, and its report card.",
+      "notReleased": "Not released yet"
+    },
+    "lead": {
+      "title": "Your next step as a leader",
+      "team": "Your team",
+      "review": "Review with AI",
+      "reviewAria": "Review {name} with AI",
+      "progress": "{done} of {total} done",
+      "more": "{count} more",
+      "waiting": "{count, plural, one {# person waiting} other {# people waiting}}",
+      "openTeam": "Open team review",
+      "notDone": "{count} not done",
+      "toDo": "{count} to do",
+      "toCalibrate": "{count} to calibrate",
+      "toLock": "{count, plural, one {# Talent Box to lock} other {# Talent Boxes to lock}}",
+      "state": {
+        "waiting": "Waiting",
+        "shut": "Not open now",
+        "done": "Nothing pending"
+      },
+      "goDept": "Move on to AI+ Dept Review",
+      "goCalibration": "AI+ Calibration",
+      "goTalentBox": "AI+ Talent Box"
     }
   }
 }

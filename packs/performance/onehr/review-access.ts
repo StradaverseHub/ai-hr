@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
 import { onehrCycle, onehrPlan, onehrResult, onehrReview, reviewCycle } from '../../../db/schema';
+import { openedPolicy, useOpenings } from './late-pass-store';
 import { assertWindow, competencySchema, kpiSchema, policySchema, type WindowCell } from './model';
 
 const uuid = z.uuid();
@@ -45,6 +46,17 @@ export async function loadReview(tx: Tx, reviewId: string, lock = false) {
   return {row,native:header.value,cycle,kpis:z.array(kpiSchema).parse(row.kpis),competencies:z.array(competencySchema).parse(row.competencies)};
 }
 export async function isModerator(tx:Tx,id:string,kpiId?:string){const [r]=await tx.execute<{ok:boolean}>(sql`select app.onehr_moderator(${id}::uuid,${kpiId??null}::uuid) as ok`);return !!r?.ok;}
+type LoadedReview = Awaited<ReturnType<typeof loadReview>>;
+/** Who does the step: the person themselves, or the signed-in reviewer. */
+const holdersOf = (r: LoadedReview, self: boolean) => self ? [r.row.employmentId] : r.native.ownEmploymentIds;
+/** The dates of one step on this record, with any late pass or reopen the signed-in person holds for it. */
+export async function assertReviewWindow(tx: Tx, r: LoadedReview, cell: WindowCell, self: boolean) {
+  assertWindow(await openedPolicy(tx,{tenantId:r.row.tenantId},r.row.cycleId,r.cycle.policy,[cell],holdersOf(r,self),r.row.employmentId),cell);
+}
+/** Call when the step is submitted, in the same transaction: what held it open is used up. */
+export async function stepSubmitted(tx: Tx, r: LoadedReview, cell: WindowCell, self: boolean) {
+  for (const holder of holdersOf(r,self)) await useOpenings(tx,r.row.cycleId,holder,[cell],r.row.employmentId);
+}
 export async function writable(tx: Tx, r: Awaited<ReturnType<typeof loadReview>>, cell: WindowCell, expected: number, actor: 'self'|'manager'|'reviewer'|'either'|'moderator') {
   revision(r.row.revision,expected);
   const [participation]=await tx.execute<{ok:boolean}>(sql`select app.assessment_review_participates(${r.row.reviewId}::uuid) as ok`);
@@ -54,7 +66,7 @@ export async function writable(tx: Tx, r: Awaited<ReturnType<typeof loadReview>>
   if (!['open','calibration'].includes(r.cycle.native.status)) throw Error('The cycle is not open.');
   const [frozen]=await tx.select({id:onehrResult.id}).from(onehrResult).where(eq(onehrResult.reviewId,r.row.reviewId));
   if (frozen||r.native.closedAt) throw Error('This assessment has been finalized.');
-  assertWindow(r.cycle.policy,cell);
+  await assertReviewWindow(tx,r,cell,self);
   return {self,manager};
 }
 export async function touchReview(tx: Tx, reviewId: string, data: Partial<typeof onehrReview.$inferInsert>) {

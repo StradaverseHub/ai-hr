@@ -12519,7 +12519,7 @@ export const onehrReview = pgTable('performance_onehr_review', {
   profileId:uuid('profile_id'),profileMatch:text('profile_match'),
   resultsSubmittedAt: timestamp('results_submitted_at', {withTimezone:true}), competencyStatus: text('competency_status').notNull().default('pending'),
   managerPerformance: text('manager_performance'), managerScore: numeric('manager_score',{precision:20,scale:8}),
-  managerRemark: text('manager_remark').notNull().default(''), selfRemark:text('self_remark').notNull().default(''),
+  settingRemark: text('setting_remark').notNull().default(''), settingDoneAt: timestamp('setting_done_at', { withTimezone: true }), managerRemark: text('manager_remark').notNull().default(''), selfRemark:text('self_remark').notNull().default(''),
   managerRemarkByUserId:uuid('manager_remark_by_user_id').references(()=>appUser.id),
   competencySelfSections:jsonb('competency_self_sections').$type<Record<string,string>>().notNull().default({}), competencyManagerSections:jsonb('competency_manager_sections').$type<Record<string,string>>().notNull().default({}),
   competencySelfRemark:text('competency_self_remark').notNull().default(''), competencyManagerRemark:text('competency_manager_remark').notNull().default(''),

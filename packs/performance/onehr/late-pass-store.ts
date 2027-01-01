@@ -2,8 +2,8 @@
 // competencies, career plan and calibration all ask here and hand the answer to `partState`.
 import { sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
-import type { PartDates } from './access-rules';
-import type { WindowCell } from './model';
+import { partState, type PartDates } from './access-rules';
+import type { Policy, WindowCell } from './model';
 
 export type Opening = Pick<PartDates, 'latePassUntil' | 'reopenUntil'>;
 export interface Openings {
@@ -18,7 +18,7 @@ interface Row extends Record<string, unknown> { kind: 'late' | 'reopen'; holder:
 const later = (a: string | null | undefined, b: string) => (a && Date.parse(a) >= Date.parse(b) ? a : b);
 
 /** One query for any number of people. Rows the session may not read are simply absent, so nothing opens by mistake. */
-export async function loadOpenings(tx: Tx, ctx: SessionContext, cycleId: string, holderEmploymentIds: readonly string[]): Promise<Openings> {
+export async function loadOpenings(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>, cycleId: string, holderEmploymentIds: readonly string[]): Promise<Openings> {
   const ids = [...new Set(holderEmploymentIds)];
   const list = sql.join(ids.map(id => sql`${id}::uuid`), sql`, `);
   const rows = ids.length ? await tx.execute<Row>(sql`
@@ -54,4 +54,27 @@ export async function loadOpenings(tx: Tx, ctx: SessionContext, cycleId: string,
 export async function useOpenings(tx: Tx, cycleId: string, holderEmploymentId: string, parts: readonly WindowCell[], subjectEmploymentId: string | null): Promise<void> {
   const list = sql.join(parts.map(p => sql`${storedCell(p)}`), sql`, `);
   await tx.execute(sql`select app.onehr_openings_used(${cycleId}::uuid, ${holderEmploymentId}::uuid, array[${list}]::text[], ${subjectEmploymentId}::uuid)`);
+}
+
+/** The cycle's dates as these holders have them: a closed step held open by a late pass or a reopen closes when that ends.
+ * Every window check on a policy then answers for them. No read when none of the steps has closed. */
+export async function openedPolicy<P extends Pick<Policy, 'windows' | 'opensByDate'>>(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>, cycleId: string, policy: P,
+  parts: readonly WindowCell[], holderEmploymentIds: readonly string[], subjectEmploymentId?: string, now = new Date()): Promise<P> {
+  const dates = (part: WindowCell) => ({ opensAt: policy.windows[part]?.opensAt ?? null, closesAt: policy.windows[part]?.closesAt ?? null, opensByDate: policy.opensByDate });
+  const closed = parts.filter(part => partState(dates(part), now).state === 'closed');
+  if (!closed.length || !holderEmploymentIds.length) return policy;
+  const openings = await loadOpenings(tx, ctx, cycleId, holderEmploymentIds);
+  const windows: Policy['windows'] = { ...policy.windows };
+  for (const part of closed) {
+    const own = dates(part);
+    for (const holder of holderEmploymentIds) {
+      const opening = openings.get(holder, part, subjectEmploymentId);
+      if (!partState({ ...own, ...opening }, now).canAct) continue;
+      // An opening with no end leaves the step with no closing date.
+      const ends = [opening.reopenUntil, opening.latePassUntil].filter((u): u is string => !!u).sort((a, b) => Date.parse(b) - Date.parse(a));
+      windows[part] = { opensAt: own.opensAt ?? own.closesAt, closesAt: opening.reopenUntil === null ? null : ends[0] ?? null };
+      break;
+    }
+  }
+  return { ...policy, windows };
 }

@@ -47,6 +47,7 @@ import { assistantShellFor } from '@/core/assistant-launcher';
 import { NoticePopupSlot, viewerPopupNotice } from '@/components/notice/notice-surfaces';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
+import { OneHrBar } from '@/app/performance/onehr/onehr-bar';
 import {AssistantImportHandoffProvider} from '@/components/assistant/import-handoff';
 import {personnelImportBrowserKey} from '@/lib/personnel-import-browser-key';
 import { viewerIdentity } from '@/lib/viewer';
@@ -77,6 +78,7 @@ import { CommandBar } from '@/components/command-bar';
 import { toursForRoles, WELCOME_TOUR_ID } from '@/lib/onboarding-tour';
 import { isModuleEnabledOrFalse, settingEnabledOrDefault } from '@/core/entitlements';
 import { currentUiTheme } from '@/lib/ui-theme-server';
+import { TEXT_SIZE_COOKIE, resolveTextSize } from '@/lib/text-size';
 import { UiThemeProvider } from '@/components/ui-theme-context';
 import { NavIndexProvider } from '@/components/nav-index-context';
 import {ShellApprovalFactsProvider,type ShellApprovalResult} from '@/components/shell-approval-facts';
@@ -131,6 +133,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // r401 — read through lib/ui-theme-server.ts, the ONE reader, so a page that branches on the theme (the
   // Dashboard, My Profile) gets the very value written here.
   const uiTheme = await currentUiTheme();
+  const textSize = resolveTextSize((await cookies()).get(TEXT_SIZE_COOKIE)?.value);
 
   if (isAuthRoute) {
     // Bare shell for the login flow: fonts + theme + intl, no sidebar / topbar / session.
@@ -138,6 +141,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <html
         lang={locale}
         data-ui-theme={uiTheme}
+        data-text={textSize}
         className={`${fontVariables} h-full antialiased`}
         suppressHydrationWarning
       >
@@ -176,7 +180,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   if (usesOperatorShell) {
     if (pathname !== '/operator' && !pathname.startsWith('/operator/') && pathname !== '/admin/scheduled-actions') redirect('/operator');
     const viewer = await viewerIdentity(session);
-    return <html lang={locale} data-ui-theme={uiTheme} className={`${fontVariables} h-full antialiased`} suppressHydrationWarning>
+    return <html lang={locale} data-ui-theme={uiTheme} data-text={textSize} className={`${fontVariables} h-full antialiased`} suppressHydrationWarning>
       <body className="h-dvh overflow-hidden font-sans">
         <NextIntlClientProvider messages={null}><CatalogClientProvider locale={locale} organisationNames={organisationNames}><Providers><UiThemeProvider theme={uiTheme}>
           <OperatorShell name={viewer.name}>{children}</OperatorShell>
@@ -318,6 +322,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html
       lang={locale}
       data-ui-theme={uiTheme}
+      data-text={textSize}
       className={`${fontVariables} h-full antialiased`}
       suppressHydrationWarning
     >
@@ -551,7 +556,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   still allows PROGRAMMATIC scrolling — so any focus/scrollIntoView deep in a long
                   page shifted the whole canvas (header + sidebar off-screen) with no wheel recovery.
                   Making main the containing block keeps that overflow inside the scroller. */}
-              <main className="relative min-w-0 flex-1 overflow-y-auto pb-1"><div className="atelier-filter-feedback" aria-hidden="true" /><Suspense fallback={null}><BackToInbox /></Suspense><AssistantImportHandoffProvider key={personnelImportBrowserKey(session,scopeIds??allowed.map(company=>company.id))}>{children}</AssistantImportHandoffProvider></main>
+              <main className="relative min-w-0 flex-1 overflow-y-auto pb-1"><div className="atelier-filter-feedback" aria-hidden="true" /><Suspense fallback={null}><OneHrBar session={session} pathname={pathname} /></Suspense><Suspense fallback={null}><BackToInbox /></Suspense><AssistantImportHandoffProvider key={personnelImportBrowserKey(session,scopeIds??allowed.map(company=>company.id))}>{children}</AssistantImportHandoffProvider></main>
               <ShellStatusLine companies={allowed} selected={scopeIds} />
               {/* Keep the reply entry registered even when this login has no launcher. */}
               <AssistantReplyClientEntry>{launcher && <div data-assistant-dock data-position={launcher.position}><AssistantLauncher key={shellScopeKey} position={launcher.position} hiddenAreas={launcher.hiddenAreas} streamReplies /></div>}</AssistantReplyClientEntry>

@@ -10,7 +10,7 @@ import { assessmentDraft } from '../../../db/schema';
 import { competencyBand } from './competency-band';
 import { REVIEW_REMARK_MAX_WORDS, wordCount } from './midyear-competency-model';
 import { frameworkFor } from './model';
-import { audit, touchReview, type loadReview } from './review-access';
+import { audit, stepSubmitted, touchReview, type loadReview } from './review-access';
 import { assessment } from './service';
 import { storedTextRefusal } from './source-screen';
 
@@ -56,5 +56,6 @@ export async function lockCompetencyReviewTx(tx: Tx, ctx: SessionContext, r: Rev
     throw new NeedsRemark(`Your calls move their potential ${before} → ${after}: add your remark on why before you lock.`);
   await tx.delete(assessmentDraft).where(and(
     eq(assessmentDraft.reviewId, reviewId), eq(assessmentDraft.actorUserId, ctx.userId!), eq(assessmentDraft.kind, 'competency_manager')));
+  await stepSubmitted(tx, r, 'tc_approve', false);
   await audit(tx, ctx, reviewId, 'competencies-reviewed');
 }
