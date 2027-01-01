@@ -82,7 +82,7 @@ export type ChainTier = (typeof chainTiers)[number];
 export type ChainStep = { tier: ChainTier; band: string | null; state: 'set' | 'kept' | 'moved' | 'none' | 'hidden'; why: string };
 export type ChainAxis = { axis: 'performance' | 'potential'; steps: ChainStep[]; final: string | null; full: boolean; hasResult: boolean };
 /** app.onehr_leader_result's shape (0665): the database has already cut the chain at the leader's step. */
-export type LeaderChain = { role: LeaderRole; midYear: boolean; frozen: boolean; axes: ChainAxis[]; talent: string | null };
+export type LeaderChain = { role: LeaderRole; midYear: boolean; frozen: boolean; axes: ChainAxis[]; talent: string | null; /** an earlier cycle: its talent status is left out */ talentPast?: boolean };
 /** BG CEOs and group chiefs decided the result, so they read it at once. */
 export const seesAtOnce = (role: LeaderRole) => role === 'bg' || role === 'group';
 export const ledTabs = ['direct', 'dept', 'bu', 'group', 'bg'] as const;
@@ -99,11 +99,11 @@ export function chainSteps(axis: ChainAxis, role: LeaderRole) {
   });
 }
 
-export type LedSummary = { performance: string | null; potential: string | null; talent: string | null; full: boolean; moves: number; you: ('performance' | 'potential')[]; none: boolean };
+export type LedSummary = { performance: string | null; potential: string | null; talent: string | null; talentPast: boolean; full: boolean; moves: number; you: ('performance' | 'potential')[]; none: boolean };
 /** One list row: what this leader may read of the person's results now (the source's summary). */
 export function ledSummary(chain: LeaderChain | null): LedSummary {
   const have = (chain?.axes ?? []).filter((a) => a.hasResult);
-  const out: LedSummary = { performance: null, potential: null, talent: null, full: false, moves: 0, you: [], none: have.length === 0 };
+  const out: LedSummary = { performance: null, potential: null, talent: null, talentPast: false, full: false, moves: 0, you: [], none: have.length === 0 };
   if (!chain || out.none) return out;
   let fullAll = true;
   for (const a of have) {
@@ -115,6 +115,7 @@ export function ledSummary(chain: LeaderChain | null): LedSummary {
   }
   out.full = fullAll;
   out.talent = chain.talent;
+  out.talentPast = !!chain.talentPast;
   return out;
 }
 
