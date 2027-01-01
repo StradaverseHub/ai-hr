@@ -153,10 +153,14 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
 
  // ── Late In, Early Out and Absent ──
  const payable=attendanceDeductionPayable(ctx),yesterday=addCalendarDays(todayInKualaLumpur(),-1);
+ // Every absent date of the periods, read once: the deduction by the Schedule Group, the one by the Payroll Policy and the days shown.
+ const absentSpans=scopes.filter(scope=>scope.attendanceOn).flatMap(scope=>[...scope.attendance,...(facts.deducting.has(scope.result.employmentId)?scope.leave:[])]);
+ const absentFrom=absentSpans.reduce((least,span)=>span.from<least?span.from:least,absentSpans[0]?.from??''),absentTo=absentSpans.reduce((most,span)=>span.to>most?span.to:most,'');
+ const absentDates=absentSpans.length&&absentFrom<=yesterday?await absentDatesByEmployment(tx,absentFrom,absentTo,scopeIds,{until:yesterday}):new Map<string,string[]>();
  const countable=scopes.filter(scope=>payable&&scope.attendanceOn&&scope.payMode!==null&&scope.payMode!=='hourly'&&scope.attendance.length);
  const people=[...Map.groupBy(countable,scope=>scope.result.employmentId)].map(([employmentId,own]):AttendanceDeductionPerson=>({employmentId,spans:own.flatMap(scope=>scope.attendance),
   absent:own.some(scope=>scope.payMode!=='daily')&&!facts.deducting.has(employmentId)}));
- const refused:AttendanceDeductionRefused[]=[],live=await attendanceDeductionDaysTx(tx,ctx,{people,refused});
+ const refused:AttendanceDeductionRefused[]=[],live=await attendanceDeductionDaysTx(tx,ctx,{people,refused,absentDates});
  const stored=await storedDeductionsTx(tx,ctx,{ids:scopeIds,from,to});
  const items=new Map((await attendanceDeductionItemsTx(tx,ctx,{itemIds:[...live.map(total=>total.componentId),...[...stored.values()].map(row=>row.componentId)].filter((id):id is string=>!!id)})).map(item=>[item.id,item]));
  const closed=(result:AttendancePayResult)=>{const run=runOf(result);return run?.status==='closed'&&run.paid;};
@@ -185,18 +189,14 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
  }
 
  // ── Absent days: what is recorded, and what the Payroll Policy deducts from basic pay ──
- const absentSpans=scopes.filter(scope=>scope.attendanceOn).flatMap(scope=>[...scope.attendance,...(facts.deducting.has(scope.result.employmentId)?scope.leave:[])]);
- if(absentSpans.length){
-  const first=absentSpans.reduce((least,span)=>span.from<least?span.from:least,absentSpans[0].from),last=absentSpans.reduce((most,span)=>span.to>most?span.to:most,absentSpans[0].to);
-  // Leave that the reader cannot see would look like absence, so somebody whose leave is hidden gets no absent day at all.
-  const hidden=new Set(refused.filter(row=>row.reason==='leaveHidden').map(row=>row.employmentId)),visible=scopeIds.filter(id=>!hidden.has(id));
-  if(visible.length&&first<=yesterday)for(const [employmentId,dates] of await absentDatesByEmployment(tx,first,last,visible,{until:yesterday}))for(const date of dates){
-   for(const scope of scopeOn(employmentId,date,'attendance'))if(scope.attendanceOn)recordedOn(scope,date).absent=true;
-   if(facts.deducting.has(employmentId))for(const scope of scopeOn(employmentId,date,'leave')){
-    if(scope.payMode!=='monthly')continue;
-    scope.result.lines.push({key:`policy|${date}`,category:'absent',date,periodFrom:date,periodTo:date,payItem:null,payItemState:'policy',effect:'deduction',inputType:'quantity',quantity:'1',unit:'days',amount:{state:'priced_at_payroll'},
-     source:{kind:'absent_policy'},posting:{state:'at_processing'}});
-   }
+ // Leave that the reader cannot see would look like absence, so somebody whose leave is hidden gets no absent day at all.
+ const leaveHidden=new Set(refused.filter(row=>row.reason==='leaveHidden').map(row=>row.employmentId));
+ for(const [employmentId,dates] of absentDates)for(const date of leaveHidden.has(employmentId)?[]:dates){
+  for(const scope of scopeOn(employmentId,date,'attendance'))if(scope.attendanceOn)recordedOn(scope,date).absent=true;
+  if(facts.deducting.has(employmentId))for(const scope of scopeOn(employmentId,date,'leave')){
+   if(scope.payMode!=='monthly')continue;
+   scope.result.lines.push({key:`policy|${date}`,category:'absent',date,periodFrom:date,periodTo:date,payItem:null,payItemState:'policy',effect:'deduction',inputType:'quantity',quantity:'1',unit:'days',amount:{state:'priced_at_payroll'},
+    source:{kind:'absent_policy'},posting:{state:'at_processing'}});
   }
  }
 

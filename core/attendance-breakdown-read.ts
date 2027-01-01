@@ -430,3 +430,10 @@ export function shownAmountCompanies(projection: BreakdownProjection, companyOf:
   }
   return out;
 }
+
+const NO_FACTS: BreakdownFacts = {companyOf: new Map(), amountVisible: new Map(), patterns: [], evidence: [], lines: [], allowances: [], formulas: [], deducting: new Set(), payslips: []};
+/** The day itself (its type, shift and clock times) as the day-by-day review shows it, for a screen that has the results of the day
+ * from another reader (77cc26d7). Reads nothing more than the rows it is given. */
+export function breakdownDayOf(row: AttendanceRangeRow, employmentId: string): Pick<BreakdownDay, 'date' | 'dayType' | 'shiftCode' | 'checkIn' | 'checkOut'> {
+  return assembleAttendanceBreakdown(new Map([[employmentId, [row]]]), NO_FACTS, row.date, row.date).days[0];
+}
