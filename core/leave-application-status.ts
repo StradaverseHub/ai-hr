@@ -118,7 +118,8 @@ export type ApplicationStatusDetails = {
   cancelled: { at: Date | null; byName: string | null; automatic: boolean; requestedAt: Date | null; reason: string | null } | null;
   /** 0c66303a — what cancelling this application for the employee would give back, when HR is offered it here (lib/leave-status.ts
    *  canAdminCancelLeave, for an employee of a company their role covers); otherwise null. An offer, never a permission: adminCancelLeave
-   *  checks everything again. `days` is what the application has taken from a balance so far, and `leaveType` whose balance that is. */
+   *  checks everything again. `days` is the net of what it took from a balance, and `leaveType` the balance a cancellation gives them
+   *  back to (resolveBalanceSourceTypeId, core/leave.ts), which is null when there are none. */
   cancellable: { days: number; leaveType: string | null } | null;
   /** 0c66303a — the days of it that are unpaid because the balance did not cover them (fef49b9a), and the name of the customer's own unpaid
    *  leave type; null when none are. lib/leave-split.ts shows them, as Employee Leave Record did. */
@@ -362,7 +363,7 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
   const [facts] = await tx.execute<{ reason: string | null; remark: string | null; documentName: string | null; submittedAt: string; submittedByName: string | null;
     decidedAt: string | null; decidedByName: string | null; actingMode: string | null; onBehalfOfName: string | null;
     dates: ApplicationStatusDetails['dates'] | null; cancelId: string | null; cancelRequestedAt: string | null; cancelReason: string | null; cancelDates: string[] | null;
-    typeCode: string | null; taken: number; takenFrom: string | null; unpaidDays: number | null; unpaidType: string | null }>(sql`
+    typeCode: string; taken: number; givesBackTo: string; unpaidDays: number | null; unpaidType: string | null }>(sql`
     with named as materialized (select distinct n.employment_id,n.full_name from app.leave_request_approver_names(${uuidArrayParam([origin])}) n)
     select nullif(btrim(lr.reason),'') as reason,nullif(btrim(lr.employee_remark),'') as remark,
       (select a.file_name from leave_request_attachment a where a.leave_request_id=lr.id order by a.created_at desc limit 1) as "documentName",
@@ -372,11 +373,11 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
       case when lr.status='pending' then (select jsonb_agg(jsonb_build_object('id',rd.id,'leaveDate',rd.leave_date::text,'days',rd.days::text,'status',rd.status::text,'rejectReason',rd.reject_reason) order by rd.leave_date)
         from leave_request_date rd where rd.leave_request_id=lr.id) end as dates,
       c.id as "cancelId",c.created_at::text as "cancelRequestedAt",nullif(btrim(c.reason),'') as "cancelReason",c.cancel_dates as "cancelDates",
-      (select lt.code from leave_type lt where lt.id=lr.leave_type_id) as "typeCode",
+      lt.code as "typeCode",
       greatest(0,-coalesce((select sum(l.days) from leave_ledger l where l.source_request_id=lr.id),0))::float8 as taken,
-      (select l.leave_type_id from leave_ledger l where l.source_request_id=lr.id limit 1) as "takenFrom",
-      lr.unpaid_days::float8 as "unpaidDays",(select lt.id from leave_type lt where lt.code='UNPAID' and lt.archived_at is null limit 1) as "unpaidType"
-    from leave_request lr join leave_request o on o.id=${origin}::uuid
+      coalesce(lt.balance_source_type_id,lt.id) as "givesBackTo",
+      lr.unpaid_days::float8 as "unpaidDays",(select u.id from leave_type u where u.code='UNPAID' and u.archived_at is null limit 1) as "unpaidType"
+    from leave_request lr join leave_type lt on lt.id=lr.leave_type_id join leave_request o on o.id=${origin}::uuid
     left join lateral (select x.id,x.created_at,x.reason,x.cancel_dates from leave_cancellation_request x where x.leave_request_id=lr.id and x.status='pending' order by x.created_at desc limit 1) c on true
     where lr.id=${requestId}::uuid`);
   if (!facts) return null;
@@ -411,7 +412,7 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
     cancellation: row.cancelling && facts.cancelId ? { id: facts.cancelId, requestedAt: instant(facts.cancelRequestedAt), reason: facts.cancelReason, dates: [...(facts.cancelDates ?? [])].sort(), levels: levelsOf('cancellation', true) } : null,
     cancelled: row.status === 'cancelled' ? await cancelledTx(tx, requestId) : null,
     cancellable: mine?.administers && canAdminCancelLeave({ status: row.status, typeCode: facts.typeCode, personId: mine.own ? ctx.personId ?? null : null }, ctx.personId)
-      ? { days: facts.taken, leaveType: names.leaveTypes.get(facts.takenFrom ?? '') ?? null } : null,
+      ? { days: facts.taken, leaveType: facts.taken > 0 ? names.leaveTypes.get(facts.givesBackTo) ?? null : null } : null,
     unpaid: facts.unpaidDays ? { days: facts.unpaidDays, leaveType: names.leaveTypes.get(facts.unpaidType ?? '') ?? null } : null,
   };
 }

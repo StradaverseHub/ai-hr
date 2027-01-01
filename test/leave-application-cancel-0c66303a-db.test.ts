@@ -37,7 +37,7 @@ vi.mock('next-intl/server', async () => {
 
 import { cancelLeaveApplicationAction } from '../app/leave/application-status/actions';
 import { setCompensation } from '../core/comp';
-import { decideLeave, requestLeave } from '../core/leave';
+import { decideLeave, decideLeaveCancellation, requestLeave } from '../core/leave';
 import { leaveApplicationStatus } from '../core/leave-application-status';
 import { closeBatch, createBatch, generatePayslips } from '../core/payroll';
 import type { SessionContext } from '../db/client';
@@ -138,6 +138,26 @@ describe('what it does', () => {
     expect(await offered(id)).toEqual({ days: 3, leaveType: 'Annual Leave' });
     expect(said(await cancel({ id }))).toEqual({ toast: CANCELLED });
     expect(await balance()).toBe(20);
+    // Since it was approved the type got its own balance. The days go there, as with every cancellation, and the panel names that one.
+    const later = await f.apply(f.nurul, 1, { leaveTypeId: emergency!.id });
+    for (let level = 0; level < 2 && await f.status(later) === 'pending'; level++) await decideLeave(f.hr, { leaveRequestId: later, decision: 'approved' });
+    await owner.db.update(schema.leaveType).set({ balanceSourceTypeId: null }).where(eq(schema.leaveType.id, emergency!.id));
+    expect(await offered(later)).toEqual({ days: 3, leaveType: 'Urgent Leave' });
+    expect(said(await cancel({ id: later }))).toEqual({ toast: CANCELLED });
+    expect([await balance(), await ledgerBalance(f.nurul.employmentId, emergency!.id)]).toEqual([17, 3]);
+  });
+
+  it('leave that lost one of its dates: each part that stays gives back its own days only', async () => {
+    // The approved application was charged for three days, got them back, and its parts were charged again: its ledger holds all of it.
+    const id = await approved(f.nurul);
+    await decideLeaveCancellation(f.manager.ctx, { cancellationRequestId: await f.cancel(f.nurul, id, [addDays(MON, 1)]), decision: 'approved' });
+    expect(await balance(), 'two of the three days are still taken').toBe(18);
+    const parts = await owner.db.select({ id: schema.leaveRequest.id, startDate: schema.leaveRequest.startDate, status: schema.leaveRequest.status }).from(schema.leaveRequest)
+      .where(eq(schema.leaveRequest.employmentId, f.nurul.employmentId)).orderBy(schema.leaveRequest.startDate);
+    expect(parts.map((part) => [part.startDate, part.status])).toEqual([[MON, 'approved'], [addDays(MON, 1), 'cancelled'], [addDays(MON, 2), 'approved']]);
+    expect(await Promise.all(parts.map((part) => offered(part.id)))).toEqual([{ days: 1, leaveType: 'Annual Leave' }, null, { days: 1, leaveType: 'Annual Leave' }]);
+    expect(said(await cancel({ id: parts[0]!.id }))).toEqual({ toast: CANCELLED });
+    expect([await balance(), await f.status(parts[2]!.id)]).toEqual([19, 'approved']);
   });
 });
 
