@@ -11,7 +11,6 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
 import { adminCompanyContextForPage, scopedSession } from '@/lib/scope';
 import { isAdmin } from '@/lib/authz';
-import { todayInKualaLumpur } from '@/core/leave';
 import type { ReportData } from '@/lib/report-export';
 import { parseInquiryQuery, inquirySearchParams } from '@/lib/leave-inquiry-query';
 import { leaveInquirySnapshot, collectInquiryExport } from '@/packs/leave/service';

@@ -58,7 +58,7 @@ import { withTenant, type SessionContext } from '../db/client';
 import { archiveLeaveType } from '../core/admin';
 import { cancelOwnLeave, decideLeave, editLeaveRequest, requestLeave } from '../core/leave';
 import { hireEmployee } from '../core/org';
-import { leaveRequestsFor, listLeaveTypes } from '../core/read';
+import { leaveRequestsFor } from '../core/read';
 import { requestLeaveAction } from '../app/leave/actions';
 import { myRequestLeave } from '../app/me/actions';
 import LeavePage from '../app/leave/page';

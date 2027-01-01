@@ -225,7 +225,7 @@ describe('what it refuses, with nothing written', () => {
     const id = await f.apply(f.nurul), other = await f.apply(f.nurul, 1);
     await decideLeave(f.hr, { leaveRequestId: id, decision: 'rejected', rejectReason: 'Stock count' });
     expect([await offered(id), said(await cancel({ id }))]).toEqual([null, { error: en.leave.errors.cancellationAlreadyFinal }]);
-    for (const bad of [{ id: '' }, { id: 'x' }, { id: `${other}' or true` }, { id: other, reason: 'x'.repeat(1001) }]) expect(said(await cancel(bad)), JSON.stringify(bad).slice(0, 60)).toEqual({ error: T.errors.invalid });
+    for (const bad of [{ id: '' }, { id: 'x' }, { id: `${other}' or true` }, { id: other, reason: 'x'.repeat(1001) }] as Record<string, string>[]) expect(said(await cancel(bad)), JSON.stringify(bad).slice(0, 60)).toEqual({ error: T.errors.invalid });
     expect(await f.status(other)).toBe('pending');
   });
 });

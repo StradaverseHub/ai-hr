@@ -69,7 +69,6 @@ export async function EntitlementOverview({
   const tf = await getTranslations(LEAVE_FIGURE_NS);
   const { rows, years, selectedYear, currentYear } = overview;
   const missing = t('missingFigure');
-  const emp = encodeURIComponent(overview.employmentId);
   const tableId = 'leave-entitlement-overview-table';
 
   /** The column names: the headings, and above each figure where a row is a block (1e25a432). */

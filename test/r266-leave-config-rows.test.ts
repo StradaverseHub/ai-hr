@@ -55,7 +55,7 @@ import {
 } from '../components/leave-config-map';
 import { leaveConfigTabHref } from '../lib/leave-configuration-tabs';
 import { leavePack, LEAVE_ADMIN_DESTINATIONS } from '../packs/leave';
-import { REGISTERED_ROUTES, SCREENS } from '../lib/permissions';
+import { SCREENS } from '../lib/permissions';
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
