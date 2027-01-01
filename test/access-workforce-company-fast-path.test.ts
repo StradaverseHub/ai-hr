@@ -373,13 +373,20 @@ describe('access_workforce_company fast path (9170)',()=>{
 
  it('holds a deterministic per-call buffer bound (the previous body fails it), and times a per-row reader at scale (POLICY_TIMING_9170)',async()=>{
   const BOUND_MISS=14,BOUND_HIT=32;
-  /** Shared buffers per call over all 70 companies, second run (the first warms the function's cached plan). */
+  /** Shared buffers per call over all 70 companies, after a first run that warms the function's cached plan: the lowest of three.
+   *  What a call reads is in every one of them. A reload of PostgreSQL's own catalogue entries, which background work can cause at any
+   *  moment, is in one: a full check read 19.26 for the employee (928 buffers more in all) and 6 for the manager on the same path. */
   const perCall=async(ctx:SessionContext)=>withTenant(ctx,async tx=>{
    const q=sql`explain (analyze, buffers, format json) select count(*) filter (where app.access_workforce_company(t.id,'workforce.view')) from unnest(${pgArray(allB)}::uuid[]) t(id)`;
    await tx.execute(q);
-   const[r]=await tx.execute<{'QUERY PLAN':[{Plan:Record<string,number>;'Execution Time':number}]}>(q);
-   const p=r['QUERY PLAN'][0];
-   return{buffers:(p.Plan['Shared Hit Blocks']+p.Plan['Shared Read Blocks'])/allB.length,us:Math.round(p['Execution Time']*1000/allB.length)};
+   const runs:{buffers:number;us:number}[]=[];
+   for(let i=0;i<3;i+=1){
+    const[r]=await tx.execute<{'QUERY PLAN':[{Plan:Record<string,number>;'Execution Time':number}]}>(q);
+    const p=r['QUERY PLAN'][0];
+    runs.push({buffers:(p.Plan['Shared Hit Blocks']+p.Plan['Shared Read Blocks'])/allB.length,us:Math.round(p['Execution Time']*1000/allB.length)});
+   }
+   if(new Set(runs.map(run=>run.buffers)).size>1)console.log(`[access-workforce-company] runs differ ${JSON.stringify(runs)}`);
+   return runs.reduce((low,run)=>run.buffers<low.buffers?run:low);
   });
   /** A reader that calls the function once per row, as 42 callers do: the fixture's 1,000 employments joined to their
    * people, under row security as the application role. Second run; its count read separately. */
