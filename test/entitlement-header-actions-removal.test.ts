@@ -121,8 +121,9 @@ describe('962077a8 → 10b59703 → r281: Run Accrual is mounted exactly once, o
     // fed8129b revision 2 — UPDATED ON PURPOSE: Generate Entitlement keeps the wizard, and the run log has a page of its own.
     expect(generatePage).toContain('<GenerateForm');
     expect(generatePage).not.toContain('<GenerateRecords');
-    // The tab it left keeps the pointer where the button was.
-    expect(entitlementsPage).toContain('accrualPointer={accrualPointer}');
+    // The step it left keeps the pointer where the button was (10581fd1: its content is prepared in leave-type-settings.tsx).
+    expect(entitlementsPage).toContain('await leaveTypeSettingsDraw(s, type)');
+    expect(read('/app/admin/leave-config/types/leave-type-settings.tsx')).toMatch(/\n      accrualPointer,\n/);
   });
 
   // 6e9a126e RELEASE THREE — LeaveRulePreviewDialog and components/leave-rule-preview.tsx are DELETED.

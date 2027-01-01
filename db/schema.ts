@@ -13113,12 +13113,16 @@ export const attendancePolicyFinalReceipt=pgTable('attendance_policy_final_recei
 
 // ADR-0120: original holidays and employee-specific replacement allocations remain separate.
 export const replacementHolidayPolicy=pgTable('replacement_holiday_policy',{
- id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull().references(()=>company.id),
+ // 274894d1 (11180): no company = the organisation's own rule, for every company without a rule of its own on the date.
+ id:id(),tenantId:tenantId(),companyId:uuid('company_id').references(()=>company.id),
  effectiveFrom:date('effective_from').notNull(),regime:text('regime').$type<'MY_EA_60D'|'MY_SABAH_103'|'company_confirmed'>().notNull(),
  confirmed:boolean('confirmed').notNull().default(false),restMode:text('rest_mode').$type<'scheduled_rest'|'last_weekly_rest'>().notNull(),
  halfEligible:boolean('half_eligible').notNull().default(false),searchDays:integer('search_days').notNull(),
  reason:text('reason').notNull(),createdBy:text('created_by').notNull(),createdAt:createdAt(),
-},t=>[uniqueIndex('replacement_holiday_policy_date_uq').on(t.tenantId,t.companyId,t.effectiveFrom)]);
+ // 11180: with this version the company gives its own rule up and follows the organisation's again. Never confirmed.
+ followsOrganisation:boolean('follows_organisation').notNull().default(false),
+},t=>[uniqueIndex('replacement_holiday_policy_date_uq').on(t.tenantId,t.companyId,t.effectiveFrom),
+ uniqueIndex('replacement_holiday_policy_organisation_uq').on(t.tenantId,t.effectiveFrom).where(sql`${t.companyId} IS NULL`)]);
 export const replacementHoliday=pgTable('replacement_holiday',{
  id:id(),tenantId:tenantId(),employmentId:uuid('employment_id').notNull().references(()=>employment.id),companyId:uuid('company_id').notNull().references(()=>company.id),
  sourceHolidayId:uuid('source_holiday_id').notNull().references(()=>holiday.id),sourceDate:date('source_date').notNull(),sourceName:text('source_name').notNull(),
@@ -13130,10 +13134,12 @@ export const replacementHoliday=pgTable('replacement_holiday',{
 export const replacementHolidayRevision=pgTable('replacement_holiday_revision',{
  id:id(),tenantId:tenantId(),allocationId:uuid('allocation_id').notNull().references(()=>replacementHoliday.id),employmentId:uuid('employment_id').notNull().references(()=>employment.id),companyId:uuid('company_id').notNull().references(()=>company.id),
  snapshot:jsonb('snapshot').$type<Record<string,unknown>>().notNull(),createdBy:text('created_by').notNull(),createdAt:createdAt(),
-});
+},t=>[index('replacement_holiday_revision_allocation_idx').on(t.allocationId,t.createdAt)]);
 export const replacementHolidayQueue=pgTable('replacement_holiday_queue',{
  tenantId:tenantId(),employmentId:uuid('employment_id').notNull().references(()=>employment.id,{onDelete:'cascade'}),generation:bigint('generation',{mode:'number'}).notNull().default(1),
  requestedAt:timestamp('requested_at',{withTimezone:true}).notNull().defaultNow(),claimedAt:timestamp('claimed_at',{withTimezone:true}),claimedGeneration:bigint('claimed_generation',{mode:'number'}),lastError:text('last_error'),calendarConflicts:jsonb('calendar_conflicts').$type<{date:string;recorded:string|null;holiday:boolean}[]>().notNull().default([]),
+ // 11180: when the employee was last checked (cleared when a rule is saved), and whether a change of this employee alone waits.
+ reconciledAt:timestamp('reconciled_at',{withTimezone:true}),individual:boolean('individual').notNull().default(false),
 },t=>[primaryKey({columns:[t.tenantId,t.employmentId]})]);
 // Immutable, reasoned overrides keep the original submitted chain and decisions intact.
 export const attendanceWorkflowReassignment = pgTable('attendance_workflow_reassignment', {

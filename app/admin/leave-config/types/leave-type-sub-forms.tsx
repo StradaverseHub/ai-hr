@@ -495,7 +495,7 @@ export function EarningMethodForm({
   const creditsOn = !legacyReadOnly && (choice === 'monthly' || choice === 'yearly');
   return (
     // 4a310717 — ONE form and one save, drawn as two boxes: the earning method, and the rounding of the entitlement.
-    <TabCardForm kind="rules" action={action} className="space-y-4 rounded-lg">
+    <TabCardForm kind="rules" needsBalance={t('subStep.earning')} action={action} className="space-y-4 rounded-lg">
       <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
       {/* Tri-state marker: names the HALF of the rule row this form renders. The carry half is a separate
           form, and without this marker an earning-only save would clear its configuration. */}

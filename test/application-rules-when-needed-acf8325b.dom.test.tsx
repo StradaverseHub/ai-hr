@@ -349,7 +349,7 @@ describe('acf8325b · a hidden setting cannot stop a save', () => {
     await nothingToSave();
     await doStep(user, container, ['attachment', 'required']);
     await doStep(user, container, ['document', { after: '7', size: '99', types: [] }]);
-    await waitFor(() => expect(screen.getByTestId('tab-save-bar').textContent).toContain('2 cards changed'));
+    await waitFor(() => expect(screen.getByTestId('tab-save-bar').textContent).toContain('Not saved yet: Application Rules'));
     await doStep(user, container, ['attachment', 'optional']);
     await nothingToSave();
     await doStep(user, container, ['backdating', '9']);
@@ -357,7 +357,7 @@ describe('acf8325b · a hidden setting cannot stop a save', () => {
     // Required again: what was typed is there, counts as a change, and the size is refused as it always was.
     await doStep(user, container, ['attachment', 'required']);
     expect(valuesOf(container, 'attachment').slice(0, 2)).toEqual(['7', '99']);
-    await waitFor(() => expect(screen.getByTestId('tab-save-bar').textContent).toContain('2 cards changed'));
+    await waitFor(() => expect(screen.getByTestId('tab-save-bar').textContent).toContain('Not saved yet: Application Rules'));
     await user.click(barButton(L.save));
     await waitFor(() => expect(within(settingsOf(container, 'attachment')).getByRole('alert').textContent).toBe(en.admin.leaveConfigTypes.saveBar.cardInvalid));
     expect(save).toHaveBeenCalledTimes(1);

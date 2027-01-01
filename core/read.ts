@@ -38,6 +38,7 @@ import {
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { inTenantTransaction } from './tenant-transaction';
 import { decodeJsonFieldRows, decodeJsonFields, jsonFieldsSql, jsonRowsSql } from '../db/json-fields';
 import { assertModuleGate } from './module-gate';
 import { assertAiPrincipalTx, assertAiPresentationPrincipalTx } from './ai-principal';
@@ -174,6 +175,8 @@ import type { ShortNoticeSetting } from '../lib/leave-short-notice';
 import { leaveTypeIs } from '../lib/leave-type-role';
 import { leaveTypeProrationSql, type LeaveTypeProrationView } from './leave-type-proration';
 import { leaveTypeScheduleSql, type StoredLeaveTypeSchedule } from './leave-type-schedule';
+import { leaveTypeDrawnOf, leaveTypeDrawnSql } from './leave-type-drawn';
+import type { LeaveTypeDrawn } from '../lib/leave-type-card-fields';
 import { leaveScheduleSql, nextDailyCreditOn, scheduleReaches, type LeaveSchedule } from './leave-daily-schedule';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
@@ -2289,12 +2292,16 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
  *
  * dea9ee30: and, for the one named by `scheduleFor`, what is stored of its Automatic Entitlement Scheduler. Null for the others.
  * 80f9d462: with it, whether New Joiners and Resignees get only a part of the year.
+ *
+ * 10581fd1: and, for the one named by `drawnFor`, every setting its screen can change, as short texts its Save compares
+ * (core/leave-type-drawn.ts). Null for the others.
  */
 export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
-  opts: { reasonsFor?: string | null; scheduleFor?: string | null } = {},
-): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null; schedule: StoredLeaveTypeSchedule | null; proration: LeaveTypeProrationView | null }[]> {
-  return withTenant(ctx, async (tx) => {
+  opts: { reasonsFor?: string | null; scheduleFor?: string | null; drawnFor?: string | null } = {},
+  outerTx?: Tx,
+): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null; schedule: StoredLeaveTypeSchedule | null; proration: LeaveTypeProrationView | null; drawn: LeaveTypeDrawn | null }[]> {
+  return inTenantTransaction(ctx, outerTx, async (tx) => {
     const rows = await tx
       .select({
         id: leaveType.id,
@@ -2308,12 +2315,13 @@ export function listLeaveTypeApplicationRules(
         reasonOptions: leaveTypeReasonOptionsSql(opts.reasonsFor ?? null),
         schedule: leaveTypeScheduleSql(opts.scheduleFor ?? null),
         proration: leaveTypeProrationSql(opts.scheduleFor ?? null),
+        drawn: leaveTypeDrawnSql(opts.drawnFor ?? null),
       })
       .from(leaveType);
     // 54667f1a: the durations a type kept although its minimum does not stand for them, or null where the minimum decides.
-    return rows.map(({ durations, ...row }) => {
+    return rows.map(({ durations, drawn, ...row }) => {
       const rule = leaveDurationRuleOf({ minDaysPerApplication: row.minDaysPerApplication, durations });
-      return { ...row, keptDurations: rule.followsMinimum ? null : rule.durations };
+      return { ...row, keptDurations: rule.followsMinimum ? null : rule.durations, drawn: leaveTypeDrawnOf(drawn) };
     });
   });
 }

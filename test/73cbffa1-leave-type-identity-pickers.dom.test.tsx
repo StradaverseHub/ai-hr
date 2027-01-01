@@ -125,7 +125,8 @@ const hidden = (form: HTMLFormElement, name: string) =>
 const bar = () => screen.getByTestId('tab-save-bar');
 const saveBtn = (loc: Locale) => within(bar()).getByRole('button', { name: L(loc).save }) as HTMLButtonElement;
 const discardBtn = (loc: Locale) => within(bar()).getByRole('button', { name: L(loc).discardChanges }) as HTMLButtonElement;
-const changedText = (count: number) => (count === 1 ? '1 card changed' : `${count} cards changed`);
+/** 10581fd1 — the bar names the steps that hold a change. */
+const changedText = 'Not saved yet: Basic Information';
 /** What the bar sent for its one card, as the FormData the card's form would have posted. */
 const sentForm = (saveTab: ReturnType<typeof vi.fn<SaveLeaveTypeTab>>): FormData => {
   const { cards } = saveTab.mock.calls[0][0];
@@ -184,7 +185,7 @@ describe('73cbffa1 · one Save / Discard, dirty-gated (in the tab\'s save bar si
     await user.type(nameInput, 'Exam Leave');
     await waitFor(() => expect(saveBtn('en').disabled).toBe(false));
     expect(discardBtn('en').disabled).toBe(false);
-    expect(within(bar()).getByText(changedText(1))).toBeTruthy();
+    expect(within(bar()).getByText(changedText)).toBeTruthy();
 
     // Typing it back to the stored value is "not dirty" again — the snapshot is what is stored.
     await user.clear(nameInput);

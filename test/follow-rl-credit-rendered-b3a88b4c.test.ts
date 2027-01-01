@@ -45,7 +45,7 @@ async function positions(page: Page): Promise<Rects> {
     const out: Record<string, number[]> = {};
     const seen: Record<string, number> = {};
     for (const el of document.querySelectorAll<HTMLElement>('main :is([data-testid], input:not([type="hidden"]), select, button, h2, h3, h4)')) {
-      // The one Save's own line ("1 card changed") is what this press is about.
+      // The one Save's own line ("Not saved yet") and the dots on the steps are what this press is about.
       if (el.closest('[data-testid="tab-save-bar"]') || el.dataset.testid?.startsWith('step-marker')) continue;
       // 80f9d462: the scheduler says at once that it cannot run beside Replacement Credit. Its two sentences keep their room and are
       // named only while they are said; everything around them is measured.
@@ -108,7 +108,7 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
     await target.waitForLoadState('networkidle');
     expect(await target.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|\[\[/);
   };
-  const policy = `/admin/leave-config/policy?leaveType=${w.rl}`;
+  const policy = `/admin/leave-config/types?view=policy&leaveType=${w.rl}`;
   const box = page.getByTestId('follow-rl-credit-box');
 
   // ── A table still gives days: the box is greyed out, the table is named, and its link opens it. ──
@@ -119,7 +119,7 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   expect(await page.getByTestId('policy-tables').count()).toBe(0);
   await shot('01-table-in-the-way');
   await page.getByTestId('follow-rl-credit-blocked').getByRole('link').click();
-  await page.waitForURL(/\/admin\/leave-config\/entitlement-tables\?/);
+  await page.waitForURL((url) => url.searchParams.get('view') === 'tables');
   await page.getByTestId('entitlement-table-list').getByText('Fictional RL Table').first().waitFor();
   await retireEntitlementTemplate(w.ctx, { lineageId: table.lineageId, validTo: TODAY });
 
@@ -173,14 +173,15 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   // ── Entitlement Table says the saved conditions rest (ea12f4c1: they are read there) and shows the companies' own choice, for reading (ef42c78b). ──
   const { eligibility } = await stored(w.rl);
   await owner.db.update(s.leaveType).set({ eligibility: { gender: ['female'] } as never }).where(eq(s.leaveType.id, w.rl));
-  await open(page, `/admin/leave-config/entitlement-tables?leaveType=${w.rl}`);
+  await open(page, `/admin/leave-config/types?view=tables&leaveType=${w.rl}`);
   expect(await page.getByTestId('saved-conditions').innerText()).toContain(words.conditionsNotUsed);
   await shot('05-conditions-rest');
   await owner.db.update(s.leaveType).set({ eligibility }).where(eq(s.leaveType.id, w.rl));
   // An Employee Assignment link opens it too.
   await open(page, `/admin/leave-config/assignment?leaveType=${w.rl}`);
-  expect(new URL(page.url()).pathname).toBe('/admin/leave-config/entitlement-tables');
   await page.getByTestId('tables-from-replacement-credit').waitFor();
+  const at = new URL(page.url());
+  expect([at.pathname, at.searchParams.get('view'), at.searchParams.get('leaveType')]).toEqual(['/admin/leave-config/types', 'tables', w.rl]);
   const assignment = page.getByTestId('replacement-credit-assignment');
   const row = (company: string) => page.getByTestId(`replacement-credit-company-${company}`);
   expect(await row(w.companies.asks).innerText()).toContain('1 of 3');
@@ -221,7 +222,7 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
 
   // ── A phone: no page slides sideways. ──
   const phone = await session(w.b.adminUserId, { width: 375, height: 812 });
-  for (const [name, path] of [['policy', policy], ['application', application], ['tables', `/admin/leave-config/entitlement-tables?leaveType=${w.rl}`]] as const) {
+  for (const [name, path] of [['policy', policy], ['application', application], ['tables', `/admin/leave-config/types?view=tables&leaveType=${w.rl}`]] as const) {
     await open(phone.page, path);
     checks[`phone ${name}: page width`] = await phone.page.evaluate(() => document.documentElement.scrollWidth);
     await shot(`10-phone-${name}`, phone.page);

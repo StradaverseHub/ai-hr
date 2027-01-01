@@ -82,10 +82,11 @@ describe('a line of the list', () => {
     for (const row of everyReason) expect(href(row.reason), row.reason).toBe(generationFixHref(row));
     const at = (reason: GenerationFailedReason) => new URL(href(reason), 'https://hr.example');
     // Written out, not read from the rule: the pages, and what each one is told.
-    expect(at('no_table').pathname).toBe('/admin/leave-config/entitlement-tables');
+    // 10581fd1 — the Entitlement Table step of the leave type's one screen.
+    expect([at('no_table').pathname, at('no_table').searchParams.get('view')]).toEqual(['/admin/leave-config/types', 'tables']);
     expect(at('no_table').searchParams.get('employee')).toBe(who(1));
     expect(at('no_table').searchParams.get('leaveType')).toBe(TYPE);
-    expect(href('no_tables')).toContain('/admin/leave-config/entitlement-tables');
+    expect(href('no_tables')).toBe(`/admin/leave-config/types?view=tables&leaveType=${TYPE}`);
     for (const reason of ['no_tier', 'zero_days'] as const) expect(href(reason), reason).toContain(TABLE);
     expect(href('unconfigured_method')).toContain(TYPE);
     for (const reason of ['table_later', 'information_correction'] as const) {

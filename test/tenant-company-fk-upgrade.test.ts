@@ -648,6 +648,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14560,version:'7',when:1795495011160,tag:'11160_leave_generation_tables_run',breakpoints:true},
  // 31 Dec 2026 (board 80f9d462, 11170, PROVISIONAL) — who gets only a part of the year's leave: the new append-only leave_type_proration_rule table (tenant read, admin add), one row for each leave type from the day after the migration, two triggers on leave_type that write a row for a new type and for a change of the Leave Cycle, employment.end_recorded_at (null on every existing row) with two triggers, and the movement undo's capture triggers on leave_ledger and leave_entitlement_recalc_audit. No ledger row is read or written.
  {idx:14570,version:'7',when:1795495011170,tag:'11170_leave_type_proration_rule',breakpoints:true},
+ // 31 Dec 2026 (board 274894d1, 11180, PROVISIONAL) — one replacement public holiday rule for every company: replacement_holiday_policy.company_id may be empty and follows_organisation is new, the check queue gets reconciled_at and individual, an administrator reads the organisation's version, the owner reads the cases first, five read-only functions, two replaced trigger functions and one bulk_job_kind row. No row is written or changed: no rule is saved and nothing is assigned.
+ {idx:14580,version:'7',when:1795495011180,tag:'11180_replacement_holiday_organisation_rule',breakpoints:true},
  // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
  {idx:15410,version:'7',when:1795495012010,tag:'12010_onehr_yearend_release',breakpoints:true},
  // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
@@ -2872,6 +2874,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // caller), and which of these addresses are taken in the caller's tenant (a definer that checks the caller itself and answers with addresses only).
    {fn:'app.work_email_shared_templates(uuid[])',app:true},
    {fn:'app.work_emails_taken(text[],uuid,uuid)',app:true},
+   // 11180 (board 274894d1): replacement public holidays of the employees the caller administers: the payroll runs that hold their days, their
+   // cases, the leave sent before the day was given, one page of the list, and how far the check is (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.attendance_payroll_protection_read(uuid[],date,date)',app:true},
+   {fn:'app.replacement_holiday_rows(uuid[])',app:true},
+   {fn:'app.replacement_holiday_leave(uuid[])',app:true},
+   {fn:'app.replacement_holiday_cases(text,uuid[],text,date,date,uuid,boolean,integer)',app:true},
+   {fn:'app.replacement_holiday_check_progress()',app:true},
    // 12010 to 12040: Performance Year-End. The super admin test, the re-pin request and the released talent status are the application's; the
    // seat readers and the calculation login's attach are their owner's alone.
    {fn:'app.onehr_ye_super()',app:true},
@@ -5173,6 +5182,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {restrictive:true,table:"leave_approval_template",name:"leave_approval_template_scope_insert",cmd:"INSERT",role:"ai_hr_app",using:null,check:"NOT all_companies OR NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[])))"},
    {restrictive:true,table:"leave_approval_template",name:"leave_approval_template_scope_update",cmd:"UPDATE",role:"ai_hr_app",using:"NOT EXISTS (SELECT 1 FROM public.leave_approval_workflow_order o WHERE o.tenant_id = app.current_tenant_id()) OR CASE WHEN all_companies THEN NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[]))) ELSE NOT EXISTS (SELECT 1 FROM public.leave_approval_template_company l WHERE l.template_id = leave_approval_template.id AND NOT (l.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))) END",check:"NOT EXISTS (SELECT 1 FROM public.leave_approval_workflow_order o WHERE o.tenant_id = app.current_tenant_id()) OR CASE WHEN all_companies THEN NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[]))) ELSE NOT EXISTS (SELECT 1 FROM public.leave_approval_template_company l WHERE l.template_id = leave_approval_template.id AND NOT (l.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))) END"},
    {restrictive:true,table:"leave_approval_template",name:"leave_approval_template_scope_delete",cmd:"DELETE",role:"ai_hr_app",using:"NOT EXISTS (SELECT 1 FROM public.leave_approval_workflow_order o WHERE o.tenant_id = app.current_tenant_id()) OR CASE WHEN all_companies THEN NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[]))) ELSE NOT EXISTS (SELECT 1 FROM public.leave_approval_template_company l WHERE l.template_id = leave_approval_template.id AND NOT (l.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))) END",check:null},
+   // 11180 (board 274894d1): an administrator reads the organisation's version, which their own roster change applies; the owner, inside the
+   // functions that check the caller themselves, reads the cases of the tenant first. It gives ai_hr_app nothing.
+   {table:"replacement_holiday_policy",name:"replacement_holiday_policy_organisation_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id IS NULL AND (SELECT NOT (app.employment_admin_maps(true)->'a' ? 'none'))",check:null},
+   {table:"replacement_holiday",name:"zz_replacement_holiday_definer_read",cmd:"SELECT",role:"public",using:"current_user <> 'ai_hr_app' AND tenant_id = (SELECT app.current_tenant_id())",check:null},
    // 11130 (board 1d8bcf8e): the rule on the visible people that both tables have already, and one condition more, under a name that is asked
    // first by a transaction that reads many requests. It gives nobody a row they could not read before.
    {table:"attendance_workflow_request",name:"zz_attendance_visible_first",cmd:"SELECT",role:"ai_hr_app",using:"(SELECT coalesce(current_setting('app.attendance_visible_first', true), '') = 'on') AND tenant_id = app.current_tenant_id() AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},

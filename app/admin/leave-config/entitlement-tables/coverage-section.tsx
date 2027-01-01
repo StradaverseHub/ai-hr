@@ -11,7 +11,6 @@
  * READ WHEN IT IS NEEDED: when the list comes near the screen, or at once when the address asks for it.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Card, inputCls, pagerStepButtonCls, theadCls } from '@/components/ui';
 import { MultiSelectPopover } from '@/components/ui/multi-select-popover';
@@ -20,11 +19,12 @@ import { COVERAGE_STATUSES, type EntitlementCoverageRow } from '@/lib/entitlemen
 import { BELOW_LEAVE_TYPE_HEADER, EMPLOYEE_COVERAGE_ID } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
 import { listEntitlementCoverageAction } from './coverage-actions';
-import { COVERAGE_LISTS, addressWith, coverageViewFrom, type CoverageListParam } from './coverage-address';
+import { COVERAGE_LISTS, coverageViewFrom, type CoverageListParam } from './coverage-address';
 import { NO_FILTERS } from './coverage-cards';
 import { CoverageDrawer } from './coverage-drawer';
 import type { FollowingTypes } from './employee-tables';
 import { CoverageStatusBadge, useCoverageWords, type CoverageWords } from './coverage-words';
+import { useTablesSearchParams, writeTablesAddress } from './tables-address';
 import { useAnswer } from './use-answer';
 
 const PAGE_SIZE = 50;
@@ -52,7 +52,7 @@ export function EmployeeCoverage({
   const t = useTranslations('admin.entitlementCoverage');
   const tSelection = useTranslations('admin.entitlementSelection');
   const words = useCoverageWords(sections);
-  const params = useSearchParams();
+  const params = useTablesSearchParams();
   const view = coverageViewFrom(params);
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -75,8 +75,7 @@ export function EmployeeCoverage({
   /** Where Previous goes from each page opened here. A page opened from an address goes back to the first. */
   const [before, setBefore] = useState<Record<string, string | null>>({});
 
-  const go = (change: Parameters<typeof addressWith>[1], how: 'pushState' | 'replaceState' = 'pushState') =>
-    window.history[how](null, '', addressWith(new URLSearchParams(window.location.search), change));
+  const go = writeTablesAddress;
 
   // The search box types freely; the address follows a moment later. A search set from outside (a figure, Back) shows here.
   const q = view.filter.q ?? '';

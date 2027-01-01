@@ -20,6 +20,7 @@ import { hireEmployee } from '../core/org';
 import * as s from '../db/schema';
 import { LOCALE_COOKIE } from '../i18n/config';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { leaveTypeScreenHref } from '../lib/leave-configuration-tabs';
 import { slotOn } from '../lib/leave-schedule';
 import en from '../messages/en.json';
 import ta from '../messages/ta.json';
@@ -101,7 +102,7 @@ it('the section on Leave Policy: turned on, saved with the button at the top, an
   const open = async (id: string, locale: Locale, [width, height]: readonly [number, number]) => {
     await cookie(LOCALE_COOKIE, locale);
     await page.setViewportSize({ width, height });
-    expect((await preview!.goto(page, `/admin/leave-config/policy?leaveType=${id}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    expect((await preview!.goto(page, leaveTypeScreenHref(id, 'policy'), { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
     await card.filter({ visible: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
     await expect.poll(() => card.count(), soon).toBe(1);
