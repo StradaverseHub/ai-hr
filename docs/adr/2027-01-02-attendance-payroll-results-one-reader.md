@@ -1,0 +1,49 @@
+# What attendance gives to Payroll is read by one reader, from the owners Payroll asks
+
+Date: 2 January 2027. Status: step 1 of board 77cc26d7, built on branch `claude/attendance-payroll-results-77cc26d7` for review. No
+migration. Not installed. This record grants no deployment authority.
+
+## Context
+
+Overtime, allowances, shift premium, Late In, Early Out and Absent reach Payroll by different ways, at different moments and from different
+cut-off periods. HR could see each of them for one employee (Attendance Breakdown), or only after Payroll was processed. Approved overtime
+that nobody sent to Payroll showed nowhere. The next steps, closing attendance and Retrieve Closed Attendance Results, need the same figures
+stored and read back.
+
+## Decisions
+
+1. **One reader, `attendancePayResultsTx` (`packs/attendance/pay-results.ts`), for many employees at once.** Attendance Payroll Results, the
+   daily table on an employee's Attendance screen and Attendance Breakdown show its lines. It has no rule of its own: each part comes from
+   the owner that the payroll run asks. Where the run had a rule inside it, the rule moved to an owner that both call (cut-off periods and paid
+   days of many employees: `packs/payroll/paid-days.ts`; the amount of a shift premium: `lib/shift-premium.ts`).
+2. **The result is plain data, line by line** (`lib/attendance-pay-results.ts`): date, Payroll Category, Pay Item, quantity and unit or amount,
+   source with its identifiers, and whether Payroll has it. Totals are added from the lines by one function. Closing can store the lines
+   and read them back without working anything out again.
+3. **A figure that an owner refuses is a reason, never a zero.** Unclear leave, overtime that is not settled, leave or pay that the reader may
+   not see: the row says which date and why. Late In and Early Out are shown apart, with one deduction, because they share one Pay Item.
+4. **One row for an employee and a company.** Somebody who moved company in the month has two, because each payroll pays its own days. Overtime
+   and attendance can have different cut-off periods: both are shown.
+5. **Who sees it: HR Admins, in the companies their role was given for.** Pay Items and amounts need payroll rights for that company, as in
+   Attendance Breakdown. The file is a payroll workbook, so it needs payroll rights for every company in it.
+6. **The warning before processing and closing stops nothing.** It counts approved Overtime Pattern days of the overtime period that are in no
+   payroll. A check that fails says so and lets HR go on.
+
+## Consequences
+
+- A list page reads results for the employees on it only, in a fixed number of statements (`test/77cc26d7-attendance-pay-scale.test.ts`:
+  5,000 employees, 31 days). The list, its filters and its count are SQL. The file is a background job.
+- The monthly overtime maximum moves hours to another Pay Item while Payroll is processed, and counts day by day from the start of the overtime
+  cut-off. The page shows the hours under the Pay Item they were recorded with and says so. A change on an earlier day moves the split of
+  the later days of that period, so closing must store the whole period, not one day.
+- Payroll prices older overtime (without a Pay Item) from the month's minutes. The page shows the hours and "Priced by Payroll".
+
+## Rejected
+
+- **Reading payslips.** They have no dates, and nothing before Payroll is processed.
+- **A table of results in this step.** Nothing closes attendance yet, so a stored copy could only go out of date.
+- **Adding the download to the attendance export job.** Its database rule accepts only the inputs it knows, and a payroll workbook is already
+  prepared, protected and listed by the payroll export.
+
+Evidence: `test/77cc26d7-attendance-pay-results-db.test.ts` (the page's figures equal the payroll lines, by route),
+`test/77cc26d7-attendance-pay-screens-db.test.ts`, `test/77cc26d7-attendance-pay-scale.test.ts`, `test/77cc26d7-attendance-pay-text.test.ts`,
+`test/77cc26d7-attendance-pay-results.browser.test.tsx` and `test/77cc26d7-attendance-pay-results-rendered.test.ts`.
