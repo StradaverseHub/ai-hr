@@ -65,7 +65,14 @@ describe('app.payroll_tax_basis_source_digest',()=>{
   await owner.db.update(schema.payComponent).set({includedInPcb:true}).where(eq(schema.payComponent.id,travel.id));
   const stats=await owner.client`select relname,n_live_tup::int live,n_mod_since_analyze::int modified,last_autoanalyze::text at,(select reltuples::int from pg_class c where c.oid=s.relid) planned from pg_stat_user_tables s where relname like 'payroll_%' or relname in ('payslip','employment','person') order by n_live_tup desc limit 14`;
   console.error('[diag-basis] stats '+JSON.stringify(stats));
-  for(const round of ['as it is','again','after analyze']){if(round==='after analyze')await owner.client`analyze`;console.error('[diag-basis] == '+round);await previewTaxBasisRecalculation(ctx,{companyId:b.companyId,year:2026,upToMonth:MONTHS,employmentIds:null});}
+  const tables=['payslip','payroll_batch','payroll_history_import_record','payroll_history_import_snapshot','payroll_history_import_revision'];
+  const su=await owner.client`select current_user u,(select rolsuper from pg_roles where rolname=current_user) su`;console.error('[diag-basis] user '+JSON.stringify(su));
+  const clear=async()=>{for(const n of tables){await owner.client`delete from pg_statistic where starelid=('public.'||${n})::regclass`;await owner.client`update pg_class set reltuples=-1,relpages=0 where oid=('public.'||${n})::regclass`;}};
+  const slow:string[]=[];
+  for(let mask=0;mask<32;mask++){await clear();const on=tables.filter((_,k)=>mask&(1<<k));for(const n of on)await owner.client.unsafe('analyze public.'+n);
+   const at=performance.now();await previewTaxBasisRecalculation(ctx,{companyId:b.companyId,year:2026,upToMonth:MONTHS,employmentIds:null});const ms=Math.round(performance.now()-at);
+   console.error('[diag-basis] MASK '+mask+' '+ms+' ms analyzed: '+(on.join(',')||'none'));if(ms>8000)slow.push(on.join(','));}
+  console.error('[diag-basis] SLOW '+JSON.stringify(slow));await owner.client`analyze`;
   const preview=await previewTaxBasisRecalculation(ctx,{companyId:b.companyId,year:2026,upToMonth:MONTHS,employmentIds:null});
   expect(preview.eligibleCount).toBe(EMPLOYEES);
   const opened=await confirmTaxBasisRecalculation(ctx,{previewId:preview.previewId,previewHash:preview.previewHash});
