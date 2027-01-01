@@ -122,7 +122,8 @@ export interface ChairStepsRead { cycle: string | null; n: number; done: number;
 export interface ChairStep { key: 'ratings' | 'leaders' | 'results'; state: 'done' | 'turn' | 'later';
   say: 'doneOf' | 'ratedOf' | 'noRatings' | 'locked' | 'opensOn' | 'notOpen' | 'noLeaders' | 'placed' | 'released' | 'notYet';
   done: number; n: number; date: string | null; link: boolean }
-export interface ChairYearEnd { title: string | null; steps: ChairStep[] }
+/** `unavailable`: his leaders' box could not be read, so its step is left out. */
+export interface ChairYearEnd { title: string | null; steps: ChairStep[]; unavailable?: boolean }
 
 /** `_chair_leaders_step`. */
 export function leadersStep(box: { locked: boolean; closed: boolean; opensOn: string | null; people: readonly Pick<ChairLeader, 'shown'>[] }): ChairStep {

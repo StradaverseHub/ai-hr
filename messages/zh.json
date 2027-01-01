@@ -36511,6 +36511,7 @@
       "yearEnd": {
         "title": "年终",
         "sub": "您的部分：360 评估和您的领导的 Talent Box",
+        "unavailable": "暂时无法显示您的领导的 Talent Box。",
         "steps": "已完成 {done}/{n} 个步骤",
         "opens": "年终时开放",
         "ratings": "您的 360 评分",

@@ -36511,6 +36511,7 @@
       "yearEnd": {
         "title": "Year-End",
         "sub": "Your part: the 360 and your leaders' Talent Box",
+        "unavailable": "Can't show your leaders' Talent Box right now.",
         "steps": "{done} of {n} steps done",
         "opens": "Opens at Year-End",
         "ratings": "Your 360 ratings",

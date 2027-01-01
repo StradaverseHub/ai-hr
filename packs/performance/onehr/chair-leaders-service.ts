@@ -52,13 +52,21 @@ export const chairLeadersPage = async (group?: string) => chairLeadersFor((await
 /** His Year-End at a glance on the Performance page (`_chair_dash`). Null for anyone but the holder of the seat. */
 export async function chairYearEndFor(s: SessionContext): Promise<ChairYearEnd | null> {
   if (!chairOn(process.env)) return null;
-  return withTenant(s, async (tx) => {
+  const card = (withBox: boolean) => withTenant(s, async (tx) => {
     const [row] = await tx.execute<{ r: ChairStepsRead | null }>(sql`select app.onehr_ye_chair_steps() as r`);
     if (!row?.r) return null;
-    const box = row.r.cycle ? await load(tx, s, 'ec.view') : null;
+    const box = withBox && row.r.cycle ? await load(tx, s, 'ec.view') : null;
     return chairYearEnd(row.r, box && !box.refused
       ? { locked: box.read.locked, closed: box.closed !== null, opensOn: box.opensOn, people: box.view().people } : null);
   });
+  try {
+    return await card(true);
+  } catch (error) {
+    // The kind of error only: no error text goes to the log.
+    console.error('[chair-year-end] leaders step unavailable', error instanceof Error ? error.name : typeof error);
+    const rest = await card(false);
+    return rest && { ...rest, unavailable: true };
+  }
 }
 
 const no = (message: string): LeadersResult => ({ ok: false, message });

@@ -3,10 +3,13 @@
  * row (20033, 20034), and the Grade H helper's conversations (20035). Everyone here is invented. */
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ChairYearEndCard } from '../app/performance/onehr/chair-year-end';
 import { hireEmployee } from '../core/org';
 import { withTenant, type SessionContext } from '../db/client';
 import type { ChairBoxMore } from '../packs/performance/onehr/chair-box-model';
+import { chairYearEndFor } from '../packs/performance/onehr/chair-leaders-service';
 import { readChairBox, saveChair } from '../packs/performance/onehr/chair-service';
 import { gradehBuThread, gradehHodThread, askGradehHodHelper } from '../packs/performance/onehr/gradeh-agent-service';
 import { listPersonConversations, openPersonConversation } from '../packs/performance/onehr/person-conversations';
@@ -14,6 +17,16 @@ import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedB
 import { load } from './support/yearend-release-db';
 
 const ai = vi.hoisted(() => ({ on: true, shut: null as string | null, cycle: '' }));
+const calc = vi.hoisted(() => ({ fails: false }));
+vi.mock('../packs/performance/onehr/chair-review-service', async (real) => {
+  const m = await real<typeof import('../packs/performance/onehr/chair-review-service')>();
+  return { ...m, liveOf: (...a: Parameters<typeof m.liveOf>) => (calc.fails ? Promise.reject(new RangeError('Invented words about Person 2')) : m.liveOf(...a)) };
+});
+vi.mock('next-intl/server', async () => {
+  const { createTranslator } = await import('next-intl');
+  const en = (await import('../messages/en.json')).default;
+  return { getTranslations: async (namespace: string) => createTranslator({ locale: 'en', messages: en, namespace: namespace as never }) };
+});
 vi.mock('../packs/performance/onehr/ai-settings', async (real) => ({ ...await real<object>(), assessmentAiConfigTx: async () => (ai.on ? {} : null) }));
 
 // The page's own view, whose bands are another file's; who may save and read is the database's, unmocked.
@@ -38,7 +51,7 @@ const everyoneElse = (not: (keyof typeof people)[]) => [...Object.entries(people
 
 beforeAll(async () => { await migrateTestDb(); }, 600_000);
 afterAll(async () => { await closeAll(); });
-afterEach(() => { vi.unstubAllEnvs(); ai.on = true; ai.shut = null; });
+afterEach(() => { vi.unstubAllEnvs(); ai.on = true; ai.shut = null; calc.fails = false; });
 beforeEach(async () => {
   await resetDb();
   vi.stubEnv('ONEHR_GRADEH', '1');
@@ -226,6 +239,32 @@ describe('the Executive Chairman\'s Year-Ends', () => {
     it('the app login reads neither the bands nor the work places itself', async () => {
       for (const q of [sql`select 1 from onehr_ye_offline_band`, sql`select * from app.onehr_chair_place(${people.staff.employmentId}::uuid)`])
         for (const ctx of [people.chair.ctx, superAdmin]) await expect(withTenant(ctx, (tx) => tx.execute(q))).rejects.toThrow();
+    });
+    it('gives nobody offline in a Mid-Year cycle, or in one with no potential', async () => {
+      await offline(1, 3); await release(5, 2); await lock('CoA');
+      expect(await ids()).toEqual([3]);
+      const cycle = (set: SQL) => own(sql`update onehr_ye_cycle set ${set} where tenant_id=${base.tenantId} and id=5`);
+      await cycle(sql`half=1`);
+      expect(await ids(), 'Mid-Year').toEqual([]);
+      await cycle(sql`half=2, no_potential=1`);
+      expect(await ids(), 'no potential').toEqual([]);
+    });
+    it('keeps his other steps, and says so, when his leaders\' box cannot be read', async () => {
+      vi.stubEnv('ONEHR_CHAIR', '1');
+      await own(sql`update onehr_ye_person set manager_id=1, bgceo_bg='BGA' where tenant_id=${base.tenantId} and id=2`);
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        for (const [why, name, broken] of [['login missing', 'YearendCalcConnectionError', false], ['calculation failing', 'RangeError', true]] as const) {
+          vi.stubEnv('YEAREND_CALC_DATABASE_URL', '');
+          calc.fails = broken; log.mockClear();
+          const card = (await chairYearEndFor(people.chair.ctx))!;
+          expect([card.unavailable, card.title, card.steps.map((x) => x.key)], why).toEqual([true, 'FY2026 Year-End', ['ratings', 'results']]);
+          expect(log.mock.calls, why).toEqual([['[chair-year-end] leaders step unavailable', name]]);
+          const page = renderToStaticMarkup(await ChairYearEndCard({ card }));
+          expect(page, why).toContain('Can&#x27;t show your leaders&#x27; Talent Box right now.');
+          expect(page, why).not.toMatch(/steps done/);
+        }
+      } finally { log.mockRestore(); }
     });
     it('only the super admin ticks a filter, from the list, and his other switches stay', async () => {
       vi.stubEnv('ONEHR_CHAIR', '1');

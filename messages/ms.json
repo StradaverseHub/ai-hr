@@ -36511,6 +36511,7 @@
       "yearEnd": {
         "title": "Akhir Tahun",
         "sub": "Bahagian anda: 360 dan Talent Box ketua-ketua anda",
+        "unavailable": "Talent Box ketua-ketua anda tidak dapat dipaparkan buat masa ini.",
         "steps": "{done} daripada {n} langkah selesai",
         "opens": "Dibuka pada Akhir Tahun",
         "ratings": "Penilaian 360 anda",

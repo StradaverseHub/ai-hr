@@ -13,8 +13,10 @@ export async function ChairYearEndCard({ card }: { card: ChairYearEnd }) {
       <div className="space-y-1">
         <h2 className="text-sm font-medium">{card.title ?? t('title')}</h2>
         <p className="text-sm text-muted-foreground">{card.steps.length
-          ? `${t('sub')} · ${t('steps', { done: card.steps.filter((x) => x.state === 'done').length, n: card.steps.length })}` : t('opens')}</p>
+          ? [t('sub'), !card.unavailable && t('steps', { done: card.steps.filter((x) => x.state === 'done').length, n: card.steps.length })].filter(Boolean).join(' · ')
+          : t('opens')}</p>
       </div>
+      {card.unavailable && <p className="text-sm text-muted-foreground">{t('unavailable')}</p>}
       {card.steps.length > 0 && (
         <ul className="divide-y divide-border text-sm">
           {card.steps.map((x) => (

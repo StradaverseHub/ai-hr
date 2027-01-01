@@ -36511,6 +36511,7 @@
       "yearEnd": {
         "title": "Cuối năm",
         "sub": "Phần của bạn: 360 và Talent Box của các lãnh đạo thuộc bạn",
+        "unavailable": "Hiện chưa thể hiển thị Talent Box của các lãnh đạo thuộc bạn.",
         "steps": "Xong {done}/{n} bước",
         "opens": "Mở vào cuối năm",
         "ratings": "Đánh giá 360 của bạn",
