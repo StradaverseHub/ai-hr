@@ -191,7 +191,8 @@ describe('the overview from one read of the employee\'s leave rows', () => {
           const asked = { includeHidden: true, includeArchived: true, includeIneligible, asOf };
           const live = await leaveBalancesTx(tx, ctx, me.employmentId, 'en', asked), ids = live.map((row) => row.leaveTypeId);
           expect(ids, 'the rows are there to be compared').toEqual(expect.arrayContaining(['annual', 'anniversary', 'hidden', 'borrower', ...(asOf === TODAY ? ['retired'] : [])].map((key) => types[key])));
-          expect(ids.includes(types.female!), 'the one for women only when it is asked for').toBe(includeIneligible);
+          // The one for women: only when it is asked for, and from its first record on, which is of February 2026.
+          expect(ids.includes(types.female!), `for women, ${asOf} ${includeIneligible}`).toBe(includeIneligible && asOf !== '2025-12-31');
           expect(await leaveBalancesTx(tx, ctx, me.employmentId, 'en', asked, own), `${asOf} ${includeIneligible}`).toStrictEqual(live);
         }
         const chosen = { requestedTypeIds: [types.annual!, types.anniversary!] };
