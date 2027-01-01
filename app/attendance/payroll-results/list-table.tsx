@@ -20,7 +20,7 @@ const samePeriods = (rows: readonly AttendancePayTableRow[]) => {
 /** The figures of one result, and under each the plain reason where it cannot be given. */
 export function AttendancePayFigures({result, only}: {result: AttendancePayResult; only: 'overtime' | 'allowances' | 'lateEarly' | 'absent' | 'other'}) {
   const say = useTranslations('attendance.payResults'), t = say as unknown as AttendancePaySay, totals = attendancePayTotals(result);
-  const small = 'block text-xs text-muted-foreground', warn = 'block text-xs text-amber-700 dark:text-amber-400';
+  const small = 'block text-xs text-muted-foreground', warn = 'block text-xs text-amber-800 dark:text-amber-400';
   const refused = (reasons: readonly string[]) => result.refusals.filter((refusal) => reasons.includes(refusal.reason));
   const dates = (rows: typeof result.refusals) => new Set(rows.map((row) => row.date)).size;
   const hasOvertime = totals.overtimeDays > 0;
@@ -56,7 +56,7 @@ export function AttendancePayRemarks({result}: {result: AttendancePayResult}) {
   const say = useTranslations('attendance.payResults'), locale = useLocale(), t = say as unknown as AttendancePaySay;
   const reasons = payRefusalTexts(result.refusals, t), notes = result.notes.map((note) => payNoteText(note, result, {t, locale}));
   return reasons.length || notes.length ? <ul className="space-y-0.5 text-xs text-muted-foreground" data-pay-remarks="">
-    {reasons.map((text) => <li key={text} className="text-amber-700 dark:text-amber-400">{text}</li>)}{notes.map((text) => <li key={text}>{text}</li>)}</ul> : null;
+    {reasons.map((text) => <li key={text} className="text-amber-800 dark:text-amber-400">{text}</li>)}{notes.map((text) => <li key={text}>{text}</li>)}</ul> : null;
 }
 
 /**
@@ -65,7 +65,7 @@ export function AttendancePayRemarks({result}: {result: AttendancePayResult}) {
  */
 export function AttendancePayTable({rows, showCompany}: {rows: readonly AttendancePayTableRow[]; showCompany: boolean}) {
   const say = useTranslations('attendance.payResults'), locale = useLocale(), t = say as unknown as AttendancePaySay;
-  const th = 'px-3 py-2 font-medium', td = 'px-3 py-3 align-top', uniform = samePeriods(rows), first = rows.flatMap((row) => row.results)[0]?.result;
+  const th = 'px-2 py-2 font-medium', td = 'px-2 py-3 align-top', uniform = samePeriods(rows), first = rows.flatMap((row) => row.results)[0]?.result;
   return (
     <>
       {uniform && first && <p className="px-4 pb-3 text-xs text-muted-foreground" data-pay-periods="">{[...payPeriodLines(first, t), t('periodAllowance', {month: formatPayPeriodMonth(first.payMonth, locale)})].join(' · ')}</p>}
@@ -90,7 +90,7 @@ export function AttendancePayTable({rows, showCompany}: {rows: readonly Attendan
                 <td className={td}><AttendancePayFigures result={result} only="lateEarly" /></td>
                 <td className={td}><AttendancePayFigures result={result} only="absent" /></td>
                 <td className={td}><AttendancePayFigures result={result} only="other" /></td>
-                <td className={`${td} min-w-[14rem] pr-4`}><AttendancePayRemarks result={result} /></td>
+                <td className={`${td} min-w-[12rem] pr-4`}><AttendancePayRemarks result={result} /></td>
               </tr>
             )))}
           </tbody>

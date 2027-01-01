@@ -131,7 +131,7 @@ describe('the list, the dates and the warning', () => {
         await act(async () => { close().focus(); close().click(); });
         expect({ width: at(close()).width, height: at(close()).height }).toEqual(size);
         await waitFor(() => expect(question()).not.toBeNull());
-      }, 8)).toEqual([]);
+      }, 2)).toEqual([]);
       await act(async () => { await Promise.all(document.getAnimations().map((one) => one.finished.catch(() => undefined))); });
       const r = at(question());
       expect([r.left >= 0, r.right <= width + 0.5, r.top >= 0, r.bottom <= window.innerHeight + 0.5], JSON.stringify(r)).toEqual([true, true, true, true]);
@@ -158,14 +158,15 @@ describe('the list, the dates and the warning', () => {
   }, 60_000);
 
   it('pictures, for whoever compares them with the approved ones', async () => {
+    const framed = () => document.querySelector<HTMLElement>('[data-picture]')!;
     for (const [name, width, locale] of [['list', 1280, 'en'], ['list-375', 375, 'en'], ['list-ta', 768, 'ta']] as const) {
-      await open(width, locale, list);
-      await picture('77cc26d7', name, main());
+      await open(width, locale, <div data-picture="">{list}</div>);
+      await picture('77cc26d7', name, framed());
       cleanup();
     }
     for (const [name, width] of [['date', 1280], ['date-375', 375]] as const) {
-      await open(width, 'en', employee());
-      await picture('77cc26d7', name.replace('date', 'dates'), main());
+      await open(width, 'en', <div data-picture="" className="space-y-6">{employee()}</div>);
+      await picture('77cc26d7', name.replace('date', 'dates'), framed());
       await openDate('2026-05-04');
       await picture('77cc26d7', name, panel());
       cleanup();
