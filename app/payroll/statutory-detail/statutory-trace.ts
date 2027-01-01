@@ -41,14 +41,16 @@ const RESIDENCY_BASIS = {
   nationality_blank: 'traceResidencyBasisBlank',
   pr_tick: 'traceResidencyBasisPrTick',
 } as const;
-const EPF_NOT_APPLICABLE = { age_75_plus: 'traceEpfAge75', exempt: 'traceEpfExempt' } as const;
-const SOCSO_NOT_APPLICABLE = { not_subject: 'traceSocsoNotSubject', category_none: 'traceSocsoCategoryNone' } as const;
-const SKBBK_NOT_APPLICABLE = { not_subject: 'traceSkbbkNotSubject', not_in_ruleset: 'traceSkbbkNotInRuleset' } as const;
+// Board db78f269 — `no_wage` reads the same for all four: the wage shown beside it is that contribution's own.
+const EPF_NOT_APPLICABLE = { age_75_plus: 'traceEpfAge75', exempt: 'traceEpfExempt', no_wage: 'traceNoWage' } as const;
+const SOCSO_NOT_APPLICABLE = { not_subject: 'traceSocsoNotSubject', category_none: 'traceSocsoCategoryNone', no_wage: 'traceNoWage' } as const;
+const SKBBK_NOT_APPLICABLE = { not_subject: 'traceSkbbkNotSubject', not_in_ruleset: 'traceSkbbkNotInRuleset', no_wage: 'traceNoWage' } as const;
 const EIS_NOT_APPLICABLE = {
   age_60_plus: 'traceEisAge60',
   non_citizen: 'traceEisNonCitizen',
   category_none: 'traceEisCategoryNone',
   not_eligible: 'traceEisNotEligible',
+  no_wage: 'traceNoWage',
 } as const;
 const RUN_KIND = {
   single: 'traceRunSingle',
@@ -275,7 +277,9 @@ export function scheduleTraceRows(trace: StatutoryTraceRecord, key: ScheduleTrac
     rows.push({ label: t('traceResidencyBasis'), value: t(RESIDENCY_BASIS[trace.socsoEisResidency.basis]) });
   }
   if (key === 'eis') {
-    rows.push({ label: t('traceEisEligibility'), value: t(trace.eis.notApplicable ? 'traceEisIneligible' : 'traceEisEligible') });
+    // A month without EIS wages does not make the employee ineligible.
+    const ineligible = trace.eis.notApplicable && trace.eis.notApplicable !== 'no_wage';
+    rows.push({ label: t('traceEisEligibility'), value: t(ineligible ? 'traceEisIneligible' : 'traceEisEligible') });
   }
   rows.push({ label: t('traceWageBasis'), value: money(s.wage) });
   if (s.notApplicable) {

@@ -10881,6 +10881,7 @@
       "traceEpfModeAuto": "อัตโนมัติ (ตารางตามกฎหมาย)",
       "traceEpfModeElection": "ประเภท EPF ของพนักงานเอง (ดูการคำนวณ EPF ที่บันทึกไว้ด้านล่าง)",
       "traceNotApplicable": "ไม่เกี่ยวข้อง",
+      "traceNoWage": "เดือนนี้ไม่มีค่าจ้างสำหรับเงินสมทบนี้ จึงไม่มีเงินสมทบ",
       "traceEpfAge75": "ไม่มีเงินสมทบ EPF ตั้งแต่อายุ 75 ปี",
       "traceEpfExempt": "ประเภท EPF ของพนักงานคือได้รับยกเว้น",
       "traceEpfNormalWages": "ค่าจ้าง EPF ปกติ",
