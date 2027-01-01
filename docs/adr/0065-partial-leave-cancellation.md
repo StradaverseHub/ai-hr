@@ -6,6 +6,11 @@ Status: Accepted
 Date: 2026-06-29
 Feedback: "Partial Leave Cancellation after Approval"
 
+> **Amended 2 January 2027 (board a57a182b).** A cancellation is no longer the only thing that splits approved leave. The steps 1 to
+> 3 below are one function, `splitApprovedLeaveTx` in core/leave.ts, used by `decideLeaveCancellation` and by the approval of Sick
+> Leave on the dates of approved Annual Leave. The rows, the charges and the events of a cancellation did not change. See
+> [approved Sick Leave takes its dates out of approved Annual Leave](2027-01-02-approved-sick-leave-replaces-annual-leave.md).
+
 ## Context
 
 After a multi-day leave is approved, an employee may need to give back **some** of the approved dates (not

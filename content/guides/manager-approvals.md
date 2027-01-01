@@ -11,6 +11,8 @@ Open [Approvals](/approvals) for requests assigned to you and [Approval history]
 
 A leave request can ask several people at once. The line under the leave type then says so and counts the approvals, for example "1 of 3 approved". Your approval counts straight away, in any order, and the request leaves your list; it is approved when everyone has approved. One rejection ends it for everyone.
 
+When an employee applies for Medical Leave during approved Annual Leave, a box under the request says which dates are replaced and how many days go back to their Annual Leave. This happens with the last approval and in one step; rejecting changes nothing. If the box says that the leave cannot be approved yet, it also says why and who has to do something first.
+
 A multi-step workflow may remain pending after your approval because another approver still needs to act. Do not describe your decision as final unless the record shows the completed state.
 
 ## Resignation decisions and retention offers

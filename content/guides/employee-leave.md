@@ -15,6 +15,8 @@ My Leave Balance is the first thing on Leave Request. Choose Apply Leave, at the
 
 On [Approval Status](/leave/approval-status), choose View Details on the request and use the actions available for its current state. The panel shows each approval stage that is done or still to come, and the current approver. Pending requests may offer edit or withdrawal. Approved leave uses the cancellation process and can require a further approval; selected-date cancellation is different from cancelling the entire request. Wait for the recorded outcome before assuming a balance has been restored.
 
+If you fall ill during approved Annual Leave, apply for Medical Leave for the same dates. You do not have to cancel the Annual Leave first. Below the dates, the form says which days of Annual Leave are replaced and how many go back to your balance. Nothing changes until the Medical Leave has its last approval; then those dates are taken out of the Annual Leave and the days go back, in one step. In [Approval Status](/leave/approval-status), Annual Leave that is replaced completely becomes Cancelled, and Annual Leave with some days left stays Approved with the label Adjusted. Choose View to open the other application. Apply for the full day: half a day of Medical Leave cannot replace a full day of Annual Leave. If you cancel the Medical Leave later, the Annual Leave does not come back; apply for it again. HR decides which leave types work this way.
+
 Requests can have partial outcomes. Read the approved/rejected dates and remaining request rather than relying only on the original total.
 
 ## Send a rejected or cancelled application again
