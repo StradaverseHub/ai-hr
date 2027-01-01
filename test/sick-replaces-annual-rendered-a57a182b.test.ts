@@ -172,6 +172,8 @@ it('the employee, the approver and HR read what is replaced before and after the
   for (const look of LOOKS) {
     const [size, locale, theme] = look, name = `${size}-${locale}-${theme}`, page = await as(f.manager, look);
     await open(page, '/approvals?category=leave', '[data-testid="annual-replacement"]');
+    const cut = await page.locator('main .text-3xl').evaluateAll((numbers) => numbers.map((el) => el.previousElementSibling).filter((label) => label && label.clientHeight > 20).map((label) => label!.textContent));
+    if (locale === 'en') expect.soft(cut, `${name}: no word is cut in two`).toEqual([]);
     checks[`${name} approvals`] = { runsOver: await runsOver(page), sideways: await sideways(page), sticksOut: await sticksOut(page), said: await said(page) };
     save();
     expect.soft(await sideways(page), `${name}: the page does not slide sideways`).toBeLessThanOrEqual(1);
@@ -183,7 +185,8 @@ it('the employee, the approver and HR read what is replaced before and after the
   for (const look of [[1280, 'en', 'light'], [375, 'ta', 'dark']] as Look[]) {
     const page = await as(hr, look), name = `${look[0]}-${look[1]}-${look[2]}`;
     await open(page, `/leave/application-status?request=${illness}`, '[role="dialog"] [data-testid="annual-replacement"]');
-    expect.soft(await runsOver(page), name).toEqual([]);
+    // The panel slides in from the side.
+    await expect.poll(() => runsOver(page), { message: name, timeout: 10_000 }).toEqual([]);
     if (look[1] === 'en') expect.soft(await said(page)).toContain('2 days go back to the employee\'s Annual Leave.');
     await whole(page, `2-hr-panel-${name}`, 1300);
     await page.context().close();

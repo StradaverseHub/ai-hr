@@ -199,7 +199,7 @@ describe('33bf1a2d — Approval Items leave columns', () => {
     // +1 for the bulk-selection checkbox column.
     expect(tds, 'a missing/extra <td> silently shifts every column right of it').toBe(expected.length + 1);
     // a57a182b: the Annual Leave an approval would replace has a row of its own under the application, as wide as the table.
-    expect(body.slice(end).match(/<td\b[^>]*>/g)).toEqual([`<td colSpan={${expected.length + 1}} className="px-4 pb-3 pt-0">`]);
+    expect(body.slice(end).match(/<td\b[^>]*>/g)).toEqual([`<td colSpan={${expected.length + 1}} className="px-4 pb-3 pt-2">`]);
   });
 });
 

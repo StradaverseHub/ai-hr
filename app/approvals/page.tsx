@@ -448,7 +448,7 @@ export default async function ApprovalsPage({
           Approved / Rejected / Cancelled from decidedStatusCounts, updating with the selected category. */}
       {!focus&&<div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {summaryCards.map((c) => (
-          <Card key={c.key} className="p-5">
+          <Card key={c.key} className="p-5 sm:max-lg:px-3">
             <div className="break-words text-xs font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
             <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">{c.value}</div>
           </Card>
