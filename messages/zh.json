@@ -35346,61 +35346,61 @@
       "all": "全部",
       "history": {
         "title": {
-          "team": "Your people's results",
-          "dept": "Your department's results",
-          "bu": "Your [[legalEntity.oneLower]]'s results",
-          "bg": "Your [[groupRoot.oneLower]]'s results"
+          "team": "您的人员的结果",
+          "dept": "您部门的结果",
+          "bu": "您的[[legalEntity.oneLower]]的结果",
+          "bg": "您的[[groupRoot.oneLower]]的结果"
         },
         "sub": {
-          "team": "Direct reports · released by Group People",
-          "dept": "Department when it closed · released by Group People",
-          "bu": "[[legalEntity.one]] when it closed · released by Group People",
-          "bg": "[[groupRoot.one]] when it closed · released by Group People"
+          "team": "直接下属 · 由 Group People 发布",
+          "dept": "周期关闭时的部门 · 由 Group People 发布",
+          "bu": "周期关闭时的[[legalEntity.one]] · 由 Group People 发布",
+          "bg": "周期关闭时的[[groupRoot.one]] · 由 Group People 发布"
         },
-        "closed": "Closed {date} · read-only",
-        "cycle": "Closed cycle",
-        "tabsLabel": "History by role",
+        "closed": "已于 {date} 关闭 · 只读",
+        "cycle": "已关闭的周期",
+        "tabsLabel": "按角色查看历史",
         "tab": "{label} · {count}",
         "tabs": {
-          "team": "Team",
-          "dept": "Department",
+          "team": "团队",
+          "dept": "部门",
           "bu": "[[legalEntity.one]]",
           "bg": "[[groupRoot.one]]"
         },
-        "showAs": "Show as",
+        "showAs": "显示方式",
         "view": {
           "grid": "Talent Box",
-          "list": "Table"
+          "list": "表格"
         },
-        "released": "{released} of {total} released",
+        "released": "已发布 {released}/{total}",
         "share": "{count} · {pct}%",
-        "box": "{category}, {count, plural, one {# person} other {# people}}",
-        "back": "Back to Talent Box",
+        "box": "{category}，{count, plural, other {# 人}}",
+        "back": "返回 Talent Box",
         "performance": {
-          "low": "Low performance",
-          "mid": "Mid performance",
-          "high": "High performance"
+          "low": "低绩效",
+          "mid": "中绩效",
+          "high": "高绩效"
         },
         "potential": {
-          "Low": "Low potential",
-          "Mid": "Mid potential",
-          "High": "High potential"
+          "Low": "低潜力",
+          "Mid": "中潜力",
+          "High": "高潜力"
         },
-        "status": "Status",
-        "all": "All",
+        "status": "状态",
+        "all": "全部",
         "state": {
-          "waiting": "Not released",
-          "none": "No result"
+          "waiting": "尚未发布",
+          "none": "无结果"
         },
-        "search": "Search a name or department",
-        "shown": "{shown} of {total} shown",
-        "finalPerformance": "Final performance",
-        "noPotential": "No potential result",
-        "noPotentialCycle": "No potential this cycle",
-        "moves": "{count, plural, =0 {No moves} one {# move} other {# moves}}",
-        "noMatch": "No one matches.",
-        "nobody": "No one to show.",
-        "more": "Show {count} more"
+        "search": "按姓名或部门搜索",
+        "shown": "显示 {shown}/{total}",
+        "finalPerformance": "最终绩效",
+        "noPotential": "无潜力结果",
+        "noPotentialCycle": "本周期无潜力评估",
+        "moves": "{count, plural, =0 {无调整} other {# 次调整}}",
+        "noMatch": "没有符合的人员。",
+        "nobody": "没有可显示的人员。",
+        "more": "再显示 {count} 人"
       }
     },
     "unitExclusion": {

@@ -35346,61 +35346,61 @@
       "all": "Tất cả",
       "history": {
         "title": {
-          "team": "Your people's results",
-          "dept": "Your department's results",
-          "bu": "Your [[legalEntity.oneLower]]'s results",
-          "bg": "Your [[groupRoot.oneLower]]'s results"
+          "team": "Kết quả của người của bạn",
+          "dept": "Kết quả của phòng ban của bạn",
+          "bu": "Kết quả của [[legalEntity.oneLower]] của bạn",
+          "bg": "Kết quả của [[groupRoot.oneLower]] của bạn"
         },
         "sub": {
-          "team": "Direct reports · released by Group People",
-          "dept": "Department when it closed · released by Group People",
-          "bu": "[[legalEntity.one]] when it closed · released by Group People",
-          "bg": "[[groupRoot.one]] when it closed · released by Group People"
+          "team": "Cấp dưới trực tiếp · do Group People công bố",
+          "dept": "Phòng ban khi chu kỳ đóng · do Group People công bố",
+          "bu": "[[legalEntity.one]] khi chu kỳ đóng · do Group People công bố",
+          "bg": "[[groupRoot.one]] khi chu kỳ đóng · do Group People công bố"
         },
-        "closed": "Closed {date} · read-only",
-        "cycle": "Closed cycle",
-        "tabsLabel": "History by role",
+        "closed": "Đã đóng {date} · chỉ xem",
+        "cycle": "Chu kỳ đã đóng",
+        "tabsLabel": "Lịch sử theo vai trò",
         "tab": "{label} · {count}",
         "tabs": {
-          "team": "Team",
-          "dept": "Department",
+          "team": "Nhóm",
+          "dept": "Phòng ban",
           "bu": "[[legalEntity.one]]",
           "bg": "[[groupRoot.one]]"
         },
-        "showAs": "Show as",
+        "showAs": "Hiển thị dạng",
         "view": {
           "grid": "Talent Box",
-          "list": "Table"
+          "list": "Bảng"
         },
-        "released": "{released} of {total} released",
+        "released": "Đã công bố {released}/{total}",
         "share": "{count} · {pct}%",
-        "box": "{category}, {count, plural, one {# person} other {# people}}",
-        "back": "Back to Talent Box",
+        "box": "{category}, {count, plural, other {# người}}",
+        "back": "Quay lại Talent Box",
         "performance": {
-          "low": "Low performance",
-          "mid": "Mid performance",
-          "high": "High performance"
+          "low": "Hiệu suất thấp",
+          "mid": "Hiệu suất trung bình",
+          "high": "Hiệu suất cao"
         },
         "potential": {
-          "Low": "Low potential",
-          "Mid": "Mid potential",
-          "High": "High potential"
+          "Low": "Tiềm năng thấp",
+          "Mid": "Tiềm năng trung bình",
+          "High": "Tiềm năng cao"
         },
-        "status": "Status",
-        "all": "All",
+        "status": "Trạng thái",
+        "all": "Tất cả",
         "state": {
-          "waiting": "Not released",
-          "none": "No result"
+          "waiting": "Chưa công bố",
+          "none": "Không có kết quả"
         },
-        "search": "Search a name or department",
-        "shown": "{shown} of {total} shown",
-        "finalPerformance": "Final performance",
-        "noPotential": "No potential result",
-        "noPotentialCycle": "No potential this cycle",
-        "moves": "{count, plural, =0 {No moves} one {# move} other {# moves}}",
-        "noMatch": "No one matches.",
-        "nobody": "No one to show.",
-        "more": "Show {count} more"
+        "search": "Tìm theo tên hoặc phòng ban",
+        "shown": "Hiển thị {shown}/{total}",
+        "finalPerformance": "Hiệu suất cuối cùng",
+        "noPotential": "Không có kết quả tiềm năng",
+        "noPotentialCycle": "Chu kỳ này không có tiềm năng",
+        "moves": "{count, plural, =0 {Không thay đổi} other {# thay đổi}}",
+        "noMatch": "Không có ai phù hợp.",
+        "nobody": "Không có ai để hiển thị.",
+        "more": "Hiển thị thêm {count}"
       }
     },
     "unitExclusion": {

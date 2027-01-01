@@ -35346,61 +35346,61 @@
       "all": "அனைத்தும்",
       "history": {
         "title": {
-          "team": "Your people's results",
-          "dept": "Your department's results",
-          "bu": "Your [[legalEntity.oneLower]]'s results",
-          "bg": "Your [[groupRoot.oneLower]]'s results"
+          "team": "உங்கள் நபர்களின் முடிவுகள்",
+          "dept": "உங்கள் துறையின் முடிவுகள்",
+          "bu": "உங்கள் [[legalEntity.oneLower]] முடிவுகள்",
+          "bg": "உங்கள் [[groupRoot.oneLower]] முடிவுகள்"
         },
         "sub": {
-          "team": "Direct reports · released by Group People",
-          "dept": "Department when it closed · released by Group People",
-          "bu": "[[legalEntity.one]] when it closed · released by Group People",
-          "bg": "[[groupRoot.one]] when it closed · released by Group People"
+          "team": "நேரடிப் பணியாளர்கள் · Group People வெளியிட்டது",
+          "dept": "சுழற்சி மூடப்பட்டபோது இருந்த துறை · Group People வெளியிட்டது",
+          "bu": "சுழற்சி மூடப்பட்டபோது இருந்த [[legalEntity.one]] · Group People வெளியிட்டது",
+          "bg": "சுழற்சி மூடப்பட்டபோது இருந்த [[groupRoot.one]] · Group People வெளியிட்டது"
         },
-        "closed": "Closed {date} · read-only",
-        "cycle": "Closed cycle",
-        "tabsLabel": "History by role",
+        "closed": "{date} அன்று மூடப்பட்டது · படிக்க மட்டும்",
+        "cycle": "மூடப்பட்ட சுழற்சி",
+        "tabsLabel": "பங்கு வாரியாக வரலாறு",
         "tab": "{label} · {count}",
         "tabs": {
-          "team": "Team",
-          "dept": "Department",
+          "team": "குழு",
+          "dept": "துறை",
           "bu": "[[legalEntity.one]]",
           "bg": "[[groupRoot.one]]"
         },
-        "showAs": "Show as",
+        "showAs": "காட்டும் விதம்",
         "view": {
           "grid": "Talent Box",
-          "list": "Table"
+          "list": "அட்டவணை"
         },
-        "released": "{released} of {total} released",
+        "released": "{total} இல் {released} வெளியிடப்பட்டது",
         "share": "{count} · {pct}%",
-        "box": "{category}, {count, plural, one {# person} other {# people}}",
-        "back": "Back to Talent Box",
+        "box": "{category}, {count, plural, one {# நபர்} other {# நபர்கள்}}",
+        "back": "Talent Box-க்குத் திரும்பு",
         "performance": {
-          "low": "Low performance",
-          "mid": "Mid performance",
-          "high": "High performance"
+          "low": "குறைந்த செயல்திறன்",
+          "mid": "நடுத்தர செயல்திறன்",
+          "high": "உயர் செயல்திறன்"
         },
         "potential": {
-          "Low": "Low potential",
-          "Mid": "Mid potential",
-          "High": "High potential"
+          "Low": "குறைந்த திறன்வளம்",
+          "Mid": "நடுத்தர திறன்வளம்",
+          "High": "உயர் திறன்வளம்"
         },
-        "status": "Status",
-        "all": "All",
+        "status": "நிலை",
+        "all": "அனைத்தும்",
         "state": {
-          "waiting": "Not released",
-          "none": "No result"
+          "waiting": "இன்னும் வெளியிடப்படவில்லை",
+          "none": "முடிவு இல்லை"
         },
-        "search": "Search a name or department",
-        "shown": "{shown} of {total} shown",
-        "finalPerformance": "Final performance",
-        "noPotential": "No potential result",
-        "noPotentialCycle": "No potential this cycle",
-        "moves": "{count, plural, =0 {No moves} one {# move} other {# moves}}",
-        "noMatch": "No one matches.",
-        "nobody": "No one to show.",
-        "more": "Show {count} more"
+        "search": "பெயர் அல்லது துறை மூலம் தேடு",
+        "shown": "{total} இல் {shown} காட்டப்படுகிறது",
+        "finalPerformance": "இறுதி செயல்திறன்",
+        "noPotential": "திறன்வள முடிவு இல்லை",
+        "noPotentialCycle": "இந்தச் சுழற்சியில் திறன்வளம் இல்லை",
+        "moves": "{count, plural, =0 {மாற்றங்கள் இல்லை} one {# மாற்றம்} other {# மாற்றங்கள்}}",
+        "noMatch": "யாரும் பொருந்தவில்லை.",
+        "nobody": "காட்ட யாரும் இல்லை.",
+        "more": "மேலும் {count} காட்டு"
       }
     },
     "unitExclusion": {

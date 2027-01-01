@@ -35346,61 +35346,61 @@
       "all": "Semua",
       "history": {
         "title": {
-          "team": "Your people's results",
-          "dept": "Your department's results",
-          "bu": "Your [[legalEntity.oneLower]]'s results",
-          "bg": "Your [[groupRoot.oneLower]]'s results"
+          "team": "Keputusan orang anda",
+          "dept": "Keputusan jabatan anda",
+          "bu": "Keputusan [[legalEntity.oneLower]] anda",
+          "bg": "Keputusan [[groupRoot.oneLower]] anda"
         },
         "sub": {
-          "team": "Direct reports · released by Group People",
-          "dept": "Department when it closed · released by Group People",
-          "bu": "[[legalEntity.one]] when it closed · released by Group People",
-          "bg": "[[groupRoot.one]] when it closed · released by Group People"
+          "team": "Laporan terus · dikeluarkan oleh Group People",
+          "dept": "Jabatan semasa kitaran ditutup · dikeluarkan oleh Group People",
+          "bu": "[[legalEntity.one]] semasa kitaran ditutup · dikeluarkan oleh Group People",
+          "bg": "[[groupRoot.one]] semasa kitaran ditutup · dikeluarkan oleh Group People"
         },
-        "closed": "Closed {date} · read-only",
-        "cycle": "Closed cycle",
-        "tabsLabel": "History by role",
+        "closed": "Ditutup {date} · baca sahaja",
+        "cycle": "Kitaran yang ditutup",
+        "tabsLabel": "Sejarah mengikut peranan",
         "tab": "{label} · {count}",
         "tabs": {
-          "team": "Team",
-          "dept": "Department",
+          "team": "Pasukan",
+          "dept": "Jabatan",
           "bu": "[[legalEntity.one]]",
           "bg": "[[groupRoot.one]]"
         },
-        "showAs": "Show as",
+        "showAs": "Tunjukkan sebagai",
         "view": {
           "grid": "Talent Box",
-          "list": "Table"
+          "list": "Jadual"
         },
-        "released": "{released} of {total} released",
+        "released": "{released} daripada {total} dikeluarkan",
         "share": "{count} · {pct}%",
-        "box": "{category}, {count, plural, one {# person} other {# people}}",
-        "back": "Back to Talent Box",
+        "box": "{category}, {count, plural, other {# orang}}",
+        "back": "Kembali ke Talent Box",
         "performance": {
-          "low": "Low performance",
-          "mid": "Mid performance",
-          "high": "High performance"
+          "low": "Prestasi rendah",
+          "mid": "Prestasi sederhana",
+          "high": "Prestasi tinggi"
         },
         "potential": {
-          "Low": "Low potential",
-          "Mid": "Mid potential",
-          "High": "High potential"
+          "Low": "Potensi rendah",
+          "Mid": "Potensi sederhana",
+          "High": "Potensi tinggi"
         },
         "status": "Status",
-        "all": "All",
+        "all": "Semua",
         "state": {
-          "waiting": "Not released",
-          "none": "No result"
+          "waiting": "Belum dikeluarkan",
+          "none": "Tiada keputusan"
         },
-        "search": "Search a name or department",
-        "shown": "{shown} of {total} shown",
-        "finalPerformance": "Final performance",
-        "noPotential": "No potential result",
-        "noPotentialCycle": "No potential this cycle",
-        "moves": "{count, plural, =0 {No moves} one {# move} other {# moves}}",
-        "noMatch": "No one matches.",
-        "nobody": "No one to show.",
-        "more": "Show {count} more"
+        "search": "Cari mengikut nama atau jabatan",
+        "shown": "{shown} daripada {total} ditunjukkan",
+        "finalPerformance": "Prestasi akhir",
+        "noPotential": "Tiada keputusan potensi",
+        "noPotentialCycle": "Tiada potensi dalam kitaran ini",
+        "moves": "{count, plural, =0 {Tiada perubahan} other {# perubahan}}",
+        "noMatch": "Tiada sesiapa yang sepadan.",
+        "nobody": "Tiada sesiapa untuk ditunjukkan.",
+        "more": "Tunjukkan {count} lagi"
       }
     },
     "unitExclusion": {

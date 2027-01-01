@@ -35346,61 +35346,61 @@
       "all": "ทั้งหมด",
       "history": {
         "title": {
-          "team": "Your people's results",
-          "dept": "Your department's results",
-          "bu": "Your [[legalEntity.oneLower]]'s results",
-          "bg": "Your [[groupRoot.oneLower]]'s results"
+          "team": "ผลการประเมินของคนในทีมคุณ",
+          "dept": "ผลการประเมินของแผนกคุณ",
+          "bu": "ผลการประเมินของ[[legalEntity.oneLower]]ของคุณ",
+          "bg": "ผลการประเมินของ[[groupRoot.oneLower]]ของคุณ"
         },
         "sub": {
-          "team": "Direct reports · released by Group People",
-          "dept": "Department when it closed · released by Group People",
-          "bu": "[[legalEntity.one]] when it closed · released by Group People",
-          "bg": "[[groupRoot.one]] when it closed · released by Group People"
+          "team": "ลูกน้องโดยตรง · เผยแพร่โดย Group People",
+          "dept": "แผนก ณ วันที่ปิดรอบ · เผยแพร่โดย Group People",
+          "bu": "[[legalEntity.one]] ณ วันที่ปิดรอบ · เผยแพร่โดย Group People",
+          "bg": "[[groupRoot.one]] ณ วันที่ปิดรอบ · เผยแพร่โดย Group People"
         },
-        "closed": "Closed {date} · read-only",
-        "cycle": "Closed cycle",
-        "tabsLabel": "History by role",
+        "closed": "ปิดเมื่อ {date} · อ่านอย่างเดียว",
+        "cycle": "รอบการประเมินที่ปิดแล้ว",
+        "tabsLabel": "ประวัติตามบทบาท",
         "tab": "{label} · {count}",
         "tabs": {
-          "team": "Team",
-          "dept": "Department",
+          "team": "ทีม",
+          "dept": "แผนก",
           "bu": "[[legalEntity.one]]",
           "bg": "[[groupRoot.one]]"
         },
-        "showAs": "Show as",
+        "showAs": "แสดงเป็น",
         "view": {
           "grid": "Talent Box",
-          "list": "Table"
+          "list": "ตาราง"
         },
-        "released": "{released} of {total} released",
+        "released": "เผยแพร่แล้ว {released} จาก {total}",
         "share": "{count} · {pct}%",
-        "box": "{category}, {count, plural, one {# person} other {# people}}",
-        "back": "Back to Talent Box",
+        "box": "{category}, {count, plural, other {# คน}}",
+        "back": "กลับไปที่ Talent Box",
         "performance": {
-          "low": "Low performance",
-          "mid": "Mid performance",
-          "high": "High performance"
+          "low": "ผลงานต่ำ",
+          "mid": "ผลงานปานกลาง",
+          "high": "ผลงานสูง"
         },
         "potential": {
-          "Low": "Low potential",
-          "Mid": "Mid potential",
-          "High": "High potential"
+          "Low": "ศักยภาพต่ำ",
+          "Mid": "ศักยภาพปานกลาง",
+          "High": "ศักยภาพสูง"
         },
-        "status": "Status",
-        "all": "All",
+        "status": "สถานะ",
+        "all": "ทั้งหมด",
         "state": {
-          "waiting": "Not released",
-          "none": "No result"
+          "waiting": "ยังไม่เผยแพร่",
+          "none": "ไม่มีผล"
         },
-        "search": "Search a name or department",
-        "shown": "{shown} of {total} shown",
-        "finalPerformance": "Final performance",
-        "noPotential": "No potential result",
-        "noPotentialCycle": "No potential this cycle",
-        "moves": "{count, plural, =0 {No moves} one {# move} other {# moves}}",
-        "noMatch": "No one matches.",
-        "nobody": "No one to show.",
-        "more": "Show {count} more"
+        "search": "ค้นหาตามชื่อหรือแผนก",
+        "shown": "แสดง {shown} จาก {total}",
+        "finalPerformance": "ผลงานสุดท้าย",
+        "noPotential": "ไม่มีผลศักยภาพ",
+        "noPotentialCycle": "รอบนี้ไม่มีการประเมินศักยภาพ",
+        "moves": "{count, plural, =0 {ไม่มีการเปลี่ยนแปลง} other {เปลี่ยนแปลง # ครั้ง}}",
+        "noMatch": "ไม่พบผู้ที่ตรงกัน",
+        "nobody": "ไม่มีใครให้แสดง",
+        "more": "แสดงอีก {count} คน"
       }
     },
     "unitExclusion": {
