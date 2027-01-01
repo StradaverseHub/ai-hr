@@ -113,21 +113,26 @@ export async function unlockAttendance(ctx:SessionContext,p:{employmentIds:reado
 
 export type AttendanceCloseState={employmentId:string;status:CloseStatus;/** Dates of the range that are over and on which they were employed. */days:number;closed:number;unlocked:number;/** Dates a job is storing now. */closing:number;
  /** Dates with a request, an offline clocking or a missing clocking that needs action first. */waiting:number};
-/** The status of each employee over a range, for a list: one statement. Pending Closing is worked out here and stored nowhere. */
+/** The status of each employee over a range, for a list: one statement. Pending Closing is worked out here and stored nowhere. Whether a date
+ * is closed is asked with the same question as every writer asks, so it is right also for dates that another company closed, before a
+ * transfer, and for a reader who may not read the stored results. Who unlocked a date is for those who may read them: for others it is open. */
 export async function attendanceCloseStatesTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];from:string;to:string}):Promise<Map<string,AttendanceCloseState>>{
  const ids=uuids(p.employmentIds),last=addCalendarDays(todayInKualaLumpur(),-1),to=p.to<last?p.to:last;
  if(!ids.length||to<p.from)return new Map(ids.map(id=>[id,{employmentId:id,status:'open',days:0,closed:0,unlocked:0,closing:0,waiting:0}]));
  const rows=await tx.execute<Omit<AttendanceCloseState,'status'>>(sql`with asked as materialized (
    select e.id,greatest(e.hired_on,${p.from}::date) as from_,least(coalesce(e.terminated_on,${to}::date),${to}::date) as to_ from employment e where e.tenant_id=${ctx.tenantId}::uuid and e.id=any(${uuidArrayParam(ids)}))
-  select a.id::text as "employmentId",greatest(a.to_-a.from_+1,0) as days,coalesce(c.closed,0)::int as closed,coalesce(c.unlocked,0)::int as unlocked,coalesce(c.closing,0)::int as closing,coalesce(w.waiting,0)::int as waiting from asked a
-  left join lateral (select count(*) filter(where x.state='closed') as closed,count(*) filter(where x.state='unlocked') as unlocked,count(*) filter(where x.state='closing') as closing from attendance_close x
+  ,locked as materialized (select employment_id as id,attendance_date as day from app.attendance_closed_days(${uuidArrayParam(ids)},${p.from}::date,${to}::date))
+  ,locked_days as materialized (select a.id,count(*) as n from locked l join asked a on a.id=l.id and l.day between a.from_ and a.to_ group by a.id)
+  select a.id::text as "employmentId",greatest(a.to_-a.from_+1,0) as days,(coalesce(k.n,0)-coalesce(c.closing,0))::int as closed,coalesce(c.unlocked,0)::int as unlocked,coalesce(c.closing,0)::int as closing,coalesce(w.waiting,0)::int as waiting from asked a
+  left join locked_days k on k.id=a.id
+  left join lateral (select count(*) filter(where x.state='unlocked') as unlocked,count(*) filter(where x.state='closing') as closing from attendance_close x
    where x.tenant_id=${ctx.tenantId}::uuid and x.employment_id=a.id and x.attendance_date between a.from_ and a.to_) c on true
   left join lateral (select count(distinct d.day) as waiting from (
     select r.attendance_date as day from attendance_correction r where r.tenant_id=${ctx.tenantId}::uuid and r.employment_id=a.id and r.status='pending' and r.attendance_date between a.from_ and a.to_
     union all select t.attendance_date from attendance t where t.tenant_id=${ctx.tenantId}::uuid and t.employment_id=a.id and t.attendance_date between a.from_ and a.to_ and t.status<>'absent' and (t.check_in_at is null)<>(t.check_out_at is null)
     union all select (m.claimed_at at time zone ${HR_LOCAL_TZ})::date from mobile_offline_claim m where m.tenant_id=${ctx.tenantId}::uuid and m.employment_id=a.id and m.outcome='needs_review'
      and m.claimed_at>=a.from_::timestamp at time zone ${HR_LOCAL_TZ} and m.claimed_at<(a.to_+1)::timestamp at time zone ${HR_LOCAL_TZ} and not exists(select 1 from mobile_offline_claim_resolution done where done.claim_id=m.id)
-   ) d where not exists(select 1 from attendance_close x where x.tenant_id=${ctx.tenantId}::uuid and x.employment_id=a.id and x.attendance_date=d.day and x.state in ('closing','closed'))) w on true`);
+   ) d where not exists(select 1 from locked x where x.id=a.id and x.day=d.day)) w on true`);
  return new Map(Array.from(rows,row=>[row.employmentId,{...row,status:closeStatus(row)}] as const));
 }
 export const attendanceCloseStates=(ctx:SessionContext,p:{employmentIds:readonly string[];from:string;to:string})=>withAttendanceTenant(ctx,tx=>attendanceCloseStatesTx(tx,ctx,p));
