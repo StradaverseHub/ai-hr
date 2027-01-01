@@ -74,7 +74,7 @@ const slip = async (batchId: string, employmentId = employee) => (await owner.db
 /** What the payslip pays for each item, one figure for each line, lowest first, with two decimals. */
 async function paid(batchId: string, employmentId = employee) {
   const amounts: Record<string, string[]> = {};
-  for (const line of storedComponentLines((await slip(batchId, employmentId)).statutory)) (amounts[line.code] ??= []).push(Number(line.amount).toFixed(2));
+  for (const line of storedComponentLines((await slip(batchId, employmentId)).statutory)) (amounts[line.code ?? ''] ??= []).push(Number(line.amount).toFixed(2));
   for (const figures of Object.values(amounts)) figures.sort((a, b) => Number(a) - Number(b));
   return amounts;
 }
