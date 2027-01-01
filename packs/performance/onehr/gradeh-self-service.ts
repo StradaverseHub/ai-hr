@@ -13,7 +13,7 @@ import { gradehFormText, gradehHelpText } from './form-text-service';
 import { remark } from './gradeh-appraisal-model';
 import { gradehDeemedDeadline, gradehSetting, GRADEH_STATEMENTS } from './gradeh-model';
 import {
-  countedAs, helpFor, helpItems, mergeLines, selfStep, selfWeighted, sendCheck, type SelfStored,
+  countedAs, helpFor, helpItems, helpOn, mergeLines, selfStep, selfWeighted, sendCheck, type SelfStored,
 } from './gradeh-self-model';
 import { gradehWindowShut } from './gradeh-window';
 import { policySchema } from './model';
@@ -22,20 +22,63 @@ const NOT_FOUND = 'Not found.';
 const STALE = 'This page is out of date. Open it again.';
 const SENT = 'You have already sent this. It can no longer be changed.';
 
-async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
+/** The signed-in person, as staff: never an admin. */
+async function own(tx: Tx, ctx: SessionContext): Promise<string> {
   if (process.env.ONEHR_GRADEH !== '1' || !ctx.userId) throw new Error(NOT_FOUND);
   const a = await loadAccess(tx, ctx, { ...AREAS_OFF, gradeH: true });
   const me = a.link.me?.employmentId;
+  if (!me || a.isSuper || a.adminItems.size) throw new Error(NOT_FOUND);
+  return me;
+}
+const read = async (tx: Tx, cycleId: string, me: string) =>
+  (await tx.select({ self: sql<SelfStored | null>`app.onehr_gradeh_self(${cycleId}::uuid, ${me}::uuid)` }).from(sql`(SELECT 1) one`))[0]?.self ?? null;
+
+/** Someone rated on paper has no form: only their final bands, and only once released. Null for everyone else. */
+const readOffline = async (tx: Tx, cycleId: string, me: string) =>
+  (await tx.select({ self: sql<{ final: SelfStored['final'] } | null>`app.onehr_gradeh_offline_self(${cycleId}::uuid, ${me}::uuid)` }).from(sql`(SELECT 1) one`))[0]?.self ?? null;
+
+/** Their newest closed year-end with a released result, read only, and only while no running year-end has Grade H. No write opens it. */
+async function openPast(tx: Tx, ctx: SessionContext) {
+  if (process.env.ONEHR_GRADEH !== '1') return null;
+  const gradeH = sql`${onehrCycle.policy}->>'kind' = 'year_end' AND ${onehrCycle.policy}->'modules'->>'gradeh' = 'true'`;
+  const [running] = await tx.select({ id: reviewCycle.id }).from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
+    .where(and(inArray(reviewCycle.status, ['open', 'calibration']), gradeH)).limit(1);
+  if (running) return null;
+  const me = await own(tx, ctx);
+  const [cycle] = await tx.select({ cycleId: reviewCycle.id, name: reviewCycle.name })
+    .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
+    .where(and(eq(reviewCycle.status, 'closed'), gradeH, sql`app.onehr_gradeh_released_band(${reviewCycle.id}, ${me}::uuid) IS NOT NULL`))
+    .orderBy(desc(reviewCycle.periodEnd), desc(reviewCycle.createdAt)).limit(1);
+  if (!cycle) return null;
+  // Someone the cut-off held out and who was then rated on paper has a form too: the paper result is the one that stands.
+  const offline = await readOffline(tx, cycle.cycleId, me), self = offline ? null : await read(tx, cycle.cycleId, me);
+  return self || offline ? { cycle, self, offline } : null;
+}
+
+/** The signed-in person and the running year-end with Grade H on. */
+async function running(tx: Tx, ctx: SessionContext) {
+  const me = await own(tx, ctx);
   const [cycle] = await tx.select({ cycleId: reviewCycle.id, name: reviewCycle.name, policy: onehrCycle.policy })
     .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
     .where(and(inArray(reviewCycle.status, ['open', 'calibration']), sql`${onehrCycle.policy}->>'kind' = 'year_end'`))
     .orderBy(desc(reviewCycle.periodEnd)).limit(1);
-  if (!cycle || !me || a.isSuper || a.adminItems.size) throw new Error(NOT_FOUND);
+  if (!cycle) throw new Error(NOT_FOUND);
   const policy = policySchema.parse(cycle.policy);
   if (!policy.modules.gradeh) throw new Error(NOT_FOUND);
+  return { me, cycle, policy };
+}
+
+async function openOffline(tx: Tx, ctx: SessionContext) {
+  const { me, cycle } = await running(tx, ctx), offline = await readOffline(tx, cycle.cycleId, me);
+  return offline ? { cycle, offline } : null;
+}
+
+/** Their own form. Every write goes through here, so someone rated on paper reaches none of them. */
+async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
+  const { me, cycle, policy } = await running(tx, ctx);
   if (cycleId && cycleId !== cycle.cycleId) throw new Error(STALE);
-  const [row] = await tx.select({ self: sql<SelfStored | null>`app.onehr_gradeh_self(${cycle.cycleId}::uuid, ${me}::uuid)` }).from(sql`(SELECT 1) one`);
-  if (!row?.self) throw new Error(NOT_FOUND);
+  const self = await read(tx, cycle.cycleId, me);
+  if (!self) throw new Error(NOT_FOUND);
   const stored = new Map((await tx.select({ key: S.key, value: S.value }).from(S)).map((r) => [r.key, r.value]));
   const deemed = {
     gradeh_deemed_on: gradehSetting('gradeh_deemed_on', stored, cycle.cycleId),
@@ -45,7 +88,6 @@ async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
   };
   // Stamps are UTC, written "YYYY-MM-DD HH:MM:SS".
   const stamp = (v: string | Date) => new Date(v).toISOString().slice(0, 19).replace('T', ' ');
-  const self = row.self;
   const deadline = self.submittedAt ? gradehDeemedDeadline(stamp(self.submittedAt), deemed) : null;
   const passed = deadline !== null && deadline <= stamp(new Date());
   return {
@@ -55,14 +97,26 @@ async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
 }
 type Opened = Awaited<ReturnType<typeof open>>;
 
-const helpHere = async (tx: Tx, o: Opened, locale?: string) => helpItems(await gradehHelpText(tx, locale)).filter((x) =>
+const helpHere = async (tx: Tx, o: Opened, locale?: string) => helpOn(helpItems(await gradehHelpText(tx, locale)), 'form').filter((x) =>
   (x.id !== 'deadline' || o.deemedOn) && (x.id !== 'kpi_shared' || o.self.lines.some((l) => l.shared)));
 
-/** Whether the signed-in person has this page at all. */
-export async function gradehSelfOpen(ctx: SessionContext): Promise<boolean> {
+const helpOffline = async (tx: Tx, locale?: string) => helpOn(helpItems(await gradehHelpText(tx, locale)), 'offline');
+
+/** The result page of someone rated on paper: a closed year's, else the running one's. */
+async function paperPage(tx: Tx, ctx: SessionContext, past: Awaited<ReturnType<typeof openPast>>) {
+  return past ? past.offline && { cycle: past.cycle, offline: past.offline } : openOffline(tx, ctx);
+}
+
+/** Whether the signed-in person has this page at all, and whether it is a closed year's. */
+export async function gradehSelfOpen(ctx: SessionContext): Promise<'now' | 'past' | 'offline' | false> {
   if (process.env.ONEHR_GRADEH !== '1') return false;
   try {
-    return await withPerformanceTenant(ctx, async (tx) => Boolean(await open(tx, ctx)));
+    return await withPerformanceTenant(ctx, async (tx) => {
+      if (await openPast(tx, ctx)) return 'past';
+      if (await openOffline(tx, ctx)) return 'offline';
+      await open(tx, ctx);
+      return 'now';
+    });
   } catch (error) {
     if (error instanceof Error && error.message === NOT_FOUND) return false;
     throw error;
@@ -72,10 +126,26 @@ export async function gradehSelfOpen(ctx: SessionContext): Promise<boolean> {
 /** All the page draws. The final result is in `self.final`, and only once the unit is released. */
 export async function gradehSelf(ctx: SessionContext, locale?: string) {
   return withPerformanceTenant(ctx, async (tx) => {
+    const past = await openPast(tx, ctx);
+    const offline = await paperPage(tx, ctx, past);
+    if (offline) {
+      return {
+        offline: true as const, past: Boolean(past), cycleName: offline.cycle.name, final: offline.offline.final,
+        text: offline.offline.final ? await gradehFormText(tx, locale) : null,
+        questions: (await helpOffline(tx, locale)).map((x) => x.question),
+      };
+    }
+    if (past?.self) {
+      return {
+        offline: false as const, past: true, cycleId: past.cycle.cycleId, cycleName: past.cycle.name, step: 'done' as const, kind: null, self: past.self,
+        lines: past.self.lines.map((l) => ({ ...l, countedAs: countedAs(l) })), weighted: selfWeighted(past.self.lines),
+        statements: GRADEH_STATEMENTS.length, shut: null, closesAt: null, deadline: null, text: await gradehFormText(tx, locale), questions: [],
+      };
+    }
     const o = await open(tx, ctx);
     const kpiShut = o.step === 'kpi' ? gradehWindowShut(o.policy, 'gradeh_kpi') : null, ackShut = o.step === 'ack' ? gradehWindowShut(o.policy, 'gradeh_ack') : null;
     return {
-      cycleId: o.cycle.cycleId, cycleName: o.cycle.name, step: o.step, kind: o.kind, self: o.self,
+      offline: false as const, past: false, cycleId: o.cycle.cycleId, cycleName: o.cycle.name, step: o.step, kind: o.kind, self: o.self,
       lines: o.self.lines.map((l) => ({ ...l, countedAs: countedAs(l) })), weighted: selfWeighted(o.self.lines),
       statements: GRADEH_STATEMENTS.length, shut: kpiShut ?? ackShut,
       closesAt: o.policy.windows[o.step === 'ack' ? 'gradeh_ack' : 'gradeh_kpi']?.closesAt ?? null,
@@ -153,6 +223,7 @@ export async function acknowledgeGradehSelf(ctx: SessionContext, input: z.input<
 export async function askGradehSelf(ctx: SessionContext, message: string, locale?: string): Promise<{ answer: string | null }> {
   const said = z.string().max(2000).parse(message);
   return withPerformanceTenant(ctx, async (tx) => {
+    if (await paperPage(tx, ctx, await openPast(tx, ctx))) return { answer: helpFor(await helpOffline(tx, locale), 'offline', said)?.answer ?? null };
     const o = await open(tx, ctx);
     const found = helpFor(await helpHere(tx, o, locale), o.step, said);
     if (found?.id === 'deadline' && o.step === 'ack') return { answer: gradehWindowShut(o.policy, 'gradeh_ack') ?? found.answer };

@@ -535,6 +535,14 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
   // each customer may give or take it per role), as one current employment each; never the writer themselves. Keyed by
   // the desk notice event the ticket command wrote, so it answers in the command's transaction and in the sweep alike.
   // Bounded.
+  // OneHR's assignment notices: the one admin the ticket event names, as one current employment.
+  supportAssignee:async(tx,_ev,payload)=>{
+      const userId=typeof payload?.userId==='string'&&/^[0-9a-f-]{36}$/i.test(payload.userId)?payload.userId:null;
+      if(!userId)return [];
+      const rows=await tx.execute<{id:string}>(sql`select e.id from app_user u join employment e on e.person_id=u.person_id and e.tenant_id=u.tenant_id
+        and e.terminated_on is null and e.voided_at is null where u.id=${userId}::uuid order by e.hired_on,e.id limit 1`);
+      return rows.map(row=>row.id);
+    },
   supportDesk:async(tx,ev,payload)=>{
       if(!ev.id)return [];
       const companyId=typeof payload?.companyId==='string'&&/^[0-9a-f-]{36}$/i.test(payload.companyId)?payload.companyId:null;

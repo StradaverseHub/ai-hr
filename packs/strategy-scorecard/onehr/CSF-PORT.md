@@ -57,6 +57,13 @@ fill, the dispatch and the routes are in the files named after them.
 Ported: the file readers, the AI reader's checks, target and numbering helpers, resolve, and Group matching. Not ported:
 the subprocess that opens Word and PDF files, and the plan writer.
 
+## Super admin lines, signed targets, Ask to remove
+Decisions and words only (`csf-plan-super.ts`, `csf-target-signed.ts`, `csf-ask.ts`, `csf-owner-lock.ts`). When the tables
+and the plan writer are built:
+- the writer asks `removalGate` and `planEditCan` in its transaction, and the database holds the same rule;
+- a KPI row has `target_signed`; the freeze writes it, the return to draft clears it, an undo and a snapshot skip it;
+- `CsfAskStore.openAsk` sends the ask to the ticket desk.
+
 ## What a store must keep
 - Rows in id order where a read names no order.
 - One connection for a route and the writers it calls; the route commits.

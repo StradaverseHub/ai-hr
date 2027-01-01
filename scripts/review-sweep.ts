@@ -67,6 +67,7 @@ import { drainNotificationProjection } from '../core/orchestrator-harness';
 import { dispatchNotificationsFromSweep } from '../core/notifications';
 import { todayInKualaLumpur } from '../core/leave';
 import { recordJobRun } from '../core/job-run';
+import { sweepCsfSettle } from '../packs/strategy-scorecard/onehr/csf-signing-settle';
 import { isModuleEnabled, resolveEntitlementsTx } from '../core/entitlements';
 import { NOTIFICATION_ROLE_MISSING, notificationDowngradeReady } from './lib/notification-sweep-role';
 import { queueEmployeeLoopDigests } from '../core/loops/employee-action-digest';
@@ -154,6 +155,7 @@ async function main() {
   let loopRunsStopped = 0;
   let loopRunsFailed = 0;
   let totalSupportTicketsAutoClosed = 0;
+  let totalCsfPlansFrozen = 0;
   let totalSupportTicketUploadsCleared = 0;
   let totalTxnSubmissionsPurged = 0;
   let totalLeaveDatesReached = 0;
@@ -252,6 +254,11 @@ async function main() {
       // b47378d2: stale Reward Desk access requests lapse here, not inside the Access page read.
       const rewardLapsed = isModuleEnabled(ctx, 'rewards') ? await sweepRewardAccessRequestLapses(ctx, owner.withTenant) : 0;
       if (rewardLapsed) console.log(`  · Reward Desk access: ${rewardLapsed} stale access request(s) lapsed`);
+      // OneHR CSF: a plan the approver has signed freezes once nobody is left to wait for (an emptied seat, a branch manager who left). Off with the CSF setting.
+      const csfSettle = isModuleEnabled(ctx, 'performance') ? await sweepCsfSettle(ctx, owner.withTenant) : null;
+      if (csfSettle?.frozen) console.log(`  · CSF signing: ${csfSettle.frozen} plan(s) frozen`);
+      for (const line of csfSettle?.failed ?? []) console.error(`  ⚠ CSF signing could not be settled: ${line}`);
+      totalCsfPlansFrozen += csfSettle?.frozen ?? 0;
       // Board 773bab8f: Support Tickets Resolved for 7 days close automatically (the writer is told), and staged files
       // never sent are cleared. Owner connection, bounded batches; before dispatch so the close notices go out tonight.
       const supportTickets = isModuleEnabled(ctx, 'support_tickets') ? await sweepSupportTickets(ctx, owner.withTenant) : null;
@@ -395,7 +402,7 @@ async function main() {
         console.error('  Notification queue reached its batch limit; more work may remain.');
       }
       if (orchestration?.failed || chasers?.failed || projection.cappedOut || projectionBlocked || releasesFailed || loops.some(loop => loop.status === 'failed') || audit === null || (audit?.status === 'ran' && audit.failed > 0)
-        || learning === null || learning.companies.some(c => c.status === 'failed') || attendanceEscalation.failed > 0 || attendanceEscalation.cappedOut || autoOvertimeFailed || leaveDates.failed > 0 || lastDays.failed > 0) failures++;
+        || learning === null || learning.companies.some(c => c.status === 'failed') || attendanceEscalation.failed > 0 || attendanceEscalation.cappedOut || autoOvertimeFailed || leaveDates.failed > 0 || lastDays.failed > 0 || (csfSettle?.failed.length ?? 0) > 0) failures++;
       totalOpened += opened;
       totalReminders += reminders;
       totalEscalated += escalated;
@@ -505,6 +512,7 @@ async function main() {
         digestsFailed: (morning.totals?.failed ?? 0) + (morning.totals?.failedTenants ?? 0) + (morning.totals ? 0 : 1),
         digestsCappedTenants: morning.totals?.cappedTenants ?? 0,
         supportTicketsAutoClosed: totalSupportTicketsAutoClosed,
+        csfPlansFrozen: totalCsfPlansFrozen,
         supportTicketUploadsCleared: totalSupportTicketUploadsCleared,
         txnSubmissionsPurged: totalTxnSubmissionsPurged,
         leaveBenefitDatesReached: totalLeaveDatesReached,

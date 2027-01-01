@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { withTenant } from '@/db/client';
 import { getSession } from '@/lib/session';
-import { saveEmailWaves, saveProgressSchedule } from '@/packs/performance/onehr/email-schedule';
+import { saveCopyManager, saveEmailWaves, saveProgressSchedule } from '@/packs/performance/onehr/email-schedule';
 import { cancelQueued, saveEmailWords, setEmailSwitch } from '@/packs/performance/onehr/email-service';
 
 const PATH = '/performance/emails';
@@ -22,6 +22,18 @@ export async function setEmailSwitchAction(form: FormData) {
   const { s, userId } = await actor();
   await withTenant(s, (tx) => setEmailSwitch(tx, s.tenantId, userId, kindOf(form), form.get('on') === '1'));
   revalidatePath(PATH);
+}
+
+export async function saveCopyManagerAction(input: { on: boolean; was: boolean }): Promise<{ done: true } | { error: string }> {
+  const parsed = z.object({ on: z.boolean(), was: z.boolean() }).parse(input);
+  try {
+    const { s } = await actor();
+    await withTenant(s, (tx) => saveCopyManager(tx, s, parsed.on, parsed.was));
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'That did not save.' };
+  }
+  revalidatePath(PATH);
+  return { done: true };
 }
 
 export async function saveEmailWordsAction(form: FormData) {

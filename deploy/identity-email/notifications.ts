@@ -10,7 +10,11 @@ import { notificationEmailRequest, notificationEmailCategory, notificationEmailL
 import { emailConfigSchema, type EmailConfig } from '../../lib/identity/email-model';
 import type { EmailState } from './service';
 import { assessmentReminderMailSchema,type AssessmentReminderTask,type AssessmentReminderWords } from '../../lib/assessment-reminder-mail';
-export const privateWorkflowMessageSchema=z.object({subject:z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/),body:z.string().trim().min(1).max(20000)}).strict();
+export const privateWorkflowMessageSchema=z.object({subject:z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/),body:z.string().trim().min(1).max(20000),
+  // OneHR's closing email: its parts, so the sender words them in the recipient's language.
+  onehrReply:z.object({name:z.string().max(400),ticketNo:z.string().max(40),topic:z.string().max(400),reply:z.string().max(20000)}).strict().optional(),
+  // OneHR's assignment email, given or taken back: the ticket, its category and unit, never the writer or their words.
+  onehrTask:z.object({name:z.string().max(400),given:z.boolean(),ticketNo:z.string().max(40),category:z.string().max(60),unit:z.string().max(400)}).strict().optional()}).strict();
 export type PrivateWorkflowMessage=z.infer<typeof privateWorkflowMessageSchema>;
 export type WorkflowMailTarget={user_id:string;subject:string;email:string;category:string;link_path:string|null;severity:string;locale:string};
 export type WorkflowMail={category:NotificationEmailCategory;locale:NotificationEmailLocale;link:string;action:boolean;messageId:string;assessmentTasks?:AssessmentReminderTask[];assessmentWords?:AssessmentReminderWords|null;attendanceCc?:AttendanceCcMessage;leaveCc?:LeaveCcMessage;design?:EmailDesignEnvelope;privateMessage?:PrivateWorkflowMessage};

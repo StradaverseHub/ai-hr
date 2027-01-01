@@ -31,7 +31,7 @@ const ledOpen = (led: NonNullable<PerformanceHomeView['led']>) => 'performance' 
 
 /** Pure, so it can be run on an invented dashboard. `module` is the access rule's own answer. */
 export function yearendAskContext(view: PerformanceHomeView, module: Access['module'], helpReport: boolean,
-  more: Pick<YearendAskContext, 'notice' | 'gradeh'> = { notice: null, gradeh: { own: null, team: null } }): YearendAskContext {
+  more: Pick<YearendAskContext, 'notice' | 'gradeh' | 'talent'> = { notice: null, gradeh: { own: null, team: null }, talent: null }): YearendAskContext {
   const allowed = (part: Parameters<Access['module']>[0] | undefined) => !part || module(part);
   const stepAllowed = (key: HomeStepKey) => key === 'feedback360' ? module('tm_rated') || module('tm_rate') : allowed(STEP_PART[key]);
 

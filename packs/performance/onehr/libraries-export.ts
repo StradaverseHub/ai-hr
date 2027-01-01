@@ -63,28 +63,44 @@ export async function kpiLibrarySheets(tx: Tx, ctx: SessionContext): Promise<She
   ];
 }
 
+interface JobHolder { companyId: string; employmentId: string; department: string; title: string; grade: string; people: number }
+
+async function managedJobHoldersTx(tx: Tx): Promise<JobHolder[]> {
+  const e = onehrEmployment;
+  const people = await adminPeopleTx(tx, todayInKualaLumpur(), { companyId: sql<string>`${e.companyId}` }, sql`app.onehr_admin(${e.companyId})`);
+  return people.filter((p) => !p.left).map((p) => ({
+    companyId: p.companyId, employmentId: p.id, department: p.dept ?? '', title: p.title ?? '', grade: p.grade ?? '', people: 1,
+  }));
+}
+
+/** `_tc_profile_holders`: every active person of the workspace, as counts by job, with no name in them. */
+async function everyJobHolderTx(tx: Tx, cycleId: string): Promise<JobHolder[]> {
+  const rows = await tx.execute<{ company_id: string; listed: string | null; department: string; title: string; grade: string; people: number }>(sql`
+    select company_id, listed_employment_id as listed, department, title, grade, people from app.onehr_job_holder_facts(${cycleId}::uuid)`);
+  return [...rows].map((r) => ({
+    companyId: r.company_id, employmentId: r.listed ?? '', department: r.department, title: r.title, grade: r.grade, people: r.people,
+  }));
+}
+
 /** The cycle's job profiles, as the library page reads them, and who holds each: one read of the policy, one of the
- * people the reader manages, matched by the rule that assigns a person's profile. */
-async function jobsTx(tx: Tx, cycleId: string) {
+ * people the reader manages (or, for `everyone`, the counts of every active person), matched by the rule that assigns a
+ * person's profile. */
+async function jobsTx(tx: Tx, cycleId: string, everyone = false) {
   const [config] = await tx.select({ policy: onehrCycle.policy }).from(onehrCycle).where(eq(onehrCycle.cycleId, cycleId));
   const policy = config?.policy as Policy | undefined;
   const profiles = (policy?.profiles ?? []).filter((p) => p.active !== false);
   const companies = new Map((await tx.select({ id: company.id, name: company.legalName, parent: company.parentCompanyId }).from(company))
     .map((c) => [c.id, c]));
-  const e = onehrEmployment;
-  const people = await adminPeopleTx(tx, todayInKualaLumpur(), { companyId: sql<string>`${e.companyId}` }, sql`app.onehr_admin(${e.companyId})`);
-  const holders = new Map<string, { companyId: string }[]>();
-  for (const person of people) {
-    if (person.left) continue;
+  const people = everyone ? await everyJobHolderTx(tx, cycleId) : await managedJobHoldersTx(tx);
+  const holders = new Map<string, { companyId: string; people: number }[]>();
+  for (const { people: count, ...identity } of people) {
     let held;
     try {
-      held = resolveTechnicalProfile(profiles, {
-        companyId: person.companyId, employmentId: person.id, department: person.dept ?? '', title: person.title ?? '', grade: person.grade ?? '',
-      });
+      held = resolveTechnicalProfile(profiles, identity);
     } catch {
       continue; // two profiles claim this person: the profile run names them, and no job counts them
     }
-    if (held) holders.set(held.profile.id, [...(holders.get(held.profile.id) ?? []), { companyId: person.companyId }]);
+    if (held) holders.set(held.profile.id, [...(holders.get(held.profile.id) ?? []), { companyId: identity.companyId, people: count }]);
   }
   const named = (id: string | null) => (id ? companies.get(id)?.name ?? '' : '');
   const groupName = (id: string) => named(companies.get(id)?.parent ?? id);
@@ -135,14 +151,13 @@ export async function competencyLibrarySheets(tx: Tx, ctx: SessionContext, cycle
 }
 
 /** `_career_routes_export`: every move offered from every active job, and the hidden ones marked; every group's, since a
- * route belongs to a job. A role on part of the company cannot count every holder, so its holders column is blank. */
-export async function careerRouteSheets(tx: Tx, ctx: SessionContext, cycleId: string): Promise<Sheet[]> {
-  const whole = (await libraryGroupsTx(tx, ctx)) === null;
-  const { policy, profiles, holders, named, jobTitle } = await jobsTx(tx, cycleId);
+ * route belongs to a job, and every holder counted, whatever part of the company the reader manages. */
+export async function careerRouteSheets(tx: Tx, _ctx: SessionContext, cycleId: string): Promise<Sheet[]> {
+  const { policy, profiles, holders, named, jobTitle } = await jobsTx(tx, cycleId, true);
   const overrides = policy?.careerRoutes ?? [];
   const byId = new Map(profiles.map((p) => [p.id, p]));
   const cells = (p: Profile) => [jobTitle(p), p.grade, p.department ?? '', named(p.companyId)];
-  const count = (p: Profile) => (whole ? String(holders.get(p.id)?.length ?? 0) : '');
+  const count = (p: Profile) => String((holders.get(p.id) ?? []).reduce((sum, h) => sum + h.people, 0));
   const rank = (p: Profile) => Number(p.grade.replace(/^JG\s*/i, '')) || 0;
   const rows: string[][] = [];
   for (const from of profiles) {

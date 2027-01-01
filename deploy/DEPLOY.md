@@ -395,6 +395,28 @@ When the owner activates it, the line has the same form as the other wrapped job
 Each push is claimed before it is sent and never retried, so a crash or a provider error loses that one doorbell, not
 the notification (it stays in the inbox). Logs carry counts only — no token, key, notification text or provider body.
 
+### OneHR email sweep — NOT installed; an owner activation step
+
+`scripts/onehr-email-sweep.ts` sends the OneHR email queue (Performance › Emails) through the tenant's own active relay: oldest
+first, 30 a minute, each email claimed before it goes and tried once more if the send fails. A row left claimed by a run that
+stopped goes back in the queue after 10 minutes. It is in no crontab. Before it is installed:
+
+- `AUTH_PROVIDER=internal` with an active relay for the tenant (its `noreply` sender or the installation's relay);
+- `NEXT_PUBLIC_APP_URL`, which the emails' links use, and `MIGRATION_DATABASE_URL`, which lists the tenants;
+- a current tenant-wide super admin: the run acts as one, because the queue is theirs alone.
+
+Without a relay, the address or a super admin it queues and claims nothing and logs which is missing (`"blocked"`). Every email
+kind is off until a super admin switches it on, so an installed timer alone sends nothing. A switched-on kind listed under
+`"notBuilt"` cannot be sent yet.
+
+When the owner activates it, the line has the same form as the other wrapped jobs (every minute, under `flock`):
+
+```cron
+* * * * * cd /opt/ai-hr && flock -n /tmp/aihr-onehr-email.lock deploy/cron-alert.sh onehr-email /home/ubuntu/aihr-cron-logs/onehr-email.log /opt/node20/bin/node --env-file=.env.production --import tsx scripts/onehr-email-sweep.ts
+```
+
+Logs carry tenant ids, email kinds and counts only — no address, name or email text.
+
 ### The provisioning runner (REQUIRED if you use the operator console)
 
 `scripts/provision-runner.ts` is the out-of-band half of the `/operator` console (ADR-0079). Without it,

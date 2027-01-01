@@ -4,12 +4,21 @@
 // the caller passes in (the stage, whether the person coordinates the unit, owns the line, acts as an admin), so the table is one function.
 import { PyDate } from "./csf-py";
 import { csfFyMonthEnd } from "./csf-periods";
+import { TARGET_FIELDS, targetMayChange, type SignedStamp } from "./csf-target-signed";
 
-export const WHATS = ["csf_fields", "kpi_fields", "kpi_target", "kpi_months", "kpi_add", "kpi_remove", "ap_fields", "ap_months", "ap_add", "ap_remove"] as const;
+export const WHATS = ["csf_fields", "kpi_fields", "kpi_target", "kpi_months", "kpi_add", "kpi_remove", "ap_fields", "ap_months", "ap_add", "ap_move", "ap_remove"] as const;
 export type PlanEditWhat = (typeof WHATS)[number];
 export const ADMIN_ITEM_OF: Readonly<Record<PlanEditWhat, "csf.plan_kpi" | "csf.plan_ap">> = {
   csf_fields: "csf.plan_kpi", kpi_fields: "csf.plan_kpi", kpi_target: "csf.plan_kpi", kpi_months: "csf.plan_kpi", kpi_add: "csf.plan_kpi", kpi_remove: "csf.plan_kpi",
-  ap_fields: "csf.plan_ap", ap_months: "csf.plan_ap", ap_add: "csf.plan_ap", ap_remove: "csf.plan_ap",
+  ap_fields: "csf.plan_ap", ap_months: "csf.plan_ap", ap_add: "csf.plan_ap", ap_move: "csf.plan_ap", ap_remove: "csf.plan_ap",
+};
+/** What a role may do on a plan's lines in each stage; the super admin may do everything. What is in no set is the super admin's alone:
+ *  the CSF's own fields, adding or removing a KPI, and removing an action plan. `ap_move` takes an action plan off one KPI to put it on
+ *  another: a move needs it on the KPI it leaves and `ap_add` on the KPI it joins. */
+const LINE_RIGHTS: ReadonlySet<string> = new Set<PlanEditWhat>(["kpi_fields", "kpi_target", "kpi_months", "ap_fields", "ap_months", "ap_add", "ap_move"]);
+export const ROLE_RIGHTS: Readonly<Record<"coordinator" | "kpi_owner", Readonly<Partial<Record<SetupStage, ReadonlySet<string>>>>>> = {
+  coordinator: { setup: LINE_RIGHTS, checkin: LINE_RIGHTS },
+  kpi_owner: { setup: LINE_RIGHTS },
 };
 /** FINAL: in set-up a KPI's primary owner may set that KPI's co-owners. */
 export const SETUP_OWNER_SETS_COOWNERS = true;
@@ -63,6 +72,9 @@ export interface PlanEditFacts {
   owns: boolean;
   /** For a kpi_fields owner change: the KPI row, null when there is none. */
   kpi: { ownerUserId: number | null } | null;
+  /** The plan's status, and csf_kpis.target_signed of the KPI (null when it has no stamp, or the line isn't a KPI). */
+  planStatus: string;
+  targetSigned: SignedStamp;
 }
 
 /** kpi_owner_locked: a held KPI owner is under the after-set-up lock in the check-in stage only. */
@@ -80,18 +92,19 @@ export function planEditCan(what: string, field: string | null, f: PlanEditFacts
   if (!(WHATS as readonly string[]).includes(what) || !f.signedIn) return false;
   if (!f.planInUse) return false;
   const sup = f.adminActs && f.isSuper;
-  if (what === "csf_fields" || what === "kpi_add" || what === "kpi_remove") return sup;
   if (what === "kpi_fields" && field === "owner" && kpiOwnerLocked(f.kpi, f.phase)) return kpiOwnerAdmin(f.isAdminRole, f.adminActs);
   if (sup) return true;
   const phase = f.phase;
   if (phase === "signing") return false;
+  // a signed target, its unit and its year reading: the super admin alone; one blank when signed: the coordinator until set-up ends
+  if ((what === "kpi_target" || (what === "kpi_fields" && field !== null && TARGET_FIELDS.has(field))) && !targetMayChange(f)) return false;
   if ((what === "kpi_fields" || what === "ap_fields") && field !== null) {
     if (what === "kpi_fields" && KPI_USER_NO_FIELDS.has(field)) return false;
     if (what === "kpi_fields" && field === "weight" && phase !== "setup") return false;
     if (what === "ap_fields" && field === "weight" && phase !== "setup" && !CHECKIN_COORD_AP_WEIGHT) return false;
   }
+  if (!ROLE_RIGHTS[f.isCoordinator ? "coordinator" : "kpi_owner"][phase]?.has(what)) return false;
   if (f.isCoordinator) return true;
-  if (phase !== "setup") return false;
   if (!f.owns) return false;
   if (what === "kpi_fields" && field !== null && KPI_OWNER_NO_FIELDS.has(field)) return false;
   return true;

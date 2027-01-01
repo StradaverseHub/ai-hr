@@ -93,8 +93,11 @@ export function helpItems(text: Readonly<Record<string, string>>): HelpItem[] {
       ? [{ id, question, answer, steps: list(text[`question.${id}.steps`]), keywords: list(text[`question.${id}.keywords`]) }] : [];
   });
 }
+/** The page of someone rated on paper has its own questions; neither page answers the other's. */
+export const helpOn = (items: readonly HelpItem[], page: 'form' | 'offline'): HelpItem[] =>
+  items.filter((x) => (page === 'offline' ? x.steps.includes('offline') : x.steps.some((s) => s !== 'offline')));
 /** This step's own question first, then its keywords, then the exact words of another step's question. */
-export function helpFor(items: readonly HelpItem[], step: SelfStep, message: string): HelpItem | null {
+export function helpFor(items: readonly HelpItem[], step: SelfStep | 'offline', message: string): HelpItem | null {
   const bare = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim().replace(/[ ?.!]+$/, '');
   const said = bare(message.slice(0, 300)), here = items.filter((x) => x.steps.includes(step));
   if (!said) return null;

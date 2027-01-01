@@ -1,6 +1,6 @@
 // GENERATED from OneHR's EMAIL_TPL_KINDS and _email_tpl_default (production app.py): the Performance emails' titles, who
-// gets each, the fields the super admin words and OneHR's own words. CSF, system notices, Grade H and "Your own emails"
-// are left out (GO-LIVE.md). Addresses are invented.
+// gets each, the fields the super admin words and OneHR's own words. CSF, system notices and "Your own emails"
+// are left out (GO-LIVE.md); the Grade H reminder's words are neutral ones written here. Addresses are invented.
 export type EmailCatalogueEntry = {
   key: string; title: string; first: string; who: string; lists: string;
   /** [field, label, ceiling in characters, required] */
@@ -1185,7 +1185,7 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "button": "Start your {part}",
    "note": "Each part opens on its own: the others follow when everyone you wait on has finished those too.",
    "sub": "Open early, for you only",
-   "footer": "Sent once by AI+ OneHR by Chin Hin for Group People."
+   "footer": "Sent once by AI+ OneHR for Group People."
   }
  },
  {
@@ -1278,7 +1278,7 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "done": "When you press Done for someone, their KPIs are final and they get their {last_year}/{year} report card.",
    "button": "Open AI+ OneHR",
    "sub": "Window: {opens} to {closes}",
-   "footer": "Sent once by AI+ OneHR by Chin Hin for Group People."
+   "footer": "Sent once by AI+ OneHR for Group People."
   }
  },
  {
@@ -1369,7 +1369,7 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "card": "Your {last_year}/{year} report card is in Your history on your dashboard: your {last_year} recap, your {year} KPIs and {manager_first}'s remark for the year.",
    "button": "Open my report card",
    "sub": "A copy goes to {manager}",
-   "footer": "Sent once by AI+ OneHR by Chin Hin for Group People."
+   "footer": "Sent once by AI+ OneHR for Group People."
   }
  },
  {
@@ -1521,7 +1521,7 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "manager_line": "To your line manager: there is no KPI check-in to do for {person} this round.",
    "button": "Open AI+ OneHR",
    "sub": "A copy goes to {manager}",
-   "footer": "Sent once by AI+ OneHR by Chin Hin for Group People."
+   "footer": "Sent once by AI+ OneHR for Group People."
   }
  },
  {
@@ -2001,6 +2001,324 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "button": "Open New joiners",
    "sub": "",
    "footer": "You get this because this address is on an AI+ OneHR admin account's notification emails. The super admin changes them in AI+ OneHR."
+  }
+ },
+ {
+  "key": "gradeh_reminder",
+  "title": "Grade H · staff reminder",
+  "first": "Grade H reminder",
+  "who": "A Grade H staff member with KPI achievement to enter or an appraisal to acknowledge",
+  "lists": "OneHR sends a link only, never a result. Someone also due Everyone's reminder that day gets their Grade H item inside it instead. A submitted appraisal can still be acknowledged, and is still reminded, after its unit is signed off or released; KPI achievement stops at the release. The language is the one on the Grade H list, and Bahasa Malaysia when none is recorded there.",
+  "fields": [
+   [
+    "subject",
+    "Subject",
+    200,
+    true
+   ],
+   [
+    "subject_ack",
+    "Subject, to acknowledge",
+    200,
+    true
+   ],
+   [
+    "heading",
+    "Heading",
+    120,
+    true
+   ],
+   [
+    "sub",
+    "Under the heading",
+    120,
+    false
+   ],
+   [
+    "sub_ack",
+    "Under the heading, to acknowledge",
+    120,
+    false
+   ],
+   [
+    "greeting",
+    "Greeting",
+    80,
+    true
+   ],
+   [
+    "opening",
+    "Opening",
+    500,
+    true
+   ],
+   [
+    "opening_ack",
+    "Opening, to acknowledge",
+    500,
+    true
+   ],
+   [
+    "deemed_ack",
+    "Note when it counts by itself",
+    300,
+    false
+   ],
+   [
+    "button",
+    "Button",
+    40,
+    true
+   ],
+   [
+    "footer",
+    "Footer",
+    500,
+    false
+   ],
+   [
+    "subject_bm",
+    "Subject (Bahasa Malaysia)",
+    200,
+    true
+   ],
+   [
+    "subject_ack_bm",
+    "Subject, to acknowledge (Bahasa Malaysia)",
+    200,
+    true
+   ],
+   [
+    "heading_bm",
+    "Heading (Bahasa Malaysia)",
+    120,
+    true
+   ],
+   [
+    "sub_bm",
+    "Under the heading (Bahasa Malaysia)",
+    120,
+    false
+   ],
+   [
+    "sub_ack_bm",
+    "Under the heading, to acknowledge (Bahasa Malaysia)",
+    120,
+    false
+   ],
+   [
+    "greeting_bm",
+    "Greeting (Bahasa Malaysia)",
+    80,
+    true
+   ],
+   [
+    "opening_bm",
+    "Opening (Bahasa Malaysia)",
+    500,
+    true
+   ],
+   [
+    "opening_ack_bm",
+    "Opening, to acknowledge (Bahasa Malaysia)",
+    500,
+    true
+   ],
+   [
+    "deemed_ack_bm",
+    "Note when it counts by itself (Bahasa Malaysia)",
+    300,
+    false
+   ],
+   [
+    "button_bm",
+    "Button (Bahasa Malaysia)",
+    40,
+    true
+   ],
+   [
+    "footer_bm",
+    "Footer (Bahasa Malaysia)",
+    500,
+    false
+   ]
+  ],
+  "placeholders": [
+   "display_name",
+   "first_name",
+   "full_name",
+   "cycle",
+   "closes",
+   "closes_at",
+   "deemed_at"
+  ],
+  "multiline": [
+   "opening",
+   "opening_ack",
+   "deemed_ack",
+   "opening_bm",
+   "opening_ack_bm",
+   "deemed_ack_bm"
+  ],
+  "defaults": {
+   "subject": "{cycle}: please enter your KPI achievement by {closes}",
+   "subject_ack": "{cycle}: please read and acknowledge your appraisal by {closes}",
+   "heading": "Your appraisal is waiting for you",
+   "sub": "Open until {closes_at}",
+   "sub_ack": "Please acknowledge by {closes_at}",
+   "greeting": "Hi {display_name},",
+   "opening": "Please enter what you achieved on each of your KPIs. Your line manager rates your year after you send it.",
+   "opening_ack": "Your line manager has completed your appraisal. Please read it, then acknowledge it in AI+ OneHR.",
+   "deemed_ack": "If you do nothing, your appraisal counts as acknowledged on {deemed_at}.",
+   "button": "Open my appraisal",
+   "footer": "Need help? Please ask your line manager or Group People.",
+   "subject_bm": "{cycle}: sila isi pencapaian KPI anda sebelum {closes}",
+   "subject_ack_bm": "{cycle}: sila baca dan akui penilaian anda sebelum {closes}",
+   "heading_bm": "Penilaian anda sedang menunggu",
+   "sub_bm": "Dibuka sehingga {closes_at}",
+   "sub_ack_bm": "Sila akui sebelum {closes_at}",
+   "greeting_bm": "Salam {display_name},",
+   "opening_bm": "Sila isi pencapaian bagi setiap KPI anda. Pengurus anda akan menilai prestasi anda selepas anda menghantarnya.",
+   "opening_ack_bm": "Pengurus anda telah melengkapkan penilaian anda. Sila baca, kemudian akui penilaian itu di AI+ OneHR.",
+   "deemed_ack_bm": "Jika tiada tindakan diambil, penilaian anda dikira sebagai diakui pada {deemed_at}.",
+   "button_bm": "Buka penilaian saya",
+   "footer_bm": "Perlukan bantuan? Sila hubungi pengurus anda atau Group People."
+  }
+ },
+ {
+  "key": "gradeh_lp_hod",
+  "title": "Grade H · progress for HODs",
+  "first": "Grade H HOD progress",
+  "who": "Grade H HODs who have not submitted both stages: the day their calibration opens, 3 days before it closes and on its last day",
+  "lists": "OneHR adds the table: each line manager's team, how many people, how many appraisals are submitted and acknowledged, then where Potential and Performance stand. Counts only, never a name of anyone in a team.",
+  "fields": [
+   [
+    "subject",
+    "Subject",
+    200,
+    true
+   ],
+   [
+    "heading",
+    "Heading",
+    120,
+    true
+   ],
+   [
+    "greeting",
+    "Greeting",
+    80,
+    true
+   ],
+   [
+    "opening",
+    "Opening",
+    500,
+    false
+   ],
+   [
+    "button",
+    "Button",
+    40,
+    true
+   ],
+   [
+    "closing",
+    "Closing line",
+    300,
+    false
+   ]
+  ],
+  "placeholders": [
+   "display_name",
+   "first_name",
+   "full_name",
+   "cycle",
+   "scope",
+   "closes",
+   "days_left",
+   "people",
+   "acknowledged"
+  ],
+  "multiline": [
+   "opening",
+   "closing"
+  ],
+  "defaults": {
+   "subject": "Grade H calibration: {days_left} · {acknowledged} of {people} acknowledged",
+   "heading": "Your Grade H calibration closes on {closes}",
+   "greeting": "Hi {display_name},",
+   "opening": "Here is where your Grade H people stand in {scope}, in the {cycle} check-in.",
+   "button": "Continue your Grade H calibration",
+   "closing": "Open AI+ OneHR to see who is still to acknowledge, give a band to anyone with no line manager rating, and submit once the spread fits the curve."
+  }
+ },
+ {
+  "key": "gradeh_lp_buceo",
+  "title": "Grade H · progress for BU CEOs",
+  "first": "Grade H BU CEO progress",
+  "who": "BU CEOs of a Grade H unit not yet signed off: the day their sign-off opens, 3 days before it closes and on its last day",
+  "lists": "OneHR adds the table: each department, how many people, how many have been through the HOD stage (both stages submitted), and when sign-off closes. Counts only, never a name.",
+  "fields": [
+   [
+    "subject",
+    "Subject",
+    200,
+    true
+   ],
+   [
+    "heading",
+    "Heading",
+    120,
+    true
+   ],
+   [
+    "greeting",
+    "Greeting",
+    80,
+    true
+   ],
+   [
+    "opening",
+    "Opening",
+    500,
+    false
+   ],
+   [
+    "button",
+    "Button",
+    40,
+    true
+   ],
+   [
+    "closing",
+    "Closing line",
+    300,
+    false
+   ]
+  ],
+  "placeholders": [
+   "display_name",
+   "first_name",
+   "full_name",
+   "cycle",
+   "scope",
+   "closes",
+   "days_left",
+   "people",
+   "finished"
+  ],
+  "multiline": [
+   "opening",
+   "closing"
+  ],
+  "defaults": {
+   "subject": "Grade H sign-off: {days_left} · {finished} of {people} people through the HOD stage",
+   "heading": "Your Grade H sign-off closes on {closes}",
+   "greeting": "Hi {display_name},",
+   "opening": "Here is where the Grade H people in {scope} stand in the {cycle} check-in: how many each department's HOD has finished.",
+   "button": "Continue your Grade H sign-off",
+   "closing": "Open AI+ OneHR to see each department and to sign off."
   }
  }
 ];

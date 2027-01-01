@@ -77,6 +77,7 @@ export {listReports,reportOpen,calibrationReportOpen} from './onehr/report-acces
 export {exportGapList} from './onehr/gap-export-service';
 export {exportResultFile} from './onehr/result-files-service';
 export {readBgceoReport} from './onehr/bgceo-report-service';
+export {exportLeadershipPrinciples,readLeadershipPrinciples} from './onehr/leadership-principles-service';
 export {addWorkingDays,isWorkingDay} from './onehr/working-days';
 export type {WorkingDayBasis} from './onehr/working-days';
 export {workingDayCalendarTx} from './onehr/working-days-service';
@@ -119,7 +120,12 @@ export {readPersonLine,previewPersonLine,applyPersonLine} from './onehr/person-l
 export * from './onehr/admin-lists';
 export * from './onehr/people-find-service';
 export {readPersonAdmin,type PersonAdmin,type PersonAdminPorts} from './onehr/person-admin-service';
+export {listPersonConversations,openPersonConversation} from './onehr/person-conversations';
 export {readJoiners,type Joiners} from './onehr/joiners-service';
 export {readDataCheck,exportDataCheck,clearEmptyPanelPlaces,type DataCheck} from './onehr/data-check-service';
 export {findPersonCompetencies,addPersonCompetency,type CompetencyFinds} from './onehr/competency-add-service';
 export {personKpiCard,findPersonKpis,addPersonKpi,takeOffPersonKpi,type PersonKpiCard,type KpiFinds} from './onehr/person-kpi-service';
+export {readOptOuts,setOptOut,endOptOut,type OptOut} from './onehr/email-optout';
+export {skipEmail,restoreEmail} from './onehr/email-skip';
+export {saveReminderTiming} from './onehr/email-timing';
+export {readOptOutList,optOutWorkbook,type OptOutRow} from './onehr/email-optout-list';

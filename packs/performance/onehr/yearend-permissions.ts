@@ -63,6 +63,9 @@ export const LEADER_ABILITY_LABEL: Readonly<Record<string, string>> = {
   'gc.lock': 'Lock a batch',
   'cg.lock': 'Lock the group',
   'cg.view': "See the group's curve",
+  'csf.commit_bu': "Sign the unit's FY Budget and CSF plan",
+  'csf.commit_bg': "Sign the group's FY Budget and CSF plan",
+  'csf.commit_bm': "Sign the unit's FY Budget and CSF plan for their branch",
 };
 
 /** LEADER_TIER_ROLE (L13805) and CHAIR_TIER_ROLE. */

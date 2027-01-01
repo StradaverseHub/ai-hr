@@ -1,3 +1,59 @@
+# One replacement public holiday rule for every company (board 274894d1, revision 1), 31 December 2026
+
+Reserve `11180_replacement_holiday_organisation_rule`, journal index `14580`, timestamp `1795495011180`, SQL SHA-256
+`c44310fb58fc2f144263c8266ebe9fc35da5e34a671d362f31c0216c4eafd67a`. PROVISIONAL: allocated by the release
+coordinator on 31 December 2026. Follows `11170_leave_type_proration_rule` (index `14570`). A lower number arriving after a higher one
+is applied would be silently skipped, so nothing below 11180 may be installed after it. It needs `0547`, `0559`, `0602`, `7250` and `7760`, and none of its
+neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner.
+
+`replacement_holiday_policy.company_id` may be empty: that version is the organisation's rule. `follows_organisation` marks the version
+with which a company gives its own rule up. `replacement_holiday_queue` gets `reconciled_at` and `individual`. Two policies are added
+(an administrator reads the organisation's versions; the table owner reads the cases of the tenant first), two trigger functions are
+replaced (`app.validate_replacement_holiday`, `app.enqueue_replacement_holidays`, both behind a check of their installed source), and
+five read-only functions and one `bulk_job_kind` row are new. `replacement_holiday_revision` gets its first index beside its key, on the
+case and the time, through `online_migration.index_or_defer` (2103). No row is written or changed: no rule is saved, nobody is queued and
+nothing is assigned. The new CHECK is added NOT VALID, then validated; the two new queue columns have constant defaults. The previous
+build asks for the versions of named companies, so it does not see the organisation's and keeps every date that was assigned.
+`lock_timeout` is 5 seconds. Policy evidence: `test/replacement-holiday-rule-11180-timing.test.ts`; populated-table evidence:
+`test/replacement-holiday-rule-11180-upgrade.test.ts`. This record carries no deployment authority.
+
+# Who gets only a part of the year's leave (board 80f9d462, revision 5), 31 December 2026
+
+Reserve `11170_leave_type_proration_rule`, journal index `14570`, timestamp `1795495011170`, SQL SHA-256
+`3c1e0a7a142a48fcfc2f6a1cfaae037ee6520ccc20a25ef5e293182127794980`. PROVISIONAL: given by the release coordinator
+on 31 December 2026, in this order: `11160` (boards 470dbc9d and fed8129b), `11170` (this one), `11180` (board 274894d1). Nothing below
+`11170` may be installed after it: a lower number arriving after a higher one is applied would be silently skipped. It needs `10030` (the leave category rule) and
+`5079` (the capture function of the movement undo). Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation. Applies as the restricted owner.
+
+One append-only table, `leave_type_proration_rule`: for each leave type, from which day which Leave Cycle and which of the ticks New
+Joiners and Resignees count, and whether its days are a legal minimum that everybody gets in full. Tenant-safe keys, row security on
+and not forced, the tenant reads, an administrator adds, no update and no delete. One row for each existing leave type, from the DAY
+AFTER the migration, with both ticks on (owner decision D2). Two triggers on `leave_type` write a row for a new type and for a change
+of the Leave Cycle. `employment.end_recorded_at` (null on every existing row, no default) with two triggers: when a last day was last
+recorded, changed or taken back. The capture triggers of `5079` also stand on `leave_ledger` and `leave_entitlement_recalc_audit`, behind
+the same WHEN. No ledger row is read or written, so nobody's balance changes on release day. The previous build ignores the table and the
+column, and its triggers go on writing both. `lock_timeout` is 5 seconds. Read rule evidence: `test/leave-proration-11170-timing.test.ts`;
+populated-table evidence, from the level before and in one run from `10430`: `test/leave-proration-11170-upgrade.test.ts`. No row of an
+existing table is written, so no `DISCARD PLANS` is needed; no function runs as its definer. Decision: `docs/adr/2026-12-31-leave-proration-ticks.md`. This
+record carries no deployment authority.
+
+# Generate Entitlement for the employees in the entitlement tables (board 470dbc9d, revision 2), 31 December 2026
+
+Reserve `11160_leave_generation_tables_run`, journal index `14560`, timestamp `1795495011160`, SQL SHA-256
+`f4d93deedb2ec6456db1c473dbf2586005d81d1b942a9e903e1dcf7ab5e75bec`. PROVISIONAL: allocated by the release
+coordinator on 31 December 2026. Follows `11150_entitlement_selection_exclusions` (index `14550`). A lower number arriving after a
+higher one is applied would be silently skipped, so nothing below 11160 may be installed after it. It needs
+`11070_leave_generation_execution_records` and none of its neighbours. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+Additive. `leave_generation_run.target_mode` also takes `tables` (its CHECK, `leave_generation_run_mode_check`, is replaced), and
+`leave_generation_run_item` gets one nullable column, `reason_detail jsonb`, whose CHECK takes an object only and is added NOT VALID,
+then validated. No row is written or changed; no policy, grant, function, trigger or index changes. The previous build does not name
+the column, and reads a run made for the tables as one made by filters. `lock_timeout` is 5 seconds. Populated-table evidence:
+`test/leave-generation-11160-upgrade.test.ts`. This record carries no deployment authority.
+
 # Performance: development plans and career answers, 30 December 2026
 
 Reserve ten migrations. PROVISIONAL: for the release coordinator to confirm. They follow `12270_onehr_supporting_file_rules` in this order.
@@ -155,62 +211,6 @@ The login `ai_hr_ye_calc` is NOT made here. Only `deploy/runner-control/yearend-
 only when Year-End is switched on, creates it and calls `app.onehr_ye_calc_attach()`. Until then the objects are the same on every
 installation and nothing drains the queue. Timing evidence: `test/onehr-yearend-12010-timing.test.ts`. This record carries no deployment
 authority.
-
-# One replacement public holiday rule for every company (board 274894d1, revision 1), 31 December 2026
-
-Reserve `11180_replacement_holiday_organisation_rule`, journal index `14580`, timestamp `1795495011180`, SQL SHA-256
-`c44310fb58fc2f144263c8266ebe9fc35da5e34a671d362f31c0216c4eafd67a`. PROVISIONAL: allocated by the release
-coordinator on 31 December 2026. Follows `11170_leave_type_proration_rule` (index `14570`). A lower number arriving after a higher one
-is applied would be silently skipped, so nothing below 11180 may be installed after it. It needs `0547`, `0559`, `0602`, `7250` and `7760`, and none of its
-neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
-the restricted owner.
-
-`replacement_holiday_policy.company_id` may be empty: that version is the organisation's rule. `follows_organisation` marks the version
-with which a company gives its own rule up. `replacement_holiday_queue` gets `reconciled_at` and `individual`. Two policies are added
-(an administrator reads the organisation's versions; the table owner reads the cases of the tenant first), two trigger functions are
-replaced (`app.validate_replacement_holiday`, `app.enqueue_replacement_holidays`, both behind a check of their installed source), and
-five read-only functions and one `bulk_job_kind` row are new. `replacement_holiday_revision` gets its first index beside its key, on the
-case and the time, through `online_migration.index_or_defer` (2103). No row is written or changed: no rule is saved, nobody is queued and
-nothing is assigned. The new CHECK is added NOT VALID, then validated; the two new queue columns have constant defaults. The previous
-build asks for the versions of named companies, so it does not see the organisation's and keeps every date that was assigned.
-`lock_timeout` is 5 seconds. Policy evidence: `test/replacement-holiday-rule-11180-timing.test.ts`; populated-table evidence:
-`test/replacement-holiday-rule-11180-upgrade.test.ts`. This record carries no deployment authority.
-
-# Who gets only a part of the year's leave (board 80f9d462, revision 5), 31 December 2026
-
-Reserve `11170_leave_type_proration_rule`, journal index `14570`, timestamp `1795495011170`, SQL SHA-256
-`3c1e0a7a142a48fcfc2f6a1cfaae037ee6520ccc20a25ef5e293182127794980`. PROVISIONAL: given by the release coordinator
-on 31 December 2026, in this order: `11160` (boards 470dbc9d and fed8129b), `11170` (this one), `11180` (board 274894d1). Nothing below
-`11170` may be installed after it: a lower number arriving after a higher one is applied would be silently skipped. It needs `10030` (the leave category rule) and
-`5079` (the capture function of the movement undo). Admission must recheck both installations' watermarks, ordered applied hashes and
-every competing reservation. Applies as the restricted owner.
-
-One append-only table, `leave_type_proration_rule`: for each leave type, from which day which Leave Cycle and which of the ticks New
-Joiners and Resignees count, and whether its days are a legal minimum that everybody gets in full. Tenant-safe keys, row security on
-and not forced, the tenant reads, an administrator adds, no update and no delete. One row for each existing leave type, from the DAY
-AFTER the migration, with both ticks on (owner decision D2). Two triggers on `leave_type` write a row for a new type and for a change
-of the Leave Cycle. `employment.end_recorded_at` (null on every existing row, no default) with two triggers: when a last day was last
-recorded, changed or taken back. The capture triggers of `5079` also stand on `leave_ledger` and `leave_entitlement_recalc_audit`, behind
-the same WHEN. No ledger row is read or written, so nobody's balance changes on release day. The previous build ignores the table and the
-column, and its triggers go on writing both. `lock_timeout` is 5 seconds. Read rule evidence: `test/leave-proration-11170-timing.test.ts`;
-populated-table evidence, from the level before and in one run from `10430`: `test/leave-proration-11170-upgrade.test.ts`. No row of an
-existing table is written, so no `DISCARD PLANS` is needed; no function runs as its definer. Decision: `docs/adr/2026-12-31-leave-proration-ticks.md`. This
-record carries no deployment authority.
-
-# Generate Entitlement for the employees in the entitlement tables (board 470dbc9d, revision 2), 31 December 2026
-
-Reserve `11160_leave_generation_tables_run`, journal index `14560`, timestamp `1795495011160`, SQL SHA-256
-`f4d93deedb2ec6456db1c473dbf2586005d81d1b942a9e903e1dcf7ab5e75bec`. PROVISIONAL: allocated by the release
-coordinator on 31 December 2026. Follows `11150_entitlement_selection_exclusions` (index `14550`). A lower number arriving after a
-higher one is applied would be silently skipped, so nothing below 11160 may be installed after it. It needs
-`11070_leave_generation_execution_records` and none of its neighbours. Admission must recheck both installations' watermarks, ordered
-applied hashes and every competing reservation. Applies as the restricted owner.
-
-Additive. `leave_generation_run.target_mode` also takes `tables` (its CHECK, `leave_generation_run_mode_check`, is replaced), and
-`leave_generation_run_item` gets one nullable column, `reason_detail jsonb`, whose CHECK takes an object only and is added NOT VALID,
-then validated. No row is written or changed; no policy, grant, function, trigger or index changes. The previous build does not name
-the column, and reads a run made for the tables as one made by filters. `lock_timeout` is 5 seconds. Populated-table evidence:
-`test/leave-generation-11160-upgrade.test.ts`. This record carries no deployment authority.
 
 # The employees taken out of an entitlement table (board 1472380d, revision 1), 31 December 2026
 
@@ -9696,3 +9696,126 @@ Grade H appraisal, profile and added item steps, event records, journey feedback
 | `19051_onehr_profile_state_permission` | `22451` | `1795495019051` | `cfbbc5053aba369ed671cf008d7908fc9259e725b2fd9d9dbf1e783084569372` |
 | `19052_onehr_bar_next` | `22452` | `1795495019052` | `91beb5afc1126a8b4e899d3921931d0d82860371e2e10ddf8d56d9cb0b9726c8` |
 | `19053_onehr_gradeh_past` | `22453` | `1795495019053` | `6cfc5f0927d3f56b3b858f840b12dbff6d0af1030202bf357c77e8fe4749d01d` |
+
+# Performance: email sender, 31 December 2026
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `19960_onehr_email_sender` | `23360` | `1795495019960` | `f10550f0ed0d8b49a7887497b8ab40bd397b561174de303ac81eb12de3d395eb` |
+| `19961_onehr_email_reminder_once` | `23361` | `1795495019961` | `f7a052458f601564d4c7c94d6f8d945ef14c3fa851e64d395f1c71dc1bd9c2c0` |
+| `19962_onehr_email_optout` | `23362` | `1795495019962` | `a093aa804351bd37ebe3a9a3a9fa1cc6d83e3ff0fcfd9ac9d251dfb240edc209` |
+| `19963_onehr_email_optout_no_delete` | `23363` | `1795495019963` | `d5ad1a964e5894e79f80664df4dd4cbd1ee2027b89f79a1cc4c096d0d71de977` |
+| `19964_onehr_email_skip` | `23364` | `1795495019964` | `82036330987b3c93f4f12e741104536bf4d7cdc234292325ae9462c16746ac0a` |
+| `19965_onehr_gradeh_reminder` | `23365` | `1795495019965` | `66e9cb5c7d5b50362c3689e2ba59b18f373ef075398a0426ece6df02d321aabc` |
+| `19966_onehr_gradeh_reminder_as_live` | `23366` | `1795495019966` | `ecae073f1f03f49b89865da0064d4febfd97ef48e1594e63f707053305c62bc9` |
+| `19967_onehr_gradeh_progress` | `23367` | `1795495019967` | `961d562d1ea422066733cc22bd20be0739ae7876dded866c011a78d28d0ecd52` |
+| `19968_onehr_gradeh_hod_list` | `23368` | `1795495019968` | `e08e2deed92671f0a861a31623c1a79f0c31b246264a8e19be43d0aeee2b11b0` |
+
+# Performance: Grade H results and paper forms, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `19510_onehr_gradeh_release_kept` | `22910` | `1795495019510` | `76218bd25b0450f7f5f56a7d5f109a37e3f0b0bf7ab7edb44f94c206fb7bb605` |
+| `19511_onehr_gradeh_results` | `22911` | `1795495019511` | `02290deba79f53e37ef1c2a2ba1f9b3a15e271279adb229086f734d2aefbdac7` |
+| `19900_onehr_gradeh_offline` | `23300` | `1795495019900` | `753d116bb42134fc798efeb2aa5d6e97c2543870951b62142085cadfd3fa14b0` |
+| `19901_onehr_gradeh_list_set` | `23301` | `1795495019901` | `3ba7ae1657f2c815cc771de3f652d53064375ba193f1268a0291463a7921b9da` |
+| `19902_onehr_gradeh_kpi_lines_set` | `23302` | `1795495019902` | `51bf9105c791d463abd2b46261dc423fe7ae7212d354a58c5a50f431a5d1cb86` |
+| `19903_onehr_gradeh_kpi_lines_after_submit` | `23303` | `1795495019903` | `9798e02eb68d8395305731cb7c00b8c113f478a84d3e6769ace3635755c4f376` |
+| `19904_onehr_gradeh_missing` | `23304` | `1795495019904` | `3df6a8d18533bf6196bac7149139f687026a5d7cefec1bd9e060740a9b4b7b1c` |
+| `19905_onehr_gradeh_second_hod` | `23305` | `1795495019905` | `ab99f723fa92df1d9d2f847decf37421ab3ee1534fe53387480d049e9b144852` |
+| `19906_onehr_gradeh_hod_level` | `23306` | `1795495019906` | `5450507964a8c5d80bfe8427f8fbd6289de5a7ca3afd6b896bc4098288e68234` |
+| `19907_onehr_gradeh_bu_hod_shares` | `23307` | `1795495019907` | `68ae078dd02bf82234f43153cdbf6b00f06154441af770fdf382b3491466e573` |
+| `19908_onehr_gradeh_hod_follow` | `23308` | `1795495019908` | `ff5b119c51f278bbc62360ed012096fe354a14b69b34abe3f058280f27768f79` |
+| `19909_onehr_gradeh_hod_dated` | `23309` | `1795495019909` | `2b6067ea55cb8b7a49d24671efcee6880fbf840687d1cf6918a601c31552fd17` |
+| `19910_onehr_gradeh_self_pin` | `23310` | `1795495019910` | `b2f1fe95895c5d2bccb690efdcc3f080f64f1d88d0a5c7b4f3af1b66f0bd2e39` |
+| `19911_onehr_gradeh_list_progress` | `23311` | `1795495019911` | `f2fb6d2f45a295d3b6fb4c963d8101f53911348122095f8896bca6c11fbd4b8d` |
+| `19912_onehr_gradeh_offline_take_back` | `23312` | `1795495019912` | `d01c9cd599d5d26a5e113be5804a099b8d1dd0b2f7c93f5be61a6eecc329692d` |
+| `19913_onehr_gradeh_bu_offline` | `23313` | `1795495019913` | `ebec9b97d413f86475294e84a0ee3ee4bf45bd692388639fd57eb79cefcc383e` |
+| `19914_onehr_gradeh_offline_release` | `23314` | `1795495019914` | `2891053e7d9bb9cbe6b417a06e1d554fe74b967356238b4d52a4452e2e012f22` |
+| `19915_onehr_gradeh_offline_moves` | `23315` | `1795495019915` | `e78117c735d4d50e39ab7d7a15147700b952bcea6d9204605fedae803c54b188` |
+| `19916_onehr_gradeh_bu_offline_unit` | `23316` | `1795495019916` | `abc13de305526e6013a9ff5d543fcd61fcb0df5080dbbdb0a14ccf458971a935` |
+| `19917_onehr_gradeh_offline_release_unit` | `23317` | `1795495019917` | `8661fe28f1493b8dacd642553df4be406cb3214fd54dad2400908e76ec3b27aa` |
+| `19918_onehr_gradeh_offline_people` | `23318` | `1795495019918` | `04cb154a5396aed12be461731a818849c1251b1b5c2318f082f7074146e2c3aa` |
+| `19919_onehr_cutoff_on_open_cycle` | `23319` | `1795495019919` | `a584b96b2321892965c7957fef7048c7139270029b9b5a8e16a03c13ce16839a` |
+| `19920_onehr_gradeh_final_holds` | `23320` | `1795495019920` | `82e712aa71484697d5fad1b28ea8fd92df934a7763433bacd903adeb0fefd0b0` |
+| `19921_onehr_gradeh_offline_kept` | `23321` | `1795495019921` | `faad19a570117588fa3ecd7e22d72e53012727bc33019011204a707951da67b7` |
+| `19922_onehr_gradeh_move_for_ceo` | `23322` | `1795495019922` | `56854e02b5714e5629175f06ae969ec3dc2d3b594af57bc1bcb41401388da008` |
+| `19923_onehr_gradeh_results_for_ceo` | `23323` | `1795495019923` | `4bfaeef4fd8f2cb2b4dd9d3c6f0c3976277d8a0629c00fa1a912679dc6e214fe` |
+| `19924_onehr_gradeh_one_list` | `23324` | `1795495019924` | `78fa54f8b18ad186a39599b1c0cf806e8d229961b755053713be787d14a00638` |
+| `19925_onehr_gradeh_hod_who_left` | `23325` | `1795495019925` | `32bda7582b47d811de64d65af69faa02dd7f1c05fec4a83ca4d0ed6771a33f57` |
+| `19926_onehr_gradeh_paper_first` | `23326` | `1795495019926` | `7a8174c7a645c49b287daabef03e7488ee278234c06b829e78f3b927a3955487` |
+
+# Strategy scorecard: plans, signing and budget files, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `19800_onehr_csf_plan` | `23200` | `1795495019800` | `b7ffae67f5429b9ef4b086bcaccafad4a5a6017e0e31c6f392bb05c0230b0017` |
+| `19801_onehr_csf_plan_write` | `23201` | `1795495019801` | `b8c0bb012a128642717832c390efedf30c2d1f517e36d35d7a4d22dbdcfd5851` |
+| `19802_onehr_csf_signing` | `23202` | `1795495019802` | `5ccb541fee844e9b08176d41dd9663968b2fe69728a90309a0934ded4a7310a7` |
+| `19803_onehr_csf_signing_read` | `23203` | `1795495019803` | `7374060b82bfd01d75dae1d0b0f9afabf846af6c0cf1582ef12c80fcf2a7ec4f` |
+| `19804_onehr_csf_freeze` | `23204` | `1795495019804` | `4575377a60f204c85668fe7cfac84b8eedddd8c7218d19339636132fe8513709` |
+| `19805_onehr_csf_window_admin` | `23205` | `1795495019805` | `fa63b8f52df17027ac369f6456ce1f1970fee0c09cdb79572c9fe992092abc02` |
+| `19806_onehr_csf_signer` | `23206` | `1795495019806` | `bd7a9ad73c3922dcccce65a07f079bd387a32afe50a4dbe3338890aa6cd5b8e1` |
+| `19807_onehr_csf_branch` | `23207` | `1795495019807` | `acc4e56d6711e2edd6d1ed0508d9118ba1d249300078bb79149577806ffe7ead` |
+| `19808_onehr_csf_branch_sign` | `23208` | `1795495019808` | `41c45de4d0879a9f4ab4619edebeef8fd4a9f0579be0c8f97a489b0780964e89` |
+| `19809_onehr_csf_branch_people` | `23209` | `1795495019809` | `cf33fb3d0d720c09e51aefb7058550ee1f88b5bf1a2efa7c8b02489d0bddc91a` |
+| `19810_onehr_csf_branch_read` | `23210` | `1795495019810` | `3bd142b117efeead1441ee4197a4c8c2ca939d99214b33b060857e38213021c5` |
+| `19811_onehr_csf_signer_read` | `23211` | `1795495019811` | `30324e7057b8e307892491f4a68544f3db85a6c5bab064aed1288e04065aa1a8` |
+| `19812_onehr_csf_owed` | `23212` | `1795495019812` | `37dc48016a0a32f50f50520c216c03f8d515473e9b5a8bd3728430801c52dac1` |
+| `19813_onehr_csf_reset` | `23213` | `1795495019813` | `069e75374b14a3194d3e7edcc55fd83fb57c5bb61dea3518a30f5db67c783094` |
+| `19814_onehr_csf_sign_columns` | `23214` | `1795495019814` | `d43efcf8eaa70fe6786936f57fc29010073ad9d96704c9db315cdee6427fb06a` |
+| `19815_onehr_csf_sign_history` | `23215` | `1795495019815` | `bf3c754622d1d7d32853d6f32ffe9dbedec9fd581112421800b8c0ea6925f281` |
+| `19816_onehr_csf_settle_due` | `23216` | `1795495019816` | `1688f805df4bcaf0822085415f251d85f2cf85f7de0e9949c0b3501c1b1fe07b` |
+| `19817_onehr_csf_utc_dates` | `23217` | `1795495019817` | `ee65fc4328758586f50bc20871648cf05839772ddf1331d830d37122007fbe8b` |
+| `19818_onehr_csf_seat_words` | `23218` | `1795495019818` | `a0bf278e89e0c1f51817f69d92a67ea4615640120a8dd95643671e612b4ecfaf` |
+| `19819_onehr_csf_change_read` | `23219` | `1795495019819` | `ee1bc8511760e21a13181f13d7b2bc28269539bbf787db2e0470190617990ba9` |
+| `19820_onehr_csf_audit_rows` | `23220` | `1795495019820` | `9d4368fe8998492f4c91e7408a6c1fabb2f5a9917d6e7bf6a7bd26a5edb1071d` |
+| `19821_onehr_csf_frozen_gaps` | `23221` | `1795495019821` | `28295738328481b0403b3ac5258ad169bed58e87f788555ccdb989975be79daf` |
+| `19822_onehr_csf_sign_switch` | `23222` | `1795495019822` | `ceea76eccb125e6378c83ae35a23a044f5ae0c663ca881cf17c68d776e16ed9b` |
+| `19823_onehr_csf_sign_years` | `23223` | `1795495019823` | `b4d45bce84e6ea1e9e547f0660b8fda71bfe68cfa2ad6647c8b8fa27475cdd53` |
+| `19824_onehr_csf_learning_admin` | `23224` | `1795495019824` | `f94c09a022a7b5ccf8e9aa48a09073fd3b1e75ccb8131fd214b2c7a447cf7a04` |
+| `19825_onehr_csf_budget_books` | `23225` | `1795495019825` | `6aff4a5efcf0f55f73417cbd2dc0b060722dbe5115863c3e9170edc3c6787ff8` |
+| `19826_onehr_csf_budget_upload` | `23226` | `1795495019826` | `e22533f8856bf9d967f991ba4a88c35485875e3646ced8d5263b0a130392c74a` |
+| `19827_onehr_csf_budget_readers` | `23227` | `1795495019827` | `ce0b72280e7c20b382edc484f5899272f8c6ab2a83aad6d853cc3699857b2c03` |
+| `19828_onehr_csf_budget_review` | `23228` | `1795495019828` | `8ecf54b0d230909ec5673403fba6e9b763f9d5983a1ade14a8b88d9552dec63c` |
+| `19829_onehr_csf_budget_lines` | `23229` | `1795495019829` | `f43ab81b8bdafb5afc6c6503ae65e14212f621718ddff48a8782647045dcd4ad` |
+| `19830_onehr_csf_signed_copies` | `23230` | `1795495019830` | `396119ab34b1d6a620412b70294a797d43bc734a66d4dc4eab12e955a0b0f324` |
+| `19831_onehr_csf_unit_doc` | `23231` | `1795495019831` | `1ef1948e7c177132625655c639eb405d3d7a9871e19512d58eeade5e37e1700d` |
+
+# Support tickets, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20000_onehr_ticket_close` | `23400` | `1795495020000` | `c98d4c0eac93cf2aa299e54ce668adf3338eb75ad08dc5fdcdb841153f389ba0` |
+| `20001_onehr_ticket_done_optional` | `23401` | `1795495020001` | `040bf76395565744e34d89f554dcca3f629029d097214da4d395d03470326b70` |
+| `20002_onehr_ticket_reply_email` | `23402` | `1795495020002` | `f9af52729b8d55b0ebd0c0db386a20750a95395258fbcc0088ce791b6ac8d7e2` |
+| `20003_onehr_ticket_csf_super` | `23403` | `1795495020003` | `5eccebca0e0f01bd7db61795a16f7906ab8af8a04055abfc827a2815a692053e` |
+| `20004_onehr_ticket_desk_notice` | `23404` | `1795495020004` | `24ad50355ed87a2ca9360ecbd25e8c9c81084e06791766bbb0d06f1cad3b8a9b` |
+| `20005_onehr_ticket_overview` | `23405` | `1795495020005` | `4c27ffffbb629405478d941aa2a369f4a0fa4d049157e56a31e90cf4bb5db1c4` |
+| `20006_onehr_ticket_assign` | `23406` | `1795495020006` | `6adda3494c1f805d530d991f6fc9aebe65cfe435776670e14959fc5a625f39f0` |
+| `20007_onehr_ticket_reply_frame` | `23407` | `1795495020007` | `e647821b6f2b3becd53950fc866a307604b00f827732609f1e3c47c389d18850` |
+| `20008_onehr_ticket_assign_live` | `23408` | `1795495020008` | `3c8145da8d5d5f3400d9dc021970c53c985b028b0946495af4af6232db513225` |
+| `20009_onehr_ticket_assign_email` | `23409` | `1795495020009` | `628c7f1d7045ee15f2f7eb9ba7d8795aa1e2b4d1f608af867a1a9d2c14381164` |
+
+# Performance: kept results and AI conversations, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20010_onehr_kept_org_facts` | `23410` | `1795495020010` | `28f98defccd9dbe793e63ee0a63abb5e16ffc2940e893110ee9ae764fc67fbbe` |
+| `20011_onehr_person_conversations` | `23411` | `1795495020011` | `bc1a2e3f222af044d7cc6cadb4b238f75b94bca026ffd223630b2c863acaf66b` |
+
+# Performance: Leadership Principle report, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20012_onehr_job_holder_facts` | `23412` | `1795495020012` | `d61bb75ad473f065eb2508ed4ce756bef3de616fa6754da40369afaa921f7062` |
+| `20013_onehr_360_late_raters` | `23413` | `1795495020013` | `17e7495bd4b9857bffd786c9bbfe5b7b70fde4212fa4071540599ff410e692e7` |
+
+# Performance: talent pool, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20014_onehr_talent_pool` | `23414` | `1795495020014` | `410b729c22e1f0469f49964a084a28840c57e25c58a7378f2d3d32feca13510c` |
+| `20015_onehr_talent_pool_person` | `23415` | `1795495020015` | `446960098f3755d74d4e6904b69146c3830bae2cb48d83d09af65406cae3a237` |
+| `20016_onehr_talent_pool_year_box` | `23416` | `1795495020016` | `ce623e6c262ac4377cee1e5962ee136c59cc0dbaa8856cc7c0b00f5224f664db` |
+| `20017_onehr_talent_pool_no_plan` | `23417` | `1795495020017` | `03e96dce55c97447883b28573cb66354ccd719e964ad9de16c26f57907afd859` |

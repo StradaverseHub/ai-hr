@@ -13,6 +13,8 @@ import type { NeedPlace, PersonPart } from '@/packs/performance/onehr/person-adm
 import { AdminListButton } from '../admin-list-button';
 import { CompetencyAddButton } from '../competency-add-button';
 import { PersonKpiButton } from '../person-kpi-button';
+import { EmailOptOutCard } from '../email-optout-card';
+import { todayInKualaLumpur } from '@/lib/hr-date';
 
 const link = 'shrink-0 text-sm font-medium text-primary transition-colors hover:text-foreground';
 const head = 'border-b border-border px-4 py-3 text-sm font-medium';
@@ -26,8 +28,11 @@ export default async function PersonPage({ params, searchParams }: {
   ]);
   const p = await perf.readPersonAdmin(session, employmentId, wanted);
   if (!p) notFound();
+  // Counts only, and only for the super admin; the words open on a page of their own, which logs each open.
+  const chats = p.isSuper ? await perf.listPersonConversations(session, employmentId) : null;
 
   const { person, cycle, leaders } = p;
+  const optOuts = p.isSuper ? await perf.readOptOuts(session, person.id) : null;
   const day = (iso: string) => format.dateTime(new Date(iso.length === 10 ? `${iso}T00:00:00+08:00` : iso), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' });
   const time = (iso: string) => format.dateTime(new Date(iso), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kuala_Lumpur' });
   /** Where each line is fixed. Null = that screen is not here yet, so the line shows without a link. */
@@ -136,6 +141,19 @@ export default async function PersonPage({ params, searchParams }: {
               {t('needs.unchecked', { list: format.list(p.unchecked.map((u) => t(`unchecked.${u}`))) })}</p>}
           </Card>}
 
+          {chats && <Card>
+            <h2 className={head}>{t('chats.title')}</h2>
+            {chats.length === 0 ? <p className="px-4 py-3 text-sm text-muted-foreground">{t('chats.none')}</p>
+              : <ul className="divide-y divide-border">
+                {chats.map((c) => <li key={c.id} className="flex items-baseline gap-4 px-4 py-3 text-sm">
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{c.name}</span>
+                  <span className="text-right text-muted-foreground">{t('chats.messages', { n: c.own.n + c.lead.n })}</span>
+                  {/* Never fetched ahead: fetching the page is an open, and every open is logged. */}
+                  <Link prefetch={false} href={`/performance/people/${employmentId}/conversations?cycle=${c.id}`} className={link}>{t('go.open')}</Link>
+                </li>)}
+              </ul>}
+          </Card>}
+
           <Card>
             <h2 className={head}>{t('log.title', { name: person.name })}</h2>
             {p.log.status === 'unavailable' ? <p className="px-4 py-3 text-sm text-muted-foreground">{na}</p>
@@ -150,6 +168,7 @@ export default async function PersonPage({ params, searchParams }: {
           </Card>
         </div>
 
+        <div className="space-y-4">
         <Card>
           <h2 className={head}>{t('profile.title')}</h2>
           <dl className="divide-y divide-border px-4">
@@ -170,6 +189,8 @@ export default async function PersonPage({ params, searchParams }: {
             {row(t('profile.bgCeo'), who(leaders.bgCeo), places.bgSeat, t('go.leaders'))}
           </dl>
         </Card>
+        {optOuts && <EmailOptOutCard employmentId={person.id} person={person.name} left={person.left} rows={optOuts} today={todayInKualaLumpur()} />}
+        </div>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
 import { GRADEH_ATTRIBUTES, GRADEH_PERF_BANDS } from '@/packs/performance/onehr/gradeh-model';
 import { gradehSelf } from '@/packs/performance/onehr/gradeh-self-service';
+import { OfflineResult } from './offline-result';
 import { Acknowledge, Ask, KpiForm } from './self-form';
 
 /** A Grade H staff member's own appraisal. Nothing the line manager wrote is in the data until they submit it. */
@@ -15,6 +16,7 @@ export default async function MyGradehPage() {
     if (error instanceof Error && error.message === 'Not found.') notFound();
     throw error;
   });
+  if (v.offline) return <OfflineResult v={v} />;
   const t = await getTranslations('gradehSelf'), format = await getFormatter();
   const day = (at: string | null) => (at ? format.dateTime(new Date(at), { dateStyle: 'medium', timeZone: 'Asia/Kuala_Lumpur' }) : '');
   const { self, step } = v, r = self.result, words = v.text ?? {};
@@ -52,15 +54,17 @@ export default async function MyGradehPage() {
     <div className={`mx-auto max-w-6xl gap-4 ${v.questions.length ? 'lg:grid lg:grid-cols-[18rem_minmax(0,1fr)]' : ''}`}>
       {v.questions.length > 0 && <Ask questions={v.questions} />}
       <div className="space-y-4">
-        <PageHeader back={{ href: '/me/performance', label: t('link') }} title={t('title')} description={v.cycleName} />
-        <Card>
-          <ol aria-label={t('steps')} className="flex flex-wrap gap-4 text-sm">
-            {steps.map(([key, label], i) => {
-              const now = key === step, past = order.indexOf(key) < at;
-              return <li key={key} aria-current={now ? 'step' : undefined} className={now ? 'font-semibold' : 'opacity-70'}>{past ? '✓' : i + 1} {label}</li>;
-            })}
-          </ol>
-        </Card>
+        <PageHeader back={{ href: '/me/performance', label: t('link') }} title={t('title')} description={v.past ? t('pastLine', { cycle: v.cycleName }) : v.cycleName} />
+        {!v.past && (
+          <Card>
+            <ol aria-label={t('steps')} className="flex flex-wrap gap-4 text-sm">
+              {steps.map(([key, label], i) => {
+                const now = key === step, past = order.indexOf(key) < at;
+                return <li key={key} aria-current={now ? 'step' : undefined} className={now ? 'font-semibold' : 'opacity-70'}>{past ? '✓' : i + 1} {label}</li>;
+              })}
+            </ol>
+          </Card>
+        )}
         {step === 'kpi' && (v.lines.length
           ? <KpiForm cycleId={v.cycleId} lines={v.lines} note={self.note ?? ''} weighted={v.weighted} shut={v.shut} closes={day(v.closesAt)} />
           : <Card><p className="text-sm">{t('noLines')}</p></Card>)}
@@ -75,7 +79,7 @@ export default async function MyGradehPage() {
             </div>
           </Card>
         )}
-        {step === 'done' && (
+        {step === 'done' && !v.past && (
           <Card>
             <h2 className="font-semibold">{t('doneTitle')}</h2>
             <p className="mt-2 text-sm">

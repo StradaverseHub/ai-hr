@@ -14,6 +14,7 @@ import { isModuleEnabled } from '../../../core/entitlements';
 import { loadAccess } from './access-store';
 import { gradehTeamOpen } from './gradeh-appraisal-service';
 import { gradehSelfOpen } from './gradeh-self-service';
+import { loadTalentPoolRow } from './talent-pool-service';
 import { NOTICE_KINDS, dayLead, mytTime, noticeIn } from './notice-bar';
 import { nextWork } from './notice-bar-store';
 import { getPerformanceHome } from './performance-home-service';
@@ -25,6 +26,7 @@ import type { YearendAskContext } from './yearend-ask-model';
 async function contextOf(ctx: SessionContext, view: PerformanceHomeView, now: Date) {
   const { access, work } = await withPerformanceTenant(ctx, async (tx) => ({ access: await loadAccess(tx, ctx), work: await nextWork(tx) }));
   const when = work && dayLead(work.startsAt, now);
+  const pool = await loadTalentPoolRow(ctx);
   return yearendAskContext(view, (key) => access.module(key), isModuleEnabled(ctx, 'support_tickets'), {
     notice: work && when ? {
       when, soon: !when.includes(' '), what: NOTICE_KINDS[work.kind].what, from: mytTime(work.startsAt), to: mytTime(work.endsAt),
@@ -34,6 +36,7 @@ async function contextOf(ctx: SessionContext, view: PerformanceHomeView, now: Da
       own: await gradehSelfOpen(ctx) ? '/me/performance/gradeh' : null,
       team: await gradehTeamOpen(ctx) ? '/performance/team/gradeh' : null,
     },
+    talent: pool ? { href: '/performance/yearend/talent-pool', ready: pool.count !== null } : null,
   });
 }
 

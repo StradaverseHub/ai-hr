@@ -11,11 +11,14 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
 import { previewTemplate } from '@/packs/performance/onehr/email-layout';
 import { EMAIL_TIMING } from '@/packs/performance/onehr/email-rules';
 import { queueWithRedoWords } from '@/packs/performance/onehr/redo-email';
-import { emailWaves, progressSchedule } from '@/packs/performance/onehr/email-schedule';
+import { emailWaves, progressSchedule, reminderCopiesManager } from '@/packs/performance/onehr/email-schedule';
 import { catalogueEntry, emailSettings } from '@/packs/performance/onehr/email-service';
 import {
   cancelQueuedAction, saveEmailWavesAction, saveEmailWordsAction, saveProgressScheduleAction, setEmailSwitchAction,
 } from './actions';
+import { CopyManagerForm } from './copy-manager-form';
+import { OptedOutList } from './opted-out-list';
+import { readOptOutList } from '@/packs/performance/service';
 
 /**
  * Email: the super admin's alone. Every Performance email with its on/off switch, editable words and preview, then the
@@ -30,6 +33,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
     return {
       settings: await emailSettings(tx, s.tenantId), queue: await queueWithRedoWords(tx, s.tenantId),
       waves: await emailWaves(tx, s.tenantId), schedule: await progressSchedule(tx, s.tenantId),
+      copyManager: await reminderCopiesManager(tx, s.tenantId),
       trial: trialDay ? await idp27MailTrial(tx, s.tenantId, trialDay) : null,
     };
   });
@@ -152,6 +156,8 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
           <Button type="submit">Save</Button>
         </form>
       </section>
+      <CopyManagerForm key={String(data.copyManager)} on={data.copyManager} />
+      <OptedOutList rows={await readOptOutList(s)} />
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Queue</h2>
         {data.queue.length === 0 ? (

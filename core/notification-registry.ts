@@ -77,6 +77,7 @@ export type NotificationRecipientReaders<Reader>={
  payrollClosed:NotificationRecipientReader<Reader>;
  bulkJobInitiator:NotificationRecipientReader<Reader>;
  supportDesk:NotificationRecipientReader<Reader>;
+ supportAssignee:NotificationRecipientReader<Reader>;
  payrollSubmissionNotice:NotificationRecipientReader<Reader>;
  approvalChase:(source:ApprovalChaseSource)=>NotificationRecipientReader<Reader>;
 };
@@ -119,13 +120,18 @@ export function assertNotificationRecipeAudience<Reader>(value:unknown,readers:N
 }
 const ticketNo=(p:NotificationPayload)=>typeof p?.ticketNo==='string'&&/^TKT-\d{4}-\d{6,}$/.test(p.ticketNo)?p.ticketNo:'';
 // f092b402 (10160): the writer's five notices are the support_tickets email category (opt-in like every other email
-// type; the email carries only the Ticket ID, app.private_workflow_mail). Desk notices stay in the bell (category null).
+// type; the email carries only the Ticket ID, except OneHR's closing email, app.private_workflow_mail). Desk notices stay
+// in the bell (category null).
 function supportTicketRecipes<Reader>(readers:NotificationRecipientReaders<Reader>,email:{category:NotificationEmailCategory}):Record<string,NotificationSpec<Reader>>{
  const desk=(kind:string,key:string):NotificationSpec<Reader>=>({recipientAudience:'reader',kind,category:null,recipientPort:'supportDesk',recipients:readers.supportDesk,
   render:(p,event)=>({severity:'action',title:`supportTickets.notifications.${key}.title`,body:ticketNo(p),linkPath:`/support/desk/${event.aggregateId}`})});
  const writer=(kind:string,key:string,severity:'info'|'action'):NotificationSpec<Reader>=>({recipientAudience:'subject',kind,category:email.category,
   render:(p,event)=>({severity,title:`supportTickets.notifications.${key}.title`,body:ticketNo(p),linkPath:`/support/tickets/${event.aggregateId}`})});
+ const assignee=(kind:string,key:string,path:(id:string)=>string):NotificationSpec<Reader>=>({recipientAudience:'reader',kind,category:email.category,recipientPort:'supportAssignee',recipients:readers.supportAssignee,
+  render:(p,event)=>({severity:'info',title:`supportTickets.notifications.${key}.title`,body:ticketNo(p),linkPath:path(event.aggregateId)})});
  return {
+  'support-ticket.onehr-assigned':assignee('support.onehr-assigned','onehrAssigned',id=>`/support/desk/${id}`),
+  'support-ticket.onehr-unassigned':assignee('support.onehr-unassigned','onehrUnassigned',()=>'/support'),
   'support-ticket.submitted':desk('support.desk-new','deskNew'),
   'support-ticket.writer-replied':desk('support.desk-reply','deskReply'),
   'support-ticket.reopened':desk('support.desk-reopened','deskReopened'),
