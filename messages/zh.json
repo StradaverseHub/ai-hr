@@ -6510,9 +6510,10 @@
         "deductionsOff": "考勤扣款已关闭。",
         "attendanceOff": "此[[legalEntity.oneLower]]未开启考勤。",
         "allowanceNotCalculated": "{month} 的津贴尚未计算。",
-        "monthlyLimit": "适用每月加班上限。上限按日期逐日计算，因此较早日期的更改可能改变之后日期的薪资项目。",
+        "monthlyLimit": "此[[legalEntity.oneLower]]使用每月加班上限。处理薪资时，超出上限的小时可能转到另一个薪资项目。此处所有小时都显示在其记录时的薪资项目下。",
         "excluded": "此期间的一部分不计入薪资。这些日期不计算。",
         "imported": "本月薪资是导入的，因此没有说明使用了哪些结果。",
+        "olderOvertimeNotPaid": "{month} 的薪资处理时未包含此加班。当工资超过加班工资上限，或有人手动输入加班金额时，薪资不会计入。",
         "leaverAfterPeriod": "该员工在截止日之后离职。从 {date} 起的日期属于下一个薪资月份，而该月份不再包括此员工。请检查是否需要另行支付。",
         "chargedEarlier": "{date} 已在 {month} 的薪资中扣除。",
         "absentDiffers": "薪资扣除了 {count, plural, other {# 天缺勤}}，但考勤现在显示的天数不同。"

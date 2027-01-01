@@ -6510,9 +6510,10 @@
         "deductionsOff": "Potongan kehadiran dimatikan.",
         "attendanceOff": "Kehadiran tidak dihidupkan untuk [[legalEntity.oneLower]] ini.",
         "allowanceNotCalculated": "Elaun bagi {month} belum dikira.",
-        "monthlyLimit": "Had maksimum kerja lebih masa bulanan digunakan. Ia dikira tarikh demi tarikh, jadi perubahan pada tarikh yang lebih awal boleh mengubah Item Gaji pada tarikh kemudian.",
+        "monthlyLimit": "[[legalEntity.one]] ini menggunakan had maksimum kerja lebih masa bulanan. Semasa Gaji diproses, jam yang melebihinya boleh berpindah ke Item Gaji lain. Semua jam dipaparkan di sini di bawah Item Gaji asal rekodnya.",
         "excluded": "Dikecualikan daripada Gaji untuk sebahagian tempoh ini. Tarikh itu tidak dikira.",
         "imported": "Gaji bulan ini telah diimport, jadi ia tidak menyatakan keputusan mana yang digunakan.",
+        "olderOvertimeNotPaid": "Gaji {month} telah diproses tanpa kerja lebih masa ini. Gaji tidak mengambilnya apabila gaji pekerja melebihi had gaji kerja lebih masa, atau apabila amaun kerja lebih masa telah dimasukkan sendiri.",
         "leaverAfterPeriod": "Pekerja ini berhenti selepas tarikh tutup. Tarikh mulai {date} tergolong dalam bulan gaji berikutnya, yang tidak lagi merangkumi pekerja ini. Semak sama ada ia perlu dibayar secara berasingan.",
         "chargedEarlier": "{date} sudah dipotong dalam gaji {month}.",
         "absentDiffers": "Gaji memotong {count, plural, other {# hari tidak hadir}}, tetapi kehadiran kini menunjukkan bilangan yang berbeza."

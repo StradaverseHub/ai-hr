@@ -34,7 +34,7 @@ export async function attendancePayWorkbook(ctx:SessionContext,filter:Attendance
  async function* lines():AsyncGenerator<TransactionCell[]>{
   try{
    for(let after:string|null=null;;){
-    const from:string|null=after,page=await withAttendanceTenant(ctx,tx=>attendancePayChunkTx(tx,ctx,{...filter,after:from,limit:ATTENDANCE_PAY_PAGE_MAX}),{readOnlySnapshot:true});
+    const from:string|null=after,page:AttendancePayListRow[]=await withAttendanceTenant(ctx,tx=>attendancePayChunkTx(tx,ctx,{...filter,after:from,limit:ATTENDANCE_PAY_PAGE_MAX}),{readOnlySnapshot:true});
     for(const person of page)for(const result of person.results){
      const who=[person.employeeCode??'',person.name,companies.get(result.companyId)??'',person.department??''],sum=attendancePayTotals(result);
      for(const line of result.lines){const shown=payResultText(line,t),item=payItemText(line,t);rows++;

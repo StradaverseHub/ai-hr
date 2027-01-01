@@ -48,6 +48,8 @@ export type AttendancePayRecordedDay={date:string;lateIn:number;earlyOut:number;
 export type AttendancePayRefusal={reason:'leaveUnknown'|'overtimeUnsettled'|'leaveHidden'|'overtimeRefused'|'payHidden';date:string|null};
 export type AttendancePayNote=
  |{kind:'hourly'|'daily'|'noSalary'|'deductionsOff'|'attendanceOff'|'allowanceNotCalculated'|'monthlyLimit'|'excluded'|'imported'}
+ /** The month was processed and took no older overtime from attendance: the salary is above the overtime wage limit, or an amount was entered by hand. */
+ |{kind:'olderOvertimeNotPaid'}
  /** The employee left after the cut-off, so the days from `date` belong to a payroll that no longer includes them. */
  |{kind:'leaverAfterPeriod';date:string}
  /** The date was deducted by the payroll of another month or company. */

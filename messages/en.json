@@ -6510,9 +6510,10 @@
         "deductionsOff": "Attendance deductions are switched off.",
         "attendanceOff": "Attendance is not switched on for this [[legalEntity.oneLower]].",
         "allowanceNotCalculated": "The allowances of {month} are not calculated yet.",
-        "monthlyLimit": "A monthly overtime maximum applies. It is counted date by date, so a change on an earlier date can change the Pay Items of later dates.",
+        "monthlyLimit": "This [[legalEntity.oneLower]] uses a monthly overtime maximum. When Payroll is processed, hours above it can move to another Pay Item. All hours are shown here under the Pay Item they were recorded with.",
         "excluded": "Excluded from Payroll for part of this period. Those dates are not counted.",
         "imported": "The payroll of this month was imported, so it does not say which of these results it used.",
+        "olderOvertimeNotPaid": "The payroll of {month} was processed without this overtime. Payroll leaves it out when the salary is above the overtime wage limit, or when somebody entered an overtime amount.",
         "leaverAfterPeriod": "The employee left after the cut-off. The dates from {date} belong to the next payroll month, which no longer includes this employee. Check whether they must be paid separately.",
         "chargedEarlier": "{date} was already deducted in the payroll of {month}.",
         "absentDiffers": "The payroll deducted {count, plural, one {# absent day} other {# absent days}}, but attendance now shows a different number."

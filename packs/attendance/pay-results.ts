@@ -120,7 +120,8 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
    }
    if(!((row.otMinutes??0)>0))continue;
    const minutes={numerator:String(row.otMinutes),denominator:'1'},run=runOf(result);
-   const posting:AttendancePayPosting=run?.paid&&run.olderOvertime?sent(result):{state:'at_processing'};
+   // A closed payroll that took no overtime from attendance reads nothing any more; the note below says so.
+   const posting:AttendancePayPosting=run?.paid&&run.olderOvertime?sent(result):run?.paid&&run.status==='closed'?{state:'not_sent'}:{state:'at_processing'};
    if(!row.cashEligible){result.overtimeDays.push({date:row.date,kind:'older',minutes,state:'time_off',posting:{state:'not_sent'}});continue;}
    result.overtimeDays.push({date:row.date,kind:'older',minutes,state:'counted',posting});
    result.lines.push({key:`older|${row.id}`,category:'overtime',date:row.date,periodFrom:row.date,periodTo:row.date,payItem:null,payItemState:'payroll',effect:'earning',inputType:'quantity',
@@ -208,6 +209,7 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
   else if(scope.payMode==='hourly'||scope.payMode==='daily')notes.push({kind:scope.payMode});
   if(!payable)notes.push({kind:'deductionsOff'});
   if(run?.imported)notes.push({kind:'imported'});
+  else if(run?.paid&&!run.olderOvertime&&result.overtimeDays.some(day=>day.kind==='older'&&day.state==='counted'))notes.push({kind:'olderOvertimeNotPaid'});
   if(waitingAllowances.has(`${result.companyId}|${result.payMonth}`))notes.push({kind:'allowanceNotCalculated'});
   if(limited.has(result.companyId)&&result.overtimeDays.some(day=>day.kind==='pattern'&&day.state==='counted'))notes.push({kind:'monthlyLimit'});
   const cutOff=[result.periods.overtime.end,result.periods.attendance.end].reduce((least,date)=>date<least?date:least);

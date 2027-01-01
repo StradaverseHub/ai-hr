@@ -69,7 +69,7 @@ export function AttendancePayTable({rows, showCompany}: {rows: readonly Attendan
     <>
       {uniform && first && <p className="px-4 pb-3 text-xs text-muted-foreground" data-pay-periods="">{[...payPeriodLines(first, t), t('periodAllowance', {month: formatPayPeriodMonth(first.payMonth, locale)})].join(' · ')}</p>}
       <div className="relative overflow-x-auto border-t border-border">
-        <table className="w-full min-w-[64rem] text-left text-sm" data-pay-table="">
+        <table className="w-full min-w-[60rem] text-left text-sm" data-pay-table="">
           <thead className="bg-muted/50 text-xs text-muted-foreground">
             <tr>
               <th scope="col" className={`${th} pl-4`}>{say('col.employee')}</th>{showCompany && <th scope="col" className={th}>{say('col.company')}</th>}<th scope="col" className={th}>{say('col.department')}</th>

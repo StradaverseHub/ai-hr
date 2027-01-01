@@ -72,7 +72,7 @@ export const ATTENDANCE_PAY_TEXT_KEYS=[
  ...['payroll','hidden','policy'].map(state=>`payItem.${state}`),...['quantity','amount'].map(type=>`inputType.${type}`),...['minutes','hours','days'].map(unit=>`unit.${unit}`),
  ...['waiting','rejected','ineligible','time_off'].flatMap(state=>[`overtimeState.${state}`,`overtimeStateOnly.${state}`]),
  ...['leaveUnknown','overtimeUnsettled','leaveHidden','overtimeRefused','payHidden'].map(reason=>`refusal.${reason}`),
- ...['hourly','daily','noSalary','deductionsOff','attendanceOff','allowanceNotCalculated','monthlyLimit','excluded','imported','leaverAfterPeriod','chargedEarlier','absentDiffers'].map(kind=>`note.${kind}`),
+ ...['hourly','daily','noSalary','deductionsOff','attendanceOff','allowanceNotCalculated','monthlyLimit','excluded','imported','olderOvertimeNotPaid','leaverAfterPeriod','chargedEarlier','absentDiffers'].map(kind=>`note.${kind}`),
  ...['notSent','atProcessing','sent','final'].map(state=>`posting.${state}`),
  ...['requestApproved','noApproval','recordedOvertime','pattern','allowanceDays','shiftPremium','lateInClock','earlyOutClock','leave','overtimeOffset','exempted','absent','absentPolicy','formula'].map(key=>`source.${key}`),
  'period','amountHidden','pricedByPayroll','lateInMinutes','earlyOutMinutes'];

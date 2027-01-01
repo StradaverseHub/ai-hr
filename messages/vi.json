@@ -6510,9 +6510,10 @@
         "deductionsOff": "Khấu trừ chấm công đang tắt.",
         "attendanceOff": "Chấm công chưa được bật cho [[legalEntity.oneLower]] này.",
         "allowanceNotCalculated": "Phụ cấp của {month} chưa được tính.",
-        "monthlyLimit": "Có áp dụng mức tăng ca tối đa mỗi tháng. Mức này được tính lần lượt theo từng ngày, nên thay đổi ở một ngày trước có thể làm đổi khoản lương của các ngày sau.",
+        "monthlyLimit": "[[legalEntity.one]] này áp dụng mức tăng ca tối đa mỗi tháng. Khi xử lý Lương, số giờ vượt mức có thể chuyển sang khoản lương khác. Ở đây mọi giờ đều hiển thị theo khoản lương đã ghi nhận.",
         "excluded": "Không tính lương trong một phần của kỳ này. Các ngày đó không được tính.",
         "imported": "Bảng lương tháng này được nhập vào, nên không cho biết đã dùng kết quả nào trong số này.",
+        "olderOvertimeNotPaid": "Lương {month} đã được xử lý mà không có giờ tăng ca này. Lương bỏ qua khi mức lương cao hơn giới hạn lương tính tăng ca, hoặc khi có người đã nhập số tiền tăng ca.",
         "leaverAfterPeriod": "Nhân viên nghỉ việc sau ngày chốt. Các ngày từ {date} thuộc tháng lương tiếp theo, tháng này không còn bao gồm nhân viên. Hãy kiểm tra xem có cần trả riêng không.",
         "chargedEarlier": "{date} đã được khấu trừ trong bảng lương {month}.",
         "absentDiffers": "Bảng lương đã khấu trừ {count, plural, other {# ngày vắng mặt}}, nhưng chấm công hiện cho thấy số ngày khác."
