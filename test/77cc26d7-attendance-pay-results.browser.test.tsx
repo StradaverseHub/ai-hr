@@ -2,6 +2,7 @@
  * Board 77cc26d7: ATTENDANCE PAYROLL RESULTS, drawn by a real engine (jsdom computes no layout), at 1280, 768 and 375 pixels:
  *   · the list, the dates of one employee and the warning stay inside the page: only a table scrolls sideways, inside its own box;
  *   · a date opens in the side panel and closes again, and nothing behind it moves in any frame on the way; focus returns to the date;
+ *   · the question before closing a payroll opens with its warning in it: nothing behind it moves, and it keeps its size;
  *   · no words come out of their box in six languages, and every word can be read, in every look, light and dark.
  * The pictures are printed once, for whoever compares them with the approved sketches. Fictional data only.
  */
@@ -16,6 +17,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+const overtime = vi.hoisted(() => ({ check: vi.fn() }));
+vi.mock('../app/payroll/process/overtime-not-sent-action', () => ({ checkOvertimeNotSent: overtime.check }));
+
 import '../app/globals.css';
 import '../app/action-feedback.css';
 import '../app/atelier.css';
@@ -27,6 +31,7 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { AttendancePayDates } from '../app/attendance/payroll-results/[employmentId]/dates-table';
+import { ConfirmSubmitAfterCheck } from '../app/payroll/[batchId]/confirm-submit-after-check';
 import { AttendancePayRemarks, AttendancePayTable } from '../app/attendance/payroll-results/list-table';
 import { OvertimeNotSent } from '../components/overtime-not-sent';
 import { attendancePayDates } from '../lib/attendance-pay-results';
@@ -114,6 +119,31 @@ describe('the list, the dates and the warning', () => {
     }
   }, 60_000);
 
+  it.each(WIDTHS)('%i pixels: Close asks with the warning in the question, and nothing behind it moves', async (width) => {
+    const question = () => document.querySelector<HTMLElement>('[role="alertdialog"]')!;
+    const close = () => document.querySelector<HTMLButtonElement>('[data-close] button')!;
+    for (const locale of ['en', 'ta'] as const) {
+      const words = RAW[locale].payroll.batch;
+      overtime.check.mockImplementation(() => new Promise((answer) => { setTimeout(() => answer(MISSING), 200); }));
+      await open(width, locale, <div data-close=""><p>Before the button</p><form><ConfirmSubmitAfterCheck overtimeOf={{ companyId: 'c1', payPeriod: '2026-05' }} title={words.closeBatch} description={words.closeBlockedRecalc} confirmLabel={words.closeConfirmYes} cancelLabel={words.closeConfirmNo}>{words.closeBatch}</ConfirmSubmitAfterCheck></form><p>After the button</p></div>);
+      const size = { width: at(close()).width, height: at(close()).height };
+      expect(await movedIn(main, async () => {
+        await act(async () => { close().focus(); close().click(); });
+        expect({ width: at(close()).width, height: at(close()).height }).toEqual(size);
+        await waitFor(() => expect(question()).not.toBeNull());
+      }, 2)).toEqual([]);
+      await act(async () => { await Promise.all(document.getAnimations().map((one) => one.finished.catch(() => undefined))); });
+      const r = at(question());
+      expect([r.left >= 0, r.right <= width + 0.5, r.top >= 0, r.bottom <= window.innerHeight + 0.5], JSON.stringify(r)).toEqual([true, true, true, true]);
+      expect(question().querySelector('[data-overtime-not-sent="1"]')).not.toBeNull();
+      fits(question(), width);
+      await act(async () => { await new Promise((go) => { setTimeout(go, 300); }); });
+      expect(at(question()).toJSON()).toEqual(r.toJSON());
+      if (locale === 'en' && width !== 768) await picture('77cc26d7', `close-${width}`, question());
+      cleanup();
+    }
+  }, 60_000);
+
   it.each(UI_THEMES.flatMap((look) => [false, true].map((dark) => [look, dark] as const)))('%s, dark %s: every word can be read', async (look, dark) => {
     for (const screen of [list, employee(REFUSED), <OvertimeNotSent key="w" rows={MISSING} />]) {
       await open(1280, 'en', screen, look, dark);
@@ -128,14 +158,15 @@ describe('the list, the dates and the warning', () => {
   }, 60_000);
 
   it('pictures, for whoever compares them with the approved ones', async () => {
+    const framed = () => document.querySelector<HTMLElement>('[data-picture]')!;
     for (const [name, width, locale] of [['list', 1280, 'en'], ['list-375', 375, 'en'], ['list-ta', 768, 'ta']] as const) {
-      await open(width, locale, list);
-      await picture('77cc26d7', name, main());
+      await open(width, locale, <div data-picture="">{list}</div>);
+      await picture('77cc26d7', name, framed());
       cleanup();
     }
     for (const [name, width] of [['date', 1280], ['date-375', 375]] as const) {
-      await open(width, 'en', employee());
-      await picture('77cc26d7', name.replace('date', 'dates'), main());
+      await open(width, 'en', <div data-picture="" className="space-y-6">{employee()}</div>);
+      await picture('77cc26d7', name.replace('date', 'dates'), framed());
       await openDate('2026-05-04');
       await picture('77cc26d7', name, panel());
       cleanup();

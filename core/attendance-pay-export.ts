@@ -12,7 +12,7 @@ import {attendancePayTotals} from '../lib/attendance-pay-results';
 import {payAmountText,payCategoryText,payHours,payItemText,payNoteText,payPostingText,payRefusalTexts,payResultText,paySourceText,type AttendancePaySay} from '../lib/attendance-pay-text';
 import {formatPayPeriodMonth} from '../lib/hr-date';
 import {workbookXlsxStream,type TransactionCell} from '../lib/transaction-xlsx-stream';
-import {ATTENDANCE_PAY_PAGE_MAX,attendancePayChunkTx,type AttendancePayFilter} from '../packs/attendance/service';
+import {ATTENDANCE_PAY_PAGE_MAX,attendancePayChunkTx,attendancePayUnsentTx,type AttendancePayFilter,type AttendancePayListRow} from '../packs/attendance/service';
 import {withAttendanceTenant} from './module-gate';
 import {listCompanies} from './read';
 
@@ -33,8 +33,10 @@ export async function attendancePayWorkbook(ctx:SessionContext,filter:Attendance
  done.catch(()=>{});
  async function* lines():AsyncGenerator<TransactionCell[]>{
   try{
+   const {unsentOnly,...chosen}=filter;
+   const only=unsentOnly?[...(await withAttendanceTenant(ctx,tx=>attendancePayUnsentTx(tx,ctx,chosen),{readOnlySnapshot:true})).values()].map(row=>row.employmentId):null;
    for(let after:string|null=null;;){
-    const from:string|null=after,page:AttendancePayListRow[]=await withAttendanceTenant(ctx,tx=>attendancePayChunkTx(tx,ctx,{...filter,after:from,limit:ATTENDANCE_PAY_PAGE_MAX}),{readOnlySnapshot:true});
+    const from:string|null=after,page:AttendancePayListRow[]=await withAttendanceTenant(ctx,tx=>attendancePayChunkTx(tx,ctx,{...chosen,only,after:from,limit:ATTENDANCE_PAY_PAGE_MAX}),{readOnlySnapshot:true});
     for(const person of page)for(const result of person.results){
      const who=[person.employeeCode??'',person.name,companies.get(result.companyId)??'',person.department??''],sum=attendancePayTotals(result);
      for(const line of result.lines){const shown=payResultText(line,t),item=payItemText(line,t);rows++;

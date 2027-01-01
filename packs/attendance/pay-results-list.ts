@@ -2,7 +2,7 @@
  * dates of one employee, and the approved overtime that Payroll does not have. The results themselves come from
  * attendancePayResultsTx; this file decides only who is on the page. Filters, order and counts are made in the database, under the
  * reader's own access, and a page is a fixed number of statements (docs/SCALE-AND-RELEASE-RULES.md rules 1 to 3). */
-import {and,asc,desc,eq,isNull,lte,or,sql} from 'drizzle-orm';
+import {and,asc,desc,eq,inArray,isNull,lte,or,sql,type SQL} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../../db/client';
 import {assignment,company,department,employment,person} from '../../db/schema';
 import {uuidArrayParam} from '../../db/sql-arrays';
@@ -12,6 +12,7 @@ import {isModuleEnabled} from '../../core/entitlements';
 import {withAttendanceTenant} from '../../core/module-gate';
 import {currentAssignmentJoin} from '../../core/read';
 import type {AttendancePayResult} from '../../lib/attendance-pay-results';
+import {isStatementTimeout} from '../../lib/db-error';
 import {organisationFilterChoices} from '../../lib/organisation-choice-label';
 import {cappedTotal,keysetReadLimit,keysetSlice,listCountCap,type KeysetPageQuery,type KeysetRead} from '../../lib/pagination';
 import {monthBoundsOf} from '../../lib/payroll-exclusion-dates';
@@ -33,23 +34,27 @@ const MONTH=/^\d{4}-(0[1-9]|1[0-2])$/,like=(text:string)=>'%'+text.replace(/[\\%
 /** Everybody whose payroll month includes a day at one of these companies: the population Payroll itself starts from. */
 const population=(p:Pick<AttendancePayFilter,'companyIds'|'payMonth'>)=>{const month=monthBoundsOf(p.payMonth+'-01');
  return and(employedByAnyCompanyDuring(p.companyIds,month.start,month.end),lte(employment.hiredOn,month.end),or(isNull(payrollEmploymentEnd),sql`${payrollEmploymentEnd}>=${month.start}::date`));};
-async function whereTx(tx:Tx,ctx:SessionContext,p:AttendancePayFilter,unsent:ReadonlyMap<string,AttendancePayUnsent>|null){
+async function whereTx(tx:Tx,ctx:SessionContext,p:AttendancePayFilter){
  const q=p.q?.trim().slice(0,100);
  return and(eq(employment.tenantId,ctx.tenantId),population(p),p.departmentId?eq(assignment.departmentId,p.departmentId):undefined,
-  q?sql`(${person.fullName} ilike ${like(q)} or ${employment.employeeCode} ilike ${like(q)})`:undefined,q?await employmentSearchNarrowingTx(tx,ctx,sql`${employment.id}`,q,p.companyIds,{email:false}):undefined,
-  unsent?sql`${employment.id}=any(${uuidArrayParam([...new Set([...unsent.values()].map(row=>row.employmentId))])})`:undefined);
+  q?sql`(${person.fullName} ilike ${like(q)} or ${employment.employeeCode} ilike ${like(q)})`:undefined,q?await employmentSearchNarrowingTx(tx,ctx,sql`${employment.id}`,q,p.companyIds,{email:false}):undefined);
 }
+const among=(employmentIds:Iterable<string>)=>sql`${employment.id}=any(${uuidArrayParam([...new Set(employmentIds)])})`;
 const FIELDS={employmentId:employment.id,name:person.fullName,employeeCode:employment.employeeCode,department:sql<string|null>`coalesce(nullif(trim(${department.label}),''),${department.name})`};
 const people=(tx:Tx)=>tx.select(FIELDS).from(employment).innerJoin(person,eq(person.id,employment.personId)).leftJoin(assignment,currentAssignmentJoin()).leftJoin(department,eq(department.id,assignment.departmentId));
 
-/** One page of employees in name order, each with a result for every company of the filter that employed them in the month. */
-export async function attendancePayListPage(ctx:SessionContext,p:AttendancePayFilter&{page:Pick<KeysetPageQuery,'limit'|'after'|'before'|'last'|'exactCount'|'size'>}):Promise<{rows:AttendancePayListRow[]}&KeysetRead>{
+/** One page of employees in name order, each with a result for every company of the filter that employed them in the month.
+ * `unsentUnknown`: who has overtime that was not sent could not be told in the time a page waits, so there is no list. */
+export async function attendancePayListPage(ctx:SessionContext,p:AttendancePayFilter&{page:Pick<KeysetPageQuery,'limit'|'after'|'before'|'last'|'exactCount'|'size'>}):Promise<{rows:AttendancePayListRow[];unsentUnknown?:true}&KeysetRead>{
  if(!MONTH.test(p.payMonth))throw new RangeError('Invalid payroll month');
  const limit=Math.min(p.page.limit,ATTENDANCE_PAY_PAGE_MAX);
  if(!p.companyIds.length)return {rows:[],total:{count:0,capped:false},hasPrev:false,hasNext:false,anchorFound:true};
  return withAttendanceTenant(ctx,async tx=>{
   await tx.execute(sql`set local jit=off`);
-  const where=await whereTx(tx,ctx,p,p.unsentOnly?await attendancePayUnsentTx(tx,ctx,p):null);
+  const chosen=await whereTx(tx,ctx,p),unsent=p.unsentOnly?await unsentWithinWaitTx(tx,ctx,{...p,
+   // A department or a name makes the question smaller, so that it is answered sooner.
+   employees:p.departmentId||p.q?.trim()?inArray(employment.id,tx.select({id:employment.id}).from(employment).innerJoin(person,eq(person.id,employment.personId)).leftJoin(assignment,currentAssignmentJoin()).where(chosen)):undefined}):null;
+  const where=unsent?and(chosen,among([...unsent.values()].map(row=>row.employmentId))):chosen;
   const anchor=(id:string)=>sql`(select anchor_person.full_name,anchor_employment.id from employment anchor_employment join person anchor_person on anchor_person.id=anchor_employment.person_id where anchor_employment.id=${id}::uuid)`;
   const read=(cursor:Pick<KeysetPageQuery,'after'|'before'|'last'>)=>{const backwards=cursor.before!==undefined||cursor.last;
    return people(tx).where(and(where,cursor.after?sql`(${person.fullName},${employment.id})>${anchor(cursor.after)}`:cursor.before?sql`(${person.fullName},${employment.id})<${anchor(cursor.before)}`:undefined))
@@ -63,12 +68,16 @@ export async function attendancePayListPage(ctx:SessionContext,p:AttendancePayFi
   const [{count}]=await tx.select({count:sql<number>`count(*)::int`}).from((p.page.exactCount?bounded:bounded.limit(cap+1)).as('attendance_pay_population'));
   const results=Map.groupBy(await attendancePayResultsTx(tx,ctx,{employmentIds:page.rows.map(row=>row.employmentId),companyIds:p.companyIds,payMonths:[p.payMonth],from:p.from,to:p.to}),row=>row.employmentId);
   return {rows:page.rows.map(row=>({...row,results:results.get(row.employmentId)??[]})),total:cappedTotal(Number(count),cap,p.page.exactCount),hasPrev:page.hasPrev,hasNext:page.hasNext,anchorFound};
- },{readOnlySnapshot:true});
+ },{readOnlySnapshot:true}).catch(error=>{
+  if(error instanceof UnsentUnknown)return {rows:[],total:{count:0,capped:false},hasPrev:false,hasNext:false,anchorFound:true,unsentUnknown:true as const};
+  throw error;
+ });
 }
 
-/** The next employees of the same list for the file, in order, without a count. */
-export async function attendancePayChunkTx(tx:Tx,ctx:SessionContext,p:AttendancePayFilter&{after:string|null;limit:number}):Promise<AttendancePayListRow[]>{
- const where=await whereTx(tx,ctx,p,p.unsentOnly?await attendancePayUnsentTx(tx,ctx,p):null);
+/** The next employees of the same list for the file, in order, without a count. `only`: the employees with overtime that was not
+ * sent, which the file asks for once and not again for every step; null for everybody. */
+export async function attendancePayChunkTx(tx:Tx,ctx:SessionContext,p:Omit<AttendancePayFilter,'unsentOnly'>&{only:readonly string[]|null;after:string|null;limit:number}):Promise<AttendancePayListRow[]>{
+ const where=and(await whereTx(tx,ctx,p),p.only?among(p.only):undefined);
  const rows=await people(tx).where(and(where,p.after?sql`(${person.fullName},${employment.id})>(select anchor_person.full_name,anchor_employment.id from employment anchor_employment join person anchor_person on anchor_person.id=anchor_employment.person_id where anchor_employment.id=${p.after}::uuid)`:undefined))
   .orderBy(asc(person.fullName),asc(employment.id)).limit(Math.min(p.limit,ATTENDANCE_PAY_PAGE_MAX));
  const results=Map.groupBy(await attendancePayResultsTx(tx,ctx,{employmentIds:rows.map(row=>row.employmentId),companyIds:p.companyIds,payMonths:[p.payMonth],from:p.from,to:p.to}),row=>row.employmentId);
@@ -107,16 +116,20 @@ export type AttendancePayUnsent={employmentId:string;companyId:string;days:numbe
 const unsentDay=sql`calc.outcome='ready' and calc.duration_outcome<>'refused' and calc.transferable and calc.approval_status in ('approved','notRequired') and calc.payable_numerator ~ '[1-9]'
   and not exists(select 1 from overtime_source_settlement st where st.source_id=src.id and st.released_at is null)
   and not exists(select 1 from toil_accrual credit where credit.employment_id=src.employment_id and credit.worked_date=src.attendance_date and credit.status<>'reversed')`;
-/** Those days in each employee's own overtime cut-off of the month, by payrollPairKey. One statement when there are none. */
-export async function attendancePayUnsentTx(tx:Tx,ctx:SessionContext,p:{companyIds:readonly string[];payMonth:string;from?:string;to?:string}):Promise<Map<string,AttendancePayUnsent>>{
+/** Those days in each employee's own overtime cut-off of the month, by payrollPairKey. One statement when there are none. It goes from
+ * the employees of the companies to their own dates, so that the overtime kept from earlier years does not matter. `employees` is a
+ * condition on the employment that makes them fewer. */
+export async function attendancePayUnsentTx(tx:Tx,ctx:SessionContext,p:{companyIds:readonly string[];payMonth:string;from?:string;to?:string;employees?:SQL}):Promise<Map<string,AttendancePayUnsent>>{
  const out=new Map<string,AttendancePayUnsent>();if(!p.companyIds.length)return out;
- const month=monthBoundsOf(p.payMonth+'-01'),first=monthBoundsOf(addMonths(p.payMonth,-1)+'-01').start;
- const candidates=Array.from(await tx.execute<{id:string}>(sql`select distinct src.employment_id::text as id from attendance_overtime_source src join attendance_overtime_calculation calc on calc.id=src.current_calculation_id
-  where src.tenant_id=${ctx.tenantId}::uuid and src.company_id=any(${uuidArrayParam(p.companyIds)}) and src.attendance_date between ${first}::date and ${month.end}::date and ${unsentDay}`),row=>row.id);
+ // The two calendar months that the overtime cut-off of a payroll month can touch.
+ const first=monthBoundsOf(addMonths(p.payMonth,-1)+'-01').start,last=monthBoundsOf(p.payMonth+'-01').end;
+ const candidates=Array.from(await tx.execute<{id:string}>(sql`select distinct src.employment_id::text as id from ${employment} join attendance_overtime_source src on src.tenant_id=${employment.tenantId} and src.employment_id=${employment.id}
+  join attendance_overtime_calculation calc on calc.id=src.current_calculation_id
+  where ${employment.tenantId}=${ctx.tenantId}::uuid and ${employedByAnyCompanyDuring(p.companyIds,first,last)} and src.company_id=any(${uuidArrayParam(p.companyIds)}) and src.attendance_date between ${first}::date and ${last}::date and ${unsentDay} ${p.employees?sql`and ${p.employees}`:sql``}`),row=>row.id);
  if(!candidates.length)return out;
  const employees=await tx.select({employmentId:employment.id,currentCompanyId:employment.companyId,hiredOn:employment.hiredOn,terminatedOn:payrollEmploymentEnd}).from(employment)
   .where(and(eq(employment.tenantId,ctx.tenantId),sql`${employment.id}=any(${uuidArrayParam(candidates)})`));
- const paid=[...(await companyPaidDaysTx(tx,{employees,companyIds:p.companyIds,payPeriod:p.payMonth,from:first,to:month.end})).values()];
+ const paid=[...(await companyPaidDaysTx(tx,{employees,companyIds:p.companyIds,payPeriod:p.payMonth,from:first,to:last})).values()];
  const periods=await employmentCutOffPeriodsTx(tx,{pairs:paid,payPeriod:p.payMonth,types:['overtime']});
  const spans=paid.flatMap(days=>days.within(periods.get(payrollPairKey(days))!.overtime).flatMap(span=>{const from=p.from&&p.from>span.from?p.from:span.from,to=p.to&&p.to<span.to?p.to:span.to;
   return from<=to?[{employmentId:days.employmentId,companyId:days.companyId,from,to}]:[];}));
@@ -130,13 +143,25 @@ export async function attendancePayUnsentTx(tx:Tx,ctx:SessionContext,p:{companyI
  return out;
 }
 
+/** How long a screen waits for that answer. The row rules of the overtime tables are asked again for every date, so for some thousand
+ * employees who all work by an Overtime Pattern the answer can take minutes (docs/adr/2027-01-02-attendance-payroll-results-one-reader.md). */
+const UNSENT_WAIT_MS=4_000;
+/** The answer did not come in time. Its own error, so that the read is not tried again, and the screen says that it does not know. */
+class UnsentUnknown extends Error{constructor(){super('Overtime that was not sent to Payroll could not be told in time');this.name='UnsentUnknown';}}
+async function unsentWithinWaitTx(tx:Tx,ctx:SessionContext,p:Parameters<typeof attendancePayUnsentTx>[2]){
+ const [{was}]=await tx.execute<{was:string}>(sql`select setting as was,set_config('statement_timeout',least(coalesce(nullif(setting::int,0),${UNSENT_WAIT_MS}::int),${UNSENT_WAIT_MS}::int)::text,true) from pg_catalog.pg_settings where name='statement_timeout'`);
+ const found=await attendancePayUnsentTx(tx,ctx,p).catch(error=>{throw isStatementTimeout(error)?new UnsentUnknown():error;});
+ await tx.execute(sql`select set_config('statement_timeout',${was},true)`);
+ return found;
+}
+
 /** The same, counted for each company: the warning of Payroll Process and of closing a payroll. Companies without any are left out;
- * `employmentIds` narrows it to the employees a run was asked for. */
+ * `employmentIds` narrows it to the employees a run was asked for. An answer that takes too long is an error, which the warning says. */
 export type AttendancePayUnsentCompany={companyId:string;company:string;employees:number;days:number};
 export async function attendancePayUnsentCompanies(ctx:SessionContext,p:{companyIds:readonly string[];payMonth:string;employmentIds?:readonly string[]}):Promise<AttendancePayUnsentCompany[]>{
  if(!MONTH.test(p.payMonth)||!p.companyIds.length||!isModuleEnabled(ctx,'attendance'))return [];
  return withAttendanceTenant(ctx,async tx=>{
-  const only=p.employmentIds?.length?new Set(p.employmentIds):null,unsent=Map.groupBy([...(await attendancePayUnsentTx(tx,ctx,p)).values()].filter(row=>!only||only.has(row.employmentId)),row=>row.companyId);if(!unsent.size)return [];
+  const unsent=Map.groupBy((await unsentWithinWaitTx(tx,ctx,{companyIds:p.companyIds,payMonth:p.payMonth,employees:p.employmentIds?.length?among(p.employmentIds):undefined})).values(),row=>row.companyId);if(!unsent.size)return [];
   const names=await tx.select({id:company.id,name:company.legalName}).from(company).where(sql`${company.id}=any(${uuidArrayParam([...unsent.keys()])})`).orderBy(asc(company.legalName),asc(company.id));
   return names.map(row=>{const own=unsent.get(row.id)!;return {companyId:row.id,company:row.name,employees:own.length,days:own.reduce((sum,one)=>sum+one.days,0)};});
  },{readOnlySnapshot:true});
