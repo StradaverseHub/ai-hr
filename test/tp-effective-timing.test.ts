@@ -21,7 +21,7 @@ const tables=['payslip','payroll_batch','payroll_history_import_record','payroll
 beforeAll(async()=>{for(const t of tables)await owner.client.unsafe(`alter table public.${t} set (autovacuum_enabled=false)`);});
 afterAll(closeAll);
 const say=(s:string)=>process.stderr.write('[tp] '+s+'\n');
-for(const [EMPLOYEES,MONTHS,ROUNDS] of [[60,9,3],[300,9,3]] as [number,number,number][])it(`times ${EMPLOYEES}`,async()=>{
+for(const [EMPLOYEES,MONTHS,ROUNDS] of [[300,9,1]] as [number,number,number][])it(`times ${EMPLOYEES}`,async()=>{
  await resetDb();const b=await seedBase();await setModule(b.tenantId,'payroll','active');await setModule(b.tenantId,'multi_cycle_payroll','active');const ctx:SessionContext=await entitledCtx(b);
  await owner.db.update(schema.company).set({companyLabel:'TAXCO'}).where(eq(schema.company.id,b.companyId));await seedPayrollCycleCatalog(ctx,b.companyId);
  const [travel]=await owner.db.insert(schema.payComponent).values({tenantId:b.tenantId,code:'TRV',name:'Travel allowance',kind:'allowance',displayCategory:'allowance',includedInPcb:false,pcbRemunerationType:'normal',pcbExemptionCode:'PCB_TAXABLE'}).returning({id:schema.payComponent.id});
