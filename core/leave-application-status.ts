@@ -219,7 +219,11 @@ function filterSql({ companyIds, emergency }: Narrowing, f: ApplicationStatusFil
   const parts: SQL[] = [anyUuid(sql`e.company_id`, companyIds)];
   if (f.q) {
     const pattern = `%${f.q.replace(/[\\%_]/g, '\\$&')}%`, reference = referenceOf(f.q);
-    parts.push(sql`(p.full_name ilike ${pattern} or e.employee_code ilike ${pattern}${reference === null ? sql`` : sql` or lr.id::text like ${`${reference}%`}`})`);
+    // What can be a reference is looked for both ways, each through its own index: as one condition over three tables it would be asked of
+    // every application there is (0c66303a, measured at 100,000).
+    parts.push(reference === null ? sql`(p.full_name ilike ${pattern} or e.employee_code ilike ${pattern})`
+      : sql`lr.id in (select x.id from leave_request x join employment xe on xe.id=x.employment_id join person xp on xp.id=xe.person_id where xp.full_name ilike ${pattern} or xe.employee_code ilike ${pattern}
+          union select x.id from leave_request x where x.id between ${reference.from}::uuid and ${reference.to}::uuid)`);
   }
   if (f.departmentIds) parts.push(sql`exists(select 1 from assignment a where a.employment_id=e.id and a.valid_to is null and a.superseded_at is null and ${anyUuid(sql`a.department_id`, f.departmentIds)})`);
   // A row found by a leave type names it: its own, or the Emergency Leave it was submitted as (559b2b0e).

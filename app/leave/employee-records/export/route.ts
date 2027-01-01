@@ -6,7 +6,8 @@
  *
  * HR administrators only. The columns are those of the new file (app/leave/leave-file.ts).
  */
-import { adminCompanyContextForPage, scopedSession } from '@/lib/scope';
+import { adminCompanyContextForPage } from '@/lib/scope';
+import { getSession } from '@/lib/session';
 import { isAdmin } from '@/lib/authz';
 import { parseInquiryQuery, inquirySearchParams } from '@/lib/leave-inquiry-query';
 import { leaveInquirySnapshot, leaveInquiryRecordsPageTx, collectInquiryExport } from '@/packs/leave/service';
@@ -14,7 +15,7 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
 import { leaveFileRefusal, leaveFileResponse, leaveRecordsFile } from '../../leave-file';
 
 export async function GET(req: Request) {
-  const { s: session } = await scopedSession();
+  const session = await getSession();
   if (!isAdmin(session)) return new Response('Forbidden', { status: 403 });
   const { scopeIds } = await adminCompanyContextForPage(session);
   try {

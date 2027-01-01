@@ -301,10 +301,14 @@ describe('40efe4ea: Application History at group scale',()=>{
   for(const [label,q] of [['a reference',`#${target.slice(0,8)}`],['digits that could be a reference','0042'],['a word that could be one','Deed']] as const){
    const {tree,captured}=await page(`100k ${label}`,'group',{status:'approved',q},'first');
    if(q.startsWith('#'))expect(listed(tree)).toContain(target);
-   // Before, the same statements asked for the name and the Employee ID alone: here the third question is taken out of them.
-   const before=captured.map(s=>({...s,sql:s.sql.replace(/ or lr\.id::text like (\$\d+)/g,' or $1::text is null')}));
+   // Before, the same statements asked for the name and the Employee ID alone: here the question for the reference is taken out of them.
+   // (Every parameter stays in use, so that the others keep their numbers.)
+   const both=/lr\.id in \(select x\.id from leave_request x join employment xe .*?xp\.full_name ilike (\$\d+) or xe\.employee_code ilike (\$\d+)\s+union select x\.id from leave_request x where x\.id between (\$\d+)::uuid and (\$\d+)::uuid\)/gs;
+   const before=captured.map(s=>({...s,sql:s.sql.replace(both,'(p.full_name ilike $1 or e.employee_code ilike $2) and $3::uuid is not null and $4::uuid is not null')}));
    expect(before.filter((s,i)=>s.sql!==captured[i]!.sql).length,'the list and the totals ask for it').toBeGreaterThan(1);
    for(const turn of [1,2]){await databaseMs(`100k ${label}, before, turn ${turn}`,before);await databaseMs(`100k ${label}, now, turn ${turn}`,captured);}
+   // Asked of every application it took the database 750 ms. Through the index of the ids it stays far below that, also on a busy runner.
+   expect(measured[`db|100k ${label}, now, turn 2`],`${label}: the database, in ms`).toBeLessThan(200);
   }
   const asked={status:'approved',from:'2025-03-01',to:'2025-05-19'},want=(await independent(fixture.companyIds,`r.start_date<='${asked.to}' and r.end_date>='${asked.from}'`)).approved;
   expect(want,'almost as many as a file may have').toSatisfy((n:number)=>n>9000&&n<=10_000);

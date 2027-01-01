@@ -9,7 +9,8 @@
  */
 import { getLocale, getTranslations } from 'next-intl/server';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
-import { adminCompanyContextForPage, scopedSession } from '@/lib/scope';
+import { adminCompanyContextForPage } from '@/lib/scope';
+import { getSession } from '@/lib/session';
 import { isAdmin } from '@/lib/authz';
 import type { ReportData } from '@/lib/report-export';
 import { parseInquiryQuery, inquirySearchParams } from '@/lib/leave-inquiry-query';
@@ -21,7 +22,7 @@ import { inquiryBalancePage } from '@/app/leave/balance-rows/inquiry-data';
 import { leaveFileRefusal, leaveFileResponse } from '@/app/leave/leave-file';
 
 export async function GET(req: Request) {
-  const { s: session } = await scopedSession();
+  const session = await getSession();
   if (!isAdmin(session)) return new Response('Forbidden', { status: 403 });
   // The companies of the page: those this login is HR of, never one it only works at.
   const { scopeIds } = await adminCompanyContextForPage(session);

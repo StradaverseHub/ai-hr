@@ -8,12 +8,13 @@ import { isAdmin } from '@/lib/authz';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { parseApplicationRecordsQuery } from '@/lib/leave-application-status';
 import { inquirySearchParams } from '@/lib/leave-inquiry-query';
-import { adminCompanyContextForPage, scopedSession } from '@/lib/scope';
+import { adminCompanyContextForPage } from '@/lib/scope';
+import { getSession } from '@/lib/session';
 import { leaveApplicationRecords } from '@/packs/leave/service';
 import { leaveFileRefusal, leaveFileResponse, leaveRecordsFile } from '../../leave-file';
 
 export async function GET(req: Request) {
-  const { s: session } = await scopedSession();
+  const session = await getSession();
   if (!isAdmin(session)) return new Response('Forbidden', { status: 403 });
   // The companies of the page: those this login is HR of, never one it only works at.
   const { scopeIds } = await adminCompanyContextForPage(session);

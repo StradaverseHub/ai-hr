@@ -67,8 +67,13 @@ const ROLE_PREFIX = 'role:';
 export const oldestFirst = ({ status, filters }: Pick<ApplicationStatusQuery, 'status' | 'filters'>): boolean => status === 'pending' || filters.cancelling === true;
 
 /** 0c66303a — the reference the search asks for: the start of the request's id, of which the screens print the first eight characters, with
- *  or without the # they print it with. Null when the search cannot be one. */
-export const referenceOf = (q: string): string | null => /^#?([0-9a-f-]{4,36})$/i.exec(q)?.[1]?.toLowerCase() ?? null;
+ *  or without the # they print it with. As the first and the last id that begin with it, which an index can find. Null when no id does. */
+export function referenceOf(q: string): { from: string; to: string } | null {
+  const start = /^#?([0-9a-f-]{4,36})$/i.exec(q)?.[1]?.toLowerCase();
+  if (start === undefined) return null;
+  const [from, to] = ['0', 'f'].map((rest) => start + '00000000-0000-0000-0000-000000000000'.replaceAll('0', rest).slice(start.length));
+  return UUID.test(from!) ? { from: from!, to: to! } : null;
+}
 
 /** The filters in use, each counted once: all of them, and those that stand under More Filters. */
 export function applicationFiltersInUse(f: ApplicationStatusFilters): { all: number; more: number } {

@@ -214,12 +214,26 @@ describe('the file of leave records', () => {
       const { rows, totals } = await leaveApplicationStatus(who, companies, parseApplicationStatusQuery({ status: 'approved', q }), 'en');
       return [rows.map((row) => row.id), Object.values(totals).reduce((sum, total) => sum + total.count, 0)];
     };
-    for (const q of ['#a1b2c3d4', 'a1b2c3d4', '#A1B2', 'a1b2', TRIP]) expect(await found(q), q).toEqual([[TRIP], 1]);
+    for (const q of ['#a1b2c3d4', 'a1b2c3d4', '#A1B2', 'a1b2', 'a1b2c3d4-', 'a1b2c3d4-5a', TRIP]) expect(await found(q), q).toEqual([[TRIP], 1]);
     // Three characters are not a reference, and neither is a part from the middle of one.
-    for (const q of ['a1b', '#a1b', '5a6b', '0a1b2c3d']) expect(await found(q), q).toEqual([[], 0]);
+    for (const q of ['a1b', '#a1b', '5a6b', '0a1b2c3d', 'a1b2-c3d4', `${TRIP}0`]) expect(await found(q), q).toEqual([[], 0]);
     // Somebody of a company HR does not have is not found by the reference either.
     expect(await found('#f6a7b8c9')).toEqual([[URGENT], 1]);
     expect(await found('#f6a7b8c9', hrOfRetail, [b.companyId])).toEqual([[], 0]);
+    // An Employee ID, and a name, that read like a reference are found as before, with the application whose reference begins so.
+    expect(await found('B-001')).toEqual([[URGENT], 2]);
+    const named = async (employeeCode: string, fullName: string) => {
+      await owner.client`update employment set employee_code=${employeeCode} where id=(select employment_id from leave_request where id=${ERRAND}::uuid)`;
+      await owner.client`update person set full_name=${fullName} where id=(select e.person_id from employment e join leave_request r on r.employment_id=e.id where r.id=${ERRAND}::uuid)`;
+    };
+    try {
+      await named('0042', 'Adeeb Faiz');
+      for (const q of ['0042', 'Adeeb']) expect(await found(q), q).toEqual([[ERRAND], 2]);
+      await named('a1b2', 'Tan, Ben');
+      expect(await found('a1b2')).toEqual([[ERRAND, TRIP], 3]);
+    } finally {
+      await named('A-002', 'Tan, Ben');
+    }
   });
 
   it('of leave that waits to be cancelled, and for an approver', async () => {
