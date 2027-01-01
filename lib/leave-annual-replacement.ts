@@ -146,3 +146,13 @@ export type AnnualReplacementPreview = {
   /** Of the days that would go back, those of a leave year that is over, and its last day. */
   closedYear: { days: number; endedOn: string } | null;
 };
+
+/** After the approval: what a stored application says about it. Null or empty where it has no part in one. */
+export type AnnualReplacementMark = {
+  /** Annual Leave whose dates went: the leave that took them, and why. */
+  replacedBy: { id: string; reason: AnnualReplacementReason; startDate: string; endDate: string } | null;
+  /** Approved Annual Leave that lost some of its dates: how many of its days, and the day the other leave was approved. */
+  adjusted: { replaced: number; total: number; on: string | null } | null;
+  /** The leave that took dates: the parts of Annual Leave it replaced, in date order. */
+  replaced: { id: string; startDate: string; endDate: string }[];
+};

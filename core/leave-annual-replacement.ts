@@ -12,8 +12,10 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../db/client';
-import type { AnnualReplacementBlock } from '../lib/leave-annual-replacement';
+import { uuidArrayParam } from '../db/sql-arrays';
+import { annualReplacementReasonOf, type AnnualReplacementBlock, type AnnualReplacementMark } from '../lib/leave-annual-replacement';
 import { formatDmy } from '../lib/date-display';
+import { REPLACEMENT_BLOCK_KEY } from '../lib/leave-annual-replacement-words';
 import { cancellationSplitGroupOfSql } from './leave-group-origin-sql';
 
 type NamedType = { name: string; i18n: Record<string, { name: string }> | null };
@@ -46,6 +48,14 @@ export class AnnualLeaveDateTakenError extends Error {
     super(`This Annual Leave cannot be approved for ${datesText(dates)}. The employee has approved ${type.name} on the same date.`);
     this.name = 'AnnualLeaveDateTakenError';
   }
+}
+
+/** One of the three refusals above as what its sentence needs (`leave.annualReplacement`), or null for any other error. `own`: the
+ *  reader is the employee. Every screen and the phone word it through lib/leave-annual-replacement-words.ts. */
+export function annualReplacementRefusal(error: unknown, own: boolean): { key: string; type: NamedType; dates: readonly string[] } | null {
+  if (error instanceof AnnualLeaveReplacementBlockedError) return { key: REPLACEMENT_BLOCK_KEY[error.block], type: error.type, dates: error.dates };
+  if (error instanceof AnnualLeaveFullDayRequiredError) return { key: own ? 'fullDayOwn' : 'fullDayOther', type: error.type, dates: error.dates };
+  return error instanceof AnnualLeaveDateTakenError ? { key: 'annualTaken', type: error.type, dates: error.dates } : null;
 }
 
 /** leaveTypeIs(type, 'annual') in SQL, for the leave type read as `alias`. */
@@ -156,4 +166,28 @@ export async function releaseApprovedAnnualDatesTx(tx: Tx, p: { employmentId: st
       and d.leave_date in (select value::date from jsonb_array_elements_text(${JSON.stringify([...p.dates])}::jsonb))
     returning r.id,d.leave_date)
     select id::text as id,jsonb_agg(leave_date order by leave_date) as dates from released group by id order by id`)];
+}
+
+/**
+ * What these applications say about a replacement that has happened: from the stored rows, so the employee, HR and an approver read
+ * the same, each under their own row security. Applications without a part in one are absent. One statement.
+ */
+export async function annualReplacementMarksTx(tx: Tx, requestIds: readonly string[]): Promise<Map<string, AnnualReplacementMark>> {
+  if (requestIds.length === 0) return new Map();
+  type Row = { id: string; by: { id: string; role: string | null; code: string; startDate: string; endDate: string } | null;
+    adjusted: AnnualReplacementMark['adjusted']; replaced: AnnualReplacementMark['replaced'] | null };
+  const rows = await tx.execute<Row>(sql`select r.id,
+      case when r.replaced_by_request_id is not null then (select jsonb_build_object('id',b.id,'role',bt.role,'code',bt.code,'startDate',b.start_date,'endDate',b.end_date)
+        from leave_request b join leave_type bt on bt.id=b.leave_type_id where b.id=r.replaced_by_request_id) end as by,
+      case when r.status='approved' and r.parent_group_id is not null then (select jsonb_build_object('replaced',sum(g.days) filter (where g.replaced_by_request_id is not null),'total',sum(g.days),
+          'on',(max(b.decided_at) at time zone 'Asia/Kuala_Lumpur')::date)
+        from leave_request g left join leave_request b on b.id=g.replaced_by_request_id
+        where g.parent_group_id=r.parent_group_id and g.employment_id=r.employment_id having count(g.replaced_by_request_id)>0) end as adjusted,
+      (select jsonb_agg(jsonb_build_object('id',a.id,'startDate',a.start_date,'endDate',a.end_date) order by a.start_date,a.id) from leave_request a where a.replaced_by_request_id=r.id) as replaced
+    from leave_request r where r.id=any(${uuidArrayParam([...new Set(requestIds)])})`);
+  return new Map(rows.flatMap(({ id, by, adjusted, replaced }) => (by || adjusted || replaced ? [[id, {
+    replacedBy: by && { id: by.id, reason: annualReplacementReasonOf(by), startDate: by.startDate, endDate: by.endDate },
+    adjusted: adjusted && { replaced: Number(adjusted.replaced), total: Number(adjusted.total), on: adjusted.on },
+    replaced: replaced ?? [],
+  }] as const] : [])));
 }
