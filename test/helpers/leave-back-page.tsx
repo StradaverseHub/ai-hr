@@ -10,11 +10,12 @@ import { useLeaveTypeSave, useReportLeaveTypeUnsaved } from '../../components/le
 import { holdBack, listenBeforeTheRouter } from '../../lib/back-gate';
 import { LEAVE_TYPE_HREF, LEAVE_TYPE_PARAM, leaveTypeScreenHref, leaveTypeViewFrom, LEAVE_VIEW_PARAM } from '../../lib/leave-configuration-tabs';
 import en from '../../messages/en.json';
-import { startRouter, usePathname, useRouter, useSearchParams, writeEntry } from './leave-back-router';
+import { answers, startRouter, usePathname, useRouter, useSearchParams, writeEntry } from './leave-back-router';
 
 const LEAVE_ID = '10581fd1-0000-4000-8000-000000000001';
 /** What a test may set or call from outside. */
 const hand = {
+  answers,
   /** So many milliseconds until what was typed is drawn. */
   drawsAfter: 0,
   /** The router writes the entry the browser is on as soon as the screen has heard of the next Back. */
@@ -83,6 +84,7 @@ function App() {
     <>
       <nav>
         <Link href={LEAVE_TYPE_HREF}>List</Link> <Link href={leaveTypeScreenHref(LEAVE_ID)}>Type</Link> <Link href={leaveTypeScreenHref(LEAVE_ID, 'policy')}>Policy</Link>{' '}
+        <Link href="/admin/fictional">Other</Link>{' '}
         {/* As a click on a page that is still loading: the router is not there yet, and the browser opens a new document. */}
         <a href={leaveTypeScreenHref(LEAVE_ID)}>Type at once</a> <a href="/admin/fictional">Other at once</a>
       </nav>

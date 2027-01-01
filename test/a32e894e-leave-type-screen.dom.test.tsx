@@ -37,7 +37,7 @@ const edge = vi.hoisted(() => ({
   deleteCheck: vi.fn(),
   replacement: null as null | { follows: boolean; tables: unknown[] },
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => edge.router, usePathname: () => '/admin/leave-config/types', useSearchParams: () => new URLSearchParams() }));
+vi.mock('next/navigation', () => ({ useRouter: () => edge.router, usePathname: () => '/admin/leave-config/types', useSearchParams: () => new URLSearchParams('leaveType=00000000-0000-4000-8000-000000000003') }));
 vi.mock('next-intl/server', () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: edge.locale, messages: CATALOGUES[edge.locale as Locale] as unknown as typeof en, namespace: namespace as never }),
 }));

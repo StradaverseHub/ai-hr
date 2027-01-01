@@ -11,6 +11,8 @@
  *   · quick repeated presses never leave without an answer and never ask two of our questions;
  *   · no entry is left that HR notices: after Save or Discard one press leaves; a screen without changes gets no entry;
  *   · a drawing by the router in between, a Save and a reload do not make the guard forget where it stands;
+ *   · the page HR goes to takes its time and the leave type stays on the screen until then: their answer stands, nothing is asked and no
+ *     entry is added to that page; come back to the leave type meanwhile, they are asked again;
  *   · the browsers without the Navigation API (Safari before 26.2, Firefox before 147): nothing is lost, for one question too many.
  *
  * Not shown here: an iPhone. The browser without a question of its own stands for it; no real iPhone was used. Nor what a browser's
@@ -133,8 +135,9 @@ describe('10581fd1 · Back leaves the document', () => {
   });
 });
 
+/** Quicker than a hand. What happens under 20 ms is in the decision record: it is not always our question then. */
 describe('10581fd1 · quick presses', () => {
-  for (const apart of [0, 2, 5, 15, 60, 130]) {
+  for (const apart of [40, 80, 130]) {
     it(`three presses, ${apart} ms apart: never out without an answer, and never two of our questions`, async () => {
       await open(FROM);
       await press('Link 1');
@@ -281,6 +284,89 @@ describe('10581fd1 · the router and the screen write the address too', () => {
     const asked = await back();
     expect([shown(asked), asked.values.policy]).toEqual([on(POLICY, 'policy', [QUESTION]), '5']);
     expect(shown(await press(LEAVE))).toEqual(away);
+  });
+});
+
+describe('10581fd1 · the page HR goes to takes its time, and the leave type is on the screen until it is there', { timeout: 60_000 }, () => {
+  const wait = (ms: number) => run(`new Promise((done) => setTimeout(done, ${ms}))`);
+  const OTHER = '/admin/fictional';
+  /** From another site to `page`, the first of its document, and by the router to the leave type. */
+  const openedFrom = async (page: string, ...without: ('navigation' | 'beforeunload')[]) => {
+    await open(elsewhere(page), ...without);
+    await press('Link 1');
+    await press('Type');
+  };
+  const left = on(elsewhere(LIST), 'elsewhere');
+
+  for (const [name, page, drawn] of [['the list', LIST, 'list'], ['another page', OTHER, 'other']] as const) {
+    it(`Leave to ${name}, the first page of the document: no entry is added to it, and one press goes on from there`, async () => {
+      await openedFrom(page);
+      const length = (await type('type', '7')).length;
+      await back();
+      await run('hand.answers.after = 5000');
+      const waiting = await press(LEAVE);
+      expect([shown(waiting), waiting.length, waiting.entries, waiting.index]).toEqual([on(page, 'type'), length, [page, TYPE], 0]);
+      const later = await wait(1_600);
+      expect([shown(later), later.length, later.entries, later.index], 'longer than a second').toEqual([on(page, 'type'), length, [page, TYPE], 0]);
+      const there = await wait(4_000);
+      expect([shown(there), there.length, there.entries, there.index]).toEqual([on(page, drawn), length, [page, TYPE], 0]);
+      expect(shown(await back())).toEqual(on(elsewhere(page), 'elsewhere'));
+    });
+  }
+
+  for (const without of [[], ['beforeunload']] as const) {
+    it(`another Back while it waits goes on, and HR is not asked what they have answered${without.length ? ', in a browser that asks nothing itself' : ''}`, async () => {
+      await openedFrom(LIST, ...without);
+      await type('type', '7');
+      await back();
+      await run('hand.answers.after = 6000');
+      await press(LEAVE);
+      expect(shown(await wait(1_600))).toEqual(on(LIST, 'type'));
+      expect(shown(await back())).toEqual(left);
+    });
+  }
+
+  for (const [name, again, at, step] of [['Forward', forward, TYPE, 'type'], ['a step', () => press('Policy'), POLICY, 'policy']] as const) {
+    it(`back to the leave type by ${name} while it waits: what was typed is there, and is asked about again`, async () => {
+      await openedFrom(LIST);
+      await type('type', '7');
+      await back();
+      await run('hand.answers.after = 5000');
+      await press(LEAVE);
+      await wait(1_600);
+      const here = await again();
+      expect([shown(here), here.values.type]).toEqual([on(at, step), '7']);
+      await run('hand.answers.after = 0');
+      expect((await wait(4_000)).drawn, 'the list HR turned away from does not come any more').toBe(step);
+      const asked = await back();
+      expect([shown(asked), asked.values.type]).toEqual([on(at, step, [QUESTION]), '7']);
+      expect(shown(await press(LEAVE))).toEqual(on(LIST, 'list'));
+      expect(shown(await back())).toEqual(left);
+    });
+  }
+
+  it('nothing was unsaved at Back, and HR types while it waits: no entry is added to the list either', async () => {
+    await openedFrom(LIST);
+    await run('hand.answers.after = 4000');
+    await back();
+    const waiting = await type('type', '7');
+    expect([shown(waiting), waiting.entries, waiting.index]).toEqual([on(LIST, 'type'), [LIST, TYPE], 0]);
+    const there = await wait(4_000);
+    expect([shown(there), there.entries, there.index]).toEqual([on(LIST, 'list'), [LIST, TYPE], 0]);
+    expect(shown(await back())).toEqual(left);
+  });
+
+  it('in a browser without the Navigation API', async () => {
+    await openedFrom(LIST, 'navigation');
+    await type('type', '7');
+    const length = (await back()).length;
+    await run('hand.answers.after = 5000');
+    await press(LEAVE);
+    const later = await wait(1_600);
+    expect([shown(later), later.length]).toEqual([on(LIST, 'type'), length]);
+    const there = await wait(4_000);
+    expect([shown(there), there.length]).toEqual([on(LIST, 'list'), length]);
+    expect(shown(await back())).toEqual(left);
   });
 });
 

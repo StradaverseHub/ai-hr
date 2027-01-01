@@ -6,7 +6,9 @@
  *     ours; Stay keeps the step and the value, Leave shows the list in one press;
  *   · opened by a link on another site, reloaded on its second step: the same, also when the router draws the page again while HR is
  *     being brought back, and when Back is pressed twice; Save in the question saves and goes on;
- *   · saved by the bar: the next Back leaves in one press, without a question.
+ *   · saved by the bar: the next Back leaves in one press, without a question;
+ *   · the list is the first page of the document and takes four seconds after Leave: HR is not asked again, the list gets no second
+ *     entry, and one press goes on from it.
  *
  * The same in three engines, with a small page in place of the real one: test/leave-type-back-10581fd1.browser.test.tsx.
  */
@@ -205,4 +207,50 @@ it('Back from a leave type that is a document of its own asks as it does everywh
   await z.back();
   await expect.poll(z.address, soon).toBe(ELSEWHERE);
   expect(z.native).toEqual([]);
+  await z.page.context().close();
+
+  // ── The list is the first page of the document, and takes its time after Leave ───────────────────────────────────
+  const w = await someone({ silent: false });
+  const history = () => w.page.evaluate(() => {
+    const api = (window as unknown as { navigation: { entries: () => { url: string }[]; currentEntry: { index: number } } }).navigation;
+    return { length: window.history.length, entries: api.entries().map((entry) => entry.url.replace(location.origin, '')), index: api.currentEntry.index };
+  });
+  let asksForTheList = 0;
+  const slowList = (url: URL) => url.pathname === TYPES && url.searchParams.has('_rsc') && !url.searchParams.has('leaveType');
+  await w.page.goto(ELSEWHERE);
+  await w.page.goto(origin + TYPES, { waitUntil: 'domcontentloaded' });
+  const fromTheList = w.page.getByTestId(`leave-type-open-${study}`);
+  await expect.poll(() => fromTheList.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber'))), soon).toBe(true);
+  await fromTheList.click();
+  await w.ready();
+  expect(await w.ownDocument(), 'opened by the router').toBe(false);
+  await w.rules();
+  await w.change('8');
+  // What the router kept of the list is dropped, as after any redrawing of the whole page: it has to ask the server.
+  await w.page.evaluate(() => (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh());
+  await w.page.waitForLoadState('networkidle');
+  expect(Number(await w.notice.inputValue())).toBe(8);
+  await w.back();
+  await expect.poll(w.current, soon).toBe('leaveTypes');
+  await w.back();
+  await w.asked('leaveTypes');
+  const before = await history();
+  await w.page.route(slowList, async (route) => {
+    asksForTheList++;
+    await new Promise((done) => setTimeout(done, 4_000));
+    await route.continue().catch(() => {});
+  });
+  await w.answer(LEAVE.workspaceLeaveUnsavedLeave);
+  await expect.poll(w.address, soon).toBe(TYPES);
+  await w.page.waitForTimeout(2_000);
+  const meanwhile = { ...(await history()), leaveTypeStillThere: await w.bar.isVisible(), asked: await w.question.count() };
+  await w.page.getByTestId('leave-type-search').waitFor();
+  await w.page.waitForLoadState('networkidle');
+  console.info('LEAVE_TYPE_BACK_SLOW_LIST ' + JSON.stringify({ asksForTheList, before, meanwhile, after: await history() }));
+  expect(asksForTheList, 'the router asked the server for the list').toBeGreaterThan(0);
+  expect(meanwhile).toEqual({ length: before.length, entries: before.entries, index: 0, leaveTypeStillThere: true, asked: 0 });
+  expect([await history(), before.entries[0]]).toEqual([{ length: before.length, entries: before.entries, index: 0 }, TYPES]);
+  await w.back();
+  await expect.poll(w.address, { ...soon, message: 'one press, and HR is where they came from' }).toBe(ELSEWHERE);
+  expect([w.native, await storedNotice()]).toEqual([[], 5]);
 }, 900_000);

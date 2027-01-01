@@ -60,7 +60,8 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
     [],
   );
   // Set once HR has answered, so nothing asks a second time on the way out.
-  const leaving = useRef(false);
+  const leaving = useRef<Leaving>(false);
+  const leavingFor = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Where the focus was when the question appeared: Stay gives it back. */
   const from = useRef<HTMLElement | null>(null);
   const question = useCallback((next: Pending) => {
@@ -83,7 +84,9 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
   }, [holdsNow, question]);
   const savesWith = useCallback((save: SaveLeaveType | null, steps: string) => setSaves({ save, steps }), []);
 
-  const entry = useLastEntry();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const { entry, onScreen } = useLastEntry(pathname, params);
   /** What going to `url` would lose, or null when it loses nothing. */
   const loses = useCallback(
     (url: URL): Loses | null => {
@@ -140,17 +143,28 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
     };
   }, [holdsNow, loses, question, router]);
 
-  const keepBackHere = useBackGuard({ entry, hasUnsaved, holdsNow, loses, leaving, question });
+  const keepBackHere = useBackGuard({ entry, onScreen, hasUnsaved, holdsNow, loses, leaving, question });
+  /**
+   * HR's answer counts for this one move: a page that is still here afterwards asks again. Not while the browser has the address of
+   * another page already. That page can take its time, and this screen stays up until it is there.
+   */
+  const asksAgain = useCallback(() => {
+    if (!leaving.current || !onScreen()) return;
+    leaving.current = false;
+    if (holdsNow()) keepBackHere();
+  }, [onScreen, holdsNow, keepBackHere]);
+  useEffect(() => {
+    // HR turned back to this leave type instead, by one of its steps.
+    if (leaving.current === 'gone') asksAgain();
+  }, [pathname, params, asksAgain]);
 
-  /** Goes on without what is unsaved. The answer counts for this one move: a page that is still here afterwards asks again. */
+  /** Goes on without what is unsaved. */
   const leave = (next: Pending) => {
     setPending(null);
     if (!next.stays) {
-      leaving.current = true;
-      setTimeout(() => {
-        leaving.current = false;
-        if (holdsNow()) keepBackHere();
-      }, 1_000);
+      leaving.current = 'asked';
+      clearTimeout(leavingFor.current);
+      leavingFor.current = setTimeout(asksAgain, 1_000);
     }
     next.go();
   };
@@ -201,6 +215,9 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
   );
 }
 
+/** HR has answered and leaves. `gone`: the browser has the other page's address, and this screen is still up until that page is there. */
+type Leaving = false | 'asked' | 'gone';
+
 type Entry = {
   href: string;
   state: unknown;
@@ -226,18 +243,19 @@ function entryHere(before: Entry): Entry {
  * The history entry HR is on, as it was before a Back moved off it. The router changes the address without an event, so it is read
  * whenever the address was drawn anew; its own state is kept with it, which is how the router knows an entry as its own.
  */
-function useLastEntry(): RefObject<Entry> {
-  const pathname = usePathname();
-  const params = useSearchParams();
+function useLastEntry(pathname: string, params: { toString: () => string }) {
   const entry = useRef<Entry>({ href: 'http://in-app.invalid/', state: null, editing: '', place: null });
+  const leaveType = useRef<string | null>(null);
   useEffect(() => {
     entry.current = entryHere(entry.current);
+    leaveType.current = leaveTypeOf(`http://in-app.invalid${pathname}?${params.toString()}`) ?? leaveType.current;
   }, [pathname, params]);
-  return entry;
+  /** The browser has an address of the leave type on this screen. After a Back it has the other page's before that page is there. */
+  const onScreen = useCallback(() => leaveType.current !== null && leaveTypeOf(window.location.href) === leaveType.current, []);
+  return { entry, onScreen };
 }
 
-const sameLeaveType = (a: string, b: string) =>
-  leaveTypeStepOfAddress(new URL(a))?.leaveTypeId === leaveTypeStepOfAddress(new URL(b))?.leaveTypeId;
+const leaveTypeOf = (href: string) => leaveTypeStepOfAddress(new URL(href))?.leaveTypeId ?? null;
 
 /** Marks the spare entry where the browser does not tell what is below an entry. The router may drop it. */
 const SPARE = '__aihrLeaveTypeSpare';
@@ -265,12 +283,13 @@ const spareOf = (state: unknown): unknown => (historyPlace() ? state : { ...(sta
  * Without the Navigation API (Safari before 26.2, Firefox before 147) the browser does not tell what is below an entry or how far it
  * moved. Then every first change puts the spare, entries are pushed, and Back from step to step asks one question too many.
  */
-function useBackGuard({ entry, hasUnsaved, holdsNow, loses, leaving, question }: {
+function useBackGuard({ entry, onScreen, hasUnsaved, holdsNow, loses, leaving, question }: {
   entry: RefObject<Entry>;
+  onScreen: () => boolean;
   hasUnsaved: boolean;
   holdsNow: () => boolean;
   loses: (url: URL) => Loses | null;
-  leaving: RefObject<boolean>;
+  leaving: RefObject<Leaving>;
   question: (next: Pending) => void;
 }): () => void {
   const mounted = useRef(false);
@@ -281,9 +300,9 @@ function useBackGuard({ entry, hasUnsaved, holdsNow, loses, leaving, question }:
   /** An entry was pushed since this document was opened, so nothing unknown is after it. */
   const pushed = useRef(false);
 
-  /** With something unsaved: Back and Forward from where HR stands now must stay in this document. */
+  /** With something unsaved: Back and Forward from where HR stands now must stay in this document. Never on another page's address. */
   const keepBackHere = useCallback(() => {
-    if (!mounted.current || returning.current || leaving.current) return;
+    if (!mounted.current || returning.current || leaving.current || !onScreen()) return;
     const place = historyPlace();
     const stays = place
       ? place.backStays && (place.forwardStays || pushed.current)
@@ -292,7 +311,7 @@ function useBackGuard({ entry, hasUnsaved, holdsNow, loses, leaving, question }:
     window.history.pushState(spareOf(window.history.state), '', window.location.href);
     pushed.current = true;
     entry.current = entryHere(entry.current);
-  }, [entry, leaving]);
+  }, [entry, onScreen, leaving]);
 
   useEffect(() => {
     if (hasUnsaved) keepBackHere();
@@ -321,8 +340,10 @@ function useBackGuard({ entry, hasUnsaved, holdsNow, loses, leaving, question }:
         loses: lost,
         go: () => {
           const here = historyPlace();
+          const steps = here && to.at !== undefined ? to.at - here.at : to.steps;
           goal.current = here ? to.href : null;
-          window.history.go(here && to.at !== undefined ? to.at - here.at : to.steps);
+          // 0 would load the page anew.
+          if (steps) window.history.go(steps);
         },
       });
     };
@@ -351,11 +372,12 @@ function useBackGuard({ entry, hasUnsaved, holdsNow, loses, leaving, question }:
         if (expected !== null && to.href !== expected) {
           // The router wrote the leave type's address on that entry while HR was brought back from it.
           event.stopImmediatePropagation();
-          window.location.replace(expected);
-        } else if (sameLeaveType(from.href, to.href)) {
+          window.history.replaceState(to.state, '', expected);
+          window.location.reload();
+        } else if (onScreen()) {
           leaving.current = false;
           arrived();
-        }
+        } else leaving.current = 'gone';
         return;
       }
       const back = !from.place || !to.place || to.place.at < from.place.at;
@@ -384,8 +406,10 @@ function useBackGuard({ entry, hasUnsaved, holdsNow, loses, leaving, question }:
       if (!event.persisted) return;
       // Out of the browser's own cache, as HR left it: what comes after this entry is not known any more.
       pushed.current = false;
-      leaving.current = false;
       goal.current = null;
+      // Left while it still waited for the page of this address, which the router now draws.
+      if (!onScreen()) return;
+      leaving.current = false;
       entry.current = entryHere(entry.current);
       if (holdsNow()) keepBackHere();
     };
@@ -397,7 +421,7 @@ function useBackGuard({ entry, hasUnsaved, holdsNow, loses, leaving, question }:
       letGo();
       window.removeEventListener('pageshow', onPageShow);
     };
-  }, [entry, holdsNow, keepBackHere, loses, leaving, question]);
+  }, [entry, onScreen, holdsNow, keepBackHere, loses, leaving, question]);
 
   return keepBackHere;
 }
