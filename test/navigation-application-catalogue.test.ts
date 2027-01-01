@@ -30,7 +30,8 @@ describe('composed application navigation declarations, not permission or execut
   // Board 40efe4ea adds Leave › HR › Application Status as a shell row (+1): 231.
   // Board 07c1e459, 28 December 2026: My private cases leaves the menu for everyone (-1): 230.
   // Board ff39792c adds Leave › Leave Calendar as a shell row (+1): 231.
-  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(231);
+  // Board 77cc26d7 adds Attendance › Attendance Payroll Results as a shell row (+1): 232.
+  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(232);
   expect(app.declarations.slice(0,shell.declarations.length)).toEqual(shell.declarations);
   // Board 8fa0a31d: the overview row's binding is retired; the moved Security Center rows keep their identities, in the
   // revision-2 menu order.
