@@ -24,6 +24,7 @@
  */
 import {sql} from 'drizzle-orm';
 import type {SessionContext, Tx} from '../db/client';
+import {uuidArrayParam} from '../db/sql-arrays';
 import {withAttendanceTenant} from './module-gate';
 import {deductAbsentDaysByEmployment} from './absence-days';
 import {explainAttendanceDay, otByRate, statusOf, flagOf, type AttendanceRangeRow, type AttendanceStatus, type OtByRate} from '../packs/attendance/service';
@@ -88,19 +89,21 @@ export type BreakdownPeriod = {
 export type BreakdownProjection = {days: BreakdownDay[]; periods: BreakdownPeriod[]; amountVisible: ReadonlyMap<string, boolean>};
 
 /** Facts as read; the pure assembly below turns them into the screen and export model. */
-type PatternFact = {
-  employmentId: string; date: string; companyId: string; calculationId: string | null; outcome: 'ready' | 'ineligible' | 'refused' | null;
+export type PatternFact = {
+  employmentId: string; date: string; companyId: string; sourceId: string; transferable: boolean | null; calculationId: string | null; outcome: 'ready' | 'ineligible' | 'refused' | null;
   durationOutcome: 'ready' | 'ineligible' | 'refused' | null; approvalStatus: string | null; payableNumerator: string | null; payableDenominator: string | null;
   currency: string | null; minorScale: number | null; patternName: string | null; patternVersion: number | null;
   settlementMode: 'cash' | 'toil' | null; batchPeriod: string | null; batchStatus: string | null;
 };
 type EvidenceFact = {calculationId: string; raw: unknown; eligible: unknown; approved: unknown};
-type LineFact = {calculationId: string; code: string; name: string; amountMinorUnits: string; quantityUnit: string | null; quantityNumerator: string | null; quantityDenominator: string | null};
-type AllowanceFact = {
+export type LineFact = {calculationId: string; componentId: string; code: string; name: string; amountMinorUnits: string; quantityUnit: string | null; quantityNumerator: string | null; quantityDenominator: string | null};
+export type AllowanceFact = {
+  id: string; payMonth: string; policyType: string; payItemId: string | null;
   employmentId: string; companyId: string; code: string; name: string; periodFrom: string; periodTo: string; qualified: boolean; amount: string;
   evidence: unknown; payItemCode: string | null; payItemName: string | null; batchPeriod: string | null; batchStatus: string | null;
 };
-type FormulaFact = {
+export type FormulaFact = {
+  id: string; payItemId: string | null; payItemKind: string | null;
   employmentId: string; companyId: string; code: string; description: string; periodFrom: string; periodTo: string; quantity: string; unit: string;
   amount: string; payItemCode: string | null; payItemName: string | null; batchPeriod: string | null; batchStatus: string | null;
 };
@@ -126,6 +129,8 @@ export async function readAttendanceBreakdownFactsTx(
   /** The background export's captured payroll set: an amount is shown only where the live check AND this set agree, so
    *  a right gained mid-export never puts a company's money in a file whose receipt does not name it. */
   amountCap?: ReadonlySet<string>,
+  /** Board 77cc26d7: companies an employee belonged to inside the dates, whose payroll rights are asked as well. */
+  earlierCompanies: readonly string[] = [],
 ): Promise<BreakdownFacts> {
   const employmentIds = [...days.keys()];
   const empty: BreakdownFacts = {companyOf: new Map(), amountVisible: new Map(), patterns: [], evidence: [], lines: [], allowances: [], formulas: [], deducting: new Set(), payslips: []};
@@ -134,19 +139,19 @@ export async function readAttendanceBreakdownFactsTx(
   // 1. Each employment's company, and 2. payroll rights for each of those companies, resolved once per company.
   const companies = await tx.execute<{id: string; company_id: string}>(sql`select id, company_id from employment where id in ${uuidList(employments)}`);
   const companyOf = new Map(companies.map((row) => [row.id, row.company_id]));
-  const companyIds = [...new Set(companyOf.values())];
+  const companyIds = [...new Set([...companyOf.values(), ...earlierCompanies])];
   const rights = companyIds.length ? await tx.execute<{id: string; visible: boolean}>(sql`
     select c.id::text as id, c.id = any((select app.payroll_admin_company_ids())::uuid[]) as visible from ${uuidList(ids(companyIds))} as c(id)`) : [];
   const amountVisible = new Map(rights.map((row) => [row.id, row.visible === true && (!amountCap || amountCap.has(row.id))]));
   const moneyEmployments = employmentIds.filter((id) => amountVisible.get(companyOf.get(id) ?? '') === true);
   // 3. Pattern overtime: the stored source's current calculation, its pattern version and its settlement's payroll run.
   const patterns = (await tx.execute<{
-    employment_id: string; attendance_date: string | Date; company_id: string; calculation_id: string | null; outcome: PatternFact['outcome'];
+    employment_id: string; attendance_date: string | Date; company_id: string; source_id: string; transferable: boolean | null; calculation_id: string | null; outcome: PatternFact['outcome'];
     duration_outcome: PatternFact['durationOutcome']; approval_status: string | null; payable_numerator: string | null; payable_denominator: string | null;
     currency: string | null; minor_scale: number | null; pattern_name: string | null; pattern_version: number | null;
     settlement_mode: 'cash' | 'toil' | null; batch_period: string | null; batch_status: string | null;
   }>(sql`
-    select src.employment_id, src.attendance_date, src.company_id, calc.id as calculation_id, calc.outcome, calc.duration_outcome,
+    select src.employment_id, src.attendance_date, src.company_id, src.id as source_id, calc.transferable, calc.id as calculation_id, calc.outcome, calc.duration_outcome,
       calc.approval_status, calc.payable_numerator, calc.payable_denominator, calc.currency, calc.minor_scale,
       ver.name as pattern_name, ver.ordinal as pattern_version,
       -- 08baa4ba: a credit whose days HR entered reserves nothing, and takes the place of the day's overtime pay all the same.
@@ -157,8 +162,8 @@ export async function readAttendanceBreakdownFactsTx(
     left join overtime_pattern_version ver on ver.id = calc.version_id
     left join overtime_source_settlement st on st.source_id = src.id and st.released_at is null
     left join payroll_batch pb on pb.id = st.payroll_batch_id
-    where src.employment_id in ${uuidList(employments)} and src.attendance_date between ${from}::date and ${to}::date`)).map((row) => ({
-    employmentId: row.employment_id, date: dateText(row.attendance_date), companyId: row.company_id, calculationId: row.calculation_id,
+    where src.tenant_id = app.current_tenant_id() and src.employment_id = any(${uuidArrayParam(employmentIds)}) and src.attendance_date between ${from}::date and ${to}::date`)).map((row) => ({
+    employmentId: row.employment_id, date: dateText(row.attendance_date), companyId: row.company_id, sourceId: row.source_id, transferable: row.transferable, calculationId: row.calculation_id,
     outcome: row.outcome, durationOutcome: row.duration_outcome, approvalStatus: row.approval_status,
     payableNumerator: row.payable_numerator, payableDenominator: row.payable_denominator, currency: row.currency,
     minorScale: row.minor_scale === null ? null : Number(row.minor_scale), patternName: row.pattern_name,
@@ -170,24 +175,25 @@ export async function readAttendanceBreakdownFactsTx(
   const evidence = visibleCalculations.length ? (await tx.execute<{calculation_id: string; raw: unknown; eligible: unknown; approved: unknown}>(sql`
     select calculation_id, evidence->'duration'->'rawMinutes' as raw, evidence->'duration'->'eligibleMinutes' as eligible,
       evidence->'duration'->'approvedMinutes' as approved
-    from attendance_overtime_calculation_evidence where calculation_id in ${uuidList(ids(visibleCalculations))}`))
+    from attendance_overtime_calculation_evidence where calculation_id = any(${uuidArrayParam(visibleCalculations)})`))
     .map((row) => ({calculationId: row.calculation_id, raw: row.raw, eligible: row.eligible, approved: row.approved})) : [];
   const lines = visibleCalculations.length ? (await tx.execute<{
-    calculation_id: string; code: string; name: string; amount_minor_units: string; quantity_unit: string | null; quantity_numerator: string | null; quantity_denominator: string | null;
+    calculation_id: string; component_id: string; code: string; name: string; amount_minor_units: string; quantity_unit: string | null; quantity_numerator: string | null; quantity_denominator: string | null;
   }>(sql`
-    select l.calculation_id, pc.code, pc.name, l.amount_minor_units, l.quantity_unit, l.quantity_numerator, l.quantity_denominator
+    select l.calculation_id, l.component_id, pc.code, pc.name, l.amount_minor_units, l.quantity_unit, l.quantity_numerator, l.quantity_denominator
     from attendance_overtime_line l join pay_component pc on pc.id = l.component_id
-    where l.calculation_id in ${uuidList(ids(visibleCalculations))} order by l.calculation_id, l.sequence, l.id`)).map((row) => ({
-    calculationId: row.calculation_id, code: row.code, name: row.name, amountMinorUnits: row.amount_minor_units,
+    where l.calculation_id = any(${uuidArrayParam(visibleCalculations)}) order by l.calculation_id, l.sequence, l.id`)).map((row) => ({
+    calculationId: row.calculation_id, componentId: row.component_id, code: row.code, name: row.name, amountMinorUnits: row.amount_minor_units,
     quantityUnit: row.quantity_unit, quantityNumerator: row.quantity_numerator, quantityDenominator: row.quantity_denominator,
   })) : [];
   // 6. Attendance allowance: per period, the result Payroll used (its contribution row) else the latest calculated one.
   const allowances = (await tx.execute<{
+    id: string; pay_month: string; policy_type: string; pay_item_id: string | null;
     employment_id: string; company_id: string; code: string; name: string; period_from: string | Date; period_to: string | Date; qualified: boolean;
     amount: string; evidence: unknown; pay_item_code: string | null; pay_item_name: string | null; batch_period: string | null; batch_status: string | null;
   }>(sql`
     select distinct on (r.policy_id, r.employment_id, r.period_key)
-      r.employment_id, r.company_id, p.code, p.name, r.period_from, r.period_to, r.qualified, r.amount::text as amount, r.evidence,
+      r.id, r.pay_month, p.policy_type, p.pay_component_id as pay_item_id, r.employment_id, r.company_id, p.code, p.name, r.period_from, r.period_to, r.qualified, r.amount::text as amount, r.evidence,
       pc.code as pay_item_code, pc.name as pay_item_name, pb.pay_period as batch_period, pb.status::text as batch_status
     from attendance_allowance_result r
     join attendance_allowance_policy p on p.id = r.policy_id
@@ -196,17 +202,19 @@ export async function readAttendanceBreakdownFactsTx(
     left join payroll_batch pb on pb.id = src.batch_id
     where r.employment_id in ${uuidList(employments)} and r.period_from <= ${to}::date and r.period_to >= ${from}::date
     order by r.policy_id, r.employment_id, r.period_key, (src.id is not null) desc, r.calculated_at desc`)).map((row) => ({
+    id: row.id, payMonth: row.pay_month, policyType: row.policy_type, payItemId: row.pay_item_id,
     employmentId: row.employment_id, companyId: row.company_id, code: row.code, name: row.name, periodFrom: dateText(row.period_from),
     periodTo: dateText(row.period_to), qualified: row.qualified, amount: row.amount, evidence: row.evidence, payItemCode: row.pay_item_code,
     payItemName: row.pay_item_name, batchPeriod: row.batch_period, batchStatus: row.batch_status,
   }));
   // 7. Other attendance deductions: the latest Attendance Formula result per formula and period that was not superseded.
   const formulas = (await tx.execute<{
+    id: string; pay_item_id: string | null; pay_item_kind: string | null;
     employment_id: string; company_id: string; code: string; description: string | null; period_from: string | Date; period_to: string | Date;
     quantity: string; unit: string; amount: string; pay_item_code: string | null; pay_item_name: string | null; batch_period: string | null; batch_status: string | null;
   }>(sql`
     select distinct on (r.formula_id, r.employment_id, r.period_from, r.period_to)
-      r.employment_id, r.company_id, f.code, rev.definition->>'description' as description, r.period_from, r.period_to, r.quantity, r.unit,
+      r.id, r.pay_component_id as pay_item_id, pc.kind::text as pay_item_kind, r.employment_id, r.company_id, f.code, rev.definition->>'description' as description, r.period_from, r.period_to, r.quantity, r.unit,
       r.amount::text as amount, pc.code as pay_item_code, pc.name as pay_item_name, pb.pay_period as batch_period, pb.status::text as batch_status
     from attendance_formula_result r
     join attendance_formula f on f.id = r.formula_id
@@ -217,6 +225,7 @@ export async function readAttendanceBreakdownFactsTx(
     where r.employment_id in ${uuidList(employments)} and r.period_from <= ${to}::date and r.period_to >= ${from}::date
       and not exists (select 1 from attendance_formula_result_event ev where ev.result_id = r.id and ev.kind = 'superseded')
     order by r.formula_id, r.employment_id, r.period_from, r.period_to, (src.id is not null) desc, r.created_at desc`)).map((row) => ({
+    id: row.id, payItemId: row.pay_item_id, payItemKind: row.pay_item_kind,
     employmentId: row.employment_id, companyId: row.company_id, code: row.code, description: row.description ?? '', periodFrom: dateText(row.period_from),
     periodTo: dateText(row.period_to), quantity: row.quantity, unit: row.unit, amount: row.amount, payItemCode: row.pay_item_code,
     payItemName: row.pay_item_name, batchPeriod: row.batch_period, batchStatus: row.batch_status,
@@ -319,6 +328,17 @@ export function assembleAttendanceBreakdown(days: ReadonlyMap<string, readonly A
   return {days: out, periods, amountVisible: facts.amountVisible};
 }
 
+/** A recorded overtime line as it is shown: its exact quantity, and its amount or that the Pay Item's own rate prices it. */
+export function overtimeLineOf(line: LineFact, minorScale: number | null): BreakdownOvertimeLine {
+  const unit: 'minutes' | 'hours' | 'days' | null = line.quantityUnit === 'minutes' || line.quantityUnit === 'hours' || line.quantityUnit === 'days' ? line.quantityUnit : null;
+  const quantity: BreakdownOvertimeLine['quantity'] = unit && line.quantityNumerator !== null && line.quantityDenominator !== null
+    ? {value: exactOvertimeMinutesText({unit: 'minutes', numerator: line.quantityNumerator, denominator: line.quantityDenominator}), unit} : null;
+  return {payItemCode: line.code, payItemName: line.name, quantity,
+    // A quantity-priced line records no money: the Pay Item's own rate prices it when it reaches Payroll.
+    amount: quantity && line.amountMinorUnits === '0' ? {state: 'priced_at_payroll'}
+      : {state: 'shown', amount: recordedMinorUnitsText(line.amountMinorUnits, minorScale ?? 2)}};
+}
+
 function overtimeOf(row: AttendanceRangeRow, fact: PatternFact | undefined, evidenceBy: ReadonlyMap<string, EvidenceFact>,
   linesBy: ReadonlyMap<string, LineFact[]>, moneyVisible: boolean): BreakdownOvertime {
   if (row.formulaOvertime || fact) {
@@ -334,15 +354,7 @@ function overtimeOf(row: AttendanceRangeRow, fact: PatternFact | undefined, evid
     const payable: BreakdownMinutes = fact.payableNumerator !== null && fact.payableDenominator !== null && fact.durationOutcome !== 'refused'
       ? {state: 'known', text: exactOvertimeMinutesText({unit: 'minutes', numerator: fact.payableNumerator, denominator: fact.payableDenominator})}
       : {state: 'not_recorded'};
-    const lines = moneyVisible ? (linesBy.get(fact.calculationId) ?? []).map((line): BreakdownOvertimeLine => {
-      const unit: 'minutes' | 'hours' | 'days' | null = line.quantityUnit === 'minutes' || line.quantityUnit === 'hours' || line.quantityUnit === 'days' ? line.quantityUnit : null;
-      const quantity: BreakdownOvertimeLine['quantity'] = unit && line.quantityNumerator !== null && line.quantityDenominator !== null
-        ? {value: exactOvertimeMinutesText({unit: 'minutes', numerator: line.quantityNumerator, denominator: line.quantityDenominator}), unit} : null;
-      return {payItemCode: line.code, payItemName: line.name, quantity,
-        // A quantity-priced line records no money: the Pay Item's own rate prices it when it reaches Payroll.
-        amount: quantity && line.amountMinorUnits === '0' ? {state: 'priced_at_payroll'}
-          : {state: 'shown', amount: recordedMinorUnitsText(line.amountMinorUnits, fact.minorScale ?? 2)}};
-    }) : 'hidden' as const;
+    const lines = moneyVisible ? (linesBy.get(fact.calculationId) ?? []).map((line) => overtimeLineOf(line, fact.minorScale)) : 'hidden' as const;
     return {
       kind: 'pattern', actualMinutes: row.otMinutes, eligible: ev ? minutes(ev.eligible) : moneyVisible ? {state: 'not_recorded'} : {state: 'hidden'},
       approved: ev ? minutes(ev.approved) : moneyVisible ? {state: 'not_recorded'} : {state: 'hidden'}, payable, outcome: fact.outcome,
@@ -366,7 +378,7 @@ function minutesOf(value: unknown): BreakdownMinutes {
   }
 }
 
-function eligibleDates(evidence: unknown): Set<string> {
+export function eligibleDates(evidence: unknown): Set<string> {
   const dates = (evidence as {period?: {eligibleDates?: unknown}} | null)?.period?.eligibleDates;
   return new Set(Array.isArray(dates) ? dates.filter((d): d is string => typeof d === 'string') : []);
 }
@@ -375,7 +387,7 @@ function recordedReasons(evidence: unknown): string[] {
   return Array.isArray(reasons) ? reasons.filter((r): r is string => typeof r === 'string').slice(0, 20) : [];
 }
 /** The payslip's own absence stamp (core/payroll.ts e2632276: `statutory.absent = {days, amount}`), only when positive. */
-function absentStamp(statutory: unknown): {days: number; amount: string} | null {
+export function absentStamp(statutory: unknown): {days: number; amount: string} | null {
   const absent = (statutory as {absent?: {days?: unknown; amount?: unknown}} | null)?.absent;
   const amount = Number(absent?.amount), days = Number(absent?.days);
   if (!absent || !Number.isFinite(amount) || amount <= 0) return null;
@@ -424,4 +436,11 @@ export function shownAmountCompanies(projection: BreakdownProjection, companyOf:
     if (period.amount.state === 'shown' && company) out.add(company);
   }
   return out;
+}
+
+const NO_FACTS: BreakdownFacts = {companyOf: new Map(), amountVisible: new Map(), patterns: [], evidence: [], lines: [], allowances: [], formulas: [], deducting: new Set(), payslips: []};
+/** The day itself (its type, shift and clock times) as the day-by-day review shows it, for a screen that has the results of the day
+ * from another reader (77cc26d7). Reads nothing more than the rows it is given. */
+export function breakdownDayOf(row: AttendanceRangeRow, employmentId: string): Pick<BreakdownDay, 'date' | 'dayType' | 'shiftCode' | 'checkIn' | 'checkOut'> {
+  return assembleAttendanceBreakdown(new Map([[employmentId, [row]]]), NO_FACTS, row.date, row.date).days[0];
 }

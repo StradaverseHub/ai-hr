@@ -14,11 +14,13 @@ export default async function TransactionWorkbookList({
   const format = await getFormatter();
   const jobs = await listTransactionWorkbooks(s, scopeIds);
   const preparing = jobs.filter((item) => bulkJobActive(item.state)).map((item) => item.id);
-  const backHref = tab === 'fixed' || tab === 'individual' || tab === 'history' ? `/payroll/transaction-view?tab=${tab}` : '/payroll/transaction-view';
+  // 77cc26d7 — the Attendance Payroll Results file is prepared here too; from its page, Back returns to that page.
+  const attendance = tab === 'attendance';
+  const backHref = attendance ? '/attendance/payroll-results' : tab === 'fixed' || tab === 'individual' || tab === 'history' ? `/payroll/transaction-view?tab=${tab}` : '/payroll/transaction-view';
 
   return (
     <main className={pageWideCls}>
-      <PageHeader title={t('title')} back={{ href: backHref, label: t('back') }} />
+      <PageHeader title={t('title')} back={{ href: backHref, label: t(attendance ? 'backAttendance' : 'back') }} />
       {(unavailable || (job && !jobs.some((item) => item.id === job))) && (
         <p role="alert" className="text-sm text-destructive">{t('unavailable')}</p>
       )}
@@ -35,7 +37,7 @@ export default async function TransactionWorkbookList({
                 <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                   aria-current={item.id === job ? 'true' : undefined}>
                   <div>
-                    <p className="font-medium">{kind === 'fixed' ? t('fixed') : kind === 'individual' ? t('individual') : kind === 'history' ? t('history') : t('workbook')}</p>
+                    <p className="font-medium">{kind === 'fixed' ? t('fixed') : kind === 'individual' ? t('individual') : kind === 'history' ? t('history') : kind === 'attendance' ? t('attendance') : t('workbook')}</p>
                     <p className="text-sm text-muted-foreground">
                       {format.dateTime(item.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
                     </p>

@@ -3,7 +3,7 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Transform } from 'node:stream';
+import { Transform, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -23,6 +23,7 @@ import { toOpenXmlReport, XLSX_CONTENT_TYPE } from '../lib/report-xlsx';
 // The History sheet's pure, i18n-free builder (no React, no DB). It lives beside the screen it mirrors so the screen,
 // the panel and this file share one column rule; the worker only calls it.
 import { buildHistoryExport } from '../app/payroll/transaction-view/history-export';
+import { attendancePayWorkbook } from './attendance-pay-export';
 
 export const TRANSACTION_EXPORT_KIND = 'payroll_transaction_export';
 const partBytes = 256 * 1024;
@@ -64,7 +65,18 @@ const historyWorkbook = z.object({
   }).strict(),
 }).strict();
 export type HistoryWorkbookQuery = z.infer<typeof historyWorkbook>;
-export type TransactionWorkbookQuery = TransactionExportQuery | HistoryWorkbookQuery;
+/** Board 77cc26d7 — Attendance Payroll Results, with the page's own filters (core/attendance-pay-export.ts writes it). */
+const attendanceWorkbook = z.object({
+  kind: z.literal('attendance'),
+  filters: scope.extend({
+    payMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), from: calendarDate.optional(), to: calendarDate.optional(),
+    departmentId: guid.optional(), q: caption(100).optional(), unsentOnly: z.boolean().optional(), locale: z.string().min(2).max(16),
+  }).omit({ employmentId: true }).strict(),
+}).strict();
+export type AttendanceWorkbookQuery = z.infer<typeof attendanceWorkbook>;
+export type TransactionWorkbookQuery = TransactionExportQuery | HistoryWorkbookQuery | AttendanceWorkbookQuery;
+/** The one employee a workbook was asked for; Attendance Payroll Results is always for a list. */
+const employmentOf = (query: TransactionWorkbookQuery) => query.kind === 'attendance' ? undefined : query.filters.employmentId;
 const exportQuery = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('fixed'), asOf: calendarDate,
@@ -80,6 +92,7 @@ const exportQuery = z.discriminatedUnion('kind', [
     }).strict(),
   }).strict(),
   historyWorkbook,
+  attendanceWorkbook,
 ]);
 
 function exportJobQuery(job: {input: unknown; company_ids: string[]}): TransactionWorkbookQuery {
@@ -99,9 +112,9 @@ type TransactionWorkbookReceipt = {
   bytes: number;
   fileSha256: string;
   parts: number;
-  /** History only: the builder's filename stem. */
+  /** History and Attendance only: the builder's filename stem. */
   filename?: string;
-  /** History only. a74c4ba8: 'xlsx' for a genuine Open XML workbook. Absent on every History workbook written
+  /** History and Attendance only. a74c4ba8: 'xlsx' for a genuine Open XML workbook. Absent on every History workbook written
    *  before it, whose stored bytes are the SpreadsheetML `.xls` and must still download as that. */
   format?: 'xlsx';
 };
@@ -142,7 +155,7 @@ async function assertCompanyAccess(tx: Tx, companyIds: readonly string[], employ
 export function enqueueTransactionExport(ctx: SessionContext, query: TransactionWorkbookQuery) {
   query = exportQuery.parse(query);
   return withTenant(ctx, async (tx) => {
-    await assertCompanyAccess(tx, query.filters.companyIds, query.filters.employmentId);
+    await assertCompanyAccess(tx, query.filters.companyIds, employmentOf(query));
     return enqueueBulkJobTx(tx, ctx, {
       kind: TRANSACTION_EXPORT_KIND,
       companyIds: query.filters.companyIds,
@@ -190,12 +203,37 @@ async function writeHistoryWorkbook(ctx: SessionContext, query: HistoryWorkbookQ
   };
 }
 
+async function writeAttendanceWorkbook(ctx: SessionContext, query: AttendanceWorkbookQuery, path: string): Promise<TransactionWorkbookReceipt> {
+  const { locale, ...filters } = query.filters;
+  const workbook = await attendancePayWorkbook(ctx, filters, locale);
+  const { bytes, fileSha256 } = await writeStream(workbook.stream, path);
+  return {
+    kind: 'attendance', rows: (await workbook.done).rows, bytes, fileSha256, parts: Math.ceil(bytes / partBytes),
+    filename: `attendance-payroll-results-${filters.payMonth}`, format: 'xlsx',
+  };
+}
+
+/** Writes a workbook to the private temporary file and measures it on the way. */
+async function writeStream(stream: Readable, path: string): Promise<{ bytes: number; fileSha256: string }> {
+  const hash = createHash('sha256');
+  let bytes = 0;
+  const digest = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      bytes += chunk.length;
+      hash.update(chunk);
+      callback(null, chunk);
+    },
+  });
+  await pipeline(stream, digest, createWriteStream(path, { mode: 0o600 }));
+  return { bytes, fileSha256: hash.digest('hex') };
+}
+
 export const transactionExportJobHandler: BulkJobHandler = {
   kind: TRANSACTION_EXPORT_KIND,
   mode: 'per-step',
   async prepare(ctx, job) {
     const query = exportJobQuery(job);
-    await withTenant(ctx, (tx) => assertCompanyAccess(tx, job.company_ids, query.filters.employmentId));
+    await withTenant(ctx, (tx) => assertCompanyAccess(tx, job.company_ids, employmentOf(query)));
     return { steps: [], phase: 'exporting' };
   },
   async applyStepTx() {
@@ -206,16 +244,9 @@ export const transactionExportJobHandler: BulkJobHandler = {
     const directory = await mkdtemp(join(tmpdir(), 'aihr-transaction-export-'));
     const path = join(directory, 'transactions.xlsx');
     try {
-      const receipt = query.kind === 'history' ? await writeHistoryWorkbook(ctx, query, path) : await readTransactionExport(ctx, query, async (total, rows) => {
-        const hash = createHash('sha256');
-        let bytes = 0;
-        const digest = new Transform({
-          transform(chunk: Buffer, _encoding, callback) {
-            bytes += chunk.length;
-            hash.update(chunk);
-            callback(null, chunk);
-          },
-        });
+      const receipt = query.kind === 'history' ? await writeHistoryWorkbook(ctx, query, path)
+        : query.kind === 'attendance' ? await writeAttendanceWorkbook(ctx, query, path)
+        : await readTransactionExport(ctx, query, async (total, rows) => {
         async function* cells() {
           for await (const row of rows) {
             yield query.kind === 'fixed'
@@ -223,19 +254,16 @@ export const transactionExportJobHandler: BulkJobHandler = {
               : individualCells(row as IndividualTxnViewRow);
           }
         }
-        await pipeline(
-          transactionXlsxStream(query.kind === 'fixed' ? fixedHeaders : individualHeaders, cells(), total),
-          digest,
-          createWriteStream(path, { mode: 0o600 }),
-        );
+        const { bytes, fileSha256 } = await writeStream(
+          transactionXlsxStream(query.kind === 'fixed' ? fixedHeaders : individualHeaders, cells(), total), path);
         return {
           kind: query.kind, employmentId: query.filters.employmentId,
-          rows: total, bytes, fileSha256: hash.digest('hex'), parts: Math.ceil(bytes / partBytes),
+          rows: total, bytes, fileSha256, parts: Math.ceil(bytes / partBytes),
         } satisfies TransactionWorkbookReceipt;
       });
       await withTenant(ctx, async (tx) => {
         await unit.fenceTx(tx);
-        await assertCompanyAccess(tx, job.company_ids, query.filters.employmentId);
+        await assertCompanyAccess(tx, job.company_ids, employmentOf(query));
         let part = 0;
         for await (const bytes of createReadStream(path, { highWaterMark: partBytes })) {
           await tx.execute(sql`select app.payroll_transaction_export_store(${job.id}::uuid, ${part++}, ${bytes as Buffer}::bytea)`);
@@ -291,8 +319,8 @@ export function readTransactionExportJob(ctx: SessionContext, id: string) {
 
 export function transactionWorkbookReceipt(result: unknown): TransactionWorkbookReceipt {
   const receipt = result as TransactionWorkbookReceipt | null;
-  if (!receipt || (receipt.kind !== 'fixed' && receipt.kind !== 'individual' && receipt.kind !== 'history') ||
-      (receipt.kind === 'history' && !/^[a-z0-9-]{1,80}$/.test(receipt.filename ?? '')) ||
+  if (!receipt || (receipt.kind !== 'fixed' && receipt.kind !== 'individual' && receipt.kind !== 'history' && receipt.kind !== 'attendance') ||
+      ((receipt.kind === 'history' || receipt.kind === 'attendance') && !/^[a-z0-9-]{1,80}$/.test(receipt.filename ?? '')) ||
       (receipt.format !== undefined && receipt.format !== 'xlsx') ||
       !Number.isSafeInteger(receipt.bytes) || receipt.bytes < 1 || !Number.isSafeInteger(receipt.parts) ||
       receipt.parts !== Math.ceil(receipt.bytes / partBytes) || !/^[a-f0-9]{64}$/.test(receipt.fileSha256)) {
@@ -309,6 +337,7 @@ export function transactionWorkbookFile(receipt: TransactionWorkbookReceipt): { 
       ? { name: `${receipt.filename}.xlsx`, contentType: XLSX_CONTENT_TYPE }
       : { name: `${receipt.filename}.xls`, contentType: 'application/vnd.ms-excel; charset=utf-8' };
   }
+  if (receipt.kind === 'attendance') return { name: `${receipt.filename}.xlsx`, contentType: XLSX_CONTENT_TYPE };
   return { name: `${receipt.kind}-transactions.xlsx`, contentType: XLSX_CONTENT_TYPE };
 }
 

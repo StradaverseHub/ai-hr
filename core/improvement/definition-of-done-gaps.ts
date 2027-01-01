@@ -146,7 +146,11 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/settings/notifications','page:/admin/settings/profile-requests','page:/admin/settings/profile-requests/rules',
  'page:/admin/system-explorer','page:/admin/system-testing','page:/admin/users','page:/admin/work-locations/clocking',
  'page:/approvals','page:/approvals/history','page:/attendance','page:/attendance/breakdown','page:/attendance/clock','page:/attendance/import',
- 'page:/attendance/import/logs','page:/attendance/my-roster','page:/attendance/plan-ot','page:/attendance/recompute',
+ 'page:/attendance/import/logs','page:/attendance/my-roster',
+ // Board 77cc26d7 (the owner's standing "List like siblings"): Attendance Payroll Results ships with its guide section
+ // (admin-attendance-engine) and waits here beside Attendance Breakdown; no semantic read yet.
+ 'page:/attendance/payroll-results',
+ 'page:/attendance/plan-ot','page:/attendance/recompute',
  'page:/attendance/request-status','page:/attendance/requests','page:/control-tower/agents',
  'page:/control-tower/how-it-works','page:/delegations','page:/feedback','page:/knowledge-base',
  // Board c7655244 (the owner's standing "List like siblings"): Leave › Approval Status, the Leave Application History on its

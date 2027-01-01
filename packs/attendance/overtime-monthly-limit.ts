@@ -22,10 +22,15 @@ const periodRows=(periods:readonly OvertimeLimitPeriod[])=>sql`unnest(${uuids(pe
 
 /** Whether any setting of this employer in force by the date limits overtime. The one statement a company without a limit pays. */
 export async function hasOvertimeMonthlyLimitTx(tx:Tx,ctx:SessionContext,p:{companyId:string;date:string}):Promise<boolean>{
- const [row]=await tx.select({id:attendanceGroupPolicyRevision.id}).from(attendanceGroupPolicyRevision).where(and(eq(attendanceGroupPolicyRevision.tenantId,ctx.tenantId),
-  eq(attendanceGroupPolicyRevision.companyId,overtimeUuid(p.companyId,'companyId')),lte(attendanceGroupPolicyRevision.effectiveFrom,overtimeDate(p.date,'date')),
-  sql`(${attendanceGroupPolicyRevision.policy}->'overtime') ? 'monthlyLimit'`)).limit(1);
- return !!row;
+ return (await companiesWithOvertimeMonthlyLimitTx(tx,ctx,{companyIds:[p.companyId],date:p.date})).size>0;
+}
+/** Which of these employers limit overtime by the date (board 77cc26d7). One statement. */
+export async function companiesWithOvertimeMonthlyLimitTx(tx:Tx,ctx:SessionContext,p:{companyIds:readonly string[];date:string}):Promise<Set<string>>{
+ if(!p.companyIds.length)return new Set();
+ const rows=await tx.selectDistinct({companyId:attendanceGroupPolicyRevision.companyId}).from(attendanceGroupPolicyRevision).where(and(eq(attendanceGroupPolicyRevision.tenantId,ctx.tenantId),
+  inArray(attendanceGroupPolicyRevision.companyId,p.companyIds.map(id=>overtimeUuid(id,'companyId'))),lte(attendanceGroupPolicyRevision.effectiveFrom,overtimeDate(p.date,'date')),
+  sql`(${attendanceGroupPolicyRevision.policy}->'overtime') ? 'monthlyLimit'`));
+ return new Set(rows.map(row=>row.companyId));
 }
 
 /** The limit that governs each period; an employee without one is absent. Two statements.

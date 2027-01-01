@@ -40,6 +40,8 @@ import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
 import { assertOvertimeLimitSplitUnchangedTx, overtimeLimitPayslipHours } from '../packs/payroll/overtime-limit';
 import { attendanceDeductionPayable, releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import { writeAttendanceDeductionLinesTx } from '../packs/payroll/attendance-deduction';
+import { employmentCutOffPeriodsTx, payrollPairKey } from '../packs/payroll/paid-days';
+import { ordinaryHourlyRate, shiftPremiumAmount } from '../lib/shift-premium';
 import { attendanceDeductionLineSql } from './attendance-deduction-line';
 import { attendanceDeductionRefusalOf, attendanceLineKind, isAttendanceDeductionRefusal, type AttendanceDeductionRefusal } from '../lib/attendance-deduction';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
@@ -2023,9 +2025,9 @@ export async function resolveEmploymentOvertimeWindowsTx(tx: Tx, p: { companyId:
 }
 /** One transaction type's window for many employments (9f9e4adb: attendance). */
 async function employmentTypeWindowsTx(tx: Tx, p: { companyId: string; employmentIds: readonly string[]; payPeriod: string; type: CutOffType }) {
-  const sched = await loadBatchCutOffSchedule(tx, p.companyId);
-  const policies = await resolveAssignedPoliciesTx(tx, p.employmentIds);
-  return new Map([...policies].map(([id, policy]) => [id, cutOffWindowFor(p.type, policy?.config ?? null, sched.companyCfg, p.payPeriod)] as const));
+  const ids = [...new Set(p.employmentIds)], pair = (employmentId: string) => ({ employmentId, companyId: p.companyId });
+  const periods = await employmentCutOffPeriodsTx(tx, { pairs: ids.map(pair), payPeriod: p.payPeriod, types: [p.type] });
+  return new Map(ids.map((id) => [id, periods.get(payrollPairKey(pair(id)))![p.type]] as const));
 }
 
 /**
@@ -4490,17 +4492,13 @@ export async function prefillShiftDifferentialFromRoster(ctx: SessionContext, p:
       .select({ employmentId: compensation.employmentId, basic: compensation.basicSalary, allowance: compensation.monthlyAllowance })
       .from(compensation)
       .where(and(inArray(compensation.employmentId, empIds), compensationEffectiveOn(periodEnd)));
-    const hourlyBy = new Map(comps.map((c) => [c.employmentId, (Number(c.basic) + Number(c.allowance ?? 0)) / 26 / 8]));
+    const hourlyBy = new Map(comps.map((c) => [c.employmentId, ordinaryHourlyRate(c.basic, c.allowance)]));
 
     const totalBy = new Map<string, number>();
     for (const r of rows) {
       const diff = r.differential as ShiftDifferential | null;
       if (!diff) continue;
-      const hours = (r.workedMinutes ?? 0) / 60;
-      let amt = 0;
-      if (diff.kind === 'flat_per_shift') amt = diff.value;
-      else if (diff.kind === 'flat_hourly') amt = diff.value * hours;
-      else if (diff.kind === 'percent') amt = (hourlyBy.get(r.employmentId) ?? 0) * hours * (diff.value / 100);
+      const amt = shiftPremiumAmount(diff, r.workedMinutes ?? 0, hourlyBy.get(r.employmentId) ?? 0);
       totalBy.set(r.employmentId, (totalBy.get(r.employmentId) ?? 0) + amt);
     }
 

@@ -95,10 +95,10 @@ describe('383bf151 · assembly from stored facts only', () => {
 
   it('a pattern day: payroll rights show the Pay Item and quantity; without them the lines and minutes are hidden', () => {
     const r = row({formulaOvertime: {} as never, otMinutes: 600});
-    const pattern = {employmentId: E1, date: '2026-03-02', companyId: C1, calculationId: 'k1', outcome: 'ready' as const, durationOutcome: 'ready' as const,
+    const pattern = {employmentId: E1, date: '2026-03-02', companyId: C1, sourceId: 's1', transferable: true, calculationId: 'k1', outcome: 'ready' as const, durationOutcome: 'ready' as const,
       approvalStatus: 'approved', payableNumerator: '600', payableDenominator: '1', currency: 'MYR', minorScale: 2, patternName: 'Fictional ranges',
       patternVersion: 3, settlementMode: 'cash' as const, batchPeriod: '2026-03', batchStatus: 'processed'};
-    const line = {calculationId: 'k1', code: 'OTQ', name: 'Fictional OT', amountMinorUnits: '0', quantityUnit: 'hours', quantityNumerator: '10', quantityDenominator: '1'};
+    const line = {calculationId: 'k1', componentId: 'p1', code: 'OTQ', name: 'Fictional OT', amountMinorUnits: '0', quantityUnit: 'hours', quantityNumerator: '10', quantityDenominator: '1'};
     const shown = assembleAttendanceBreakdown(new Map([[E1, [r]]]), facts({patterns: [pattern], lines: [line]}), '2026-03-02', '2026-03-02').days[0].overtime;
     expect(shown).toMatchObject({kind: 'pattern', payable: {state: 'known', text: '600'}, lines: [{payItemCode: 'OTQ', quantity: {value: '10', unit: 'hours'}, amount: {state: 'priced_at_payroll'}}],
       posting: {state: 'sent', payMonth: '2026-03', final: false}});
@@ -114,7 +114,7 @@ describe('383bf151 · assembly from stored facts only', () => {
   });
 
   it('open month is Provisional, closed month is Final; a stored amount stays exactly as recorded', () => {
-    const allowance = (batchStatus: string) => ({employmentId: E1, companyId: C1, code: 'FICT', name: 'Fictional allowance', periodFrom: '2026-03-02', periodTo: '2026-03-02',
+    const allowance = (batchStatus: string) => ({id: 'r1', payMonth: '2026-03', policyType: 'allowance', payItemId: 'p2', employmentId: E1, companyId: C1, code: 'FICT', name: 'Fictional allowance', periodFrom: '2026-03-02', periodTo: '2026-03-02',
       qualified: true, amount: '12.50', evidence: {period: {eligibleDates: ['2026-03-02']}}, payItemCode: 'ATT', payItemName: 'Attendance', batchPeriod: '2026-03', batchStatus});
     const open = assembleAttendanceBreakdown(new Map([[E1, [row({})]]]), facts({allowances: [allowance('processed')]}), '2026-03-02', '2026-03-02');
     expect(open.periods).toEqual([expect.objectContaining({kind: 'allowance', amount: {state: 'shown', amount: '12.50'}, posting: {state: 'sent', payMonth: '2026-03', final: false}})]);
@@ -139,7 +139,7 @@ describe('383bf151 · assembly from stored facts only', () => {
   });
 
   it('names on the receipt exactly the companies whose amounts the projection shows', () => {
-    const allowance = {employmentId: E1, companyId: C1, code: 'FICT', name: 'Fictional allowance', periodFrom: '2026-03-02', periodTo: '2026-03-02',
+    const allowance = {id: 'r1', payMonth: '2026-03', policyType: 'allowance', payItemId: 'p2', employmentId: E1, companyId: C1, code: 'FICT', name: 'Fictional allowance', periodFrom: '2026-03-02', periodTo: '2026-03-02',
       qualified: true, amount: '12.50', evidence: null, payItemCode: 'ATT', payItemName: 'Attendance', batchPeriod: null, batchStatus: null};
     const shown = assembleAttendanceBreakdown(new Map([[E1, [row({})]]]), facts({allowances: [allowance]}), '2026-03-02', '2026-03-02');
     expect([...shownAmountCompanies(shown, new Map([[E1, C1]]))]).toEqual([C1]);

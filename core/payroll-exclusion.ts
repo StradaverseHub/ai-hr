@@ -716,15 +716,20 @@ export async function payrollExclusionPayWindowsTx(
  * employment does not belong to the company. One statement.
  */
 export async function payrollExclusionWindowsTx(tx: Tx, p: { companyId: string; employmentIds: readonly string[]; from: string; to: string }): Promise<Map<string, { from: string; to: string | null }[]>> {
+  const windows = await payrollExclusionWindowsByCompanyTx(tx, { ...p, companyIds: [p.companyId] });
+  return new Map([...windows].map(([key, rows]) => [key.split('|')[0], rows] as const));
+}
+/** The same windows for several companies at once, by `employmentId|companyId` (board 77cc26d7). One statement. */
+export async function payrollExclusionWindowsByCompanyTx(tx: Tx, p: { companyIds: readonly string[]; employmentIds: readonly string[]; from: string; to: string }): Promise<Map<string, { from: string; to: string | null }[]>> {
   const out = new Map<string, { from: string; to: string | null }[]>();
-  const ids = p.employmentIds.filter((id) => UUID.test(id));
-  if (ids.length === 0 || !UUID.test(p.companyId)) return out;
-  const rows = await tx.execute<{ id: string; from: string; to: string | null }>(sql`
-    select x.employment_id::text as id, x.effective_from::text as "from", x.effective_to::text as "to" from payroll_exclusion x
-    where x.employment_id = any(${uuidArrayParam(ids)}) and x.company_id = ${p.companyId}::uuid and x.removed_at is null
+  const ids = p.employmentIds.filter((id) => UUID.test(id)), companies = p.companyIds.filter((id) => UUID.test(id));
+  if (ids.length === 0 || companies.length === 0) return out;
+  const rows = await tx.execute<{ key: string; from: string; to: string | null }>(sql`
+    select x.employment_id::text || '|' || x.company_id::text as key, x.effective_from::text as "from", x.effective_to::text as "to" from payroll_exclusion x
+    where x.employment_id = any(${uuidArrayParam(ids)}) and x.company_id = any(${uuidArrayParam(companies)}) and x.removed_at is null
       and x.effective_from <= ${p.to}::date and (x.effective_to is null or x.effective_to >= ${p.from}::date)
-    order by x.employment_id, x.effective_from`);
-  for (const r of Array.from(rows)) out.set(r.id, [...(out.get(r.id) ?? []), { from: r.from, to: r.to }]);
+    order by x.employment_id, x.company_id, x.effective_from`);
+  for (const r of Array.from(rows)) out.set(r.key, [...(out.get(r.key) ?? []), { from: r.from, to: r.to }]);
   return out;
 }
 /** Does one of these windows cover `date`? */
