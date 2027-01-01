@@ -171,6 +171,7 @@ describe('owner decision D4: the unpaid days go first', () => {
 describe('owner decision D5: refused whole where it cannot be replaced safely', () => {
   it('Annual Leave that is part of an Emergency Leave application: HR cancels it first', async () => {
     const emergency = await f.addType({ code: 'EMERGENCY', name: 'Emergency Leave' });
+    await f.addType({ code: 'UNPAID', name: 'Unpaid Leave', paid: false });
     const { children } = await requestLeave(f.hr, { employmentId: f.employee.employmentId, leaveTypeId: emergency, startDate: D(0), endDate: D(2) }) as unknown as { children: { id: string; code: string; days: number }[] };
     expect(children).toEqual([expect.objectContaining({ code: 'ANNUAL', days: 3 })]);
     await f.approve(children[0]!.id, f.hr);

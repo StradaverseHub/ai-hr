@@ -99,9 +99,15 @@ describe('every path to an approval moves the dates once', () => {
 });
 
 describe('an approver who cannot see the employee', () => {
-  it('a stand-in from another department: is told the dates and the days, approves, and has gained nothing afterwards', async () => {
-    const standIn = await f.hire('Fictional Stand-in', 'manager', { companyId: f.b.companyId, departmentId: f.b.deptB });
+  /** A manager of somebody else, in another department, who stands in for the employee's manager. */
+  const anotherManager = async () => {
+    const at = { companyId: f.b.companyId, departmentId: f.b.deptB }, standIn = await f.hire('Fictional Stand-in', 'manager', at);
+    await f.line(await f.hire('Fictional Report', 'employee', at), standIn);
     await f.line(f.manager, standIn, 'delegate');
+    return standIn;
+  };
+  it('a stand-in from another department: is told the dates and the days, approves, and has gained nothing afterwards', async () => {
+    const standIn = await anotherManager();
     const { leave, illness } = await waiting();
     const before = await reads(standIn.ctx);
     expect(before).toMatchObject({ sees: false, ledger: 0 });
@@ -131,8 +137,7 @@ describe('an approver who cannot see the employee', () => {
     expect(await asked(named), 'after their turn').toBeUndefined();
   });
   it('whose working days they may not read: no dates and no count, and the approval works it out', async () => {
-    const standIn = await f.hire('Fictional Stand-in', 'manager', { companyId: f.b.companyId, departmentId: f.b.deptB });
-    await f.line(f.manager, standIn, 'delegate');
+    const standIn = await anotherManager();
     await owner.db.update(schema.leaveType).set({ counting: 'working_days' }).where(eq(schema.leaveType.id, f.medical));
     const { leave, illness } = await waiting();
     expect((await annualReplacementsForApprovals(standIn.ctx, { requestIds: [], outside: true })).get(illness)).toEqual({ overlaps: [{ annualStart: D(0), annualEnd: D(3), dates: null, days: null, unpaidDays: 0, block: null }], closedYear: null });
@@ -167,7 +172,7 @@ describe('the phone', () => {
   it('tells the employee and the approver first, approves, and says on both applications what happened', async () => {
     const leave = await f.annual(0, 3);
     caller = f.employee.ctx;
-    const body = { leaveTypeId: f.medical, startDate: D(1), endDate: D(2), durationType: 'full_day' };
+    const body = { requestId: randomUUID(), leaveTypeId: f.medical, startDate: D(1), endDate: D(2), durationType: 'full_day' };
     const seen = await (await leavePreview.POST(new Request(`${at}/v1/leave-preview`, { method: 'POST', headers: { 'content-type': 'application/json', 'accept-language': 'en' }, body: JSON.stringify(body) }))).json();
     expect(LeavePreviewResponse.safeParse(seen).success).toBe(true);
     expect(seen.annualReplacement).toEqual({ stop: false, heading: 'Replaces approved Annual Leave', lines: [

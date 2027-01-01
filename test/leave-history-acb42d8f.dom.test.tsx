@@ -155,7 +155,7 @@ describe('the table', () => {
   // a57a182b: it stays Approved; the label says that approved Sick Leave took some of its dates.
   it('says Adjusted beside the status of an application that lost dates, in the list and in the panel', async () => {
     const adjusted = line({ adjusted: true });
-    await show(data({ open: { requestId: 'r1', details: details({ line: adjusted }) } }, { lines: [[adjusted, LINES[0]![1]], LINES[3]!] }));
+    await show(data({ open: { requestId: 'r1', details: details({ line: adjusted }) } }, { lines: [adjusted, LINES[3]![0]] }));
     await screen.findByRole('dialog', { name: 'Leave Details' });
     expect(screen.getAllByTestId('leave-adjusted').map((label) => [text(label), label.closest('[data-fact]') !== null])).toEqual([['Adjusted', false], ['Adjusted', true]]);
     expect(fact('status')).toBe('ApprovedAdjusted');

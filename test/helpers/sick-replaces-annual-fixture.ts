@@ -79,9 +79,9 @@ export async function sickReplacesAnnualFixture(base?: Base, opening: { annual?:
   /** The events about one application, in the order they were written. */
   const events = async (id: string) => (await owner.db.select({ type: schema.domainEvent.eventType, actor: schema.domainEvent.actorType, payload: schema.domainEvent.payload }).from(schema.domainEvent)
     .where(eq(schema.domainEvent.aggregateId, id)).orderBy(asc(schema.domainEvent.sequence))) as { type: string; actor: string; payload: Record<string, unknown> }[];
-  /** Each date charged once: how many approved applications hold each date, and what the ledger says of each approved row. */
+  /** Each date charged once: the ledger took from every approved row what it holds (decided date by date: its approved dates), and nothing from any other. */
   const chargedOnce = async (who: Person = employee) => {
-    const rows = await owner.db.execute<{ id: string; charged: string; days: string; unpaid: string | null; status: string }>(sql`select r.id,r.status,r.days::text as days,r.unpaid_days::text as unpaid,
+    const rows = await owner.db.execute<{ id: string; charged: string; days: string; unpaid: string | null; status: string }>(sql`select r.id,r.status,coalesce((select sum(d.days) from leave_request_date d where d.leave_request_id=r.id and d.status='approved'),r.days)::text as days,r.unpaid_days::text as unpaid,
       coalesce((select -sum(l.days) from leave_ledger l where l.source_request_id=r.id),0)::text as charged from leave_request r where r.employment_id=${who.employmentId}::uuid`);
     return rows.every((row) => Number(row.charged) === (row.status === 'approved' ? Number(row.days) - Number(row.unpaid ?? 0) : 0));
   };

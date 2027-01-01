@@ -2,11 +2,12 @@
  * sentence after it on the employee's own list, and the tick in Application Rules. The real words of all six languages; a missing
  * sentence or value fails the test. Fictional data. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+const address = vi.hoisted(() => ({ search: '' }));
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() }),
   usePathname: () => '/admin/leave-config/types',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(address.search),
 }));
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,7 +19,7 @@ import type { AnnualReplacementPreview } from '../lib/leave-annual-replacement';
 import { CATALOGUES, LOCALES, field, mountRules, pressSave, ruleType, type Locale } from './helpers/application-rules-acf8325b';
 import { KINDS, type Sent } from './helpers/application-rules-posts-acf8325b';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); address.search = ''; });
 const intl = (locale: Locale, children: ReactNode) => (
   <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={CATALOGUES[locale]} onError={(error) => { throw error; }}>{children}</NextIntlClientProvider>
 );
@@ -71,7 +72,9 @@ describe('the employee’s own list', () => {
     expect(screen.getByRole('link', { name: 'View the leave that replaced it, 18-Jan-2027 to 19-Jan-2027' }).getAttribute('href')).toBe('/leave/approval-status?request=s1');
   });
   it('says the same in the panel', async () => {
-    render(intl('en', <LeaveHistoryCards entries={[]} openEntry={entry({ statusKey: 'cancelled', statusLabel: 'Cancelled', replacement: replaced })} locale="en" />));
+    const gone = entry({ statusKey: 'cancelled', statusLabel: 'Cancelled', replacement: replaced });
+    address.search = `request=${gone.id}`;
+    render(intl('en', <LeaveHistoryCards entries={[]} openEntry={gone} locale="en" />));
     const line = within(await screen.findByRole('dialog')).getByTestId('leave-replacement');
     expect(line.textContent).toBe('Automatically replaced by approved Sick Leave · View');
     expect(within(line).getAllByRole('link')).toHaveLength(1);
