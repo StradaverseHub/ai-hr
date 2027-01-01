@@ -1,148 +1,210 @@
 /**
- * 30c294cc, ae9af453 — Generate Entitlement step 2: how many employees the run covers, the filters, and what the rehearsal is
- * asked. Every figure here comes from the ONE dry run the screen asks for (`previewAction`).
+ * 30c294cc, ae9af453, 470dbc9d: Generate Entitlement step 2, WHO IS SELECTED: how many, the list of them, the filters, and what the
+ * server is asked.
  *
- * REWRITTEN FOR ae9af453. The Live count panel of 30c294cc is now the Employee count card, with four figures that add up
- * (since fed8129b the four statuses, and everybody matched); the filters in use are tags above the groups; and the warning that
- * the run covers EVERY employee is worked out from the filters the form holds. Its rules are the ones 30c294cc pinned: a late
- * OLDER answer never replaces a newer one, the figures equal step 3's, 0 is 0, and Clear All Filters asks once and keeps the
- * year and the leave types.
+ * REWRITTEN FOR 470dbc9d revision 2. The figures of a rehearsal are gone with the preview step, withdrawn at the reporter's request:
+ * the block says who is selected and nothing about what the run will do for them. The rules 30c294cc and ae9af453 pinned stay: a late
+ * OLDER answer never replaces a newer one, step 3 has the same number, 0 is 0, a failure is said and asks again, the warning that the
+ * run covers EVERY employee follows the filters the form holds, and Clear All Filters asks once and keeps the year and the leave types.
  *
  * Fictional data only.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import type { GenerationQuestion } from '../components/leave/generate-validation';
-import type { LeaveGenerationResult } from '../core/leave-generation';
+import type { GenerationQuestion } from '../components/leave/generate-selection';
 import {
-  FILTER, G, L, answerOf, box, choose, employeeCount, generateButton, hidden, mixed, mountGenerate, openStep, pasteBox, person,
-  pickMethod, posted, settled, statusFigures, stubServer, type StubServer,
+  FILTER, G, L, box, choices, choose, employee, generateButton, hidden, messages, mountGenerate, openStep, pasteBox, pickMethod, posted, selectedBlock,
+  selectedCount, selectedRows, settled, staff, stubServer, type Selected, type StubServer,
 } from './helpers/generate-form';
 
+const PAGES = messages.pagination;
+const COLUMNS = messages.admin.leave.adjustmentsCriteria;
 let server: StubServer;
 beforeEach(() => {
   window.localStorage.clear();
   server = stubServer();
 });
 
-/** The step 2 of a fresh page, with its first rehearsal answered. */
-async function openWho() {
+/** Step 2 of a fresh page, answered. */
+async function openWho(method: 'tables' | 'criteria' | 'individual' = 'criteria') {
   const view = mountGenerate(server);
   await openStep(view.user, 'employees');
+  if (method !== 'tables') await pickMethod(view.user, method);
   await settled();
   return view;
 }
-const card = () => screen.getByTestId('generate-employee-count');
-const matchedList = () => screen.getByTestId('generate-matched');
+const head = () => selectedBlock().querySelector('p[role="status"]')!;
+const names = () => selectedRows().map((tr) => tr.querySelector('td span')!.textContent);
+const range = () => [...selectedBlock().querySelectorAll('p[role="status"]')].at(-1)!.textContent;
 const tags = () => within(screen.getByTestId('criteria-filter')).queryAllByRole('listitem').map((li) => li.textContent);
 /** Said while no filter is in use. It keeps its place when it is not, hidden from everybody. */
 const everyoneWarning = () => screen.getByTestId('criteria-everyone').getAttribute('aria-hidden') !== 'true';
 const groupCount = (key: string) => screen.getByTestId('criteria-filter').querySelector(`[data-criteria-group="${key}"] h3 button > span`)?.textContent;
 
-describe('ae9af453, fed8129b · the five figures', () => {
-  it('add up, and are the ones of step 3', async () => {
-    const { user } = await openWho();
-    // Independent of the component: 10 employees, 4 to generate, 3 already granted, 2 not eligible, 1 to review.
-    expect(employeeCount()).toEqual({ matched: '10', ready: '4', granted: '3', not_eligible: '2', needs_review: '1' });
-    expect(4 + 3 + 2 + 1).toBe(mixed.employees.length);
-    expect(card().textContent).toContain('employees matched');
-    expect(card().textContent).toContain('Already Granted3');
+describe('470dbc9d: the three ways to choose, one list', () => {
+  it('starts with everybody in the entitlement tables, and says how many are in none, with the way to them', async () => {
+    server.answerWith({ all: staff(48), outside: { employees: 7, leaveType: { id: '99999999-9999-4999-8999-999999999999', name: 'Annual Leave' } } });
+    await openWho('tables');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: G.who.byTables }).checked).toBe(true);
+    expect(server.last()).toEqual({ year: 2026, leaveTypeIds: [], targetMode: 'tables', criteria: {}, employmentIds: [] });
+    expect(head().textContent).toBe('48 employees selected in the entitlement tables of these leave types');
+    const outside = screen.getByTestId('generate-outside');
+    expect(outside.textContent).toContain('7 employees are in no entitlement table of these leave types, so this run leaves them out.');
+    const link = within(outside).getByRole('link', { name: 'Show who is in no Annual Leave table' });
+    expect(link.getAttribute('href')).toContain('99999999-9999-4999-8999-999999999999');
+    expect(link.getAttribute('href')).toContain('status=uncovered');
+  });
 
-    await openStep(user, 'validate');
-    expect(statusFigures()).toEqual({ total: '10', ready: '4', granted: '3', not_eligible: '2', needs_review: '1' });
+  it('nobody outside the tables is said too, and the other two ways say nothing of the tables', async () => {
+    const { user } = await openWho('tables');
+    expect(screen.getByTestId('generate-outside').textContent).toBe(G.selected.outsideNone);
+    await pickMethod(user, 'criteria');
+    expect(screen.queryByTestId('generate-outside')).toBeNull();
+    await pickMethod(user, 'individual');
+    expect(screen.queryByTestId('generate-outside')).toBeNull();
+  });
+
+  it('each says how its employees were chosen', async () => {
+    const { user } = await openWho();
+    expect(head().textContent).toBe('10 employees selected with no filter chosen');
+    await choose(user, 'Department', 'Finance');
+    await settled();
+    expect(head().textContent).toBe('10 employees selected by these filters');
+    await pickMethod(user, 'individual');
+    await user.click(await screen.findByRole('checkbox', { name: /Nadia Rahim/ }));
+    await settled();
+    expect(head().textContent).toBe('1 employee selected picked one by one');
+  });
+
+  it('the list has the name with the Employee ID, the company, the department and the position, and no word on success', async () => {
+    server.answerWith({ all: [employee(1), employee(2, { employeeCode: null, department: null, position: null })] });
+    await openWho();
+    const table = within(selectedBlock()).getByRole('table', { name: G.selected.title });
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([L.generateIssuesEmployee, COLUMNS.company, COLUMNS.department, COLUMNS.position]);
+    expect(selectedRows().map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))).toEqual([
+      ['Fictional Person 0001FP-0001', 'Fictional Sdn Bhd', 'Finance', 'Technician'],
+      ['Fictional Person 0002–', 'Fictional Sdn Bhd', '–', '–'],
+    ]);
+    expect(selectedBlock().textContent).not.toMatch(/success|fail|receive|eligib|review/i);
+  });
+});
+
+describe('the number and the list', () => {
+  it('are the ones of step 3', async () => {
+    const { user } = await openWho();
+    expect(selectedCount()).toBe('10');
+    expect(names()).toEqual(staff(10).map((r) => r.name));
+    await openStep(user, 'process');
+    expect(choices().employees).toContain('10 employees');
   });
 
   it('0 employees reads 0, and the list says that nobody matches', async () => {
-    server.answerWith(answerOf([]));
-    await openWho();
-    expect(employeeCount()).toEqual({ matched: '0', ready: '0', granted: '0', not_eligible: '0', needs_review: '0' });
-    expect(await within(matchedList()).findByText(G.matched.nobody)).toBeTruthy();
-  });
-
-  it('while a new answer is worked out the last figures stay, and the card says so', async () => {
+    server.answerWith({ all: [] });
     const { user } = await openWho();
-    let release: (result: LeaveGenerationResult) => void = () => {};
-    server.answerWith(() => new Promise<LeaveGenerationResult>((resolve) => { release = resolve; }));
-    await choose(user, 'Department', 'Finance');
-    expect(card().getAttribute('aria-busy')).toBe('true');
-    expect(within(card()).getByText(L.adjustmentsMatchedPending)).toBeTruthy();
-    expect(employeeCount().matched).toBe('10');
-    await waitFor(() => expect(server.last().criteria).toEqual({ departmentIds: ['d1'] }));
-    release(answerOf([person(1, 'granted')]));
+    expect(selectedCount()).toBe('0');
+    expect(within(selectedBlock()).getByText(G.selected.nobodyFilters)).toBeTruthy();
+    await pickMethod(user, 'tables');
     await settled();
-    expect(employeeCount()).toEqual({ matched: '1', ready: '1', granted: '0', not_eligible: '0', needs_review: '0' });
-    expect(within(card()).queryByText(L.adjustmentsMatchedPending)).toBeNull();
+    expect(within(selectedBlock()).getByText(G.selected.nobodyTables)).toBeTruthy();
   });
 
-  it('r287: a rehearsal that FAILS says so and shows no figure; Try again asks again', async () => {
-    server.preview.mockRejectedValueOnce(new Error('invalid input syntax for type uuid'));
+  it('while a new answer is read the last page stays, dimmed, and the block says that it is busy', async () => {
     const { user } = await openWho();
-    expect(within(card()).getByText(L.generateMatchedUnknown)).toBeTruthy();
-    expect(within(card()).queryByText(L.adjustmentsMatchedPending), 'a failure is not still working it out').toBeNull();
-    expect(employeeCount()).toEqual({ matched: '—', ready: '—', granted: '—', not_eligible: '—', needs_review: '—' });
-    expect(within(matchedList()).queryAllByRole('listitem')).toHaveLength(0);
-
-    await user.click(within(card()).getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(employeeCount().matched).toBe('10'));
+    let release: (selected: Selected) => void = () => {};
+    server.answerWith(() => new Promise<Selected>((resolve) => { release = resolve; }));
+    await choose(user, 'Department', 'Finance');
+    expect(selectedBlock().getAttribute('aria-busy')).toBe('true');
+    expect(selectedCount(), 'the last answer, not an empty block').toBe('10');
+    expect(selectedRows()).toHaveLength(10);
+    expect(selectedBlock().querySelector('tbody')!.className).toContain('opacity-60');
+    await waitFor(() => expect(server.last().criteria).toEqual({ departmentIds: ['d1'] }));
+    release({ all: staff(1) });
+    await settled();
+    expect(selectedCount()).toBe('1');
+    expect(selectedBlock().querySelector('tbody')!.className).not.toContain('opacity-60');
   });
-});
 
-describe('ae9af453 · matched employees', () => {
-  it('lists exactly the employees the rehearsal found, with Employee ID and position, 25 at a time, and finds the last one', async () => {
-    server.answerWith(answerOf(Array.from({ length: 60 }, (_, i) => person(i + 1, 'granted', { name: `Fictional ${String(i + 1).padStart(2, '0')}` }))));
-    const { user } = await openWho();
-    const list = within(matchedList());
-    const names = () => list.queryAllByRole('listitem').map((li) => li.textContent);
-    expect(list.getByRole('heading', { name: 'Matched employees (60)' })).toBeTruthy();
-    expect(names()).toHaveLength(25);
-    // fed8129b: the first page came with the counts; the server is asked for every other one.
-    expect(server.previewPage).not.toHaveBeenCalled();
-    expect(names()[0]).toBe('Fictional 01EMP-9001 · Technician');
-    expect(await list.findByText('1 to 25 of 60')).toBeTruthy();
-    // The filters decide the list, so nobody can be removed from it here.
-    expect(list.queryAllByRole('checkbox')).toHaveLength(0);
-    expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Previous', 'Next']);
-
-    await user.click(list.getByRole('button', { name: 'Next' }));
-    await list.findByText('26 to 50 of 60');
-    await user.click(list.getByRole('button', { name: 'Next' }));
-    expect(await list.findByText('51 to 60 of 60')).toBeTruthy();
-    expect(names()).toHaveLength(10);
-    // Who they are, and nothing worked out for them.
-    expect(server.previewPage.mock.calls.map(([p]) => [p.names, p.status, p.after])).toEqual([[true, null, 'e-25'], [true, null, 'e-50']]);
-
-    await user.type(list.getByRole('searchbox', { name: G.search }), 'emp9037');
-    await waitFor(() => expect(names()).toEqual(['Fictional 37EMP-9037 · Technician']));
-    await user.type(list.getByRole('searchbox', { name: G.search }), 'x');
-    await waitFor(() => expect(names()).toEqual(['No employee matches “emp9037x”.']));
-  });
-});
-
-describe('30c294cc · the sequence guard', () => {
-  it('a late OLDER answer does not overwrite a newer one', async () => {
-    const waiting: { question: GenerationQuestion; resolve: (r: LeaveGenerationResult) => void }[] = [];
-    server.answerWith((question) => new Promise<LeaveGenerationResult>((resolve) => { waiting.push({ question, resolve }); }));
+  it('r287: an answer that FAILS is said, with no number and nobody listed; Try again asks again', async () => {
+    server.select.mockRejectedValueOnce(new Error('invalid input syntax for type uuid'));
     const { user } = mountGenerate(server);
     await openStep(user, 'employees');
-    await waitFor(() => expect(waiting).toHaveLength(1)); // no filter
-    await choose(user, 'Department', 'Finance');
-    await waitFor(() => expect(waiting).toHaveLength(2));
-    expect(waiting[1].question.criteria).toEqual({ departmentIds: ['d1'] });
-
-    // The NEWER answer arrives first, then the OLDER, slower one, which must be dropped whole.
-    waiting[1].resolve(answerOf([person(1, 'granted'), person(2, 'granted')]));
     await settled();
-    waiting[0].resolve(answerOf([1, 2, 3, 4, 5].map((n) => person(n, 'granted'))));
-    await new Promise((r) => setTimeout(r, 50));
-    expect(employeeCount()).toEqual({ matched: '2', ready: '2', granted: '0', not_eligible: '0', needs_review: '0' });
+    expect(within(selectedBlock()).getByText(L.generateMatchedUnknown, { exact: false })).toBeTruthy();
+    expect(within(selectedBlock()).queryByText(L.adjustmentsMatchedPending), 'a failure is not still working it out').toBeNull();
+    expect(selectedCount()).toBeNull();
+    expect(selectedRows()).toHaveLength(0);
+    await user.click(within(head() as HTMLElement).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(selectedCount()).toBe('10'));
+  });
 
-    await openStep(user, 'validate');
-    expect(statusFigures().total).toBe('2');
-    expect(screen.getByTestId('generate-choices').textContent).toContain('Department: Finance');
+  it('a page of 25, the next one from the server, and the search finds one by name or Employee ID', async () => {
+    server.answerWith({ all: staff(60) });
+    const { user } = await openWho();
+    const list = within(selectedBlock());
+    expect(names()).toHaveLength(25);
+    expect(range()).toBe('1 to 25 of 60');
+    // The filters decide the list, so nobody can be removed from it here.
+    expect(list.queryAllByRole('checkbox')).toHaveLength(0);
+    await user.click(list.getByRole('button', { name: PAGES.nextPage }));
+    await waitFor(() => expect(range()).toBe('26 to 50 of 60'));
+    await user.click(list.getByRole('button', { name: PAGES.nextPage }));
+    await waitFor(() => expect(range()).toBe('51 to 60 of 60'));
+    expect(names()).toHaveLength(10);
+    expect(server.select.mock.calls.map(([p]) => p.after).filter(Boolean)).toEqual(['e-25', 'e-50']);
+    expect(selectedCount(), 'the number is of everybody, whatever page is shown').toBe('60');
+
+    await user.type(list.getByRole('searchbox', { name: G.search }), 'fp0037');
+    await waitFor(() => expect(names()).toEqual(['Fictional Person 0037']));
+    expect(selectedCount(), 'a search changes the list and not who is selected').toBe('60');
+    await user.type(list.getByRole('searchbox', { name: G.search }), 'x');
+    await waitFor(() => expect(list.getByText('No employee matches “fp0037x”.')).toBeTruthy());
+  });
+
+  it('nothing is asked before step 2 is open, and nothing in the block is a field of the form', async () => {
+    const { user } = mountGenerate(server);
+    await new Promise((r) => setTimeout(r, 350));
+    expect(server.select).not.toHaveBeenCalled();
+    await openStep(user, 'employees');
+    await settled();
+    expect(server.select).toHaveBeenCalledTimes(1);
+    expect(selectedBlock().querySelectorAll('[name]')).toHaveLength(0);
   });
 });
 
-describe('ae9af453 · "this run covers EVERY employee" follows the filters the form holds', () => {
+describe('30c294cc: the sequence guard', () => {
+  it('a late OLDER answer does not overwrite a newer one', async () => {
+    const waiting: { question: GenerationQuestion; resolve: (r: Selected) => void }[] = [];
+    server.answerWith((question) => new Promise<Selected>((resolve) => { waiting.push({ question, resolve }); }));
+    const { user } = mountGenerate(server);
+    await openStep(user, 'employees');
+    await waitFor(() => expect(waiting).toHaveLength(1)); // everybody in the tables
+    await pickMethod(user, 'criteria');
+    await choose(user, 'Department', 'Finance');
+    await waitFor(() => expect(waiting.at(-1)!.question.criteria).toEqual({ departmentIds: ['d1'] }));
+
+    // The NEWER answer arrives first, then the OLDER, slower one, which must be dropped whole.
+    waiting.at(-1)!.resolve({ all: staff(2) });
+    await settled();
+    waiting[0].resolve({ all: staff(5) });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(selectedCount()).toBe('2');
+    expect(selectedRows()).toHaveLength(2);
+
+    await openStep(user, 'process');
+    expect(choices().employees).toBe('2 employees Department: Finance. Change');
+  });
+
+  it('step 3 gives a number only for the choices it stands beside, and the button does not wait for it', async () => {
+    const { user } = await openWho();
+    server.answerWith(() => new Promise<Selected>(() => {}));
+    await choose(user, 'Department', 'Finance');
+    await openStep(user, 'process');
+    expect(choices().employees, 'ten people were selected by other filters').toBe(`${L.adjustmentsMatchedPending} Department: Finance. Change`);
+    expect(generateButton()!.disabled).toBe(false);
+  });
+});
+
+describe('ae9af453: "this run covers EVERY employee" follows the filters the form holds', () => {
   it('is there with no filter, goes with the first one, and is back when the last one is removed by its tag', async () => {
     const { user } = await openWho();
     expect(everyoneWarning()).toBe(true);
@@ -163,7 +225,7 @@ describe('ae9af453 · "this run covers EVERY employee" follows the filters the f
 
   it('typing in the search box of a filter, or in Find a filter, is not a filter', async () => {
     const { user } = await openWho();
-    const before = server.preview.mock.calls.length;
+    const before = server.select.mock.calls.length;
     await user.click(screen.getByRole('button', { name: 'Department' }));
     await user.type(screen.getByRole('searchbox', { name: FILTER.search }), 'fin');
     expect(everyoneWarning()).toBe(true);
@@ -171,7 +233,7 @@ describe('ae9af453 · "this run covers EVERY employee" follows the filters the f
     await user.type(screen.getByRole('searchbox', { name: FILTER.find }), 'hired');
     expect(everyoneWarning()).toBe(true);
     await new Promise((r) => setTimeout(r, 400));
-    expect(server.preview.mock.calls.length, 'and asks no rehearsal').toBe(before);
+    expect(server.select.mock.calls.length, 'and asks nothing').toBe(before);
   });
 
   it('a date typed and removed again brings it back', async () => {
@@ -183,27 +245,30 @@ describe('ae9af453 · "this run covers EVERY employee" follows the filters the f
     expect(everyoneWarning()).toBe(true);
   });
 
-  it('the filters survive a change to Pick individually and back, with the warning still right', async () => {
+  it('the filters survive a change to another way and back, with the warning still right', async () => {
     const { user } = await openWho();
     await choose(user, 'Department', 'Finance');
     fireEvent.change(box('minYearsOfService'), { target: { value: '3' } });
     await settled();
-    await pickMethod(user, 'individual');
-    expect(screen.queryByRole('button', { name: 'Department' }), 'the filters are put away').toBeNull();
-    await settled();
-    expect(server.last()).toMatchObject({ targetMode: 'individual', criteria: {}, employmentIds: [] });
-
-    await pickMethod(user, 'criteria');
-    expect(tags()).toEqual(['Department: Finance', 'Years of service, at least: 3']);
-    expect(hidden('departmentIds')).toEqual(['d1']);
-    expect(box('minYearsOfService').value).toBe('3');
-    expect(everyoneWarning()).toBe(false);
-    await settled();
-    expect(server.last()).toMatchObject({ targetMode: 'criteria', criteria: { departmentIds: ['d1'], minYearsOfService: '3' }, employmentIds: [] });
+    for (const other of ['individual', 'tables'] as const) {
+      await pickMethod(user, other);
+      expect(screen.queryByRole('button', { name: 'Department' }), 'the filters are put away').toBeNull();
+      if (other === 'tables') {
+        await settled();
+        expect(server.last()).toMatchObject({ targetMode: 'tables', criteria: {}, employmentIds: [] });
+      }
+      await pickMethod(user, 'criteria');
+      expect(tags()).toEqual(['Department: Finance', 'Years of service, at least: 3']);
+      expect(hidden('departmentIds')).toEqual(['d1']);
+      expect(box('minYearsOfService').value).toBe('3');
+      expect(everyoneWarning()).toBe(false);
+      await settled();
+      expect(server.last()).toMatchObject({ targetMode: 'criteria', criteria: { departmentIds: ['d1'], minYearsOfService: '3' }, employmentIds: [] });
+    }
   });
 });
 
-describe('30c294cc · Clear All Filters and the group headings', () => {
+describe('30c294cc: Clear All Filters and the group headings', () => {
   it('a group heading counts what is chosen in it, whether or not the group is open', async () => {
     const { user } = await openWho();
     expect(groupCount('company')).toBe(FILTER.noneChosen);
@@ -217,23 +282,24 @@ describe('30c294cc · Clear All Filters and the group headings', () => {
     expect(groupCount('service')).toBe('2 chosen');
   });
 
-  it('empties every filter, keeps the year and the leave types, and asks exactly one rehearsal', async () => {
+  it('empties every filter, keeps the year and the leave types, and asks exactly once', async () => {
     const { user } = mountGenerate(server);
     await user.selectOptions(screen.getByRole('combobox'), '2025');
     await choose(user, G.types.label, 'Annual Leave');
     await openStep(user, 'employees');
+    await pickMethod(user, 'criteria');
     await choose(user, 'Department', 'Finance');
     fireEvent.change(box('hiredFrom'), { target: { value: '2020-01-01' } });
     fireEvent.change(box('minYearsOfService'), { target: { value: '3' } });
     await settled();
     expect(server.last().criteria).toEqual({ departmentIds: ['d1'], hiredFrom: '2020-01-01', minYearsOfService: '3' });
-    const before = server.preview.mock.calls.length;
+    const before = server.select.mock.calls.length;
 
     await user.click(screen.getByRole('button', { name: L.generateClearAllFilters }));
     await settled();
     expect(server.last()).toEqual({ year: 2025, leaveTypeIds: ['lt-annual'], targetMode: 'criteria', criteria: {}, employmentIds: [] });
     await new Promise((r) => setTimeout(r, 400));
-    expect(server.preview.mock.calls.length).toBe(before + 1);
+    expect(server.select.mock.calls.length).toBe(before + 1);
 
     expect(tags()).toEqual([]);
     expect(everyoneWarning()).toBe(true);
@@ -255,27 +321,27 @@ describe('30c294cc · Clear All Filters and the group headings', () => {
   });
 });
 
-describe('ae9af453 · Pick individually', () => {
-  it('the card counts the employees chosen, picked and pasted, once the rehearsal of them has answered', async () => {
-    server.answerWith((question) => answerOf(question.employmentIds.map((id, i) => person(i, 'granted', { employmentId: id }))));
-    const { user } = await openWho();
-    await pickMethod(user, 'individual');
-    await settled();
-    expect(employeeCount().matched).toBe('0');
-    expect(card().textContent).toContain('employees selected');
-    expect(screen.queryByTestId('generate-matched'), 'the picker lists who is selected').toBeNull();
+describe('ae9af453: Pick employees one by one', () => {
+  it('counts the employees chosen, picked and pasted, once the server has answered for them', async () => {
+    const { user } = await openWho('individual');
+    expect(selectedCount()).toBe('0');
+    expect(within(selectedBlock()).getByText(L.generateEmployeeNonePicked)).toBeTruthy();
+    expect(server.asked.filter((q) => q.targetMode === 'individual'), 'nobody is picked, so nothing is asked').toEqual([]);
 
     await user.click(await screen.findByRole('checkbox', { name: /Nadia Rahim/ }));
     await user.type(pasteBox(), 'EMP-0008');
-    await waitFor(() => expect(employeeCount().matched).toBe('2'), { timeout: 5000 });
+    await waitFor(() => expect(selectedCount()).toBe('2'), { timeout: 5000 });
+    expect(names()).toEqual(['Irwin Tan', 'Nadia Rahim']);
   });
 
-  it('the count of one method is never shown under the other', async () => {
+  it('the number of one way is never shown under another', async () => {
     const { user } = await openWho();
-    expect(employeeCount().matched).toBe('10');
-    const never = vi.fn(() => new Promise<LeaveGenerationResult>(() => {}));
-    server.answerWith(never);
+    expect(selectedCount()).toBe('10');
+    server.answerWith(() => new Promise<Selected>(() => {}));
     await pickMethod(user, 'individual');
-    expect(employeeCount().matched, '10 matched the filters; nobody has been picked').toBe('—');
+    expect(selectedCount(), '10 matched the filters; nobody has been picked').toBe('0');
+    await user.click(await screen.findByRole('checkbox', { name: /Nadia Rahim/ }));
+    expect(selectedCount(), 'and nobody else is given as the one picked').toBeNull();
+    expect(selectedRows()).toHaveLength(0);
   });
 });

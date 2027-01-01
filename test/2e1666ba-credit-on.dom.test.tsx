@@ -35,10 +35,10 @@ afterEach(cleanup);
 
 const S = en.admin.leave.subStep;
 const EARNED = ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'];
-const ANNUAL: EarnedSweepFacts = { leaveTypeName: 'AL', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: EARNED, refusal: null, needsConfirming: false, notInUse: false };
+const ANNUAL: EarnedSweepFacts = { leaveTypeName: 'AL', annualLeave: true, earnedMethods: EARNED, refusal: null, needsConfirming: false, notInUse: false };
 /** A leave type whose days are not earned over a year: here one that uses another type's balance. */
-const REFUSED: EarnedSweepFacts = { ...ANNUAL, leaveTypeName: 'SL', annualSwitch: 'off', refusal: 'balance_source' };
-const OTHER: EarnedSweepFacts = { leaveTypeName: 'MC', annualSwitch: 'other_role', otherAnnualLeaveTypeNames: [], earnedMethods: EARNED, refusal: null, needsConfirming: false, notInUse: false };
+const REFUSED: EarnedSweepFacts = { ...ANNUAL, leaveTypeName: 'SL', annualLeave: false, refusal: 'balance_source' };
+const OTHER: EarnedSweepFacts = { leaveTypeName: 'MC', annualLeave: false, earnedMethods: EARNED, refusal: null, needsConfirming: false, notInUse: false };
 
 function Mount({ rules, sweep }: { rules: LeaveTypeRules; sweep: EarnedSweepFacts }) {
   const t = useTranslations('admin.leave');
@@ -148,8 +148,6 @@ describe('Yearly Accrual — Credit on the 1st or the last day of the year', () 
     expect(sent(form)).toEqual({ method: 'grant_on_hire_prorated', accrualDay: 'absent' });
     await choose(user, creditField(), 'end');
     expect(sent(form)).toEqual({ method: 'earned_yearly_end', accrualDay: 'absent' });
-    // 54667f1a — an earned method no longer holds the Annual Leave switch on: another leave type may earn too.
-    expect(screen.getByRole('switch', { name: S.annualLeaveSwitchLabel })).toBeEnabled();
     await choose(user, creditField(), 'start');
     expect(sent(form)).toEqual({ method: 'grant_on_hire_prorated', accrualDay: 'absent' });
   });

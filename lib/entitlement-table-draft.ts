@@ -3,6 +3,7 @@
  * two constants, safe for the browser. The owner is core/entitlement-table-create.ts (exported through packs/leave/service); the page
  * is app/admin/leave-config/entitlement-tables/create-table.tsx.
  */
+import type { TableCarry } from '../packs/leave/service';
 import type { EntitlementOverlapPage } from './entitlement-overlap';
 
 /** Stands for the table until it is created, wherever a table is named by its id. No stored table has it. */
@@ -24,6 +25,8 @@ export type NewTableCheck = {
   startsLater: boolean;
   /** What the figures rest on; a creation on another basis is refused. */
   basis: string;
+  /** 10581fd1 — the leave type's own carry forward now, which the table has while HR sets none of its own. */
+  typeCarry: TableCarry;
   /** Employees the choice holds. */
   matching: number;
   /** Of them, the employees who are in another table and for whom HR has not chosen one yet. `tables`: those other tables. */

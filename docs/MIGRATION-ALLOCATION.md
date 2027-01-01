@@ -50,6 +50,62 @@ only when Year-End is switched on, creates it and calls `app.onehr_ye_calc_attac
 installation and nothing drains the queue. Timing evidence: `test/onehr-yearend-12010-timing.test.ts`. This record carries no deployment
 authority.
 
+# One replacement public holiday rule for every company (board 274894d1, revision 1), 31 December 2026
+
+Reserve `11180_replacement_holiday_organisation_rule`, journal index `14580`, timestamp `1795495011180`, SQL SHA-256
+`c44310fb58fc2f144263c8266ebe9fc35da5e34a671d362f31c0216c4eafd67a`. PROVISIONAL: allocated by the release
+coordinator on 31 December 2026. Follows `11170_leave_type_proration_rule` (index `14570`). A lower number arriving after a higher one
+is applied would be silently skipped, so nothing below 11180 may be installed after it. It needs `0547`, `0559`, `0602`, `7250` and `7760`, and none of its
+neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner.
+
+`replacement_holiday_policy.company_id` may be empty: that version is the organisation's rule. `follows_organisation` marks the version
+with which a company gives its own rule up. `replacement_holiday_queue` gets `reconciled_at` and `individual`. Two policies are added
+(an administrator reads the organisation's versions; the table owner reads the cases of the tenant first), two trigger functions are
+replaced (`app.validate_replacement_holiday`, `app.enqueue_replacement_holidays`, both behind a check of their installed source), and
+five read-only functions and one `bulk_job_kind` row are new. `replacement_holiday_revision` gets its first index beside its key, on the
+case and the time, through `online_migration.index_or_defer` (2103). No row is written or changed: no rule is saved, nobody is queued and
+nothing is assigned. The new CHECK is added NOT VALID, then validated; the two new queue columns have constant defaults. The previous
+build asks for the versions of named companies, so it does not see the organisation's and keeps every date that was assigned.
+`lock_timeout` is 5 seconds. Policy evidence: `test/replacement-holiday-rule-11180-timing.test.ts`; populated-table evidence:
+`test/replacement-holiday-rule-11180-upgrade.test.ts`. This record carries no deployment authority.
+
+# Who gets only a part of the year's leave (board 80f9d462, revision 5), 31 December 2026
+
+Reserve `11170_leave_type_proration_rule`, journal index `14570`, timestamp `1795495011170`, SQL SHA-256
+`3c1e0a7a142a48fcfc2f6a1cfaae037ee6520ccc20a25ef5e293182127794980`. PROVISIONAL: given by the release coordinator
+on 31 December 2026, in this order: `11160` (boards 470dbc9d and fed8129b), `11170` (this one), `11180` (board 274894d1). Nothing below
+`11170` may be installed after it: a lower number arriving after a higher one is applied would be silently skipped. It needs `10030` (the leave category rule) and
+`5079` (the capture function of the movement undo). Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation. Applies as the restricted owner.
+
+One append-only table, `leave_type_proration_rule`: for each leave type, from which day which Leave Cycle and which of the ticks New
+Joiners and Resignees count, and whether its days are a legal minimum that everybody gets in full. Tenant-safe keys, row security on
+and not forced, the tenant reads, an administrator adds, no update and no delete. One row for each existing leave type, from the DAY
+AFTER the migration, with both ticks on (owner decision D2). Two triggers on `leave_type` write a row for a new type and for a change
+of the Leave Cycle. `employment.end_recorded_at` (null on every existing row, no default) with two triggers: when a last day was last
+recorded, changed or taken back. The capture triggers of `5079` also stand on `leave_ledger` and `leave_entitlement_recalc_audit`, behind
+the same WHEN. No ledger row is read or written, so nobody's balance changes on release day. The previous build ignores the table and the
+column, and its triggers go on writing both. `lock_timeout` is 5 seconds. Read rule evidence: `test/leave-proration-11170-timing.test.ts`;
+populated-table evidence, from the level before and in one run from `10430`: `test/leave-proration-11170-upgrade.test.ts`. No row of an
+existing table is written, so no `DISCARD PLANS` is needed; no function runs as its definer. Decision: `docs/adr/2026-12-31-leave-proration-ticks.md`. This
+record carries no deployment authority.
+
+# Generate Entitlement for the employees in the entitlement tables (board 470dbc9d, revision 2), 31 December 2026
+
+Reserve `11160_leave_generation_tables_run`, journal index `14560`, timestamp `1795495011160`, SQL SHA-256
+`f4d93deedb2ec6456db1c473dbf2586005d81d1b942a9e903e1dcf7ab5e75bec`. PROVISIONAL: allocated by the release
+coordinator on 31 December 2026. Follows `11150_entitlement_selection_exclusions` (index `14550`). A lower number arriving after a
+higher one is applied would be silently skipped, so nothing below 11160 may be installed after it. It needs
+`11070_leave_generation_execution_records` and none of its neighbours. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+Additive. `leave_generation_run.target_mode` also takes `tables` (its CHECK, `leave_generation_run_mode_check`, is replaced), and
+`leave_generation_run_item` gets one nullable column, `reason_detail jsonb`, whose CHECK takes an object only and is added NOT VALID,
+then validated. No row is written or changed; no policy, grant, function, trigger or index changes. The previous build does not name
+the column, and reads a run made for the tables as one made by filters. `lock_timeout` is 5 seconds. Populated-table evidence:
+`test/leave-generation-11160-upgrade.test.ts`. This record carries no deployment authority.
+
 # The employees taken out of an entitlement table (board 1472380d, revision 1), 31 December 2026
 
 Reserve `11150_entitlement_selection_exclusions`, journal index `14550`, timestamp `1795495011150`, SQL SHA-256

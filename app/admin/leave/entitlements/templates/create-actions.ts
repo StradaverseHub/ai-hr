@@ -58,12 +58,13 @@ export type CreatedTable = Pick<CreatedEntitlementTable, 'lineageId' | 'name' | 
 
 /**
  * Review and Create: the table, its employees and HR's choices for the ones another table has too. All of it, or nothing. `carry`:
- * the Carry Forward fields as the form holds them (components/leave/table-carry-fields.tsx).
+ * the Carry Forward fields as the form holds them (components/leave/table-carry-fields.tsx); `sameCarry`: they are the leave type's.
  */
 export async function createEntitlementTableAction(input: {
   draft: TableDraft;
   serviceBands: unknown;
   carry: Record<string, string>;
+  sameCarry?: boolean;
   basis: string;
 }): Promise<{ ok: true; value: CreatedTable } | SelectionFailure> {
   const s = await requireAdmin();
@@ -74,6 +75,7 @@ export async function createEntitlementTableAction(input: {
       ...draftOf(input?.draft),
       serviceBands: Array.isArray(input?.serviceBands) ? (input.serviceBands as ServiceBand[]) : [],
       carry: tableCarryFromForm((name) => (typeof carry[name] === 'string' ? carry[name] : null)),
+      sameCarry: input?.sameCarry === true,
       basis: typeof input?.basis === 'string' ? input.basis : '',
     });
   } catch (e) {

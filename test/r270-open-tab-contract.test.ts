@@ -26,6 +26,9 @@ import { readFileSync } from 'node:fs';
  */
 
 const TABS = 'app/admin/leave-config/types/leave-type-tabs.tsx';
+/** 10581fd1: the steps are one screen; it reads the place from the address, and the frame scrolls to it. */
+const SCREEN = 'app/admin/leave-config/types/leave-type-screen.tsx';
+const FRAME = 'app/admin/leave-config/types/leave-type-frame.tsx';
 const PAGE = 'app/admin/leave-config/types/page.tsx';
 
 const read = (p: string) => readFileSync(p, 'utf8');
@@ -36,33 +39,34 @@ describe('r270 · the tab a link asks for beats the tab a browser remembers', ()
     // Both parameters mean "the embedded tables block wants you": editRule opens a scheme, editTemplate
     // opens a table. Both must be read, or a later edit fixes one link and leaves the other dead.
     // …and it is the page that reads them from the URL, not a client guess.
-    const template = src.slice(src.indexOf('if (sp.editTemplate) {'), src.indexOf('if (sp.editRule) {'));
+    const template = src.slice(src.indexOf("if (sp.editTemplate && view !== 'tables') {"), src.indexOf("if (sp.editRule && view !== 'tables') {"));
     expect(template).toContain('redirect(');
-    expect(template).toContain('leaveConfigTabHref(ENTITLEMENT_TEMPLATES, sp.leaveType, { table: sp.editTemplate })}#table-${row}');
+    expect(template).toContain('id ? entitlementTableHref(id, sp.editTemplate) : `${ENTITLEMENT_TEMPLATES}?table=${row}#table-${row}`');
     // A link that names only a scheme opens the leave type and the table that scheme gives; one naming a scheme that no
     // longer exists opens the step itself.
-    const rule = src.slice(src.indexOf('if (sp.editRule) {'), src.indexOf('const placeType ='));
+    const rule = src.slice(src.indexOf("if (sp.editRule && view !== 'tables') {"), src.indexOf('const placeType ='));
     expect(rule).toContain('await entitlementTableForRuleLineage(s, sp.editRule)');
     expect(rule).toContain('redirect(table ? entitlementSelectionHref(table.leaveTypeId, table.lineageId) : leaveConfigTabHref(ENTITLEMENT_TEMPLATES, sp.leaveType));');
-    // On every view, not on one of them; after the guard and before the page's own reads.
+    // On every view but the step itself (10581fd1: there `editTemplate` is the open table); after the guard and before the page's own reads.
     expect(template + rule).not.toContain('view ===');
-    expect(src.indexOf('const s = await requireAdmin();')).toBeLessThan(src.indexOf('if (sp.editTemplate) {'));
-    expect(src.indexOf('if (sp.editRule) {')).toBeLessThan(src.indexOf('await leaveTypeOfAddress(asked)'));
+    expect(src.indexOf('const s = await requireAdmin();')).toBeLessThan(src.indexOf('if (sp.editTemplate && '));
+    expect(src.indexOf('if (sp.editRule && ')).toBeLessThan(src.indexOf('await leaveTypeOfAddress(asked)'));
   });
 
   // 69d66f90 Stage 1 — each tab is one page and no step is remembered in the browser, so there is nothing left for the
   // link to beat: the component scrolls to the place the link asked for.
   it('the component reveals the place the link asked for, and the tables are no place of this page', () => {
-    expect(read(PAGE)).toContain('openTab={openStep}');
-    const src = read(TABS);
-    expect(src).toContain('if (openTab) revealSection(openTab);');
-    expect(src).toMatch(/\}, \[openTab, revealSection\]\);/);
-    expect(src).not.toContain("sectionId('tables')");
+    expect(read(SCREEN)).toContain("const asks = params.get('openStep');");
+    expect(read(SCREEN)).toContain('place={place}');
+    const src = read(FRAME);
+    expect(src).toContain('if (went.current !== ask && reveal(place!)) went.current = ask;');
+    expect(read(TABS)).not.toContain("sectionId('tables')");
   });
 
   it('nothing is remembered in the browser, so arriving by link cannot rewrite a preference', () => {
-    const src = read(TABS);
-    expect(src).not.toContain('localStorage');
-    expect(src).not.toContain('const selectTab');
+    for (const file of [TABS, SCREEN, FRAME]) {
+      expect(read(file), file).not.toContain('localStorage');
+      expect(read(file), file).not.toContain('const selectTab');
+    }
   });
 });

@@ -514,7 +514,7 @@ export function writeDevelopmentRenderedRouteUnion(outputDirectory:string,baseli
  // Company HR's 72, each its plan's own row count (installNativePrimaryFailureObserver).
  // Board c507f512 took /leave/history and /leave/credit-details out of the employee pool; both only redirect now.
  // Board c7655244 put Leave › Approval Status (/leave/approval-status) in it: one rendered-only row, one more address.
- // Board 40efe4ea put Leave > HR > Application Status in both HR pools: two rendered-only rows, one more address.
+ // Board 40efe4ea put Leave > HR > Application History in both HR pools: two rendered-only rows, one more address.
  // Board ff39792c put Leave > Leave Calendar in the employee pool: one rendered-only row, one more address.
  assert.deepEqual(counts,{total:192,usable:17,scopedDenials:1,renderedOnly:174});
  const urls=new Set(plan.map(row=>row.requested)).size;

@@ -3,13 +3,14 @@
  *
  * `openLeaveYearAction` is the one route from a browser to the grant sweep and it reads the posted fields by name
  * (app/admin/actions.ts: `year`, `leaveTypeIds`, `targetMode`, the criteria fields, `employmentIds`, `employmentIdsRaw`).
- * So this file fills the four steps the way an administrator would, submits, and compares the FormData the action receives,
+ * So this file fills the steps the way an administrator would, submits, and compares the FormData the action receives,
  * entry by entry and in order, with a list WRITTEN OUT BY HAND. The expected lists are not derived from the component: a new
  * field, a renamed field or a dropped field fails here.
  *
  * THE LISTS ARE THE ONES OF 18 DECEMBER 2026, written against the five-step screen and unchanged since: ae9af453 rebuilt the
  * page and changed only how this file walks it (a step is opened before its fields are used, and the employees come from the
- * server). The two lists after it, new with ae9af453, say what posts after a change of selection method.
+ * server). The two lists after it, new with ae9af453, say what posts after a change of selection method. 470dbc9d adds the third
+ * method, "All employees in the entitlement tables", which the page opens with: it posts its name and nobody.
  *
  * Fictional data only.
  */
@@ -41,6 +42,7 @@ describe('9e2b2778 · the posted form is the same fields, values and order as be
     await user.selectOptions(screen.getByRole('combobox'), '2025');
     await choose(user, G.types.label, 'Annual Leave', 'Sick Leave');
     await openStep(user, 'employees');
+    await pickMethod(user, 'criteria');
     await choose(user, 'Department', 'Finance');
     fireEvent.change(box('hiredFrom'), { target: { value: '2020-01-01' } });
 
@@ -78,6 +80,7 @@ describe('ae9af453 · the selection method that is not chosen is kept, and posts
   /** Two departments, then one employee picked individually. */
   async function fillBoth(user: User) {
     await openStep(user, 'employees');
+    await pickMethod(user, 'criteria');
     await choose(user, 'Department', 'Finance', 'Warehouse');
     await pickMethod(user, 'individual');
     await user.click(await screen.findByRole('checkbox', { name: /Nadia Rahim/ }));
@@ -107,6 +110,17 @@ describe('ae9af453 · the selection method that is not chosen is kept, and posts
       ['departmentIds', 'd2'],
       ['hiredFrom', ''],
       ['minYearsOfService', ''],
+    ]);
+  });
+
+  it('470dbc9d: ALL EMPLOYEES IN THE TABLES posts neither a filter nor an employee, also after both were used', async () => {
+    const { user } = mountGenerate(server);
+    await fillBoth(user);
+    await pickMethod(user, 'tables');
+    expect(await generate(user)).toEqual([
+      ['year', '2026'],
+      ['targetMode', 'tables'],
+      ['targetModeRadio', 'on'],
     ]);
   });
 });

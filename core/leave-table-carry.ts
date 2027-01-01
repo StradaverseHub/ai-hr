@@ -188,6 +188,16 @@ export function validateTableCarry(c: TableCarry): TableCarry {
   };
 }
 
+/** Whether two carries are the same setting: what a choice does not use (the months of a fixed date, everything but the method of No
+ *  Carry Forward) is stored for some leave types and never for a table, so it does not count. */
+export function sameTableCarry(a: TableCarry | null, b: TableCarry | null): boolean {
+  if (!a || !b) return a === b;
+  if (a.method !== b.method) return false;
+  if (a.method === 'none') return true;
+  const [x, y] = [a, b].map((c) => JSON.stringify([c.days, c.method === 'percent' ? c.percent : null, tableCarryExpirySummary(c)]));
+  return x === y;
+}
+
 // ── Which table a band belongs to ────────────────────────────────────────────────────────────────────
 
 const carryByBand = new WeakMap<object, TableCarry>();

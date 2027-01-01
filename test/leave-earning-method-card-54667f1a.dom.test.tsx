@@ -30,10 +30,10 @@ type Messages = typeof en;
 const LOCALES = [['en', en], ['ms', ms], ['ta', ta], ['th', th], ['vi', vi_], ['zh', zh]] as unknown as [string, Messages][];
 const REFUSALS: EarningRefusal[] = ['event', 'no_balance', 'replacement_credit', 'balance_source'];
 const STUDY: EarnedSweepFacts = {
-  leaveTypeName: 'Study Leave', annualSwitch: 'off', otherAnnualLeaveTypeNames: ['Yearly Leave'], earnedMethods: [...EARNED_METHODS],
+  leaveTypeName: 'Study Leave', annualLeave: false, earnedMethods: [...EARNED_METHODS],
   refusal: null, needsConfirming: false, notInUse: false,
 };
-const MEDICAL: EarnedSweepFacts = { ...STUDY, leaveTypeName: 'Medical Leave', annualSwitch: 'other_role', needsConfirming: true };
+const MEDICAL: EarnedSweepFacts = { ...STUDY, leaveTypeName: 'Medical Leave', annualLeave: false, needsConfirming: true };
 const UP_FRONT: LeaveTypeRules = { accrualMethod: 'grant_on_hire_prorated' };
 
 function Mount({ rules, sweep }: { rules: LeaveTypeRules; sweep: EarnedSweepFacts }) {
@@ -80,7 +80,7 @@ describe('§1 the three methods', () => {
     ['daily', 'Daily Accrual', 'Earned every day, added together once a month.', false],
     ['yearly', 'Yearly Accrual', 'At the start or the end of the leave year.', false],
   ];
-  it.each([['Study Leave', STUDY], ['Medical Leave', MEDICAL], ['Annual Leave', { ...STUDY, leaveTypeName: 'Yearly Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [] }]] as [string, EarnedSweepFacts][])(
+  it.each([['Study Leave', STUDY], ['Medical Leave', MEDICAL], ['Annual Leave', { ...STUDY, leaveTypeName: 'Yearly Leave', annualLeave: true }]] as [string, EarnedSweepFacts][])(
     '%s: “Earning Method”, one field “Method”, all three can be chosen, each with its sentence in the list', async (_name, sweep) => {
       const { S, field, options } = mount(sweep);
       expect(within(screen.getByTestId('earning-method-box')).getByRole('heading', { name: 'Earning Method' })).toBeVisible();

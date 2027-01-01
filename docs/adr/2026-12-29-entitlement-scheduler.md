@@ -4,6 +4,9 @@ Date: 29 December 2026, D5 decided on 30 December 2026. Status: built on branch 
 revision 1, decisions D1 to D7; board dea9ee30, approved revision 1, decisions D1 to D10). Migrations 11070 and 11080. They are
 released together. Not installed, and nothing is switched on by an installation. This record grants no deployment authority.
 
+**Amended on 31 December 2026** by [the proration ticks](2026-12-31-leave-proration-ticks.md) (board 80f9d462): the section is on Leave Policy, beside
+Earning Method, and turning it on without an employee group is saved as off instead of being refused.
+
 ## Context
 
 Leave given up front was added only when somebody pressed Generate Entitlement. Annual Leave earned over the year was added on the 1st

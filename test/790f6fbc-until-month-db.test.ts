@@ -31,7 +31,6 @@ import {
   leaveGenerationRunCsv, leaveGenerationRunResults, listLeaveGenerationRunsPage, previewLeaveGeneration, runLeaveGeneration,
 } from '../core/leave-generation';
 import * as schema from '../db/schema';
-import { generationLineReason } from '../lib/leave-generation-results';
 import { untilMonthAsOf } from '../lib/leave-generation-month';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { NOW, TODAY, agreed, everyone, lineOf, untilMonthWorld, type UntilMonthWorld } from './helpers/until-month-world';
@@ -266,7 +265,6 @@ describe('who gets what, by when they joined and left', () => {
     const r = await preview(9);
     const line = lineOf(r, after, w.annual);
     expect(line).toMatchObject({ outcome: 'earned_method', earnedAccrual: null, joinedAfterMonth: '2026-10-05' });
-    expect(generationLineReason(line)).toEqual({ key: 'generateReason_joined_after_month', date: '2026-10-05', fix: null });
     expect(line.summary).toMatchObject({ untilMonth: 9, earnedToDate: null, existing: null, additional: 0 });
     expect(r.employees.find((e) => e.employmentId === after)).toMatchObject({ status: 'not_granted', days: 0 });
     expect(lineOf(r, inside, w.annual)).not.toHaveProperty('joinedAfterMonth');
@@ -288,14 +286,14 @@ describe('who gets what, by when they joined and left', () => {
     expect(await w.rows(left[0])).toEqual(['6 on 2026-06-30 accrual']);
   });
 
-  /** Recorded, not approved: with the leave type's only table the shared calculation does not stop at the last working day
+  /** With the leave type's only table the shared calculation stops at the last day too since board 80f9d462
    *  (test/790f6fbc-leaver-earning-db.test.ts). A month never gives a leaver more than the run without one does. */
   it('and where the leave type has one table and no rule, never more than the run without a month', async () => {
     await w.monthlyAnnual(12, {}, 'sole table');
     const june = await w.hire('Fictional June', '2023-01-02', '2026-06-30');
     const today = lineOf(await preview(), june, w.annual).summary!.earnedToDate!;
-    expect(today).toBe(11);
-    for (const [month, earned] of [[6, 6], [9, 9], [11, 11]]) {
+    expect(today).toBe(6);
+    for (const [month, earned] of [[4, 4], [6, 6], [9, 6], [11, 6]]) {
       expect(lineOf(await preview(month), june, w.annual).summary!.earnedToDate, `month ${month}`).toBe(earned);
       expect(earned).toBeLessThanOrEqual(today);
     }

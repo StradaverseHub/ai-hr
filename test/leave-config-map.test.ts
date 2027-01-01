@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_MAP, LEAVE_CONFIG_RECORDS_HREF, type LeaveConfigScreenId } from '../components/leave-config-map';
 import { ADD_REPLACEMENT_CREDIT_HREF } from '../lib/leave-credit-grant';
+import { GENERATION_RUNS_HREF } from '../lib/leave-generation-results';
 import { SCREENS } from '../lib/permissions';
 import { editSharedGroupHref, newSharedGroupHref } from '../app/admin/leave-config/shared-groups/navigation';
 import { leavePack, LEAVE_ADMIN_DESTINATIONS } from '../packs/leave';
@@ -112,6 +113,8 @@ describe('a6fe37fc — the leave configuration map', () => {
         'the defect a6fe37fc exists to fix. The sub-screens named here are the only exceptions.',
     ).toEqual([
       '/admin/leave-config/settings',
+      // fed8129b revision 2 — History Log: the button at the top right of Generate Entitlement, which is on the menu.
+      GENERATION_RUNS_HREF,
       // 864b2f2d — Add Adjustment, View History and Leave Balance Import: buttons at the top of Leave Adjustments, which is
       // on the menu. The import was that row's second tab.
       '/admin/leave-config/adjustments/new',
@@ -136,6 +139,7 @@ describe('a6fe37fc — the leave configuration map', () => {
       expect(adjustmentsScreen, link).toContain(`<Link href={${link}}`);
     }
     expect(readFileSync(new URL('../app/admin/leave-config/leave-credit/page.tsx', import.meta.url), 'utf8')).toContain('<Link href={ADD_REPLACEMENT_CREDIT_HREF}');
+    expect(readFileSync(new URL('../app/admin/leave-config/generate/page.tsx', import.meta.url), 'utf8')).toContain('<Link href={GENERATION_RUNS_HREF}');
     // Non-vacuity, asserted on the module that is actually live: the whole new module is registered.
     expect(leaveConfig.routes.length).toBeGreaterThan(5);
     expect(leaveConfig.routes.every((r) => r.startsWith('/admin/leave-config/'))).toBe(true);

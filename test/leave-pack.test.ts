@@ -62,6 +62,8 @@ describe('ADR-0080 rung 6: leave pack registration', () => {
       'leave_type_reason',
       // dea9ee30 (migration 11080) — a leave type's automatic entitlement schedule. UPDATED, not loosened: one table added.
       'leave_type_schedule',
+      // 80f9d462 (migration 11170) — the proration rules of a leave type. UPDATED, not loosened: one table added.
+      'leave_type_proration_rule',
       'entitlement_reset_archive',
       'leave_shared_group',
       'leave_shared_group_member',

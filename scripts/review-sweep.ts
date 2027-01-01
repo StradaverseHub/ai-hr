@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 // date. Same job for the same reason: a second cron line is a second thing to forget to install.
 // They run FIRST, before the reviews, so a leaver whose date has passed never gets a review the same night.
 // Board 7ee0135e: straight after them, a LEAVE BENEFIT DATE that has arrived gives the days of today's Job Grade's table.
+// Board 80f9d462: and the leave of everybody whose LAST DAY was recorded in the past weeks, where the save could not correct it.
 // r237 (ADR-0084 §2.5): the SAME nightly pass also runs the READINESS NUDGE AGENT, and folding it in
 // rather than adding a cron line is a deliberate reading of this file's own advice — "a second cron line
 // is a second thing to forget to install". r230 is the proof: the anomaly sweep sat BUILT, DOCUMENTED and
@@ -53,6 +54,7 @@ import { sweepAttendanceWorkflowEscalations } from '../core/attendance-workflow-
 import { startNightlyAutoPreplannedOvertime } from '../packs/attendance/service';
 import { sweepDueMovements } from '../core/movement-apply';
 import { sweepReachedLeaveBenefitDates } from '../core/leave-benefit-date-reached';
+import { sweepLeaveForLastDays } from '../core/leave-last-day';
 import { sweepRewardAccessLeavers, sweepRewardAccessRequestLapses } from '../packs/rewards/access-leaver-sweep';
 import { sweepSupportTickets } from '../packs/support-tickets/sweep';
 import { sweepPayrollTxnSubmissionRetention } from '../core/payroll-txn-submission-retention';
@@ -156,6 +158,7 @@ async function main() {
   let totalLeaveDatesReached = 0;
   let totalLeaveDatesCorrected = 0;
   let totalLeaveDatesFailed = 0;
+  const totalLastDays = { looked: 0, corrected: 0, waiting: 0, failed: 0 };
   for (const t of tenants) {
     try {
       // Engine jobs retain the legacy no-login context: actorOf stamps system.
@@ -213,6 +216,20 @@ async function main() {
       totalLeaveDatesReached += leaveDates.reached;
       totalLeaveDatesCorrected += leaveDates.corrected;
       totalLeaveDatesFailed += leaveDates.failed;
+      // Board 80f9d462: leave follows an employee's last day in the save that records it. This is for the ones that save could not
+      // correct: a movement applied just now, and a leave year that was held for review. Safe to run twice.
+      let lastDays = { looked: 0, corrected: 0, waiting: 0, failed: 0 };
+      try {
+        lastDays = await sweepLeaveForLastDays(ctx, { today }, owner.withTenant);
+      } catch (e) {
+        lastDays.failed += 1;
+        console.error(`  ⚠ Employees whose last day changed could not be read: ${(e as Error).message}`);
+      }
+      if (lastDays.corrected || lastDays.waiting || lastDays.failed) console.log(`  · Last days: leave of ${lastDays.corrected} employee(s) corrected${lastDays.waiting ? `, ${lastDays.waiting} held for review` : ''}${lastDays.failed ? ` — ${lastDays.failed} COULD NOT be corrected and are tried again` : ''}`);
+      totalLastDays.looked += lastDays.looked;
+      totalLastDays.corrected += lastDays.corrected;
+      totalLastDays.waiting += lastDays.waiting;
+      totalLastDays.failed += lastDays.failed;
       // Board cd72cebb: Auto Pre-Planned Overtime. Queues the one background job that keeps the next 14 days of plans in line
       // with each employee's shift; after the movements, so tonight's transfers are seen. It never stops the rest of the sweep.
       if (isModuleEnabled(ctx, 'attendance')) {
@@ -374,7 +391,7 @@ async function main() {
         console.error('  Notification queue reached its batch limit; more work may remain.');
       }
       if (orchestration?.failed || chasers?.failed || projection.cappedOut || projectionBlocked || releasesFailed || loops.some(loop => loop.status === 'failed') || audit === null || (audit?.status === 'ran' && audit.failed > 0)
-        || learning === null || learning.companies.some(c => c.status === 'failed') || attendanceEscalation.failed > 0 || attendanceEscalation.cappedOut || autoOvertimeFailed || leaveDates.failed > 0) failures++;
+        || learning === null || learning.companies.some(c => c.status === 'failed') || attendanceEscalation.failed > 0 || attendanceEscalation.cappedOut || autoOvertimeFailed || leaveDates.failed > 0 || lastDays.failed > 0) failures++;
       totalOpened += opened;
       totalReminders += reminders;
       totalEscalated += escalated;
@@ -489,6 +506,10 @@ async function main() {
         leaveBenefitDatesReached: totalLeaveDatesReached,
         leaveBenefitDatesCorrected: totalLeaveDatesCorrected,
         leaveBenefitDatesFailed: totalLeaveDatesFailed,
+        leaveLastDaysLooked: totalLastDays.looked,
+        leaveLastDaysCorrected: totalLastDays.corrected,
+        leaveLastDaysWaiting: totalLastDays.waiting,
+        leaveLastDaysFailed: totalLastDays.failed,
       },
     });
   } catch (e) {

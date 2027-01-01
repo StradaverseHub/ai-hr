@@ -9,8 +9,6 @@ import { rosterFormCopyTargets, rosterFormGenerationTargets } from './command-ta
 import {
   assertRosterAdmin,
   assertRosterDatesWritable,
-  assignRosterRow,
-  assignShift,
   assignShiftBulk,
   clearRoster,
   RosterAdminRequiredError,
@@ -19,8 +17,20 @@ import {
 import { enqueueRosterAssignJob, enqueueRosterCopyJob, enqueueRosterGenerateJob, RosterBulkJobError } from '@/core/roster-bulk-job';
 import { ROSTER_BRUSH_INLINE_CELLS, ROSTER_BULK_ALREADY_RUNNING, rosterReadableError } from '@/lib/roster-bulk-job';
 import { accrueToil, ToilFirstScheduleConsentRequiredError } from '@/core/toil';
+import { confirmRosterReplacements, rosterBrushDays, RosterReplacementConfirmationNeeded, saveEmployeeRosterDays } from '@/core/roster-replacement-holidays';
+import { REPLACEMENT_ANSWER_FIELD, type RosterReplacementQuestion, type RosterReplacementRow } from '@/lib/roster-replacement';
+import { requestsClientNavigation, type ActionNavigation } from '@/lib/action-navigation';
 
-export type CellResult = { ok: true } | { ok: false; error: string };
+/**
+ * 274894d1 — nothing was saved: the change moves a public holiday, and HR has to see the new date first. The screen shows the
+ * question and posts again with `confirmed: question.digest`. The digest is no permission: the second post passes every check of the
+ * first one, the answer is worked out again, and another answer comes back as another question.
+ */
+export type RosterQuestion = { ok: false; question: RosterReplacementQuestion };
+type RosterRefusal = { ok: false; error: string; question?: undefined };
+type RosterAnswer = { confirmed?: string; ask?: boolean };
+/** `rows`: what moved with the save. `notes`: public holidays that got no replacement public holiday, and why. */
+export type CellResult = { ok: true; rows?: RosterReplacementRow[]; notes?: RosterReplacementRow[] } | RosterRefusal | RosterQuestion;
 
 /**
  * 23390097 BLOCKER — NOTHING IN THIS FILE MAY PRINT THE DATABASE'S OWN WORDS.
@@ -93,22 +103,24 @@ export async function accrueToilAction(input: {
  *  (`assertRosterAdmin`), then may it write this date (`assertRosterDatesWritable`). The grid renders a
  *  supervisor a read-only month and disables past cells for everyone else, but a missing button is an
  *  affordance, not a guard — this action id ships in the supervisor's own bundle and is a POST endpoint. */
-export async function assignCellAction(input: { employmentId: string; shiftDate: string; brush: string }): Promise<CellResult> {
+export async function assignCellAction(input: { employmentId: string; shiftDate: string; brush: string } & RosterAnswer): Promise<CellResult> {
   const s = await getSession();
-  const { employmentId, shiftDate, brush } = input;
+  const { employmentId, shiftDate, brush, confirmed, ask } = input;
   try {
     assertRosterAdmin(s);
     assertRosterDatesWritable(s, [shiftDate]);
-    if (brush === 'rest') await setRestDay(s, { employmentId, shiftDate });
-    else if (brush === 'clear') await clearRoster(s, { employmentId, shiftDate });
-    else await assignShift(s, { employmentId, shiftDate, shiftId: brush });
-    return { ok: true };
+    return cellResult(await saveEmployeeRosterDays(s, { employmentId, shiftDates: [shiftDate], brush, confirmed, ask }));
   } catch (e) {
     return { ok: false, error: readableError(e) };
   }
 }
+/** What the screen has to say after the save is named only when there is something: a plain day answers `{ ok: true }`, as ever. */
+function cellResult(answer: Awaited<ReturnType<typeof saveEmployeeRosterDays>>): CellResult {
+  if (answer.kind === 'confirm') return { ok: false, question: answer.question };
+  return { ok: true, ...(answer.rows.length ? { rows: answer.rows } : {}), ...(answer.notes.length ? { notes: answer.notes } : {}) };
+}
 
-export type BulkAssignResult = { ok: true; jobId?: string } | { ok: false; error: string };
+export type BulkAssignResult = { ok: true; jobId?: string; notes?: RosterReplacementRow[] } | RosterRefusal | RosterQuestion;
 
 /** Bulk-apply a brush to many employees across a date range (the roster-grid bulk bar).
  *  Administrators only, re-checked here — see assignCellAction.
@@ -117,26 +129,34 @@ export type BulkAssignResult = { ok: true; jobId?: string } | { ok: false; error
  *  short transaction for a shift brush, one per cell for rest and clear, no job and no notice. A larger brush runs as
  *  a background roster job (core/roster-bulk-worker.ts): one employee's rows per step in short transactions, the same
  *  writers and events, and the same all-or-nothing refusal for a shift brush. The grid waits for the job
- *  (components/roster-grid.tsx) and reports its outcome exactly as it reported this action's. */
+ *  (components/roster-grid.tsx) and reports its outcome exactly as it reported this action's.
+ *
+ *  274894d1 — a brush that moves a public holiday of anybody asks first, with one list. Confirmed, it runs as the background job
+ *  whatever its size: the job saves each employee's replacement public holidays with their days, and no request walks over them. */
 export async function bulkAssignAction(input: {
   employmentIds: string[];
   shiftDates: string[];
   brush: string;
   companyId?: string | null;
   operationKey?: string;
-}): Promise<BulkAssignResult> {
+} & RosterAnswer): Promise<BulkAssignResult> {
   const s = await getSession();
-  if (input.employmentIds.length * input.shiftDates.length > ROSTER_BRUSH_INLINE_CELLS) {
+  const { confirmed, ask, ...bulk } = input;
+  const queue = async (): Promise<BulkAssignResult> => {
     try {
-      const job = await enqueueRosterAssignJob(s, input);
+      const job = await enqueueRosterAssignJob(s, { ...bulk, replacement: { confirmed, ask } });
       return { ok: true, jobId: job.id };
     } catch (e) {
+      if (e instanceof RosterReplacementConfirmationNeeded) return { ok: false, question: e.question };
       return { ok: false, error: await admissionError(e) };
     }
-  }
+  };
+  if (input.employmentIds.length * input.shiftDates.length > ROSTER_BRUSH_INLINE_CELLS) return queue();
   try {
     assertRosterAdmin(s);
     assertRosterDatesWritable(s, input.shiftDates);
+    const { rows, notes } = await confirmRosterReplacements(s, rosterBrushDays(bulk), { confirmed, ask });
+    if (rows.length) return await queue();
     if (input.brush === 'clear') {
       for (const employmentId of input.employmentIds) {
         for (const shiftDate of input.shiftDates) await clearRoster(s, { employmentId, shiftDate });
@@ -148,8 +168,9 @@ export async function bulkAssignAction(input: {
     } else {
       await assignShiftBulk(s, { employmentIds: input.employmentIds, shiftDates: input.shiftDates, shiftId: input.brush });
     }
-    return { ok: true };
+    return { ok: true, ...(notes.length ? { notes } : {}) };
   } catch (e) {
+    if (e instanceof RosterReplacementConfirmationNeeded) return { ok: false, question: e.question };
     return { ok: false, error: readableError(e) };
   }
 }
@@ -157,10 +178,12 @@ export async function bulkAssignAction(input: {
 /**
  * 23390097 — the row Edit panel: ONE employee, several ticked dates, one shift.
  *
- * It routes through assignRosterRow, NOT bulkAssignAction. The bulk primitives write a single summary
+ * It routes through saveEmployeeRosterDays (274894d1), which saves the dates with the same per-date primitives as assignRosterRow and,
+ * in the same transaction, the replacement public holidays they move; a change that moves one is asked about first. NOT
+ * bulkAssignAction. The bulk primitives write a single summary
  * event with a shift id and counts — no per-date row and no previous shift — and requirement 10 asks the
  * Audit Trail for exactly those. One employee × at most 31 dates is bounded, so the per-date events the
- * bulk path exists to avoid are affordable here. assignRosterRow re-checks BOTH rights itself — the
+ * bulk path exists to avoid are affordable here. saveEmployeeRosterDays re-checks BOTH rights itself — the
  * administrator right and the past-date right — and this action asserts the first one again so that the
  * refusal is decided in the same place as its two siblings, whatever the core entry point does.
  */
@@ -168,13 +191,13 @@ export async function rowAssignAction(input: {
   employmentId: string;
   shiftDates: string[];
   brush: string;
-}): Promise<CellResult> {
+} & RosterAnswer): Promise<CellResult> {
   const s = await getSession();
   try {
     assertRosterAdmin(s);
-    await assignRosterRow(s, input);
-    revalidatePath('/roster');
-    return { ok: true };
+    const answer = await saveEmployeeRosterDays(s, input);
+    if (answer.kind === 'saved') revalidatePath('/roster');
+    return cellResult(answer);
   } catch (e) {
     return { ok: false, error: readableError(e) };
   }
@@ -211,7 +234,9 @@ export async function saveRosterRowAction(formData: FormData) {
   }
   const r = await rowAssignAction({ employmentId, shiftDates, brush });
   if (!r.ok) {
-    editQuery.set('error', r.error);
+    // 274894d1 — this form post is the way without scripts (components/roster-replacement-submit.tsx asks on the page itself). It
+    // cannot show the question, so it saves nothing and says what to do; the dates and the shift stay chosen.
+    editQuery.set('error', r.question ? (await getTranslations('roster.replacement'))('again') : r.error);
     for (const d of shiftDates) editQuery.append('picked', d);
     editQuery.set('brush', brush);
     redirect(`/roster/edit/${employmentId}?${editQuery.toString()}`);
@@ -228,12 +253,13 @@ export async function saveRosterRowAction(formData: FormData) {
  *  an admin, but a form action is a POST endpoint like any other; without this line a supervisor's POST
  *  reached the generator, was refused by RLS, and the raw `Failed query: insert into "roster_assignment"
  *  … params: …` came back in `?error=` and was rendered in ErrorBanner. */
-export async function generateRosterAction(formData: FormData) {
+export async function generateRosterAction(formData: FormData): Promise<RosterCommandReply> {
   const s = await getSession();
   const companyId = String(formData.get('companyId') ?? '');
   const from = String(formData.get('from') ?? '');
+  const answer = commandAnswer(formData);
   // Outside the try on purpose: redirect() signals by throwing, and a catch here would swallow it.
-  if (!isAdmin(s)) redirect(`/roster?companyId=${companyId}&error=${encodeURIComponent(new RosterAdminRequiredError().message)}`);
+  if (!isAdmin(s)) return commandRefused(answer.client, companyId, new RosterAdminRequiredError());
   let jobId: string;
   try {
     // Server-side admission of the posted targets (company write scope, fresh team scope, permitted
@@ -244,12 +270,38 @@ export async function generateRosterAction(formData: FormData) {
     jobId = (await enqueueRosterGenerateJob(s, {
       companyId,
       input: { shiftId: String(formData.get('shiftId') ?? ''), ...targets, from, to: String(formData.get('to') ?? '') },
+      ...(answer.confirmed ? { replacement: { confirmed: answer.confirmed } } : {}),
     })).id;
   } catch (e) {
-    redirect(`/roster?companyId=${companyId}&error=${encodeURIComponent(await admissionError(e))}`);
+    return commandRefused(answer.client, companyId, e);
   }
+  return commandQueued(answer.client, `/roster?companyId=${companyId}&month=${from.slice(0, 7)}&rosterJob=${jobId}`);
+}
+
+/**
+ * 274894d1 — GENERATE AND COPY ANSWER THEIR FORM TWO WAYS. With scripts, components/roster-replacement-submit.tsx posts the form's own
+ * fields and gets the answer back: where to go (the page keeps its frame, lib/action-navigation.ts), a sentence, or the question with
+ * every public holiday that moves; what was filled in stays. A plain form post redirects as before, and a change that needs a
+ * confirmation saves nothing and says so.
+ */
+export type RosterCommandReply = void | ActionNavigation | { error: string } | { question: RosterReplacementQuestion };
+/** The two as the `action` of a plain form, whose reply nobody reads. */
+export type RosterFormAction = (formData: FormData) => Promise<void>;
+const commandAnswer = (formData: FormData) => ({
+  client: requestsClientNavigation(formData),
+  confirmed: String(formData.get(REPLACEMENT_ANSWER_FIELD) ?? '') || null,
+});
+async function commandRefused(client: boolean, companyId: string, e: unknown): Promise<RosterCommandReply> {
+  const asked = e instanceof RosterReplacementConfirmationNeeded ? e.question : null;
+  if (client && asked) return { question: asked };
+  const error = asked ? (await getTranslations('roster.replacement'))('again') : await admissionError(e);
+  if (client) return { error };
+  redirect(`/roster?companyId=${companyId}&error=${encodeURIComponent(error)}`);
+}
+function commandQueued(client: boolean, href: string): RosterCommandReply {
+  if (client) return { navigate: href };
   revalidatePath('/roster');
-  redirect(`/roster?companyId=${companyId}&month=${from.slice(0, 7)}&rosterJob=${jobId}`);
+  redirect(href);
 }
 
 /** R17 3e8350db — "Copy roster schedules from previous weeks or months". Copies every roster row from a
@@ -258,11 +310,12 @@ export async function generateRosterAction(formData: FormData) {
  *  team they see on the grid; RLS still gates each write. Success lands on the target week with a banner.
  *
  *  ADMINISTRATORS ONLY, refused here, for the same reason as generateRosterAction above. */
-export async function copyRosterAction(formData: FormData) {
+export async function copyRosterAction(formData: FormData): Promise<RosterCommandReply> {
   const s = await getSession();
+  const answer = commandAnswer(formData);
   const companyId = String(formData.get('companyId') ?? '');
   const targetFrom = String(formData.get('targetFrom') ?? '');
-  if (!isAdmin(s)) redirect(`/roster?companyId=${companyId}&error=${encodeURIComponent(new RosterAdminRequiredError().message)}`);
+  if (!isAdmin(s)) return commandRefused(answer.client, companyId, new RosterAdminRequiredError());
   let jobId: string;
   try {
     // Every posted employee is admitted against the current scope; an empty post is bounded to it. The copy
@@ -274,10 +327,10 @@ export async function copyRosterAction(formData: FormData) {
       sourceTo: String(formData.get('sourceTo') ?? ''),
       targetFrom,
       employmentIds,
+      ...(answer.confirmed ? { replacement: { confirmed: answer.confirmed } } : {}),
     })).id;
   } catch (e) {
-    redirect(`/roster?companyId=${companyId}&error=${encodeURIComponent(await admissionError(e))}`);
+    return commandRefused(answer.client, companyId, e);
   }
-  revalidatePath('/roster');
-  redirect(`/roster?companyId=${companyId}&month=${targetFrom.slice(0, 7)}&rosterJob=${jobId}`);
+  return commandQueued(answer.client, `/roster?companyId=${companyId}&month=${targetFrom.slice(0, 7)}&rosterJob=${jobId}`);
 }
