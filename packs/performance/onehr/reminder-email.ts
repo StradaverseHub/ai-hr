@@ -212,11 +212,12 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
 
 /** `userId:cycleId` of everyone the run passes over: once a day, whatever became of the day's row; and never on top of one
  * waiting or sent within the cooldown. This email and the Grade H one count as one. */
-export async function remindedAlready(tx: Tx, tenantId: string, today: string, now: Date): Promise<Set<string>> {
-  return new Set([...await tx.execute<{ key: string }>(sql`SELECT recipient_user_id || ':' || coalesce(detail->>'cycleId', '') AS key
+export async function remindedAlready(tx: Tx, tenantId: string, today: string, now: Date): Promise<Map<string, string>> {
+  return new Map([...await tx.execute<{ key: string; kind: string }>(sql`SELECT recipient_user_id || ':' || coalesce(detail->>'cycleId', '') AS key, kind
     FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND kind IN (${KIND}, 'gradeh_reminder') AND (detail->>'day' = ${today}
-      OR status IN ('queued', 'sending') OR (status = 'sent' AND created_at > ${new Date(now.getTime() - COOLDOWN_MS).toISOString()}::timestamptz))`)]
-    .map((r) => r.key));
+      OR status IN ('queued', 'sending') OR (status = 'sent' AND created_at > ${new Date(now.getTime() - COOLDOWN_MS).toISOString()}::timestamptz))
+    ORDER BY kind = 'gradeh_reminder'`)]
+    .map((r) => [r.key, r.kind]));
 }
 
 /** Everyone with something waiting, a Grade H leader with nothing else included. */

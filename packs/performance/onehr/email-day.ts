@@ -8,9 +8,8 @@ import { isCanonicalEmailAddress } from '../../../lib/email-address';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { bgAdminCounts } from './bg-admin-progress-email';
 import { emailCalendar, type CalendarEntry } from './email-calendar';
-import { optedOutUsers, stoppedBy } from './email-optout';
 import { gradehProgressPlan } from './gradeh-progress-people';
-import { gradehReminderDue } from './gradeh-reminder-email';
+import { gradehReminderPick } from './gradeh-reminder-email';
 import { leaderCounts, lpCycles } from './leader-progress-email';
 import { reminderCounts } from './reminder-email';
 import { requireYearendSuper } from './yearend-super-gate';
@@ -43,11 +42,10 @@ export async function emailDay(session: SessionContext, cycleId: string, raw: st
       const at = date === today ? now : new Date(`${date}T${entry.time}:00+08:00`);
       const had = date === today ? date : null;
       if (entry.email === 'gradeh') {
-        const due = await gradehReminderDue(tx, session.tenantId, date, at);
-        const ids = due?.cycle.id === cycleId ? due.people.map((p) => p.userId) : [];
-        const stopped = await optedOutUsers(tx, session.tenantId, stoppedBy('gradeh_reminder', 'atQueue'), at);
-        const optedOut = ids.filter((id) => stopped.has(id)).length;
-        Object.assign(row, { people: ids.length - optedOut, optedOut });
+        const pick = await gradehReminderPick(tx, session.tenantId, date, at);
+        const mine = pick?.cycle.id === cycleId ? pick : null;
+        // A day held back still says how many it would have gone to.
+        Object.assign(row, { people: mine?.recipients.length ?? 0, optedOut: mine?.leftOut.filter((p) => p.reason === 'opted_out').length ?? 0 });
       } else if (entry.email === 'gh_lp_hod' || entry.email === 'gh_lp_buceo') {
         // A skipped day still says how many it would have gone to.
         const plan = await gradehProgressPlan(tx, session.tenantId, date, now);

@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import { onehrGradehSetting as S } from '../../../db/onehr-gradeh-schema';
 import { gradehDeemedDeadline, gradehSetting } from './gradeh-model';
+import type { LeftOut } from './email-pick';
 import { gradehWindowShut } from './gradeh-window';
 import { policySchema } from './model';
 
@@ -15,7 +16,8 @@ export type GradehMine = {
   /** When the appraisal counts as acknowledged by itself; null when it never does. */
   deemedAt: Date | null;
 };
-export type GradehWaiting = { cycle: { id: string; name: string }; people: GradehMine[] };
+/** `leftOut`: those the database lists who have nothing to be told now. */
+export type GradehWaiting = { cycle: { id: string; name: string }; people: GradehMine[]; leftOut: LeftOut[] };
 
 type Row = {
   user_id: string; full_name: string; first_name: string | null; preferred_name: string | null; email: string | null; language: string | null;
@@ -51,20 +53,22 @@ export async function gradehWaiting(tx: Tx, tenantId: string, now: Date, userId?
   const { cycle, policy, deemed } = running;
   const rows = await tx.execute<Row>(sql`SELECT * FROM app.onehr_gradeh_reminder_people(${cycle.id}::uuid, ${userId ?? null}::uuid) ORDER BY user_id`);
   const people: GradehMine[] = [];
+  const leftOut: LeftOut[] = [];
   for (const r of rows) {
     if (!r.email?.includes('@')) continue;
     const step = r.lm_submitted_at ? 'ack' : 'kpi';
-    if (step === 'kpi' && (r.route !== 'A' || r.sent)) continue;
+    if (step === 'kpi' && (r.route !== 'A' || r.sent)) { leftOut.push({ userId: r.user_id, reason: 'nothing_to_do' }); continue; }
     const cell = step === 'ack' ? 'gradeh_ack' : 'gradeh_kpi';
     const { opensAt = null, closesAt = null } = policy.windows[cell] ?? {};
-    if (!closesAt || gradehWindowShut(policy, cell, now)) continue;
+    const closed = () => leftOut.push({ userId: r.user_id, reason: 'part_closed' });
+    if (!closesAt || gradehWindowShut(policy, cell, now)) { closed(); continue; }
     const by = r.lm_submitted_at ? gradehDeemedDeadline(stamp(r.lm_submitted_at), deemed) : null;
     const deemedAt = by ? new Date(`${by.replace(' ', 'T')}Z`) : null;
     const partEnds = new Date(closesAt);
     const ends = deemedAt && deemedAt < partEnds ? deemedAt : partEnds;
-    if (ends <= now) continue;
+    if (ends <= now) { closed(); continue; }
     people.push({ userId: r.user_id, fullName: r.full_name, firstName: r.first_name, preferredName: r.preferred_name, language: r.language,
       step, opensAt, closesAt: ends, deemedAt });
   }
-  return { cycle, people };
+  return { cycle, people, leftOut };
 }
