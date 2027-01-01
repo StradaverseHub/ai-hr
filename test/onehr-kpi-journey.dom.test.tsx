@@ -14,12 +14,12 @@ import { KpiJourneyView } from '../app/performance/onehr/kpi-journey';
 const line = (id: string, over: Partial<KpiCardLine> = {}): KpiCardLine => ({
   id, title: `Line ${id}`, category: null, description: null, unit: 'units', weightBp: 5000,
   scoring: { mechanism: 'A', method: 'more', rates: [1, 2, 3, 4, 5], target: 3 }, setting: null,
-  actual: null, note: '', score: null, band: null, byPeople: false, needsFile: false, ...over,
+  actual: null, note: '', score: null, band: null, byPeople: false, needsFile: false, locked: false, ...over,
 } as KpiCardLine);
 const self = (over: { lines?: KpiCardLine[]; remark?: string; editable?: boolean; files?: KpiSelf['files']; revision?: number; score?: number | null } = {}): KpiSelf => ({
   firstName: 'Employee', window: null, closesOn: null, revision: (over.revision ?? 1) as never, draftRevision: null, files: over.files ?? [],
   card: {
-    lines: over.lines ?? [line('a'), line('b', { byPeople: true })], remark: over.remark ?? '', editable: over.editable ?? true,
+    lines: over.lines ?? [line('a'), line('b', { byPeople: true, locked: true })], remark: over.remark ?? '', editable: over.editable ?? true,
     overall: { mechanism: 'A', score: over.score ?? null, band: null }, blocked: null,
   },
 });
@@ -47,7 +47,7 @@ it('labels the boxes and draws no box for a company line', () => {
 });
 
 it('saves on Enter, sends own lines only and shows the server score', async () => {
-  server.saveKpiSelfAction.mockResolvedValue({ ok: true, data: self({ lines: [line('a', { actual: 1200, score: 4.5 }), line('b', { byPeople: true })], score: 4.25, revision: 2 }) });
+  server.saveKpiSelfAction.mockResolvedValue({ ok: true, data: self({ lines: [line('a', { actual: 1200, score: 4.5 }), line('b', { byPeople: true, locked: true })], score: 4.25, revision: 2 }) });
   open();
   await type(box(), '1,200');
   await act(async () => { fireEvent.keyDown(box(), { key: 'Enter' }); });
