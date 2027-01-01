@@ -975,11 +975,140 @@ describe('past cycles: who leads today, and who led then', () => {
     expect(await history(U.bgCeo), 'a running cycle').toEqual({});
   }, 120_000);
 
+  /** Seats and HOD assignments of the fixture change hands `ago` days back instead of today. */
+  const handedOver = (ago: number) => quietly(async (tx) => {
+    for (const table of ['performance_leader_seat', 'performance_hod_assignment']) {
+      await tx.execute(sql`update ${sql.identifier(table)} set valid_to = ${day(ago)} where valid_to is not null`);
+      await tx.execute(sql`update ${sql.identifier(table)} set valid_from = ${day(ago)} where valid_from = ${day(0)}`);
+    }
+  });
+  const closedOn = (ago: number | null) => quietly((tx) => tx.execute(sql`update performance_onehr_cycle set closed_on = ${ago === null ? null : day(ago)} where cycle_id = ${cycleId}::uuid`));
+  const closeEvent = (ago: number, type = 'onehr.cycle-closed') => quietly((tx) => tx.insert(schema.domainEvent).values({ tenantId: b.tenantId, aggregateType: 'onehr', aggregateId: cycleId, eventType: type, payload: {}, actorType: 'user' as const, actorId: a.userId!, occurredAt: new Date(Date.now() - ago * 86_400_000) }));
+  const before = async () => { expect(await history(U.hodA)).toEqual({ dept: ['A1', 'A2'] }); expect(await history(U.buA)).toEqual({ bu: ACME }); expect(await history(U.bgCeo)).toEqual({ bg: [...ACME, ...BETA].sort() }); for (const ctx of [N.hod, N.bu, N.bg]) expect(await history(ctx)).toEqual({}); };
+  const after = async () => { expect(await history(N.hod)).toEqual({ dept: ['A1', 'A2'] }); expect(await history(N.bu)).toEqual({ bu: ACME }); expect(await history(N.bg)).toEqual({ bg: [...ACME, ...BETA].sort() }); for (const ctx of [U.hodA, U.buA, U.bgCeo]) expect(await history(ctx)).toEqual({}); };
+  const shownDay = async (ctx: SessionContext) => (await perf.listOnehrHistory(ctx)).cycles[0]?.closedOn;
+  const dayText = async (ago: number) => (await owner.db.execute<{ d: string }>(sql`select ${day(ago)}::text as d`))[0].d;
+
+  it('History is the leaders\' of the day the cycle closed: results fixed, then a handover, then the Close, with a fixed result and without one', async () => {
+    await putOut('A1', true); await handedOver(3);
+    await quietly((tx) => tx.delete(schema.onehrResult).where(eq(schema.onehrResult.reviewId, R.A2)));
+    await closedOn(1); await after();
+    expect(await row(N.bu, 'A1')).toMatchObject({ state: 'released', performance: 'ME' });
+    expect(await shownDay(N.bu)).toBe(await dayText(1));
+    await closedOn(4); await before();
+    // no stored day: the day of the cycle-closed event, and no other event
+    await closedOn(null); await closeEvent(4); await closeEvent(1, 'onehr.updated'); await before();
+  }, 120_000);
+
+  it('Close stores the day it ran and gives History to the leaders of that day; closing again writes the later day', async () => {
+    const shut = (stored: number | null) => quietly(async (tx) => { await tx.execute(sql`update performance_onehr_cycle set closed_on = ${stored === null ? null : day(stored)} where cycle_id = ${cycleId}::uuid`); await tx.execute(sql`update review_cycle set status = 'open' where id = ${cycleId}::uuid`); });
+    const stored = async () => (await owner.db.select({ on: schema.onehrCycle.closedOn }).from(schema.onehrCycle).where(eq(schema.onehrCycle.cycleId, cycleId)))[0].on;
+    const now = new Date(); await handedOver(3);
+    await quietly(async (tx) => {
+      // what Close asks for: every result released to the person, and the Talent Box locked
+      await tx.insert(schema.assessmentRelease).values((['A1', 'A2', 'A3'] as const).map((n) => ({ tenantId: b.tenantId, reviewId: R[n], performanceLeaderReleasedAt: now, potentialLeaderReleasedAt: now, talentLeaderReleasedAt: now, performanceReleasedAt: now, potentialReleasedAt: now, talentReleasedAt: now })));
+      await tx.insert(schema.onehrCalibration).values({ tenantId: b.tenantId, cycleId, companyId: holding, name: 'bg scope', reviewerUserIds: [], tier: 'bg', performanceLockedAt: now, potentialLockedAt: now });
+    });
+    for (const earlier of [null, 4]) {
+      await shut(earlier);
+      const from = todayInKualaLumpur();
+      await perf.closeCycle(a, { cycleId });
+      expect(await stored()).toEqual(hrDayBetween(from, todayInKualaLumpur()));
+      await after();
+    }
+  }, 120_000);
+
+  it('a cycle closed twice is its last Close\'s, by the stored day and by the events alone', async () => {
+    await putOut('A1', true); await handedOver(3);
+    await closedOn(4); await before(); await closedOn(1); await after();
+    await closeEvent(4); await after();
+    await closedOn(null); await before();
+    await closeEvent(1); await after();
+  }, 120_000);
+
+  it('a cycle brought in closed, with no day and no event: the day each result was fixed, else the cycle\'s last day', async () => {
+    await putOut('A1', true); await handedOver(3); await before();
+    await quietly((tx) => tx.delete(schema.onehrResult).where(eq(schema.onehrResult.reviewId, R.A2)));
+    await quietly((tx) => tx.execute(sql`update review_cycle set period_end = ${day(1)} where id = ${cycleId}::uuid`));
+    expect(await history(U.hodA)).toEqual({ dept: ['A1'] });
+    expect(await history(N.hod)).toEqual({ dept: ['A2'] });
+  }, 120_000);
+
+  it('a History row carries the department of the day the cycle closed', async () => {
+    await putOut('A1', true);
+    const home = await homeOf(P.A1);
+    const [{ id: other }] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: home.companyId, name: 'Invented new home' }).returning();
+    await quietly(async (tx) => {
+      const [was] = await tx.select().from(schema.assignment).where(and(eq(schema.assignment.employmentId, P.A1.employmentId), isNull(schema.assignment.supersededAt)));
+      await tx.execute(sql`update assignment set valid_to = ${day(3)} where id = ${was.id}::uuid`);
+      await tx.execute(sql`insert into assignment (tenant_id, employment_id, department_id, employment_type, valid_from) values (${b.tenantId}::uuid, ${P.A1.employmentId}::uuid, ${other}::uuid, 'full_time', ${day(3)})`);
+    });
+    await closedOn(1); expect((await row(U.buA, 'A1'))?.department).toBe('Invented new home');
+    await closedOn(4); expect((await row(U.buA, 'A1'))?.department).not.toBe('Invented new home');
+  }, 120_000);
+
+  it('someone in Grade H today is on no tab of What you led and in no count, in a past cycle and a running one; History keeps them', async () => {
+    await putOut('A1', true);
+    const counts = async (ctx: SessionContext) => Number((await withTenant(ctx, (tx) => tx.execute<{ people: number }>(sql`select people from app.onehr_led_open_cycles() where cycle_id = ${cycleId}::uuid`)))[0]?.people ?? 0);
+    expect(await counts(N.bu)).toBe(ACME.length);
+    const [h] = await owner.db.insert(schema.jobGrade).values({ tenantId: b.tenantId, code: 'JG h', name: 'Invented top grade' }).returning();
+    await owner.db.update(schema.employment).set({ gradeId: h.id }).where(eq(schema.employment.id, P.A1.employmentId));
+    await owner.db.update(schema.employment).set({ gradeId: null }).where(eq(schema.employment.id, P.A2.employmentId));
+    const rest = ACME.filter((n) => n !== 'A1');
+    // their result alone opens no CEO tab, as in OneHR
+    expect(await led(N.bu)).toEqual({});
+    await putOut('A2', true);
+    for (const st of ['closed', 'open']) {
+      await quietly((tx) => tx.execute(sql`update review_cycle set status = ${st} where id = ${cycleId}::uuid`));
+      await quietly((tx) => tx.execute(sql`update performance_review set reviewer_employment_id = (select id from employment where person_id = ${N.lm.personId}::uuid) where id = ${R.A1}::uuid`));
+      expect(await led(N.lm), st).toEqual({});
+      expect(await led(N.hod), st).toEqual({ dept: ['A2'] });
+      expect(await led(N.bu), st).toEqual({ bu: rest });
+      expect(await led(N.bg), st).toEqual({ bg: [...rest, ...BETA].sort() });
+      expect(await led(U.chief), st).toEqual({ group: ['A2', 'B1'] });
+      expect(await counts(N.bu), st).toBe(rest.length);
+      expect(await perf.getOnehrLedPerson(N.bu, R.A1), st).toBeNull();
+    }
+    await quietly((tx) => tx.execute(sql`update review_cycle set status = 'closed' where id = ${cycleId}::uuid`));
+    expect(await history(U.buA)).toEqual({ bu: ACME });
+  }, 120_000);
+
+  it('one person\'s bands asked for directly follow the tab: shut until a result is out to leaders, then open', async () => {
+    const ask = (ctx: SessionContext, n: Name) => withTenant(ctx, async (tx) => (await tx.execute<{ v: { role: string } | null }>(sql`select app.onehr_leader_result(${R[n]}::uuid) as v`))[0]?.v ?? null);
+    for (const ctx of [N.bu, N.bg]) expect(await ask(ctx, 'A1')).toBeNull();
+    expect((await ask(N.hod, 'A1'))?.role).toBe('hod');
+    expect((await ask(N.lm, 'A1'))?.role).toBe('lm');
+    await putOut('A1', true);
+    expect((await ask(N.bu, 'A1'))?.role).toBe('bu');
+    expect((await ask(N.bg, 'A1'))?.role).toBe('bg');
+    for (const ctx of [U.buA, U.hodA, lmThen]) expect(await ask(ctx, 'A1')).toBeNull();
+  }, 120_000);
+
+  it('the leader card with no cycle named takes a past cycle only through an open tab', async () => {
+    for (const ctx of [N.bu, N.bg]) expect(await status(ctx)).toBeNull();
+    await putOut('A1', true);
+    for (const ctx of [N.bu, N.bg]) expect(await status(ctx)).toMatchObject({ mode: 'record', cycleId });
+  }, 120_000);
+
+  it('another tenant reads nothing of a closed cycle, its day included', async () => {
+    await putOut('A1', true); await closedOn(1);
+    const b2 = await seedBase(); await setModule(b2.tenantId, 'performance', 'active');
+    const a2 = await superCtx(b2), foreign = await login(await hire('Foreign leader', b2.companyId, b2.deptA, a2), b2.tenantId, a2.entitlements);
+    for (const ctx of [foreign, a2]) {
+      expect(await history(ctx)).toEqual({});
+      expect([...await withTenant(ctx, (tx) => tx.execute(sql`select review_id from app.onehr_history_people(${cycleId}::uuid)`))]).toEqual([]);
+      expect((await withTenant(ctx, (tx) => tx.execute<{ v: unknown }>(sql`select app.onehr_leader_result(${R.A1}::uuid) as v`)))[0]?.v ?? null).toBeNull();
+    }
+    const dayFor = (tenant: string) => owner.db.transaction(async (tx) => { await tx.execute(sql`select set_config('app.tenant_id', ${tenant}, true)`); return (await tx.execute<{ d: string | null }>(sql`select app.onehr_closed_day(${R.A1}::uuid)::text as d`))[0].d; });
+    expect(await dayFor(b.tenantId)).toBe(await dayText(1));
+    expect(await dayFor(b2.tenantId)).toBeNull();
+  }, 120_000);
+
   it('only the reads a page calls are granted to the app role; every one is a definer with a pinned search path', async () => {
     const rows = await owner.client`select p.proname, p.prosecdef, p.proconfig, has_function_privilege('ai_hr_app', p.oid, 'EXECUTE') as app, exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x where x.grantee = 0) as pub
-      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app' and p.proname in ('onehr_360_result_out', 'onehr_calibrator_on', 'onehr_closed_subject_now', 'onehr_history_cycles', 'onehr_history_people', 'onehr_history_tabs', 'onehr_leader_role_as', 'onehr_led_all', 'onehr_led_cycle_counts', 'onehr_led_cycle_rows', 'onehr_led_open_cycles', 'onehr_led_open_rows', 'onehr_led_open_tabs', 'onehr_led_person_open', 'onehr_led_shut', 'onehr_result_as', 'onehr_result_counted', 'onehr_user_role_held')`;
-    expect(rows).toHaveLength(18);
-    expect(rows.filter((r) => r.app).map((r) => r.proname).sort()).toEqual(['onehr_history_cycles', 'onehr_history_people', 'onehr_led_open_cycles', 'onehr_led_person_open']);
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app' and p.proname in ('onehr_360_result_out', 'onehr_calibrator_on', 'onehr_closed_day', 'onehr_closed_subject_now', 'onehr_history_cycles', 'onehr_history_people', 'onehr_history_tabs', 'onehr_leader_role_as', 'onehr_led_all', 'onehr_led_cycle_counts', 'onehr_led_cycle_rows', 'onehr_led_open_cycles', 'onehr_led_open_rows', 'onehr_led_open_tabs', 'onehr_led_person_open', 'onehr_led_shut', 'onehr_result_as', 'onehr_result_counted', 'onehr_user_role_held')`;
+    expect(rows).toHaveLength(19);
+    expect(rows.filter((r) => r.app).map((r) => r.proname).sort()).toEqual(['onehr_history_cycles', 'onehr_history_people', 'onehr_led_open_cycles']);
     expect(rows.every((r) => r.prosecdef && !r.pub && (r.proconfig as string[]).some((c) => c.startsWith('search_path=')))).toBe(true);
   });
 });
@@ -1044,6 +1173,18 @@ describe('a calibrator holds no HOD role in a running cycle', () => {
     await unitGroup();
     expect(await tabs(U.hodA)).toEqual({ A1: ['direct'] });
     expect(await roleOf(U.hodA, 'A1')).toBe('lm');
+  }, 120_000);
+
+  it('a Group Chief whose calibration group is retired is an HOD again from that day; the days before keep the calibrator role', async () => {
+    await seat('group_chief', null);
+    await quietly((tx) => tx.execute(sql`update performance_leader_seat set valid_from = ${today} - 3 where holder_employment_id = ${P.hodA.employmentId}::uuid`));
+    expect(Object.values(await tabs(U.hodA)).flat()).not.toContain('dept');
+    expect(await roleOf(U.hodA, 'A1')).not.toBe('hod');
+    await quietly((tx) => tx.execute(sql`update performance_calibration_group set retired_at = now(), retired_by = ${a.userId}::uuid where tenant_id = ${b.tenantId}::uuid`));
+    expect(await tabs(U.hodA)).toEqual({ A1: ['dept'], A2: ['dept'] });
+    expect(await roleOf(U.hodA, 'A1')).toBe('hod');
+    const on = (ago: number) => owner.db.transaction(async (tx) => { await tx.execute(sql`select set_config('app.tenant_id', ${b.tenantId}, true)`); return (await tx.execute<{ ok: boolean }>(sql`select app.onehr_calibrator_on(${P.hodA.employmentId}::uuid, ${today} - ${ago}::int) as ok`))[0].ok; });
+    expect([await on(1), await on(0)]).toEqual([true, false]);
   }, 120_000);
 
   it('Grade H keeps its own rule: a unit calibrator or a Group Chief is still the HOD there, a CEO is not', async () => {
