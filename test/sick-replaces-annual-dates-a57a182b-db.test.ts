@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { withTenant } from '../db/client';
 import { adminCancelLeave, cancelOwnLeave, decideLeave, decideLeaveCancellation, leaveCalendarPresenceByEmploymentTx, requestLeaveCancellation } from '../core/leave';
+import { setAttendancePolicy } from '../core/attendance';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { plannedAbsences } from '../core/read';
 import { APPLY_ON, D, sickReplacesAnnualFixture, type Part, type SickReplacesAnnualFixture } from './helpers/sick-replaces-annual-fixture';
@@ -81,7 +82,7 @@ describe('which dates move', () => {
   });
 
   it('a half-day shift on Saturday: each leave type keeps its own rule for it', async () => {
-    await owner.db.insert(schema.attendancePolicy).values({ tenantId: f.b.tenantId, companyId: f.b.companyId, workStart: '09:00', workEnd: '18:00', breakMinutes: 60, lateAfter: '09:15', halfDayBefore: '13:00', workingDays: [1, 2, 3, 4, 5], halfWorkingDays: [6] });
+    await setAttendancePolicy(f.hr, { companyId: f.b.companyId, workStart: '09:00', workEnd: '18:00', breakMinutes: 60, lateAfter: '09:15', halfDayBefore: '13:00', workingDays: [1, 2, 3, 4, 5], halfWorkingDays: [6] });
     await counted('working_days', f.b.annualLeaveTypeId); await counted('working_days', f.medical);
     await owner.db.update(schema.leaveType).set({ halfShiftFullDeduction: true }).where(eq(schema.leaveType.id, f.medical));
     const leave = await f.annual(4, 7); // Friday 1, Saturday 0.5, Monday 1.
