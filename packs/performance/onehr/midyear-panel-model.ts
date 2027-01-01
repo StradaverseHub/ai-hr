@@ -22,6 +22,8 @@ export type PanelAssignment = {
   readonly id: Id; readonly cycleId: Id; readonly subjectId: Id; readonly assessorId: Id;
   relationship: string; archived: boolean; archiveReason: string | null; archivedBy: Id | null;
   readonly status: string; readonly submittedAt: string | null;
+  /** The random rank kept on the panel row (performance_onehr_panel.rater_rank). */
+  readonly raterRank: string;
 };
 export type PanelWrite =
   | { op: 'archive'; id: Id; reason: string; by: Id | null }
@@ -146,7 +148,7 @@ function write(world: PanelWorld, w: PanelWrite): void {
     case 'restore': if (row) { row.archived = false; row.archiveReason = null; row.archivedBy = null; if (w.relationship) row.relationship = w.relationship; } break;
     case 'relabel': if (row) row.relationship = w.relationship; break;
     case 'delete': world.assignments = world.assignments.filter((a) => a.id !== w.id); break;
-    case 'insert': world.assignments.push({ id: w.id, cycleId: w.cycleId, subjectId: w.subjectId, assessorId: w.assessorId, relationship: w.relationship, archived: false, archiveReason: null, archivedBy: null, status: 'pending', submittedAt: null }); break;
+    case 'insert': world.assignments.push({ id: w.id, cycleId: w.cycleId, subjectId: w.subjectId, assessorId: w.assessorId, relationship: w.relationship, archived: false, archiveReason: null, archivedBy: null, status: 'pending', submittedAt: null, raterRank: crypto.randomUUID() }); break;
     case 'setManager': { const u = world.users.find((x) => x.id === w.subjectId); if (u) u.managerId = w.managerId; break; }
   }
 }
@@ -305,12 +307,13 @@ export function panelRestore(world: PanelWorld, a: { subjectId: Id; cycleId: Id;
  *  `masked = not is_super`, _rf_360_remarks `named`). */
 export const ratersNamedFor = (viewer: { isSuper: boolean }) => viewer.isSuper;
 
-/** _rater_order (app.py 159524): each subject's SUBMITTED, live raters in order: submitted_at (empty first), then id.
- *  Drafts and archived ratings take no number. Ids only: the rater is never in what this returns. */
+/** _rater_order (app.py 170558): each subject's SUBMITTED, live raters in the fixed shuffle of their stored rank, the
+ *  order f360-read and the two downloads use. Drafts and archived ratings take no number. Ids only: the rater is never
+ *  in what this returns. */
 export function raterOrder(assignments: readonly PanelAssignment[], subjectIds: readonly (Id | null)[], cycleId: Id): Map<Id, Id[]> {
   const want = new Set(subjectIds.filter((s): s is Id => s !== null && s !== undefined));
   const rows = assignments.filter((a) => a.cycleId === cycleId && !a.archived && a.status === 'submitted' && want.has(a.subjectId))
-    .sort((a, b) => cmp(a.subjectId, b.subjectId) || cmp(a.submittedAt, b.submittedAt) || cmp(a.id, b.id));
+    .sort((a, b) => cmp(a.subjectId, b.subjectId) || cmp(a.raterRank, b.raterRank) || cmp(a.id, b.id));
   const out = new Map<Id, Id[]>();
   for (const r of rows) { const l = out.get(r.subjectId) ?? []; l.push(r.id); out.set(r.subjectId, l); }
   return out;

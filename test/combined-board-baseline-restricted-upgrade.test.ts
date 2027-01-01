@@ -542,6 +542,18 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:20500,version:'7',when:1795495017100,tag:'17100_onehr_release_facts',breakpoints:true},
  {idx:20600,version:'7',when:1795495017200,tag:'17200_onehr_notice_bar',breakpoints:true},
  {idx:20800,version:'7',when:1795495017400,tag:'17400_onehr_split_year',breakpoints:true},
+ {idx:20801,version:'7',when:1795495017401,tag:'17401_onehr_email',breakpoints:true},
+ {idx:20802,version:'7',when:1795495017402,tag:'17402_onehr_360_rater_load',breakpoints:true},
+ {idx:20803,version:'7',when:1795495017403,tag:'17403_onehr_360_open_cycle_limits',breakpoints:true},
+ {idx:20804,version:'7',when:1795495017404,tag:'17404_onehr_360_rater_notes',breakpoints:true},
+ {idx:20805,version:'7',when:1795495017405,tag:'17405_onehr_360_rater_rank',breakpoints:true},
+ {idx:20806,version:'7',when:1795495017406,tag:'17406_onehr_360_results_guard',breakpoints:true},
+ {idx:20807,version:'7',when:1795495017407,tag:'17407_onehr_360_report_release_admin',breakpoints:true},
+ {idx:20808,version:'7',when:1795495017408,tag:'17408_onehr_360_release_anyway',breakpoints:true},
+ {idx:20809,version:'7',when:1795495017409,tag:'17409_onehr_idp27_plan',breakpoints:true},
+ {idx:20810,version:'7',when:1795495017410,tag:'17410_onehr_idp27_checkin',breakpoints:true},
+ {idx:20811,version:'7',when:1795495017411,tag:'17411_onehr_idp27_feedback',breakpoints:true},
+ {idx:20900,version:'7',when:1795495017500,tag:'17500_onehr_reminder_openings',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

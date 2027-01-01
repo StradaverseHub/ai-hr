@@ -42,7 +42,7 @@ export type AdminPart = (typeof adminCards)[number]['parts'][number];
 /** Content a page draws that is not one of the cycle page's cards. */
 export type AdminExtra = 'overview' | 'allCycles' | 'policyPointer';
 /** An existing route under /performance/[cycleId] that a page stands for (it keeps its own address, D8). */
-export type AdminRoute = 'release' | 'records' | 'reports' | 'late-passes';
+export type AdminRoute = 'release' | 'records' | 'reports' | 'late-passes' | 'kpi-targets' | 'bu-kpis';
 export type AdminPage = { readonly key: string; readonly parts: readonly AdminPart[]; readonly extra?: AdminExtra; readonly route?: AdminRoute; readonly hidden?: boolean };
 export type AdminTab = { readonly key: string; readonly pages: readonly AdminPage[] };
 export type AdminSection = { readonly key: string; readonly group: 'top' | 'modules' | 'end'; readonly module?: OverviewModule; readonly tabs: readonly AdminTab[] };
@@ -63,6 +63,8 @@ export const adminSections = [
       { key: 'progress', parts: ['progress.pm', 'assessments'] },
       { key: 'importKpiTargets', parts: ['kpiImport'] },
       { key: 'fillBuKpi', parts: ['companyKpi'] },
+      { key: 'kpiTargets', parts: [], route: 'kpi-targets' },
+      { key: 'buKpis', parts: [], route: 'bu-kpis' },
     ] },
     // DQ-4: the policy form stays whole on Cycle › Calendar, so this tab points there.
     { key: 'settings', pages: [{ key: 'settings', parts: [], extra: 'policyPointer' }] },

@@ -4,6 +4,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
+import { withPerformanceTenant } from '../../../core/module-gate';
 import { loadAccess } from './access-store';
 
 export type KpiAdminItem = 'pm.bu_kpi' | 'pm.kpi_add' | 'pm.kpi_edit' | 'pm.kpi_delete' | 'pm.kpi_reorder';
@@ -23,3 +24,11 @@ export async function ownsCompany(tx: Tx, companyId: string) {
   const [row] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_admin(${companyId}::uuid) as ok`);
   return !!row?.ok;
 }
+
+/** Whether the KPI pages open for this person on this cycle: the menu shows their links on the same answer. */
+export const canViewKpiAdmin = (ctx: SessionContext, cycleId: string) =>
+  withPerformanceTenant(ctx, async (tx) => (await loadKpiAdminAccess(tx, ctx, cycleId)).mayView);
+
+/** Whether the Email page opens for this person: the super admin's alone. */
+export const canOpenEmails = (ctx: SessionContext) =>
+  withPerformanceTenant(ctx, async (tx) => (await loadAccess(tx, ctx)).isSuper);

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { moduleLayout } from '@/lib/module-layout';
 import { UiThemeArea } from '@/components/ui-theme-context';
@@ -22,6 +23,7 @@ export default async function PerformanceLayout({ children }: { children: ReactN
       <div data-area-theme="performance">
         <div className="pt-band" data-area-band>
           <p className="pt-band-title">{t('performanceTalent')}</p>
+          <Link href="/performance/onehr/help" className="ms-auto text-sm">Help</Link>
         </div>
         <div className="pt-area-body">
           <UiThemeArea>{children}</UiThemeArea>

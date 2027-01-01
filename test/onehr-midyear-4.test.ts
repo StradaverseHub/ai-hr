@@ -23,7 +23,9 @@ function worldOf(c: Case): World {
     cycles: (w.cycles as Obj[]).map((x) => ({ id: x.id as number, panelSize: (x.panel_size ?? null) as number | null, assessorCap: (x.assessor_cap ?? null) as number | null })),
     users: users.map((u) => ({ id: u.id as number, fullName: `Person ${String(u.id)}`, employeeId: `P${String(u.id).padStart(4, '0')}`, managerId: (u.manager_id ?? null) as number | null })),
     assignments: asg.map((a) => ({ id: a.id as number, cycleId: a.cycle_id as number, subjectId: a.subject_id as number, assessorId: a.assessor_id as number, relationship: a.relationship as string,
-      archived: !!a.archived, archiveReason: (a.archive_reason ?? null) as string | null, archivedBy: null, status: a.status as string, submittedAt: (a.submitted_at ?? null) as string | null })),
+      archived: !!a.archived, archiveReason: (a.archive_reason ?? null) as string | null, archivedBy: null, status: a.status as string, submittedAt: (a.submitted_at ?? null) as string | null,
+      // The pinned oracle numbered raters by this value, so it stands in for the stored random rank.
+      raterRank: String(a.submitted_at ?? '') })),
     remarks: ((w.remarks ?? []) as Obj[]).map((r) => ({ assignmentId: r.assignment_id as number, remark: r.remark as string })),
     writes: [], rated: w.rated as Record<string, boolean>, gradeh: w.gradeh as number[][], configCycle: w.configCycle as number | null, actor: w.actor as number,
   };
@@ -79,7 +81,7 @@ function world(rows: [number, number, number, Partial<m.PanelAssignment>?][], ca
   return {
     settings: { assessor_cap: cap === null ? 'none' : String(cap) }, cycles: [{ id: 1, panelSize: null, assessorCap: null }],
     users: [1, 2, 3, 10, 11, 12, 13, 20].map((id) => ({ id, fullName: `Person ${id}`, employeeId: `P${id}`, managerId: null })),
-    assignments: rows.map(([id, s, a, more]) => ({ id, cycleId: 1, subjectId: s, assessorId: a, relationship: 'peer', archived: false, archiveReason: null, archivedBy: null, status: 'pending', submittedAt: null, ...more })),
+    assignments: rows.map(([id, s, a, more]) => ({ id, cycleId: 1, subjectId: s, assessorId: a, relationship: 'peer', archived: false, archiveReason: null, archivedBy: null, status: 'pending', submittedAt: null, raterRank: '', ...more })),
     writes: [],
   };
 }

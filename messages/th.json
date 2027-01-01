@@ -33395,6 +33395,11 @@
       "unlink": "ยกเลิกการเชื่อมโยง"
     },
     "panelTarget": "จำนวนผู้ประเมินสูงสุดต่อกลุ่ม",
+    "raterCap": "จำนวนคนสูงสุดที่หนึ่งคนประเมิน",
+    "panelLimits": "ขนาดคณะผู้ประเมินและเพดานผู้ประเมิน",
+    "panelLimitsHelp": "การลดตัวเลขจะไม่นำใครที่อยู่ในคณะแล้วออก",
+    "savePanelLimits": "บันทึก",
+    "noMaximum": "ไม่จำกัด",
     "panelControls": "จัดการกลุ่มข้อเสนอแนะ",
     "feedbackArchived": "ข้อเสนอแนะที่เก็บถาวร",
     "restoreFeedback": "คืนค่าข้อเสนอแนะ",
@@ -34561,6 +34566,13 @@
         "step2Body": "พวกเขาจะเห็น{what}สุดท้ายของตนสำหรับ {cycle} และจะไม่เห็นการเปลี่ยนแปลงระหว่างขั้นตอน",
         "step2WhatThree": "ระดับและสถานะทาเลนต์",
         "step2Report": "พวกเขาจะเห็นรายงาน 360 ของตน โดยความเห็นของเพื่อนร่วมงานจะแสดงแบบไม่ระบุชื่อ",
+        "belowTitle": "ผู้ประเมินน้อยเกินไป",
+        "belowConfirm": "เผยแพร่ต่อไป",
+        "belowName": "ชื่อ",
+        "belowIn": "ผู้ประเมินที่ส่งแล้ว",
+        "belowMinimum": "ขั้นต่ำ",
+        "belowOne": "มีผู้ประเมินส่งเพียง {n} จาก {min} คน พนักงานอาจเดาได้ว่าใครเขียนความคิดเห็น",
+        "belowMany": "{count} จาก {selected} คนมีผู้ประเมินน้อยเกินไป พนักงานอาจเดาได้ว่าใครเขียนความคิดเห็น",
         "goingTo": "ส่งถึง",
         "leadersSince": "อยู่ที่ผู้นำตั้งแต่ {date}",
         "held": "{count, plural, other {ไม่รวม: # คนยังไม่ได้ส่งถึงผู้นำของตน}}",
@@ -42282,7 +42294,9 @@
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
       "builtByAgent": "Built by the agent",
-      "latePasses": "Late passes"
+      "latePasses": "Late passes",
+      "kpiTargets": "KPI targets",
+      "buKpis": "Unit KPIs"
     },
     "state": {
       "on": "On for {cycle}",

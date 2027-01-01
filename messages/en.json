@@ -33395,6 +33395,11 @@
       "unlink": "Unlink"
     },
     "panelTarget": "Maximum assessors per panel",
+    "raterCap": "Most people one person rates",
+    "panelLimits": "Panel size and rater cap",
+    "panelLimitsHelp": "A lower figure removes nobody already on a panel.",
+    "savePanelLimits": "Save",
+    "noMaximum": "No maximum",
     "panelControls": "Manage feedback panel",
     "feedbackArchived": "Archived feedback",
     "restoreFeedback": "Restore feedback",
@@ -34561,6 +34566,13 @@
         "step2Body": "They will see their final {what} for {cycle}. They never see the moves between steps.",
         "step2WhatThree": "bands and talent status",
         "step2Report": "They will see their 360 report; colleagues' words appear without names.",
+        "belowTitle": "Too few raters",
+        "belowConfirm": "Release anyway",
+        "belowName": "Name",
+        "belowIn": "Raters in",
+        "belowMinimum": "Minimum",
+        "belowOne": "{min, plural, one {Only {n} of {min} rater in.} other {Only {n} of {min} raters in.}} The employee may guess who wrote the comments.",
+        "belowMany": "{count, plural, one {{count} of {selected} people has too few raters in.} other {{count} of {selected} people have too few raters in.}} They may guess who wrote the comments.",
         "goingTo": "Going to",
         "leadersSince": "With leaders since {date}",
         "held": "{count, plural, one {Left out: # person is not with their leaders yet} other {Left out: # people are not with their leaders yet}}",
@@ -42282,7 +42294,9 @@
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
       "builtByAgent": "Built by the agent",
-      "latePasses": "Late passes"
+      "latePasses": "Late passes",
+      "kpiTargets": "KPI targets",
+      "buKpis": "Unit KPIs"
     },
     "state": {
       "on": "On for {cycle}",

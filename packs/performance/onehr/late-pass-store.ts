@@ -9,6 +9,8 @@ export type Opening = Pick<PartDates, 'latePassUntil' | 'reopenUntil'>;
 export interface Openings {
   /** `holder` is who does the step. Name `subject` (whose record) where the step is about somebody else. */
   get(holderEmploymentId: string, part: WindowCell, subjectEmploymentId?: string): Opening;
+  /** When each opening that has an end stops. */
+  readonly ends?: readonly string[];
 }
 /** A leader's performance and potential share one pass, stored under the performance cell. */
 export const storedCell = (part: string) => (part === 'pot_buceo' ? 'pm_buceo' : part === 'pot_hod' ? 'pm_hod' : part);
@@ -36,6 +38,7 @@ export async function loadOpenings(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>
       and not coalesce(app.onehr_subject_released(o.cycle_id, o.subject_employment_id), false)`) : [];
   const all = [...rows].map(r => ({ ...r, until: r.until_at === null ? null : new Date(r.until_at).toISOString() }));
   return {
+    ends: all.flatMap(r => (r.until ? [r.until] : [])),
     get(holder, part, subject) {
       const cell = storedCell(part);
       const out: Opening = {};
@@ -56,25 +59,33 @@ export async function useOpenings(tx: Tx, cycleId: string, holderEmploymentId: s
   await tx.execute(sql`select app.onehr_openings_used(${cycleId}::uuid, ${holderEmploymentId}::uuid, array[${list}]::text[], ${subjectEmploymentId}::uuid)`);
 }
 
+type Dated = Pick<Policy, 'windows' | 'opensByDate'>;
+const datesOf = (policy: Dated, part: WindowCell) => ({ opensAt: policy.windows[part]?.opensAt ?? null, closesAt: policy.windows[part]?.closesAt ?? null, opensByDate: policy.opensByDate });
+
 /** The cycle's dates as these holders have them: a closed step held open by a late pass or a reopen closes when that ends.
- * Every window check on a policy then answers for them. No read when none of the steps has closed. */
-export async function openedPolicy<P extends Pick<Policy, 'windows' | 'opensByDate'>>(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>, cycleId: string, policy: P,
-  parts: readonly WindowCell[], holderEmploymentIds: readonly string[], subjectEmploymentId?: string, now = new Date()): Promise<P> {
-  const dates = (part: WindowCell) => ({ opensAt: policy.windows[part]?.opensAt ?? null, closesAt: policy.windows[part]?.closesAt ?? null, opensByDate: policy.opensByDate });
-  const closed = parts.filter(part => partState(dates(part), now).state === 'closed');
-  if (!closed.length || !holderEmploymentIds.length) return policy;
-  const openings = await loadOpenings(tx, ctx, cycleId, holderEmploymentIds);
+ * Every window check on a policy then answers for them. */
+export function withOpenings<P extends Dated>(policy: P, openings: Openings, parts: readonly WindowCell[], holderEmploymentIds: readonly string[], subjectEmploymentId?: string, now = new Date()): P {
   const windows: Policy['windows'] = { ...policy.windows };
-  for (const part of closed) {
-    const own = dates(part);
+  let changed = false;
+  for (const part of parts) {
+    const own = datesOf(policy, part);
+    if (partState(own, now).state !== 'closed') continue;
     for (const holder of holderEmploymentIds) {
       const opening = openings.get(holder, part, subjectEmploymentId);
       if (!partState({ ...own, ...opening }, now).canAct) continue;
       // An opening with no end leaves the step with no closing date.
       const ends = [opening.reopenUntil, opening.latePassUntil].filter((u): u is string => !!u).sort((a, b) => Date.parse(b) - Date.parse(a));
       windows[part] = { opensAt: own.opensAt ?? own.closesAt, closesAt: opening.reopenUntil === null ? null : ends[0] ?? null };
+      changed = true;
       break;
     }
   }
-  return { ...policy, windows };
+  return changed ? { ...policy, windows } : policy;
+}
+
+/** `withOpenings`, reading the openings first. No read when none of the steps has closed. */
+export async function openedPolicy<P extends Dated>(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>, cycleId: string, policy: P,
+  parts: readonly WindowCell[], holderEmploymentIds: readonly string[], subjectEmploymentId?: string, now = new Date()): Promise<P> {
+  if (!holderEmploymentIds.length || !parts.some(part => partState(datesOf(policy, part), now).state === 'closed')) return policy;
+  return withOpenings(policy, await loadOpenings(tx, ctx, cycleId, holderEmploymentIds), parts, holderEmploymentIds, subjectEmploymentId, now);
 }

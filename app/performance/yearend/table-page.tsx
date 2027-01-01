@@ -49,6 +49,7 @@ export async function TablePage({ seat, searchParams }: { seat: 'bu' | 'cg' | 'b
         ))}
         <Link href={href(chosen.pick, 'pm', unit)} aria-current={axis === 'pm' ? 'page' : undefined}>Performance</Link>
         <Link href={href(chosen.pick, 'pot', unit)} aria-current={axis === 'pot' ? 'page' : undefined}>Potential</Link>
+        {seat === 'bg' && <Link href={`/performance/yearend/talent-box/bg?bg=${encodeURIComponent(keyOf(chosen.pick))}`}>Talent Box</Link>}
       </nav>
       <TableScreen key={`${chosen.key}-${unit ?? ''}-${axis}`} axis={axis} pick={pick} table={view.table}
         nextHref={view.lockedOnTalentBox && axis === 'pot' ? `/performance/yearend/talent-box?${param}=${encodeURIComponent(keyOf(chosen.pick))}` : href(chosen.pick, 'pot', unit)}

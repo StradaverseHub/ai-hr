@@ -33395,6 +33395,11 @@
       "unlink": "Nyahpaut"
     },
     "panelTarget": "Penilai maksimum setiap panel",
+    "raterCap": "Bilangan orang paling ramai dinilai oleh seorang",
+    "panelLimits": "Saiz panel dan had penilai",
+    "panelLimitsHelp": "Angka yang lebih rendah tidak mengeluarkan sesiapa yang sudah berada dalam panel.",
+    "savePanelLimits": "Simpan",
+    "noMaximum": "Tiada had",
     "panelControls": "Urus panel maklum balas",
     "feedbackArchived": "Maklum balas diarkibkan",
     "restoreFeedback": "Pulihkan maklum balas",
@@ -34561,6 +34566,13 @@
         "step2Body": "Mereka akan melihat {what} akhir mereka untuk {cycle}. Mereka tidak pernah melihat perubahan antara langkah.",
         "step2WhatThree": "jalur dan status bakat",
         "step2Report": "Mereka akan melihat laporan 360 mereka; kata-kata rakan sekerja dipaparkan tanpa nama.",
+        "belowTitle": "Penilai terlalu sedikit",
+        "belowConfirm": "Keluarkan juga",
+        "belowName": "Nama",
+        "belowIn": "Penilai diterima",
+        "belowMinimum": "Minimum",
+        "belowOne": "Hanya {n} daripada {min} penilai diterima. Pekerja mungkin dapat meneka siapa yang menulis komen.",
+        "belowMany": "{count} daripada {selected} orang mempunyai penilai yang terlalu sedikit. Mereka mungkin dapat meneka siapa yang menulis komen.",
         "goingTo": "Kepada",
         "leadersSince": "Bersama pemimpin sejak {date}",
         "held": "{count, plural, other {Dikecualikan: # orang belum bersama pemimpin mereka}}",
@@ -42282,7 +42294,9 @@
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
       "builtByAgent": "Built by the agent",
-      "latePasses": "Late passes"
+      "latePasses": "Late passes",
+      "kpiTargets": "KPI targets",
+      "buKpis": "Unit KPIs"
     },
     "state": {
       "on": "On for {cycle}",

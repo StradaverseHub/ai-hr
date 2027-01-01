@@ -7,6 +7,7 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import { onehrPanel } from '../../../db/schema';
+import { raterCapRefusal } from './panel-limits';
 
 const reviews=(ids?:string[])=>ids===undefined?sql`NULL::uuid[]`:ids.length?sql`ARRAY[${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)}]`:sql`'{}'::uuid[]`;
 
@@ -42,4 +43,12 @@ export async function lockPanelMember(tx:Tx,reviewId:string,requestId:string){
 export type PanelChange='relationship'|'assign'|'archive'|'restore'|'reset';
 export async function changePanelMember(tx:Tx,requestId:string,change:PanelChange,relationship:string|null=null,reason:string|null=null){
  await tx.execute(sql`select app.onehr_admin_panel_member(${requestId}::uuid,${change}::text,${relationship}::text,${reason}::text)`);
+}
+
+/** The one check before anyone is given one more person to rate: a new row, or an archived one coming back. */
+export async function assertRaterCapTx(tx:Tx,reviewId:string,peerEmploymentId:string,name:string|null,cap:number|null){
+ if(cap===null)return;
+ const [row]=await tx.execute<{n:number|null}>(sql`select app.onehr_rater_load(${reviewId}::uuid,${peerEmploymentId}::uuid) as n`);
+ if(row?.n==null)throw Error('Subject not available.');
+ const refusal=raterCapRefusal(name,row.n,cap);if(refusal)throw Error(refusal);
 }

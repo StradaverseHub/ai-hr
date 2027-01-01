@@ -1,4 +1,5 @@
 /** The frame's own cards: the agent, Your next step, Where you stand (or not in this cycle) and History. */
+import type { CheckinRow } from '@/packs/performance/onehr/idp27-dashboard-rows';
 import type { HomePartDates } from '@/packs/performance/onehr/home-cards';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -45,9 +46,10 @@ export async function DashboardAgent({ view }: { view: PerformanceHomeView }) {
   );
 }
 
-type Line = { key: string; title: string; line: string | null; due: string | null; href: string; button: string };
+type Line = { key: string; title: string; line: string | null; due: string | null; dueText?: string | null; href: string; button: string };
 
-export async function NextCard({ view }: { view: PerformanceHomeView }) {
+/** `first`: ready-made rows that come before the cycle's own. */
+export async function NextCard({ view, first = [] }: { view: PerformanceHomeView; first?: readonly CheckinRow[] }) {
   const t = await getTranslations('performanceDashboard.next');
   const tHome = await getTranslations('performanceHome');
   const day = await dayFormat();
@@ -57,7 +59,7 @@ export async function NextCard({ view }: { view: PerformanceHomeView }) {
     row.kind === 'team' ? { key: 'team', title: tHome('team.title'), line: tHome('team.waiting', { count: row.total }), due: null, href: row.href, button: tHome('team.open') }
       : row.kind === 'lead' ? { key: row.key, title: row.title, line: null, due: null, href: row.href, button: t('openRow') }
         : { key: 'feedback', title: t('titles.feedback360', { count: row.count }), line: t('lines.feedback360'), due: null, href: row.href, button: t('openRow') };
-  const lines: Line[] = [];
+  const lines: Line[] = first.map((row) => ({ ...row, due: null }));
   const primary = next?.primary ?? null;
   if (primary?.kind === 'own') {
     const n = primary.next;
@@ -93,6 +95,7 @@ export async function NextCard({ view }: { view: PerformanceHomeView }) {
         <p className="text-sm font-medium">{l.title}</p>
         {l.line && <p className={SIDE}>{l.line}</p>}
       </div>
+      {l.dueText && <span className={SIDE}>{l.dueText}</span>}
       {l.due && <span className={SIDE}>{t('due', { date: day(l.due) })}</span>}
       <Button asChild size="sm" variant={first ? 'default' : 'outline'} className="ml-auto"><Link href={l.href}>{l.button}</Link></Button>
     </li>

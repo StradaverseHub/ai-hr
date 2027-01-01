@@ -24,7 +24,7 @@
  * NOTHING) decides "newly" atomically and survives a revoke. Delivery stays under AI-HR's notification rules:
  * the bell always, email only by tenant category policy and the recipient's consent (E-6).
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { eq, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
@@ -68,10 +68,33 @@ async function cyclePolicy(tx: Tx, cycleId: string): Promise<{ cycleId: string; 
   if (!row) throw Error('Performance review cycle not found.');
   return { cycleId, policy: policySchema.parse(row.policy), status: row.status };
 }
-/** The 360 report is released from a closed result only (12170), and needs the valid minimum: `minimumRaters`, which 12210 repeats in the database. */
-async function feedbackReady(tx: Tx, review: Review, policy: Policy): Promise<boolean> {
-  const [row] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from app.onehr_panel_members(ARRAY[${review.reviewId}::uuid]) p where p.archived_at is null and p.submitted_at is not null`);
-  return (row?.n ?? 0) >= minimumRaters(review.grade, policy);
+/** The 360 report is released from a closed result only (12170), and needs the valid minimum: `minimumRaters`, which the database repeats. Below it, only a confirmed "Release anyway" goes through (17408). */
+async function ratersIn(tx: Tx, reviewId: string): Promise<number> {
+  const [row] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from app.onehr_panel_members(ARRAY[${reviewId}::uuid]) p where p.archived_at is null and p.submitted_at is not null`);
+  return row?.n ?? 0;
+}
+
+export type BelowMinimum = { key: string; selected: number; rows: { reviewId: string; n: number; min: number }[] };
+/** The people whose report is about to go out with too few raters in: closed, not released yet, below the minimum. */
+async function releaseBelowMin(tx: Tx, reviews: readonly Pick<Review, 'reviewId' | 'cycleId' | 'grade'>[], policy: Policy) {
+  const out: BelowMinimum['rows'] = [];
+  for (const r of reviews) {
+    const [released] = await tx.select({ at: assessmentRelease[EMPLOYEE.feedback] }).from(assessmentRelease).where(eq(assessmentRelease.reviewId, r.reviewId));
+    if (released?.at || !(await resolves(tx, r.reviewId))?.closed) continue;
+    const n = await ratersIn(tx, r.reviewId), min = minimumRaters(r.grade, policy);
+    if (n < min) out.push({ reviewId: r.reviewId, n, min });
+  }
+  return out;
+}
+/** Ties the "Release anyway" answer to the people and numbers the box showed: any change asks again. */
+const belowKey = (cycleId: string, rows: BelowMinimum['rows']) =>
+  createHash('sha256').update(JSON.stringify(['release-below', cycleId, rows.map((r) => [r.reviewId, r.n, r.min]).sort()])).digest('base64url');
+
+/** What the single-person release button asks first: null unless this viewer may release the report and too few raters are in. */
+export async function reportReleaseBelowTx(tx: Tx, review: Pick<Review, 'reviewId' | 'cycleId' | 'grade'>, policy: Policy) {
+  if (!(await flag(tx, sql`app.onehr_report_release_admin(${review.reviewId}::uuid)`))) return null;
+  const rows = await releaseBelowMin(tx, [review], policy);
+  return rows[0] ? { key: belowKey(review.cycleId, rows), n: rows[0].n, min: rows[0].min } : null;
 }
 
 type Change = { review: Review; component: ReleaseComponent; outcome: ReleaseOutcome; next: ReleaseRow; before: ReleaseRow };
@@ -80,7 +103,7 @@ type Change = { review: Review; component: ReleaseComponent; outcome: ReleaseOut
  * One review, every requested component, from the locked row. The caller holds the review's advisory lock
  * and has already decided authority. Returns one change per component.
  */
-async function releaseReviewTx(tx: Tx, ctx: SessionContext, review: Review, policy: Policy, components: readonly ReleaseComponent[], step: ReleaseStep, action: ReleaseAction, now: Date): Promise<Change[]> {
+async function releaseReviewTx(tx: Tx, ctx: SessionContext, review: Review, policy: Policy, components: readonly ReleaseComponent[], step: ReleaseStep, action: ReleaseAction, now: Date, anyway?: { n: number; min: number }): Promise<Change[]> {
   const [locked] = await tx.select().from(assessmentRelease).where(eq(assessmentRelease.reviewId, review.reviewId)).for('update');
   const has = action === 'release' ? await resolves(tx, review.reviewId) : undefined;
   const patch: Record<string, Date | null> = {}, changes: Change[] = [];
@@ -90,7 +113,7 @@ async function releaseReviewTx(tx: Tx, ctx: SessionContext, review: Review, poli
       leader: isLeaderComponent(component) ? ((locked?.[LEADER[component]] as Date | null | undefined) ?? null) : null,
     };
     const resolvable = action !== 'release' ? true
-      : component === 'feedback' ? !!has?.closed && await feedbackReady(tx, review, policy)
+      : component === 'feedback' ? !!has?.closed && (!!anyway || await ratersIn(tx, review.reviewId) >= minimumRaters(review.grade, policy))
       : !!has?.[component];
     const decided = decideRelease(component, before, step, action, resolvable, now);
     if (decided.outcome === 'done') {
@@ -100,6 +123,9 @@ async function releaseReviewTx(tx: Tx, ctx: SessionContext, review: Review, poli
     changes.push({ review, component, outcome: decided.outcome, next: decided.next, before });
   }
   if (!Object.keys(patch).length) return changes;
+  // The database refuses a report below the minimum unless this transaction names the review and its count.
+  const below = anyway && patch[EMPLOYEE.feedback] ? anyway : undefined;
+  if (below) await tx.execute(sql`select set_config('app.onehr_release_anyway', ${`${review.reviewId}:${below.n}`}, true)`);
   const columns = patch as Partial<typeof assessmentRelease.$inferInsert>;
   if (locked) await tx.update(assessmentRelease).set({ ...columns, updatedBy: ctx.userId!, updatedAt: now }).where(eq(assessmentRelease.reviewId, review.reviewId));
   else await tx.insert(assessmentRelease).values({ tenantId: ctx.tenantId, reviewId: review.reviewId, ...columns, updatedBy: ctx.userId!, updatedAt: now });
@@ -110,7 +136,8 @@ async function releaseReviewTx(tx: Tx, ctx: SessionContext, review: Review, poli
     const eventType = employeeChanged ? (action === 'release' ? 'onehr.result-released' : 'onehr.result-revoked') : (action === 'release' ? 'onehr.result-released-to-leaders' : 'onehr.result-revoked-from-leaders');
     await appendEvent(tx, {
       tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: review.reviewId, eventType, actor: actorOf(ctx),
-      subjectEmploymentId: employeeChanged ? review.employmentId : undefined, payload: { component: c.component, step, interim: action === 'release' ? interim : undefined },
+      subjectEmploymentId: employeeChanged ? review.employmentId : undefined, payload: { component: c.component, step, interim: action === 'release' ? interim : undefined,
+        ...(below && c.component === 'feedback' ? { belowMinimum: true, raters: below.n, minimum: below.min } : {}) },
     });
   }
   return changes;
@@ -173,7 +200,7 @@ function dedupe<T extends { reviewId: string; component: string; step: string; r
 // ── Per-person panel: both steps at once (the source's form without a step) ──────────────────────────────
 
 /** Kept for the per-person admin panel: release or revoke one component to leaders and the person together. */
-export async function releaseOnehrResult(ctx: SessionContext, reviewId: string, component: ReleaseComponent, release: boolean) {
+export async function releaseOnehrResult(ctx: SessionContext, reviewId: string, component: ReleaseComponent, release: boolean, anyway?: string) {
   uuid.parse(reviewId); z.enum(['performance', 'potential', 'talent', 'feedback']).parse(component); z.boolean().parse(release);
   return withPerformanceTenant(ctx, async (tx) => {
     const [row] = await tx.execute<{ reviewId: string; cycleId: string; employmentId: string; companyId: string; grade: string }>(sql`
@@ -181,13 +208,17 @@ export async function releaseOnehrResult(ctx: SessionContext, reviewId: string, 
     if (!row || !(await flag(tx, sql`app.onehr_cycle_admin(${row.cycleId}::uuid)`))) throw Error('Performance administrator access is required.');
     if (await flag(tx, sql`exists(select 1 from employment e where e.id=${row.employmentId}::uuid and app.is_self_person(e.person_id))`)) throw Error('Ask another administrator to release your results.');
     if (!(await flag(tx, sql`app.onehr_release_admin(${reviewId}::uuid)`))) throw Error('Performance administrator access is required.');
+    // The 360 report: only a super administrator of the person's company gives it or takes it back.
+    if (component === 'feedback' && !(await flag(tx, sql`app.onehr_report_release_admin(${reviewId}::uuid)`))) throw Error('Only a super administrator can release or take back a 360 report.');
     const cycle = await cyclePolicy(tx, row.cycleId), now = new Date();
     if (release && isEarlyYearCycle(cycle.policy)) throw Error('Only KPI setting runs in an Early Year.');
     await lockReview(tx, reviewId);
     const has = release ? await resolves(tx, reviewId) : undefined;
     if (release && !has) throw Error('This assessment is not available for release.');
     if (release && component === 'feedback' && !has?.closed) throw Error('Close this assessment before releasing its 360 report.');
-    const [change] = await releaseReviewTx(tx, ctx, row, cycle.policy, [component], 'both', release ? 'release' : 'revoke', now);
+    const [below] = release && component === 'feedback' ? await releaseBelowMin(tx, [row], cycle.policy) : [];
+    if (below && anyway !== belowKey(row.cycleId, [below])) throw Error(`Only ${below.n} of ${below.min} raters are in. Confirm "Release anyway" to release this report.`);
+    const [change] = await releaseReviewTx(tx, ctx, row, cycle.policy, [component], 'both', release ? 'release' : 'revoke', now, below);
     if (change.outcome === 'no-result') throw Error(component === 'feedback' ? 'Enough valid feedback submissions are required before releasing the report.' : 'There is no result to release for this component yet.');
     if (release) await noticesTx(tx, ctx, cycle, [change], 'both', now);
   });
@@ -201,10 +232,12 @@ const bulkSchema = z.object({
   result: z.enum(releaseResults),
   step: z.enum(releaseSteps),
   action: z.enum(['release', 'revoke']),
+  /** The key of the "too few raters" box the releaser answered with "Release anyway". */
+  anyway: z.string().max(64).optional(),
 });
 export type BulkReleaseInput = z.input<typeof bulkSchema>;
 type Counts = Partial<Record<ReleaseComponent, number>>;
-export type BulkReleaseResult = { done: Counts; noResult: Counts; leadersFirst: Counts; stillWithEmployee: Counts; notAllowed: number; notified: Notified };
+export type BulkReleaseResult = { done: Counts; noResult: Counts; leadersFirst: Counts; stillWithEmployee: Counts; notAllowed: number; notified: Notified; below?: BelowMinimum };
 const bump = (m: Counts, c: ReleaseComponent) => { m[c] = (m[c] ?? 0) + 1; };
 
 /**
@@ -222,15 +255,17 @@ export async function releaseOnehrResults(ctx: SessionContext, raw: BulkReleaseI
     const components = requestedComponents(p.result, p.step, cycle.policy.modules.tm);
     const out: BulkReleaseResult = { done: {}, noResult: {}, leadersFirst: {}, stillWithEmployee: {}, notAllowed: 0, notified: { leaders: 0, people: 0 } };
     const reviews = await tx.execute<Review & { allowed: boolean }>(sql`
-      select r.review_id as "reviewId", r.cycle_id as "cycleId", r.employment_id as "employmentId", r.company_id as "companyId", r.grade, app.onehr_release_admin(r.review_id) as allowed
+      select r.review_id as "reviewId", r.cycle_id as "cycleId", r.employment_id as "employmentId", r.company_id as "companyId", r.grade,
+        app.onehr_release_admin(r.review_id) and (${p.result !== 'feedback'}::boolean or app.onehr_report_release_admin(r.review_id)) as allowed
       from performance_onehr_review r where r.review_id = any(${uuids(ids)}) and r.cycle_id=${p.cycleId}::uuid order by r.review_id`);
     out.notAllowed = ids.length - reviews.filter((r) => r.allowed).length;
     if (!components.length) return out;
-    const changes: Change[] = [];
-    for (const r of reviews.filter((x) => x.allowed)) {
-      await lockReview(tx, r.reviewId);
-      changes.push(...await releaseReviewTx(tx, ctx, r, cycle.policy, components, p.step, p.action, now));
-    }
+    const changes: Change[] = [], allowed = reviews.filter((x) => x.allowed);
+    for (const r of allowed) await lockReview(tx, r.reviewId);
+    const below = p.action === 'release' && components.includes('feedback') ? await releaseBelowMin(tx, allowed, cycle.policy) : [];
+    // Nobody is released until the box for exactly these people and numbers has been answered.
+    if (below.length && p.anyway !== belowKey(p.cycleId, below)) return { ...out, below: { key: belowKey(p.cycleId, below), selected: ids.length, rows: below } };
+    for (const r of allowed) changes.push(...await releaseReviewTx(tx, ctx, r, cycle.policy, components, p.step, p.action, now, below.find((b) => b.reviewId === r.reviewId)));
     for (const c of changes) {
       if (c.outcome === 'done' || c.outcome === 'unchanged') bump(out.done, c.component);
       else if (c.outcome === 'no-result') bump(out.noResult, c.component);
@@ -270,7 +305,7 @@ export async function getOnehrReleaseBoard(ctx: SessionContext, cycleId: string,
     const cycle = await cyclePolicy(tx, cycleId);
     const [named] = await tx.execute<{ name: string }>(sql`select name from review_cycle where id=${cycleId}::uuid`);
     type Raw = { review_id: string; employment_id: string; company_id: string; grade: string; full_name: string | null; employee_code: string | null; company: string; business_group: string; department: string | null;
-      card: Card; panels: number; pl: string | null; ol: string | null; tl: string | null; pe: string | null; oe: string | null; te: string | null; fe: string | null };
+      card: Card; panels: number; report_admin: boolean; pl: string | null; ol: string | null; tl: string | null; pe: string | null; oe: string | null; te: string | null; fe: string | null };
     const rows = await tx.execute<Raw>(sql`
       select r.review_id, r.employment_id, r.company_id, r.grade, l.full_name, l.employee_code, co.legal_name as company, coalesce(bg.legal_name,'') as business_group,
        (select d.name from app.onehr_assignment a join department d on d.id=a.department_id and d.tenant_id=a.tenant_id
@@ -278,6 +313,7 @@ export async function getOnehrReleaseBoard(ctx: SessionContext, cycleId: string,
          and (a.valid_to is null or a.valid_to>(now() at time zone 'Asia/Kuala_Lumpur')::date) order by a.valid_from desc, a.id limit 1) as department,
        app.onehr_result_card(r.review_id) as card,
        coalesce(pp.n,0) as panels,
+       app.onehr_report_release_admin(r.review_id) as report_admin,
        rel.performance_leader_released_at as pl, rel.potential_leader_released_at as ol, rel.talent_leader_released_at as tl,
        rel.performance_released_at as pe, rel.potential_released_at as oe, rel.talent_released_at as te, rel.feedback_released_at as fe
       from performance_onehr_review r
@@ -303,7 +339,7 @@ export async function getOnehrReleaseBoard(ctx: SessionContext, cycleId: string,
       return {
         reviewId: r.review_id, employmentId: r.employment_id, name: r.full_name ?? '', employeeCode: r.employee_code, department: r.department, grade: r.grade, companyId: r.company_id, company: r.company, businessGroup: r.business_group,
         performance, potential, talent,
-        report: cycle.policy.modules.tm ? { final: r.panels >= minimum(r.grade), employeeAt: iso(r.fe) } : null,
+        report: cycle.policy.modules.tm && r.report_admin ? { final: r.panels >= minimum(r.grade), employeeAt: iso(r.fe) } : null,
         leaders: { lm: mine.filter((l) => l.leader_role === 'lm').map((l) => l.full_name), hod: mine.filter((l) => l.leader_role === 'hod').map((l) => l.full_name), bu: mine.filter((l) => l.leader_role === 'bu').map((l) => l.full_name) },
         state: releaseRowState([performance, potential, talent].filter((x): x is ReleaseBoardCell => !!x)),
       };

@@ -4,6 +4,7 @@ import Link from '@/components/intent-link';
 import { adminPageHref, adminSection, adminSectionHref, adminSectionList, visibleAdminPages, type AdminSection } from '@/packs/performance/onehr/admin-sections';
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { canOpenLatePasses } from '@/packs/performance/onehr/late-pass-screen';
+import { canOpenEmails, canViewKpiAdmin } from '@/packs/performance/onehr/kpi-admin-access';
 import { PerformanceAdminAssistant } from './admin-assistant';
 
 const groups = ['top', 'modules', 'end'] as const satisfies readonly AdminSection['group'][];
@@ -32,7 +33,12 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
   // The Late passes tab shows only to a role with a tick that opens it.
   const hideLate = current.tabs.some((x) => x.key === 'latePasses') && !await canOpenLatePasses(await requireOnehrAdminAccess());
   const tabs = current.tabs.filter((x) => !(hideLate && x.key === 'latePasses'));
-  const pages = visibleAdminPages(active), pageKey = page ?? pages[0]?.key, title = t(`sections.${current.key}`);
+  const emailLink = current.key === 'email' && await canOpenEmails(await requireOnehrAdminAccess());
+  // The KPI pages show only to a role that may open them on this cycle.
+  const kpiPage = (x: { route?: string }) => x.route === 'kpi-targets' || x.route === 'bu-kpis';
+  const listed = visibleAdminPages(active);
+  const hideKpi = listed.some(kpiPage) && !await canViewKpiAdmin(await requireOnehrAdminAccess(), cycleId);
+  const pages = listed.filter((x) => !(hideKpi && kpiPage(x))), pageKey = page ?? pages[0]?.key, title = t(`sections.${current.key}`);
   return (
     <div data-performance-admin className="mx-auto w-full max-w-[1600px] gap-6 md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
       <nav aria-label={t('nav.sections')} className="mb-4 min-w-0 md:mb-0">
@@ -57,6 +63,7 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
             <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
             {state && <span className={`rounded-full border px-2 py-0.5 text-xs ${state.on ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>{t(state.on ? 'state.on' : 'state.off', { cycle: state.cycle })}</span>}
             {cycleName && !state && <span className="text-sm text-muted-foreground">{cycleName}</span>}
+            {emailLink && <Link href="/performance/emails" className="ml-auto text-sm text-primary underline">Email switches and queue</Link>}
           </div>
           <nav aria-label={title} className="flex gap-1 overflow-x-auto border-b border-border">
             {tabs.map((x) => (

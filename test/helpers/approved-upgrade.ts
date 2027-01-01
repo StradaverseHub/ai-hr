@@ -1035,6 +1035,18 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:20500,when:1795495017100,tag:'17100_onehr_release_facts'},
  {idx:20600,when:1795495017200,tag:'17200_onehr_notice_bar'},
  {idx:20800,when:1795495017400,tag:'17400_onehr_split_year'},
+ {idx:20801,when:1795495017401,tag:'17401_onehr_email'},
+ {idx:20802,when:1795495017402,tag:'17402_onehr_360_rater_load'},
+ {idx:20803,when:1795495017403,tag:'17403_onehr_360_open_cycle_limits'},
+ {idx:20804,when:1795495017404,tag:'17404_onehr_360_rater_notes'},
+ {idx:20805,when:1795495017405,tag:'17405_onehr_360_rater_rank'},
+ {idx:20806,when:1795495017406,tag:'17406_onehr_360_results_guard'},
+ {idx:20807,when:1795495017407,tag:'17407_onehr_360_report_release_admin'},
+ {idx:20808,when:1795495017408,tag:'17408_onehr_360_release_anyway'},
+ {idx:20809,when:1795495017409,tag:'17409_onehr_idp27_plan'},
+ {idx:20810,when:1795495017410,tag:'17410_onehr_idp27_checkin'},
+ {idx:20811,when:1795495017411,tag:'17411_onehr_idp27_feedback'},
+ {idx:20900,when:1795495017500,tag:'17500_onehr_reminder_openings'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1753,6 +1765,18 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '17100_onehr_release_facts':'91d99489dcbf5b52baa4a95a08a182f1706776ae8cb6345e42b49a63f62f375d',
  '17200_onehr_notice_bar':'e1e6a72b1e436ff2ffb6e0ea829b65711dcaf9996c5df3a099cae78f2161c1ff',
  '17400_onehr_split_year':'c9864e362dea2796b1f1044f99cf0d0215f33e8125c38f7165afc85d31d55d7f',
+ '17401_onehr_email':'74372ea48aaf1b3ec16c3935014841c4314e64406c8517db90b78036ed21d9d4',
+ '17402_onehr_360_rater_load':'6c3942143cc91edaedbf119b276041a20ea90e2ef59516b4825addccc0111728',
+ '17403_onehr_360_open_cycle_limits':'a3a7048eb558ea090956bd7b51e68cab58adf5b63f6f43e0c4fb45bfd3923b1f',
+ '17404_onehr_360_rater_notes':'82b68f956d34ecbd26f9dd3d08f39ee5e809eec0165a53119620d2796014bfb8',
+ '17405_onehr_360_rater_rank':'46ae8a9b182141f49c591877e3d359d675576f3181a42bef17b4835bc596de21',
+ '17406_onehr_360_results_guard':'f64586062dd3374eb6245c9f818c98d502cf10c06cb0783c3d13a098af7aa250',
+ '17407_onehr_360_report_release_admin':'567dd122fd91b3c813b24723151bfb60044c68dd299b9ee7ff4f85022ddc1a1a',
+ '17408_onehr_360_release_anyway':'8fdf39c6476fd90332f489468ec82a1e05262febbe4caee125ee1c2058478bac',
+ '17409_onehr_idp27_plan':'1f74fac507784525b77cb250d3f409fd164c67daffd2908be40a711dbcb4e4c2',
+ '17410_onehr_idp27_checkin':'e64e06b2a9be525463f555733bf2c00808995a61e722d534e95e7340c21af4e7',
+ '17411_onehr_idp27_feedback':'89373879e6acc8a7053d4068a3d0b233cc1deb2151ce2cc6c7579818abe9f01e',
+ '17500_onehr_reminder_openings':'a37af55fe60e2a054993cfe187ebd19c81981b24142e5289761e5ea4aa804ead',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

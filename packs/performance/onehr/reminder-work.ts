@@ -1,9 +1,10 @@
-import type { Policy,Tier,WindowCell } from './model';
+import { windowCells,type Policy,type Tier,type WindowCell } from './model';
+import { withOpenings,type Openings } from './late-pass-store';
 import { assessmentWorkWindowOpen,leaderPendingEntries,leaderWorkspaceParts,reviewWorkspaceParts,type CalibrationWorkEntry,type ReviewWorkFacts } from './workspace-model';
 import { assessmentReminderMailSchema,assessmentReminderTaskKeys,type AssessmentReminderTask } from './reminder-model';
 
 export type ReminderWorkGraph={
- cycle:{id:string;companyId:string|null;name:string;periodEnd:string;policy:Pick<Policy,'kind'|'modules'|'windows'>};
+ cycle:{id:string;companyId:string|null;name:string;periodEnd:string;policy:Pick<Policy,'kind'|'modules'|'windows'|'opensByDate'>};
  actors:{userId:string;personId:string;name:string;employmentIds:string[];cycleAdmin:boolean}[];
  reviews:{id:string;companyId:string;employmentId:string;personId:string;name:string;reviewerEmploymentId:string|null;moderatorIds:string[];frozen:boolean;facts:ReviewWorkFacts}[];
  panels:{id:string;employmentId:string;reviewId:string}[];
@@ -14,18 +15,21 @@ type TaskBucket={ids:Set<string>;closesAt:string|null;people:Map<string,string>}
 export type ReminderWorkRecipient={userId:string;personId:string;employmentIds:string[];tasks:AssessmentReminderTask[]};
 
 /** One current work graph, one summary per login. The same phase/lock/window rules power the workspace.
+ * A late pass or a reopen counts through `withOpenings`, the rule each step's own save uses.
  * Company entitlements are supplied explicitly, including for a group-wide cycle. No user impersonation.
  */
-export function assessmentReminderWork(graph:ReminderWorkGraph,enabledCompanies:ReadonlySet<string>,now=new Date()):ReminderWorkRecipient[]{
+export function assessmentReminderWork(graph:ReminderWorkGraph,enabledCompanies:ReadonlySet<string>,now=new Date(),openings?:Openings):ReminderWorkRecipient[]{
  const {policy}=graph.cycle,byEmployment=new Map<string,typeof graph.actors>(),byUser=new Map(graph.actors.map(actor=>[actor.userId,actor]));
  const buckets=new Map<string,Map<TaskKey,TaskBucket>>(),reviews=new Map(graph.reviews.map(review=>[review.id,review]));
  for(const actor of graph.actors)for(const id of actor.employmentIds){const actors=byEmployment.get(id)??[];actors.push(actor);byEmployment.set(id,actors);}
  const bgOnly=new Set(graph.sessions.filter(session=>session.tier==='bg'&&(!session.companyId||enabledCompanies.has(session.companyId))).flatMap(session=>session.reviewerUserIds.filter(id=>!byUser.get(id)?.cycleAdmin)));
- function add(userId:string,key:TaskKey,id:string,cell:WindowCell|null,person?:{personId:string;name:string}){
-  if(cell&&!assessmentWorkWindowOpen(policy,cell,now))return;
+ // Calibration work keeps the cycle's own dates: its pages do not read late passes yet.
+ const datesFor=(holders:string[],subject?:string)=>openings?withOpenings(policy,openings,windowCells,holders,subject,now):policy;
+ function add(userId:string,key:TaskKey,id:string,cell:WindowCell|null,person?:{personId:string;name:string},dates=policy){
+  if(cell&&!assessmentWorkWindowOpen(dates,cell,now))return;
   const tasks=buckets.get(userId)??new Map<TaskKey,TaskBucket>();buckets.set(userId,tasks);
   const bucket=tasks.get(key)??{ids:new Set<string>(),closesAt:null,people:new Map<string,string>()};tasks.set(key,bucket);
-  bucket.ids.add(id);const closesAt=cell?policy.windows[cell]?.closesAt??null:null;
+  bucket.ids.add(id);const closesAt=cell?dates.windows[cell]?.closesAt??null:null;
   if(closesAt&&(!bucket.closesAt||Date.parse(closesAt)<Date.parse(bucket.closesAt)))bucket.closesAt=closesAt;
   if(person)bucket.people.set(person.personId,person.name);
  }
@@ -36,6 +40,7 @@ export function assessmentReminderWork(graph:ReminderWorkGraph,enabledCompanies:
   for(const actor of candidates.values()){
    const self=actor.personId===review.personId,manager=!self&&actor.employmentIds.includes(review.reviewerEmploymentId??''),assigned=actor.employmentIds.some(id=>review.moderatorIds.includes(id));
    if(self&&bgOnly.has(actor.userId)||!self&&!manager&&!assigned)continue;
+   const dates=datesFor(actor.employmentIds,review.employmentId);
    const parts=reviewWorkspaceParts(policy,review.facts,{self,manager,employmentIds:actor.employmentIds});
    for(const part of parts){
     if(part.state!=='open'||part.locked||review.frozen&&part.module!=='idp')continue;
@@ -45,13 +50,13 @@ export function assessmentReminderWork(graph:ReminderWorkGraph,enabledCompanies:
      if(part.module==='pm'&&part.stage==='setting')continue;
      key=part.module==='pm'?part.stage==='checkin'?'own_checkin':'own_results':part.module==='tm'?'own_competency':'own_plan';
     }else key=part.module==='pm'?part.stage==='setting'?'team_setting':'team_results':part.module==='tm'?'team_competency':'team_plan';
-    add(actor.userId,key,review.id,part.cell,self?undefined:review);
+    add(actor.userId,key,review.id,part.cell,self?undefined:review,dates);
    }
   }
  }
  if(policy.modules.tm)for(const panel of graph.panels){
   const review=reviews.get(panel.reviewId);if(!review||review.frozen||!enabledCompanies.has(review.companyId))continue;
-  for(const actor of byEmployment.get(panel.employmentId)??[])if(actor.personId!==review.personId)add(actor.userId,'feedback',panel.id,'f360');
+  for(const actor of byEmployment.get(panel.employmentId)??[])if(actor.personId!==review.personId)add(actor.userId,'feedback',panel.id,'f360',undefined,datesFor([panel.employmentId]));
  }
  for(const session of graph.sessions){
   if(session.companyId&&!enabledCompanies.has(session.companyId))continue;
