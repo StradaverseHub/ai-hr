@@ -46,7 +46,8 @@ stored and read back.
 - **Open: the row rule of `attendance_overtime_source` is asked once for every date.** `overtime_source_subject` (migration 0551) calls
   `app.overtime_attendance_visible`, which reads `attendance` under its own row rule, which works out everybody the reader may see. The rules of
   the calculation and the settlement ask for the source, so they repeat it. Measured with 5,000 employees who all work by an Overtime Pattern and
-  165,000 overtime dates, about 7 milliseconds for each date read: 1.5 seconds for a page of 50 employees, 5.0 for 200, 125 for the whole file.
+  165,000 overtime dates, 7 to 10 milliseconds for each date read: 1.5 to 2.1 seconds for a page of 50 employees, 5.0 to 7.4 for 200, 125 to 185
+  for the whole file (two runners).
   Who has overtime that was not sent is asked about the whole company, which would take minutes, so there the screens say that they could not
   tell. Attendance Breakdown reads the same table in the same way. A rule that asks once for a statement (`employment_id = any((select
   app.visible_employment_ids())::uuid[]) or app.can_admin_payroll_employment(employment_id) or app.can_admin_payroll_for(company_id)`, as
