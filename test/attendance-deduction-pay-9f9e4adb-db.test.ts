@@ -8,6 +8,7 @@ import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import * as s from '../db/schema';
 import {createMovementEvent} from '../core/movement';
+import {setEmploymentPayComponent} from '../core/pay-components';
 import {savePayFormula} from '../core/pay-formula';
 import {createIndividualTxnsBulk} from '../core/payroll-individual-txn';
 import {setPayrollConfig} from '../core/payroll-config';
@@ -125,6 +126,17 @@ describe('9f9e4adb · Absent',()=>{
   expect(await less(run,absent,colleague)).toBe(20_000);
   expect(await lines(onLeave)).toEqual([]);
   expect((await lines(joiner)).map(line=>line.days)).toEqual([[[may(19),1]]]);expect((await lines(leaver)).map(line=>line.days)).toEqual([[[may(7),1]]]);
+ },120_000);
+
+ it('is priced the same for an employee who also has an ongoing item worked out by a saved formula',async()=>{
+  const ruleId=await withSetting('Fictional absent beside a formula',{absent:days}),ongoing=await deductionItem(f,{code:'SKILL',kind:'allowance',source:'Return {#Basic} * 0.1'});
+  const id=(await worker(f,{ruleId,name:'Fictional with an ongoing formula'})).employmentId;
+  await setEmploymentPayComponent(f.ctx,{employmentId:id,componentId:ongoing,amount:0,effectiveFrom:may(1),allowZeroAmount:true});
+  await present(f,id,{except:[may(4),may(5)]});
+  const run=await processed(f);
+  // 2 days x 100.00. The ongoing item pays 5,000 x 0.1, and the day rate never reads it.
+  expect((await lines(id)).map(line=>[line.item,line.quantity,line.amount])).toEqual([['ABSD','2.00','200.00']]);
+  expect(storedComponentLines((await slip(run,id)).statutory).filter(line=>line.code==='SKILL').map(line=>line.amount)).toEqual([500]);
  },120_000);
 
  it('a record marked Absent counts, and its own minutes do not',async()=>{

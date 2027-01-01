@@ -25,6 +25,7 @@ import {setCompensation} from '../core/comp';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
 import {requirePackFor} from '../localization/registry';
 import {savePayFormula} from '../core/pay-formula';
+import {setEmploymentPayComponent} from '../core/pay-components';
 import {storedComponentLines,payItemLinesForBuckets,payItemQuantityUnitWord} from '../core/payslip-earning-lines';
 import {createBatch,createPayComponent,prefillOvertimeFromAttendance,generatePayslips,overtimePatternTransferOptions,transferOvertimePatternToPayroll} from '../packs/payroll/service';
 import {checkIn,checkOut,setAttendancePolicy,overtimePatternSetup,saveOvertimePatternDraft,validateOvertimePatternActivation,activateOvertimePattern,saveOvertimePatternAssignment,createOvertimeCalculationOwner,canonicalOvertimeInputTx,readOvertimeCalculationTx} from '../packs/attendance/service';
@@ -221,6 +222,24 @@ describe('Overtime Settings ranges posted to a Formula ID Pay Item in the Conver
   const stamped=storedComponentLines(paid.statutory).filter(row=>row.code===f.item.code);
   expect(stamped).toHaveLength(1);expect(stamped[0]).not.toHaveProperty('inputQuantity');
  });
+});
+
+/** The rate of an overtime item never reads an ongoing item worked out by a saved formula, so having one changes nothing. */
+describe('overtime of an employee who also has an ongoing item worked out by a saved formula',()=>{
+ it('is priced at the rate of its Pay Item (1.5 h x 40.00 = 60.00) beside the ongoing item (5,000 x 0.1 = 500.00)',async()=>{
+  const f=await fixture({date:hrDay.today(),out:'10:30',basicSalary:5000,item:async ctx=>({item:await payItem(ctx,{kind:'per_hour',rate:40},'overtime','Fictional OT hourly')}),settings:oneRange('hours')});
+  const ongoing=await formulaItem(f.ctx,'Return {#Basic} * 0.1','allowance');
+  await setEmploymentPayComponent(f.ctx,{employmentId:f.e.employmentId,componentId:ongoing.item.id,amount:0,effectiveFrom:'2024-01-01',allowZeroAmount:true});
+  await activate(f);
+  const {transfer}=await calculate(f,f.date);
+  const options=await overtimePatternTransferOptions(f.ctx,{employmentId:f.e.employmentId,date:f.date});
+  expect(options.runs.find(run=>run.id===f.batch.batchId)).toMatchObject({transferable:true,refusal:null});
+  expect((await transferOvertimePatternToPayroll(f.ctx,transfer)).status).toBe('transferred');
+  await generatePayslips(f.ctx,{batchId:f.batch.batchId});
+  const paid=await slip(f.batch.batchId);
+  expect(paid.overtimePay).toBe('60.00');
+  expect(storedComponentLines(paid.statutory).filter(row=>row.code===ongoing.item.code).map(row=>row.amount)).toEqual([500]);
+ },120_000);
 });
 
 /** Board 80728604 — overtime posted by a pattern follows the Rounding of its Pay Item, once. Worked out by hand: 1.5 hours x 8.225 is
