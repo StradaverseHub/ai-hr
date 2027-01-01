@@ -743,6 +743,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
   {idx:23436,version:'7',when:1795495020653,tag:'20653_onehr_calibrator_no_hod_role',breakpoints:true},
   {idx:23437,version:'7',when:1795495020654,tag:'20654_onehr_led_one_cycle_first',breakpoints:true},
   {idx:23438,version:'7',when:1795495020655,tag:'20655_onehr_cycle_closed_day',breakpoints:true},
+  {idx:23439,version:'7',when:1795495020656,tag:'20656_onehr_led_tabs_grade_h',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

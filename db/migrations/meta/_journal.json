@@ -11355,6 +11355,13 @@
       "when": 1795495020655,
       "tag": "20655_onehr_cycle_closed_day",
       "breakpoints": true
+    },
+    {
+      "idx": 23439,
+      "version": "7",
+      "when": 1795495020656,
+      "tag": "20656_onehr_led_tabs_grade_h",
+      "breakpoints": true
     }
   ]
 }
