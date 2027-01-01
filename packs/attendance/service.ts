@@ -70,6 +70,10 @@ export * from '../../core/schedule-group-controls';
 export * from './deduction-settings';
 export * from './deduction-days';
 export * from '../../core/attendance-shortfall';
+// Board 77cc26d7 — what attendance gives to Payroll: the results of many employees, the list and its filters, and the approved overtime not sent.
+export {attendancePayResultsTx,attendancePayMonthsFor} from './pay-results';
+export {ATTENDANCE_PAY_PAGE_MAX,attendancePayListPage,attendancePayChunkTx,attendancePayEmployee,attendancePayForDates,attendancePayDepartments,attendancePayUnsentTx,attendancePayUnsentCompanies,
+  type AttendancePayEmployee,type AttendancePayFilter,type AttendancePayListRow,type AttendancePayUnsent,type AttendancePayUnsentCompany} from './pay-results-list';
 
 // ADR0123 — canonical recorded inputs, consumed through this facade by Attendance writers.
 export { captureCanonicalOvertimePersonnelContextTx } from './overtime-input';
