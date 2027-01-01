@@ -1,5 +1,6 @@
 import {afterAll,expect,it,vi} from 'vitest';
 import {eq} from 'drizzle-orm';
+import postgres from 'postgres';
 import {randomUUID} from 'node:crypto';
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
@@ -35,20 +36,24 @@ it('diag',async()=>{
     select s.id,s.tenant_id,s.record_id,r.attempt_id,p.batch_id,p.batch_id,p.employment_id,p.id,1,repeat('a',64),${ctx.userId!}::uuid from payroll_history_import_snapshot s join payslip p on p.id=s.id join payroll_history_import_revision r on r.record_id=s.record_id and r.ordinal=1 join payroll_history_import_record h on h.id=s.record_id where h.period='2026-01'`;
    await c`update payroll_history_import_revision r set kind='adopted',native_source=app.payroll_history_native_proof(c) from app.payroll_history_native_capture c where c.record_id=r.record_id and r.ordinal=1`;
   });await owner.client`analyze app.payroll_history_native_capture`;};
-  const g2=globalThis as unknown as {__noSteady?:boolean};const hashes=new Set<string>();
-  for(const state of ['all','none','batch'])for(const variant of ['before','fixed','function'])for(const round of [1,2]){
-   if(state==='batch'&&variant==='before'&&round===2)continue;
-   await owner.client.unsafe(variant==='function'?NEW:OLD);await analyze(state);g2.__noSteady=variant!=='fixed';g.__taxPlan={explain:false,out:s=>{if(round===1&&/STMT/.test(s))say(s.slice(0,110));}};
+  if(EMPLOYEES===60){const probe=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:n=>{const m=String(n.message);if(m.includes('hidden_revisions'))say(m);}});await analyze('none');
+   for(const v of ['3','3n','1'])await probe.begin(async t=>{await t`load 'auto_explain'`;await t`select set_config('app.tenant_id',${b.tenantId},true),set_config('app.user_id',${ctx.userId!},true),set_config('jit','off',true),set_config('join_collapse_limit',${v.replace('n','')},true),set_config('enable_seqscan',${v.includes('n')?'off':'on'},true)`;const [{id}]=await t`select id from payslip limit 1`;
+    await t`select set_config('auto_explain.log_min_duration','0',true),set_config('auto_explain.log_nested_statements','on',true),set_config('auto_explain.log_analyze','on',true),set_config('client_min_messages','log',true)`;say('NESTED none '+v);await t`select app.payroll_history_effective(${id}::uuid)`;});await probe.end();}
+  const g2=globalThis as unknown as {__steady?:string};const hashes=new Set<string>();
+  for(const state of ['all','none','batch'])for(const variant of ['8','3','3n','1','1n'])for(const round of [1,2]){
+   if(state==='batch'&&variant==='8'&&round===2)continue;
+   await owner.client.unsafe(variant==='function'?NEW:OLD);await analyze(state);g2.__steady=variant;g.__taxPlan={explain:false,out:s=>{if(round===1&&/STMT/.test(s))say(s.slice(0,110));}};
    const at=performance.now();let note='';
    try{const p=await previewTaxBasisRecalculation(ctx,{companyId:b.companyId,year:2026,upToMonth:MONTHS,employmentIds:null});note=String(p.eligibleCount);hashes.add(p.previewHash);}catch(e){note=String(e).slice(0,200);}
    say(`##### ${EMPLOYEES} ${state} ${variant} TOTAL ${Math.round(performance.now()-at)} ms ${note}`);
   }
   await owner.client.unsafe(OLD);say(`##### distinct preview hashes ${hashes.size}`);
   await capture();
-  for(const state of ['all','batch'])for(const variant of ['8','3','function']){
+  for(const state of ['all','none','batch'])for(const variant of ['8','3','3n','1','1n']){
    await owner.client.unsafe(variant==='function'?NEW:OLD);await analyze(state);
    await owner.client.begin(async t=>{
-    await t`select set_config('app.tenant_id',${b.tenantId},true),set_config('app.user_id',${ctx.userId!},true),set_config('jit','off',true),set_config('join_collapse_limit',${variant==='3'?'3':'8'},true)`;
+    await t`select set_config('app.tenant_id',${b.tenantId},true),set_config('app.user_id',${ctx.userId!},true),set_config('jit','off',true),set_config('join_collapse_limit',${variant.replace('n','')},true)`;
+    if(variant.includes('n'))await t`set local enable_seqscan=off`;
     for(const only of ['2026-01','2026-02']){const at=performance.now();const [r]=await t`select count(*) filter(where app.payroll_history_effective(p.id))::int as n,count(*)::int as of from payslip p join payroll_batch b on b.id=p.batch_id where b.pay_period=${only}`;say(`##### CAPTURED ${EMPLOYEES} ${state} ${variant} ${only} ${Math.round(performance.now()-at)} ms ${JSON.stringify(r)}`);}
    });
   }

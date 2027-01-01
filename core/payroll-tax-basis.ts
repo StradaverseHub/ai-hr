@@ -419,12 +419,13 @@ export async function planTaxBasisPreviewTx(tx:Tx,selection:TaxBasisSelection,ch
  * first, and still lets the planner order the rest. It changes how a statement is planned, never its rows, and is put back
  * before any other statement. Only statements that join at most three tables themselves may run inside. */
 async function steadyPayslipReadsTx<T>(tx:Tx,read:()=>Promise<T>):Promise<T>{
- if((globalThis as {__noSteady?:boolean}).__noSteady)return read();
+ const how=(globalThis as {__steady?:string}).__steady??'8';
+ if(how.includes('n'))await tx.execute(sql`select set_config('enable_seqscan','off',true)`);
  const [planner]=await tx.execute<{before:string}>(sql`select current_setting('join_collapse_limit') as before`);
- await tx.execute(sql`select set_config('join_collapse_limit','3',true)`);
+ await tx.execute(sql`select set_config('join_collapse_limit',${how.replace('n','')},true)`);
  // A failed statement ends the transaction, and the setting with it: only a completed read has anything to put back.
  const value=await read();
- await tx.execute(sql`select set_config('join_collapse_limit',${planner.before},true)`);
+ await tx.execute(sql`select set_config('join_collapse_limit',${planner.before},true),set_config('enable_seqscan','on',true)`);
  return value;
 }
 async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):Promise<Omit<TaxBasisPreview,'previewId'|'previewHash'|'createdAt'|'expiresAt'>>{
