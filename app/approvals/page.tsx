@@ -46,7 +46,7 @@ import { listReviews, pendingManagerReviewsFor } from '@/core/employment-review'
 // facade (a core/ file may not import a pack implementation; this page reads the facade like every other
 // leave surface does). The service and its decide half have existed since 296fc027 with NO caller: the
 // section below is the caller they were missing, and the reason production held zero credits.
-import { leaveResubmissionNotes, listPendingReplacementLeaveRequests } from '@/packs/leave/service';
+import { annualReplacementsForApprovals, leaveResubmissionNotes, listPendingReplacementLeaveRequests } from '@/packs/leave/service';
 import { decideReplacementLeaveRequestAction } from '@/app/leave/actions';
 import { myOwnEmploymentSubjects } from '@/core/read';
 import {listPendingTasks} from '@/core/approvals-inbox';
@@ -325,6 +325,8 @@ export default async function ApprovalsPage({
   // c507f512: how the earlier application of a resubmission ended, one read for the rows that are one, under the viewer's
   // own access. A row that waits for them from outside their reporting line carries the reference only (outside-rows.ts).
   const earlierApplications = await leaveResubmissionNotes(s, visible('leave') ? allSortedLeave.filter((r) => r.resubmittedFromId).map((r) => r.id) : []);
+  // a57a182b: the approved Annual Leave a request takes dates from. Asked only when a listed leave type has the setting.
+  const replacements = await annualReplacementsForApprovals(s, visible('leave') ? { requestIds: listedLeave.filter((r) => r.replacesAnnualLeave).map((r) => r.id), outside: outsideLeave.length > 0 } : { requestIds: [], outside: false });
   const leaveFilterPassing = !focus && leaveFilter === 'passing' && passing.size > 0;
   const sortedLeave = leaveFilterPassing ? allSortedLeave.filter((r) => passing.has(r.id)) : allSortedLeave;
   const recommendationRecordId = (id: string) => {
@@ -482,6 +484,8 @@ export default async function ApprovalsPage({
           texts={leaveTexts}
           unpaidTypeName={unpaidTypeName}
           earlierApplications={earlierApplications}
+          replacements={replacements}
+          readAs={(r) => (mine(r.personId) ? 'own' : decidesLeave(r.id) ? 'approver' : 'other')}
           selectable={leaveBulkActionable}
           action={(r) => mine(r.personId) ? (
             <span className="flex justify-end text-xs text-muted-foreground">{decideLabels.yourRequest}</span>

@@ -6961,8 +6961,6 @@ export async function resolveSubjectHead(
 // different records (lib/leave-recorded-days.ts) and a row read without the column would be neither.
 type DecidableLeave = { id: string; employmentId: string; leaveTypeId: string; days: string; startDate: string; endDate: string; unpaidDays: string | null; eventDate?: string | null };
 
-const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-
 /** What an approval took out of one approved Annual Leave application, as the events of both leaves carry it. */
 type ReplacedAnnualLeave = {
   /** The Annual Leave application, as it was. */
@@ -7118,6 +7116,14 @@ export const annualReplacementsForRequestsTx = async (tx: Tx, requestIds: readon
 /** The same for the applications that wait for the caller although they cannot see the employee (10420, 10430). */
 export const annualReplacementsWaitingOutsideTx = async (tx: Tx, requestId: string | null = null): Promise<Map<string, AnnualReplacementPreview>> =>
   annualReplacementPreviewsTx(tx, await annualLeaveMetOutsideTx(tx, requestId));
+/** Both for one list of approvals. `requestIds`: the listed applications of a ticked leave type, which are the only ones that can
+ *  have an answer; `outside`: some of the list waits for the caller from outside their reporting line. Neither ⇒ nothing is read. */
+export async function annualReplacementsForApprovals(ctx: SessionContext, p: { requestIds: readonly string[]; outside: boolean }): Promise<Map<string, AnnualReplacementPreview>> {
+  if (p.requestIds.length === 0 && !p.outside) return new Map();
+  return withTenant(ctx, async (tx) => new Map([
+    ...(p.outside ? await annualReplacementsWaitingOutsideTx(tx) : []), ...(p.requestIds.length ? await annualReplacementsForRequestsTx(tx, p.requestIds) : []),
+  ]), { readOnlySnapshot: true });
+}
 
 /**
  * a57a182b (plan item 7) — Annual Leave that waited is not approved for a date the employee has approved leave of a ticked type on:
@@ -7746,7 +7752,9 @@ const concealedFromOutsideApprover = (error: unknown): boolean => [
   ReplacementLeaveRestoreBlockedError, MarriageLeaveMaritalStatusWriteError,
   // a57a182b — which other leave the employee has approved on the date of the Annual Leave.
   AnnualLeaveDateTakenError,
-].some((refusal) => error instanceof refusal);
+].some((refusal) => error instanceof refusal)
+  // The dates of the Annual Leave are shown to them before they decide; what payroll has closed is not.
+  || (error instanceof AnnualLeaveReplacementBlockedError && error.block === 'closedPayroll');
 
 /** 8c6b510b — an application locked for its decision, and whether it is decided date by date: asked in the statement that
  * locks it. The rows are written with the application, under the same row rule, so whoever sees it sees them. */
@@ -8093,6 +8101,8 @@ async function reviewedLeaveDecisionPreflightTx(tx: Tx, supplied: SessionContext
  // The step is named here when the caller left it out, and the digest reads the same either way.
  const p={leaveRequestId:asked.leaveRequestId,currentStepId:closes[0]??null,decision:asked.decision,rejectReason:asked.rejectReason};
  if (p.decision === 'rejected' && !p.rejectReason?.trim() || p.decision === 'approved' && p.rejectReason !== null) throw new MissingRejectReasonError();
+ // a57a182b — the card names one leave. An approval that would also take dates out of approved Annual Leave is given on a page that says so.
+ if (p.decision === 'approved' && (await annualReplacementsForRequestsTx(tx, [req.id])).size > 0) throw new Error('Leave decision needs the Approvals page');
  const [type] = await tx.select({ id: leaveType.id, name: leaveType.name, balanceSourceTypeId: leaveType.balanceSourceTypeId }).from(leaveType).where(eq(leaveType.id, req.leaveTypeId)).limit(1);
  if (!type) throw new Error('Leave decision type unavailable');
  const balance = await leaveBalance(tx, req.employmentId, type.balanceSourceTypeId ?? req.leaveTypeId);
@@ -10115,6 +10125,8 @@ async function editLeaveRequestInTransaction(
         // b3a88b4c — an edit asks the same eligibility question as a submission.
         followReplacementCredit: leaveType.followReplacementCredit,
         code: leaveType.code,
+        // a57a182b — the name its refusal over approved Annual Leave gives.
+        name: leaveType.name, i18n: leaveType.i18n,
         // 3fb1a611: `role` — leaveTypeIs resolves the role first. Without it the Emergency refusal below read
         // the code alone, so a role-classified Emergency type with another code was editable in place.
         role: leaveType.role,

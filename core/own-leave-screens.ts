@@ -14,11 +14,12 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { domainEvent, employment, leaveLedger, leaveRequest, leaveType, replacementLeaveRequest, toilAccrual } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { daysEnteredByHr } from '../db/toil-accrual-sql';
-import { automaticAdjustmentSql, leaveResubmissionFactsTx, type LeaveResubmissionFacts } from '../packs/leave/service';
+import { annualReplacementMarksTx, automaticAdjustmentSql, leaveResubmissionFactsTx, type LeaveResubmissionFacts } from '../packs/leave/service';
 import { actorDisplayNamesTx } from './actor-display-names';
 import { isReplacementLeaveType } from './ess-view';
 import { countLeaveRequestsByStatusTx, listLeaveRequestsKeysetPageTx, listLeaveRequestsPageTx, myEmploymentIdsAll, pickName } from './read';
 import { timeInKualaLumpur, todayInKualaLumpur } from '../lib/hr-date';
+import type { AnnualReplacementMark } from '../lib/leave-annual-replacement';
 import { DEFAULT_PAGE_SIZE } from '../lib/pagination';
 import { LEAVE_HISTORY_TABS, type LeaveHistoryTab } from '../lib/my-leave-history';
 import {
@@ -253,6 +254,8 @@ export type OwnLeaveList = {
   references: Map<string, string>;
   /** The rejected and cancelled ones: whether each may be resubmitted, and as which application it already was. */
   resubmission: Map<string, LeaveResubmissionFacts>;
+  /** a57a182b — the ones that approved Sick Leave replaced or adjusted, and the leave that did it. */
+  replacements: Map<string, AnnualReplacementMark>;
   opened: OwnLeaveRow | null;
 };
 
@@ -270,7 +273,7 @@ export function ownLeaveRequestList(ctx: SessionContext, q: OwnLeaveListQuery): 
   return withTenant(ctx, async (tx) => {
     const none = { pending: 0, approved: 0, rejected: 0, cancelled: 0 };
     const employmentIds = (await myEmploymentIdsAll(ctx, tx)).map((e) => e.employmentId);
-    if (employmentIds.length === 0) return { rows: [], hasPrev: false, hasNext: false, counts: none, leaveTypes: [], references: new Map(), resubmission: new Map(), opened: null };
+    if (employmentIds.length === 0) return { rows: [], hasPrev: false, hasNext: false, counts: none, leaveTypes: [], references: new Map(), resubmission: new Map(), replacements: new Map(), opened: null };
     const filter = { employmentIds, leaveTypeIds: [...q.leaveTypeIds], from: q.from, to: q.to };
     // A period that ends before it starts holds nothing; the screen says so instead of asking for it.
     const reversed = q.from != null && q.to != null && q.from > q.to;
@@ -306,6 +309,7 @@ export function ownLeaveRequestList(ctx: SessionContext, q: OwnLeaveListQuery): 
         .map(({ i18n, name, ...t }) => ({ ...t, name: pickName(name, i18n, q.locale) }))
         .sort((a, b) => a.name.localeCompare(b.name, q.locale, { sensitivity: 'base' })),
       resubmission: await leaveResubmissionFactsTx(tx, ended, employmentIds),
+      replacements: await annualReplacementMarksTx(tx, shownIds),
       references: new Map(imported.flatMap((r) => (r.reference?.trim() ? [[r.id, r.reference.trim()] as [string, string]] : []))),
       opened,
     };

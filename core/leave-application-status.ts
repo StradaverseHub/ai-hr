@@ -30,12 +30,15 @@ import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { InquiryQueryError } from '../lib/leave-inquiry-query';
 import { APPLICATION_STATUSES, APPLICATION_STATUS_MAX_PAGE, oldestFirst, type ApplicationStatusChoice, type ApplicationStatusFilters,
   type ApplicationStatusQuery, type ApproverFilter, type StatusApprover, type StatusLevel } from '../lib/leave-application-status';
+import type { AnnualReplacementMark, AnnualReplacementPreview } from '../lib/leave-annual-replacement';
 import { HR_KINDS, stepsOfOneDecision } from '../lib/leave-open-steps';
 import { leaveTypeIs } from '../lib/leave-type-role';
 import { isPartiallyApproved } from '../lib/my-leave-history';
 import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead, type ListTotal } from '../lib/pagination';
 import { actorDisplayNameSql } from './actor-display-names';
 import { administersCompanySql } from './approvals';
+import { annualReplacementsForRequestsTx } from './leave';
+import { annualReplacementMarksTx } from './leave-annual-replacement';
 import { emergencyLeaveGroupOriginOfLrSql } from './leave-group-origin-sql';
 import { admittedInquiryCompaniesTx } from './leave-inquiry';
 import { leaveStepApproversSql } from './leave-on-behalf';
@@ -74,6 +77,8 @@ export type ApplicationStatusRow = {
   everyone: boolean;
   /** What a decision by this HR administrator would do. Null when nothing about it waits for a decision. */
   turn: ApplicationTurn | null;
+  /** a57a182b — its part in approved Sick Leave replacing approved Annual Leave; null when it has none. */
+  replacement: AnnualReplacementMark | null;
 };
 
 /**
@@ -113,6 +118,8 @@ export type ApplicationStatusDetails = {
   /** The request to cancel that is waiting. */
   cancellation: { id: string; requestedAt: Date | null; reason: string | null; dates: string[]; levels: StatusLevel[] } | null;
   cancelled: { at: Date | null; byName: string | null; automatic: boolean; requestedAt: Date | null; reason: string | null } | null;
+  /** a57a182b — while it waits: the approved Annual Leave its approval takes dates from, or that stops the approval. */
+  annualReplacement: AnnualReplacementPreview | null;
 };
 
 export type ApplicationStatusScreen = {
@@ -260,7 +267,7 @@ async function totalsTx(tx: Tx, narrowing: Narrowing, { status, filters, page: {
 }
 
 type StoredTurn = { own: boolean; filed: boolean; administers: boolean; byDate: boolean };
-type StoredRow = Omit<ApplicationStatusRow, 'company' | 'leaveType' | 'appliedAt' | 'partial' | 'approvers' | 'everyone' | 'turn'>
+type StoredRow = Omit<ApplicationStatusRow, 'company' | 'leaveType' | 'appliedAt' | 'partial' | 'approvers' | 'everyone' | 'turn' | 'replacement'>
   & StoredTurn & { companyId: string; leaveTypeId: string; appliedAt: string; rejectedDates: boolean };
 type Catalogue = { companies: ReadonlyMap<string, string>; leaveTypes: ReadonlyMap<string, string> };
 
@@ -302,6 +309,7 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
     ${FROM} where ${anyUuid(sql`lr.id`, ids)} and ${anyUuid(sql`e.company_id`, [...names.companies.keys()])}`);
   const waiting = stored.filter((r) => r.status === 'pending' || r.cancelling).map((r) => r.id);
   const approvers = waiting.length ? await approversTx(tx, waiting, 'current') : [];
+  const replacements = await annualReplacementMarksTx(tx, stored.map((r) => r.id));
   // "Partially approved" is an application's own outcome, kept on the row it was decided on when some of its days were given back.
   const approved = stored.filter((r) => r.status === 'approved').map((r) => r.id);
   if (approved.length) {
@@ -317,6 +325,7 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
     approvers: waitsFor.map(({ kind, name, code }) => ({ kind, name, code })), everyone: new Set(waitsFor.map((a) => a.stepIndex)).size > 1,
     // The dates of an approved application are decided already: its cancellation is one decision.
     turn: r.status === 'pending' || r.cancelling ? turnOf(ctx, { own, filed, administers, byDate: byDate && r.status === 'pending' }, waitsFor) : null,
+    replacement: replacements.get(r.id) ?? null,
    } satisfies ApplicationStatusRow] as const;
   }));
   return { rows: ids.flatMap((id) => byId.get(id) ?? []), outcomes, people: new Map(approvers.flatMap((a) => (a.approver && a.name ? [[a.approver, a.name] as const] : []))) };
@@ -392,6 +401,7 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
     rejection, perDateOutcome: outcomes.get(requestId) ?? null,
     cancellation: row.cancelling && facts.cancelId ? { id: facts.cancelId, requestedAt: instant(facts.cancelRequestedAt), reason: facts.cancelReason, dates: [...(facts.cancelDates ?? [])].sort(), levels: levelsOf('cancellation', true) } : null,
     cancelled: row.status === 'cancelled' ? await cancelledTx(tx, requestId) : null,
+    annualReplacement: row.status === 'pending' ? (await annualReplacementsForRequestsTx(tx, [requestId])).get(requestId) ?? null : null,
   };
 }
 

@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import type { LeaveHistoryLine } from '@/packs/leave/service';
 import { LeaveHistoryDrawer, LeaveHistoryFilter, LeaveHistoryLink } from './history-client';
 import type { HistoryTabData } from './history-data';
-import { HistoryDetails, LeaveHistoryStatusPill } from './history-details';
+import { HistoryDetails, LeaveHistoryStatusOf } from './history-details';
 import { historyWords } from './history-words';
 import { hrefWith, type Base } from './report-tabs';
 
@@ -101,7 +101,7 @@ export async function HistoryTab({ data, base, employee }: { data: HistoryTabDat
                       <StackedTd label={t('colAppliedOn')}><span className={tableDateCls}>{spacedDate(line.appliedOn)}</span></StackedTd>
                       {/* Our own references stay on one line; a long one from an import may still break. */}
                       <StackedTd label={t('colReference')}><span className="inline-block min-w-[10ch] font-mono text-xs [overflow-wrap:anywhere]" data-testid="leave-history-reference">{line.reference}</span></StackedTd>
-                      <StackedTd label={t('colStatus')} role="aside" hideLabel><LeaveHistoryStatusPill status={line.status} label={t(`status_${line.status}`)} /></StackedTd>
+                      <StackedTd label={t('colStatus')} role="aside" hideLabel><LeaveHistoryStatusOf line={line} label={t(`status_${line.status}`)} /></StackedTd>
                       <StackedTd label={t('colRemarks')}>
                         {line.hasRemark
                           ? <LeaveHistoryLink requestId={line.requestId} href={hrefOf(line.requestId)} label={t('viewRemarkOf', about)} testId="leave-history-remark-link">{t('viewRemark')}</LeaveHistoryLink>
@@ -134,7 +134,7 @@ export async function HistoryTab({ data, base, employee }: { data: HistoryTabDat
         closeHref={hrefOf()}
         closeLabel={ts('panel.close')}
       >
-        {data.open?.details && <HistoryDetails details={data.open.details} words={words} retryHref={hrefOf(data.open.requestId)} />}
+        {data.open?.details && <HistoryDetails details={data.open.details} words={words} retryHref={hrefOf(data.open.requestId)} hrefOf={hrefOf} />}
       </LeaveHistoryDrawer>
     </div>
   );

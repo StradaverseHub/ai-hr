@@ -24,6 +24,7 @@ import { ResubmitLeaveDialog } from '@/components/leave/resubmit-leave-dialog';
 import { LeaveDateOutcome } from '@/components/leave/leave-date-outcome';
 import { LeaveHistoryCards, type LeaveHistoryEntry } from '@/components/leave/leave-history-cards';
 import { OwnListFilter, OwnListSort } from '@/components/leave/own-list-filter';
+import { replacementNote } from '@/lib/leave-annual-replacement-words';
 import { durationLabel } from '@/lib/leave-duration';
 import { leaveDisplaySplit } from '@/lib/leave-split';
 import { leaveTypeEditOffer, orderLeaveTypesByOffer, type LeaveTypeOfferFacts } from '@/lib/leave-type-offer';
@@ -201,6 +202,7 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
   const t = await getTranslations('leave');
   const tMe = await getTranslations('me');
   const tPage = await getTranslations('pagination');
+  const tReplaced = await getTranslations('leave.annualReplacement');
   const typeById = new Map(list.leaveTypes.map((lt) => [lt.id, lt]));
   const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID' && lt.archivedAt == null)?.name;
   // f03e1456 — the Edit form's reason choices, only when a row here can be edited.
@@ -320,6 +322,8 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
     const resubmitNote = refusal === 'apply_for_leave'
       ? t(facts!.emergencyPart ? 'resubmit.useApplyEmergency' : facts!.importedHistory ? 'resubmit.useApplyImported' : 'resubmit.useApplyPreviousEmployment')
       : refusal === 'partly_approved' || (isPartial && r.status === 'approved') ? t('resubmit.useApplyPartly') : null;
+    // a57a182b — what approved Sick Leave did to this application, or what this one did, in the place of who decided it.
+    const note = replacementNote(list.replacements.get(r.id), (key, values) => tReplaced(key, values));
     const cancelLevels = leaveStepLevels(pendingCancellation?.levels ?? []), waitingAt = cancelLevels.findIndex((level) => level.some((step) => step.status === 'pending'));
     return {
       id: r.id,
@@ -402,7 +406,13 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
       // manager's "HR review" and could name nobody to an employee (the name read came back null through
       // person RLS — test/r302-my-leave-approver-names.test.ts). Names now come from migration 0472.
       // c507f512 — a cancelled row says when as well as who.
-      approverLine: (cancellations.get(r.id)?.cancelledAt ? cancellation?.lines[0] : null) ?? approverLine(r, trail, cancellations.get(r.id), lineDeps),
+      replacement: note && {
+        adjusted: note.adjusted,
+        text: note.text,
+        links: note.others.map((other) => ({ href: openHref(other.id), text: tReplaced('view'),
+          label: tReplaced('viewLabel', { type: list.replacements.get(r.id)?.replacedBy ? tReplaced('approvedLeave') : tReplaced('annualLeave'), period: other.period }) })),
+      },
+      approverLine: note && r.status === 'cancelled' ? null : (cancellations.get(r.id)?.cancelledAt ? cancellation?.lines[0] : null) ?? approverLine(r, trail, cancellations.get(r.id), lineDeps),
       approvalProgress: approvalProgress(r, trail, cancellations.get(r.id), lineDeps),
       rejectionReason: rejection?.reason ?? null,
       // r302 fix pass (verifier defect 7): a per-date rejection's dates and reasons, formatted by the island —

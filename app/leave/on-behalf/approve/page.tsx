@@ -40,7 +40,7 @@ export default async function LeaveApproveOnBehalfPage({ searchParams }: { searc
   if (waiting === 'notAllowed') return notAllowed();
   // Not found, not visible or not somebody the caller may act for: one answer, and never the caller's own requests.
   if (!waiting) notFound();
-  const { approver, dates, earlierApplications, unpaidTypeName } = waiting;
+  const { approver, dates, earlierApplications, replacements, unpaidTypeName } = waiting;
   const texts = await leaveTableTexts(), { t: tApprovals, tLeave } = texts;
   const sort = parseApprovalSort(sp.sort);
   const requests = sortApprovalRows(waiting.requests, sort, { id: (r) => r.id, name: (r) => r.employee, createdAt: (r) => r.appliedOn });
@@ -91,6 +91,7 @@ export default async function LeaveApproveOnBehalfPage({ searchParams }: { searc
               texts={texts}
               unpaidTypeName={unpaidTypeName}
               earlierApplications={earlierApplications}
+              replacements={replacements}
               selectable={tickable}
               date={date}
               daysNote={(r) => (byDate(r) ? t('byDate') : r.durationType === 'full_day' ? tLeave('duration.full_day') : null)}

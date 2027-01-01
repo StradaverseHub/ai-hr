@@ -2773,6 +2773,8 @@ const leaveRequestSelection = {
   leaveCounting: leaveType.counting,
   leaveDayTypeInclusion: leaveType.dayTypeInclusion,
   typeCode: leaveType.code,
+  // a57a182b — the stored tick: only these rows are asked which approved Annual Leave they meet.
+  replacesAnnualLeave: leaveType.replacesAnnualLeave,
   appliedOn: leaveRequest.createdAt,
   startDate: leaveRequest.startDate,
   endDate: leaveRequest.endDate,

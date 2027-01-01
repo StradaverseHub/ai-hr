@@ -6,11 +6,14 @@ import {
   LeaveEmployeeCell,
   LeaveTypeCell,
 } from '@/components/leave/leave-request-cells';
+import { AnnualReplacementBox } from '@/components/leave/annual-replacement-box';
 import { LeaveResubmissionLine } from '@/components/leave/resubmission-line';
 import { EmployeeCode } from '@/components/ui';
 import type { ActionNavigation } from '@/lib/action-navigation';
 import { approvalRowDomId } from '@/lib/approvals-focus';
 import { formatDmy } from '@/lib/date-display';
+import type { AnnualReplacementPreview } from '@/lib/leave-annual-replacement';
+import type { ReplacementAudience } from '@/lib/leave-annual-replacement-words';
 import { requestRefOf } from '@/lib/leave-credit-history';
 import { durationLabel } from '@/lib/leave-duration';
 // fef49b9a — the SHARED paid/unpaid derivation. The manager's list and the employee's own history must
@@ -122,13 +125,17 @@ export type LeaveDecisionAction = (formData: FormData) => Promise<ActionNavigati
 type ShownDate = (iso: string) => ReactNode;
 const asStored: ShownDate = (iso) => iso;
 
-export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplications, selectable, action, below, date = asStored, daysNote }: {
+export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplications, replacements, readAs, selectable, action, below, date = asStored, daysNote }: {
   rows: readonly LeaveApprovalRow[];
   texts: LeaveTableTexts;
   /** The tenant's own name for unpaid leave, when it has the type. */
   unpaidTypeName: string | undefined;
   /** c507f512: how the earlier application of a resubmission ended, by the resubmission's id. */
   earlierApplications: ReadonlyMap<string, LeaveResubmissionNote>;
+  /** a57a182b: the approved Annual Leave a request takes dates from once it is approved, by request. Said before the decision. */
+  replacements: ReadonlyMap<string, AnnualReplacementPreview>;
+  /** Who reads a row that is not the reader's to decide. Everybody is its approver where this is left out. */
+  readAs?: (row: LeaveApprovalRow) => ReplacementAudience;
   selectable: (row: LeaveApprovalRow) => boolean;
   action: (row: LeaveApprovalRow) => ReactNode;
   /** A table row under the request, as wide as the table (8 columns). */
@@ -284,6 +291,14 @@ export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplica
                 {action(r)}
               </td>
             </tr>
+            {replacements.has(r.id) && (
+              <tr data-replacement-row={r.id}>
+                <td colSpan={8} className="px-4 pb-3 pt-0">
+                  <AnnualReplacementBox className="max-w-2xl" preview={replacements.get(r.id)} typeName={r.leaveType} audience={readAs?.(r) ?? 'approver'}
+                    last={r.stepCount === 0 || r.currentStepIndex === r.stepCount - 1} />
+                </td>
+              </tr>
+            )}
             {below?.(r)}
             </Fragment>
           ))}

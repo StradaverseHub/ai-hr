@@ -176,7 +176,11 @@ describe('§2 canAdminCancelLeave mirrors adminCancelLeave’s gates', () => {
     expect(end).toBeGreaterThan(start);
     // Both whole-request cancellations ask payroll the same way, before they write anything.
     expect(src.slice(start, end)).toContain('const payrollHits = await lockPayrollForWholeCancellationTx(tx, req);');
-    expect(src.slice(start, end).indexOf('lockPayrollForWholeCancellationTx')).toBeLessThan(src.slice(start, end).indexOf('tx.insert('));
+    // a57a182b — what it writes is the one whole cancellation approved Sick Leave uses too.
+    const writes = src.slice(start, end).indexOf('await cancelWholeLeaveTx(');
+    expect(writes).toBeGreaterThan(-1);
+    expect(src.slice(start, end).indexOf('lockPayrollForWholeCancellationTx')).toBeLessThan(writes);
+    expect(src.slice(start, start + writes)).not.toMatch(/tx\s*\.(insert|update|delete)\(/);
     const wholeStart = src.indexOf('async function lockPayrollForWholeCancellationTx(');
     const wholeEnd = src.indexOf('\n}\n', wholeStart);
     expect(wholeStart).toBeGreaterThan(-1);
@@ -191,10 +195,11 @@ describe('§2 canAdminCancelLeave mirrors adminCancelLeave’s gates', () => {
     expect(adapterEnd).toBeGreaterThan(adapterStart);
     const adapter = src.slice(adapterStart, adapterEnd);
     expect(adapter).toContain('await lockPayrollForLeaveChangeTx(tx, {');
-    expect(adapter).toContain("action: 'cancellation'");
+    expect(adapter).toContain("action: 'cancellation' | 'replacement' = 'cancellation'");
+    expect(adapter).toContain('requestIds: [requestId], action,');
     expect(adapter).toContain('error instanceof LeavePayrollClosedError');
     expect(adapter).toContain('throw new LeaveCancellationPeriodClosedError(date)');
-    expect(read('core/payroll-leave.ts')).toContain("(p.action === 'cancellation' || p.action === 'paid_setting') && hits.some(hit => hit.status === 'closed')");
+    expect(read('core/payroll-leave.ts')).toContain("(p.action === 'cancellation' || p.action === 'paid_setting' || p.action === 'replacement') && hits.some(hit => hit.status === 'closed')");
     expect(recordsPage).toContain('canAdminCancelLeave(r, session.personId)');
   });
 });

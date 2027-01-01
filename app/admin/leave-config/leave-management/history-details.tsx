@@ -5,12 +5,13 @@ import { Badge } from '@/components/ui';
 import { formatDays } from '@/lib/day-format';
 import { approverKindText, durationText } from '@/lib/leave-application-status';
 import { spacedDate } from '@/lib/leave-details';
+import { ANNUAL_REPLACEMENT_REASONS } from '@/lib/leave-annual-replacement';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
 import { spacedDateTime, type DatedAmount, type HistoryEntry } from '@/lib/leave-history-view';
 import { actingDeciderName } from '@/lib/my-leave-history';
 import { poolBadges } from '@/lib/shared-leave-balance';
 import { cn } from '@/lib/utils';
-import type { LeaveHistoryStatus } from '@/packs/leave/service';
+import type { LeaveHistoryLine, LeaveHistoryStatus } from '@/packs/leave/service';
 import type { ApplicationBalance, BalancePeriod, HistoryTabData } from './history-data';
 import type { HistoryWords } from './history-words';
 
@@ -23,6 +24,12 @@ const TONE: Record<LeaveHistoryStatus, 'warning' | 'success' | 'danger' | 'defau
 /** An application's status in a pill: the same word and colour in the table and in the panel. */
 export function LeaveHistoryStatusPill({ status, label }: { status: LeaveHistoryStatus; label: string }) {
   return <Badge variant={TONE[status]} className="normal-case" data-status={status}>{label}</Badge>;
+}
+/** The same, with "Adjusted" beside it on an approved application that approved Sick Leave took dates from (a57a182b). */
+export async function LeaveHistoryStatusOf({ line, label }: { line: Pick<LeaveHistoryLine, 'status' | 'adjusted'>; label: string }) {
+  if (!line.adjusted) return <LeaveHistoryStatusPill status={line.status} label={label} />;
+  const t = await getTranslations('leave.annualReplacement');
+  return <span className="inline-flex flex-wrap items-center gap-1.5"><LeaveHistoryStatusPill status={line.status} label={label} /><Badge className="normal-case" data-testid="leave-adjusted">{t('adjusted')}</Badge></span>;
 }
 
 function Section({ title, caption, testId, children }: { title: string; caption?: string; testId: string; children: ReactNode }) {
@@ -56,11 +63,13 @@ function Facts({ rows }: { rows: { key: string; label: string; value: ReactNode 
  * from, the balance of its leave type, every approval level with the approver's own remark, and what the employee wrote and
  * attached. Rendered on the server from the page's own snapshot; every figure arrives worked out. Nothing in it changes a record.
  */
-export async function HistoryDetails({ details, words, retryHref }: {
+export async function HistoryDetails({ details, words, retryHref, hrefOf }: {
   details: Details;
   words: HistoryWords;
   /** This address again: the balance section offers it when its read failed. */
   retryHref: string;
+  /** The address of another application on this page (a57a182b). */
+  hrefOf: (requestId: string) => string;
 }) {
   const t = await getTranslations('admin.leaveManagement.history');
   const ts = await getTranslations('leaveApplicationStatus');
@@ -81,7 +90,7 @@ export async function HistoryDetails({ details, words, retryHref }: {
           { key: 'appliedOn', label: t('colAppliedOn'), value: spacedDate(line.appliedOn) },
           { key: 'period', label: t('colPeriod'), value: words.range(line.startDate, line.endDate) },
           { key: 'duration', label: t('colDuration'), value: portion ? `${words.amounts(line.applied)} · ${portion}` : words.amounts(line.applied) },
-          { key: 'status', label: t('colStatus'), value: <LeaveHistoryStatusPill status={line.status} label={t(`status_${line.status}`)} /> },
+          { key: 'status', label: t('colStatus'), value: <LeaveHistoryStatusOf line={line} label={t(`status_${line.status}`)} /> },
         ]} />
       </Section>
 
@@ -101,7 +110,7 @@ export async function HistoryDetails({ details, words, retryHref }: {
 
       <Section title={t('sectionApproval')} testId="leave-history-approval">
         {details.history.imported && <p className="text-sm text-muted-foreground" data-testid="leave-history-imported">{t('importedHistory')}</p>}
-        <Timeline entries={details.history.entries} words={words} />
+        <Timeline entries={details.history.entries} words={words} hrefOf={hrefOf} />
       </Section>
 
       <Section title={t('sectionApplication')} testId="leave-history-application">
@@ -187,10 +196,15 @@ const DOT: Record<'approved' | 'rejected' | 'pending' | 'none', string> = {
 };
 const dotOf = (e: HistoryEntry) => (e.outcome === 'approved' || e.outcome === 'rejected' || e.outcome === 'pending' ? DOT[e.outcome] : e.outcome === 'notReached' ? 'border-border bg-card' : DOT.none);
 
-async function Timeline({ entries, words }: { entries: readonly HistoryEntry[]; words: HistoryWords }) {
+/** Why the dates went, in the reader's language. A reason this build does not know still says what kind of event it was. */
+const replacementReason = (t: (key: string) => string, code: string) =>
+  t(`reason_${(ANNUAL_REPLACEMENT_REASONS as readonly string[]).includes(code) ? code : ANNUAL_REPLACEMENT_REASONS[0]}`);
+
+async function Timeline({ entries, words, hrefOf }: { entries: readonly HistoryEntry[]; words: HistoryWords; hrefOf: (requestId: string) => string }) {
   const t = await getTranslations('admin.leaveManagement.history');
   const ts = await getTranslations('leaveApplicationStatus');
   const tLeave = await getTranslations('leave');
+  const tReplaced = await getTranslations('leave.annualReplacement');
 
   const titleOf = (e: HistoryEntry): string => {
     const dates = words.dates(e.dates, true);
@@ -202,6 +216,8 @@ async function Timeline({ entries, words }: { entries: readonly HistoryEntry[]; 
         return e.decided?.outcome === 'approved' ? t('entryDatesCancelled', { dates }) : t(`entryCancel_${e.decided?.outcome ?? 'pending'}`, { dates });
       case 'datesCancelled': return e.dates.length ? t('entryDatesCancelled', { dates }) : t('status_cancelled');
       case 'withdrawn': return t('status_withdrawn');
+      case 'replaced': return t('entryReplaced', { dates });
+      case 'replacedAnnual': return t('entryReplacedAnnual', { dates });
       default: return t(`entry_${e.kind}`);
     }
   };
@@ -225,8 +241,16 @@ async function Timeline({ entries, words }: { entries: readonly HistoryEntry[]; 
               {/* A cancellation the system approved at once has nobody to name: its own entry already says it is cancelled. */}
               {e.decided && !(e.decided.outcome === 'approved' && e.decided.automatic) && (
                 <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]" data-part="decided">
-                  {lineOf(e.decided.outcome === 'closed' ? personOf(e.decided.who, e.decided.automatic) : tLeave(e.decided.outcome === 'approved' ? 'myLeave.approvedBy' : 'myLeave.rejectedBy', { name: actingDeciderName((key, values) => tLeave(key, values), personOf(e.decided.who, e.decided.automatic), e.decided.actingMode, e.decided.onBehalfOf) }), e.decided.at)}
+                  {lineOf(e.decided.outcome === 'closed' || e.decided.outcome === 'overtaken' ? personOf(e.decided.who, e.decided.automatic) : tLeave(e.decided.outcome === 'approved' ? 'myLeave.approvedBy' : 'myLeave.rejectedBy', { name: actingDeciderName((key, values) => tLeave(key, values), personOf(e.decided.who, e.decided.automatic), e.decided.actingMode, e.decided.onBehalfOf) }), e.decided.at)}
                 </p>
+              )}
+              {e.replacement && (
+                <div className="rounded-md bg-muted/60 px-3 py-2 text-sm [overflow-wrap:anywhere]" data-part="replacement">
+                  {e.replacement.reasonCode && <p>{replacementReason(tReplaced, e.replacement.reasonCode)}</p>}
+                  {e.replacement.returnedDays > 0 && <p>{t('replacedReturned', { amount: words.amount({ unit: 'day', amount: e.replacement.returnedDays }) })}</p>}
+                  <Link href={hrefOf(e.replacement.otherId)} scroll={false} className="text-primary underline underline-offset-4"
+                    aria-label={tReplaced('viewLabel', { type: e.replacement.otherType ?? tReplaced('annualLeave'), period: words.dates(e.dates, true) })}>{tReplaced('view')}</Link>
+                </div>
               )}
               {note && <p className={cn('whitespace-pre-line rounded-md bg-muted/60 px-3 py-2 text-sm [overflow-wrap:anywhere]', !e.remark && 'text-muted-foreground')} data-part="remark" data-recorded={e.remark ? 'true' : 'false'}>{note}</p>}
               {e.rejectedDates.length > 0 && (
