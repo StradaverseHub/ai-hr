@@ -36251,6 +36251,66 @@
         "shotType": "The screenshot must be an image: PNG or JPG.",
         "rate": "You've sent {sent} reports in the last hour, and Group People has them."
       }
+    },
+    "chairReview": {
+      "title": "Group Talent Box",
+      "navLink": "Group Talent Box",
+      "readOnly": "Read only: final bands as the BG CEOs locked them",
+      "allGroups": "All business groups",
+      "groupsLabel": "Business group",
+      "unitsLabel": "Unit",
+      "allUnits": "All units",
+      "groupCount": "{label} · {n}",
+      "groupNotReleased": "{label} · Not released yet",
+      "unitLocked": "{label} · {n} · Locked",
+      "unitsLocked": "{locked} of {all} units locked",
+      "releasedOn": "Released to leaders {date}",
+      "totals": "Super Star {superStar} · Star {star} · PIP {pip} · All others {others}",
+      "notReleased": "Not released yet",
+      "notReleasedFirst": "The results go to leaders first (step 1), then they show here.",
+      "notReleasedScope": "Nothing in {scope} is released to leaders yet.",
+      "turn": {
+        "notReleased": "Nothing is released to leaders yet, so there are no final bands to show. Once Group People releases the results to leaders (step 1), every business group shows here.",
+        "open": "Here is the Group Talent Box for every business group: the final bands as the BG CEOs locked them, read only. Pick a business group at the top to narrow it to its units, and open a name for a short summary."
+      },
+      "leaders": {
+        "title": "Your leaders' Talent Box",
+        "navLink": "Your leaders",
+        "back": "Group Talent Box",
+        "groupsLabel": "Group",
+        "all": "All",
+        "unit": "Your leaders",
+        "failedMove": "That change wasn't saved. Refresh the page and try again.",
+        "failedLock": "The Talent Box wasn't locked. Refresh the page and try again."
+      },
+      "summary": {
+        "loading": "Loading…",
+        "none": "Not in the released results.",
+        "failed": "Couldn’t open their summary. Try again.",
+        "kpiBand": "Final KPI band",
+        "potentialBand": "Final potential band",
+        "talentStatus": "Talent status",
+        "jobTitle": "Job title",
+        "unit": "Business unit",
+        "businessGroup": "Business group",
+        "lineManager": "Line manager"
+      },
+      "stars": {
+        "download": "Download",
+        "downloadTitle": "Download Stars and Super Stars (Excel)",
+        "title": "Stars and Super Stars",
+        "name": "Name",
+        "employeeId": "Employee ID",
+        "jobTitle": "Job title",
+        "businessGroup": "Business group",
+        "unit": "Unit",
+        "department": "Department",
+        "jobGrade": "Job grade",
+        "lineManager": "Line manager",
+        "kpiBand": "KPI band",
+        "potentialBand": "Potential band",
+        "talentStatus": "Talent status"
+      }
     }
   },
   "performanceCore": {

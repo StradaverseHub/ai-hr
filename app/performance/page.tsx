@@ -27,6 +27,7 @@ import { isSuperSession } from '@/packs/performance/onehr/role-admin-service';
 import { loadResetPage } from '@/packs/strategy-scorecard/onehr/csf-reset-store';
 import { loadBudgetPage } from '@/packs/strategy-scorecard/onehr/csf-budget-store';
 import { loadSigningPage } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
+import { holdsChairSeat } from '@/packs/performance/onehr/chair-review-service';
 
 export default async function PerformancePage({
   searchParams,
@@ -58,7 +59,8 @@ export default async function PerformancePage({
   const [csfSigning, csfReset, csfBudget] = await Promise.all([isSuperSession(s) ? null : loadSigningPage(s), loadResetPage(s), loadBudgetPage(s)]);
   const talentPool = await hasTalentPool(s);
   const talentRow = talentPool ? await loadTalentPoolRow(s) : null;
-  if (!performanceAdmin && !manager && !leads && !csfSigning && !csfBudget && !talentPool && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
+  const chair = await holdsChairSeat(s);
+  if (!performanceAdmin && !manager && !leads && !csfSigning && !csfBudget && !talentPool && !chair && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
   const sp = await searchParams;
   const { error } = sp;
   const today = todayInKualaLumpur();
@@ -194,6 +196,12 @@ export default async function PerformancePage({
             </ul>
           )}
         </Card>
+      )}
+
+      {chair && (
+        <div className="flex justify-end text-sm">
+          <Link className="text-primary" href="/performance/yearend/talent-box/chair">{(await getTranslations('onehr.chairReview'))('navLink')}</Link>
+        </div>
       )}
 
       {yearendSuper && (
