@@ -1,7 +1,7 @@
 // @vitest-environment node
 /** Who reads an imported talent status, and from when: migration 12040's function on Postgres, owned as an installation owns it. */
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { hireEmployee } from '../core/org';
 import { withTenant, type SessionContext } from '../db/client';
@@ -41,11 +41,15 @@ const put = async (name: string, rows: Row[], tenantId = base.tenantId): Promise
  * Person 1 (the subject), 50 (the caller whose seats change), 2 (a colleague in the same unit), 3 (someone in another business group).
  * Cycle 5 is the 2026 Year-End, 4 its Mid-Year, 3 the 2025 Year-End. Everyone is confirmed, so Full, which holds Results.
  */
-async function world(more: Record<string, Row[]> = {}, person: Row = {}, leader: Row = {}): Promise<void> {
+async function world(more: Record<string, Row[]> = {}, person: Row = {}, leader: Row = {}, confirmedOn: string | null = '2020-01-01'): Promise<void> {
+  // The confirmation date is Personnel's (18151), not the loaded person's.
+  for (const [who, on] of [[subject, confirmedOn], [lead, '2020-01-01']] as const) {
+    await owner.db.update(s.employment).set({ confirmationDate: on, extendedConfirmationDate: null, finalConfirmationDate: on }).where(eq(s.employment.id, who.employmentId));
+  }
   await put('users', [
-    { id: 1, employee_id: 'E1', employment_id: subject.employmentId, ...UNIT, department: 'D1', confirmation_date: '2020-01-01', ...person },
+    { id: 1, employee_id: 'E1', employment_id: subject.employmentId, ...UNIT, department: 'D1', ...person },
     { id: 2, employee_id: 'E2', ...UNIT, department: 'D1' }, { id: 3, employee_id: 'E3', business_group: 'BGB', company: 'CoB' },
-    { id: 50, employee_id: 'E50', employment_id: lead.employmentId, business_group: 'BGZ', company: 'CoZ', confirmation_date: '2020-01-01', ...leader },
+    { id: 50, employee_id: 'E50', employment_id: lead.employmentId, business_group: 'BGZ', company: 'CoZ', ...leader },
   ]);
   await put('cycles', [{ id: YE, name: 'FY2026 Year-End', year: 2026, half: 2 }, { id: 4, name: 'FY2026 Mid-Year', year: 2026, half: 1 }, { id: 3, name: 'FY2025 Year-End', year: 2025, half: 2 }]);
   await put('user_roles', [{ id: 1, builtin: 'full' }, { id: 2, builtin: 'basic' }, { id: 3 }]);
@@ -101,20 +105,20 @@ describe('the person', () => {
 
   it('needs the Results right: a role given by hand first, then Full once confirmed, else Basic', async () => {
     const day = (offset: number): string => new Date(Date.now() + 8 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10);
-    const cases: [string, Row, Row[], boolean][] = [
-      ['confirmed today', { confirmation_date: day(0) }, [], true],
-      ['confirmed tomorrow', { confirmation_date: day(1) }, [], false],
-      ['not confirmed', { confirmation_date: ' ' }, [], false],
-      ['long service, not counted', { confirmation_date: null, years_of_service: 3 }, [], false],
-      ['long service, counted', { confirmation_date: null, years_of_service: 3 }, [{ key: 'urole_service_counts', value: '1' }], true],
-      ['one year exactly, counted', { confirmation_date: null, years_of_service: 1 }, [{ key: 'urole_service_counts', value: '1' }], false],
+    const cases: [string, Row, Row[], boolean, (string | null)?][] = [
+      ['confirmed today', {}, [], true, day(0)],
+      ['confirmed tomorrow', {}, [], false, day(1)],
+      ['not confirmed', {}, [], false, null],
+      ['long service, not counted', { years_of_service: 3 }, [], false, null],
+      ['long service, counted', { years_of_service: 3 }, [{ key: 'urole_service_counts', value: '1' }], true, null],
+      ['one year exactly, counted', { years_of_service: 1 }, [{ key: 'urole_service_counts', value: '1' }], false, null],
       ['Basic by hand, though confirmed', { user_role_id: 2 }, [], false],
-      ['a custom role by hand, not confirmed', { user_role_id: 3, confirmation_date: null }, [], true],
+      ['a custom role by hand, not confirmed', { user_role_id: 3 }, [], true, null],
       ['a role that is gone counts as none', { user_role_id: 9 }, [], true],
     ];
-    for (const [name, set, settings, shown] of cases) {
+    for (const [name, set, settings, shown, on = '2020-01-01'] of cases) {
       await truncateYearend();
-      await world({ app_settings: settings }, set);
+      await world({ app_settings: settings }, set, {}, on);
       await toPerson();
       expect(await sees(subject), name).toEqual(shown ? STAR : null);
     }

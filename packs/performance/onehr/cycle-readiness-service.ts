@@ -37,6 +37,13 @@ export type ReadinessPorts = {
 type Card = { result?: { performance?: unknown; potential?: unknown; talent?: unknown } | null } | null;
 type Released = { performance: string | null; potential: string | null; talent: string | null; feedback: string | null };
 
+/** The leader seats held today. */
+export const currentSeatsTx = (tx: Tx, today: string) =>
+  tx.select({ type: leaderSeat.seatType, companyId: leaderSeat.companyId, groupId: leaderSeat.calibrationGroupId })
+    .from(leaderSeat)
+    .leftJoin(calibrationGroup, eq(calibrationGroup.id, leaderSeat.calibrationGroupId))
+    .where(sql`${leaderSeat.validFrom}<=${today}::date and (${leaderSeat.validTo} is null or ${leaderSeat.validTo}>${today}::date) and ${calibrationGroup.retiredAt} is null`);
+
 async function loadTx(tx: Tx, cycleId: string) {
   const { cycle, policy } = await assessmentAdminReadCycleTx(tx, cycleId);
   const companies = await assessmentAdminCompaniesTx(tx, cycleId);
@@ -82,11 +89,7 @@ async function loadTx(tx: Tx, cycleId: string) {
     .from(onehrCalibration)
     .where(and(eq(onehrCalibration.cycleId, cycleId), ne(onehrCalibration.tier, 'final')));
   const today = todayInKualaLumpur();
-  const seats = await tx
-    .select({ type: leaderSeat.seatType, companyId: leaderSeat.companyId, groupId: leaderSeat.calibrationGroupId })
-    .from(leaderSeat)
-    .leftJoin(calibrationGroup, eq(calibrationGroup.id, leaderSeat.calibrationGroupId))
-    .where(sql`${leaderSeat.validFrom}<=${today}::date and (${leaderSeat.validTo} is null or ${leaderSeat.validTo}>${today}::date) and ${calibrationGroup.retiredAt} is null`);
+  const seats = await currentSeatsTx(tx, today);
 
   return { cycle, policy, companies, participants, taking, reviews, panels, results, sessions, seats, today };
 }
@@ -104,9 +107,16 @@ function unreleasedResult(card: Card, r: Released) {
 const reportUnreleased = (d: Data) =>
   d.reviews.filter((r) => submittedCount(d, r.reviewId) >= minimumRaters(r.grade, d.policy) && !d.results.get(r.reviewId)?.feedback);
 
+/** Where a unit is calibrated: its business group CEO's scope, else its own BU CEO's, else nowhere. */
+export function calibrationPlace(seats: readonly { type: string; companyId: string | null }[], companyId: string, parent: string | null) {
+  const seated = (type: string, id: string) => seats.some((s) => s.type === type && s.companyId === id);
+  const bg = [parent, companyId].find((id): id is string => !!id && seated('bg_ceo', id));
+  if (bg) return { tier: 'bg' as const, companyId: bg };
+  return seated('bu_ceo', companyId) ? { tier: 'bu' as const, companyId } : null;
+}
+
 /** Every seat that should lock a scope, against the sessions that are locked. */
 function talentUnits(d: Data) {
-  const seated = (type: string, companyId: string) => d.seats.some((s) => s.type === type && s.companyId === companyId);
   const lockedFor = (tier: string, companyId: string) => {
     const own = d.sessions.filter((s) => s.tier === tier && s.companyId === companyId);
     return own.length > 0 && own.every(locked);
@@ -115,12 +125,9 @@ function talentUnits(d: Data) {
   const unseated = new Set<string>();
   for (const companyId of new Set(d.reviews.map((r) => r.companyId))) {
     const parent = d.companies.find((c) => c.id === companyId)?.parent ?? null;
-    const bg = [parent, companyId].find((id): id is string => !!id && seated('bg_ceo', id));
-    if (bg) {
-      if (!lockedFor('bg', bg)) unlocked.add(`bg:${bg}`);
-    } else if (seated('bu_ceo', companyId)) {
-      if (!lockedFor('bu', companyId)) unlocked.add(`bu:${companyId}`);
-    } else unseated.add(companyId);
+    const place = calibrationPlace(d.seats, companyId, parent);
+    if (!place) unseated.add(companyId);
+    else if (!lockedFor(place.tier, place.companyId)) unlocked.add(`${place.tier}:${place.companyId}`);
   }
   for (const s of d.sessions) if (s.tier === 'group' && !locked(s)) unlocked.add(`group:${s.id}`);
   return { unlocked: unlocked.size, unseated: unseated.size };

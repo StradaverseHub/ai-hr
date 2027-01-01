@@ -28,11 +28,12 @@ export const EMAIL_TIMING: Record<string, EmailTiming> = {
   kpi27_done: at('From 08:30 on the day after', true),
   late_pass_reminder: at('Once a day while a late pass is open', false, true),
   kpi27_imported: at('After the KPI import', true),
-  idp27_ck_open: at('When the check-in opens', true),
+  idp27_ck_open: at('When the check-in opens', true, true),
   idp27_ck_remind7: at('7 days before the check-in closes', true, true),
   idp27_ck_due: at('On the closing day', true, true),
-  idp27_ck_card: at('When the card is ready', false),
-  idp27_ck_missed: at('After the check-in closes', true),
+  idp27_ck_card: at('When the card is ready', false, true),
+  idp27_ck_missed: at('After the check-in closes', true, true),
+  admin_joiners: at('When new joiners are added or imported', false, false),
 };
 
 /** One email a person, from the highest role held (live OneHR's LP_RANK). The BG admin copy is its own run, not ranked. */

@@ -1932,5 +1932,75 @@ export const EMAIL_CATALOGUE: readonly EmailCatalogueEntry[] = [
    "sub": "Development plan · closed {closed}",
    "footer": "You get this as their line manager."
   }
+ },
+ // Added by hand: live OneHR words this notice in code (`_notify_joiners`), not in EMAIL_TPL_KINDS.
+ {
+  "key": "admin_joiners",
+  "title": "New joiners to set up",
+  "first": "New joiners",
+  "who": "Each admin of the business group or units the joiners came into, at their notification addresses, once per add or import. Not the admin who added them.",
+  "lists": "{joiners} reads like 2 new joiners; {who} reads Someone new, or how many people; {group} is the business group. No joiner is named.",
+  "fields": [
+   [
+    "subject",
+    "Subject",
+    200,
+    true
+   ],
+   [
+    "heading",
+    "Heading",
+    120,
+    true
+   ],
+   [
+    "greeting",
+    "Greeting",
+    80,
+    true
+   ],
+   [
+    "opening",
+    "Opening",
+    500,
+    true
+   ],
+   [
+    "button",
+    "Button",
+    40,
+    true
+   ],
+   [
+    "sub",
+    "Under the heading",
+    120,
+    false
+   ],
+   [
+    "footer",
+    "Footer",
+    300,
+    false
+   ]
+  ],
+  "placeholders": [
+   "display_name",
+   "joiners",
+   "who",
+   "group"
+  ],
+  "multiline": [
+   "opening"
+  ],
+  "defaults": {
+   "subject": "{joiners} to set up in {group}",
+   "heading": "{joiners} to set up",
+   "greeting": "Hi {display_name},",
+   "opening": "{who} came into {group} and may still need a line manager, their job, their KPI lines and their competencies.",
+   "button": "Open New joiners",
+   "sub": "",
+   "footer": "You get this because this address is on an AI+ OneHR admin account's notification emails. The super admin changes them in AI+ OneHR."
+  }
  }
 ];

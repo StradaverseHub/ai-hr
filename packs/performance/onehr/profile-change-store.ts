@@ -101,6 +101,7 @@ function databaseStore(tx: Tx, employmentId: string, groupId: string, s: StateRo
     followGrade: async () => [],
     pickDrops: async () => s.drops,
     removePicks: async () => { await tx.execute(sql`SELECT app.onehr_profile_drop_picks(${id})`); },
+    leaveGroups: async () => Number(await one<number>(tx, sql`SELECT app.onehr_profile_leave_groups(${id}) AS v`) ?? 0),
     syncRated360: async () => {
       const takesPart = cycle?.takesPart ?? false;
       const n = Number(await one<number>(tx, sql`SELECT app.onehr_profile_sync_ratings(${id}, ${takesPart}) AS v`) ?? 0);

@@ -51,6 +51,16 @@ export function partTimes(policy: CycleDates, cell: WindowCell | null | undefine
   return { state: partState({ opensAt, closesAt, opensByDate: policy.opensByDate }, now).state, opensAt, closesAt };
 }
 
+export type PartOutside = 'opensBefore' | 'closesAfter' | 'opensAfter' | 'closesBefore';
+/** Why a part's stored days sit outside the cycle's period, or null when they do not. The first reason that holds. */
+export function partOutside(period: { start: string; end: string }, opensOn: string | null, closesOn: string | null): { why: PartOutside; day: string } | null {
+  if (opensOn && opensOn < period.start) return { why: 'opensBefore', day: period.start };
+  if (closesOn && closesOn > period.end) return { why: 'closesAfter', day: period.end };
+  if (opensOn && opensOn > period.end) return { why: 'opensAfter', day: period.end };
+  if (closesOn && closesOn < period.start) return { why: 'closesBefore', day: period.start };
+  return null;
+}
+
 /** A picked day as the stored instant: a part opens at the start of its day and closes at the end of it, Malaysia time. */
 export const dayOpensAt = (day: string) => new Date(`${day}T00:00:00+08:00`).toISOString();
 export const dayClosesAt = (day: string) => new Date(`${day}T23:59:59.999+08:00`).toISOString();

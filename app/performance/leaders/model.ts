@@ -10,15 +10,26 @@ export type LeadersCompany = { id: string; name: string; parentCompanyId: string
 export type LeadersHod = { subjectEmploymentId: string; hodEmploymentId: string; hodName: string | null };
 export type LeadersSeat = { id: string; seatType: LeaderSeatKind; companyId: string | null; calibrationGroupId: string | null; holderEmploymentId: string; holderName: string | null; holderEmployeeCode: string | null };
 export type LeadersGroup = { id: string; name: string; members: number; chief: { seatId: string; employmentId: string; name: string | null } | null };
+/** A live calibration group inside one unit, with the people it holds. */
+export type UnitGroupView = { id: string; name: string; companyId: string; unit: string; calibratorId: string; calibrator: string; people: { id: string; name: string }[] };
+
 export type LeadersData = {
+  unitGroups: UnitGroupView[];
   people: LeadersPerson[]; companies: LeadersCompany[]; hods: LeadersHod[]; seats: LeadersSeat[]; groups: LeadersGroup[];
-  canWriteHod: boolean; canWriteGroupChief: boolean; canWriteLine: boolean; needsLineManager: string[]; noLineManager: string[];
-  /** Companies whose people this reader may open on the person page. */
+  canWriteHod: boolean; canWriteGroupChief: boolean; canWriteLine: boolean; needsLineManager: string[]; noLineManager: string[]; unitJoins: UnitJoinCycle[];
   /** The leader switches; null for anyone but the super admin, who alone sees the tab. */
   switches: { ability: string; role: 'lm' | 'mx' | 'hod' | 'bu' | 'bg' | 'gc'; label: string; on: boolean }[] | null;
   /** The Executive Chairman's seat and box; null for anyone but the super admin, or while it is not in use. */
   chair: ChairBox | null;
+  /** Companies whose people this reader may open on the person page. */
   openCompanyIds: string[];
+  board: CalibrationBoardView;
+};
+
+export type CalibrationBoardView = {
+  canWrite: boolean;
+  units: { id: string; name: string; groupId: string | null; groupName: string | null; blocked: string | null }[];
+  groups: { id: string; was: string; frozen: string | null; share: number; name: string; units: { id: string; name: string; people: number }[] }[];
 };
 
 export type HodPreviewView = {
@@ -91,3 +102,9 @@ export function departmentRows(data: LeadersData, filter: string) {
 export type LineKind = 'lm' | 'matrix';
 export type PersonLineView = { managerEmploymentId: string | null; name: string | null };
 export type PersonLinePreviewView = { currentManagerEmploymentId: string | null; currentName: string | null; moves: string[]; stays: { cycle: string; why: 'other-reviewer' | 'assessment-started' | 'finalised' }[] };
+
+export type UnitJoinCycle = {
+  id: string; name: string;
+  units: { id: string; name: string; businessGroupId: string; businessGroup: string; joined: boolean; hasCeo: boolean; blocked: string | null }[];
+  joins: { leadId: string; lead: string; curve: string; units: string[]; made: boolean }[];
+};

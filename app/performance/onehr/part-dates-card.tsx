@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { Card } from '@/components/ui';
 import { formatDmy } from '@/lib/date-display';
 import { getSession } from '@/lib/session';
+import { partOutside } from '@/packs/performance/onehr/cycle-window-model';
 import { partDateList } from '@/packs/performance/onehr/cycle-window-service';
 import { PartDatesDrawer } from './part-dates-drawer';
 
@@ -13,9 +14,18 @@ export async function PartDatesCard({ cycleId }: { cycleId: string }) {
   const list = await partDateList(await getSession(), cycleId);
   const labels = Object.fromEntries(labelKeys.map((k) => [k, t.raw(`partDates.${k}`) as string]));
   const day = (d: string | null) => (d ? formatDmy(d) : t('partDates.notSet'));
+  const outside = list.parts.flatMap((p) => {
+    const out = partOutside(list, p.opensOn, p.closesOn);
+    return out ? [`${t(`windowNames.${p.cell}`)} · ${t(`partDates.outsideWhy.${out.why}`, { date: formatDmy(out.day) })}`] : [];
+  });
   return (
     <Card className="space-y-3 p-5">
       <h2 id="calendar" className="font-semibold">{t('windows')}</h2>
+      {outside.length > 0 && (
+        <p className="text-sm">
+          <b>{t('partDates.outside', { count: outside.length })}</b> {outside.join(', ')}.{list.canEdit && <> {t('partDates.outsideMove')}</>}
+        </p>
+      )}
       <ul className="divide-y divide-border">
         {list.parts.map((p) => {
           const name = t(`windowNames.${p.cell}`);

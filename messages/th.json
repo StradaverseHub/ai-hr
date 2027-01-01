@@ -3838,6 +3838,7 @@
       "instructionAccepted": "ค่าที่ยอมรับ: {values}",
       "bankStatutoryUploadFailed": "ไม่สามารถบันทึกการนำเข้าได้ ไม่มีการเปลี่ยนแปลงใด ๆ ลองอีกครั้ง หรือเปิดประวัติการนำเข้าเพื่อตรวจสอบ",
       "viewImportHistoryEntry": "ดูการนำเข้านี้ในประวัติการนำเข้า",
+      "viewOneHrCheck": "See what OneHR still needs",
       "employeeUploadFailed": "ไม่สามารถบันทึกการนำเข้าได้ ไม่มีสิ่งใดเปลี่ยนแปลง ลองอีกครั้ง หรือเปิดประวัติการนำเข้าเพื่อตรวจสอบ",
       "instructionDuplicateEmail": "อีเมล: เมื่อปิด \"อนุญาตอีเมลงานหรืออีเมลส่วนตัวซ้ำ\" (การตั้งค่าบุคลากรทั่วไป) อีเมลที่พนักงานคนอื่นใช้อยู่แล้วจะถูกปฏิเสธ เช่นเดียวกับ NRIC ซ้ำ เมื่อเปิดไว้ แถวนั้นจะถูกนำเข้าพร้อมคำเตือน",
       "instructionStatutorySettings": "ธนาคารและกฎหมาย: กรอกการตั้งค่าทุกรายการของแท็บได้ที่นี่ คอลัมน์เดียวกับเทมเพลตธนาคารและกฎหมาย — หมวด EPF พร้อมอัตราหรือจำนวนเงินและเหตุผล สวิตช์นายจ้างรับภาระ หมวด SOCSO และ EIS อยู่ภายใต้ SKBBK, HRDF (ใช่ ไม่ใช่ หรือค่าเริ่มต้น) สถานการณ์ภาษี สถานะผู้มีถิ่นที่อยู่ทางภาษีเงินได้ OKU โหมดและตารางลดหย่อนบุตร และนายจ้างรับภาระภาษี การตั้งค่าแบบช่องทำเครื่องหมายใช้ ใช่ หรือ ไม่ใช่ ทุกแถวจะถูกตรวจด้วยกฎเดียวกับหน้าจอพนักงานก่อนบันทึก แถวที่มีข้อผิดพลาดจะไม่สร้างสิ่งใด",
@@ -33042,6 +33043,19 @@
       "replace": "Replace the [[groupRoot.one]] CEO calibration",
       "blend": "Advisory blend · final reviewer decides"
     },
+    "releaseCounts": {
+      "title": "Your group's results",
+      "leaders": "To leaders",
+      "person": "To each person",
+      "of": "{n} of {total}",
+      "note": "A super admin releases results. Your group follows these dates."
+    },
+    "takingPart": {
+      "title": "Who takes part",
+      "count": "{taking} of {people} people",
+      "changed": "{added} added, {removed} taken out",
+      "link": "Participants"
+    },
     "partDates": {
       "opens": "Opens",
       "closes": "Closes",
@@ -33055,6 +33069,14 @@
       "confirmBody": "Opens %opens%, closes %closes%.",
       "effect": "%people% people in this cycle: %gain% can now act, %lose% can no longer act.",
       "latePass": "%count% keep access on a late pass.",
+      "outside": "{count, plural, one {# part} other {# parts}} outside the cycle period:",
+      "outsideMove": "Change the dates below.",
+      "outsideWhy": {
+        "opensBefore": "Opens before the cycle opens ({date})",
+        "closesAfter": "After the cycle closes ({date})",
+        "opensAfter": "Opens after the cycle closes ({date})",
+        "closesBefore": "Closes before the cycle opens ({date})"
+      },
       "states": {
         "not_dated": "Nobody can act",
         "not_open": "Not open yet",
@@ -34217,6 +34239,39 @@
         "competency": "ประเมินตนเองแล้ว",
         "calibration": "ล็อกหน่วยงานแล้ว",
         "idp": "แชร์แผนแล้ว"
+      },
+      "closed": "Closed",
+      "closedChip": "Closed {date}",
+      "closedLine": "{name} is closed.",
+      "reports": "Reports",
+      "home": "Home",
+      "openNow": "Open now",
+      "cycleDates": "Cycle dates",
+      "openWord": "Open",
+      "openCloses": "Open, closes {date}",
+      "noDates": "No dates",
+      "nothingOnYou": "Nothing is waiting on you.",
+      "seeGroups": "See progress by group",
+      "nothingRunning": "Nothing is running yet.",
+      "startCycle": "Start a cycle",
+      "doneSoFar": "Done so far",
+      "byGroup": "By group",
+      "nothingHandedIn": "Nothing handed in yet.",
+      "statusToday": "{stage} {verb, select, close {closes} other {opens}} today",
+      "statusDays": "{days, plural, one {# day} other {# days}} until {stage} {verb, select, close {close} other {open}}",
+      "stages": {
+        "emp": "Employees",
+        "lm": "Line managers",
+        "hod": "HODs",
+        "bu": "BU CEOs",
+        "bg": "BG CEOs"
+      },
+      "stagesWithin": {
+        "emp": "employees",
+        "lm": "line managers",
+        "hod": "HODs",
+        "bu": "BU CEOs",
+        "bg": "BG CEOs"
       }
     },
     "adminAssistant": {
@@ -34298,6 +34353,14 @@
         "open": "In progress",
         "partial": "Partly locked",
         "locked": "Locked"
+      },
+      "joined": {
+        "readOnly": "{leader} calibrates these units together this cycle. You can read it, not change it.",
+        "person": "Person",
+        "unit": "Unit",
+        "performance": "Performance",
+        "potential": "Potential",
+        "notMoved": "Not moved"
       }
     },
     "talentBoard": {
@@ -34407,14 +34470,48 @@
       "description": "Who heads each department, [[legalEntity.oneLower]], [[groupRoot.oneLower]] and calibration group. Calibration scopes are built from these seats.",
       "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and calibration group chiefs.",
       "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
+      "joins": {
+        "title": "Units calibrated together",
+        "cycle": "Cycle",
+        "group": "Business group",
+        "lead": "Whose BU CEO calibrates them",
+        "curve": "Whose PAT curve they follow",
+        "row": "{units} · BU CEO of {lead} · PAT curve of {curve}",
+        "separate": "Separate",
+        "confirmSeparate": "Calibrate {units} separately again in {cycle}.",
+        "confirmJoin": "Calibrate {units} together in {cycle}: BU CEO of {lead}, PAT curve of {curve}."
+      },
+      "groups": {
+        "name": "Group name",
+        "make": "Make group",
+        "retire": "Retire group",
+        "confirmRetire": "Retire the calibration group {group}. Its calibrator seat and memberships end today.",
+        "confirmRename": "Rename {group} to {name}.",
+        "confirmRemove": "Take {person} out of {group}.",
+        "confirmAdd": "Add {person} to {group}.",
+        "confirmMake": "Make the calibration group {group}.",
+        "frozen": "This group is frozen: {why}.",
+        "unit": "{unit} · {count} people",
+        "takeOut": "Take out",
+        "confirmTakeOut": "Take {unit} ({count} people) out of {group}.",
+        "units": "Units",
+        "join": "Join units",
+        "confirmJoin": "Join {units} to {group}.",
+        "calibrator": "Calibrator:",
+        "confirmCalibrator": "{person} calibrates {group}.",
+        "share": "Group Chief's share (the BG CEO has the rest)",
+        "confirmRules": "{group}: Group Chief {chief} : BG CEO {ceo}."
+      },
       "tabs": {
         "label": "Leader type",
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
         "bg": "[[groupRoot.one]] CEOs",
         "lines": "Managers",
+        "unitGroups": "Groups in a [[legalEntity.oneLower]]",
         "switches": "Switches",
-        "chair": "Executive Chairman"
+        "chair": "Executive Chairman",
+        "groups": "Calibration groups"
       },
       "companyFilter": "Company",
       "allCompanies": "All companies",
@@ -34540,6 +34637,15 @@
         "needs": "ต้องมีหัวหน้างานสายตรงคนใหม่ ({count})",
         "change": "เปลี่ยน",
         "needsTitle": "ต้องมีผู้จัดการสายตรงคนใหม่"
+      },
+      "unitGroups": {
+        "pickUnit": "Pick a [[legalEntity.oneLower]]",
+        "calibrator": "Calibrator",
+        "confirmMake": "Make {group} in {unit}. {person} calibrates: {people}.",
+        "confirmCalibrator": "{person} calibrates {group} in place of {was}.",
+        "confirmTakeOff": "Take {person} out of {group}. The [[role.legalEntityCeo]] of {unit} calibrates them again.",
+        "end": "End group",
+        "confirmEnd": "End {group}. {count, plural, one {# person goes} other {# people go}} back to the [[role.legalEntityCeo]] of {unit}."
       },
       "switches": {
         "title": "Leader switches",
@@ -35326,6 +35432,100 @@
       "closed": "รอบนี้ถูกเก็บถาวรแล้ว จึงอ่านกฎได้อย่างเดียว",
       "follow": "ใช้ค่าเริ่มต้น",
       "followConfirm": "กฎของรอบนี้จะถูกล้างและใช้ค่าเริ่มต้น"
+    },
+    "dataCheck": {
+      "title": "Data check",
+      "intro": "Odd or missing facts about people, leaders and 360 panels. Fix each on its own page.",
+      "back": "People",
+      "all": "All",
+      "empty": "Nothing to fix here.",
+      "fix": "Fix",
+      "page": "Page {page} of {pages}",
+      "previous": "Previous",
+      "next": "Next",
+      "download": "Download",
+      "clear": "Clear panels",
+      "clearTitle": "Clear panels",
+      "clearConfirm": "Remove {count, plural, one {# rater place} other {# rater places}} held by people who have left, with nothing filled in? Given answers stay.",
+      "clearReason": "Rater has left and had filled in nothing (Data check)",
+      "cleared": "{count, plural, one {# rater place} other {# rater places}} cleared.",
+      "column": {
+        "rule": "Rule",
+        "code": "Employee ID",
+        "name": "Name",
+        "unit": "Business unit",
+        "department": "Department",
+        "detail": "Detail"
+      },
+      "rule": {
+        "noHod": "No head of department",
+        "hodLeft": "Head of department has left",
+        "managerLeft": "Line manager has left",
+        "seatLeft": "Seat holder has left",
+        "noPanel": "No 360 panel",
+        "raterLeft": "360 rater has left",
+        "selfRater": "On their own panel",
+        "twoManagers": "Two or more line managers on a panel",
+        "overSize": "Panel larger than the size set",
+        "overCap": "Rates more people than allowed",
+        "adminRater": "Admin on a panel",
+        "releasedLow": "Report released below the minimum raters",
+        "buKpiRange": "BU KPI outside its grades",
+        "buKpiWeight": "BU KPI weight out of step with grade",
+        "noCompetencies": "No competencies given",
+        "competencyOffJob": "Competencies out of step with job"
+      },
+      "detail": {
+        "noHod": "Taking part with no head of department.",
+        "hodLeft": "{other} has left.",
+        "managerLeft": "{other} has left.",
+        "seatLeft": "Has left and still holds a leader seat.",
+        "noPanel": "Taking part with nobody on the panel.",
+        "raterLeft": "Has left with {count, plural, one {# rating} other {# ratings}} not given.",
+        "selfRater": "Is a rater on their own panel.",
+        "twoManagers": "{count} line managers on the panel.",
+        "overSize": "{count} on the panel; the size is {need}.",
+        "overCap": "Rates {count} people; the most allowed is {need}.",
+        "adminRater": "Holds an admin role, is not taking part, and is a rater on {count} panels.",
+        "releasedLow": "{count} submitted; needs {need}.",
+        "buKpiRange": "{note}: their grade is outside the setup.",
+        "buKpiWeight": "{need, plural, =0 {{note}: no grade band of the setup covers their grade.} other {{note}: weight {count}%, their grade band gives {need}%.}}",
+        "noCompetencies": "{note} lists {count} competencies; none given.",
+        "competencyOffJob": "{count} competencies differ from {note}."
+      }
+    },
+    "joiners": {
+      "title": "New joiners",
+      "intro": "People who joined or were confirmed lately, and what OneHR still needs for each.",
+      "back": "People",
+      "search": "Search",
+      "empty": "Nobody to show.",
+      "joined": "Joined {date}",
+      "confirms": "Confirms {date}",
+      "confirmed": "Confirmed {date}",
+      "notConfirmed": "Not confirmed",
+      "notTaking": "Not taking part: {why}",
+      "ready": "Ready",
+      "page": "Page {page} of {pages}",
+      "previous": "Previous",
+      "next": "Next",
+      "tab": {
+        "taking": "Taking part",
+        "out": "Not taking part",
+        "all": "All",
+        "noLm": "No line manager",
+        "noJob": "No job",
+        "noKpi": "No KPIs",
+        "noCompetency": "No competencies",
+        "noPanel": "Panel short"
+      },
+      "gap": {
+        "noLm": "No line manager",
+        "noJob": "No job",
+        "noKpi": "No KPIs",
+        "noCompetency": "No competencies",
+        "noPanel": "Panel short"
+      }
     }
   },
   "performanceCore": {
@@ -42459,7 +42659,8 @@
         "in": "✓ in {date}",
         "toSubmit": "to submit",
         "midYearDepartmentReviews": "Department reviews",
-        "midYearNoHodReview": "No HOD review"
+        "midYearNoHodReview": "No HOD review",
+        "groupTitle": "Your calibration group"
       },
       "axis": {
         "locked": "Locked {date}",
@@ -61152,5 +61353,123 @@
     "refused": "การเปลี่ยนแปลงนี้จะถูกปฏิเสธ:",
     "more": "มีอีก {count} คนที่เปลี่ยนด้วย ซึ่งไม่ได้แสดงที่นี่",
     "failed": "ไม่สามารถจัดทำรายการนี้ได้ แต่ยังบันทึกการเปลี่ยนแปลงได้"
+  },
+  "onehrSetup": {
+    "title": "Setup",
+    "cycle": "Cycle settings shown are those of {name}.",
+    "noCycle": "There is no cycle you can open.",
+    "nothing": "Setup holds no settings you can open.",
+    "search": "Search",
+    "area": "Area",
+    "applies": "Applies",
+    "all": "All",
+    "apply": "Apply",
+    "noMatch": "No setting matches.",
+    "setting": "Setting",
+    "current": "Now",
+    "pages": {
+      "imports": "Import",
+      "importCheck": "What OneHR still needs",
+      "emails": "Email"
+    },
+    "rows": {
+      "modules": {
+        "name": "Modules",
+        "tip": "What runs in this cycle"
+      },
+      "scoring": {
+        "name": "Scoring",
+        "tip": "How each business group turns KPI results into a rating."
+      },
+      "achievement": {
+        "name": "Achievement to rating",
+        "tip": "Where each rating starts for a group that scores by achievement %."
+      },
+      "panelRules": {
+        "name": "Panel rules",
+        "tip": "How many raters a panel has and how many panels one person may sit on."
+      },
+      "tiers": {
+        "name": "Grade tiers",
+        "tip": "Which job grades answer which set of 360 questions."
+      },
+      "correction": {
+        "name": "Assessor correction",
+        "tip": "Whether a rater who marks everyone very high or very low is adjusted."
+      },
+      "weighting": {
+        "name": "Weighting",
+        "tip": "How much the 360 and the competency each count towards the potential score."
+      },
+      "thresholds": {
+        "name": "Low, Mid, High",
+        "tip": "The score each potential band starts from."
+      },
+      "curve": {
+        "name": "Curve rule",
+        "tip": "How close to the expected curve each band must be."
+      },
+      "keyPeople": {
+        "name": "Chairman's key people",
+        "tip": "Who is named as a key person for the Executive Chairman."
+      },
+      "planRules": {
+        "name": "Plan rules",
+        "tip": "How many goals and actions a Career Plan needs."
+      },
+      "waves": {
+        "name": "Mass emails in waves",
+        "tip": "How fast everyone's reminder and the release emails go out."
+      },
+      "holidays": {
+        "name": "Holidays",
+        "tip": "Learning and email share it."
+      }
+    },
+    "areas": {
+      "cycle": "Cycle",
+      "performance": "Performance",
+      "feedback": "360",
+      "potential": "Potential",
+      "calibration": "Calibration",
+      "career": "Career Plan",
+      "messages": "Messages"
+    },
+    "appliesTo": {
+      "thisCycle": "This cycle",
+      "byGroup": "Set by group",
+      "everyCycle": "Every cycle",
+      "everyone": "Everyone"
+    },
+    "now": {
+      "off": "Off",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "waves": "{size} every {gap} minutes",
+      "years": "{count, plural, one {# year listed} other {# years listed}}",
+      "byAchievement": "{count, plural, =0 {All by rating scale} one {# group by achievement %} other {# groups by achievement %}}",
+      "minima": "Ratings start at {list}",
+      "scales": "{count, plural, =0 {None} other {# scales}}",
+      "size": "Panel of {count}",
+      "sizeNone": "Panel size: No maximum",
+      "cap": "Up to {count} panels a rater",
+      "capNone": "Rater cap: No maximum",
+      "grades": "Grades {from} to {to}",
+      "correction": "On: bonus {bonus}, penalty {penalty}",
+      "weight": "{grade}: 360 {f360}%, competency {competency}%",
+      "thresholds": "Mid from {mid}%, High from {high}%",
+      "curvePeople": "Within {count, plural, one {# person} other {# people}}",
+      "curvePercent": "Within {percent}%",
+      "curveStrict": "Strict",
+      "goals": "{min} to {max} goals",
+      "allActions": "Every goal needs an action",
+      "module": {
+        "pm": "Performance management",
+        "tm": "Talent management",
+        "idp": "Development planning",
+        "evidence": "Evidence ledger",
+        "calibration": "Calibration",
+        "review": "Guided review"
+      }
+    }
   }
 }

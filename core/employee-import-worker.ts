@@ -18,6 +18,7 @@ import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
 import {syncChildReliefFromFamily} from './dependents';
 import {claimEmployeeImportEvaluationTx,completeEmployeeImportEvaluationTx} from './personnel-import-evaluation';
 import {EMPLOYEE_IMPORT_KIND,type EmployeeImportJobInput} from './employee-import-job';
+import {queueJoinerNotice} from '../packs/performance/onehr/admin-joiner-notice';
 import {applyEmployeeHireGroupTx,isEmployeeImportSetShape,SetPathDeclined,type EmployeeHireStep} from './employee-import-set';
 import type {AllocationImportPreview} from '../lib/cost-allocation-import';
 import type {EmployeeImportResultSummary} from '../lib/employee-import-job';
@@ -392,6 +393,9 @@ async function release(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit,plan:E
    throw new ActivationConflict(rows.map(r=>({rowNum:r.row_num,ref:r.email,message:`Email "${r.email}" is already used by another employee (Allow Duplicated Work Email is off)`})));
   }
   await tx.execute(sql`select app.import_release(${attemptId}::uuid)`);
+  // OneHR's new joiner notice: one for the whole file, once its people are visible.
+  const joined=await tx.execute<{employment_id:string}>(sql`select result->>'employmentId' as employment_id from bulk_job_step where job_id=${job.id}::uuid and kind='employee' and state='applied' and result->>'employmentId' is not null`);
+  await queueJoinerNotice(tx,joined.map(j=>j.employment_id));
   const {counts}=summary;const skipped=Number(job.counters?.total??0)-Number(job.counters?.valid??0);
   await recordImportEventTx(tx,ctx,{attemptId,kind:'confirmed',importKind:'employee_full',detail:{succeeded:counts.imported,failed:Number(job.counters?.invalid??0)}});
   const eventId=await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'employee-import',aggregateId:plan.companyId,eventType:'employee-import.completed',actor:actorOf(ctx),

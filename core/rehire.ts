@@ -29,6 +29,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { assignment, company, compensation, domainEvent, employment, reportingLine } from '../db/schema';
 import { deriveEmploymentStatus, type EmploymentStatus } from './employment-status';
+import { queueJoinerNotice } from '../packs/performance/onehr/admin-joiner-notice';
 import { computeProvisionalEndOn, hireEmployee, resolveProbationMonths, setEmploymentPaymentMethod, type EmploymentTypeValue } from './org';
 import { setCompensation } from './comp';
 import { listLeaveTypes } from './read';
@@ -430,6 +431,7 @@ export async function rehireEmploymentTx(tx: Tx, supplied: SessionContext, input
       },
     },
   });
+  await queueJoinerNotice(tx, [employmentId]);
   return { employmentId, employeeCode, personId: source.personId, fromEmploymentId: source.id, groupJoinDateEarlier: groupJoinDate < effectiveDate };
 }
 

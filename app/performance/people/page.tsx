@@ -16,7 +16,7 @@ type Params = Record<'q' | 'in' | 'role' | 'show' | 'who' | 'page', string | und
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<Partial<Params>> }) {
   await requireOnehrAdminAccess();
-  const [params, session, t, ts] = await Promise.all([searchParams, getSession(), getTranslations('onehr.peoplePage'), getTranslations('onehr.peopleSearch')]);
+  const [params, session, t, ts, tj, td] = await Promise.all([searchParams, getSession(), getTranslations('onehr.peoplePage'), getTranslations('onehr.peopleSearch'), getTranslations('onehr.joiners'), getTranslations('onehr.dataCheck')]);
   const cycleId = (await perf.getAssessmentOverview(session)).overview?.cycle.id;
   const result = await perf.findPeople(session, {
     q: params.q, field: params.in, role: params.role, show: params.show, who: params.who, page: Number(params.page), cycleId,
@@ -34,6 +34,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <PageHeader title={t('title')} description={t('intro')} />
+      <div className="flex justify-end gap-3">
+        {isSuperSession(session) && <Link href="/performance/people/data-check" className={btnGhost}>{td('title')}</Link>}
+        <Link href="/performance/people/joiners" className={btnGhost}>{tj('title')}</Link>
+      </div>
       <form className="space-y-3">
         <SearchIn fields={perf.peopleSearchExtras} defaultField={readSearchField(params.in, perf.peopleSearchExtras)} defaultQuery={params.q ?? ''} label={ts('searchPeople')} />
         <div className="flex flex-wrap items-end justify-end gap-3">

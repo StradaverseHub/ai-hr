@@ -20,6 +20,7 @@ import {filledGoals,shareBlocker} from './career-plan-model';
 import { feedbackClosedMessage } from './rater-model';
 import { currentPrincipleComments,editLeadershipFramework,frameworkEditSchema } from './framework-model';
 import { profitCurveFor } from './calibration-curve-model';
+import { joinedCurveTx } from './joined-units';
 import { lockProfitReferenceTx,profitAchievementsTx,seedCalibrationProfitTx } from './profit-service';
 import { talentBandTrail,potentialReviewReady } from './talent-trail-model';
 import { talentMovement,talentMoveAxes,talentOrigin } from './talent-move-model';
@@ -813,7 +814,7 @@ export async function lockOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:
   if(session.tier==='bu')await lockProfitReferenceTx(tx,session.cycleId);
   const [profitUnit]=session.companyId?await tx.select({id:company.id,parent:company.parentCompanyId}).from(company).where(eq(company.id,session.companyId)):[];
   const profitFigures=await profitAchievementsTx(tx,session.cycleId,profitUnit?[profitUnit.id,...(profitUnit.parent?[profitUnit.parent]:[])]:[]);
-  assertCurveLock(cycle.policy,session.tier,bands,profitCurveFor(session.companyId??'',profitUnit?.parent??null,profitFigures).reference,{pm,pot},overrideReason);
+  assertCurveLock(cycle.policy,session.tier,bands,(await joinedCurveTx(tx,session)??profitCurveFor(session.companyId??'',profitUnit?.parent??null,profitFigures)).reference,{pm,pot},overrideReason);
   const now=new Date();
   for(const e of selected){const pl=pm?e.performanceLockedAt??now:e.performanceLockedAt,tl=pot?e.potentialLockedAt??now:e.potentialLockedAt;
    if(pl===e.performanceLockedAt&&tl===e.potentialLockedAt)continue;
@@ -1086,7 +1087,7 @@ export async function getOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:s
     const profitFigures=await profitAchievementsTx(tx,session.cycleId,[...companyIds,...companies.flatMap(c=>c.parent?[c.parent]:[])]);
     const units=companyIds.map(id=>({id,name:companies.find(c=>c.id===id)?.name??id,locked:rows.filter(r=>r.companyId===id).every(r=>r.entry.lockedAt),profit:profitCurveFor(id,companies.find(c=>c.id===id)?.parent??null,profitFigures)}));
     const commonParent=companies.length&&companies.every(c=>c.parent&&c.parent===companies[0].parent)?companies[0].parent:null;
-    const cohortCompanyId=session.companyId??(companyIds.length===1?companyIds[0]:commonParent),cohortCompany=companies.find(c=>c.id===cohortCompanyId),cohortProfit=profitCurveFor(cohortCompanyId??'',cohortCompany?.parent??null,profitFigures);
+    const cohortCompanyId=session.companyId??(companyIds.length===1?companyIds[0]:commonParent),cohortCompany=companies.find(c=>c.id===cohortCompanyId),cohortProfit=await joinedCurveTx(tx,session)??profitCurveFor(cohortCompanyId??'',cohortCompany?.parent??null,profitFigures);
     const conversations=await tx.select({axis:calibrationConversation.axis,held:calibrationConversation.held}).from(calibrationConversation).where(and(eq(calibrationConversation.sessionId,sessionId),eq(calibrationConversation.actorUserId,ctx.userId!)));
     const held=Object.fromEntries(conversations.map(c=>{const saved=heldCalibrationSchema.parse(c.held),lines=saved.lines.filter(l=>['open','calibration'].includes(cycle.native.status)&&l.sessionRevision===session.revision&&rows.some(r=>r.entry.reviewId===l.reviewId&&!r.finalized&&!(l.axis==='performance'?r.entry.performanceLockedAt||session.performanceLockedAt:r.entry.potentialLockedAt||session.potentialLockedAt)));return [c.axis,{...saved,lines,focus:(saved.navigation?rows.some(r=>r.entry.reviewId===saved.focus):lines.some(l=>l.reviewId===saved.focus))?saved.focus:null,requestId:lines.length||saved.navigation&&rows.some(r=>r.entry.reviewId===saved.focus)?saved.requestId:null}];})) as Partial<Record<Axis,typeof emptyHeldCalibration>>;
     return {isReviewer:!!reviewerRow?.ok,canSubmit:{pm:rows.length>0&&rows.every(r=>r.openAxes.pm&&(session.tier!=='hod'||!!r.entry.performanceLockedAt)&&(!r.finalized||!!r.entry.performanceLockedAt)),pot:rows.length>0&&rows.every(r=>r.openAxes.pot&&(session.tier!=='hod'||!!r.entry.potentialLockedAt)&&(!r.finalized||!!r.entry.potentialLockedAt))},held,actorUserId:ctx.userId,units,session,canReopen:await isAdmin(tx,session.cycleId)&&['open','calibration'].includes(cycle.native.status),canLockCohort:!own?.present,cycle:{id:cycle.native.id,name:cycle.native.name,status:cycle.native.status},modules:{...cycle.policy.modules,pm:ratedPerformance(cycle.policy)},axes:needsAxes(cycle.policy,viewAxis,session.tier),rows,curvePolicy:{curveToleranceMode:cycle.policy.curveToleranceMode,curveTolerancePct:cycle.policy.curveTolerancePct,curveTolerancePeople:cycle.policy.curveTolerancePeople},reference:cohortCompanyId?cohortProfit.reference:null,talentBox:{grid:talentBoxSettings(cycle.policy).grid,cap:['bu','bg','group'].includes(session.tier)?await talentCapUsageTx(tx,session,cycle.policy):null}};
@@ -1119,7 +1120,7 @@ async function calibrationFitContextTx(tx:Tx,ctx:SessionContext,sessionId:string
  const companies=await tx.select({id:company.id,parent:company.parentCompanyId}).from(company).where(inArray(company.id,companyIds));
  const commonParent=companies.every(c=>c.parent&&c.parent===companies[0].parent)?companies[0].parent:null;
  const targetId=companyId??session.companyId??(companyIds.length===1?companyIds[0]:commonParent);if(axis==='performance'&&!targetId)throw Error('Select a business unit to fit its performance curve.');
- const figures=await profitAchievementsTx(tx,session.cycleId,[...companyIds,...companies.flatMap(c=>c.parent?[c.parent]:[])]),reference=axis==='performance'?profitCurveFor(targetId??'',companies.find(c=>c.id===targetId)?.parent??null,figures).reference:potentialReferenceCurve;
+ const figures=await profitAchievementsTx(tx,session.cycleId,[...companyIds,...companies.flatMap(c=>c.parent?[c.parent]:[])]),reference=axis==='performance'?(await joinedCurveTx(tx,session)??profitCurveFor(targetId??'',companies.find(c=>c.id===targetId)?.parent??null,figures)).reference:potentialReferenceCurve;
  return {session,cycle,data,reference};
 }
 export async function previewAssessmentCalibrationFit(ctx:SessionContext,sessionId:string,axis:'performance'|'potential',companyId:string|null=null){

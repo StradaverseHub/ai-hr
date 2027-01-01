@@ -28,6 +28,8 @@ export interface ProfileFollowStore {
   /** BU calibration groups that name them but do not hold the new unit. */
   pickDrops(): Promise<readonly { id: number; name: string }[]>;
   removePicks(): Promise<void>;
+  /** End their place in a calibration group of the unit they left. Returns how many. */
+  leaveGroups(): Promise<number>;
   /** `_rated_360_sync`: archive or restore their ratings as the person rated. */
   syncRated360(): Promise<{ archived: number; restored: number; keptByCap: number }>;
   /** `_scope_moves_stamp`: when they came into their new scopes. */
@@ -84,6 +86,10 @@ export async function followProfileChangeTx(tx: Tx, ctx: SessionContext, store: 
     await store.removePicks();
     const one = drops.length === 1;
     words.push(`taken out of ${drops.length} BU calibration group${one ? '' : 's'} (${drops.map((d) => d.name).join(', ')}) that ${one ? "doesn't" : "don't"} hold their new unit`);
+  }
+  if (groupMoved || unitMoved) {
+    const n = await store.leaveGroups();
+    if (n) words.push(`taken out of ${n} calibration group${n === 1 ? '' : 's'} of the unit they left`);
   }
   if (cycle && cycle.tookPart !== cycle.takesPart) {
     const r = await store.syncRated360();

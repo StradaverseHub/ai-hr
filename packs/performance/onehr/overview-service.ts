@@ -2,9 +2,10 @@ import {sql} from 'drizzle-orm';
 import type {SessionContext} from '../../../db/client';
 import {withPerformanceTenant} from '../../../core/module-gate';
 import {todayInKualaLumpur} from '../../../lib/hr-date';
+import {loadSeatAuthority} from './access-store';
 import {adminHomeTx,getAssessmentAdminReadiness} from './admin-agent-service';
 import {assessmentAdminReadCycleTx} from './admin-report-service';
-import {buildAssessmentOverview,type OverviewCounts} from './overview-model';
+import {buildAssessmentOverview,homeCycleRunning,homeOpenNow,tickedSteps,overviewModuleOn,overviewModules,type OverviewCounts} from './overview-model';
 /** Completion metadata only. One grouped query; no scoring, provider or per-person database calls. */
 /** The reviews the overview counts, with what "done" means for KPIs: one rule for a count and the list it opens. */
 export function overviewReviews(cycleId:string,kind:string){
@@ -24,8 +25,11 @@ export function overviewReviews(cycleId:string,kind:string){
 
 export async function getAssessmentOverview(ctx:SessionContext,cycleId?:string){
  const result=await withPerformanceTenant(ctx,async tx=>{
-  const home=await adminHomeTx(tx),id=cycleId??home.active?.id;
-  if(!id)return null;
+  const home=await adminHomeTx(tx),id=cycleId??home.active?.id,{items}=await loadSeatAuthority(tx,ctx);
+  // With no cycle named, the one Home looks at: the open one, else the latest closed one.
+  const looked=cycleId?null:home.active??home.cycles.find(c=>c.status==='closed')??null;
+  const closed=looked&&!homeCycleRunning(looked,todayInKualaLumpur())?{id:looked.id,name:looked.name,endsOn:looked.periodEnd}:null;
+  if(!id)return {overview:null,closed,items:[...items],openNow:null};
   const {cycle,policy}=await assessmentAdminReadCycleTx(tx,id),year=Number(cycle.periodEnd.slice(0,4))+(policy.kind==='year_end'?1:0);
   const groups=await tx.execute<OverviewCounts>(sql`
    with visible as materialized (${overviewReviews(id,policy.kind)}
@@ -57,7 +61,8 @@ export async function getAssessmentOverview(ctx:SessionContext,cycleId?:string){
     left join performance_onehr_plan plan on plan.employment_id=v.employment_id and plan.tenant_id=v.tenant_id and plan.plan_year=${year}
    group by v.group_id,v.group_name,v.business_group order by v.group_name,v.group_id
   `);
-  return {cycle:{id:cycle.id,name:cycle.name,status:cycle.status},kind:policy.kind,...buildAssessmentOverview(policy,id,groups)};
+  return {closed,items:[...items],overview:{cycle:{id:cycle.id,name:cycle.name,status:cycle.status},kind:policy.kind,...buildAssessmentOverview(policy,id,groups)},openNow:homeOpenNow(policy,overviewModules.filter(k=>overviewModuleOn(policy,k)))};
  });
- return {overview:result,readiness:await getAssessmentAdminReadiness(ctx,result?.cycle.id)};
+ const readiness=await getAssessmentAdminReadiness(ctx,result.overview?.cycle.id),steps=tickedSteps(readiness.steps,new Set(result.items));
+ return {...result,readiness:{done:steps.filter(s=>s.done).length,total:steps.length,steps}};
 }

@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { getSession } from '@/lib/session';
 import { publicErrorMessage } from '@/lib/public-error';
 import { giveAdminRole, takeAdminRole } from '@/packs/performance/onehr/admin-holder-service';
+import { addNotifyEmail, removeNotifyEmail } from '@/packs/performance/onehr/admin-notify-service';
 import type { RoleResult } from '@/packs/performance/onehr/role-admin-service';
 
 const PATH = '/performance/onehr/admins';
@@ -31,4 +32,12 @@ export async function giveAdminRoleAction(f: FormData) {
 }
 export async function takeAdminRoleAction(f: FormData) {
   await run((s) => takeAdminRole(s, { userId: str(f, 'userId'), stamp: str(f, 'stamp') }));
+}
+
+const notify = (f: FormData) => ({ userId: str(f, 'userId'), email: str(f, 'email'), stamp: str(f, 'stamp') });
+export async function addNotifyEmailAction(f: FormData) {
+  await run((s) => addNotifyEmail(s, notify(f)));
+}
+export async function removeNotifyEmailAction(f: FormData) {
+  await run((s) => removeNotifyEmail(s, notify(f)));
 }

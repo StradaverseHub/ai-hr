@@ -50,7 +50,7 @@ export async function snapshotAssessmentParticipantsTx(tx:Tx,ctx:SessionContext,
  return takingPart;
 }
 /** HR's list includes non-participants. It never grants access to their private draft inputs. */
-export async function assessmentParticipantsTx(tx:Tx,cycleId:string){
+export async function assessmentParticipantsTx(tx:Tx,cycleId:string,dates?:ReadonlyMap<string,string>){
  const [cycle]=await tx.select({companyId:reviewCycle.companyId,status:reviewCycle.status,openedOn:onehrCycle.participationOpenedOn,minJobGrade:onehrCycle.minJobGrade}).from(reviewCycle).innerJoin(onehrCycle,eq(onehrCycle.cycleId,reviewCycle.id)).where(eq(reviewCycle.id,cycleId));
  if(!cycle)return [];
  // ADR-0142: the person row when the caller can read it (HR: unchanged rows, names and cost), else the label
@@ -65,7 +65,9 @@ export async function assessmentParticipantsTx(tx:Tx,cycleId:string){
   .from(onehrEmployment).leftJoin(person,eq(person.id,onehrEmployment.personId)).leftJoin(jobGrade,eq(jobGrade.id,onehrEmployment.gradeId)).leftJoin(assessmentParticipationSnapshot,and(eq(assessmentParticipationSnapshot.employmentId,onehrEmployment.id),eq(assessmentParticipationSnapshot.cycleId,cycleId)))
   .where(and(cycle.companyId?eq(onehrEmployment.companyId,cycle.companyId):undefined,isNull(onehrEmployment.terminatedOn),sql`app.onehr_admin(${onehrEmployment.companyId})`,sql`(${person.id} is not null or ${onehrLabel.visible(onehrEmployment.id)})`)).orderBy(asc(name),asc(onehrEmployment.id));
  const live=['open','calibration'].includes(cycle.status);
- return rows.map(({snapshot,unitOut,frozen,hasReview,...e})=>{
+ return rows.map(({snapshot,unitOut,frozen,hasReview,...row})=>{
+  // A preview asks what the same rules say with a confirmation date that is not saved yet.
+  const given=dates?.get(row.employmentId),e=given?{...row,confirmationDate:given}:row;
   const original=currentParticipation(e,cycle,snapshot,frozen);
   const override=snapshot?.override as ParticipationOverride;
   // Grade H first, then the lowest job grade, then the unit rule; each one beats a hand-made choice.

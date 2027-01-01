@@ -5,6 +5,9 @@ import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { withTenant } from '@/db/client';
 import { getSession } from '@/lib/session';
 import { loadAccess } from '@/packs/performance/onehr/access-store';
+import { IDP27_DAY_KINDS } from '@/packs/performance/onehr/idp27-mail-model';
+import { idp27MailTrial } from '@/packs/performance/onehr/idp27-mail-service';
+import { todayInKualaLumpur } from '@/lib/hr-date';
 import { previewTemplate } from '@/packs/performance/onehr/email-layout';
 import { EMAIL_TIMING } from '@/packs/performance/onehr/email-rules';
 import { emailWaves, progressSchedule } from '@/packs/performance/onehr/email-schedule';
@@ -17,14 +20,16 @@ import {
  * Email: the super admin's alone. Every Performance email with its on/off switch, editable words and preview, then the
  * queue. Every kind is off until switched on here.
  */
-export default async function EmailsPage({ searchParams }: { searchParams: Promise<{ kind?: string; error?: string; saved?: string }> }) {
+export default async function EmailsPage({ searchParams }: { searchParams: Promise<{ kind?: string; error?: string; saved?: string; trial?: string }> }) {
   const s = await getSession();
-  const { kind, error, saved } = await searchParams;
+  const { kind, error, saved, trial } = await searchParams;
+  const trialDay = trial && /^\d{4}-\d{2}-\d{2}$/.test(trial) && !Number.isNaN(Date.parse(trial)) ? trial : null;
   const data = await withTenant(s, async (tx) => {
     if (!(await loadAccess(tx, s)).isSuper) return null;
     return {
       settings: await emailSettings(tx, s.tenantId), queue: await emailQueue(tx, s.tenantId),
       waves: await emailWaves(tx, s.tenantId), schedule: await progressSchedule(tx, s.tenantId),
+      trial: trialDay ? await idp27MailTrial(tx, s.tenantId, trialDay) : null,
     };
   });
   if (!data) notFound();
@@ -89,6 +94,37 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
           <iframe title="Preview" sandbox="" srcDoc={preview.html} className="h-[32rem] w-full rounded-md border border-border bg-white" />
         </div>
       </div>
+      {(IDP27_DAY_KINDS as readonly string[]).includes(selected.kind) ? (
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold">Check-in emails: trial run</h2>
+          <p className="text-sm text-muted-foreground">Counts what a day would queue. Nothing is queued or sent.</p>
+          <form className="flex flex-wrap items-end justify-end gap-3">
+            <input type="hidden" name="kind" value={selected.kind} />
+            <Field label="Day"><input className={inputCls} type="date" name="trial" defaultValue={trialDay ?? todayInKualaLumpur()} required /></Field>
+            <Button type="submit">Run</Button>
+          </form>
+          {data.trial ? (
+            <div className={tableWrapCls}>
+              <table className="w-full text-sm">
+                <thead className={theadCls}>
+                  <tr>{['Email', 'Switch', 'Would queue', 'Already queued', 'No sign-in'].map((h) => <th key={h} className={thCls}>{h}</th>)}</tr>
+                </thead>
+                <tbody className={tbodyCls}>
+                  {data.trial.map((t) => (
+                    <tr key={t.kind}>
+                      <td className="px-3 py-2">{catalogueEntry(t.kind).title}</td>
+                      <td className="px-3 py-2">{t.on ? 'On' : 'Off'}</td>
+                      <td className="px-3 py-2 tabular-nums">{t.send}</td>
+                      <td className="px-3 py-2 tabular-nums">{t.already}</td>
+                      <td className="px-3 py-2 tabular-nums">{t.noAccount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
       <section className="grid gap-6 lg:grid-cols-2">
         <form action={saveEmailWavesAction} className="space-y-3">
           <h2 className="text-base font-semibold">Waves</h2>
