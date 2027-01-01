@@ -7,7 +7,7 @@ import { leaveApplicationApprovers } from '@/packs/leave/service';
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' };
 
 /**
- * Board 40efe4ea — the people the Current approver filter of Leave > HR > Application Status offers: whoever an
+ * Board 40efe4ea — the people the Current approver filter of Leave > HR > Application History offers: whoever an
  * application in this HR administrator's companies is waiting for now. A read, with no parameter: the session and the
  * companies chosen in the header decide everything, and the reader refuses anybody but an HR administrator.
  */

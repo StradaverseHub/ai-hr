@@ -203,7 +203,7 @@ describe('r287 §C · both callers go through the one rule', () => {
    */
   const action = read('app/admin/actions.ts');
   const form = read('components/leave/generate-form.tsx');
-  const panes = read('components/leave/generate-employee-panes.tsx');
+  const selection = read('components/leave/generate-selection.tsx');
   const picker = read('components/employee-picker.tsx');
 
   it('the write path merges both fields through mergeEmploymentSelection', () => {
@@ -211,19 +211,21 @@ describe('r287 §C · both callers go through the one rule', () => {
     expect(action).toContain("formData.getAll('employmentIds').map(String)");
     expect(action).toContain("String(formData.get('employmentIdsRaw') ?? '')");
     // The hand-rolled split that used to live here must be GONE from the leave-generation action, or the
-    // picker's ids would simply be dropped on submit while the preview kept counting them.
+    // picker's ids would simply be dropped on submit while the screen kept counting them.
     expect(action).not.toContain(".split(/[\\s,]+/)\n              .filter(Boolean)");
   });
 
   /**
    * ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: the page holds no list of employees, so what is pasted is read by the
-   * server (core/employee-selection.ts), through the same function against the same population. The rehearsal asks about the
+   * server (core/employee-selection.ts), through the same function against the same population. The list in step 2 (470dbc9d) asks about the
    * ids the picker holds: the ticked ones, then what the server read. That it is one list with the save's is proven by
-   * test/employee-pick.test.ts, and that the screen rehearses exactly it, by test/9e2b2778-two-pane.dom.test.tsx.
+   * test/employee-pick.test.ts, and that the screen asks about exactly it, by test/9e2b2778-two-pane.dom.test.tsx.
    */
-  it('the rehearsal asks about the shared picker’s one list, whose pasted half is read by the SAME function', () => {
+  it('the list in step 2 asks about the shared picker’s one list, whose pasted half is read by the SAME function', () => {
     expect(form).toContain('const pick = useEmployeePick(ask.pasted);');
-    expect(form).toContain("const usedIds = mode === 'individual' ? pick.ids : NOBODY;");
+    // 470dbc9d: the employees of the picker, without a pasted ID that is nobody's, are the ones asked about and posted alike.
+    expect(form).toContain('const { ids, unmatched } = pick;');
+    expect(form).toMatch(/const usedIds = useMemo\(\(\) => \(mode !== 'individual' \? NOBODY : /);
     expect(form).not.toContain('employment-selection');
     expect(read('core/employee-selection.ts')).toContain('resolveEmploymentSelection([], raw, known)');
   });
@@ -243,12 +245,12 @@ describe('r287 §C · both callers go through the one rule', () => {
     // the same rule in SQL. The browser still searches the lines of a run made before that.
     const people = read('components/leave/generate-people.tsx');
     const list = read('core/leave-generation-list.ts');
-    for (const src of [form, panes, people]) expect(src).not.toMatch(/function\s+\w*MultiSelect\w*\s*\(/);
+    for (const src of [form, selection, people]) expect(src).not.toMatch(/function\s+\w*MultiSelect\w*\s*\(/);
     // The search rule is the house one, not a second substring filter.
     expect(people).toContain("import { matchesEmployeeSearch } from '@/lib/employee-search'");
     expect(list).toContain("import { employeeSearchSql } from './employee-selection';");
     expect(list).not.toMatch(/ilike/);
-    for (const src of [panes, people]) expect(src).not.toMatch(/\.toLowerCase\(\)\.includes\(/);
+    for (const src of [selection, people]) expect(src).not.toMatch(/\.toLowerCase\(\)\.includes\(/);
   });
 
   /**

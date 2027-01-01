@@ -82,6 +82,8 @@ import {
   TxnQuantityRequiredError,
   UnsupportedFixedCurrencyError,
   deriveIndividualTxnAmount,
+  orpTotalsOfItemsTx,
+  preloadOrpTotalsTx,
   addFixedTransaction,
   updateEmploymentPayComponent,
   type FixedTransactionCycle,
@@ -608,6 +610,9 @@ export async function analyzeTxnImport(
      *  every sourceRef) and the row numbers still come from all records; rows outside the focus are skipped, so the
      *  caller keeps each other row's stored whole-file verdict, including its in-file duplicate check. */
     focus?: ReadonlySet<number>;
+    /** db45b286 — the transactions this same import has already written, which an ORP total does not count (its preview
+     *  priced every row before any of them existed). */
+    exceptTxnIds?: readonly string[];
   },
 ): Promise<Analysis> {
   const { kind, records } = p;
@@ -636,7 +641,7 @@ export async function analyzeTxnImport(
   const cat = await loadCatalogs(ctx, p.scopeIds);
   return kind === 'fixed'
     ? { kind: 'fixed', ...(await analyzeFixed(ctx, records, cat)) }
-    : { kind: 'individual', ...(await analyzeIndividual(ctx, records, cat, p.focus)) };
+    : { kind: 'individual', ...(await analyzeIndividual(ctx, records, cat, p.focus, p.exceptTxnIds)) };
 }
 
 async function analyzeFixed(
@@ -825,6 +830,7 @@ async function analyzeIndividual(
   records: TxnImportRecord[],
   cat: Catalogs,
   focus?: ReadonlySet<number>,
+  exceptTxnIds?: readonly string[],
 ): Promise<{ preview: TxnImportPreview; resolved: Map<number, ResolvedIndividual> }> {
   const rows: TxnImportRow[] = [];
   const resolved = new Map<number, ResolvedIndividual>();
@@ -872,6 +878,13 @@ async function analyzeIndividual(
     }
   }
   const dailyRates = dailyRatePairs.length ? await employeeDailyRateFacts(ctx, dailyRatePairs) : undefined;
+  // db45b286 — the file's pay items that are priced from an ORP total. Their rows are priced below, once the run each one
+  // goes to is known, because the total adds what is entered in that run. One read, and only when an item has a rule.
+  const ruled = [...new Set(records.flatMap((rec) => {
+    const comp = cat.componentByCode.get((rec.pay_item_code ?? '').trim().toUpperCase());
+    return comp?.rule != null ? [comp.id] : [];
+  }))];
+  const totalItems = ruled.length ? (await withTenant(ctx, (tx) => orpTotalsOfItemsTx(tx, ctx, ruled))).needs : new Map<string, unknown>();
 
 
   for (const [i, rec] of records.entries()) {
@@ -1023,7 +1036,9 @@ async function analyzeIndividual(
     // and any Amount typed on it is replaced (the instructions say so), exactly as on a calculating item.
     const profileEntry = profileEntryOf(rec);
     let pricedByProfile = false;
-    if ((comp.rule != null || (profileEntry != null && isProfileDailyRateCandidate(comp.rule, inputUnit, quantity))) && calculationMethod === undefined) {
+    const priceWithTotal = calculationMethod === undefined && totalItems.has(comp.id);
+    if (priceWithTotal) unit = ruleInputUnit ?? inputUnit;
+    else if ((comp.rule != null || (profileEntry != null && isProfileDailyRateCandidate(comp.rule, inputUnit, quantity))) && calculationMethod === undefined) {
       try {
         const d = await deriveIndividualTxnAmount(ctx, {
           componentId: comp.id,
@@ -1048,7 +1063,7 @@ async function analyzeIndividual(
         continue;
       }
     }
-    if (calculationMethod !== 'formula' && !(amount > 0)) {
+    if (calculationMethod !== 'formula' && !priceWithTotal && !(amount > 0)) {
       push(fail(base, typed == null && comp.rule == null ? 'amountInvalid' : 'amountNotPositive', { value: directDaily ? quantityRaw : rec.amount ?? '' }));
       continue;
     }
@@ -1072,7 +1087,7 @@ async function analyzeIndividual(
 
     stage.push({
       rowNum,
-      base: { ...base, payItem: comp.name, amount: calculationMethod === 'formula' ? '' : amount.toFixed(2),
+      base: { ...base, payItem: comp.name, amount: calculationMethod === 'formula' || priceWithTotal ? '' : amount.toFixed(2),
         ...(explicitDaily && unit && enteredValue != null ? {inputType:unit,inputValue:enteredValue} : {}),
         ...(calculationMethod ? { inputType: unit!, inputValue: calculationMethod === 'formula' ? quantity! : amount, calculationMethod } : {}) },
       failure: null,
@@ -1169,12 +1184,41 @@ async function analyzeIndividual(
     await withTenant(ctx, async (tx) => {
       for (const job of priceJobs.slice(i, i + PRICE_CHUNK)) {
         try {
-          prices.set(job.key, (await tx.transaction((sp) => priceIndividualTxnInputTx(sp, ctx, job.input))).amount);
+          prices.set(job.key, (await tx.transaction((sp) => priceIndividualTxnInputTx(sp, ctx, { ...job.input, exceptTxnIds }))).amount);
         } catch (e) {
           prices.set(job.key, txnImportReason(e));
         }
       }
     });
+  }
+  // db45b286 — PRICE THE ROWS WHOSE PAY ITEM READS AN ORP TOTAL, for the run and cycle each will be written to. The totals
+  // are read once for each month, run and cycle in the file, for all of its employees; each row is then priced by the same
+  // owner as every other calculating row. They count what is entered now, and not the other rows of this file.
+  const withTotals = new Map<string, { s: Stage; r: NonNullable<Stage['r']>; batchId: string | null }[]>();
+  for (const s of stage) {
+    const r = s.r;
+    if (!r || r.calculationMethod || !totalItems.has(r.componentId)) continue;
+    const targets = targetsOf(r);
+    if (r.method && targets.length > 1) continue; // refused below as ambiguous
+    const batchId = targets[0]?.id ?? null;
+    pushTo(withTotals, [r.companyId, r.payPeriod, batchId ?? '', r.intendedCycleId ?? ''].join('|'), { s, r, batchId });
+  }
+  for (const group of withTotals.values()) {
+    const { r: first, batchId } = group[0];
+    const at = { companyId: first.companyId, payPeriod: first.payPeriod, batchId, cycleId: first.intendedCycleId ?? null, exceptTxnIds };
+    const orpTotals = await withTenant(ctx, (tx) => preloadOrpTotalsTx(tx, ctx, { ...at, rows: group.map(({ r }) => ({ componentId: r.componentId, employmentId: r.employmentId, date: r.txnDate })) }));
+    for (const { s, r } of group) {
+      try {
+        const d = await deriveIndividualTxnAmount(ctx, { ...at, componentId: r.componentId, employmentId: r.employmentId, quantity: r.quantity, unit: r.unit, effectiveDate: r.txnDate, orpTotals });
+        if (!d.derived || !(d.amount > 0)) throw new AmountNotPositiveError(d.derived ? d.amount : 0);
+        r.amount = d.amount;
+        s.base.amount = d.amount.toFixed(2);
+      } catch (e) {
+        const { reason, detail } = txnImportReason(e);
+        s.failure = fail(s.base, reason, detail);
+        s.r = null;
+      }
+    }
   }
   // (employment, date, component, source_ref) — the exact key of `payroll_individual_txn_source_ref_uq`.
   // Checking it here rather than letting the index raise 23505 is what keeps the preview honest.
@@ -1385,10 +1429,13 @@ export async function commitTxnImport(
     // Deciding it once, in `analyzeIndividual`, is what lets the preview refuse a cycle that has no run
     // and warn about a run that has already been paid.
     const touchedBatchIds = new Set<string>();
+    // db45b286 — the rows were priced before any of them existed, so an ORP total does not count the ones already written.
+    const exceptTxnIds: string[] = [];
 
     for (const [rowNum, r] of analysis.resolved) {
       try {
-        await createIndividualTxnsBulk(ctx, {
+        const saved = await createIndividualTxnsBulk(ctx, {
+          exceptTxnIds,
           ...(r.targetBatchId ? { batchId: r.targetBatchId } : { companyId: r.companyId, payPeriod: r.payPeriod }),
           employmentIds: [r.employmentId],
           rows: [
@@ -1415,6 +1462,7 @@ export async function commitTxnImport(
             },
           ],
         });
+        exceptTxnIds.push(...saved.ids);
         written += 1;
         if (r.targetBatchId) touchedBatchIds.add(r.targetBatchId);
       } catch (e) {

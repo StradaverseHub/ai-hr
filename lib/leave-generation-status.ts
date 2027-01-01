@@ -136,7 +136,7 @@ export function countGenerationPairs(pairs: Iterable<GenerationPairResult>): { c
 }
 
 /**
- * fed8129b — WHAT A RUN DOES FOR ONE EMPLOYEE, in four words. Step 3, the result, Recent Generation Records, View Results and the
+ * fed8129b — WHAT A RUN DOES FOR ONE EMPLOYEE, in four words. Step 3, the result, the History Log, View Results and the
  * log all read it from here, for manual and automatic runs alike.
  *   ready         new entitlement is given for at least one leave type.
  *   granted       nothing is added: they already hold what is due.
@@ -195,9 +195,151 @@ export function generationPairStatuses(pairs: Iterable<GenerationPairResult>): M
  * run, in the order of their ids, so View Results can filter and turn pages without deciding anything again; and `companies`, the
  * counts of each company, because an administrator of some companies is shown theirs only.
  */
-export type GenerationStoredPeople = GenerationPeople & { statuses?: string; companies?: Record<string, GenerationCompanyCounts> };
-/** ready, granted, not eligible, needs review; then the record's own three: successful, not granted, failed. */
-export type GenerationCompanyCounts = [number, number, number, number, number, number, number];
+export type GenerationStoredPeople = GenerationPeople & { statuses?: string; results?: GenerationResults; companies?: Record<string, GenerationCompanyCounts> };
+/** ready, granted, not eligible, needs review; then the record's own three: successful, not granted, failed. 470dbc9d adds the
+ *  results: given, already there, failed, not applicable. A run made before it has the first seven. */
+export type GenerationCompanyCounts = [number, number, number, number, number, number, number, ...number[]];
+
+/**
+ * 470dbc9d — WHAT STANDS BEHIND 'no_entitlement', the engine's one word for "this leave type gives them 0 days". The engine says it
+ * on the branch that decided it (core/leave.ts), a run keeps it with the line, and nobody works it out afterwards:
+ *   no_tables    the leave type has no entitlement table in force on that day, for anybody.
+ *   no_table     it has tables, and none of them holds the employee.
+ *   table_later  as no_table, and by the day of the run a table does hold them: they were put into it after `on`.
+ *   no_tier      their table starts at more completed years of service than they have.
+ *   zero_days    the tier of their table gives 0 days.
+ * `on` is the day the entitlement was worked out for: 1 January, the first day of the leave type's tables, or the joining date.
+ */
+export const GENERATION_REASON_DETAILS = ['no_tables', 'no_table', 'table_later', 'no_tier', 'zero_days'] as const;
+export type GenerationReasonKind = (typeof GENERATION_REASON_DETAILS)[number];
+export type GenerationReasonDetail = {
+  kind: GenerationReasonKind;
+  on: string;
+  /** The lineage and the name of their table. Absent when no table holds them. */
+  tableId?: string;
+  tableName?: string;
+  /** Completed years of service on that day, and the years the table starts at. */
+  years?: number;
+  fromYears?: number;
+};
+
+/** The detail of an employee whose leave type came to 0 days, from the table the engine's own resolver found for them. */
+export function noEntitlementReason(
+  table: { templateLineageId: string; templateName: string; serviceBands: readonly { fromYears: number }[] } | null,
+  p: { on: string; years: number; typeHasTables: boolean },
+): GenerationReasonDetail {
+  if (!table) return { kind: p.typeHasTables ? 'no_table' : 'no_tables', on: p.on };
+  const from = Math.min(...table.serviceBands.map((band) => band.fromYears));
+  const about = { on: p.on, tableId: table.templateLineageId, tableName: table.templateName, years: p.years };
+  return Number.isFinite(from) && p.years < from ? { ...about, kind: 'no_tier', fromYears: from } : { ...about, kind: 'zero_days' };
+}
+
+/** A stored detail as this version knows it, or null: a line without one, or one a later version wrote. */
+export function readReasonDetail(stored: unknown): GenerationReasonDetail | null {
+  const d = stored as Partial<GenerationReasonDetail> | null | undefined;
+  if (!d || typeof d !== 'object' || typeof d.on !== 'string') return null;
+  return (GENERATION_REASON_DETAILS as readonly unknown[]).includes(d.kind) ? (d as GenerationReasonDetail) : null;
+}
+
+/**
+ * 470dbc9d — SUCCESSFUL, FAILED OR NOT APPLICABLE: how a run that has ended is counted for HR, in the result on the page, View
+ * Results, the History Log and the log. The four statuses above say what the run does for somebody, and stay as they are stored;
+ * the group says whether HR has something to correct.
+ *   successful      they have the leave: given by this run, or already there.
+ *   failed          they received nothing for a leave type, and HR can correct the reason.
+ *   not_applicable  nothing is due, by the rules or the dates.
+ */
+export const GENERATION_RESULT_GROUPS = ['successful', 'failed', 'not_applicable'] as const;
+export type GenerationResultGroup = (typeof GENERATION_RESULT_GROUPS)[number];
+
+/**
+ * 470dbc9d — how the employees of a run are chosen (`leave_generation_run.target_mode`):
+ *   criteria     everybody the filters match; with none chosen, everybody.
+ *   individual   the people picked one by one.
+ *   tables       everybody the entitlement tables of the run's leave types hold, worked out by the server when the run starts.
+ */
+export const GENERATION_TARGET_MODES = ['criteria', 'individual', 'tables'] as const;
+export type GenerationTargetMode = (typeof GENERATION_TARGET_MODES)[number];
+export const generationTargetMode = (value: unknown): GenerationTargetMode => GENERATION_TARGET_MODES.find((mode) => mode === value) ?? 'criteria';
+
+/** How the employees and the leave types of a run were chosen: what decides whether being in no table is something to correct. */
+export type GenerationRunChoice = {
+  /** The run was for everybody in the tables, or automatic: nobody chose an employee who is in none. */
+  forTables: boolean;
+  /** HR named the leave types. Without it a run covers every leave type, set up or not. */
+  typesChosen: boolean;
+};
+
+/** An automatic run, or one for the tables, chose nobody by name or by filter. `leaveTypes`: the ones the run names. */
+export const generationRunChoice = (run: { automatic: boolean; targetMode: GenerationTargetMode; leaveTypes: number }): GenerationRunChoice => ({
+  forTables: run.automatic || run.targetMode === 'tables',
+  typesChosen: run.automatic || run.leaveTypes > 0,
+});
+
+/** Every reason HR can correct, in the order they are listed: the tables, the settings, what waits for HR, then what went wrong. A
+ *  reason that is not here is a rule or a date, and nothing is due. */
+export const GENERATION_CORRECTABLE = [
+  'no_table', 'no_tables', 'no_tier', 'zero_days', 'no_entitlement', 'no_band', 'unconfigured_method', 'pack_blocked',
+  'table_later', 'information_correction', 'information_correction_review', 'timeout', 'access_lost', 'engine_error',
+] as const;
+export type GenerationCorrectable = (typeof GENERATION_CORRECTABLE)[number];
+/** Two of them are, to HR, the same as another one: the list of failed employees knows them under that name only. */
+export const SAME_CORRECTION = { no_band: 'no_entitlement', information_correction_review: 'information_correction' } as const satisfies Partial<Record<GenerationCorrectable, GenerationCorrectable>>;
+export type GenerationFailedReason = Exclude<GenerationCorrectable, keyof typeof SAME_CORRECTION>;
+export const GENERATION_FAILED_REASONS = GENERATION_CORRECTABLE.filter((reason): reason is GenerationFailedReason => !Object.hasOwn(SAME_CORRECTION, reason));
+
+/** What a leave type nobody set up gives, for certain or because the run kept no more than that nothing was given. */
+export const NOT_SET_UP: readonly string[] = ['no_tables', 'no_entitlement', 'no_band'];
+/** Is this reason something HR has to correct in this run? In a run for the tables, being in no table of ONE of the leave types is
+ *  not; and a leave type nobody has set up is not, unless HR asked for it by name. */
+export function isCorrectable(reason: string, run: GenerationRunChoice): boolean {
+  if (reason === 'no_table' && run.forTables) return false;
+  if (NOT_SET_UP.includes(reason) && (run.forTables || !run.typesChosen)) return false;
+  return (GENERATION_CORRECTABLE as readonly string[]).includes(reason);
+}
+
+export const correctableIn = (run: GenerationRunChoice): GenerationCorrectable[] => GENERATION_CORRECTABLE.filter((reason) => isCorrectable(reason, run));
+/** Reasons another run does not clear, whatever HR corrects first: the days are added in Leave Adjustments. */
+export const NOT_CLEARED_BY_GENERATING: readonly GenerationFailedReason[] = ['table_later', 'information_correction'];
+
+/** THE RULE, over what the run came to for each leave type of ONE employee: 'added', 'up_to_date', or the reason nothing was given.
+ *  One count for each employee, and a failure wins. */
+export function generationResultGroup(verdicts: Iterable<string>, run: GenerationRunChoice): GenerationResultGroup {
+  let has = false;
+  for (const verdict of verdicts) {
+    if (isCorrectable(verdict, run)) return 'failed';
+    if (verdict === 'added' || verdict === 'up_to_date') has = true;
+  }
+  return has ? 'successful' : 'not_applicable';
+}
+
+/** The employees of a run by group; the successful ones as given by this run and already there. The four are everybody. */
+export type GenerationResults = { given: number; already: number; failed: number; notApplicable: number };
+export const NO_RESULTS: Readonly<GenerationResults> = { given: 0, already: 0, failed: 0, notApplicable: 0 };
+export const resultsTotal = (r: GenerationResults): number => r.given + r.already + r.failed + r.notApplicable;
+export const resultsSuccessful = (r: GenerationResults): number => r.given + r.already;
+
+/** Which of the four counts one employee is in. */
+export function resultCountOf(verdicts: readonly string[], run: GenerationRunChoice): keyof GenerationResults {
+  const group = generationResultGroup(verdicts, run);
+  if (group === 'failed') return 'failed';
+  if (group === 'not_applicable') return 'notApplicable';
+  return verdicts.includes('added') ? 'given' : 'already';
+}
+
+export function countResults(each: Iterable<keyof GenerationResults>): GenerationResults {
+  const n = { ...NO_RESULTS };
+  for (const key of each) n[key] += 1;
+  return n;
+}
+
+/** The stored four counts, or null for a run that did not keep them. */
+export function readGenerationResults(stored: unknown): GenerationResults | null {
+  const r = stored as Partial<GenerationResults> | null | undefined;
+  const n = r && typeof r === 'object' ? [r.given, r.already, r.failed, r.notApplicable] : [];
+  if (n.length !== 4 || !n.every((x): x is number => typeof x === 'number' && Number.isFinite(x))) return null;
+  return { given: n[0], already: n[1], failed: n[2], notApplicable: n[3] };
+}
 
 const LETTER = { ready: 'r', granted: 'g', not_eligible: 'n', needs_review: 'w' } as const satisfies Record<GenerationPersonStatus, string>;
 export const statusLetter = (status: GenerationPersonStatus): string => LETTER[status];

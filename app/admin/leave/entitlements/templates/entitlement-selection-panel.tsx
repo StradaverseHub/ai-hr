@@ -6,9 +6,13 @@
  *
  * 4a310717 — the selection has its own panel (./entitlement-selection-drawer.tsx), which shows what saving would do to every
  * table of the leave type. "View list" is the list drawer Replacement Credit Configuration uses too.
+ *
+ * 10581fd1 — the selection keeps a save of its own (D2). On a leave type's screen it asks HR to save first while another change there
+ * is unsaved, and an open panel goes with the step it stands over.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { StepShown, useSaveFirst } from '@/app/admin/leave-config/types/tab-save';
 import { EmployeeListDrawer, selectionBtn as btn, type SelectionFilterField } from '@/components/employee-selection-drawer';
 import { formatDmy } from '@/lib/date-display';
 import type { SelectionCursor } from '@/packs/leave/service';
@@ -47,10 +51,17 @@ export function EntitlementTableSelection({
   const [open, setOpen] = useState<'select' | 'list' | null>(null);
   /** 0daeb440 — what the last save did, said here until the panel opens again. */
   const [saved, setSaved] = useState<{ employees: number; startsOn: string | null; recalculating: boolean } | null>(null);
+  const saveFirst = useSaveFirst();
+  const shown = useContext(StepShown);
+  if (!shown && open !== null) setOpen(null);
   const select = useCallback(() => {
+    if (saveFirst()) {
+      forgetHash(templateLineageId);
+      return;
+    }
     setSaved(null);
     setOpen('select');
-  }, []);
+  }, [saveFirst, templateLineageId]);
 
   // "Edit selection" on the conflict list, and the panel's own "Open <table>", link to #select-<lineage>; opening the panel from the address keeps the
   // link a plain link. A new table's first save comes back to it, too.
@@ -92,9 +103,7 @@ export function EntitlementTableSelection({
           onSaved={setSaved}
           onClose={() => {
             setOpen(null);
-            if (window.location.hash === `#select-${templateLineageId}`) {
-              history.replaceState(null, '', window.location.pathname + window.location.search);
-            }
+            forgetHash(templateLineageId);
           }}
         />
       ) : null}
@@ -122,6 +131,11 @@ export function EntitlementTableSelection({
       ) : null}
     </div>
   );
+}
+
+/** The address no longer names the panel, so the same link opens it again. */
+function forgetHash(templateLineageId: string) {
+  if (window.location.hash === `#select-${templateLineageId}`) history.replaceState(null, '', window.location.pathname + window.location.search);
 }
 
 function TableEmployeesDrawer({ templateLineageId, tableName, onClose }: { templateLineageId: string; tableName: string; onClose: () => void }) {

@@ -7,8 +7,8 @@ import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { compareTableCarry } from '@/core/table-carry';
 import { tableCarryExpirySummary, tableCarrySummary, type TableCarry } from '@/core/leave-table-carry';
 import { cancelTableCarryAction, confirmTableCarryAction } from '@/app/admin/leave-config/types/carry-and-payroll-actions';
-import { leaveConfigScreenHref } from '@/components/leave-config-map';
-import { BELOW_LEAVE_TYPE_HEADER } from '@/lib/leave-configuration-tabs';
+import { BELOW_LEAVE_TYPE_HEADER, tableCarryCardHref } from '@/lib/leave-configuration-tabs';
+import { SaveFirst } from '../types/tab-save';
 
 /**
  * a32e894e Stage 2 — CARRY FORWARD BY ENTITLEMENT TABLE, on the Entitlement tables tab when it is filtered to one leave
@@ -19,13 +19,9 @@ import { BELOW_LEAVE_TYPE_HEADER } from '@/lib/leave-configuration-tabs';
  * shows the read-only comparison (core/table-carry.ts) and the confirmation that switches the leave type from the next
  * leave year that has not opened. The comparison shows counts, day totals and at most three anonymised examples per
  * table; never a name.
+ *
+ * 10581fd1 (D2) — the switch keeps its own form and question: with another change of the leave type unsaved it asks HR to save first.
  */
-/** Where this card sits for one leave type: its Entitlement tables, at the comparison. The one owner of the
- * `#table-carry-compare` anchor, resolved through the screen map; the leave type's Step 1 carry note links here. */
-export function tableCarryCardHref(leaveTypeId: string): string {
-  return `${leaveConfigScreenHref('entitlementTables')}?leaveType=${encodeURIComponent(leaveTypeId)}#table-carry-compare`;
-}
-
 /** The summary keys are flat in the catalogue (admin.entitlementTemplates is a flat string map): `carryNone` reads
  * `tableCarrySummaryCarryNone`. Typed, so the template literal names only keys that exist. */
 const capitalize = <K extends string>(k: K) => (k.charAt(0).toUpperCase() + k.slice(1)) as Capitalize<K>;
@@ -76,7 +72,7 @@ export async function TableCarryCard({
           <p className="text-muted-foreground">{t('tableCarryNoTables')}</p>
         )}
         {!comparison ? (
-          <Link href={`?leaveType=${leaveTypeId}&carryCompare=1#table-carry-compare`} className={btnGhost} data-testid="table-carry-compare-link">
+          <Link href={tableCarryCardHref(leaveTypeId, { carryCompare: '1' })} className={btnGhost} data-testid="table-carry-compare-link">
             {t('tableCarryCompare')}
           </Link>
         ) : (
@@ -126,32 +122,36 @@ export async function TableCarryCard({
             {comparison.noTable > 0 ? <p className="text-muted-foreground">{t('tableCarryNoTableCount', { n: comparison.noTable })}</p> : null}
             <p className="text-xs text-muted-foreground">{t('tableCarryNeverRewritten')}</p>
             {fromYear == null ? (
-              <form action={confirmTableCarryAction}>
-                <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
-                <input type="hidden" name="fromYear" value={comparison.nextYear} />
-                <ConfirmSubmit
-                  variant="default"
-                  title={t('tableCarryConfirmTitle')}
-                  subtitle={leaveTypeName}
-                  description={t('tableCarryConfirmDescription', { year: comparison.nextYear })}
-                  data-testid="table-carry-confirm"
-                >
-                  {t('tableCarryConfirm', { year: comparison.nextYear })}
-                </ConfirmSubmit>
-              </form>
+              <SaveFirst>
+                <form action={confirmTableCarryAction}>
+                  <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
+                  <input type="hidden" name="fromYear" value={comparison.nextYear} />
+                  <ConfirmSubmit
+                    variant="default"
+                    title={t('tableCarryConfirmTitle')}
+                    subtitle={leaveTypeName}
+                    description={t('tableCarryConfirmDescription', { year: comparison.nextYear })}
+                    data-testid="table-carry-confirm"
+                  >
+                    {t('tableCarryConfirm', { year: comparison.nextYear })}
+                  </ConfirmSubmit>
+                </form>
+              </SaveFirst>
             ) : comparison.nextYear <= fromYear ? (
-              <form action={cancelTableCarryAction}>
-                <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
-                <ConfirmSubmit
-                  variant="outline"
-                  title={t('tableCarryCancelTitle')}
-                  subtitle={leaveTypeName}
-                  description={t('tableCarryCancelDescription', { year: fromYear })}
-                  data-testid="table-carry-cancel"
-                >
-                  {t('tableCarryCancel')}
-                </ConfirmSubmit>
-              </form>
+              <SaveFirst>
+                <form action={cancelTableCarryAction}>
+                  <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
+                  <ConfirmSubmit
+                    variant="outline"
+                    title={t('tableCarryCancelTitle')}
+                    subtitle={leaveTypeName}
+                    description={t('tableCarryCancelDescription', { year: fromYear })}
+                    data-testid="table-carry-cancel"
+                  >
+                    {t('tableCarryCancel')}
+                  </ConfirmSubmit>
+                </form>
+              </SaveFirst>
             ) : null}
           </div>
         )}

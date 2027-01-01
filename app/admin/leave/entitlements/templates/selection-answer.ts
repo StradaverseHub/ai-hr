@@ -65,6 +65,8 @@ export async function selectionFailure(e: unknown): Promise<SelectionFailure> {
     switch (e.code) {
       case 'stale':
         return { ok: false, error: t('create.refused.stale'), stale: true };
+      case 'carry_changed':
+        return { ok: false, error: t('create.refused.carryChanged'), stale: true };
       case 'unsettled':
         return { ok: false, error: t('create.refused.unsettled', { tables }), stale: true };
       case 'nobody':

@@ -6,19 +6,21 @@
  *
  *   · refused for the leave types whose days the law, a balance or a credit gives (owner decision D5, by what the type IS:
  *     lib/leave-type-role.ts), for a type another leave type takes its days from, and for one that follows Replacement Credit;
- *   · a type set to No Balance is always unpaid (owner decision D1), so nothing may mark it as paid while it is one;
+ *   · whether its days are paid is HR's to say, with Allow Unpaid Leave (d5444f97, which replaces owner decision D1 of ea12f4c1).
+ *     Refused only where another leave type relies on it: Emergency Leave takes what no balance covers as the `UNPAID` type;
  *   · employees who still have a balance of the type keep it. Nothing is written to the ledger. The save says how many they
  *     are and goes ahead only once HR has seen the number.
  *
  * Read-only: nothing here writes. Reads run under the session's tenant and row security, so an administrator is told about
  * the employees they may view.
  */
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { leaveType } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { noBalanceRefusedFor } from '../lib/leave-entitlement-type';
+import { leaveTypeIs } from '../lib/leave-type-role';
 import { IN_WORKFORCE_SCOPE, activeOn } from './employee-selection';
 
 export type NoBalanceRefusal =
@@ -28,8 +30,10 @@ export type NoBalanceRefusal =
   | 'balance_used'
   /** The type follows Replacement Credit. */
   | 'follows_credit'
-  /** Something tried to mark a No Balance type as paid leave. */
-  | 'always_unpaid'
+  /** Emergency Leave takes its unpaid days as this leave type, so its days must stay unpaid. */
+  | 'emergency_unpaid'
+  /** The page was drawn before the leave type changed, so its unpaid setting no longer means what HR read. */
+  | 'page_changed'
   /** Another leave type was pointed at a No Balance type for its days. `names` holds the No Balance type. */
   | 'source_has_no_balance'
   /** Employees have a balance of the type and HR has not confirmed their number. `employees` is the number now. */
@@ -65,6 +69,27 @@ export function noBalanceRefusal(type: JudgedType, borrowers: readonly string[])
     return new LeaveTypeNoBalanceError('balance_used', `${names.join(', ')} takes its days from ${type.name}, so ${type.name} must stay Balance-Based.`, { names });
   }
   return null;
+}
+
+/** The leave type Emergency Leave takes its unpaid days as, by its code (core/leave.ts, the emergency split). */
+const EMERGENCY_UNPAID_CODE = 'UNPAID';
+
+/**
+ * d5444f97 — asked before a leave type whose every day is unpaid stops being one. Emergency Leave without a balance source is taken
+ * as Annual Leave and, for the rest, as the `UNPAID` leave type: were that one paid, payroll would no longer deduct those days. One
+ * bounded statement, and only for that leave type.
+ */
+export async function assertEmergencyUnpaidKeptTx(tx: Tx, type: { name: string; code: string }): Promise<void> {
+  if (type.code !== EMERGENCY_UNPAID_CODE) return;
+  const active = await tx
+    .select({ name: leaveType.name, role: leaveType.role, code: leaveType.code })
+    .from(leaveType)
+    .where(and(isNull(leaveType.archivedAt), isNull(leaveType.balanceSourceTypeId), or(eq(leaveType.role, 'emergency'), eq(leaveType.code, 'EMERGENCY'))))
+    .orderBy(leaveType.name)
+    .limit(NAMED_BORROWERS);
+  const emergency = active.find((row) => leaveTypeIs(row, 'emergency'));
+  if (!emergency) return;
+  throw new LeaveTypeNoBalanceError('emergency_unpaid', `${emergency.name} takes the days no balance covers as ${type.name}, so every day of ${type.name} must stay unpaid.`, { names: [emergency.name] });
 }
 
 /** The same question with the types that use its days read: one bounded statement. */

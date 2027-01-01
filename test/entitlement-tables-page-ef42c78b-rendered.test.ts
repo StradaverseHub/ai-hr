@@ -73,14 +73,15 @@ async function positions(page: Page, onScreen = false): Promise<Rects> {
       const body = main.querySelector('[data-testid="leave-type-scroll-body"]')!;
       const tables = onScreen ? content : { left: start.left, top: body.getBoundingClientRect().top - body.scrollTop };
       for (const el of main.querySelectorAll<HTMLElement>(':is([data-testid], input:not([type="hidden"]), select, button, a, tr, p, h1, h2, h3, h4)')) {
-        if (el.matches(rows)) continue;
+        // 10581fd1 — what the bar says and the dots on the steps come and go, each in a place of its own.
+        if (el.matches(rows) || el.closest('[data-testid="tab-save-says"], [data-testid^="step-marker"]')) continue;
         const r = el.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
         const pinned = onScreen ? null : el.closest('[data-testid="tab-save-bar"]');
         const zero = pinned ? { left: start.left, top: pinned.getBoundingClientRect().top } : body.contains(el) && el !== body ? tables : content;
         const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('');
         // By the part it is in, so rows that come above do not renumber it. A form's own button is itself whatever it says.
-        const called = el.getAttribute('name') ?? el.getAttribute('aria-label') ?? (el.getAttribute('type') === 'submit' ? 'submit' : own.slice(0, 40));
+        const called = el.getAttribute('name') ?? el.getAttribute('aria-label') ?? (pinned && el.tagName === 'BUTTON' ? 'one of the bar' : el.getAttribute('type') === 'submit' ? 'submit' : own.slice(0, 40));
         const base = el.dataset.testid ?? `${el.closest<HTMLElement>('[data-testid]')?.dataset.testid ?? 'page'} ${el.tagName.toLowerCase()}:${called}`;
         seen[base] = (seen[base] ?? 0) + 1;
         const at = [r.left - zero.left, r.top - zero.top];
@@ -200,7 +201,11 @@ it('the page holds still, says one number everywhere, and the form stores what i
     expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|\[\[/);
   };
   const here = () => Object.fromEntries(new URL(page.url()).searchParams.entries());
-  const TABLES = `/admin/leave-config/entitlement-tables?leaveType=${type.id}`;
+  const TABLES = `/admin/leave-config/types?view=tables&leaveType=${type.id}`;
+  // 10581fd1 — the leave type's one Save, at the top.
+  const bar = page.getByTestId('tab-save-bar');
+  const save = bar.locator('button').last();
+  const savedNow = () => bar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
   const listed = async () => {
     await soon(() => page.getByTestId('coverage-panel').getAttribute('aria-busy')).toBe('false');
     await page.getByTestId('coverage-row').or(page.getByTestId('coverage-empty')).first().waitFor();
@@ -248,7 +253,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
     await soon(count).toBe('25 employees');
     await listed();
   });
-  expect(here()).toEqual({ leaveType: type.id, coverage: '1', status: 'uncovered' });
+  expect(here()).toEqual({ view: 'tables', leaveType: type.id, coverage: '1', status: 'uncovered' });
   expect(await page.evaluate(() => document.activeElement?.id)).toBe('employee-coverage');
   await shot('03-uncovered');
   await still('1280, a filter', async () => {
@@ -350,38 +355,35 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await expiry.selectOption('months');
   expect(await posted(), 'and back to where it was').toEqual(unchanged);
 
-  // Save, unchanged, held on its way so what the page does meanwhile can be measured.
-  const versions = await versionsOf(executives);
+  // Unchanged there is nothing to save. One change stores one change (the ranges keep their carry forward days and maximum balance), and
+  // the Save is held on its way so what the page does meanwhile can be measured.
   const rules = await selections();
+  expect(await save.isDisabled(), 'back to where it was').toBe(true);
   let release!: () => void;
   const held = new Promise<void>((done) => (release = done));
-  await page.route('**/entitlement-tables**', async (route) => {
+  await page.route('**/leave-config/types**', async (route) => {
     if (route.request().method() === 'POST') await held;
     await route.continue();
   });
-  const save = form.locator('button[type="submit"]');
-  expect(Object.keys(await positions(page)), 'Save is one of the things measured').toContain('entitlement-table-form button:submit#1');
+  await still('1280, Percentage of Leave Balance to save', async () => {
+    await method.selectOption('percent');
+    await form.locator('input[name="carryPercent"]').fill('50');
+  });
+  expect(Object.keys(await positions(page)), 'Save is one of the things measured').toContain('tab-save-bar button:one of the bar#2');
   await still('1280, while it saves', async () => {
     await save.click();
     await soon(() => save.innerText()).toMatch(/Saving/);
   });
   release();
-  await page.waitForURL((url) => !url.searchParams.has('editTemplate'));
+  await savedNow();
   await page.waitForLoadState('networkidle');
-  await page.unroute('**/entitlement-tables**');
-  expect(await versionsOf(executives), 'saving it unchanged changes nothing that is stored').toEqual(versions);
-  expect(await selections()).toEqual(rules);
-
-  // One change stores one change: the ranges keep their carry forward days and maximum balance.
-  await page.getByTestId('entitlement-table-list').getByLabel('Edit Executives Table', { exact: true }).click();
-  await soon(() => form.locator('input[name="name"]').inputValue()).toBe('Executives Table');
-  await method.selectOption('percent');
-  await form.locator('input[name="carryPercent"]').fill('50');
-  await save.click();
+  await page.unroute('**/leave-config/types**');
   await soon(async () => (await versionsOf(executives)).map((v) => [v.carry_method, Number(v.carry_percent)]), { timeout: 60_000 }).toEqual([['percent', 50]]);
   expect((await versionsOf(executives))[0].service_bands).toEqual(RANGES);
-  await page.waitForURL((url) => !url.searchParams.has('editTemplate'));
-  await form.waitFor({ state: 'detached' });
+  expect(await selections()).toEqual(rules);
+  // The table stays open, as it is stored now.
+  expect(await posted()).toMatchObject({ lineageId: executives, carryMethod: 'percent' });
+  expect([here().editTemplate, await save.isDisabled()]).toEqual([executives, true]);
 
   // A new table: a page of its own (1472380d, test/entitlement-table-create-1472380d-rendered.test.ts), here without employees.
   await page.getByTestId('add-entitlement-table').click();
@@ -469,10 +471,10 @@ it('the page holds still, says one number everywhere, and the form stores what i
   // The employee list is read when it comes near the window. Its "Showing" line is empty until then, so it is here before anything is measured.
   await page.getByTestId('employee-coverage').scrollIntoViewIfNeeded();
   await listed();
-  const saveDefault = page.getByRole('button', { name: tt.defaultTableSave, exact: true });
-  expect(await saveDefault.isDisabled()).toBe(true);
+  expect(await save.isDisabled()).toBe(true);
   await still('1280, another default table is chosen', () => page.getByTestId('default-table-select').selectOption({ label: 'Standard Table' }));
-  await saveDefault.click();
+  await save.click();
+  await savedNow();
   await soon(() => card('uncovered').innerText(), { timeout: 60_000 }).toMatch(/(^|\s)0(\s|$)/);
   // Everybody without a job grade is reached by the default table alone, and a table selects by it: they need a look.
   expect(await page.getByTestId('coverage-sum').innerText()).toContain('42 + 0 + 19 = 61 active employees');
@@ -483,8 +485,8 @@ it('the page holds still, says one number everywhere, and the form stores what i
   const day = `${year}-02-01`;
   await open(`/admin/leave-config/assignment?leaveType=${type.id}&explainEmployment=${someone.id}&explainAsOf=${day}`);
   await dialog.getByTestId('coverage-drawer-result').waitFor();
-  expect(new URL(page.url()).pathname).toBe('/admin/leave-config/entitlement-tables');
-  expect(here()).toEqual({ leaveType: type.id, employee: someone.id, asOf: day });
+  expect(new URL(page.url()).pathname).toBe('/admin/leave-config/types');
+  expect(here()).toEqual({ view: 'tables', leaveType: type.id, employee: someone.id, asOf: day });
   expect(await dialog.innerText()).toContain('Fictional Person 00');
   expect(await dialog.locator('[data-date-display]').innerText()).toBe(formatDmy(day));
   await open(`/admin/leave-config/assignment?explainEmployment=${someone.id}`);

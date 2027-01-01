@@ -2,6 +2,7 @@ import { preparePayComponentCompaniesTx, assertPayComponentCompaniesTx } from '.
 import { assertAdminDelete } from './admin-delete-guard';
 import { payComponentAppliesToCompany } from '../lib/pay-component-company';
 import {normalizeFormulaDecimal} from '../lib/pay-formula-language';
+import {PayFormulaError} from '../lib/pay-formula-model';
 import {createHash} from 'node:crypto';
 import {bindPayFormulaRuleTx,recordPayFormulaLinkTx} from './pay-formula';
 import {lockAccessConfigurationTx,lockAccessConfigurationWriteTx} from './access-configuration-lock';
@@ -59,6 +60,7 @@ import { eligibleWorkingDays, payrollRateBasic, payrollRoundAmount } from '../li
 import { holidayDatesFor } from './holidays';
 import { payrollEmploymentEnd, payrollPeriodBounds } from './payroll-employment-eligibility';
 import { uuidArrayParam } from '../db/sql-arrays';
+import { loadOrpTotalsTx, OrpTotalUnavailableError, type OrpTotals, type OrpTotalsReader } from './payroll-orp-totals';
 import { assertPayComponentReady, payComponentIdentityIssues, PENDING_PAY_INPUT_KINDS, type PendingPayInputKind } from '../lib/pay-component-contract';
 import { payItemImportFileName } from '../lib/pay-component-import';
 import { seededPayItemAiSensitive } from './ai-sensitive-names';
@@ -69,19 +71,26 @@ import {
   isEmployeeDailyRateRule,
   isFixedAllowanceComponent,
   isStatutoryComponent,
+  ORP_TOTAL_REFS,
+  orpTotalClosure,
   payRuleDependencies as payRuleDependenciesOf,
   payRuleDerivesAmount,
+  PayRuleEvalError,
   payRuleInputUnit,
+  payRuleOrpTotals,
   payRuleUsesProfileDailyRate,
+  planOrpTotals,
   planResolutionOrder,
   resolvePayComponentSet,
   resolvePayRule,
   validatePayRule,
   validatePayRuleAgainstCatalog,
+  type OrpTotalRef,
   type PayRule,
   type PayRuleCatalogNode,
   type PayRuleComponentNotice,
   type PayRuleErrorCode,
+  type PayRuleScope,
   type PayRuleTraceStep,
 } from './pay-rule';
 
@@ -520,7 +529,11 @@ function statutoryClassificationErrors(p: Parameters<typeof validateStatutoryCla
  * Mirrors PayComponentInUseError.
  */
 export class PayRuleInvalidError extends Error {
-  constructor(public readonly code: PayRuleErrorCode) {
+  constructor(
+    public readonly code: PayRuleErrorCode,
+    /** db45b286 — for a CYCLE, the pay codes of the circle, so the message can name both items. */
+    public readonly path: readonly string[] = [],
+  ) {
     super(`pay-rule-invalid:${code}`);
     this.name = 'PayRuleInvalidError';
   }
@@ -559,6 +572,10 @@ const orpOfInsert = (p: PayComponentInput, rule: PayRule | null) =>
   p.orpOvertime === undefined && p.orpUnpaidLeave === undefined
     ? { orpOvertime: isFixedAllowanceComponent(p.code, p.kind, rule), orpUnpaidLeave: false }
     : { orpOvertime: p.orpOvertime ?? false, orpUnpaidLeave: p.orpUnpaidLeave ?? false };
+/** db45b286 — the two ticks as this save will leave them, for the circle check: the ones supplied, else the stored ones of
+ *  an existing item, else a new item's defaults. */
+const pendingOrpOf = (p: PayComponentInput, rule: PayRule | null, catalog: readonly PayRuleCatalogNode[]) =>
+  catalog.some((n) => n.code.trim().toUpperCase() === p.code.trim().toUpperCase()) ? orpOf(p) : orpOfInsert(p, rule);
 // LHDN PCB 2026 classification storage (feedback 09b554e9): all three undefined ⇒ "not supplied" ⇒ leave the
 // stored values untouched (legacy caller). Supplied: EPF Bonus 2012 only sticks with EPF ticked, and the two
 // PCB fields are cleared to null when PCB itself is unticked (an untaxed code carries no PCB classification).
@@ -782,12 +799,14 @@ const DIFF_FIELDS = ['name', 'label', 'description', 'pendingInputKind', 'kind',
 
 /** The tenant's catalog as the graph planner sees it (archived rows INCLUDED so a reference to a retired
  *  code is rejected as such rather than silently reading 0). */
-async function catalogNodesTx(tx: Tx, tenantId: string): Promise<PayRuleCatalogNode[]> {
+export async function payCatalogNodesTx(tx: Tx, tenantId: string): Promise<PayRuleCatalogNode[]> {
   const rows = await tx
-    .select({ code: payComponent.code, rule: payComponent.rule, kind: payComponent.kind, archivedAt: payComponent.archivedAt, pendingInputKind: payComponent.pendingInputKind, orpOvertime: payComponent.orpOvertime })
+    .select({ code: payComponent.code, rule: payComponent.rule, kind: payComponent.kind, archivedAt: payComponent.archivedAt, pendingInputKind: payComponent.pendingInputKind, orpOvertime: payComponent.orpOvertime,
+      // db45b286 — with orpOvertime, what decides the items of the two ORP totals (core/pay-rule.ts planOrpTotals).
+      orpUnpaidLeave: payComponent.orpUnpaidLeave, nonPayable: payComponent.isNonPayable })
     .from(payComponent)
     .where(eq(payComponent.tenantId, tenantId));
-  return rows.map((r) => ({ code: r.code, rule: r.rule, kind: r.kind, archived: r.archivedAt != null || r.pendingInputKind != null, orpOvertime: r.orpOvertime }));
+  return rows.map((r) => ({ code: r.code, rule: r.rule, kind: r.kind, archived: r.archivedAt != null || r.pendingInputKind != null, orpOvertime: r.orpOvertime, orpUnpaidLeave: r.orpUnpaidLeave, nonPayable: r.nonPayable }));
 }
 
 /**
@@ -818,10 +837,13 @@ async function recordResolutionOrderTx(tx: Tx, tenantId: string): Promise<void> 
       // but it would persist a resolution_order that misdescribes the graph the moment an operator
       // un-ticks an item an overtime formula ranks against.
       orpOvertime: payComponent.orpOvertime,
+      // db45b286 — and what decides the items of the two ORP totals, so a reader is recorded above every one of them.
+      orpUnpaidLeave: payComponent.orpUnpaidLeave,
+      nonPayable: payComponent.isNonPayable,
     })
     .from(payComponent)
     .where(eq(payComponent.tenantId, tenantId));
-  const plan = planResolutionOrder(rows.map((r) => ({ code: r.code, rule: r.rule, kind: r.kind, archived: r.archivedAt != null, orpOvertime: r.orpOvertime })));
+  const plan = planResolutionOrder(rows.map((r) => ({ code: r.code, rule: r.rule, kind: r.kind, archived: r.archivedAt != null, orpOvertime: r.orpOvertime, orpUnpaidLeave: r.orpUnpaidLeave, nonPayable: r.nonPayable })));
   if (!plan.ok) return;
   for (const r of rows) {
     const next = plan.order.get(r.code.trim().toUpperCase()) ?? 0;
@@ -901,9 +923,10 @@ async function preparePayComponentWriteTx(tx:Tx,ctx:SessionContext,p:PayComponen
     // A rule may now name another pay item, so structural validity is no longer enough: the referenced
     // code must exist and be active, must not be a legislated statutory line, and the resulting graph must
     // be acyclic. Discovering a cycle mid-run would mean a half-computed payroll, so it is refused here.
-    const catalog = await catalogNodesTx(tx, ctx.tenantId);
-    const g = validatePayRuleAgainstCatalog({ code: p.code, rule, kind: p.kind }, catalog);
-    if (!g.ok) throw new PayRuleInvalidError(g.code);
+    const catalog = await payCatalogNodesTx(tx, ctx.tenantId);
+    // db45b286 — with the ticks as they will be stored, because a tick alone can close a circle between the two ORP totals.
+    const g = validatePayRuleAgainstCatalog({ code: p.code, rule, kind: p.kind, nonPayable: p.isNonPayable, ...pendingOrpOf(p, rule, catalog) }, catalog);
+    if (!g.ok) throw new PayRuleInvalidError(g.code, g.path);
     const label = cleanLabel(p.label);
     // Full row (not just the id) so the event can carry the changed-field-name list + archived state
     // without a second SELECT.
@@ -1064,8 +1087,12 @@ export type PayRulePreviewResult =
       /** e318eaec — "show the working": the running figure after each step of the fold, straight out of the
        *  evaluator (see PayRuleTraceStep). Empty for a non-formula rule. */
       steps: PayRuleTraceStep[];
+      /** db45b286 — each ORP total this rule reads itself, with the Basic Salary and the item amounts it was reached from. */
+      orpTotals: OrpTotals;
     }
-  | { ok: false; code: PayRuleErrorCode };
+  /** `path` — for a CYCLE, the pay codes of the circle. ORP_TOTAL_UNAVAILABLE (db45b286) — the reader may not see this
+   *  employee's pay, or a figure the total needs is missing: said so, never shown as a smaller total. */
+  | { ok: false; code: PayRuleErrorCode | 'ORP_TOTAL_UNAVAILABLE'; path?: readonly string[] };
 
 /**
  * Employees who can be previewed against: active employments, searchable by name or employee ID.
@@ -1164,9 +1191,9 @@ export function previewPayRule(
     const code = p.code.trim().toUpperCase();
     const structural = validatePayRule(p.rule, p.prorates);
     if (!structural.ok) return { ok: false, code: structural.code };
-    const catalog = await catalogNodesTx(tx, ctx.tenantId);
+    const catalog = await payCatalogNodesTx(tx, ctx.tenantId);
     const graph = validatePayRuleAgainstCatalog({ code, rule: p.rule, kind: p.kind }, catalog);
-    if (!graph.ok) return { ok: false, code: graph.code };
+    if (!graph.ok) return { ok: false, code: graph.code, path: graph.path };
 
     const now = new Date();
     const periodStart = p.periodStart ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
@@ -1192,7 +1219,23 @@ export function previewPayRule(
         inputs: [],
         zeroDivisor: null,
         steps: [],
+        orpTotals: {},
       };
+    }
+
+    // db45b286 — the totals of this employee's regular payroll for the month, from the rows entered so far. Worked out
+    // with the rule as it is about to be saved, because an item that reads a total is no longer counted in it.
+    let orpTotals: OrpTotals = {};
+    const pendingCatalog = withPendingRule(catalog, { code, rule: p.rule, kind: p.kind });
+    if (orpTotalsNeededFor(pendingCatalog, code).length) {
+      const [emp] = await tx.select({ companyId: employment.companyId }).from(employment).where(eq(employment.id, p.employmentId)).limit(1);
+      if (!emp) return { ok: false, code: 'ORP_TOTAL_UNAVAILABLE' };
+      try {
+        orpTotals = await orpTotalsForItemTx(tx, ctx, { code, catalog: pendingCatalog, companyId: emp.companyId, payPeriod: periodStart.slice(0, 7), employmentId: p.employmentId });
+      } catch (e) {
+        if (!(e instanceof OrpTotalUnavailableError) && !(e instanceof PayFormulaError) && !(e instanceof PayRuleEvalError)) throw e;
+        return { ok: false, code: 'ORP_TOTAL_UNAVAILABLE' };
+      }
     }
 
     let r: EmploymentRuleResolution;
@@ -1207,6 +1250,7 @@ export function previewPayRule(
         periodStart,
         periodEnd,
         catalog,
+        orpTotals,
       });
     } catch {
       // PayRuleEvalError — a non-finite result from a corrupted value. Fail closed with the structural code
@@ -1226,7 +1270,74 @@ export function previewPayRule(
       inputs,
       zeroDivisor: r.zeroDivisor,
       steps: r.steps,
+      orpTotals: Object.fromEntries(payRuleOrpTotals(p.rule).flatMap((ref) => (orpTotals[ref] ? [[ref, orpTotals[ref]]] : []))),
     };
+  });
+}
+
+/** preloadOrpTotalsTx in its own tenant transaction (the day-by-day preview and save). */
+export function preloadOrpTotals(ctx: SessionContext, p: Parameters<typeof preloadOrpTotalsTx>[2]) {
+  return withTenant(ctx, (tx) => preloadOrpTotalsTx(tx, ctx, p));
+}
+
+/** The catalogue with one item's rule replaced by the one being saved or priced, or the item added when it is new. */
+function withPendingRule(catalog: readonly PayRuleCatalogNode[], p: { code: string; rule: PayRule | null; kind: string | null | undefined }): PayRuleCatalogNode[] {
+  const pending: PayRuleCatalogNode[] = catalog.map((n) => (n.code.trim().toUpperCase() === p.code ? { ...n, rule: p.rule } : n));
+  // 711adcd2 — no `orpOvertime` on this synthetic node: a code that is not in the catalog yet has no
+  // stored flag, and `undefined` is exactly "no flag ⇒ the kind test", which is what it had before.
+  if (!pending.some((n) => n.code.trim().toUpperCase() === p.code)) pending.push({ code: p.code, rule: p.rule, kind: p.kind });
+  return pending;
+}
+
+/** db45b286 — the ORP totals this item's amount needs, itself or through a pay item it reads. */
+const orpTotalsNeededFor = (catalog: readonly PayRuleCatalogNode[], code: string): OrpTotalRef[] =>
+  catalog.some((n) => payRuleOrpTotals(n.rule).length > 0) ? [...orpTotalClosure(catalog, { codes: [code], withoutMembers: true }).totals] : [];
+
+/** db45b286 — those totals for one employee, from the reader the caller filled for many employees, else read here. */
+async function orpTotalsForItemTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { code: string; catalog: readonly PayRuleCatalogNode[]; companyId: string; payPeriod: string; employmentId: string; workDate?: string | null; batchId?: string | null; cycleId?: string | null; exceptTxnIds?: readonly string[]; loaded?: OrpTotalsReader },
+): Promise<OrpTotals> {
+  const refs = orpTotalsNeededFor(p.catalog, p.code);
+  if (!refs.length) return {};
+  const subject = { employmentId: p.employmentId, workDate: p.workDate ?? null };
+  const reader = p.loaded ?? (await loadOrpTotalsTx(tx, ctx, { companyId: p.companyId, payPeriod: p.payPeriod, batchId: p.batchId, cycleId: p.cycleId, exceptTxnIds: p.exceptTxnIds, refs, nodes: p.catalog, subjects: [subject] }));
+  return reader.get(subject);
+}
+
+/** db45b286 — which of these pay items are priced from an ORP total, and which totals. A saved Pay Formula Builder formula
+ *  is not among them: it is priced by its own test, which reads the employee's rows itself. */
+export async function orpTotalsOfItemsTx(tx: Tx, ctx: SessionContext, componentIds: readonly (string | null | undefined)[]): Promise<{ nodes: PayRuleCatalogNode[]; needs: Map<string, OrpTotalRef[]> }> {
+  const ids = [...new Set(componentIds.filter((id): id is string => !!id))];
+  const nodes = ids.length ? await payCatalogNodesTx(tx, ctx.tenantId) : [];
+  if (!nodes.some((n) => payRuleOrpTotals(n.rule).length > 0)) return { nodes, needs: new Map() };
+  const items = await tx.select({ id: payComponent.id, code: payComponent.code, rule: payComponent.rule }).from(payComponent).where(and(eq(payComponent.tenantId, ctx.tenantId), inArray(payComponent.id, ids)));
+  return { nodes, needs: new Map(items.filter((i) => (i.rule as PayRule | null)?.kind !== 'formula_builder').map((i) => [i.id, orpTotalsNeededFor(nodes, i.code.trim().toUpperCase())] as const).filter(([, refs]) => refs.length > 0)) };
+}
+
+/**
+ * db45b286 — the ORP totals for MANY entries of one company's payroll month, read once, for a caller that prices them
+ * one after the other: the day-by-day save, a bulk create, an import, attendance overtime. Undefined when no pay item
+ * among the entries needs a total, and then nothing about the employees is read.
+ */
+export async function preloadOrpTotalsTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: {
+    companyId: string; payPeriod: string; batchId?: string | null; cycleId?: string | null;
+    attachedOnly?: boolean; withoutAttendanceLines?: boolean; exceptTxnIds?: readonly string[];
+    rows: readonly { componentId: string | null | undefined; employmentId: string; date?: string | null }[];
+  },
+): Promise<OrpTotalsReader | undefined> {
+  const { nodes, needs } = await orpTotalsOfItemsTx(tx, ctx, p.rows.map((r) => r.componentId));
+  const rows = p.rows.filter((r) => r.componentId && needs.has(r.componentId));
+  if (rows.length === 0) return undefined;
+  return loadOrpTotalsTx(tx, ctx, {
+    companyId: p.companyId, payPeriod: p.payPeriod, batchId: p.batchId, cycleId: p.cycleId,
+    attachedOnly: p.attachedOnly, withoutAttendanceLines: p.withoutAttendanceLines, exceptTxnIds: p.exceptTxnIds, nodes,
+    refs: ORP_TOTAL_REFS.filter((ref) => [...needs.values()].some((list) => list.includes(ref))),
+    subjects: rows.map((r) => ({ employmentId: r.employmentId, workDate: r.date ?? null })),
   });
 }
 
@@ -1284,10 +1395,12 @@ async function resolveRuleForEmploymentTx(
      * which is what the admin preview and every pre-34062f81 caller get.
      */
     calendarDate?: string;
+    /** db45b286 — the finished ORP totals this item's amount needs (orpTotalsForItemTx). Required when it needs one. */
+    orpTotals?: OrpTotals;
   },
 ): Promise<EmploymentRuleResolution> {
   const { code, periodStart, periodEnd } = p;
-  const catalog = p.catalog ?? (await catalogNodesTx(tx, tenantId));
+  const catalog = p.catalog ?? (await payCatalogNodesTx(tx, tenantId));
   const periodDays = Math.round((Date.parse(periodEnd) - Date.parse(periodStart)) / 86_400_000) + 1;
 
   // The employee's authoritative basic — the Personnel compensation record, exactly what the kernel's
@@ -1378,19 +1491,18 @@ async function resolveRuleForEmploymentTx(
 
   // Rank the graph WITH the target rule substituted — an unsaved rule can re-rank the catalog, and the
   // answer must resolve in the order the save would have recorded, not the order on disk.
-  const pending: PayRuleCatalogNode[] = catalog.map((n) =>
-    n.code.trim().toUpperCase() === code ? { ...n, rule: p.rule } : n,
-  );
-  // 711adcd2 — no `orpOvertime` on this synthetic node: a code that is not in the catalog yet has no
-  // stored flag, and `undefined` is exactly "no flag ⇒ the kind test", which is what it had before.
-  if (!pending.some((n) => n.code.trim().toUpperCase() === code)) pending.push({ code, rule: p.rule, kind: p.kind });
+  const pending = withPendingRule(catalog, { code, rule: p.rule, kind: p.kind });
+  // db45b286 — an amount that needs an ORP total is worked out from the finished total and the items it reads. The
+  // employee's other items are left out: one of them may read a total, or a saved formula, that this amount does not.
+  const needsTotals = orpTotalsNeededFor(pending, code);
+  const reads = needsTotals.length ? orpTotalClosure(pending, { codes: [code], withoutMembers: true }).codes : null;
   const plan = planResolutionOrder(pending);
   const rankOf = (c: string) => (plan.ok ? (plan.order.get(c.trim().toUpperCase()) ?? 0) : 0);
 
   // The set to resolve: the employee's real items, with the target substituted (or added at 0 if the
   // employee does not have it yet — a brand-new pay code still resolves).
   const set = recurring
-    .filter((r) => r.code.trim().toUpperCase() !== code)
+    .filter((r) => r.code.trim().toUpperCase() !== code && (!reads || reads.has(r.code.trim().toUpperCase())))
     .map((r) => ({ code: r.code, rule: r.rule, amount: Number(r.amount), resolutionOrder: rankOf(r.code), kind: r.kind as string | null, orpOvertime: r.orpOvertime as boolean | null, nonPayable: r.nonPayable === true }));
   const targetAmount = Number(recurring.find((r) => r.code.trim().toUpperCase() === code)?.amount ?? 0);
   // The item UNDER EDIT takes its flag from the row on disk (the form does not send it to the preview),
@@ -1407,7 +1519,11 @@ async function resolveRuleForEmploymentTx(
 
   // BASIC is PINNED to the authoritative Personnel figure, exactly as the kernel pins it — the answer
   // must agree with the run on what `component:'BASIC'` means, not just on the arithmetic.
-  const scope = { basic, daysWorked: days, hours, calendarDays, proratedBasic, components: { BASIC: basic } };
+  const scope: PayRuleScope = {
+    basic, daysWorked: days, hours, calendarDays, proratedBasic, components: { BASIC: basic },
+    ...(needsTotals.length ? { orpTotals: { basic, members: planOrpTotals(pending).members, known: p.orpTotals } } : {}),
+  };
+  for (const ref of needsTotals) if (!p.orpTotals?.[ref]) throw new OrpTotalUnavailableError();
   // 2da9937a — the same notices channel the run uses. On a screen it turns "RM 0.00" from a figure the
   // admin has to explain to themselves into a sentence naming the input that was zero, BEFORE a payroll
   // run has to surface it instead.
@@ -1734,6 +1850,14 @@ export function deriveIndividualTxnAmount(
     /** 9f9e4adb — a payroll run prices a line for the days its company employed somebody who has moved to another company
      *  since. The run has already established both, so the employment may be another company's today. */
     employedInPeriod?: true;
+    /** db45b286 — the payroll run or cycle the entry belongs to, which decides whose rows count in an ORP total. Neither
+     *  ⇒ the month's regular payroll, where a row that names no cycle is collected. */
+    batchId?: string | null;
+    cycleId?: string | null;
+    /** db45b286 — the ORP totals a caller pricing many lines has already read (preloadOrpTotalsTx). */
+    orpTotals?: OrpTotalsReader;
+    /** db45b286 — ledger rows an ORP total must not count: the row being edited, or rows the same submission wrote. */
+    exceptTxnIds?: readonly string[];
   },
 ): Promise<IndividualTxnAmountDerivation> {
   if (p.effectiveDate != null && !isTransactionEffectiveDate(p.effectiveDate)) {
@@ -1833,13 +1957,17 @@ export async function deriveIndividualTxnAmountTx(
       return { derived: true, amount, code, ruleKind: 'per_day', inputUnit: 'days', zeroDivisor: null, dailyRate: rate };
     }
 
+    const code = item.code.trim().toUpperCase();
+    const catalog = await payCatalogNodesTx(tx, ctx.tenantId);
     const r = await resolveRuleForEmploymentTx(tx, ctx.tenantId, {
-      code: item.code.trim().toUpperCase(),
+      code,
       rule,
       kind: item.kind,
       employmentId: p.employmentId,
       periodStart,
       periodEnd,
+      catalog,
+      orpTotals: await orpTotalsForItemTx(tx, ctx, { code, catalog, companyId: p.companyId, payPeriod: p.payPeriod, employmentId: p.employmentId, workDate: p.effectiveDate, batchId: p.batchId, cycleId: p.cycleId, exceptTxnIds: p.exceptTxnIds, loaded: p.orpTotals }),
       ...(p.effectiveDate != null ? { calendarDate: p.effectiveDate } : {}),
       override:
         inputUnit === 'hours'
@@ -1851,7 +1979,7 @@ export async function deriveIndividualTxnAmountTx(
     return {
       derived: true,
       amount: r.amount,
-      code: item.code.trim().toUpperCase(),
+      code,
       ruleKind: rule!.kind,
       inputUnit,
       zeroDivisor: r.zeroDivisor,

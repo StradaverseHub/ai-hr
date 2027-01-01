@@ -46,6 +46,7 @@
  * Substrate: pure derivation, no DomainEvent. // substrate: read-only, no event
  */
 import type { EntitlementStatus } from './entitlement-status';
+import type { LeaveRelease } from './leave-earning';
 import { otherContributors, poolBadges, type SharedLeaveBalanceInfo } from './shared-leave-balance';
 
 // ── The derivation core/read.ts builds ──────────────────────────────────────────────────────────────────
@@ -82,6 +83,9 @@ export type LeaveSummaryDerivation = {
     days: number;
     /** 7ee0135e — set when part of this leave year is on the earlier Job Grade's table. */
     benefitDate?: ExplainBenefitDate;
+    /** 80f9d462 — set when the employee's last day cuts this leave year (the tick Resignees of the leave type): the days that
+     *  count, and whether the join date cuts it too. */
+    yearPart?: { from: string; to: string; joined: boolean };
   };
   /** Earned to Date — the method, the year, the rounding, the join-year rule and every credit. */
   earned: {
@@ -97,7 +101,8 @@ export type LeaveSummaryDerivation = {
     /** Set when the employee joined inside this leave year: which of the engine's join-year rules applies. */
     joinYear: {
       hiredOn: string;
-      rule: 'months_remaining' | 'a2c_up_front' | 'full' | 'earned_from';
+      /** `part_of_year`: the tick New Joiners of the leave type (80f9d462). */
+      rule: 'months_remaining' | 'a2c_up_front' | 'full' | 'earned_from' | 'part_of_year';
       /** For `earned_from`: the date earning counts from (`earnedAccrualStart`). */
       earnedFrom: string | null;
     } | null;
@@ -137,6 +142,9 @@ export type LeaveSummaryDerivation = {
       /** earned_monthly / earned_quarterly: annual ÷ total × earned, the current period once `creditDay` arrives. */
       periods: { from: string; total: number; earned: number; creditDay: number } | null;
     } | null;
+    /** 80f9d462 — when this employee receives the days (`leaveReleaseOf`); `day`: of the month, for `month_day`. `next`: the next date,
+     *  only where the scheduler is on for them. null ⇒ the leave type gives them no days of its own. */
+    received?: { on: LeaveRelease['on']; day: number | null; next: string | null } | null;
   };
   /** Brought Forward — the carry rule on the leave type (the figure itself is `broughtForward`). */
   carry: { rule: 'not_recorded' | 'off' | 'on'; maxDays: number; percent: number | null };
@@ -261,6 +269,8 @@ export const LEAVE_SUMMARY_EXPLAIN_KEYS = [
   'eligibleFullYear',
   // 845903a3 (r313) — the proration working, for an employee who joined part way through the leave year.
   'entitlementProrated',
+  'entitlementProratedLeaver',
+  'entitlementProratedBoth',
   'entitlementRounded',
   'entitlementNotRounded',
   // 7ee0135e revision 3 — the year is on two entitlement tables because leave follows a benefit effective date.
@@ -275,6 +285,7 @@ export const LEAVE_SUMMARY_EXPLAIN_KEYS = [
   'joinMonthsRemaining',
   'joinA2cUpFront',
   'joinFull',
+  'joinPartOfYear',
   'joinEarnedFrom',
   'earnedNotGenerated',
   'earnedNothingYet',
@@ -499,9 +510,12 @@ export function explainLeaveSummary(
     }
     eligible.push({ key: legalMinimumUsed ? 'entitlementBenefitMinimum' : 'entitlementBenefitTotal', args: { final: days(ent.displayEntitlementDays) } });
   } else if (ent?.prorated) {
+    const part = d.entitlement.yearPart;
     eligible.push({
-      key: 'entitlementProrated',
+      key: !part ? 'entitlementProrated' : part.joined ? 'entitlementProratedBoth' : 'entitlementProratedLeaver',
       args: {
+        ...(part ? { lastDay: date(part.to) } : {}),
+        ...(part?.joined ? { hiredOn: date(d.entitlement.hiredOn) } : {}),
         annual: days(ent.annualEntitlementDays),
         eligibleDays: { count: ent.eligibleCalendarDays ?? 0 },
         yearDays: { count: ent.daysInLeaveYear ?? 365 },
@@ -535,7 +549,7 @@ export function explainLeaveSummary(
     if (j.rule === 'earned_from') {
       ytd.push({ key: 'joinEarnedFrom', args: { hiredOn: date(j.hiredOn), from: date(j.earnedFrom ?? j.hiredOn) } });
     } else {
-      const key = j.rule === 'months_remaining' ? 'joinMonthsRemaining' : j.rule === 'a2c_up_front' ? 'joinA2cUpFront' : 'joinFull';
+      const key = j.rule === 'months_remaining' ? 'joinMonthsRemaining' : j.rule === 'a2c_up_front' ? 'joinA2cUpFront' : j.rule === 'part_of_year' ? 'joinPartOfYear' : 'joinFull';
       ytd.push({ key, args: { hiredOn: date(j.hiredOn) } });
     }
   }

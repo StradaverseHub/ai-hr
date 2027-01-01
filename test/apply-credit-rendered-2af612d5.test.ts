@@ -148,12 +148,18 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     await visit(page, more.address ?? '/leave/credit', more.name ?? `${who.name}, ${size}`);
     return page;
   };
+  /** On a phone the filters open from a button. The button is on the screen before the page answers it, and a press in that moment is
+   *  lost (full check 53072643970: the filters stayed closed). Press it once, when it answers, and see the filters open. */
+  const openFilters = async (page: Page) => {
+    await page.waitForFunction(() => { const el = document.querySelector('[data-testid="lch-filters-toggle"]'); return !!el && Object.keys(el).some((key) => key.startsWith('__reactFiber')); });
+    await page.getByTestId('lch-filters-toggle').click();
+    await page.getByTestId('lch-filter-form').waitFor();
+  };
   /** Rejected (none), a filter that matches nothing, dates the wrong way round, and all of it cleared again. */
   const holdsStill = async (page: Page, size: Size, name: string) => {
     if (isPhone(size)) {
       expect(await page.getByTestId('lch-filter-form').isVisible(), `${name}: the filters are behind their button`).toBe(false);
-      await page.getByTestId('lch-filters-toggle').click();
-      await page.getByTestId('lch-filter-form').waitFor();
+      await openFilters(page);
     }
     const before = await standing(page), form = page.getByTestId('lch-filter-form');
     checks[`${name}: stands`] = before;
@@ -317,7 +323,7 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
       const p = await as(allowed ? nurul : hana, size, { locale, name });
       if (allowed) {
         expect.soft(await filled(p), name).toEqual([words.replacementRequest.trigger]);
-        if (isPhone(size)) await p.getByTestId('lch-filters-toggle').click();
+        if (isPhone(size)) await openFilters(p);
         const form = p.getByTestId('lch-filter-form');
         const [clear, apply] = await Promise.all([form.getByRole('link', { name: words.leaveCreditHistory.filters.clear, exact: true }).boundingBox(), form.getByRole('button', { name: words.leaveCreditHistory.filters.apply, exact: true }).boundingBox()]);
         checks[`${name}: filter buttons`] = { clear, apply };

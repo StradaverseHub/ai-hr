@@ -53,9 +53,12 @@ import { generationLinePasses, notGrantedCode } from '../lib/leave-generation-re
 import {
   countGenerationPairs,
   countPeople,
+  countResults,
   employeesProcessed,
   generationPairStatuses,
+  generationRunChoice,
   generationRunStatus,
+  resultCountOf,
   type GenerationEmployeeGroup,
   type GenerationFailureReason,
   type GenerationPairResult,
@@ -764,6 +767,14 @@ async function recordEnd(state: RunState, types: readonly ScheduledType[], stopp
     const { counts, totals, processed } = countGenerationPairs(pairs);
     // fed8129b — the four counts of employees, by the same rule as a manual run's.
     const people = countPeople(generationPairStatuses(pairs).values());
+    // 470dbc9d — and the results, by the same rule as well. Nobody was chosen, so an employee in no table is not somebody it failed for.
+    const cameTo = new Map<string, string[]>();
+    for (const p of pairs) {
+      const verdict = p.result === 'failed' ? failures.get(keyOf(p))! : p.result === 'not_granted' ? (lines.get(keyOf(p))?.noEntitlementReason?.kind ?? p.reason!) : p.result;
+      cameTo.set(p.employmentId, [...(cameTo.get(p.employmentId) ?? []), verdict]);
+    }
+    const choice = generationRunChoice({ automatic: true, targetMode: 'criteria', leaveTypes: types.length });
+    const results = countResults([...cameTo.values()].map((verdicts) => resultCountOf(verdicts, choice)));
     const error = stopped !== null || counts.failed > 0;
     const status = generationRunStatus({ processed, error });
     const failureReason = stopped === null ? null : generationFailureReasonOf(stopped);
@@ -792,7 +803,7 @@ async function recordEnd(state: RunState, types: readonly ScheduledType[], stopp
         granted: added.size,
         skipped: pairs.length - added.size,
         forfeits,
-        summary: pairs.length > 0 || stopped === null ? { ...totals, people } : null,
+        summary: pairs.length > 0 || stopped === null ? { ...totals, people: { ...people, results } } : null,
       })
       .where(eq(leaveGenerationRun.id, claim.id));
     // Counts and codes only: the audit log is never rewritten, so no name goes into it.

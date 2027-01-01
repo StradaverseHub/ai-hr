@@ -56,11 +56,17 @@ export async function LeaveDetailsPanelBody({ panel, asOf, today, period, moreHr
   const worked = row.breakdown != null && !event && row.available != null;
 
   // ── Which leave year, and where the days come from ────────────────────────────────────────────────────
+  // 80f9d462 — when the leave is received, as HR reads it on Leave Policy. A date only where the scheduler will keep it.
+  const received = borrower ? null : row.breakdown?.derivation?.earned.received ?? null;
+  const receivedText = received
+    ? [t(`release.${received.on}`, { day: received.day ?? 1 }), received.next && t('releaseNext', { date: spacedDate(received.next) })].filter(Boolean).join(' ')
+    : null;
   const sharedWith = row.sharedBalance ? otherContributors(row.sharedBalance, row.leaveType) : [];
   const facts = ([
     ['cycle', tDays('col.leaveCycle'), event ? `${period} · ${tDays('perEventUpTo', { v: formatDays(event.perEvent), cat: dayPluralCategory(event.perEvent, locale) })}` : period],
     ['year', tInq('colEntitlementYear'), row.entitlementYear],
     ['table', t('entitlementTable'), row.entitlementTemplateName],
+    ['received', t('received'), receivedText],
     ['shared', t('sharedBalance'), sharedWith.length > 0 ? tInq('sharedBalanceWith', { pool, types: sharedWith.join(', ') }) : null],
   ] as const).filter(([, , value]) => value);
 

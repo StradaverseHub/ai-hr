@@ -8,7 +8,7 @@ import {randomUUID} from 'node:crypto';
 import {withTenant, type SessionContext, type Tx} from '../db/client';
 import {isAdmin} from '../lib/authz-model';
 import {publicErrorMessage} from '../lib/public-error';
-import type {GenerationFailureReason} from '../lib/leave-generation-status';
+import {generationTargetMode, type GenerationFailureReason} from '../lib/leave-generation-status';
 import {applyGenerationAccrual, assertInformationLeavePeriodTx, informationLeaveReviewEmploymentIdsTx, readEarnedAccrualRunInputsTx, type EarnedAccrualRunInputs, completeLeaveGeneration, leaveGenerationHandover, openLeaveYear, planLeaveGeneration,
   startGenerationAccrual, type EarnedAccrualResult, type FailedAccrualCall, type LeaveGenerationAccrualCall, type LeaveGenerationPlan, type LeaveGenerationResult, type LeaveYearGrantRow} from '../packs/leave/service';
 import {isTransientBulkJobError, type BulkJobHandler, type BulkJobPrepared, type BulkJobRefused, type BulkJobStepOutcome, type BulkJobUnit} from './bulk-job-worker';
@@ -441,7 +441,8 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
     const stored = generationPlanOf(job);
     // The kernel's own two endings name no reason: the creator's access could not be confirmed, and other work in the way.
     const reason: GenerationFailureReason = stored.failure ?? (/kept the system busy/.test(job.error ?? '') ? 'timeout' : ctx === null ? 'access_lost' : 'engine_error');
-    const criteria = request.targetMode !== 'individual';
+    const targetMode = generationTargetMode(request.targetMode);
+    const [filters, picked] = targetMode === 'criteria' ? [request.criteria ?? {}, []] : [{}, targetMode === 'individual' ? [...new Set(request.employmentIds ?? [])] : []];
     await unit.ownerTx(async owner => {
       // Only the record was refused after the leave was released: the days are the employees', and the ledger says whose.
       const [held] = stored.released
@@ -450,8 +451,8 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
       await owner`insert into leave_generation_run (id, tenant_id, actor_user_id, leave_year, until_month, leave_type_ids, target_mode, criteria, employment_ids,
           employees_selected, employees_passed, status, failure_reason, started_at, finished_at)
         values (${job.id}::uuid, ${job.tenant_id}::uuid, (select u.id from app_user u where u.id=${job.created_by}::uuid), ${request.year}, ${stored.generation?.month?.untilMonth ?? null},
-          ${JSON.stringify([...new Set(request.leaveTypeIds ?? [])])}::text::jsonb, ${criteria ? 'criteria' : 'individual'},
-          ${JSON.stringify(criteria ? request.criteria ?? {} : {})}::text::jsonb, ${JSON.stringify(criteria ? [] : [...new Set(request.employmentIds ?? [])])}::text::jsonb,
+          ${JSON.stringify([...new Set(request.leaveTypeIds ?? [])])}::text::jsonb, ${targetMode},
+          ${JSON.stringify(filters)}::text::jsonb, ${JSON.stringify(picked)}::text::jsonb,
           ${stored.generation?.targets.length ?? 0}, ${held.employees}, ${held.employees > 0 ? 'partial' : 'failed'}, ${reason}, ${new Date(job.created_at).toISOString()}::timestamptz, now())
         on conflict (id) do nothing`;
     });

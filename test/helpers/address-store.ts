@@ -9,6 +9,8 @@
 import { act } from '@testing-library/react';
 import { useMemo, useSyncExternalStore } from 'react';
 import { vi } from 'vitest';
+import { listenBeforeTheRouter } from '../../lib/back-gate';
+import './navigation-api';
 
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
@@ -19,6 +21,8 @@ for (const name of ['pushState', 'replaceState'] as const) {
     tell();
   };
 }
+// As in the app (instrumentation-client.ts): a screen that holds Back is asked before the router, which listens from the start.
+listenBeforeTheRouter();
 window.addEventListener('popstate', tell);
 
 const subscribe = (l: () => void) => {
@@ -34,9 +38,9 @@ export const navigation = {
     return useMemo(() => new URLSearchParams(search), [search]);
   },
 };
-/** Starts at an address, as a link or a refresh would, with a fresh router. */
-export function openAddress(href: string) {
-  act(() => window.history.replaceState(null, '', href));
+/** Starts at an address, as a link or a refresh would, with a fresh router. Once in the history: Safari takes 100 changes in 10 seconds. */
+export function openAddress(href: string, state: unknown = null) {
+  act(() => window.history.replaceState(state, '', href));
   for (const f of Object.values(router)) f.mockReset();
 }
 /** The address now, without the leave type every one of them has. */

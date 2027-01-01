@@ -72,7 +72,7 @@ import {
 } from '@/core/leave';
 import { LeaveTypeNoBalanceError } from '@/core/leave-no-balance';
 import { LeaveTypeEarningError } from '@/lib/leave-earning';
-import { isLeaveEntitlementType } from '@/lib/leave-entitlement-type';
+import { isLeaveEntitlementType, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
 // 93249794 — the Generate Entitlement run. `openLeaveYear` is no longer imported here: this file reaches
 // the grant sweep THROUGH core/leave-generation.ts, which calls it and writes the processing log, so the
 // engine has one entry point from the app layer instead of two.
@@ -125,8 +125,15 @@ import {
 import { withQueryParam, workLocationsReturnTo } from '@/lib/return-to';
 import { countEmployeesInScope, listEmployeePickOptions, listCompanies } from '@/core/read';
 import { requireAdmin } from '@/lib/authz';
+import { AuthRequiredError } from '@/lib/auth-errors';
+import { formatDmy } from '@/lib/date-display';
+import type { SessionContext } from '@/db/client';
 import type { LeaveCategory } from '@/lib/leave-category';
-import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
+import { LeaveTypeCardChangedError, LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeCardDrawn, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
+import { EntitlementTableEditError } from '@/core/entitlement-template';
+import { leaveTypeCardFields, type LeaveTypeCardKind, type LeaveTypeDrawn } from '@/lib/leave-type-card-fields';
+import { entitlementTableFrom } from './leave/entitlements/templates/table-form';
+import { generationTargetMode } from '@/lib/leave-generation-status';
 import { LeavePayItemError, NegativeBalanceNotAllowedError, NotAnnualLeaveError } from '@/core/leave-unpaid-pay-item';
 import {
   createGradeGroup,
@@ -178,6 +185,7 @@ import {
 import { LEAVE_TYPE_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeGoneError } from '@/core/leave-type-delete';
 import { LeaveTypeReasonError, type LeaveTypeReasonChoice } from '@/core/leave-type-reasons';
+import { LeaveTypeProrationError } from '@/core/leave-type-proration';
 import { LeaveTypeScheduleError } from '@/core/leave-type-schedule';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
 import { isLeaveReasonSetting } from '@/lib/leave-reason-choice';
@@ -1024,15 +1032,10 @@ function leaveTypeRulesFromForm(formData: FormData): Parameters<typeof setLeaveT
   };
   const earningRendered = formData.get('earningRendered') != null;
   const carryRendered = formData.get('carryBlockRendered') != null;
-  // r299 (3de1453a) — the "Annual Leave" switch, on its OWN marker. The Earning Method form renders the
-  // switch only where the administrator may change it; where it is locked (another type already is Annual
-  // Leave, the type is classified as something else, or it is Annual Leave by its code) it posts NO marker,
-  // so the role is untouched. The value is a hidden '1' / '0' rather than a checkbox's presence, because a
-  // switch the form disables while an earned method is chosen would otherwise post nothing and read as OFF.
-  const annualLeaveRendered = formData.get('annualLeaveRendered') != null;
+  // 80f9d462 — which leave type is Annual Leave is no longer set on a screen (r299's switch), so nothing posted here is read
+  // for it: a page opened before that saves the rest. Support changes it through `setLeaveTypeRules` (docs/adr/2026-12-31-leave-proration-ticks.md).
   return {
     id,
-    ...(annualLeaveRendered ? { isAnnualLeave: formData.get('isAnnualLeave') === '1' } : {}),
     // Earning half — method + rounding. roundingMethodField already carries its own tri-state marker.
     ...(earningRendered
       ? {
@@ -1459,7 +1462,9 @@ export async function openLeaveYearAction(formData: FormData) {
   const s = await requireAdmin();
   const t = await getTranslations('admin.leave');
   const year = Number(formData.get('year'));
-  const targetMode = formData.get('targetMode') === 'individual' ? 'individual' : 'criteria';
+  // 470dbc9d — 'tables' posts neither filters nor people, and what is posted with it is not read: the server works out who the
+  // entitlement tables hold when the run starts.
+  const targetMode = generationTargetMode(formData.get('targetMode'));
   let job: LeaveCohortJobProgress;
   try {
     if (!Number.isInteger(year) || year < 2020 || year > 2100) throw new Error('Invalid year');
@@ -1923,8 +1928,8 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // a32e894e Stage 1 (owner-approved plan) — Basic Information no longer shows Description or Paid:
   //   · description is forwarded only when the form CARRIES the field, so the details card (which no longer has it)
   //     leaves every saved description exactly as it is; a form that still posts it (blank ⇒ cleared) works as before;
-  //   · paid LEFT this marker. It is "This leave type is unpaid" on Leave Policy, on its own card with its own
-  //     `paidSetting=1` marker (below), so an identity save can never read a missing checkbox as "unpaid".
+  //   · paid LEFT this marker. It is written with "Allow Unpaid Leave" on Leave Policy, whose card has a marker of its own
+  //     (below), so an identity save can never read a missing checkbox as "unpaid".
   const rawCode = fd.get('code');
   const identityFields = touchIdentity
     ? {
@@ -1934,11 +1939,9 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
         ...(rawCode !== null ? { newCode: String(rawCode) } : {}),
       }
     : {};
-  // a32e894e Stage 1 — "This leave type is unpaid" (Leave Policy): the SAME paid column,
-  // shown the way round the reporter asked for. Its card posts `paidSetting=1`, so an unticked box is a real "paid"
-  // choice and any other card leaves the column untouched (tri-state). Ticked ⇒ paid = false ⇒ payroll counts the days
-  // as unpaid exactly as before (core/payroll.ts unpaidDaysByEmployment); the service's payroll lock checks still run.
-  const paidFields = fd.get('paidSetting') === '1' ? { paid: fd.get('unpaid') !== 'on' } : {};
+  // d5444f97 revision 5 — "This leave type is unpaid" is gone from Leave Policy. A page opened before that still posts it
+  // (`paidSetting=1`): it is never written, and the service refuses the save when it no longer says what is stored.
+  const paidFields = fd.get('paidSetting') === '1' ? { paidOnPage: fd.get('unpaid') !== 'on' } : {};
   // ea12f4c1 — "Who is eligible" is no longer set on a leave type, so its conditions are never read here: what is saved stays
   // as it is and stays in force. A page opened before that still posts them; the actions refuse it (`postsRemovedCard`).
   // 54667f1a — "Allowed Durations" is gone: "Minimum days per application" decides the durations (lib/leave-durations.ts), so
@@ -2099,12 +2102,15 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // ANNOTATED with an OPTIONAL-property type rather than left to inference, as the field objects around it are: an
   // un-annotated `cond ? {k: v} : {}` is a two-member union, and enough of them spread into one literal is TS2590
   // ("union type too complex"). One declared type per field object keeps the spread a single shape.
-  // Allow Unpaid Leave (a7fab30b): its own sub-form posts `allowUpl=1` (marker) plus a Yes/No radio
-  // (`allowUnpaidLeaveValue`). Forwarded as a concrete boolean; mirrors negativeBalance exactly.
-  const touchAllowUpl = fd.get('allowUpl') === '1';
-  const allowUplFields: { allowUnpaidLeave?: boolean } = touchAllowUpl
-    ? { allowUnpaidLeave: fd.get('allowUnpaidLeaveValue') === 'yes' }
-    : {};
+  // Allow Unpaid Leave (a7fab30b, d5444f97): its card posts `allowUnpaid` as yes or no, and `allowUnpaidUnder`, the Entitlement
+  // Type the page was drawn for, which is the marker too: the box means something else for each, and the service refuses a page
+  // that is out of date. A page opened before that posts `allowUpl=1` with `allowUnpaidLeaveValue`, for a Balance-Based type only.
+  const unpaidUnder = fd.get('allowUnpaidUnder');
+  const allowUnpaidFields: { allowUnpaid?: { ticked: boolean; under: LeaveEntitlementType } } = isLeaveEntitlementType(unpaidUnder)
+    ? { allowUnpaid: { ticked: fd.get('allowUnpaid') === 'yes', under: unpaidUnder } }
+    : fd.get('allowUpl') === '1'
+      ? { allowUnpaid: { ticked: fd.get('allowUnpaidLeaveValue') === 'yes', under: 'balance' } }
+      : {};
   // bcf3c0ce (owner-approved plan): the `essView=1`, `formula=1`, `visibility=1` and `placement=1` markers are
   // IGNORED. Employee Leave View Configuration, Employee Visibility and Employee Tab Placement left the leave
   // type screen and the service no longer accepts those settings, so a stale form or hand-made POST that still
@@ -2261,7 +2267,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ...requestRuleFields,
       ...partialFields,
       ...negativeBalanceFields,
-      ...allowUplFields,
+      ...allowUnpaidFields,
       ...dayTypeInclusionFields,
       // 0a9934e0 stage 1 — the minimum (blank ⇒ null) and the Leave Duration Calculation choice, each on its marker.
       ...(touchMinDays
@@ -2351,24 +2357,30 @@ export async function updateLeaveTypeAction(fd: FormData) {
   redirect(leaveTypeScreenHref(leaveTypeId, 'type', { toast: t(touchIdentity ? 'codeSavedToast' : 'savedToast') }));
 }
 /**
- * 3ac01b97 (owner-approved plan) — THE ONE SAVE OF A LEAVE TYPE TAB.
+ * 3ac01b97, 10581fd1 (owner-approved plans) — THE ONE SAVE OF A LEAVE TYPE, ALL ITS STEPS TOGETHER.
  *
- * The tab's save bar sends every card the administrator changed, in screen order, exactly as each card's form would
- * have posted it. Each card is read by the same translation its own action uses (`leaveTypeUpdateFromForm` /
- * `leaveTypeRulesFromForm`), and core/leave-type-tab-save.ts applies them through the same services in ONE transaction: one audit event per card,
- * and if any card is refused nothing on the tab is saved. Cards nobody changed are not sent, so nothing of theirs is
- * written.
+ * The screen's save bar sends every card the administrator changed on any step, in screen order, exactly as each card's form would
+ * have posted it. Each card is read by the same translation its own action uses (`leaveTypeUpdateFromForm`,
+ * `leaveTypeRulesFromForm`, `entitlementTableFrom`), and core/leave-type-tab-save.ts applies them through the same services in ONE
+ * transaction: one audit event per card, and if any card is refused nothing is saved. Cards nobody changed are not sent, so nothing
+ * of theirs is written.
  *
- * It answers with a value and never redirects, so the administrator stays on the same tab; the bar redraws the page
- * below the frame (lib/action-navigation.ts) and shows "Saved", or names each refused card's problem on that card.
+ * `drawn` (D4): what the card was drawn with, by setting (lib/leave-type-card-fields.ts). The service refuses a card somebody else
+ * changed meanwhile, and the answer brings what is stored now, for the next Save. A page opened before this sends neither, and names
+ * its `tab`: it saves as it did.
+ *
+ * It answers with a value and never redirects, so the administrator stays on the same step; the bar redraws the page
+ * below the frame (lib/action-navigation.ts) and shows "Saved", or names each refused card's problem on that card. An ended session
+ * is an answer too: what HR typed stays on the screen.
  * Same guard as the page (`requireAdmin`); the per-card actions stay for every other caller.
  */
 export type LeaveTypeTabCard = {
-  kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'negativeBalance' | 'resignationPayItems' | 'negativePayItem' | 'schedule';
+  kind: LeaveTypeCardKind;
   entries: [string, string][];
+  drawn?: Record<string, string>;
 };
 export type LeaveTypeTabCardError = { index: number; error: string; code?: string };
-export type SaveLeaveTypeTabResult = { ok: true; saved: number } | { ok: false; errors: LeaveTypeTabCardError[] };
+export type SaveLeaveTypeTabResult = { ok: true; saved: number; drawn?: LeaveTypeDrawn; at?: number } | { ok: false; errors: LeaveTypeTabCardError[] };
 
 /** The most fields one card posts is the view configuration's; the bound only refuses a hand-made request. */
 const LEAVE_TYPE_TAB_MAX_FIELDS = 400;
@@ -2415,11 +2427,11 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
   if (card.kind === 'unpaidLeave') {
     form.set('id', leaveTypeId);
     const { params } = leaveTypeUpdateFromForm(form);
-    // Only the Paid setting, Allow Unpaid Leave and the pay item are this card's: anything else it might have posted is not read.
-    if (params.paid === undefined) return null;
+    // Only Allow Unpaid Leave and the pay item are this card's: anything else it might have posted is not read.
+    if (params.allowUnpaid === undefined && params.paidOnPage === undefined) return null;
     return {
       kind: 'unpaidLeave',
-      params: { id: leaveTypeId, name: params.name, paid: params.paid, allowUnpaidLeave: params.allowUnpaidLeave, a2cInBackground: true },
+      params: { id: leaveTypeId, name: params.name, allowUnpaid: params.allowUnpaid, paidOnPage: params.paidOnPage, a2cInBackground: true },
       ...onPage('unpaidPayItemId'),
     };
   }
@@ -2443,9 +2455,17 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
     };
   }
   if (card.kind === 'negativePayItem') return { kind: 'negativePayItem', payItemId: payItem('negativePayItemId') };
+  const on = (name: string) => form.get(name) === '1';
+  // 80f9d462 — Allow proration. A tick that is not among what was posted was not on the page: nothing is read from its absence.
+  if (card.kind === 'proration') {
+    return form.has('prorateJoiners') && form.has('prorateLeavers')
+      ? { kind: 'proration', ticks: { joiners: on('prorateJoiners'), leavers: on('prorateLeavers') } }
+      : null;
+  }
+  // 10581fd1 — the entitlement table open for editing, read as its own action reads it.
+  if (card.kind === 'table') return { kind: 'table', params: entitlementTableFrom(form) };
   // dea9ee30 — the Automatic Entitlement Scheduler. The service checks the hour, the groups and the leave type.
   if (card.kind === 'schedule') {
-    const on = (name: string) => form.get(name) === '1';
     const hour = String(form.get('scheduleHour') ?? '');
     return {
       kind: 'schedule',
@@ -2455,9 +2475,30 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
   return null;
 }
 
+/** 10581fd1 (D4) — what a card says it was drawn with, and which settings it writes; null for a card that says nothing. */
+function drawnOfPostedCard(card: LeaveTypeTabCard): LeaveTypeCardDrawn | null {
+  const { drawn } = card;
+  if (drawn === undefined || drawn === null) return null;
+  const values: LeaveTypeDrawn = typeof drawn === 'object' && !Array.isArray(drawn)
+    ? Object.fromEntries(Object.entries(drawn).slice(0, LEAVE_TYPE_TAB_MAX_FIELDS).map(([name, value]) => [name, String(value)])) : {};
+  return { fields: leaveTypeCardFields(card.kind, (name) => card.entries.find(([posted]) => posted === name)?.[1], values), values };
+}
+
+/** 10581fd1 — the sentences for an entitlement table's edit the rules refuse. */
+async function tableEditRefusalText(e: EntitlementTableEditError): Promise<string> {
+  const { since = '', until = '', start = '' } = e.dates;
+  return (await getTranslations('admin.leaveConfigTypes.saveBar.tableRefused'))(e.reason, { since: formatDmy(since), until: formatDmy(until), start: formatDmy(start) });
+}
+
 export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards: LeaveTypeTabCard[]; tab?: string }): Promise<SaveLeaveTypeTabResult> {
-  const s = await requireAdmin();
   const t = await getTranslations('admin.leaveConfigTypes.saveBar');
+  let s: SessionContext;
+  try {
+    s = await requireAdmin();
+  } catch (e) {
+    if (e instanceof AuthRequiredError) return { ok: false, errors: [{ index: -1, error: t('signedOut'), code: 'session' }] };
+    throw e;
+  }
   const leaveTypeId = String(input?.leaveTypeId ?? '');
   const cards = Array.isArray(input?.cards) ? input.cards : [];
   const removed = cards.flatMap((card, index) => {
@@ -2473,6 +2514,7 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       leaveTypeId,
       commands: commands as LeaveTypeTabCommand[],
       tab: typeof input?.tab === 'string' ? input.tab : undefined,
+      drawn: cards.map(drawnOfPostedCard),
     });
   } catch (e) {
     if (e instanceof LeaveTypeTabError) return { ok: false, errors: [{ index: -1, error: t(e.code === 'notFound' ? 'notFound' : 'invalid') }] };
@@ -2500,6 +2542,9 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
     const errors = await Promise.all(outcome.failures.map(async ({ index, error: e }): Promise<LeaveTypeTabCardError> => {
       // b3a88b4c — "Follow RL Credit", or a card that would contradict it, refused with the reason and the tables named.
       if (e instanceof ReplacementLeaveLinkError) return { index, error: await followRefusalText(e), code: e.reason };
+      // 10581fd1 — somebody else changed this section meanwhile, or the open table cannot be saved from that date.
+      if (e instanceof LeaveTypeCardChangedError) return { index, error: t('changedMeanwhile'), code: 'changed' };
+      if (e instanceof EntitlementTableEditError) return { index, error: await tableEditRefusalText(e), code: e.reason };
       // ea12f4c1 — a leave type that cannot be No Balance, or what a No Balance type refuses.
       if (e instanceof LeaveTypeNoBalanceError) return { index, error: await noBalanceRefusalText(e), code: e.reason };
       // 54667f1a — a type that may not earn over the year, or a warning nobody confirmed.
@@ -2512,8 +2557,8 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       if (e instanceof LeaveTypeWorkflowError) return { index, error: await workflowRefusalText(e), code: e.reason };
       // df384f3d — Required with no active reason ticked, or a reason that cannot be ticked.
       if (e instanceof LeaveTypeReasonError) return { index, error: await leaveReasonRefusalText(e), code: e.reason };
-      // dea9ee30 — the scheduler of a leave type that cannot be on one, or with no employee group.
-      if (e instanceof LeaveTypeScheduleError) return { index, error: await scheduleRefusalText(e), code: e.reason };
+      // dea9ee30, 80f9d462 — the scheduler of a leave type that cannot be on one, or the ticks of one that is gone.
+      if (e instanceof LeaveTypeScheduleError || e instanceof LeaveTypeProrationError) return { index, error: await scheduleRefusalText(e), code: e.reason };
       // 54667f1a — the Emergency Leave box on Emergency Leave itself, or with no active Emergency Leave type.
       if (e instanceof LeaveEmergencyOfferError) return { index, error: await emergencyOfferRefusalText(e), code: e.reason };
       // d5444f97 — each refused pay item in words, named for what it was chosen for.
@@ -2539,26 +2584,22 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
     }));
     return { ok: false, errors };
   }
+  const savedAt = Date.now();
   // After the commit, never inside it: the same catch-up the per-card actions start, and for the same reason — each
-  // employee's recalculation reads the COMMITTED configuration (see setLeaveTypeRulesAction). Best effort, as there.
-  const asOf = todayInKualaLumpur();
-  if (outcome.unconfiguredCleared) {
+  // employee's recalculation reads the COMMITTED configuration (see setLeaveTypeRulesAction). Best effort, as there. ONE for the
+  // whole Save, however many of its cards move balances: it reads everything the leave type stores.
+  const trigger = outcome.tableSaved ? 'entitlement_template_updated'
+    : outcome.defaultTableSaved ? 'leave_type_default_table'
+      : outcome.unconfiguredCleared ? 'leave_type_rules' : null;
+  if (trigger) {
     try {
-      if (s.userId) await createLeaveRecalcJob(s, { leaveTypeId, trigger: 'leave_type_rules', asOf });
-      else await reprojectEntitlementForLeaveTypeCohort(s, { leaveTypeId, trigger: 'leave_type_rules' });
+      if (s.userId) await createLeaveRecalcJob(s, { leaveTypeId, trigger, asOf: todayInKualaLumpur() });
+      else await reprojectEntitlementForLeaveTypeCohort(s, { leaveTypeId, trigger });
     } catch (e) {
-      console.error(`leave-type cohort catch-up failed for leave type ${leaveTypeId}:`, e);
+      console.error(`leave-type cohort catch-up after ${trigger} failed for leave type ${leaveTypeId}:`, e);
     }
   }
-  if (outcome.defaultTableSaved) {
-    try {
-      if (s.userId) await createLeaveRecalcJob(s, { leaveTypeId, trigger: 'leave_type_default_table', asOf });
-      else await reprojectEntitlementForLeaveTypeCohort(s, { leaveTypeId, trigger: 'leave_type_default_table' });
-    } catch (e) {
-      console.error(`entitlement recompute after leave_type_default_table failed for leave type ${leaveTypeId}:`, e);
-    }
-  }
-  return { ok: true, saved: commands.length };
+  return { ok: true, saved: commands.length, ...(outcome.drawn ? { drawn: outcome.drawn, at: savedAt } : {}) };
 }
 
 /** What the leave type's switch, Duplicate and Delete get back: they stay where they are and say what happened. */

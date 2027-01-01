@@ -2,6 +2,7 @@
  * Server side: core/roster-bulk-job.ts (admission, reads) and core/roster-bulk-worker.ts (the worker handlers). */
 import type {BulkJobState} from './bulk-job';
 import type {RosterImportResult} from '../core/roster-import';
+import type {RosterReplacementResult} from './roster-replacement';
 
 export const ROSTER_BULK_KIND='roster_bulk';
 export const SCHEDULE_GROUP_BULK_KIND='schedule_group_bulk';
@@ -28,6 +29,8 @@ export type RosterBulkJobView={
  href:string|null;
  /** Terminal only: the upload's result (Upload Shift Roster renders it in place). */
  importResult:RosterImportResult|null;
+ /** Terminal only: how the replacement public holidays of the job's employees were settled (274894d1). */
+ replacements:RosterReplacementResult|null;
 };
 export const ROSTER_BULK_ACTIVE:readonly BulkJobState[]=['queued','preparing','running','finalizing','discarding'];
 export const rosterBulkActive=(state:BulkJobState)=>ROSTER_BULK_ACTIVE.includes(state);

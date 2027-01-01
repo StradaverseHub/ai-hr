@@ -1,6 +1,8 @@
 /**
- * Board 40efe4ea — Leave > HR > Application Status: the leave applications of every employee in the HR administrator's
- * companies, and who each one is waiting for. READ ONLY: nothing here writes, and no function returns anything a write needs.
+ * Board 40efe4ea — Leave > HR > Application History: the leave applications of every employee in the HR administrator's
+ * companies, and who each one is waiting for. READ ONLY: nothing here writes. Since 46df174c HR decides pending ones from this
+ * screen (core/leave-application-decisions.ts): each row that waits says which step a decision would close, or why this person
+ * may not decide it (`turn`). That is what the screen offers, never a permission: the decision checks everything again.
  *
  * WHO. An HR administrator or Super Admin (the same admission as Employee Leave Record, core/leave-inquiry.ts), and only the
  * companies that administrator may read, intersected with the companies chosen in the header. Row security then decides every
@@ -28,10 +30,12 @@ import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { InquiryQueryError } from '../lib/leave-inquiry-query';
 import { APPLICATION_STATUSES, APPLICATION_STATUS_MAX_PAGE, oldestFirst, type ApplicationStatusChoice, type ApplicationStatusFilters,
   type ApplicationStatusQuery, type ApproverFilter, type StatusApprover, type StatusLevel } from '../lib/leave-application-status';
+import { HR_KINDS, stepsOfOneDecision } from '../lib/leave-open-steps';
 import { leaveTypeIs } from '../lib/leave-type-role';
 import { isPartiallyApproved } from '../lib/my-leave-history';
 import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead, type ListTotal } from '../lib/pagination';
 import { actorDisplayNameSql } from './actor-display-names';
+import { administersCompanySql } from './approvals';
 import { emergencyLeaveGroupOriginOfLrSql } from './leave-group-origin-sql';
 import { admittedInquiryCompaniesTx } from './leave-inquiry';
 import { leaveStepApproversSql } from './leave-on-behalf';
@@ -68,6 +72,25 @@ export type ApplicationStatusRow = {
   approvers: StatusApprover[];
   /** Every one of them has to approve, not any one: a level that asks everybody at once, with two or more still to decide. */
   everyone: boolean;
+  /** What a decision by this HR administrator would do. Null when nothing about it waits for a decision. */
+  turn: ApplicationTurn | null;
+};
+
+/**
+ * 46df174c — what stands between this HR administrator and one application that waits, or the cancellation of approved leave
+ * that waits.
+ */
+export type ApplicationTurn = {
+  /** The open step their decision would close, sent with it so that a step that moved on is refused. In a level that asks
+   *  everybody at once that is one person's step, not always the first one. Null for an application without steps. */
+  stepIndex: number | null;
+  /** Why they may not decide it here, the strongest reason first: their own leave (also for a Super Admin), leave they applied
+   *  for on the employee's behalf, or an HR role that was not given for the employee's company. */
+  barred: 'own' | 'filed' | 'notHr' | null;
+  /** It is decided date by date: with Review Dates, one application at a time. */
+  byDate: boolean;
+  /** The kind of approver whose turn it is when HR decides in somebody else's place; null when the step asks HR, or them. */
+  insteadOf: string | null;
 };
 
 export type ApplicationStatusDetails = {
@@ -81,12 +104,14 @@ export type ApplicationStatusDetails = {
   /** False for a part cut off before the link to its original was recorded: only its own decision is known. */
   originKnown: boolean;
   approval: StatusLevel[];
+  /** The dates of a pending application that is decided date by date. Empty for any other. */
+  dates: { id: string; leaveDate: string; days: string; status: string; rejectReason: string | null }[];
   /** The final decision, for an application without level rows. */
   decision: Pick<StatusLevel, 'decidedByName' | 'decidedAt' | 'actingMode' | 'onBehalfOfName'> | null;
   rejection: OwnRejection | null;
   perDateOutcome: OwnPerDateOutcome | null;
   /** The request to cancel that is waiting. */
-  cancellation: { requestedAt: Date | null; reason: string | null; dates: string[]; levels: StatusLevel[] } | null;
+  cancellation: { id: string; requestedAt: Date | null; reason: string | null; dates: string[]; levels: StatusLevel[] } | null;
   cancelled: { at: Date | null; byName: string | null; automatic: boolean; requestedAt: Date | null; reason: string | null } | null;
 };
 
@@ -234,15 +259,35 @@ async function totalsTx(tx: Tx, narrowing: Narrowing, { status, filters, page: {
   return { pending: total('pending'), approved: total('approved'), rejected: total('rejected'), cancelled: total('cancelled') };
 }
 
-type StoredRow = Omit<ApplicationStatusRow, 'company' | 'leaveType' | 'appliedAt' | 'partial' | 'approvers' | 'everyone'>
-  & { companyId: string; leaveTypeId: string; appliedAt: string; rejectedDates: boolean };
+type StoredTurn = { own: boolean; filed: boolean; administers: boolean; byDate: boolean };
+type StoredRow = Omit<ApplicationStatusRow, 'company' | 'leaveType' | 'appliedAt' | 'partial' | 'approvers' | 'everyone' | 'turn'>
+  & StoredTurn & { companyId: string; leaveTypeId: string; appliedAt: string; rejectedDates: boolean };
 type Catalogue = { companies: ReadonlyMap<string, string>; leaveTypes: ReadonlyMap<string, string> };
+
+/** The turn of one application that waits. `asked`: everybody its open steps ask. The step is chosen by the rule the decision
+ *  itself uses (stepsOfOneDecision), for the HR administrator of this employee; the acting record follows ordinaryLeaveActingTx. */
+function turnOf(ctx: SessionContext, { own, filed, administers, byDate }: StoredTurn, asked: readonly ResolvedApprover[]): ApplicationTurn {
+  const me = ctx.personId ?? null;
+  const open = [...new Set(asked.flatMap((a) => (a.stepIndex === null ? [] : [a.stepIndex])))].map((stepIndex) => ({ stepIndex, status: 'pending' }));
+  const closed = open.length < 2 ? open
+    : stepsOfOneDecision({ allowed: open, approvers: asked.flatMap(({ stepIndex, kind, who }) => (stepIndex === null ? [] : [{ stepIndex, kind, who }])), me, standIn: false, administers: true });
+  const answered = asked.filter((a) => a.stepIndex === null || closed.some((step) => step.stepIndex === a.stepIndex));
+  const forThemselves = answered.some((a) => (a.who !== null && a.who === me) || HR_KINDS.includes(a.kind));
+  return {
+    stepIndex: closed[0]?.stepIndex ?? null,
+    barred: own ? 'own' : filed ? 'filed' : administers ? null : 'notHr',
+    byDate,
+    insteadOf: forThemselves ? null : answered.find((a) => a.approver !== null)?.kind ?? answered.find((a) => a.kind === 'payroll')?.kind ?? null,
+  };
+}
 
 type Rows = { rows: ApplicationStatusRow[]; outcomes: ReadonlyMap<string, OwnPerDateOutcome>; /** The people the rows wait for, by employment. */ people: ReadonlyMap<string, string> };
 /** The applications of these ids that belong to these companies, in the ids' own order, with who each one waits for. */
 async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names: Catalogue): Promise<Rows> {
   const outcomes = new Map<string, OwnPerDateOutcome>();
   if (ids.length === 0) return { rows: [], outcomes, people: new Map() };
+  // Seeing a record and being HR for its employee are two questions: the row is listed either way.
+  const administers = administersCompanySql(ctx, sql`e.company_id`);
   const stored = await tx.execute<StoredRow>(sql`select lr.id,p.full_name as employee,e.employee_code as "employeeCode",e.company_id as "companyId",
       (select d.name from assignment a join department d on d.id=a.department_id where a.employment_id=e.id and a.valid_to is null and a.superseded_at is null limit 1) as department,
       lr.leave_type_id as "leaveTypeId",(lr.parent_group_id is not null and ${emergencyLeaveGroupOriginOfLrSql}) as "emergencyPart",lr.start_date::text as "startDate",lr.end_date::text as "endDate",lr.days::float8 as days,lr.duration_type as "durationType",
@@ -250,7 +295,10 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
       greatest(1,(select count(*)::int from leave_approval_step s where s.leave_request_id=lr.id)) as levels,
       (select count(*)::int from leave_approval_step s where s.leave_request_id=lr.id and s.status='approved') as "approvedLevels",
       (lr.status='approved' and ${CANCELLING}) as cancelling,
-      exists(select 1 from leave_request_date rd where rd.leave_request_id=lr.id and rd.status='rejected') as "rejectedDates"
+      exists(select 1 from leave_request_date rd where rd.leave_request_id=lr.id and rd.status='rejected') as "rejectedDates",
+      exists(select 1 from leave_request_date rd where rd.leave_request_id=lr.id) as "byDate",
+      coalesce(e.person_id=${ctx.personId ?? null}::uuid,false) as own,coalesce(lr.submitted_by_user_id=${ctx.userId ?? null}::uuid,false) as filed,
+      ${typeof administers === 'boolean' ? sql.raw(String(administers)) : administers} as administers
     ${FROM} where ${anyUuid(sql`lr.id`, ids)} and ${anyUuid(sql`e.company_id`, [...names.companies.keys()])}`);
   const waiting = stored.filter((r) => r.status === 'pending' || r.cancelling).map((r) => r.id);
   const approvers = waiting.length ? await approversTx(tx, waiting, 'current') : [];
@@ -261,27 +309,31 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
     const byRoot = await applicationPerDateOutcomesTx(tx, ctx, [...new Set([...roots.values()].filter((id): id is string => id !== null))]);
     for (const [id, root] of roots) { const outcome = root === null ? undefined : byRoot.get(root); if (outcome) outcomes.set(id, outcome); }
   }
-  const byId = new Map(stored.map(({ companyId, leaveTypeId, appliedAt, rejectedDates, ...r }) => {
+  const byId = new Map(stored.map(({ companyId, leaveTypeId, appliedAt, rejectedDates, own, filed, administers, byDate, ...r }) => {
    const waitsFor = approvers.filter((a) => a.requestId === r.id && a.part === (r.cancelling ? 'cancellation' : 'application'));
    return [r.id, {
     ...r, company: names.companies.get(companyId) ?? '', leaveType: names.leaveTypes.get(leaveTypeId) ?? '—', appliedAt: new Date(appliedAt),
     partial: isPartiallyApproved({ status: r.status, hasRejectedDates: rejectedDates }, { perDateOutcome: outcomes.get(r.id) ?? null }),
     approvers: waitsFor.map(({ kind, name, code }) => ({ kind, name, code })), everyone: new Set(waitsFor.map((a) => a.stepIndex)).size > 1,
+    // The dates of an approved application are decided already: its cancellation is one decision.
+    turn: r.status === 'pending' || r.cancelling ? turnOf(ctx, { own, filed, administers, byDate: byDate && r.status === 'pending' }, waitsFor) : null,
    } satisfies ApplicationStatusRow] as const;
   }));
   return { rows: ids.flatMap((id) => byId.get(id) ?? []), outcomes, people: new Map(approvers.flatMap((a) => (a.approver && a.name ? [[a.approver, a.name] as const] : []))) };
 }
 
-type ResolvedApprover = StatusApprover & { requestId: string; part: 'application' | 'cancellation'; stepIndex: number | null; approver: string | null };
+type ResolvedApprover = StatusApprover & { requestId: string; part: 'application' | 'cancellation'; stepIndex: number | null; approver: string | null;
+  /** The person behind the approver's employment, as the decision compares them. */ who: string | null };
 /** Who each of these applications waits for: at the steps that are open, or at every step still to come. One statement. */
 async function approversTx(tx: Tx, requestIds: readonly string[], levels: 'current' | 'waiting'): Promise<ResolvedApprover[]> {
   const applications = leaveStepApproversSql({ of: 'application', requests: anyUuid(sql`lr.id`, requestIds), levels, roles: true });
   const cancellations = leaveStepApproversSql({ of: 'cancellation', requests: anyUuid(sql`lr.leave_request_id`, requestIds), levels, roles: true });
-  const rows = await tx.execute<ResolvedApprover>(sql`select q.request as "requestId",q.part,q.step_index as "stepIndex",q.kind,q.approver,n.full_name as name,n.employee_code as code
+  const rows = await tx.execute<ResolvedApprover>(sql`select q.request as "requestId",q.part,q.step_index as "stepIndex",q.kind,q.approver,coalesce(ae.person_id,q.approver) as who,n.full_name as name,n.employee_code as code
     from (select 'application' as part,a.leave_request_id as request,a.step_index,a.ord,a.kind,a.approver_employment_id as approver from (${applications}) a
       union all
       select 'cancellation',c.leave_request_id,a.step_index,a.ord,a.kind,a.approver_employment_id from (${cancellations}) a join leave_cancellation_request c on c.id=a.leave_request_id) q
     left join app.leave_request_approver_names(${uuidArrayParam(requestIds)}) n on n.leave_request_id=q.request and n.employment_id=q.approver
+    left join employment ae on ae.id=q.approver
     order by q.request,q.part,q.step_index nulls first,q.ord,n.full_name,n.employment_id`);
   return [...rows];
 }
@@ -297,16 +349,18 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
   const root = (await splitRootsTx(tx, ctx, [requestId])).get(requestId) ?? null, origin = root ?? requestId;
   const [facts] = await tx.execute<{ reason: string | null; remark: string | null; documentName: string | null; submittedAt: string; submittedByName: string | null;
     decidedAt: string | null; decidedByName: string | null; actingMode: string | null; onBehalfOfName: string | null;
-    cancelRequestedAt: string | null; cancelReason: string | null; cancelDates: string[] | null }>(sql`
+    dates: ApplicationStatusDetails['dates'] | null; cancelId: string | null; cancelRequestedAt: string | null; cancelReason: string | null; cancelDates: string[] | null }>(sql`
     with named as materialized (select distinct n.employment_id,n.full_name from app.leave_request_approver_names(${uuidArrayParam([origin])}) n)
     select nullif(btrim(lr.reason),'') as reason,nullif(btrim(lr.employee_remark),'') as remark,
       (select a.file_name from leave_request_attachment a where a.leave_request_id=lr.id order by a.created_at desc limit 1) as "documentName",
       o.created_at::text as "submittedAt",${actorDisplayNameSql(sql`o.submitted_by_user_id`)} as "submittedByName",
       o.decided_at::text as "decidedAt",coalesce((select n.full_name from named n where n.employment_id=o.decided_by_employment_id),${actorDisplayNameSql(sql`o.decided_by_user_id`)}) as "decidedByName",
       o.decided_acting_mode as "actingMode",(select n.full_name from named n where n.employment_id=o.decided_on_behalf_of_employment_id) as "onBehalfOfName",
-      c.created_at::text as "cancelRequestedAt",nullif(btrim(c.reason),'') as "cancelReason",c.cancel_dates as "cancelDates"
+      case when lr.status='pending' then (select jsonb_agg(jsonb_build_object('id',rd.id,'leaveDate',rd.leave_date::text,'days',rd.days::text,'status',rd.status::text,'rejectReason',rd.reject_reason) order by rd.leave_date)
+        from leave_request_date rd where rd.leave_request_id=lr.id) end as dates,
+      c.id as "cancelId",c.created_at::text as "cancelRequestedAt",nullif(btrim(c.reason),'') as "cancelReason",c.cancel_dates as "cancelDates"
     from leave_request lr join leave_request o on o.id=${origin}::uuid
-    left join lateral (select x.created_at,x.reason,x.cancel_dates from leave_cancellation_request x where x.leave_request_id=lr.id and x.status='pending' order by x.created_at desc limit 1) c on true
+    left join lateral (select x.id,x.created_at,x.reason,x.cancel_dates from leave_cancellation_request x where x.leave_request_id=lr.id and x.status='pending' order by x.created_at desc limit 1) c on true
     where lr.id=${requestId}::uuid`);
   if (!facts) return null;
   const levels = root === null ? [] : await tx.execute<StoredLevel>(sql`
@@ -333,10 +387,10 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
   const rejection = row.status === 'rejected' ? (await leaveRejectionsTx(tx, [requestId])).get(requestId) ?? null : null;
   return {
     row, reason: facts.reason, remark: facts.remark, documentName: facts.documentName,
-    submittedAt: root === null ? null : instant(facts.submittedAt), submittedByName: facts.submittedByName, originKnown: root !== null, approval,
+    submittedAt: root === null ? null : instant(facts.submittedAt), submittedByName: facts.submittedByName, originKnown: root !== null, approval, dates: facts.dates ?? [],
     decision: approval.length === 0 && facts.decidedAt ? { decidedByName: facts.decidedByName, decidedAt: instant(facts.decidedAt), actingMode: facts.actingMode, onBehalfOfName: facts.onBehalfOfName } : null,
     rejection, perDateOutcome: outcomes.get(requestId) ?? null,
-    cancellation: row.cancelling ? { requestedAt: instant(facts.cancelRequestedAt), reason: facts.cancelReason, dates: [...(facts.cancelDates ?? [])].sort(), levels: levelsOf('cancellation', true) } : null,
+    cancellation: row.cancelling && facts.cancelId ? { id: facts.cancelId, requestedAt: instant(facts.cancelRequestedAt), reason: facts.cancelReason, dates: [...(facts.cancelDates ?? [])].sort(), levels: levelsOf('cancellation', true) } : null,
     cancelled: row.status === 'cancelled' ? await cancelledTx(tx, requestId) : null,
   };
 }

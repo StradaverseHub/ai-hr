@@ -44,7 +44,7 @@ function mount(over: Partial<LeaveTypeTabsData> = {}, locale: Locale = 'en') {
       messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
       <LeaveTypeTabs
         type={replacementLeaveType({ name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c', ...over })}
-        sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        sweep={{ leaveTypeName: 'Fictional Study Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         view="application"
         updateTypeAction={() => {}}
@@ -64,8 +64,7 @@ function mount(over: Partial<LeaveTypeTabsData> = {}, locale: Locale = 'en') {
     await waitFor(() => expect(button.disabled).toBe(false));
     await user.click(button);
     await waitFor(() => expect(saveTab).toHaveBeenCalled());
-    const [{ tab, cards }] = saveTab.mock.calls.at(-1)!;
-    expect(tab).toBe('application');
+    const [{ cards }] = saveTab.mock.calls.at(-1)!;
     expect(cards).toHaveLength(1);
     return 'entries' in cards[0] ? cards[0].entries.map(([k, v]) => `${k}=${v}`) : [];
   };
