@@ -32,24 +32,17 @@ LANGUAGE sql STABLE AS $$
  hidden_revisions AS MATERIALIZED(
   SELECT sr.row_id FROM app.payroll_history_staged_row sr JOIN app.payroll_history_stage stage ON stage.stage_id=sr.stage_id
   WHERE stage.tenant_id=app.current_tenant_id() AND stage.state='staged' AND sr.relation='payroll_history_import_revision'
- ), subject_payslip AS MATERIALIZED(
-  -- 11190: the payslips asked about are found by their own id first, then their run, each in a step of its own. Joined in
-  -- one list with the history tables, a planner without payslip statistics could read every payslip for each one asked.
-  SELECT p.id,p.batch_id,p.employment_id,p.tenant_id FROM provided supplied JOIN public.payslip p ON p.id=supplied.id
-  WHERE p.tenant_id=app.current_tenant_id()
- ), subject AS MATERIALIZED(
-  SELECT p.id,p.batch_id,p.employment_id,p.tenant_id,original_batch.company_id,original_batch.pay_period,original_batch.payroll_cycle_id
-  FROM subject_payslip p JOIN public.payroll_batch original_batch ON original_batch.id=p.batch_id AND original_batch.tenant_id=p.tenant_id
  ), native_candidates AS MATERIALIZED(
   -- Canonical 6693 native_replaced proof, set-wise: a regenerated member of the same original run
   -- remains replaced; another native batch for that employment/month never matches this origin.
-  SELECT p.id,c.record_id FROM subject p
+  SELECT p.id,c.record_id FROM provided supplied JOIN public.payslip p ON p.id=supplied.id
+  JOIN public.payroll_batch original_batch ON original_batch.id=p.batch_id AND original_batch.tenant_id=p.tenant_id
   JOIN app.payroll_history_native_capture c ON c.source_batch_id=p.batch_id AND c.tenant_id=p.tenant_id
   JOIN public.payroll_history_import_record identity ON identity.id=c.record_id AND identity.tenant_id=c.tenant_id AND identity.employment_id=p.employment_id
   JOIN public.payroll_history_import_revision adopted ON adopted.record_id=c.record_id AND adopted.ordinal=1
    AND adopted.snapshot_id=c.snapshot_id AND adopted.kind='adopted' AND adopted.native_source=app.payroll_history_native_proof(c)
-  WHERE p.company_id=identity.company_id AND p.pay_period=identity.period
-   AND(p.payroll_cycle_id IS NULL OR p.payroll_cycle_id=identity.cycle_id)
+  WHERE p.tenant_id=app.current_tenant_id() AND original_batch.company_id=identity.company_id AND original_batch.pay_period=identity.period
+   AND(original_batch.payroll_cycle_id IS NULL OR original_batch.payroll_cycle_id=identity.cycle_id)
    AND NOT EXISTS(SELECT 1 FROM hidden_revisions hidden WHERE hidden.row_id=adopted.id)
  ), native_records AS MATERIALIZED(SELECT DISTINCT record_id FROM native_candidates),
  native_latest AS MATERIALIZED(
