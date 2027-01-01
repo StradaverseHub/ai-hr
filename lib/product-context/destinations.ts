@@ -295,7 +295,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/leave-config/balance-health','admin',null],['/admin/leave-config/bf-import','admin',null],
  ['/admin/leave-config/data-import','admin',null],
  ['/admin/leave-config/earned-accrual','admin',null],['/admin/leave-config/entitlement-tables','admin',null],
- ['/admin/leave-config/generate','admin',null],['/admin/leave-config/history-import','admin',null],['/admin/leave-config/import','admin',null],
+ ['/admin/leave-config/generate','admin',null],['/admin/leave-config/generate/history','admin',null],['/admin/leave-config/history-import','admin',null],['/admin/leave-config/import','admin',null],
  ['/admin/leave-config/leave-credit','admin',null],['/admin/leave-config/leave-credit/new','admin',null],['/admin/leave-config/leave-credit/rules','admin','toil'],
  ['/admin/leave-config/leave-management','admin',null],['/admin/leave-config/policy','admin',null],
  ['/admin/leave-config/reasons','admin',null],

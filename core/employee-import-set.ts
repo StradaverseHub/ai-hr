@@ -133,14 +133,16 @@ export async function applyEmployeeHireGroupTx(tx:Tx,ctx:SessionContext,steps:re
 
  // ── hireEmployee, for the group ─────────────────────────────────────────────────────────────────────────────
  const hires:(EmployeeHireStep['row']['hire'])[]=rows.map(r=>r.step.row.hire);
+ const cycleOf=new Map<string,string|null>();
  const companyRows=companyIds.map(id=>({companyId:id,indexes:rows.flatMap((r,i)=>r.step.row.hire.companyId===id?[i]:[])}));
  // Each company's own checks, once, under its label context. Nothing is written until every company passed.
  for(const {companyId,indexes} of companyRows)await withSystemLabelCompanyTx(tx,companyId,async()=>{
   await assertWorkforceCompanyTx(tx,ctx,companyId,'maintain');
   await lockLeaveDependencyConfigurationTx(tx,tenant);
   await lockLabelCriteriaTx(tx,tenant);
-  const [hireCompany]=await tx.select({id:company.id,country:company.country}).from(company).where(and(eq(company.tenantId,tenant),eq(company.id,companyId),isNull(company.archivedAt),sql`app.is_admin_for(${company.id})`)).for('share');
+  const [hireCompany]=await tx.select({id:company.id,country:company.country,leaveCycle:company.leaveCycle}).from(company).where(and(eq(company.tenantId,tenant),eq(company.id,companyId),isNull(company.archivedAt),sql`app.is_admin_for(${company.id})`)).for('share');
   if(!hireCompany)decline('company');
+  cycleOf.set(companyId,hireCompany.leaveCycle??null);
   if(!packFor(hireCompany.country)?.statutory.initializeHiredTaxSelectionTx||hireCompany.country!=='MY')decline('tax-selection-pack');
   const managed=await organisationManagedTx(tx);
   const organisationOn=new Map<string,Awaited<ReturnType<typeof deriveCompanyOrganisationTx>>>();
@@ -189,7 +191,7 @@ export async function applyEmployeeHireGroupTx(tx:Tx,ctx:SessionContext,steps:re
   rows.forEach((r,i)=>{for(const lt of grantTypes){
    // As hireEmployee: an Event / Lifetime Quota type is never granted at hire, nor a No Balance type (ea12f4c1).
    if(rulesById.get(lt.id)?.yearCycleOverride===EVENT_CYCLE_OVERRIDE||followingCredit.has(lt.id)||leaveTypeHasNoBalance(rulesById.get(lt.id)))continue;
-   const grant=hireOpeningGrantDays({pack:pack!,leaveType:lt,templateBand:resolvers.get(hires[i].hiredOn)!.bandFor(r.employmentId,lt.id,0),rules:rulesById.get(lt.id),hiredOn:hires[i].hiredOn});
+   const grant=hireOpeningGrantDays({pack:pack!,leaveType:lt,templateBand:resolvers.get(hires[i].hiredOn)!.bandFor(r.employmentId,lt.id,0),rules:rulesById.get(lt.id),hiredOn:hires[i].hiredOn,companyCycle:cycleOf.get(hires[i].companyId)??null});
    if(grant!==null)ledger.push({tenantId:tenant,employmentId:r.employmentId,leaveTypeId:lt.id,entryType:'accrual',days:grant.toFixed(2),effectiveOn:hires[i].hiredOn});
   }});
   for(const part of slices(ledger,INSERT_ROWS))await tx.insert(leaveLedger).values(part);

@@ -3,8 +3,7 @@
  *
  * The page is one form and its submit is a real entitlement run. The Generate button used to stay in the page while its
  * step was hidden, so Enter in "Hired on or after", or in the search box of a filter, pressed it. Here Enter is pressed in
- * every field of steps 1 and 2, in both selection methods, after the rehearsal has answered (which is when there is something
- * to generate): nothing may be posted. Then the button on the last step is pressed, and exactly one run is posted.
+ * every field of steps 1 and 2, in every selection method, after the selection has been answered: nothing may be posted. Then the button on the last step is pressed, and exactly one run is posted.
  *
  * user-event sends the form as a browser does: Enter in a box submits it when it holds a submit button, shown or not.
  * Fictional data only.
@@ -47,8 +46,9 @@ describe('ae9af453: Enter in a field posts nothing', () => {
 
   it('step 2, by criteria: Find a filter, every box, and the search box a filter opens', async () => {
     const { user } = mountGenerate(server);
-    await settled();
     await openStep(user, 'employees');
+    await pickMethod(user, 'criteria');
+    await settled();
     await user.click(screen.getByRole('button', { name: 'Department' }));
     await user.type(screen.getByRole('searchbox', { name: 'Search…' }), 'a{Enter}');
     expect(server.action).not.toHaveBeenCalled();
@@ -64,7 +64,6 @@ describe('ae9af453: Enter in a field posts nothing', () => {
 
   it('step 2, pick individually: both searches, a tick box and the paste box', async () => {
     const { user } = mountGenerate(server);
-    await settled();
     await openStep(user, 'employees');
     await pickMethod(user, 'individual');
     await screen.findByRole('checkbox', { name: /Irwin Tan/ });
@@ -78,7 +77,7 @@ describe('ae9af453: Enter in a field posts nothing', () => {
     const { user } = mountGenerate(server);
     await settled();
     const submits = () => form().querySelectorAll('button:not([type="button"]), input[type="submit"], input[type="image"]').length;
-    for (const step of ['types', 'employees', 'validate'] as const) {
+    for (const step of ['types', 'employees'] as const) {
       await openStep(user, step);
       expect(submits(), step).toBe(0);
     }
@@ -88,10 +87,18 @@ describe('ae9af453: Enter in a field posts nothing', () => {
     await waitFor(() => expect(server.action).toHaveBeenCalledTimes(1));
   });
 
+  it('step 2, the entitlement tables: the search of the list posts nothing', async () => {
+    const { user } = mountGenerate(server);
+    await openStep(user, 'employees');
+    await settled();
+    expect(await enterEverywhere(user, 'employees')).toEqual(expect.arrayContaining(['targetModeRadio', G.search]));
+  });
+
   it('the second click of a double click on Next does not start the run that took its place', async () => {
     const { user } = mountGenerate(server);
     await settled();
-    await openStep(user, 'validate');
+    await openStep(user, 'employees');
+    await settled();
     fireEvent.click(nextButton()!, { detail: 1 });
     fireEvent.click(generateButton()!, { detail: 2 });
     expect(server.action).not.toHaveBeenCalled();

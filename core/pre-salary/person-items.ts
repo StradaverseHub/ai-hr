@@ -70,6 +70,7 @@ import {readLoopCards} from '../loops/cards';
 import {myTp3Eligibility} from '../../lib/my-tp3-eligibility';
 import {myTp3PreviousEmployerAnswer} from './tp3-answer';
 import {todayInKualaLumpur} from '../../lib/hr-date';
+import {leaveApplicationUnpaid} from '../../lib/leave-recorded-days';
 import {addHrDays} from '../../lib/today/audience';
 import {PAYROLL_ITEM_GROUPS,groupStatus,monthEnd,orderItems,periodOf,type GroupState,type PayrollItem,type PayrollItemGroup,
  type PayrollItemKind,type PayrollItemState,type PayrollPeriod,type PayrollReadiness,type PayrollTypeWindows,type TypeWindow} from '../../lib/pre-salary/items';
@@ -214,7 +215,8 @@ async function leaveGroup(ctx:SessionContext,subject:Subject,period:PayrollPerio
   if(!start||!last||last<own.window.start||start>end||(row.status!=='pending'&&row.status!=='approved'))continue;
   const type=typeOf.get(row.leaveTypeId),label=row.leaveType??null,days=Number(row.days);
   if(row.status==='pending')items.push(item({key:`leave_pending:${row.id}`,group:'leave',kind:'leave_pending',state:'waiting',date:start,endDate:last,due,label,href:'/leave'}));
-  if(type&&type.paid===false)items.push(item({key:`leave_unpaid:${row.id}`,group:'leave',kind:'leave_unpaid',state:'check',date:start,endDate:last,due,label,href:'/leave'}));
+  // d5444f97 — what the application recorded decides: the leave type may have changed after it was sent.
+  if(type&&leaveApplicationUnpaid({days:row.days,unpaidDays:row.unpaidDays,typePaid:type.paid!==false}))items.push(item({key:`leave_unpaid:${row.id}`,group:'leave',kind:'leave_unpaid',state:'check',date:start,endDate:last,due,label,href:'/leave'}));
   // The leave type's own document rule: always, or when the request is longer than its threshold.
   const needsDocument=!!type?.requiresDocument&&(!type.mandatoryAfterDays||(Number.isFinite(days)&&days>Number(type.mandatoryAfterDays)));
   if(needsDocument&&!row.hasDocument)items.push(item({key:`leave_certificate_missing:${row.id}`,group:'leave',kind:'leave_certificate_missing',state:'todo',date:start,endDate:last,due,label,href:'/leave'}));

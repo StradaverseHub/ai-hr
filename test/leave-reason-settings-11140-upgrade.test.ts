@@ -105,7 +105,8 @@ it('makes Not shown Optional, clears ticks nobody read, and changes no other for
       groups.push({ tenant, types, reasons });
     }
 
-    const digest = async (relation: string, order = 'id') => (await db.client.unsafe(`select count(*)::int as rows, md5(string_agg(to_jsonb(t)::text, '|' order by ${order})) as digest from public.${relation} t`)).map((r) => ({ ...r }))[0]!;
+    // 11170 (board 80f9d462), in the same run, adds employment.end_recorded_at; its own upgrade test reads that column.
+    const digest = async (relation: string, order = 'id') => (await db.client.unsafe(`select count(*)::int as rows, md5(string_agg((to_jsonb(t) - 'end_recorded_at')::text, '|' order by ${order})) as digest from public.${relation} t`)).map((r) => ({ ...r }))[0]!;
     const ofThis = `coalesce(payload->>'migration', '') = '${TAG}'`;
     const kept = async () => ({
       applications: await digest('leave_request'), reasons: await digest('leave_reason'), companies: await digest('company'), employments: await digest('employment'),

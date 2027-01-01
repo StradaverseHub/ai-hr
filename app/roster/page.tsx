@@ -1,4 +1,3 @@
-import { ActionButton } from '@/components/ui/action-button';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -12,7 +11,9 @@ import { Pager } from '@/components/pager';
 import { parsePageQuery, pageState } from '@/lib/pagination';
 import { Card, ErrorBanner, PageHeader, SectionHeader, btnPrimary, inputCls, pageWideCls } from '@/components/ui';
 import { RosterGrid, RosterTemplateButton } from '@/components/roster-grid';
-import { copyRosterAction, generateRosterAction } from './actions';
+import { copyRosterAction, generateRosterAction, type RosterFormAction } from './actions';
+import { RosterCommandSubmit } from '@/components/roster-replacement-submit';
+import { RosterReplacementOutcome } from '@/components/roster-replacement-outcome';
 import { RosterBulkJobPanel } from '@/components/roster-bulk-job-panel';
 import { readRosterBulkJob } from '@/core/roster-bulk-job';
 import {
@@ -64,6 +65,7 @@ export default async function RosterPage({
     copied?: string;
     /** A background Generate or Copy started from this screen (core/roster-bulk-job.ts); its progress panel. */
     rosterJob?: string;
+    replacementJob?: string;
     rowSaved?: string;
     page?: string;
     size?: string;
@@ -164,6 +166,10 @@ export default async function RosterPage({
   // else's job). When it ends the panel opens the same banner (or error) the synchronous action redirected to.
   const rosterJob = admin && sp.rosterJob && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sp.rosterJob)
     ? await readRosterBulkJob(s, sp.rosterJob).catch(() => null)
+    : null;
+  // 274894d1 — a finished job that moved public holidays: what became of them, read from the same job by the same rule.
+  const replacementJob = admin && sp.replacementJob && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sp.replacementJob)
+    ? (await readRosterBulkJob(s, sp.replacementJob).catch(() => null))?.replacements ?? null
     : null;
   const tJob = await getTranslations('bulkJobs.roster');
   // Success banner for the roster generator: "employments.workingRows.restRows" packed by the action.
@@ -283,6 +289,7 @@ export default async function RosterPage({
           {copiedCount > 0 ? t('copiedDone', { rows: copiedCount }) : t('copiedEmpty')}
         </div>
       )}
+      {replacementJob && <RosterReplacementOutcome result={replacementJob} />}
       {rowSaved != null && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300">
           {t('rowApplied', { count: rowSaved })}
@@ -523,7 +530,7 @@ export default async function RosterPage({
             {view.shifts.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('createShiftFirst')}</p>
             ) : (
-              <form action={generateRosterAction} className="flex flex-wrap items-end gap-2">
+              <form action={generateRosterAction as RosterFormAction} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="companyId" value={companyId} />
                 {/* Lets the action re-resolve the team scope; it never widens what the server admits. */}
                 <input type="hidden" name="populationQuery" value={qs({page:undefined,size:undefined})} />
@@ -568,7 +575,7 @@ export default async function RosterPage({
                     <input type="date" name="to" required defaultValue={view.to} className={inputCls} />
                   </span>
                 </label>
-                <ActionButton actionKind="generating" className={btnPrimary}>{t('generate')}</ActionButton>
+                <RosterCommandSubmit command="generate" className={btnPrimary}>{t('generate')}</RosterCommandSubmit>
               </form>
             )}
             <p className="text-xs text-muted-foreground">{t('generateHint')}</p>
@@ -588,7 +595,7 @@ export default async function RosterPage({
             {writeEmployees.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('noEmployees')}</p>
             ) : (
-              <form action={copyRosterAction} className="flex flex-wrap items-end gap-2">
+              <form action={copyRosterAction as RosterFormAction} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="companyId" value={companyId} />
                 <input type="hidden" name="populationQuery" value={qs({page:undefined,size:undefined})} />
                 {writeEmployees.map((e) => (
@@ -612,7 +619,7 @@ export default async function RosterPage({
                   {t('copyTargetStart')}
                   <input type="date" name="targetFrom" required defaultValue={view.from} className={inputCls} />
                 </label>
-                <ActionButton actionKind="saving" className={btnPrimary}>{t('copyButton')}</ActionButton>
+                <RosterCommandSubmit command="copy" className={btnPrimary}>{t('copyButton')}</RosterCommandSubmit>
               </form>
             )}
             <p className="text-xs text-muted-foreground">{t('copyHint')}</p>

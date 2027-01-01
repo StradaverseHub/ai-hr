@@ -84,9 +84,10 @@ it('keeps the page still behind View Details, at three widths and in every theme
   const entry = (employmentId: string, leaveTypeId: string, days: number, over: Partial<typeof s.leaveLedger.$inferInsert> = {}) => ({ tenantId, employmentId, leaveTypeId, entryType: 'accrual' as const, days: days.toFixed(2), effectiveOn: `${year}-01-01`, ...over });
   for (const { employmentId } of [first, second]) {
     await owner.db.insert(s.leaveLedger).values([entry(employmentId, AL, 14), ...others.map((id, i) => entry(employmentId, id, i + 1))]);
+    // From the first day of the year, so it counts whenever this runs: the employee's own page lists no type whose figures are all zero today.
     for (const [leaveTypeId, from, days] of [[AL, AL, 2], [EL, AL, 1], [ML, ML, 3]] as const) {
-      const [r] = await owner.db.insert(s.leaveRequest).values({ tenantId, employmentId, leaveTypeId, startDate: `${year}-01-05`, endDate: `${year}-01-0${4 + days}`, days: days.toFixed(2), status: 'approved' }).returning({ id: s.leaveRequest.id });
-      await owner.db.insert(s.leaveLedger).values(entry(employmentId, from, -days, { entryType: 'debit', effectiveOn: `${year}-01-05`, sourceRequestId: r.id }));
+      const [r] = await owner.db.insert(s.leaveRequest).values({ tenantId, employmentId, leaveTypeId, startDate: `${year}-01-01`, endDate: `${year}-01-0${days}`, days: days.toFixed(2), status: 'approved' }).returning({ id: s.leaveRequest.id });
+      await owner.db.insert(s.leaveLedger).values(entry(employmentId, from, -days, { entryType: 'debit', effectiveOn: `${year}-01-01`, sourceRequestId: r.id }));
     }
   }
 

@@ -226,7 +226,7 @@ describe('54667f1a · D3: the two settings no screen shows any more', () => {
       [['negativeBalance', '1'], ['allowNegativeBalanceValue', 'yes'], ['maxNegativeBalance', '5']],
       [['counting', '1'], ['countingValue', 'working_days']],
     ];
-    const unpaid = { kind: 'unpaidLeave' as const, entries: [['id', id], ['name', NAME], ['paidSetting', '1'], ['allowUpl', '1'], ['allowUnpaidLeaveValue', 'no']] as [string, string][] };
+    const unpaid = { kind: 'unpaidLeave' as const, entries: [['id', id], ['name', NAME], ['allowUnpaidUnder', 'balance'], ['allowUnpaid', 'no']] as [string, string][] };
     expect(await save(id, ...cards.map((entries) => card(id, entries)), unpaid)).toEqual({ ok: true, saved: cards.length + 1 });
     expect(await row(id)).toMatchObject({ backdatingLimitDays: 9, minDaysPerApplication: '0.50', maxDaysPerLeaveYear: '10.00', counting: 'working_days' });
     expect(hidden(await row(id))).toEqual(stored);

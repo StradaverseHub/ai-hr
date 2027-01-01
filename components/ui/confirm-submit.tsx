@@ -4,8 +4,9 @@ import * as React from 'react';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { useFormStatus } from 'react-dom';
 import { useTranslations } from 'next-intl';
-import { Button, type ButtonProps } from './button';
+import { Button, buttonVariants, type ButtonProps } from './button';
 import { DateField } from './date-field';
+import { cn } from '@/lib/utils';
 
 /** An optional free-text field rendered inside the confirm dialog (e.g. a "reason" for a reset). The
  *  value is mirrored into a hidden input that lives INSIDE the enclosing <form> (the dialog body itself
@@ -284,8 +285,11 @@ export function ConfirmDialog({
   variant = 'destructive',
   onConfirm,
   onCancel,
+  alternative,
   onCloseAutoFocus,
   children,
+  bodyIsWords = false,
+  busy,
 }: {
   title?: string;
   description?: string;
@@ -295,36 +299,74 @@ export function ConfirmDialog({
   variant?: ButtonProps['variant'];
   onConfirm: () => void;
   onCancel: () => void;
+  /** 10581fd1 — a third answer, between the dismiss button and the one that confirms ("Leave without saving" beside "Save"). With it the
+   *  buttons may take a second line on a phone. */
+  alternative?: { label: string; onChoose: () => void };
   /** r304 — where focus goes when the dialog closes. It has no trigger, so Radix's own return lands on
    *  <body>; a caller inside another dialog passes this to put focus back where the user was. */
   onCloseAutoFocus?: (event: Event) => void;
   /** b3a88b4c — what one sentence cannot hold (a short list of numbers), between the description and the buttons. */
   children?: React.ReactNode;
+  /** 10581fd1 — `children` are words only: they are read out with the description when the question opens. */
+  bodyIsWords?: boolean;
+  /** 10581fd1 — for an answer that takes a moment. Given (also as false), confirming does not close the question: its owner takes it away.
+   *  True: it is being carried out. The button is greyed and keeps the focus, and Cancel and Escape still answer. */
+  busy?: boolean;
 }) {
   const t = useTranslations('components.confirmSubmit');
+  const wordsId = React.useId();
+  const body = (
+    <>
+      {description ? (
+        <AlertDialog.Description className="mt-1.5 text-sm text-muted-foreground">{description}</AlertDialog.Description>
+      ) : null}
+      {children}
+    </>
+  );
   return (
     <AlertDialog.Root open onOpenChange={(open) => { if (!open) onCancel(); }}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <AlertDialog.Content
           onCloseAutoFocus={onCloseAutoFocus}
+          {...(bodyIsWords ? { 'aria-describedby': wordsId } : {})}
           className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] overflow-y-auto w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg"
         >
           <AlertDialog.Title className="text-base font-semibold">{title ?? t('title')}</AlertDialog.Title>
-          {description ? (
-            <AlertDialog.Description className="mt-1.5 text-sm text-muted-foreground">{description}</AlertDialog.Description>
-          ) : null}
-          {children}
-          <div className="mt-5 flex justify-end gap-2">
+          {bodyIsWords ? <div id={wordsId}>{body}</div> : body}
+          <div className={cn('mt-5 flex justify-end gap-2', alternative && 'flex-wrap')}>
             <AlertDialog.Cancel asChild>
               <Button type="button" variant="outline" size="sm">
                 {cancelLabel ?? t('cancel')}
               </Button>
             </AlertDialog.Cancel>
+            {alternative ? (
+              <AlertDialog.Action asChild>
+                <Button type="button" variant="outline" size="sm" onClick={alternative.onChoose}>
+                  {alternative.label}
+                </Button>
+              </AlertDialog.Action>
+            ) : null}
             <AlertDialog.Action asChild>
-              <Button type="button" variant={variant} size="sm" onClick={onConfirm}>
-                {confirmLabel ?? t('confirm')}
-              </Button>
+              {busy === undefined ? (
+                <Button type="button" variant={variant} size="sm" onClick={onConfirm}>
+                  {confirmLabel ?? t('confirm')}
+                </Button>
+              ) : (
+                // Not <Button>: a busy one is disabled, which loses the focus, and grows by its turning mark.
+                <button
+                  type="button"
+                  aria-busy={busy}
+                  aria-disabled={busy}
+                  className={cn(buttonVariants({ variant, size: 'sm' }), busy && 'pointer-events-none opacity-50')}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    if (!busy) onConfirm();
+                  }}
+                >
+                  {confirmLabel ?? t('confirm')}
+                </button>
+              )}
             </AlertDialog.Action>
           </div>
         </AlertDialog.Content>

@@ -175,6 +175,14 @@ export const LEAVE_TYPE_REFERRERS: readonly LeaveTypeRef[] = [
     note: 'When its leave is added by itself (dea9ee30, migration 11080). A setting: what the scheduler gave is in the ledger and in leave_generation_run_item, which refuse the delete.',
   },
 
+  {
+    table: 'leave_type_proration_rule',
+    column: 'leave_type_id',
+    disposition: 'config',
+    onDeleteCascade: true,
+    note: 'From which day it gives a joiner and a leaver a part of the year (80f9d462, migration 11170). A setting: the days it led to are in the ledger, which refuses the delete.',
+  },
+
   // ── configVersions: every version goes with the type, for an administrator of all their companies ───
   {
     table: 'leave_approval_rule',

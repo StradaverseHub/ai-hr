@@ -1,7 +1,8 @@
 # A leave type says whether it has a balance: Entitlement Type, and "Who is eligible" leaves Basic Information
 
 Date: 28 December 2026. Status: built on branch `claude/leave-entitlement-type-ea12f4c1` for review (board ea12f4c1,
-approved revision 1). Migration 10910. Not installed. This record grants no deployment authority.
+approved revision 1). Migration 10910. Not installed. This record grants no deployment authority. Decision 2 and parts of
+decisions 3 and 8 are replaced by the second amendment of 31 December 2026, at the end.
 
 ## Context
 
@@ -63,3 +64,47 @@ This replaces decision 5 for Leave Policy, and the name Payroll Impact above. Th
 Information, Leave Policy and Application Rules, and its Leave Policy shows Unpaid Leave alone, ticked and locked, with its pay
 item. The type's address on Leave Policy opens that page; only its Entitlement Table address still opens Basic Information. See
 `docs/adr/2026-12-18-leave-configuration-tabs.md`.
+
+## Amendment, 31 December 2026: a No Balance leave type is paid or unpaid (board d5444f97, revision 5)
+
+Owner-approved plan. "This leave type is unpaid" and "Allow Unpaid Leave when the balance is not enough" were two boxes that HR
+had to combine. There is one box now, **Allow Unpaid Leave**. No migration, no backfill, no change to an amount or a payslip that
+exists. This replaces decision 2 (D1), the part of decision 3 about the Paid setting, "ticked and locked" in the amendment above,
+and the consequence about a new account's Unpaid Leave.
+
+| Entitlement Type | Ticked | Not ticked |
+| --- | --- | --- |
+| Balance-Based | Only the days above the balance are unpaid | An application above the balance is refused, as before |
+| No Balance | Every day is unpaid | Every day is paid, and no balance is asked |
+
+1. **The two stored columns stay, and `lib/leave-entitlement-type.ts` alone says what the box means in them.** For No Balance the
+   box is `paid = false` with `allow_unpaid_leave = true`; not ticked is `paid = true` with `false`. For Balance-Based it is
+   `allow_unpaid_leave`, and `paid` stays. A save that sets one of the two columns alone means the box where there is no balance, so
+   the two cannot disagree there.
+2. **A change of the Entitlement Type keeps the box as HR set it.** Before the save, one sentence says what the leave will be. A page
+   drawn for the other Entitlement Type is refused as out of date (`page_changed`), because the box means something else there.
+3. **An application records what it was told (owner decision D1).** `leave_request.unpaid_days` is written when it is sent and again
+   when it is approved: empty as before, above 0 for that many unpaid days, and **0 for days that are paid and asked no balance**.
+   Only a No Balance leave type with the box not ticked writes 0. The balance, Taken, the yearly limit, the calendar, the leave
+   import and payroll read that record first (`lib/leave-recorded-days.ts`, `core/leave-recorded-days.ts`), so ticking or clearing
+   the box moves no application that was already sent. An edit of a waiting application is a new answer and follows the leave type
+   as it is then. An application that recorded neither, such as Emergency Leave's unpaid part, follows its leave type.
+   One that was partly paid from a balance, before HR chose No Balance, keeps the unpaid days it recorded; payroll used to count
+   all of its days from that moment.
+4. **The closed payroll check stays, and asks less.** A change of the box is refused only when a figure in a processed or closed
+   payroll would change. Applications with a record of their own cannot change, so they hold nothing back.
+5. **Seven kinds of leave stay Balance-Based (owner decision D2)**, as decision 4 says.
+6. **Older unpaid leave types that keep a balance stay unpaid (owner decision D3).** One line says so. Their box works as stored: it
+   decides whether an application may go above the balance. No screen creates such a type any more.
+7. **A new organisation's Unpaid Leave is No Balance with the box ticked (owner decision D4)** (`localization/my/provision.ts`).
+   Existing organisations are not changed.
+8. **The `UNPAID` leave type must stay unpaid while Emergency Leave uses it.** Emergency Leave without a balance source takes the days
+   no balance covers as that type, so clearing its box is refused with the name of the leave type that relies on it.
+9. **Employees see "Paid" or "Unpaid" beside a No Balance leave type** when they apply, also with nothing taken before.
+10. **A paid No Balance leave type without a yearly limit is limited by nothing.** Application Limits, under Application Rules, says so
+    beside Unlimited. It stops nobody. The plan placed this on Review & Activate, which no longer exists.
+11. **Cancelling in part** works for a paid No Balance leave: nothing goes back to a balance and what is left stays recorded as 0. A
+    leave with unpaid days is still cancelled as a whole (decision 8).
+
+Going back to a build from before this amendment: it reads a recorded 0 as "no unpaid days" and would look for a balance when it
+approves such an application. So before such a step back, HR decides the applications that are waiting for a paid No Balance type.

@@ -947,8 +947,12 @@ export function LeaveDurationFields({
     });
     // What is left is Available less the days the balance pays for, as the service's own preview counts it
     // (core/leave.ts previewLeaveDeduction, availableAfter); a figure HR hides stays hidden in both places.
-    const unpaid = preview?.unpaidDays ?? preview?.overrides?.find((o) => o.action === 'split_unpaid')?.unpaidDays ?? 0;
-    const left = preview && balance?.available != null ? Math.round((balance.available - (preview.days - unpaid)) * 100) / 100 : null;
+    // `balanceAvailable - balanceAfter` is what it takes off: nothing for a No Balance type, paid or unpaid (d5444f97). The unpaid
+    // days a rule would make are not in it yet, because the person has not agreed to them.
+    const split = preview?.unpaidDays === undefined ? (preview?.overrides?.find((o) => o.action === 'split_unpaid')?.unpaidDays ?? 0) : 0;
+    const left = preview && balance?.available != null
+      ? Math.round((balance.available - (preview.balanceAvailable - preview.balanceAfter - split)) * 100) / 100
+      : null;
     return arrange({
       leaveType: leaveTypeField,
       duration: durationField,

@@ -87,7 +87,7 @@ async function openCard(locale: Locale, width: Width, options = reasons([]), set
     <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 1360 ? 1112 : width, padding: width === 375 ? '0 16px' : '0 32px' }}>
       <LeaveTypeTabs
         type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-0000df384f3d', name: 'Compassionate Leave', code: 'COMPASSION_FIC', role: null, employeeRemarkRequired: setting === 'required', reasonOptions: options })}
-        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        sweep={{ leaveTypeName: 'Compassionate Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })} view="application" leaveReasonsHref="/admin/leave-config/reasons"
         updateTypeAction={noop} setTypeRulesAction={noop} saveTabAction={save} />
     </main>));

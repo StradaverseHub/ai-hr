@@ -36,7 +36,7 @@ export const spacedRange = (from: string, to: string): string => (from === to ? 
 // ── How the figures add up to Available ──────────────────────────────────────────────────────────────────
 
 export const BALANCE_TERM_KEYS = [
-  'earned', 'adjustment', 'rounding', 'broughtForward', 'forfeited', 'taken', 'share', 'unpaid', 'earlierYears',
+  'earned', 'adjustment', 'rounding', 'broughtForward', 'forfeited', 'taken', 'share', 'unpaid', 'withoutBalance', 'earlierYears',
   'approved', 'used', 'expired', 'paidOut', 'reversed', 'pending', 'pendingShare', 'other',
 ] as const;
 export type BalanceTermKey = (typeof BALANCE_TERM_KEYS)[number];
@@ -64,6 +64,8 @@ export type LeaveBalanceFigures = {
   exact: { broughtForward: number; currentYearEntitlement: number; takenThisCycle: number; forfeitedThisCycle: number };
   /** Days in Taken or Share that were unpaid, so never came off the balance. */
   unpaidDays: number;
+  /** d5444f97 — days in Taken or Share that were paid and asked no balance (a No Balance leave type). */
+  withoutBalanceDays: number;
 };
 
 /**
@@ -81,7 +83,8 @@ export function leaveBalanceLine(f: LeaveBalanceFigures): BalanceLine {
     { key: 'taken', days: -f.taken },
     { key: 'share', days: -f.share },
     { key: 'unpaid', days: f.unpaidDays },
-    { key: 'earlierYears', days: f.taken + f.share - f.unpaidDays - f.exact.takenThisCycle },
+    { key: 'withoutBalance', days: f.withoutBalanceDays },
+    { key: 'earlierYears', days: f.taken + f.share - f.unpaidDays - f.withoutBalanceDays - f.exact.takenThisCycle },
     { key: 'pending', days: -f.pending },
     { key: 'pendingShare', days: -f.pendingShare },
   ], f.available);

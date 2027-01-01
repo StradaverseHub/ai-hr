@@ -598,7 +598,8 @@ describe('b81d3c52 · LEDGER AGREEMENT — the projection rounds exactly like th
 // ── (7) Static source guard ───────────────────────────────────────────────────────────────────────────
 describe('b81d3c52 · UI source guard — the dropdown-rendering form posts the tri-state marker; the other preserves', () => {
   const panelSrc = LEAVE_TYPE_SCREEN.map((f) => readFileSync(resolve(here, '..', f), 'utf8')).join('\n');
-  const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/page.tsx'), 'utf8');
+  // 10581fd1 — what the page hands its three steps of settings is prepared in this file of its own.
+  const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/leave-type-settings.tsx'), 'utf8');
   const actionsSrc = readFileSync(resolve(here, '../app/admin/actions.ts'), 'utf8');
 
   it('a76bbe93 — EarningMethodForm renders ONE rounding select, Entitlement rounding, and never posts rounding_*', () => {

@@ -11,7 +11,8 @@
  * one — but an earned part that did not run is not a success either, and a green toast would bury it. The
  * action posts `error` through the page's existing `?error=` channel beside the toast.
  *
- * WHAT IT COUNTS (fed8129b): EMPLOYEES, by the run's own four counts, the ones step 3 and the record show. It used to say the
+ * WHAT IT COUNTS (fed8129b): EMPLOYEES, by the run's own counts, the ones the result on the page and the record show; since 470dbc9d
+ * it also says how many failed. It used to say the
  * records of the year-open, one for each employee and leave type, which nobody reads as a number of people. The earned figures are
  * employees too while only Annual Leave earned; 54667f1a: with another leave type among them they are records, and the sentence
  * says "earned leave record(s)" (the keys that end in `Any`).
@@ -29,15 +30,19 @@ export type GenerationTranslate = (key: string, values?: Record<string, string |
 
 export function leaveGenerationMessages(
   t: GenerationTranslate,
-  res: Pick<LeaveGenerationResult, 'year' | 'forfeits' | 'accrual' | 'untilMonth' | 'people'>,
+  res: Pick<LeaveGenerationResult, 'year' | 'forfeits' | 'accrual' | 'untilMonth' | 'people' | 'results'>,
   /** 'YYYY-MM' in the reader's words, for a run until a month. */
   monthName: (yearMonth: string) => string = (yearMonth) => yearMonth,
 ): { toast: string; error: string | null } {
   const year = res.year;
   const any = res.accrual?.otherTypes ? 'Any' : '';
-  const { ready, needsReview } = res.people;
+  const { ready, needsReview, total } = res.people;
+  // Nobody was selected by the time the run started, as when a table was changed in between: nothing was made, and it is said.
+  if (total === 0) return { toast: t('generateToastNobody', { year }), error: null };
   const parts = [t(ready > 0 ? 'generateToast' : 'generateToastNone', { year, count: ready })];
-  if (needsReview > 0) parts.push(t('generateToastReview', { count: needsReview }));
+  const failedPeople = res.results?.failed ?? 0;
+  if (failedPeople > 0) parts.push(t('generateToastFailed', { count: failedPeople }));
+  else if (!res.results && needsReview > 0) parts.push(t('generateToastReview', { count: needsReview }));
   if (res.forfeits > 0) parts.push(t('generateToastForfeits', { count: res.forfeits }));
   if (res.untilMonth !== undefined) parts.push(t('generateToastMonth', { month: monthName(generationMonthKey(year, res.untilMonth)) }));
   let error: string | null = null;

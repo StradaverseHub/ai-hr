@@ -32,7 +32,8 @@ describe('batched report lifecycle facts reuse Employment History', () => {
     const applied = (await movementHistory(ctx, first)).find(row => row.kind === 'increment')!;
     await reverseMovementEvent(ctx, { employmentId: first, movementId: applied.id, reason: 'Fictional reversal' });
     await createMovementEvent(ctx, { employmentId: second, kind: 'promotion', effectiveDate: day(5), basicSalary: 3200, remarks: 'Pending increase' });
-    const before = await owner.db.select().from(domainEvent).where(eq(domainEvent.tenantId, b.tenantId));
+    // In the order they were written: PostgreSQL promises none without it, and a full check read the same rows in another one.
+    const before = await owner.db.select().from(domainEvent).where(eq(domainEvent.tenantId, b.tenantId)).orderBy(domainEvent.sequence);
     const expected = await Promise.all([first, second].map(async id => ({ employmentId: id, rows: (await movementHistory(ctx, id)).map(visibleFacts) })));
     const actual = await withTenant(ctx, async tx => {
       const spy = vi.spyOn(tx, 'select');
@@ -48,7 +49,7 @@ describe('batched report lifecycle facts reuse Employment History', () => {
     }
     expect(actual.find(employee => employee.employmentId === first)?.rows.find(row => row.kind === 'increment')?.status).toBe('reversed');
     expect(actual.find(employee => employee.employmentId === second)?.rows.find(row => row.kind === 'promotion')?.status).toBe('pending');
-    expect(await owner.db.select().from(domainEvent).where(eq(domainEvent.tenantId, b.tenantId))).toEqual(before);
+    expect(await owner.db.select().from(domainEvent).where(eq(domainEvent.tenantId, b.tenantId)).orderBy(domainEvent.sequence)).toEqual(before);
   });
   it('returns no facts for an empty scope and refuses an excessive scope before querying', async () => {
     await withTenant(adminCtx(b), async tx => {

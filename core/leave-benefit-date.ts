@@ -57,6 +57,8 @@ import {
   earnedCycleStart,
   isEarnedMethod,
   leaveCycleEnd,
+  leaveEmploymentEndColumns,
+  leaveYearsAheadTx,
   readEntitlementPlanTx,
   reprojectEntitlementForEmployment,
   type EntitlementPlan,
@@ -121,6 +123,7 @@ async function factsTx(tx: Tx, ctx: SessionContext, employmentId: string, asked:
       gradeId: employment.gradeId,
       companyId: employment.companyId,
       terminatedOn: employment.terminatedOn,
+      ...leaveEmploymentEndColumns(),
       country: company.country,
       leaveCycle: company.leaveCycle,
     })
@@ -175,32 +178,6 @@ function noDifferenceOf({ employment: emp, period }: Facts, benefitOn: string, l
 /** One leave year the save would look at: the current one, then each later one that was already opened. */
 type PlannedYear = { asOf: string; ahead: boolean; leaveTypeIds?: string[]; plan: EntitlementPlan };
 
-/**
- * The later leave years that were already opened, each with the leave types given in it. Leave given up front is granted by
- * calendar year on its first day (`openLeaveYear`), so a later year starts on 1 January. Leave earned through the year has
- * no days in a year that has not begun.
- */
-async function yearsAheadTx(tx: Tx, employmentId: string, types: readonly EntitlementPlanType[], today: string) {
-  const upFront = types.filter((type) => !isEarnedMethod(type.accrualMethod)).map((type) => type.id);
-  if (!upFront.length) return [];
-  const year = sql<string>`extract(year from ${leaveLedger.effectiveOn})::text`;
-  const rows = await tx
-    .selectDistinct({ year, leaveTypeId: leaveLedger.leaveTypeId })
-    .from(leaveLedger)
-    .where(
-      and(
-        eq(leaveLedger.employmentId, employmentId),
-        inArray(leaveLedger.leaveTypeId, upFront),
-        eq(leaveLedger.entryType, 'accrual'),
-        sql`${leaveLedger.effectiveOn} > ${`${today.slice(0, 4)}-12-31`}::date`,
-      ),
-    )
-    .orderBy(year, leaveLedger.leaveTypeId);
-  const byYear = new Map<string, string[]>();
-  for (const row of rows) byYear.set(row.year, [...(byYear.get(row.year) ?? []), row.leaveTypeId]);
-  return [...byYear].map(([ahead, leaveTypeIds]) => ({ asOf: `${ahead}-01-01`, leaveTypeIds }));
-}
-
 /** Each leave type's balance on the last day of each leave year asked about. One statement. */
 async function balancesTx(tx: Tx, employmentId: string, until: readonly string[]): Promise<(leaveTypeId: string, day: string) => number> {
   if (!until.length) return () => 0;
@@ -248,7 +225,7 @@ async function planTx(
   const current: PlannedYear = { asOf: today, ahead: false, plan: await readEntitlementPlanTx(tx, ctx, emp, today, dates, { a2cFirstYear: true }) };
   const notTickedLines = current.plan.lines(false);
   const years = [current];
-  for (const next of await yearsAheadTx(tx, p.employmentId, notTickedLines.map((line) => line.type), today)) {
+  for (const next of await leaveYearsAheadTx(tx, p.employmentId, notTickedLines.map((line) => line.type), today)) {
     years.push({ ...next, ahead: true, plan: await readEntitlementPlanTx(tx, ctx, emp, next.asOf, dates, { leaveTypeIds: next.leaveTypeIds }) });
   }
 

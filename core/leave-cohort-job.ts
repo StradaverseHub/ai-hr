@@ -64,21 +64,27 @@ async function enqueue(ctx: SessionContext, kind: LeaveCohortJobKind, input: unk
  * 790f6fbc — a run until a month, as the queue carries it: the year moves to `untilYear` and `year` is 0. A worker from before
  * the month would drop an unknown `untilMonth` in silence and give every month to today, which HR did not choose; no worker
  * accepts the year 0, so that worker refuses the run and writes nothing. A run without a month is queued exactly as before.
+ * 470dbc9d — a run over the entitlement tables is refused by every worker from before it, for the same reason: they read 'tables' as
+ * filters with none chosen, which is everybody. The one just before knows `untilYear`, so the year is not moved there: it is kept below
+ * zero, which no worker takes as a year. It carries no filter and no employee: who they are is worked out when the run starts.
  */
 export function leaveGenerationJobInput(request: LeaveGenerationRequest): LeaveGenerationRequest & {untilYear?: number} {
   const {untilMonth, ...rest} = structuredClone(request);
+  const month = untilMonth === undefined ? {} : {untilMonth};
+  if (rest.targetMode === 'tables') return {year: -rest.year, ...(rest.leaveTypeIds ? {leaveTypeIds: rest.leaveTypeIds} : {}), targetMode: rest.targetMode, ...month};
   return untilMonth === undefined ? rest : {...rest, year: 0, untilMonth, untilYear: request.year};
 }
 /** The request a queued run was made from: the worker's side of `leaveGenerationJobInput`. */
 export function leaveGenerationRequestOf(input: unknown): LeaveGenerationRequest {
   const {untilYear, ...request} = input as ReturnType<typeof leaveGenerationJobInput>;
+  if (request.targetMode === 'tables') return {...request, year: -request.year};
   return untilYear === undefined ? request : {...request, year: untilYear};
 }
 /** What a queued run was asked, whatever order the choices were made or stored in. A filter nobody chose is no filter. */
 function askedOf(input: unknown): string {
   const {year, untilMonth, leaveTypeIds, targetMode, criteria, employmentIds} = leaveGenerationRequestOf(input);
   const list = (value: unknown) => (Array.isArray(value) ? [...new Set(value.map(String))].sort() : value);
-  const filters = targetMode === 'individual' ? [] : Object.entries(criteria ?? {}).map(([axis, value]) => [axis, list(value)] as const)
+  const filters = targetMode !== 'criteria' ? [] : Object.entries(criteria ?? {}).map(([axis, value]) => [axis, list(value)] as const)
     .filter(([, value]) => value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && value.length === 0))
     .sort(([a], [b]) => (a < b ? -1 : 1));
   return JSON.stringify([year, untilMonth ?? null, list(leaveTypeIds ?? []), targetMode, filters, targetMode === 'individual' ? list(employmentIds ?? []) : null]);
