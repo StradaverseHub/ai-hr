@@ -15,6 +15,7 @@ CREATE TABLE public.onehr_read_ahead_job (
  queued_at timestamptz NOT NULL DEFAULT now(),
  due_at timestamptz NOT NULL DEFAULT now(),
  claimed_at timestamptz,
+ claim uuid,
  updated_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE (tenant_id, kind, review_id, reader_user_id, context_id)
 );--> statement-breakpoint
@@ -25,9 +26,10 @@ CREATE POLICY onehr_read_ahead_job_tenant ON public.onehr_read_ahead_job
  USING (tenant_id = app.current_tenant_id()) WITH CHECK (tenant_id = app.current_tenant_id());--> statement-breakpoint
 
 -- Runs inside the save's own transaction, and only where the server switched read-ahead on for it
--- (db/client.ts sets the marker). Its own block takes any failure, so the save is never lost to it.
+-- (db/client.ts sets the marker). Its own block takes any failure, so the save is never lost to it. A held job row
+-- is waited for only briefly, inside this function alone, so the save's own time limit is not reached here.
 -- The readers are the people who moderate a KPI line, as each is now; the timer checks them again.
-CREATE FUNCTION app.onehr_read_ahead_noted() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+CREATE FUNCTION app.onehr_read_ahead_noted() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp SET lock_timeout='200ms' AS $$
 DECLARE wanted uuid;
 BEGIN
  IF current_setting('app.onehr_read_ahead', true) IS DISTINCT FROM '1' THEN RETURN NULL; END IF;

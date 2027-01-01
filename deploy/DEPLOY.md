@@ -399,9 +399,13 @@ the notification (it stays in the inbox). Logs carry counts only — no token, k
 
 `scripts/onehr-read-ahead-sweep.ts` works out a line manager's AI performance reading of a team member after a save, so their
 page finds it ready. It is in no crontab and does nothing unless `ONEHR_READ_AHEAD=1` is set for the application as well as the
-timer, and the provider data review `performance_narrative_selection_v1` is approved. It needs `DATABASE_URL` and
-`MIGRATION_DATABASE_URL`. Run it with `node --import tsx`, without the `react-server` condition. One pass runs at a time; `ONEHR_READ_AHEAD_RUN_CAP` (20) caps a pass and `ONEHR_READ_AHEAD_DAY_CAP`
-(200) caps a tenant's day. A job not finished leaves the page to work the reading out itself.
+timer, the provider data review `performance_narrative_selection_v1` is approved, and the separate record for preparing that
+reading ahead (`lib/ai/onehr-read-ahead-approvals.ts`, pending) is approved. It needs `DATABASE_URL`,
+`MIGRATION_DATABASE_URL` and the application's AI and sign-in settings (with the built-in login, `AUTH_PROVIDER`,
+`AUTH_PUBLIC_ORIGIN` and `AUTH_SESSION_KEY`); under Keycloak it makes no reading. Run it once on a server-like login before
+installing it. Run it with `node --import tsx`, without the `react-server` condition. One pass runs at a time; `ONEHR_READ_AHEAD_RUN_CAP` (20) caps a pass and `ONEHR_READ_AHEAD_DAY_CAP`
+(200) caps a tenant's day. A job is tried three times, then waits for a new save.
+A job not finished leaves the page to work the reading out itself.
 
 ### OneHR email sweep — NOT installed; an owner activation step
 

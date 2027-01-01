@@ -1,13 +1,24 @@
 /** OneHR's AI reading of a team member worked out ahead: the switch, the queue, the timer and who can read what. Invented people and replies. */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
-const hooks=vi.hoisted(()=>({review:'approved' as 'approved'|'pending',rule:''}));
+const hooks=vi.hoisted(()=>({review:'approved' as 'approved'|'pending',ahead:'approved' as 'approved'|'pending',rule:'',asked:0,configured:0}));
 vi.mock('../lib/ai/provider-data-reviews',async importActual=>{const actual=await importActual<typeof import('../lib/ai/provider-data-reviews')>();return{...actual,providerDataReviewStatus:()=>hooks.review};});
+vi.mock('../lib/ai/onehr-read-ahead-approvals',async importActual=>({...await importActual<typeof import('../lib/ai/onehr-read-ahead-approvals')>(),readAheadReviewStatus:()=>hooks.ahead}));
+// Counted, not replaced: a stop rule must hold before the reading is asked for at all.
+vi.mock('../packs/performance/onehr/insight-service',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/insight-service')>();return{...actual,readAheadPerformanceInsight:(...args:Parameters<typeof actual.readAheadPerformanceInsight>)=>{hooks.asked++;return actual.readAheadPerformanceInsight(...args);}};});
+vi.mock('../packs/performance/onehr/ai-settings',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/ai-settings')>();return{...actual,assessmentAiConfigTx:(...args:Parameters<typeof actual.assessmentAiConfigTx>)=>{hooks.configured++;return actual.assessmentAiConfigTx(...args);}};});
 vi.mock('../packs/performance/onehr/insight-prompt',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/insight-prompt')>();return{...actual,performanceInsightInstruction:(calibrator:boolean)=>actual.performanceInsightInstruction(calibrator)+hooks.rule};});
-import {withTenant,type SessionContext} from '../db/client';
+import {client,withTenant,type SessionContext} from '../db/client';
+import {writeRecord} from '../lib/internal-auth/record-store';
+import {internalIssuer} from '../lib/internal-auth/config';
+import type {Credential} from '../lib/internal-auth/credential';
 import * as schema from '../db/schema';
 import * as perf from '../packs/performance/service';
 import {defaultPolicy,frameworkFor} from '../packs/performance/onehr/model';
@@ -26,7 +37,7 @@ const year=Number(todayInKualaLumpur().slice(0,4));
 const runs=()=>owner.db.select().from(schema.aiModelRun).where(eq(schema.aiModelRun.tenantId,b.tenantId));
 const view=async(ctx=self)=>{const v=await perf.getOnehrReview(ctx,reviewId);if(!v)throw Error('Fictional fixture review missing');return v;};
 beforeAll(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-read-ahead-secret-01234567890123456789');await migrateTestDb();});
-beforeEach(async()=>{hooks.review='approved';hooks.rule='';vi.stubEnv('ONEHR_READ_AHEAD','1');await resetDb();b=await seedBase();await setModule(b.tenantId,'performance','active');a={...await entitledCtx(b,['super_admin']),userId:await createAppUser(b.tenantId,null,'super_admin'),personId:null,grants:[{role:'super_admin',companyId:null}]};
+beforeEach(async()=>{hooks.review='approved';hooks.ahead='approved';hooks.rule='';hooks.asked=0;hooks.configured=0;vi.stubEnv('ONEHR_READ_AHEAD','1');await resetDb();b=await seedBase();await setModule(b.tenantId,'performance','active');a={...await entitledCtx(b,['super_admin']),userId:await createAppUser(b.tenantId,null,'super_admin'),personId:null,grants:[{role:'super_admin',companyId:null}]};
  await withTenant(a,async tx=>{const [proof]=await tx.execute<{ok:boolean}>(sql`select app.principal_snapshot_current() and app.is_group_admin() as ok`);expect(proof.ok).toBe(true);});
  // A real grade must match exactly one native framework before opening the cycle.
  const grade=await createJobGrade(a,{code:'JG12',name:'Fictional grade 12'});
@@ -41,6 +52,12 @@ beforeEach(async()=>{hooks.review='approved';hooks.rule='';vi.stubEnv('ONEHR_REA
  await owner.db.insert(schema.tenantSetting).values({tenantId:b.tenantId,key:'performance.ai_pm_enabled',value:true,source:'customer'}).onConflictDoUpdate({target:[schema.tenantSetting.tenantId,schema.tenantSetting.key],set:{value:true}});
 });
 afterAll(async()=>{await closeAll();vi.restoreAllMocks();vi.unstubAllEnvs();});
+/** A later save of the review, made the way the application marks its transactions. */
+const resave=(before:ReturnType<typeof sql>=sql`select 1`)=>owner.db.transaction(async tx=>{
+ await tx.execute(sql`select set_config('app.onehr_read_ahead','1',true),set_config('app.tenant_id',${b.tenantId},true)`);await tx.execute(before);
+ await tx.execute(sql`update performance_onehr_review set kpis=jsonb_set(kpis,'{0,note}',to_jsonb(${randomUUID()}::text)) where review_id=${reviewId}`);
+ return Array.from(await tx.execute<{lock_timeout:string}>(sql`show lock_timeout`))[0].lock_timeout;
+});
 const submit=async()=>perf.submitOnehrResults(self,reviewId,(await view()).revision,[{id:kpiId,actual:100,note:'Completed agreed delivery.'}],'Completed agreed delivery.');
 const jobs=async()=>Array.from(await owner.db.execute<{kind:string;reader_user_id:string;context_id:string;state:string;attempts:number;calls:number;due_at:string}>(sql`select * from onehr_read_ahead_job order by queued_at`));
 const set=(text:ReturnType<typeof sql>)=>owner.db.execute(text);
@@ -53,13 +70,21 @@ const cached=()=>owner.db.select().from(schema.assessmentInsight).where(eq(schem
 const ready=(ctx=mgr)=>getAssessmentPerformanceInsight(ctx,reviewId,reviewId);
 
 describe('switched off',()=>{
- it.each([['the server setting alone','1','pending'],['the provider review alone','','approved'],['neither','','pending']] as const)('queues, asks and records nothing with %s',async(_name,setting,review)=>{
-  vi.stubEnv('ONEHR_READ_AHEAD',setting);hooks.review=review;const adapter=refuses();
+ it.each([['the server setting alone','1','pending','pending'],['the two approvals alone','','approved','approved'],['no approval for preparing it ahead','1','approved','pending'],
+  ['no approval of the reading itself','1','pending','approved'],['neither','','pending','pending']] as const)('queues, asks and records nothing with %s',async(_name,setting,review,ahead)=>{
+  vi.stubEnv('ONEHR_READ_AHEAD',setting);hooks.review=review;hooks.ahead=ahead;const adapter=refuses();
   await submit();
   expect(await jobs()).toEqual([]);
   const open=vi.fn(()=>{throw Error('A connection was asked for.');});
   expect(await runReadAhead('postgres://nobody@127.0.0.1:1/none',open,[b.tenantId])).toMatchObject({state:'off',done:0});
   expect(open).not.toHaveBeenCalled();expect(adapter).not.toHaveBeenCalled();expect(await runs()).toEqual([]);expect(await cached()).toEqual([]);
+ });
+});
+
+describe('switched off',()=>{
+ it('ships with the approval for preparing readings ahead pending',async()=>{
+  const actual=await vi.importActual<typeof import('../lib/ai/onehr-read-ahead-approvals')>('../lib/ai/onehr-read-ahead-approvals');
+  expect(actual.READ_AHEAD_REVIEW_RECORDS.map(r=>r.status)).toEqual(['pending']);expect(actual.readAheadReviewStatus('pm_lm')).toBe('pending');
  });
 });
 
@@ -80,6 +105,19 @@ describe('the queue',()=>{
   try{await submit();expect((await view()).resultsSubmitted).toBe(true);expect(await jobs()).toEqual([]);}
   finally{await set(sql`alter table onehr_read_ahead_job drop constraint read_ahead_broken`);}
  });
+ it('saves all the same while the job row is held, and leaves the save its own lock wait',async()=>{
+  await set(sql`insert into onehr_read_ahead_job(tenant_id,kind,review_id,context_id,reader_user_id,state) values(${b.tenantId},'pm_lm',${reviewId},${reviewId},${mgr.userId},'done')`);
+  let release!:()=>void,locked!:()=>void;const gate=new Promise<void>(done=>{release=done;}),held=new Promise<void>(done=>{locked=done;});
+  const holder=owner.client.begin(async tx=>{await tx`select 1 from onehr_read_ahead_job for update`;locked();await gate;});
+  await held;
+  try{
+   const saved=submit().then(()=>'saved' as const);
+   expect(await Promise.race([saved,new Promise<'waiting'>(done=>setTimeout(()=>done('waiting'),8000))])).toBe('saved');
+   expect((await view()).resultsSubmitted).toBe(true);
+   expect(await resave(sql`set local lock_timeout='7s'`)).toBe('7s');
+  }finally{release();await holder;}
+  expect(await jobs()).toMatchObject([{state:'done'}]);
+ },30000);
  it('is closed to the application login: the person, their moderator and an admin',async()=>{
   await submit();
   for(const ctx of [self,mgr,a])for(const text of [sql`select * from onehr_read_ahead_job`,sql`delete from onehr_read_ahead_job`,sql`update onehr_read_ahead_job set state='done'`]){
@@ -120,14 +158,28 @@ describe('the timer',()=>{
   expect(await run({dayCap:3})).toMatchObject({done:0,retried:0});
   expect(await jobs()).toMatchObject([{state:'queued',attempts:0}]);expect(adapter).not.toHaveBeenCalled();
  });
- it('tries three times, then again after 30 minutes',async()=>{
+ it('tries three times, then waits for a new save',async()=>{
   const adapter=vi.spyOn(anthropicAdapter,'generate').mockReset().mockRejectedValue(Error('Invented provider failure'));
   expect(await run()).toMatchObject({retried:1});expect(await jobs()).toMatchObject([{state:'queued',attempts:1}]);
   expect(await run({now:later(1)})).toMatchObject({retried:0});
   await run({now:later(3)});await run({now:later(9)});
   expect(await jobs()).toMatchObject([{state:'failed',attempts:3}]);expect(adapter).toHaveBeenCalledTimes(3);
-  await run({now:later(20)});expect(adapter).toHaveBeenCalledTimes(3);
-  await run({now:later(45)});expect(adapter).toHaveBeenCalledTimes(4);expect(await jobs()).toMatchObject([{state:'queued',attempts:1}]);
+  for(const minutes of [45,720,1440])await run({now:later(minutes)});
+  expect(adapter).toHaveBeenCalledTimes(3);expect(await jobs()).toMatchObject([{state:'failed',attempts:3}]);
+  await resave();expect(await jobs()).toMatchObject([{state:'queued',attempts:0}]);
+  await run({now:later(1)});expect(adapter).toHaveBeenCalledTimes(4);
+ });
+ it('leaves a job alone once a newer claim holds it',async()=>{
+  const newer=randomUUID();
+  vi.spyOn(anthropicAdapter,'generate').mockReset().mockImplementation(async()=>{await set(sql`update onehr_read_ahead_job set claim=${newer}::uuid`);return '{"items":[0]}';});
+  await run();
+  expect(await owner.db.execute(sql`select state,claim from onehr_read_ahead_job`)).toMatchObject([{state:'running',claim:newer}]);
+ });
+ it('keeps the rows that count towards today, however old',async()=>{
+  const adapter=refuses();
+  await set(sql`update onehr_read_ahead_job set state='done',calls=3,calls_on=(now() at time zone 'Asia/Kuala_Lumpur')::date,queued_at=now()-interval '3 days'`);
+  await set(sql`insert into onehr_read_ahead_job(tenant_id,kind,review_id,context_id,reader_user_id) values(${b.tenantId},'pm_lm',${reviewId},${randomUUID()},${mgr.userId})`);
+  expect(await run({dayCap:3})).toMatchObject({done:0,skipped:0,retried:0});expect(adapter).not.toHaveBeenCalled();expect(await jobs()).toHaveLength(2);
  });
  it('stops at a provider limit without spending an attempt',async()=>{
   vi.spyOn(anthropicAdapter,'generate').mockReset().mockRejectedValue(new AiAllowanceError('daily_limit'));
@@ -139,19 +191,49 @@ describe('the timer',()=>{
   expect(await run({now:later(6)})).toMatchObject({done:1});
  });
  it('clears a job after two days',async()=>{
-  refuses();await set(sql`update onehr_read_ahead_job set state='done',queued_at=now()-interval '3 days'`);
+  refuses();await set(sql`update onehr_read_ahead_job set state='done',queued_at=now()-interval '3 days',calls=1,calls_on=(now() at time zone 'Asia/Kuala_Lumpur')::date-1`);
   await run();expect(await jobs()).toEqual([]);
  });
  it('leaves another tenant alone',async()=>{
   const adapter=refuses();expect(await run({},[randomUUID()])).toMatchObject({done:0,skipped:0});
   expect(await jobs()).toMatchObject([{state:'queued'}]);expect(adapter).not.toHaveBeenCalled();
  });
+ it('asks nothing for a reader outside the tenant of the job',async()=>{
+  const adapter=refuses();const [other]=await owner.db.insert(schema.tenant).values({workosOrgId:`org_${randomUUID()}`,name:'Fictional other group'}).returning({id:schema.tenant.id});
+  await set(sql`insert into onehr_read_ahead_job(tenant_id,kind,review_id,context_id,reader_user_id) values(${other.id},'pm_lm',${reviewId},${reviewId},${mgr.userId})`);
+  hooks.configured=0;
+  expect(await run({},[other.id])).toMatchObject({skipped:1,done:0});
+  expect(hooks.configured).toBe(0);expect(hooks.asked).toBe(0);expect(adapter).not.toHaveBeenCalled();
+ });
  it('runs from the command line with an empty queue, and switched off reaches no database',async()=>{
   await set(sql`delete from onehr_read_ahead_job`);
-  const script=(setting:string,url:string,app:string)=>promisify(execFile)('node_modules/.bin/tsx',['scripts/onehr-read-ahead-sweep.ts'],{env:{...process.env,ONEHR_READ_AHEAD:setting,MIGRATION_DATABASE_URL:url,DATABASE_URL:app}});
+  const script=(setting:string,url:string,app:string,flags:string[]=[])=>promisify(execFile)('node',['--import','tsx',...flags,'scripts/onehr-read-ahead-sweep.ts'],{env:{...process.env,ONEHR_READ_AHEAD:setting,MIGRATION_DATABASE_URL:url,DATABASE_URL:app}});
   const nowhere='postgres://nobody@127.0.0.1:1/none';
   await expect(script('',nowhere,nowhere)).resolves.toBeDefined();
-  await expect(script('1',timerUrl(),process.env.TEST_DATABASE_URL!)).resolves.toBeDefined();
+  await expect(script('1',nowhere,nowhere)).resolves.toBeDefined(); // The approval on file is pending.
+  // The same run with that one approval answered as given, for this child process only.
+  const folder=await mkdtemp(join(tmpdir(),'read-ahead-'));const approved=join(folder,'approved.mjs');
+  const stand=join(folder,'approvals.cjs');await writeFile(stand,"exports.readAheadReviewStatus=()=>'approved';\n");
+  await writeFile(approved,`import{registerHooks}from'node:module';
+registerHooks({resolve(name,context,next){if(name.endsWith('/onehr-read-ahead-approvals'))return{url:'${pathToFileURL(stand)}',shortCircuit:true};return next(name,context);}});`);
+  await expect(script('1',nowhere,nowhere,['--import',approved])).rejects.toMatchObject({code:1});
+  await expect(script('1',timerUrl(),process.env.TEST_DATABASE_URL!,['--import',approved])).resolves.toBeDefined();
+  await rm(folder,{recursive:true,force:true});
+ },120_000); // Five fresh processes, each loading the application.
+ // The built-in login: a reading is made only for a reader who could sign in now.
+ it.each([
+  ['can sign in',{},1],['is disabled',{enabled:false},0],['is suspended',{suspended:true},0],['must change the password',{mustChange:true},0],['has no credential',null,0],
+ ] as const)('under the built-in login, a moderator who %s',async(_name,change,done)=>{
+  vi.stubEnv('AUTH_PROVIDER','internal');vi.stubEnv('AUTH_PUBLIC_ORIGIN','https://hr.test');vi.stubEnv('AUTH_SESSION_KEY','7'.repeat(64));
+  try{
+   if(change){
+    const subject=randomUUID(),issuer=internalIssuer(b.tenantId);
+    await owner.client`insert into app_external_identity(issuer,subject,app_user_id) values(${issuer},${subject},${mgr.userId})`;
+    const credential:Credential={subject,tenantId:b.tenantId,issuer,organization:'fixture',username:'fixture',email:'fictional@example.test',emailVerified:true,enabled:true,password:'fictional-auth-fixture',mustChange:false,version:randomUUID(),totpSecret:'FictionalFixtureOnly',lastStep:-1,recoveryHashes:[],passwordChangedAt:Date.now(),...change};
+    await writeRecord(client,'credential:'+subject,credential,subject);
+   }
+   const adapter=answers();expect(await run()).toMatchObject({done,skipped:1-done});expect(adapter).toHaveBeenCalledTimes(done);
+  }finally{vi.stubEnv('AUTH_PROVIDER','');}
  });
  it.each([
   ['the moderator can no longer sign in',()=>sql`update app_user set archived_at=now() where id=${mgr.userId}`],
@@ -160,9 +242,12 @@ describe('the timer',()=>{
   ['the moderator is no longer assigned',()=>sql`with gone as (update reporting_line set valid_to=current_date-1 where subordinate_employment_id=${subject.employmentId}) update performance_review set reviewer_employment_id=null where id=${reviewId}`],
   ['the cycle is closed',()=>sql`update review_cycle set status='closed' where id in (select cycle_id from performance_review where id=${reviewId})`],
   ['the moderator part has closed',()=>sql`update performance_onehr_cycle set policy=jsonb_set(policy,'{windows,pm_approve}','{"opensAt":"2000-01-01T00:00:00.000Z","closesAt":"2000-01-02T00:00:00.000Z"}') where cycle_id in (select cycle_id from performance_review where id=${reviewId})`],
+  ['the results were reopened',()=>sql`update performance_onehr_review set results_submitted_at=null where review_id=${reviewId}`],
+  ['KPI scoring is switched off for the cycle',()=>sql`update performance_onehr_cycle set policy=jsonb_set(policy,'{modules,pm}','false') where cycle_id in (select cycle_id from performance_review where id=${reviewId})`],
   ['performance AI is switched off',()=>sql`update tenant_setting set value='false'::jsonb where tenant_id=${b.tenantId} and key='performance.ai_pm_enabled'`],
  ])('asks nothing when %s between the save and the run',async(_name,change)=>{
   const adapter=refuses();await set(change());
   expect(await run()).toMatchObject({skipped:1,done:0});expect(adapter).not.toHaveBeenCalled();expect(await runs()).toEqual([]);expect(await cached()).toEqual([]);
+  expect(hooks.asked).toBe(_name==='the moderator is no longer assigned'?1:0);
  });
 });

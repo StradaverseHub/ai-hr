@@ -13,10 +13,10 @@ import type { Policy } from './model';
 
 export const ATTEMPTS = 3;
 export const STALE_MINUTES = 5;
-export const FAILED_AGAIN_MINUTES = 30;
+export const HELD_MINUTES = 30;
 export const KEEP_DAYS = 2;
 
-type Job = { id: string; kind: string; review_id: string; context_id: string; reader_user_id: string; attempts: number };
+type Job = { id: string; kind: string; review_id: string; context_id: string; reader_user_id: string; attempts: number; claim: string };
 export type ReadAheadRun = { state: 'off' | 'busy' | 'ran'; done: number; skipped: number; retried: number; held: number };
 export type ReadAheadOptions = { runCap?: number; dayCap?: number; now?: () => Date };
 
@@ -40,7 +40,7 @@ async function stillDue(timer: Db, tenantId: string, job: Job, now: Date) {
       join employment s on s.id = r.employment_id and s.tenant_id = r.tenant_id
         and (s.terminated_on is null or s.terminated_on > ${todayInKualaLumpur(now)}::date)
      where r.tenant_id = ${tenantId} and r.review_id = ${job.review_id} and r.results_submitted_at is not null`));
-  return !!row && partWindow(row.policy, 'pm_approve', now).state !== 'closed';
+  return !!row && row.policy.modules.pm && partWindow(row.policy, 'pm_approve', now).state !== 'closed';
 }
 
 /** The reader as signed in now, or null where the account can no longer sign in or the AI switch is off for them. */
@@ -82,29 +82,29 @@ async function claim(timer: Db, tenantId: string, now: Date): Promise<Job | unde
   const at = now.toISOString();
   const [job] = await inTenant(timer, tenantId, (tx) => tx.execute<Job>(sql`
     update onehr_read_ahead_job set state = 'running', claimed_at = ${at}::timestamptz, updated_at = ${at}::timestamptz, again = false,
-        attempts = case when state = 'failed' then 1 else attempts + 1 end
+        claim = gen_random_uuid(), attempts = attempts + 1
      where id = (select id from onehr_read_ahead_job where tenant_id = ${tenantId} and (
          (state = 'queued' and due_at <= ${at}::timestamptz)
-         or (state = 'running' and claimed_at <= ${at}::timestamptz - make_interval(mins => ${STALE_MINUTES}))
-         or (state = 'failed' and updated_at <= ${at}::timestamptz - make_interval(mins => ${FAILED_AGAIN_MINUTES})))
+         or (state = 'running' and claimed_at <= ${at}::timestamptz - make_interval(mins => ${STALE_MINUTES})))
        order by due_at, id limit 1 for update skip locked)
-    returning id, kind, review_id, context_id, reader_user_id, attempts`));
+    returning id, kind, review_id, context_id, reader_user_id, attempts, claim`));
   return job;
 }
 
-/** Writes a job's end. A save that landed while it ran queues it once more. */
+/** Writes a job's end, only while this claim still holds it. A save that landed while it ran queues it once more.
+ * A job that failed its last attempt waits for the next save; the reader's page still asks for itself. */
 async function finish(timer: Db, tenantId: string, job: Job, outcome: Outcome, now: Date) {
   const at = now.toISOString();
   const held = outcome.state === 'held';
   const retry = outcome.state === 'failed' && job.attempts < ATTEMPTS;
   const state = held || retry ? 'queued' : outcome.state;
-  const wait = held ? FAILED_AGAIN_MINUTES : retry ? 2 * 2 ** (job.attempts - 1) : 0;
+  const wait = held ? HELD_MINUTES : retry ? 2 * 2 ** (job.attempts - 1) : 0;
   await inTenant(timer, tenantId, (tx) => tx.execute(sql`update onehr_read_ahead_job set
       state = case when again then 'queued' else ${state} end,
       attempts = case when again then 0 else ${held ? job.attempts - 1 : job.attempts}::integer end,
       due_at = case when again then ${at}::timestamptz else ${at}::timestamptz + make_interval(mins => ${wait}) end,
-      again = false, claimed_at = null, updated_at = ${at}::timestamptz
-    where id = ${job.id} and tenant_id = ${tenantId}`));
+      again = false, claim = null, claimed_at = null, updated_at = ${at}::timestamptz
+    where id = ${job.id} and tenant_id = ${tenantId} and claim = ${job.claim}`));
 }
 
 /** One pass of the timer. One pass runs at a time; with the switch or the review missing it opens no connection. */
@@ -123,8 +123,10 @@ export async function runReadAhead(timerUrl: string, open: () => { db: Db; close
     try {
       let taken = 0;
       for (const tenantId of tenantIds) {
+        // A row that counts towards today's cap stays until tomorrow.
         await inTenant(timer.db, tenantId, (tx) => tx.execute(sql`delete from onehr_read_ahead_job where tenant_id = ${tenantId}
-          and queued_at <= ${clock().toISOString()}::timestamptz - make_interval(days => ${KEEP_DAYS}) and state <> 'running'`));
+          and queued_at <= ${clock().toISOString()}::timestamptz - make_interval(days => ${KEEP_DAYS}) and state <> 'running'
+          and calls_on is distinct from ${todayInKualaLumpur(clock())}::date`));
         while (taken < runCap) {
           const now = clock();
           const [used] = await inTenant(timer.db, tenantId, (tx) => tx.execute<{ calls: number }>(sql`
