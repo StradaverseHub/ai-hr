@@ -26,9 +26,15 @@ export function closeRangeProblem(from:string,to:string,today=todayInKualaLumpur
  if(addCalendarDays(from,CLOSE_RANGE_MAX_DAYS-1)<to)return `Close at most ${CLOSE_RANGE_MAX_DAYS} days at a time.`;
  return null;
 }
-/** What a close did. `open`: employees of the check who had something open. `changed`: employees whose attendance changed while the close
- * was running, so they stay open. `failed`: steps that could not be stored; their employees stay open too. */
-export type CloseAttendanceResult={checkId:string;employees:number;days:number;allowances:number;allowancesLeft:number;open:number;changed:{employmentId:string;dates:string[]}[];failed:number};
+/** Why what HR checked is no longer the answer. attendance: what was recorded for a date is different. setting: the record is the same, and a
+ * setting gives another result (a rule, shift, group, holiday, Pay Item, allowance policy, salary or employment record). */
+export type CloseChangeReason='attendance'|'setting';
+/** `dates`: where the answer is different. Empty: an answer that belongs to no single date, such as an allowance. */
+export type CloseChange={reason:CloseChangeReason;dates:string[]};
+/** What a close did. `open`: employees of the check who had something open. `changed`: employees for whom the check is no longer right, so they
+ * stay open. `failed`: steps that could not be stored; their employees stay open too. `allowancesLeft`: allowance periods that could not be
+ * stored with this close, because another date of the period is not closed, was marked, or was closed after the check. */
+export type CloseAttendanceResult={checkId:string;employees:number;days:number;allowances:number;allowancesLeft:number;open:number;changed:(CloseChange&{employmentId:string})[];failed:number};
 
 /** Allowances cover a period, so they are stored for the period and not for one of its dates. */
 export type ClosedLineCategory=Exclude<AttendancePayCategory,'allowance'>;
@@ -39,13 +45,14 @@ export type ClosedLine=Pick<AttendancePayLine,'key'|'payItem'|'effect'|'inputTyp
 /** included: Payroll reads the date. excluded: a Payroll Exclusion covers it. left: the employee had left, and no payroll month takes it. */
 export type ClosedPayroll='included'|'excluded'|'left';
 export type ClosedDay={date:string;lateIn:number;earlyOut:number;absent:boolean;overtime:ClosedOvertime[];payroll:ClosedPayroll;lines:ClosedLine[]};
-/** One date as the check found it. `digest` stands for the source rows; the close stores the date only while they still give it. */
+/** One date as the check found it. `digest` stands for the recorded rows: it tells the close whether another answer comes from the
+ * attendance or from a setting. */
 export type CheckedDay=ClosedDay&{digest:string};
 /** What one check found for one employee at one company. */
 export type CheckedEmployee={employmentId:string;companyId:string;days:CheckedDay[];allowances:CheckedAllowance[];openItems:CloseOpenItem[]};
-/** An allowance period that this close completes. `digests`: every date of the period on which the company employed the employee. */
+/** An allowance period that this close completes. `dates`: every date of the period on which the company employed the employee. */
 export type CheckedAllowance={policyId:string;policyVersion:number;policyCode:string;policyName:string;payComponentId:string;effect:'earning'|'deduction';
- from:string;to:string;qualified:boolean;amount:string;evidence:Record<string,unknown>;digests:Record<string,string>};
+ from:string;to:string;qualified:boolean;amount:string;evidence:Record<string,unknown>;dates:string[]};
 
 /** Why an employee cannot be closed yet. Only a missing clocking can be accepted, with a remark. */
 export type CloseOpenItem=

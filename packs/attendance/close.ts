@@ -72,8 +72,10 @@ export const stopAttendanceClose=(ctx:SessionContext,jobId:string)=>requestBulkJ
 /** Opens closed dates again. All of them or none.
  *
  * Order: the payroll runs, then the closed dates in key order, then their allowances. Nobody who writes attendance locks a closed date, and a
- * close holds no payroll run, so an unlock waits for neither; the lock on a date leaves room for the key check of a leave note. */
-export async function unlockAttendance(ctx:SessionContext,p:{employmentIds:readonly string[];from:string;to:string;reason:string}):Promise<{employees:number;days:number;allowances:number}>{
+ * close holds no payroll run, so an unlock waits for neither. A leave note holds a key share lock on the closed date (foreign key); the lock
+ * taken here leaves room for it. `nothingToUnlock`: how many of the chosen employees had no closed date in the range that this person could
+ * open. No names: it also counts employees whose closed dates they may not read. */
+export async function unlockAttendance(ctx:SessionContext,p:{employmentIds:readonly string[];from:string;to:string;reason:string}):Promise<{employees:number;days:number;allowances:number;nothingToUnlock:number}>{
  const ids=uuids(p.employmentIds),reason=p.reason.trim();
  if(!ids.length||ids.length>UNLOCK_EMPLOYEES_MAX)throw new AttendanceCloseRefused('selection',`Choose 1 to ${UNLOCK_EMPLOYEES_MAX} employees to unlock.`);
  if(!isCalendarDate(p.from)||!isCalendarDate(p.to)||p.to<p.from||addCalendarDays(p.from,CLOSE_RANGE_MAX_DAYS-1)<p.to)throw new AttendanceCloseRefused('range',`Choose 1 to ${CLOSE_RANGE_MAX_DAYS} days to unlock.`);
@@ -107,7 +109,7 @@ export async function unlockAttendance(ctx:SessionContext,p:{employmentIds:reado
   await markPayrollForAttendanceUnlockTx(tx,ctx,runs.filter(run=>run.status==='processed'&&byEmployee.has(run.employmentId)));
   await appendEvents(tx,[...byEmployee].map(([employmentId,rows])=>({tenantId:ctx.tenantId,aggregateType:'attendance-close',aggregateId:employmentId,eventType:'attendance-close.unlocked',actor:actorOf(ctx),subjectEmploymentId:employmentId,
    payload:{dates:rows.map(row=>row.date),companyIds:[...new Set(rows.map(row=>row.companyId))],reason,allowances:withdrawn.filter(row=>row.employmentId===employmentId).length}})));
-  return {employees:byEmployee.size,days:held.length,allowances:withdrawn.length};
+  return {employees:byEmployee.size,days:held.length,allowances:withdrawn.length,nothingToUnlock:ids.length-byEmployee.size};
  });
 }
 

@@ -6,6 +6,9 @@ import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {withTenant} from '../db/client';
 import * as s from '../db/schema';
+import {createHoliday} from '../core/admin';
+import {markClosedAttendanceLeaveTx} from '../core/attendance-close-guard';
+import {updateAttendanceRuleSection} from '../core/attendance-rule';
 import {createMovementEvent} from '../core/movement';
 import {seedPayComponentCatalog} from '../core/pay-components';
 import {setPayrollConfig} from '../core/payroll-config';
@@ -18,7 +21,7 @@ import {attendanceCloseHistory,attendanceCloseStates,attendancePayResultsTx,crea
 import {closeBatch} from '../packs/payroll/service';
 import {closeAll,migrateTestDb,owner} from './harness';
 import {checkClose,closeCheck,closeNow,jobToEnd,personWith,statesOf,storedRows,tickOnce} from './helpers/attendance-close-fixture';
-import {again,clocked,daysItem,deductionBase,group,may,minutesItem,present,processed,savedSetting,secondCompany,worker,type Deductions} from './helpers/attendance-deduction-fixture';
+import {again,approvedLeave,clocked,daysItem,deductionBase,exempted,group,may,minutesItem,present,processed,savedSetting,secondCompany,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 import {hourPattern,limitGroup,limitWorker,openCutOffPeriod,overtimeDay} from './helpers/overtime-limit-fixture';
 import {pricedEarning,type FixtureScope} from './helpers/overtime-rules-fixture';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
@@ -169,11 +172,46 @@ describe('77cc26d7 · what keeps an employee open',()=>{
   const ruleId=await withSetting('Fictional changes',{absent:null}),one=(await worker(f,{ruleId,name:'Fictional steady'})).employmentId,two=(await worker(f,{ruleId,name:'Fictional changing'})).employmentId;
   for(const id of [one,two])await clocked(f,id,may(5),'09:10','18:00');
   const check=await checkClose(f.ctx,{...both(),employmentIds:[one,two],...MAY});await setLate(two,may(5),12);
-  expect(await closeCheck(f.ctx,check.checkId)).toMatchObject({employees:1,days:31,changed:[{employmentId:two,dates:[may(5)]}],failed:0});
+  expect(await closeCheck(f.ctx,check.checkId)).toMatchObject({employees:1,days:31,changed:[{employmentId:two,reason:'attendance',dates:[may(5)]}],failed:0});
   expect(await statesOf(f.b.tenantId)).toEqual({closed:31,open:31});expect(await stored(two)).toEqual([]);
   // Checked again, the new figure is the one that is stored.
   expect(await closeNow(f.ctx,{...both(),employmentIds:[one,two],...MAY})).toMatchObject({employees:1,days:31,changed:[]});
   expect(linesOf(await stored(two)).map(([date,line])=>[date,line.quantity])).toEqual([[may(5),'12']]);expect((await stored(two)).every(day=>day.revision===1)).toBe(true);
+ },240_000);
+
+ it('a setting that changes between the check and the close keeps that employee open as well, and the reason says which of the two it was',async()=>{
+  const ids:Record<string,string>={},rules:Record<string,string>={};
+  for(const name of ['steady','mapping','rule','holiday','group','offline']){
+   rules[name]=await withSetting(`Fictional ${name}`);const id=ids[name]=(await worker(f,{ruleId:rules[name],name:`Fictional ${name}`})).employmentId;
+   if(name!=='holiday')await clocked(f,id,may(5),'09:10','18:00');await present(f,id,name==='holiday'?{except:[may(12)]}:{});
+  }
+  const check=await checkClose(f.ctx,{...both(),employmentIds:Object.values(ids),...MAY});expect(check.counters).toMatchObject({employees:6,ready:6,open:0});
+  // A grace is part of what was recorded for the day, so another one changes nothing that is over: no reason to keep anybody open.
+  await updateAttendanceRuleSection(f.ctx,{ruleId:rules.steady,section:'attendance',fields:{lateGracePeriodMinutes:30}});
+  const other=await minutesItem(f,'LATE2');await savedSetting(f,{ruleId:rules.mapping,from:may(1),minutes:other,absent:days});
+  await exempted(f,rules.rule,may(1));
+  await createHoliday(f.ctx,{country:'MY',holidayDate:may(12),name:'Fictional holiday'});
+  await setEmploymentScheduleGroup(f.ctx,{employmentId:ids.group,attendanceRuleId:await group(f,'Fictional group without a setting')});
+  await withoutTriggers(tx=>tx.insert(s.mobileOfflineClaim).values({tenantId:f.b.tenantId,actorId:crypto.randomUUID(),employmentId:ids.offline,deviceKeyId:crypto.randomUUID(),contextId:crypto.randomUUID(),permitId:crypto.randomUUID(),sequence:1,requestId:crypto.randomUUID(),
+   claimDigest:'a'.repeat(64),proofDigest:'b'.repeat(64),claimCiphertext:'fictional',claimedAt:new Date(may(7)+'T09:00:00+08:00'),sampledAt:new Date(may(7)+'T09:00:00+08:00'),outcome:'needs_review',reason:'fictional'}));
+
+  const result=await closeCheck(f.ctx,check.checkId);expect(result).toMatchObject({employees:1,days:31,allowances:0,failed:0});
+  expect(Object.fromEntries(result.changed.map(row=>[Object.keys(ids).find(name=>ids[name]===row.employmentId),[row.reason,row.dates]]))).toEqual({mapping:['setting',[may(5)]],rule:['setting',[may(5)]],holiday:['setting',[may(12)]],group:['setting',[may(5)]],offline:['attendance',[may(7)]]});
+  expect(await statesOf(f.b.tenantId)).toEqual({closed:31,open:5*31});expect((await storedRows(f.b.tenantId)).attendance_close_result).toHaveLength(31);
+  // Checked again, HR sees the new answer, and that is what is stored.
+  expect(await closeNow(f.ctx,{...both(),employmentIds:Object.values(ids),...MAY})).toMatchObject({employees:4,days:4*31,open:1,changed:[]});
+  expect(linesOf(await stored(ids.mapping)).map(([date,line])=>[date,line.payItem?.code,line.quantity])).toEqual([[may(5),'LATE2','10']]);
+  for(const name of ['rule','holiday','group'])expect(linesOf(await stored(ids[name])),name).toEqual([]);
+ },360_000);
+
+ it('an allowance policy that changes between the check and the close keeps the employee open too: HR has not seen that amount',async()=>{
+  await seedPayComponentCatalog(f.ctx);const [component]=await owner.db.select().from(s.payComponent).where(eq(s.payComponent.code,'ATTENDANCE'));
+  const id=(await worker(f,{ruleId:null,name:'Fictional new policy'})).employmentId;await clocked(f,id,may(4),'09:00','18:00');
+  const rules=emptyAllowanceRules();rules.attendance.criteria=[{field:'attendanceDays',operator:'gte',value:'1',unit:'days'}];
+  const check=await checkClose(f.ctx,{...both(),employmentIds:[id],...MAY});expect(check.rows[0].allowances).toBe(0);
+  await createAllowancePolicy(f.ctx,{companyId:f.b.companyId,code:'FICTLATER',name:'Fictional later allowance',amount:'100.00',payComponentId:component.id,effectiveFrom:'2026-01-01',method:'monthly',rules});
+  expect(await closeCheck(f.ctx,check.checkId)).toMatchObject({employees:0,days:0,allowances:0,changed:[{employmentId:id,reason:'setting',dates:[]}]});expect(await statesOf(f.b.tenantId)).toEqual({open:31});
+  expect(await closeNow(f.ctx,{...both(),employmentIds:[id],...MAY})).toMatchObject({employees:1,days:31,allowances:1,changed:[]});
  },240_000);
 
  it('a close that is stopped gives its dates back, refuses changes only while it runs, and the same check closes them once afterwards',async()=>{
@@ -199,7 +237,7 @@ describe('77cc26d7 · unlocking, closing again and the history',()=>{
   await expect(unlockAttendance(f.ctx,{employmentIds:[id],from:may(4),to:may(5),reason:'Fictional'})).rejects.toMatchObject({name:'AttendanceCloseRefused',reason:'permission'});
   await expect(unlockAttendance(admin,{employmentIds:[id],from:may(4),to:may(5),reason:'  '})).rejects.toMatchObject({reason:'reason'});
   await expect(unlockAttendance(admin,{employmentIds:[id],from:'2026-04-01',to:'2026-04-02',reason:'Fictional'})).rejects.toMatchObject({reason:'nothing'});
-  expect(await unlockAttendance(admin,{employmentIds:[id],from:may(4),to:may(5),reason:' Fictional correction '})).toEqual({employees:1,days:2,allowances:0});
+  expect(await unlockAttendance(admin,{employmentIds:[id],from:may(4),to:may(5),reason:' Fictional correction '})).toEqual({employees:1,days:2,allowances:0,nothingToUnlock:0});
   expect((await attendanceCloseStates(f.ctx,{employmentIds:[id],...MAY})).get(id)).toMatchObject({status:'unlocked',closed:29,unlocked:2});expect((await stored(id)).map(day=>day.date)).not.toContain(may(4));
   await setLate(id,may(5),3);await owner.db.update(s.attendance).set({otMinutes:180,workedMinutes:720}).where(sql`${s.attendance.employmentId}=${id}::uuid and ${s.attendance.attendanceDate}=${may(4)}::date`);
   expect(await closeNow(f.ctx,{...both(),employmentIds:[id],...MAY})).toMatchObject({employees:1,days:2});
@@ -229,12 +267,32 @@ describe('77cc26d7 · unlocking, closing again and the history',()=>{
   const month=async()=>(await current()).filter(row=>row.policy===monthly).map(row=>[row.from,row.to,row.amount,row.qualified,row.dates]);expect(await month()).toEqual([[may(1),may(31),'100.00',true,31]]);
   const asked=await evaluateAllowancesForPeriod(f.ctx,{policyId:monthly,month:PERIOD});expect(asked.rows.find(row=>row.employmentId===id)!.amount).toBe('100.00');
 
-  expect(await unlockAttendance(admin,{employmentIds:[id],from:may(5),to:may(5),reason:'Fictional'})).toEqual({employees:1,days:1,allowances:2});expect(await month()).toEqual([]);expect(await current()).toHaveLength(30);
+  expect(await unlockAttendance(admin,{employmentIds:[id],from:may(5),to:may(5),reason:'Fictional'})).toEqual({employees:1,days:1,allowances:2,nothingToUnlock:0});expect(await month()).toEqual([]);expect(await current()).toHaveLength(30);
   await owner.db.delete(s.attendancePunch).where(eq(s.attendancePunch.attendanceDate,may(5)));await owner.db.delete(s.attendance).where(eq(s.attendance.attendanceDate,may(5)));
   expect(await closeNow(f.ctx,{...both(),employmentIds:[id],from:may(5),to:may(5)})).toMatchObject({days:1,allowances:2});expect(await month()).toEqual([[may(1),may(31),'100.00',true,31]]);
   expect((await current()).filter(row=>row.policy===daily&&row.qualified).map(row=>row.from)).toEqual([may(4)]);
   expect((await owner.client`select count(*)::int as n from attendance_close_allowance where withdrawn_at is not null and withdrawn_reason='Fictional' and withdrawn_by=${admin.userId!}::uuid`)[0].n).toBe(2);
  },300_000);
+
+ it('leave that changed on a closed date keeps the allowance of its period out, until the date is unlocked and closed again; a date without such a change counts',async()=>{
+  await seedPayComponentCatalog(f.ctx);const [component]=await owner.db.select().from(s.payComponent).where(eq(s.payComponent.code,'ATTENDANCE'));
+  const id=(await worker(f,{ruleId:null,name:'Fictional marked'})).employmentId,admin=await personWith(f,'super_admin');await clocked(f,id,may(4),'09:00','18:00');
+  const rules=emptyAllowanceRules();rules.attendance.criteria=[{field:'attendanceDays',operator:'gte',value:'1',unit:'days'}];
+  await createAllowancePolicy(f.ctx,{companyId:f.b.companyId,code:'FICTMONTHLY',name:'Fictional monthly allowance',amount:'100.00',payComponentId:component.id,effectiveFrom:'2026-01-01',method:'monthly',rules});
+  await closeNow(f.ctx,{...both(),employmentIds:[id],from:may(1),to:may(20)});
+  const requestId=await approvedLeave(f,id,{from:may(6),type:'full_day'});expect(await withTenant(f.ctx,tx=>markClosedAttendanceLeaveTx(tx,'approval',[{requestId,dates:[may(6)]}]))).toBe(1);
+  expect(await closeNow(f.ctx,{...both(),employmentIds:[id],from:may(21),to:may(31)})).toMatchObject({employees:1,days:11,allowances:0});
+  expect(await unlockAttendance(admin,{employmentIds:[id],from:may(6),to:may(6),reason:'Fictional leave'})).toMatchObject({days:1,allowances:0});
+  // The leave was noted for the first close of the 6th, not for the one it has now.
+  expect(await closeNow(f.ctx,{...both(),employmentIds:[id],from:may(6),to:may(6)})).toMatchObject({employees:1,days:1,allowances:1});
+ },240_000);
+
+ it('an unlock says how many of the chosen employees had nothing to unlock, and does the others',async()=>{
+  const ruleId=await withSetting('Fictional some',{absent:null}),[closed,never]=[(await worker(f,{ruleId,name:'Fictional closed'})).employmentId,(await worker(f,{ruleId,name:'Fictional never closed'})).employmentId],admin=await personWith(f,'super_admin');
+  await closeNow(f.ctx,{...both(),employmentIds:[closed],...MAY});
+  expect(await unlockAttendance(admin,{employmentIds:[closed,never,closed],from:may(4),to:may(6),reason:'Fictional'})).toEqual({employees:1,days:3,allowances:0,nothingToUnlock:1});
+  await expect(unlockAttendance(admin,{employmentIds:[never],from:may(4),to:may(6),reason:'Fictional'})).rejects.toMatchObject({reason:'nothing'});
+ },180_000);
 
  it('a date a closed payroll pays cannot be unlocked, by either cut-off; a processed payroll has to be processed again (D8)',async()=>{
   await setPayrollConfig(f.ctx,{companyId:f.b.companyId,overtimeCutOffDay:16,attendanceCutOffDay:21});

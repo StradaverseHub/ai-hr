@@ -14,7 +14,8 @@
 --
 -- 3. NO WAITING. Nobody who writes attendance waits for a close. Closing marks its dates first (state closing), and commits; from then on
 --    every new write is refused. app.attendance_close_writers names the transactions that had already written by then. Once those have
---    ended, the source rows are read again (app.attendance_source_digests) and a date is stored only when they are as they were checked.
+--    ended, the check is asked again, and a date is stored only when the whole answer is as it was checked. Marking takes a key share lock
+--    on the employment rows (foreign key), and a leave note one on the closed date: neither makes a clocking wait.
 --
 -- 4. LEAVE. Approving or cancelling leave on a closed date stays allowed; app.mark_closed_attendance_leave notes it on the date.
 --
@@ -524,7 +525,9 @@ $$;
 --> statement-breakpoint
 -- What a date's result was worked out from, as one value: the day, its clockings, requests, Roster or Exempt correction, recorded
 -- overtime, rostered and dated shift, approved leave and Replacement Credit. Settings (shifts, rules, groups, holidays) are not part of
--- it: changing them never moves a closed result. Runs with the reader's own row rules.
+-- it: the close compares the whole answer as well, and the digest says which of the two changed. Every column is named, so that a column
+-- a later release adds changes no digest; test/attendance-close-digest-77cc26d7-db.test.ts asks for a decision on each new one. Words
+-- (reasons, remarks) and who did it are left out: they give no other result. Runs with the reader's own row rules.
 CREATE FUNCTION app.attendance_source_digests(p_employments uuid[], p_dates date[]) RETURNS TABLE (employment_id uuid, attendance_date date, digest text)
 LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
  WITH asked AS MATERIALIZED (
@@ -532,20 +535,22 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
  ), span AS MATERIALIZED (
   SELECT min(a.d) AS f, max(a.d) AS t, array_agg(DISTINCT a.e) AS ids FROM asked a
  ), fact AS (
-  SELECT a.employment_id AS e, a.attendance_date AS d, 1 AS part, a.id::text AS k, to_jsonb(a) - ARRAY['check_in_lat', 'check_in_lng', 'check_in_clocking_location_id', 'check_in_distance_m',
-    'check_in_geofence_status', 'check_in_radius_m', 'check_in_method', 'check_out_lat', 'check_out_lng', 'check_out_clocking_location_id', 'check_out_distance_m', 'check_out_geofence_status', 'check_out_radius_m', 'check_out_method'] AS v
+  SELECT a.employment_id AS e, a.attendance_date AS d, 1 AS part, a.id::text AS k, jsonb_build_array(a.status, a.absence_reason, a.day_type, a.check_in_at, a.check_out_at, a.worked_minutes, a.ot_minutes, a.late_minutes,
+    a.early_out_minutes, a.under_minutes, a.late_deduct_minutes, a.early_out_deduct_minutes, a.ot_flat_minutes, a.ot00_minutes, a.ot10_minutes, a.ot15_minutes, a.ot20_minutes, a.ot30_minutes, a.calc_trace,
+    a.attested_work_correction_id, a.attested_work_context) AS v
   FROM public.attendance a WHERE a.tenant_id = (SELECT app.current_tenant_id()) AND a.employment_id = ANY ((SELECT s.ids FROM span s)::uuid[]) AND a.attendance_date BETWEEN (SELECT s.f FROM span s) AND (SELECT s.t FROM span s)
   UNION ALL
   SELECT p.employment_id, p.attendance_date, 2, p.id::text, jsonb_build_array(p.punch_at, p.direction)
   FROM public.attendance_punch p WHERE p.tenant_id = (SELECT app.current_tenant_id()) AND p.employment_id = ANY ((SELECT s.ids FROM span s)::uuid[]) AND p.attendance_date BETWEEN (SELECT s.f FROM span s) AND (SELECT s.t FROM span s) AND p.voided_at IS NULL
   UNION ALL
-  SELECT c.employment_id, c.attendance_date, 3, c.id::text, to_jsonb(c)
+  SELECT c.employment_id, c.attendance_date, 3, c.id::text, jsonb_build_array(c.status, c.request_kind, c.admin_amendment, c.proposed_check_in, c.proposed_check_out, c.requested_ot_minutes, c.approved_ot_minutes, c.ot_approval_method,
+    c.planned_start_time, c.planned_end_time, extract(epoch FROM c.applied_at), extract(epoch FROM c.decided_at), extract(epoch FROM c.cancelled_at), c.cancellation_kind, c.removal_punch_id, c.clock_changes, c.auto_preplanned_shift_id, c.overtime_application_id)
   FROM public.attendance_correction c WHERE c.tenant_id = (SELECT app.current_tenant_id()) AND c.employment_id = ANY ((SELECT s.ids FROM span s)::uuid[]) AND c.attendance_date BETWEEN (SELECT s.f FROM span s) AND (SELECT s.t FROM span s)
   UNION ALL
-  SELECT j.employment_id, j.attendance_date, 4, j.id::text, to_jsonb(j) - 'updated_at'
+  SELECT j.employment_id, j.attendance_date, 4, j.id::text, jsonb_build_array(j.shift_id, j.day_kind, j.manual_ot_rows)
   FROM public.attendance_day_adjustment j WHERE j.tenant_id = (SELECT app.current_tenant_id()) AND j.employment_id = ANY ((SELECT s.ids FROM span s)::uuid[]) AND j.attendance_date BETWEEN (SELECT s.f FROM span s) AND (SELECT s.t FROM span s)
   UNION ALL
-  SELECT o.employment_id, o.attendance_date, 5, o.id::text, to_jsonb(o)
+  SELECT o.employment_id, o.attendance_date, 5, o.id::text, jsonb_build_array(o.company_id, o.attendance_id, o.current_calculation_id, o.revision)
   FROM public.attendance_overtime_source o WHERE o.tenant_id = (SELECT app.current_tenant_id()) AND o.employment_id = ANY ((SELECT s.ids FROM span s)::uuid[]) AND o.attendance_date BETWEEN (SELECT s.f FROM span s) AND (SELECT s.t FROM span s)
   UNION ALL
   SELECT r.employment_id, r.shift_date, 6, r.id::text, jsonb_build_array(r.shift_id, r.is_rest_day)
@@ -554,7 +559,7 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
   SELECT t.employment_id, t.worked_date, 7, t.id::text, '{}'::jsonb
   FROM public.toil_accrual t WHERE t.tenant_id = (SELECT app.current_tenant_id()) AND t.employment_id = ANY ((SELECT s.ids FROM span s)::uuid[]) AND t.worked_date BETWEEN (SELECT s.f FROM span s) AND (SELECT s.t FROM span s) AND t.status <> 'reversed'
   UNION ALL
-  SELECT l.employment_id, a.d, 8, l.id::text, to_jsonb(l)
+  SELECT l.employment_id, a.d, 8, l.id::text, jsonb_build_array(l.leave_type_id, l.start_date, l.end_date, l.days, l.duration_type, l.half_day_edge, l.half_shift_full_deduction, l.hours, l.from_time, l.to_time)
   FROM public.leave_request l JOIN asked a ON a.e = l.employment_id AND a.d BETWEEN l.start_date AND l.end_date
   WHERE l.tenant_id = (SELECT app.current_tenant_id()) AND l.employment_id = ANY ((SELECT s.ids FROM span s)::uuid[]) AND l.status = 'approved'
   UNION ALL
@@ -572,11 +577,11 @@ $$;
 --> statement-breakpoint
 -- Approved, cancelled or replaced leave on a closed date: noted, never refused. The table lock makes this transaction one that
 -- app.attendance_close_writers names, before it asks which dates are closed: a close that starts at the same moment waits for it and then
--- finds the leave changed. Takes no lock on a closed date.
+-- finds the leave changed. The note holds a key share lock on the closed date (foreign key), which closing and unlocking leave room for.
 CREATE FUNCTION app.mark_closed_attendance_leave(p_action text, p_changes jsonb) RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE marked integer;
 BEGIN
- IF p_action NOT IN ('approval', 'charged_import', 'cancellation', 'replacement') THEN RAISE EXCEPTION 'Unknown leave change' USING ERRCODE = '22023'; END IF;
+ IF p_action NOT IN ('approval', 'import', 'cancellation', 'replacement') THEN RAISE EXCEPTION 'Unknown leave change' USING ERRCODE = '22023'; END IF;
  LOCK TABLE public.attendance_close_event IN ROW EXCLUSIVE MODE;
  INSERT INTO public.attendance_close_event (tenant_id, employment_id, attendance_date, company_id, kind, revision, job_id, leave_request_id, leave_action, actor_user_id)
  SELECT c.tenant_id, c.employment_id, c.attendance_date, c.company_id, 'leave_changed', c.revision, c.job_id, l.id, p_action, app.current_user_id()

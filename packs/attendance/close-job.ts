@@ -6,14 +6,17 @@
  * attendance_close stores the answer of one check (close-store.ts): it marks the dates, waits for the writers that were already at work,
  * and stores. Every step commits on its own and is small, so nobody waits for it. It can be stopped: who is closed stays closed, and the
  * other dates are given back (settle, which also runs when the worker was gone or HR lost the access). Started again from the same check it
- * closes only who is still open, so nothing is closed twice. One close runs at a time for a customer; the next one waits for its turn. */
+ * closes only who is still open, so nothing is closed twice. One close runs at a time for a customer; the next one waits for its turn.
+ *
+ * THE WAIT ENDS. Marked dates are locked for everybody, so a close does not wait for ever for a transaction that hangs: after
+ * CLOSE_WAIT_SECONDS it stops, gives the dates back and says so. */
 import {and,asc,eq,gte,isNull,lte,or,sql} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../../db/client';
 import {actorOf,appendEvent} from '../../db/events';
 import {employment} from '../../db/schema';
 import {uuidArrayParam} from '../../db/sql-arrays';
 import type {BulkJobRow} from '../../core/bulk-job';
-import {BulkJobWaiting,isTransientBulkJobError,type BulkJobHandler,type BulkJobPrepared,type BulkJobRefused} from '../../core/bulk-job-worker';
+import {BulkJobWaiting,isTransientBulkJobError,type BulkJobHandler,type BulkJobPrepared,type BulkJobRefused,type BulkJobStepOutcome} from '../../core/bulk-job-worker';
 import {employedByAnyCompanyDuring} from '../../core/employment-company';
 import {withAttendanceTenant} from '../../core/module-gate';
 import {rosterUuidSet} from '../../core/roster-write-batches';
@@ -83,9 +86,20 @@ export async function closableEmployeesTx(tx:Tx,ctx:SessionContext,checkId:strin
  return {ready,open};
 }
 
+/** How long a close waits for other work that does not end, before it gives up. */
+export const CLOSE_WAIT_SECONDS=15*60;
+/** One try for a row that another transaction holds: the longest wait for the lock, and the kernel's longest pause after it (retryLater). */
+const LOCK_TRY_SECONDS=3,LOCK_PAUSE_SECONDS=5;
+/** The close gave up waiting. In words, because HR reads it: what happened, and what to do. */
+export class AttendanceCloseWaitEnded extends Error{
+ constructor(seconds:number,closed:number){
+  super(`Other attendance was still being saved after ${Math.round(seconds/60)} minutes, so closing stopped. ${closed?`The ${closed} ${closed===1?'employee':'employees'} closed until then stay closed, and the others are open again.`:'Nobody was closed, and all dates are open again.'} You can close again from the same check.`);
+  this.name='AttendanceCloseWaitEnded';
+ }
+}
 type CloseStep=Employees|Record<string,never>;
 const inputOf=(job:BulkJobRow)=>job.input as CloseInput,planOf=(job:BulkJobRow)=>job.plan as ClosePlan;
-export const attendanceCloseJobHandler:BulkJobHandler<CloseStep>={
+export const attendanceCloseJob=({waitSeconds}:{waitSeconds:number}):BulkJobHandler<CloseStep>=>({
  kind:ATTENDANCE_CLOSE_JOB,mode:'per-step',chunkBudgetMs:200,maxStepsPerChunk:4,
  phaseOf:kind=>kind==='mark'?'marking':kind==='store'?'storing':'waiting',quietNotice:()=>true,
  isTransient:error=>error instanceof BulkJobWaiting||isTransientBulkJobError(error),
@@ -100,14 +114,22 @@ export const attendanceCloseJobHandler:BulkJobHandler<CloseStep>={
   });}catch(error){return refusedOf(error);}
  },
  async beginChunkTx(tx,ctx,job){
-  await tx.execute(sql`set local lock_timeout='3s'`);
+  await tx.execute(sql`select set_config('lock_timeout',${`${LOCK_TRY_SECONDS}s`},true)`);
   await assertMayCloseTx(tx,ctx,planOf(job).companyIds);
+  // An error here, and not in a step, ends the whole job. Two things can keep it waiting: a writer named by the barrier that does not end,
+  // and a row it needs that somebody holds, which is tried again and again.
+  const [barrier]=await tx.execute<{writers:string[];over:boolean}>(sql`select b.result->'writers' as writers,clock_timestamp()>(b.result->>'since')::timestamptz+make_interval(secs=>${waitSeconds}) as over from bulk_job_step b
+   where b.job_id=${job.id}::uuid and b.kind='barrier' and b.state='applied' and exists(select 1 from bulk_job_step w where w.job_id=b.job_id and w.kind='wait' and w.state='pending')`);
+  if(barrier?.over&&await stillWritingTx(tx,barrier.writers)||job.transient_retries*(LOCK_TRY_SECONDS+LOCK_PAUSE_SECONDS)>waitSeconds)throw new AttendanceCloseWaitEnded(waitSeconds,Number(job.counters?.closed??0));
  },
- async applyStepTx(tx,ctx,job,step){
-  const {checkId}=planOf(job),employmentIds='employmentIds' in step.payload?(step.payload as Employees).employmentIds:[];
+ async applyStepTx(tx,ctx,job,step):Promise<BulkJobStepOutcome>{
+  const {checkId,companyIds,from,to}=planOf(job),employmentIds='employmentIds' in step.payload?(step.payload as Employees).employmentIds:[];
   // The marks are committed before the barrier is taken, and the barrier before it is waited for.
   if(step.kind==='mark')return {counters:{marked:await markClosingTx(tx,ctx,{checkId,jobId:job.id,employmentIds})},endChunk:true};
-  if(step.kind==='barrier')return {result:{writers:await attendanceWritersTx(tx)},endChunk:true};
+  if(step.kind==='barrier'){
+   const writers=await attendanceWritersTx(tx),[clock]=await tx.execute<{now:string}>(sql`select clock_timestamp()::text as now`);
+   return {result:{writers,since:clock.now},endChunk:true};
+  }
   if(step.kind==='wait'){
    const [barrier]=await tx.execute<{writers:string[]|null}>(sql`select result->'writers' as writers from bulk_job_step where job_id=${job.id}::uuid and kind='barrier' and state='applied'`);
    if(!barrier?.writers)throw new Error('The close could not tell who was still changing attendance, so it stored nothing.');
@@ -117,7 +139,7 @@ export const attendanceCloseJobHandler:BulkJobHandler<CloseStep>={
   // Without the wait nothing may be stored: a step that failed is recorded, and the steps after it still run.
   const [waited]=await tx.execute<{done:boolean}>(sql`select exists(select 1 from bulk_job_step where job_id=${job.id}::uuid and kind='wait' and state='applied') as done`);
   if(!waited?.done)throw new Error('The close could not wait for attendance that was being saved, so it stored nothing.');
-  const mine=new Set(employmentIds),stored=await storeCloseTx(tx,ctx,{checkId,jobId:job.id,employmentIds,accepted:inputOf(job).accept.filter(row=>mine.has(row.employmentId))});
+  const mine=new Set(employmentIds),stored=await storeCloseTx(tx,ctx,{checkId,jobId:job.id,employmentIds,companyIds,from,to,accepted:inputOf(job).accept.filter(row=>mine.has(row.employmentId))});
   return {result:stored,counters:{closed:stored.closed.length,days:stored.days,changed:stored.changed.length}};
  },
  async finalize(ctx,job,unit){
@@ -147,4 +169,5 @@ export const attendanceCloseJobHandler:BulkJobHandler<CloseStep>={
    if(!given)return;
   }
  },
-};
+});
+export const attendanceCloseJobHandler=attendanceCloseJob({waitSeconds:CLOSE_WAIT_SECONDS});

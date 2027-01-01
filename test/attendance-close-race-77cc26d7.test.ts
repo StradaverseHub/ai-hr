@@ -10,10 +10,11 @@ import {lockLeaveDependenciesTx} from '../core/leave-dependency-lock';
 import {formatDmy} from '../lib/date-display';
 import {pgErrorDetail,pgSqlState} from '../lib/db-error';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {CLOSE_WAIT_SECONDS} from '../packs/attendance/close-job';
 import {attendanceCloseHistory,checkIn,checkOut,isAttendanceClosedRefusal,startAttendanceClose,unlockAttendance} from '../packs/attendance/service';
 import type {CloseAttendanceResult} from '../lib/attendance-close';
 import {closeAll,migrateTestDb,owner} from './harness';
-import {checkClose,closeCheck,closeNow,jobToEnd,personWith,statesOf,tickOnce} from './helpers/attendance-close-fixture';
+import {checkClose,closeCheck,closeNow,closeWaiting,jobToEnd,personWith,statesOf,storedRows,tickOnce} from './helpers/attendance-close-fixture';
 import {approvedLeave,clocked,deductionBase,group,may,minutesItem,savedSetting,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 
 const WEEK={from:may(4),to:may(9)},DATE=may(4),SATURDAY=may(9);
@@ -58,7 +59,7 @@ describe('77cc26d7 · a close and a clocking at the same moment',()=>{
   const refused=within(10_000,'a clocking on a date that is being closed',checkOut(f.ctx,{employmentId:calm,date:DATE,time:'19:00'}));await expect(refused).rejects.toThrow(closedOn(DATE));
   await writing.end();
   const end=await jobToEnd(jobId),result=end.result as CloseAttendanceResult;expect(end.state).toBe('completed');
-  expect(result).toMatchObject({employees:1,days:6,changed:[{employmentId:slow,dates:[DATE]}],failed:0});
+  expect(result).toMatchObject({employees:1,days:6,changed:[{employmentId:slow,reason:'attendance',dates:[DATE]}],failed:0});
   expect(await statesOf(f.b.tenantId)).toEqual({open:6,closed:6});expect(await wronglyClosed()).toEqual([]);
   // The next check takes the new time, and the close stores it.
   expect(await closeNow(f.ctx,selection([slow]))).toMatchObject({employees:1,days:6});expect(await wronglyClosed()).toEqual([]);
@@ -72,8 +73,39 @@ describe('77cc26d7 · a close and a clocking at the same moment',()=>{
   const approving=await unfinished(null,tx=>tx.execute(sql`insert into leave_request(tenant_id,employment_id,leave_type_id,start_date,end_date,days,duration_type,status) select tenant_id,${away}::uuid,leave_type_id,start_date,end_date,days,duration_type,status from leave_request where id=${model}::uuid`));
   const {jobId}=await startAttendanceClose(f.ctx,{checkId:check.checkId}),letGo=setTimeout(()=>void approving.end(),3_000);
   const end=await jobToEnd(jobId);clearTimeout(letGo);await approving.end();expect(await broken).toBe('Fictional failure');
-  expect(end).toMatchObject({state:'completed',result:{employees:1,days:6,changed:[{employmentId:away,dates:[may(5)]}]}});expect(await wronglyClosed()).toEqual([]);
+  expect(end).toMatchObject({state:'completed',result:{employees:1,days:6,changed:[{employmentId:away,reason:'attendance',dates:[may(5)]}]}});expect(await wronglyClosed()).toEqual([]);
  },240_000);
+
+ it('a writer that does not end: the close gives up in words, stores nothing and gives every date back, and the same check can be closed afterwards',async()=>{
+  const [stuck,calm,later]=[await person('Fictional stuck'),await person('Fictional patient'),await person('Fictional later')],check=await checkClose(f.ctx,selection([stuck,calm,later]));expect(CLOSE_WAIT_SECONDS).toBe(900);
+  const writing=await unfinished(f.ctx,tx=>tx.update(s.attendance).set({checkOutAt:'17:30:00',earlyOutMinutes:30}).where(eq(s.attendance.employmentId,stuck)));
+  try{
+   const {jobId}=await startAttendanceClose(f.ctx,{checkId:check.checkId}),began=performance.now(),end=await within(60_000,'giving up',jobToEnd(jobId,undefined,closeWaiting(4)));
+   expect(performance.now()-began).toBeGreaterThan(4_000);expect(end.state).toBe('failed');
+   expect(end.error).toMatch(/^Other attendance was still being saved after \d+ minutes, so closing stopped\. Nobody was closed, and all dates are open again\. You can close again from the same check\.$/);
+   expect(await statesOf(f.b.tenantId)).toEqual({open:18});const {attendance_close:_dates,...results}=await storedRows(f.b.tenantId);expect(Object.values(results)).toEqual([[],[],[],[]]);
+   // The writer is still there, and everybody else can change the dates again.
+   await within(10_000,'a clocking after the close gave up',checkIn(f.ctx,{employmentId:later,date:SATURDAY,time:'09:00'}));
+  }finally{await writing.end();}
+  const again=await closeCheck(f.ctx,check.checkId);expect(again).toMatchObject({employees:1,days:6,failed:0});expect(again.changed).toHaveLength(2);
+  expect(again.changed).toEqual(expect.arrayContaining([{employmentId:stuck,reason:'attendance',dates:[DATE]},{employmentId:later,reason:'attendance',dates:[SATURDAY]}]));
+  expect(await statesOf(f.b.tenantId)).toEqual({open:12,closed:6});expect(await wronglyClosed()).toEqual([]);
+ },240_000);
+
+ it('a transaction that holds an employment record for update: marking waits for it and goes on, and gives up when it does not end',async()=>{
+  const [held,free]=[await person('Fictional held'),await person('Fictional free')],check=await checkClose(f.ctx,selection([held,free]));
+  // Marking needs a key share lock on the employment rows, which only this kind of lock refuses.
+  const hold=()=>unfinished(null,tx=>tx.execute(sql`select 1 from employment where id=${held}::uuid for update`));
+  const stays=await hold();
+  try{
+   const {jobId}=await startAttendanceClose(f.ctx,{checkId:check.checkId}),end=await within(90_000,'giving up',jobToEnd(jobId,undefined,closeWaiting(8)));
+   expect(end).toMatchObject({state:'failed',error:expect.stringMatching(/so closing stopped\. Nobody was closed/)});expect(await statesOf(f.b.tenantId)).toEqual({});
+  }finally{await stays.end();}
+  const passes=await hold(),{jobId}=await startAttendanceClose(f.ctx,{checkId:check.checkId}),letGo=setTimeout(()=>void passes.end(),5_000);
+  // The employee who is not held clocks on while the close stands in the queue.
+  const end=jobToEnd(jobId);await within(10_000,'a clock-in of today',checkIn(f.ctx,{employmentId:free,date:todayInKualaLumpur(),time:'00:01'}));
+  expect(await end).toMatchObject({state:'completed',result:{employees:2,days:12,changed:[],failed:0}});clearTimeout(letGo);await passes.end();expect(await wronglyClosed()).toEqual([]);
+ },300_000);
 
  it('the employee clocks in today while the close holds every one of their closed dates, and the close never takes the lock of an employee',async()=>{
   const id=await person('Fictional today'),check=await checkClose(f.ctx,selection([id])),today=todayInKualaLumpur();

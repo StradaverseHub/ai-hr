@@ -5,7 +5,7 @@
  *
  * The digest of each date is read BEFORE the results. A change that commits in between makes the digest older than the result, so the
  * close finds a difference and leaves the employee open; it can never store an old result under a new digest. */
-import {and,asc,eq,gte,isNull,lte,sql} from 'drizzle-orm';
+import {and,asc,eq,gte,isNull,lte,sql,type SQL} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../../db/client';
 import {attendance,attendanceAllowancePolicy,attendanceCorrection,employment} from '../../db/schema';
 import {uuidArrayParam} from '../../db/sql-arrays';
@@ -35,6 +35,9 @@ export async function attendanceSourceDigestsTx(tx:Tx,days:readonly {employmentI
  return new Map(Array.from(rows,row=>[key(row.employmentId,row.date),row.digest] as const));
 }
 
+/** Whether leave changed on a closed date (`close`: the attendance_close row) after the close it has now. */
+export const leaveChangedSinceClose=(close:SQL)=>sql`exists(select 1 from attendance_close_event e where e.tenant_id=${close}.tenant_id and e.employment_id=${close}.employment_id and e.attendance_date=${close}.attendance_date and e.kind='leave_changed' and e.job_id=${close}.job_id)`;
+
 type Period={from:string;to:string;month:string};
 /** The allowance periods of a method that touch the range and are over. A period belongs to the month of its last day. */
 function periodsOver(method:AllowancePeriodMethod,from:string,to:string,today:string):Period[]{
@@ -45,8 +48,9 @@ function periodsOver(method:AllowancePeriodMethod,from:string,to:string,today:st
 }
 type Candidate={policy:typeof attendanceAllowancePolicy.$inferSelect;period:Period;employmentId:string;companyId:string;dates:string[]};
 
-/** One batch of employees. `today` is never part of the range: the caller refuses it. */
-export async function checkAttendanceCloseTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];companyIds:readonly string[];from:string;to:string}):Promise<CheckedEmployee[]>{
+/** One batch of employees. `today` is never part of the range: the caller refuses it. `heldBy`: asked again by the close itself, for the dates
+ * its job has marked and for no others, as if they were open. */
+export async function checkAttendanceCloseTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];companyIds:readonly string[];from:string;to:string;heldBy?:string}):Promise<CheckedEmployee[]>{
  const ids=[...new Set(p.employmentIds)];
  if(!ids.length||!p.companyIds.length)return [];
  await tx.execute(sql`set local jit=off`);
@@ -66,13 +70,16 @@ export async function checkAttendanceCloseTx(tx:Tx,ctx:SessionContext,p:{employm
  const pairs=employees.flatMap(row=>[...new Set((segments.get(row.id)??[]).map(segment=>segment.companyId))].filter(companyId=>companies.has(companyId)).map(companyId=>({employmentId:row.id,companyId,payEnd:row.payEnd})));
  if(!pairs.length)return [];
 
- const stored=await tx.execute<{employmentId:string;date:string;state:string;digest:string|null}>(sql`select c.employment_id::text as "employmentId",c.attendance_date::text as date,c.state,r.source_digest as digest
-  from attendance_close c left join attendance_close_result r on r.tenant_id=c.tenant_id and r.employment_id=c.employment_id and r.attendance_date=c.attendance_date and r.revision=c.revision
-  where c.tenant_id=${ctx.tenantId}::uuid and c.employment_id=any(${uuidArrayParam(pairs.map(pair=>pair.employmentId))}) and c.attendance_date between ${windowFrom}::date and ${windowTo}::date and c.state in ('closing','closed')`);
- const closed=new Map<string,string|null>(),closing=new Set<string>();
- for(const row of stored)if(row.state==='closed')closed.set(key(row.employmentId,row.date),row.digest);else closing.add(key(row.employmentId,row.date));
+ // marked: leave changed since the date was closed. Its result is no longer what attendance says, so no allowance is worked out over it
+ // until the date has been unlocked and closed again.
+ const stored=await tx.execute<{employmentId:string;date:string;state:string;held:boolean;marked:boolean}>(sql`select c.employment_id::text as "employmentId",c.attendance_date::text as date,c.state,${p.heldBy?sql`c.job_id=${p.heldBy}::uuid`:sql`false`} as held,${leaveChangedSinceClose(sql`c`)} as marked
+  from attendance_close c where c.tenant_id=${ctx.tenantId}::uuid and c.employment_id=any(${uuidArrayParam(pairs.map(pair=>pair.employmentId))}) and c.attendance_date between ${windowFrom}::date and ${windowTo}::date and c.state in ('closing','closed')`);
+ /** The closed dates: whether an allowance can be worked out over them. */
+ const closed=new Map<string,boolean>(),closing=new Set<string>(),held=new Set<string>();
+ for(const row of stored){const at=key(row.employmentId,row.date);if(row.state==='closed')closed.set(at,!row.marked);else if(row.held)held.add(at);else closing.add(at);}
+ const askedFor=(at:string)=>p.heldBy?held.has(at):!closed.has(at)&&!closing.has(at);
 
- const asked=new Map<string,string[]>(pairs.map(pair=>[key(pair.employmentId,pair.companyId),datesAt(pair.employmentId,pair.companyId,p.from,p.to).filter(date=>!closed.has(key(pair.employmentId,date))&&!closing.has(key(pair.employmentId,date)))]));
+ const asked=new Map<string,string[]>(pairs.map(pair=>[key(pair.employmentId,pair.companyId),datesAt(pair.employmentId,pair.companyId,p.from,p.to).filter(date=>askedFor(key(pair.employmentId,date)))]));
  // An allowance period is complete once every date of it is closed, here or earlier.
  const withAllowance=new Set(policies.length?Array.from(await tx.execute<{k:string}>(sql`select employment_id::text||'|'||policy_id::text||'|'||period_from::text as k from attendance_close_allowance
   where tenant_id=${ctx.tenantId}::uuid and employment_id=any(${uuidArrayParam(pairs.map(pair=>pair.employmentId))}) and period_from between ${windowFrom}::date and ${windowTo}::date and withdrawn_at is null`),row=>row.k):[]);
@@ -81,13 +88,12 @@ export async function checkAttendanceCloseTx(tx:Tx,ctx:SessionContext,p:{employm
   for(const policy of policies)if(policy.companyId===pair.companyId)for(const period of periodsOf.get(policy.method as AllowancePeriodMethod)??[]){
    if(policy.effectiveFrom>period.to||withAllowance.has(key(pair.employmentId,policy.id,period.from)))continue;
    const dates=datesAt(pair.employmentId,pair.companyId,period.from,period.to);
-   if(dates.length&&dates.every(date=>own.has(date)||closed.has(key(pair.employmentId,date))))candidates.push({policy,period,employmentId:pair.employmentId,companyId:pair.companyId,dates});
+   if(dates.length&&dates.every(date=>own.has(date)||closed.get(key(pair.employmentId,date))===true))candidates.push({policy,period,employmentId:pair.employmentId,companyId:pair.companyId,dates});
   }
  }
 
  const wanted=new Map<string,{employmentId:string;date:string}>();
  for(const pair of pairs)for(const date of asked.get(key(pair.employmentId,pair.companyId))!)wanted.set(key(pair.employmentId,date),{employmentId:pair.employmentId,date});
- for(const candidate of candidates)for(const date of candidate.dates)wanted.set(key(candidate.employmentId,date),{employmentId:candidate.employmentId,date});
  const digests=await attendanceSourceDigestsTx(tx,[...wanted.values()]);
 
  const busy=pairs.filter(pair=>asked.get(key(pair.employmentId,pair.companyId))!.length),busyIds=[...new Set(busy.map(pair=>pair.employmentId))];
@@ -128,20 +134,18 @@ export async function checkAttendanceCloseTx(tx:Tx,ctx:SessionContext,p:{employm
   for(const row of offline.get(pair.employmentId)??[])if(mine.has(row.date))items.push({kind:'offline_waiting',date:row.date});
   for(const row of records.get(pair.employmentId)??[])if(mine.has(row.date)&&row.status!=='absent'&&row.clockedIn!==row.clockedOut&&!items.some(item=>item.kind==='not_over'&&item.date===row.date))
    items.push({kind:'missing_clock',date:row.date,side:row.clockedIn?'out':'in'});
-  for(const date of datesAt(pair.employmentId,pair.companyId,p.from,p.to))if(closing.has(key(pair.employmentId,date)))items.push({kind:'closing_elsewhere',date});
+  if(!p.heldBy)for(const date of datesAt(pair.employmentId,pair.companyId,p.from,p.to))if(closing.has(key(pair.employmentId,date)))items.push({kind:'closing_elsewhere',date});
   items.sort((a,b)=>(a.date??'')<(b.date??'')?-1:(a.date??'')>(b.date??'')?1:a.kind<b.kind?-1:a.kind>b.kind?1:0);
   return {employmentId:pair.employmentId,companyId:pair.companyId,days:days.map(day=>({...day,digest:digests.get(key(pair.employmentId,day.date))!})),allowances:[],openItems:items};
  });
- await addAllowancesTx(tx,ctx,checked,candidates,digests,closed,today);
+ await addAllowancesTx(tx,ctx,checked,candidates,today);
  return checked.filter(row=>row.days.length||row.allowances.length||row.openItems.length);
 }
 
 /** The allowance periods this close completes, asked from their owner for the employees who can be closed. */
-async function addAllowancesTx(tx:Tx,ctx:SessionContext,checked:readonly CheckedEmployee[],candidates:readonly Candidate[],digests:ReadonlyMap<string,string>,closed:ReadonlyMap<string,string|null>,today:string){
+async function addAllowancesTx(tx:Tx,ctx:SessionContext,checked:readonly CheckedEmployee[],candidates:readonly Candidate[],today:string){
  const rowOf=new Map(checked.map(row=>[key(row.employmentId,row.companyId),row])),blocked=new Set(checked.filter(row=>!onlyMissingClocks(row.openItems)).map(row=>row.employmentId));
- const ready=candidates.filter(candidate=>!blocked.has(candidate.employmentId)
-  // A date closed earlier whose sources changed since (approved leave) has to be unlocked and closed again first.
-  &&candidate.dates.every(date=>{const own=key(candidate.employmentId,date);return !closed.has(own)||closed.get(own)===digests.get(own);}));
+ const ready=candidates.filter(candidate=>!blocked.has(candidate.employmentId));
  for(const group of Map.groupBy(ready,candidate=>key(candidate.policy.id,candidate.period.month)).values()){
   const {policy,period:{month}}=group[0];let rows:AllowanceEvaluationRow[];
   try{rows=(await tx.transaction(async inner=>evaluateAllowancesTx(inner,ctx,{policyId:policy.id,month,today,employmentIds:[...new Set(group.map(candidate=>candidate.employmentId))]}))).rows;}
@@ -159,7 +163,7 @@ async function addAllowancesTx(tx:Tx,ctx:SessionContext,checked:readonly Checked
    const {metrics,criteria,reasons,eligibleDates}=period;
    rowOf.get(key(candidate.employmentId,candidate.companyId))!.allowances.push({policyId:policy.id,policyVersion:policy.version,policyCode:policy.code,policyName:policy.name,payComponentId:policy.payComponentId,
     effect:policy.policyType==='deduction'?'deduction':'earning',from:candidate.period.from,to:candidate.period.to,qualified:period.qualified,amount:period.amount,evidence:{key:period.key,method:policy.method,metrics,criteria,reasons,eligibleDates},
-    digests:Object.fromEntries(candidate.dates.map(date=>[date,digests.get(key(candidate.employmentId,date))!]))} satisfies CheckedAllowance);
+    dates:candidate.dates} satisfies CheckedAllowance);
   }
  }
 }

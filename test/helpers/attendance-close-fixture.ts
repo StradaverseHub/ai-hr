@@ -7,7 +7,8 @@ import type {SessionContext} from '../../db/client';
 import * as s from '../../db/schema';
 import {BULK_JOB_HANDLERS} from '../../core/bulk-job-handlers';
 import {runBulkJobTick} from '../../core/bulk-job-worker';
-import type {AcceptedClock,CloseAttendanceResult} from '../../lib/attendance-close';
+import {ATTENDANCE_CLOSE_JOB,type AcceptedClock,type CloseAttendanceResult} from '../../lib/attendance-close';
+import {attendanceCloseJob} from '../../packs/attendance/close-job';
 import {readAttendanceCloseCheck,startAttendanceClose,startAttendanceCloseCheck,type CloseCheckRow} from '../../packs/attendance/service';
 import {owner,workerOwner} from '../harness';
 
@@ -21,13 +22,15 @@ export async function personWith(f:Scope,role:CloseRole,companyIds:readonly (str
 }
 
 export type JobEnd={state:string;error:string|null;result:unknown;counters:Record<string,number>;steps:number};
-export const tickOnce=()=>runBulkJobTick(workerOwner(),{handlers:BULK_JOB_HANDLERS});
+/** The worker's own handlers, but the close gives up waiting after this many seconds. */
+export const closeWaiting=(waitSeconds:number)=>BULK_JOB_HANDLERS.map(handler=>handler.kind===ATTENDANCE_CLOSE_JOB?attendanceCloseJob({waitSeconds}) as unknown as typeof handler:handler);
+export const tickOnce=(handlers=BULK_JOB_HANDLERS)=>runBulkJobTick(workerOwner(),{handlers});
 /** Runs the worker until the job ends. `each`: after every tick. */
-export async function jobToEnd(id:string,each?:(tick:number)=>Promise<void>|void):Promise<JobEnd>{
+export async function jobToEnd(id:string,each?:(tick:number)=>Promise<void>|void,handlers=BULK_JOB_HANDLERS):Promise<JobEnd>{
  for(let tick=0;tick<20_000;tick++){
   const [row]=await owner.client<{state:string;error:string|null;result:unknown;counters:Record<string,number>;steps_total:number}[]>`select state,error,result,counters,steps_total from bulk_job where id=${id}::uuid`;
   if(['completed','failed','cancelled'].includes(row.state))return {state:row.state,error:row.error,result:row.result,counters:row.counters,steps:Number(row.steps_total)};
-  if(!await tickOnce())await new Promise(resolve=>setTimeout(resolve,15));
+  if(!await tickOnce(handlers))await new Promise(resolve=>setTimeout(resolve,15));
   await each?.(tick);
  }
  throw Error('The job did not finish');
