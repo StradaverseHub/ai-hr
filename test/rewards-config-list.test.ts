@@ -1,3 +1,4 @@
+import { jsonWithoutIds } from './helpers/leaf-values';
 import {createApprovedRewardUnit,setupCompanyStructureFixture} from './rewards-setup-fixture';
 import {establishRewardMembership,migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
 import {configureRewardFixture,refreshRewardFixtureBudget,changeRewardFixtureInputs,completeRewardFixturePolicy} from './rewards-governance-fixture';
@@ -71,7 +72,7 @@ describe('Rewards configuration list (7a8102a7) and review cancellation (62e743e
     const r = await row();
     expect(r).toMatchObject({ status: 'draft', people: 2, verified: 1, seat: 'bu', holders: ['Fictional bu reviewer'], due, daysUntilDue: 3, effectiveFrom: `${year + 1}-01-01`, year });
     // Counts only: no salary or employee field leaves the list.
-    expect(JSON.stringify(r)).not.toMatch(/5000|Fictional Reward Employee/);
+    expect(jsonWithoutIds(r)).not.toMatch(/5000|Fictional Reward Employee/);
   });
 
   it('withholds counts from a viewer without a seat rather than showing a partial total', async () => {

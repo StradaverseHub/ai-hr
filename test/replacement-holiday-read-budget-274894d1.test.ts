@@ -1,4 +1,4 @@
-/** Board 274894d1 — what the page "Replacement public holidays" and its two actions cost the database at group size (ADR 0181 read
+/** Board 274894d1 — what the page "Replacement public holidays" and its action cost the database at group size (ADR 0181 read
  *  budgets; docs/SCALE-AND-RELEASE-RULES.md): 71 companies, 5,000 employments and 10,000 cases, for the group administrator, one granted
  *  every company one by one, and one of a single company. The number of statements follows neither the companies, the employees nor the
  *  size of the page. Every measurement is printed as `REPLACEMENT_BUDGET_274894D1 {json}`. */
@@ -15,7 +15,7 @@ vi.mock('../lib/session',async original=>({...(await original<typeof import('../
 
 import type {SessionContext} from '../db/client';
 import ReplacementHolidayPage from '../app/admin/holidays/replacements/page';
-import {adjustReplacementAction,saveReplacementPolicyAction} from '../app/admin/holidays/replacements/actions';
+import {adjustReplacementAction} from '../app/admin/holidays/replacements/actions';
 import {replacementCasesPage} from '../core/replacement-holiday-cases';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
@@ -26,7 +26,7 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 /** Budgets only go down; raising one needs an ADR note (ADR 0181). `history` also reads the history of one case. */
 const PAGE={list:{transactions:4,statements:15},search:{transactions:4,statements:15},history:{transactions:5,statements:17}};
-const ACTION={effect:{transactions:1,statements:6},stay:{transactions:1,statements:4},save:{transactions:1,statements:11},adjust:{transactions:1,statements:39},waive:{transactions:1,statements:17},release:{transactions:1,statements:14}};
+const ACTION={adjust:{transactions:1,statements:39},waive:{transactions:1,statements:17},release:{transactions:1,statements:14}};
 /** Pages one opening reads (the same on any runner) and its time, each statement at the best of three. */
 const DB_PAGES=120_000,DB_MS=600;
 let b:Base,fixture:ScaleFixture;
@@ -84,7 +84,7 @@ it('the page costs the same few statements for one company and for all of them, 
  for(const [step,[group,multi,single]] of Object.entries(counts)){expect(multi,step).toBe(single);expect(group,step).toBeLessThanOrEqual(single);}
 },600_000);
 
-it('each action costs a fixed number of statements, whatever the size of the organisation',async()=>{
+it('each decision of HR costs a fixed number of statements, whatever the size of the organisation',async()=>{
  const form=(values:Record<string,string>)=>{const data=new FormData();for(const [key,value] of Object.entries(values))data.set(key,value);return data;};
  const measure=async(step:keyof typeof ACTION,persona:string,post:()=>Promise<{ok:boolean}>)=>{
   const observed=await observeStatements(post);
@@ -94,16 +94,10 @@ it('each action costs a fixed number of statements, whatever the size of the org
   expect(observed.transactions,`${persona} ${step} transactions`).toBeLessThanOrEqual(ACTION[step].transactions);expect(observed.statements.length,`${persona} ${step} statements`).toBeLessThanOrEqual(ACTION[step].statements);
   return observed.statements.length;
  };
- const rule=(over:Record<string,string>)=>()=>saveReplacementPolicyAction(form({companyId:'',action:'off',effectiveFrom:on('2027-01-01'),restMode:'',jobId:'',...over}));
  for(const persona of PERSONAS){
   const who=fixture.personas[persona] as SessionContext;state.session=who;
-  const companyId=persona==='group'?'':fixture.singleCompanyId;
-  await measure('stay',persona,rule({intent:'stay',companyId,effectiveFrom:on('2026-02-01')}));
   const [row]=(await replacementCasesPage(who,{companyIds:[fixture.singleCompanyId]},{size:25,limit:25,last:false,exactCount:false})).rows;
   const decide=(intent:string,date:string)=>()=>adjustReplacementAction(form({intent,allocationId:row.id,date,reason:`Fictional decision of ${persona}.`}));
   await measure('adjust',persona,decide('adjust',on('2026-09-03')));await measure('waive',persona,decide('waive',''));await measure('release',persona,decide('release',''));
  }
- state.session=fixture.personas.group;
- await measure('effect','group',rule({intent:'effect',action:'on',restMode:'scheduled_rest'}));
- await measure('save','group',rule({intent:'save'}));
 },600_000);

@@ -4,7 +4,7 @@
  * written date moves on by whole weeks, as few as bring the start back into last year: its weekday stays, and it lands within a week of the
  * same date of the later year. Until then nothing moves. A case about the end of a month or of a year cannot move like that; it takes
  * MONTH_END, or a date made from YEAR. "Today" comes from the HR date owner. */
-import {addHolidayDays} from '../../lib/holiday-replacement';
+import {ALWAYS_ON_FROM,addHolidayDays} from '../../lib/holiday-replacement';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 
 export function replacementDates(today:string){
@@ -17,3 +17,5 @@ export function replacementDates(today:string){
 /** `on`: a written date, as it stands or moved. MONTH_END: a Sunday that is the last day of its month (31 May 2026). */
 export const {on,RULE_START,YEAR,NEXT_YEAR,MONTH_END}=replacementDates(todayInKualaLumpur());
 export const daysAfter=addHolidayDays;
+/** From when the rule is always on for an organisation that is set up today: 1 November 2026, or 1 January of last year once that is later. */
+export const ALWAYS_ON=[ALWAYS_ON_FROM,`${Number(todayInKualaLumpur().slice(0,4))-1}-01-01`].sort()[1];

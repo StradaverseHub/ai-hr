@@ -29,12 +29,17 @@ import {withAttendanceTenant} from './module-gate';
 import {deductAbsentDaysByEmployment} from './absence-days';
 import {explainAttendanceDay, otByRate, statusOf, flagOf, type AttendanceRangeRow, type AttendanceStatus, type OtByRate} from '../packs/attendance/service';
 import {exactOvertimeMinutesText, recordedMinorUnitsText} from '../lib/overtime-records';
+import type {DayUsed} from '../lib/day-type';
 
 /** A ringgit figure: shown, hidden from a caller without payroll rights, or decided by Payroll from a quantity. */
 export type BreakdownMoney = {state: 'shown'; amount: string} | {state: 'hidden'} | {state: 'priced_at_payroll'};
 /** Where a result stands with Payroll: not sent yet, or sent to a run of `payMonth` (Final once that run is closed). */
 export type BreakdownPosting = {state: 'not_sent'} | {state: 'sent'; payMonth: string; final: boolean};
-export type BreakdownDayType = 'normal' | 'off' | 'rest' | 'holiday';
+/** The day type that counts on the date (lib/day-type.ts decides it; recorded days keep theirs). */
+export type BreakdownDayType = 'normal' | 'off' | 'rest' | 'holiday' | 'replacement';
+const BREAKDOWN_DAY = {workday: 'normal', off_day: 'off', rest_day: 'rest', public_holiday: 'holiday', replacement_holiday: 'replacement'} as const satisfies Record<DayUsed, BreakdownDayType>;
+/** What is also true of the date and changes nothing (274894d1). `movedTo`: where its public holiday is paid. */
+export type BreakdownDayAlso = {dayType: BreakdownDayType; movedTo: string | null};
 /** Minutes recorded by the overtime owner, or hidden (payroll-protected evidence), or not recorded at all. */
 export type BreakdownMinutes = {state: 'known'; text: string} | {state: 'hidden'} | {state: 'not_recorded'};
 export type BreakdownOvertimeLine = {
@@ -54,7 +59,7 @@ export type BreakdownDay = {
   /** The row the screen already rendered; kept so the trace and punches are read exactly as before. */
   row: AttendanceRangeRow;
   traced: boolean;
-  dayType: BreakdownDayType;
+  dayType: BreakdownDayType; dayAlso: BreakdownDayAlso | null;
   shiftCode: string | null; checkIn: string | null; checkOut: string | null;
   workedMinutes: number | null; normalMinutes: number | null; breakMinutes: number | null;
   lateMinutes: number | null; earlyOutMinutes: number | null;
@@ -264,11 +269,12 @@ export function assembleAttendanceBreakdown(days: ReadonlyMap<string, readonly A
         const value = step?.args?.grace;
         return typeof value === 'number' ? value : null;
       };
-      const dayType: BreakdownDayType = sched?.dayType === 'holiday' || status === 'ph' ? 'holiday'
+      const use = row.dayUse;
+      const dayType: BreakdownDayType = use ? BREAKDOWN_DAY[use.used] : sched?.dayType === 'holiday' || status === 'ph' ? 'holiday'
         : status === 'off' ? 'off' : sched?.dayType === 'rest_day' || status === 'rest' ? 'rest' : 'normal';
       out.push({
         employmentId, companyId, employeeCode: row.employeeCode, name: row.name, date: row.date, row, traced: ex.kind === 'explained',
-        dayType, shiftCode: row.shiftCode, checkIn: row.checkInAt?.slice(0, 5) ?? null, checkOut: row.checkOutAt?.slice(0, 5) ?? null,
+        dayType, dayAlso: use ? {dayType: BREAKDOWN_DAY[use.also.kind], movedTo: use.also.kind === 'public_holiday' ? use.also.movedTo : null} : null, shiftCode: row.shiftCode, checkIn: row.checkInAt?.slice(0, 5) ?? null, checkOut: row.checkOutAt?.slice(0, 5) ?? null,
         workedMinutes: row.workedMinutes, normalMinutes: row.scheduledMinutes, breakMinutes: sched ? sched.breakMinutes : null,
         lateMinutes: row.lateMinutes, earlyOutMinutes: row.earlyOutMinutes, lateGraceMinutes: grace('lateGrace'), earlyOutGraceMinutes: grace('earlyGrace'),
         shortMinutes: row.underMinutes, incomplete: flagOf(row) === 'odd', absent: status === 'absent', status,

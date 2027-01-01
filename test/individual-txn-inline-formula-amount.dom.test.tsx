@@ -158,13 +158,41 @@ describe('aac17dd0 · Add transaction on a Calculated by Formula Pay Item', () =
   });
 });
 
-describe('aac17dd0 · Edit reopens the saved Input type', () => {
-  const panelRow = (patch: Record<string, unknown>) => ({
-    id: 'r1', employmentId: 'e1', batchId: null, batchStatus: null, payPeriod: '2026-10', kind: 'earning', componentId: 'ot',
-    componentCode: 'OTFX', componentName: 'Fictional Overtime', txnDate: '2026-10-15', notes: null, source: 'manual', createdOn: '2026-10-15',
-    createdBy: null, changedAt: '2026-10-15T00:00:00.000Z', payslipCalculatedAt: null, batchNeedsRecalcForEmployment: false, status: 'pending',
-    editable: true, attached: false, recalcOnEdit: false, ...patch,
+const panelRow = (patch: Record<string, unknown>) => ({
+  id: 'r1', employmentId: 'e1', batchId: null, batchStatus: null, payPeriod: '2026-10', kind: 'earning', componentId: 'ot',
+  componentCode: 'OTFX', componentName: 'Fictional Overtime', txnDate: '2026-10-15', notes: null, source: 'manual', createdOn: '2026-10-15',
+  createdBy: null, changedAt: '2026-10-15T00:00:00.000Z', payslipCalculatedAt: null, batchNeedsRecalcForEmployment: false, status: 'pending',
+  editable: true, attached: false, recalcOnEdit: false, ...patch,
+});
+
+describe('80728604 · an identical entry saved before the Rounding was applied once', () => {
+  it.each([
+    // 3 hours are 166.66 now and were saved as 166.67.
+    ['the amount this calculation was saved as before, for the same hours', { amount: '166.67', quantity: '3.00', unit: 'hours' }, true],
+    ['that amount for other hours', { amount: '166.67', quantity: '4.00', unit: 'hours' }, false],
+    ['that amount typed without hours', { amount: '166.67', quantity: null, unit: null }, false],
+    ['that amount on another item', { amount: '166.67', quantity: '3.00', unit: 'hours', componentId: 'other' }, false],
+    ['the amount shown now', { amount: '166.66', quantity: '3.00', unit: 'hours' }, true],
+  ])('%s', async (_, row, warned) => {
+    previewMock.mockResolvedValue({ ok: true, derived: true, amount: '166.66', amountBefore: '166.67', code: 'OTFX', inputUnit: 'hours', zeroDivisor: null });
+    panelMock.mockResolvedValue({ ...EMPTY_PANEL, rows: [panelRow({ notes: 'Site A', ...row })] });
+    const user = userEvent.setup();
+    renderWorkspace();
+    await user.click(await screen.findByRole('button', { name: /Fictional Overtime Clerk/ }));
+    await user.click(await screen.findByRole('button', { name: '+ Add new transaction' }));
+    await user.click(screen.getByRole('button', { name: 'Payroll item', expanded: false }));
+    await user.click(screen.getByRole('option', { name: /^OTFX —/ }));
+    await user.type(screen.getByLabelText('Hours'), '3');
+    fireEvent.change(screen.getByLabelText('Effective date'), { target: { value: '2026-10-15' } });
+    fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'Site A' } });
+    await waitFor(() => expect((screen.getByLabelText('Calculated amount') as HTMLInputElement).value).toBe('166.66'));
+    const warning = messages.payroll.transactions.individual.identicalWarning;
+    if (warned) expect(await screen.findByText(warning)).toBeInTheDocument();
+    else expect(screen.queryByText(warning)).not.toBeInTheDocument();
   });
+});
+
+describe('aac17dd0 · Edit reopens the saved Input type', () => {
   const detail = (patch: Record<string, unknown>) => ({
     id: 'r1', employmentId: 'e1', companyId: 'c1', batchId: null, payPeriod: '2026-10', kind: 'earning', componentId: 'ot', txnDate: '2026-10-15',
     notes: null, intendedCycleId: null, editable: true, recalcOnEdit: false, ...patch,

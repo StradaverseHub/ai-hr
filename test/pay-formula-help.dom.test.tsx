@@ -72,7 +72,7 @@ describe('sample-value test',()=>{
   for(const [field,value] of [['Basic','3,500.00'],['FixedAllowances','300.00'],['CalendarDays','31'],['Input','10']] as const)fireEvent.change(within(panel).getByLabelText(words.testArea.fields[field]),{target:{value}});
   fireEvent.click(within(panel).getByRole('button',{name:words.testArea.run}));
   await waitFor(()=>expect(state.sample).toHaveBeenCalledWith({source:payFormulaTemplateSource('OT_1_5',words.templates.hourlyRateNote),values:{Basic:'3500.00',FixedAllowances:'300.00',CalendarDays:'31',Input:'10'}}));
-  expect(await within(panel).findByText('274.04')).toBeVisible();expect(within(panel).getByText(words.testArea.passed)).toBeVisible();
+  expect(await within(panel).findByText('274.03')).toBeVisible();expect(within(panel).getByText(words.testArea.passed)).toBeVisible();
   expect(within(panel).getByText('Gross = 3800')).toBeVisible();expect(within(panel).getByText(/^Line 2: the condition is true/)).toBeVisible();
   expect(within(panel).getByText(words.testArea.note)).toBeVisible();expect(state.save).not.toHaveBeenCalled();expect(state.test).not.toHaveBeenCalled();
   await captureAiReviewScreenshots(aiReviewDomHtml(rendered.container),'en','formula-sample-test',visualFixture,'atelier');

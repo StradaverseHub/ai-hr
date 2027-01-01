@@ -53,6 +53,7 @@ import { actorOf, appendEvent } from '../db/events';
 import { recomputeDayFigures, refreshOvertimePatternDayTx, type DayType } from '../packs/attendance/service';
 import { batchesCoveringAttendanceDates, markBatchNeedsRecalc, lockPayrollForAttendanceChange } from '../packs/payroll/service';
 import { assignment, attendance, attendanceCorrection, employment, person } from '../db/schema';
+import { recheckRecordedDaysTx } from './holiday-replacements';
 
 /** Why a stored day was left alone. Every value here means "untouched", never "guessed at". */
 export type RecomputeFlagReason =
@@ -530,6 +531,7 @@ export async function writeRecomputedDaysTx(tx: Tx, ctx: SessionContext, runId: 
       payload: { runId, date: c.row.date, before: c.row.before, after: c.row.after, ...(c.row.clockPolicy&&{clockPolicy:c.row.clockPolicy}) },
     });
   }
+  await recheckRecordedDaysTx(tx, changed.filter((c) => c.row.before.dayType !== c.row.after.dayType).map((c) => c.row.employmentId));
 }
 
 /** The run's history record and its pay-run marks, after its days were written. */

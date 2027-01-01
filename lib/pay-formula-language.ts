@@ -157,15 +157,6 @@ class Parser{
  parse():FormulaProgram{const program:FormulaProgram={version:1,statements:this.block()};if(this.token().kind!=='eof')fail('syntax','Unexpected statement terminator',this.token().loc);return program;}
 }
 export function parsePayFormula(source:string,dialect:FormulaDialect=payrollDialect):FormulaProgram{const program=new Parser(tokenize(source,dialect.extendedSyntax),undefined,dialect).parse();validatePayFormula(program,dialect);return program;}
-export function applyFormulaAmount(amount:string,options:{factor?:string;rounding?:'none'|'up'|'down'|'nearest'}={}):string{
- let n=decimal(multiplyFormulaDecimal(amount,options.factor??'1'));n=roundedDivision(n,TEN**BigInt(10))*TEN**BigInt(10);
- const whole=n/SCALE,remainder=n%SCALE;
- if(options.rounding==='up')n=(whole+(remainder>Z?O:Z))*SCALE;
- else if(options.rounding==='down')n=(whole-(remainder<Z?O:Z))*SCALE;
- else if(options.rounding==='nearest')n=roundedDivision(n,SCALE)*SCALE;
- else if(options.rounding!==undefined&&options.rounding!=='none')fail('rounding','Unknown payable-amount rounding method');
- return decimalText(bounded(n));
-}
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 function location(value:unknown):FormulaLocation{if(!object(value)||!Number.isInteger(value.line)||!Number.isInteger(value.column)||Number(value.line)<1||Number(value.column)<1)return start;return {line:Number(value.line),column:Number(value.column)};}
 function valueOf(value:unknown,loc:FormulaLocation):FormulaValue{

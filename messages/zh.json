@@ -281,11 +281,9 @@
     "legendSearch": "按代码或名称搜索班次",
     "legendEmpty": "没有匹配班次",
     "legendClose": "关闭班次图例",
-    "publicHoliday": "公共假期",
-    "replacementHoliday": "补替公共假日",
     "approvedLeave": "已批准休假",
     "approvedPartLeave": "已批准休假（部分时段）",
-    "dayContextHelp": "日期标签与排班分开。休假详情保留在休假模块中。",
+    "dayContextHelp": "休假详情保留在休假模块中。",
     "colPosition": "职位",
     "replacement": {
       "title": "要移动公共假日吗？",
@@ -6445,7 +6443,8 @@
         "employeeId": "员工编号",
         "employeeName": "员工姓名",
         "date": "考勤日期",
-        "dayType": "日期类型",
+        "dayType": "采用的日期类型",
+        "dayAlso": "当天同时也是",
         "shift": "班次 / 排班",
         "clockIn": "上班打卡",
         "clockOut": "下班打卡",
@@ -6499,7 +6498,8 @@
         "normal": "正常工作日",
         "off": "休息日（非工作日）",
         "rest": "休息日",
-        "holiday": "公共假日"
+        "holiday": "公共假日",
+        "replacement": "补替公共假日"
       },
       "kind": {
         "allowance": "出勤津贴",
@@ -6590,7 +6590,10 @@
         "empty": "在这些日期内，您的[[legalEntity.other]]没有受雇员工。",
         "tooLarge": "文件行数将超过 Excel 的上限，请选择较少的天数。",
         "unavailable": "无法开始准备文件，请检查日期后重试。"
-      }
+      },
+      "alsoMoved": "公共假日，已移至 {date}",
+      "alsoShift": "{day}，{shift}",
+      "alsoReference": "{text}（仅供参考）"
     }
   },
   "org": {
@@ -9648,6 +9651,7 @@
         "quantityRequiredHours": "请输入小时数——此薪资项目会据此计算金额。",
         "quantityRequiredDays": "请输入天数——此薪资项目会据此计算金额。",
         "derivedAmountUnavailable": "无法计算此薪资项目的金额。请在「薪资项目」中检查其设置。",
+        "readsSavedFormula": "此金额取决于 {items}，而 {items} 由已保存的公式计算，因此无法在此处计算。请选择一次性总额，并将输入类型设为金额，然后输入金额。",
         "txnAfterLeavingDate": "该员工已于 {date} 离职。请选择当天或之前的生效日期。",
         "leaverLeftOn": "离职日期：{date}",
         "leaverMonthHint": "默认为离职月份。",
@@ -9675,7 +9679,7 @@
         "dayGridTotal": "{count, plural, other {合计 — # 个日期}}",
         "dayGridDays": "日期数",
         "dayGridEmpty": "保存前请至少新增一个日期。",
-        "dayGridRoundingHint": "每个日期各自计算并四舍五入到分，因此多日合计可能与同样数量一次性录入相差一分。",
+        "dayGridRoundingHint": "每个日期各自计算并按薪资项目的舍入方式处理，因此多日合计可能比同样数量一次性录入略多或略少。",
         "dayGridCalendarDaysHint": "当月日历天数按每一行自己的生效日期确定，因此不同月份的日期会分别计算（例如九月为 30 天，2024 年二月为 29 天）。",
         "dayGridNoRuleHint": "此薪资项目未设置公式，因此每个日期的金额需手动输入。在薪资项目主档为该项目设置公式后即可自动计算。",
         "dayGridViewDays": "显示此合计下的各个日期",
@@ -11085,6 +11089,7 @@
       "traceEpfModeAuto": "自动（法定附表）",
       "traceEpfModeElection": "雇员自身的公积金类别（见下方已记录的公积金计算）",
       "traceNotApplicable": "不适用",
+      "traceNoWage": "本月没有计入此项缴纳的工资，因此无需缴纳",
       "traceEpfAge75": "75 岁起无需缴纳公积金",
       "traceEpfExempt": "雇员的公积金类别为豁免",
       "traceEpfNormalWages": "公积金普通工资",
@@ -11421,6 +11426,7 @@
         "componentRequired": "此交易需要指定薪资项目",
         "currencyUnsupported": "仅支持 MYR",
         "derivedAmountUnavailable": "无法为该员工计算此薪资项目的公式",
+        "readsSavedFormula": "{code} 取决于 {items}，而 {items} 由已保存的公式计算，因此无法在导入时计算其金额。请使用一次性总额，并将输入类型填为 amount，然后输入金额。",
         "unexpected": "无法导入：{message}",
         "employeeNotInScope": "{period} 薪资批次不涵盖 {employee} — {scope, select, departments {该批次仅涵盖选定的部门} employees {该批次仅涵盖指定的员工名单} other {该批次涵盖选定的部门及指定的员工}}",
         "duplicateInRun": "该薪资批次中该员工已有 {code} {amount}",
@@ -21402,9 +21408,11 @@
     "eaLine_unapproved_fund_refund": "未核准基金退款",
     "eaLine_compensation": "失业赔偿金",
     "rounding_none": "精确（不舍入）",
+    "rounding_nearest_cent": "最接近的仙",
+    "rounding_nearest_5_cents": "最接近的 5 仙",
+    "rounding_nearest": "最接近的 RM",
     "rounding_up": "向上取整（RM）",
     "rounding_down": "向下取整（RM）",
-    "rounding_nearest": "最接近的 RM",
     "edit": "编辑",
     "editTitle": "编辑 {code}",
     "saveChanges": "保存更改",
@@ -21521,6 +21529,7 @@
     "importIssue_invalidCode": "最多使用 20 个大写字母、数字、下划线或连字符。",
     "importIssue_tooLong": "标签最多 60 个字符；描述最多 200 个字符。",
     "importIssue_invalidChoice": "请选择模板列表中明确的当前值。",
+    "importIssue_invalidRounding": "请从列表中选择舍入方式。",
     "importIssue_formulaNotAllowed": "请输入固定值；不会导入工作簿公式。",
     "importIssue_existingCode": "此代码已存在，包括停用代码。",
     "importIssue_duplicateCode": "此代码在文件中重复出现。",
@@ -23337,7 +23346,7 @@
     "previewHours": "工作小时数",
     "previewInputs": "使用的薪资项目",
     "previewNone": "没有可供核对的员工。",
-    "previewNote": "按完整周期显示，此为按比例分摊和舍入之前的数值——薪资运行时才会应用这些处理。",
+    "previewNote": "按完整周期显示，已应用此薪资项目的舍入方式。按比例分摊会在薪资运行时应用。",
     "previewFailed": "无法为该员工计算结果。",
     "operand_fixed_allowances": "所有固定津贴",
     "operand_unpaid_leave_orp": "无薪假 ORP（含基本工资）",
@@ -23350,6 +23359,7 @@
     "orpPartsNote": "计入的薪资项目若本月没有金额，则加 RM 0.00。",
     "cycleNamed": "这些薪资项目相互循环依赖：{items}。请修改其中一项，使依赖链有终点。",
     "orpTotalUnavailable": "无法取得该员工的 ORP 合计，因此不显示结果。您可能无权查看其全部薪资，或缺少该合计所需的某个数值。",
+    "readsSavedFormula": "此规则取决于 {items}，而 {items} 由已保存的公式计算，因此无法显示该员工的结果。薪资处理会为固定交易计算该金额。对于个别交易，请输入金额。",
     "formulaDivisionNote": "仅供参考——此公式有效，可以保存。它除以一个因员工或日期而异的数值，例如当月日历天数、工作天数或工作时数。若某位员工的该数值为零，此薪资项目对该员工不发放任何金额，薪资运算仍会完成。请在下方针对员工核对金额。",
     "previewZeroDivisor": "由于「{divisor}」在第 {step} 步为零，此项目为该员工发放 RM 0.00。薪资运算仍会完成。",
     "formulaLine": "此公式读作",
@@ -36696,7 +36706,8 @@
   },
   "replacementHoliday": {
     "title": "补替公共假日",
-    "description": "休息日恰逢公共假日时，员工会在下一个工作日获得一天带薪公共假日。原公共假日仍保留在日历中。",
+    "description": "恰逢休息日的公共假日，以及每位员工因此获得的带薪假日。",
+    "alwaysOn": "恰逢休息日的公共假日会移至下一个工作日。自 {date} 起的公共假日一律如此，适用于每一家[[legalEntity.oneLower]]。",
     "back": "返回假日",
     "noCompany": "您的权限范围内没有[[legalEntity.otherLower]]。",
     "original": "原公共假日",
@@ -36705,7 +36716,7 @@
     "manual": "由人力资源决定",
     "automatic": "自动",
     "reasonRest": "休息日恰逢公共假日",
-    "reasonPolicy": "该日期没有已开启的规则",
+    "reasonPolicy": "此公共假日早于公共假日开始移动的日期",
     "reasonJurisdiction": "工作地点所属州缺失，或不在规则范围内",
     "reasonSource": "公共假日日期尚未确认",
     "reasonSchedule": "这些日期的排班或休息日不明确",
@@ -36719,102 +36730,20 @@
     "reasonNotRest": "只计算每周最后一个休息日",
     "reasonReview": "需由人力资源核查",
     "calendarHint": "您的补替公共假日",
-    "originalKept": "原公共假日与排定休息日仍保留在记录中。",
+    "originalKept": "此后，在原公共假日工作按休息日工作计算；在补替日工作按公共假日工作计算。",
     "reasonSourceDate": "公共假日已改到其他日期",
     "reasonCollision": "两个公共假日在同一天",
     "reasonCoverage": "员工在这些日期所属的[[legalEntity.oneLower]]不明确",
     "reasonTenure": "该日期不在雇佣期内",
     "reasonHistoricalSchedule": "当时的工作排班不详",
-    "reasonRuleOff": "该日期的规则已关闭。该天保留不变。",
     "reasonAttendanceOn": "{date} 已有考勤记录",
-    "rule": {
-      "title": "所有[[legalEntity.otherLower]]的统一规则",
-      "none": "尚未开启任何规则。",
-      "noneOwn": "此[[legalEntity.oneLower]]没有自己的规则。",
-      "noEditAll": "只有所有[[legalEntity.otherLower]]的管理员可以更改此规则。您可以为您管理的[[legalEntity.oneLower]]设定不同的规则。",
-      "different": "为某个[[legalEntity.oneLower]]设定不同的规则",
-      "ownTitle": "有自己规则的[[legalEntity.other]]",
-      "ownHint": "所有[[legalEntity.otherLower]]的统一规则不适用于这些[[legalEntity.otherLower]]。",
-      "change": "更改",
-      "changeOf": "更改 {company} 的规则",
-      "oneTitle": "某个[[legalEntity.oneLower]]的不同规则",
-      "oneHint": "自开始日期起，此规则在您所选的[[legalEntity.oneLower]]中取代所有[[legalEntity.otherLower]]的统一规则。",
-      "close": "关闭",
-      "company": "[[legalEntity.one]]",
-      "chooseCompany": "请选择[[legalEntity.oneLower]]",
-      "on": "自 {date} 起开启。",
-      "off": "自 {date} 起关闭。",
-      "follows": "自 {date} 起跟随所有[[legalEntity.otherLower]]的统一规则。",
-      "everyCounts": "每个休息日都计算。",
-      "lastCounts": "只计算每周最后一个休息日。",
-      "ea": "1955年雇佣法令第60D条。",
-      "sabah": "沙巴劳工条例第103条。",
-      "later": "已保存，稍后生效：{rule}",
-      "versions": "以前的规则",
-      "move": "将恰逢休息日的公共假日移到下一个工作日",
-      "applies": "此[[legalEntity.oneLower]]适用的规则",
-      "appliesOwn": "自己的规则：将公共假日移到下一个工作日",
-      "appliesAll": "跟随所有[[legalEntity.otherLower]]的统一规则",
-      "appliesNone": "关闭：没有补替公共假日",
-      "startDate": "开始日期",
-      "offFrom": "关闭日期",
-      "chooseDate": "选择日期",
-      "startHint": "自该日期起的以往记录也会检查。已有考勤记录或已处理薪资的日子不会更改。",
-      "offHint": "已安排的补替公共假日保留并继续计算。自该日期起，恰逢休息日的公共假日不再获得补替公共假日。",
-      "restDays": "哪些休息日计算在内",
-      "every": "每个休息日",
-      "everyHint": "员工一周有两个休息日时也适用。",
-      "last": "只计算每周最后一个休息日",
-      "lastHint": "如星期六和星期日为休息日，则只计算星期日。",
-      "effect": "{year} 年：<b>{employees, number} 名员工</b>，<b>{days, number} 个带薪日</b>",
-      "effectNone": "尚未显示影响。",
-      "chooseBetween": "请选择 {from} 至 {to} 之间的日期。",
-      "effectFirst": "请先显示影响，然后才能保存规则。",
-      "effectRunning": "正在计算影响：{percent}%。您可以离开此页面。",
-      "effectReady": "以上是这些选择的影响。尚未保存任何内容。",
-      "effectOld": "其后已保存了新规则，或此影响已超过一天。请重新显示影响。",
-      "effectFailed": "无法计算影响。请按“显示影响”重试。",
-      "showEffect": "显示影响",
-      "stayCounting": "正在统计保留的补替公共假日…",
-      "stayUnknown": "无法统计保留的补替公共假日。请重新选择日期。",
-      "stay": "{count, plural, =0 {自 {date} 起的公共假日没有已安排的补替公共假日。} other {自 {date} 起的公共假日已安排 # 个补替公共假日，全部保留。}}",
-      "switchOnAll": "为所有[[legalEntity.otherLower]]开启",
-      "changeAll": "更改所有[[legalEntity.otherLower]]的规则",
-      "switchOffAll": "为所有[[legalEntity.otherLower]]关闭",
-      "switchOnOne": "为此[[legalEntity.oneLower]]开启",
-      "changeOne": "更改此[[legalEntity.oneLower]]的规则",
-      "switchOffOne": "为此[[legalEntity.oneLower]]关闭",
-      "saveFollow": "跟随所有[[legalEntity.otherLower]]的统一规则",
-      "saved": "规则已保存。正在检查现有记录。",
-      "savedOff": "规则自 {date} 起关闭。已安排的补替公共假日保留。",
-      "tableTitle": "每年的影响",
-      "columns": {
-        "year": "年份",
-        "employees": "员工",
-        "days": "带薪日",
-        "given": "新增",
-        "moved": "移动",
-        "takenBack": "收回",
-        "review": "人力资源决定",
-        "leave": "新日期已有休假"
-      },
-      "refused": {
-        "notAllowed": "您不能更改此规则。只有所有[[legalEntity.otherLower]]的管理员可以更改统一规则。",
-        "date": "请选择有效的开始日期。最早为 {date}。",
-        "laterThanSaved": "已保存了开始日期相同或更晚的规则。请选择更晚的日期。",
-        "effect": "尚未显示这些选择的影响，或其后已有变动。请先显示影响，再保存。",
-        "nothingToSwitchOff": "自该日期起没有已开启的规则，无需关闭。",
-        "companyOnly": "请先选择[[legalEntity.oneLower]]。"
-      }
-    },
     "check": {
       "title": "正在检查现有记录",
       "done": "现有记录已检查",
       "count": "{checked, number} / {employees, number} 名员工",
-      "hint": "此检查在后台进行。每位员工每天都会重新检查。",
       "attention": "需要核查的员工",
       "failed": "未能完成对此员工的检查，系统会重试。",
-      "conflict": "考勤与日历的日期类型不同。考勤和薪资未更改。请核查以下日期：",
+      "conflict": "考勤记录的日期类型与日历现在的类型不同。考勤和薪资不会自动更改。如果薪资尚未处理，请对以下日期使用“重新计算考勤”：",
       "moreEmployees": "另有 {count, number} 名员工未显示。"
     },
     "list": {
@@ -36852,7 +36781,9 @@
       "movedTo": "该公共假日现为 {date}。",
       "leaveApproved": "已批准的休假涵盖这一天（{same, select, yes {{from}} other {{from} 至 {to}}}）。系统不会更改休假，由人力资源决定。",
       "leavePending": "待批准的休假申请涵盖这一天（{same, select, yes {{from}} other {{from} 至 {to}}}），并仍将其计入。人力资源可请员工重新提交。",
-      "openLeave": "打开休假申请"
+      "openLeave": "打开休假申请",
+      "untilHr": "直至人力资源决定",
+      "untilDate": "直至日期确认"
     },
     "adjusting": {
       "title": "调整补替公共假日",
@@ -36861,12 +36792,12 @@
       "chooseDate": "选择日期",
       "reason": "原因",
       "hint": "请选择公共假日之后的工作日并填写原因。原因会保留在历史中。",
-      "release": "重新按规则处理",
+      "release": "重新由系统决定",
       "waive": "无需补替公共假日",
       "cancel": "取消",
       "save": "保存",
       "saved": "您的决定已保存。",
-      "released": "将重新由规则决定。下次检查时会计算日期。",
+      "released": "将重新由系统决定。下次检查时会计算日期。",
       "openAttendance": "打开 {date} 的考勤",
       "refused": {
         "payroll": "{date} 的薪资已处理。请选择之后薪资周期内的日期。",
@@ -36878,7 +36809,7 @@
         "date": "请选择补替公共假日的日期。",
         "order": "请选择公共假日之后且在雇佣期内的日期。",
         "coverage": "员工在 {date} 不属于同一[[legalEntity.oneLower]]，或记录不明确。请先核查雇佣记录。",
-        "noRule": "此员工没有已开启的规则。请先开启规则。",
+        "noRule": "此公共假日早于公共假日开始移动的日期，因此没有补替公共假日。",
         "workingDay": "{date} 不是此员工的工作日。请选择工作日。",
         "publicHoliday": "{date} 已是公共假日。请选择其他日期。",
         "taken": "{date} 已是此员工的补替公共假日。请选择其他日期。"
@@ -36898,6 +36829,25 @@
       "reason": "原因：{reason}",
       "proposed": "建议日期：{date}"
     }
+  },
+  "dayType": {
+    "used": "采用的日期类型",
+    "also": "当天同时也是",
+    "kinds": {
+      "workday": "工作日",
+      "rest_day": "休息日",
+      "off_day": "非工作日",
+      "public_holiday": "公共假日",
+      "replacement_holiday": "补替公共假日"
+    },
+    "movedTo": "公共假日，已移至 {date}",
+    "withShift": "{day}，{shift}",
+    "reference": "{text}（仅供参考）",
+    "codes": {
+      "public_holiday": "PH",
+      "replacement_holiday": "RPH"
+    },
+    "legend": "{rd} 休息日，{ph} 公共假日，{rph} 补替公共假日。大标签是考勤和薪资采用的日期类型，小标签仅供参考。"
   },
   "overtimePatterns": {
     "quantityPricedInPayroll": "由薪资项目在薪资模块中计价",
@@ -43204,7 +43154,7 @@
       "run": "运行测试",
       "passed": "测试通过",
       "failed": "测试未通过",
-      "payableHelp": "按薪资计算方式舍入到 2 位小数，尚未应用薪资项目自身的按比例和舍入设置。",
+      "payableHelp": "截取到 2 位小数，与薪资对设为“精确（不舍入）”的薪资项目的处理相同。薪资项目自身的按比例和舍入设置会在薪资中应用。",
       "exact": "精确结果：{value}",
       "stepsTitle": "计算步骤",
       "truncated": "仅显示前 {count} 个步骤。",
@@ -49709,16 +49659,16 @@
       },
       "replacementHolidayEffect": {
         "completed": {
-          "title": "规则的影响已计算完成",
-          "body": "尚未开启任何规则。请打开“补替公共假日”查看会给予多少天，再作决定。"
+          "title": "补替公共假日一直生效",
+          "body": "恰逢休息日的公共假日现在一律移至下一个工作日。不再有需要决定的规则。"
         },
         "failed": {
-          "title": "未能计算规则的影响",
-          "body": "没有任何更改。请打开“补替公共假日”重新开始。"
+          "title": "补替公共假日一直生效",
+          "body": "恰逢休息日的公共假日现在一律移至下一个工作日。不再有需要计算的影响。"
         },
         "cancelled": {
-          "title": "已停止计算规则的影响",
-          "body": "没有任何更改。准备好后可重新开始。"
+          "title": "补替公共假日一直生效",
+          "body": "恰逢休息日的公共假日现在一律移至下一个工作日。无需重新开始。"
         }
       }
     },

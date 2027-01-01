@@ -1,4 +1,5 @@
-import { rotationVersionOn, rotationDayOn, type RotationCycle } from '../core/week-pattern';
+import { rotationVersionOn, rotationDayOn, weekDayKindFor, type RotationCycle } from '../core/week-pattern';
+import { decideDay, type DayAlso, type DayUsed, type ScheduledDay } from './day-type';
 /**
  * Monthly roster grid — the pure, CLIENT-SAFE half (item 23390097).
  *
@@ -30,7 +31,7 @@ import { rotationVersionOn, rotationDayOn, type RotationCycle } from '../core/we
 export type AssignedCell = { kind: 'shift'; shiftId: string } | { kind: 'rest' } | null;
 
 /** The person's usual (default) shift, with the weekly pattern that decides which days it covers. */
-export type UsualShift = { shiftId: string; pattern: number[] | null; halfPattern?: number[] | null;
+export type UsualShift = { shiftId: string; pattern: number[] | null; halfPattern?: number[] | null; offPattern?: number[] | null;
   noDefault?: boolean; rotations?: (RotationCycle & {ruleId?:string})[];
   rotationPeriods?: {validFrom:string;ruleId:string|null}[] };
 
@@ -249,6 +250,25 @@ export function resolveRosterCell(iso: string, assigned: AssignedCell, usual: Us
   if (usual.noDefault) return { kind: 'none' };
   const weekday=isoWeekdayOf(iso);
   return (usual.pattern?.includes(weekday)||usual.halfPattern?.includes(weekday)) ? { kind: 'usual', shiftId: usual.shiftId } : { kind: 'off' };
+}
+
+/** What the holiday calendar says about one cell, as `dayContext` carries it. */
+export type RosterHoliday = { publicHoliday?: true; /** The date that holiday was given. */ movedTo?: string; replacementHoliday?: true };
+/**
+ * 274894d1 — the day type that counts on a date with a public holiday or a replacement public holiday, and the other one; null on
+ * every other date, which shows its schedule alone. lib/day-type.ts decides; this only says what the cell is scheduled as.
+ *
+ * `also` is null where the roster knows no schedule (nobody rostered the date and there is no usual shift): the company's standard week
+ * answers there, and the one thing a moved holiday proves about it is that the day is a rest day.
+ */
+export function rosterDayUse(iso: string, cell: ResolvedCell, usual: UsualShift | null | undefined, holiday: RosterHoliday | undefined): { used: DayUsed; also: DayAlso | null } | null {
+  if (!holiday?.publicHoliday && !holiday?.replacementHoliday) return null;
+  const week = { pattern: usual?.pattern ?? null, halfPattern: usual?.halfPattern, offPattern: usual?.offPattern };
+  const scheduled: ScheduledDay = cellIsWorking(cell) ? 'work' : cell.kind === 'rest' ? 'rest'
+    : cell.kind === 'off' ? ((rotationDayForUsual(iso, usual)?.kind ?? weekDayKindFor(week, isoWeekdayOf(iso))) === 'off' ? 'off' : 'rest')
+      : holiday.movedTo ? 'rest' : 'work';
+  const day = decideDay(scheduled, { original: !!holiday.publicHoliday, movedTo: holiday.movedTo ?? null, replacementFor: holiday.replacementHoliday ? iso : null });
+  return { used: day.used, also: cell.kind === 'none' && day.also?.kind !== 'public_holiday' ? null : day.also };
 }
 
 /** Is the person scheduled to WORK on this resolved cell? (`usual` counts — the ghost is a real schedule.) */

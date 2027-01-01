@@ -22,7 +22,7 @@ import { withAndroidSystemDialog } from './android-system-dialog';
 import { PickerField } from './leave-request-form';
 import { useSession } from './session';
 import { fmtCalendarDate, fmtMinutes } from './attendance-format';
-import { TimeZoneNote, scheduleText } from './attendance-records';
+import { TimeZoneNote, dayUseLines, scheduleText } from './attendance-records';
 import { AttendanceGoesTo, attendanceRefusalText } from './attendance-applications';
 import { Icon } from './icon';
 import { tint } from './home-hero';
@@ -123,6 +123,7 @@ export function OvertimePlanScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="teamCalendar" color={palette.accent} size={18} /><Text style={{ color: palette.text, fontSize: 16, fontWeight: '700' }}>{t('otRosterOn', { date: fmtCalendarDate(date) })}</Text></View>
         <LoadState loading={day.loading} hasData={day.data != null} error={day.error} onRetry={day.reload} />
         {found && <Text style={{ color: palette.text, fontSize: 15 }}>{scheduleText(found.day.schedule)}</Text>}
+        {found && dayUseLines(found.day.schedule.dayUse, found.day.schedule.shiftCode).map((line) => <Muted key={line}>{line}</Muted>)}
         {day.data?.outcome === 'refused' && <Muted>{t('otRosterUnavailable')}</Muted>}
       </Card>}
       <View style={{ flexDirection: 'row', gap: 12 }}>

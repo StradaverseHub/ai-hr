@@ -48,13 +48,14 @@ async function rowsOf(table:string,names:ReadonlyMap<string,string>,where=''){
  return rows.map(row=>plain(row.row,names)).sort();
 }
 
-/** What the code before the change paid and stored: its own output for this file, not worked out from the new code. */
+/** What the code before the change paid and stored: its own output for this file, not worked out from the new code. Since 80728604
+ * an item on Exact is cut after two decimals, so the 1 h 40 m at 40.00 is 66.66 (66.666…, 66.67 before): 490.00 + 66.66 + 760.00. */
 const CASH=["allocation","allocations","hourBasis","order","sourceLines"];
 const LINE=["amountMinorUnits","calculationId","date","dayType","earningItemCode","earningItemId","earningItemName","employmentId","evidence","floorEvidence","lineId","payableMinutes","settlementId","sourceId","sourceRevision","treatment"];
-const FIRST={"date":"day1","lineId":"id:id:id:0:policy:0:1080:1180/ot_ranges/ot_ranges_0/0/0","dayType":"workday","evidence":{"id":"id:id:id:0:policy:0:1080:1180/ot_ranges/ot_ranges_0/0/0","gross":{"unit":"money","numerator":"0","denominator":"1"},"rateId":"ot_ranges","source":{"date":"day1","tenantId":"tenant","inputDigest":"hash","attendanceId":"id","employmentId":"hourly","approvalDigest":"hash"},"tierId":"ot_ranges_0","mapping":{"currency":"MYR","earningItemId":"item hourly"},"adjusted":{"unit":"money","numerator":"0","denominator":"1"},"quantity":{"unit":"hours","numerator":"5","denominator":"3"},"segmentId":"id:id:id:0:policy:0:1080:1180","sessionId":"id:id","rawMinutes":{"state":"known","value":{"unit":"minutes","numerator":"100","denominator":"1"}},"payableMinutes":{"unit":"minutes","numerator":"100","denominator":"1"},"approvedMinutes":{"state":"known","value":{"unit":"minutes","numerator":"100","denominator":"1"}},"eligibleMinutes":{"state":"known","value":{"unit":"minutes","numerator":"100","denominator":"1"}},"amountMinorUnits":"0"},"sourceId":"id","treatment":{"epf":false,"pcb":true,"hrdf":false,"socso":true},"employmentId":"hourly","settlementId":"id","calculationId":"id","earningItemId":"item hourly","floorEvidence":{"minimumMinorUnits":"0","countryMinimumApplicable":false},"payableMinutes":{"unit":"minutes","numerator":"100","denominator":"1"},"sourceRevision":2,"earningItemCode":"OTN","earningItemName":"Fictional Normal Overtime","amountMinorUnits":"6667"};
+const FIRST={"date":"day1","lineId":"id:id:id:0:policy:0:1080:1180/ot_ranges/ot_ranges_0/0/0","dayType":"workday","evidence":{"id":"id:id:id:0:policy:0:1080:1180/ot_ranges/ot_ranges_0/0/0","gross":{"unit":"money","numerator":"0","denominator":"1"},"rateId":"ot_ranges","source":{"date":"day1","tenantId":"tenant","inputDigest":"hash","attendanceId":"id","employmentId":"hourly","approvalDigest":"hash"},"tierId":"ot_ranges_0","mapping":{"currency":"MYR","earningItemId":"item hourly"},"adjusted":{"unit":"money","numerator":"0","denominator":"1"},"quantity":{"unit":"hours","numerator":"5","denominator":"3"},"segmentId":"id:id:id:0:policy:0:1080:1180","sessionId":"id:id","rawMinutes":{"state":"known","value":{"unit":"minutes","numerator":"100","denominator":"1"}},"payableMinutes":{"unit":"minutes","numerator":"100","denominator":"1"},"approvedMinutes":{"state":"known","value":{"unit":"minutes","numerator":"100","denominator":"1"}},"eligibleMinutes":{"state":"known","value":{"unit":"minutes","numerator":"100","denominator":"1"}},"amountMinorUnits":"0"},"sourceId":"id","treatment":{"epf":false,"pcb":true,"hrdf":false,"socso":true},"employmentId":"hourly","settlementId":"id","calculationId":"id","earningItemId":"item hourly","floorEvidence":{"minimumMinorUnits":"0","countryMinimumApplicable":false},"payableMinutes":{"unit":"minutes","numerator":"100","denominator":"1"},"sourceRevision":2,"earningItemCode":"OTN","earningItemName":"Fictional Normal Overtime","amountMinorUnits":"6666"};
 const BEFORE={
  pay:{
-  A:["1316.67",{"OTN":{"qty":null,"unit":null,"amount":"1316.67","lines":5}}],
+  A:["1316.66",{"OTN":{"qty":null,"unit":null,"amount":"1316.66","lines":5}}],
   B:["109.50",{"RULES_OT":{"qty":null,"unit":null,"amount":"109.50","lines":2}}],
   C:["182.50",{"OTF":{"qty":6.08,"unit":"hours","amount":"182.50","lines":2}}],
   D:["120.00",{"OTN":{"qty":null,"unit":null,"amount":"120.00","lines":2}}],
@@ -62,7 +63,7 @@ const BEFORE={
  cash:{A:CASH,B:CASH,C:CASH,D:CASH},
  line:{A:[LINE],B:[LINE],C:[[...LINE,'posted'].sort()],D:[LINE]},
  first:FIRST,
- file:{columns:["Fictional Formula Overtime","Fictional Normal Overtime","Fictional rules overtime"],rows:{"Fictional capped worker":["","120.00",""],"Fictional formula worker":["182.50","",""],"Fictional hourly worker":["","1316.67",""],"Fictional money worker":["","","109.50"]}},
+ file:{columns:["Fictional Formula Overtime","Fictional Normal Overtime","Fictional rules overtime"],rows:{"Fictional capped worker":["","120.00",""],"Fictional formula worker":["182.50","",""],"Fictional hourly worker":["","1316.66",""],"Fictional money worker":["","","109.50"]}},
 };
 
 describe('e51a0471 · without a monthly limit nothing changes',()=>{

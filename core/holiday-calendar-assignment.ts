@@ -7,7 +7,8 @@ import { actorOf, appendEvent } from '../db/events';
 import { attendance, employment, employmentHolidayCalendar, holidayGroup, replacementHoliday, toilAccrual } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { holidayDatesFor } from './holidays';
+import { holidayDaysFor } from './holidays';
+import { allHolidayDates } from '../lib/day-type';
 import { companySegmentsForPeriod } from './employment-company';
 import { requirePackFor } from '../localization/registry';
 import { reconcileReplacementHolidaysTx } from './holiday-replacements';
@@ -97,13 +98,15 @@ export async function saveEmploymentHolidayCalendarAssignment(ctx:SessionContext
     const reconciliationEnd=[sourceEnd,...payroll.map(run=>run.end),...replacements.map(row=>row.sourceDate)].sort().at(-1)!;
     const to=[add(reconciliationEnd,366),...days.map(row=>row.attendanceDate),...replacements.flatMap(row=>[row.sourceDate,row.replacementDate].filter((date):date is string=>!!date))].sort().at(-1)!;
     if((Date.parse(to+'T00:00:00Z')-Date.parse(readFrom+'T00:00:00Z'))/86400000>36600)fail('tooMany');
-    const oldDates=await holidayDatesFor(tx,{employmentId:p.employmentId,startDate:readFrom,endDate:to});
+    const oldDays=await holidayDaysFor(tx,{employmentId:p.employmentId,startDate:readFrom,endDate:to});
     if(before)await tx.update(employmentHolidayCalendar).set({supersededAt:new Date()}).where(eq(employmentHolidayCalendar.id,before.id));
     const [saved]=await tx.insert(employmentHolidayCalendar).values({tenantId:ctx.tenantId,employmentId:p.employmentId,
       validFrom:p.startDate,validTo,kind:p.selection.kind,workState,holidayGroupId:groupId,replacesId:before?.id??null,recordedBy}).returning();
     await reconcileReplacementHolidaysTx(tx,ctx,p.employmentId,{sourceWindow:{from:readFrom,to:reconciliationEnd}});
-    const nextDates=await holidayDatesFor(tx,{employmentId:p.employmentId,startDate:readFrom,endDate:to});
-    const changedDates=[...new Set([...oldDates,...nextDates])].filter(date=>oldDates.has(date)!==nextDates.has(date)).sort();
+    const nextDays=await holidayDaysFor(tx,{employmentId:p.employmentId,startDate:readFrom,endDate:to});
+    // A public holiday that stays on its date can still count differently: as the rest day once it has its replacement date (274894d1).
+    const oldDates=allHolidayDates(oldDays),nextDates=allHolidayDates(nextDays);
+    const changedDates=[...new Set([...oldDates,...nextDates])].filter(date=>oldDates.has(date)!==nextDates.has(date)||oldDays.movedTo.has(date)!==nextDays.movedTo.has(date)).sort();
     const affected=payroll.filter(run=>changedDates.some(date=>date>=run.start&&date<=run.end));
     if(affected.some(run=>run.status==='closed'))fail('closedPayroll');
     const credits=await tx.select({date:toilAccrual.workedDate}).from(toilAccrual).where(and(eq(toilAccrual.employmentId,p.employmentId),sql`${toilAccrual.status}<>'reversed'`));

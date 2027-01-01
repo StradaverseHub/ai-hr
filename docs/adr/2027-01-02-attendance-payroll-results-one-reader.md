@@ -52,7 +52,8 @@ stored and read back.
   tell. Attendance Breakdown reads the same table in the same way. A rule that asks once for a statement (`employment_id = any((select
   app.visible_employment_ids())::uuid[]) or app.can_admin_payroll_employment(employment_id) or app.can_admin_payroll_for(company_id)`, as
   migration 0515 did for `attendance`) gave 0.3 and 0.5 seconds for the pages, 14 for the file, and 0.4 for the warning with the right counts. It
-  was tried in a test database only. It needs a migration, which this step does not have.
+  was tried in a test database only. It needs a migration, which this step does not have:
+  step 2 of this board carries it, with a test that compares who sees which rows under both rules, for every kind of reader.
 
 ## Rejected
 

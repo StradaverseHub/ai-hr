@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { inputCls } from '@/components/ui';
 import { formatDmy } from '@/lib/date-display';
+import { dayReferenceText, dayUsedText } from '@/lib/day-type-text';
 import { formatMinutesToHM } from '@/lib/overtime-duration';
 import type { OvertimeApplicationDateInput } from '@/lib/overtime-application';
 import { useApplyDates, type ApplyDateItem } from './apply-dates';
@@ -72,7 +73,7 @@ export function OvertimeDatesTable({ onBehalf = false }: { onBehalf?: boolean })
 }
 
 function DateRow({ item, onBehalf }: { item: ApplyDateItem; onBehalf: boolean }) {
-  const t = useTranslations('me'), locale = useLocale();
+  const t = useTranslations('me'), tDay = useTranslations('dayType'), locale = useLocale();
   const { oneDate, toggle, edit } = useApplyDates();
   const [open, setOpen] = useState(false);
   const { row, ticked, selectable, window, minutes, edited, endsNextDay } = item;
@@ -81,7 +82,7 @@ function DateRow({ item, onBehalf }: { item: ApplyDateItem; onBehalf: boolean })
   // Times of its own that are not a window stay open: the date cannot be sent before they are right.
   const wrong = ticked && edited && minutes === null;
   const editing = ticked && !oneDate && (open || wrong);
-  const kind = row.kind ? t(KIND_LABEL[row.kind]) : '—';
+  const kind = row.dayUse ? dayUsedText(tDay, row.dayUse.used) : row.kind ? t(KIND_LABEL[row.kind]) : '—';
   // Facts of the day itself: the same words whether or not the date is ticked.
   const facts = [row.onLeave ? t('otRangeOnLeave') : null, row.payrollClosed ? t('otRangePayrollClosed') : null].filter(Boolean).join(' · ');
   const shiftName = row.shiftCode ?? row.shiftName, shiftTimes = row.shiftStart && row.shiftEnd ? `${row.shiftStart} – ${row.shiftEnd}` : '';
@@ -108,7 +109,7 @@ function DateRow({ item, onBehalf }: { item: ApplyDateItem; onBehalf: boolean })
       </span>
       <span role="cell" className="whitespace-nowrap font-medium leading-5 tabular-nums [grid-area:date]">{`${weekday}, ${date}`}</span>
       {/* One line each, whatever the day is: a day that becomes another one keeps the height of its row. */}
-      <span role="cell" className="min-w-0 leading-4 [grid-area:day]" title={[kind, facts].filter(Boolean).join(' · ')}>
+      <span role="cell" className="min-w-0 leading-4 [grid-area:day]" title={[kind, row.dayUse && dayReferenceText(tDay, row.dayUse, row.shiftCode), facts].filter(Boolean).join(' · ')}>
         <span className="block truncate">{kind}</span>
         <span className="block h-4 truncate text-[11px] text-amber-800 dark:text-amber-200">{facts}</span>
       </span>

@@ -477,7 +477,7 @@ describe('4e403268 · the dated grid', () => {
     await user.click(screen.getByRole('button', {name: 'Payroll item', expanded: false}));
     await user.click(screen.getByRole('option', { name: /^OT1_5 —/ }));
     await user.click(screen.getByRole('radio', { name: 'Day by day' }));
-    expect(screen.getByText(/rounded to the cent on its own/)).toBeInTheDocument();
+    expect(screen.getByText(/worked out on its own and follows the Pay Item’s Rounding/)).toBeInTheDocument();
   });
 });
 

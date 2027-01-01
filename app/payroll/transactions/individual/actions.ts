@@ -12,6 +12,7 @@ import {
   deriveIndividualTxnAmount,
   employeeDailyRateBasis,
   EmployeeDailyRateUnavailableError,
+  PayItemReadsSavedFormulaError,
   preloadEmployeeDailyRates,
   preloadOrpTotals,
   TxnEffectiveDateInvalidError,
@@ -82,6 +83,8 @@ const txnErrorValues = (e: unknown): { errorValues?: Record<string, string> } =>
   if (e instanceof PayrollExclusionCoversPeriodError) return { errorValues: { period: e.period } };
   // 7fbcc1e0 — whose entry it is and the date the daily rate was read on (the screen formats the date).
   if (e instanceof EmployeeDailyRateUnavailableError) return { errorValues: { employee: e.employeeName, date: e.date } };
+  // The ongoing items, worked out by a saved formula, that the amount reads.
+  if (e instanceof PayItemReadsSavedFormulaError) return { errorValues: { items: e.items.join(', ') } };
   return leftOn ? { errorValues: { leftOn } } : {};
 };
 
@@ -113,6 +116,10 @@ const txnErrorKey = (e: unknown): string =>
       ? e.reason === 'not_daily'
         ? 'dailyRateNotDaily'
         : 'dailyRateMissing'
+    : // The amount reads an ongoing item that a saved formula works out. Before the general branch below, which would
+      // send HR to the Pay Item's set-up, and the set-up is right: the amount is entered instead.
+      e instanceof PayItemReadsSavedFormulaError
+      ? 'readsSavedFormula'
     : // 2da9937a — a pay item that works its amount out from a keyed quantity, saved without one. Two keys
       // rather than one interpolated sentence: the screen resolves an error key with no values, and the
       // operator needs to be told WHICH box, not that a box is missing.
@@ -506,6 +513,9 @@ export type TxnAmountPreview =
       derived: true;
       /** Money, already at two decimals so the form shows the figure that will be stored. */
       amount: string;
+      /** 80728604 — what this calculation was saved as before the item's Rounding was applied once, when that is another
+       *  amount. Only the "identical entry" warning reads it. */
+      amountBefore?: string;
       code: string;
       inputUnit: 'hours' | 'days' | null;
       /** The figure is 0 because a live divisor was zero for this employee — an explanation, not an error.
@@ -520,6 +530,9 @@ export type TxnAmountPreview =
       profileDailyRate?: boolean;
     }
   | { ok: false; error: string; errorValues?: Record<string, string> };
+
+const amountBeforeOf = (amount: number, before: number | undefined) =>
+  before !== undefined && before.toFixed(2) !== amount.toFixed(2) ? { amountBefore: before.toFixed(2) } : {};
 
 /**
  * 2da9937a — show the operator the amount BEFORE they save it.
@@ -561,7 +574,7 @@ export async function previewTxnAmountAction(input: {
       const result=await previewIndividualTxnInput(s,{componentId:input.componentId,employmentId:input.employmentId,companyId:input.companyId,
         payPeriod:input.payPeriod,txnDate:input.txnDate??input.payPeriod+'-01',quantity:input.quantity,unit:input.unit,amount:0,
         method:input.calculationMethod,cycleId:input.cycleId,batchId:input.batchId,exceptTxnIds:input.txnId?[input.txnId]:[]});
-      return {ok:true,derived:true,amount:result.amount.toFixed(2),code:'',inputUnit:null,zeroDivisor:null};
+      return {ok:true,derived:true,amount:result.amount.toFixed(2),...amountBeforeOf(result.amount,result.amountBefore),code:'',inputUnit:null,zeroDivisor:null};
     }
     const d = await deriveIndividualTxnAmount(s, {
       componentId: input.componentId,
@@ -588,6 +601,7 @@ export async function previewTxnAmountAction(input: {
       ok: true,
       derived: true,
       amount: d.amount.toFixed(2),
+      ...amountBeforeOf(d.amount, d.amountBefore),
       code: d.code,
       inputUnit: d.inputUnit,
       zeroDivisor: d.zeroDivisor
@@ -759,8 +773,8 @@ export async function previewTxnAmountsAction(input: {
       // The FIRST zero divisor wins: it is one explanation about this employee and this month, not a
       // per-line fault, so reporting it once is reporting it correctly.
       if (d.zeroDivisor && !zeroDivisor) zeroDivisor = d.zeroDivisor;
-      // PER-DAY ROUNDING, and it happens HERE, once, in the same `toFixed(2)` the single-entry preview and
-      // the write both use. This is why five days of a split can total a cent away from the same hours
+      // PER-DAY ROUNDING: the pricing owner applied the pay item's own Rounding to this date's amount, once (80728604),
+      // as it does for the single-entry preview and the write; `toFixed(2)` only writes it out. This is why five days of a split can total a cent away from the same hours
       // keyed as one figure — the amount shown against a date is the amount that date is worth.
       results.push({ txnDate, quantity: q, amount: d.amount.toFixed(2), ...(d.profileDailyRate && d.dailyRate != null ? { rate: d.dailyRate.toFixed(2) } : {}) });
     }

@@ -56,7 +56,8 @@ export function payrollProrationRatio(
   return {numerator:Math.min(denom,Math.max(0,eligibleDays)),denominator:denom};
 }
 
-/** Existing payroll keeps its original Number quotient and monetary rounding contract. */
+/** Basic Salary and the payslip's own day count keep the original Number quotient. A Pay Item amount is prorated by the
+ * ratio itself (lib/pay-item-rounding.ts). */
 export function payrollProrationFactor(...args:Parameters<typeof payrollProrationRatio>):number{
  const {numerator,denominator}=payrollProrationRatio(...args);return numerator/denominator;
 }

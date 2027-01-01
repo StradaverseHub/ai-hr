@@ -85,7 +85,7 @@ export async function loadOrpTotalsTx(tx:Tx,ctx:SessionContext,p:{companyId:stri
   const rows:ResolvablePayComponent[]=payrollComponentRows({recurring:recurringOf.get(employmentId)??[],batch:batchOf.get(employmentId)??[],ledger:ledgerOf.get(employmentId)??[],withoutAttendanceLines:p.withoutAttendanceLines}).filter(c=>needed.has(c.code.trim().toUpperCase()));
   if(rows.some(c=>!needsNoOwnFigures(c.rule)))return null;
   const basic=Number(record.basic),amounts=resolvePayComponentSet(rows,{basic,daysWorked:dim,hours:0,calendarDays:dim,components:{BASIC:basic},orpTotals:{basic,members}});
-  return Object.fromEntries(p.refs.map(ref=>[ref,sumOrpTotal(basic,rows.map((c,i)=>({code:c.code,amount:amounts[i],rounding:c.rounding})),members[ref])]));
+  return Object.fromEntries(p.refs.map(ref=>[ref,sumOrpTotal(basic,rows.map((c,i)=>({code:c.code,amount:amounts[i],rounding:c.rounding,settled:c.settled})),members[ref])]));
  };
  const finished=new Map<string,OrpTotals|null>();
  for(const [at,subject] of subjects){

@@ -2,12 +2,12 @@
  * 2026 and 2027 and stay valid afterwards: ./replacement-holiday-dates. November 2026 has its Sundays on 01, 08, 15, 22 and 29. */
 import {randomUUID} from 'node:crypto';
 import type {TransactionSql} from 'postgres';
-import {eq} from 'drizzle-orm';
-import type {SessionContext} from '../../db/client';
+import {eq,sql} from 'drizzle-orm';
+import type {SessionContext,Tx} from '../../db/client';
 import * as schema from '../../db/schema';
 import {hireEmployee} from '../../core/org';
 import {assignDefaultShift,createShift} from '../../core/roster';
-import {saveReplacementHolidayPolicy,type ReplacementPolicyInput} from '../../core/holiday-replacements';
+import {addAlwaysOnReplacementPolicyTx} from '../../core/holiday-replacements';
 import {setAttendancePolicy} from '../../packs/attendance/service';
 import {adminCtx,createAppUser,owner,type Base} from '../harness';
 import {RULE_START} from './replacement-holiday-dates';
@@ -36,8 +36,16 @@ export async function secondCompany(b:Base,legalName='Fictional Beta Sdn Bhd'){
  await workingPolicy(b,row.id);
  return {companyId:row.id,departmentId:department.id};
 }
-export const ruleInput=(over:Partial<ReplacementPolicyInput>={}):ReplacementPolicyInput=>({companyId:null,effectiveFrom:RULE_START,regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:true,searchDays:366,reason:'Fictional rule for every company.',...over});
-export const saveRule=async(b:Base,over:Partial<ReplacementPolicyInput>={},ctx:SessionContext=adminCtx(b))=>saveReplacementHolidayPolicy(ctx,ruleInput(over));
+type Version=Omit<typeof schema.replacementHolidayPolicy.$inferInsert,'id'|'tenantId'|'createdAt'>;
+export const ruleInput=(over:Partial<Version>={}):Version=>({companyId:null,effectiveFrom:RULE_START,regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:true,searchDays:366,reason:'Fictional rule for every company.',createdBy:'fixture',...over});
+/** A version of the rule, as HR saved one until revision 2; from then on nobody does. Without changes: switched on for every company since RULE_START. */
+export const saveRule=async(b:Base,over:Partial<Version>={})=>(await owner.db.insert(schema.replacementHolidayPolicy).values({...ruleInput(over),tenantId:b.tenantId}).returning({id:schema.replacementHolidayPolicy.id}))[0];
+/** A version as it was stored at its time: on any date, and without queueing anybody. */
+export async function storedVersion(b:Base,over:Partial<Version>){
+ return owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);return (await tx.insert(schema.replacementHolidayPolicy).values({...ruleInput(over),tenantId:b.tenantId}).returning({id:schema.replacementHolidayPolicy.id}))[0];});
+}
+/** What every organisation has: the version that is always on, from 1 November 2026. */
+export const alwaysOn=(tenantId:string)=>owner.db.transaction(tx=>addAlwaysOnReplacementPolicyTx(tx as unknown as Tx,tenantId));
 /** An HR administrator of one company, with a login and a grant of its own. */
 export async function companyAdmin(b:Base,companyId:string):Promise<SessionContext>{
  const [person]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Fictional Company HR',primaryEmail:`${randomUUID()}@fixture.test`}).returning();

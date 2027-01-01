@@ -24,6 +24,7 @@ import { AnchoredPanel, useAnchoredPanel } from '@/components/ui/anchored-panel'
  * the ratchet, so the check lives where it is allowed to and a divergence fails tsc, not just one file.
  */
 type OtByRate = { flat: number|null; ot00: number|null; ot10: number|null; ot15: number|null; ot20: number|null; ot30: number|null };
+import { dayReferenceText, dayUsedText } from '@/lib/day-type-text';
 import { fmtClock, fmtHours2, fmtShort } from './attendance-format';
 
 /**
@@ -116,6 +117,7 @@ export function AttendanceFigureCells({
 }: AttendanceFigureCellsProps) {
   const t = useTranslations('attendance');
   const te = useTranslations('attendance.explain');
+  const tDay = useTranslations('dayType');
   const panelId = useId();
   // The open CELL, not the open section: all six OT columns explain the same section, so keying the panel
   // on the section alone would open six identical panels at once, stacked on one another.
@@ -198,7 +200,8 @@ export function AttendanceFigureCells({
         </p>
         <dl className="mt-1 space-y-1 text-xs">
           {fact(te('sourceLabel'), te(`source.${schedule.source}`))}
-          {fact(te('dayTypeLabel'), te(`dayType.${schedule.dayType}`))}
+          {fact(te('dayTypeLabel'), schedule.dayUse ? dayUsedText(tDay, schedule.dayUse.used) : te(`dayType.${schedule.dayType}`))}
+          {schedule.dayUse && fact(tDay('also'), dayReferenceText(tDay, schedule.dayUse) ?? '')}
           {fact(
             te('shiftWindow'),
             schedule.startAbs == null || schedule.endAbs == null

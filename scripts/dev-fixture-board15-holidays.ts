@@ -8,7 +8,6 @@ import {createCompany,createBusinessUnit,createDepartment,assignRole} from '../c
 import {hireEmployee} from '../core/org';
 import {createShift,assignDefaultShift} from '../core/roster';
 import {setAttendancePolicy} from '../packs/attendance/service';
-import {saveReplacementHolidayPolicy} from '../core/holiday-replacements';
 import {listReplacementHolidays} from '../core/holiday-replacement-read';
 import {sweepReplacementHolidayQueue} from './replacement-holiday-sweep';
 import {addHolidayDays} from '../lib/holiday-replacement';
@@ -55,7 +54,7 @@ async function main(){
   if(!company){const made=await createCompany(bootstrap,{legalName:`Replacement holiday ${key} (fictional)`,companyLabel:label,country:'MY',currency:'MYR'});[company]=await owner.db.select().from(s.company).where(eq(s.company.id,made.id));await owner.db.update(s.company).set({defaultWorkState:'Selangor'}).where(eq(s.company.id,company.id));}
   if(key==='EMPTY'){scenarios.push({key,companyId:company.id});continue;}
   let [original]=await owner.db.select().from(s.holiday).where(and(eq(s.holiday.companyId,company.id),eq(s.holiday.name,'Fictional original public holiday')));
-  if(!original)[original]=await owner.db.insert(s.holiday).values({tenantId,country:'MY',companyId:company.id,holidayDate:addHolidayDays(todayInKualaLumpur(),3),name:'Fictional original public holiday'}).returning();
+  if(!original)[original]=await owner.db.insert(s.holiday).values({tenantId,country:'MY',companyId:company.id,holidayDate:addHolidayDays(todayInKualaLumpur(),3),name:'Fictional original public holiday',tentative:key==='REVIEW'}).returning();
   const sourceDate=original.holidayDate,next=addHolidayDays(sourceDate,1),dow=(date:string)=>new Date(date+'T00:00:00Z').getUTCDay()||7;
   if(key==='B'){
    const [following]=await owner.db.select().from(s.holiday).where(and(eq(s.holiday.companyId,company.id),eq(s.holiday.name,'Fictional following public holiday')));
@@ -72,8 +71,7 @@ async function main(){
   let [emp]=person?await owner.db.select().from(s.employment).where(and(eq(s.employment.personId,person.id),eq(s.employment.companyId,company.id))):[];
   if(!emp){const made=await hireEmployee(ctx,{person:{fullName:`Holidays fictional ${key}`,primaryEmail:email},companyId:company.id,departmentId:department.id,employmentType:'full_time',hiredOn:addHolidayDays(todayInKualaLumpur(),-90)});[emp]=await owner.db.select().from(s.employment).where(eq(s.employment.id,made.employmentId));await assignDefaultShift(ctx,{employmentId:emp.id,shiftId:shift.id});}
   const user=await principal(ctx,key.toLowerCase(),emp.personId,'employee',company.id);
-  const policies=await owner.db.select().from(s.replacementHolidayPolicy).where(eq(s.replacementHolidayPolicy.companyId,company.id));
-  if(!policies.length&&key!=='REVIEW')await saveReplacementHolidayPolicy(ctx,{companyId:company.id,effectiveFrom:todayInKualaLumpur(),regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:false,searchDays:30,reason:'Fictional explicit company rule for local verification; no statutory applicability inferred.'});
+  // No rule to save: every organisation has the one that is always on. REVIEW waits because its holiday date is not confirmed yet.
   const [attendancePolicy]=await owner.db.select().from(s.attendancePolicy).where(eq(s.attendancePolicy.companyId,company.id));
   if(!attendancePolicy)await setAttendancePolicy(ctx,{companyId:company.id,workStart:'09:00',workEnd:'18:00',breakMinutes:60,lateAfter:'09:00',halfDayBefore:'13:00',workingDays:[1,2,3,4,5,6,7]});
   scenarios.push({key,companyId:company.id,employmentId:emp.id,userId:user.id,sourceDate});

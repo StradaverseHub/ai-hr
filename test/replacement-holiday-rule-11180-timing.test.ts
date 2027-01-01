@@ -11,12 +11,14 @@
  * WHAT IS MEASURED, for the group administrator, an administrator granted all 71 companies one by one and an administrator of one
  * company, in the application role under explain (analyze, buffers): the versions a page reads, the cases of 1,000 employees, a page
  * of the list (first, searched, last), the assigned days from a date, leave on a replacement public holiday, the progress of the
- * check, and the payroll runs that hold a day. Then, by the clock: how long saving the rule holds the Access lock with 5,000
- * employees to queue, and how many of them one pass of the minute runner checks. Every figure is printed as `POLICY_TIMING_11180`,
+ * check, and the payroll runs that hold a day. Then, by the clock: how long a new version takes that queues 5,000 employees (since
+ * 274894d1, revision 2, only migration 11200 and the set-up of an organisation add one), and how many of them one pass of the minute
+ * runner checks. Every figure is printed as `POLICY_TIMING_11180`,
  * `RULE_SAVE_11180` or `FIRST_CHECK_11180`, then json. All names are invented. */
 import { eq, sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { listReplacementHolidayPolicies, reconcileReplacementHolidays } from '../core/holiday-replacements';
+import { reconcileReplacementHolidays } from '../core/holiday-replacements';
+import { replacementCheck } from '../core/replacement-holiday-check';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { runProvisionPass } from '../scripts/provision-runner';
@@ -88,7 +90,7 @@ async function ask<T extends Record<string, unknown>>(persona: Persona, statemen
 }
 
 describe('11180 at group scale (71 companies, 5,000 employments)', () => {
-  it('saving the rule holds the Access lock for about a second, and one pass of the minute runner stays inside its time', async () => {
+  it('a new version queues everybody in about a second, and one pass of the minute runner stays inside its time', async () => {
     const save = async (label: string, over: Parameters<typeof saveRule>[1]) => {
       const started = performance.now();
       await saveRule(b, over);
@@ -97,7 +99,6 @@ describe('11180 at group scale (71 companies, 5,000 employments)', () => {
       console.log('RULE_SAVE_11180 ' + JSON.stringify({ label, ms, queued }));
       return ms;
     };
-    // The exclusive lock is the transaction's first statement: the whole call is the longest it can be held.
     const saves = [await save('all companies, first version', {}), await save('all companies, next version', { effectiveFrom: on('2026-02-01') }), await save('one company', { companyId: fixture.singleCompanyId })];
     for (const ms of saves) expect(ms).toBeLessThanOrEqual(2_500);
 
@@ -153,9 +154,9 @@ describe('11180 at group scale (71 companies, 5,000 employments)', () => {
       const mine = persona === 'single' ? [...companyOf].filter(([, company]) => company === fixture.singleCompanyId).map(([id]) => id) : [...companyOf.keys()];
       expect(mine.length).toBeGreaterThan(persona === 'single' ? 0 : 4900);
 
-      const versions = await observeStatements(() => listReplacementHolidayPolicies(ctxOf(persona), fixture.companyIds));
-      expect(versions.result.filter((row) => row.companyId === null)).toHaveLength(2);
-      expect(new Set(versions.result.flatMap((row) => row.companyId ?? [])).size).toBe(persona === 'single' ? 1 : fixture.companyIds.length);
+      // What the page reads: the organisation's two versions, the one saved for a company above, and three for each company.
+      const versions = await observeStatements(() => replacementCheck(ctxOf(persona)));
+      expect(versions.result!.starts).toHaveLength(persona === 'single' ? 2 + 1 + 3 : 2 + 1 + 3 * fixture.companyIds.length);
       await expectBounded(`versions | ${persona}`, 'versions', versions.statements, /from "replacement_holiday_policy"/i);
 
       const asked = persona === 'single' ? mine : thousand;

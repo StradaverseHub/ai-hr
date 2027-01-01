@@ -1,5 +1,6 @@
 import type { StatutorySource } from '@/localization/my/statutory-config';
 import { MY_HRDF, type StatutoryRuleset } from '@/localization/my/statutory-tables';
+import { bandFrom } from '@/localization/contribution-band';
 import { Button } from '@/components/ui';
 import { archiveStatutoryComponentAction } from './actions';
 
@@ -29,6 +30,13 @@ export const pct = (n: number): string => {
 export const rm = (n: number): string => `RM ${n.toLocaleString('en-MY')}`;
 export const fmtUpTo = (n: number | null, top: string): string =>
   n == null || !Number.isFinite(n) ? top : rm(n);
+/** Board db78f269 — where row `i` starts, by the rule payroll charges with (RM0.01 for the first row). */
+export const fmtFrom = (bands: { upTo: number }[], i: number): string => rm(bandFrom(i === 0 ? null : bands[i - 1].upTo));
+/** "RM 0.01 – RM 30" from the start of row `first` to the end of row `last`; an open-ended last row reads "RM 5,900.01 and above". */
+export const fmtBandRange = (bands: { upTo: number }[], first: number, last: number, top: string): string => {
+  const to = fmtUpTo(bands[last].upTo, top);
+  return to === top ? `${fmtFrom(bands, first)} ${top}` : `${fmtFrom(bands, first)} – ${to}`;
+};
 
 export function SourceMeta({ src, label }: { src?: StatutorySource; label: string }) {
   if (!src) return null;

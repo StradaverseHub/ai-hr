@@ -5,6 +5,7 @@
  *  - the rule of the organisation is one per date, is read by its own administrators only, and may carry a case of any of its companies;
  *  - a version may start on 1 January of last year, not earlier, and only a company's own version can follow the organisation;
  *  - a second run of the migrator changes nothing.
+ * It stops at 11180: 11200 adds the version that always applies, and its own test is replacement-holidays-always-on-11200-upgrade.
  * Fictional rows only; hosted only. */
 import { randomUUID } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,13 +28,15 @@ it('keeps every stored rule, case and queue row, and lets one rule serve every c
   const adminUrl = new URL(sourceUrl); adminUrl.pathname = '/postgres';
   const admin = postgres(adminUrl.toString(), { max: 1 });
   const destinationUrl = new URL(sourceUrl); destinationUrl.pathname = '/' + name;
-  const before = mkdtempSync(join(tmpdir(), 'aihr-pre11180-'));
+  const before = mkdtempSync(join(tmpdir(), 'aihr-pre11180-')), upTo = mkdtempSync(join(tmpdir(), 'aihr-11180-'));
   const journal = JSON.parse(readFileSync('db/migrations/meta/_journal.json', 'utf8')) as { entries: { tag: string }[] };
   const start = journal.entries.findIndex((entry) => entry.tag === TAG);
   expect(start).toBeGreaterThan(0);
-  mkdirSync(join(before, 'meta'));
-  writeFileSync(join(before, 'meta', '_journal.json'), JSON.stringify({ ...journal, entries: journal.entries.slice(0, start) }));
-  for (const entry of journal.entries.slice(0, start)) copyFileSync(join('db/migrations', entry.tag + '.sql'), join(before, entry.tag + '.sql'));
+  for (const [folder, entries] of [[before, journal.entries.slice(0, start)], [upTo, journal.entries.slice(0, start + 1)]] as const) {
+    mkdirSync(join(folder, 'meta'));
+    writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify({ ...journal, entries }));
+    for (const entry of entries) copyFileSync(join('db/migrations', entry.tag + '.sql'), join(folder, entry.tag + '.sql'));
+  }
   const year = Number(todayInKualaLumpur().slice(0, 4)), today = todayInKualaLumpur();
   let target: ReturnType<typeof createDb> | undefined;
   try {
@@ -75,7 +78,7 @@ it('keeps every stored rule, case and queue row, and lets one rule serve every c
     const old = await kept();
     expect([old.policies.length, old.cases.length, old.revisions.length, old.queue.length]).toEqual([2, 2, 2, 2]);
 
-    await migrate(db.db, { migrationsFolder: 'db/migrations' });
+    await migrate(db.db, { migrationsFolder: upTo });
 
     // 1. Everything as it was: no rule is saved, nobody is queued again, nothing is assigned.
     expect(await kept()).toEqual(old);
@@ -104,14 +107,14 @@ it('keeps every stored rule, case and queue row, and lets one rule serve every c
 
     const ledger = async () => (await db.client`select hash, created_at::text from drizzle.__drizzle_migrations order by created_at, id`).map((r) => ({ ...r }));
     const applied = await ledger(), after = await kept();
-    expect(applied).toHaveLength(journal.entries.length);
-    await migrate(db.db, { migrationsFolder: 'db/migrations' });
+    expect(applied).toHaveLength(start + 1);
+    await migrate(db.db, { migrationsFolder: upTo });
     expect(await ledger()).toEqual(applied);
     expect(await kept()).toEqual(after);
   } finally {
     if (target) await target.client.end();
     await admin.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
     await admin.end();
-    rmSync(before, { recursive: true, force: true });
+    for (const folder of [before, upTo]) rmSync(folder, { recursive: true, force: true });
   }
 }, 420_000);

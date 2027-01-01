@@ -3,11 +3,12 @@ import type { attendanceApplicationDetail } from '@/packs/attendance/service';
 import { originalAttendanceReview } from '@/lib/attendance-review-evidence';
 import { attendanceHistoryDate } from '@/lib/attendance-history-filter';
 import { autoPreplannedWithdrawalCause } from '@/lib/auto-preplanned-overtime';
+import { dayReferenceText, dayUsedText, type DayTypeTexts } from '@/lib/day-type-text';
 import { Card } from './ui';
 type Detail = NonNullable<Awaited<ReturnType<typeof attendanceApplicationDetail>>>;
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
-export function AttendanceApplicationSections({ detail, locale, t }: { detail: Detail; locale: string; t: Translate }) {
+export function AttendanceApplicationSections({ detail, locale, t, dayType }: { detail: Detail; locale: string; t: Translate; dayType: DayTypeTexts & ((key: 'used' | 'also') => string) }) {
   const a = detail.application, review = detail.review, record = review?.record, schedule = review?.schedule;
   const date = (v: string) => attendanceHistoryDate(v, locale);
   const instant = (v: Date) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur' }).format(v);
@@ -41,7 +42,8 @@ export function AttendanceApplicationSections({ detail, locale, t }: { detail: D
         {schedule ? fields([
           [t('recordedWindow'), `${anchoredClock(schedule.startAbs)} → ${anchoredClock(schedule.endAbs)}`],
           [t('requiredDuration'), duration(schedule.dayType === 'workday' ? schedule.normalMinutesOverride ?? schedule.scheduledMinutes : null)],
-          [t('dayKindLabel'), t(`dayKinds.${schedule.dayType}`)], [t('currentShiftName'), review.currentShiftName ?? t('notRecorded')],
+          [schedule.dayUse ? dayType('used') : t('dayKindLabel'), schedule.dayUse ? dayUsedText(dayType, schedule.dayUse.used) : t(`dayKinds.${schedule.dayType}`)],
+          ...(schedule.dayUse ? [[dayType('also'), dayReferenceText(dayType, schedule.dayUse) ?? '']] as [string, string][] : []), [t('currentShiftName'), review.currentShiftName ?? t('notRecorded')],
         ]) : <p className="text-sm text-muted-foreground">{t('scheduleUnavailable')}</p>}
       </section>
       <section className="space-y-3 border-t border-border pt-4"><h3 className="text-sm font-medium">{t('currentAttendance')}</h3>

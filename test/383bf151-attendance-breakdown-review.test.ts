@@ -70,6 +70,21 @@ describe('383bf151 · assembly from stored facts only', () => {
     expect(cells[headers.indexOf('col.ot20')]).toBe(30);
   });
 
+  // 274894d1: 08 Nov 2026 is a rest day and a public holiday with its replacement on 09 Nov.
+  it('a date with two day types names the one used and, beside it, the other one', () => {
+    const rows = [
+      row({date: '2026-11-08', dayType: 'rest_day', dayUse: {used: 'rest_day', also: {kind: 'public_holiday', movedTo: '2026-11-09'}}}),
+      row({date: '2026-11-09', dayType: 'holiday', shiftCode: 'DAY', dayUse: {used: 'replacement_holiday', also: {kind: 'workday'}}}),
+      row({date: '2026-11-10', shiftCode: 'DAY'}),
+    ];
+    const out = assembleAttendanceBreakdown(new Map([[E1, rows]]), facts({}), '2026-11-08', '2026-11-10');
+    expect(out.days.map((d) => [d.date, d.dayType, d.dayAlso ?? null])).toEqual([
+      ['2026-11-08', 'rest', {dayType: 'holiday', movedTo: '2026-11-09'}], ['2026-11-09', 'replacement', {dayType: 'normal', movedTo: null}], ['2026-11-10', 'normal', null]]);
+    const headers = breakdownDailyHeaders(t), at = (i: number) => breakdownDailyCells(out.days[i], t, 's').slice(headers.indexOf('col.dayType'), headers.indexOf('col.dayAlso') + 1);
+    expect(headers.indexOf('col.dayAlso')).toBe(headers.indexOf('col.dayType') + 1);
+    expect([at(0), at(1), at(2)]).toEqual([['dayType.rest', 'alsoMoved(date=09-Nov-2026)'], ['dayType.replacement', 'alsoShift(day=dayType.normal,shift=DAY)'], ['dayType.normal', '-']]);
+  });
+
   it('a pattern day with no recorded calculation reads Not recorded, never a zero', () => {
     const r = row({formulaOvertime: {} as never, otMinutes: 60});
     const out = assembleAttendanceBreakdown(new Map([[E1, [r]]]), facts({}), '2026-03-02', '2026-03-02');

@@ -6,6 +6,7 @@
  *  - a save adds a version, versions are never changed, an old screen is refused; the tick on the legal note is the person's own;
  *  - codes are unique, 100 templates can be on, the order has one place each; delete keeps the history;
  *  - the Audit Trail never holds a salary figure; the record and "Check matches" stay inside the administrator's companies. */
+import { jsonWithoutIds } from './helpers/leaf-values';
 import {randomUUID} from 'node:crypto';
 import {and,asc,eq,sql,type SQL} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
@@ -213,7 +214,7 @@ describe('the Audit Trail',()=>{
   const events=await owner.db.select().from(s.domainEvent).where(and(eq(s.domainEvent.aggregateType,'overtime-claim-template'),eq(s.domainEvent.aggregateId,made.id)));
   expect(events.map(event=>event.eventType.split('.')[1]).sort()).toEqual(['created','deleted','disabled','enabled','updated']);
   expect(events.every(event=>event.actorId===hr.userId)).toBe(true);
-  expect(JSON.stringify(events.map(event=>event.payload))).not.toMatch(/4321|876[56]/);
+  expect(jsonWithoutIds(events.map(event=>event.payload))).not.toMatch(/4321|876[56]/);
   expect(events.find(event=>event.eventType.endsWith('updated'))!.payload).toMatchObject({salaryRangeChanged:true});
  },60_000);
 });

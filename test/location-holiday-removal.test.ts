@@ -277,8 +277,8 @@ describe('ADR-0086 — the site register removed from holiday resolution', () =>
     expect(holidayMemoKey(dated)).toEqual(holidayMemoKey({ ...base, companySegments: companySegments.map(segment => ({ ...segment })) }));
 
     // Only original calendars may be shared. A fresh per-employee Set receives replacement dates.
-    expect(holidays).toContain('dates = await originalHolidayDatesFor(tx, one)');
-    expect(holidays).toContain('out.set(id, new Set(dates))');
+    expect(holidays).toContain('rows = await originalHolidayCalendarFor(tx, one)');
+    expect(holidays).toContain('holidayDaysFrom(originals.get(id) ?? [], moves.get(id) ?? [], { startDate, endDate })');
     const unionStart = holidays.indexOf('export async function holidayDatesByEmployment(');
     const unionEnd = holidays.indexOf('\n}', unionStart);
     expect(unionStart).toBeGreaterThan(-1);
