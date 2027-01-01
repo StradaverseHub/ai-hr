@@ -99,8 +99,8 @@ describe('Back Pay with a pay item worked out by a saved formula', () => {
   const byFormula = (formulaId: string) => ({ kind: 'formula_builder' as const, formulaId, dependencies: [] });
   const give = (employmentId: string, componentId: string, amount = 0, effectiveFrom = '2026-01-01') =>
     setEmploymentPayComponent(ctx, { employmentId, componentId, amount, effectiveFrom, allowZeroAmount: true });
-  async function runAndClose(period: string) {
-    const { batchId } = await createBatch(ctx, { companyId: base.companyId, payPeriod: period });
+  async function runAndClose(period: string, payrollCycleId?: string) {
+    const { batchId } = await createBatch(ctx, { companyId: base.companyId, payPeriod: period, payrollCycleId });
     await generatePayslips(ctx, { batchId });
     await closeBatch(ctx, { batchId });
     return batchId;
@@ -283,6 +283,28 @@ describe('Back Pay with a pay item worked out by a saved formula', () => {
     const { row, total } = await calculate();
     expect(row(ann, 'LEVEL')).toMatchObject({ needsReview: true, reviewReason: 'formulaNotReadBack' });
     expect(total).toBe(1000);
+  });
+
+  it('lists the item for review when its formula reads a month whose own salary changes in the same back pay', async () => {
+    const [cycle] = await owner.db.insert(schema.payrollCycle)
+      .values({ tenantId: base.tenantId, companyId: base.companyId, name: 'Fictional Regular', code: 'REG', runType: 'regular' }).returning();
+    const ann = await hire('Fictional Formula Ann', 5000), bea = await hire('Fictional Formula Bea', 5000);
+    await runAndClose(FEBRUARY, cycle.id);
+    await saveFormula('FROM_LAST', `Return {#Basic} * 0.1 + {#AnotherPayItems}("BASIC", "${FEBRUARY}", "REG", "1") * 0.01`);
+    const last = await item('LAST', byFormula('FROM_LAST'));
+    for (const e of [ann, bea]) await give(e, last, 0, `${MARCH}-01`);
+    const march = await runAndClose(MARCH, cycle.id);
+    expect([await paidLine(march, ann, 'LAST'), await paidLine(march, bea, 'LAST')]).toEqual([550, 550]);
+    await raise(ann, 6000, `${FEBRUARY}-01`);
+    await raise(bea, 6000, `${MARCH}-01`);
+
+    const { row, total } = await calculate();
+    // February's payslip says 5,000 and is never rewritten, but Ann's February salary is now 6,000.
+    expect(row(ann, 'LAST')).toMatchObject({ needsReview: true, reviewReason: 'formulaNotReadBack' });
+    expect(row(ann, 'LAST')?.byPeriod[MARCH]).toMatchObject({ old: 550, new: null, diff: 0 });
+    // Bea's February did not change: 6,000 × 10% + 5,000 × 1% = 650.
+    expect(row(bea, 'LAST')?.byPeriod[MARCH]).toMatchObject({ old: 550, new: 650, diff: 100 });
+    expect(total).toBe(3100);
   });
 
   it('calculates a formula item that paid nothing that month and earns an amount at the new salary', async () => {

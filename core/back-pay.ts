@@ -398,7 +398,8 @@ const isFormulaRefusal = (error: unknown) =>
  * saved each calculation (`pay_formula_evaluation`) with the formula revision, every value it read and the amount, and
  *  1. the calculation at the OLD salary must give back exactly that, and
  *  2. the calculation at the NEW salary may read only what the old one read. A salary that takes another branch of the
- *     formula would otherwise read a value nobody can show that month had.
+ *     formula would otherwise read a value nobody can show that month had. Nor may it read the result of a month this
+ *     back pay changes too ({#AnotherPayItems}): that payslip still holds the amount before the change.
  * An item that fails either, or that the run saved nothing for, is in `notReadBack`, and the caller lists it for review
  * without a figure. Its amount stands at 0 inside the calculation only so that the other items can still be worked out.
  *
@@ -412,6 +413,8 @@ async function paidMonthFormulasTx(
     employmentId: string;
     period: string;
     factor: number;
+    /** The earliest month this back pay changes for the employee. */
+    changedFrom: string;
     rows: readonly ResolvablePayComponent[];
     oldScope: PayRuleScope;
     newScope: PayRuleScope;
@@ -490,9 +493,11 @@ async function paidMonthFormulasTx(
   const proven = (code: string) => {
     const before = calculated(atOld, code);
     const known = new Set(before.flatMap((c) => c.reads.map(readKey)));
+    const stands = (r: FormulaRead) =>
+      r.code === 'Basic' || (known.has(readKey(r)) && !(r.code === 'AnotherPayItems' && String(r.args[1]?.value) >= p.changedFrom));
     const proofs = (list: Parameters<typeof calculationProof>[0][]) => list.map(calculationProof).sort().join('\n');
     return before.length > 0 && proofs(before) === proofs(savedOf(code))
-      && calculated(atNew, code).every((c) => c.reads.every((r) => r.code === 'Basic' || known.has(readKey(r))));
+      && calculated(atNew, code).every((c) => c.reads.every(stands));
   };
   return {
     atOld: runtimeOf(atOld),
@@ -557,6 +562,12 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
   const { members: orpMembers } = planOrpTotals(catalog);
   const ruleByCode = new Map<string, PayRule | null>(catalog.map((c) => [c.code.trim().toUpperCase(), c.rule]));
   const catalogById = new Map(catalog.map((c) => [c.id, c]));
+
+  const changedFrom = new Map<string, string>();
+  for (const c of p.candidates) for (const period of c.affectedPeriods) {
+    const first = changedFrom.get(c.employmentId);
+    if (!first || period < first) changedFrom.set(c.employmentId, period);
+  }
 
   for (const cand of p.candidates) {
     const history = historyByEmp.get(cand.employmentId) ?? [];
@@ -775,7 +786,9 @@ async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: Arre
         const newScope = scopeAt(newBasic, reworkedBasic);
         // An item worked out by a saved formula needs the sources the payroll run gave the same evaluator.
         const formulas = paid.some((c) => c.rule?.kind === 'formula_builder')
-          ? await paidMonthFormulasTx(tx, ctx, { slip, employmentId: cand.employmentId, period, factor, rows: paid, oldScope, newScope })
+          ? await paidMonthFormulasTx(tx, ctx, {
+            slip, employmentId: cand.employmentId, period, factor, changedFrom: changedFrom.get(cand.employmentId) ?? period, rows: paid, oldScope, newScope,
+          })
           : null;
         const oldResolved = resolvePayComponentSet(paid, { ...oldScope, formulaBuilder: formulas?.atOld });
         const newResolved = resolvePayComponentSet(paid, { ...newScope, formulaBuilder: formulas?.atNew });
