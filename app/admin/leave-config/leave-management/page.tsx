@@ -31,8 +31,9 @@ import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labe
 import { isPoolBorrower } from '@/lib/shared-leave-balance';
 import { applicableOverview, groupOverviewRows } from '@/lib/leave-entitlement-overview';
 
-/** One collapse state for this screen alone (r369): folding the list here says nothing about Employee Balances. */
-const PANEL_COOKIE = 'leave-management-panel';
+/** 1e25a432 — how HR left the employee list of this screen: '0' hidden, otherwise open. A new name on purpose: until then the
+ *  list closed by itself at every choice and wrote that down as `leave-management-panel`, which nobody had asked for. */
+const PANEL_COOKIE = 'leave-management-list';
 const ROUTE = '/admin/leave-config/leave-management';
 const TABS = ['entitlement', 'history', 'adjustments'] as const;
 type Tab = (typeof TABS)[number];
@@ -199,39 +200,38 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
       : { key: 'available', label: tf(LEAVE_FIGURE_LABEL_KEY.available), value: formatDays(openRow.available), negative: openRow.available < 0 },
   ] : [];
 
-  const panelCookies = await cookies();
-  const panelDefaultOpen = !profile || (panelCookies.get(`${PANEL_COOKIE}-selected`)?.value === profile.employmentId && panelCookies.get(PANEL_COOKIE)?.value === '1');
+  const panelDefaultOpen = (await cookies()).get(PANEL_COOKIE)?.value !== '0';
   const dash = '—';
 
   return (
     <WorkspaceFrame title={header.title} description={header.description}>
       <CollapsibleEmployeePanel
         defaultOpen={panelDefaultOpen}
-        collapseOnSelection={profile?.employmentId ?? null}
+        workspace={{ selected: profile?.employmentId ?? null }}
         cookieKey={PANEL_COOKIE}
         title={t('panelHeading')}
-        hideLabel={tInq('panelHide')}
-        showLabel={tInq('panelShow')}
         detailHeader={
           profile ? (
-            <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey="" watchViews={false} loadingLabel={t('loading')}>
-              {/* The employee header: name and Employee ID prominent, then the five profile fields. */}
-              <div className="min-w-0 flex-1 space-y-2" data-testid="leave-management-header" data-employment-id={profile.employmentId}>
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h2 className="text-lg font-semibold text-foreground">{profile.name}</h2>
-                  <span className="text-sm font-medium tabular-nums text-muted-foreground">
-                    {t('employeeId')}: <span className="text-foreground">{profile.employeeCode ?? dash}</span>
-                  </span>
+            <div className="min-w-0 flex-1">
+              <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey="" watchViews={false} loadingLabel={t('loading')}>
+                {/* The employee header: name and Employee ID prominent, then the five profile fields. */}
+                <div className="space-y-2" data-testid="leave-management-header" data-employment-id={profile.employmentId}>
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <h2 className="text-lg font-semibold text-foreground">{profile.name}</h2>
+                    <span className="text-sm font-medium tabular-nums text-muted-foreground">
+                      {t('employeeId')}: <span className="text-foreground">{profile.employeeCode ?? dash}</span>
+                    </span>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-3 xl:grid-cols-5">
+                    <div className="min-w-0"><dt className="text-muted-foreground">{tPeople('company')}</dt><dd className="truncate text-foreground">{profile.company}</dd></div>
+                    <div className="min-w-0"><dt className="text-muted-foreground">{t('department')}</dt><dd className="truncate text-foreground">{profile.department ?? dash}</dd></div>
+                    <div className="min-w-0"><dt className="text-muted-foreground">{t('position')}</dt><dd className="truncate text-foreground">{profile.position ?? dash}</dd></div>
+                    <div className="min-w-0"><dt className="text-muted-foreground">{t('grade')}</dt><dd className="truncate text-foreground">{profile.grade ?? dash}</dd></div>
+                    <div className="min-w-0"><dt className="text-muted-foreground">{t('status')}</dt><dd><StatusBadge status={profile.status} label={tStatus(profile.status)} /></dd></div>
+                  </dl>
                 </div>
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-3 xl:grid-cols-5">
-                  <div className="min-w-0"><dt className="text-muted-foreground">{tPeople('company')}</dt><dd className="truncate text-foreground">{profile.company}</dd></div>
-                  <div className="min-w-0"><dt className="text-muted-foreground">{t('department')}</dt><dd className="truncate text-foreground">{profile.department ?? dash}</dd></div>
-                  <div className="min-w-0"><dt className="text-muted-foreground">{t('position')}</dt><dd className="truncate text-foreground">{profile.position ?? dash}</dd></div>
-                  <div className="min-w-0"><dt className="text-muted-foreground">{t('grade')}</dt><dd className="truncate text-foreground">{profile.grade ?? dash}</dd></div>
-                  <div className="min-w-0"><dt className="text-muted-foreground">{t('status')}</dt><dd><StatusBadge status={profile.status} label={tStatus(profile.status)} /></dd></div>
-                </dl>
-              </div>
-            </WorkspaceSwitchGuard>
+              </WorkspaceSwitchGuard>
+            </div>
           ) : (
             <h2 className="min-w-0 flex-1 text-sm font-semibold text-foreground">{t('selectTitle')}</h2>
           )
@@ -254,6 +254,7 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
                 showSort
                 showFilterChips
                 announceSelection
+                besideWorkspace
                 defaultSort={LEAVE_MANAGEMENT_DEFAULT_SORT}
               />
             </div>
