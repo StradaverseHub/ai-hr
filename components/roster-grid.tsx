@@ -607,7 +607,8 @@ export function RosterGrid({
                     <td
                       key={d.iso}
                       title={[words, leaveNote].filter(Boolean).join(' · ') || undefined}
-                      className={`p-0.5 text-center ${weekend ? 'bg-amber-50 dark:bg-amber-500/10' : ''}`}
+                      // 274894d1 — Atelier's wide cell padding would leave the small label no room: "Public holiday" is read whole.
+                      className={`p-0.5 px-0.5! text-center ${weekend ? 'bg-amber-50 dark:bg-amber-500/10' : ''}`}
                       style={{ width: DATE_W, minWidth: DATE_W, maxWidth: DATE_W }}
                     >
                       {canEdit ? (

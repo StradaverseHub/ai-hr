@@ -130,7 +130,7 @@ export default async function MyRosterPage({
 
       {/* View switch on the left, window stepper on the right — the approved picture's control row. */}
       <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs uppercase tracking-wide text-muted-foreground">{t('myRoster.viewLabel')}</span>
           <div className="flex items-center rounded-md border border-border p-0.5">
             {MY_ROSTER_VIEWS.map((k) => (
@@ -147,7 +147,7 @@ export default async function MyRosterPage({
             ))}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={calendarHref(stepMyRosterWindow(w, -1))} className={stepCls} aria-label={t('myRoster.previous')}>
             ‹
           </Link>

@@ -47,7 +47,8 @@ export function ReplacementCases({rows,filters,companies,years,size,history,adju
  const show=(next:ReplacementListFilters)=>start(()=>router.push(pageHref(REPLACEMENT_LIST_PATH,{...replacementListParams(next),size}),{scroll:false}));
  const filtered=Object.keys(filters).length>0;
  return <Card data-replacement-cases="">
-  {statement&&<div className="px-4 pt-4">{statement}</div>}
+  {/* Atelier draws a card's filters and pager before the rest of it; the sentence stays above them. */}
+  {statement&&<div className="px-4 pt-4 atelier:-order-3!">{statement}</div>}
   <CaseFilters filters={filters} companies={companies} years={years} show={show} busy={busy}/>
   {children}
   <StackedTable label={t('title')} wrapHeadings className={cn('transition-opacity',busy&&'opacity-60')}>

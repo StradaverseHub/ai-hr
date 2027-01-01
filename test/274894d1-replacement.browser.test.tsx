@@ -254,7 +254,7 @@ const LONG = [...ROWS, caseRow({ id: 'b1', name: 'Muhammad Hafizuddin bin Abdul 
 const screenOf = (width: Width, locale: Locale, { history = null, checking = false }: { history?: ReplacementHistory | null; checking?: boolean } = {}) => (
   <Frame width={width} locale={locale}>
     <div data-testid="list"><ReplacementCases rows={LONG} filters={{}} companies={COMPANIES} years={['2027', '2026', '2025']} size="" history={history} adjust={server.adjust}
-      statement={<AlwaysOnStatement since="2026-11-01" progress={{ active: checking, checked: checking ? 1_250 : 4_900, employees: 4_900 }} />}><p className="p-4 text-sm">1-5</p></ReplacementCases></div>
+      statement={<AlwaysOnStatement since="2026-11-01" progress={{ active: checking, checked: checking ? 1_250 : 4_900, employees: 4_900 }} />}><div data-ui-pager data-ui-pager-compact className="atelier-pager">1–5 / 5</div></ReplacementCases></div>
   </Frame>
 );
 const list = () => screen.getByTestId('list');
@@ -295,6 +295,9 @@ describe('the page', () => {
       const main = screen.getByTestId('main');
       expect([...overruns(main), ...spills(main)]).toEqual([]);
       inWindow(width);
+      // What is always done is read first, in every look: Atelier draws a card's filters and pager before the rest of it.
+      const [said, filters, pager, table] = ['[data-replacement-statement]', 'form[role="search"]', '[data-ui-pager]', 'table'].map((part) => at(list().querySelector(part)!));
+      expect([said.bottom <= filters.top, filters.bottom <= table.top, pager.bottom <= table.top], `${look}: the order of the card`).toEqual([true, true, true]);
       const days = [...list().querySelectorAll<HTMLElement>('[data-case-days]')];
       expect(days).toHaveLength(LONG.length);
       for (const day of days) expect(day.scrollWidth).toBeLessThanOrEqual(day.clientWidth);

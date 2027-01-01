@@ -132,9 +132,12 @@ it('names the same day type on every page, and nothing moves',async({signal})=>{
   for(const size of ['wide','phone'] as const){
    {const {page,name}=await open(locale,size,b.adminUserId,'roster',`/roster?companyId=${b.companyId}&month=${MONTH}`,'main [data-day-also]','main h1, main thead th');
     for(const words of [sunday,monday])expect.soft(await page.getByRole('button',{name:`${words.used}. ${words.also}`}).count(),`${name}: ${words.used}, for both employees`).toBe(2);
+    if(locale==='en')expect.soft(await page.locator('[data-day-also]').evaluateAll(all=>all.filter(el=>el.scrollWidth>el.clientWidth).map(el=>el.textContent)),`${name}: every small label is whole`).toEqual([]);
     await page.context().close();}
    {const {page,name}=await open(locale,size,b.adminUserId,'list',`/admin/holidays/replacements?year=${SUN.slice(0,4)}`,`main :text("${CODE}")`,'main h1, main h2, main label, main thead th');
     const text=(await page.locator('main').textContent())!;for(const words of [t.kinds.rest_day,t.kinds.replacement_holiday,formatDmy(SUN),formatDmy(MON)])expect.soft(text,name).toContain(words);
+    const order=await page.locator('main [data-replacement-cases]').evaluate(card=>['[data-replacement-statement]','form[role="search"]','table'].map(part=>card.querySelector(part)!.getBoundingClientRect()).map(r=>[r.top,r.bottom]));
+    expect.soft(order[0][1],`${name}: the sentence is above the filters`).toBeLessThanOrEqual(order[1][0]);expect.soft(order[1][1],`${name}: the filters are above the list`).toBeLessThanOrEqual(order[2][0]);
     await page.context().close();}
   }
  }
