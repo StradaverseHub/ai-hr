@@ -328,6 +328,7 @@
  "app/admin/rewards/exemptions/actions.ts#addSharingEvidenceAction": "test/reward-budget-sharing-db.test.ts",
  "app/admin/rewards/exemptions/actions.ts#previewSharingAction": "test/reward-budget-sharing-db.test.ts",
  "app/admin/rewards/exemptions/actions.ts#saveSharingAction": "test/reward-budget-sharing-db.test.ts",
+ "app/leave/application-status/actions.ts#cancelLeaveApplicationAction": "test/leave-application-cancel-0c66303a-db.test.ts",
  "app/leave/application-status/actions.ts#decideLeaveApplicationAction": "test/leave-application-history-cost-46df174c-db.test.ts",
  "app/leave/application-status/actions.ts#decideLeaveApplicationCancellationAction": "test/leave-application-history-cost-46df174c-db.test.ts",
  "app/leave/application-status/actions.ts#decideLeaveApplicationDatesAction": "test/leave-application-history-cost-46df174c-db.test.ts",

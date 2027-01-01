@@ -5,15 +5,24 @@
  * fixture before the page was removed, so they still say what each file has to hold: which rows, in which columns, with which
  * figures. Every cell is a literal; none is computed from the code that writes it.
  *
- * Mocked: who is asking and for which companies, and next-intl's request catalogue (the shipping messages; a missing key
- * throws). Everything else is the production path. All names are invented.
+ * The files now come from Application History (Export) and from Leave Management (Export Balances). Each question is asked there and at
+ * the address it was asked at before, which keeps answering; both have to give the rows written here. What is new is the order of a file
+ * of pending leave: the order of that list, longest waiting first.
+ *
+ * Mocked: the login, the request's cookies, and next-intl's request catalogue (the shipping messages; a missing key throws).
+ * Everything else is the production path. All names are invented.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { SessionContext } from '../db/client';
 
-const held = vi.hoisted(() => ({ locale: 'en', scope: undefined as unknown }));
-vi.mock('@/lib/scope', () => ({ scopedSession: async () => held.scope }));
+const held = vi.hoisted(() => ({ locale: 'en', session: undefined as unknown, companies: undefined as string | undefined }));
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers(),
+  cookies: async () => ({ get: (name: string) => (name === 'company_scope' && held.companies ? { name, value: held.companies } : undefined), getAll: () => [], has: () => false }),
+}));
+vi.mock('../lib/session', async (original) => ({ ...(await original<typeof import('../lib/session')>()),
+  getSession: async () => held.session, getBrowserCommandSession: async () => held.session }));
 vi.mock('next-intl/server', async () => {
   const { createTranslator } = await import('next-intl');
   const { messagesForLocale } = await import('../i18n/catalogs');
@@ -25,13 +34,17 @@ vi.mock('next-intl/server', async () => {
   };
 });
 
+import { GET as newBalances } from '../app/admin/leave-config/leave-management/export/route';
+import { GET as newRecords } from '../app/leave/application-status/export/route';
 import { GET as oldRecords } from '../app/leave/employee-records/export/route';
 import { GET as oldBalances } from '../app/leave/employee-balances/export/route';
 import { openLeaveYear } from '../core/leave';
 import { hireEmployee } from '../core/org';
 import * as s from '../db/schema';
+import { locales } from '../i18n/config';
 import { parseCsv } from '../lib/csv';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { applicationRecordsHref, parseApplicationStatusQuery } from '../lib/leave-application-status';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 const RETAIL = 'Acme Sdn Bhd', LOGISTICS = 'Beta Logistics Sdn Bhd';
@@ -43,6 +56,8 @@ const TRIP = id('a1b2c3d4'), FEVER = id('b2c3d4e5'), REFUSED = id('c3d4e5f6'), E
 let b: Base, logisticsId: string, fleetId: string, sickId: string, emergencyId: string;
 /** HR of both companies, of the first company only, and somebody who is not HR at all. */
 let hrOfBoth: SessionContext, hrOfRetail: SessionContext, manager: SessionContext;
+/** HR of another customer. */
+let stranger: SessionContext;
 
 beforeAll(async () => {
   await migrateTestDb();
@@ -96,6 +111,7 @@ beforeAll(async () => {
   const [line] = await owner.db.insert(s.appUser).values({ tenantId: t, workosUserId: 'user_files_manager', personId: ben.personId }).returning({ id: s.appUser.id });
   await owner.db.insert(s.roleAssignment).values({ tenantId: t, appUserId: line!.id, companyId: null, role: 'manager' });
   manager = { ...hrOfBoth, userId: line!.id, personId: ben.personId, roles: ['manager'] };
+  stranger = adminCtx(await seedBase());
   // The fixture stands on its own: nothing above left a second request behind.
   expect(await owner.db.select({ id: s.leaveRequest.id }).from(s.leaveRequest).where(eq(s.leaveRequest.tenantId, t))).toHaveLength(7);
 }, 240_000);
@@ -104,7 +120,8 @@ afterAll(closeAll);
 type Get = (req: Request) => Promise<Response>;
 /** Asks for a file as `who`, with these companies chosen at the top of the screen. */
 async function ask(get: Get, query: string, who: SessionContext = hrOfBoth, companies: string[] = [b.companyId, logisticsId]) {
-  held.scope = { s: who, scopeIds: companies, allowedCount: companies.length };
+  held.session = who;
+  held.companies = companies.join(',');
   return get(new Request(`http://leave.test/file?${query}`));
 }
 async function file(get: Get, query: string, who?: SessionContext, companies?: string[]) {
@@ -114,6 +131,10 @@ async function file(get: Get, query: string, who?: SessionContext, companies?: s
   const [head, ...rows] = parseCsv(await res.text());
   return { head, rows, name: res.headers.get('content-disposition') };
 }
+
+/** The cells of an Excel file (a table of HTML), row by row, without the headings. */
+const cellsOf = (workbook: string) => [...workbook.matchAll(/<tr>((?:<td[^>]*>[^<]*<\/td>)+)<\/tr>/g)].map(([, row]) => [...row!.matchAll(/<td[^>]*>([^<]*)<\/td>/g)]
+  .map(([, cell]) => cell!.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')));
 
 const RECORD_COLUMNS = ['Employee ID', 'Reference', 'Employee', 'Company', 'Department', 'Start date', 'End date', 'Days', 'Leave Code', 'Status', 'Reason', 'Attachment', 'Applied', 'Final Approval Date'];
 /** One row for each request, as the file prints it. */
@@ -130,41 +151,109 @@ const ROW = {
 type Row = keyof typeof ROW;
 const rowsOf = (names: readonly Row[]) => names.map((name) => ROW[name]);
 
-/** The same question at the old address, and the rows it has to answer with, latest application first. */
-const RECORD_CASES: readonly { it: string; old: () => string; rows: readonly Row[] }[] = [
-  { it: 'nothing chosen', old: () => '', rows: ['errand', 'moving', 'fever', 'urgent', 'givenBack', 'refused', 'trip'] },
-  { it: 'one status', old: () => 'status=approved', rows: ['errand', 'urgent', 'trip'] },
-  { it: 'a department', old: () => `department=${b.deptB}`, rows: ['errand', 'refused'] },
-  { it: 'two leave types', old: () => `type=${sickId}&type=${emergencyId}`, rows: ['fever', 'urgent'] },
+/** One question, as it was asked at the old address and as Application History asks it, and the rows both have to answer with, latest
+ *  application first. */
+const RECORD_CASES: readonly { it: string; old: () => string; now: () => string; rows: readonly Row[] }[] = [
+  { it: 'nothing chosen', old: () => '', now: () => 'statuses=all', rows: ['errand', 'moving', 'fever', 'urgent', 'givenBack', 'refused', 'trip'] },
+  { it: 'one status', old: () => 'status=approved', now: () => 'status=approved', rows: ['errand', 'urgent', 'trip'] },
+  { it: 'a department', old: () => `department=${b.deptB}`, now: () => `statuses=all&department=${b.deptB}`, rows: ['errand', 'refused'] },
+  { it: 'two leave types', old: () => `type=${sickId}&type=${emergencyId}`, now: () => `statuses=all&type=${sickId}&type=${emergencyId}`, rows: ['fever', 'urgent'] },
   // Leave that touches the range, also where it starts before it or ends after it.
-  { it: 'leave dates', old: () => 'from=2026-12-16&to=2026-12-29', rows: ['errand', 'moving', 'givenBack', 'refused'] },
+  { it: 'leave dates', old: () => 'from=2026-12-16&to=2026-12-29', now: () => 'statuses=all&from=2026-12-16&to=2026-12-29', rows: ['errand', 'moving', 'givenBack', 'refused'] },
   // The day in Malaysia, not the day in UTC.
-  { it: 'the day it was applied for', old: () => 'dateMode=applied&from=2026-12-10&to=2026-12-10', rows: ['fever'] },
-  { it: 'a name', old: () => 'q=kumar', rows: ['urgent', 'givenBack'] },
-  { it: 'an employee ID', old: () => 'q=a-002', rows: ['errand', 'refused'] },
-  { it: 'the reference as the page prints it', old: () => 'q=%23a1b2c3d4', rows: ['trip'] },
-  { it: 'the start of a reference', old: () => 'q=c3d4e5', rows: ['refused'] },
-  { it: 'nothing found', old: () => 'q=nobody', rows: [] },
-  { it: 'several together', old: () => `status=approved&type=${b.annualLeaveTypeId}&from=2026-12-01`, rows: ['errand'] },
+  { it: 'the day it was applied for', old: () => 'dateMode=applied&from=2026-12-10&to=2026-12-10', now: () => 'statuses=all&appliedFrom=2026-12-10&appliedTo=2026-12-10', rows: ['fever'] },
+  { it: 'a name', old: () => 'q=kumar', now: () => 'statuses=all&q=kumar', rows: ['urgent', 'givenBack'] },
+  { it: 'an employee ID', old: () => 'q=a-002', now: () => 'statuses=all&q=a-002', rows: ['errand', 'refused'] },
+  { it: 'the reference as the page prints it', old: () => 'q=%23a1b2c3d4', now: () => 'statuses=all&q=%23a1b2c3d4', rows: ['trip'] },
+  { it: 'the start of a reference', old: () => 'q=c3d4e5', now: () => 'statuses=all&q=c3d4e5', rows: ['refused'] },
+  { it: 'nothing found', old: () => 'q=nobody', now: () => 'statuses=all&q=nobody', rows: [] },
+  { it: 'several together', old: () => `status=approved&type=${b.annualLeaveTypeId}&from=2026-12-01`, now: () => `status=approved&type=${b.annualLeaveTypeId}&from=2026-12-01`, rows: ['errand'] },
 ];
 
 describe('the file of leave records', () => {
-  it.each(RECORD_CASES)('$it', async ({ old, rows }) => {
-    const { head, rows: got } = await file(oldRecords, old());
-    expect(head).toEqual(RECORD_COLUMNS);
-    expect(got).toEqual(rowsOf(rows));
+  it.each(RECORD_CASES)('$it', async ({ old, now, rows }) => {
+    for (const [where, got] of [['Application History', await file(newRecords, now())], ['the address it had before', await file(oldRecords, old())]] as const) {
+      expect(got.head, where).toEqual(RECORD_COLUMNS);
+      expect(got.rows, where).toEqual(rowsOf(rows));
+    }
   });
 
-  it('covers the companies chosen at the top of the screen, and of those only the ones this HR administrator has', async () => {
-    expect((await file(oldRecords, '', hrOfBoth, [logisticsId])).rows).toEqual(rowsOf(['urgent', 'givenBack']));
-    expect((await file(oldRecords, '', hrOfRetail)).rows).toEqual(rowsOf(['errand', 'moving', 'fever', 'refused', 'trip']));
+  it('of one status is in the order of that list: what waits longest first, and decided leave latest first', async () => {
+    const day = todayInKualaLumpur();
+    for (const [query, rows, name] of [
+      ['', ['fever', 'moving'], `leave-records-pending-${day}`], ['status=rejected', ['refused'], `leave-records-rejected-${day}`],
+      ['status=cancelled', ['givenBack'], `leave-records-cancelled-${day}`], ['status=approved', ['errand', 'urgent', 'trip'], `leave-records-approved-${day}`],
+    ] as const) {
+      const got = await file(newRecords, query);
+      expect([query, got.rows, got.name]).toEqual([query, rowsOf(rows), `attachment; filename="${name}.csv"`]);
+    }
+    expect((await ask(newRecords, 'statuses=all')).headers.get('content-disposition')).toBe(`attachment; filename="leave-records-all-statuses-${day}.csv"`);
+  });
+
+  it('holds what the filters of the page hold, as the page itself asks for it, and not only the page that is open', async () => {
+    // The address of the second page of a list, with a panel open: the file is the whole list.
+    const query = parseApplicationStatusQuery({ status: 'approved', from: '2026-12-01', size: '50', page: '2', after: ERRAND, request: URGENT });
+    for (const [every, rows] of [[false, ['errand', 'urgent']], [true, ['errand', 'moving', 'fever', 'urgent', 'givenBack', 'refused']]] as const) {
+      const [path, asked] = applicationRecordsHref(query, { every, format: 'csv' }).split('?');
+      expect(path).toBe('/leave/application-status/export');
+      expect((await file(newRecords, asked!)).rows).toEqual(rowsOf(rows));
+    }
+  });
+
+  it('of leave that waits to be cancelled, and for an approver', async () => {
+    await owner.db.insert(s.leaveCancellationRequest).values({ tenantId: b.tenantId, leaveRequestId: TRIP, employmentId: (await owner.db.select({ e: s.leaveRequest.employmentId }).from(s.leaveRequest).where(eq(s.leaveRequest.id, TRIP)))[0]!.e, cancelDates: ['2026-11-04'], requestedDays: '1', status: 'pending' });
+    try {
+      expect((await file(newRecords, 'status=approved&cancelling=1')).rows).toEqual(rowsOf(['trip']));
+      // All statuses: what the four boxes count with that choice. It narrows Approved only.
+      expect((await file(newRecords, 'status=approved&cancelling=1&statuses=all')).rows).toEqual(rowsOf(['moving', 'fever', 'givenBack', 'refused', 'trip']));
+    } finally {
+      await owner.db.delete(s.leaveCancellationRequest).where(eq(s.leaveCancellationRequest.leaveRequestId, TRIP));
+    }
+  });
+
+  it('as Excel has the same cells', async () => {
+    for (const [get, query] of [[newRecords, 'statuses=all&format=xlsx'], [oldRecords, 'format=xlsx']] as const) {
+      const res = await ask(get, query), text = await res.text();
+      expect(res.headers.get('content-type')).toBe('application/vnd.ms-excel; charset=utf-8');
+      // In a spreadsheet file the mark before a formula is not needed: the cell is text.
+      expect(cellsOf(text)).toEqual(rowsOf(['errand', 'moving', 'fever', 'urgent', 'givenBack', 'refused', 'trip']).map((row) => row.map((cell) => (cell === "'=1+1" ? '=1+1' : cell))));
+    }
+  });
+
+  it.each([['Application History', newRecords, 'statuses=all'], ['the address it had before', oldRecords, '']] as const)('%s: covers the companies chosen at the top of the screen, and of those only the ones this HR administrator has', async (_, get, query) => {
+    expect((await file(get, query, hrOfBoth, [logisticsId])).rows).toEqual(rowsOf(['urgent', 'givenBack']));
+    expect((await file(get, query, hrOfRetail)).rows).toEqual(rowsOf(['errand', 'moving', 'fever', 'refused', 'trip']));
+    // A choice of a company she does not have is no choice at all: her own.
+    expect((await file(get, query, hrOfRetail, [logisticsId])).rows).toEqual(rowsOf(['errand', 'moving', 'fever', 'refused', 'trip']));
+    expect((await file(get, query, stranger)).rows).toEqual([]);
+  });
+
+  it('a company or a leave type of somebody else is refused, not left out', async () => {
+    for (const query of [`company=${logisticsId}`, `company=${b.companyId}&company=${logisticsId}`]) expect((await ask(newRecords, query, hrOfRetail)).status, query).toBe(400);
+    expect((await ask(newRecords, `type=${b.annualLeaveTypeId}`, stranger)).status).toBe(400);
   });
 
   it('is refused for somebody who is not HR, and for filters that cannot be read', async () => {
-    expect((await ask(oldRecords, '', manager)).status).toBe(403);
+    for (const get of [newRecords, oldRecords]) expect((await ask(get, '', manager)).status).toBe(403);
     for (const query of ['type=annual', 'from=2026-12-31&to=2026-12-01', 'status=waiting-list', 'format=pdf']) {
-      const res = await ask(oldRecords, query);
-      expect([query, res.status, await res.text()]).toEqual([query, 400, expect.stringMatching(/\S/)]);
+      for (const get of [newRecords, oldRecords]) {
+        const res = await ask(get, query);
+        expect([query, res.status, await res.text()]).toEqual([query, 400, expect.stringMatching(/\S/)]);
+      }
+    }
+    expect((await ask(newRecords, 'statuses=some')).status).toBe(400);
+  });
+
+  it('is written in every language', async () => {
+    try {
+      for (const locale of locales) {
+        held.locale = locale;
+        const got = await file(newRecords, 'statuses=all');
+        expect([got.head!.length, got.rows.length], locale).toEqual([14, 7]);
+        expect(await file(oldRecords, ''), locale).toMatchObject({ head: got.head, rows: got.rows });
+      }
+    } finally {
+      held.locale = 'en';
     }
   });
 });
@@ -201,9 +290,9 @@ const BALANCE_CASES: readonly { it: string; query: () => string; rows: () => str
   { it: 'a department and two leave types', query: () => `department=${b.deptA}&type=${sickId}&type=${emergencyId}`, rows: () => [BALANCES.aisyah.emergency, BALANCES.aisyah.sick] },
 ];
 
-describe('the file of leave balances', () => {
+describe.each([['Leave Management', newBalances], ['the address it had before', oldBalances]] as const)('the file of leave balances: %s', (_, get) => {
   it.each(BALANCE_CASES)('$it', async ({ query, rows }) => {
-    const got = await file(oldBalances, `asOf=${AS_OF}&${query()}`);
+    const got = await file(get, `asOf=${AS_OF}&${query()}`);
     expect(got.head).toEqual(BALANCE_COLUMNS);
     expect(got.rows).toEqual(rows());
     expect(got.name).toBe(`attachment; filename="leave-balances-all-employees-${AS_OF}.csv"`);
@@ -211,23 +300,49 @@ describe('the file of leave balances', () => {
 
   it('is as at the date that was chosen', async () => {
     // On 1 November the trip of the 2nd had not been taken, and nobody waited for a decision.
-    const { rows } = await file(oldBalances, `asOf=2026-11-01&type=${b.annualLeaveTypeId}&department=${b.deptA}`);
+    const { rows } = await file(get, `asOf=2026-11-01&type=${b.annualLeaveTypeId}&department=${b.deptA}`);
     const taken = BALANCE_COLUMNS.indexOf('Taken'), balance = BALANCE_COLUMNS.indexOf('Balance'), date = BALANCE_COLUMNS.indexOf('Date');
     expect(rows.map((row) => [row[1], row[taken], row[balance], row[date]])).toEqual([['Aisyah Binti Omar', '0.00', '17.50', '2026-11-01']]);
     // Without a date it is today's.
-    expect((await ask(oldBalances, `type=${sickId}`)).headers.get('content-disposition')).toBe(`attachment; filename="leave-balances-all-employees-${todayInKualaLumpur()}.csv"`);
+    expect((await ask(get, `type=${sickId}`)).headers.get('content-disposition')).toBe(`attachment; filename="leave-balances-all-employees-${todayInKualaLumpur()}.csv"`);
   });
 
   it('covers the companies chosen at the top of the screen, and of those only the ones this HR administrator has', async () => {
-    expect((await file(oldBalances, `asOf=${AS_OF}`, hrOfBoth, [logisticsId])).rows).toEqual(all('chandra'));
-    expect((await file(oldBalances, `asOf=${AS_OF}`, hrOfRetail)).rows).toEqual([...all('devi'), ...all('aisyah'), ...all('ben')]);
+    expect((await file(get, `asOf=${AS_OF}`, hrOfBoth, [logisticsId])).rows).toEqual(all('chandra'));
+    expect((await file(get, `asOf=${AS_OF}`, hrOfRetail)).rows).toEqual([...all('devi'), ...all('aisyah'), ...all('ben')]);
+    expect((await file(get, `asOf=${AS_OF}`, hrOfRetail, [logisticsId])).rows).toEqual([...all('devi'), ...all('aisyah'), ...all('ben')]);
+    expect((await file(get, `asOf=${AS_OF}`, stranger)).rows).toEqual([]);
+  });
+
+  it('as Excel has the same cells', async () => {
+    const res = await ask(get, `asOf=${AS_OF}&format=xlsx`);
+    expect(res.headers.get('content-disposition')).toBe(`attachment; filename="leave-balances-all-employees-${AS_OF}.xls"`);
+    expect(cellsOf(await res.text())).toEqual([...all('devi'), ...all('aisyah'), ...all('ben'), ...all('chandra')]);
   });
 
   it('is refused for somebody who is not HR, and for filters that cannot be read', async () => {
-    expect((await ask(oldBalances, '', manager)).status).toBe(403);
+    expect((await ask(get, '', manager)).status).toBe(403);
     for (const query of ['type=annual', 'asOf=31-12-2026', 'format=pdf']) {
-      const res = await ask(oldBalances, query);
+      const res = await ask(get, query);
       expect([query, res.status, await res.text()]).toEqual([query, 400, expect.stringMatching(/\S/)]);
     }
   });
+});
+
+describe('a file of more than 10,000 requests', () => {
+  it('is refused whole with the reason, and with one request less it is given whole', async () => {
+    await owner.client`insert into leave_request(tenant_id,employment_id,leave_type_id,start_date,end_date,days,status,reason,created_at)
+      select r.tenant_id,r.employment_id,r.leave_type_id,date '2025-03-03',date '2025-03-03',1,'rejected','Fictional',timestamptz '2025-02-01 09:00+08'+g*interval '1 second'
+      from leave_request r cross join generate_series(1,9994) g where r.id=${TRIP}::uuid`;
+    expect((await owner.db.select({ n: sql<number>`count(*)::int` }).from(s.leaveRequest).where(eq(s.leaveRequest.tenantId, b.tenantId)))[0]!.n).toBe(10_001);
+    for (const [get, query] of [[newRecords, 'statuses=all'], [oldRecords, '']] as const) {
+      const res = await ask(get, query);
+      expect([res.status, await res.text()]).toEqual([400, 'Export exceeds 10,000 rows. Narrow the filters and try again.']);
+    }
+    await owner.client`delete from leave_request where id in (select id from leave_request where reason='Fictional' limit 1)`;
+    for (const [get, query] of [[newRecords, 'statuses=all'], [oldRecords, '']] as const) {
+      const { rows } = await file(get, query);
+      expect([rows.length, rows.slice(0, 7)]).toEqual([10_000, rowsOf(['errand', 'moving', 'fever', 'urgent', 'givenBack', 'refused', 'trip'])]);
+    }
+  }, 120_000);
 });
