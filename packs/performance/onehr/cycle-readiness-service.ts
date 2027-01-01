@@ -7,6 +7,7 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import type { SessionContext, Tx } from '../../../db/client';
 import { calibrationGroup, leaderSeat, onehrCalibration, onehrReview, performanceReview } from '../../../db/schema';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
+import { trackedScope } from './department-review';
 import { assessmentAdminCompaniesTx, assessmentAdminReadCycleTx } from './admin-report-service';
 import { profitCurveFor } from './calibration-curve-model';
 import {
@@ -89,7 +90,7 @@ async function loadTx(tx: Tx, cycleId: string) {
   const sessions = await tx
     .select()
     .from(onehrCalibration)
-    .where(and(eq(onehrCalibration.cycleId, cycleId), ne(onehrCalibration.tier, 'final')));
+    .where(and(eq(onehrCalibration.cycleId, cycleId), ne(onehrCalibration.tier, 'final'), trackedScope(cycle.status === 'closed')));
   const today = todayInKualaLumpur();
   const seats = await currentSeatsTx(tx, today);
 

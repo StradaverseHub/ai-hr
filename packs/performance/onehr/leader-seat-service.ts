@@ -482,6 +482,9 @@ async function applyHodPlanTx(tx: Tx, ctx: SessionContext, plan: HodPlan, opts: 
       if (!target) continue;
       if (placed.some((e) => e.review_id === reviewId)) { result.keptInPlace++; continue; }
       if (!(await flag(tx, sql`app.assessment_review_participates(${reviewId}::uuid)`))) continue;
+      // An HOD may lead people of another business group: their scope then belongs to no one company.
+      await tx.update(onehrCalibration).set({ companyId: null }).where(and(eq(onehrCalibration.id, target), sql`${onehrCalibration.companyId} is not null
+        and not exists (select 1 from performance_onehr_review o where o.review_id=${reviewId}::uuid and (o.company_id=${onehrCalibration.companyId} or app.is_company_descendant(o.company_id,${onehrCalibration.companyId})))`));
       await tx.insert(onehrCalibrationEntry).values({ tenantId: ctx.tenantId, sessionId: target, reviewId, employmentId: r.subjectEmploymentId });
       result.added++;
     }
@@ -867,7 +870,7 @@ const anchorKindOf: Record<GeneratedTier, 'hod' | 'bu_ceo' | 'bg_ceo' | 'group_c
 export type GeneratedScopes = {
   created: { id: string; tier: GeneratedTier; anchorId: string; name: string; people: number }[];
   extended: { id: string; tier: GeneratedTier; anchorId: string; added: number }[];
-  skipped: { tier: GeneratedTier; anchorId: string; reason: 'outside_your_companies' | 'already_placed' }[];
+  skipped: { tier: GeneratedTier; anchorId: string; reason: 'outside_your_companies' | 'already_placed' | 'no_department_review' }[];
 };
 
 /**
@@ -875,7 +878,8 @@ export type GeneratedScopes = {
  * only people newly in scope. Population comes from the leaders registry: HOD from live HOD assignments,
  * BU from the review's company, BG from the company's group node, Group from live group membership.
  * Reviewer grants are empty: the live seat decides who calibrates. Hand-built scopes are left as they are,
- * never anchored, and a person already placed at a tier stays where they are.
+ * never anchored, and a person already placed at a tier stays where they are. An HOD who is a calibrator has no
+ * department review, so none is made or extended; an HOD of people in another business group gets a scope of no one company.
  */
 export async function generateCalibrationScopes(ctx: SessionContext, cycleId: string, raw: unknown = {}): Promise<GeneratedScopes> {
   uuid.parse(cycleId);
@@ -899,6 +903,8 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
       // anchor id → { companyId of the scope, name, reviews }
       type Scope = { companyId: string | null; name: string; buGroupId: string | null; reviewIds: string[]; employmentOf: Map<string, string> };
       const scopes = new Map<string, Scope>();
+      type Hod = { hod: string; reviews: boolean; across: boolean; scope: string | null };
+      const hodFacts = new Map<string, Hod>(tier === 'hod' ? [...await tx.execute<Hod>(sql`select * from app.onehr_department_review_hods(${cycleId}::uuid)`)].map((h) => [h.hod, h]) : []);
       const add = (anchorId: string, companyId: string | null, name: string, r: (typeof reviews)[number], buGroupId: string | null = null) => {
         const scope: Scope = scopes.get(anchorId) ?? { companyId, name, buGroupId, reviewIds: [], employmentOf: new Map<string, string>() };
         scope.reviewIds.push(r.reviewId); scope.employmentOf.set(r.reviewId, r.employmentId); scopes.set(anchorId, scope);
@@ -913,7 +919,7 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
            (select l.full_name from app.onehr_person_labels(array[e.id]) l) as name, (select l.employee_code from app.onehr_person_labels(array[e.id]) l) as code
           from app.onehr_employment e where e.id = any(${ids(hods)}) and e.tenant_id=app.current_tenant_id()`) : [];
         const headOf = new Map(heads.map((h) => [h.id, h]));
-        for (const r of reviews) { const h = hodOf.get(r.employmentId), head = h ? headOf.get(h) : undefined; if (h && head) add(h, head.node, head.name ?? head.code ?? h, r); }
+        for (const r of reviews) { const h = hodOf.get(r.employmentId), head = h ? headOf.get(h) : undefined; if (h && head) add(h, hodFacts.get(h)?.across ? null : head.node, head.name ?? head.code ?? h, r); }
       } else if (tier === 'bu') {
         // Units calibrated together share the lead unit's scope, named for all of them.
         const joins = await tx.select().from(onehrUnitJoin).where(eq(onehrUnitJoin.cycleId, cycleId));
@@ -945,14 +951,17 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
         .map((g) => [g.id, { mode: g.mode as 'after' | 'replace' | 'blend', bgWeight: g.bgWeight }]) : []);
       const placed = new Set((await placedTx(tx, cycleId, tier)).map((e) => e.review_id));
       for (const [anchorId, scope] of [...scopes.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-        const kind = scope.buGroupId ? 'bu_group' as const : anchorKindOf[tier];
+        const kind = scope.buGroupId ? 'bu_group' as const : anchorKindOf[tier], facts = hodFacts.get(anchorId);
+        if (facts && !facts.reviews) { out.skipped.push({ tier, anchorId, reason: 'no_department_review' }); continue; }
         const inScope = await flag(tx, scope.companyId ? sql`app.onehr_admin(${scope.companyId}::uuid)` : sql`app.onehr_admin(null)`);
         if (!inScope) { out.skipped.push({ tier, anchorId, reason: 'outside_your_companies' }); continue; }
         const fresh = scope.reviewIds.filter((id) => !placed.has(id));
-        const [existing] = await tx.select({ id: onehrCalibration.id }).from(onehrCalibration)
+        const [existing] = await tx.select({ id: onehrCalibration.id, companyId: onehrCalibration.companyId }).from(onehrCalibration)
           .where(and(eq(onehrCalibration.cycleId, cycleId), eq(onehrCalibration.anchorKind, kind),
             sql`coalesce(${onehrCalibration.anchorEmploymentId},${onehrCalibration.calibrationGroupId},${onehrCalibration.buGroupId},${onehrCalibration.companyId})=${anchorId}::uuid`));
         if (!fresh.length) { if (!existing) out.skipped.push({ tier, anchorId, reason: 'already_placed' }); continue; }
+        if (!existing && facts?.scope) { out.skipped.push({ tier, anchorId, reason: 'outside_your_companies' }); continue; }
+        if (existing?.companyId && facts?.across) await tx.update(onehrCalibration).set({ companyId: null }).where(eq(onehrCalibration.id, existing.id));
         let sessionId = existing?.id;
         if (!sessionId) {
           const [created] = await tx.insert(onehrCalibration).values({
