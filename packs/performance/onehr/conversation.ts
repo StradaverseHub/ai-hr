@@ -1,5 +1,5 @@
 import { chatGate } from './review-chat-gate';
-import { getKpiSelf } from './kpi-self-service';
+import { getKpiSelf,ownKpiWindow } from './kpi-self-service';
 import {withAiCentreFunction} from '../../../core/ai-centre-control';
 import {issuePerformanceMessageSpendTaskTx,type PerformanceMessageSpendTask} from '../../../core/ai-spend-task';
 import {assertPerformanceProviderSourceTx} from './provider-source-authority';
@@ -192,6 +192,8 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
   const duplicate=messages.findIndex(m=>m.id===requestId);if(duplicate>=0)return {revision:row!.revision,messages,draftUpdated:['update','action'].includes(messages[duplicate+1]?.kind),...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,settingField)}:{})};
   if((row?.revision??null)!==expected)throw Error('This conversation changed. Reload before sending another message.');
   if(messages.length>296)throw Error('This conversation has reached its limit. Your saved review and full conversation remain available.');
+  // The check-in may have closed while the reply was being made.
+  if(stage==='results'&&view.self){const closed=ownKpiWindow(await authorizedTx(tx,ctx,reviewId,stage));if(closed)throw Error(`${closed.note} You can still look through it.`);}
   if((command&&!reflection||setting||career||evidence)&&!await assessmentAiConfigTx(tx,ctx))throw Error('AI assistance or module access changed.');
   if(intent==='draft'&&!(await assessmentAiFeatureEnabledTx(tx,ctx,stage==='competency'?'tc':stage==='career'?'idp':'pm')))throw Error('AI drafting was switched off.');
   if(humanInput)reply=await applyHumanManagerCommand(tx,ctx,view,humanInput);

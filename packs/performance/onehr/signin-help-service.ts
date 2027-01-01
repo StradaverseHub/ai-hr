@@ -2,6 +2,7 @@
 // account of that Employee ID, matched exactly, and only when it is the address that was typed.
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../../../db/client';
+import { pageState, type PageQuery, type PageState } from '../../../lib/pagination';
 import { onehrMailSender } from '../../../lib/onehr-mail-ipc';
 import { signinHelpRef, type SigninHelpIssue } from '../../../lib/onehr-signin-help';
 import { emEsc, onehrEmail, para } from './email-layout';
@@ -17,7 +18,7 @@ export interface SigninHelpRow {
   canReply: boolean;
 }
 
-async function rows(tx: Tx, only: string | null): Promise<SigninHelpRow[]> {
+async function rows(tx: Tx, only: string | null, q: Pick<PageQuery, 'limit' | 'offset'> = { limit: 1, offset: 0 }): Promise<SigninHelpRow[]> {
   const found = [...await tx.execute<Omit<SigninHelpRow, 'ref'> & { refNo: string }>(sql`
     SELECT r.id, r.ref_no::text AS "refNo", r.issue, r.full_name AS name, r.employee_id AS "employeeId", r.email, r.detail,
       to_char(r.created_at AT TIME ZONE 'Asia/Kuala_Lumpur', 'DD Mon YYYY HH24:MI') AS sent,
@@ -31,15 +32,20 @@ async function rows(tx: Tx, only: string | null): Promise<SigninHelpRow[]> {
           AND app.onehr_admin_mailable(u.id)), false) AS "canReply"
     FROM public.onehr_signin_request r
     WHERE r.tenant_id = app.current_tenant_id() AND (${only}::uuid IS NULL OR r.id = ${only}::uuid)
-    ORDER BY (r.done_at IS NOT NULL), r.done_at DESC, r.created_at
-    LIMIT 200`)];
+    ORDER BY (r.done_at IS NOT NULL), r.done_at DESC, r.created_at, r.id
+    LIMIT ${q.limit} OFFSET ${q.offset}`)];
   return found.map(({ refNo, ...r }) => ({ ...r, ref: signinHelpRef(refNo) }));
 }
 
-/** Null: not the super admin. */
-export async function listSigninHelp(session: SessionContext): Promise<SigninHelpRow[] | null> {
+/** One page of the list with its total; open requests come first. Null: not the super admin. */
+export async function listSigninHelp(session: SessionContext, q: PageQuery): Promise<{ rows: SigninHelpRow[]; state: PageState } | null> {
   if (!isSuperSession(session)) return null;
-  return withTenant(session, (tx) => rows(tx, null));
+  return withTenant(session, async (tx) => {
+    const [all] = [...await tx.execute<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM public.onehr_signin_request WHERE tenant_id = app.current_tenant_id()`)];
+    const shown = await rows(tx, null, q);
+    return { rows: shown, state: pageState(q, all!.n, shown.length) };
+  });
 }
 
 export async function closeSigninHelp(

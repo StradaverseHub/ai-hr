@@ -1,11 +1,13 @@
 /**
- * What every typed message passes before the review chat reads or keeps it: no more than 20 a minute per person across
- * all their review conversations, then OneHR's screen. A screened message gets a fixed refusal: no model, nothing saved.
+ * What every typed message passes before a review or calibration chat reads it: no more than 20 a minute per person
+ * across all those conversations, then OneHR's screen. A screened message gets a fixed refusal and no model; the words
+ * and the refusal are kept in the conversation.
  */
 import { and, eq, gt } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
-import { assessmentConversation } from '../../../db/schema';
+import { assessmentConversation, calibrationConversation } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
+import { RequestBudgetExceeded, takeRequestBudget } from '../../../lib/request-budget';
 import { screenMessage } from './source-screen';
 
 export const CHAT_PER_MINUTE = 20;
@@ -22,12 +24,22 @@ async function sentLastMinute(tx: Tx, userId: string, now: Date): Promise<number
   const since = now.getTime() - 60_000;
   const rows = await tx.select({ messages: assessmentConversation.messages }).from(assessmentConversation)
     .where(and(eq(assessmentConversation.actorUserId, userId), gt(assessmentConversation.updatedAt, new Date(since))));
-  return rows.flatMap((r) => r.messages as { role: string; at: string }[])
+  const calibration = await tx.select({ messages: calibrationConversation.messages }).from(calibrationConversation)
+    .where(and(eq(calibrationConversation.actorUserId, userId), gt(calibrationConversation.updatedAt, new Date(since))));
+  return [...rows, ...calibration].flatMap((r) => r.messages as { role: string; at: string }[])
     .filter((m) => m.role === 'user' && Date.parse(m.at) > since).length;
 }
 
 /** Throws when they are sending too fast (nothing is kept); else the refusal to answer with, or null to carry on. */
 export async function chatGate(ctx: SessionContext, words: string): Promise<string | null> {
+  // Taken and committed before any model call, so messages sent together are counted too. The kept messages are counted
+  // as well: the budget refills as the minute passes.
+  try {
+    await takeRequestBudget(['onehr-review-chat', ctx.tenantId, ctx.userId!], CHAT_PER_MINUTE, 60);
+  } catch (error) {
+    if (error instanceof RequestBudgetExceeded) throw Error(CHAT_SLOW_SAY);
+    throw error;
+  }
   const sent = await withPerformanceTenant(ctx, (tx) => sentLastMinute(tx, ctx.userId!, new Date()));
   if (sent >= CHAT_PER_MINUTE) throw Error(CHAT_SLOW_SAY);
   const kind = screenMessage(words);

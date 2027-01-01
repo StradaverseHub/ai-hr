@@ -4,19 +4,21 @@ import { getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
 import { requireModule } from '@/lib/authz';
 import { Card, ErrorBanner, Field, PageHeader, inputCls } from '@/components/ui';
+import { Pager } from '@/components/pager';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
+import { parsePageQuery } from '@/lib/pagination';
 import { listSigninHelp } from '@/packs/performance/onehr/signin-help-service';
 import { closeSigninHelpAction } from './actions';
 
 export default async function SigninHelpAdminPage({ searchParams }: {
-  searchParams: Promise<{ done?: string; error?: string }>;
+  searchParams: Promise<{ done?: string; error?: string; page?: string; size?: string }>;
 }) {
   await requireModule('performance');
   const session = await getSession();
   if (!session) redirect('/login');
-  const list = await listSigninHelp(session);
-  if (!list) notFound();
   const sp = await searchParams;
+  const list = await listSigninHelp(session, parsePageQuery(sp));
+  if (!list) notFound();
   const t = await getTranslations('signinHelp');
 
   return (
@@ -24,8 +26,8 @@ export default async function SigninHelpAdminPage({ searchParams }: {
       <PageHeader title={t('admin.title')} description={t('admin.subtitle')} />
       <ErrorBanner message={sp.error} />
       {sp.done && <p role="status" className="rounded-lg border border-border bg-muted px-4 py-2 text-sm">{sp.done}</p>}
-      {!list.length && <p className="text-sm text-muted-foreground">{t('admin.none')}</p>}
-      {list.map((r) => (
+      {!list.state.total && <p className="text-sm text-muted-foreground">{t('admin.none')}</p>}
+      {list.rows.map((r) => (
         <Card key={r.id} className="space-y-3 p-4 text-sm">
           <p className="font-medium">{r.ref} · {t(`issue.${r.issue}`)}</p>
           <p className="text-muted-foreground">{r.name} · {r.employeeId} · {r.email} · {r.sent}</p>
@@ -51,6 +53,7 @@ export default async function SigninHelpAdminPage({ searchParams }: {
           )}
         </Card>
       ))}
+      <Pager state={list.state} basePath="/performance/onehr/signin-help" />
     </div>
   );
 }

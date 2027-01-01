@@ -1,5 +1,5 @@
 // Stores a signed-out sign-in help request. It reads no account, sends nothing and answers the same way for any
-// Employee ID; the limits are OneHR's three an hour per address and per Employee ID, plus one for the installation.
+// Employee ID; the limits are OneHR's three an hour per address and per Employee ID, plus one for the organisation.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { SigninHelpRequest } from '../onehr-signin-help';
 import { internalConfig } from './config';
@@ -18,7 +18,8 @@ export function signinHelpStamp(now = Date.now()) {
 }
 export function signinHelpTooFast(stamp: string, now = Date.now()) {
   const [ts = '', mac = ''] = stamp.split('.');
-  if (!/^\d+$/.test(ts) || mac.length !== 20 || !timingSafeEqual(Buffer.from(mac), Buffer.from(sign(ts)))) return false;
+  const given = Buffer.from(mac), made = Buffer.from(sign(ts));
+  if (!/^\d+$/.test(ts) || given.length !== made.length || !timingSafeEqual(given, made)) return false;
   return now / 1000 - Number(ts) < MIN_FILL_S;
 }
 
@@ -31,7 +32,7 @@ export async function submitSigninHelp(organization: string, request: SigninHelp
     try {
       if (source) await takeRate(`signin-help:${source}`, 3, HOUR);
       await takeRate(`signin-help-id:${id}`, 3, HOUR);
-      await takeRate('signin-help-global', 300, HOUR);
+      await takeRate(`signin-help-org:${org.tenantId}`, 300, HOUR);
     } catch {
       return; // over a limit: the same calm answer, without a new request
     }

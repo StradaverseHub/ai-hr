@@ -36,6 +36,16 @@ function windowOf(policy: Pick<Policy, 'windows' | 'opensByDate'>, now: Date): K
   return null;
 }
 
+/** Why the results check-in on their own KPIs takes no change now; null while it is open, or when it is not there at all. */
+export function ownKpiWindow(view: Pick<NonNullable<Awaited<ReturnType<typeof getOnehrReview>>>, 'policy' | 'kpis' | 'resultsSubmitted' | 'finalized'>): KpiWindow | null {
+  const { policy, kpis } = view;
+  if (!ratedPerformance(policy) || !kpis.length || kpis.some(k => k.setting !== 'approved')) return null;
+  // A line given after they submitted stays theirs to answer past the closing date.
+  const adding = view.resultsSubmitted && kpis.some(k => k.addedOpen);
+  return (adding ? null : windowOf(policy, new Date()))
+    ?? (view.finalized ? { state: 'locked', note: 'This assessment has been finalized.' } : null);
+}
+
 async function read(ctx: SessionContext, reviewId: string) {
   const view = await getOnehrReview(ctx, reviewId);
   if (!view?.self) throw Error(NOT_YOURS);
@@ -48,10 +58,7 @@ async function read(ctx: SessionContext, reviewId: string) {
     const file = view.attachments.find(a => a.id === link.attachmentId);
     return file ? [{ kpiId: link.kpiId, id: file.id, fileName: file.fileName, canRemove: file.canRemove }] : [];
   });
-  // A line given after they submitted stays theirs to answer past the closing date.
-  const adding = view.resultsSubmitted && kpis.some(k => k.addedOpen);
-  const window = (adding ? null : windowOf(policy, new Date()))
-    ?? (view.finalized ? { state: 'locked' as const, note: 'This assessment has been finalized.' } : null);
+  const window = ownKpiWindow(view);
   const card = ownKpiCard({ kpis, policy, companyId: view.companyId, draft, submitted: view.resultsSubmitted, remark: view.selfRemark, filed: files.map(f => f.kpiId), evidence: policy.modules.evidence });
   const data: KpiSelf = {
     firstName: name.trim().split(/\s+/)[0] ?? '', card: { ...card, editable: card.editable && !window }, files, window,
