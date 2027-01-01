@@ -15,6 +15,7 @@ import type { HomeStepState } from '@/packs/performance/onehr/home-cards';
 import { DashboardAgent } from './dashboard-cards';
 import { DashboardFrame } from './dashboard-frame';
 import { LeaderCard } from './leader-card';
+import { LedCyclesCard } from './led-cycles-card';
 
 /**
  * D-P1-32 PT-X3: the Performance & Talent home (/performance/home). RENDERING ONLY: every fact comes from
@@ -46,6 +47,7 @@ const LINK = 'inline-flex min-h-11 items-center text-sm text-primary underline-o
 
 export async function PerformanceAreaHome({ view, unit }: { view: PerformanceHomeView; unit?: string }) {
   const t = await getTranslations('performanceArea');
+  const ledHistory = view.ledCycles?.length ? await LedCyclesCard({ cycles: view.ledCycles, className: CARD }) : null;
   const tHome = await getTranslations('performanceHome');
   const tTask = await getTranslations('employeeHome.taskNames');
   const tRecord = await getTranslations('onehr');
@@ -53,7 +55,7 @@ export async function PerformanceAreaHome({ view, unit }: { view: PerformanceHom
   const day = (iso: string) => format.dateTime(new Date(`${iso}T00:00:00Z`), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const layout = performanceHomeLayout(view);
   // An async server component, awaited here so the page tree holds only synchronous elements.
-  const leader = view.slot?.kind === 'leader' ? await LeaderCard({ status: view.slot.status, unit }) : null;
+  const leader = view.slot?.kind === 'leader' ? await LeaderCard({ status: view.slot.status, unit, submitted: view.submitted }) : null;
 
   const railWord = (state: HomeStepState, count?: number) => {
     const key = RAIL_WORD[state];
@@ -337,6 +339,7 @@ export async function PerformanceAreaHome({ view, unit }: { view: PerformanceHom
 
   function historyCard() {
     const h = view.history;
+    if (ledHistory) return ledHistory;
     return (
       <Card key="history" data-home-card="history" className={CARD}>
         <div className="flex items-center justify-between gap-3">

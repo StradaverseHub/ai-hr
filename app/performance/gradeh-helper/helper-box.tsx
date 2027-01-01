@@ -3,15 +3,13 @@
 import { useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, Card, inputCls } from '@/components/ui';
-import type { HelperCard, HelperReply } from '@/packs/performance/onehr/gradeh-agent-model';
+import type { HelperCard, HelperReply, HelperTurn } from '@/packs/performance/onehr/gradeh-agent-model';
 
-type Turn = { mine: boolean; text: string; card?: HelperCard };
-
-export function GradehHelperBox({ on, locked, chips, ask, onCard }: {
-  on: boolean; locked: boolean; chips: string[]; ask: (message: string) => Promise<HelperReply>; onCard: (card: HelperCard) => void;
+export function GradehHelperBox({ on, locked, kept, chips, ask, onCard }: {
+  on: boolean; locked: boolean; /** What they said here before. */ kept: HelperTurn[]; chips: string[]; ask: (message: string) => Promise<HelperReply>; onCard: (card: HelperCard) => void;
 }) {
   const t = useTranslations('gradehHelper');
-  const [turns, setTurns] = useState<Turn[]>([]), [words, setWords] = useState(''), [closed, setClosed] = useState(false);
+  const [turns, setTurns] = useState<HelperTurn[]>(kept), [words, setWords] = useState(''), [closed, setClosed] = useState(false);
   const [pending, start] = useTransition();
   const shut = locked || closed, off = shut || !on;
 

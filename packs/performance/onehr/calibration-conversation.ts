@@ -64,7 +64,7 @@ async function sendCalibrationMessageActivity(ctx:SessionContext,id:string,axis:
  z.uuid().parse(requestId);const words=z.string().trim().min(1).max(2500).parse(text);let view=await authorized(ctx,id,axis);
  const existing=await getCalibrationConversation(ctx,id,axis);if(existing.messages.some(m=>m.id===requestId))return {...existing,draftUpdated:true};
  if(existing.revision!==expected)throw Error('This conversation changed. Reload before sending another message.');
- const help=await chatGate(ctx,words)??await assessmentHelp(ctx,words);
+ const help=await chatGate(ctx,words,'leader')??await assessmentHelp(ctx,words);
  const command=help?null:calibrationCommand(words,view.rows.map(r=>({id:r.entry.reviewId,name:r.name,performanceNote:view.held[axis]?.lines.find(l=>l.reviewId===r.entry.reviewId&&l.axis==='performance')?.reason??r.entry.performanceNote,potentialNote:view.held[axis]?.lines.find(l=>l.reviewId===r.entry.reviewId&&l.axis==='potential')?.reason??r.entry.potentialNote})),axis,view.session.tier);
  let query=command?null:literalCalibrationQuery(words,queryScope(view,axis)),aiConfig:Awaited<ReturnType<typeof assessmentAiConfigTx>>=null;
  if(!command&&!query&&!help){

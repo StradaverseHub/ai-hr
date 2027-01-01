@@ -1,5 +1,7 @@
 import { chatGate } from './review-chat-gate';
-import { getKpiSelf,ownKpiWindow } from './kpi-self-service';
+import { keepsReflection } from './signoff-command-model';
+import { signOffTurn } from './signoff-chat';
+import { ownClosed } from './own-closed';
 import {withAiCentreFunction} from '../../../core/ai-centre-control';
 import {issuePerformanceMessageSpendTaskTx,type PerformanceMessageSpendTask} from '../../../core/ai-spend-task';
 import {assertPerformanceProviderSourceTx} from './provider-source-authority';
@@ -110,10 +112,9 @@ async function applyHumanManagerCommand(tx:Tx,ctx:SessionContext,view:ReviewView
 async function proposalOrNull<T>(propose:()=>Promise<T>){try{return await propose();}catch{return null;}}
 export async function getReviewConversation(ctx:SessionContext,reviewId:string,stage:ConversationStage){
  const view=await authorized(ctx,reviewId,stage);
- const locked=stage==='results'&&view.self?(await getKpiSelf(ctx,reviewId))?.window?.note??null:null;
  return withPerformanceTenant(ctx,async tx=>{
   const [row]=await tx.select().from(assessmentConversation).where(and(eq(assessmentConversation.reviewId,reviewId),eq(assessmentConversation.actorUserId,ctx.userId!),eq(assessmentConversation.stage,storedStage(stage)),eq(assessmentConversation.contextId,reviewId)));
-  return {revision:row?.revision??null,messages:row?reviewConversationMessages.parse(row.messages):[],locked,...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,`kpi_set:${view.cycle.id}`)}:{})};
+  return {revision:row?.revision??null,messages:row?reviewConversationMessages.parse(row.messages):[],locked:ownClosed(view,stage),...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,`kpi_set:${view.cycle.id}`)}:{})};
  });
 }
 /** Provider proposals stay private. Only an explicit human command may confirm through the canonical writer. */
@@ -138,9 +139,11 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
  const spendTask=()=>spendIntent??=(withPerformanceTenant(ctx,async tx=>{await assertPerformanceProviderSourceTx(tx,ctx);await authorizedTx(tx,ctx,reviewId,stage);return issuePerformanceMessageSpendTaskTx(tx,ctx,{reviewId,contextId:reviewId,requestId,channel:stage});}));
  let reply='';
  // After the deadline nothing is read or kept (app.py review_chat).
- if(stage==='results'&&view.self){const closed=(await getKpiSelf(ctx,reviewId))?.window;if(closed)throw Error(`${closed.note} You can still look through it.`);}
- const blocked=await chatGate(ctx,words);
- const help=blocked??(intent==='guide'?await assessmentHelp(ctx,words):null);
+ const shut=ownClosed(view,stage);if(shut)throw Error(shut);
+ const blocked=await chatGate(ctx,words,view.self?'employee':'manager');
+ // "confirm & submit" opens the part's own confirmation: no model, nothing submitted here.
+ const signOff=!blocked&&intent==='guide'?await signOffTurn(ctx,view,stage,words):null;
+ const help=blocked??signOff?.say??(intent==='guide'?await assessmentHelp(ctx,words):null);
  const humanInput=intent==='guide'&&!help?humanManagerContext(view,stage,words):null;
  const commandInput=intent==='guide'&&!help&&!humanInput?commandContext(view,stage,words):null;
  const reflection=intent==='guide'&&stage==='competency'&&commandInput?literalCompetencyReflection(words,commandInput.facts):null;
@@ -173,6 +176,7 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
    evidence:'Record what happened and when, then link the evidence to an objective or competency. Shared evidence can be endorsed or disputed. Correct a shared entry with a new entry to preserve its history.',
   };
   reply=guides[stage];
+  if(stage==='career'&&view.self)reply+=' To change it here, write for example “Strengths: …”, “Mobility: Open to relocating” or “Goal: … Due on: …”, or “Remove ” followed by a goal’s name.';
   if(view.manager||view.moderator){if(stage==='moderation')reply+=' To lock an entry, type “Confirm KPI: ” followed by its exact name, or “Confirm all KPI results”.';if(stage==='competency'&&view.manager)reply+=' To approve your reviewed answers, type “Approve competency review”.';if(stage==='career')reply='Review the shared plan and career profile. You can write “Career comment: …”, “Goal comment: [exact goal name]: …”, or, if assigned overall feedback, “Plan comment: …”. To record the conversation and close the shared plan, type “Close development plan on YYYY-MM-DD: …”; the date is optional.';}
  }
  // Recheck authority and graph state after a provider call, before persisting its answer.
@@ -192,8 +196,8 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
   const duplicate=messages.findIndex(m=>m.id===requestId);if(duplicate>=0)return {revision:row!.revision,messages,draftUpdated:['update','action'].includes(messages[duplicate+1]?.kind),...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,settingField)}:{})};
   if((row?.revision??null)!==expected)throw Error('This conversation changed. Reload before sending another message.');
   if(messages.length>296)throw Error('This conversation has reached its limit. Your saved review and full conversation remain available.');
-  // The check-in may have closed while the reply was being made.
-  if(stage==='results'&&view.self){const closed=ownKpiWindow(await authorizedTx(tx,ctx,reviewId,stage));if(closed)throw Error(`${closed.note} You can still look through it.`);}
+  // The part may have closed while the reply was being made.
+  if(view.self&&['results','competency','career'].includes(stage)){const closed=ownClosed(await authorizedTx(tx,ctx,reviewId,stage),stage);if(closed)throw Error(closed);}
   if((command&&!reflection||setting||career||evidence)&&!await assessmentAiConfigTx(tx,ctx))throw Error('AI assistance or module access changed.');
   if(intent==='draft'&&!(await assessmentAiFeatureEnabledTx(tx,ctx,stage==='competency'?'tc':stage==='career'?'idp':'pm')))throw Error('AI drafting was switched off.');
   if(humanInput)reply=await applyHumanManagerCommand(tx,ctx,view,humanInput);
@@ -218,34 +222,45 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
    reply='Evidence and check-in changes saved. Review the updated record.';
   }
   if(help)reply=help;
+  // "Yes, confirm" to a reflection just proposed keeps it first, as Save reflection does; the confirmation opens only if they also said submit.
+  const proposed=signOff?.open&&stage==='competency'&&keepsReflection(words)?messages.at(-1):undefined;
+  const kept=proposed?.role==='assistant'&&proposed.reflection?.isDraft?proposed.id:null,opens=!!signOff?.open&&(!kept||/\b(?:submit|share|lock)\b/i.test(words));
+  if(kept){await keepReflectionTx(tx,ctx,reviewId,fresh,messages,kept);reply=opens?`${REFLECTION_KEPT} ${reply}`:REFLECTION_KEPT;}
  const guided=stage==='competency'&&view.self&&intent==='guide'&&!help&&!command?.reflection;
   if(guided){const draft=command?.draft??commandContext(fresh,stage,words)?.facts.draft;reply=(command?.changed?'Your private draft is updated. ':'')+competencyGuidance(fresh.competencies,draft?.kind==='competency_self'?draft:null,messages.some(m=>m.role==='assistant'&&m.text.includes('in 50-100 words, tell me your strengths')));}
   if(command?.reflection)reply=command.reflection.isDraft?'Review this proposed reflection. It is kept only when you choose Save reflection.':'This is your saved reflection.';
-  const updated=!!humanInput||!!command?.changed||!!setting||!!career||!!evidence;
+  const updated=!!humanInput||!!command?.changed||!!setting||!!career||!!evidence||!!kept;
   const now=new Date().toISOString();
-  const next:ReviewMessage[]=[...messages,{id:requestId,role:'user',text:words,at:now,kind:'message'},...(reply?[{id:crypto.randomUUID(),role:'assistant' as const,text:reply,at:now,...(command?.reflection?{reflection:command.reflection}:{}),...(guided?{guidance:true}:{}),kind:command?.reflection?(command.reflection.isDraft?'draft' as const:'guide' as const):humanInput?'action' as const:updated?'update' as const:intent==='starter'?'guide' as const:intent}]:[])];
+  const next:ReviewMessage[]=[...messages,{id:requestId,role:'user',text:words,at:now,kind:'message'},...(reply?[{id:crypto.randomUUID(),role:'assistant' as const,text:reply,at:now,...(command?.reflection?{reflection:command.reflection}:{}),...(guided?{guidance:true}:{}),...(kept?{keptReflectionId:kept}:{}),kind:command?.reflection?(command.reflection.isDraft?'draft' as const:'guide' as const):humanInput?'action' as const:updated?'update' as const:intent==='starter'?'guide' as const:intent}]:[])];
   const [saved]=row?await tx.update(assessmentConversation).set({messages:next,revision:row.revision+1,updatedAt:new Date()}).where(eq(assessmentConversation.id,row.id)).returning():await tx.insert(assessmentConversation).values({tenantId:ctx.tenantId,reviewId,actorUserId:ctx.userId!,stage:storedStage(stage),contextId:reviewId,messages:next}).returning();
-  return {revision:saved.revision,messages:next,draftUpdated:updated,...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,settingField)}:{})};
+  return {revision:saved.revision,messages:next,draftUpdated:updated,...(kept?{reflectionKept:true}:{}),...(opens?{openSignOff:true}:{}),...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,settingField)}:{})};
  });
 }
 
+const REFLECTION_KEPT='Reflection saved in your private draft.';
+/** The one writer that keeps a proposed reflection: the person's own unsent draft, and only while the words it replaces are the ones the card was made from. */
+async function keepReflectionTx(tx:Tx,ctx:SessionContext,reviewId:string,view:NonNullable<Awaited<ReturnType<typeof getOnehrReview>>>,messages:ReviewMessage[],messageId:string){
+ const input=commandContext(view,'competency',''),draft=input?.facts.draft;
+ if(!view.self||!input||draft?.kind!=='competency_self')throw Error('This competency reflection is no longer editable.');
+ const card=messages.find(m=>m.id===messageId&&m.role==='assistant')?.reflection;
+ if(!card?.isDraft)throw Error('Choose a proposed reflection from your own conversation.');
+ const line=draft.answers[card.id];if(!line?.answer||!view.competencies.some(c=>c.id===card.id))throw Error('This competency is no longer assigned and answered.');
+ if(line.remark!==card.originalNote)throw Error('This reflection changed after the card was prepared. Review your current words before drafting again.');
+ line.remark=card.text;
+ await saveAssessmentDraftTx(tx,ctx,reviewId,view.revision,input.draftRevision,draft);
+}
 /** Explicit human keep of a server-stored card, merged through the ordinary private draft writer. */
 export async function keepCompetencyReflection(ctx:SessionContext,reviewId:string,messageId:string){
- z.uuid().parse(messageId);const view=await authorized(ctx,reviewId,'competency'),input=commandContext(view,'competency','');
- if(!view.self||input?.facts.draft.kind!=='competency_self')throw Error('This competency reflection is no longer editable.');
+ z.uuid().parse(messageId);const view=await authorized(ctx,reviewId,'competency');
+ if(!view.self||commandContext(view,'competency','')?.facts.draft.kind!=='competency_self')throw Error('This competency reflection is no longer editable.');
  return withPerformanceTenant(ctx,async tx=>{
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${reviewId}:${ctx.userId}:journey`},0))`);
   const [row]=await tx.select().from(assessmentConversation).where(and(eq(assessmentConversation.reviewId,reviewId),eq(assessmentConversation.actorUserId,ctx.userId!),eq(assessmentConversation.stage,'journey'),eq(assessmentConversation.contextId,reviewId))).for('update');
-  if(!row)throw Error('Reflection card not found.');const messages=reviewConversationMessages.parse(row.messages),card=messages.find(m=>m.id===messageId&&m.role==='assistant')?.reflection;
-  if(!card?.isDraft)throw Error('Choose a proposed reflection from your own conversation.');
+  if(!row)throw Error('Reflection card not found.');const messages=reviewConversationMessages.parse(row.messages);
   if(messages.some(m=>m.keptReflectionId===messageId))return {revision:row.revision,messages,draftUpdated:false};
-  const draft=input.facts.draft;if(draft.kind!=='competency_self')throw Error('Choose your own competency.');
-  const line=draft.answers[card.id];if(!line?.answer||!view.competencies.some(c=>c.id===card.id))throw Error('This competency is no longer assigned and answered.');
-  if(line.remark!==card.originalNote)throw Error('This reflection changed after the card was prepared. Review your current words before drafting again.');
   if(messages.length>=300)throw Error('This conversation has reached its limit. Use the reflection field on the review form.');
-  line.remark=card.text;
-  await saveAssessmentDraftTx(tx,ctx,reviewId,view.revision,input.draftRevision,draft);
-  const next:ReviewMessage[]=[...messages,{id:crypto.randomUUID(),role:'assistant',kind:'update',text:'Reflection saved in your private draft.',at:new Date().toISOString(),keptReflectionId:messageId}];
+  await keepReflectionTx(tx,ctx,reviewId,view,messages,messageId);
+  const next:ReviewMessage[]=[...messages,{id:crypto.randomUUID(),role:'assistant',kind:'update',text:REFLECTION_KEPT,at:new Date().toISOString(),keptReflectionId:messageId}];
   const [saved]=await tx.update(assessmentConversation).set({messages:next,revision:row.revision+1,updatedAt:new Date()}).where(eq(assessmentConversation.id,row.id)).returning();
   return {revision:saved.revision,messages:next,draftUpdated:true};
  });

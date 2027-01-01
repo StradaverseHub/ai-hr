@@ -7,6 +7,8 @@ export const LIST_MAX = 25;
 export type HelperCard =
   | { type: 'move'; employmentId: string; name: string; bands: { pot?: string; perf?: string } }
   | { type: 'sign' };
+/** One row of the thread: theirs or the helper's. */
+export type HelperTurn = { mine: boolean; text: string; card?: HelperCard };
 export type HelperReply = { say: string; card?: HelperCard; closed?: boolean };
 
 export type Subject = { employmentId: string; name: string; sub: string | null };

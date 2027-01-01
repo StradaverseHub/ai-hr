@@ -36,7 +36,7 @@ import {installSyntheticSpendCapability} from './ai-spend-fixture';
 async function issuedFixtureConfig(...args:Parameters<typeof resolveActiveAiConfig>){return (await vi.importActual<typeof import('../core/ai-config')>('../core/ai-config')).resolveActiveAiConfig(...args);}
 import {createOnehrServiceFixtures,restrictedReminderMailOwner,year} from './onehr-service-fixture';
 describe('Native performance workflow and Rewards boundary with real RLS',()=>{
-  let b:Base,a:SessionContext,subject:{employmentId:string;personId:string},manager:{employmentId:string;personId:string},self:SessionContext,mgr:SessionContext,cycleId:string,reviewId:string;
+  let b:Base,a:SessionContext,cycleOwner:SessionContext,subject:{employmentId:string;personId:string},manager:{employmentId:string;personId:string},self:SessionContext,mgr:SessionContext,cycleId:string,reviewId:string;
   let peers:{employmentId:string;ctx:SessionContext}[];
 const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtures({get b(){return b;},get a(){return a;},get subject(){return subject;},get manager(){return manager;},get self(){return self;},get mgr(){return mgr;},get cycleId(){return cycleId;},get reviewId(){return reviewId;},get peers(){return peers;}});
 
@@ -59,9 +59,10 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const [grade]=await owner.db.insert(schema.jobGrade).values({tenantId:b.tenantId,code:'12',name:'Grade 12'}).returning();
     for(const e of [subject,manager,...peers])await owner.db.update(schema.employment).set({gradeId:grade.id}).where(eq(schema.employment.id,e.employmentId));
     for(const e of [subject,...peers])await setReportingLine(a,{subordinateEmploymentId:e.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:`${year-2}-01-01`});
-    ({cycleId}=await perf.createCycle(a,{name:'Native annual assessment',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`}));
+    cycleOwner={...await entitledCtx(b,['super_admin']),userId:await createAppUser(b.tenantId,null,'super_admin'),grants:[{role:'super_admin',companyId:null}]};// only the super admin starts a cycle or changes its modules
+    ({cycleId}=await perf.createCycle(cycleOwner,{name:'Native annual assessment',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`}));
     const policy=defaultPolicy(framework);policy.modules.evidence=true;policy.profiles=[{id:randomUUID(),companyId:b.companyId,grade:'12',name:'Engineering',competencies:[{id:'skill-1',principle:'Technical',text:'Current skill',future:false},{id:'skill-2',principle:'Technical',text:'Future skill',future:true}]}];
-    await perf.configureOnehrCycle(a,cycleId,null,policy);await perf.openCycle(a,{cycleId});
+    await perf.configureOnehrCycle(cycleOwner,cycleId,null,policy);await perf.openCycle(cycleOwner,{cycleId});
     const [r]=await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId,cycleId),eq(schema.performanceReview.employmentId,subject.employmentId)));reviewId=r.id;
   });
   afterAll(closeAll);
@@ -276,8 +277,8 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
   });
 
   it('imports partial library rows and defaults a matching KPI from the employee’s preceding target ladder',async()=>{
-    const {cycleId:old}=await perf.createCycle(a,{name:'Earlier target basis',companyId:b.companyId,periodStart:`${year-1}-01-01`,periodEnd:`${year-1}-12-31`});
-    const policy=defaultPolicy(framework);policy.modules={pm:true,tm:false,idp:false,evidence:false};await perf.configureOnehrCycle(a,old,null,policy);await perf.openCycle(a,{cycleId:old});
+    const {cycleId:old}=await perf.createCycle(cycleOwner,{name:'Earlier target basis',companyId:b.companyId,periodStart:`${year-1}-01-01`,periodEnd:`${year-1}-12-31`});
+    const policy=defaultPolicy(framework);policy.modules={pm:true,tm:false,idp:false,evidence:false};await perf.configureOnehrCycle(cycleOwner,old,null,policy);await perf.openCycle(cycleOwner,{cycleId:old});
     const [prior]=await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId,old),eq(schema.performanceReview.employmentId,subject.employmentId))),oldView=await perf.getOnehrReview(self,prior.id);
     const id=randomUUID();await perf.saveOnehrKpis(self,prior.id,oldView!.revision,[{id,title:'Historic service quality',description:'',weightBp:10000,unit:'units',scoring:{mechanism:'A',method:'more',target:40,rates:[10,20,30,40,50]},moderatorEmploymentId:manager.employmentId}],true);
     await perf.approveOnehrScorecard(mgr,prior.id,(await perf.getOnehrReview(mgr,prior.id))!.revision,true,'Agreed targets');
@@ -403,12 +404,12 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const other=(await perf.onehrAssignments(peers[0].ctx)).feedback.find(f=>f.subject==='Peer 1')!;
     await expect(perf.sendFeedbackMessage(peers[0].ctx,reviewId,other.id,null,randomUUID(),text)).rejects.toThrow(/another assessment/);
     expect((await perf.getFeedbackConversation(peers[0].ctx,another.reviewId,other.id)).messages).toEqual([]);
-    let cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateAssessmentModules(a,cycleId,cycle.revision,{...cycle.policy.modules,review:false});
+    let cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateAssessmentModules(cycleOwner,cycleId,cycle.revision,{...cycle.policy.modules,review:false});
     expect((await perf.getOnehrFeedback(peers[0].ctx,request.id)).guidedReview).toBe(false);
     await expect(perf.getFeedbackConversation(peers[0].ctx,reviewId,request.id)).rejects.toThrow(/disabled/);
-    cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateAssessmentModules(a,cycleId,cycle.revision,{...cycle.policy.modules,review:true,tm:false});
+    cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateAssessmentModules(cycleOwner,cycleId,cycle.revision,{...cycle.policy.modules,review:true,tm:false});
     expect((await perf.onehrAssignments(peers[0].ctx)).feedback).toEqual([]);await expect(perf.getOnehrFeedback(peers[0].ctx,request.id)).rejects.toThrow(/not found/);
-    cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateAssessmentModules(a,cycleId,cycle.revision,{...cycle.policy.modules,tm:true});
+    cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateAssessmentModules(cycleOwner,cycleId,cycle.revision,{...cycle.policy.modules,tm:true});
     saved=await perf.getOnehrFeedback(peers[0].ctx,request.id);expect(saved.draft?.payload).toMatchObject({answers:{[statement.id]:'yes'}});
     expect(await perf.getFeedbackConversation(peers[0].ctx,reviewId,request.id)).toMatchObject({revision:reply.revision,messages:reply.messages});
   });
@@ -724,20 +725,28 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const system={...a,userId:undefined,personId:undefined};expect(await withTenant(system,tx=>perf.assessmentReviewTaskRecipientsTx(tx,reviewId,'setting'))).toEqual([matrix.employmentId]);
     expect(await withTenant(system,tx=>tx.update(schema.onehrReview).set({selfRemark:'No human decision may come from this dispatcher.'}).where(eq(schema.onehrReview.reviewId,reviewId)).returning())).toEqual([]);
     await withTenant(a,tx=>appendEvent(tx,{tenantId:b.tenantId,aggregateType:'onehr',aggregateId:reviewId,eventType:'onehr.kpi-approval-needed',actor:actorOf(a),payload:{phase:'setting',employmentIds:[outsider.employmentId]}}));
-    await dispatchNotifications(a);
-    const notices=await owner.db.select().from(schema.notification).where(eq(schema.notification.kind,'performance.review-task'));
+    // OneHR's events are read by the whole-tenant super admin and the scheduled sweep only (19043): an HR admin's own run
+    // passes them by and leaves them for the sweep, which then tells the person whose turn it is.
+    const reviewNotices=()=>owner.db.select().from(schema.notification).where(eq(schema.notification.kind,'performance.review-task'));
+    await dispatchNotifications(a);expect(await reviewNotices()).toEqual([]);
+    await dispatchNotificationsFromSweep(system,owner);
+    const notices=await reviewNotices();
     expect(notices.length).toBeGreaterThan(0);expect(notices.every(n=>n.recipientEmploymentId===matrix.employmentId)).toBe(true);
+    // The delivery check runs as the sweep too; asked as an HR admin it would answer false whatever the work says.
+    const approvalEvents=await owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.eventType,'onehr.kpi-approval-needed'));expect(approvalEvents.length).toBeGreaterThan(0);
+    const stillTargets=async()=>{const out:boolean[]=[];for(const event of approvalEvents)out.push(await withTenant(system,tx=>notificationStillTargets(tx,event.id,'performance.review-task','performance',matrix.employmentId)));return out;};
+    expect(await stillTargets()).toEqual(approvalEvents.map(()=>true));
     await perf.approveOnehrScorecard(matrix.ctx,reviewId,(await view(matrix.ctx)).revision,true,'Targets verified');
     expect(await read('setting')).toEqual([]);
-    for(const event of await owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.eventType,'onehr.kpi-approval-needed')))expect(await withTenant(a,tx=>notificationStillTargets(tx,event.id,'performance.review-task','performance',matrix.employmentId))).toBe(false);
+    expect(await stillTargets()).toEqual(approvalEvents.map(()=>false));
     await perf.submitOnehrResults(self,reviewId,(await view(self)).revision,[{id,actual:2,note:'Delivered'}],'Completed delivery.');
     expect(await read('results')).toEqual([matrix.employmentId]);
     await owner.db.update(schema.appUser).set({archivedAt:new Date()}).where(eq(schema.appUser.id,matrix.ctx.userId!));expect(await read('results')).toEqual([]);
     await owner.db.update(schema.appUser).set({archivedAt:null}).where(eq(schema.appUser.id,matrix.ctx.userId!));
     await setModule(b.tenantId,'performance','disabled');expect(await read('results')).toEqual([]);await setModule(b.tenantId,'performance','active');
-    let cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateOnehrWindows(a,cycleId,cycle.revision,{pm_approve:{opensAt:null,closesAt:new Date(Date.now()-60_000).toISOString()}},'Review window closed.');
+    let cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateOnehrWindows(cycleOwner,cycleId,cycle.revision,{pm_approve:{opensAt:null,closesAt:new Date(Date.now()-60_000).toISOString()}},'Review window closed.');
     expect(await read('results')).toEqual([]);
-    cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateOnehrWindows(a,cycleId,cycle.revision,{},'Review window reopened.');
+    cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateOnehrWindows(cycleOwner,cycleId,cycle.revision,{},'Review window reopened.');
     expect(await read('results')).toEqual([matrix.employmentId]);
     cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.setAssessmentParticipation(a,cycleId,cycle.revision,subject.employmentId,cycle.participants.find(p=>p.employmentId===subject.employmentId)!.revision,'remove');
     expect(await read('results')).toEqual([]);
@@ -752,7 +761,8 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await perf.assignAssessmentKpiModerator(a,reviewId,(await view(a)).revision,id,matrix.employmentId);
     await perf.saveOnehrKpis(self,reviewId,(await view(self)).revision,(await view(self)).kpis,true);
     await expect(perf.approveOnehrScorecard(mgr,reviewId,(await view()).revision,true,'')).rejects.toThrow();
-    await dispatchNotifications(a);
+    // The scheduled sweep sends OneHR's notices: an HR admin cannot read the events behind them (19043).
+    await dispatchNotificationsFromSweep({...a,userId:undefined,personId:undefined},owner);
     const notifications=await owner.db.select().from(schema.notification);
     expect(notifications.some(n=>n.kind==='performance.review-task'&&n.recipientEmploymentId===matrix.employmentId)).toBe(true);
     await perf.approveOnehrScorecard(matrix.ctx,reviewId,(await view(matrix.ctx)).revision,true,'Targets verified');

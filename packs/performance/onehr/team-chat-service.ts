@@ -192,7 +192,7 @@ export async function askTeamChat(ctx: SessionContext, raw: string, openId: stri
     return { say: say(person.name, said), chips: [] };
   }
   // Every message answered here is counted and screened here: one message, one count.
-  const blocked = await chatGate(ctx, text);
+  const blocked = await chatGate(ctx, text, 'manager');
   if (blocked) return { say: blocked, chips: [] };
   if (intent.kind === 'left') return whoIsLeft(people);
   if (intent.kind === 'hold') return { say: TEAM_SAY.hold, chips: [] };

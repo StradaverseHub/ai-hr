@@ -12,7 +12,7 @@ import { ownSelfDraft, takeBackDraft, type SelfDraft } from './competency-self-d
 import { getCompetencySelf, saveCompetencyAnswers, saveCompetencyRemark } from './competency-self-service';
 import { sendReviewMessage } from './conversation';
 
-export type AgentReply = { ok: true; revision: number; say: string; card: CompetencyCardData } | { ok: false; error: string };
+export type AgentReply = { ok: true; revision: number; say: string; card: CompetencyCardData; /** They typed the sign-off: open the card's own confirmation. */ openSignOff?: boolean } | { ok: false; error: string };
 
 const savedDraft = (ctx: SessionContext, reviewId: string) => withPerformanceTenant(ctx, (tx) => ownSelfDraft(tx, ctx, reviewId));
 
@@ -28,7 +28,9 @@ export async function askCompetencyAgent(ctx: SessionContext, reviewId: string, 
   const earlier = await savedDraft(ctx, reviewId);
   const sent = await sendReviewMessage(ctx, reviewId, 'competency', revision, randomUUID(), words, 'guide');
   const last = sent.messages.at(-1);
-  if (sent.draftUpdated) {
+  // A reflection they said yes to is already saved, by the same writer as Save reflection: nothing to take back.
+  const kept = 'reflectionKept' in sent;
+  if (sent.draftUpdated && !kept) {
     const draft = await takeReading(ctx, reviewId, earlier);
     const now = new Map(before.card.groups.flatMap((g) => g.items.map((i) => [i.assignmentId, i.answer])));
     const changed = Object.entries(draft?.answers ?? {}).flatMap(([id, a]) => (a.answer && a.answer !== now.get(id) ? [[id, a.answer] as const] : []));
@@ -40,7 +42,7 @@ export async function askCompetencyAgent(ctx: SessionContext, reviewId: string, 
     }
   }
   const after = (await getCompetencySelf(ctx, reviewId)) ?? before;
-  const steps = !last || last.role !== 'assistant' || last.guidance || last.kind === 'update';
+  const steps = !last || last.role !== 'assistant' || last.guidance || (last.kind === 'update' && !kept);
   const next = after.card.editable ? savedLine(after.card) : hereLine({ ...after, partsLeft: [] });
-  return { ok: true, revision: sent.revision, say: steps ? next.say : last.text, card: after.card };
+  return { ok: true, revision: sent.revision, say: steps ? next.say : last.text, card: after.card, openSignOff: 'openSignOff' in sent };
 }

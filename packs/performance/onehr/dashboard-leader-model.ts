@@ -38,6 +38,19 @@ export function teamParts(items: readonly PerformanceWorkspaceItem[]): TeamPart[
   return [...parts.values()];
 }
 
+/** The team row: how many reviews wait on the leader, a chip for each part, and the one person when there is only one. */
+export type TeamCalls = { count: number; chips: { key: string; stage: string; count: number; href: string }[]; only: (TeamPerson & { stage: string }) | null };
+export function teamCalls(parts: readonly TeamPart[], cycleId?: string): TeamCalls | null {
+  const open = parts.filter((p) => p.turn.length > 0);
+  if (!open.length) return null;
+  const count = open.reduce((n, p) => n + p.turn.length, 0);
+  const chips = open.map((p) => ({
+    key: p.key, stage: p.stage, count: p.turn.length,
+    href: `/performance/workspace?${new URLSearchParams({ ...(cycleId ? { cycle: cycleId } : {}), view: 'team', module: p.key.split('.')[0]!, stage: p.stage })}`,
+  }));
+  return { count, chips, only: count === 1 ? { ...open[0]!.turn[0]!, stage: open[0]!.stage } : null };
+}
+
 const VIEWS: readonly LeadView[] = ['dept', 'bu', 'bg', 'group'];
 
 export function leadRows(items: readonly PerformanceWorkspaceItem[]): LeadRow[] {

@@ -9874,3 +9874,19 @@ Grade H appraisal, profile and added item steps, event records, journey feedback
 | Tag | Index | Timestamp | SQL SHA-256 |
 |---|---|---|---|
 | `20032_onehr_plan_remark_line_manager` | `23432` | `1795495020032` | `b29322309c5a7653d2e7c831893cd1973da6f74960e8ddb0a0002865faab4b7b` |
+
+# Performance: the review chats as the live system keeps them, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20033_onehr_chair_talent_past` | `23433` | `1795495020033` | `195752636c1b3fc5a1fc9683dadbcd614b740cc12e33955492521482a1105e2c` |
+| `20034_onehr_chair_question_words` | `23434` | `1795495020034` | `9acba89a8bf97cd16b8b1eef11666440921628bf61301fa72d6d39130b8d46f5` |
+| `20035_onehr_gradeh_conversation` | `23435` | `1795495020035` | `d66907d15f57fc3dfb2314767c90cb2a4a09b2e8808e9d2d6ce4c693fc1555ab` |
+| `20036_onehr_chair_talent_last` | `23436` | `1795495020036` | `b0c8c830a8a3038117dbfd75bec9af524c7ad0e4600f02231729eb1bef970351` |
+
+# Performance: dashboard submitted counts and cycles led, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20037_onehr_submitted_counts` | `23437` | `1795495020037` | `a8e8f90afe8a650d574b76d75649969a8c9c2554dda8579fec6b843a88c72b6b` |
+| `20038_onehr_led_cycle_lines` | `23438` | `1795495020038` | `d10692490f939ac245d21f50451a4ea9823f41690552d19c4668cfd0a41b1505` |

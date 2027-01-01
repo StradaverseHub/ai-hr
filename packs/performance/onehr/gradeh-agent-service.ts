@@ -1,13 +1,14 @@
 // The AI+ helper on the head of department's and the BU CEO's Grade H reviews. It explains, lists and offers the page's
 // own move box or submit box. Every fact comes from the page's own function, so its access checks apply, and it writes
 // nothing. No model is called: no contract lets a model read a Grade H message, so it is read here, on the server.
-// Nothing said is kept.
+// What is said is kept (migration 20035): the leader's own on reopening, and the super admin's through a person's conversations.
+import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { publicErrorMessage } from '../../../lib/public-error';
 import { assessmentAiConfigTx } from './ai-settings';
-import { listReply, parseAsk, people, spreadReply, subjectOf, type Ask, type HelperReply } from './gradeh-agent-model';
+import { listReply, parseAsk, people, spreadReply, subjectOf, type Ask, type HelperReply, type HelperTurn } from './gradeh-agent-model';
 import { checkGradehBuMove, gradehBuReview, type GradehBuReview } from './gradeh-buceo-service';
 import { HOD_STAGES, STAGE_BANDS, STAGE_WORD, type HodStage } from './gradeh-hod-model';
 import { checkGradehHodMove, gradehHodReview, type GradehHodStage } from './gradeh-hod-service';
@@ -27,10 +28,36 @@ export async function gradehHelperOn(ctx: SessionContext): Promise<boolean> {
   return withPerformanceTenant(ctx, async (tx) => (await assessmentAiConfigTx(tx, ctx, 'calib')) !== null).catch(() => false);
 }
 
-/** The words to answer with instead, or null to carry on: the shared limit and screen, then the AI switch. */
+const PART: Record<HodStage, string> = { pot: 'potential', perf: 'performance' };
+type Thread = { cycleId: string; part: string; companyId: string | null };
+const cardSchema = z.union([
+  z.object({ type: z.literal('sign') }),
+  z.object({ type: z.literal('move'), employmentId: z.string(), name: z.string(), bands: z.object({ pot: z.string().optional(), perf: z.string().optional() }) }),
+]);
+const turnsSchema = z.array(z.object({ role: z.enum(['user', 'assistant']), text: z.string(), card: cardSchema.optional().catch(undefined) }));
+
+/** The leader's own thread of one part, as live `gradeh_agent_thread`: its last 20 rows. The database gives it to them only. */
+async function thread(ctx: SessionContext, at: Thread): Promise<HelperTurn[]> {
+  const [row] = await withPerformanceTenant(ctx, (tx) => tx.execute<{ said: unknown }>(
+    sql`select app.onehr_gradeh_chat(${at.cycleId}::uuid, ${at.part}, ${at.companyId}::uuid) as said`));
+  return turnsSchema.parse(row?.said ?? []).map((m) => ({ mine: m.role === 'user', text: m.text, card: m.card }));
+}
+export const gradehHodThread = (ctx: SessionContext, cycleId: string, stage: HodStage) => thread(ctx, { cycleId, part: PART[stage], companyId: null });
+export const gradehBuThread = (ctx: SessionContext, cycleId: string, companyId: string) => thread(ctx, { cycleId, part: 'unit', companyId });
+
+/** Keeps the question and its answer, and only then gives the answer: what could not be kept is not shown. */
+async function keep(ctx: SessionContext, at: Thread, question: string, reply: HelperReply): Promise<HelperReply> {
+  const card = reply.card ? JSON.stringify(reply.card) : null;
+  const [row] = await withPerformanceTenant(ctx, (tx) => tx.execute<{ ok: boolean }>(
+    sql`select app.onehr_gradeh_chat_save(${at.cycleId}::uuid, ${at.part}, ${at.companyId}::uuid, ${question}, ${reply.say}, ${card}::jsonb) as ok`));
+  if (!row?.ok) throw new Error('Not found.');
+  return reply;
+}
+
+/** The words to answer with instead, or null to carry on: the shared limit and screen, then the AI switch. None of these is kept. */
 async function gate(ctx: SessionContext, words: string): Promise<string | null> {
   try {
-    const refused = await chatGate(ctx, words);
+    const refused = await chatGate(ctx, words, 'leader');
     if (refused) return refused;
   } catch (error) {
     if (error instanceof Error && error.message === CHAT_SLOW_SAY) return CHAT_SLOW_SAY;
@@ -61,7 +88,8 @@ export async function askGradehHodHelper(ctx: SessionContext, input: z.infer<typ
   const stopped = await gate(ctx, input.message);
   if (stopped) return { say: stopped };
   const list = stage.people.map((p) => ({ ...p, sub: p.department }));
-  return hodAnswer(ctx, view.cycleId, stage, list, parseAsk(input.message, list.map((p) => p.name), []));
+  return keep(ctx, { cycleId: view.cycleId, part: PART[input.stage], companyId: null }, input.message,
+    await hodAnswer(ctx, view.cycleId, stage, list, parseAsk(input.message, list.map((p) => p.name), [])));
 }
 
 type HodRow = GradehHodStage['people'][number] & { sub: string | null };
@@ -133,7 +161,8 @@ export async function askGradehBuHelper(ctx: SessionContext, input: z.infer<type
   const list = review.people.map((p) => ({ ...p, sub: p.department }));
   const all = [...list.map((p) => p.name), ...review.offline.map((p) => p.name)];
   const boxes = [...new Set(STAGE_BANDS.perf.flatMap((perf) => STAGE_BANDS.pot.map((pot) => gradehTalentLabel(perf, pot))))];
-  return buAnswer(ctx, { cycleId: view.cycleId, companyId: view.companyId }, view.unitName, review, list, parseAsk(input.message, all, boxes));
+  return keep(ctx, { cycleId: view.cycleId, part: 'unit', companyId: view.companyId }, input.message,
+    await buAnswer(ctx, { cycleId: view.cycleId, companyId: view.companyId }, view.unitName, review, list, parseAsk(input.message, all, boxes)));
 }
 
 type BuRow = GradehBuReview['people'][number] & { sub: string | null };

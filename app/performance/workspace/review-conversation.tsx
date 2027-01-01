@@ -28,6 +28,7 @@ export function ReviewConversation({reviewId,stage,initial,aiEnabled,labels,chil
   return()=>{window.removeEventListener('resize',update);observer?.disconnect();};
  },[]);
  const [conversation,setConversation]=useState(initial),[pendingText,setPendingText]=useState(''),[words,setWords]=useState(''),[error,setError]=useState(''),[pending,start]=useTransition();
+ const signOffAsked=useRef<{after:ReactNode}|null>(null);
  function send(intent:'guide'|'draft'|'starter'){
   const originalWords=words;
   const text=originalWords.trim()||(intent==='starter'?labels.starter:labels.next);
@@ -38,9 +39,13 @@ export function ReviewConversation({reviewId,stage,initial,aiEnabled,labels,chil
    const result=stage==='calibration'?await calibrationConversationAction(contextId??reviewId,axis??'both',conversation.revision,crypto.randomUUID(),text):await reviewConversationAction(reviewId,stage,conversation.revision,crypto.randomUUID(),text,intent,contextId);
    if('error' in result){setWords(originalWords);setError(result.error);return;}
    setConversation(result);setError('');if('draftUpdated' in result&&result.draftUpdated)router.refresh();
+   if('openSignOff' in result)signOffAsked.current={after:'draftUpdated' in result&&result.draftUpdated?children:null};
    }catch(e){setWords(originalWords);setError(e instanceof Error?e.message:labels.help);}finally{setPendingText('');}
   });
  }
+ // "confirm & submit" typed: once the form is usable again, open the confirmation of its own button. Only its Confirm submits.
+ // When the same words also saved something, it waits for the form that holds it, so what is submitted is what was saved.
+ useEffect(()=>{const asked=signOffAsked.current;if(!asked||pending||asked.after&&asked.after===children)return;signOffAsked.current=null;frame.current?.querySelector<HTMLButtonElement>('[data-journey-confirm]')?.click();},[pending,children]);
  function keepReflection(messageId:string){
   start(async()=>{try{await flushAssessmentDrafts();const result=await keepCompetencyReflectionAction(reviewId,messageId);if('error' in result){setError(result.error);return;}setConversation(result);setError('');router.refresh();}catch(e){setError(e instanceof Error?e.message:labels.help);}});
  }

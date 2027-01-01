@@ -15,6 +15,7 @@ import { getLeaderStatus } from './leader-status-service';
 import { getAssessmentPersonalRecord } from './personal-record-service';
 import { getOnehrReview } from './service';
 import { getPerformanceAreaFactsAndItems } from './tab-service';
+import { getLedCycles, getSubmittedCounts } from './submitted-service';
 import { checkInsDoor } from './check-ins-door';
 import { performanceTabState } from './tab-model';
 import {
@@ -107,6 +108,9 @@ export async function getPerformanceHome(ctx: SessionContext, scopeIds: string[]
     fullHref: own[0] && record && (record.currentId || past[0]) ? recordHref(own[0].id, record.currentId ? 'current' : past[0]!.id) : null,
   };
 
+  // A BG CEO's or Group Chief's history card, whether or not a cycle runs.
+  view.ledCycles = await getLedCycles(ctx);
+
   if (cycle) {
     const cycleId = cycle.id;
     const inCycle = items.filter((i) => i.cycleId === cycleId);
@@ -119,7 +123,8 @@ export async function getPerformanceHome(ctx: SessionContext, scopeIds: string[]
       const takingPart = own.some((r) => r.cycleId === cycleId && r.participates);
       if (!takingPart) notIn = { cycleName: cycle.name, reason: await withPerformanceTenant(ctx, (tx) => notInReasonTx(tx, cycleId, mine?.employmentId ?? null)) };
     }
-    return { ...view, mode: 'running', rail, next: homeNext(block, items, cycleId), slot: homeSlot({ block, leader, notIn, items, cycleId }) };
+    const submitted = await getSubmittedCounts(ctx, cycleId, now);
+    return { ...view, mode: 'running', submitted, rail, next: homeNext(block, items, cycleId), slot: homeSlot({ block, leader, notIn, items, cycleId }) };
   }
 
   // Between cycles.

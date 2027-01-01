@@ -1,16 +1,20 @@
 /** The leader's card: each sign-off step with its count and button, then the team by part with who waits for them. */
 import { Card } from '@/components/ui/card';
 import type { PartDays } from '@/packs/performance/onehr/calibration-list-model';
-import type { LeadRow, TeamPart, TeamPerson } from '@/packs/performance/onehr/dashboard-leader-model';
+import type { LeadRow, TeamCalls, TeamPart, TeamPerson } from '@/packs/performance/onehr/dashboard-leader-model';
 import { getFormatter, getTranslations } from 'next-intl/server';
+import type { SubmittedHodLine } from '@/packs/performance/onehr/submitted-model';
 import Link from 'next/link';
+import { SubmittedRowLine } from './submitted-lines';
 
 const TITLE = 'text-[0.98rem] font-semibold text-foreground';
 const SIDE = 'text-[0.78rem] text-muted-foreground';
 const LINK = 'shrink-0 text-sm font-medium text-primary hover:text-primary/80';
 const SHOWN = 3;
 
-export async function LeadCard({ rows, parts, teamHref }: { rows: LeadRow[]; parts: TeamPart[]; teamHref: string }) {
+export async function LeadCard({ rows, parts, teamHref, calls = null, hod = null }: {
+  rows: LeadRow[]; parts: TeamPart[]; teamHref: string; calls?: TeamCalls | null; hod?: SubmittedHodLine | null;
+}) {
   const t = await getTranslations('performanceDashboard.lead');
   const stages = await getTranslations('onehr.workspace.stages');
   const next = await getTranslations('performanceDashboard.next');
@@ -21,6 +25,9 @@ export async function LeadCard({ rows, parts, teamHref }: { rows: LeadRow[]; par
     return on ? next(`dates.${word}`, { date: format.dateTime(new Date(`${on}T00:00:00Z`), { day: 'numeric', month: 'short', timeZone: 'UTC' }) }) : null;
   };
   const stage = (s: string) => (stages.has(s) ? stages(s) : s);
+  const submitted = hod ? await SubmittedRowLine({ line: hod }) : null;
+  const team = calls ? t('teamWaiting', { count: calls.count }) : t('team');
+  const lead = rows.length > 0 || !!submitted;
   const person = (p: TeamPerson) => (
     <li key={p.id} className="flex items-center justify-between gap-3.5">
       <span className="min-w-0 truncate text-sm" title={p.name}>{p.name}</span>
@@ -29,7 +36,7 @@ export async function LeadCard({ rows, parts, teamHref }: { rows: LeadRow[]; par
   );
   return (
     <Card data-home-card="lead" className="flex min-w-0 flex-col gap-3 rounded-xl border border-border p-4 monolith:border-hairline">
-      <h2 className={TITLE}>{rows.length ? t('title') : t('team')}</h2>
+      <h2 className={TITLE}>{lead ? t('title') : team}</h2>
       {rows.length > 0 && (
         <ul className="space-y-2">
           {rows.map((row) => (
@@ -53,7 +60,22 @@ export async function LeadCard({ rows, parts, teamHref }: { rows: LeadRow[]; par
           ))}
         </ul>
       )}
-      {parts.length > 0 && rows.length > 0 && <h3 className="text-sm font-semibold">{t('team')}</h3>}
+      {submitted}
+      {parts.length > 0 && lead && <h3 className="text-sm font-semibold">{team}</h3>}
+      {calls && (
+        <div data-team-calls className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2">
+          <p className="flex flex-wrap gap-2">
+            {calls.chips.map((c) => (
+              <Link key={c.key} href={c.href} data-team-chip={c.key} className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border px-2.5 text-sm hover:text-primary pointer-coarse:min-h-11">
+                {stage(c.stage)} <b className="font-semibold">{c.count}</b>
+              </Link>
+            ))}
+          </p>
+          {calls.only
+            ? <Link href={calls.only.href} className={LINK} aria-label={t('reviewPart', { name: calls.only.name, part: stage(calls.only.stage) })}>{t('review')}</Link>
+            : <Link href={teamHref} className={LINK}>{t('openTeam')}</Link>}
+        </div>
+      )}
       {parts.map((part) => (
         <div key={part.key} data-team-part={part.key} className="space-y-1">
           <div className="flex items-baseline justify-between gap-3.5">
@@ -81,7 +103,7 @@ export async function LeadCard({ rows, parts, teamHref }: { rows: LeadRow[]; par
           )}
         </div>
       ))}
-      {parts.length > 0 && <Link href={teamHref} className={`${LINK} self-end`}>{t('openTeam')}</Link>}
+      {parts.length > 0 && (!calls || calls.only) && <Link href={teamHref} className={`${LINK} self-end`}>{t('openTeam')}</Link>}
     </Card>
   );
 }

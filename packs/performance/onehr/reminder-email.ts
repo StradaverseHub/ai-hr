@@ -76,7 +76,7 @@ type Reads = ReturnType<typeof cycleReads>;
 async function managerCopy(tx: Tx, tenantId: string, userId: string, tasks: readonly Task[], reads: Reads): Promise<string | null> {
   if (!tasks.some((t) => ['sec_own', 'sec_f360'].includes(sectionOf(t.key))) || !(await reads.ccOn(tx))) return null;
   const w = await reads.world(tx);
-  const me = [...w.counts.people.values()].find((p) => p.appUserId === userId);
+  const me = [...w.counts.people.values()].find((p) => p.id > 0 && p.appUserId === userId);
   const boss = me?.managerId == null ? undefined : w.counts.people.get(me.managerId);
   if (!boss?.appUserId || boss.left || boss.employmentId === w.counts.chairEmploymentId
     || (w.audience.people.get(boss.id)?.bgCeoOf ?? '').trim() || (await reads.optedOut(tx)).has(boss.appUserId)) return null;
@@ -91,7 +91,7 @@ async function managerCopy(tx: Tx, tenantId: string, userId: string, tasks: read
  * afterwards only for the departments they have all finished. Counts by line manager, never an employee's name. */
 async function hodBlock(tx: Tx, userId: string, policy: Cycle['policy'], now: Date, reads: Reads) {
   const w = await reads.world(tx);
-  const me = [...w.counts.people.values()].find((p) => p.appUserId === userId);
+  const me = [...w.counts.people.values()].find((p) => p.id > 0 && p.appUserId === userId);
   if (!me || me.left || me.employmentId === w.counts.chairEmploymentId || !hodHasRole(w.audience.seats, String(me.id))
     || (await reads.noProgress(tx)).has(userId)) return null;
   const today = todayInKualaLumpur(now);

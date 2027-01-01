@@ -49,7 +49,7 @@ const lower = (s: string) => s.toLowerCase();
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** `_myt_date_str`: a stored UTC time as its Malaysian day; a bare date is a day already. */
-const releaseDay = (v: string | null): string | null =>
+export const releaseDay = (v: string | null): string | null =>
   !v ? null : v.length <= 10 ? v : mytDate(new Date(`${v.slice(0, 19).replace(' ', 'T')}Z`));
 
 /** Everyone the cycle's population rule lets in, his own row included: the groups and units are counted over them. */

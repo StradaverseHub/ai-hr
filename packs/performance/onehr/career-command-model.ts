@@ -1,3 +1,4 @@
+import {mobilityLabels} from './idp-fit-context';
 import { z } from 'zod';
 import { careerSchema, goalSchema, type Career, type DevelopmentGoal } from './model';
 const span=z.object({start:z.number().int().min(0),end:z.number().int().min(1)}).strict();
@@ -22,7 +23,7 @@ export function adjudicateCareerCommands(raw:string,facts:CareerCommandFacts){
    const key=c.action==='career_field'||c.action==='role_choice'?c.field:c.action==='mobility'?'mobility':c.action==='add_goal'?`new:${extract(c.area)}`:c.id;
    if(used.has(key))throw Error('Conflicting updates.');used.add(key);
    if(c.action==='career_field'){career[c.field]=extract(c.value);continue;}
-   if(c.action==='mobility'){career.mobility=careerSchema.shape.mobility.parse(normal(extract(c.value)));continue;}
+   if(c.action==='mobility'){const said=normal(extract(c.value)).replace(/\.$/,'');career.mobility=careerSchema.shape.mobility.parse(Object.entries(mobilityLabels).find(([,label])=>normal(label)===said)?.[0]??said);continue;}
    if(c.action==='role_choice'){
     const label=extract(c.target),target=facts.roles.find(r=>r.id===c.id);
     if(!target||normal(target.label)!==normal(label)||facts.roles.filter(r=>normal(r.label)===normal(label)).length!==1)throw Error('Choose one current catalogue role exactly.');

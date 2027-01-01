@@ -11,6 +11,7 @@ import framework from '../packs/performance/onehr/framework.json';
 import { getCompetencySelf, saveCompetencyAnswers, saveCompetencyRemark, submitCompetencySelf } from '../packs/performance/onehr/competency-self-service';
 import { getOnehrReview, saveAssessmentDraftTx } from '../packs/performance/onehr/service';
 import { withPerformanceTenant } from '../core/module-gate';
+import { startOnehrCycle } from './onehr-admin-role-fixture';
 import { adminCtx, closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
@@ -56,7 +57,7 @@ describe("the employee's own competency self-assessment, with real row security"
     policy.profiles = [{ id: randomUUID(), companyId: b.companyId, grade: '12', name: 'Role One', competencies: [
       { id: 'a-now', principle: 'Technical', text: 'Does the work.', future: false, skillTitle: 'Skill A' }, { id: 'a-next', principle: 'Technical', text: 'Leads the work.', future: true, skillTitle: 'Skill A' }] }];
     await perf.configureOnehrCycle(a, cycleId, null, policy);
-    await perf.openCycle(a, { cycleId });
+    await startOnehrCycle(b, cycleId);
     [{ id: reviewId }] = await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId, cycleId), eq(schema.performanceReview.employmentId, subject.employmentId)));
   });
   afterAll(closeAll);
@@ -166,6 +167,18 @@ describe("the employee's own competency self-assessment, with real row security"
       });
       const said = await askCompetencyAgent(self, reviewId, null, 'Not yet for the second one');
       expect(said).toMatchObject({ ok: true, card: { answered: 2, overallRemark: WORDS } });
+    });
+    it('keeps the reflection they said yes to, and says so', async () => {
+      await saveCompetencyAnswers(self, reviewId, { 'a-now': 'yes' });
+      const said = { ...reply.messages[0]!, text: 'Reflection saved in your private draft.', keptReflectionId: randomUUID() };
+      talk.sendReviewMessage.mockImplementationOnce(async () => {
+        await owner.db.update(schema.assessmentDraft).set({ payload: { kind: 'competency_self', sections: {}, remark: '', answers: { 'a-now': { answer: 'yes', remark: 'My own words.' }, 'a-next': { answer: null, remark: '' } } } })
+          .where(eq(schema.assessmentDraft.reviewId, reviewId));
+        return { revision: 1, messages: [said], draftUpdated: true, reflectionKept: true };
+      });
+      expect(await askCompetencyAgent(self, reviewId, null, 'Yes, confirm')).toMatchObject({ ok: true, say: said.text, openSignOff: false });
+      const [kept] = await owner.db.select().from(schema.assessmentDraft).where(eq(schema.assessmentDraft.reviewId, reviewId));
+      expect(kept.payload).toMatchObject({ answers: { 'a-now': { answer: 'yes', remark: 'My own words.' } } });
     });
     it("is not open to the manager, and sends nothing once the date has passed", async () => {
       talk.sendReviewMessage.mockClear();

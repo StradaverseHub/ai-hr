@@ -1,4 +1,6 @@
 import { chatGate } from './review-chat-gate';
+import { feedbackSignOffTurn } from './signoff-chat';
+import { loadCycle } from './review-access';
 import { storedTextRefusal } from './source-screen';
 import { AGENT_SCOPE_GUARD } from './midyear-agent-text';
 import {withAiCentreFunction} from '../../../core/ai-centre-control';
@@ -59,9 +61,11 @@ async function sendFeedbackMessageActivity(ctx:SessionContext,reviewId:string,co
  let spendIntent:Promise<PerformanceMessageSpendTask>|undefined;
  const spendTask=()=>spendIntent??=(withPerformanceTenant(ctx,async tx=>{await assertPerformanceProviderSourceTx(tx,ctx);await authorizedTx(tx,ctx,reviewId,contextId);return issuePerformanceMessageSpendTaskTx(tx,ctx,{reviewId,contextId,requestId,channel:'feedback'});}));
  const locked=await feedbackLocked(ctx,contextId);if(locked)throw Error(`${locked} You can still look through it.`);
- const blocked=await chatGate(ctx,words);
- const help=blocked??(intent==='guide'?await assessmentHelp(ctx,words):null);
- const facts=context(card,words);let command:Awaited<ReturnType<typeof proposeReviewCommands>>=null;
+ const blocked=await chatGate(ctx,words,'employee');
+ const facts=context(card,words);
+ const signOff=!blocked&&intent==='guide'&&facts.draft.kind==='feedback'?feedbackSignOffTurn(card,facts.draft,(await withPerformanceTenant(ctx,tx=>loadCycle(tx,card.cycleId))).policy.midMaxPct,words):null;
+ const help=blocked??signOff?.say??(intent==='guide'?await assessmentHelp(ctx,words):null);
+ let command:Awaited<ReturnType<typeof proposeReviewCommands>>=null;
  let reply='Rate only the behaviours assigned for this colleague. Yes means you have observed the behaviour; Not yet means you have not. Add your own examples by principle, review the overall remark, then submit through the form. Your draft and conversation stay private.';
  if(help)reply=help;
  if(!help&&!card.submitted&&!card.frozen&&!card.closed){
@@ -94,6 +98,6 @@ async function sendFeedbackMessageActivity(ctx:SessionContext,reviewId:string,co
   if(command){await saveAssessmentDraftTx(tx,ctx,reviewId,0,card.draft?.revision??null,command.draft,contextId);reply='Private feedback draft updated. Review the entries and submit through the form when ready.';}
   const now=new Date().toISOString(),next:ReviewMessage[]=[...messages,{id:requestId,role:'user',text:words,at:now,kind:'message'},{id:crypto.randomUUID(),role:'assistant',text:reply,at:now,kind:command?'update':intent}];
   const [saved]=row?await tx.update(assessmentConversation).set({messages:next,revision:row.revision+1,updatedAt:new Date()}).where(eq(assessmentConversation.id,row.id)).returning():await tx.insert(assessmentConversation).values({tenantId:ctx.tenantId,reviewId,contextId,actorUserId:ctx.userId!,stage:'feedback',messages:next}).returning();
-  return {revision:saved.revision,messages:next,draftUpdated:!!command};
+  return {revision:saved.revision,messages:next,draftUpdated:!!command,...(signOff?.open?{openSignOff:true}:{})};
  });
 }

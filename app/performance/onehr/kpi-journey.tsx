@@ -23,8 +23,6 @@ export type KpiJourneyProps = {
 
 const AFTER = 'Your KPI results are submitted.';
 const OFF = 'The review assistant is switched off. Key in your results above.';
-/** Typed instead of pressing Save & submit: it opens the same check, and only its button submits. */
-const SUBMIT_WORDS = /^\s*(confirm|submit|save\s*(&|and)\s*submit)\b/i;
 
 export function KpiJourneyView({ reviewId, self, earlier, switcher, foot, welcome, talk }: KpiJourneyProps) {
   const router = useRouter();
@@ -59,16 +57,14 @@ export function KpiJourneyView({ reviewId, self, earlier, switcher, foot, welcom
     return null;
   };
   const ask = async (words: string) => {
-    if (SUBMIT_WORDS.test(words) && draft.latest().card.editable) {
-      check();
-      return { say: 'Check the summary, then use Confirm & submit.' };
-    }
     // What is typed in the card is saved first, so the words are read against it and the reply cannot overwrite it.
     if (!(await draft.save())) return { error: 'Fix the card first; your words are still here.' };
     const reply = await askKpiAgentAction(reviewId, revision.current, words);
     if (!reply.ok) return { error: reply.error };
     revision.current = reply.revision;
     draft.settle(reply.data);
+    // "confirm & submit" typed: the same check as the button, and only its Confirm submits.
+    if (reply.openSignOff) setPopUp(kpiSignOff(reply.data));
     return { say: reply.say };
   };
   const queue = kpiQueue(data, onRow);

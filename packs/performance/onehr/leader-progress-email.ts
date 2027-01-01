@@ -136,7 +136,11 @@ export type LpWorld = {
 
 export async function loadLpWorld(tx: Tx, tenantId: string, cycleId: string, today: string): Promise<LpWorld> {
   const t = async (table: string) => [...await tx.execute<Record<string, unknown>>(sql`SELECT * FROM public.${sql.identifier(table)} WHERE tenant_id = ${tenantId}`)];
-  const users = await t('onehr_ye_person');
+  const counts = await loadLpCounts(tx, tenantId, cycleId, today);
+  // Someone with no Year-End record sits in their unit's calibration group like anyone else there.
+  const added = [...counts.people.values()].filter((p) => p.id < 0)
+    .map((p) => ({ id: p.id, role: 'user', full_name: p.name, business_group: p.bg, company: p.company, department: p.department, is_demo: 0, left_at: null }));
+  const users = [...await t('onehr_ye_person'), ...added];
   const groups = await t('onehr_ye_calib_bu_group') as unknown as LpWorld['groups'];
   const seats = await t('onehr_ye_buceo_seat') as unknown as LpWorld['seats'];
   const sessions = await t('onehr_ye_calib_session');
@@ -150,7 +154,7 @@ export async function loadLpWorld(tx: Tx, tenantId: string, cycleId: string, tod
     },
     calibu: process.env.ONEHR_CALIBU === '1', cache: new Map(),
   } as unknown as UnitEnv;
-  return { counts: await loadLpCounts(tx, tenantId, cycleId, today), audience: await loadAudienceWorld(tx, tenantId), env, seats, groups };
+  return { counts, audience: await loadAudienceWorld(tx, tenantId), env, seats, groups };
 }
 
 /** Someone the counts may be about: admins, demo accounts and leavers are out. */

@@ -5,7 +5,7 @@
  */
 vi.mock('../app/performance/assessment-rewrite-actions', () => ({ rewriteAssessmentFieldAction: vi.fn() }));
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider, createTranslator } from 'next-intl';
 import en from '../messages/en.json';
 import { defaultPolicy } from '../packs/performance/onehr/model';
@@ -15,6 +15,7 @@ vi.mock('next-intl/server', () => ({ getTranslations: async (namespace: string) 
 vi.mock('next/navigation', async importActual => ({ ...await importActual<typeof import('next/navigation')>(), useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../app/performance/onehr-actions', () => ({ onehrReviewAction: vi.fn(), careerPlanDraftAction: vi.fn(), applyCareerPlanDraftAction: vi.fn(), developmentSuggestionsAction: vi.fn(), saveAssessmentKpiSettingAction: vi.fn(), saveAssessmentDraftAction: vi.fn(), onehrDraftAction: vi.fn(), assessmentInsightAction: vi.fn() }));
 vi.mock('../app/performance/actions', () => ({ uploadAttachmentAction: vi.fn() }));
+import { onehrReviewAction } from '../app/performance/onehr-actions';
 import { OnehrReviewView } from '../app/performance/onehr/review-view';
 
 afterEach(cleanup);
@@ -51,6 +52,20 @@ describe('own career plan on the review page', () => {
     expect(notice()).toBeNull();
     expect(document.getElementById('career-aspiration')).not.toBeNull();
     expect(screen.getByRole('button', { name: en.onehr.sharePlan })).toBeTruthy();
+  });
+  it('shares the plan only after the person confirms, and Save draft never shares', async () => {
+    await show(view({ planLocked: false, plans: [savedDraft] }));
+    const sent = vi.mocked(onehrReviewAction), share = screen.getByRole('button', { name: en.onehr.sharePlan });
+    sent.mockClear();
+    fireEvent.click(share);
+    expect(sent).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: en.onehr.sharePlanYes }));
+    await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    expect((sent.mock.calls[0][0] as FormData).get('share')).toBe('true');
+    sent.mockClear();
+    fireEvent.click(share.closest('form')!.querySelector('button[type="submit"]:not([name="share"])')!);
+    await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    expect((sent.mock.calls[0][0] as FormData).has('share')).toBe(false);
   });
   it('keeps goal progress for an unlocked shared plan', async () => {
     await show(view({ planLocked: false, plans: [sharedPlan] }));

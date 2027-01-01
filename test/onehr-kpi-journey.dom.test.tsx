@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import type { KpiCardLine } from '../packs/performance/onehr/kpi-card-model';
 import type { KpiSelf } from '../packs/performance/onehr/kpi-self-service';
 
-const server = vi.hoisted(() => ({ saveKpiSelfAction: vi.fn(), submitKpiSelfAction: vi.fn(), addKpiFileAction: vi.fn(), removeKpiFileAction: vi.fn() }));
+const server = vi.hoisted(() => ({ saveKpiSelfAction: vi.fn(), submitKpiSelfAction: vi.fn(), addKpiFileAction: vi.fn(), removeKpiFileAction: vi.fn(), askKpiAgentAction: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock('../app/performance/onehr/kpi-self-actions', () => server);
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -14,12 +14,12 @@ import { KpiJourneyView } from '../app/performance/onehr/kpi-journey';
 const line = (id: string, over: Partial<KpiCardLine> = {}): KpiCardLine => ({
   id, title: `Line ${id}`, category: null, description: null, unit: 'units', weightBp: 5000,
   scoring: { mechanism: 'A', method: 'more', rates: [1, 2, 3, 4, 5], target: 3 }, setting: null,
-  actual: null, note: '', score: null, band: null, byPeople: false, needsFile: false, ...over,
+  actual: null, note: '', score: null, band: null, byPeople: false, needsFile: false, locked: false, ...over,
 } as KpiCardLine);
 const self = (over: { lines?: KpiCardLine[]; remark?: string; editable?: boolean; files?: KpiSelf['files']; revision?: number; score?: number | null } = {}): KpiSelf => ({
   firstName: 'Employee', window: null, closesOn: null, revision: (over.revision ?? 1) as never, draftRevision: null, files: over.files ?? [],
   card: {
-    lines: over.lines ?? [line('a'), line('b', { byPeople: true })], remark: over.remark ?? '', editable: over.editable ?? true,
+    lines: over.lines ?? [line('a'), line('b', { byPeople: true, locked: true })], remark: over.remark ?? '', editable: over.editable ?? true,
     overall: { mechanism: 'A', score: over.score ?? null, band: null }, blocked: null,
   },
 });
@@ -47,7 +47,7 @@ it('labels the boxes and draws no box for a company line', () => {
 });
 
 it('saves on Enter, sends own lines only and shows the server score', async () => {
-  server.saveKpiSelfAction.mockResolvedValue({ ok: true, data: self({ lines: [line('a', { actual: 1200, score: 4.5 }), line('b', { byPeople: true })], score: 4.25, revision: 2 }) });
+  server.saveKpiSelfAction.mockResolvedValue({ ok: true, data: self({ lines: [line('a', { actual: 1200, score: 4.5 }), line('b', { byPeople: true, locked: true })], score: 4.25, revision: 2 }) });
   open();
   await type(box(), '1,200');
   await act(async () => { fireEvent.keyDown(box(), { key: 'Enter' }); });
@@ -123,6 +123,27 @@ it('submits only after the pop-up is confirmed, then draws the locked card', asy
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirm & submit' })); });
   expect(server.submitKpiSelfAction).toHaveBeenCalledWith('r1', { revision: 1, draftRevision: null });
   expect(box().readOnly).toBe(true);
+});
+
+it('opens the same check when the words typed are the sign-off, and only Confirm submits', async () => {
+  const mine = self({ lines: [line('a', { actual: 3 })], remark: 'Kept' });
+  server.askKpiAgentAction.mockResolvedValueOnce({ ok: true, revision: 2, say: 'Here is the confirmation.', data: mine, openSignOff: true })
+    .mockResolvedValueOnce({ ok: true, revision: 2, say: 'Carry on.', data: mine, openSignOff: false });
+  const send = async (words: string) => {
+    const at = screen.getAllByRole('textbox').at(-1)!;
+    await type(at, words);
+    await act(async () => { fireEvent.keyDown(at, { key: 'Enter' }); });
+  };
+  render(<KpiJourneyView reviewId="r1" self={mine} earlier={[]} switcher={null} talk={{ revision: 1 }} />);
+  await send('confirm & submit');
+  expect(server.askKpiAgentAction).toHaveBeenCalledWith('r1', 1, 'confirm & submit');
+  expect(screen.getByRole('button', { name: 'Confirm & submit' })).toBeTruthy();
+  expect(server.submitKpiSelfAction).not.toHaveBeenCalled();
+  cleanup();
+  render(<KpiJourneyView reviewId="r1" self={mine} earlier={[]} switcher={null} talk={{ revision: 1 }} />);
+  await send('submit a question for me');
+  expect(screen.queryByRole('button', { name: 'Confirm & submit' })).toBeNull();
+  expect(server.submitKpiSelfAction).not.toHaveBeenCalled();
 });
 
 it('keeps the pop-up open with the refusal when a submit is refused', async () => {
