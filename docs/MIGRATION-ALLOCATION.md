@@ -9844,3 +9844,21 @@ Grade H appraisal, profile and added item steps, event records, journey feedback
 | Tag | Index | Timestamp | SQL SHA-256 |
 |---|---|---|---|
 | `20027_onehr_led_cycles_kept` | `23427` | `1795495020027` | `a2ede4a3b0e8c4f6bf9ad76b6c596d1d2d1fba58e087283cba4a2bf9c03c5628` |
+
+# Performance: sign-in help, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20028_onehr_signin_help` | `23428` | `1795495020028` | `5409e7a628e5ddfbdddc785dba9df987bd6d50f44a1b8fcd3d9d401842235e67` |
+
+# Strategy scorecard: signed copies, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20029_onehr_csf_signed_copy_making` | `23429` | `1795495020029` | `f57f38eae84666022c1030ace7dc7797fe6b6fd2a8e91bbe7a467db93be9be74` |
+
+# Strategy scorecard: set-up pages, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20030_onehr_csf_setup_pages` | `23430` | `1795495020030` | `88188d9b88a5df055cccf747062251e937d4cd763493a464554ec032d59526a1` |

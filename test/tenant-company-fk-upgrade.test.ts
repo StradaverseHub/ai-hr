@@ -941,6 +941,9 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23425,version:'7',when:1795495020025,tag:'20025_onehr_chair_summary',breakpoints:true},
  {idx:23426,version:'7',when:1795495020026,tag:'20026_onehr_chair_leaders',breakpoints:true},
  {idx:23427,version:'7',when:1795495020027,tag:'20027_onehr_led_cycles_kept',breakpoints:true},
+ {idx:23428,version:'7',when:1795495020028,tag:'20028_onehr_signin_help',breakpoints:true},
+ {idx:23429,version:'7',when:1795495020029,tag:'20029_onehr_csf_signed_copy_making',breakpoints:true},
+ {idx:23430,version:'7',when:1795495020030,tag:'20030_onehr_csf_setup_pages',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2952,6 +2955,20 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 20027: who led a person when a cycle closed; owner only.
    {fn:'app.onehr_led_then(uuid,text,uuid)',app:false},
    {fn:'app.onehr_talent_past(uuid)',app:false},
+   // 20028: a sign-in help request.
+   {fn:'app.onehr_signin_request_add(uuid,text,text,text,text,text)',app:true},
+   // 20029: making the signed copies; who may make one is owner only.
+   {fn:'app.onehr_csf_copy_may(uuid,uuid,integer)',app:false},
+   {fn:'app.onehr_csf_copy_asked(uuid,uuid,integer)',app:true},
+   {fn:'app.onehr_csf_copies_missing(uuid,integer)',app:true},
+   // 20030: the scorecard set-up page; the date and the admin check are owner only.
+   {fn:'app.onehr_csf_today()',app:false},
+   {fn:'app.onehr_csf_admin_has(text)',app:false},
+   {fn:'app.onehr_csf_year_set(integer,boolean)',app:true},
+   {fn:'app.onehr_csf_setup_date_set(uuid,integer,text,text,text,boolean)',app:true},
+   {fn:'app.onehr_csf_coordinator_set(text,uuid,text,integer[],boolean)',app:true},
+   {fn:'app.onehr_csf_given_role_set(text,text,text,boolean)',app:true},
+   {fn:'app.onehr_csf_setup_view(integer)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
