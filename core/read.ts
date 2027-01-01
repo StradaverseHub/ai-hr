@@ -4435,7 +4435,7 @@ async function leaveBalanceInquiryMembershipRowsTx(tx:Tx,ctx:SessionContext,empl
  * Feedback 994a5287 added `opts.includeHidden`, and the reason is a gap this function's own comment
  * previously denied. The 7b11f1c1 gate at the bottom drops any type HR has set `visible_to_employee = false`,
  * and the comment there asserted that gating "is /me ONLY; admin/HR balance reads (leaveBalancesAll) do not
- * call this". That was true when it was written and is not true now: `/leave/employee-balances` and
+ * call this". That was true when it was written and is not true now: Leave Management and
  * `/admin/personnel/[id]` both read THIS function, so a type HR had hidden from self-service also vanished
  * from the two screens HR uses to answer "what is this person entitled to" — reproduced with a seeded
  * `visible_to_employee = false` type that was absent from the admin rows while an eligible-but-inactive type
@@ -4982,9 +4982,9 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
            * ⚠️ THE INVARIANT IN THE HEADER ABOVE IS ABOUT `balance`, NOT ABOUT THIS COLUMN, and it is untouched.
            * "Across a pool, sum(balance) equals the pool's own ledger balance" still holds for the reason it
            * always did: a borrower's `balance` is set to 0 eight lines below and the source keeps its own ledger
-           * figure. NOTHING sums `share` or `pendingShare` — they are rendered (app/leave/employee-balances/
-           * page.tsx, components/leave/leave-balance-table.tsx), passed through (rows.ts, leave-balance-row.ts)
-           * and exported (export/route.ts), and no consumer performs arithmetic on either. Flipping the DISPLAY
+           * figure. NOTHING sums `share` or `pendingShare` — they are rendered (Leave Management ›
+           * Leave Entitlement, components/leave/leave-balance-table.tsx), passed through (rows.ts, leave-balance-row.ts)
+           * and exported (Leave Management's export/route.ts), and no consumer performs arithmetic on either. Flipping the DISPLAY
            * sign therefore cannot move a balance, and test/2a57a007-el-shared-pool-display.test.ts pins both
            * halves: the columns are positive AND the pool's balance is byte-identical.
            *

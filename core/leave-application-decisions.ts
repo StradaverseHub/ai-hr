@@ -11,8 +11,9 @@
  *   - it is not the caller's own leave, also for a Super Admin, and not leave the caller applied for on the employee's behalf;
  *   - the caller's login and roles are still what they were when the request came in, asked for every application again.
  * An application of another company, one that is hidden and one that does not exist get the same answer.
- * Cancelling for the employee asks the first and the last of these here, and leaves the rest to its own rules: HR may cancel leave HR
- * applied for, and nobody below a Super Admin cancels their own this way (core/leave.ts adminCancelLeave).
+ * Cancelling for the employee asks here only that the application is one of the screen's companies and that login and roles are still
+ * the same. The rest are its own rules (core/leave.ts adminCancelLeave): the caller is HR for the employee's company, and nobody below a
+ * Super Admin cancels their own leave this way. Leave HR applied for may be cancelled.
  *
  * The step the caller saw always travels with the decision, so one that moved on is refused and never applied to the next level.
  *
