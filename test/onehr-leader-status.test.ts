@@ -958,3 +958,73 @@ describe('past cycles: who leads today, and who led then', () => {
     expect(rows.every((r) => r.prosecdef && !r.pub && (r.proconfig as string[]).some((c) => c.startsWith('search_path=')))).toBe(true);
   });
 });
+
+/** OneHR: a calibrator holds no HOD role, in every cycle type. Grade H is the exception: only a BU CEO or BG CEO seat takes it away there. */
+describe('a calibrator holds no HOD role in a running cycle', () => {
+  const quietly = (work: (tx: Parameters<Parameters<typeof owner.db.transaction>[0]>[0]) => Promise<unknown>) => owner.db.transaction(async (tx) => { await tx.execute(sql`set local session_replication_role = replica`); await work(tx); });
+  const tabs = (ctx: SessionContext) => withTenant(ctx, async (tx) => Object.fromEntries([...await tx.execute<{ review_id: string; tabs: string[] }>(sql`select review_id, tabs from app.onehr_led_people(${cycleId}::uuid)`)].map((r) => [PEOPLE.find((n) => R[n] === r.review_id)!, r.tabs])));
+  const roleOf = (ctx: SessionContext, n: Name) => withTenant(ctx, async (tx) => (await tx.execute<{ r: string | null }>(sql`select app.onehr_leader_role(${R[n]}::uuid) as r`))[0].r);
+  /** A seat from today, or a calibration group of one unit, held by hodA. */
+  const today = sql`(now() at time zone 'Asia/Kuala_Lumpur')::date`;
+  const seat = (type: string, company: string | null) => quietly((tx) => tx.execute(sql`insert into performance_leader_seat (tenant_id, seat_type, company_id, calibration_group_id, holder_employment_id, valid_from, source, created_by)
+    values (${b.tenantId}::uuid, ${type}, ${company}::uuid, ${company ? null : sql`(select id from performance_calibration_group where tenant_id = ${b.tenantId}::uuid limit 1)`}, ${P.hodA.employmentId}::uuid, ${today}, 'admin', ${a.userId}::uuid)`));
+  const unitGroup = () => quietly((tx) => tx.execute(sql`insert into performance_onehr_bu_group (tenant_id, company_id, name, calibrator_employment_id, created_by) values (${b.tenantId}::uuid, ${beta}::uuid, 'North', ${P.hodA.employmentId}::uuid, ${a.userId}::uuid)`));
+  const links = async () => Number((await owner.db.execute<{ n: number }>(sql`select count(*) as n from performance_hod_assignment where hod_employment_id = ${P.hodA.employmentId}::uuid and valid_to is null`))[0].n);
+  const handBack = () => quietly(async (tx) => {
+    await tx.execute(sql`delete from performance_leader_seat where holder_employment_id = ${P.hodA.employmentId}::uuid`);
+    await tx.execute(sql`delete from performance_onehr_bu_group where calibrator_employment_id = ${P.hodA.employmentId}::uuid`);
+  });
+  beforeEach(async () => {
+    await owner.db.execute(sql`update employment set final_confirmation_date = hired_on where tenant_id = ${b.tenantId}::uuid`);
+    // somebody else holds the group and the two free units, so hodA's seats are the only ones in play
+    await quietly((tx) => tx.execute(sql`delete from performance_leader_seat where (seat_type = 'bu_ceo' and company_id in (${gamma}::uuid, ${delta}::uuid)) or seat_type = 'group_chief'`));
+  }, 60_000);
+
+  it('each of the four seats takes Department Review away at once and keeps the HOD links; without one it is back', async () => {
+    const asHod = { A1: ['dept'], A2: ['dept'] };
+    expect(await tabs(U.hodA)).toEqual(asHod);
+    expect(await roleOf(U.hodA, 'A1')).toBe('hod');
+    const held: [string, () => Promise<unknown>, string | null][] = [
+      ['a BU CEO seat', () => seat('bu_ceo', gamma), null], ['a unit calibration group', unitGroup, null],
+      ['a BG CEO seat', () => seat('bg_ceo', delta), null], ['a Group Chief group', () => seat('group_chief', null), 'group'],
+    ];
+    for (const [what, take, role] of held) {
+      await take();
+      expect(Object.values(await tabs(U.hodA)).flat(), what).not.toContain('dept');
+      expect(await roleOf(U.hodA, 'A1'), what).toBe(role);
+      expect((await perf.getOnehrLedPerson(U.hodA, R.A1))?.role ?? null, what).toBe(role);
+      expect(await links(), what).toBe(2);
+      await handBack();
+      expect(await tabs(U.hodA), `${what}, handed back`).toEqual(asHod);
+    }
+  }, 120_000);
+
+  it('a BG CEO who is also a BU CEO keeps both of those roles and loses Department Review; a line manager with a seat stays the line manager', async () => {
+    // the CEO tabs open with one result out to leaders
+    await quietly((tx) => tx.execute(sql`insert into performance_assessment_release (tenant_id, review_id, performance_leader_released_at, potential_leader_released_at) values (${b.tenantId}::uuid, ${R.B1}::uuid, now(), now())`));
+    await quietly(async (tx) => {
+      await tx.execute(sql`update performance_leader_seat set holder_employment_id = ${P.hodA.employmentId}::uuid where seat_type = 'bg_ceo' and company_id = ${holding}::uuid`);
+      await tx.execute(sql`update performance_leader_seat set holder_employment_id = ${P.hodA.employmentId}::uuid where seat_type = 'bu_ceo' and company_id = ${beta}::uuid`);
+    });
+    const seen = await tabs(U.hodA);
+    expect(seen.B1).toEqual(['bg', 'bu']);
+    expect(seen.A1).toEqual(['bg']);
+    expect(Object.values(seen).flat()).not.toContain('dept');
+    await handBack();
+    await setReportingLine(a, { subordinateEmploymentId: P.A1.employmentId, managerEmploymentId: P.hodA.employmentId, lineType: 'administrative', validFrom: todayInKualaLumpur() });
+    await quietly((tx) => tx.execute(sql`update performance_review set reviewer_employment_id = ${P.hodA.employmentId}::uuid where id = ${R.A1}::uuid`));
+    await unitGroup();
+    expect(await tabs(U.hodA)).toEqual({ A1: ['direct'] });
+    expect(await roleOf(U.hodA, 'A1')).toBe('lm');
+  }, 120_000);
+
+  it('Grade H keeps its own rule: a unit calibrator or a Group Chief is still the HOD there, a CEO is not', async () => {
+    await quietly((tx) => tx.execute(sql`insert into onehr_gradeh_person (tenant_id, cycle_id, employment_id, route, added_by, added_reason) values (${b.tenantId}::uuid, ${cycleId}::uuid, ${P.A1.employmentId}::uuid, 'A', ${a.userId}::uuid, 'Invented for the test')`));
+    const hods = () => owner.db.transaction(async (tx) => { await tx.execute(sql`select set_config('app.tenant_id', ${b.tenantId}, true), set_config('app.user_id', ${U.hodA.userId}, true)`); const rows = await tx.execute<{ hod_employment_id: string }>(sql`select hod_employment_id from app.onehr_gradeh_hods(${cycleId}::uuid)`); const [role] = await tx.execute<{ r: boolean }>(sql`select app.onehr_gradeh_hod_role() as r`); return [rows.map((r) => r.hod_employment_id), role.r]; });
+    const still = [[P.hodA.employmentId], true], gone = [[], false];
+    expect(await hods()).toEqual(still);
+    for (const [take, want] of [[unitGroup, still], [() => seat('group_chief', null), still], [() => seat('bu_ceo', gamma), gone], [() => seat('bg_ceo', delta), gone]] as const) {
+      await take(); expect(await hods()).toEqual(want); await handBack();
+    }
+  }, 120_000);
+});

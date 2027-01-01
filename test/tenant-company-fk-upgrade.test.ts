@@ -949,6 +949,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
   {idx:23433,version:'7',when:1795495020650,tag:'20650_onehr_led_by_todays_leaders',breakpoints:true},
   {idx:23434,version:'7',when:1795495020651,tag:'20651_onehr_closed_cycle_history',breakpoints:true},
   {idx:23435,version:'7',when:1795495020652,tag:'20652_onehr_led_list_speed',breakpoints:true},
+  {idx:23436,version:'7',when:1795495020653,tag:'20653_onehr_calibrator_no_hod_role',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

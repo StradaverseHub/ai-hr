@@ -450,7 +450,8 @@ describe('W3-F6: leader-off while a unit is out of the cycle (D-P1-22 E7)', () =
     const review = await calibrated(cycleId, S[0]);
     await openSeatTabs();
     expect(await reach(review), 'non-vacuous: both rights before the rule').toEqual([['bu', P.buCeo.employmentId], ['hod', second.employmentId], ['lm', P.lm.employmentId]]);
-    expect(await ledTabs(U.buCeo)).toEqual(['bu', 'dept']);
+    // A BU CEO holds no HOD role (20653): What you led shows the seat alone.
+    expect(await ledTabs(U.buCeo)).toEqual(['bu']);
     const { saved } = await exclude(a, cycleId, b.companyId, out);
     expect(await roleOf(U.buCeo, review), 'the seat is held through the employment that takes part').toBe('bu');
     expect(await reach(review)).toEqual([['bu', P.buCeo.employmentId], ['lm', P.lm.employmentId]]);
