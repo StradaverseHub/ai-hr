@@ -87,7 +87,7 @@ export default async function MyRosterPage({
   const labelsOf=({dayUse,shift}:MyRosterDay):DayLabels|undefined=>{
     if(!dayUse)return undefined;
     const {used,also}=dayUse;
-    return {code:used==='public_holiday'||used==='replacement_holiday'?tDay(`codes.${used}`):null,
+    return {rest:used==='rest_day',code:used==='public_holiday'||used==='replacement_holiday'?tDay(`codes.${used}`):null,
       small:!also?null:also.kind==='public_holiday'?tDay('kinds.public_holiday'):also.kind==='workday'?shift?.code??tDay('kinds.workday'):tDay(`kinds.${also.kind}`),
       words:[dayUsedText(tDay,used),also&&dayReferenceText(tDay,{used,also},shift?.code)].filter((line):line is string=>!!line)};
   };
@@ -248,9 +248,9 @@ export default async function MyRosterPage({
 
 const PERSONAL_STATUS_KEYS = {present:'statusPresent',absent:'statusAbsent',exempt:'statusExempt',rest:'statusRest',off:'statusOff',ph:'statusPh',on_leave:'statusOnLeave'} as const;
 type T = Awaited<ReturnType<typeof getTranslations<'attendance'>>>;
-/** 274894d1 — the labels of a date with two day types: the code of the holiday that counts (null when the schedule counts), the other one
- *  below it, and both in full words. What counts is core/roster.ts's answer, the same one the supervisor's roster shows. */
-type DayLabels={code:string|null;small:string|null;words:string[]};
+/** 274894d1 — the labels of a date with two day types: the code of the holiday that counts (null when the schedule counts; `rest`: as a rest
+ *  day, also one that nobody rostered), the other one below it, and both in full words. What counts is core/roster.ts's answer, the same one the supervisor's roster shows. */
+type DayLabels={rest:boolean;code:string|null;small:string|null;words:string[]};
 const HOLIDAY_CHIP='border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/25 dark:text-amber-200';
 type CalendarRosterDay=MyRosterDay&{dayLabels?:DayLabels;holidayNotes:string[];selected:boolean;isToday:boolean;navigation:AttendanceCalendarState;attendance?:{status:AttendanceStatus|null;flag:AttendanceFlag;checkInAt:string|null;checkOutAt:string|null}|null};
 type CalendarRosterView=Omit<MyRosterView,'days'>&{days:CalendarRosterDay[]};
@@ -289,7 +289,7 @@ function DayBody({d,t,hhmm}:{d:CalendarRosterDay;t:T;hhmm:(v:string|null)=>strin
  const labels=d.dayLabels;
  return <div className="space-y-1" title={labels?.words.join('. ')}>
   {labels&&<span className="sr-only">{labels.words.join('. ')}</span>}
-  {labels?.code?<span aria-hidden className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-xs font-medium ${HOLIDAY_CHIP}`}>{labels.code}</span>:<DayBodyContent d={d} t={t} hhmm={hhmm}/>}
+  {labels?.code?<span aria-hidden className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-xs font-medium ${HOLIDAY_CHIP}`}>{labels.code}</span>:<DayBodyContent d={labels?.rest?{...d,cell:{kind:'rest'}}:d} t={t} hhmm={hhmm}/>}
   {labels?.small&&<span aria-hidden className={`block w-fit max-w-full truncate rounded border border-border bg-card px-1 text-[11px] text-foreground ${labels.code&&d.cell.kind==='usual'?'italic':''}`}>{labels.small}</span>}
   {labels?.code&&d.shift&&<p className="text-xs tabular-nums text-muted-foreground">{hhmm(d.shift.startTime)}–{hhmm(d.shift.endTime)}</p>}
   {d.holidayNotes.map(note=><span key={note} className="block text-xs text-muted-foreground">{note}</span>)}

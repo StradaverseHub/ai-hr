@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import {getTranslations} from 'next-intl/server';
 import {AttendanceSettingsNavigation} from '@/components/attendance-settings-navigation';
-import {BulkJobWatch} from '@/components/bulk-job-watch';
 import {DatabaseErrorText} from '@/components/database-error-text';
 import {Pager} from '@/components/pager';
 import {Card,EmployeeCode,PageHeader,pageWideCls} from '@/components/ui';
@@ -18,9 +17,7 @@ import {REPLACEMENT_LIST_PATH} from '@/lib/roster-replacement';
 import {scopedAdmin} from '@/lib/scope';
 import {adjustReplacementAction} from './actions';
 import {ReplacementCases} from './case-list';
-
-/** The check of a large organisation takes many minutes: its page is drawn again less often than a job's. */
-const CHECK_WATCH_MS=15_000;
+import {AlwaysOnStatement} from './statement';
 
 export default async function ReplacementHolidayPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const {s,scopeIds}=await scopedAdmin(),sp=await searchParams,t=await getTranslations('replacementHoliday');
@@ -39,21 +36,12 @@ export default async function ReplacementHolidayPage({searchParams}:{searchParam
  return <div className={pageWideCls}>{header}
   {check&&<Attention progress={check.progress}/>}
   <ReplacementCases rows={list.rows} filters={filters} companies={companies} years={check?replacementListYears(check.today,check.starts,filters.year):[]} size={query.size===DEFAULT_PAGE_SIZE?'':String(query.size)} history={history} adjust={adjustReplacementAction}
-   statement={check&&<AlwaysOn check={check}/>}>
+   statement={check&&<AlwaysOnStatement since={check.since} progress={check.progress}/>}>
    <Pager basePath={REPLACEMENT_LIST_PATH} params={replacementListParams(filters)} state={keysetPageState(query,list,list.rows.map(row=>row.id))}/>
   </ReplacementCases>
  </div>;
 }
 
-/** What always happens, and how far the check of existing records is: one line each, whatever it finds. */
-async function AlwaysOn({check:{since,progress}}:{check:ReplacementCheck}){
- const t=await getTranslations('replacementHoliday');
- return <div className="space-y-1">
-  <p className="text-sm">{t('alwaysOn',{date:formatDmy(since)})}</p>
-  <p className="text-xs tabular-nums text-muted-foreground" data-replacement-check={progress.active?'running':'done'}>{t(progress.active?'check.title':'check.done')}: {t('check.count',{checked:progress.checked,employees:progress.employees})}</p>
-  <BulkJobWatch running={progress.active} everyMs={CHECK_WATCH_MS}/>
- </div>;
-}
 /** The employees somebody has to look at. */
 async function Attention({progress}:{progress:ReplacementCheck['progress']}){
  const t=await getTranslations('replacementHoliday.check');

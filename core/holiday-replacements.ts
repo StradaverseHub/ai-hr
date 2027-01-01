@@ -1,13 +1,13 @@
 /** ADR-0120. One repeat-safe write owner; effective calendar reads never call this allocator. */
-import {and,asc,eq,inArray,isNull,or,sql} from 'drizzle-orm';
+import {and,asc,eq,inArray,isNull,lte,or,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
-import {lockAccessConfigurationTx,lockAccessConfigurationWriteTx} from './access-configuration-lock';
-import {lockLeaveDependenciesWaitTx,lockLeaveDependencyConfigurationTx} from '../packs/leave/service';
+import {lockAccessConfigurationTx} from './access-configuration-lock';
+import {lockLeaveDependenciesWaitTx} from '../packs/leave/service';
 import {actorOf,appendEvent} from '../db/events';
-import {attendance,company,employment,holiday,replacementHoliday,replacementHolidayPolicy,replacementHolidayRevision,replacementHolidayQueue} from '../db/schema';
+import {attendance,employment,holiday,replacementHoliday,replacementHolidayPolicy,replacementHolidayRevision,replacementHolidayQueue} from '../db/schema';
 import {isAdmin} from '../lib/authz-model';
 import {todayInKualaLumpur} from '../lib/hr-date';
-import {ALWAYS_ON_FROM,addHolidayDays,policyOn,type ReplacementPolicy} from '../lib/holiday-replacement';
+import {ALWAYS_ON_FROM,addHolidayDays,policyOn} from '../lib/holiday-replacement';
 import {allHolidayDates,decideDay,holidayDaysFrom,holidayOnDay,scheduledDayOf} from '../lib/day-type';
 import {rawScheduleDaysTx} from '../packs/attendance/service';
 import {originalHolidayCalendarFor,originalHolidayCalendarsTx} from './holidays';
@@ -16,48 +16,10 @@ import {provenCompanyDatesTx} from './employment-company';
 import {replacementHolidayMovesTx} from './holiday-replacement-read';
 import {openReplacementPlannerTx,replacementDigest,type ReplacementPlan} from './holiday-replacement-plan';
 const isoDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
-const uuidText=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function administersTx(tx:Tx,employmentId:string){const [row]=await tx.execute(sql`select app.can_admin_employment(${employmentId}::uuid) as allowed`) as unknown as {allowed:boolean}[];return row?.allowed===true;}
 async function authority(tx:Tx,employmentId:string){if(!await administersTx(tx,employmentId))throw new Error('You cannot administer this employee.');}
-/** The versions of these companies, and the organisation's own (company_id NULL). */
-export function listReplacementHolidayPolicies(ctx:SessionContext,companyIds:readonly string[]){return withTenant(ctx,tx=>tx.select().from(replacementHolidayPolicy).where(or(isNull(replacementHolidayPolicy.companyId),inArray(replacementHolidayPolicy.companyId,[...companyIds]))).orderBy(asc(replacementHolidayPolicy.companyId),asc(replacementHolidayPolicy.effectiveFrom)));}
 /** The first day a rule may start on: 1 January of last year (274894d1, D4). The database refuses an earlier one too. */
 export const earliestReplacementRuleStart=(today=todayInKualaLumpur())=>`${Number(today.slice(0,4))-1}-01-01`;
-export type ReplacementPolicyInput={
- /** null = the organisation's rule, for every company without a rule of its own. Only an administrator of every company saves it. */
- companyId:string|null;effectiveFrom:string;regime:ReplacementPolicy['regime'];confirmed:boolean;restMode:ReplacementPolicy['restMode'];halfEligible:boolean;searchDays:number;reason:string;
- /** The company gives its own rule up from this date and follows the organisation's. */
- followsOrganisation?:boolean};
-export function saveReplacementHolidayPolicy(ctx:SessionContext,p:ReplacementPolicyInput){
- p={...p};
- ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
- assertPolicyInput(ctx,p);
- return withTenant(ctx,tx=>saveReplacementHolidayPolicyTx(tx,ctx,p));
-}
-function assertPolicyInput(ctx:SessionContext,p:ReplacementPolicyInput){
- if(!isAdmin(ctx))throw new Error('Only an HR administrator can set replacement holiday policy.');
- if(!isoDate(p.effectiveFrom)||p.effectiveFrom<earliestReplacementRuleStart())throw new Error('Choose a start date from 1 January of last year onwards.');
- if(!['MY_EA_60D','MY_SABAH_103','company_confirmed'].includes(p.regime)||!['scheduled_rest','last_weekly_rest'].includes(p.restMode))throw new Error('Choose a supported, confirmed policy definition.');
- if(!Number.isInteger(p.searchDays)||p.searchDays<1||p.searchDays>366)throw new Error('Search limit must be between 1 and 366 days.');
- if(p.reason.trim().length<3||p.reason.trim().length>2000)throw new Error('Record the policy basis in 3 to 2000 characters.');
- if(p.regime==='MY_EA_60D'&&(p.restMode!=='last_weekly_rest'||!p.halfEligible))throw new Error('The Employment Act policy uses the designated last weekly rest day and includes half working days. Use an explicitly confirmed company rule for a different policy.');
- if(p.companyId!==null&&!uuidText.test(p.companyId))throw new Error('Company unavailable.');
- if(p.followsOrganisation&&(p.companyId===null||p.confirmed))throw new Error('Only a company can follow the rule for all companies.');
-}
-export async function saveReplacementHolidayPolicyTx(tx:Tx,ctx:SessionContext,p:ReplacementPolicyInput){
- assertPolicyInput(ctx,p);
- await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
- // app.is_admin_for(NULL): a grant that covers every company. A company administrator is refused here and by the table's own rule.
- const [permission]=await tx.execute(sql`select app.is_admin_for(${p.companyId}::uuid) as allowed`) as unknown as {allowed:boolean}[];
- if(!permission?.allowed)throw new Error(p.companyId===null?'Only an administrator of every company can set the rule for all companies.':'You cannot administer this company.');
- await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
- if(p.companyId!==null){const [c]=await tx.select({id:company.id}).from(company).where(eq(company.id,p.companyId)).for('update');if(!c)throw new Error('Company unavailable.');}
- const versions=await tx.select({effectiveFrom:replacementHolidayPolicy.effectiveFrom}).from(replacementHolidayPolicy).where(p.companyId===null?isNull(replacementHolidayPolicy.companyId):eq(replacementHolidayPolicy.companyId,p.companyId)).orderBy(asc(replacementHolidayPolicy.effectiveFrom));
- if(versions.some(v=>v.effectiveFrom>=p.effectiveFrom))throw new Error('Choose a date later than every saved policy version. Published policy history is retained.');
- const values={companyId:p.companyId,effectiveFrom:p.effectiveFrom,regime:p.regime,confirmed:p.confirmed,restMode:p.restMode,halfEligible:p.halfEligible,searchDays:p.searchDays,reason:p.reason.trim(),followsOrganisation:p.followsOrganisation===true};
- const [row]=await tx.insert(replacementHolidayPolicy).values({...values,tenantId:ctx.tenantId,createdBy:ctx.userId??'system'}).returning({id:replacementHolidayPolicy.id});
- await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:p.companyId===null?'tenant':'company',aggregateId:p.companyId??ctx.tenantId,eventType:'holiday.replacement-policy.published',actor:actorOf(ctx),payload:{policyId:row.id,...values}});return row;
-}
 /** The version every organisation has (274894d1, revision 2): a new one gets it with its first catalogues (db/provision.ts), those that
  *  existed got it from migration 11200. The owner runs this, without a person who signs in: the table asks for an administrator of every
  *  company also from its owner, so this one insert says so, for this transaction only, and puts back what was set. */
@@ -66,7 +28,8 @@ export async function addAlwaysOnReplacementPolicyTx(tx:Tx,tenantId:string):Prom
  const [was]=await tx.execute<{tenant:string;grants:string}>(sql`select coalesce(current_setting('app.tenant_id',true),'') tenant,coalesce(current_setting('app.grants',true),'') grants`);
  const act=(tenant:string,grants:string)=>tx.execute(sql`select set_config('app.tenant_id',${tenant},true),set_config('app.grants',${grants},true)`);
  await act(tenantId,JSON.stringify([{role:'hr_admin',companyId:null}]));
- await tx.insert(replacementHolidayPolicy).values({tenantId,companyId:null,effectiveFrom:from,regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:true,searchDays:366,reason:'Always on, for every company. Every rest day counts.',createdBy:'system'}).onConflictDoNothing();
+ const [given]=await tx.select({id:replacementHolidayPolicy.id}).from(replacementHolidayPolicy).where(and(eq(replacementHolidayPolicy.tenantId,tenantId),isNull(replacementHolidayPolicy.companyId),replacementHolidayPolicy.confirmed,lte(replacementHolidayPolicy.effectiveFrom,from))).limit(1);
+ if(!given)await tx.insert(replacementHolidayPolicy).values({tenantId,companyId:null,effectiveFrom:from,regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:true,searchDays:366,reason:'Always on, for every company. Every rest day counts.',createdBy:'system'}).onConflictDoNothing();
  await act(was.tenant,was.grants);
 }
 async function saveRevision(tx:Tx,ctx:SessionContext,row:typeof replacementHoliday.$inferSelect,before:typeof replacementHoliday.$inferSelect|null,basis?:Record<string,unknown>){

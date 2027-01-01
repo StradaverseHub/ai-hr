@@ -83,7 +83,8 @@ function rosterText(d: AttendanceRosterDayV2): string {
     const times = fmtShiftTimes(d.shift.start, d.shift.end, d.shift.crossesMidnight);
     return [d.shift.code, times, t(d.kind === 'shift' ? 'attRosterRostered' : 'attRosterUsual')].filter(Boolean).join(' · ');
   }
-  return t(d.kind === 'rest' ? 'attRosterRest' : d.kind === 'off' ? 'attRosterOff' : 'attRosterNone');
+  // A rest day nobody rostered reads as off, as it always has; where it counts instead of a public holiday it is named.
+  return t(d.kind === 'rest' || d.dayUse?.used === 'rest_day' ? 'attRosterRest' : d.kind === 'off' ? 'attRosterOff' : 'attRosterNone');
 }
 
 function RecordsTab({ month, onMonth }: { month: string | null; onMonth: (m: string | null) => void }) {

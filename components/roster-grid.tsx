@@ -591,16 +591,18 @@ export function RosterGrid({
                   const key = cellKey(e.employmentId, d.iso);
                   const leave = dayContext[key]?.approvedLeave;
                   const leaveNote = leave ? t(leave === 'full_day' ? 'approvedLeave' : 'approvedPartLeave') : null;
-                  const scheduled = rosterCellLabel(cell, codeOf, t('rdCode'), t('offCode'));
                   // 274894d1 — the large label is the day type that counts; the other one true of the date stands small below it, and
                   // for a working day that is its shift. A date with one day type shows its shift, RD or OFF as before.
                   const day = rosterDayUse(d.iso, cell, usual[e.employmentId], holidayOf(key));
                   const holiday = day?.used === 'public_holiday' || day?.used === 'replacement_holiday';
+                  // A rest day nobody rostered reads OFF, as it always has; where it counts instead of a public holiday it is named.
+                  const shown: ResolvedCell = day?.used === 'rest_day' ? { kind: 'rest' } : cell;
+                  const scheduled = rosterCellLabel(shown, codeOf, t('rdCode'), t('offCode'));
                   const label = day && holiday ? tDay(`codes.${day.used}`) : scheduled;
                   const small = !day?.also ? '' : day.also.kind === 'public_holiday' ? tDay('kinds.public_holiday') : day.also.kind === 'workday' ? scheduled : tDay(`kinds.${day.also.kind}`);
                   const words = day ? [dayUsedText(tDay, day.used), day.also && dayReferenceText(tDay, { used: day.used, also: day.also }, scheduled)].filter(Boolean).join('. ') : '';
                   const tint = cell.kind === 'shift' && !holiday ? shiftChipStyle(shiftById.get(cell.shiftId)?.color) : undefined;
-                  const box = `min-h-[26px] w-full truncate rounded px-0.5 py-1 text-[11px] font-medium ${holiday ? HOLIDAY_CELL : cellClass(cell, shiftColor)}`;
+                  const box = `min-h-[26px] w-full truncate rounded px-0.5 py-1 text-[11px] font-medium ${holiday ? HOLIDAY_CELL : cellClass(shown, shiftColor)}`;
                   return (
                     <td
                       key={d.iso}
