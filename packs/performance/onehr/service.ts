@@ -18,7 +18,7 @@ import { ownReleasedBands } from './yearend-released-host';
 import {lockCompetencyReviewTx} from './competency-lock';
 import {filledGoals,shareBlocker} from './career-plan-model';
 import { feedbackClosedMessage } from './rater-model';
-import { currentPrincipleComments,editLeadershipFramework,frameworkEditSchema } from './framework-model';
+import { currentPrincipleComments,editLeadershipFramework,frameworkEditSchema,leadershipPrinciples } from './framework-model';
 import { profitCurveFor } from './calibration-curve-model';
 import { joinedCurveTx } from './joined-units';
 import { lockProfitReferenceTx,profitAchievementsTx,seedCalibrationProfitTx } from './profit-service';
@@ -219,6 +219,9 @@ export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expe
     const [existing]=await tx.select().from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));
     // The Grade H switch is changed only on its settings page (super admin): a policy save keeps it.
     policy.modules.gradeh=existing?policySchema.parse(existing.policy).modules.gradeh:undefined;
+    // The framework's words are the super admin's: a policy or catalogue save by anyone else keeps them.
+    const words=(p:Policy)=>JSON.stringify([p.framework,leadershipPrinciples(p)]);
+    if(raw!=null&&words(policy)!==words(kept??policySchema.parse(await assessmentDefaultPolicyTx(tx,native.companyId)))&&!(await loadAccess(tx,ctx)).isSuper)throw Error(FRAMEWORK_SUPER);
     if(raw!=null)await publishAssessmentCatalogueTx(tx,ctx,cycleId,existing?policySchema.parse(existing.policy):defaultPolicy(framework),policy);
     if(existing){revision(existing.revision,expected!);await tx.update(onehrCycle).set({policy,revision:existing.revision+1}).where(eq(onehrCycle.cycleId,cycleId));}
     else {if(expected!=null)throw Error('Reload before configuring this cycle.');await tx.insert(onehrCycle).values({tenantId:ctx.tenantId,cycleId,policy});}
@@ -226,12 +229,22 @@ export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expe
   });
 }
 
-/** Group HR can amend the active cycle's framework; the database refreshes only unfinished reviews. */
+const FRAMEWORK_SUPER='Only the super admin changes the leadership framework.';
+/** Submitted 360 forms in this cycle, for the note shown before the super admin changes its words. */
+export async function frameworkSubmittedCount(ctx:SessionContext,cycleId:string):Promise<number>{
+ return withPerformanceTenant(ctx,async tx=>{
+  if(!(await loadAccess(tx,ctx)).isSuper)return 0;
+  const members=panelMembers(tx,{cycleId});
+  const [row]=await tx.select({n:sql<number>`count(*)::int`}).from(members).where(sql`${members.submittedAt} is not null and ${members.archivedAt} is null`);
+  return row?.n??0;
+ });
+}
+/** The super admin amends the active cycle's own framework; the database refreshes only unfinished reviews. */
 export async function updateAssessmentFramework(ctx:SessionContext,cycleId:string,expected:number,raw:unknown){
  const edit=frameworkEditSchema.parse(raw);
  return withPerformanceTenant(ctx,async tx=>{
   if(!ctx.userId)throw Error('Sign in to edit the leadership framework.');
-  const [scope]=await tx.execute<{ok:boolean}>(sql`select app.is_group_admin() as ok`);if(!scope?.ok)throw Error('Only group HR administrators may change the leadership framework.');
+  if(!(await loadAccess(tx,ctx)).isSuper)throw Error(FRAMEWORK_SUPER);
   await requireAdmin(tx,cycleId);const cycle=await loadCycle(tx,cycleId,true);revision(cycle.config.revision,expected);
   if(!['draft','open','calibration'].includes(cycle.native.status))throw Error('The archived leadership framework is read-only.');
   const next=editLeadershipFramework(cycle.policy,edit,()=>randomUUID());

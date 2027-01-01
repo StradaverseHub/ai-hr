@@ -34229,7 +34229,6 @@
       "title": "Khung năng lực lãnh đạo",
       "help": "Thay đổi áp dụng cho các đánh giá chưa chốt trong kỳ này, kể cả phản hồi đã gửi. Hành vi bị loại bỏ không còn tính vào điểm hiện tại; câu trả lời gốc và kết quả đã chốt được giữ lại. Các thay đổi về khung lãnh đạo cũng trở thành giá trị mặc định cho chu kỳ mới được tạo. Các chu kỳ hiện có khác giữ nguyên khung riêng.",
       "closed": "Khung đã lưu trữ chỉ được xem.",
-      "readonly": "Thay đổi khung yêu cầu quyền nhân sự cấp tập đoàn.",
       "edit": "Sửa nguyên tắc và hành vi",
       "name": "Tên nguyên tắc",
       "description": "Mô tả",
@@ -34242,8 +34241,18 @@
       "behaviour": "Hành vi",
       "removeBehaviour": "Loại bỏ hành vi",
       "removePrinciple": "Loại bỏ nguyên tắc",
-      "removeHelp": "Loại khỏi khung đang dùng? Điểm hiện tại có thể thay đổi. Câu trả lời đã lưu và kết quả đã chốt được giữ lại.",
-      "addPrinciple": "Thêm nguyên tắc"
+      "removeHelp": "Current scores may change. Stored answers and finalized results are preserved.",
+      "addPrinciple": "Thêm nguyên tắc",
+      "submitted": "{count, plural, one {# assessment is} other {# assessments are}} already submitted.",
+      "submittedHelp": "Answers to a removed one are kept but no longer count. Adding leaves the people already submitted unrated on it. Wording is safe to edit.",
+      "confirmAddPrinciple": "Add this new principle to {cycle}?",
+      "confirmEditPrinciple": "Save the changes to the principle “{name}” in {cycle}?",
+      "confirmAddBehaviour": "Add this new behaviour to “{name}”, {tier}, in {cycle}?",
+      "confirmEditBehaviour": "Save this behaviour wording for “{name}”, {tier}, in {cycle}?",
+      "removePrincipleTitle": "Remove this principle?",
+      "confirmRemovePrinciple": "Remove the principle “{name}” with all its behaviours from {cycle}?",
+      "removeBehaviourTitle": "Remove this behaviour?",
+      "confirmRemoveBehaviour": "Remove this behaviour from “{name}”, {tier}, in {cycle}?"
     },
     "reminders": {
       "title": "Nhắc việc đánh giá",

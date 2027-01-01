@@ -82,7 +82,7 @@ export async function adminCardRenderer(v:View,{progress,returnTo}:{progress?:Pr
     'progress.calibration':()=>progressCard({...place,...fixedProgress['progress.calibration']},true),
     'progress.career':()=>progressCard({...place,...fixedProgress['progress.career']},true),
     panels:()=><section id="panels"><PanelAdmin cycleId={cycle.id}/></section>,
-    framework:()=><><section id="panel-rules"><PanelRulesAdmin cycleId={cycle.id} closed={cycle.status==='closed'} returnTo={returnTo}/></section><section id="framework"><FrameworkAdmin cycleId={cycle.id} revision={v.revision} policy={policy} closed={cycle.status==='closed'} returnTo={returnTo}/></section></>,
+    framework:()=><><section id="panel-rules"><PanelRulesAdmin cycleId={cycle.id} closed={cycle.status==='closed'} returnTo={returnTo}/></section><section id="framework"><FrameworkAdmin cycleId={cycle.id} cycleName={cycle.name} revision={v.revision} policy={policy} closed={cycle.status==='closed'} returnTo={returnTo}/></section></>,
     'catalogue.import':()=>catalogueCard([catalogueSectionOf['catalogue.import']]),
     'catalogue.profiles':()=>catalogueCard([catalogueSectionOf['catalogue.profiles']]),
     'catalogue.routes':()=>catalogueCard([catalogueSectionOf['catalogue.routes']]),

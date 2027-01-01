@@ -34229,7 +34229,6 @@
       "title": "领导力框架",
       "help": "更改适用于本周期尚未最终确认的评估，包括已提交的反馈。移除的行为将不再计入当前分数；原始回答和最终结果会保留。 领导力更改也将作为新建周期的默认设置。其他现有周期保留各自的框架。",
       "closed": "已归档的框架仅供查看。",
-      "readonly": "修改框架需要集团人力资源权限。",
       "edit": "编辑原则与行为",
       "name": "原则名称",
       "description": "说明",
@@ -34242,8 +34241,18 @@
       "behaviour": "行为",
       "removeBehaviour": "移除行为",
       "removePrinciple": "移除原则",
-      "removeHelp": "从当前框架中移除？当前分数可能改变。已保存的回答和最终结果会保留。",
-      "addPrinciple": "添加原则"
+      "removeHelp": "Current scores may change. Stored answers and finalized results are preserved.",
+      "addPrinciple": "添加原则",
+      "submitted": "{count, plural, one {# assessment is} other {# assessments are}} already submitted.",
+      "submittedHelp": "Answers to a removed one are kept but no longer count. Adding leaves the people already submitted unrated on it. Wording is safe to edit.",
+      "confirmAddPrinciple": "Add this new principle to {cycle}?",
+      "confirmEditPrinciple": "Save the changes to the principle “{name}” in {cycle}?",
+      "confirmAddBehaviour": "Add this new behaviour to “{name}”, {tier}, in {cycle}?",
+      "confirmEditBehaviour": "Save this behaviour wording for “{name}”, {tier}, in {cycle}?",
+      "removePrincipleTitle": "Remove this principle?",
+      "confirmRemovePrinciple": "Remove the principle “{name}” with all its behaviours from {cycle}?",
+      "removeBehaviourTitle": "Remove this behaviour?",
+      "confirmRemoveBehaviour": "Remove this behaviour from “{name}”, {tier}, in {cycle}?"
     },
     "reminders": {
       "title": "评估提醒",

@@ -34229,7 +34229,6 @@
       "title": "กรอบภาวะผู้นำ",
       "help": "การเปลี่ยนแปลงมีผลต่อการประเมินที่ยังไม่สรุปในรอบนี้ รวมถึงข้อเสนอแนะที่ส่งแล้ว พฤติกรรมที่นำออกจะไม่ถูกนับในคะแนนปัจจุบัน โดยเก็บคำตอบเดิมและผลที่สรุปแล้วไว้ การเปลี่ยนแปลงกรอบภาวะผู้นำจะเป็นค่าเริ่มต้นสำหรับรอบที่สร้างใหม่ด้วย รอบอื่นที่มีอยู่จะคงกรอบของตนไว้",
       "closed": "กรอบที่เก็บถาวรนี้อ่านได้อย่างเดียว",
-      "readonly": "การเปลี่ยนกรอบต้องใช้สิทธิ์ฝ่ายบุคคลระดับกลุ่ม",
       "edit": "แก้ไขหลักการและพฤติกรรม",
       "name": "ชื่อหลักการ",
       "description": "คำอธิบาย",
@@ -34242,8 +34241,18 @@
       "behaviour": "พฤติกรรม",
       "removeBehaviour": "นำพฤติกรรมออก",
       "removePrinciple": "นำหลักการออก",
-      "removeHelp": "นำออกจากกรอบที่ใช้อยู่หรือไม่? คะแนนปัจจุบันอาจเปลี่ยนแปลง คำตอบที่บันทึกและผลที่สรุปแล้วจะคงอยู่",
-      "addPrinciple": "เพิ่มหลักการ"
+      "removeHelp": "Current scores may change. Stored answers and finalized results are preserved.",
+      "addPrinciple": "เพิ่มหลักการ",
+      "submitted": "{count, plural, one {# assessment is} other {# assessments are}} already submitted.",
+      "submittedHelp": "Answers to a removed one are kept but no longer count. Adding leaves the people already submitted unrated on it. Wording is safe to edit.",
+      "confirmAddPrinciple": "Add this new principle to {cycle}?",
+      "confirmEditPrinciple": "Save the changes to the principle “{name}” in {cycle}?",
+      "confirmAddBehaviour": "Add this new behaviour to “{name}”, {tier}, in {cycle}?",
+      "confirmEditBehaviour": "Save this behaviour wording for “{name}”, {tier}, in {cycle}?",
+      "removePrincipleTitle": "Remove this principle?",
+      "confirmRemovePrinciple": "Remove the principle “{name}” with all its behaviours from {cycle}?",
+      "removeBehaviourTitle": "Remove this behaviour?",
+      "confirmRemoveBehaviour": "Remove this behaviour from “{name}”, {tier}, in {cycle}?"
     },
     "reminders": {
       "title": "การแจ้งเตือนการประเมิน",

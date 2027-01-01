@@ -34229,7 +34229,6 @@
       "title": "Rangka kerja kepimpinan",
       "help": "Perubahan digunakan pada penilaian yang belum dimuktamadkan dalam kitaran ini, termasuk maklum balas yang dihantar. Tingkah laku yang dibuang tidak lagi menyumbang kepada skor semasa; jawapan asal dan keputusan muktamad dikekalkan. Perubahan kepimpinan juga menjadi lalai bagi kitaran yang baru diwujudkan. Kitaran sedia ada yang lain mengekalkan rangka kerja masing-masing.",
       "closed": "Rangka kerja yang diarkibkan ini untuk bacaan sahaja.",
-      "readonly": "Perubahan rangka kerja memerlukan akses HR kumpulan.",
       "edit": "Edit prinsip dan tingkah laku",
       "name": "Nama prinsip",
       "description": "Penerangan",
@@ -34242,8 +34241,18 @@
       "behaviour": "Tingkah laku",
       "removeBehaviour": "Buang tingkah laku",
       "removePrinciple": "Buang prinsip",
-      "removeHelp": "Buang daripada rangka kerja aktif? Skor semasa mungkin berubah. Jawapan tersimpan dan keputusan muktamad dikekalkan.",
-      "addPrinciple": "Tambah prinsip"
+      "removeHelp": "Current scores may change. Stored answers and finalized results are preserved.",
+      "addPrinciple": "Tambah prinsip",
+      "submitted": "{count, plural, one {# assessment is} other {# assessments are}} already submitted.",
+      "submittedHelp": "Answers to a removed one are kept but no longer count. Adding leaves the people already submitted unrated on it. Wording is safe to edit.",
+      "confirmAddPrinciple": "Add this new principle to {cycle}?",
+      "confirmEditPrinciple": "Save the changes to the principle “{name}” in {cycle}?",
+      "confirmAddBehaviour": "Add this new behaviour to “{name}”, {tier}, in {cycle}?",
+      "confirmEditBehaviour": "Save this behaviour wording for “{name}”, {tier}, in {cycle}?",
+      "removePrincipleTitle": "Remove this principle?",
+      "confirmRemovePrinciple": "Remove the principle “{name}” with all its behaviours from {cycle}?",
+      "removeBehaviourTitle": "Remove this behaviour?",
+      "confirmRemoveBehaviour": "Remove this behaviour from “{name}”, {tier}, in {cycle}?"
     },
     "reminders": {
       "title": "Peringatan penilaian",

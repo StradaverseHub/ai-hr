@@ -416,20 +416,21 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
   });
   it('edits the active leadership framework after submission while preserving original answers and renamed comments',async()=>{
     const group={...a,grants:[{role:'hr_admin',companyId:null}]};
+    const sup={...a,grants:[{role:'super_admin',companyId:null},{role:'hr_admin',companyId:null}]};
     await perf.assignOnehrPanel(mgr,reviewId,(await view()).revision,peers.map(p=>({employmentId:p.employmentId,relationship:'peer'})));
     const request=(await perf.onehrAssignments(peers[0].ctx)).feedback.find(f=>f.subject==='Assessment subject')!,card=await perf.getOnehrFeedback(peers[0].ctx,request.id),originalAnswers=Object.fromEntries(card.statements.map(s=>[s.id,'yes' as const]));
     const oldName=card.statements[0].principle,comment='Observed service follow-through.';
     await perf.submitOnehrFeedback(peers[0].ctx,request.id,originalAnswers,'Consistently observed these behaviours',{[oldName]:comment});
     let cycle=(await perf.getOnehrCycle(a,cycleId))!;const principle=leadershipPrinciples(cycle.policy).find(p=>p.name===oldName)!;
-    await expect(perf.updateAssessmentFramework(mgr,cycleId,cycle.revision,{action:'edit_principle',principleId:principle.id,name:'Customer practice',description:''})).rejects.toThrow(/group HR/);
-    await perf.updateAssessmentFramework(group,cycleId,cycle.revision,{action:'edit_principle',principleId:principle.id,name:'Customer practice',description:'Observable service outcomes'});
+    await expect(perf.updateAssessmentFramework(mgr,cycleId,cycle.revision,{action:'edit_principle',principleId:principle.id,name:'Customer practice',description:''})).rejects.toThrow(/super admin/);
+    await perf.updateAssessmentFramework(sup,cycleId,cycle.revision,{action:'edit_principle',principleId:principle.id,name:'Customer practice',description:'Observable service outcomes'});
     const renamed=await perf.getOnehrFeedback(peers[0].ctx,request.id);expect(renamed.submitted).toBe(true);expect(renamed.comments).toEqual({'Customer practice':comment});expect(renamed.statements.map(s=>s.id)).toEqual(card.statements.map(s=>s.id));
-    await expect(perf.updateAssessmentFramework(group,cycleId,cycle.revision,{action:'remove_behaviour',statementId:card.statements[0].id})).rejects.toThrow(/changed/);
+    await expect(perf.updateAssessmentFramework(sup,cycleId,cycle.revision,{action:'remove_behaviour',statementId:card.statements[0].id})).rejects.toThrow(/changed/);
     cycle=(await perf.getOnehrCycle(a,cycleId))!;
-    await perf.updateAssessmentFramework(group,cycleId,cycle.revision,{action:'remove_behaviour',statementId:card.statements[0].id});
+    await perf.updateAssessmentFramework(sup,cycleId,cycle.revision,{action:'remove_behaviour',statementId:card.statements[0].id});
     expect((await perf.getOnehrFeedback(peers[0].ctx,request.id)).statements.some(s=>s.id===card.statements[0].id)).toBe(false);
     const [stored]=await owner.db.select().from(schema.onehrPanel).where(eq(schema.onehrPanel.requestId,request.id));expect(stored.answers).toEqual(originalAnswers);expect(stored.principleComments).toEqual({[oldName]:comment});
-    cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateAssessmentFramework(group,cycleId,cycle.revision,{action:'add_behaviour',principleId:principle.id,tier:0,text:'Checks the result with the customer',future:true});
+    cycle=(await perf.getOnehrCycle(a,cycleId))!;await perf.updateAssessmentFramework(sup,cycleId,cycle.revision,{action:'add_behaviour',principleId:principle.id,tier:0,text:'Checks the result with the customer',future:true});
     const added=await perf.getOnehrFeedback(peers[0].ctx,request.id);expect(added.statements.some(s=>s.text==='Checks the result with the customer')).toBe(true);expect(added.answers).toEqual(originalAnswers);
     const pending=(await perf.onehrAssignments(peers[1].ctx)).feedback.find(f=>f.subject==='Assessment subject')!;
     await expect(perf.submitOnehrFeedback(peers[1].ctx,pending.id,originalAnswers,'A stale form with removed questions')).rejects.toThrow(/every assigned/);
@@ -441,12 +442,12 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);
     const [before]=await owner.db.select().from(schema.onehrReview).where(eq(schema.onehrReview.reviewId,reviewId)),[result]=await owner.db.select().from(schema.onehrResult).where(eq(schema.onehrResult.reviewId,reviewId));
     let cycle=(await perf.getOnehrCycle(a,cycleId))!;const statement=cycle.policy.framework[0].statements[0];
-    await perf.updateAssessmentFramework({...a,grants:[{role:'hr_admin',companyId:null}]},cycleId,cycle.revision,{action:'edit_behaviour',statementId:statement.id,text:'Updated current-cycle wording'});
+    await perf.updateAssessmentFramework(sup,cycleId,cycle.revision,{action:'edit_behaviour',statementId:statement.id,text:'Updated current-cycle wording'});
     const [after]=await owner.db.select().from(schema.onehrReview).where(eq(schema.onehrReview.reviewId,reviewId));expect(after.statements).toEqual(before.statements);expect(after.revision).toBe(before.revision);
     expect((await owner.db.select().from(schema.onehrResult).where(eq(schema.onehrResult.reviewId,reviewId)))[0]).toEqual(result);
     const peersNow=await owner.db.select().from(schema.onehrReview).where(and(eq(schema.onehrReview.cycleId,cycleId),eq(schema.onehrReview.employmentId,peers[0].employmentId)));expect(peersNow[0].statements).toEqual(expect.arrayContaining([expect.objectContaining({id:statement.id,text:'Updated current-cycle wording'})]));
     await perf.closeCycle(a,{cycleId});cycle=(await perf.getOnehrCycle(a,cycleId))!;
-    await expect(perf.updateAssessmentFramework(a,cycleId,cycle.revision,{action:'remove_behaviour',statementId:statement.id})).rejects.toThrow(/archived/);
+    await expect(perf.updateAssessmentFramework(sup,cycleId,cycle.revision,{action:'remove_behaviour',statementId:statement.id})).rejects.toThrow(/archived/);
   });
 
   it('ADR-0142 VF-01: a manager who is also a performance partner cannot finalize the review; HR can',async()=>{
@@ -880,7 +881,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await perf.saveAssessmentCatalogueProfile(group,cycleId,older.revision,profile.id,{name:'Engineering retained with newer addition',companyId:profile.companyId,grade:profile.grade,competencies:profile.competencies});
     const {cycleId:third}=await make('Merged catalogue');expect((await perf.getOnehrCycle(group,third))!.policy.profiles.map(p=>p.id)).toEqual([profile.id,otherId]);
     const active=(await perf.getOnehrCycle(group,cycleId))!,principle=leadershipPrinciples(active.policy)[0];
-    await perf.updateAssessmentFramework(group,cycleId,active.revision,{action:'edit_principle',principleId:principle.id,name:'Future customer practice',description:'Observable service outcomes'});
+    await perf.updateAssessmentFramework({...a,grants:[{role:'super_admin',companyId:null},{role:'hr_admin',companyId:null}]},cycleId,active.revision,{action:'edit_principle',principleId:principle.id,name:'Future customer practice',description:'Observable service outcomes'});
     const {cycleId:fourth}=await make('Inherited leadership framework');expect(leadershipPrinciples((await perf.getOnehrCycle(group,fourth))!.policy).some(p=>p.name==='Future customer practice')).toBe(true);
     expect(leadershipPrinciples((await perf.getOnehrCycle(group,third))!.policy).some(p=>p.name==='Future customer practice')).toBe(false);
     expect(await withTenant(self,tx=>tx.select().from(schema.assessmentCatalogue))).toEqual([]);
