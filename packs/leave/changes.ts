@@ -205,7 +205,7 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
   // a57a182b: an approval that would take dates out of approved Annual Leave, or that this stops, is explained on the Approvals page.
   // The card is drawn all the same, before the person decides: rejecting changes nothing there and is done here.
   if(input.decision==='approved'&&(await annualReplacementsForRequestsTx(tx,[row.leaveRequestId])).size>0)
-   return {...refused(REPLACES_ANNUAL_LEAVE,row.companyId,subject),answerOnly:true};
+   return Object.freeze({allowed:false as const,code:REPLACES_ANNUAL_LEAVE,companyId:row.companyId,subject,answerOnly:true as const});
   const review={leaveRequestId:row.leaveRequestId,leaveTypeName:row.leaveTypeName,startDate:row.startDate,endDate:row.endDate,days:Number(row.days),
    durationType:row.durationType};
   return {allowed:true,review,companyId:row.companyId,subject,subjectIsCaller:false,

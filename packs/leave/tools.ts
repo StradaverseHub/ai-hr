@@ -41,12 +41,11 @@ import {MyTeamAuthorizationError,assertMyTeamAccess,resolveMyTeamScope} from '..
 import {TOOL_ID_LIST_MAX,defineTool,registerPackTools,type ToolContract,type ToolField,type ToolInternalRule,type ToolRefusalRule} from '../../core/tool-contract';
 import type {DisclosureClass,FieldType} from '../../core/semantic-model/types';
 import {todayInKualaLumpur} from '../../lib/hr-date';
-import {LeaveApprovalNeedsApprovalsPageError} from '../../lib/leave-annual-replacement';
 import {APPLY_STEPS,CANCEL_OWN_REQUEST_STEPS,DECIDE_REQUEST_STEPS,EDIT_OWN_REQUEST_STEPS,REQUEST_CANCELLATION_STEPS} from './changes';
 import {
  AnnualLeaveDateTakenError,AnnualLeaveFullDayRequiredError,AnnualLeaveReplacementBlockedError,CombinedLeaveApplicationTooLongError,CombinedLeaveLimitExceededError,DuplicateLeaveApplicationError,InsufficientLeaveBalanceError,
  InsufficientLeaveBalanceOnSubmitError,LeaveAdvanceNoticeRequiredError,LeaveApplyNotAllowedError,LeaveBackdatingNotAllowedError,
- LeaveBalanceFrozenError,LeaveCancellationDateInvalidError,LeaveCancellationNotAllowedError,LeaveCancellationTooCloseError,LeaveCancellationTooLateError,
+ LeaveApprovalNeedsApprovalsPageError,LeaveBalanceFrozenError,LeaveCancellationDateInvalidError,LeaveCancellationNotAllowedError,LeaveCancellationTooCloseError,LeaveCancellationTooLateError,
  LeaveDocumentRequiredError,LeaveDurationNotAllowedError,LeaveEditNotAllowedError,LeaveHalfDayEdgeNotWorkingDayError,LeaveIneligibleError,LeaveMinDaysPerApplicationError,LeaveNoDaysInRangeError,LeaveOnBehalfNotAllowedError,
  LeaveOverrideConsentRequiredError,LeaveRemarkRequiredError,LeaveStaleStepError,LeaveTypeApplicationTooLongError,
  LeaveYearApplicationLimitExceededError,LeaveYearNotOpenError,MissingRejectReasonError,NegativeLeaveBalanceLimitExceededError,

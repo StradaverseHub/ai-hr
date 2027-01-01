@@ -297,3 +297,4 @@ export * from '../../core/leave-resubmission';
 // a57a182b — approved Sick Leave takes its dates out of approved Annual Leave: what an application says about it afterwards. The
 // previews, the refusals and the replacement itself are core/leave's, exported above. In BOTH drift lists.
 export { AnnualLeaveDateTakenError, AnnualLeaveFullDayRequiredError, AnnualLeaveReplacementBlockedError, annualReplacementMarksTx, annualReplacementRefusal } from '../../core/leave-annual-replacement';
+export { LeaveApprovalNeedsApprovalsPageError } from '../../lib/leave-annual-replacement';
