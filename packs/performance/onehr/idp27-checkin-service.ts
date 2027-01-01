@@ -2,7 +2,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
 import {
-  onehrIdp27Checkin, onehrIdp27CheckinItem, onehrIdp27Feedback, onehrIdp27Item, onehrIdp27Plan,
+  onehrIdp27Checkin, onehrIdp27CheckinItem, onehrIdp27Feedback, onehrIdp27Item, onehrIdp27Plan, onehrIdp27Point,
 } from '../../../db/schema';
 import { actorOf, appendEvent } from '../../../db/events';
 import { withPerformanceTenant } from '../../../core/module-gate';
@@ -119,6 +119,29 @@ export async function readMyIdp27Checkin(session: SessionContext) {
         items: (c.planSnapshot as CheckinItem[]).map((it) => ({ item: it, answer: c.answers.get(it.id) })),
       })),
     };
+  });
+}
+
+/** The gate a save passes, for one asked item: what the item says, for wording a remark. Writes nothing. */
+export async function idp27SuggestGate(session: SessionContext, cycleId: string, q: number, itemId: string) {
+  return withPerformanceTenant(session, async (tx) => {
+    const plan = await ownPlan(tx, session);
+    if (!plan) throw new CheckinRefused(NO_PLAN);
+    if (plan.cycleId !== cycleId) throw new CheckinRefused(STALE_CHECKIN);
+    const w = (await windows(tx, plan)).find((x) => x.q === q);
+    if (!w || !w.opens || !w.due) throw new CheckinRefused(NO_CHECKIN);
+    if (w.state !== 'open') throw new CheckinRefused(`The Q${w.q} check-in is open ${dayFull(w.opens)} to ${dayFull(w.due)}.`);
+    if (!plan.writable) throw new CheckinRefused(UNCHECKED);
+    const all = await checkins(tx, plan);
+    if (all.some((c) => c.quarter === w.q && c.status === 'submitted')) throw new CheckinRefused(isIn(w.q));
+    const asked = askedItems(await planItems(tx, plan), plan.year, w.q, doneBefore(all, w.q));
+    const item = asked.find((it) => it.id === itemId);
+    if (!item) throw new CheckinRefused("That item isn't part of this quarter's check-in.");
+    const [row] = await tx.select({ details: onehrIdp27Item.details, frequency: onehrIdp27Item.frequency })
+      .from(onehrIdp27Item).where(eq(onehrIdp27Item.id, item.id));
+    const points = await tx.select({ text: onehrIdp27Point.text }).from(onehrIdp27Point)
+      .where(eq(onehrIdp27Point.itemId, item.id)).orderBy(asc(onehrIdp27Point.seq));
+    return { ...item, details: row?.details, frequency: row?.frequency, points: points.map((p) => p.text) };
   });
 }
 
