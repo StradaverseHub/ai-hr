@@ -55,6 +55,9 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
  // The cut-off of this company was moved for the overtime of the model only: May is a calendar month again.
  await setPayrollConfig(f.ctx,{companyId:f.b.companyId});
 
+ let step='building';const begun=performance.now(),say=(text:string)=>console.log(`ATTENDANCE_PAY_STEP ${Math.round((performance.now()-begun)/1000)}s ${text}`);
+ const watch=setInterval(()=>void owner.client<{age:number;query:string}[]>`select extract(epoch from now()-query_start)::int as age,left(regexp_replace(query,'\s+',' ','g'),400) as query from pg_stat_activity where state='active' and pid<>pg_backend_pid() and datname=current_database()`.then(rows=>say(`${step}: ${JSON.stringify(rows)}`)),20_000);
+ try{
  const building=performance.now(),all=`generate_series(1,${EMPLOYEES}) n`,ofModel=`t.employment_id='${model.employmentId}'::uuid`,employment=id('e','n');
  await copies('person',`t.id='${model.personId}'::uuid`,all,{id:id('p','n'),full_name:`'Fictional scale '||lpad(n::text,5,'0')`,primary_email:`'scale'||n||'@fixture.invalid'`});
  await copies('employment',`t.id='${model.employmentId}'::uuid`,all,{id:employment,person_id:id('p','n'),employee_code:`'SCALE'||lpad(n::text,5,'0')`});
@@ -79,7 +82,7 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
  const before=`${all} cross join generate_series(1,${HISTORY}) d(d)`,earlier=`('2026-05-01'::date-6*d.d)`,sent=`(select current_calculation_id from attendance_overtime_source x where ${ofOvertime(paid,'x')})`;
  await copies('attendance_overtime_source',ofOvertime(paid),before,{id:id('hs',...key),employment_id:employment,attendance_id:id('ha',...key),attendance_date:earlier,current_calculation_id:id('hc',...key)});
  await copies('attendance_overtime_calculation',`t.id=${sent}`,before,{id:id('hc',...key),source_id:id('hs',...key),transferable:'false'});
- for(const table of ['person','employment','attendance','attendance_overtime_source','attendance_overtime_calculation','attendance_overtime_calculation_evidence','attendance_overtime_line','overtime_source_settlement',...own])await owner.client.unsafe('analyze '+table);
+ say('rows copied');for(const table of ['person','employment','attendance','attendance_overtime_source','attendance_overtime_calculation','attendance_overtime_calculation_evidence','attendance_overtime_line','overtime_source_settlement',...own])await owner.client.unsafe('analyze '+table);
  const [stored]=await owner.client<{employees:number;days:number;sources:number;settled:number}[]>`select (select count(*)::int from employment where employee_code like 'SCALE%') as employees,(select count(*)::int from attendance a join employment e on e.id=a.employment_id where e.employee_code like 'SCALE%') as days,
   (select count(*)::int from attendance_overtime_source x join employment e on e.id=x.employment_id where e.employee_code like 'SCALE%') as sources,(select count(*)::int from overtime_source_settlement) as settled`;
  expect(stored).toEqual({employees:EMPLOYEES,days:EMPLOYEES*30,sources:EMPLOYEES*(3+HISTORY),settled:(EMPLOYEES-UNSENT)*3+1});
@@ -89,9 +92,9 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
  const page=(limit:number,more:Partial<Parameters<typeof attendancePayListPage>[1]>={})=>attendancePayListPage(ctx,{...filter,page:parseKeysetPageQuery({size:String(limit)}),...more});
  /** The middle of three, after one warm read. */
  const timed=async<T,>(name:string,work:()=>Promise<T>)=>{
-  await work();const seen=[];for(let round=0;round<3;round++)seen.push(await observeStatements(work));
+  step=name;await work();say(`${name}: first read`);const seen=[];for(let round=0;round<3;round++)seen.push(await observeStatements(work));
   seen.sort((a,b)=>a.ms-b.ms);const middle=seen[1];expect(settled(middle.statements),`${name} takes no exclusive lock`).toEqual([]);
-  report[name]={ms:Math.round(middle.ms),statements:middle.statements.length,transactions:middle.transactions};return middle;
+  report[name]={ms:Math.round(middle.ms),statements:middle.statements.length,transactions:middle.transactions};say(`${name}: ${JSON.stringify(report[name])}`);return middle;
  };
  const small=await timed('page of 50',()=>page(50)),large=await timed('page of 200',()=>page(200));
  const mine=(rows:typeof small.result.rows)=>rows.filter(row=>row.name.startsWith('Fictional scale'));
@@ -112,7 +115,7 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
  expect((await timed('screen of a payroll, nothing missing',()=>missing('2026-03'))).result).toBe(false);expect((await timed('screen of a payroll, some missing',()=>missing('2026-05'))).result).toBe(true);
  const one=await timed('one employee',()=>attendancePayEmployee(ctx,{employmentId:named.result.rows[0].employmentId,companyIds,payMonth:'2026-05'}));expect(one.result?.results[0].lines).toHaveLength(10);
 
- const started=performance.now(),file=await attendancePayWorkbook(ctx,filter,'en');let bytes=0;file.stream.on('data',(part:Buffer)=>{bytes+=part.length;});await finished(file.stream);
+ step='file';const started=performance.now(),file=await attendancePayWorkbook(ctx,filter,'en');let bytes=0;file.stream.on('data',(part:Buffer)=>{bytes+=part.length;});await finished(file.stream);
  const {rows}=await file.done;report.file={ms:Math.round(performance.now()-started),rows,bytes};
  // Ten lines for each copied employee, and the two of the clocked model employee and more for its days without a record.
  expect(rows).toBeGreaterThanOrEqual(EMPLOYEES*10);
@@ -122,4 +125,5 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
  if(process.env.AIHR_FOCUSED_EVIDENCE_DIR)writeFileSync(join(process.env.AIHR_FOCUSED_EVIDENCE_DIR,'77cc26d7-attendance-pay-scale.json'),JSON.stringify(report,null,2));
  // Far above what was measured: they stop a read that starts to grow with the company, not a slow runner.
  expect((report['page of 50'] as {ms:number}).ms).toBeLessThan(5_000);expect((report.warning as {ms:number}).ms).toBeLessThan(5_000);
+ }finally{clearInterval(watch);}
 },900_000);
