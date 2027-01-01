@@ -12,10 +12,11 @@ import { properName } from "../../performance/onehr/source-guards";
 import { readLines } from "./csf-budget-lines-store";
 import { openSinceFreeze, type FrozenData } from "./csf-frozen-gaps";
 import { agreedRows, mytStamp, type AgreedRow, type SignerBox, type UnitDoc } from "./csf-pdf-unit";
+import type { GroupDoc, GroupUnit } from "./csf-pdf-group";
 import { printedPlan, type ActionRow, type FactorRow, type KpiRow, type PlanRows } from "./csf-plan-print";
-import { activeSign, cosignerBlocked, cosignerMembers, noGceoSlot, NOT_RECORDED, planBuStep, planCompanyOf, ROLE_LABEL, ROLES, ticksOf, unitBuSigners, unitPlan } from "./csf-signing";
+import { activeSign, cosignerBlocked, cosignerMembers, groupBuStep, noGceoSlot, NOT_RECORDED, planBuStep, planCompanyOf, ROLE_LABEL, ROLES, ticksOf, unitBuSigners, unitPlan, unitsOf } from "./csf-signing";
 import { screenStore } from "./csf-signing-page";
-import { bmCard, bmRows, mayReadSignedPack, mytDay, readAll, type ReadStore, type ReadWorld } from "./csf-signing-read";
+import { bmCard, bmRows, mayReadSignedPack, mytDay, readAll, signerTitle, type ReadStore, type ReadWorld } from "./csf-signing-read";
 import { readWorld, signaturePicture, storeOf } from "./csf-signing-store";
 
 const NOT_YET = "Not yet", MID = "·";
@@ -106,32 +107,93 @@ async function branchRows(tx: Tx, f: Facts, groupId: string, fy: number): Promis
 
 interface DocRow extends Record<string, unknown> { people: Array<{ id: number; name: string; title: string | null }>; gaps: Array<[string, string]>; facts: FrozenData | null }
 
+type Lines = UnitDoc["budget"];
+interface Open extends Omit<Facts, "unit"> { d: NonNullable<Awaited<ReturnType<typeof readWorld>>>; me: ReturnType<typeof storeOf>["me"]; idOf(name: string): string | undefined; linesOf(companyId: string | null): Promise<Lines>; planDoc(planId: number): Promise<DocRow | null> }
+
+/** One group's signing as a document reads it; names and job titles come in with each plan's own read. null for anyone whose read is their own rows only. */
+async function opening(tx: Tx, groupId: string, fy: number): Promise<Open | null> {
+  const d = await readWorld(tx, groupId, fy);
+  if (d === null || d.own) return null;
+  const { store: base, me } = storeOf(d);
+  const titles = new Map<number, string | null>(), names = new Map<number, string>();
+  const s: ReadStore = { ...await screenStore(tx, base, groupId, fy, (uid) => titles.get(uid) ?? null), planExists: () => d.plans.length > 0 };
+  return {
+    d, me, s, rw: readAll(s, d.group, fy), bg: d.group, nameOf: (uid) => names.get(uid) ?? "", pictureOf: (id) => signaturePicture(tx, id),
+    idOf: (name) => d.units.find((u) => u.name === name)?.id,
+    linesOf: async (companyId) => (await readLines(tx, { groupId, companyId: companyId as string, fy }))?.lines ?? null,
+    planDoc: async (planId) => {
+      const doc = [...await tx.execute<DocRow>(sql`SELECT people, gaps, facts FROM app.onehr_csf_unit_doc(${planId}::integer)`)][0];
+      for (const p of doc?.people ?? []) { titles.set(p.id, p.title); names.set(p.id, String(properName(p.name))); }
+      return doc ?? null;
+    },
+  };
+}
+
+/** The co-signing members whose own Budget is a page of this unit's plan. */
+async function memberBudgets(o: Open, unit: string): Promise<UnitDoc["members"]> {
+  const out: UnitDoc["members"] = [];
+  for (const m of cosignerMembers(o.rw.w, unit)) {
+    const id = o.idOf(m), budget = m !== unit && id !== undefined && planCompanyOf(o.rw.w, m) === unit ? await o.linesOf(id) : null;
+    if (budget !== null) out.push({ unit: m, budget });
+  }
+  return out;
+}
+
 /** A unit's signing document as it stands now, for whoever reads that unit's pack: the super admin, its BU CEO and co-signers, the BG CEO, the Group approver.
  * A co-signing company gives the document of the unit it signs with. null for anyone else, and for a unit with no plan.
  * A branch manager reads a narrower copy (their own rows only), so gets none here: app.onehr_csf_unit_doc is the last word on that. */
 export const gatherUnitDoc = (session: SessionContext, at: { groupId: string; companyId: string; fy: number }): Promise<UnitDoc | null> => withTenant(session, async (tx) => {
-  const { groupId, fy } = at, d = await readWorld(tx, groupId, fy);
-  if (d === null || d.own) return null;
-  const { store: base, me } = storeOf(d), asked = d.units.find((u) => u.id === at.companyId)?.name;
+  const { groupId, fy } = at, o = await opening(tx, groupId, fy);
+  if (o === null) return null;
+  const { s, rw, bg, nameOf } = o, asked = o.d.units.find((u) => u.id === at.companyId)?.name;
   if (asked === undefined) return null;
-  const titles = new Map<number, string | null>(), names = new Map<number, string>();
-  const s: ReadStore = { ...await screenStore(tx, base, groupId, fy, (uid) => titles.get(uid) ?? null), planExists: () => d.plans.length > 0 };
-  const bg = d.group, rw = readAll(s, bg, fy), unit = planCompanyOf(rw.w, asked) ?? asked, plan = unitPlan(rw.w, unit), unitId = d.units.find((u) => u.name === unit)?.id;
-  if (plan === null || unitId === undefined || !(isSuperSession(session) || mayReadSignedPack(s, me, bg, fy, unit))) return null;
-  const doc = [...await tx.execute<DocRow>(sql`SELECT people, gaps, facts FROM app.onehr_csf_unit_doc(${plan.id}::integer)`)][0];
+  const unit = planCompanyOf(rw.w, asked) ?? asked, plan = unitPlan(rw.w, unit), unitId = o.idOf(unit);
+  if (plan === null || unitId === undefined || !(isSuperSession(session) || mayReadSignedPack(s, o.me, bg, fy, unit))) return null;
+  const doc = await o.planDoc(plan.id);
   if (!doc) return null;
-  for (const p of doc.people) { titles.set(p.id, p.title); names.set(p.id, String(properName(p.name))); }
-  const nameOf = (uid: number): string => names.get(uid) ?? "";
-  const f: Facts = { s, rw, bg, unit, nameOf, pictureOf: (id) => signaturePicture(tx, id) };
-  const linesOf = async (companyId: string) => (await readLines(tx, { groupId, companyId, fy }))?.lines ?? null;
-  const members: UnitDoc["members"] = [];
-  for (const m of cosignerMembers(rw.w, unit)) {
-    const id = d.units.find((u) => u.name === m)?.id;
-    const budget = m !== unit && id !== undefined && planCompanyOf(rw.w, m) === unit ? await linesOf(id) : null;
-    if (budget !== null) members.push({ unit: m, budget });
-  }
+  const f: Facts = { ...o, unit };
   return {
-    fy, group: bg, unit, budget: await linesOf(unitId), members, csfs: printedPlan(await planRows(tx, plan.id, fy), nameOf),
+    fy, group: bg, unit, budget: await o.linesOf(unitId), members: await memberBudgets(o, unit), csfs: printedPlan(await planRows(tx, plan.id, fy), nameOf),
     agreed: agreedRows(s, rw, bg, unit, fy, nameOf, await branchRows(tx, f, groupId, fy)), boxes: await boxesOf(f), openGaps: openSinceFreeze(doc.gaps, doc.facts),
+  };
+});
+
+/** The group's signing document, for whoever reads the whole of it: the super admin, the BG CEO, the Group approver. null for anyone else, and with no plan. */
+export const gatherGroupDoc = (session: SessionContext, at: { groupId: string; fy: number }): Promise<GroupDoc | null> => withTenant(session, async (tx) => {
+  const { groupId, fy } = at, o = await opening(tx, groupId, fy);
+  if (o === null) return null;
+  const { s, rw, bg, nameOf } = o, plans = unitsOf(rw.w);
+  if (!plans.length || !(isSuperSession(session) || mayReadSignedPack(s, o.me, bg, fy, ""))) return null;
+  const docs: DocRow[] = [];
+  for (const p of plans) { const doc = await o.planDoc(p.id); if (!doc) return null; docs.push(doc); }
+  const units: GroupUnit[] = [], signed: Array<{ at: string; row: AgreedRow }> = [], unsigned: AgreedRow[] = [], openGaps: GroupDoc["openGaps"] = [];
+  let seats = 0, done = 0, last = "";
+  for (const [i, plan] of plans.entries()) {
+    const unit = plan.company, f: Facts = { ...o, unit }, facts: GroupUnit["seats"] = [], step = planBuStep(s, bg, rw.w, plan);
+    for (const [m] of step ? unitBuSigners(s, bg, rw.w, plan) : []) {
+      const sign = cosignerBlocked(rw.w, plan, m) ? null : activeSign(rw.w, m, "bu"), who = sign?.userId ?? s.holderOf(bg, m)?.id;
+      facts.push([signerTitle(s, "bu", who ?? null), (who === undefined ? "" : nameOf(who)) || "–"]);
+      const row = { key: `bu:${m}`, uid: sign?.userId, role: `${buBoardLabel(who === undefined ? null : s.jobTitle(who))}, ${m}` };
+      seats++;
+      if (sign === null) { unsigned.push({ ...row, who: "", what: "", words: NOT_YET, when: "" }); continue; }
+      done++; last = (sign.signedAt ?? "") > last ? sign.signedAt ?? "" : last;
+      signed.push({ at: sign.signedAt ?? "", row: { ...row, who: nameOf(sign.userId), what: "Signed", words: sign.signedWording?.trim() || NOT_RECORDED, when: mytStamp(sign.signedAt) } });
+    }
+    const boxes = await boxesOf(f), bu = boxes.length - 2;
+    units.push({
+      unit, short: shortUnit(unit, 16), budget: await o.linesOf(o.idOf(unit) ?? null), members: await memberBudgets(o, unit),
+      csfs: printedPlan(await planRows(tx, plan.id, fy), nameOf), seats: facts, boxes: boxes.map((b, k) => (k < bu && !b.signed ? { ...b, sub: "Not signed" } : b)),
+    });
+    openGaps.push(...openSinceFreeze(docs[i].gaps, docs[i].facts).map((g) => ({ unit, ...g })));
+  }
+  const group: Facts = { ...o, unit: "" }, lone = units.length === 1 ? units[0] : null;
+  const bu: SignerBox[] = !groupBuStep(s, bg, rw.w) ? [] : lone ? (await boxesOf({ ...o, unit: lone.unit })).slice(0, -2)
+    : [{ role: "BU CEOs", sub: `${done}/${seats} signed${last ? ` ${MID} ${mytDay(last)}` : ""}`, signed: false, picture: null }];
+  signed.sort((a, b) => a.at.localeCompare(b.at));
+  return {
+    fy, group: bg, units, openGaps,
+    budget: await o.linesOf(null) ?? lone?.budget ?? null,
+    agreed: [...signed.map((x) => x.row), ...unsigned, ...agreedRows(s, rw, bg, "", fy, nameOf, [])],
+    boxes: [...bu, await slot(group, "gceo", "", false), await slot(group, "ec", "", false)],
   };
 });
