@@ -22,10 +22,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 const { scope } = vi.hoisted(() => ({ scope: { s: null as unknown, scopeIds: [] as string[] } }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(() => undefined), revalidateTag: vi.fn(() => undefined) }));
 vi.mock('@/lib/scope', () => ({ scopedAdmin: vi.fn(async () => scope) }));
-vi.mock('next-intl/server', () => ({ getTranslations: vi.fn(async () => (key: string) => key) }));
+vi.mock('next/navigation', () => ({ redirect: (url: string) => { throw new Error(`redirect ${url}`); } }));
+vi.mock('@/lib/session', () => ({ getSession: async () => scope.s }));
+vi.mock('next-intl/server', async () => {
+  const { createTranslator } = await import('next-intl');
+  const messages = (await import('../messages/en.json')).default;
+  return { getTranslations: async (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never, onError: (e: Error) => { throw e; } }) };
+});
 
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
+import { previewPayRuleAction } from '../app/admin/pay-components/actions';
 import { createIndividualTxnAction, previewTxnAmountAction } from '../app/payroll/transactions/individual/actions';
 import { setCompensation } from '../core/comp';
 import { confirmIndividualImport, validateIndividualImport } from '../core/individual-txn-import';
@@ -263,6 +270,9 @@ describe('Check against an employee, on the pay item screen', () => {
       expect(await check(withFormula, rule)).toEqual({ ok: false, code: 'READS_SAVED_FORMULA', path: ['SKILL'] });
       expect(await check(plain, rule)).toMatchObject({ ok: true, amount: 0 });
     }
+    // The sentence the screen shows.
+    expect(await previewPayRuleAction({ code: 'NEW_ITEM', kind: 'allowance', prorates: false, rule: RULES.HALF, employmentId: withFormula }))
+      .toEqual({ ok: false, message: expect.stringContaining('This rule depends on SKILL, which is worked out by a saved formula') });
   }, 60_000);
 
   it('shows the daily rate of a daily-paid employee who has a saved-formula item', async () => {
