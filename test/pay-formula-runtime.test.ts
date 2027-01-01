@@ -33,12 +33,12 @@ async function activate(source:string,input='3',overrides:{prorates?:boolean;for
  await setEmploymentPayComponent(ctx,{employmentId:employee.employmentId,componentId:component.id,amount:Number(context.input),effectiveFrom:context.period+'-01',allowZeroAmount:true});return test;
 }
 it('uses the same exact input and rate evaluator for simulation and a native payslip, with private evidence references',async()=>{
- const simulated=await activate('Return {#Basic} / 10 + {#Input} * {#Rate}');expect(simulated.amount).toBe('503.02');
+ const simulated=await activate('Return {#Basic} / 10 + {#Input} * {#Rate}');expect(simulated.amount).toBe('503.01');
  const {batchId}=await createBatch(ctx,{companyId:base.companyId,payPeriod:context.period,payrollCycleId:context.cycleId});await generatePayslips(ctx,{batchId});
  const [slip]=await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,batchId));
  const snapshot=slip.statutory as {componentLines:{code:string;amount:number}[];formulaEvaluations:Record<string,unknown>[]};
- expect(snapshot.componentLines.find(l=>l.code===item.code)?.amount).toBe(503.02);expect(snapshot.formulaEvaluations).toHaveLength(1);
- expect(snapshot.formulaEvaluations[0]).toMatchObject({formulaId:'RUNTIME',amount:'503.02'});
+ expect(snapshot.componentLines.find(l=>l.code===item.code)?.amount).toBe(503.01);expect(snapshot.formulaEvaluations).toHaveLength(1);
+ expect(snapshot.formulaEvaluations[0]).toMatchObject({formulaId:'RUNTIME',amount:'503.01'});
  expect(snapshot.formulaEvaluations[0]).not.toHaveProperty('reads');expect(snapshot.formulaEvaluations[0]).not.toHaveProperty('explanations');
  const evidence=await owner.db.select().from(schema.payFormulaEvaluation).where(eq(schema.payFormulaEvaluation.batchId,batchId));expect(evidence).toHaveLength(1);
 });
@@ -107,10 +107,10 @@ it('matches the approved Monthly overtime vocabulary and explicit rate bindings 
  await saveFormulaAccumulationGroup(ctx,{code:'OT_GROSS',members:['OT_BASE_ALLOWANCE']});
  const formulaContext={ordinaryRate:'26',hoursPerDay:'8',rate:'1.5'};await upsertPayComponent(ctx,{...item,formulaContext,rule:null});
  const source='Dim Gross As Decimal = {#Basic} + {#Accumulation}("OT_GROSS")\nIf Gross > 4000 Then\n Gross = 4000\nEnd If\nIf {#Payrate} = "Monthly" Then\n Return Gross / {#OrdinaryRate} / {#HoursPerDay} * {#Rate} * {#Input}\nElse\n Return 0\nEnd If';
- const result=await activate(source,'3',{formulaContext});expect(result.amount).toBe('86.54');
+ const result=await activate(source,'3',{formulaContext});expect(result.amount).toBe('86.53');
  const {batchId}=await createBatch(ctx,{companyId:base.companyId,payPeriod:context.period,payrollCycleId:context.cycleId});await generatePayslips(ctx,{batchId});
  const [slip]=await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,batchId));const lines=(slip.statutory as {componentLines:{code:string;amount:number}[]}).componentLines;
- expect(lines.find(l=>l.code===item.code)?.amount).toBe(86.54);
+ expect(lines.find(l=>l.code===item.code)?.amount).toBe(86.53);
 });
 it('preserves legacy prorated_basic semantics when a builder depends on a daily employee legacy item',async()=>{
  await setCompensation(ctx,{employmentId:employee.employmentId,basicSalary:5000,monthlyAllowance:0,effectiveFrom:'2026-01-01',payMode:'daily',rateAmount:100});

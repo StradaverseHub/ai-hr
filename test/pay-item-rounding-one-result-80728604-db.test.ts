@@ -185,7 +185,8 @@ describe('80728604 · changing the Rounding of an item in an open payroll', () =
     expect(outcome).toMatchObject({ status: 'reprocessed', resultRetained: false });
     expect(outcome.repricedItems?.map((row) => [row.code, row.count, row.before, row.after]).sort()).toEqual([['FIRST', 1, 12.33, 13], ['THIRD', 1, 12.33, 12.35]]);
     const after = await ledger(MAY);
-    expect(after.map((row) => [row.id, row.amount])).toEqual(before.map((row) => [row.id, { [`FIRST ${MAY}-05`]: '13.00', [`THIRD ${MAY}-05`]: '12.35' }[`${row.code} ${row.date}`] ?? row.amount]));
+    const moved: Record<string, string> = { [`FIRST ${MAY}-05`]: '13.00', [`THIRD ${MAY}-05`]: '12.35' };
+    expect(after.map((row) => [row.id, row.amount])).toEqual(before.map((row) => [row.id, moved[`${row.code} ${row.date}`] ?? row.amount]));
     // 40.41 is paid as typed, though the item now rounds up to the ringgit.
     expect(await paid(openId)).toMatchObject({ FIRST: ['13.00', '40.41'], SECOND: ['12.34'], THIRD: ['12.35'] });
     expect(Number((await slip(openId)).grossPay)).toBe(2545.6); // 2,467.50 + 13.00 + 40.41 + 12.34 + 12.35
