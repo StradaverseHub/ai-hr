@@ -225,9 +225,10 @@ type CheckStep = { from: number; to: number };
  * the submission's check record. It WRITES NO PAYROLL ROW: each step asks core/payroll-individual-txn.ts
  * checkIndividualTxnRowsTx what the Individual Transaction writer would answer for a chunk of rows, adds the transfer's own
  * refusals (payItemEntry, amountProblem), looks for Individual Transaction rows HR keyed meanwhile (same employee, Pay Item
- * and the amount the row would be written with, or its quantity where it has none), and records both on the check's own
- * rows, which only the company's payroll administrators read. A check replaced by a newer
- * one, or whose submission changed since, records nothing more. The transfer decides every row again.
+ * and the amount the row would be written with, or its quantity where it has none; for a row the Pay Item prices also the
+ * same quantity at the amount that calculation was saved as before 80728604), and records both on the check's own rows,
+ * which only the company's payroll administrators read. A check replaced by a newer one, or whose submission changed since,
+ * records nothing more. The transfer decides every row again.
  */
 export const payrollTxnSubmissionCheckJobHandler: BulkJobHandler<CheckStep> = {
   kind: PAYROLL_TXN_SUBMISSION_CHECK_JOB,
@@ -276,13 +277,14 @@ export const payrollTxnSubmissionCheckJobHandler: BulkJobHandler<CheckStep> = {
       if (!r.ok) { const state = pgSqlState(r.error); if (state && TRANSIENT.has(state)) throw r.error; }
       const problem = !payItemEntry(l) ? 'payItem' : r.ok ? amountProblem(l.amount, r.amount) : transferErrorCode(r.error);
       // The calculated amount is kept where the row can be written with it, and beside a typed one that differs from it.
-      return { line_id: l.id, employment_id: l.employment_id, component_id: l.component_id, quantity: l.quantity, problem,
+      return { line_id: l.id, employment_id: l.employment_id, component_id: l.component_id, quantity: l.quantity, unit: l.unit, problem,
+        amount_before: r.ok && r.amountBefore !== undefined ? r.amountBefore.toFixed(2) : null,
         amount: r.ok && (!problem || problem === 'amountDiffers') ? r.amount.toFixed(2) : l.amount };
     });
     const [n] = await tx.execute<{ invalid: number; same: number }>(sql`with found as materialized (
-        select * from jsonb_to_recordset(${JSON.stringify(answers)}::jsonb) a(line_id uuid, employment_id uuid, component_id uuid, quantity numeric, problem text, amount numeric)
+        select * from jsonb_to_recordset(${JSON.stringify(answers)}::jsonb) a(line_id uuid, employment_id uuid, component_id uuid, quantity numeric, unit text, problem text, amount numeric, amount_before numeric)
       ), keyed as materialized (
-        select t.id, t.employment_id, t.component_id, t.amount, t.quantity, t.created_at from payroll_individual_txn t
+        select t.id, t.employment_id, t.component_id, t.amount, t.quantity, t.unit, t.created_at from payroll_individual_txn t
         where t.tenant_id = ${ctx.tenantId}::uuid and t.employment_id in (select employment_id from found) and t.component_id is not null
           and (t.batch_id in (select b.id from payroll_batch b where b.tenant_id = ${ctx.tenantId}::uuid and b.company_id = ${companyId}::uuid and b.pay_period = ${payPeriod})
             or (t.batch_id is null and t.company_id = ${companyId}::uuid and t.pay_period = ${payPeriod}))
@@ -290,8 +292,10 @@ export const payrollTxnSubmissionCheckJobHandler: BulkJobHandler<CheckStep> = {
         insert into payroll_txn_submission_check_line (line_id, submission_id, tenant_id, company_id, job_id, problem, amount, same_txn_id)
         select f.line_id, ${submissionId}::uuid, ${ctx.tenantId}::uuid, ${companyId}::uuid, ${job.id}::uuid, f.problem, f.amount,
           (select t.id from keyed t where t.employment_id = f.employment_id and t.component_id = f.component_id
-            and case when f.amount is not null then t.amount = f.amount else f.quantity is not null and t.quantity = f.quantity end
-            order by t.created_at, t.id limit 1)
+            and case when f.amount is not null then t.amount = f.amount
+                or (t.amount = f.amount_before and t.quantity is not distinct from f.quantity and (t.quantity is null or t.unit is not distinct from f.unit))
+              else f.quantity is not null and t.quantity = f.quantity end
+            order by t.amount is distinct from f.amount, t.created_at, t.id limit 1)
         from found f
         on conflict (line_id) do update set job_id = excluded.job_id, problem = excluded.problem, amount = excluded.amount, same_txn_id = excluded.same_txn_id
         returning problem, same_txn_id

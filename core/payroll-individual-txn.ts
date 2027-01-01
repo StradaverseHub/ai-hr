@@ -1451,7 +1451,9 @@ export async function createIndividualTxnsBulkTx(
 
 /** 6e7d2d2f (stage 2) — one row as a confirmed Transaction Submission would write it: a one-off entry of one employee. */
 export type IndividualTxnCandidate = { employmentId: string; componentId: string; txnDate: string; amount: number | null; quantity: number | null; unit: string | null };
-export type IndividualTxnCheck = { ok: true; amount: number } | { ok: false; error: unknown };
+/** `amountBefore` is set when the system priced the row: what the same calculation was saved as before 80728604. It finds an
+ *  entry that is already there and never decides an amount. */
+export type IndividualTxnCheck = { ok: true; amount: number; amountBefore?: number } | { ok: false; error: unknown };
 
 /**
  * 6e7d2d2f (stage 2) — what createIndividualTxnsBulkTx would answer for each of these rows now, each written on its own as a
@@ -1551,7 +1553,7 @@ export async function checkIndividualTxnRowsTx(tx: Tx, ctx: SessionContext, p: {
         : { derived: false as const };
       const amount = price.derived ? price.amount : r.amount;
       if (amount == null || !(amount > 0)) throw new AmountNotPositiveError(amount ?? 0);
-      out.push({ ok: true, amount });
+      out.push({ ok: true, amount, ...(price.derived ? { amountBefore: price.amountBefore } : {}) });
     } catch (error) {
       out.push({ ok: false, error });
     }

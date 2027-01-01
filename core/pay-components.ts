@@ -56,8 +56,8 @@ import { cutOffWindowFor } from './payroll-policy-config';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 // 7fbcc1e0 — the employee-daily-rate pricing source: the engine's own day-rate rounding and working-day owners, the
 // holiday owner and payroll's employment-end definition, so the entry screen's note counts what the run pays.
-import { eligibleWorkingDays } from '../lib/payroll-basic';
-import { isRoundingMethod, payItemAmountForMinimum, roundPayItemAmount, type RoundingMethod } from '../lib/pay-item-rounding';
+import { eligibleWorkingDays, payrollRateBasic } from '../lib/payroll-basic';
+import { exactPayItemToNearestCent, isRoundingMethod, roundPayItemAmount, type RoundingMethod } from '../lib/pay-item-rounding';
 import { holidayDatesFor } from './holidays';
 import { payrollEmploymentEnd, payrollPeriodBounds } from './payroll-employment-eligibility';
 import { uuidArrayParam } from '../db/sql-arrays';
@@ -1605,8 +1605,12 @@ export type IndividualTxnAmountDerivation =
       /** The figure this item pays for these inputs, with the item's Rounding applied once — the amount the row is
        *  written with, and the amount the run pays. */
       amount: number;
-      /** The same calculation as a legal minimum is compared with it (lib/pay-item-rounding.ts). Never paid. */
-      amountForMinimum: number;
+      /** What this calculation was saved as before 80728604: to the nearest sen, whatever the item's Rounding, which only
+       *  the run applied. It recognises a transaction that is already entered. It is never saved or paid. */
+      amountBefore: number;
+      /** Set on an Exact item only: the amount overtime pays instead where the cut is below its legal minimum
+       *  (exactPayItemToNearestCent). Every other entry pays `amount`. */
+      exactToNearestCent: number | null;
       code: string;
       ruleKind: string;
       /** The input the quantity supplied (null when the rule needs nothing from the operator). */
@@ -1919,10 +1923,15 @@ export async function deriveIndividualTxnAmountTx(
     const rule = item.rule as PayRule | null;
     // 80728604 — every amount below is saved on the transaction and paid as saved, so the item's Rounding is applied here,
     // once, to the full calculated amount. The run does not round it again (ResolvablePayComponent.settled).
-    const payable = (calculated: number) => ({
-      amount: Number(roundPayItemAmount(calculated, item.roundingMethod)),
-      amountForMinimum: Number(payItemAmountForMinimum(calculated, item.roundingMethod)),
-    });
+    // `amountBefore` is rounded with the binary arithmetic of that time, so exactly half a sen falls where it fell then.
+    const payable = (calculated: number, amountBefore = Number(calculated.toFixed(2))) => {
+      const toNearestCent = exactPayItemToNearestCent(calculated, item.roundingMethod);
+      return {
+        amount: Number(roundPayItemAmount(calculated, item.roundingMethod)),
+        amountBefore,
+        exactToNearestCent: toNearestCent == null ? null : Number(toNearestCent),
+      };
+    };
     // Builder inputs are persisted verbatim and evaluated by the payroll provider in its real cycle.
     // A one-off entry cannot substitute a guessed cycle or replace its raw input with a preview result.
     if (rule?.kind==='formula_builder') return { derived: false };
@@ -1946,7 +1955,7 @@ export async function deriveIndividualTxnAmountTx(
       const rate = fact!.rate!;
       return {
         derived: true,
-        ...payable(rate * p.quantity!),
+        ...payable(rate * p.quantity!, payrollRateBasic(rate, p.quantity!)),
         code,
         ruleKind: rule?.kind ?? 'none',
         inputUnit: 'days',
@@ -1981,7 +1990,7 @@ export async function deriveIndividualTxnAmountTx(
       if (refusal) throw refusal;
       const rate = fact!.rate!;
       const calculated = resolvePayRule(rule, { basic: 0, daysWorked: p.quantity!, hours: 0, employeeDailyRate: rate }, 0);
-      return { derived: true, ...payable(calculated), code, ruleKind: 'per_day', inputUnit: 'days', zeroDivisor: null, dailyRate: rate };
+      return { derived: true, ...payable(calculated, payrollRateBasic(rate, p.quantity!)), code, ruleKind: 'per_day', inputUnit: 'days', zeroDivisor: null, dailyRate: rate };
     }
 
     const code = item.code.trim().toUpperCase();

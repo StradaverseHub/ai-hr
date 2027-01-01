@@ -506,6 +506,9 @@ export type TxnAmountPreview =
       derived: true;
       /** Money, already at two decimals so the form shows the figure that will be stored. */
       amount: string;
+      /** 80728604 — what this calculation was saved as before the item's Rounding was applied once, when that is another
+       *  amount. Only the "identical entry" warning reads it. */
+      amountBefore?: string;
       code: string;
       inputUnit: 'hours' | 'days' | null;
       /** The figure is 0 because a live divisor was zero for this employee — an explanation, not an error.
@@ -520,6 +523,9 @@ export type TxnAmountPreview =
       profileDailyRate?: boolean;
     }
   | { ok: false; error: string; errorValues?: Record<string, string> };
+
+const amountBeforeOf = (amount: number, before: number | undefined) =>
+  before !== undefined && before.toFixed(2) !== amount.toFixed(2) ? { amountBefore: before.toFixed(2) } : {};
 
 /**
  * 2da9937a — show the operator the amount BEFORE they save it.
@@ -561,7 +567,7 @@ export async function previewTxnAmountAction(input: {
       const result=await previewIndividualTxnInput(s,{componentId:input.componentId,employmentId:input.employmentId,companyId:input.companyId,
         payPeriod:input.payPeriod,txnDate:input.txnDate??input.payPeriod+'-01',quantity:input.quantity,unit:input.unit,amount:0,
         method:input.calculationMethod,cycleId:input.cycleId,batchId:input.batchId,exceptTxnIds:input.txnId?[input.txnId]:[]});
-      return {ok:true,derived:true,amount:result.amount.toFixed(2),code:'',inputUnit:null,zeroDivisor:null};
+      return {ok:true,derived:true,amount:result.amount.toFixed(2),...amountBeforeOf(result.amount,result.amountBefore),code:'',inputUnit:null,zeroDivisor:null};
     }
     const d = await deriveIndividualTxnAmount(s, {
       componentId: input.componentId,
@@ -588,6 +594,7 @@ export async function previewTxnAmountAction(input: {
       ok: true,
       derived: true,
       amount: d.amount.toFixed(2),
+      ...amountBeforeOf(d.amount, d.amountBefore),
       code: d.code,
       inputUnit: d.inputUnit,
       zeroDivisor: d.zeroDivisor

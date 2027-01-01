@@ -9,6 +9,7 @@ import type {OrpTotalsReader} from '../../core/payroll-orp-totals';
 import {isDatabaseError} from '../../lib/db-error';
 import {PayFormulaError,PayFormulaAfterLeavingDateError} from '../../lib/pay-formula-model';
 import {isTransactionEffectiveDate} from '../../lib/transaction-effective-date';
+import {exactPayItemToNearestCent,payItemAmountBeforeSingleRounding} from '../../lib/pay-item-rounding';
 import {lockPayComponentCatalogReadTx} from '../../core/pay-component-catalog-lock';
 import {assertPayComponentCompaniesTx} from '../../core/pay-component-company';
 import type {PayRule} from '../../core/pay-rule';
@@ -52,7 +53,9 @@ export async function priceIndividualTxnInputTx(tx:Tx,ctx:SessionContext,p:Indiv
  const {result,formula}=await savedFormulaEvaluationTx(tx,ctx,{code:item.code,formulaId:item.rule.formulaId,companyId:p.companyId,employmentId:p.employmentId,payPeriod:p.payPeriod,asOf:p.txnDate.startsWith(p.payPeriod+'-')?p.txnDate:end,workDate:p.txnDate,cycleId,batchId:p.batchId??null,input:payFormulaKeyedInput({amount:p.amount,quantity:p.quantity,unit:p.unit,calculationMethod:'formula'}).value!,exceptTxnIds:p.exceptTxnIds});
  if(!result.passed||result.amount==null)throw new PayFormulaError(result.error??'The saved formula could not calculate this transaction.');
  const amount=Number(result.amount);if(!Number.isFinite(amount)||amount<=0)throw new PayFormulaError('The formula must produce a positive transaction amount.');
- return {amount,calculationMethod:'formula' as const,formulaId:formula.id,formulaRevisionId:formula.revisionId};
+ // 80728604 — what a transaction with this calculation was saved as before the Rounding was applied once. It recognises one that is already entered; it is never saved or paid.
+ const amountBefore=Number(payItemAmountBeforeSingleRounding(result.nearestCent,result.rounding));
+ return {amount,amountBefore,calculationMethod:'formula' as const,formulaId:formula.id,formulaRevisionId:formula.revisionId};
 }
 const payPeriodEnd=(payPeriod:string)=>new Date(Date.UTC(Number(payPeriod.slice(0,4)),Number(payPeriod.slice(5)),0)).toISOString().slice(0,10);
 /** The payroll cycle a Formula Builder price is evaluated in: the run's own cycle, else the one configured cycle of the
@@ -83,11 +86,12 @@ async function savedFormulaEvaluationTx(tx:Tx,ctx:SessionContext,p:{code:string;
  * in that unit (never converted; a formula that needs hours from minutes divides by 60 itself) and the run's company,
  * pay month and cycle, exactly as a keyed Formula Builder entry is priced. `workDate` is the group's latest overtime
  * date, which bounds a leaver's price at the last day (simulatePayFormulaTx). Returns the payable amount text (two
- * decimals at most, the Pay Item's Rounding applied once) and the amount the legal minimum is compared with. Refuses with PayFormulaError: a Pay Item that is no longer a Formula ID item, an unavailable formula,
+ * decimals at most, the Pay Item's Rounding applied once) and, for an item on Exact, the same calculation to the nearest sen
+ * (exactPayItemToNearestCent). Refuses with PayFormulaError: a Pay Item that is no longer a Formula ID item, an unavailable formula,
  * a formula that cannot calculate (a zero divisor included) or a negative or non-finite result. Authorization is the
  * formula runtime's own payroll subject check; the caller's transaction owns catalogue and run locking.
  */
-export async function priceOvertimeFormulaQuantityTx(tx:Tx,ctx:SessionContext,p:{componentId:string;employmentId:string;batch:{id:string;companyId:string;payPeriod:string};quantity:string;unit:'minutes'|'hours'|'days';workDate:string}):Promise<{amount:string;amountForMinimum:string;formulaId:string;formulaRevisionId:string}>{
+export async function priceOvertimeFormulaQuantityTx(tx:Tx,ctx:SessionContext,p:{componentId:string;employmentId:string;batch:{id:string;companyId:string;payPeriod:string};quantity:string;unit:'minutes'|'hours'|'days';workDate:string}):Promise<{amount:string;exactToNearestCent:string|null;formulaId:string;formulaRevisionId:string}>{
  const [item]=await tx.execute<{code:string;rule:PayRule|null}>(sql`select code,rule from pay_component where id=${p.componentId}::uuid and tenant_id=${ctx.tenantId}::uuid and archived_at is null`);
  if(!item||item.rule?.kind!=='formula_builder')throw new PayFormulaError('The Pay Item no longer has an assigned Formula ID.');
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(p.batch.payPeriod)||!isTransactionEffectiveDate(p.workDate))throw new PayFormulaError('Choose a valid payroll month and effective date.');
@@ -96,7 +100,7 @@ export async function priceOvertimeFormulaQuantityTx(tx:Tx,ctx:SessionContext,p:
  const {result,formula}=await savedFormulaEvaluationTx(tx,ctx,{code:item.code,formulaId:item.rule.formulaId,companyId:p.batch.companyId,employmentId:p.employmentId,payPeriod:p.batch.payPeriod,asOf:payPeriodEnd(p.batch.payPeriod),workDate:p.workDate,cycleId,batchId:p.batch.id,input:p.quantity});
  if(!result.passed||result.amount==null)throw new PayFormulaError(result.error??'The formula could not calculate this overtime.');
  const amount=String(result.amount),value=Number(amount);if(!Number.isFinite(value)||value<0)throw new PayFormulaError('The formula must produce a payable amount of zero or more.');
- return {amount,amountForMinimum:result.amountForMinimum??amount,formulaId:formula.id,formulaRevisionId:formula.revisionId};
+ return {amount,exactToNearestCent:exactPayItemToNearestCent(result.nearestCent,result.rounding),formulaId:formula.id,formulaRevisionId:formula.revisionId};
 }
 /** One attendance deduction line to price: the total of an employee's minutes or days for one Pay Item. */
 export type AttendanceDeductionLineInput={componentId:string;employmentId:string;quantity:number;unit:'minutes'|'days';

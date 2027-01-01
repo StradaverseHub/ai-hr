@@ -100,13 +100,13 @@ export const payablePayItemAmount = (row: PayItemRowAmount, proration?: PayItemP
   roundPayItemAmount(row.amount, row.settled && wholeMonth(proration) ? 'none' : row.rounding, proration);
 
 /**
- * The amount to hold against a legal minimum, such as the lowest overtime pay. That minimum is itself worked out to the
- * nearest sen, and Exact drops a part of a sen that no one can be paid. Compared as cut, pay at exactly the legal rate
- * would fail on every second day, so Exact is compared to the nearest sen, as it was before 80728604. Every other method
- * is compared as it pays: a whole ringgit taken off is a lower pay.
+ * What overtime on an Exact item pays where the cut would take it below its legal minimum: the same calculation to the
+ * nearest sen. The owner decided this on 1 January 2027, as the one exception to "Exact never rounds up". Only the overtime
+ * owner (core/payroll-overtime-pattern.ts) pays it, and only for such overtime. null for every other method: those pay, and
+ * are checked, as they round.
  */
-export const payItemAmountForMinimum = (amount: number | string, method: string | null | undefined, proration?: PayItemProration | null): string =>
-  roundPayItemAmount(amount, (method ?? 'none') === 'none' ? 'nearest_cent' : method, proration);
+export const exactPayItemToNearestCent = (amount: number | string, method: string | null | undefined, proration?: PayItemProration | null): string | null =>
+  (method ?? 'none') === 'none' ? roundPayItemAmount(amount, 'nearest_cent', proration) : null;
 
 /**
  * What payroll paid for the same calculation BEFORE 80728604: rounded to the nearest sen, then again by the method.
