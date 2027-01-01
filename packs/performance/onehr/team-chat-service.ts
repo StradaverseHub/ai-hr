@@ -55,7 +55,10 @@ const shut = (people: TeamPerson[]) => people.length > 0 && people.every((p) => 
 
 /** What the page shows before anything is said. Null: no Year-End team, so no chat. A fault here leaves the chat out, never the page. */
 export async function teamChatStart(ctx: SessionContext): Promise<{ say: string; chips: string[]; locked: string | null } | null> {
-  const people = await withPerformanceTenant(ctx, (tx) => teamTx(tx, ctx)).catch(() => []);
+  const people = await withPerformanceTenant(ctx, (tx) => teamTx(tx, ctx)).catch((error) => {
+    console.error('Team chat left out of the page', error instanceof Error ? error.name : 'unknown');
+    return [];
+  });
   if (!people.length) return null;
   const locked = shut(people) ? TEAM_SAY.locked : null;
   return { say: locked ?? TEAM_SAY.opening, chips: locked ? [] : ['Who is left?'], locked };
@@ -99,6 +102,7 @@ function proposalLines(view: View, act: TeamAct, kpiId?: string, heldOn?: string
       return `${k.title}: ${actual ?? 'no result entered'}${note ? `\nYour note: ${note}` : ''}`;
     });
     if (act === 'results' && !lines.length && view.calculatedPerformance) lines.push(`Manager assessment: ${view.calculatedPerformance}`);
+    // Saving the draft already stores its overall remark as this one, so it is the newest and confirming keeps it.
     if (act === 'results' && view.ownReviewerRemark) lines.push(`Your remark: ${view.ownReviewerRemark}`);
     return lines;
   }
@@ -163,13 +167,15 @@ export async function askTeamChat(ctx: SessionContext, raw: string, openId: stri
   // The open person is looked up in the team just read, never trusted from the page.
   const person = people.find((p) => p.reviewId === openId) ?? null;
   const intent = readTeamIntent(text, person?.name);
-  // A bare message is a name only when every word of it is long enough to be one.
-  const bare = text.length <= 60 && text.split(/\s+/).every((w) => w.length >= 3) ? text : '';
+  // A bare message is a name only when it is someone's full name, or every word of it is long enough to be one.
+  const bare = text.length <= 60 && (text.split(/\s+/).every((w) => w.length >= 3) || people.some((p) => p.name.toLocaleLowerCase('en') === text.toLocaleLowerCase('en'))) ? text : '';
   const named = intent.kind === 'open' || intent.kind === 'other' ? matchPeople(intent.kind === 'open' ? intent.name : bare, people) : [];
   // Anything else about the open person goes to the review chat, which counts it, screens it and keeps both lines.
   const part = person?.parts.find((p) => p.state === 'open' && p.open);
   const comment = intent.kind === 'comment';
-  if (person && (comment || part && (intent.kind === 'open' || intent.kind === 'other') && !named.length && !actsAtOnce(text)) && !screenMessage(text)) {
+  // Words naming someone else are never carried out on the open person, here or in the review chat.
+  const clash = person && !named.length && ['act', 'unread', 'comment', 'open', 'other'].includes(intent.kind) ? namesAnother(text, intent.kind, person, people) : null;
+  if (person && !clash && (comment || part && (intent.kind === 'open' || intent.kind === 'other') && !named.length && !actsAtOnce(text)) && !screenMessage(text)) {
     const stage: ConversationStage = comment || !part ? 'career' : part.module === 'tm' ? 'competency' : part.module === 'idp' ? 'career' : part.stage === 'setting' ? 'setting' : 'moderation';
     const conversation = await getReviewConversation(ctx, person.reviewId, stage);
     const sent = await sendReviewMessage(ctx, person.reviewId, stage, conversation.revision, requestId, text);
@@ -181,11 +187,10 @@ export async function askTeamChat(ctx: SessionContext, raw: string, openId: stri
   if (intent.kind === 'left') return whoIsLeft(people);
   if (intent.kind === 'hold') return { say: TEAM_SAY.hold, chips: [] };
   if (intent.kind === 'band') return { say: TEAM_SAY.band, chips: [] };
+  if (clash) return { say: clash.fits === 'both' ? TEAM_SAY.whichPerson : TEAM_SAY.openFirst, chips: clash.people.slice(0, 4).map((p) => `Open ${p.name}`) };
   if (intent.kind === 'act' || intent.kind === 'unread' || intent.kind === 'comment') {
-    // Words naming someone else are never carried out on the open person.
-    const other = person && intent.kind !== 'comment' && namesAnother(text, person.name, people.filter((p) => p !== person).map((p) => p.name));
-    if (person && !other && intent.kind === 'unread') return { say: TEAM_SAY.unread, chips: [] };
-    return person && !other && intent.kind === 'act' ? propose(ctx, person, intent) : { say: TEAM_SAY.openFirst, chips: ['Who is left?'] };
+    if (person && intent.kind === 'unread') return { say: TEAM_SAY.unread, chips: [] };
+    return person && intent.kind === 'act' ? propose(ctx, person, intent) : { say: TEAM_SAY.openFirst, chips: ['Who is left?'] };
   }
   if (named.length === 1) {
     const found = named[0];

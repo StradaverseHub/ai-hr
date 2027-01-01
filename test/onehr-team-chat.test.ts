@@ -158,10 +158,17 @@ describe('the team chat records what the review chat records (real RLS)', () => 
     await reviewChat('Confirm all KPI results', one, 'moderation');
     const all = await team('Confirm all KPI results', two);
     expect(all.proposal?.lines.join('\n')).toContain('Example quality: 101\nYour note: Checked Example quality');
+    expect(all.proposal?.lines).toContain('Your remark: A steady year.');
     await press(all);
     const done = await record(two);
     expect(done).toEqual(await record(one));
     expect(JSON.stringify(done)).toContain('Checked Example quality');
+    // The drafted overall remark is recorded from both chats, after the draft itself is gone.
+    for (const p of [one, two]) {
+      const v = await view(mgr, p.reviewId);
+      expect(v.ownReviewerRemark).toBe('A steady year.');
+      expect(v.drafts.filter((d) => d.payload.kind === 'moderation')).toEqual([]);
+    }
   });
 
   it('approves the competency review, and the card shows every saved remark', async () => {
@@ -237,6 +244,36 @@ describe('the team chat records what the review chat records (real RLS)', () => 
     for (const words of ["approve Example's competencies", 'approve the competencies please', 'Approve competency review']) expect((await team(words, one)).proposal, words).toMatchObject({ reviewId: one.reviewId, act: 'competencies' });
   });
 
+  it('carries out nothing on the open person for short, ordinary-word, shared or unknown names, in an act or a passed-on comment', async () => {
+    const calledNow = (name: string) => owner.db.update(schema.person).set({ fullName: name }).where(eq(schema.person.id, two.personId));
+    await proposeKpis(two); await competenciesReady(one); await planReady(one);
+    const before = await record(one);
+    for (const name of ['Ng', 'May', 'Will', 'Mark']) {
+      await calledNow(`${name} Pretend`);
+      for (const words of [`Approve ${name}'s competencies`, `Lock it for ${name}`, `approve it for ${name}`, `Close the plan for ${name}: we talked`, `Goal comment for ${name}: Facilitation: good`, `Plan comment for ${name}: good`, `Record 95 for ${name}`]) {
+        const reply = await team(words, one);
+        expect([words, reply.say, reply.chips, reply.proposal]).toEqual([words, TEAM_SAY.openFirst, [`Open ${name} Pretend`], undefined]);
+      }
+    }
+    await calledNow('Example Ling');
+    for (const words of ['Lock it for Example', "Close Example's plan", 'Goal comment for Example: Facilitation: good', 'Record 95 for Example']) {
+      const reply = await team(words, one);
+      expect([words, reply.say, reply.proposal]).toEqual([words, TEAM_SAY.whichPerson, undefined]);
+      expect(reply.chips, words).toEqual(expect.arrayContaining(['Open Example Subject', 'Open Example Ling']));
+    }
+    for (const words of ['Lock it for Zorro', 'Goal comment for Zorro: Facilitation: good', 'Approve competencies for everyone', 'Approve the competencies but change statement 3 to no', 'close it: talked about next year']) {
+      const reply = await team(words, one);
+      expect([words, reply.say, reply.proposal]).toEqual([words, TEAM_SAY.unread, undefined]);
+    }
+    await calledNow('Sample Colleague');
+    expect(await record(one)).toEqual(before);
+    await calledNow('Example Ling');
+    // The full name, and a teammate only mentioned inside the comment, still go through.
+    expect((await team('Approve competencies for Example Subject', one)).proposal).toMatchObject({ reviewId: one.reviewId, act: 'competencies' });
+    await team('Goal comment: Facilitation: Run one with Ling and May.', one);
+    expect(JSON.stringify((await view(mgr, one.reviewId)).plans[0].goals)).toContain('Run one with Ling and May.');
+  });
+
   it('refuses a card whose record changed since it was shown', async () => {
     await planReady(one); await team('Plan comment: A good plan.', one);
     const reply = await team('Close development plan', one);
@@ -249,9 +286,13 @@ describe('the team chat records what the review chat records (real RLS)', () => 
 it('leaves the chat and the AI buttons out when their check fails, and never the page', async () => {
   await proposeKpis(one); await switchOnPerformanceAi(b.tenantId);
   expect(await teamChatStart(mgr)).toMatchObject({ locked: null });
-  const broken = { ...mgr, tenantId: 'not-a-tenant' };
-  expect(await teamChatStart(broken)).toBeNull();
-  expect(await idp27Model(broken)).toBeNull();
+  const broken = { ...mgr, tenantId: 'not-a-tenant' }, logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  try {
+    expect(await teamChatStart(broken)).toBeNull();
+    expect(await idp27Model(broken)).toBeNull();
+    // Logged by the kind of fault only: no ids, names or query text.
+    expect(logged.mock.calls).toEqual([['Team chat left out of the page', expect.stringMatching(/^\w+$/)], ['Plan suggestions left off', expect.stringMatching(/^\w+$/)]]);
+  } finally { logged.mockRestore(); }
 });
 
 it('reads a command as the act it names, and only that', () => {

@@ -22,7 +22,10 @@ export async function idp27Model(session: SessionContext): Promise<Idp27Model | 
   try {
     const on = await withPerformanceTenant(session, (tx) => assessmentAiFeatureEnabledTx(tx, session, 'pm'));
     return on ? await reviewedModel(session) : null;
-  } catch { return null; }
+  } catch (error) {
+    console.error('Plan suggestions left off', error instanceof Error ? error.name : 'unknown');
+    return null;
+  }
 }
 
 /** Counted before the call, so a failed or slow one counts too. False when this minute is used up. */
