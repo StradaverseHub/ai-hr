@@ -2165,7 +2165,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
   '20657_onehr_leader_result_open':'65e36b1e147770e7625cb52afd2581aa46f0cbe2083c02d8c8f2b57c728e9da0',
   '20658_onehr_calibrator_live_group':'9d65cc4240a593f44b6fcfe3faff94cda0b3efd8758779b1558265b1ef29e458',
   '20660_onehr_hod_seat_readers':'5c936cec13c250bbe5aeb39635110c64cf3b96622c71b62641bc3f26dee39c28',
-  '20661_onehr_hod_seat_scopes':'dea20b48d79a08957fafee9fcbeb269b80701a3f6fa76ad0973d7a5f8b76233a',
+  '20661_onehr_hod_seat_scopes':'a2af536f24883ee6904efcb378a2e68856829691375d128a9247266a5f8901e0',
   '20662_onehr_led_one_person':'8d017c183b75edd7d113438b91e3747116fb7dc19c1c254972c4cc969235eaec',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){

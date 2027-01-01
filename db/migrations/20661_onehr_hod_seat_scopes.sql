@@ -211,8 +211,11 @@ BEGIN
  IF TG_TABLE_NAME='performance_onehr_calibration' THEN
   IF TG_OP='UPDATE' AND (NEW.tier IS DISTINCT FROM OLD.tier OR NEW.company_id IS DISTINCT FROM OLD.company_id
     -- an HOD may come to lead people of another business group: an administrator of every company then lifts the
-    -- department review out of the one company it began in; it never moves to another, nor back
-    AND NOT (OLD.tier='hod' AND OLD.anchor_kind='hod' AND NEW.company_id IS NULL AND app.onehr_admin(NULL))) THEN RAISE EXCEPTION 'Calibration scope identity is immutable'; END IF;
+    -- department review out of the one company it began in, while the cycle is open and the review is not locked;
+    -- it never moves to another, nor back
+    AND NOT (OLD.tier='hod' AND OLD.anchor_kind='hod' AND NEW.company_id IS NULL AND app.onehr_admin(NULL)
+     AND OLD.locked_at IS NULL AND OLD.performance_locked_at IS NULL AND OLD.potential_locked_at IS NULL
+     AND EXISTS(SELECT 1 FROM review_cycle c WHERE c.id=OLD.cycle_id AND c.tenant_id=OLD.tenant_id AND c.status IN ('open','calibration')))) THEN RAISE EXCEPTION 'Calibration scope identity is immutable'; END IF;
   IF NEW.tier<>'group' AND NEW.bg_weight<>50 THEN RAISE EXCEPTION 'Blend weights belong to Group calibration'; END IF;
   IF TG_OP='INSERT' OR NEW.mode IS DISTINCT FROM OLD.mode OR NEW.bg_weight IS DISTINCT FROM OLD.bg_weight OR NEW.tier='final' THEN
    IF NOT app.onehr_cycle_admin(NEW.cycle_id) THEN RAISE EXCEPTION 'Performance administrator access is required'; END IF;

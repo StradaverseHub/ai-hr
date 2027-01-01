@@ -26,6 +26,7 @@ import { lockStatusSheets } from '../packs/performance/onehr/lock-status-export'
 import { closeAll, createAppUser, entitledCtx, eventTypesFor, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { startOnehrCycle } from './onehr-admin-role-fixture';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { hodCandidateRefusal } from '../packs/performance/onehr/access-rules';
 
 // Only the year is read at load (a run across New Year is out of scope); every HR day is read where it is used.
 const year = Number(todayInKualaLumpur().slice(0, 4));
@@ -247,12 +248,12 @@ describe('the registry is written once, ended, never deleted', () => {
   it('refuses backdating, for seats, ends and HOD changes, and allows a future start', async () => {
     const today = todayInKualaLumpur(), yesterday = addDaysIso(today, -1);
     await expect(perf.appointLeaderSeat(a, { seatType: 'bu_ceo', companyId: b.companyId, holderEmploymentId: P.buCeo.employmentId, validFrom: yesterday })).rejects.toThrow('A seat cannot start before today.');
-    await expect(withTenant(a, (tx) => tx.insert(schema.leaderSeat).values({ tenantId: b.tenantId, seatType: 'bu_ceo', companyId: b.companyId, holderEmploymentId: P.buCeo.employmentId, validFrom: yesterday, source: 'admin', createdBy: b.adminUserId }))).rejects.toMatchObject(dbMessage('Invalid leader seat'));
+    await expect(withTenant(a, (tx) => tx.insert(schema.leaderSeat).values({ tenantId: b.tenantId, seatType: 'bu_ceo', companyId: b.companyId, holderEmploymentId: P.buCeo.employmentId, validFrom: yesterday, source: 'admin', createdBy: a.userId! }))).rejects.toMatchObject(dbMessage('A leader seat cannot start before today'));
     await expect(perf.previewHodChange(a, { subjectEmploymentIds: [P.s1.employmentId], hodEmploymentId: P.hodOne.employmentId, validFrom: yesterday })).rejects.toThrow('A head of department change cannot start before today.');
-    await expect(withTenant(a, (tx) => tx.insert(schema.hodAssignment).values({ tenantId: b.tenantId, subjectEmploymentId: P.s1.employmentId, hodEmploymentId: P.hodOne.employmentId, validFrom: yesterday, source: 'admin', createdBy: b.adminUserId }))).rejects.toMatchObject(dbMessage('Invalid head of department assignment'));
+    await expect(withTenant(a, (tx) => tx.insert(schema.hodAssignment).values({ tenantId: b.tenantId, subjectEmploymentId: P.s1.employmentId, hodEmploymentId: P.hodOne.employmentId, validFrom: yesterday, source: 'admin', createdBy: a.userId! }))).rejects.toMatchObject(dbMessage('A head of department assignment cannot start before today'));
     const seat = await seatBu(P.buCeo);
     await expect(perf.endLeaderSeat(a, seat.id, { validTo: yesterday })).rejects.toThrow('A seat cannot end before today.');
-    await expect(withTenant(a, (tx) => tx.update(schema.leaderSeat).set({ validTo: yesterday, endedBy: b.adminUserId, endedAt: new Date() }).where(eq(schema.leaderSeat.id, seat.id)))).rejects.toMatchObject(dbMessage('A record ends today or later, and never later than it was due to end'));
+    await expect(withTenant(a, (tx) => tx.update(schema.leaderSeat).set({ validTo: yesterday, endedBy: a.userId!, endedAt: new Date() }).where(eq(schema.leaderSeat.id, seat.id)))).rejects.toMatchObject(dbMessage('A record ends today or later, and never later than it was due to end'));
     await expect(withTenant(a, (tx) => tx.update(schema.leaderSeat).set({ holderEmploymentId: P.successor.employmentId }).where(eq(schema.leaderSeat.id, seat.id)))).rejects.toMatchObject(dbMessage('A dated record can only be ended'));
     const future = await perf.appointLeaderSeat(a, { seatType: 'bu_ceo', companyId: other, holderEmploymentId: P.xReviewer.employmentId, validFrom: addDaysIso(today, 7) });
     expect((await perf.listLeaderSeats(a, { seatType: 'bu_ceo' })).find((s) => s.id === future.id)).toMatchObject({ validFrom: addDaysIso(today, 7), live: false });
@@ -306,9 +307,13 @@ describe('heads of department', () => {
     // Another business group: the super admin picks anyone; a group or unit administrator only inside their own.
     const across = { subjectEmploymentIds: [P.xSubject.employmentId], hodEmploymentId: P.hodOne.employmentId };
     expect((await perf.previewHodChange(a, across)).blockers).toEqual([]);
-    for (const ctx of [U.bgAdmin, U.unitAdmin]) await expect(perf.previewHodChange(ctx, across)).rejects.toThrow();
-    await expect(perf.previewHodChange(U.bgAdmin, { subjectEmploymentIds: [P.s1.employmentId], hodEmploymentId: P.xReviewer.employmentId })).rejects.toThrow();
-    await expect(withTenant(a, (tx) => tx.insert(schema.hodAssignment).values({ tenantId: b.tenantId, subjectEmploymentId: P.hodOne.employmentId, hodEmploymentId: P.hodOne.employmentId, validFrom: todayInKualaLumpur(), source: 'admin', createdBy: b.adminUserId }))).rejects.toThrow();
+    for (const ctx of [U.bgAdmin, U.unitAdmin]) await expect(perf.previewHodChange(ctx, across)).rejects.toThrow('A group-wide HR administrator manages heads of department and calibration groups.');
+    await expect(perf.previewHodChange(U.bgAdmin, { subjectEmploymentIds: [P.s1.employmentId], hodEmploymentId: P.xReviewer.employmentId })).rejects.toThrow('A group-wide HR administrator manages heads of department and calibration groups.');
+    // The same-group rule behind that gate, asked directly.
+    expect(hodCandidateRefusal({ isSuper: true, managesCandidate: false }, false)).toBeNull();
+    expect(hodCandidateRefusal({ isSuper: false, managesCandidate: true }, true)).toBeNull();
+    for (const [managesCandidate, sameGroup] of [[true, false], [false, true]] as const) expect(hodCandidateRefusal({ isSuper: false, managesCandidate }, sameGroup)).toMatch(/^Pick someone in this business group that you manage\./);
+    await expect(withTenant(a, (tx) => tx.insert(schema.hodAssignment).values({ tenantId: b.tenantId, subjectEmploymentId: P.hodOne.employmentId, hodEmploymentId: P.hodOne.employmentId, validFrom: todayInKualaLumpur(), source: 'admin', createdBy: a.userId! }))).rejects.toMatchObject(dbMessage('Nobody is their own head of department'));
     // A department pick resolves today's assignees; a narrowed pick keeps only people with no HOD.
     await assignHod([P.s1], P.hodOne);
     const byDepartment = await perf.previewHodChange(a, { departmentIds: [b.deptB], hodEmploymentId: P.hodTwo.employmentId, only: 'unset' });
@@ -550,6 +555,33 @@ describe('a head of department who is a calibrator', () => {
     expect([results.get(one), results.get(two)]).toEqual(['ME', 'AE']);
   }, 120_000);
 
+  it('a locked department review cannot be reopened while its HOD is a calibrator, so its band still counts; it can once the role ends', async () => {
+    await assignHod([P.s1], P.hodOne);
+    const scope = (await generate()).created[0]!.id, id = await rated(cycleA, P.s1);
+    await save(U.hodOne, scope, id);
+    const row = async () => (await owner.db.select().from(schema.onehrCalibration).where(eq(schema.onehrCalibration.id, scope)))[0];
+    await perf.lockOnehrCalibration(a, scope, (await row()).revision, 'performance');
+    const kept = await row();
+    const reopen = async (...person: string[]) => perf.unlockOnehrCalibration(a, scope, (await row()).revision, 'A second look.', 'performance', ...person);
+    const offered = async () => [(await perf.getOnehrCalibration(a, scope)).canReopen, (await perf.getAssessmentCalibrationPerson(a, scope, id)).canReopen];
+    for (const [role, take] of Object.entries(ROLES)) {
+      const end = await take(P.hodOne);
+      await expect(reopen(), `${role}: the whole review`).rejects.toThrow(MESSAGE);
+      await expect(reopen(id), `${role}: one person`).rejects.toThrow(MESSAGE);
+      expect([await row(), await offered()], role).toEqual([kept, [false, false]]);
+      await end();
+    }
+    expect(await offered()).toEqual([true, true]);
+    await reopen();
+    expect((await row()).performanceLockedAt).toBeNull();
+    await save(U.hodOne, scope, id);
+    await perf.lockOnehrCalibration(a, scope, (await row()).revision, 'performance');
+    await seatBu(P.hodOne);
+    await finalise(id);
+    const [result] = await owner.db.select().from(schema.onehrResult).where(eq(schema.onehrResult.reviewId, id));
+    expect((result.result as { performance: string }).performance).toBe('AE');
+  }, 120_000);
+
   it('a closed cycle is counted as it was', async () => {
     await assignHod([P.s1], P.hodOne);
     await generate(); await seatBu(P.hodOne);
@@ -603,6 +635,9 @@ describe('an HOD from another business group', () => {
     expect((await row(of(P.hodOne))).companyId).toBe(holding);
     expect(await assignHod([P.xSubject], P.hodOne)).toMatchObject({ changed: 1, added: 1 });
     expect([(await row(of(P.hodOne))).companyId, await people(of(P.hodOne))]).toEqual([null, [P.s1.employmentId, P.xSubject.employmentId].sort()]);
+    const widened = async () => (await owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.eventType, 'onehr.calibration-widened'))).map((e) => [e.aggregateId, e.payload]);
+    const first = [of(P.hodOne), { fromCompanyId: holding, reviewIds: [await reviewOf(whole, P.xSubject)] }];
+    expect(await widened()).toEqual([first]);
     // The same through a link that was there before the scope followed it.
     await owner.db.transaction(async (tx) => {
       await tx.execute(sql`set local session_replication_role = replica`);
@@ -610,7 +645,34 @@ describe('an HOD from another business group', () => {
     });
     expect((await generate(a)).extended).toEqual([{ id: of(P.hodTwo), tier: 'hod', anchorId: P.hodTwo.employmentId, added: 1 }]);
     expect((await row(of(P.hodTwo))).companyId).toBeNull();
+    expect(await widened()).toEqual(expect.arrayContaining([first, [of(P.hodTwo), { fromCompanyId: holding, reviewIds: [await reviewOf(whole, P.xReviewer)] }]]));
+    expect(await widened()).toHaveLength(2);
   }, 60_000);
+
+  it('a locked department review keeps its company: the other group\'s person is left out and named, everyone else goes on', async () => {
+    await assignHod([P.s1], P.hodOne);
+    const scope = (await generate(a)).created[0]!.id;
+    await owner.db.update(schema.onehrCalibration).set({ performanceLockedAt: new Date() }).where(eq(schema.onehrCalibration.id, scope));
+    const preview = await perf.previewHodChange(a, { subjectEmploymentIds: [P.xSubject.employmentId, P.s3.employmentId], hodEmploymentId: P.hodOne.employmentId });
+    expect(preview.blockers.map((x) => x.code)).toEqual(['new_hod_review_submitted']);
+    // By hand, with a reason: both HOD links change; only the person of the review's own group joins it.
+    expect(await perf.applyHodChange(a, { subjectEmploymentIds: [P.xSubject.employmentId, P.s3.employmentId], hodEmploymentId: P.hodOne.employmentId,
+      fingerprint: preview.fingerprint, acknowledged: true, overrideReason: 'Two teams become one.' })).toMatchObject({ changed: 2, added: 1 });
+    expect([(await row(scope)).companyId, await people(scope)]).toEqual([holding, [P.s1.employmentId, P.s3.employmentId].sort()]);
+    // Generating: the same, and another HOD's review is still made in the same run.
+    await owner.db.delete(schema.onehrCalibrationEntry).where(and(eq(schema.onehrCalibrationEntry.sessionId, scope), eq(schema.onehrCalibrationEntry.employmentId, P.s3.employmentId)));
+    await assignHod([P.s2], P.hodTwo);
+    const left = [{ tier: 'hod', anchorId: P.hodOne.employmentId, reason: 'locked_department_review' }];
+    const run = await generate(a);
+    expect([run.created.map((c) => c.anchorId), run.extended.map((c) => [c.id, c.added]), run.skipped]).toEqual([[P.hodTwo.employmentId], [[scope, 1]], left]);
+    expect(await generate(a)).toEqual({ created: [], extended: [], skipped: left });
+    expect([(await row(scope)).companyId, await people(scope)]).toEqual([holding, [P.s1.employmentId, P.s3.employmentId].sort()]);
+    expect(await owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.eventType, 'onehr.calibration-widened'))).toEqual([]);
+    // Once it is unlocked, they join.
+    await owner.db.update(schema.onehrCalibration).set({ performanceLockedAt: null }).where(eq(schema.onehrCalibration.id, scope));
+    expect((await generate(a)).extended).toEqual([{ id: scope, tier: 'hod', anchorId: P.hodOne.employmentId, added: 1 }]);
+    expect((await row(scope)).companyId).toBeNull();
+  }, 120_000);
 
   it('the database still refuses a cohort outside the scope\'s own company, and anyone of another tenant', async () => {
     await assignHod([P.s1], P.hodOne);
@@ -623,6 +685,14 @@ describe('an HOD from another business group', () => {
     await expect(move(a, scope, other)).rejects.toMatchObject(fixed);
     await expect(move(U.bgAdmin, scope, null)).rejects.toMatchObject(fixed);
     await expect(move(a, bu, null)).rejects.toMatchObject(fixed);
+    // Nor while it is locked, on either rating or as a whole, or once its cycle is closed.
+    for (const lock of ['performanceLockedAt', 'potentialLockedAt', 'lockedAt'] as const) {
+      await owner.db.update(schema.onehrCalibration).set({ [lock]: new Date() }).where(eq(schema.onehrCalibration.id, scope));
+      await expect(move(a, scope, null), lock).rejects.toMatchObject(fixed);
+      await owner.db.update(schema.onehrCalibration).set({ [lock]: null }).where(eq(schema.onehrCalibration.id, scope));
+    }
+    const status = (to: string) => owner.db.transaction(async (tx) => { await tx.execute(sql`set local session_replication_role = replica`); await tx.execute(sql`update review_cycle set status = ${to} where id = ${whole}::uuid`); });
+    await status('closed'); await expect(move(a, scope, null)).rejects.toMatchObject(fixed); await status('open');
     expect(await move(a, scope, null)).toBe(1);
     await expect(move(a, scope, holding)).rejects.toMatchObject(fixed);
     const b2 = await seedBase(); await setModule(b2.tenantId, 'performance', 'active'); const a2 = await superCtx(b2);
