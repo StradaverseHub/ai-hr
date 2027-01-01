@@ -9725,3 +9725,41 @@ Grade H appraisal, profile and added item steps, event records, journey feedback
 | `19829_onehr_csf_budget_lines` | `23229` | `1795495019829` | `f43ab81b8bdafb5afc6c6503ae65e14212f621718ddff48a8782647045dcd4ad` |
 | `19830_onehr_csf_signed_copies` | `23230` | `1795495019830` | `396119ab34b1d6a620412b70294a797d43bc734a66d4dc4eab12e955a0b0f324` |
 | `19831_onehr_csf_unit_doc` | `23231` | `1795495019831` | `1ef1948e7c177132625655c639eb405d3d7a9871e19512d58eeade5e37e1700d` |
+
+# Support tickets, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20000_onehr_ticket_close` | `23400` | `1795495020000` | `c98d4c0eac93cf2aa299e54ce668adf3338eb75ad08dc5fdcdb841153f389ba0` |
+| `20001_onehr_ticket_done_optional` | `23401` | `1795495020001` | `040bf76395565744e34d89f554dcca3f629029d097214da4d395d03470326b70` |
+| `20002_onehr_ticket_reply_email` | `23402` | `1795495020002` | `f9af52729b8d55b0ebd0c0db386a20750a95395258fbcc0088ce791b6ac8d7e2` |
+| `20003_onehr_ticket_csf_super` | `23403` | `1795495020003` | `5eccebca0e0f01bd7db61795a16f7906ab8af8a04055abfc827a2815a692053e` |
+| `20004_onehr_ticket_desk_notice` | `23404` | `1795495020004` | `24ad50355ed87a2ca9360ecbd25e8c9c81084e06791766bbb0d06f1cad3b8a9b` |
+| `20005_onehr_ticket_overview` | `23405` | `1795495020005` | `4c27ffffbb629405478d941aa2a369f4a0fa4d049157e56a31e90cf4bb5db1c4` |
+| `20006_onehr_ticket_assign` | `23406` | `1795495020006` | `6adda3494c1f805d530d991f6fc9aebe65cfe435776670e14959fc5a625f39f0` |
+| `20007_onehr_ticket_reply_frame` | `23407` | `1795495020007` | `e647821b6f2b3becd53950fc866a307604b00f827732609f1e3c47c389d18850` |
+| `20008_onehr_ticket_assign_live` | `23408` | `1795495020008` | `3c8145da8d5d5f3400d9dc021970c53c985b028b0946495af4af6232db513225` |
+| `20009_onehr_ticket_assign_email` | `23409` | `1795495020009` | `628c7f1d7045ee15f2f7eb9ba7d8795aa1e2b4d1f608af867a1a9d2c14381164` |
+
+# Performance: kept results and AI conversations, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20010_onehr_kept_org_facts` | `23410` | `1795495020010` | `28f98defccd9dbe793e63ee0a63abb5e16ffc2940e893110ee9ae764fc67fbbe` |
+| `20011_onehr_person_conversations` | `23411` | `1795495020011` | `bc1a2e3f222af044d7cc6cadb4b238f75b94bca026ffd223630b2c863acaf66b` |
+
+# Performance: Leadership Principle report, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20012_onehr_job_holder_facts` | `23412` | `1795495020012` | `d61bb75ad473f065eb2508ed4ce756bef3de616fa6754da40369afaa921f7062` |
+| `20013_onehr_360_late_raters` | `23413` | `1795495020013` | `17e7495bd4b9857bffd786c9bbfe5b7b70fde4212fa4071540599ff410e692e7` |
+
+# Performance: talent pool, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20014_onehr_talent_pool` | `23414` | `1795495020014` | `410b729c22e1f0469f49964a084a28840c57e25c58a7378f2d3d32feca13510c` |
+| `20015_onehr_talent_pool_person` | `23415` | `1795495020015` | `446960098f3755d74d4e6904b69146c3830bae2cb48d83d09af65406cae3a237` |
+| `20016_onehr_talent_pool_year_box` | `23416` | `1795495020016` | `ce623e6c262ac4377cee1e5962ee136c59cc0dbaa8856cc7c0b00f5224f664db` |
+| `20017_onehr_talent_pool_no_plan` | `23417` | `1795495020017` | `03e96dce55c97447883b28573cb66354ccd719e964ad9de16c26f57907afd859` |
