@@ -415,6 +415,17 @@ describe('generated scopes', () => {
   });
 });
 
+describe('who a group membership says it came from', () => {
+  it('is the caller’s to state: a request that names itself an import is stored as a person’s own entry', async () => {
+    const group = await perf.createCalibrationGroup(a, { name: 'Talent council' });
+    await perf.addCalibrationGroupMembers(a, group, { employmentIds: [P.member.employmentId], source: 'import' });
+    await perf.addCalibrationGroupMembers(a, group, { employmentIds: [P.s1.employmentId] }, 'import');
+    const rows = await owner.db.select({ id: schema.calibrationGroupMember.employmentId, source: schema.calibrationGroupMember.source })
+      .from(schema.calibrationGroupMember).where(eq(schema.calibrationGroupMember.groupId, group));
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.source]))).toEqual({ [P.member.employmentId]: 'person', [P.s1.employmentId]: 'import' });
+  });
+});
+
 describe('group chiefs', () => {
   it('refuses a member as chief, and any chief change once the group calls are locked in an open cycle', async () => {
     const group = await perf.createCalibrationGroup(a, { name: 'Talent council' });

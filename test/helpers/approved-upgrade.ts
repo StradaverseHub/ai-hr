@@ -942,6 +942,14 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:15430,when:1795495012030,tag:'12030_onehr_yearend_repin_queue'},
  // 29 Dec 2026 (Performance Year-End, 12040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
  {idx:15440,when:1795495012040,tag:'12040_onehr_yearend_released_talent'},
+ // 29 Dec 2026 (Performance Year-End, 12050, PROVISIONAL) — the AI agent guard on the Year-End KPI approvals: one trigger, no table. Additive.
+ {idx:15450,when:1795495012050,tag:'12050_onehr_yearend_kpi_approval_guard'},
+ // 29 Dec 2026: OneHR people link, 12060, PROVISIONAL: one function, app.onehr_seat_people(). No table or policy. Additive.
+ {idx:15460,when:1795495012060,tag:'12060_onehr_seat_people'},
+ // 29 Dec 2026: OneHR people link, 12070, PROVISIONAL: the same function, closed while Performance is off and to a pending or voided holder.
+ {idx:15470,when:1795495012070,tag:'12070_onehr_seat_people_module_and_holder'},
+ // 29 Dec 2026: OneHR people link, 12080, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
+ {idx:15480,when:1795495012080,tag:'12080_onehr_group_chief_group_read'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1594,6 +1602,10 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '12020_onehr_yearend_inputs':'f26a83892d77368ccd2b8824e556fa73f46ecc9b2b13884197041c55e86293a1',
  '12030_onehr_yearend_repin_queue':'6a190d076ea9bfb9f058f5ec6e7de6afc1fab5c6a05780e2ea21b75a6ec43b54',
  '12040_onehr_yearend_released_talent':'dee9f7fa4ee1943bbecb48cc8411c22f1cc094d6399948fdd5af3c537befd069',
+ '12050_onehr_yearend_kpi_approval_guard':'11ac30fa53c01bdb59ce9333984a0502c99b8c36d4f12864feb930599258252d',
+ '12060_onehr_seat_people':'71f0dfc0f4cbbb1bc55eb195b257470b5027f16c82c01e7e5854e0665d3429ba',
+ '12070_onehr_seat_people_module_and_holder':'5c94fcd988d2b56a20ca7548dc729ceaf325d5511f1053c687ada4bf38596d32',
+ '12080_onehr_group_chief_group_read':'a1edda2342ff678279199c2fac9e93f9e81c0540a0618fb9f4850a5387bd5681',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

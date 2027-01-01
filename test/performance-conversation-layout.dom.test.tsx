@@ -8,6 +8,7 @@ const ports=vi.hoisted(()=>({send:vi.fn(),refresh:vi.fn(),keep:vi.fn()}));
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:ports.refresh})}));
 vi.mock('../app/performance/onehr-actions',()=>({reviewConversationAction:ports.send,keepCompetencyReflectionAction:ports.keep,saveAssessmentDraftAction:vi.fn()}));
 import { ReviewConversation } from '../app/performance/workspace/review-conversation';
+import { Greeting } from '../app/performance/workspace/greeting';
 beforeEach(()=>{vi.clearAllMocks();ports.send.mockResolvedValue({revision:1,messages:[{id:'reply',role:'assistant',kind:'update',text:'Private draft updated',at:new Date().toISOString()}],draftUpdated:true});});
 afterEach(cleanup);
 describe('Performance conversation layout',()=>{
@@ -17,6 +18,30 @@ describe('Performance conversation layout',()=>{
   fireEvent.click(screen.getByRole('button',{name:en.onehr.conversation.starter}));
   await waitFor(()=>expect(ports.refresh).toHaveBeenCalledOnce());expect(ports.send.mock.calls[0][5]).toBe('starter');expect((screen.getByRole('button',{name:en.onehr.conversation.starter}) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText('0 of 5 suggestions left today · resets at midnight Malaysia time')).toBeTruthy();
+ });
+ it('speaks in bubbles: the agent beside the spark tile, the person on their own side, each named for a screen reader',()=>{
+  const at=new Date().toISOString();
+  render(<NextIntlClientProvider locale="en" messages={en}><ReviewConversation reviewId="review" stage="results" initial={{revision:1,messages:[{id:'u',role:'user',kind:'guide',text:'My words.',at},{id:'a',role:'assistant',kind:'action',text:'KPI confirmed: Delivery.',at}]}} aiEnabled labels={en.onehr.conversation}><Greeting lines={[{say:'Here is your review.',chips:[]}]} links={{}}/></ReviewConversation></NextIntlClientProvider>);
+  for(const words of ['KPI confirmed: Delivery.','Here is your review.']){
+   const bubble=screen.getByText(words,{exact:false}).closest('[data-bubble="agent"]')!;
+   expect(bubble).toBeTruthy();expect(bubble.parentElement!.parentElement!.querySelector('[data-spark][aria-hidden]')).toBeTruthy();
+  }
+  const mine=screen.getByText('My words.',{exact:false}).closest('[data-bubble="user"]')!;
+  expect(mine.textContent).toBe(`${en.onehr.conversation.you}: My words.`);
+  expect(screen.getByText(en.onehr.conversation.action,{exact:false})).toBeTruthy();
+ });
+ it('keeps one reply box like OneHR: its own placeholder, send and the other ways to work inside it, Enter sends',async()=>{
+  render(<NextIntlClientProvider locale="en" messages={en}><ReviewConversation reviewId="review" stage="results" initial={{revision:null,messages:[]}} aiEnabled labels={en.onehr.conversation}/></NextIntlClientProvider>);
+  const box=screen.getByRole('textbox',{name:en.onehr.conversation.message});
+  expect(box.getAttribute('placeholder')).toBe('Type your reply…');
+  const composer=box.closest('form')!,tools=composer.querySelector('details')!;
+  expect(composer.contains(screen.getByRole('button',{name:en.onehr.conversation.next}))).toBe(true);
+  expect(composer.querySelector('summary')!.getAttribute('aria-label')).toBe(en.assistant.workspace.chat.tools);
+  tools.open=true;fireEvent.click(screen.getByRole('button',{name:'remark:'}));
+  expect(box).toHaveValue('remark: ');expect(tools.open).toBe(false);expect(document.activeElement).toBe(box);
+  tools.open=true;fireEvent.keyDown(tools,{key:'Escape'});expect(tools.open).toBe(false);
+  expect(screen.getByRole('button',{name:en.onehr.conversation.draft})).toBeTruthy();
+  fireEvent.keyDown(box,{key:'Enter'});await waitFor(()=>expect(ports.send).toHaveBeenCalledOnce());expect(ports.send.mock.calls[0][5]).toBe('guide');
  });
  it('places the active widget in the transcript scroll region above a separate composer',()=>{
   render(<NextIntlClientProvider locale="en" messages={en}><ReviewConversation reviewId="review" stage="results" initial={{revision:null,messages:[]}} aiEnabled labels={en.onehr.conversation}><form aria-label="Active assessment"><input aria-label="Actual result"/></form></ReviewConversation></NextIntlClientProvider>);

@@ -77,5 +77,6 @@
  "11180_replacement_holiday_organisation_rule.sql": "test/replacement-holiday-rule-11180-timing.test.ts",
  "12010_onehr_yearend_release.sql": "test/onehr-yearend-12010-timing.test.ts",
  "12020_onehr_yearend_inputs.sql": "test/onehr-yearend-12010-timing.test.ts",
- "12030_onehr_yearend_repin_queue.sql": "test/onehr-yearend-12010-timing.test.ts"
+ "12030_onehr_yearend_repin_queue.sql": "test/onehr-yearend-12010-timing.test.ts",
+ "12080_onehr_group_chief_group_read.sql": "test/onehr-group-chief-12080-policy-timing.test.ts"
 }
