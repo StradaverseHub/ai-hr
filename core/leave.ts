@@ -6,12 +6,12 @@ import type {AssignedApprovalMetadata} from '../lib/assigned-work';
  */
 // `isNotNull` and `ne` left with the expireAgedLeave sweep (c459bff9) — it was the only caller of either.
 import {INFORMATION_LEAVE_FIELDS} from '../lib/information-correction';
-import { aliasedTable, and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { aliasedTable, and, asc, desc, eq, getTableColumns, gt, gte, inArray, isNull, like, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { randomUUID, createHash } from 'node:crypto';
 import {cancellationSplitGroupSql} from './leave-group-origin-sql';
 import { splitSpanForCancellation, type WeightedDate } from '../lib/leave-span-split';
 import { annualLeavePlan, annualReplacementReasonOf, chargeRemainingLeave, LeaveApprovalNeedsApprovalsPageError, leaveDayPart, leaveDayPartsClash, leaveTypeReplacesAnnualLeave, type AnnualReplacementBlock, type AnnualReplacementPreview } from '../lib/leave-annual-replacement';
-import { annualLeaveMetAtApprovalTx, annualLeaveMetByApplicationTx, annualLeaveMetByRequestsTx, annualLeaveMetOutsideTx, annualLeaveTypeSql, approvedLeaveMetByAnnualTx, AnnualLeaveDateTakenError, AnnualLeaveFullDayRequiredError, AnnualLeaveReplacementBlockedError, releaseApprovedAnnualDatesTx, type ChargeableLeave, type MetAnnualLeave } from './leave-annual-replacement';
+import { annualLeaveMetAtApprovalTx, annualLeaveMetByApplicationTx, annualLeaveMetByRequestsTx, annualLeaveMetOutsideTx, annualLeaveTypeSql, approvedLeaveMetByAnnualTx, meetsReplacingLeaveSql, AnnualLeaveDateTakenError, AnnualLeaveFullDayRequiredError, AnnualLeaveReplacementBlockedError, releaseApprovedAnnualDatesTx, type ChargeableLeave, type MetAnnualLeave } from './leave-annual-replacement';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import type { OwnLeaveInputs } from './own-leave-inputs';
 import { sharedReadWindow, sharedSnapshotValue } from '../db/shared-read';
@@ -7199,6 +7199,7 @@ async function finalizeLeaveApproval(
       eventMaxTotalDays: leaveType.eventMaxTotalDays,
       // a57a182b — approved Sick Leave replaces approved Annual Leave on the same dates.
       replacesAnnualLeave: leaveType.replacesAnnualLeave,
+      meetsReplacingLeave: meetsReplacingLeaveSql(req.id),
       i18n: leaveType.i18n,
     })
     .from(leaveType)
@@ -7208,7 +7209,7 @@ async function finalizeLeaveApproval(
   // judged with the days that come back. Any refusal below takes the replacement back with it. Annual Leave decided date by date was
   // asked about each date when it was approved.
   const replacedAnnualLeave = lt && leaveTypeReplacesAnnualLeave(lt) ? await replaceAnnualLeaveTx(tx, ctx, req, lt, deciderEmploymentId ?? null) : [];
-  if (leaveTypeIs(lt, 'annual') && daysOverride === undefined) await assertAnnualLeaveDatesFreeTx(tx, req.id);
+  if (lt?.meetsReplacingLeave && daysOverride === undefined) await assertAnnualLeaveDatesFreeTx(tx, req.id);
   // Balance Deduction Source (cdf9ca48): the ledger this approval actually moves. Resolved from the SAME
   // column availableLeaveBalance read at submission, so the gate below and the guard the employee already
   // passed are talking about one balance. NULL ⇒ the request's own type (every type until one is switched).
@@ -8349,7 +8350,6 @@ export async function decideLeaveDate(
       .limit(1);
     if (!row) throw new Error('leave date not found on this request');
     if (row.status !== 'pending') throw new Error(`leave date is already ${row.status}`);
-    if (p.decision === 'approved') await assertAnnualLeaveDatesFreeTx(tx, req.id, [p.leaveDate]);
 
     await tx
       .update(leaveRequestDate)
@@ -8392,9 +8392,11 @@ async function finalizePerDateIfComplete(
   acting?: LeaveActing,
 ): Promise<{ status: 'pending' | 'approved' | 'rejected' }> {
   const remaining = await tx
-    .select()
+    .select({ ...getTableColumns(leaveRequestDate), meetsReplacingLeave: meetsReplacingLeaveSql(req.id) })
     .from(leaveRequestDate)
     .where(eq(leaveRequestDate.leaveRequestId, req.id));
+  // a57a182b — asked about the dates approved now, on both paths; a refusal takes their decisions back with it.
+  if (newlyApprovedDates.length > 0 && remaining.some((d) => d.meetsReplacingLeave)) await assertAnnualLeaveDatesFreeTx(tx, req.id, newlyApprovedDates);
   const stillPending = remaining.filter((d) => d.status === 'pending');
   if (stillPending.length > 0) {
     // Approved child dates already relieve absence even while the parent awaits other decisions.
@@ -8498,8 +8500,6 @@ async function decideLeaveDatesEffectTx(
   decisions: readonly { leaveDate: string; decision: 'approved' | 'rejected'; rejectReason: string | null }[],
   deciderEmploymentId?: string, acting?: LeaveActing,
 ) {
-  const approving = decisions.filter((d) => d.decision === 'approved').map((d) => d.leaveDate);
-  if (approving.length > 0) await assertAnnualLeaveDatesFreeTx(tx, req.id, approving);
   for (const d of decisions) {
     const [row] = await tx
       .select()

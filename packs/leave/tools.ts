@@ -610,7 +610,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['annualReplacementsForApprovals']},
  {reason:'The same reads inside the transaction their caller already holds, and what a stored application says about it afterwards '
   +'(board a57a182b): no tool call can run them on their own.',
-  names:['annualReplacementMarksTx','annualReplacementsForRequestsTx','annualReplacementsWaitingOutsideTx']},
+  names:['annualReplacementsForRequestsTx','annualReplacementsWaitingOutsideTx','storedLeaveNotesTx']},
  {reason:'Turns one of three refusals (board a57a182b) into the key and the facts of its sentence. It reads nothing.',names:['annualReplacementRefusal']},
  {reason:'Pure rule of Edit & Resubmit (board c507f512 stage 2) over facts its caller already holds: it reads nothing by itself.',
   names:['leaveResubmissionRefusal']},

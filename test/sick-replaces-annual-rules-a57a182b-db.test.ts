@@ -370,6 +370,19 @@ describe('days of a leave year that is over', () => {
   });
 });
 
+it('an employee whose leave ledger has no entry at all: the approver may read it, so the imported Annual Leave is replaced', async () => {
+  const leave = await f.annual(0, 3);
+  await owner.db.update(schema.leaveRequest).set({ importedHistory: true }).where(eq(schema.leaveRequest.id, leave));
+  await owner.db.delete(schema.leaveLedger).where(eq(schema.leaveLedger.employmentId, f.employee.employmentId));
+  await setType(f.medical, { allowUnpaidLeave: true });
+  const illness = await f.apply(1, 2);
+  expect((await f.rowsOf()).ledger).toEqual([]);
+  expect((await beforeApproval(illness))!.overlaps).toEqual([expect.objectContaining({ dates: dates(1, 2), days: 0, block: null })]);
+  await f.approve(illness);
+  expect(await f.parts(leave)).toEqual([[D(0), D(0), 1, 'approved'], [D(1), D(2), 2, 'cancelled'], [D(3), D(3), 1, 'approved']]);
+  expect(await f.balance()).toEqual({ annual: 0, medical: 0 });
+});
+
 describe('HR cancels one of the two leaves afterwards: View Details says what really goes back (0c66303a)', () => {
   let officer: Person;
   beforeEach(async () => { officer = await f.hire('Fictional HR Officer', 'hr_admin'); });

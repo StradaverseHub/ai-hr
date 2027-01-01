@@ -132,14 +132,14 @@ export async function ownLeaveRequestDetail(ctx: SessionContext, employmentId: s
   const r = await ownRow(ctx, employmentId, id);
   if (!r) return { outcome: 'refused', code: 'not_found' };
   const today = todayInKualaLumpur();
-  const [breakdown, offers, progress, trails, cancellations, rejections, marks] = await Promise.all([
+  const [breakdown, offers, progress, trails, cancellations, rejections, notes] = await Promise.all([
     leaveRequestDateBreakdown(ctx, r.id),
     employeeCancelOffers(ctx, [r], today),
     r.status === 'approved' && r.pendingCancellationId ? pendingCancellationProgress(ctx, [r.pendingCancellationId]) : Promise.resolve(new Map()),
     ownLeaveApprovalTrails(ctx, [r.id]),
     r.status === 'cancelled' ? ownLeaveCancellations(ctx, [r.id]) : Promise.resolve(new Map()),
     r.status === 'rejected' ? ownLeaveRejections(ctx, [r.id]) : Promise.resolve(new Map()),
-    replacementText && (r.status === 'approved' || r.status === 'cancelled') ? withTenant(ctx, (tx) => leave.annualReplacementMarksTx(tx, [r.id]), { readOnlySnapshot: true }) : null,
+    replacementText && (r.status === 'approved' || r.status === 'cancelled') ? withTenant(ctx, (tx) => leave.storedLeaveNotesTx(tx, [r.id]), { readOnlySnapshot: true }) : null,
   ]);
   const trail = trails.get(r.id);
   // The web's rule: the application's per-date outcome when there is one, else this row's own per-date record.
@@ -153,7 +153,7 @@ export async function ownLeaveRequestDetail(ctx: SessionContext, employmentId: s
   const withdraw = ownLeaveWithdrawable(r);
   const hourly = r.durationType === 'hourly';
   // a57a182b: what approved Sick Leave replaced, said on both of the employee's applications.
-  const note = replacementText ? replacementNote(marks?.get(r.id), (key, values) => replacementText(key, values) ?? '') : null;
+  const note = replacementText ? replacementNote(notes?.replacements.get(r.id), (key, values) => replacementText(key, values) ?? '') : null;
   return {
     outcome: 'found',
     request: {

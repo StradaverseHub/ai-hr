@@ -65,6 +65,24 @@ export const annualLeaveTypeSql = (alias: string): SQL<boolean> => sql.raw(`(coa
 export const replacesAnnualLeaveSql = (alias: string): SQL<boolean> => sql`(${sql.raw(alias)}.replaces_annual_leave and ${sql.raw(alias)}.entitlement_type<>'none'
   and not ${annualLeaveTypeSql(alias)} and not ${sql.raw(`(coalesce(${alias}.role,'')='emergency' or (coalesce(${alias}.role,'')='' and upper(${alias}.code)='EMERGENCY'))`)})`;
 
+/** Whether an application that waits, read as `request` with its leave type as `type`, meets approved Annual Leave at all. Asked in the
+ *  statement that reads the application: only then is what the approval would do worked out. */
+export const meetsAnnualLeaveSql = (request: string, type: string): SQL<boolean> => sql`(${sql.raw(`${request}.status='pending'`)} and ${replacesAnnualLeaveSql(type)} and exists(select 1
+  from leave_request met join leave_type met_type on met_type.id=met.leave_type_id and ${annualLeaveTypeSql('met_type')}
+  where ${sql.raw(`met.employment_id=${request}.employment_id and met.status='approved' and met.start_date<=${request}.end_date and met.end_date>=${request}.start_date`)}))`;
+
+/** The other way round: whether the Annual Leave application `requestId` meets approved leave of a ticked type at all. */
+export const meetsReplacingLeaveSql = (requestId: string): SQL<boolean> => sql`exists(select 1
+  from leave_request asked join leave_type asked_type on asked_type.id=asked.leave_type_id and ${annualLeaveTypeSql('asked_type')}
+  join leave_request met on met.employment_id=asked.employment_id and met.id<>asked.id and met.status='approved' and met.start_date<=asked.end_date and met.end_date>=asked.start_date
+  join leave_type met_type on met_type.id=met.leave_type_id and ${replacesAnnualLeaveSql('met_type')} where asked.id=${requestId}::uuid)`;
+
+/** Whether the reader may read this employee's leave ledger, asked of row security itself: the ledger and the job records follow one
+ *  rule (the employees the reader sees, worked out once for the statement), so a row of either proves it. No row of either proves
+ *  nothing, and is never taken as a ledger without entries. */
+const ledgerReadableSql = (employment: SQL): SQL<boolean> => sql`(exists(select 1 from leave_ledger seen_entry where seen_entry.employment_id=${employment})
+  or exists(select 1 from assignment seen_job where seen_job.employment_id=${employment}))`;
+
 /** What is needed to count the days of an application, saved or not. */
 export type ChargeableLeave = {
   id: string; employmentId: string; startDate: string; endDate: string; durationType: string; halfDayEdge: string | null; days: string;
@@ -103,7 +121,7 @@ const metSql = (wanted: SQL, also: SQL = sql``): SQL => sql`with wanted as mater
   from wanted w
   join leave_request lr on lr.employment_id=w.employment_id and lr.status='approved' and lr.start_date<=w.end_date and lr.end_date>=w.start_date
   join leave_type t on t.id=lr.leave_type_id and ${annualLeaveTypeSql('t')}
-  cross join lateral (select app.can_see_employment(lr.employment_id) as visible) seen
+  cross join lateral (select ${ledgerReadableSql(sql`lr.employment_id`)} as visible) seen
   left join employment e on e.id=lr.employment_id left join company c on c.id=e.company_id`;
 
 const waitingSql = (requestIds: readonly string[]): SQL => sql`select r.employment_id,r.start_date,r.end_date,${chargeableSql('r', 'rt', "'pending','approved'")} as leave
@@ -124,7 +142,7 @@ export async function annualLeaveMetAtApprovalTx(
   tx: Tx, p: { requestId: string; employmentId: string },
 ): Promise<{ leave: ChargeableLeave; met: MetAnnualLeave[]; waiting: boolean } | null> {
   const [row] = await tx.execute<{ readable: boolean; leave: ChargeableLeave | null; waiting: boolean; met: MetAnnualLeave[] }>(metSql(waitingSql([p.requestId]), sql`
-    app.can_see_employment(${p.employmentId}::uuid) as readable,(select w0.leave from wanted w0) as leave,
+    ${ledgerReadableSql(sql`${p.employmentId}::uuid`)} as readable,(select w0.leave from wanted w0) as leave,
     exists(select 1 from wanted w1 join leave_request r on r.employment_id=w1.employment_id and r.status='pending' and r.start_date<=w1.end_date and r.end_date>=w1.start_date
       join leave_type t on t.id=r.leave_type_id and ${annualLeaveTypeSql('t')}
       join leave_request_date d on d.leave_request_id=r.id and d.status='approved' and d.leave_date between w1.start_date and w1.end_date) as waiting,`));
@@ -169,26 +187,37 @@ export async function releaseApprovedAnnualDatesTx(tx: Tx, p: { employmentId: st
     select id::text as id,jsonb_agg(leave_date order by leave_date) as dates from released group by id order by id`)];
 }
 
+type StoredMark = { by: { id: string; role: string | null; code: string; startDate: string; endDate: string } | null;
+  adjusted: AnnualReplacementMark['adjusted']; replaced: AnnualReplacementMark['replaced'] | null };
 /**
- * What these applications say about a replacement that has happened: from the stored rows, so the employee, HR and an approver read
- * the same, each under their own row security. Applications without a part in one are absent. One statement.
+ * What an application says about a replacement that has happened, as one column of the statement that reads the application as
+ * `alias`, so a list asks nothing more for it; `annualReplacementMarkOf` reads it. From the stored rows, so the employee, HR and an
+ * approver read the same, each under their own row security.
  */
-export async function annualReplacementMarksTx(tx: Tx, requestIds: readonly string[]): Promise<Map<string, AnnualReplacementMark>> {
-  if (requestIds.length === 0) return new Map();
-  type Row = { id: string; by: { id: string; role: string | null; code: string; startDate: string; endDate: string } | null;
-    adjusted: AnnualReplacementMark['adjusted']; replaced: AnnualReplacementMark['replaced'] | null };
-  const rows = await tx.execute<Row>(sql`select r.id,
-      case when r.replaced_by_request_id is not null then (select jsonb_build_object('id',b.id,'role',bt.role,'code',bt.code,'startDate',b.start_date,'endDate',b.end_date)
-        from leave_request b join leave_type bt on bt.id=b.leave_type_id where b.id=r.replaced_by_request_id) end as by,
-      case when r.status='approved' and r.parent_group_id is not null then (select jsonb_build_object('replaced',sum(g.days) filter (where g.replaced_by_request_id is not null),'total',sum(g.days),
+export const annualReplacementMarkSql = (alias: string): SQL => sql.raw(`jsonb_build_object(
+      'by',case when ${alias}.replaced_by_request_id is not null then (select jsonb_build_object('id',b.id,'role',bt.role,'code',bt.code,'startDate',b.start_date,'endDate',b.end_date)
+        from leave_request b join leave_type bt on bt.id=b.leave_type_id where b.id=${alias}.replaced_by_request_id) end,
+      'adjusted',case when ${alias}.status='approved' and ${alias}.parent_group_id is not null then (select jsonb_build_object('replaced',sum(g.days) filter (where g.replaced_by_request_id is not null),'total',sum(g.days),
           'on',(max(b.decided_at) at time zone 'Asia/Kuala_Lumpur')::date)
         from leave_request g left join leave_request b on b.id=g.replaced_by_request_id
-        where g.parent_group_id=r.parent_group_id and g.employment_id=r.employment_id having count(g.replaced_by_request_id)>0) end as adjusted,
-      (select jsonb_agg(jsonb_build_object('id',a.id,'startDate',a.start_date,'endDate',a.end_date) order by a.start_date,a.id) from leave_request a where a.replaced_by_request_id=r.id) as replaced
-    from leave_request r where r.id=any(${uuidArrayParam([...new Set(requestIds)])})`);
-  return new Map(rows.flatMap(({ id, by, adjusted, replaced }) => (by || adjusted || replaced ? [[id, {
-    replacedBy: by && { id: by.id, reason: annualReplacementReasonOf(by), startDate: by.startDate, endDate: by.endDate },
-    adjusted: adjusted && { replaced: Number(adjusted.replaced), total: Number(adjusted.total), on: adjusted.on },
-    replaced: replaced ?? [],
-  }] as const] : [])));
+        where g.parent_group_id=${alias}.parent_group_id and g.employment_id=${alias}.employment_id having count(g.replaced_by_request_id)>0) end,
+      'replaced',(select jsonb_agg(jsonb_build_object('id',a.id,'startDate',a.start_date,'endDate',a.end_date) order by a.start_date,a.id) from leave_request a where a.replaced_by_request_id=${alias}.id))`);
+/** Null for an application without a part in a replacement. */
+export const annualReplacementMarkOf = ({ by, adjusted, replaced }: StoredMark): AnnualReplacementMark | null => (by || adjusted || replaced ? {
+  replacedBy: by && { id: by.id, reason: annualReplacementReasonOf(by), startDate: by.startDate, endDate: by.endDate },
+  adjusted: adjusted && { replaced: Number(adjusted.replaced), total: Number(adjusted.total), on: adjusted.on },
+  replaced: replaced ?? [],
+} : null);
+/** What stored applications carry beside their own fields, by id: their part in a replacement, and the reference an imported one came
+ *  with. One statement; an application without either is absent. */
+export async function storedLeaveNotesTx(tx: Tx, requestIds: readonly string[]): Promise<{ replacements: Map<string, AnnualReplacementMark>; references: Map<string, string> }> {
+  const rows = requestIds.length === 0 ? [] : await tx.execute<{ id: string; reference: string | null; mark: StoredMark }>(sql`
+    select r.id,r.external_reference as reference,${annualReplacementMarkSql('r')} as mark from leave_request r where r.id=any(${uuidArrayParam([...new Set(requestIds)])})`);
+  const replacements = new Map<string, AnnualReplacementMark>(), references = new Map<string, string>();
+  for (const { id, reference, mark } of rows) {
+    const replacement = annualReplacementMarkOf(mark), named = reference?.trim();
+    if (replacement) replacements.set(id, replacement);
+    if (named) references.set(id, named);
+  }
+  return { replacements, references };
 }

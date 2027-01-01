@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
 import { annualReplacementsForApprovals, decideLeaveDates, decideLeaveDatesOnBehalf, decideLeaveOnBehalf, requestLeave } from '../core/leave';
-import { annualReplacementMarksTx } from '../core/leave-annual-replacement';
+import { storedLeaveNotesTx } from '../core/leave-annual-replacement';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { runBulkDecide } from '../lib/approvals-bulk';
 import { formatDmy } from '../lib/date-display';
@@ -166,7 +166,7 @@ describe('an approver who cannot see the employee', () => {
     const other = await sickReplacesAnnualFixture();
     expect((await annualReplacementsForApprovals(other.hr, { requestIds: [illness], outside: true })).size).toBe(0);
     await expect(other.approve(illness, other.hr)).rejects.toThrow();
-    expect((await withTenant(other.hr, (tx) => annualReplacementMarksTx(tx, [illness]))).size).toBe(0);
+    expect((await withTenant(other.hr, (tx) => storedLeaveNotesTx(tx, [illness]))).replacements.size).toBe(0);
     expect(await f.rowsOf()).toEqual(before);
   });
   /** The manager first, then this person by name. */
@@ -231,7 +231,7 @@ describe('what stored leave says about it, to each reader under their own rights
     await f.approve(illness);
     const group = (await f.request(leave)).parentGroupId!;
     const rows = await owner.db.select({ id: schema.leaveRequest.id, status: schema.leaveRequest.status }).from(schema.leaveRequest).where(eq(schema.leaveRequest.parentGroupId, group)).orderBy(schema.leaveRequest.startDate);
-    const ids = [illness, ...rows.map((row) => row.id)], marks = (who: SessionContext) => withTenant(who, (tx) => annualReplacementMarksTx(tx, ids));
+    const ids = [illness, ...rows.map((row) => row.id)], marks = (who: SessionContext) => withTenant(who, async (tx) => (await storedLeaveNotesTx(tx, ids)).replacements);
     const seen = await marks(f.employee.ctx);
     expect(seen.get(illness)).toMatchObject({ replacedBy: null, adjusted: null, replaced: [{ id: rows[1]!.id, startDate: D(1), endDate: D(2) }] });
     expect(seen.get(rows[1]!.id)).toMatchObject({ replacedBy: { id: illness, reason: 'sick_leave_approved', startDate: D(1), endDate: D(2) }, adjusted: null });

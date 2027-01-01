@@ -9,12 +9,12 @@
  *
  * Read-only → no DomainEvent, and no leave rule or figure is decided here.
  */
-import { and, desc, eq, exists, inArray, isNotNull, not, notExists, or, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, not, notExists, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { domainEvent, employment, leaveLedger, leaveRequest, leaveType, replacementLeaveRequest, toilAccrual } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { daysEnteredByHr } from '../db/toil-accrual-sql';
-import { annualReplacementMarksTx, automaticAdjustmentSql, leaveResubmissionFactsTx, type LeaveResubmissionFacts } from '../packs/leave/service';
+import { automaticAdjustmentSql, leaveResubmissionFactsTx, storedLeaveNotesTx, type LeaveResubmissionFacts } from '../packs/leave/service';
 import { actorDisplayNamesTx } from './actor-display-names';
 import { isReplacementLeaveType } from './ess-view';
 import { countLeaveRequestsByStatusTx, listLeaveRequestsKeysetPageTx, listLeaveRequestsPageTx, myEmploymentIdsAll, pickName } from './read';
@@ -295,10 +295,6 @@ export function ownLeaveRequestList(ctx: SessionContext, q: OwnLeaveListQuery): 
       .where(exists(tx.select({ one: sql`1` }).from(leaveRequest)
         .where(and(eq(leaveRequest.leaveTypeId, leaveType.id), inArray(leaveRequest.employmentId, employmentIds)))));
     const shownIds = [...new Set([...rows.map((r) => r.id), ...(opened ? [opened.id] : [])])];
-    const imported = shownIds.length === 0 ? [] : await tx
-      .select({ id: leaveRequest.id, reference: leaveRequest.externalReference })
-      .from(leaveRequest)
-      .where(and(inArray(leaveRequest.id, shownIds), isNotNull(leaveRequest.externalReference)));
     const ended = [...rows, ...(opened ? [opened] : [])].filter((r) => r.status === 'rejected' || r.status === 'cancelled').map((r) => r.id);
     return {
       rows,
@@ -309,8 +305,7 @@ export function ownLeaveRequestList(ctx: SessionContext, q: OwnLeaveListQuery): 
         .map(({ i18n, name, ...t }) => ({ ...t, name: pickName(name, i18n, q.locale) }))
         .sort((a, b) => a.name.localeCompare(b.name, q.locale, { sensitivity: 'base' })),
       resubmission: await leaveResubmissionFactsTx(tx, ended, employmentIds),
-      replacements: await annualReplacementMarksTx(tx, shownIds),
-      references: new Map(imported.flatMap((r) => (r.reference?.trim() ? [[r.id, r.reference.trim()] as [string, string]] : []))),
+      ...(await storedLeaveNotesTx(tx, shownIds)),
       opened,
     };
   });
