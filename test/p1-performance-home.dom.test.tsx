@@ -279,7 +279,7 @@ describe('the leader card, by seat', () => {
 
 describe('who has submitted, on the leader cards', () => {
   const rows = (kind: SubmittedRow['kind'], scopeId: string | null): SubmittedRow[] => (['pm_results', 'tc_self', 'idp_self'] as const)
-    .map((part, i) => ({ kind, scopeId, department: null, company: null, part, n: 12, done: 7 - i }));
+    .map((part, i) => ({ kind, scopeId, leadId: scopeId, department: null, company: null, part, n: 12, done: 7 - i }));
   const strip = () => [...document.querySelectorAll('[data-submitted="strip"] [data-submitted-part]')].map((p) => p.textContent);
   it('a BU CEO and a BG CEO each see the first two parts of their own people; nothing without counts', async () => {
     await draw({ ...PERSONAS.buCeo!(), submitted: [...rows('bu', UNIT), ...rows('bg', CYCLE)] });
@@ -288,7 +288,7 @@ describe('who has submitted, on the leader cards', () => {
     await draw({ ...running({ block: null, items: [], leader: bg }), submitted: rows('bg', CYCLE) });
     expect(strip()).toEqual(['KPI check-in7 of 12', 'Competency6 of 12']);
     cleanup();
-    await draw({ ...PERSONAS.buCeo!(), submitted: rows('bu', CYCLE) });
+    await draw({ ...PERSONAS.buCeo!(), submitted: rows('bg', CYCLE) });
     expect(document.querySelector('[data-submitted]')).toBeNull();
   });
   const person = (id: string) => ({ id, name: `Person ${id}`, href: `/performance/workspace?review=${id}` });
@@ -348,13 +348,24 @@ describe('between cycles', () => {
   });
   it('a leader\'s history card lists the cycles they led, each with its lock line', async () => {
     const line = { name: 'Fictional 2025 year-end', closedOn: '2025-12-31', midYear: false, seat: 'bg' as const, lockedOn: '2026-01-20', units: 2, people: 40 };
-    await draw({ ...record(), ledCycles: [{ ...line, id: 'c1' }, { ...line, id: 'c2', lockedOn: null, units: 0 }, { ...line, id: 'c3', seat: 'group', units: null }, { ...line, id: 'c4', midYear: true }] });
+    await draw({ ...record(), ledCycles: [{ ...line, id: 'c1' }, { ...line, id: 'c2', lockedOn: null, units: 0 }, { ...line, id: 'c3', seat: 'group', units: null }, { ...line, id: 'c4', midYear: true }, { ...line, id: 'c5', people: 0 }] });
     expect(within(card('history')).getByRole('heading', { name: A.home.history.titleLed })).toBeTruthy();
     expect([...card('history').querySelectorAll('[data-led-cycle] > span:last-child')].map((x) => x.textContent)).toEqual([
       `Talent Box locked ${DAY('2026-01-20')} · 2 business units · 40 in the cycle`, 'Talent Box not locked · 40 in the cycle',
       `Talent Box locked ${DAY('2026-01-20')} · 40 in the cycle`, "The HOD's final bands · 40 in the cycle",
+      `Talent Box locked ${DAY('2026-01-20')} · 2 business units`,
     ]);
     expect(card('history').textContent).toContain(`Closed ${DAY('2025-12-31')}`);
+  });
+  it('a BG CEO keeps the cycles they led in the same card while a cycle runs; anyone else keeps their own history', async () => {
+    const ledCycles = [{ id: 'c1', name: 'Fictional 2025 year-end', closedOn: '2025-12-31', midYear: false, seat: 'bg' as const, lockedOn: '2026-01-20', units: 2, people: 40 }];
+    await draw({ ...PERSONAS.bgCeo!(), ledCycles });
+    expect(cards()).toEqual(['rail', 'next', 'leader', 'tools', 'history']);
+    expect(within(card('history')).getByRole('heading', { name: A.home.history.titleLed })).toBeTruthy();
+    expect(card('history').querySelector('[data-led-cycle="c1"]')).toBeTruthy();
+    cleanup();
+    await draw(PERSONAS.bgCeo!());
+    expect(document.querySelector('[data-led-cycles]')).toBeNull();
   });
   it('someone with no record yet: "Your record starts here" and no button', async () => {
     await draw(PERSONAS.admin!());

@@ -2973,8 +2973,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_csf_coordinator_set(text,uuid,text,integer[],boolean)',app:true},
    {fn:'app.onehr_csf_given_role_set(text,text,text,boolean)',app:true},
    {fn:'app.onehr_csf_setup_view(integer)',app:true},
-   // 20550, 20551: the dashboard's Who has submitted and Cycles you led; the user role read is owner only.
+   // 20550, 20551: the dashboard's Who has submitted and Cycles you led, and the progress emails' 360 counts; the shared rules are owner only.
    {fn:'app.onehr_user_role_gives(uuid,text)',app:false},
+   {fn:'app.onehr_admin_login(uuid)',app:false},
+   {fn:'app.onehr_counted_people()',app:false},
+   {fn:'app.onehr_ratings_owed(uuid,uuid[])',app:false},
+   {fn:'app.onehr_person_takes_part(uuid,uuid)',app:false},
+   {fn:'app.onehr_progress_ratings(uuid)',app:true},
    {fn:'app.onehr_submitted_counts(uuid)',app:true},
    {fn:'app.onehr_led_cycle_lines()',app:true},
   ];

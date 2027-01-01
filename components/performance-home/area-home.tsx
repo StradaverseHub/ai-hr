@@ -15,6 +15,7 @@ import type { HomeStepState } from '@/packs/performance/onehr/home-cards';
 import { DashboardAgent } from './dashboard-cards';
 import { DashboardFrame } from './dashboard-frame';
 import { LeaderCard } from './leader-card';
+import { LedCyclesCard } from './led-cycles-card';
 
 /**
  * D-P1-32 PT-X3: the Performance & Talent home (/performance/home). RENDERING ONLY: every fact comes from
@@ -46,7 +47,7 @@ const LINK = 'inline-flex min-h-11 items-center text-sm text-primary underline-o
 
 export async function PerformanceAreaHome({ view, unit }: { view: PerformanceHomeView; unit?: string }) {
   const t = await getTranslations('performanceArea');
-  const tLed = await getTranslations('performanceDashboard.ledCycles');
+  const ledHistory = view.ledCycles?.length ? await LedCyclesCard({ cycles: view.ledCycles, className: CARD }) : null;
   const tHome = await getTranslations('performanceHome');
   const tTask = await getTranslations('employeeHome.taskNames');
   const tRecord = await getTranslations('onehr');
@@ -338,25 +339,7 @@ export async function PerformanceAreaHome({ view, unit }: { view: PerformanceHom
 
   function historyCard() {
     const h = view.history;
-    if (view.ledCycles?.length) {
-      return (
-        <Card key="history" data-home-card="history" data-led-cycles className={CARD}>
-          <h2 className="font-semibold">{t('home.history.titleLed')}</h2>
-          <ul className="mt-2 divide-y divide-border monolith:divide-hairline">
-            {view.ledCycles.map((c) => {
-              const box = c.midYear ? tLed('midYear') : !c.lockedOn ? tLed('notLocked')
-                : c.units === null ? tLed('locked', { date: day(c.lockedOn) }) : tLed('lockedUnits', { date: day(c.lockedOn), units: c.units });
-              return (
-                <li key={c.id} data-led-cycle={c.id} className="flex flex-wrap items-baseline justify-between gap-3 py-2.5 text-sm">
-                  <span><span className="block font-medium">{c.name}</span><span className="text-muted-foreground">{tLed('closed', { date: day(c.closedOn) })}</span></span>
-                  <span className="text-muted-foreground">{box} · {tLed('people', { count: c.people })}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      );
-    }
+    if (ledHistory) return ledHistory;
     return (
       <Card key="history" data-home-card="history" className={CARD}>
         <div className="flex items-center justify-between gap-3">

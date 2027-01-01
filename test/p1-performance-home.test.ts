@@ -189,17 +189,17 @@ describe('the pure composition', () => {
 
 describe('who has submitted, and the team row', () => {
   const now = new Date('2026-11-10T04:00:00Z'), on = { pm: true, tm: true, idp: true, evidence: false };
-  const row = (o: Partial<SubmittedRow>): SubmittedRow => ({ kind: 'hod', scopeId: 'u1', department: 'Finance', company: 'Unit One', part: 'pm_results', n: 4, done: 1, ...o });
+  const row = (o: Partial<SubmittedRow>): SubmittedRow => ({ kind: 'hod', scopeId: 'u1', leadId: 'u1', department: 'Finance', company: 'Unit One', part: 'pm_results', n: 4, done: 1, ...o });
   it('counts the cycle\'s own parts that have opened, closed ones too', () => {
     const at = (opensAt: string | null, closesAt: string | null) => ({ opensAt, closesAt });
     expect(submittedParts({ modules: on, windows: {} }, now)).toEqual(['pm_results', 'tc_self', 'idp_self', 'f360']);
     expect(submittedParts({ modules: { ...on, idp: false }, windows: { pm_results: at('2026-11-20T00:00:00Z', null), tc_self: at('2026-10-01T00:00:00Z', '2026-11-01T00:00:00Z') } }, now)).toEqual(['tc_self', 'f360']);
   });
-  it('the HOD line: the first department with anyone to count, its unit only when two share a name', () => {
+  it('the HOD line: the first department, even with nobody to count, its unit only when two share a name', () => {
     expect(submittedHodLine([])).toBeNull();
     expect(submittedHodLine([row({ kind: 'bu' })])).toBeNull();
-    expect(submittedHodLine([row({ n: 0, done: 0 })])).toBeNull();
-    const rows = [row({ department: 'Audit', n: 0, done: 0 }), row({}), row({ part: 'tc_self', done: 3 })];
+    expect(submittedHodLine([row({ department: 'Audit', n: 0, done: 0 }), row({})])).toEqual({ department: 'Audit', company: null, part: 'pm_results', n: 0, done: 0 });
+    const rows = [row({}), row({ part: 'tc_self', done: 3 })];
     expect(submittedHodLine(rows)).toEqual({ department: 'Finance', company: null, part: 'pm_results', n: 4, done: 1 });
     expect(submittedHodLine([...rows, row({ scopeId: 'u2', company: 'Unit Two' })])?.company).toBe('Unit One');
   });
@@ -207,7 +207,9 @@ describe('who has submitted, and the team row', () => {
     const rows = [row({ kind: 'bu' }), row({ kind: 'bu', part: 'tc_self' }), row({ kind: 'bu', part: 'idp_self' }), row({ kind: 'bu', scopeId: 'u2', n: 9 })];
     expect(submittedStrip(rows, 'bu', 'u1').map((l) => l.part)).toEqual(['pm_results', 'tc_self']);
     expect(submittedStrip(rows, 'bu', 'u2')).toEqual([{ part: 'pm_results', n: 9, done: 1 }]);
-    expect(submittedStrip(rows, 'bu', 'u3')).toEqual([]);
+    expect(submittedStrip(rows, 'bu', 'u3'), 'a card for none of them shows the first').toHaveLength(2);
+    // Units calibrated together: the card goes by the lead unit; someone who holds another of them sees their own.
+    expect(submittedStrip([row({ kind: 'bu' }), row({ kind: 'bu', scopeId: 'u4', leadId: 'u5', n: 7 })], 'bu', 'u5')).toEqual([{ part: 'pm_results', n: 7, done: 1 }]);
     expect(submittedStrip(rows, 'bg')).toEqual([]);
   });
   it('the team row: a chip for each part with someone waiting on the leader, and the one person when there is one', () => {

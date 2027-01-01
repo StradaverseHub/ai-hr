@@ -108,6 +108,9 @@ export async function getPerformanceHome(ctx: SessionContext, scopeIds: string[]
     fullHref: own[0] && record && (record.currentId || past[0]) ? recordHref(own[0].id, record.currentId ? 'current' : past[0]!.id) : null,
   };
 
+  // A BG CEO's or Group Chief's history card, whether or not a cycle runs.
+  view.ledCycles = await getLedCycles(ctx);
+
   if (cycle) {
     const cycleId = cycle.id;
     const inCycle = items.filter((i) => i.cycleId === cycleId);
@@ -125,7 +128,6 @@ export async function getPerformanceHome(ctx: SessionContext, scopeIds: string[]
   }
 
   // Between cycles.
-  view.ledCycles = await getLedCycles(ctx);
   const last = past[0] ?? null;
   const lastOwn = last ? own.find((r) => r.id === last.id) ?? null : null;
   if (last) {

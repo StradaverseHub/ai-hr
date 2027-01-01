@@ -13,7 +13,7 @@ import { SUBMITTED_PARTS, submittedParts, type SubmittedRow } from './submitted-
 
 const count = z.number().int().nonnegative();
 const submittedRow = z.object({
-  kind: z.enum(['hod', 'bu', 'cg', 'bg', 'gc']), scopeId: z.uuid().nullable(), department: z.string().nullable(), company: z.string().nullable(),
+  kind: z.enum(['hod', 'bu', 'cg', 'bg', 'gc']), scopeId: z.uuid().nullable(), leadId: z.uuid().nullable(), department: z.string().nullable(), company: z.string().nullable(),
   part: z.enum(SUBMITTED_PARTS), n: count, done: count,
 }).strict();
 const ledCycle = z.object({
@@ -27,7 +27,7 @@ export async function getSubmittedCounts(ctx: SessionContext, cycleId: string, n
   const id = z.uuid().parse(cycleId);
   if (!ctx.userId || !isModuleEnabled(ctx, 'performance')) return [];
   return withPerformanceTenant(ctx, async (tx) => {
-    const rows = await tx.execute(sql`select kind, scope_id as "scopeId", department, company, part, n, done from app.onehr_submitted_counts(${id}::uuid) with ordinality x(kind, scope_id, department, company, part, n, done, o) order by o`);
+    const rows = await tx.execute(sql`select kind, scope_id as "scopeId", lead_id as "leadId", department, company, part, n, done from app.onehr_submitted_counts(${id}::uuid) with ordinality x(kind, scope_id, lead_id, department, company, part, n, done, o) order by o`);
     const counted = z.array(submittedRow).parse([...rows]);
     if (!counted.length) return [];
     const [cycle] = await tx.select({ policy: onehrCycle.policy }).from(onehrCycle).where(and(eq(onehrCycle.tenantId, ctx.tenantId), eq(onehrCycle.cycleId, id))).limit(1);
@@ -37,7 +37,7 @@ export async function getSubmittedCounts(ctx: SessionContext, cycleId: string, n
   });
 }
 
-/** The closed cycles a BG CEO, else a Group Chief, led: newest first, four at most. Empty for everyone else. */
+/** The finished cycles of a BG CEO's group, else a Group Chief's: newest first, four at most. Empty for everyone else. */
 export async function getLedCycles(ctx: SessionContext): Promise<LedCycle[]> {
   if (!ctx.userId || !isModuleEnabled(ctx, 'performance')) return [];
   return withPerformanceTenant(ctx, async (tx) => {

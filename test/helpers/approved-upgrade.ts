@@ -2141,8 +2141,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '20028_onehr_signin_help':'5409e7a628e5ddfbdddc785dba9df987bd6d50f44a1b8fcd3d9d401842235e67',
  '20029_onehr_csf_signed_copy_making':'4513f618c36e6062d06e4e9b927f8a53513ecc3b6590be0fe982251a963d4fb3',
  '20030_onehr_csf_setup_pages':'8bfdc6fec8f345fbdfd3d933161a0e46032f3247db2b7f083827f68c115759d8',
-  '20550_onehr_submitted_counts':'4dc4b66c598e0b2f195d456986ba8b1e4ebf4f870d1cd794ca52cf3325a0440e',
-  '20551_onehr_led_cycle_lines':'b29f8bf2206b7c0145527da31d41aa59009ae886adcd2496292dc38ab81d1dc2',
+  '20550_onehr_submitted_counts':'a8e8f90afe8a650d574b76d75649969a8c9c2554dda8579fec6b843a88c72b6b',
+  '20551_onehr_led_cycle_lines':'d10692490f939ac245d21f50451a4ea9823f41690552d19c4668cfd0a41b1505',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

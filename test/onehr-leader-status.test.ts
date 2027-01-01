@@ -25,7 +25,8 @@ import { hireEmployee } from '../core/org';
 import * as perf from '../packs/performance/service';
 import { loadLpCounts } from '../packs/performance/onehr/leader-progress-counts';
 import { defaultPolicy, type Policy } from '../packs/performance/onehr/model';
-import { submittedHodLine } from '../packs/performance/onehr/submitted-model';
+import { submittedHodLine, submittedStrip } from '../packs/performance/onehr/submitted-model';
+import { getPerformanceHome } from '../packs/performance/onehr/performance-home-service';
 import { getLedCycles, getSubmittedCounts } from '../packs/performance/onehr/submitted-service';
 import framework from '../packs/performance/onehr/framework.json';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
@@ -502,7 +503,7 @@ describe('what the projection carries', () => {
 });
 
 const ABILITY = { hod: 'hod.progress', bu: 'bu.progress', cg: 'cg.progress', bg: 'bg.progress', gc: 'gc.progress' } as const;
-type Counted = { kind: string; scope_id: string | null; department: string | null; company: string | null; part: string; n: number; done: number };
+type Counted = { kind: string; scope_id: string | null; lead_id: string | null; department: string | null; company: string | null; part: string; n: number; done: number };
 /** The database's own answer, before any shaping, for a session of any kind. */
 const countedRows = (ctx: SessionContext, cycle = cycleId) => withTenant(ctx, async (tx) => [...await tx.execute<Counted>(sql`select * from app.onehr_submitted_counts(${cycle}::uuid)`)]);
 const ledRows = (ctx: SessionContext) => withTenant(ctx, async (tx) => [...await tx.execute(sql`select * from app.onehr_led_cycle_lines()`)]);
@@ -547,6 +548,9 @@ describe('who has submitted', () => {
   });
   const HOD = expected('hod', '1/2', '1/2', '1/2', '1/2'), ACME = expected('bu', '2/5', '1/5', '1/5', '1/2'), BETA = expected('bu', '1/2', '0/2', '0/3', '0/0');
   const GROUP = expected('bg', '3/7', '1/7', '1/8', '1/2'), CHIEF = expected('gc', '2/3', '1/3', '1/3', '1/2');
+  // The BG CEO also holds the seat of a unit with nobody in it.
+  const TWO_SEATS = { ...GROUP, ...expected('bu', '0/0', '0/0', '0/0', '0/0') };
+  const without = (rows: Record<string, string>, kind: string) => Object.fromEntries(Object.entries(rows).filter(([k]) => !k.startsWith(`${kind}:`)));
 
   it('each seat counts its own people and nobody else\'s; a plain person, an administrator and a signed-out session get nothing', async () => {
     const set = await unitGroup(P.outsider, P.A1);
@@ -554,23 +558,23 @@ describe('who has submitted', () => {
     expect(await counts(U.buA)).toEqual(ACME);
     expect(await counts(U.buB)).toEqual(BETA);
     expect(await counts(U.outsider)).toEqual(expected('cg', '1/1', '0/1', '1/1', '0/1'));
-    expect(await counts(U.bgCeo)).toEqual(GROUP);
+    expect(await counts(U.bgCeo)).toEqual(TWO_SEATS);
     expect(await counts(U.chief)).toEqual(CHIEF);
     expect((await countedRows(U.buA)).every((r) => r.scope_id === b.companyId)).toBe(true);
     expect((await countedRows(U.outsider)).every((r) => r.scope_id === set)).toBe(true);
-    // hodA2 heads A3 but holds a BU CEO seat, which takes the HOD's role away; that unit has nobody.
-    for (const ctx of [U.A1, U.hodA2, a, await entitledCtx(b), signedOut()]) expect(await countedRows(ctx)).toEqual([]);
+    // hodA2 heads A3 but holds a BU CEO seat, which takes the HOD's role away; that unit has nobody, and says so.
+    expect(await counts(U.hodA2)).toEqual(expected('bu', '0/0', '0/0', '0/0', '0/0'));
+    for (const ctx of [U.A1, a, await entitledCtx(b), signedOut()]) expect(await countedRows(ctx)).toEqual([]);
     await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: U.buA.userId!, role: 'hr_admin', companyId: null });
     expect(await countedRows(U.buA), 'an administrator who also holds a seat').toEqual([]);
   }, 120_000);
 
   it('a seat whose tick is off gets nothing, and only that seat; a BU CEO with it off does not fall back to HOD', async () => {
     await unitGroup(P.outsider, P.A1);
-    const seats = { hod: [U.hodA, HOD], bu: [U.buA, ACME], cg: [U.outsider, expected('cg', '1/1', '0/1', '1/1', '0/1')], bg: [U.bgCeo, GROUP], gc: [U.chief, CHIEF] } as const;
-    for (const [kind, [ctx]] of Object.entries(seats)) {
+    const seats = { hod: [U.hodA, HOD], bu: [U.buA, ACME], cg: [U.outsider, expected('cg', '1/1', '0/1', '1/1', '0/1')], bg: [U.bgCeo, TWO_SEATS], gc: [U.chief, CHIEF] } as const;
+    for (const kind of Object.keys(seats)) {
       await switchOff(ABILITY[kind as keyof typeof ABILITY]);
-      expect(await countedRows(ctx), kind).toEqual([]);
-      for (const [other, [them, theirs]] of Object.entries(seats)) if (other !== kind) expect(await counts(them), `${other} while ${kind} is off`).toEqual(theirs);
+      for (const [seat, [them, theirs]] of Object.entries(seats)) expect(await counts(them), `${seat} while ${kind} is off`).toEqual(without(theirs, kind));
       await owner.db.execute(sql`update onehr_leader_ability set allowed = true where tenant_id = ${b.tenantId}::uuid and ability = ${ABILITY[kind as keyof typeof ABILITY]}`);
     }
     await switchOff('bu.progress');
@@ -590,18 +594,114 @@ describe('who has submitted', () => {
     expect(await countedRows(U.chief)).toEqual([]);
   }, 120_000);
 
-  it('the same people and figures as the progress email counts; a 360 counts people who gave every rating', async () => {
+  /** The card's figures for a unit, worked out from what the progress emails count. */
+  const emailed = async (companyId: string) => {
     const lp = await withTenant(a, (tx) => loadLpCounts(tx, b.tenantId, cycleId, todayInKualaLumpur()));
-    const unit = (companyId: string, kind: string) => {
-      const sums: Record<string, [number, number]> = { pm_results: [0, 0], tc_self: [0, 0], idp_self: [0, 0] };
-      for (const p of lp.people.values()) if (p.taking && p.companyId === companyId) for (const part of Object.keys(sums)) {
-        const one = p.parts[part as 'pm_results'];
-        if (one) { sums[part]![0] += one[0]; sums[part]![1] += one[1]; }
-      }
-      return Object.fromEntries(Object.entries(sums).map(([part, [n, done]]) => [`${kind}:${part}`, `${done}/${n}`]));
+    const sums: Record<string, [number, number]> = { pm_results: [0, 0], tc_self: [0, 0], idp_self: [0, 0], f360: [0, 0] };
+    for (const p of lp.people.values()) if (!p.left && p.companyId === companyId) for (const part of Object.keys(sums)) {
+      const one = p.parts[part as 'pm_results'];
+      if (one) { sums[part]![0] += 1; sums[part]![1] += one[1] >= one[0] ? 1 : 0; }
+    }
+    return { lp, unit: Object.fromEntries(Object.entries(sums).map(([part, [n, done]]) => [`bu:${part}`, `${done}/${n}`])) };
+  };
+  const person = (lp: Awaited<ReturnType<typeof emailed>>['lp'], name: Name) => [...lp.people.values()].find((p) => p.employmentId === P[name].employmentId)!;
+  const ratings = (ctx: SessionContext) => withTenant(ctx, async (tx) => [...await tx.execute<{ employment_id: string; n: number; done: number }>(sql`select * from app.onehr_progress_ratings(${cycleId}::uuid)`)]);
+
+  it('the card and the progress email count the same people and the same ratings', async () => {
+    const acme = await emailed(b.companyId);
+    expect(acme.unit).toEqual(ACME);
+    expect(await counts(U.buA)).toEqual(acme.unit);
+    expect((await emailed(beta)).unit).toEqual(await counts(U.buB));
+    expect(person(acme.lp, 'A1').parts.f360).toEqual([2, 1]);
+    expect(person(acme.lp, 'A2').parts.f360).toEqual([1, 1]);
+    expect(person(acme.lp, 'A3').parts.f360).toBeUndefined();
+  }, 120_000);
+
+  it('the email\'s rating counts answer a tenant-wide super admin and nobody else', async () => {
+    const all = await ratings(a);
+    expect(all).toHaveLength(PEOPLE.length);
+    expect(Object.keys(all[0]!).sort()).toEqual(['done', 'employment_id', 'n']);
+    for (const name of PEOPLE) expect(await ratings(U[name]), name).toEqual([]);
+    expect(await ratings(signedOut())).toEqual([]);
+    for (const [role, companyId] of [['hr_admin', null], ['hr_admin', b.companyId]] as const) {
+      const userId = await createAppUser(b.tenantId, null, 'employee');
+      await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: userId, role, companyId });
+      expect(await ratings({ ...a, userId, roles: [role], grants: [{ role, companyId }] } as SessionContext), role).toEqual([]);
+    }
+    await owner.db.execute(sql`update app_user set archived_at = now() where id = ${a.userId}::uuid`);
+    expect(await ratings(a), 'an archived super admin').toEqual([]);
+  }, 120_000);
+
+  it('someone with no review in the cycle is counted for their 360, and for their Career Plan while they take part, on the card and in the email', async () => {
+    const late = await hire('Person late', b.companyId, b.deptA);
+    const [{ id }] = await owner.db.insert(schema.peerFeedbackRequest).values({ tenantId: b.tenantId, reviewId: R.A3, subjectEmploymentId: P.A3.employmentId, peerEmploymentId: late.employmentId, subjectName: 'Person A3', peerName: 'Person late', cycleName: 'Annual assessment' }).returning({ id: schema.peerFeedbackRequest.id });
+    await owner.db.insert(schema.onehrPanel).values({ requestId: id, tenantId: b.tenantId, reviewId: R.A3, subjectEmploymentId: P.A3.employmentId, peerEmploymentId: late.employmentId, relationship: 'peer', submittedAt: new Date() });
+    await owner.db.execute(sql`delete from performance_onehr_review where employment_id = ${late.employmentId}::uuid`);
+    const { lp, unit } = await emailed(b.companyId);
+    expect(unit).toEqual(expected('bu', '2/5', '1/5', '1/6', '2/3'));
+    expect(await counts(U.buA)).toEqual(unit);
+    // Hired after the Year-End records came over: counted under their unit's own names, with no record to point at.
+    expect([...lp.people.values()].filter((p) => p.id < 0)).toMatchObject([{ employmentId: late.employmentId, company: 'Fictional unit', bg: 'Fictional group', left: false, taking: true, parts: { idp_self: [1, 0], f360: [1, 1] } }]);
+    // Out by the one-year rule, by grade H and by the lowest job grade: the rating still counts, the plan does not.
+    const change = (set: ReturnType<typeof sql>) => owner.db.transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role = replica`);
+      await tx.execute(set);
+    });
+    const grade = async (code: string) => (await owner.db.insert(schema.jobGrade).values({ tenantId: b.tenantId, code, name: `Grade ${code}` }).returning())[0]!.id;
+    const both = async (idp: string, why: string) => {
+      const now = (await emailed(b.companyId)).unit;
+      expect(now, why).toEqual(expected('bu', '2/5', '1/5', idp, '2/3'));
+      expect(await counts(U.buA), why).toEqual(now);
     };
-    expect(await counts(U.buA)).toEqual({ ...unit(b.companyId, 'bu'), 'bu:f360': '1/2' });
-    expect(await counts(U.buB)).toEqual({ ...unit(beta, 'bu'), 'bu:f360': '0/0' });
+    await change(sql`update employment set hired_on = ${todayInKualaLumpur()}::date - 30 where id = ${late.employmentId}::uuid`);
+    await both('1/5', 'new and not confirmed');
+    await change(sql`update employment set hired_on = ${`${year - 2}-01-01`}::date, grade_id = ${await grade('JG H')}::uuid where id = ${late.employmentId}::uuid`);
+    await both('1/5', 'grade H');
+    await change(sql`update employment set grade_id = ${await grade('3')}::uuid where id = ${late.employmentId}::uuid`);
+    await both('1/6', 'a grade with no lowest set');
+    await change(sql`update performance_onehr_cycle set min_job_grade = 5 where cycle_id = ${cycleId}::uuid`);
+    await both('1/5', 'below the lowest job grade');
+  }, 120_000);
+
+  it('someone with no Year-End record counts like anyone else, unless they administer or have left', async () => {
+    await owner.db.execute(sql`delete from onehr_ye_person where employment_id = ${P.A1.employmentId}::uuid`);
+    const { lp, unit } = await emailed(b.companyId);
+    expect(unit).toEqual(ACME);
+    expect(await counts(U.buA)).toEqual(ACME);
+    const a1 = person(lp, 'A1');
+    expect(a1).toMatchObject({ appUserId: U.A1.userId, department: 'Finance', taking: true, left: false });
+    expect(lp.people.get(a1.hodId!)?.employmentId).toBe(P.hodA.employmentId);
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: U.A1.userId!, role: 'hr_admin', companyId: null });
+    expect((await emailed(b.companyId)).unit).toEqual(expected('bu', '1/4', '1/4', '0/4', '1/1'));
+    expect(await counts(U.buA)).toEqual(expected('bu', '1/4', '1/4', '0/4', '1/1'));
+    await owner.db.execute(sql`update onehr_ye_person set left_at = '2026-01-01' where employment_id = ${P.A2.employmentId}::uuid`);
+    expect((await emailed(b.companyId)).unit).toEqual(expected('bu', '1/3', '0/3', '0/3', '0/0'));
+    expect(await counts(U.buA)).toEqual(expected('bu', '1/3', '0/3', '0/3', '0/0'));
+  }, 120_000);
+
+  it('an HOD of several departments has a line for each, the first by name shown, even with nobody taking part', async () => {
+    await assignHod([P.hodA2], P.hodA);
+    await assignHod([P.B2], P.hodA);
+    const rows = await countedRows(U.hodA);
+    expect(rows.filter((r) => r.part === 'pm_results').map((r) => [r.department, r.company, r.done, r.n])).toEqual([
+      ['Finance', 'Acme Sdn Bhd', 1, 2], ['Operations', 'Acme Sdn Bhd', 0, 1], ['Sales', 'Beta Sdn Bhd', 0, 0],
+    ]);
+    await owner.db.transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role = replica`);
+      await tx.execute(sql`update performance_assessment_participation set override = 'remove' where cycle_id = ${cycleId}::uuid and employment_id in (${P.A1.employmentId}::uuid, ${P.A2.employmentId}::uuid)`);
+    });
+    expect(submittedHodLine(await getSubmittedCounts(U.hodA, cycleId))).toEqual({ department: 'Finance', company: null, part: 'pm_results', n: 0, done: 0 });
+  }, 120_000);
+
+  it('units calibrated together are counted one by one; the card shows the seat\'s own unit', async () => {
+    await owner.db.transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role = replica`);
+      for (const companyId of [b.companyId, beta]) await tx.insert(schema.onehrUnitJoin).values({ tenantId: b.tenantId, cycleId, businessGroupCompanyId: holding, companyId, leadCompanyId: b.companyId, curveCompanyId: b.companyId, createdBy: a.userId! });
+    });
+    expect(await counts(U.buA)).toEqual(ACME);
+    expect(await counts(U.buB)).toEqual(BETA);
+    expect((await countedRows(U.buB)).every((r) => r.scope_id === beta && r.lead_id === b.companyId)).toBe(true);
+    expect(submittedStrip(await getSubmittedCounts(U.buB, cycleId), 'bu', b.companyId)).toEqual([{ part: 'pm_results', n: 2, done: 1 }, { part: 'tc_self', n: 2, done: 0 }]);
   }, 120_000);
 
   it('a rater who takes no part still counts for the unit\'s 360, and for nothing else; an HOD\'s people are those taking part', async () => {
@@ -630,7 +730,11 @@ describe('who has submitted', () => {
 
 describe('cycles you led', () => {
   const close = () => owner.db.update(schema.reviewCycle).set({ status: 'closed' }).where(eq(schema.reviewCycle.id, cycleId));
+  const results = () => owner.db.insert(schema.onehrResult).values(PEOPLE.map((n) => ({ tenantId: b.tenantId, reviewId: R[n], cycleId, employmentId: P[n].employmentId, result: { version: 1 }, digest: 'fictional' })));
+  const entry = (n: Name, lockedAt: Date | null) => ({ reviewId: R[n], employmentId: P[n].employmentId, lockedAt });
+  const ACME_PEOPLE = ['hodA', 'hodA2', 'A1', 'A2', 'A3'] as const;
   it('only a BG CEO or Group Chief has lines, once the cycle closes, each with their own people; not locked until it is', async () => {
+    await results();
     expect(await getLedCycles(U.bgCeo), 'a running cycle').toEqual([]);
     await close();
     const line = { id: cycleId, name: 'Annual assessment', closedOn: `${year}-12-31`, midYear: false, lockedOn: null };
@@ -641,22 +745,57 @@ describe('cycles you led', () => {
 
   it('the lock line counts a business unit once everyone in it is locked; a chief\'s own calls give theirs', async () => {
     const before = todayInKualaLumpur();
-    const entry = (n: Name, lockedAt: Date | null) => ({ reviewId: R[n], employmentId: P[n].employmentId, lockedAt });
-    await scope(cycleId, { tier: 'bg', companyId: holding }, [...(['hodA', 'hodA2', 'A1', 'A2', 'A3'] as const).map((n) => entry(n, new Date())), entry('B1', new Date()), entry('B2', null)]);
+    await scope(cycleId, { tier: 'bg', companyId: holding }, [...ACME_PEOPLE.map((n) => entry(n, new Date())), entry('B1', new Date()), entry('B2', null)]);
     await scope(cycleId, { tier: 'group' }, [{ reviewId: R.A1, employmentId: P.A1.employmentId, performanceLockedAt: new Date() }]);
+    await results();
     await close();
     const on = hrDayBetween(before, todayInKualaLumpur());
     expect(await getLedCycles(U.bgCeo)).toMatchObject([{ seat: 'bg', lockedOn: on, units: 1, people: 8 }]);
     expect(await getLedCycles(U.chief)).toMatchObject([{ seat: 'group', lockedOn: on, units: null, people: 3 }]);
   }, 120_000);
+
+  it('a closed cycle with neither a result nor a lock is not listed; a locked one is, whoever held the seat then', async () => {
+    await close();
+    expect(await getLedCycles(U.bgCeo)).toEqual([]);
+    expect(await getLedCycles(U.chief)).toEqual([]);
+    await owner.db.transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role = replica`);
+      const id = randomUUID();
+      await tx.insert(schema.onehrCalibration).values({ id, tenantId: b.tenantId, cycleId, companyId: holding, name: 'bg scope', reviewerUserIds: [], tier: 'bg' });
+      await tx.insert(schema.onehrCalibrationEntry).values(ACME_PEOPLE.map((n) => ({ tenantId: b.tenantId, sessionId: id, ...entry(n, new Date()) })));
+    });
+    const line = [{ id: cycleId, seat: 'bg', units: 1, people: 0 }];
+    expect(await getLedCycles(U.bgCeo)).toMatchObject(line);
+    expect(await getLedCycles(U.chief)).toEqual([]);
+    for (const seat of await perf.listLeaderSeats(a, { seatType: 'bg_ceo', liveOnly: true })) await perf.endLeaderSeat(a, seat.id);
+    expect(await getLedCycles(U.bgCeo), 'no longer in the seat').toEqual([]);
+    await seatOn('bg_ceo', holding, P.outsider);
+    expect(await getLedCycles(U.outsider), 'new in the seat').toMatchObject(line);
+  }, 120_000);
+
+  it('shows while the next cycle runs, and for a running cycle with only its 360 left', async () => {
+    await results();
+    const modules = (on: boolean) => owner.db.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{modules}', coalesce(policy -> 'modules', '{}') || ${JSON.stringify({ pm: on, idp: on, review: on })}::jsonb) where cycle_id = ${cycleId}::uuid`);
+    await modules(false);
+    expect(await getLedCycles(U.bgCeo)).toMatchObject([{ id: cycleId, people: 8 }]);
+    await modules(true);
+    expect(await getLedCycles(U.bgCeo)).toEqual([]);
+    await close();
+    const next = await openCycle('Next assessment');
+    const home = await getPerformanceHome(U.bgCeo);
+    expect(home.rail?.cycleId).toBe(next);
+    expect(home.ledCycles).toMatchObject([{ id: cycleId, seat: 'bg', people: 8 }]);
+    expect((await getPerformanceHome(U.buA)).ledCycles ?? []).toEqual([]);
+  }, 120_000);
 });
 
-describe('the two dashboard reads', () => {
-  it('are granted to the app role only, as definers with a pinned search path; the role helper is not callable', async () => {
+describe('the dashboard and email reads', () => {
+  it('are granted to the app role only, as definers with a pinned search path; the shared rules are not callable', async () => {
     const rows = await owner.client`select p.proname, p.prosecdef, p.proconfig, has_function_privilege('ai_hr_app', p.oid, 'EXECUTE') as app, exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x where x.grantee = 0) as pub
-      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app' and p.proname in ('onehr_led_cycle_lines', 'onehr_submitted_counts', 'onehr_user_role_gives') order by p.proname`;
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app' and p.proname in ('onehr_admin_login', 'onehr_counted_people', 'onehr_led_cycle_lines', 'onehr_person_takes_part', 'onehr_progress_ratings', 'onehr_ratings_owed', 'onehr_submitted_counts', 'onehr_user_role_gives') order by p.proname`;
     expect(rows.map((r) => [r.proname, r.prosecdef, r.app, r.pub])).toEqual([
-      ['onehr_led_cycle_lines', true, true, false], ['onehr_submitted_counts', true, true, false], ['onehr_user_role_gives', true, false, false],
+      ['onehr_admin_login', true, false, false], ['onehr_counted_people', true, false, false], ['onehr_led_cycle_lines', true, true, false],
+      ['onehr_person_takes_part', true, false, false], ['onehr_progress_ratings', true, true, false], ['onehr_ratings_owed', true, false, false], ['onehr_submitted_counts', true, true, false], ['onehr_user_role_gives', true, false, false],
     ]);
     expect(rows.every((r) => (r.proconfig as string[]).some((c) => c.startsWith('search_path=pg_catalog, public, pg_temp')))).toBe(true);
   });
