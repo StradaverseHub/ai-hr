@@ -957,6 +957,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
   {idx:23441,version:'7',when:1795495020658,tag:'20658_onehr_calibrator_live_group',breakpoints:true},
   {idx:23442,version:'7',when:1795495020660,tag:'20660_onehr_hod_seat_readers',breakpoints:true},
   {idx:23443,version:'7',when:1795495020661,tag:'20661_onehr_hod_seat_scopes',breakpoints:true},
+  {idx:23444,version:'7',when:1795495020662,tag:'20662_onehr_led_one_person',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3000,6 +3001,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_department_review_idle(uuid)',app:false},
    {fn:'app.onehr_department_review_shut(uuid)',app:true},
    {fn:'app.onehr_department_review_hods(uuid)',app:true},
+   {fn:'app.onehr_led_tabs_of(uuid,uuid)',app:false},
+   {fn:'app.onehr_led_cycle_rows_of(uuid,uuid)',app:false},
    {fn:'app.onehr_closed_subject_now(uuid)',app:false},
    {fn:'app.onehr_leader_role_as(uuid,boolean)',app:false},
    {fn:'app.onehr_360_result_out(uuid)',app:false},

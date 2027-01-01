@@ -748,6 +748,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
   {idx:23441,version:'7',when:1795495020658,tag:'20658_onehr_calibrator_live_group',breakpoints:true},
   {idx:23442,version:'7',when:1795495020660,tag:'20660_onehr_hod_seat_readers',breakpoints:true},
   {idx:23443,version:'7',when:1795495020661,tag:'20661_onehr_hod_seat_scopes',breakpoints:true},
+  {idx:23444,version:'7',when:1795495020662,tag:'20662_onehr_led_one_person',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

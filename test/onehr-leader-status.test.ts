@@ -167,6 +167,9 @@ afterAll(closeAll);
 
 describe('while the cycle runs', () => {
   it('a BU CEO sees their own unit only: people, departments, each axis and each department review as states and dates', async () => {
+    // hodA2 holds a BU CEO seat: no Department Review of theirs to wait for, until the seat is somebody else's.
+    expect(await status(U.buA, cycleId)).toMatchObject({ units: [{ people: 5, departments: 1, axes: [waiting(1), waiting(1)], depts: [{ name: 'Finance' }] }] });
+    await seatOn('bu_ceo', delta, P.outsider);
     expect(await status(U.buA, cycleId)).toEqual({ seat: 'bu', mode: 'running', cycleId, midYear: false, units: [{
       companyId: b.companyId, label: 'Acme Sdn Bhd', people: 5, departments: 2, state: 'open',
       axes: [{ axis: 'performance', ...waiting(2) }, { axis: 'potential', ...waiting(2) }],
@@ -198,6 +201,7 @@ describe('while the cycle runs', () => {
   }, 120_000);
 
   it('a BG CEO sees one row per business unit: calibrating, ready once both BU axes lock, locked once the unit is locked in the Talent Box', async () => {
+    await seatOn('bu_ceo', delta, P.outsider);
     expect(await status(U.bgCeo, cycleId)).toEqual({ seat: 'bg', mode: 'running', cycleId, midYear: false, ready: 0, locked: 0, total: 2, rows: [
       { companyId: b.companyId, label: 'Acme Sdn Bhd', people: 5, state: 'calibrating', lockedOn: null, in: 0, of: 2 },
       { companyId: beta, label: 'Beta Sdn Bhd', people: 3, state: 'calibrating', lockedOn: null, in: 0, of: 1 },
@@ -244,6 +248,7 @@ describe('while the cycle runs', () => {
   }, 120_000);
 
   it('Mid-Year: one department-review count per unit, and the newest running cycle is the default', async () => {
+    await seatOn('bu_ceo', delta, P.outsider);
     // One assessment cycle runs at a time; an older open one is fixture state from before that rule.
     await owner.db.update(schema.reviewCycle).set({ status: 'closed' }).where(eq(schema.reviewCycle.id, cycleId));
     const mid = await openCycle('Mid-year assessment', 'mid_year');
@@ -1084,6 +1089,24 @@ describe('past cycles: who leads today, and who led then', () => {
     for (const ctx of [U.buA, U.hodA, lmThen]) expect(await ask(ctx, 'A1')).toBeNull();
   }, 120_000);
 
+  it('one person asked for directly answers exactly as the leader\'s whole list does, for every leader and person', async () => {
+    const both = (ctx: SessionContext) => owner.db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.userId}, true)`);
+      return [...await tx.execute<{ id: string; one: boolean; list: boolean }>(sql`select o.review_id as id, app.onehr_led_person_open(o.review_id) as one, exists (select 1 from app.onehr_led_open_tabs(o.cycle_id) t where t.review_id = o.review_id) as list from performance_onehr_review o order by 1`)];
+    });
+    const b2 = await seedBase(); await setModule(b2.tenantId, 'performance', 'active');
+    const everyone = [N.bu, N.bg, N.hod, N.lm, lmThen, U.buA, U.buB, U.hodA, U.chief, a, await superCtx(b2)].filter(Boolean);
+    const opened = async () => {
+      let n = 0;
+      for (const ctx of everyone) for (const row of await both(ctx)) { expect(row.one, `${everyone.indexOf(ctx)} ${row.id}`).toBe(row.list); if (row.one) n++; }
+      return n;
+    };
+    const before = await opened();
+    await putOut('A1', false);
+    expect(await opened()).toBeGreaterThan(before);
+    expect(before).toBeGreaterThan(0);
+  }, 120_000);
+
   it('the leader card with no cycle named takes a past cycle only through an open tab', async () => {
     for (const ctx of [N.bu, N.bg]) expect(await status(ctx)).toBeNull();
     await putOut('A1', true);
@@ -1106,8 +1129,8 @@ describe('past cycles: who leads today, and who led then', () => {
 
   it('only the reads a page calls are granted to the app role; every one is a definer with a pinned search path', async () => {
     const rows = await owner.client`select p.proname, p.prosecdef, p.proconfig, has_function_privilege('ai_hr_app', p.oid, 'EXECUTE') as app, exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x where x.grantee = 0) as pub
-      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app' and p.proname in ('onehr_360_result_out', 'onehr_calibrator_on', 'onehr_closed_day', 'onehr_closed_subject_now', 'onehr_history_cycles', 'onehr_history_people', 'onehr_history_tabs', 'onehr_leader_role_as', 'onehr_led_all', 'onehr_led_cycle_counts', 'onehr_led_cycle_rows', 'onehr_led_open_cycles', 'onehr_led_open_rows', 'onehr_led_open_tabs', 'onehr_led_person_open', 'onehr_led_shut', 'onehr_result_as', 'onehr_result_counted', 'onehr_user_role_held')`;
-    expect(rows).toHaveLength(19);
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app' and p.proname in ('onehr_360_result_out', 'onehr_calibrator_on', 'onehr_closed_day', 'onehr_closed_subject_now', 'onehr_history_cycles', 'onehr_history_people', 'onehr_history_tabs', 'onehr_leader_role_as', 'onehr_led_all', 'onehr_led_cycle_counts', 'onehr_led_cycle_rows', 'onehr_led_cycle_rows_of', 'onehr_led_open_cycles', 'onehr_led_open_rows', 'onehr_led_open_tabs', 'onehr_led_person_open', 'onehr_led_shut', 'onehr_led_tabs_of', 'onehr_result_as', 'onehr_result_counted', 'onehr_user_role_held')`;
+    expect(rows).toHaveLength(21);
     expect(rows.filter((r) => r.app).map((r) => r.proname).sort()).toEqual(['onehr_history_cycles', 'onehr_history_people', 'onehr_led_open_cycles']);
     expect(rows.every((r) => r.prosecdef && !r.pub && (r.proconfig as string[]).some((c) => c.startsWith('search_path=')))).toBe(true);
   });
@@ -1144,8 +1167,11 @@ describe('a calibrator holds no HOD role in a running cycle', () => {
     ];
     const then = (kind: string) => owner.db.transaction(async (tx) => { await tx.execute(sql`select set_config('app.tenant_id', ${b.tenantId}, true)`); return (await tx.execute<{ ok: boolean }>(sql`select app.onehr_led_then(${R.A1}::uuid, ${kind}, ${P.hodA.employmentId}::uuid) as ok`))[0].ok; });
     expect(await then('hod')).toBe(true);
+    const department = () => owner.db.transaction(async (tx) => { await tx.execute(sql`select set_config('app.tenant_id', ${b.tenantId}, true), set_config('app.user_id', ${a.userId}, true)`); return [...await tx.execute<{ hod: string }>(sql`select hod from app.onehr_leader_status_depts(${cycleId}::uuid, array[${P.A1.employmentId}::uuid])`)].map((d) => d.hod); });
+    expect(await department()).toEqual([P.hodA.employmentId]);
     for (const [what, take, role] of held) {
       await take();
+      expect(await department(), what).toEqual([]);
       expect([await then('hod'), await then('bu_ceo')], what).toEqual([false, true]);
       expect(Object.values(await tabs(U.hodA)).flat(), what).not.toContain('dept');
       expect(await roleOf(U.hodA, 'A1'), what).toBe(role);
@@ -1189,8 +1215,8 @@ describe('a calibrator holds no HOD role in a running cycle', () => {
 
   it('Grade H keeps its own rule: a unit calibrator or a Group Chief is still the HOD there, a CEO is not', async () => {
     await quietly((tx) => tx.execute(sql`insert into onehr_gradeh_person (tenant_id, cycle_id, employment_id, route, added_by, added_reason) values (${b.tenantId}::uuid, ${cycleId}::uuid, ${P.A1.employmentId}::uuid, 'A', ${a.userId}::uuid, 'Invented for the test')`));
-    const hods = () => owner.db.transaction(async (tx) => { await tx.execute(sql`select set_config('app.tenant_id', ${b.tenantId}, true), set_config('app.user_id', ${U.hodA.userId}, true)`); const rows = await tx.execute<{ hod_employment_id: string }>(sql`select hod_employment_id from app.onehr_gradeh_hods(${cycleId}::uuid)`); const [role] = await tx.execute<{ r: boolean }>(sql`select app.onehr_gradeh_hod_role() as r`); return [rows.map((r) => r.hod_employment_id), role.r]; });
-    const still = [[P.hodA.employmentId], true], gone = [[], false];
+    const hods = () => owner.db.transaction(async (tx) => { await tx.execute(sql`select set_config('app.tenant_id', ${b.tenantId}, true), set_config('app.user_id', ${U.hodA.userId}, true)`); const rows = await tx.execute<{ hod_employment_id: string }>(sql`select hod_employment_id from app.onehr_gradeh_hods(${cycleId}::uuid)`); const [role] = await tx.execute<{ r: boolean }>(sql`select app.onehr_gradeh_hod_role() as r`); const lined = await tx.execute<{ h: string | null }>(sql`select hod_user as h from app.onehr_gradeh_lines(${cycleId}::uuid) union all select hod_user from app.onehr_gradeh_hod_lines(${cycleId}::uuid)`); return [rows.map((r) => r.hod_employment_id), role.r, lined.map((l) => l.h).filter(Boolean)]; });
+    const still = [[P.hodA.employmentId], true, [U.hodA.userId, U.hodA.userId]], gone = [[], false, []];
     expect(await hods()).toEqual(still);
     for (const [take, want] of [[unitGroup, still], [() => seat('group_chief', null), still], [() => seat('bu_ceo', gamma), gone], [() => seat('bg_ceo', delta), gone]] as const) {
       await take(); expect(await hods()).toEqual(want); await handBack();
