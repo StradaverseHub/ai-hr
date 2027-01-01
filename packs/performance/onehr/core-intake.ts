@@ -27,6 +27,7 @@
  *  - OneHR's BU calibration groups (`bu_groups_of_person`, 11619) have no ai-hr table yet: no 'calibrator' seat comes
  *    from the HR master, and `calib_unit_of` reads the unit on file (OneHR's `calib_unit_live()` off).
  */
+import { businessGroupOf as rootCompanyOf } from './business-group';
 import type { SeatPerson, SeatWorld } from './core-seats';
 import { hodHasRole, leaderRolesOf } from './core-seats';
 import type { CoreRole, CoreScope, LeaderRelation } from './core-permissions';
@@ -63,8 +64,13 @@ export interface IntakeSnapshot {
   groupMembers: readonly IntakeGroupMember[];
 }
 
-/** The ai-hr roles `app.onehr_admin` counts as a Group People admin (0529_onehr_native.sql). */
-export const ADMIN_GRANT_ROLES: ReadonlySet<string> = new Set(['super_admin', 'hr_admin', 'performance_comp_partner']);
+/** The role a company of an admin's OneHR scope is read as (`onehrGrants`); not a Core role. */
+export const SCOPE_ROLE = 'onehr_scope';
+/**
+ * The roles read as a Group People admin. A request's grants come from `onehrGrants`, which leaves only the super admin's
+ * grant and `SCOPE_ROLE`: a Core company grant gives nothing in OneHR.
+ */
+export const ADMIN_GRANT_ROLES: ReadonlySet<string> = new Set(['super_admin', 'hr_admin', 'performance_comp_partner', SCOPE_ROLE]);
 
 // ---- The exact Employee ID index ---------------------------------------------------------------------------------
 
@@ -121,16 +127,7 @@ export function createIntake(snap: IntakeSnapshot): Intake {
   const seats = mine(snap.seats).filter((s) => live(s.holderId));
   const members = mine(snap.groupMembers).filter((m) => live(m.employmentId));
 
-  /** The root of the company's tree (a unit under a unit still belongs to the group at the top); a cycle stops the walk. */
-  const businessGroupOf = (companyId: string): string => {
-    let id = companyId;
-    const seen = new Set<string>();
-    for (let parent = companies.get(id)?.parentId; parent && companies.has(parent) && !seen.has(parent); parent = companies.get(id)?.parentId) {
-      seen.add(id);
-      id = parent;
-    }
-    return id;
-  };
+  const businessGroupOf = (companyId: string): string => rootCompanyOf(companies, companyId);
   const children = new Map<string, string[]>();
   for (const c of companies.values()) if (c.parentId) (children.get(c.parentId) ?? children.set(c.parentId, []).get(c.parentId)!).push(c.id);
   /** A company and every company under it, by `company.parent_company_id` (not the published organisation mapping: CORE-DEF.md). */

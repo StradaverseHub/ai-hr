@@ -1,5 +1,5 @@
+import { panelRulesTx } from './panel-rules';
 import {withAiCentreFunction} from '../../../core/ai-centre-control';
-import { raterCapOf } from './panel-limits';
 import {assertPerformanceProviderSourceTx} from './provider-source-authority';
 import {createHash} from 'node:crypto';
 import {assertAiPrincipalTx} from '../../../core/ai-principal';
@@ -24,7 +24,7 @@ import {assessmentAdminReadCycleTx,assessmentAdminCompaniesTx,assessmentAdminRep
 import {findPerformanceAdminItems,performanceAdminAction,type PerformanceAdminIndexItem,type AdminReport} from './admin-report-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 export type AdminReadinessStep={module:string;label:string;detail:string;done:boolean;href:string};
-export type PerformanceAdminReply={text:string;mode:'answer'|'search'|'declined';cards:PerformanceAdminIndexItem[];open?:string;reports?:Array<AdminReport&{page:string;csv:string;xlsx:string}>;readiness?:{done:number;total:number;steps:AdminReadinessStep[]}};
+export type PerformanceAdminReply={text:string;mode:'answer'|'search'|'declined';cards:PerformanceAdminIndexItem[];open?:string;reports?:Array<AdminReport&{page:string;xlsx:string}>;readiness?:{done:number;total:number;steps:AdminReadinessStep[]}};
 const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const labels:Record<string,string>={pm:'Performance',tm:'Talent management',idp:'Development plan',evidence:'Evidence',calibration:'Calibration',review:'Guided review',tc:'Technical competency','360':'360 feedback',calib:'Calibration'};
 /** The home entry also works before any cycle exists. Its scope comes from fresh DB grants. */
@@ -59,7 +59,7 @@ export async function getAssessmentAdminIndex(ctx:SessionContext,cycleId?:string
   for(const [key,on] of Object.entries({calibration:true,review:true,...policy.modules}))setting(`${labels[key]??key} module`,on?'On':'Off','modules',cycle.status!=='closed');
   setting('Cycle kind',policy.kind.replaceAll('_',' '));setting('Extreme assessor correction',policy.extremes.enabled?'On':'Off');setting('Extreme assessor bonus',String(policy.extremes.bonus));setting('Extreme assessor penalty',String(policy.extremes.penalty));setting('Performance rating cutoffs (A)',policy.aBands.join(' / '));
   for(const c of companies){const b=policy.bBands.find(b=>b.companyId===c.id);setting(`${c.name} scoring mechanism`,b?`${b.variant==='excellence'?'MBO with hard cap':'MBO with multiplier'}; cutoffs ${b.minima.join(' / ')}`:'5-point rating');}
-  setting('360 panel target',String(policy.panelTarget??'No maximum'));setting('360 most people one person rates',String(raterCapOf(policy)??'No maximum'));setting('360 minimum valid responses',String(policy.minValid));setting('Potential band cutoffs',`${policy.lowMaxPct}% / ${policy.midMaxPct}%`);setting('360 and competency weights by grade',Object.entries(policy.weights).map(([g,bp])=>`${g}: ${bp/100}% / ${(10000-bp)/100}%`).join('; '));
+  const rules=await panelRulesTx(tx,cycleId);setting('360 panel target',rules.size===null?'No maximum':String(rules.size),'panel-rules',false);setting('Most people one person rates in the 360',rules.cap===null?'No maximum':String(rules.cap),'panel-rules',false);setting('360 minimum valid responses',String(policy.minValid));setting('Potential band cutoffs',`${policy.lowMaxPct}% / ${policy.midMaxPct}%`);setting('360 and competency weights by grade',Object.entries(policy.weights).map(([g,bp])=>`${g}: ${bp/100}% / ${(10000-bp)/100}%`).join('; '));
   setting('Development plan goals',`${policy.idpMinGoals}–${policy.idpMaxGoals}; all actions ${policy.idpRequireAllActions?'required':'optional'}`);
   setting('Calibration tolerance',`${policy.curveToleranceMode==='people'?`${policy.curveTolerancePeople} people`:`${policy.curveTolerancePct}%`}; ${policy.curveStrict?'strict':'advisory'}`);
   setting('Leadership framework',`${policy.framework.reduce((n,t)=>n+t.statements.length,0)} behaviours`,'framework',cycle.status!=='closed'&&rights.group);

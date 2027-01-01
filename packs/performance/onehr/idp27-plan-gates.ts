@@ -1,7 +1,9 @@
-/** The two facts a 70-20-10 write needs. Each answers null when it can't be read, and a write is then refused. */
+/** The two facts a 70-20-10 write needs. A KPI setting that can't be read answers null, and the write is then refused. */
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
-import { onehrCycle, onehrReview, reviewCycle } from '../../../db/schema';
+import { onehrCycle, onehrReview, performanceReview, reviewCycle } from '../../../db/schema';
+import { chairLeavesUnmoderated } from './chair-model';
+import { chairState } from './chair-state';
 import { planYearSql } from './idp27-checkin-gates';
 import type { KPI } from './model';
 import { settingDone } from './setting27-model';
@@ -16,7 +18,12 @@ export async function kpiSettingFinal(tx: Tx, employmentId: string, planYear: nu
   return rows.length ? rows.some((r) => settingDone(r.kpis as KPI[])) : null;
 }
 
-/** Whether this person reports to the Executive Chairman while his Moderate tick is off. The tick is not in this line yet. */
-export async function chairModerateOff(_tx: Tx, _employmentId: string): Promise<boolean | null> {
-  return null;
+/** `_pm_chair_unmoderated`: this person reports to the Executive Chairman while his Moderate switch is off. */
+export async function chairModerateOff(tx: Tx, cycleId: string, employmentId: string): Promise<boolean> {
+  const seat = await chairState(tx);
+  if (!seat.chair || seat.moderate) return false;
+  const [row] = await tx.select({ manager: performanceReview.reviewerEmploymentId }).from(onehrReview)
+    .innerJoin(performanceReview, eq(performanceReview.id, onehrReview.reviewId))
+    .where(and(eq(onehrReview.cycleId, cycleId), eq(onehrReview.employmentId, employmentId)));
+  return !!row && chairLeavesUnmoderated(seat, employmentId, row.manager);
 }

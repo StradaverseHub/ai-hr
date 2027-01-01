@@ -1,3 +1,4 @@
+import {withProfileFollowTx} from '../packs/performance/onehr/profile-change-store';
 import {reconcileHireCompanyCostAllocationsTx} from './employment-cost-allocations';
 import {lockLabelCriteriaTx} from './system-labels';
 import {movementInformationEvidence,type MovementInformationField,type MovementInformationFact} from '../lib/movement-information-evidence';
@@ -1220,5 +1221,6 @@ export async function correctHireDetails(
     };
     },message=>new HireCorrectionError(message));
   };
-  return outerTx?run(outerTx):withTenant(ctx,run);
+  const follow=(tx:Tx)=>withProfileFollowTx(tx,ctx,input.employmentId,()=>run(tx));
+  return outerTx?follow(outerTx):withTenant(ctx,follow);
 }

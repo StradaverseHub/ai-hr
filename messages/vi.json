@@ -3169,7 +3169,8 @@
           "movement_replace_blocked_companies": "Bị loại ra: bạn phải có quyền quản lý mọi [[legalEntity.oneLower]] trong lịch sử của nhân viên này, trước và sau khi nhập.",
           "movement_replace_blocked_settings": "Bị loại ra: không thể giữ chính sách lương hoặc phân bổ chi phí của nhân viên này: %detail%",
           "movement_rate_required": "Hình thức trả lương theo ngày hoặc theo giờ cần đơn giá lớn hơn 0. Hãy điền Đơn giá (mỗi ngày) / (mỗi giờ).",
-          "movement_hire_date_mismatch": "Trên dòng Tuyển dụng, Ngày hiệu lực phải là Ngày gia nhập hoặc Ngày gia nhập tập đoàn (Tuyển dụng lần đầu) sau khi sửa."
+          "movement_hire_date_mismatch": "Trên dòng Tuyển dụng, Ngày hiệu lực phải là Ngày gia nhập hoặc Ngày gia nhập tập đoàn (Tuyển dụng lần đầu) sau khi sửa.",
+          "performance_change_refused": "Performance không cho phép thay đổi này: %detail%"
         },
         "v2": {
           "type": "Loại Biến động",
@@ -33296,31 +33297,53 @@
     "checkinHistory": "Check-in history",
     "participants": {
       "title": "Người tham gia kỳ đánh giá",
-      "help": "Nhân viên được xác nhận trước khi mở kỳ hoặc có hơn một năm làm việc khi mở kỳ mặc định tham gia. HR có thể thay đổi việc tham gia. Nhân viên vẫn có thể phản hồi cho đồng nghiệp. Thêm người tạo hồ sơ đánh giá; nhập dữ liệu và phân công nhóm đánh giá được thực hiện riêng.",
+      "help": "Nhân viên được xác nhận chính thức trước khi mở chu kỳ, hoặc có hơn một năm làm việc khi mở, mặc định được tham gia. Quản trị viên có thể thêm hoặc loại một người. Bậc H và các đơn vị, phòng ban bị loại khỏi chu kỳ không tham gia. Thêm một người sẽ tạo bản đánh giá của họ; việc nhập dữ liệu và phân công hội đồng vẫn làm riêng.",
       "search": "Tìm nhân viên",
       "filter": "Hiển thị người tham gia",
       "out": "Không tham gia",
-      "changed": "HR đã thay đổi",
-      "all": "Tất cả nhân viên",
+      "changed": "Được quản trị viên thêm hoặc loại",
+      "all": "Tất cả",
       "employee": "Nhân viên",
       "status": "Tham gia",
       "actions": "Thao tác",
-      "add": "Thêm vào",
+      "add": "Thêm",
       "remove": "Loại ra",
-      "clear": "Khôi phục quy tắc lúc mở kỳ",
+      "clear": "Đặt lại",
       "empty": "Không có nhân viên phù hợp.",
       "previous": "Trước",
       "next": "Tiếp",
-      "added": "Tham gia — HR đã thêm",
-      "removed": "Không tham gia — HR đã loại",
-      "confirmed": "Tham gia — đã xác nhận",
-      "not_confirmed": "Không tham gia — chưa xác nhận",
-      "confirmed_after_open": "Không tham gia — xác nhận sau khi mở kỳ",
+      "added": "Tham gia — được quản trị viên thêm",
+      "removed": "Không tham gia — bị quản trị viên loại",
+      "confirmed": "Tham gia — đã xác nhận chính thức",
+      "not_confirmed": "Không tham gia — chưa được xác nhận chính thức",
+      "confirmed_after_open": "Không tham gia — được xác nhận sau khi chu kỳ mở",
       "left": "Đã rời [[legalEntity.oneLower]]",
       "native_rule": "Không đáp ứng quy tắc đủ điều kiện của kỳ",
       "existing_review": "Giữ hồ sơ đánh giá hiện có",
       "noReview": "Chưa có ảnh chụp lúc mở kỳ; chọn Thêm vào để tạo hồ sơ đánh giá.",
-      "unit_out": "Not taking part — unit or department not taking part"
+      "unit_out": "Không tham gia — đơn vị hoặc phòng ban của họ không thuộc chu kỳ này",
+      "grade_h": "Không tham gia — Bậc H: được đánh giá trong Đánh giá Bậc H",
+      "gradeh": "Thuộc Đánh giá Bậc H",
+      "unit": "Bị loại theo đơn vị hoặc phòng ban",
+      "confirmAddTitle": "Thêm vào chu kỳ này?",
+      "confirmAdd": "Thêm {who} vào {cycle}? Phần theo dõi KPI và năng lực của chính họ trở thành một phần của chu kỳ này. Hãy tạo mục tiêu KPI, năng lực và hội đồng 360 như thường lệ.",
+      "confirmRemoveTitle": "Loại khỏi chu kỳ này?",
+      "confirmRemove": "Loại {who} khỏi {cycle}? Các phần đánh giá của chính họ (theo dõi KPI, năng lực) không còn bắt buộc và họ không còn trong danh sách hiệu chỉnh. Họ vẫn có thể đánh giá đồng nghiệp trong 360. Mọi nội dung đã nhập vẫn được giữ. 360 mà họ là người được đánh giá sẽ được lưu trữ, nên người đánh giá không còn thấy họ. Đưa họ trở lại sẽ khôi phục 360 của họ.",
+      "confirmClearTitle": "Quay lại quy tắc xác nhận?",
+      "confirmClear": "Xóa thiết lập của quản trị viên cho {who}? Họ chỉ tham gia lại nếu đã được xác nhận trước khi {cycle} mở.",
+      "below_min_grade": "Không tham gia — dưới cấp bậc tối thiểu của chu kỳ này",
+      "below": "Dưới JG {grade}",
+      "moved": "Vào hoặc ra theo ngày xác nhận",
+      "movedIn": "Vào: được xác nhận sau khi chu kỳ mở",
+      "movedOut": "Ra: chưa được xác nhận. Nội dung đã nhập vẫn được giữ",
+      "createReview": "Tạo bản đánh giá",
+      "confirmCreateTitle": "Tạo bản đánh giá?",
+      "confirmCreate": "Tạo bản đánh giá của {who} trong {cycle}?",
+      "minGrade": "Cấp bậc thấp nhất được tham gia",
+      "everyone": "Mọi người",
+      "changeIt": "Thay đổi",
+      "confirmMinGradeTitle": "Đổi cấp bậc thấp nhất?",
+      "confirmMinGrade": "Thay đổi người tham gia {cycle}? Dưới cấp bậc thấp nhất, và mọi cấp bậc bằng chữ, không có bản đánh giá riêng, không được đánh giá trong 360 và không đánh giá người khác. Các hội đồng hiện có không đổi: dựng lại ở Panels."
     },
     "interimResult": "Kết quả hiện tại đã công bố",
     "interimReleaseHelp": "Xếp hạng này vẫn có thể thay đổi trong quá trình hiệu chỉnh. Phần thưởng sử dụng đánh giá đã hoàn tất.",
@@ -33396,8 +33419,6 @@
     },
     "panelTarget": "Số người đánh giá tối đa mỗi nhóm",
     "raterCap": "Số người tối đa một người đánh giá",
-    "panelLimits": "Quy mô nhóm và giới hạn người đánh giá",
-    "panelLimitsHelp": "Giảm con số không loại ai đã có trong nhóm.",
     "savePanelLimits": "Lưu",
     "noMaximum": "Không giới hạn",
     "panelControls": "Quản lý nhóm phản hồi",
@@ -33592,7 +33613,8 @@
         "finalized": "Đã chốt — giữ nguyên",
         "add": "Người đánh giá mới",
         "short": "Không có người đủ điều kiện để thêm"
-      }
+      },
+      "atCap": "Đã đạt số người tối đa một người đánh giá: {names}"
     },
     "progressAdmin": {
       "title": "Tiến độ đánh giá",
@@ -33616,7 +33638,8 @@
         "all": "Tất cả",
         "pending": "Chưa bắt đầu",
         "active": "Đang thực hiện",
-        "done": "Hoàn thành"
+        "done": "Hoàn thành",
+        "notdone": "Not done"
       },
       "modules": {
         "pm": "Hiệu suất",
@@ -33643,8 +33666,37 @@
         "not_started": "Chưa bắt đầu",
         "plan_closed": "Đã đóng kế hoạch",
         "plan_shared": "Đã chia sẻ với quản lý",
-        "not_shared": "Chưa chia sẻ"
-      }
+        "not_shared": "Chưa chia sẻ",
+        "feedback_started": "Some feedback in",
+        "feedback_enough": "Enough to count",
+        "plan_draft": "Draft"
+      },
+      "steps": {
+        "checked_in": "Checked in",
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "reviewed": "Reviewed",
+        "enough": "Enough to count",
+        "every": "Every rating in",
+        "shared": "Shared",
+        "closed": "Closed",
+        "calibrated": "Calibrated"
+      },
+      "byGroup": "By group",
+      "byPerson": "By person",
+      "people": "People",
+      "notYet": "Not yet",
+      "behind": "Furthest behind: {name} ({count} not yet)",
+      "allRows": "All",
+      "noneOnFile": "(none on file)",
+      "jobGrade": "Job grade",
+      "jobTitle": "Job title",
+      "manager": "Line manager",
+      "detail": "Completed / total",
+      "lastChange": "Last change",
+      "employeeId": "Employee ID",
+      "name": "Name",
+      "exportCsv": "Export CSV"
     },
     "potentialReference": "Phân bố tham chiếu tiềm năng",
     "settingDraftSaving": "Đang lưu bản nháp thẻ điểm…",
@@ -34359,7 +34411,10 @@
         "label": "Leader type",
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
-        "bg": "[[groupRoot.one]] CEOs"
+        "bg": "[[groupRoot.one]] CEOs",
+        "lines": "Managers",
+        "switches": "Switches",
+        "chair": "Executive Chairman"
       },
       "companyFilter": "Company",
       "allCompanies": "All companies",
@@ -34455,6 +34510,142 @@
         "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
+      },
+      "seatConfirmTitle": "Change this seat?",
+      "seatConfirmReplace": "{incoming} comes in and {outgoing} leaves the seat.",
+      "seatConfirmFill": "{incoming} comes into the vacant seat.",
+      "seatConfirmEnd": "{outgoing} leaves the seat and it becomes vacant.",
+      "seatConfirmMove": "{incoming} also leaves the seat held now.",
+      "line": {
+        "kindLabel": "Which manager",
+        "lm": "Line manager",
+        "matrix": "Matrix manager",
+        "person": "Person",
+        "current": "Current holder:",
+        "nobody": "Nobody",
+        "next": "New manager",
+        "reason": "Reason",
+        "confirmTitle": "Change manager",
+        "confirmWho": "{person}: {from} leaves and {to} takes over.",
+        "moves": "Open assessments that move to the new manager: {list}.",
+        "movesNothing": "No open assessment moves.",
+        "matrixStays": "No open work moves with a matrix manager. KPI moderators already set stay as they are.",
+        "submittedStays": "Submitted work stays with whoever did it. No email is sent.",
+        "done": "Manager changed. Open assessments moved: {count}.",
+        "stays": {
+          "other-reviewer": "{cycle} stays with its own assessor.",
+          "assessment-started": "{cycle} stays: the manager assessment has started.",
+          "finalised": "{cycle} stays: it is final."
+        },
+        "needs": "Cần quản lý trực tiếp mới ({count})",
+        "change": "Thay đổi",
+        "needsTitle": "Cần quản lý trực tiếp mới"
+      },
+      "switches": {
+        "title": "Leader switches",
+        "note": "What each leader role can do. A switch applies from their next click; administrators are never stopped.",
+        "on": "On",
+        "off": "Off",
+        "turnOff": "Switch off",
+        "turnOn": "Switch on",
+        "confirmOffTitle": "Switch this off?",
+        "confirmOnTitle": "Switch this on?",
+        "confirmOff": "{role}: \"{name}\" will be switched off. It applies from their next click.",
+        "confirmOn": "{role}: \"{name}\" will be switched on. It applies from their next click.",
+        "roles": {
+          "lm": "Line manager",
+          "mx": "Matrix manager",
+          "hod": "HOD",
+          "bu": "[[role.legalEntityCeo]]",
+          "bg": "[[groupRoot.one]] CEO",
+          "gc": "Group Chief"
+        }
+      },
+      "list": {
+        "search": "Tìm theo tên, Mã nhân viên hoặc đơn vị",
+        "empty": "Không thiếu mục nào.",
+        "noHod": "Đơn vị chưa có HOD",
+        "noBuCeo": "Đơn vị chưa có [[role.legalEntityCeo]]",
+        "noBgCeo": "[[groupRoot.one]] chưa có CEO",
+        "noLm": "Nhân viên chưa có quản lý trực tiếp"
+      },
+      "chair": {
+        "seat": "In the seat",
+        "nobody": "Nobody",
+        "vacant": "Vacant",
+        "change": "Change",
+        "changeHolder": "Change who holds the seat",
+        "whoHolds": "Who holds it",
+        "searchPlaceholder": "Search a name, Employee ID or job, then pick",
+        "searchResults": "People found",
+        "searchNone": "No matches",
+        "searchClear": "Clear",
+        "savedLeft": "{who} is saved but has left, so nobody holds the seat now.",
+        "holderTitle": "Change who holds the seat?",
+        "holderReplace": "Make {who} the Executive Chairman? {holder} leaves the seat. One person holds it at a time.",
+        "holderFill": "Make {who} the Executive Chairman? One person holds it at a time.",
+        "emptyTitle": "Empty the seat?",
+        "emptyConfirm": "Take {who} out of the Executive Chairman's seat? Nobody holds it until you pick someone. The switches and the leaders you added stay.",
+        "team": "What they do for their team",
+        "teamAbout": "These switch only for him. The Line manager switches stay as they are for every other line manager, and do not show his.",
+        "rate360": "Rate in the 360",
+        "asLineManager": "As their line manager",
+        "fixed": "Fixed",
+        "ticks": {
+          "moderate": "Moderate their KPI results",
+          "behalf": "Assess on their behalf",
+          "competency": "Review their competency",
+          "plan": "Review and close their Career Plan"
+        },
+        "tickOn": "on: stays his",
+        "tickOff": {
+          "moderate": "off: nobody moderates; he sets their bands in his Talent Box",
+          "behalf": "off: nobody assesses for them",
+          "competency": "off: nobody reviews it; their own submitted self-assessment counts",
+          "plan": "off: nobody reviews it; it is final once they share it"
+        },
+        "ticksTitle": "Save his switches?",
+        "ticksConfirm": "Save what the Executive Chairman does for his team? It switches only for him.",
+        "box": "Their Talent Box",
+        "boxAbout": "Who he places at Year-End. His reports who are a [[groupRoot.one]] CEO or lead a Group Chief group come in by themselves, and each [[role.legalEntityCeo]] once their [[groupRoot.one]] CEO locks their unit. Add anyone else he places here. \"Senior leader\" or \"Group Chief\" sets the pill he finds them under; someone who leads a Group Chief group is a Group Chief already.",
+        "pickFirst": "Pick the Executive Chairman first: this is his box.",
+        "lockedNote": "His Talent Box is locked for {cycle} and his decision is final, so nobody can be added, moved or taken out now.",
+        "leader": "Leader",
+        "why": "Why",
+        "actions": "Actions",
+        "bgCeo": "[[groupRoot.one]] CEO",
+        "addedAs": "Added as {kind}",
+        "kinds": {
+          "gc": "Group Chief",
+          "senior": "Senior leader"
+        },
+        "states": {
+          "left": "Has left",
+          "in": "Taking part",
+          "out": "Not taking part"
+        },
+        "boxEmpty": "Nobody in it yet.",
+        "boxFoot": "[[role.legalEntityCeo]]s come in once their unit is locked.",
+        "add": "Add",
+        "addWho": "Who he places",
+        "boxAs": "In his box as",
+        "addTitle": "Add to his box?",
+        "addConfirm": "Add {who} to the Executive Chairman's Talent Box as {kind}? You can take them out again until he locks it.",
+        "toKind": "To {kind}",
+        "kindTitle": "Change where they sit?",
+        "kindConfirm": "Move {who} in the Executive Chairman's Talent Box to {kind}?",
+        "takeOutTitle": "Take them out of his box?",
+        "takeOutConfirm": "Take {who} out of his Talent Box? A move he made for them is dropped.",
+        "cycle": "This cycle",
+        "sees": "Sees results",
+        "seesWhen": "Once results are released to leaders (step 1)",
+        "lock": "Lock",
+        "lockNote": "One lock, final",
+        "locked": "Locked",
+        "lockOpen": "Open",
+        "save": "Save",
+        "cancel": "Cancel",
+        "remove": "Remove"
       }
     },
     "resultRelease": {
@@ -34817,6 +35008,324 @@
       "notTakingPart": "Not taking part",
       "openList": "Open late passes",
       "none": "No late passes are open."
+    },
+    "peopleSearch": {
+      "label": "Tìm trong",
+      "clear": "Xóa tìm kiếm",
+      "submit": "Tìm",
+      "searchPeople": "Tìm người",
+      "searchList": "Tìm trong danh sách",
+      "noMatch": "Không có kết quả phù hợp.",
+      "field": {
+        "all": "Tất cả trường",
+        "name": "Tên",
+        "eid": "Mã nhân viên",
+        "title": "Chức danh",
+        "grade": "Cấp bậc",
+        "email": "Email",
+        "unit": "Đơn vị",
+        "dept": "Phòng ban"
+      },
+      "placeholder": {
+        "all": "Tìm tên, mã, chức danh, email, cấp",
+        "name": "Tìm theo tên",
+        "eid": "Tìm theo mã nhân viên",
+        "title": "Tìm theo chức danh",
+        "grade": "Tìm theo cấp bậc, ví dụ 14",
+        "email": "Tìm theo email",
+        "unit": "Tìm theo đơn vị",
+        "dept": "Tìm theo phòng ban"
+      },
+      "andUnit": ", đơn vị",
+      "andDept": ", phòng ban"
+    },
+    "adminLists": {
+      "title": {
+        "bu-people": "{subject}",
+        "lm-reports": "Cấp dưới trực tiếp của {subject}",
+        "hod-people": "Những người {subject} phụ trách",
+        "ready-no-lm": "Không có quản lý trực tiếp",
+        "home-cell": "{subject}",
+        "profile-refused": "Thay đổi chưa cập nhật"
+      },
+      "titleNarrowed": "{title} trong tập đoàn hoặc đơn vị của bạn",
+      "sub": {
+        "bu-people": "",
+        "lm-reports": "Quản lý trực tiếp của họ trong hồ sơ là {subject}.",
+        "hod-people": "Trưởng bộ phận của họ trong hồ sơ là {subject}, ở bất kỳ khối kinh doanh nào.",
+        "ready-no-lm": "Đang tham gia nhưng không có quản lý trực tiếp còn làm việc.",
+        "home-cell": "Chưa xong xếp trước.",
+        "profile-refused": "Đã đổi trong Nhân sự nhưng chưa có trong Hiệu suất, kèm lý do."
+      },
+      "empty": {
+        "bu-people": "Hiện không có ai ở {subject}.",
+        "lm-reports": "Không ai báo cáo cho {subject}.",
+        "hod-people": "{subject} không phụ trách ai.",
+        "ready-no-lm": "Mọi người đều có quản lý trực tiếp.",
+        "home-cell": "Không có ai được tính ở đây.",
+        "profile-refused": "Hiệu suất đã có mọi thay đổi."
+      },
+      "buCeo": "CEO đơn vị: {names}",
+      "vacant": "CEO đơn vị: Trống",
+      "note": {
+        "noManager": "Hồ sơ không có quản lý trực tiếp",
+        "ownManager": "Được đặt làm quản lý của chính mình",
+        "managerLeft": "Quản lý trực tiếp đã nghỉ việc",
+        "managerMissing": "Không tìm thấy quản lý trực tiếp",
+        "done": "Đã xong",
+        "notDone": "Chưa xong",
+        "seats": "Đã nhận {done}/{total}"
+      },
+      "loading": "Đang tải…",
+      "unavailable": "Không khả dụng",
+      "notFound": "Không tìm thấy",
+      "first": "Hiển thị {shown} đầu tiên trong {total}."
+    },
+    "peoplePage": {
+      "title": "Mọi người",
+      "intro": "Tìm người trong phạm vi quản trị của bạn.",
+      "role": "Vai trò OneHR",
+      "show": "Hiển thị",
+      "who": "Nhóm cấp bậc",
+      "apply": "Áp dụng",
+      "empty": "Không ai khớp với bộ lọc này.",
+      "unavailable": "Bộ lọc này chưa khả dụng ở đây.",
+      "page": "Trang {page}/{pages} · {total} người",
+      "previous": "Trước",
+      "next": "Sau",
+      "noLineManager": "Không có quản lý trực tiếp",
+      "roles": {
+        "all": "Tất cả",
+        "leads": "Bất kỳ ai quản lý người khác",
+        "lm": "Quản lý trực tiếp",
+        "hod": "Trưởng bộ phận",
+        "buceo": "CEO đơn vị",
+        "cg": "Người hiệu chỉnh",
+        "bgceo": "CEO khối kinh doanh",
+        "gc": "Lãnh đạo tập đoàn",
+        "none": "Chưa có vai trò"
+      },
+      "shows": {
+        "active": "Đang làm việc",
+        "unconfirmed": "Chưa có ngày xác nhận",
+        "left": "Đã nghỉ",
+        "noemail": "Không có email",
+        "inreview": "Thuộc chu kỳ",
+        "notinreview": "Không thuộc chu kỳ",
+        "all": "Tất cả"
+      },
+      "whos": {
+        "all": "Mọi cấp",
+        "normal": "Không phải cấp H",
+        "gradeh": "Cấp H"
+      },
+      "columns": {
+        "name": "Tên",
+        "eid": "Mã nhân viên",
+        "title": "Chức danh",
+        "grade": "Cấp bậc",
+        "unit": "Đơn vị",
+        "dept": "Phòng ban"
+      },
+      "profileRefused": "Thay đổi chưa cập nhật"
+    },
+    "personPage": {
+      "people": "People",
+      "cycle": "Cycle",
+      "view": "View",
+      "participants": "Participants",
+      "notAvailable": "Not available here yet",
+      "noneYet": "None yet",
+      "left": "Left",
+      "leftOn": "Left {date}",
+      "outOfScope": "Name not shown",
+      "takingPart": "Taking part in {cycle}",
+      "notTakingPart": "Not taking part in {cycle}",
+      "grade": "JG {grade}",
+      "calibratorUnknown": "Calibrator role: not available here yet",
+      "pastCycle": "Viewing {cycle}, a past cycle: read only.",
+      "role": {
+        "employee": "Employee",
+        "lm": "LM of {n}",
+        "hod": "HOD of {n}",
+        "buCeo": "BU CEO · {name}",
+        "calibrator": "CG · {name}",
+        "bgCeo": "BG CEO · {name}",
+        "groupChief": "Group Chief · {name}",
+        "matrix": "Matrix manager · {n, plural, one {# KPI} other {# KPIs}}"
+      },
+      "parts": {
+        "performance": "Performance",
+        "competency": "Competency",
+        "feedback": "360 Feedback",
+        "plan": "Career Plan",
+        "gradeh": "Grade H Appraisal"
+      },
+      "part": {
+        "off": "Not part of this cycle",
+        "noKpis": "No KPIs this cycle",
+        "kpis": "{n, plural, one {# KPI} other {# KPIs}} · {weight}%",
+        "moderated": "{n} of {total} moderated",
+        "held": "Shown once your result is released",
+        "competencies": "{n, plural, one {# competency} other {# competencies}}",
+        "panel": "Panel of {n}, target {target}",
+        "panelNoTarget": "Panel of {n}",
+        "submitted": "{n} submitted",
+        "roleChosen": "Future role chosen",
+        "noRole": "No future role chosen",
+        "roleHeld": "Future role shown once the plan is shared",
+        "plan": "Development plan {year} · {status} · {n, plural, one {# action} other {# actions}}",
+        "noPlan": "No development plan yet"
+      },
+      "planStatus": {
+        "draft": "Draft",
+        "shared": "Shared",
+        "closed": "Closed"
+      },
+      "competency": {
+        "none": "No competencies assigned",
+        "waiting": "Self-assessment not submitted yet",
+        "submitted": "Self-assessment submitted",
+        "counts": "Self-assessment submitted · nobody reviews it, so it counts",
+        "reviewed": "Reviewed by their manager"
+      },
+      "area": {
+        "cycle": "Cycle",
+        "reporting": "Reporting",
+        "performance": "Performance",
+        "feedback": "360 Feedback",
+        "competency": "Competency",
+        "plan": "Career Plan"
+      },
+      "why": {
+        "removed": "taken out by an admin",
+        "not_confirmed": "not confirmed yet",
+        "confirmed_after_open": "confirmed after the cycle opened",
+        "left": "has left",
+        "unit_out": "their unit isn't in this cycle",
+        "native_rule": "outside this cycle's rules"
+      },
+      "needs": {
+        "title": "Needs attention · {n}",
+        "nothing": "Nothing needed.",
+        "unchecked": "Not checked here yet: {list}.",
+        "notTaking": "Not taking part in {cycle}: {why}",
+        "noLm": "No line manager",
+        "lmLeft": "Their line manager has left",
+        "noHod": "No HOD, so no department review for them",
+        "hodLeft": "Their HOD has left",
+        "noBuCeo": "{unit} has no BU CEO",
+        "noGroup": "No business group on record",
+        "noBgCeo": "{group} has no BG CEO",
+        "noKpis": "No KPIs this cycle",
+        "kpiFileGone": "{kpi} has no supporting file since one was removed",
+        "kpisHeld": "{n, plural, one {# KPI line} other {# KPI lines}} to set on {group}'s {framework}",
+        "noModerator": "{n, plural, one {# KPI} other {# KPIs}} with no moderator",
+        "moderatorLeft": "{n, plural, one {# KPI} other {# KPIs}} whose moderator has left",
+        "weights": "Their KPI weights add up to {weight}%, not 100%",
+        "panelTarget": "The panel has {n} of a target {target}",
+        "panelMinimum": "The panel has {n}, below the {minimum} needed to score",
+        "raterReopened": "{who}'s rating of {rated} is reopened",
+        "partReopened": "Reopened by {who}, not sent again yet"
+      },
+      "unchecked": {
+        "files": "KPI files",
+        "held": "KPI lines waiting on a framework",
+        "reopened": "reopened submissions",
+        "gradeh": "Grade H Appraisal"
+      },
+      "go": {
+        "set": "Set",
+        "change": "Change",
+        "add": "Add",
+        "see": "See",
+        "open": "Open",
+        "leaders": "Leaders",
+        "jobDetails": "Open",
+        "takingPart": "Open"
+      },
+      "log": {
+        "title": "What changed for {name}",
+        "none": "No changes on record.",
+        "system": "System"
+      },
+      "change": {
+        "line": "Line manager changed",
+        "hodSet": "HOD set",
+        "hodEnded": "HOD removed",
+        "seatSet": "Leader seat given",
+        "seatEnded": "Leader seat ended",
+        "takingPart": "Taking part changed",
+        "released": "Result released",
+        "revoked": "Result release taken back",
+        "releasedLeaders": "Result released to their leaders",
+        "revokedLeaders": "Release to their leaders taken back"
+      },
+      "profile": {
+        "title": "Profile",
+        "unit": "Business unit",
+        "group": "Business group",
+        "dept": "Department",
+        "title2": "Job title",
+        "grade": "Job grade",
+        "joined": "Joined",
+        "email": "Work email",
+        "noEmail": "No work email",
+        "lm": "Line manager",
+        "matrix": "Matrix manager",
+        "hod": "HOD",
+        "buCeo": "BU CEO",
+        "bgCeo": "BG CEO"
+      }
+    },
+    "cycleReadiness": {
+      "title": "Ready list",
+      "ready": "Ready",
+      "notReady": "Not ready",
+      "close": "Close",
+      "confirmTitle": "Close {name}?",
+      "confirmBody": "Unfinished reviews are kept. This releases nothing.",
+      "people": "{count} people",
+      "blockers": "Before closing",
+      "notes": "Also noted",
+      "state_done": "Done",
+      "state_partial": "Partly done",
+      "state_todo": "To do",
+      "state_waiting": "Waiting",
+      "state_not_checked": "Not checked"
+    },
+    "cycleStart": {
+      "kind": "Loại chu kỳ",
+      "kindNone": "Chưa đặt",
+      "kind0": "Đầu năm",
+      "kind1": "Giữa năm",
+      "kind2": "Cuối năm",
+      "kpiSetting": "Thiết lập KPI",
+      "start": "Bắt đầu chu kỳ",
+      "title": "Bắt đầu {name}?",
+      "body": "Bắt đầu {name}? Chu kỳ được lưu dạng nháp và không ai thấy cho đến khi được mở. Chưa phần nào của chu kỳ mới có ngày.",
+      "people": "Số người tham gia: {count}",
+      "dates": "Ngày: {from} đến {to}",
+      "moduleList": "Phân hệ: {list}",
+      "none": "Không có"
+    },
+    "panelRules": {
+      "title": "Quy tắc nhóm đánh giá",
+      "help": "Số người trong một nhóm 360 và số người mà một người được đánh giá trong một chu kỳ. Không ai đang ở trong nhóm bị loại ra.",
+      "readonly": "Chỉ quản trị viên cấp cao nhất được thay đổi các quy tắc này.",
+      "defaultTitle": "Mặc định cho mọi chu kỳ",
+      "cycleTitle": "Chu kỳ này",
+      "size": "Số người trong một nhóm",
+      "cap": "Số người tối đa một người đánh giá",
+      "none": "Không giới hạn",
+      "save": "Lưu",
+      "defaultConfirm": "Lưu quy tắc mặc định? Mọi chu kỳ đang mở không có quy tắc riêng sẽ áp dụng.",
+      "cycleConfirm": "Chỉ lưu các quy tắc này cho chu kỳ này?",
+      "own": "Chu kỳ này có quy tắc riêng.",
+      "follows": "Chu kỳ này theo mặc định.",
+      "closed": "Chu kỳ này đã được lưu trữ nên quy tắc chỉ để xem.",
+      "follow": "Theo mặc định",
+      "followConfirm": "Quy tắc riêng của chu kỳ này sẽ bị xóa và áp dụng mặc định."
     }
   },
   "performanceCore": {
@@ -42296,7 +42805,8 @@
       "builtByAgent": "Built by the agent",
       "latePasses": "Late passes",
       "kpiTargets": "KPI targets",
-      "buKpis": "Unit KPIs"
+      "buKpis": "Unit KPIs",
+      "downloads": "Tải xuống"
     },
     "state": {
       "on": "On for {cycle}",
@@ -42318,6 +42828,15 @@
       "noneLate": "No one is late.",
       "submitted": "{done} of {assigned} submitted",
       "more": "{count, plural, one {# more} other {# more}} in Run"
+    },
+    "downloads": {
+      "title": "Tải xuống",
+      "description": "Mọi tệp tải xuống về Hiệu suất mà bạn được mở. Mỗi tệp đều là Excel.",
+      "download": "Tải xuống",
+      "open": "Mở",
+      "file": "Tệp",
+      "none": "Không có gì để bạn tải xuống trong chu kỳ này.",
+      "people": "Báo cáo nhân sự"
     }
   },
   "ownLeaveChange": {
@@ -60626,5 +61145,12 @@
       "goCalibration": "AI+ Calibration",
       "goTalentBox": "AI+ Talent Box"
     }
+  },
+  "performanceMoves": {
+    "title": "Những thay đổi trong Hiệu suất",
+    "missing": "Không có gì thay đổi: {units} chưa khớp với một đơn vị duy nhất.",
+    "refused": "Thay đổi này sẽ bị từ chối:",
+    "more": "Còn {count} người khác cũng thay đổi và không được liệt kê ở đây.",
+    "failed": "Không thể lập danh sách này. Bạn vẫn có thể lưu thay đổi."
   }
 }

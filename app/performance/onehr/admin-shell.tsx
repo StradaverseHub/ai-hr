@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import Link from '@/components/intent-link';
+import { getSession } from '@/lib/session';
 import { adminPageHref, adminSection, adminSectionHref, adminSectionList, visibleAdminPages, type AdminSection } from '@/packs/performance/onehr/admin-sections';
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { canOpenLatePasses } from '@/packs/performance/onehr/late-pass-screen';
 import { canOpenEmails, canViewKpiAdmin } from '@/packs/performance/onehr/kpi-admin-access';
+import { isImportSuper } from '@/packs/performance/onehr/imports-home-service';
 import { PerformanceAdminAssistant } from './admin-assistant';
 
 const groups = ['top', 'modules', 'end'] as const satisfies readonly AdminSection['group'][];
@@ -39,6 +41,8 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
   const listed = visibleAdminPages(active);
   const hideKpi = listed.some(kpiPage) && !await canViewKpiAdmin(await requireOnehrAdminAccess(), cycleId);
   const pages = listed.filter((x) => !(hideKpi && kpiPage(x))), pageKey = page ?? pages[0]?.key, title = t(`sections.${current.key}`);
+  // Not a registry section: the import home belongs to no cycle, and only the super admin has it.
+  const imports = await isImportSuper(await getSession());
   return (
     <div data-performance-admin className="mx-auto w-full max-w-[1600px] gap-6 md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
       <nav aria-label={t('nav.sections')} className="mb-4 min-w-0 md:mb-0">
@@ -55,6 +59,13 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
               </Link>
             </li>
           )))}
+          {imports && (
+            <li className="shrink-0">
+              <Link href="/performance/onehr/imports" className="flex min-h-9 items-center whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                Import
+              </Link>
+            </li>
+          )}
         </ul>
       </nav>
       <div className="min-w-0 space-y-6">

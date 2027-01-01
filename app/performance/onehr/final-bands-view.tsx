@@ -8,7 +8,7 @@ import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { cn } from '@/lib/utils';
 import { finalBandsAction } from '../onehr-actions';
 
-export async function FinalBandsView({v,error}:{v:Awaited<ReturnType<typeof getAssessmentFinalBands>>;error?:string}){
+export async function FinalBandsView({v,error,download=true}:{v:Awaited<ReturnType<typeof getAssessmentFinalBands>>;error?:string;download?:boolean}){
  const t=await getTranslations('onehr'),f=await getTranslations('onehr.finalBands'),id=v.session.id,open=['open','calibration'].includes(v.cycle.status);
  const fields=<><input type="hidden" name="sessionId" value={id}/><input type="hidden" name="sourceDigest" value={v.sourceDigest}/></>;
  const clear=v.rows.filter(r=>r.agreed&&!r.finalized).length,decided=v.rows.filter(r=>r.final?.performance).length,locked=v.rows.filter(r=>r.groupLockedAt).length;
@@ -20,7 +20,7 @@ export async function FinalBandsView({v,error}:{v:Awaited<ReturnType<typeof getA
    <span>{t(`groupModes.${v.session.mode}`)}{v.session.mode==='blend'&&` · ${f('weights',{bg:v.session.bgWeight,group:100-v.session.bgWeight})}`}</span>
    <span>{f('counts',{total:v.rows.length,decided,locked})}</span>
    {open&&clear>0&&<form action={finalBandsAction}>{fields}<input type="hidden" name="action" value="accept_agreed"/><ConfirmSubmit description={f('acceptConfirm',{count:clear})} variant="secondary">{f('acceptClear',{count:clear})}</ConfirmSubmit></form>}
-   <ExportDownloadLink href={`/performance/assessment/calibration/${id}/final-bands`} className="text-primary hover:underline">{f('download')}</ExportDownloadLink>
+   {download&&<ExportDownloadLink href={`/performance/assessment/calibration/${id}/final-bands`} className="text-primary hover:underline">{f('download')}</ExportDownloadLink>}
    <Link href={`/performance/assessment/calibration/${id}`} className="text-primary hover:underline">{f('groupView')}</Link>
   </div>
   {open&&<details className="rounded-md border border-border px-4 py-3"><summary className="cursor-pointer text-sm font-medium">{f('configure')}</summary><form action={finalBandsAction} className="mt-4 flex flex-wrap items-end gap-4">{fields}<input type="hidden" name="revision" value={v.session.revision}/><input type="hidden" name="action" value="mode"/>

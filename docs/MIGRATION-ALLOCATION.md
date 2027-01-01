@@ -9595,3 +9595,26 @@ Email, 360 rating and report steps, the 2027 development plan and reminder openi
 | `17410_onehr_idp27_checkin` | `20810` | `1795495017410` | `e64e06b2a9be525463f555733bf2c00808995a61e722d534e95e7340c21af4e7` |
 | `17411_onehr_idp27_feedback` | `20811` | `1795495017411` | `89373879e6acc8a7053d4068a3d0b233cc1deb2151ce2cc6c7579818abe9f01e` |
 | `17500_onehr_reminder_openings` | `20900` | `1795495017500` | `a37af55fe60e2a054993cfe187ebd19c81981b24142e5289761e5ea4aa804ead` |
+
+# Performance: roles, imports and profile changes, 31 December 2026
+
+Admin roles, user roles, leader switches, leavers, imports, profile changes, panel rules and the chair calculation.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `17501_onehr_admin_role_writes` | `20901` | `1795495017501` | `3f3e1a0bfc16d0b8afa51a8bcebfdfb2b45cc49fbc99234d88098fcb437dc143` |
+| `17502_onehr_admin_role_holders` | `20902` | `1795495017502` | `8f8500a60c6a9188d5e26bccab708f86b5fe8410ebe73ff8895a6920cda5efbb` |
+| `17503_onehr_admin_role_scope` | `20903` | `1795495017503` | `2b005f6a3e3f2386042f0624cc7c9213680eae334d65bd62937bf7070237df93` |
+| `17504_onehr_user_roles` | `20904` | `1795495017504` | `6363dc09c371b6a48ea5414297a99fbade4343658280320df806d261ff0d3617` |
+| `17505_onehr_person_user_role` | `20905` | `1795495017505` | `d556f39b5ce4f126866ac352317f8d61095a29a02f052f5aced25aa92b8e3306` |
+| `17506_onehr_hod_any_group` | `20906` | `1795495017506` | `4cf33db3561a5fe341f87513a08ff90c047805e0bd768f5b9c03b867c9865336` |
+| `17507_onehr_chair_box` | `20907` | `1795495017507` | `50744506cc0c3b8cd4981005223e95766eb789548efa34f22fa0c830ff573c58` |
+| `17508_onehr_leader_switches` | `20908` | `1795495017508` | `c40b37b6c6362e10fdc27325725570391aa71818083492601cb3b99779d5ef3c` |
+| `17509_onehr_leaver` | `20909` | `1795495017509` | `87715bfb1e77cd02076b4b719d96e5c5168366ab2989ccf4a72e897959662b2d` |
+| `17510_onehr_import_run` | `20910` | `1795495017510` | `f0856c38f6044962a4e99b309b5e0010e304d18d85aa07412a12041c622e3cea` |
+| `17511_onehr_pbt_achievement_import` | `20911` | `1795495017511` | `5ea3880946f8670f21498677ec89cf62ca90ed692a1963cff3b6ac29d3e064ee` |
+| `17600_onehr_participation_floor_live` | `21000` | `1795495017600` | `6b7f8374106238a4ace70b7be51d0bd45476587dc237665b6d8dc33a3be529d8` |
+| `17700_onehr_profile_change` | `21100` | `1795495017700` | `e18011c48672620c6ec2d75166276d7201c7d2f15226e0fed126d3d70ccc4d02` |
+| `17750_onehr_profile_catch_up` | `21150` | `1795495017750` | `d647282dbda4e1d680b19a59690832a8c6e56dddafc9d771a7b7fa7bcbb9be52` |
+| `17800_onehr_panel_rules` | `21200` | `1795495017800` | `10cce4e0a48e43561c409d892a3e9c9afe953199f694b0b751564a155fd8f9eb` |
+| `17900_onehr_chair_calc` | `21300` | `1795495017900` | `4605c16aa2c06c902aa5c5a6fd0bbeb9e9621b85106295d7cf9594cbac6e346c` |

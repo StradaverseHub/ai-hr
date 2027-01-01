@@ -15,6 +15,8 @@ import { getSetting,isModuleEnabled,resolveEntitlementsTx } from '../../../core/
 import { setTenantSetting } from '../../../core/tenant-settings';
 import { isGroupAdmin } from '../../../lib/authz-model';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
+import { chairBarred,withoutBarred } from './chair-model';
+import { chairState } from './chair-state';
 import { assessmentReminderDue,assessmentReminderRulesSchema,defaultAssessmentReminderRules,nextAssessmentReminder } from './reminder-model';
 import { loadOpenings } from './late-pass-store';
 import { type ReminderWorkGraph,type ReminderWorkRecipient } from './reminder-work';
@@ -35,7 +37,12 @@ async function work(tx:Tx,cycleId:string,ctx:SessionContext,now=new Date()){
  const [row]=await tx.execute<{value:ReminderWorkGraph|null}>(sql`select app.assessment_pending_work(${cycleId}::uuid) as value`),graph=row?.value;
  if(!graph)return null;
  const openings=await loadOpenings(tx,ctx,cycleId,graph.actors.flatMap(actor=>actor.employmentIds));
- return assessmentReminderProjectionWork(graph,ctx,now,openings);
+ const seat=await chairState(tx);
+ const reviews=graph.reviews.map(review=>{
+  const barred=chairBarred(seat,review.employmentId,review.reviewerEmploymentId);
+  return barred.length?{...review,moderatorIds:review.moderatorIds.filter(id=>!barred.includes(id)),facts:{...review.facts,kpis:withoutBarred(review.facts.kpis,barred)}}:review;
+ });
+ return assessmentReminderProjectionWork({...graph,reviews},ctx,now,openings);
 }
 async function routes(tx:Tx,cycleId:string,ctx:SessionContext){
  const rows=await tx.execute<{user_id:string;employment_id:string;company_id:string}>(sql`select * from app.assessment_reminder_mail_routes(${cycleId}::uuid)`);

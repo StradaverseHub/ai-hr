@@ -1,3 +1,4 @@
+import {withProfileFollowTx} from '../packs/performance/onehr/profile-change-store';
 import { lockAccessConfigurationTx } from './access-configuration-lock';
 import { alignedInformationDateSql, withAlignedInformationDate } from './information-correction-date';
 import {correctionAuditLabelsTx} from './information-correction-audit';
@@ -519,7 +520,7 @@ export async function correctInformationTx(tx:Tx,ctx:SessionContext,input:{emplo
  if(p.conflicts?.length)fail(informationConflictMessage(p.conflicts[0]));
  if(!p.changed.length&&!p.alignStart)return {preview:p,changed:false};
  if(p.closedPayrollPeriods?.length&&input.acknowledgeClosedPayroll!==true)fail(closedPayrollMessage(p.closedPayrollPeriods));
- await applyTx(tx,ctx,s,p,dated,input);
+ await withProfileFollowTx(tx,ctx,input.employmentId,()=>applyTx(tx,ctx,s,p,dated,input));
  return {preview:p,changed:true};
 }
 async function applyTx(tx:Tx,ctx:SessionContext,s:Awaited<ReturnType<typeof stateTx>>,p:InformationPreview,dated:DatedApply,input:{method:'manual'|'excel';batchId?:string;filename?:string}){
@@ -884,7 +885,7 @@ export async function withdrawInformationCorrectionTx(tx:Tx,ctx:SessionContext,i
   await lockPayrollInputsTx(tx,{employmentIds:[input.employmentId]});
   return withClosedPayrollCorrectionAuthorityTx(tx,input.employmentId,async()=>{
    const plan=await withdrawalPlanTx(tx,ctx,input.employmentId,input.eventId,'write');
-   await applyWithdrawalTx(tx,ctx,plan,reason);
+   await withProfileFollowTx(tx,ctx,input.employmentId,()=>applyWithdrawalTx(tx,ctx,plan,reason));
    return plan.preview;
   });
 }

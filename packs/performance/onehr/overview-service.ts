@@ -6,13 +6,10 @@ import {adminHomeTx,getAssessmentAdminReadiness} from './admin-agent-service';
 import {assessmentAdminReadCycleTx} from './admin-report-service';
 import {buildAssessmentOverview,type OverviewCounts} from './overview-model';
 /** Completion metadata only. One grouped query; no scoring, provider or per-person database calls. */
-export async function getAssessmentOverview(ctx:SessionContext,cycleId?:string){
- const result=await withPerformanceTenant(ctx,async tx=>{
-  const home=await adminHomeTx(tx),id=cycleId??home.active?.id;
-  if(!id)return null;
-  const {cycle,policy}=await assessmentAdminReadCycleTx(tx,id),year=Number(cycle.periodEnd.slice(0,4))+(policy.kind==='year_end'?1:0);
-  const groups=await tx.execute<OverviewCounts>(sql`
-   with visible as materialized (
+/** The reviews the overview counts, with what "done" means for KPIs: one rule for a count and the list it opens. */
+export function overviewReviews(cycleId:string,kind:string){
+ return sql`
+    select x.*,case when ${kind}='quarterly' then x.checked_in when ${kind}='early_year' then x.settings_approved else x.submitted end as pm_done from (
     select r.*,coalesce(c.parent_company_id,c.id) as group_id,coalesce(bg.legal_name,c.legal_name) as group_name,
      coalesce(bg.legal_name,'') as business_group,c.legal_name as company_name,
      jsonb_array_length(r.kpis)>0 as has_kpis,
@@ -21,8 +18,17 @@ export async function getAssessmentOverview(ctx:SessionContext,cycleId?:string){
      jsonb_array_length(r.kpis)>0 and not exists(select 1 from jsonb_array_elements(r.kpis) k where coalesce(k->>'setting','')<>'approved') as settings_approved
     from performance_onehr_review r join app.onehr_employment e on e.id=r.employment_id and e.tenant_id=r.tenant_id
     join company c on c.id=r.company_id and c.tenant_id=r.tenant_id left join company bg on bg.id=c.parent_company_id and bg.tenant_id=c.tenant_id
-    where r.cycle_id=${id}::uuid and r.tenant_id=app.current_tenant_id() and app.onehr_admin(r.company_id) and app.onehr_admin(e.company_id)
-     and app.assessment_review_participates(r.review_id) and (e.terminated_on is null or e.terminated_on>${todayInKualaLumpur()}::date)
+    where r.cycle_id=${cycleId}::uuid and r.tenant_id=app.current_tenant_id() and app.onehr_admin(r.company_id) and app.onehr_admin(e.company_id)
+     and app.assessment_review_participates(r.review_id) and (e.terminated_on is null or e.terminated_on>${todayInKualaLumpur()}::date)) x`;
+}
+
+export async function getAssessmentOverview(ctx:SessionContext,cycleId?:string){
+ const result=await withPerformanceTenant(ctx,async tx=>{
+  const home=await adminHomeTx(tx),id=cycleId??home.active?.id;
+  if(!id)return null;
+  const {cycle,policy}=await assessmentAdminReadCycleTx(tx,id),year=Number(cycle.periodEnd.slice(0,4))+(policy.kind==='year_end'?1:0);
+  const groups=await tx.execute<OverviewCounts>(sql`
+   with visible as materialized (${overviewReviews(id,policy.kind)}
    ), panels as (
     select v.group_id,count(*)::int as total,count(*) filter(where p.submitted_at is not null)::int as done from visible v
     join app.onehr_panel_members((select coalesce(array_agg(review_id),'{}'::uuid[]) from visible)) p on p.review_id=v.review_id and p.tenant_id=v.tenant_id where p.archived_at is null group by v.group_id
@@ -41,7 +47,7 @@ export async function getAssessmentOverview(ctx:SessionContext,cycleId?:string){
    )
    select v.group_id::text as id,v.group_name as name,v.business_group as "businessGroup",case when v.business_group='' then min(v.company_name) else '' end as company,count(*)::int as people,
     jsonb_build_object(
-     'pm',jsonb_build_object('total',count(*) filter(where v.has_kpis),'done',count(*) filter(where v.has_kpis and case when ${policy.kind}='quarterly' then v.checked_in when ${policy.kind}='early_year' then v.settings_approved else v.submitted end)),
+     'pm',jsonb_build_object('total',count(*) filter(where v.has_kpis),'done',count(*) filter(where v.has_kpis and v.pm_done)),
      'f360',jsonb_build_object('total',coalesce(max(p.total),0),'done',coalesce(max(p.done),0)),
      'competency',jsonb_build_object('total',count(*) filter(where jsonb_array_length(v.competencies)>0),'done',count(*) filter(where jsonb_array_length(v.competencies)>0 and v.competency_status in ('submitted','reviewed'))),
      'calibration',jsonb_build_object('total',coalesce(max(l.total),0),'done',coalesce(max(l.done),0)),

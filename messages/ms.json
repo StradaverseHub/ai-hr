@@ -3169,7 +3169,8 @@
           "movement_replace_blocked_companies": "Dikecualikan: anda mesti boleh menyelenggara setiap [[legalEntity.oneLower]] dalam sejarah pekerja ini, sebelum dan selepas import.",
           "movement_replace_blocked_settings": "Dikecualikan: polisi gaji atau perkongsian kos pekerja ini tidak dapat dikekalkan: %detail%",
           "movement_rate_required": "Mod bayaran harian atau sejam memerlukan kadar lebih daripada sifar. Isi Kadar (sehari) / (sejam).",
-          "movement_hire_date_mismatch": "Pada baris Diambil bekerja, Tarikh Berkuat Kuasa mesti Tarikh Sertai atau Tarikh Sertai Kumpulan (Pengambilan Pertama) selepas pembetulan."
+          "movement_hire_date_mismatch": "Pada baris Diambil bekerja, Tarikh Berkuat Kuasa mesti Tarikh Sertai atau Tarikh Sertai Kumpulan (Pengambilan Pertama) selepas pembetulan.",
+          "performance_change_refused": "Performance tidak membenarkan perubahan ini: %detail%"
         },
         "v2": {
           "type": "Jenis Pergerakan",
@@ -33296,31 +33297,53 @@
     "checkinHistory": "Check-in history",
     "participants": {
       "title": "Peserta kitaran",
-      "help": "Pekerja yang disahkan sebelum pembukaan atau berkhidmat lebih setahun semasa pembukaan menyertai secara lalai. HR boleh mengubah penyertaan. Kakitangan masih boleh memberi maklum balas kepada rakan. Menambah peserta mencipta semakan; import dan penetapan panel dibuat berasingan.",
+      "help": "Pekerja yang disahkan sebelum pembukaan, atau berkhidmat lebih setahun ketika pembukaan, mengambil bahagian secara lalai. Pentadbir boleh menambah atau mengeluarkan seseorang. Gred H, serta unit dan jabatan yang dikecualikan daripada kitaran, tidak mengambil bahagian. Menambah seseorang mewujudkan penilaiannya; import dan penugasan panel kekal berasingan.",
       "search": "Cari pekerja",
       "filter": "Paparkan peserta",
-      "out": "Tidak menyertai",
-      "changed": "Diubah oleh HR",
-      "all": "Semua pekerja",
+      "out": "Tidak mengambil bahagian",
+      "changed": "Ditambah atau dikeluarkan oleh pentadbir",
+      "all": "Semua orang",
       "employee": "Pekerja",
       "status": "Penyertaan",
       "actions": "Tindakan",
-      "add": "Sertakan",
+      "add": "Tambah",
       "remove": "Keluarkan",
-      "clear": "Pulihkan peraturan pembukaan",
+      "clear": "Tetapkan semula",
       "empty": "Tiada pekerja sepadan.",
       "previous": "Sebelumnya",
       "next": "Seterusnya",
-      "added": "Menyertai — ditambah oleh HR",
-      "removed": "Tidak menyertai — dikeluarkan oleh HR",
-      "confirmed": "Menyertai — disahkan",
-      "not_confirmed": "Tidak menyertai — belum disahkan",
-      "confirmed_after_open": "Tidak menyertai — disahkan selepas pembukaan",
+      "added": "Mengambil bahagian — ditambah oleh pentadbir",
+      "removed": "Tidak mengambil bahagian — dikeluarkan oleh pentadbir",
+      "confirmed": "Mengambil bahagian — telah disahkan",
+      "not_confirmed": "Tidak mengambil bahagian — belum disahkan",
+      "confirmed_after_open": "Tidak mengambil bahagian — disahkan selepas kitaran dibuka",
       "left": "Telah meninggalkan [[legalEntity.oneLower]]",
       "native_rule": "Dikecualikan oleh peraturan kelayakan kitaran",
       "existing_review": "Semakan sedia ada dikekalkan",
       "noReview": "Tiada rekod pembukaan; pilih Sertakan untuk mencipta semakan.",
-      "unit_out": "Not taking part — unit or department not taking part"
+      "unit_out": "Tidak mengambil bahagian — unit atau jabatannya tidak termasuk dalam kitaran ini",
+      "grade_h": "Tidak mengambil bahagian — Gred H: dinilai dalam Penilaian Gred H",
+      "gradeh": "Dalam Penilaian Gred H",
+      "unit": "Dikecualikan mengikut unit atau jabatan",
+      "confirmAddTitle": "Tambah ke kitaran ini?",
+      "confirmAdd": "Tambah {who} ke {cycle}? Semakan KPI dan kompetensinya sendiri menjadi sebahagian daripada kitaran ini. Jana sasaran KPI, kompetensi dan panel 360 seperti biasa.",
+      "confirmRemoveTitle": "Keluarkan daripada kitaran ini?",
+      "confirmRemove": "Keluarkan {who} daripada {cycle}? Bahagian penilaiannya sendiri (semakan KPI, kompetensi) tidak lagi diperlukan dan namanya keluar daripada senarai penentukuran. Dia masih boleh menilai rakan sekerja dalam 360. Apa yang telah dimasukkan kekal. 360 mereka, iaitu mereka yang dinilai, diarkibkan, jadi penilai mereka tidak lagi melihat mereka. Memasukkan mereka semula akan mengembalikan 360 mereka.",
+      "confirmClearTitle": "Kembali kepada peraturan pengesahan?",
+      "confirmClear": "Kosongkan tetapan pentadbir untuk {who}? Dia mengambil bahagian semula hanya jika disahkan sebelum {cycle} dibuka.",
+      "below_min_grade": "Tidak mengambil bahagian — di bawah gred jawatan minimum kitaran ini",
+      "below": "Di bawah JG {grade}",
+      "moved": "Masuk atau keluar mengikut tarikh pengesahan",
+      "movedIn": "Masuk: disahkan selepas kitaran dibuka",
+      "movedOut": "Keluar: belum disahkan. Apa yang telah dimasukkan kekal",
+      "createReview": "Cipta semakan",
+      "confirmCreateTitle": "Cipta semakan?",
+      "confirmCreate": "Cipta semakan {who} dalam {cycle}?",
+      "minGrade": "Gred jawatan terendah yang mengambil bahagian",
+      "everyone": "Semua orang",
+      "changeIt": "Ubah",
+      "confirmMinGradeTitle": "Ubah gred jawatan terendah?",
+      "confirmMinGrade": "Ubah siapa yang mengambil bahagian dalam {cycle}? Di bawah gred terendah, dan setiap gred huruf, tiada semakan sendiri, tidak dinilai dalam 360 dan tidak menilai orang lain. Panel sedia ada tidak berubah: bina semula di Panel."
     },
     "interimResult": "Keputusan semasa yang dikeluarkan",
     "interimReleaseHelp": "Penarafan ini masih boleh berubah semasa kalibrasi. Ganjaran menggunakan penilaian yang dimuktamadkan.",
@@ -33396,8 +33419,6 @@
     },
     "panelTarget": "Penilai maksimum setiap panel",
     "raterCap": "Bilangan orang paling ramai dinilai oleh seorang",
-    "panelLimits": "Saiz panel dan had penilai",
-    "panelLimitsHelp": "Angka yang lebih rendah tidak mengeluarkan sesiapa yang sudah berada dalam panel.",
     "savePanelLimits": "Simpan",
     "noMaximum": "Tiada had",
     "panelControls": "Urus panel maklum balas",
@@ -33592,7 +33613,8 @@
         "finalized": "Dimuktamadkan — dikekalkan",
         "add": "Penilai baharu",
         "short": "Tiada tambahan layak"
-      }
+      },
+      "atCap": "Sudah mencapai bilangan maksimum orang yang dinilai: {names}"
     },
     "progressAdmin": {
       "title": "Kemajuan semakan",
@@ -33616,7 +33638,8 @@
         "all": "Semua",
         "pending": "Belum bermula",
         "active": "Sedang berjalan",
-        "done": "Selesai"
+        "done": "Selesai",
+        "notdone": "Not done"
       },
       "modules": {
         "pm": "Prestasi",
@@ -33643,8 +33666,37 @@
         "not_started": "Belum bermula",
         "plan_closed": "Pelan ditutup",
         "plan_shared": "Dikongsi dengan pengurus",
-        "not_shared": "Belum dikongsi"
-      }
+        "not_shared": "Belum dikongsi",
+        "feedback_started": "Some feedback in",
+        "feedback_enough": "Enough to count",
+        "plan_draft": "Draft"
+      },
+      "steps": {
+        "checked_in": "Checked in",
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "reviewed": "Reviewed",
+        "enough": "Enough to count",
+        "every": "Every rating in",
+        "shared": "Shared",
+        "closed": "Closed",
+        "calibrated": "Calibrated"
+      },
+      "byGroup": "By group",
+      "byPerson": "By person",
+      "people": "People",
+      "notYet": "Not yet",
+      "behind": "Furthest behind: {name} ({count} not yet)",
+      "allRows": "All",
+      "noneOnFile": "(none on file)",
+      "jobGrade": "Job grade",
+      "jobTitle": "Job title",
+      "manager": "Line manager",
+      "detail": "Completed / total",
+      "lastChange": "Last change",
+      "employeeId": "Employee ID",
+      "name": "Name",
+      "exportCsv": "Export CSV"
     },
     "potentialReference": "Taburan rujukan potensi",
     "settingDraftSaving": "Menyimpan draf kad skor…",
@@ -34359,7 +34411,10 @@
         "label": "Leader type",
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
-        "bg": "[[groupRoot.one]] CEOs"
+        "bg": "[[groupRoot.one]] CEOs",
+        "lines": "Managers",
+        "switches": "Switches",
+        "chair": "Executive Chairman"
       },
       "companyFilter": "Company",
       "allCompanies": "All companies",
@@ -34455,6 +34510,142 @@
         "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
+      },
+      "seatConfirmTitle": "Change this seat?",
+      "seatConfirmReplace": "{incoming} comes in and {outgoing} leaves the seat.",
+      "seatConfirmFill": "{incoming} comes into the vacant seat.",
+      "seatConfirmEnd": "{outgoing} leaves the seat and it becomes vacant.",
+      "seatConfirmMove": "{incoming} also leaves the seat held now.",
+      "line": {
+        "kindLabel": "Which manager",
+        "lm": "Line manager",
+        "matrix": "Matrix manager",
+        "person": "Person",
+        "current": "Current holder:",
+        "nobody": "Nobody",
+        "next": "New manager",
+        "reason": "Reason",
+        "confirmTitle": "Change manager",
+        "confirmWho": "{person}: {from} leaves and {to} takes over.",
+        "moves": "Open assessments that move to the new manager: {list}.",
+        "movesNothing": "No open assessment moves.",
+        "matrixStays": "No open work moves with a matrix manager. KPI moderators already set stay as they are.",
+        "submittedStays": "Submitted work stays with whoever did it. No email is sent.",
+        "done": "Manager changed. Open assessments moved: {count}.",
+        "stays": {
+          "other-reviewer": "{cycle} stays with its own assessor.",
+          "assessment-started": "{cycle} stays: the manager assessment has started.",
+          "finalised": "{cycle} stays: it is final."
+        },
+        "needs": "Perlukan pengurus lini baharu ({count})",
+        "change": "Tukar",
+        "needsTitle": "Memerlukan pengurus talian baharu"
+      },
+      "switches": {
+        "title": "Leader switches",
+        "note": "What each leader role can do. A switch applies from their next click; administrators are never stopped.",
+        "on": "On",
+        "off": "Off",
+        "turnOff": "Switch off",
+        "turnOn": "Switch on",
+        "confirmOffTitle": "Switch this off?",
+        "confirmOnTitle": "Switch this on?",
+        "confirmOff": "{role}: \"{name}\" will be switched off. It applies from their next click.",
+        "confirmOn": "{role}: \"{name}\" will be switched on. It applies from their next click.",
+        "roles": {
+          "lm": "Line manager",
+          "mx": "Matrix manager",
+          "hod": "HOD",
+          "bu": "[[role.legalEntityCeo]]",
+          "bg": "[[groupRoot.one]] CEO",
+          "gc": "Group Chief"
+        }
+      },
+      "list": {
+        "search": "Cari mengikut nama, ID Pekerja atau unit",
+        "empty": "Tiada yang tertinggal.",
+        "noHod": "Unit tanpa HOD",
+        "noBuCeo": "Unit tanpa [[role.legalEntityCeo]]",
+        "noBgCeo": "[[groupRoot.one]] tanpa CEO",
+        "noLm": "Pekerja tanpa pengurus talian"
+      },
+      "chair": {
+        "seat": "In the seat",
+        "nobody": "Nobody",
+        "vacant": "Vacant",
+        "change": "Change",
+        "changeHolder": "Change who holds the seat",
+        "whoHolds": "Who holds it",
+        "searchPlaceholder": "Search a name, Employee ID or job, then pick",
+        "searchResults": "People found",
+        "searchNone": "No matches",
+        "searchClear": "Clear",
+        "savedLeft": "{who} is saved but has left, so nobody holds the seat now.",
+        "holderTitle": "Change who holds the seat?",
+        "holderReplace": "Make {who} the Executive Chairman? {holder} leaves the seat. One person holds it at a time.",
+        "holderFill": "Make {who} the Executive Chairman? One person holds it at a time.",
+        "emptyTitle": "Empty the seat?",
+        "emptyConfirm": "Take {who} out of the Executive Chairman's seat? Nobody holds it until you pick someone. The switches and the leaders you added stay.",
+        "team": "What they do for their team",
+        "teamAbout": "These switch only for him. The Line manager switches stay as they are for every other line manager, and do not show his.",
+        "rate360": "Rate in the 360",
+        "asLineManager": "As their line manager",
+        "fixed": "Fixed",
+        "ticks": {
+          "moderate": "Moderate their KPI results",
+          "behalf": "Assess on their behalf",
+          "competency": "Review their competency",
+          "plan": "Review and close their Career Plan"
+        },
+        "tickOn": "on: stays his",
+        "tickOff": {
+          "moderate": "off: nobody moderates; he sets their bands in his Talent Box",
+          "behalf": "off: nobody assesses for them",
+          "competency": "off: nobody reviews it; their own submitted self-assessment counts",
+          "plan": "off: nobody reviews it; it is final once they share it"
+        },
+        "ticksTitle": "Save his switches?",
+        "ticksConfirm": "Save what the Executive Chairman does for his team? It switches only for him.",
+        "box": "Their Talent Box",
+        "boxAbout": "Who he places at Year-End. His reports who are a [[groupRoot.one]] CEO or lead a Group Chief group come in by themselves, and each [[role.legalEntityCeo]] once their [[groupRoot.one]] CEO locks their unit. Add anyone else he places here. \"Senior leader\" or \"Group Chief\" sets the pill he finds them under; someone who leads a Group Chief group is a Group Chief already.",
+        "pickFirst": "Pick the Executive Chairman first: this is his box.",
+        "lockedNote": "His Talent Box is locked for {cycle} and his decision is final, so nobody can be added, moved or taken out now.",
+        "leader": "Leader",
+        "why": "Why",
+        "actions": "Actions",
+        "bgCeo": "[[groupRoot.one]] CEO",
+        "addedAs": "Added as {kind}",
+        "kinds": {
+          "gc": "Group Chief",
+          "senior": "Senior leader"
+        },
+        "states": {
+          "left": "Has left",
+          "in": "Taking part",
+          "out": "Not taking part"
+        },
+        "boxEmpty": "Nobody in it yet.",
+        "boxFoot": "[[role.legalEntityCeo]]s come in once their unit is locked.",
+        "add": "Add",
+        "addWho": "Who he places",
+        "boxAs": "In his box as",
+        "addTitle": "Add to his box?",
+        "addConfirm": "Add {who} to the Executive Chairman's Talent Box as {kind}? You can take them out again until he locks it.",
+        "toKind": "To {kind}",
+        "kindTitle": "Change where they sit?",
+        "kindConfirm": "Move {who} in the Executive Chairman's Talent Box to {kind}?",
+        "takeOutTitle": "Take them out of his box?",
+        "takeOutConfirm": "Take {who} out of his Talent Box? A move he made for them is dropped.",
+        "cycle": "This cycle",
+        "sees": "Sees results",
+        "seesWhen": "Once results are released to leaders (step 1)",
+        "lock": "Lock",
+        "lockNote": "One lock, final",
+        "locked": "Locked",
+        "lockOpen": "Open",
+        "save": "Save",
+        "cancel": "Cancel",
+        "remove": "Remove"
       }
     },
     "resultRelease": {
@@ -34817,6 +35008,324 @@
       "notTakingPart": "Not taking part",
       "openList": "Open late passes",
       "none": "No late passes are open."
+    },
+    "peopleSearch": {
+      "label": "Cari dalam",
+      "clear": "Kosongkan carian",
+      "submit": "Cari",
+      "searchPeople": "Cari orang",
+      "searchList": "Cari dalam senarai",
+      "noMatch": "Tiada yang sepadan.",
+      "field": {
+        "all": "Semua medan",
+        "name": "Nama",
+        "eid": "ID Pekerja",
+        "title": "Jawatan",
+        "grade": "Gred jawatan",
+        "email": "E-mel",
+        "unit": "Unit",
+        "dept": "Jabatan"
+      },
+      "placeholder": {
+        "all": "Cari nama, ID, jawatan, e-mel, gred",
+        "name": "Cari mengikut nama",
+        "eid": "Cari mengikut ID Pekerja",
+        "title": "Cari mengikut jawatan",
+        "grade": "Cari mengikut gred, cth. 14",
+        "email": "Cari mengikut e-mel",
+        "unit": "Cari mengikut unit",
+        "dept": "Cari mengikut jabatan"
+      },
+      "andUnit": ", unit",
+      "andDept": ", jabatan"
+    },
+    "adminLists": {
+      "title": {
+        "bu-people": "{subject}",
+        "lm-reports": "Bawahan terus {subject}",
+        "hod-people": "Orang di bawah ketua {subject}",
+        "ready-no-lm": "Tiada pengurus barisan",
+        "home-cell": "{subject}",
+        "profile-refused": "Perubahan belum diikuti"
+      },
+      "titleNarrowed": "{title} dalam kumpulan atau unit anda",
+      "sub": {
+        "bu-people": "",
+        "lm-reports": "Pengurus barisan mereka dalam rekod ialah {subject}.",
+        "hod-people": "{subject} ialah ketua jabatan mereka dalam rekod, dalam mana-mana kumpulan perniagaan.",
+        "ready-no-lm": "Mengambil bahagian, tanpa pengurus barisan yang masih ada.",
+        "home-cell": "Yang belum siap dahulu.",
+        "profile-refused": "Diubah dalam Personnel, belum dalam Prestasi, dan sebabnya."
+      },
+      "empty": {
+        "bu-people": "Tiada sesiapa dalam {subject} sekarang.",
+        "lm-reports": "Tiada sesiapa melapor kepada {subject}.",
+        "hod-people": "{subject} tidak mengetuai sesiapa.",
+        "ready-no-lm": "Semua orang ada pengurus barisan.",
+        "home-cell": "Tiada sesiapa dikira di sini.",
+        "profile-refused": "Prestasi mempunyai semua perubahan."
+      },
+      "buCeo": "CEO unit: {names}",
+      "vacant": "CEO unit: Kosong",
+      "note": {
+        "noManager": "Tiada pengurus barisan dalam rekod",
+        "ownManager": "Ditetapkan sebagai pengurus sendiri",
+        "managerLeft": "Pengurus barisan mereka telah berhenti",
+        "managerMissing": "Pengurus barisan mereka tidak ditemui",
+        "done": "Siap",
+        "notDone": "Belum siap",
+        "seats": "{done} daripada {total} masuk"
+      },
+      "loading": "Memuatkan…",
+      "unavailable": "Tidak tersedia",
+      "notFound": "Tidak ditemui",
+      "first": "Menunjukkan {shown} pertama daripada {total}."
+    },
+    "peoplePage": {
+      "title": "Orang",
+      "intro": "Cari orang dalam skop pentadbiran anda.",
+      "role": "Peranan OneHR",
+      "show": "Paparkan",
+      "who": "Kumpulan gred",
+      "apply": "Guna",
+      "empty": "Tiada yang sepadan dengan penapis ini.",
+      "unavailable": "Penapis ini belum tersedia di sini.",
+      "page": "Halaman {page} daripada {pages} · {total} orang",
+      "previous": "Sebelumnya",
+      "next": "Seterusnya",
+      "noLineManager": "Tiada pengurus barisan",
+      "roles": {
+        "all": "Semua orang",
+        "leads": "Sesiapa yang memimpin",
+        "lm": "Pengurus barisan",
+        "hod": "Ketua jabatan",
+        "buceo": "CEO unit",
+        "cg": "Penentukur",
+        "bgceo": "CEO kumpulan perniagaan",
+        "gc": "Ketua Kumpulan",
+        "none": "Belum ada peranan"
+      },
+      "shows": {
+        "active": "Aktif",
+        "unconfirmed": "Tiada tarikh pengesahan",
+        "left": "Telah berhenti",
+        "noemail": "Tiada e-mel",
+        "inreview": "Menyertai kitaran",
+        "notinreview": "Tidak menyertai kitaran",
+        "all": "Semua orang"
+      },
+      "whos": {
+        "all": "Semua gred",
+        "normal": "Bukan Gred H",
+        "gradeh": "Gred H"
+      },
+      "columns": {
+        "name": "Nama",
+        "eid": "ID Pekerja",
+        "title": "Jawatan",
+        "grade": "Gred jawatan",
+        "unit": "Unit",
+        "dept": "Jabatan"
+      },
+      "profileRefused": "Perubahan belum diikuti"
+    },
+    "personPage": {
+      "people": "People",
+      "cycle": "Cycle",
+      "view": "View",
+      "participants": "Participants",
+      "notAvailable": "Not available here yet",
+      "noneYet": "None yet",
+      "left": "Left",
+      "leftOn": "Left {date}",
+      "outOfScope": "Name not shown",
+      "takingPart": "Taking part in {cycle}",
+      "notTakingPart": "Not taking part in {cycle}",
+      "grade": "JG {grade}",
+      "calibratorUnknown": "Calibrator role: not available here yet",
+      "pastCycle": "Viewing {cycle}, a past cycle: read only.",
+      "role": {
+        "employee": "Employee",
+        "lm": "LM of {n}",
+        "hod": "HOD of {n}",
+        "buCeo": "BU CEO · {name}",
+        "calibrator": "CG · {name}",
+        "bgCeo": "BG CEO · {name}",
+        "groupChief": "Group Chief · {name}",
+        "matrix": "Matrix manager · {n, plural, one {# KPI} other {# KPIs}}"
+      },
+      "parts": {
+        "performance": "Performance",
+        "competency": "Competency",
+        "feedback": "360 Feedback",
+        "plan": "Career Plan",
+        "gradeh": "Grade H Appraisal"
+      },
+      "part": {
+        "off": "Not part of this cycle",
+        "noKpis": "No KPIs this cycle",
+        "kpis": "{n, plural, one {# KPI} other {# KPIs}} · {weight}%",
+        "moderated": "{n} of {total} moderated",
+        "held": "Shown once your result is released",
+        "competencies": "{n, plural, one {# competency} other {# competencies}}",
+        "panel": "Panel of {n}, target {target}",
+        "panelNoTarget": "Panel of {n}",
+        "submitted": "{n} submitted",
+        "roleChosen": "Future role chosen",
+        "noRole": "No future role chosen",
+        "roleHeld": "Future role shown once the plan is shared",
+        "plan": "Development plan {year} · {status} · {n, plural, one {# action} other {# actions}}",
+        "noPlan": "No development plan yet"
+      },
+      "planStatus": {
+        "draft": "Draft",
+        "shared": "Shared",
+        "closed": "Closed"
+      },
+      "competency": {
+        "none": "No competencies assigned",
+        "waiting": "Self-assessment not submitted yet",
+        "submitted": "Self-assessment submitted",
+        "counts": "Self-assessment submitted · nobody reviews it, so it counts",
+        "reviewed": "Reviewed by their manager"
+      },
+      "area": {
+        "cycle": "Cycle",
+        "reporting": "Reporting",
+        "performance": "Performance",
+        "feedback": "360 Feedback",
+        "competency": "Competency",
+        "plan": "Career Plan"
+      },
+      "why": {
+        "removed": "taken out by an admin",
+        "not_confirmed": "not confirmed yet",
+        "confirmed_after_open": "confirmed after the cycle opened",
+        "left": "has left",
+        "unit_out": "their unit isn't in this cycle",
+        "native_rule": "outside this cycle's rules"
+      },
+      "needs": {
+        "title": "Needs attention · {n}",
+        "nothing": "Nothing needed.",
+        "unchecked": "Not checked here yet: {list}.",
+        "notTaking": "Not taking part in {cycle}: {why}",
+        "noLm": "No line manager",
+        "lmLeft": "Their line manager has left",
+        "noHod": "No HOD, so no department review for them",
+        "hodLeft": "Their HOD has left",
+        "noBuCeo": "{unit} has no BU CEO",
+        "noGroup": "No business group on record",
+        "noBgCeo": "{group} has no BG CEO",
+        "noKpis": "No KPIs this cycle",
+        "kpiFileGone": "{kpi} has no supporting file since one was removed",
+        "kpisHeld": "{n, plural, one {# KPI line} other {# KPI lines}} to set on {group}'s {framework}",
+        "noModerator": "{n, plural, one {# KPI} other {# KPIs}} with no moderator",
+        "moderatorLeft": "{n, plural, one {# KPI} other {# KPIs}} whose moderator has left",
+        "weights": "Their KPI weights add up to {weight}%, not 100%",
+        "panelTarget": "The panel has {n} of a target {target}",
+        "panelMinimum": "The panel has {n}, below the {minimum} needed to score",
+        "raterReopened": "{who}'s rating of {rated} is reopened",
+        "partReopened": "Reopened by {who}, not sent again yet"
+      },
+      "unchecked": {
+        "files": "KPI files",
+        "held": "KPI lines waiting on a framework",
+        "reopened": "reopened submissions",
+        "gradeh": "Grade H Appraisal"
+      },
+      "go": {
+        "set": "Set",
+        "change": "Change",
+        "add": "Add",
+        "see": "See",
+        "open": "Open",
+        "leaders": "Leaders",
+        "jobDetails": "Open",
+        "takingPart": "Open"
+      },
+      "log": {
+        "title": "What changed for {name}",
+        "none": "No changes on record.",
+        "system": "System"
+      },
+      "change": {
+        "line": "Line manager changed",
+        "hodSet": "HOD set",
+        "hodEnded": "HOD removed",
+        "seatSet": "Leader seat given",
+        "seatEnded": "Leader seat ended",
+        "takingPart": "Taking part changed",
+        "released": "Result released",
+        "revoked": "Result release taken back",
+        "releasedLeaders": "Result released to their leaders",
+        "revokedLeaders": "Release to their leaders taken back"
+      },
+      "profile": {
+        "title": "Profile",
+        "unit": "Business unit",
+        "group": "Business group",
+        "dept": "Department",
+        "title2": "Job title",
+        "grade": "Job grade",
+        "joined": "Joined",
+        "email": "Work email",
+        "noEmail": "No work email",
+        "lm": "Line manager",
+        "matrix": "Matrix manager",
+        "hod": "HOD",
+        "buCeo": "BU CEO",
+        "bgCeo": "BG CEO"
+      }
+    },
+    "cycleReadiness": {
+      "title": "Ready list",
+      "ready": "Ready",
+      "notReady": "Not ready",
+      "close": "Close",
+      "confirmTitle": "Close {name}?",
+      "confirmBody": "Unfinished reviews are kept. This releases nothing.",
+      "people": "{count} people",
+      "blockers": "Before closing",
+      "notes": "Also noted",
+      "state_done": "Done",
+      "state_partial": "Partly done",
+      "state_todo": "To do",
+      "state_waiting": "Waiting",
+      "state_not_checked": "Not checked"
+    },
+    "cycleStart": {
+      "kind": "Jenis kitaran",
+      "kindNone": "Tidak ditetapkan",
+      "kind0": "Awal Tahun",
+      "kind1": "Pertengahan Tahun",
+      "kind2": "Akhir Tahun",
+      "kpiSetting": "Penetapan KPI",
+      "start": "Mulakan kitaran",
+      "title": "Mulakan {name}?",
+      "body": "Mulakan {name}? Ia disimpan sebagai draf dan tiada sesiapa melihatnya sehingga dibuka. Belum ada bahagian kitaran baharu yang mempunyai tarikh.",
+      "people": "Orang yang mengambil bahagian: {count}",
+      "dates": "Tarikh: {from} hingga {to}",
+      "moduleList": "Modul: {list}",
+      "none": "Tiada"
+    },
+    "panelRules": {
+      "title": "Peraturan panel",
+      "help": "Bilangan orang dalam panel 360 dan bilangan orang yang boleh dinilai oleh seorang penilai dalam satu kitaran. Penilai sedia ada tidak dikeluarkan.",
+      "readonly": "Hanya pentadbir utama boleh mengubah peraturan ini.",
+      "defaultTitle": "Lalai untuk setiap kitaran",
+      "cycleTitle": "Kitaran ini",
+      "size": "Orang dalam satu panel",
+      "cap": "Bilangan maksimum orang yang dinilai oleh seorang",
+      "none": "Tiada maksimum",
+      "save": "Simpan",
+      "defaultConfirm": "Simpan peraturan panel lalai? Setiap kitaran terbuka tanpa peraturan sendiri akan mengikutinya.",
+      "cycleConfirm": "Simpan peraturan panel ini untuk kitaran ini sahaja?",
+      "own": "Kitaran ini mempunyai peraturan sendiri.",
+      "follows": "Kitaran ini mengikut lalai.",
+      "closed": "Kitaran ini telah diarkibkan, jadi peraturannya hanya boleh dibaca.",
+      "follow": "Ikut lalai",
+      "followConfirm": "Peraturan kitaran ini dikosongkan dan ia mengikut lalai."
     }
   },
   "performanceCore": {
@@ -42296,7 +42805,8 @@
       "builtByAgent": "Built by the agent",
       "latePasses": "Late passes",
       "kpiTargets": "KPI targets",
-      "buKpis": "Unit KPIs"
+      "buKpis": "Unit KPIs",
+      "downloads": "Muat turun"
     },
     "state": {
       "on": "On for {cycle}",
@@ -42318,6 +42828,15 @@
       "noneLate": "No one is late.",
       "submitted": "{done} of {assigned} submitted",
       "more": "{count, plural, one {# more} other {# more}} in Run"
+    },
+    "downloads": {
+      "title": "Muat turun",
+      "description": "Semua muat turun Prestasi yang boleh anda buka. Setiap fail ialah Excel.",
+      "download": "Muat turun",
+      "open": "Buka",
+      "file": "Fail",
+      "none": "Tiada apa untuk anda muat turun dalam kitaran ini.",
+      "people": "Laporan kakitangan"
     }
   },
   "ownLeaveChange": {
@@ -60626,5 +61145,12 @@
       "goCalibration": "AI+ Calibration",
       "goTalentBox": "AI+ Talent Box"
     }
+  },
+  "performanceMoves": {
+    "title": "Apa yang berubah dalam Prestasi",
+    "missing": "Tiada perubahan: {units} tidak dipadankan dengan satu unit.",
+    "refused": "Perubahan ini akan ditolak:",
+    "more": "{count} orang lagi turut berubah. Mereka tidak disenaraikan di sini.",
+    "failed": "Senarai ini tidak dapat disediakan. Perubahan masih boleh disimpan."
   }
 }

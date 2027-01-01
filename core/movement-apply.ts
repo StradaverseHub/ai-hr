@@ -28,6 +28,7 @@ import { withTenant, type SessionContext } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { domainEvent, employment,employmentPaymentMethodHistory } from '../db/schema';
 import { applyDueMovementsTx } from './movement';
+import { catchUpProfiles } from '../packs/performance/onehr/profile-change-catch-up';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 // Workforce authorizes the actual transaction principal; the dated intent remains a ledger fact.
 import {assertWorkforceEmploymentTx} from './workforce-access';
@@ -109,6 +110,7 @@ export async function sweepDueMovements(
   let applied = 0;
   let noop = 0;
   let failed = 0;
+  const failures = new Map<string, unknown>();
   for (const c of candidates) {
     if (!c.employmentId) continue;
     try {
@@ -153,6 +155,7 @@ export async function sweepDueMovements(
       }
     } catch (e) {
       failed += 1;
+      failures.set(c.employmentId, e);
       console.warn(
         `movement-apply: employment ${c.employmentId} — scheduled movement could not be applied: ${failureMessage(e)}`,
       );
@@ -171,6 +174,13 @@ export async function sweepDueMovements(
         payload: { today, applied, noop, failed },
       }),
     );
+  }
+
+  // OneHR's copy of everyone's unit, department, grade and title, after tonight's movements. Never costs a movement.
+  try {
+    await catchUpProfiles(ctx, failures, runTransaction);
+  } catch (e) {
+    console.warn(`movement-apply: OneHR's profile catch-up did not finish: ${failureMessage(e)}`);
   }
 
   return { applied, noop, failed };

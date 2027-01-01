@@ -1,3 +1,4 @@
+import { withProfileFollowTx } from '../performance/onehr/profile-change-store';
 import { lockAccessConfigurationReadTx } from '../../core/access-configuration-lock';
 // Kernel and physical worker consumers enter Rewards through its public boundary.
 export {rewardPlanReviewsJobHandler} from './review-plans-job';
@@ -2041,7 +2042,7 @@ async function postRewardEffectTx(tx:Tx,ctx:SessionContext,unitId:string,revisio
         const matches=prepared.uploaded?await tx.select({id:jobGrade.id}).from(jobGrade).where(and(sql`app.architecture_grade(${jobGrade.code})=${e.recommendation.promotionGrade}`,sql`app.architecture_grade_assignable(${jobGrade.id})`)).limit(2):null;
         const grade=matches?(matches.length===1?matches[0]:null):(await tx.select().from(jobGrade).where(isNull(jobGrade.archivedAt))).find(g=>g.code.replace(/^JG\s*/i,'')===e.recommendation.promotionGrade);
         if (!grade) throw new RewardError('The approved promotion grade does not exist in Job Grades.');
-        await setEmploymentGrade(ctx, { employmentId: emp.id, gradeId: grade.id }, tx);
+        await withProfileFollowTx(tx, ctx, emp.id, () => setEmploymentGrade(ctx, { employmentId: emp.id, gradeId: grade.id }, tx));
       }
       const award = e.bonusCents + e.lumpCents;
       if ((award||!prepared.uploaded&&isSeniorPlanMember(unit.policy,e.facts,e.source.grade)) && batchId) {

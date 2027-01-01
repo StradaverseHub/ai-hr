@@ -18,7 +18,7 @@ export { draftOnehrNarrative } from './onehr/ai';
 export { getReviewConversation, sendReviewMessage, keepCompetencyReflection, type ConversationStage, type ReviewMessage } from './onehr/conversation';
 export { getCalibrationConversation,sendCalibrationMessage } from './onehr/calibration-conversation';
 
-export { previewAssessmentParticipantsTx, snapshotAssessmentParticipantsTx, assessmentParticipantsTx, setAssessmentParticipation } from './onehr/participation-service';
+export { previewAssessmentParticipantsTx, snapshotAssessmentParticipantsTx, assessmentParticipantsTx, setAssessmentParticipation, setAssessmentMinJobGrade } from './onehr/participation-service';
 // D-P1-22 (ADR-0150): the cycle exclusion rule.
 export { listUnitExclusionRules, previewUnitExclusion, saveUnitExclusion, endUnitExclusion, unitExclusionPlanTx, type UnitExclusionScope } from './onehr/unit-exclusion-service';
 export { planUnitExclusion, planKpiLine, dedupeChain, fullPanelTarget, type UnitExclusionPlan, type UnitExclusionFacts } from './onehr/unit-exclusion-model';
@@ -34,6 +34,7 @@ export { importAssessmentArchitecture, generateAssessmentProfiles, saveAssessmen
 
 export { getFeedbackConversation, sendFeedbackMessage } from './onehr/feedback-conversation';
 
+export { getPanelRules, savePanelRuleDefaults, saveCyclePanelRules } from './onehr/panel-rules';
 export { buildAssessmentPanels, importAssessmentPanels } from './onehr/panel-admin-service';
 
 export { getAssessmentProgress, exportAssessmentProgress, getAssessmentAssessorProgress, exportAssessmentAssessorProgress } from './onehr/progress-service';
@@ -68,8 +69,13 @@ export {saveAssessmentTalentRemark} from './onehr/service';
 export {askPerformanceGuide,getPerformanceGuideReport,exportPerformanceGuideReport,getPerformanceGuideFacts} from './onehr/guide-service';
 
 export {getAssessmentAdminAssistant,askAssessmentAdmin,runAssessmentAdminAction,getAssessmentAdminReadiness,getAssessmentAdminIndex} from './onehr/admin-agent-service';
-export {getAssessmentAdminReport,buildAssessmentAdminReport,getAssessmentAdminReportHistory,exportAssessmentAdminReport,assessmentAdminReportLinks,assessmentAdminReportCsv} from './onehr/admin-report-service';
+export {getAssessmentAdminReport,buildAssessmentAdminReport,getAssessmentAdminReportHistory,exportAssessmentAdminReport,assessmentAdminReportLinks} from './onehr/admin-report-service';
 export {buildAssessmentAdminWorkbook} from './onehr/admin-report-xlsx';
+export {reportRegistry,progressReportKey,type ReportKey} from './onehr/report-registry';
+export {listReports,reportOpen,calibrationReportOpen} from './onehr/report-access-service';
+export {addWorkingDays,isWorkingDay} from './onehr/working-days';
+export type {WorkingDayBasis} from './onehr/working-days';
+export {workingDayCalendarTx} from './onehr/working-days-service';
 
 export {getAssessmentOverview} from './onehr/overview-service';
 
@@ -78,6 +84,11 @@ export {listMyCalibrationSessions,hasCalibrationAssignment,pendingCalibrationTas
 // WP-B2 — leader seat registry (BU CEO, BG CEO, group chief), HOD assignment, calibration groups, generated scopes.
 export {listLeaderSeats,appointLeaderSeat,endLeaderSeat,listHodAssignments,previewHodChange,applyHodChange,listCalibrationGroups,createCalibrationGroup,renameCalibrationGroup,retireCalibrationGroup,listCalibrationGroupMembers,addCalibrationGroupMembers,endCalibrationGroupMember,generateCalibrationScopes,importLeaders,type LeaderSeatRow,type HodAssignmentRow,type HodPlan,type HodPreviewRow,type GeneratedScopes} from './onehr/leader-seat-service';
 export {getLeaderRoster,type LeaderRoster,type LeaderRosterPerson,type LeaderRosterCompany} from './onehr/leader-roster-service';
+export {listLeaderSwitchesOff,setLeaderSwitch} from './onehr/leader-switch-service';
+export {chairState} from './onehr/chair-state';
+export {readChairBox,saveChair,changeChairMember} from './onehr/chair-service';
+export {CHAIR_KIND_LABEL,CHAIR_PILL_LABEL,CHAIR_TICKS} from './onehr/chair-model';
+export {LEADER_SWITCHES,SWITCH_LABEL,type SwitchRole} from './onehr/leader-switch-model';
 export {LEADER_SEAT_TYPES,mapLeaderImport,partitionHodPlan,hodPlanFingerprint,type LeaderSeatType,type HodBlocker,type HodWarning,type LeaderImportInput,type LeaderImportPlan} from './onehr/leader-seat-model';
 // WP-C (APR-022) — the HOD department view (read-only) and its link flag.
 export {getDepartmentView,hasDepartmentView,type DepartmentView} from './onehr/department-view';
@@ -98,3 +109,7 @@ export {performanceHomeLayout,homeNext,homeSlot,notInReason,teamCounts,toolDoors
 
 export {performanceAnalysisSourceTx} from './onehr/analysis-source';
 export {prepareMobilePerformanceReview} from './mobile-review';
+export {readPersonLine,previewPersonLine,applyPersonLine} from './onehr/person-line-service';
+export * from './onehr/admin-lists';
+export * from './onehr/people-find-service';
+export {readPersonAdmin,type PersonAdmin,type PersonAdminPorts} from './onehr/person-admin-service';

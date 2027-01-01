@@ -10032,6 +10032,118 @@
       "when": 1795495017500,
       "tag": "17500_onehr_reminder_openings",
       "breakpoints": true
+    },
+    {
+      "idx": 20901,
+      "version": "7",
+      "when": 1795495017501,
+      "tag": "17501_onehr_admin_role_writes",
+      "breakpoints": true
+    },
+    {
+      "idx": 20902,
+      "version": "7",
+      "when": 1795495017502,
+      "tag": "17502_onehr_admin_role_holders",
+      "breakpoints": true
+    },
+    {
+      "idx": 20903,
+      "version": "7",
+      "when": 1795495017503,
+      "tag": "17503_onehr_admin_role_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 20904,
+      "version": "7",
+      "when": 1795495017504,
+      "tag": "17504_onehr_user_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 20905,
+      "version": "7",
+      "when": 1795495017505,
+      "tag": "17505_onehr_person_user_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 20906,
+      "version": "7",
+      "when": 1795495017506,
+      "tag": "17506_onehr_hod_any_group",
+      "breakpoints": true
+    },
+    {
+      "idx": 20907,
+      "version": "7",
+      "when": 1795495017507,
+      "tag": "17507_onehr_chair_box",
+      "breakpoints": true
+    },
+    {
+      "idx": 20908,
+      "version": "7",
+      "when": 1795495017508,
+      "tag": "17508_onehr_leader_switches",
+      "breakpoints": true
+    },
+    {
+      "idx": 20909,
+      "version": "7",
+      "when": 1795495017509,
+      "tag": "17509_onehr_leaver",
+      "breakpoints": true
+    },
+    {
+      "idx": 20910,
+      "version": "7",
+      "when": 1795495017510,
+      "tag": "17510_onehr_import_run",
+      "breakpoints": true
+    },
+    {
+      "idx": 20911,
+      "version": "7",
+      "when": 1795495017511,
+      "tag": "17511_onehr_pbt_achievement_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 21000,
+      "version": "7",
+      "when": 1795495017600,
+      "tag": "17600_onehr_participation_floor_live",
+      "breakpoints": true
+    },
+    {
+      "idx": 21100,
+      "version": "7",
+      "when": 1795495017700,
+      "tag": "17700_onehr_profile_change",
+      "breakpoints": true
+    },
+    {
+      "idx": 21150,
+      "version": "7",
+      "when": 1795495017750,
+      "tag": "17750_onehr_profile_catch_up",
+      "breakpoints": true
+    },
+    {
+      "idx": 21200,
+      "version": "7",
+      "when": 1795495017800,
+      "tag": "17800_onehr_panel_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 21300,
+      "version": "7",
+      "when": 1795495017900,
+      "tag": "17900_onehr_chair_calc",
+      "breakpoints": true
     }
   ]
 }

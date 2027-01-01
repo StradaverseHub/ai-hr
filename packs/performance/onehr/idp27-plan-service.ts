@@ -25,7 +25,6 @@ const LEFT = 'This employee has left.';
 const SETTING_FINAL = 'Their 2027 KPI setting is already final.';
 const SETTING_UNREAD = "The 2027 KPI setting can't be checked right now.";
 const CHAIR_OFF = 'The Executive Chairman is not moderating this team.';
-const CHAIR_UNREAD = "The Executive Chairman's Moderate setting can't be checked right now.";
 
 type Cycle = Awaited<ReturnType<typeof loadCycle>>;
 
@@ -75,9 +74,7 @@ async function shutReason(tx: Tx, employmentId: string, cycle: Cycle): Promise<s
   try { assertWindow(cycle.policy, 'pm_setting_approve'); } catch (e) { return (e as Error).message; }
   const settingFinal = await kpiSettingFinal(tx, employmentId, planYear(cycle));
   if (settingFinal !== false) return settingFinal ? SETTING_FINAL : SETTING_UNREAD;
-  const chairOff = await chairModerateOff(tx, employmentId);
-  if (chairOff !== false) return chairOff ? CHAIR_OFF : CHAIR_UNREAD;
-  return null;
+  return await chairModerateOff(tx, cycle.native.id, employmentId) ? CHAIR_OFF : null;
 }
 
 function planYear(cycle: Cycle) {

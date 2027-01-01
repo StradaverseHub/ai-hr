@@ -80,6 +80,8 @@ import { addEmploymentPeriod, EMPLOYMENT_PERIOD_UNITS } from '../lib/employment-
 import { PAYMENT_METHODS, bankTransferLacksBank, type PaymentMethod } from '../lib/payment-methods';
 import { contractPeriodIssues } from '../lib/contract-period';
 import { ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
+import { followEmploymentLeavingTx } from '../packs/performance/onehr/leaver-follow-service';
+import { withProfileFollowTx } from '../packs/performance/onehr/profile-change-store';
 import {
   domainEvent,
   person,
@@ -1020,6 +1022,9 @@ export async function terminateEmploymentTx(
     });
   }
   if (priorExit) await correctLeaveForLastDayTx(tx, ctx, p.employmentId, priorExit, { ...priorExit, terminatedOn: p.terminationDate });
+
+  // OneHR: open work stops and the admin role is retired, in this same transaction.
+  await followEmploymentLeavingTx(tx, p.employmentId);
 }
 
 /**
@@ -1129,6 +1134,7 @@ export async function reverseTerminationTx(
   });
   await recordEmploymentOrganisationTagsTx(tx,ctx,{employmentId:p.employmentId,companyId:emp.companyId,asOf:p.terminationDate,trigger:'movement'});
   await correctLeaveForLastDayTx(tx, ctx, p.employmentId, emp, { ...emp, terminatedOn: null });
+  await followEmploymentLeavingTx(tx, p.employmentId);
   return { reopenedAssignmentId: closed?.id ?? null, reopenedReportingLineIds: reopened };
 }
 
@@ -2789,7 +2795,7 @@ export async function changeEmploymentCompany(
 ) {
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
-  return withTenant(ctx, async (tx) => {
+  return withTenant(ctx, (tx) => withProfileFollowTx(tx, ctx, p.employmentId, async () => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     await assertWorkforceEmploymentTx(tx,ctx,p.employmentId,'maintain');
@@ -2928,7 +2934,7 @@ export async function changeEmploymentCompany(
     });
 
     return { employmentId: p.employmentId, from: emp.companyId, to: p.newCompanyId };
-  });
+  }));
 }
 
 /**

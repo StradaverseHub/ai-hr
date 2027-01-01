@@ -3169,7 +3169,8 @@
           "movement_replace_blocked_companies": "未纳入：您必须能够维护该员工历史中（导入前后）的每一个[[legalEntity.oneLower]]。",
           "movement_replace_blocked_settings": "未纳入：无法保留该员工的薪资政策或成本分摊：%detail%",
           "movement_rate_required": "按日或按小时的支付方式需要大于零的费率。请填写费率（每日）/（每小时）。",
-          "movement_hire_date_mismatch": "在入职行中，生效日期必须是更正后的入职日期或集团入职日期（首次入职）。"
+          "movement_hire_date_mismatch": "在入职行中，生效日期必须是更正后的入职日期或集团入职日期（首次入职）。",
+          "performance_change_refused": "Performance 不允许此更改：%detail%"
         },
         "v2": {
           "type": "人事异动类型",
@@ -33296,31 +33297,53 @@
     "checkinHistory": "Check-in history",
     "participants": {
       "title": "周期参与人员",
-      "help": "在周期开放前已转正，或开放时服务超过一年的员工默认参与。人力资源可调整参与状态。未参与者仍可向同事提供反馈。纳入员工将创建评估；导入和评审组分配需另行进行。",
+      "help": "开启前已转正，或开启时服务超过一年的员工默认参与。管理员可以添加或移出某人。H 级员工以及被排除在本周期外的单位和部门不参与。添加某人会创建其考核；导入与评审小组分配仍需单独处理。",
       "search": "搜索员工",
       "filter": "显示参与人员",
       "out": "未参与",
-      "changed": "人力资源已调整",
-      "all": "所有员工",
+      "changed": "由管理员添加或移出",
+      "all": "全部人员",
       "employee": "员工",
       "status": "参与状态",
       "actions": "操作",
-      "add": "纳入",
+      "add": "添加",
       "remove": "移出",
-      "clear": "恢复开放时规则",
+      "clear": "重置",
       "empty": "没有匹配的员工。",
       "previous": "上一页",
       "next": "下一页",
-      "added": "参与 — 人力资源已纳入",
-      "removed": "未参与 — 人力资源已移出",
+      "added": "参与 — 由管理员添加",
+      "removed": "未参与 — 由管理员移出",
       "confirmed": "参与 — 已转正",
       "not_confirmed": "未参与 — 尚未转正",
-      "confirmed_after_open": "未参与 — 开放后转正",
+      "confirmed_after_open": "未参与 — 周期开启后才转正",
       "left": "已离职",
       "native_rule": "不符合周期资格规则",
       "existing_review": "保留现有评估",
       "noReview": "无开放时快照；选择纳入以创建评估。",
-      "unit_out": "Not taking part — unit or department not taking part"
+      "unit_out": "未参与 — 其单位或部门不在本周期内",
+      "grade_h": "未参与 — H 级：在 H 级考核中评定",
+      "gradeh": "属于 H 级考核",
+      "unit": "按单位或部门排除",
+      "confirmAddTitle": "添加到本周期？",
+      "confirmAdd": "将 {who} 添加到 {cycle}？其本人的 KPI 跟进与能力评估将纳入本周期。请照常生成其 KPI 目标、能力项和 360 评审小组。",
+      "confirmRemoveTitle": "从本周期移出？",
+      "confirmRemove": "将 {who} 从 {cycle} 移出？其本人的考核部分（KPI 跟进、能力评估）不再要求完成，并从校准名单中移除。其仍可在 360 中评价同事。已填写的内容会保留。以其为被评人的 360 会归档，评分人将不再看到此人。将其重新纳入后，360 会恢复。",
+      "confirmClearTitle": "恢复为转正规则？",
+      "confirmClear": "清除对 {who} 的管理员设置？只有在 {cycle} 开启前已转正，才会重新参与。",
+      "below_min_grade": "不参与 — 低于本周期的最低职级",
+      "below": "低于 JG {grade}",
+      "moved": "因转正日期加入或退出",
+      "movedIn": "加入：周期开启后已转正",
+      "movedOut": "退出：尚未转正。已填写的内容会保留",
+      "createReview": "创建评估",
+      "confirmCreateTitle": "创建评估？",
+      "confirmCreate": "为 {who} 创建 {cycle} 的评估？",
+      "minGrade": "参与的最低职级",
+      "everyone": "所有人",
+      "changeIt": "更改",
+      "confirmMinGradeTitle": "更改最低职级？",
+      "confirmMinGrade": "更改 {cycle} 的参与人员？低于最低职级以及所有字母职级的员工没有自己的评估，不在 360 中被评分，也不评他人。现有评审小组不变：请在评审小组页面重建。"
     },
     "interimResult": "当前已发布结果",
     "interimReleaseHelp": "校准期间这些评级仍可能变更。奖励模块使用最终确定的评估结果。",
@@ -33396,8 +33419,6 @@
     },
     "panelTarget": "每组最多评估人数",
     "raterCap": "每人最多评估人数",
-    "panelLimits": "评估小组人数与评估上限",
-    "panelLimitsHelp": "调低数字不会移除已在小组中的任何人。",
     "savePanelLimits": "保存",
     "noMaximum": "不设上限",
     "panelControls": "管理反馈评估组",
@@ -33592,7 +33613,8 @@
         "finalized": "已定稿，保留原名单",
         "add": "新增评估者",
         "short": "无符合条件的新增人员"
-      }
+      },
+      "atCap": "已达每人最多评估人数：{names}"
     },
     "progressAdmin": {
       "title": "评审进度",
@@ -33616,7 +33638,8 @@
         "all": "全部",
         "pending": "未开始",
         "active": "进行中",
-        "done": "已完成"
+        "done": "已完成",
+        "notdone": "Not done"
       },
       "modules": {
         "pm": "绩效",
@@ -33643,8 +33666,37 @@
         "not_started": "未开始",
         "plan_closed": "计划已关闭",
         "plan_shared": "已与经理分享",
-        "not_shared": "未分享"
-      }
+        "not_shared": "未分享",
+        "feedback_started": "Some feedback in",
+        "feedback_enough": "Enough to count",
+        "plan_draft": "Draft"
+      },
+      "steps": {
+        "checked_in": "Checked in",
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "reviewed": "Reviewed",
+        "enough": "Enough to count",
+        "every": "Every rating in",
+        "shared": "Shared",
+        "closed": "Closed",
+        "calibrated": "Calibrated"
+      },
+      "byGroup": "By group",
+      "byPerson": "By person",
+      "people": "People",
+      "notYet": "Not yet",
+      "behind": "Furthest behind: {name} ({count} not yet)",
+      "allRows": "All",
+      "noneOnFile": "(none on file)",
+      "jobGrade": "Job grade",
+      "jobTitle": "Job title",
+      "manager": "Line manager",
+      "detail": "Completed / total",
+      "lastChange": "Last change",
+      "employeeId": "Employee ID",
+      "name": "Name",
+      "exportCsv": "Export CSV"
     },
     "potentialReference": "潜力参考分布",
     "settingDraftSaving": "正在保存计分卡草稿…",
@@ -34359,7 +34411,10 @@
         "label": "Leader type",
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
-        "bg": "[[groupRoot.one]] CEOs"
+        "bg": "[[groupRoot.one]] CEOs",
+        "lines": "Managers",
+        "switches": "Switches",
+        "chair": "Executive Chairman"
       },
       "companyFilter": "Company",
       "allCompanies": "All companies",
@@ -34455,6 +34510,142 @@
         "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
+      },
+      "seatConfirmTitle": "Change this seat?",
+      "seatConfirmReplace": "{incoming} comes in and {outgoing} leaves the seat.",
+      "seatConfirmFill": "{incoming} comes into the vacant seat.",
+      "seatConfirmEnd": "{outgoing} leaves the seat and it becomes vacant.",
+      "seatConfirmMove": "{incoming} also leaves the seat held now.",
+      "line": {
+        "kindLabel": "Which manager",
+        "lm": "Line manager",
+        "matrix": "Matrix manager",
+        "person": "Person",
+        "current": "Current holder:",
+        "nobody": "Nobody",
+        "next": "New manager",
+        "reason": "Reason",
+        "confirmTitle": "Change manager",
+        "confirmWho": "{person}: {from} leaves and {to} takes over.",
+        "moves": "Open assessments that move to the new manager: {list}.",
+        "movesNothing": "No open assessment moves.",
+        "matrixStays": "No open work moves with a matrix manager. KPI moderators already set stay as they are.",
+        "submittedStays": "Submitted work stays with whoever did it. No email is sent.",
+        "done": "Manager changed. Open assessments moved: {count}.",
+        "stays": {
+          "other-reviewer": "{cycle} stays with its own assessor.",
+          "assessment-started": "{cycle} stays: the manager assessment has started.",
+          "finalised": "{cycle} stays: it is final."
+        },
+        "needs": "需要新的直属经理（{count}）",
+        "change": "更改",
+        "needsTitle": "需要新的直属经理"
+      },
+      "switches": {
+        "title": "Leader switches",
+        "note": "What each leader role can do. A switch applies from their next click; administrators are never stopped.",
+        "on": "On",
+        "off": "Off",
+        "turnOff": "Switch off",
+        "turnOn": "Switch on",
+        "confirmOffTitle": "Switch this off?",
+        "confirmOnTitle": "Switch this on?",
+        "confirmOff": "{role}: \"{name}\" will be switched off. It applies from their next click.",
+        "confirmOn": "{role}: \"{name}\" will be switched on. It applies from their next click.",
+        "roles": {
+          "lm": "Line manager",
+          "mx": "Matrix manager",
+          "hod": "HOD",
+          "bu": "[[role.legalEntityCeo]]",
+          "bg": "[[groupRoot.one]] CEO",
+          "gc": "Group Chief"
+        }
+      },
+      "list": {
+        "search": "按姓名、员工编号或单位搜索",
+        "empty": "没有缺漏。",
+        "noHod": "没有部门主管的单位",
+        "noBuCeo": "没有[[role.legalEntityCeo]]的单位",
+        "noBgCeo": "没有 CEO 的[[groupRoot.one]]",
+        "noLm": "没有直属经理的员工"
+      },
+      "chair": {
+        "seat": "In the seat",
+        "nobody": "Nobody",
+        "vacant": "Vacant",
+        "change": "Change",
+        "changeHolder": "Change who holds the seat",
+        "whoHolds": "Who holds it",
+        "searchPlaceholder": "Search a name, Employee ID or job, then pick",
+        "searchResults": "People found",
+        "searchNone": "No matches",
+        "searchClear": "Clear",
+        "savedLeft": "{who} is saved but has left, so nobody holds the seat now.",
+        "holderTitle": "Change who holds the seat?",
+        "holderReplace": "Make {who} the Executive Chairman? {holder} leaves the seat. One person holds it at a time.",
+        "holderFill": "Make {who} the Executive Chairman? One person holds it at a time.",
+        "emptyTitle": "Empty the seat?",
+        "emptyConfirm": "Take {who} out of the Executive Chairman's seat? Nobody holds it until you pick someone. The switches and the leaders you added stay.",
+        "team": "What they do for their team",
+        "teamAbout": "These switch only for him. The Line manager switches stay as they are for every other line manager, and do not show his.",
+        "rate360": "Rate in the 360",
+        "asLineManager": "As their line manager",
+        "fixed": "Fixed",
+        "ticks": {
+          "moderate": "Moderate their KPI results",
+          "behalf": "Assess on their behalf",
+          "competency": "Review their competency",
+          "plan": "Review and close their Career Plan"
+        },
+        "tickOn": "on: stays his",
+        "tickOff": {
+          "moderate": "off: nobody moderates; he sets their bands in his Talent Box",
+          "behalf": "off: nobody assesses for them",
+          "competency": "off: nobody reviews it; their own submitted self-assessment counts",
+          "plan": "off: nobody reviews it; it is final once they share it"
+        },
+        "ticksTitle": "Save his switches?",
+        "ticksConfirm": "Save what the Executive Chairman does for his team? It switches only for him.",
+        "box": "Their Talent Box",
+        "boxAbout": "Who he places at Year-End. His reports who are a [[groupRoot.one]] CEO or lead a Group Chief group come in by themselves, and each [[role.legalEntityCeo]] once their [[groupRoot.one]] CEO locks their unit. Add anyone else he places here. \"Senior leader\" or \"Group Chief\" sets the pill he finds them under; someone who leads a Group Chief group is a Group Chief already.",
+        "pickFirst": "Pick the Executive Chairman first: this is his box.",
+        "lockedNote": "His Talent Box is locked for {cycle} and his decision is final, so nobody can be added, moved or taken out now.",
+        "leader": "Leader",
+        "why": "Why",
+        "actions": "Actions",
+        "bgCeo": "[[groupRoot.one]] CEO",
+        "addedAs": "Added as {kind}",
+        "kinds": {
+          "gc": "Group Chief",
+          "senior": "Senior leader"
+        },
+        "states": {
+          "left": "Has left",
+          "in": "Taking part",
+          "out": "Not taking part"
+        },
+        "boxEmpty": "Nobody in it yet.",
+        "boxFoot": "[[role.legalEntityCeo]]s come in once their unit is locked.",
+        "add": "Add",
+        "addWho": "Who he places",
+        "boxAs": "In his box as",
+        "addTitle": "Add to his box?",
+        "addConfirm": "Add {who} to the Executive Chairman's Talent Box as {kind}? You can take them out again until he locks it.",
+        "toKind": "To {kind}",
+        "kindTitle": "Change where they sit?",
+        "kindConfirm": "Move {who} in the Executive Chairman's Talent Box to {kind}?",
+        "takeOutTitle": "Take them out of his box?",
+        "takeOutConfirm": "Take {who} out of his Talent Box? A move he made for them is dropped.",
+        "cycle": "This cycle",
+        "sees": "Sees results",
+        "seesWhen": "Once results are released to leaders (step 1)",
+        "lock": "Lock",
+        "lockNote": "One lock, final",
+        "locked": "Locked",
+        "lockOpen": "Open",
+        "save": "Save",
+        "cancel": "Cancel",
+        "remove": "Remove"
       }
     },
     "resultRelease": {
@@ -34817,6 +35008,324 @@
       "notTakingPart": "Not taking part",
       "openList": "Open late passes",
       "none": "No late passes are open."
+    },
+    "peopleSearch": {
+      "label": "搜索范围",
+      "clear": "清除搜索",
+      "submit": "搜索",
+      "searchPeople": "搜索人员",
+      "searchList": "搜索列表",
+      "noMatch": "没有匹配的结果。",
+      "field": {
+        "all": "所有字段",
+        "name": "姓名",
+        "eid": "员工编号",
+        "title": "职位名称",
+        "grade": "职级",
+        "email": "电子邮件",
+        "unit": "单位",
+        "dept": "部门"
+      },
+      "placeholder": {
+        "all": "搜索姓名、编号、职位、邮件、职级",
+        "name": "按姓名搜索",
+        "eid": "按员工编号搜索",
+        "title": "按职位名称搜索",
+        "grade": "按职级搜索，例如 14",
+        "email": "按电子邮件搜索",
+        "unit": "按单位搜索",
+        "dept": "按部门搜索"
+      },
+      "andUnit": "、单位",
+      "andDept": "、部门"
+    },
+    "adminLists": {
+      "title": {
+        "bu-people": "{subject}",
+        "lm-reports": "{subject} 的直属下属",
+        "hod-people": "{subject} 主管的人员",
+        "ready-no-lm": "没有直属经理",
+        "home-cell": "{subject}",
+        "profile-refused": "未同步的变更"
+      },
+      "titleNarrowed": "{title}（限您的集团或单位）",
+      "sub": {
+        "bu-people": "",
+        "lm-reports": "其档案中的直属经理是 {subject}。",
+        "hod-people": "其档案中的部门主管是 {subject}，不限业务集团。",
+        "ready-no-lm": "参与人员中没有在职直属经理的人。",
+        "home-cell": "未完成的排在前面。",
+        "profile-refused": "已在人事中更改，但尚未更新到绩效，以及原因。"
+      },
+      "empty": {
+        "bu-people": "{subject} 目前没有人员。",
+        "lm-reports": "没有人向 {subject} 汇报。",
+        "hod-people": "{subject} 没有主管任何人。",
+        "ready-no-lm": "所有人都有直属经理。",
+        "home-cell": "这里没有计入任何人。",
+        "profile-refused": "绩效已同步所有变更。"
+      },
+      "buCeo": "单位 CEO：{names}",
+      "vacant": "单位 CEO：空缺",
+      "note": {
+        "noManager": "档案中没有直属经理",
+        "ownManager": "被设为自己的直属经理",
+        "managerLeft": "其直属经理已离职",
+        "managerMissing": "找不到其直属经理",
+        "done": "已完成",
+        "notDone": "未完成",
+        "seats": "已收到 {done}/{total}"
+      },
+      "loading": "加载中…",
+      "unavailable": "暂不可用",
+      "notFound": "未找到",
+      "first": "显示前 {shown} 条，共 {total} 条。"
+    },
+    "peoplePage": {
+      "title": "人员",
+      "intro": "在您的管理范围内查找人员。",
+      "role": "OneHR 角色",
+      "show": "显示",
+      "who": "职级组",
+      "apply": "应用",
+      "empty": "没有符合这些筛选条件的人员。",
+      "unavailable": "此筛选条件在这里尚不可用。",
+      "page": "第 {page}/{pages} 页 · 共 {total} 人",
+      "previous": "上一页",
+      "next": "下一页",
+      "noLineManager": "没有直属经理",
+      "roles": {
+        "all": "所有人",
+        "leads": "任何带人者",
+        "lm": "直属经理",
+        "hod": "部门主管",
+        "buceo": "单位 CEO",
+        "cg": "校准人",
+        "bgceo": "业务集团 CEO",
+        "gc": "集团主管",
+        "none": "尚无角色"
+      },
+      "shows": {
+        "active": "在职",
+        "unconfirmed": "没有转正日期",
+        "left": "已离职",
+        "noemail": "没有电子邮件",
+        "inreview": "参与本周期",
+        "notinreview": "未参与本周期",
+        "all": "所有人"
+      },
+      "whos": {
+        "all": "所有职级",
+        "normal": "非 H 级",
+        "gradeh": "H 级"
+      },
+      "columns": {
+        "name": "姓名",
+        "eid": "员工编号",
+        "title": "职位名称",
+        "grade": "职级",
+        "unit": "单位",
+        "dept": "部门"
+      },
+      "profileRefused": "未同步的变更"
+    },
+    "personPage": {
+      "people": "People",
+      "cycle": "Cycle",
+      "view": "View",
+      "participants": "Participants",
+      "notAvailable": "Not available here yet",
+      "noneYet": "None yet",
+      "left": "Left",
+      "leftOn": "Left {date}",
+      "outOfScope": "Name not shown",
+      "takingPart": "Taking part in {cycle}",
+      "notTakingPart": "Not taking part in {cycle}",
+      "grade": "JG {grade}",
+      "calibratorUnknown": "Calibrator role: not available here yet",
+      "pastCycle": "Viewing {cycle}, a past cycle: read only.",
+      "role": {
+        "employee": "Employee",
+        "lm": "LM of {n}",
+        "hod": "HOD of {n}",
+        "buCeo": "BU CEO · {name}",
+        "calibrator": "CG · {name}",
+        "bgCeo": "BG CEO · {name}",
+        "groupChief": "Group Chief · {name}",
+        "matrix": "Matrix manager · {n, plural, one {# KPI} other {# KPIs}}"
+      },
+      "parts": {
+        "performance": "Performance",
+        "competency": "Competency",
+        "feedback": "360 Feedback",
+        "plan": "Career Plan",
+        "gradeh": "Grade H Appraisal"
+      },
+      "part": {
+        "off": "Not part of this cycle",
+        "noKpis": "No KPIs this cycle",
+        "kpis": "{n, plural, one {# KPI} other {# KPIs}} · {weight}%",
+        "moderated": "{n} of {total} moderated",
+        "held": "Shown once your result is released",
+        "competencies": "{n, plural, one {# competency} other {# competencies}}",
+        "panel": "Panel of {n}, target {target}",
+        "panelNoTarget": "Panel of {n}",
+        "submitted": "{n} submitted",
+        "roleChosen": "Future role chosen",
+        "noRole": "No future role chosen",
+        "roleHeld": "Future role shown once the plan is shared",
+        "plan": "Development plan {year} · {status} · {n, plural, one {# action} other {# actions}}",
+        "noPlan": "No development plan yet"
+      },
+      "planStatus": {
+        "draft": "Draft",
+        "shared": "Shared",
+        "closed": "Closed"
+      },
+      "competency": {
+        "none": "No competencies assigned",
+        "waiting": "Self-assessment not submitted yet",
+        "submitted": "Self-assessment submitted",
+        "counts": "Self-assessment submitted · nobody reviews it, so it counts",
+        "reviewed": "Reviewed by their manager"
+      },
+      "area": {
+        "cycle": "Cycle",
+        "reporting": "Reporting",
+        "performance": "Performance",
+        "feedback": "360 Feedback",
+        "competency": "Competency",
+        "plan": "Career Plan"
+      },
+      "why": {
+        "removed": "taken out by an admin",
+        "not_confirmed": "not confirmed yet",
+        "confirmed_after_open": "confirmed after the cycle opened",
+        "left": "has left",
+        "unit_out": "their unit isn't in this cycle",
+        "native_rule": "outside this cycle's rules"
+      },
+      "needs": {
+        "title": "Needs attention · {n}",
+        "nothing": "Nothing needed.",
+        "unchecked": "Not checked here yet: {list}.",
+        "notTaking": "Not taking part in {cycle}: {why}",
+        "noLm": "No line manager",
+        "lmLeft": "Their line manager has left",
+        "noHod": "No HOD, so no department review for them",
+        "hodLeft": "Their HOD has left",
+        "noBuCeo": "{unit} has no BU CEO",
+        "noGroup": "No business group on record",
+        "noBgCeo": "{group} has no BG CEO",
+        "noKpis": "No KPIs this cycle",
+        "kpiFileGone": "{kpi} has no supporting file since one was removed",
+        "kpisHeld": "{n, plural, one {# KPI line} other {# KPI lines}} to set on {group}'s {framework}",
+        "noModerator": "{n, plural, one {# KPI} other {# KPIs}} with no moderator",
+        "moderatorLeft": "{n, plural, one {# KPI} other {# KPIs}} whose moderator has left",
+        "weights": "Their KPI weights add up to {weight}%, not 100%",
+        "panelTarget": "The panel has {n} of a target {target}",
+        "panelMinimum": "The panel has {n}, below the {minimum} needed to score",
+        "raterReopened": "{who}'s rating of {rated} is reopened",
+        "partReopened": "Reopened by {who}, not sent again yet"
+      },
+      "unchecked": {
+        "files": "KPI files",
+        "held": "KPI lines waiting on a framework",
+        "reopened": "reopened submissions",
+        "gradeh": "Grade H Appraisal"
+      },
+      "go": {
+        "set": "Set",
+        "change": "Change",
+        "add": "Add",
+        "see": "See",
+        "open": "Open",
+        "leaders": "Leaders",
+        "jobDetails": "Open",
+        "takingPart": "Open"
+      },
+      "log": {
+        "title": "What changed for {name}",
+        "none": "No changes on record.",
+        "system": "System"
+      },
+      "change": {
+        "line": "Line manager changed",
+        "hodSet": "HOD set",
+        "hodEnded": "HOD removed",
+        "seatSet": "Leader seat given",
+        "seatEnded": "Leader seat ended",
+        "takingPart": "Taking part changed",
+        "released": "Result released",
+        "revoked": "Result release taken back",
+        "releasedLeaders": "Result released to their leaders",
+        "revokedLeaders": "Release to their leaders taken back"
+      },
+      "profile": {
+        "title": "Profile",
+        "unit": "Business unit",
+        "group": "Business group",
+        "dept": "Department",
+        "title2": "Job title",
+        "grade": "Job grade",
+        "joined": "Joined",
+        "email": "Work email",
+        "noEmail": "No work email",
+        "lm": "Line manager",
+        "matrix": "Matrix manager",
+        "hod": "HOD",
+        "buCeo": "BU CEO",
+        "bgCeo": "BG CEO"
+      }
+    },
+    "cycleReadiness": {
+      "title": "Ready list",
+      "ready": "Ready",
+      "notReady": "Not ready",
+      "close": "Close",
+      "confirmTitle": "Close {name}?",
+      "confirmBody": "Unfinished reviews are kept. This releases nothing.",
+      "people": "{count} people",
+      "blockers": "Before closing",
+      "notes": "Also noted",
+      "state_done": "Done",
+      "state_partial": "Partly done",
+      "state_todo": "To do",
+      "state_waiting": "Waiting",
+      "state_not_checked": "Not checked"
+    },
+    "cycleStart": {
+      "kind": "周期类型",
+      "kindNone": "未设定",
+      "kind0": "年初",
+      "kind1": "年中",
+      "kind2": "年终",
+      "kpiSetting": "KPI 设定",
+      "start": "启动周期",
+      "title": "启动 {name}？",
+      "body": "启动 {name}？它会保存为草稿，开启前无人可见。新周期的各部分尚未设定日期。",
+      "people": "参与人数：{count}",
+      "dates": "日期：{from} 至 {to}",
+      "moduleList": "模块：{list}",
+      "none": "无"
+    },
+    "panelRules": {
+      "title": "评估小组规则",
+      "help": "360 评估小组的人数，以及每人在一个周期内最多可评估的人数。已在小组中的人不会被移除。",
+      "readonly": "只有超级管理员可以更改这些规则。",
+      "defaultTitle": "所有周期的默认规则",
+      "cycleTitle": "本周期",
+      "size": "每组人数",
+      "cap": "每人最多评估人数",
+      "none": "无上限",
+      "save": "保存",
+      "defaultConfirm": "保存默认小组规则？所有没有自订规则的开放周期都会采用。",
+      "cycleConfirm": "仅为本周期保存这些小组规则？",
+      "own": "本周期有自己的规则。",
+      "follows": "本周期采用默认规则。",
+      "closed": "本周期已归档，规则为只读。",
+      "follow": "采用默认规则",
+      "followConfirm": "本周期自己的规则将被清除，并采用默认规则。"
     }
   },
   "performanceCore": {
@@ -42296,7 +42805,8 @@
       "builtByAgent": "Built by the agent",
       "latePasses": "Late passes",
       "kpiTargets": "KPI targets",
-      "buKpis": "Unit KPIs"
+      "buKpis": "Unit KPIs",
+      "downloads": "下载"
     },
     "state": {
       "on": "On for {cycle}",
@@ -42318,6 +42828,15 @@
       "noneLate": "No one is late.",
       "submitted": "{done} of {assigned} submitted",
       "more": "{count, plural, one {# more} other {# more}} in Run"
+    },
+    "downloads": {
+      "title": "下载",
+      "description": "您可以打开的全部绩效下载。每个文件都是 Excel。",
+      "download": "下载",
+      "open": "打开",
+      "file": "文件",
+      "none": "本周期没有可供您下载的内容。",
+      "people": "人员报表"
     }
   },
   "ownLeaveChange": {
@@ -60626,5 +61145,12 @@
       "goCalibration": "AI+ Calibration",
       "goTalentBox": "AI+ Talent Box"
     }
+  },
+  "performanceMoves": {
+    "title": "绩效中会变动的内容",
+    "missing": "不会变动：{units} 未对应到唯一的单位。",
+    "refused": "此更改将被拒绝：",
+    "more": "另有 {count} 人也会变动，此处未列出。",
+    "failed": "无法生成此列表。仍可保存更改。"
   }
 }

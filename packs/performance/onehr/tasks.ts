@@ -38,6 +38,8 @@ import { ownerCardSectionReads } from '../../../core/home-owner-reads';
 import { managerPendingReviews, managerPendingReviewsBundleSql, managerPendingReviewsFromBundle } from '../../../core/performance';
 import type { PackTaskItem } from '../../../lib/assigned-work';
 import { competencySchema, kpiSchema, policySchema } from './model';
+import { chairBarred, NO_CHAIR, withoutBarred, type ChairSeat } from './chair-model';
+import { chairState, chairStateSql } from './chair-state';
 import { reviewWorkspaceParts } from './workspace-model';
 import { pendingCalibrationTasks, pendingCalibrationTasksBundleSql, pendingCalibrationTasksFromBundle } from './calibration-list';
 
@@ -79,7 +81,7 @@ async function assessmentTasks(ctx: SessionContext): Promise<Sourced[]> {
         kpis: onehrReview.kpis, competencies: onehrReview.competencies, competencyStatus: onehrReview.competencyStatus,
         resultsSubmittedAt: onehrReview.resultsSubmittedAt, managerPerformance: onehrReview.managerPerformance,
         createdAt: onehrReview.createdAt, periodEnd: reviewCycle.periodEnd, policy: onehrCycle.policy,
-        header: sql<{ name: string; ownEmploymentIds: string[] } | null>`app.onehr_review_header(${onehrReview.reviewId})`,
+        header: sql<{ name: string; reviewerEmploymentId: string | null; ownEmploymentIds: string[] } | null>`app.onehr_review_header(${onehrReview.reviewId})`,
         manager: sql<boolean>`app.onehr_effective_reviewer(${onehrReview.reviewId})`,
       })
       .from(onehrReview)
@@ -87,7 +89,8 @@ async function assessmentTasks(ctx: SessionContext): Promise<Sourced[]> {
       .innerJoin(onehrCycle, eq(onehrCycle.cycleId, onehrReview.cycleId))
       .where(assessmentTaskWhere(ids))
       .orderBy(desc(reviewCycle.periodEnd), asc(onehrReview.reviewId));
-    const parsed = parseAssessmentRows(rows);
+    const seat = await chairState(tx);
+    const parsed = parseAssessmentRows(rows, seat);
     if (!parsed.length) return [];
     const planned = parsed.filter(({ policy }) => policy.modules.idp && policy.kind === 'year_end');
     const plans = planned.length
@@ -105,7 +108,7 @@ async function assessmentTasks(ctx: SessionContext): Promise<Sourced[]> {
 type AssessmentRow = {
   reviewId: string; employmentId: string; companyId: string; kpis: unknown; competencies: unknown; competencyStatus: (typeof onehrReview.$inferSelect)['competencyStatus'];
   resultsSubmittedAt: Date | null; managerPerformance: (typeof onehrReview.$inferSelect)['managerPerformance']; createdAt: Date; periodEnd: string; policy: unknown;
-  header: { name: string; ownEmploymentIds: string[] } | null; manager: boolean;
+  header: { name: string; reviewerEmploymentId: string | null; ownEmploymentIds: string[] } | null; manager: boolean;
 };
 const assessmentPlanFields = { id: onehrPlan.id, employmentId: onehrPlan.employmentId, planYear: onehrPlan.planYear, status: onehrPlan.status, createdAt: onehrPlan.createdAt };
 type AssessmentPlan = { id: string; employmentId: string; planYear: number; status: string; createdAt: Date };
@@ -113,10 +116,10 @@ type AssessmentPlan = { id: string; employmentId: string; planYear: number; stat
 const planYear = (periodEnd: string) => Number(periodEnd.slice(0, 4)) + 1;
 /** This runs from the root layout: a row the canonical schemas reject yields no task rather than a 500 on every route.
  * Its own screen still reports the defect. */
-function parseAssessmentRows(rows: readonly AssessmentRow[]) {
+function parseAssessmentRows(rows: readonly AssessmentRow[], seat: ChairSeat) {
   return rows.flatMap((row) => {
     const policy = policySchema.safeParse(row.policy), kpis = kpiSchema.array().safeParse(row.kpis), competencies = competencySchema.array().safeParse(row.competencies);
-    return policy.success && kpis.success && competencies.success ? [{ row, policy: policy.data, kpis: kpis.data, competencies: competencies.data }] : [];
+    return policy.success && kpis.success && competencies.success ? [{ row, policy: policy.data, kpis: withoutBarred(kpis.data, chairBarred(seat, row.employmentId, row.header?.reviewerEmploymentId ?? null)), competencies: competencies.data }] : [];
   });
 }
 /** assessmentTasks' tasks from its parsed rows and the plans it read for them (a plan is unique per employment and year). */
@@ -179,15 +182,15 @@ export function pendingPerformanceTasksBundleSql(ctx: SessionContext, caller?: T
       'rows',coalesce((select jsonb_agg(assessment_row.assessment_json order by assessment_row.period_end desc,assessment_row.review_id) from assessment_row),'[]'::jsonb),
       'plans',coalesce((select jsonb_agg(${jsonColumnsSql(getTableName(onehrPlan), Object.values(assessmentPlanFields))}) from ${onehrPlan}
         where ${onehrPlan.employmentId} in (select assessment_row.employment_id from assessment_row)),'[]'::jsonb))) end` : empty;
-  return sql`jsonb_build_object('reviews',${managerPendingReviewsBundleSql(ctx)},'assessment',${assessment},'calibration',${pendingCalibrationTasksBundleSql(ctx)})`;
+  return sql`jsonb_build_object('chair',${chairStateSql()},'reviews',${managerPendingReviewsBundleSql(ctx)},'assessment',${assessment},'calibration',${pendingCalibrationTasksBundleSql(ctx)})`;
 }
 export function pendingPerformanceTasksFromBundle(value: unknown, scopeIds: string[] | undefined, ctx: SessionContext): PackTaskItem[] | null {
-  const section = value as { reviews: unknown; assessment: { mine: string[]; rows: { review: Record<string, unknown>; cycle: Record<string, unknown>; config: Record<string, unknown>;
+  const section = value as { chair: ChairSeat | null; reviews: unknown; assessment: { mine: string[]; rows: { review: Record<string, unknown>; cycle: Record<string, unknown>; config: Record<string, unknown>;
     header: AssessmentRow['header']; manager: boolean }[]; plans: Record<string, unknown>[] }; calibration: unknown };
   const rows = section.assessment.rows.map((row) => ({ ...decodeJsonColumns(assessmentReviewColumns, row.review), ...decodeJsonColumns([reviewCycle.periodEnd], row.cycle),
     ...decodeJsonColumns([onehrCycle.policy], row.config), header: row.header, manager: row.manager }) as AssessmentRow);
   const plans = section.assessment.plans.map((plan) => decodeJsonColumns(Object.values(assessmentPlanFields), plan) as AssessmentPlan);
-  const assessment = assessmentSources(parseAssessmentRows(rows), plans, section.assessment.mine);
+  const assessment = assessmentSources(parseAssessmentRows(rows, section.chair ?? NO_CHAIR), plans, section.assessment.mine);
   return combinePerformanceTasks([...managerReviewSources(managerPendingReviewsFromBundle(section.reviews)), ...assessment,
     ...pendingCalibrationTasksFromBundle(ctx, section.calibration)], scopeIds);
 }

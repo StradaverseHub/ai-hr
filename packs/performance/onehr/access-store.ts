@@ -10,13 +10,15 @@ import { createAccess, type Access } from './access';
 import { LEADER_ABILITIES } from './access-leader';
 import { adminItemsFor, AREAS_OFF, type AdminItem, type AdminScopeKind, type AreaSwitches } from './access-admin-items';
 import { automaticUserRole, USER_ROLE_DEFAULTS } from './access-user-role';
-import { sessionGrants } from './core-intake-store';
+import { SCOPE_ROLE } from './core-intake';
+import { onehrGrants, sessionGrants } from './core-intake-store';
 import { peopleLink } from './people-link';
 
 type MyAccess = {
   adminRole: { scopeKind: AdminScopeKind; items: string[] } | null;
   abilitiesOff: string[];
   userRole: { confirmationDate: string | null; yearsOfService: number | null; modules: string[] | null } | null;
+  builtinModules?: Partial<Record<'full' | 'basic', string[]>>;
   serviceCounts: boolean;
 };
 
@@ -31,9 +33,19 @@ const superOf = (session: SessionContext): boolean =>
 export async function loadAdminItems(tx: Tx, session: SessionContext, areas: AreaSwitches = AREAS_OFF): Promise<ReadonlySet<AdminItem>> {
   const mine = await readMine(tx);
   if (!mine) return new Set();
-  const scoped = new Set(sessionGrants(session).filter((g) => g.companyId !== null).map((g) => g.role));
-  const grant = scoped.has('bg_admin') ? 'bg' : scoped.has('bu_admin') ? 'bu' : null;
+  const scoped = (await onehrGrants(tx, session)).some((g) => g.role === SCOPE_ROLE);
+  // `adminItemsFor` asks only whether there is a scope; the name follows the role's kind.
+  const grant = !scoped ? null : mine.adminRole?.scopeKind === 'units' ? 'bu' : 'bg';
   return adminItemsFor({ isSuper: superOf(session), grant, stored: mine.adminRole }, areas);
+}
+
+/** Who is changing a leader seat: super or not, their ticks, their role's kind and the companies they manage. */
+export async function loadSeatAuthority(tx: Tx, session: SessionContext): Promise<{
+  isSuper: boolean; items: ReadonlySet<AdminItem>; scopeKind: AdminScopeKind | null; companyIds: ReadonlySet<string>;
+}> {
+  const mine = await readMine(tx);
+  const companyIds = new Set((await onehrGrants(tx, session)).filter((g) => g.role === SCOPE_ROLE).map((g) => g.companyId as string));
+  return { isSuper: superOf(session), items: await loadAdminItems(tx, session), scopeKind: mine?.adminRole?.scopeKind ?? null, companyIds };
 }
 
 export async function loadAccess(tx: Tx, session: SessionContext, areas: AreaSwitches = AREAS_OFF): Promise<Access> {
@@ -56,7 +68,9 @@ export async function loadAccess(tx: Tx, session: SessionContext, areas: AreaSwi
     isSuper: superOf(session),
     stored: mine.adminRole,
     abilitiesOff: new Set(mine.abilitiesOff),
-    userRoleModules: person?.modules ? new Set(person.modules) : USER_ROLE_DEFAULTS[automatic],
+    // No hand role: the built-in role's own ticks, the start-up set only where that role has no row yet.
+    userRoleModules: person?.modules ? new Set(person.modules)
+      : mine.builtinModules?.[automatic] ? new Set(mine.builtinModules[automatic]) : USER_ROLE_DEFAULTS[automatic],
     areas,
   });
 }

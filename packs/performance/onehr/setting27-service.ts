@@ -4,13 +4,20 @@
  * CSF KPIs are not part of KPI setting yet; they would join the lines here.
  */
 import { z } from 'zod';
-import type { SessionContext } from '../../../db/client';
+import type { SessionContext, Tx } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
+import { reviewChairBarred } from './chair-state';
+import { PM_CHAIR_UNMOD_WHY } from './midyear-moderation-model';
 import { keepLinkedKpis, kpiSettingInputSchema, type KPI } from './model';
 import { audit, loadReview, touchReview, writable } from './review-access';
 import { availableKpiLibraryTx } from './service';
 import { settingNumberSource } from './setting-default-model';
 import { kpiFingerprint, kpisChecked, kpisSetProblems, ONE_WAY_FINAL, SETTING_REMARK_WORDS, settingDone, wordCount } from './setting27-model';
+
+/** `_s27_lm_gate`: nobody sets KPIs here for the Executive Chairman's direct reports while his Moderate switch is off. */
+async function chairSetsNone(tx: Tx, reviewId: string) {
+  if ((await reviewChairBarred(tx, reviewId)).length) throw Error(PM_CHAIR_UNMOD_WHY);
+}
 
 export async function setKpisForPerson(ctx: SessionContext, reviewId: string, expected: number, raw: unknown) {
   const inputs = z.array(kpiSettingInputSchema).max(100).parse(raw);
@@ -21,6 +28,7 @@ export async function setKpisForPerson(ctx: SessionContext, reviewId: string, ex
     if (!r.cycle.policy.kpiOneWay) throw Error('This cycle does not use one-way KPI setting.');
     await writable(tx, r, 'pm_setting_approve', expected, 'manager');
     if (!r.cycle.policy.modules.pm) throw Error('Performance assessment is disabled.');
+    await chairSetsNone(tx, reviewId);
     if (settingDone(r.kpis)) throw Error(ONE_WAY_FINAL);
     const reviewer = r.native.reviewerEmploymentId;
     if (!reviewer) throw Error('HR must assign a line manager before KPIs can be set.');
@@ -65,6 +73,7 @@ async function openForSetting(tx: Parameters<Parameters<typeof withPerformanceTe
   const refusal = settingRefusal(r);
   if (refusal) throw Error(refusal);
   await writable(tx, r, 'pm_setting_approve', expected, 'manager');
+  await chairSetsNone(tx, reviewId);
   const problems = kpisSetProblems(r.kpis);
   if (problems.length) throw Error(problems.join(' '));
   return r;

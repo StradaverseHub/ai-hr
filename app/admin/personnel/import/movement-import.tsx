@@ -14,6 +14,7 @@ import {MovementImportJobPanel} from './movement-import-progress';
 import {ImportProblems} from './import-error-log';
 import {MovementHistoricalReview} from './movement-historical-review';
 import {MovementOverwriteReview} from './movement-overwrite-review';
+import {ImportPerformanceMoves} from './import-performance-moves';
 import {movementOverwriteState} from '@/lib/movement-overwrite-view';
 import {movementPreviewProblemLines,movementResultProblemLines} from '@/lib/movement-import-problems';
 function download(data:BlobPart,type:string,name:string){const url=URL.createObjectURL(new Blob([data],{type}));const anchor=document.createElement('a');anchor.href=url;anchor.download=name;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -206,6 +207,7 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
   {historicalMissed&&<p role="alert" className="text-sm text-destructive">{t('historical.notApplied')}</p>}
   {problemLines.length>0&&!historicalMissed&&!((historical||overwriting)&&employees.length)&&<Card className="overflow-hidden p-0"><ImportProblems lines={problemLines} fileName={file?.name} title={tl('problemsTitle')}/></Card>}
   {!!employees.length&&historical&&<MovementHistoricalReview key={attempt?.attemptId??result?.attemptId} preview={preview} result={result} selected={selected} onSelect={setSelected} acknowledge={acknowledge} onAcknowledge={setAcknowledge} busy={busy} ready={canCommit} lines={problemLines} fileName={file?.name} onImport={()=>void run('apply')} onStartAgain={()=>{reset();setFile(null);if(input.current)input.current.value='';}} focusRef={summary}/>}
+  {overwriteListed&&preview&&!result&&<ImportPerformanceMoves employees={preview.employees} selected={selected}/>}
   {overwriteListed&&<MovementOverwriteReview key={attempt?.attemptId??result?.attemptId} preview={preview} result={result} selected={selected} onSelect={setSelected} busy={busy||!!job} ready={canOverwrite} lines={problemLines} fileName={file?.name} rowDetails={rowDetails} onImport={confirmation=>void run('apply',confirmation)} onStartAgain={()=>{reset();setFile(null);if(input.current)input.current.value='';}} focusRef={summary}/>}
   {overwriteListed&&saving}
   {!!employees.length&&!historical&&!overwriting&&<Card className="space-y-4 p-5"><div ref={summary} tabIndex={-1} className="outline-none"><h2 className="font-medium">{result?t('resultTitle'):t('previewTitle')}</h2><p role="status" className="text-sm">{result?t('resultCounts',{imported:result.imported,failed:result.failed,excluded:result.excluded}):t('previewCounts',{valid:preview!.valid,excluded:preview!.excluded})}</p></div>
@@ -223,6 +225,7 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
     {closedPeriods.length>0&&<div className="space-y-1 rounded-lg border border-amber-500/60 p-3 text-sm"><p className="font-medium">{t('sheet.closedPayrollTitle',{periods:closedPeriods.join(', ')})}</p><p className="text-muted-foreground">{t('sheet.closedPayrollBody')}</p>
     </div>}
     {hireClosed.length>0&&<label className="flex items-start gap-2 text-sm" data-testid="movement-hire-closed"><input className="mt-1" type="checkbox" disabled={busy} checked={closedAck} onChange={e=>setClosedAck(e.target.checked)}/>{t('wide.hireClosedAcknowledge',{periods:hireClosed.join(', ')})}</label>}
+    {preview&&<ImportPerformanceMoves employees={preview.employees} selected={selected}/>}
     <Button aria-busy={busy} type="button" disabled={busy||!canCommit||hireClosed.length>0&&!closedAck} onClick={()=>void run('apply')}>{busy?t('working'):t('confirm')}</Button>
    </>}
   </Card>}

@@ -29,7 +29,9 @@ import {personnelFormField,personnelFormChoices} from '../lib/personnel-form-con
 import {personnelImportOptionLookup} from '../lib/personnel-import-lookup';
 import {MOVEMENT_IMPORT_LIMITS,parseMovementImport,movementImportCellIssues,movementImportDate,type MovementImportAction,type MovementImportRecord,type MovementImportRow,type MovementImportEmployee,type MovementImportPreview,type MovementImportResult} from '../lib/movement-import-contract';
 import {payslipPeriodsBetweenTx} from './comp';
-import {createMovementEventTx,movementPayrollEffectTx,MovementBeforeGroupJoinDateError,movementCurrentStateTx,applyDueMovementsTx,rehearseMovementSequenceTx,applyMovementSequenceTx,MovementSequenceDeferred,movementLedgerMarkerTx,movementRowsAfterSequenceTx,movementCorrectionBaseTx,editMovementEventTx,reverseMovementForImportTx,MovementClosedPayrollAcknowledgementError,MovementFieldRuleError,MovementNoChangeError,MovementNotCorrectableError,MovementReasonRequiredError,type MovementSequenceCreate,type CreateMovementInput} from './movement';
+import {ProfileChangeRefused} from '../packs/performance/onehr/profile-change-follow-service';
+import {beginProfileFollowTx,profileFollowScope} from '../packs/performance/onehr/profile-change-store';
+import {createMovementEventTx,movementPayrollEffectTx,MovementBeforeGroupJoinDateError,movementCurrentStateTx,applyDueMovementLegsTx,rehearseMovementSequenceTx,applyMovementSequenceTx,MovementSequenceDeferred,movementLedgerMarkerTx,movementRowsAfterSequenceTx,movementCorrectionBaseTx,editMovementEventTx,reverseMovementForImportTx,MovementClosedPayrollAcknowledgementError,MovementFieldRuleError,MovementNoChangeError,MovementNotCorrectableError,MovementReasonRequiredError,type MovementSequenceCreate,type CreateMovementInput} from './movement';
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
 import {allocationCompanyCode,matchAllocationCompany} from './cost-allocation-import';
 import {recordImportItemTx} from './import-history';
@@ -65,6 +67,11 @@ const importType=(type:Awaited<ReturnType<typeof activeMovementEventTypeChoicesT
  */
 function fieldRuleError(error:unknown):never{
  if(error instanceof MovementFieldRuleError)throw new Error('movement_'+error.code+':'+error.field);
+ throw error;
+}
+/** The plain words of a Performance refusal, as the detail of one row code (a row's issues are joined by "; "). */
+function profileRefusal(error:unknown):never{
+ if(error instanceof ProfileChangeRefused)throw new Error('performance_change_refused:'+error.message.replaceAll('; ',', '));
  throw error;
 }
 export type MovementImportOption={value:string;label:string;codes?:string[];aliases?:string[];companyId?:string;isTestRecord?:boolean;eligible?:boolean};
@@ -739,7 +746,7 @@ async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,i
  const scheduled='scheduled' in result&&result.scheduled===true;
  // Advance only the rollback-only rehearsal, through the very same owner the normal sweep uses.
  // The committed pass records the original future intent and never runs this branch.
- if(scheduled&&rehearsal)await applyDueMovementsTx(tx,ctx,id,input.effectiveDate);
+ if(scheduled&&rehearsal)await applyDueMovementLegsTx(tx,ctx,id,input.effectiveDate);
  if(!recordOnly&&movementNeedsEntitlementReprojection(result.behaviourKind))await reprojectEntitlementForEmployment(ctx,{employmentId:id,trigger:scheduled&&rehearsal?'movement_applied':'movement_recorded',gradeBefore:{gradeId:before.gradeId},changeEffectiveOn:input.effectiveDate,...(scheduled&&rehearsal?{asOf:input.effectiveDate}:{})},tx);
  const after=await subjectStateTx(tx,id,scheduled&&rehearsal?input.effectiveDate:undefined);
  if(reads){await refreshManagerEntryTx(tx,ctx,reads,id);reads.state={employmentId:id,value:{...after}};}
@@ -1383,11 +1390,13 @@ export async function commitMovementImport(ctx:SessionContext,p:MovementCommitIn
 }
 /** The body of one employee's commit transaction (after the session limits and the Access lock). `held.employee`
  * names the employee as soon as it is resolved, so a later refusal still reports who it was. */
-async function commitEmployeeTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmployee,e:{code:string;companyId:string;chosen:MovementImportRecord[];deadline:number;held:{employee:MovementImportEmployee}}):Promise<MovementImportEmployee>{
+async function commitEmployeeTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmployee,e:{code:string;companyId:string;chosen:MovementImportRecord[];deadline:number;held:{employee:MovementImportEmployee}}):Promise<MovementImportEmployee>{return profileFollowScope(()=>commitEmployeeRowsTx(tx,ctx,p,e));}
+async function commitEmployeeRowsTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmployee,e:{code:string;companyId:string;chosen:MovementImportRecord[];deadline:number;held:{employee:MovementImportEmployee}}):Promise<MovementImportEmployee>{
  const {key,records,selection,inputHash}=p,{code,companyId,chosen,deadline}=e;const result={batchId:p.batchId};
  let employee=e.held.employee;
     const employeeDeadline=Math.min(deadline,Date.now()+MOVEMENT_IMPORT_LIMITS.employeeMs);await lockMovementImportReferenceAdmissionTx(tx,ctx.tenantId);await lockMovementTypeCatalogueTx(tx,ctx.tenantId);await assertCompany(tx,ctx,companyId);const catalog=await catalogTx(tx,ctx,companyId);if(p.catalogueHash&&digest({version:2,types:catalog.types})!==p.catalogueHash)throw new Error('workbook_catalogue_changed');const subject=await subjectTx(tx,ctx,companyId,code,records);
     employee={...employee,employmentId:subject.id,name:subject.name};e.held.employee=employee;
+    const followProfile=await beginProfileFollowTx(tx,ctx,subject.id);
     const fingerprint=await fingerprintTx(tx,ctx,subject.id,companyId,inputHash,selection,records,employeeDeadline);
     // Board 0fa3eb53 step 1 — remove the employee's existing Movement events and correct the hire first, in this
     // employee's savepoint, exactly as the check did; a refusal fails this employee only and leaves it unchanged.
@@ -1461,6 +1470,8 @@ async function commitEmployeeTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmploye
        after:{...base,organisationWarnings:row.view.warnings??[],movementId,sequence,scheduled:row.view.scheduled===true,values:pick(plan.view.proposed,shown),raw:pick(row.rawAfter,row.changedFields)} satisfies MovementImportItemState});
      }
     }
+    // Performance follows the employee's facts once, after every row: a refusal fails this employee only.
+    await followProfile().catch(profileRefusal);
     await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'movement-import',aggregateId:result.batchId!,eventType:'movement-import.employee.applied',actor:actorOf(ctx),subjectEmploymentId:subject.id,payload:{companyId,eventCount:chosen.length,sourceRows:chosen.map(row=>({key:row.row,sheet:row.source?.sheet??'CSV',row:row.source?.row??row.row})),eventTypes:[...new Set(chosen.map(row=>row.cells.kind).filter(Boolean))],
      ...(corrected.length?{corrections:corrected.map(row=>({action:row.action,movementId:row.originalId,closedPayrollPeriods:row.closedPayrollPeriods})),closedPayrollProtected:true}:{}),
      ...(replaced?{replaced:{removed:replaced.summary.removed,withdrawn:replaced.summary.withdrawn,hireCorrectionEventId:replaced.hireEventId,closedPayrollPeriods:replaced.summary.closedPayrollPeriods},closedPayrollProtected:true}:{})}});
@@ -1493,7 +1504,8 @@ async function commitEmployeeLeanOrReferenceTx(tx:Tx,ctx:SessionContext,p:Moveme
  * as the replayed row reported them. The reviewed fingerprint is compared after the writes, inside this savepoint;
  * a stale employee rolls back with the same `preview_stale_revalidate` and leaves nothing behind.
  */
-async function commitEmployeeLeanTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmployee,e:{code:string;companyId:string;chosen:MovementImportRecord[];deadline:number;held:{employee:MovementImportEmployee}},reads:MovementChunkReads):Promise<MovementImportEmployee>{
+async function commitEmployeeLeanTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmployee,e:{code:string;companyId:string;chosen:MovementImportRecord[];deadline:number;held:{employee:MovementImportEmployee}},reads:MovementChunkReads):Promise<MovementImportEmployee>{return profileFollowScope(()=>commitEmployeeLeanRowsTx(tx,ctx,p,e,reads));}
+async function commitEmployeeLeanRowsTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmployee,e:{code:string;companyId:string;chosen:MovementImportRecord[];deadline:number;held:{employee:MovementImportEmployee}},reads:MovementChunkReads):Promise<MovementImportEmployee>{
  const {key,records,selection,inputHash}=p,{code,companyId,chosen,deadline}=e;const result={batchId:p.batchId};
  let employee=e.held.employee;
  const employeeDeadline=Math.min(deadline,Date.now()+MOVEMENT_IMPORT_LIMITS.employeeMs);
@@ -1504,6 +1516,7 @@ async function commitEmployeeLeanTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmp
  if(records.some(record=>record.requestedHistory||historyShaped(record)))throw new MovementLeanUnavailable('shape');
  await assertCompany(tx,ctx,companyId,reads);const catalog=await catalogTx(tx,ctx,companyId,reads);if(p.catalogueHash&&digest({version:2,types:catalog.types})!==p.catalogueHash)throw new Error('workbook_catalogue_changed');const subject=await subjectTx(tx,ctx,companyId,code,records);
  employee={...employee,employmentId:subject.id,name:subject.name};e.held.employee=employee;
+ const followProfile=await beginProfileFollowTx(tx,ctx,subject.id);
  if(await actorsOwnEmploymentTx(tx,ctx,reads,subject.personId))throw new MovementLeanUnavailable('actor');
  const fingerprint=await fingerprintTx(tx,ctx,subject.id,companyId,inputHash,selection,records,employeeDeadline,[],reads);
  reads.state=null;
@@ -1530,6 +1543,7 @@ async function commitEmployeeLeanTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmp
     after:{...base,organisationWarnings:row.view.warnings??[],movementId,sequence,scheduled:row.view.scheduled===true,values:pick(plan.view.proposed,shown),raw:pick(row.rawAfter,row.changedFields)} satisfies MovementImportItemState});
   }
  }
+ await followProfile().catch(profileRefusal);
  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'movement-import',aggregateId:result.batchId!,eventType:'movement-import.employee.applied',actor:actorOf(ctx),subjectEmploymentId:subject.id,payload:{companyId,eventCount:chosen.length,sourceRows:chosen.map(row=>({key:row.row,sheet:row.source?.sheet??'CSV',row:row.source?.row??row.row})),eventTypes:[...new Set(chosen.map(row=>row.cells.kind).filter(Boolean))]}});
  return {...employee,employmentId:subject.id,name:subject.name,rows,fingerprint:combined};
 }

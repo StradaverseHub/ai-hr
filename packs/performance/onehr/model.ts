@@ -45,13 +45,14 @@ export type Competency = z.infer<typeof competencySchema>;
 export const policySchema = z.object({
   extremes:z.object({enabled:z.boolean(),bonus:z.number().finite().min(0).max(1000),penalty:z.number().finite().min(0).max(1000)}).default({enabled:false,bonus:5,penalty:5}),
   version:z.literal(1), kind:z.enum(['mid_year','year_end','quarterly','early_year']), kpiOneWay:z.boolean().optional(),
+ half:z.union([z.literal(0),z.literal(1),z.literal(2)]).nullable().optional(),
   modules:z.object({pm:z.boolean(),tm:z.boolean(),idp:z.boolean(),evidence:z.boolean(),calibration:z.boolean().optional(),review:z.boolean().optional()}),
   windows:z.partialRecord(z.enum(windowCells),z.object({opensAt:z.iso.datetime({offset:true}).nullable(),closesAt:z.iso.datetime({offset:true}).nullable()}).refine(w=>!w.opensAt||!w.closesAt||Date.parse(w.opensAt)<Date.parse(w.closesAt),'The window must close after it opens.')),
   // Set on every new cycle: a part with no opening date stays shut. Absent (an earlier cycle) means open.
   opensByDate:z.boolean().optional(),
   aBands:z.tuple([finite,finite,finite,finite,finite]),
   bBands:z.array(z.object({companyId:z.uuid(),variant:z.enum(['base','excellence']).optional(),minima:z.tuple([finite,finite,finite,finite,finite])})).max(200),
-  lowMaxPct:finite.min(0).max(100),midMaxPct:finite.min(0).max(100),panelTarget:z.number().int().min(1).max(20).nullable().default(5),raterCap:z.number().int().min(1).max(20).nullable().optional(),minValid:z.number().int().min(1).max(30),
+  lowMaxPct:finite.min(0).max(100),midMaxPct:finite.min(0).max(100),/** Read through panel-rules.ts, which owns both rules. */panelTarget:z.number().int().min(1).max(20).nullable().default(5),raterCap:z.number().int().min(1).max(20).nullable().optional(),minValid:z.number().int().min(1).max(30),
   weights:z.record(z.string().min(1).max(30),z.number().int().min(0).max(10000)), // 360 basis points; rest is competency
   framework:z.array(z.object({gradeMin:z.number().int(),gradeMax:z.number().int(),letters:z.array(z.string().min(1).max(30)),statements:z.array(statementSchema).max(200)})).min(1).max(30),
   leadershipPrinciples:z.array(z.object({id:z.string().min(1).max(100),name:z.string().trim().min(1).max(200),description:z.string().max(2000),archived:z.boolean().optional(),aliases:z.array(z.string().min(1).max(200)).max(200)})).max(200).optional(),
@@ -66,7 +67,6 @@ export const policySchema = z.object({
   // parses (and digests) exactly as before; talentBoxSettings() supplies the source defaults (nine cells, no ceiling).
   talentBox:z.object({grid:z.union([z.literal(9),z.literal(15)]).optional(),moveCap:z.object({enabled:z.boolean(),pct:finite.min(0).max(100)}).optional()}).optional(),
 }).superRefine((v,c)=>{
-  if(v.panelTarget!==null&&v.minValid>v.panelTarget)c.addIssue({code:'custom',message:'The valid response minimum cannot exceed the assessor panel size.'});
   if(v.lowMaxPct>=v.midMaxPct)c.addIssue({code:'custom',message:'Potential cutoffs must increase.'});
   for(const minima of [v.aBands,...v.bBands.map(b=>b.minima)])if(minima.some((n,i)=>i>0&&n<=minima[i-1]))c.addIssue({code:'custom',message:'Performance band cutoffs must increase.'});
   if(new Set(v.bBands.map(b=>b.companyId)).size!==v.bBands.length)c.addIssue({code:'custom',message:'Configure one achievement scale per company.'});
@@ -106,9 +106,11 @@ export function keepLinkedKpis(previous:readonly KPI[],next:readonly KPI[]):KPI[
   assertLinkedKpisKept(previous,next);
   return next.map(k=>{const line=previous.find(p=>p.id===k.id&&p.buKpiId);return line?{...k,title:line.title,category:line.category,description:line.description,weightBp:line.weightBp,unit:line.unit,libraryId:line.libraryId,scoring:line.scoring,numberSource:line.numberSource}:k;});
 }
-/** In an Early Year only KPI setting runs, so every other step's module is off (competency sits under tm). */
-export function earlyYearPolicy<P extends Pick<Policy,'kind'|'modules'>>(policy:P):P {
-  return isEarlyYearCycle(policy)?{...policy,modules:{...policy.modules,pm:true,tm:false,idp:false,evidence:false,calibration:false,review:false}}:policy;
+/** An Early Year has no competency, evidence or calibration. One started from the start form (it records its half)
+ *  keeps the KPI, plan and guided review switches chosen there; one without a recorded half runs KPI setting only. */
+export function earlyYearPolicy<P extends Pick<Policy,'kind'|'modules'|'half'>>(policy:P):P {
+  if(!isEarlyYearCycle(policy))return policy;
+  return {...policy,modules:{...policy.modules,...(policy.half===0?{}:{pm:true,idp:false,review:false}),tm:false,evidence:false,calibration:false}};
 }
 export function defaultPolicy(framework: Policy['framework']):Policy {
   return {extremes:{enabled:false,bonus:5,penalty:5},version:1,kind:'year_end',modules:{pm:true,tm:true,idp:true,evidence:false},windows:{},aBands:[1,1.51,2.51,3.51,4.51],bBands:[],lowMaxPct:40,midMaxPct:26/35*100,panelTarget:5,minValid:4,weights:Object.fromEntries([...Array.from({length:12},(_,i)=>String(i+12)),'H'].map(g=>[g,4000])),framework,profiles:[],idpMinGoals:1,idpMaxGoals:6,idpRequireAllActions:false,curveToleranceMode:'people',curveTolerancePct:10,curveTolerancePeople:1,curveStrict:true};

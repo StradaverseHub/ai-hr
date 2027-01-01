@@ -16,6 +16,7 @@
  * - Events: review-cycle.unit-exclusion-set (rule, scope, counts, digest) and review-cycle.unit-exclusion-ended
  *   (rule, why: brought_back | subsumed). Rules are ended, never deleted (D12).
  */
+import { panelRulesTx } from './panel-rules';
 import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
@@ -68,7 +69,8 @@ export async function unitExclusionPlanTx(tx: Tx, cycleId: string, scope: { comp
   if (facts.scope.headcount < 1) throw Error('Nobody works in this unit today. Choose a unit with people in it.');
   const [config] = await tx.select({ policy: onehrCycle.policy }).from(onehrCycle).where(eq(onehrCycle.cycleId, cycleId));
   if (!config) throw Error('Performance review cycle not found.');
-  return { plan: planUnitExclusion(facts, { panelTarget: policySchema.parse(config.policy).panelTarget }), revision: facts.cycle.revision };
+  const { size } = await panelRulesTx(tx, cycleId);   // No maximum: a full panel is one that reaches the scoring minimum
+  return { plan: planUnitExclusion(facts, { panelTarget: size ?? policySchema.parse(config.policy).minValid }), revision: facts.cycle.revision };
 }
 
 /** The cycle's rules the caller may read (their companies), active and ended, oldest first. */

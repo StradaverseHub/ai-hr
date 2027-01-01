@@ -1,5 +1,6 @@
 'use server';
 
+import { cycleModuleKeys, parseHalf, type CycleModules } from '@/packs/performance/onehr/cycle-start-model';
 import { publicErrorMessage } from '@/lib/public-error';
 import { revalidatePath } from 'next/cache';
 import { assessmentReturnPath } from '@/lib/performance-navigation';
@@ -109,6 +110,12 @@ export async function createCycleAction(formData: FormData) {
       eligibilityRules: parseEligibilityRules(formData),
       stages,
       assessmentWorkflow:formData.get('workflow')==='assessment',
+      assessment: {
+        half: parseHalf(formData.get('half')),
+        modules: Object.fromEntries(cycleModuleKeys.map((k) => [k, formData.has(`module.${k}`)])) as CycleModules,
+        kpiSetting: formData.has('kpiSetting'),
+        expectedPeople: num(formData.get('expectedPeople')) ?? -1,
+      },
     });
     cycleId = res.cycleId;
   } catch (e) {
@@ -130,6 +137,7 @@ export async function previewEligibilityAction(formData: FormData): Promise<{ co
       companyId: str(formData.get('companyId')) ?? null,
       eligibilityRules: parseEligibilityRules(formData),
       assessmentWorkflow:formData.get('workflow')==='assessment',
+      periodStart: str(formData.get('periodStart')) ?? undefined,
     });
     return { count };
   } catch (e) {
