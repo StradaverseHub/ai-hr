@@ -2,6 +2,7 @@
 /** Agree and sign. The service works out the signer's seat and every rule again, and its words are what the page shows. */
 import { revalidatePath } from 'next/cache';
 import { requireModule } from '@/lib/authz';
+import { makeSignedCopies } from '@/packs/strategy-scorecard/onehr/csf-signed-copy-store';
 import { NO_PICTURE, type SignaturePicture } from '@/packs/strategy-scorecard/onehr/csf-signature-picture';
 import { agreePlan, NOT_IN_GROUP, signPlans, signScopeOf, type SignScope } from '@/packs/strategy-scorecard/onehr/csf-signing-store';
 
@@ -35,6 +36,7 @@ export async function signCsf(at: SignScope, signature: Signature, words: string
   const picture = pictureOf(signature);
   if (!picture) return { ok: false, message: NO_PICTURE };
   const res = await signPlans(session, scope, picture, text(words));
+  if (res.ok) await makeSignedCopies(session, scope.groupId, scope.fy);
   revalidatePath('/performance/csf/signing');
   return res;
 }
