@@ -12,6 +12,7 @@ import { requestOwnAttendanceDayAction } from './actions';
 import { readAttendanceRecordDay, ownAttendanceSubmissionRoute, breakMinutesOf, otByRate, flagOf, personalAttendanceStatus, explainAttendanceDay, type AttendanceStatus, type AttendanceFlag } from '@/packs/attendance/service';
 import {ownAttendanceRecordSubject} from '../subject';
 import { Card, ErrorBanner, PageHeader, SectionHeader, Button, inputCls, pageWideCls } from '@/components/ui';
+import { AttendanceDayTypeFields } from '@/components/attendance-day-parts';
 import { AttendanceFigureCells } from '@/components/attendance-figure-cells';
 import { fmtMin, fmtDayDate } from '@/components/attendance-format';
 import { attendanceCalendarBackHref, calendarReturnParams, type AttendanceCalendarReturn } from '../../my-roster/attendance-links';
@@ -159,6 +160,7 @@ export default async function MyAttendanceDayPage({
           <Field label={t('colCheckIn')} value={row.shiftStart ?? DASH} />
           <Field label={t('colCheckOut')} value={row.shiftEnd ?? DASH} />
           <Field label={t('colShiftHours')} value={fmtMin(row.scheduledMinutes)} />
+          {(row.dayUse||row.dayType)&&<AttendanceDayTypeFields texts={await getTranslations('dayType')} day={row} format={kind=>t(`dayEdit.kind.${kind}`)} />}
         </div>
         {!row.shiftCode && <div className="border-t border-border px-4 py-2 text-xs text-muted-foreground">{t('dayNoShift')}</div>}
       </Card>

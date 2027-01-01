@@ -12,7 +12,7 @@ import { explainAttendanceDay } from '@/core/attendance-explain';
 import {readEmployeeChoices} from '@/core/employee-choice';
 import { readAttendanceBreakdown, type BreakdownDay, type BreakdownMinutes, type BreakdownPeriod } from '@/core/attendance-breakdown-read';
 import { listAttendanceBreakdownExports } from '@/core/attendance-breakdown-export';
-import { moneyText, postingText } from '@/core/attendance-breakdown-sheet';
+import { dayAlsoText, moneyText, postingText } from '@/core/attendance-breakdown-sheet';
 import { Button, Card, EmployeeName, PageHeader, inputCls } from '@/components/ui';
 import {
   CollapsibleEmployeePanel,
@@ -122,6 +122,7 @@ export default async function AttendanceBreakdownPage({
     off: t('breakdownReview.dayType.off'),
     rest: t('breakdownReview.dayType.rest'),
     holiday: t('breakdownReview.dayType.holiday'),
+    replacement: t('breakdownReview.dayType.replacement'),
   };
   const outcomeText = {
     ready: t('breakdownReview.outcome.ready'),
@@ -193,6 +194,7 @@ export default async function AttendanceBreakdownPage({
           <h4 className="text-xs font-semibold text-foreground">{t('breakdownReview.sectionA')}</h4>
           <dl className={dl}>
             <dt className={dt}>{t('breakdownReview.col.dayType')}</dt><dd className={dd}>{dayTypeText[d.dayType]}</dd>
+            {d.dayAlso && <><dt className={dt}>{t('breakdownReview.col.dayAlso')}</dt><dd className={dd}>{t('breakdownReview.alsoReference', {text: dayAlsoText(d, rt)})}</dd></>}
             <dt className={dt}>{t('breakdownReview.col.shift')}</dt><dd className={dd}>{d.shiftCode ?? DASH}</dd>
             <dt className={dt}>{t('breakdownReview.col.normalHours')}</dt><dd className={dd}>{fmtMin(d.normalMinutes)}</dd>
             <dt className={dt}>{t('breakdownReview.col.actualHours')}</dt><dd className={dd}>{fmtMin(d.workedMinutes)}</dd>
@@ -442,6 +444,7 @@ export default async function AttendanceBreakdownPage({
                   <th className={th}>{t('breakdownReview.details')}</th>
                   <th className={th}>{t('colDay')}</th>
                   <th className={th}>{t('breakdownReview.col.dayType')}</th>
+                  <th className={th}>{t('breakdownReview.col.dayAlso')}</th>
                   <th className={th}>{t('colShiftCode')}</th>
                   <th className={th}>{t('colScheduleSource')}</th>
                   <th className={th}>{t('colCheckIn')}</th>
@@ -462,7 +465,7 @@ export default async function AttendanceBreakdownPage({
               <tbody className="divide-y divide-border">
                 {dayPage.length === 0 && (
                   <tr>
-                    <td colSpan={21} className="px-4 py-8 text-center text-muted-foreground">
+                    <td colSpan={22} className="px-4 py-8 text-center text-muted-foreground">
                       {t('noRecords')}
                     </td>
                   </tr>
@@ -497,6 +500,7 @@ export default async function AttendanceBreakdownPage({
                       </td>
                       <td className={td}>{fmtDayName(r.date, locale)}</td>
                       <td className={td}>{day ? dayTypeText[day.dayType] : DASH}</td>
+                      <td className={td}>{day?.dayAlso ? dayAlsoText(day, rt) : DASH}</td>
                       <td className={td}>{r.shiftCode ?? DASH}</td>
                       <td className={td}>{sched ? (sched.source ?? DASH) : noTrace}</td>
                       <td className={`${td} tabular-nums`}>{r.checkInAt?.slice(0, 5) ?? DASH}</td>

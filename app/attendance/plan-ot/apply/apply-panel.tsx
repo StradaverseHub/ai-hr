@@ -9,6 +9,7 @@ import { AttendanceSubmissionError } from '@/components/attendance-submission-fo
 import { FormulaOvertimeDuration } from '@/components/formula-overtime-record';
 import { Button, Card, Field, inputCls } from '@/components/ui';
 import { isCalendarDate } from '@/lib/calendar-date';
+import { dayReferenceText, dayUsedText } from '@/lib/day-type-text';
 import { formatPayPeriodMonth } from '@/lib/hr-date';
 import { overtimeApplicationDates } from '@/lib/overtime-application';
 import { formatMinutesToHM } from '@/lib/overtime-duration';
@@ -69,6 +70,7 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
   behalfEmploymentId?: string;
 }) {
   const t = await getTranslations('me');
+  const tDay = await getTranslations('dayType');
   const locale = await getLocale();
   // TOMORROW, by plain arithmetic on the MYT day-key and never from Date.now(): an ISO timestamp plus a day names the
   // day after tomorrow for the eight hours between 00:00 and 08:00 MYT (bb4f2265).
@@ -163,7 +165,7 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
               <section className="rounded-md border border-border" aria-label={longDate}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-t-md bg-muted/50 px-3 py-2">
                   <h3 className="text-xs font-semibold">{longDate}</h3>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">{day ? t(KIND_LABEL[day.kind]) : '—'}</span>
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">{day ? (day.dayUse ? dayUsedText(tDay, day.dayUse.used) : t(KIND_LABEL[day.kind])) : '—'}</span>
                 </div>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-3 py-2.5 text-xs sm:grid-cols-3">
                   <Fact label={t('otCalShift')} value={day ? shiftLine(day) : '—'} />
@@ -199,6 +201,7 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
                           : '—'
                     }
                   />
+                  <div className="col-span-full"><Fact label={tDay('also')} value={dayReferenceText(tDay, day?.dayUse, day?.shiftCode) ?? '—'} /></div>
                 </dl>
                 {/* A query result, never a standing sentence: the form once told brand-new employees they already had an
                     approved plan to withdraw. The refusal itself comes from the action, with the date in it. */}

@@ -4,6 +4,7 @@ import {ownAttendanceRecordSubject} from '../my-records/subject';
 import {personalCalendarHolidayContext} from './holiday-context';
 import {personalHolidayContext} from '@/lib/personal-holiday-context';
 import {formatDmy} from '@/lib/date-display';
+import {dayReferenceText,dayUsedText} from '@/lib/day-type-text';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
@@ -82,7 +83,15 @@ export default async function MyRosterPage({
   const {originals,replacements}=await personalCalendarHolidayContext(s,loaded.employmentId,w.from,w.to);
   // HR decided that none is required: there is nothing to tell the employee about the day.
   const shown=replacements.filter(row=>row.replacementDate||row.status==='review');
-  const view:CalendarRosterView={...loaded,days:loaded.days.map(day=>({...day,
+  const tDay=await getTranslations('dayType');
+  const labelsOf=({dayUse,shift}:MyRosterDay):DayLabels|undefined=>{
+    if(!dayUse)return undefined;
+    const {used,also}=dayUse;
+    return {code:used==='public_holiday'||used==='replacement_holiday'?tDay(`codes.${used}`):null,
+      small:!also?null:also.kind==='public_holiday'?tDay('kinds.public_holiday'):also.kind==='workday'?shift?.code??tDay('kinds.workday'):tDay(`kinds.${also.kind}`),
+      words:[dayUsedText(tDay,used),also&&dayReferenceText(tDay,{used,also},shift?.code)].filter((line):line is string=>!!line)};
+  };
+  const view:CalendarRosterView={...loaded,days:loaded.days.map(day=>({...day,dayLabels:labelsOf(day),
     selected:day.date===state.selected,isToday:day.date===today,navigation:state,
     holidayNotes:personalHolidayContext(day.date,originals,replacements,{original:replacementT('original'),replacement:replacementT('replacement'),review:replacementT('review')}),
   }))};
@@ -196,7 +205,12 @@ export default async function MyRosterPage({
             <span className="font-mono font-medium">{t('myRoster.offShort')}</span>
             {t('myRoster.sourceOff')}
           </span>
+          {(['public_holiday','replacement_holiday'] as const).map(used=><span key={used} className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs ${HOLIDAY_CHIP}`}>
+            <span className="font-mono font-medium">{tDay(`codes.${used}`)}</span>
+            {tDay(`kinds.${used}`)}
+          </span>)}
         </div>
+        <p className="text-xs text-muted-foreground">{tDay('legend',{rd:t('myRoster.restShort'),ph:tDay('codes.public_holiday'),rph:tDay('codes.replacement_holiday')})}</p>
         <p className="text-xs text-muted-foreground">
           {/* Named when an administrative reporting line is in force today; otherwise the same sentence
               without a name. Never a guess — see point 3 in the header. Up to r375 this also went
@@ -234,7 +248,11 @@ export default async function MyRosterPage({
 
 const PERSONAL_STATUS_KEYS = {present:'statusPresent',absent:'statusAbsent',exempt:'statusExempt',rest:'statusRest',off:'statusOff',ph:'statusPh',on_leave:'statusOnLeave'} as const;
 type T = Awaited<ReturnType<typeof getTranslations<'attendance'>>>;
-type CalendarRosterDay=MyRosterDay&{holidayNotes:string[];selected:boolean;isToday:boolean;navigation:AttendanceCalendarState;attendance?:{status:AttendanceStatus|null;flag:AttendanceFlag;checkInAt:string|null;checkOutAt:string|null}|null};
+/** 274894d1 — the labels of a date with two day types: the code of the holiday that counts (null when the schedule counts), the other one
+ *  below it, and both in full words. What counts is core/roster.ts's answer, the same one the supervisor's roster shows. */
+type DayLabels={code:string|null;small:string|null;words:string[]};
+const HOLIDAY_CHIP='border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/25 dark:text-amber-200';
+type CalendarRosterDay=MyRosterDay&{dayLabels?:DayLabels;holidayNotes:string[];selected:boolean;isToday:boolean;navigation:AttendanceCalendarState;attendance?:{status:AttendanceStatus|null;flag:AttendanceFlag;checkInAt:string|null;checkOutAt:string|null}|null};
 type CalendarRosterView=Omit<MyRosterView,'days'>&{days:CalendarRosterDay[]};
 
 function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
@@ -268,7 +286,14 @@ function sourceKey(d: MyRosterDay): 'sourceRostered' | 'sourceUsual' | 'sourceRe
  * says what that means — and a rostered day carries its shift's own colour token.
  */
 function DayBody({d,t,hhmm}:{d:CalendarRosterDay;t:T;hhmm:(v:string|null)=>string}) {
- return <div className="space-y-1">{d.holidayNotes.map(note=><span key={note} className="block text-xs font-medium text-foreground">{note}</span>)}<DayBodyContent d={d} t={t} hhmm={hhmm}/></div>;
+ const labels=d.dayLabels;
+ return <div className="space-y-1" title={labels?.words.join('. ')}>
+  {labels&&<span className="sr-only">{labels.words.join('. ')}</span>}
+  {labels?.code?<span aria-hidden className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-xs font-medium ${HOLIDAY_CHIP}`}>{labels.code}</span>:<DayBodyContent d={d} t={t} hhmm={hhmm}/>}
+  {labels?.small&&<span aria-hidden className={`block w-fit max-w-full truncate rounded border border-border bg-card px-1 text-[11px] text-foreground ${labels.code&&d.cell.kind==='usual'?'italic':''}`}>{labels.small}</span>}
+  {labels?.code&&d.shift&&<p className="text-xs tabular-nums text-muted-foreground">{hhmm(d.shift.startTime)}–{hhmm(d.shift.endTime)}</p>}
+  {d.holidayNotes.map(note=><span key={note} className="block text-xs text-muted-foreground">{note}</span>)}
+ </div>;
 }
 
 function DayBodyContent({ d, t, hhmm }: { d: MyRosterDay; t: T; hhmm: (v: string | null) => string }) {
@@ -327,7 +352,7 @@ function MonthGrid({view,w,t,fmtWeekday,hhmm}:{view:CalendarRosterView;w:MyRoste
       <div className="grid grid-cols-7">
         {Array.from({length:pad},(_,i)=><div key={`pad-${i}`} className="border-b border-r border-border"/>)}
         {view.days.map(day=><div key={day.date} className={`min-w-0 border-b border-r border-border ${day.selected?'bg-primary/5 ring-2 ring-inset ring-primary':isoWeekdayOf(day.date)>=6?'bg-amber-50/60 dark:bg-amber-500/5':''}`}>
-          <Link href={attendanceCalendarHref({...day.navigation,selected:day.date})} aria-current={day.isToday?'date':undefined} aria-label={[day.date,day.isToday?t('myRoster.today'):null,day.attendance?.status?t(PERSONAL_STATUS_KEYS[day.attendance.status]):null,day.holidayNotes.join(' · ')].filter(Boolean).join(' · ')} className="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 text-xs focus-visible:outline-2 focus-visible:outline-primary lg:min-h-11 lg:flex-row lg:justify-between lg:px-3">
+          <Link href={attendanceCalendarHref({...day.navigation,selected:day.date})} aria-current={day.isToday?'date':undefined} aria-label={[day.date,day.isToday?t('myRoster.today'):null,day.attendance?.status?t(PERSONAL_STATUS_KEYS[day.attendance.status]):null,day.dayLabels?.words.join('. '),day.holidayNotes.join(' · ')].filter(Boolean).join(' · ')} className="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 text-xs focus-visible:outline-2 focus-visible:outline-primary lg:min-h-11 lg:flex-row lg:justify-between lg:px-3">
             <span className={`tabular-nums ${day.isToday?'font-bold text-primary':''}`}>{day.date.slice(8)}</span>
             {day.isToday&&<span className="text-[10px] font-semibold text-primary">{t('myRoster.today')}</span>}
             <span aria-hidden className={`size-1.5 rounded-full lg:hidden ${day.attendance?.status==='absent'?'bg-rose-500':day.attendance?.flag?'bg-amber-500':day.attendance?.status==='present'?'bg-emerald-500':'bg-muted-foreground/50'}`}/>
@@ -433,7 +458,8 @@ function DayPanel({
         <div>
           <p className="text-sm text-muted-foreground">{t(`myRoster.${sourceKey(day)}`)}</p>
           <h2 className="text-lg font-semibold">{fmtLongDate(day.date)}</h2>
-          {day.holidayNotes.map(note=><p key={note} className="text-sm font-medium">{note}</p>)}
+          {day.dayLabels?.words.map(line=><p key={line} className="text-sm font-medium">{line}</p>)}
+          {day.holidayNotes.map(note=><p key={note} className="text-sm text-muted-foreground">{note}</p>)}
           {day.shift && (
             <p className="text-sm text-muted-foreground">
               {day.shift.code} — {day.shift.name}

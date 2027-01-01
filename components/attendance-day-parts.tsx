@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type {AttendanceDeriveRow} from '@/packs/attendance/service';
+import { dayReferenceText, dayUsedText, type DayTypeTexts } from '@/lib/day-type-text';
 import { AttendanceFigureCells, type AttendanceFigureCellsProps } from '@/components/attendance-figure-cells';
 
 /**
@@ -20,9 +21,15 @@ export function DayField({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Day classification and presence are independent: working on a rest day is still a rest day. */
-export function AttendanceDayTypeField({label,dayType,format,override}:{label:string;dayType:AttendanceDeriveRow['dayType'];format:(kind:NonNullable<AttendanceDeriveRow['dayType']>)=>string;override?:string}) {
-  return <DayField label={label} value={override??(dayType?format(dayType):'—')}/>;
+type DayKind=NonNullable<AttendanceDeriveRow['dayType']>|'off_day';
+/** Day classification and presence are independent: working on a rest day is still a rest day. 274894d1: the day type used, and the
+ *  other one true of the date, which changes nothing. A recorded day shows the type it was recorded with, also when the calendar or
+ *  the schedule says another one since: only a recalculation changes it. */
+export function AttendanceDayTypeFields({texts,day,scheduled,format,override}:{texts:DayTypeTexts&((key:'used'|'also')=>string);day:Pick<AttendanceDeriveRow,'attendanceId'|'dayType'|'dayUse'>&{shiftCode:string|null};scheduled?:DayKind|null;format:(kind:DayKind)=>string;override?:string}) {
+  const {dayType,dayUse}=day,changed=!!day.attendanceId&&!!dayType&&!!scheduled&&(dayType==='holiday')!==(scheduled==='holiday');
+  const kind=changed?dayType:scheduled??dayType,also=override?null:dayReferenceText(texts,dayUse,day.shiftCode);
+  return <><DayField label={texts('used')} value={override??(dayUse?dayUsedText(texts,dayUse.used):kind?format(kind):'—')}/>
+    {also&&<DayField label={texts('also')} value={also}/>}</>;
 }
 
 /** The grid the day screen's field sections share: two columns on a phone, four from `sm`. */
