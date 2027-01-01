@@ -162,7 +162,7 @@ describe('a title beside a name', () => {
 
   it('has titles for every language', () => {
     expect(Object.keys(TITLED).sort()).toEqual([...locales].sort());
-    for (const [language, titles] of Object.entries(TITLED)) expect(titles.length, language).toBeGreaterThan(0);
+    for (const [language, titles] of Object.entries(TITLED)) expect(titles.length, `no titles are listed for "${language}"`).toBeGreaterThan(0);
   });
 
   it.each(Object.keys(TITLED))('is never for the open person: %s', (language) => {
@@ -199,13 +199,61 @@ describe('a title beside a name', () => {
     for (const words of [`Plan comment: cho anh ${OPEN_NAME} học`, 'Plan comment: for Ong Example good']) expect([words, clashOf(words, named)]).toEqual([words, null]);
   });
 
+  it.each([
+    ['Plan comment: สำหรับพี่สมชาย ดี', 'สมชาย ใจดี'], ['Plan comment: สำหรับดร.สมชาย ดี', 'สมชาย ใจดี'], ['Plan comment: สำหรับ น.ส.สมชาย ดี', 'สมชาย ใจดี'], ['Plan comment: น้องสมชาย: ดี', 'สมชาย ใจดี'],
+    ['Plan comment: for Datuk Wira good', 'Wira Sample'], ['Plan comment: for Datuk Wira Ali good', 'Ali Sample'], ['Plan comment: for Dato Sri: good', 'Sri Sample'], ['Plan comment: untuk Toh Puan Siti bagus', 'Siti Sample'],
+  ])('reads the name after a title: "%s"', (words, name) => {
+    expect(clashOf(words, [...team, 'สมชาย ใจดี', 'Wira Sample', 'Sri Sample'])).toMatchObject({ fits: 'another', people: [{ name }] });
+  });
+
   it('still takes a comment that only has a title in it, or titles the open person', () => {
     for (const words of [
       'Plan comment: untuk tuan rumah projek', 'Plan comment: kepada puan-puan pelanggan', 'Plan comment: cho em thời gian', 'Plan comment: for Dr appointments', 'Plan comment: en route to site',
       'Plan comment: for Dr: book early', 'Plan comment: untuk encik dan puan', 'Plan comment: bang up job on the launch', 'Plan comment: คุณภาพงานดี', 'Plan comment: นายจ้างพอใจ', 'Plan comment: 给经理：做得好',
       'Plan comment: 项目经理培训很好', 'Plan comment: திருப்திகரமான வேலை', 'Plan comment: chị em đoàn kết', 'Plan comment: Mr Example: good', 'Plan comment: untuk Puan Example Subject bagus', 'Plan comment: learn from Encik Ali',
       'Plan comment: bagus untuk Encik Ali', 'Career comment: ready for Datuk Seri level clients', 'Record 95 for Encik Example',
+      'Plan comment: miss the deadline', 'Plan comment: bang on time', 'Plan comment: sir, noted', 'Plan comment: bro culture in the team', 'Plan comment: untuk saudara-mara pelanggan', 'Plan comment: cho bạn bè',
+      'Plan comment: พี่น้อง', 'Plan comment: 为客户着想很好', 'Plan comment: to prof development', `Plan comment: for Datuk Wira ${OPEN_NAME}: good`, `Plan comment: for YB ${OPEN_NAME}: good`,
     ]) expect([words, clashOf(words, team)]).toEqual([words, null]);
+  });
+});
+
+describe('Chinese written straight against a name', () => {
+  const clashOf = (words: string, names: string[]) => { const team = people(...names); return namesAnother(words, readTeamIntent(words, names[0]).kind, team[0], team, ['Facilitation']); };
+  const team = [OPEN_NAME, 'Ali Sample', '陈示例'];
+
+  it.each([
+    ['给Ali很好', 'Ali Sample'], ['给陈先生很好', '陈示例'], ['给陈先生：很好', '陈示例'], ['给陈经理的很好', '陈示例'], ['陈先生：很好', '陈示例'],
+  ])('names the teammate: "%s"', (said, name) => {
+    for (const words of [said, `Plan comment: ${said}`]) expect(clashOf(words, team), words).toMatchObject({ fits: 'another', people: [{ name }] });
+  });
+
+  it('asks where two have the surname, and reports a surname nobody has', () => {
+    expect(clashOf('Plan comment: 给陈先生很好', [...team, '陈范例'])).toMatchObject({ fits: 'another', people: [{ name: '陈示例' }, { name: '陈范例' }] });
+    expect(clashOf('Plan comment: 给王先生：很好', team)).toMatchObject({ fits: 'unknown' });
+  });
+
+  it('still takes a comment for the open person, or one that mentions a teammate', () => {
+    for (const words of ['Plan comment: 给陈先生很好', 'Plan comment: 给陈先生：很好']) expect([words, clashOf(words, ['陈示例', 'Ali Sample'])]).toEqual([words, null]);
+    for (const words of ['Plan comment: 很好，向Ali学习', 'Plan comment: 很好，继续用Excel', 'Plan comment: 对Excel很熟练']) expect([words, clashOf(words, team)]).toEqual([words, null]);
+  });
+});
+
+describe('a long message written without spaces', () => {
+  const team = people(OPEN_NAME, 'สมชาย ใจดี', '陈示例', 'மாதிரி உதாரணம்', ...Array.from({ length: 196 }, (_, i) => `Sample${i} Person${i}`));
+  const long = (unit: string) => unit.repeat(Math.ceil(5000 / unit.length)).slice(0, 5000);
+
+  // The limit leaves room for a busy machine.
+  it.each([
+    ['a Thai sentence', 'ในปีนี้คุณทำงานได้ดีมากและส่งมอบงานตรงเวลาทุกโครงการขอให้พัฒนาทักษะการนำเสนอและการสื่อสารกับลูกค้าต่อไปในปีหน้า'],
+    ['Thai letters', long('กขคงจชซดตถทนบปพ')], ['Chinese letters', long('很好做得不错继续努力')], ['Tamil letters', long('அகசதபமநலவ')], ['mixed letters', long('abcกขคง很好做அகசத')],
+    ['one title repeated', long('Encik ')], ['one Thai title repeated', long('ดร')], ['one goal title repeated', long('Facilitation ')],
+  ])('is read within a second: %s', (_what, text) => {
+    for (const message of [`Plan comment: ${text}`, `Plan comment: for ${text}`, `${text} 95`]) {
+      const from = performance.now();
+      namesAnother(message, readTeamIntent(message, OPEN_NAME).kind, team[0], team, ['Facilitation']);
+      expect(performance.now() - from).toBeLessThan(1000);
+    }
   });
 });
 

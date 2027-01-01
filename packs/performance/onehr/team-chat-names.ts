@@ -28,7 +28,7 @@ const LED = words(`for of to about re regarding on 给 給 为 為 致 对 對 $
 /** The titles people put before a name, and the Chinese ones put after it. A title is stepped over to reach the name;
     on its own it is never anybody. */
 const TITLES = {
-  before: 'mr|mrs|ms|miss|mdm|madam|dr|ir|ts|encik|en|puan|pn|cik|tuan|dato|datuk|datin|tan sri|puan sri|dato sri|dato seri|datuk sri|datuk seri|datin sri|datin seri|haji|hajah|abang|bang|kak|kakak|anh|chị|em|ông|bà|cô|chú|திரு|திருமதி|คุณ|นาย|นาง|นางสาว',
+  before: 'mr|mrs|ms|miss|mdm|madam|dr|ir|ts|encik|en|puan|pn|cik|tuan|dato|datuk|datin|tan sri|puan sri|dato sri|dato seri|datuk sri|datuk seri|datin sri|datin seri|datuk wira|tun|toh puan|prof|bro|sir|yb|haji|hajah|hj|hjh|abang|bang|kak|kakak|saudara|saudari|anh|chị|em|ông|bà|cô|chú|bạn|bác|thầy|திரு|திருமதி|คุณ|นาย|นาง|นางสาว|พี่|น้อง|ดร|น.ส.|นส',
   after: '先生|女士|小姐|经理|經理',
 };
 /** After these a name nobody has is reported. */
@@ -44,9 +44,9 @@ const OTHER_LEAD = new RegExp(`^\\s*(?:(?:${VIETNAMESE})(?=\\s)|(?:${THAI})(?:\\
 /** Tamil puts "to", "for" and "of" after the name, joined, hyphenated or apart. */
 const TAMIL_JOIN = '(?:(?:ுக்|உக்|விற்|ிற்|க்)(?:கு|காக)|(?:யு|ு)டைய|உடைய|யின்|ின்|இன்)(?![\\p{L}\\p{M}])';
 const TAMIL_WORD = new RegExp(`^${TAMIL_JOIN}$`, 'u');
-const TAMIL_AFTER = new RegExp(`^(\\s*(?:\\p{L}[\\p{L}\\p{M}']*[ \\-]*){1,5}?)[ \\-]*${TAMIL_JOIN}`, 'u');
-/** Where a name in another script touches Thai or Tamil letters. */
-const SCRIPT_EDGE = /(?<=[\p{Script=Thai}\p{Script=Tamil}]\p{M}*)(?=\p{Script=Latin})|(?<=\p{Script=Latin}\p{M}*)(?=[\p{Script=Thai}\p{Script=Tamil}])|(?<=\p{Script=Thai}\p{M}*)(?=[\p{Script=Tamil}\p{Script=Han}])|(?<=[\p{Script=Tamil}\p{Script=Han}]\p{M}*)(?=\p{Script=Thai})/gu;
+const TAMIL_AFTER = new RegExp(`^(\\s*(?:\\p{L}[\\p{L}\\p{M}']*[ \\-]+){0,4}?\\p{L}[\\p{L}\\p{M}']*?)[ \\-]*${TAMIL_JOIN}`, 'u');
+/** Where a name in another script touches Thai or Tamil letters, or a Latin name touches Chinese ones. */
+const SCRIPT_EDGE = /(?<=[\p{Script=Thai}\p{Script=Tamil}]\p{M}*)(?=\p{Script=Latin})|(?<=\p{Script=Latin}\p{M}*)(?=[\p{Script=Thai}\p{Script=Tamil}])|(?<=\p{Script=Thai}\p{M}*)(?=[\p{Script=Tamil}\p{Script=Han}])|(?<=[\p{Script=Tamil}\p{Script=Han}]\p{M}*)(?=\p{Script=Thai})|(?<=\p{Script=Han}\p{M}*)(?=\p{Script=Latin})|(?<=\p{Script=Latin}\p{M}*)(?=\p{Script=Han})/gu;
 const LEADS = `for|of|to|${MALAY.replaceAll(' ', '|')}|${VIETNAMESE}`;
 const IN_TITLE = new RegExp(`\\s(?:(?:(?:${LEADS})\\s+|(?:${THAI}|[给給为為致对對])\\s*)(?:(?!\\s(?:${LEADS}|${THAI})\\s).)+|\\p{L}[\\p{L}\\p{M}']*[ \\-]*${TAMIL_JOIN})$`, 'iu');
 const GREET = words('please ok okay hi hello hey dear note comment remark feedback this is');
@@ -80,8 +80,10 @@ const AFTER = new RegExp(`(?<=[\\p{L}\\p{M}] ?)(?:${TITLES.after})`, 'gu');
 /** "Ng先生's" is "Ng's". */
 const OWNED_AFTER = new RegExp(`(?<=[\\p{L}\\p{M}]) ?(?:${TITLES.after})(?=['’‘ʼ\`]s)`, 'gu');
 /** Thai writes a title against the words around it: it stands apart before a space, a Latin name or another title. */
-const THAI_TITLES = TITLES.before.split('|').filter((t) => /^\p{Script=Thai}/u.test(t)).sort((x, y) => y.length - x.length).join('|').normalize('NFKC');
-const THAI_TITLE = new RegExp(`(?:${THAI_TITLES})(?=\\s|\\p{Script=Latin}|${THAI_TITLES})`, 'gu');
+const THAI_TITLES = TITLES.before.split('|').filter((t) => /^\p{Script=Thai}/u.test(t)).sort((x, y) => y.length - x.length).join('|').replaceAll('.', '\\.').normalize('NFKC');
+const THAI_TITLE = new RegExp(`(?:${THAI_TITLES})(?=\\s|\\.|\\p{Script=Latin}|${THAI_TITLES})`, 'gu');
+/** A name written against its Thai title. */
+const AFTER_THAI_TITLE = new RegExp(`(?:${THAI_TITLES})$`, 'u');
 /** "Dato'Ali" is two words. */
 const JOINED = /(?<!\p{L})(dato)['’‘ʼ`](?=\p{L}{2})/giu;
 const isNumber = (word: string | undefined) => !!word && /^\p{N}/u.test(word);
@@ -93,6 +95,13 @@ function namesOf(name: string): { base: string[]; parts: string[] } {
   const said = partsOf(name), han = said.length > 0 && said.every((p) => /^\p{Script=Han}+$/u.test(p));
   const base = han ? [said.join('')] : said, chars = [...base.join('')];
   return { base, parts: han ? [...base, ...said, ...(chars.length >= 3 ? [chars.slice(1).join('')] : []), ...(chars.length === 4 ? [chars.slice(2).join('')] : [])] : base };
+}
+/** What a Chinese teammate is called by surname and title: "陈先生". A name of three letters or more may have two as its surname. */
+function bySurname(base: readonly string[]): string[] {
+  const chars = [...(base[0] ?? '')];
+  if (base.length !== 1 || chars.length < 2 || !chars.every((c) => /\p{Script=Han}/u.test(c))) return [];
+  const surnames = chars.length >= 3 ? [chars[0], chars.slice(0, 2).join('')] : [chars[0]];
+  return surnames.flatMap((s) => TITLES.after.split('|').map((title) => s + title));
 }
 /** Tamil joins "to", "of" and the like to the name's end, changing its last mark. */
 const isPart = (part: string, word: string) => part === word || /^\p{Script=Tamil}/u.test(part) && part.length >= 3 && word.startsWith(part.replace(/\p{M}$/u, ''));
@@ -112,13 +121,22 @@ const BREAK = /[:;∶=>→|()[\]\n]|\s+[-‐‑‒–—―−~]+|[-‐‑‒~]+
 const SOFT = /^[,.!?。、\-‐‑‒]$/;
 
 export function nameReader<T extends { name: string }>(open: T, team: readonly T[], titles: readonly string[] = []) {
-  const names = team.map((person) => ({ person, ...namesOf(person.name) }));
+  const names = team.map((person) => {
+    const { base, parts } = namesOf(person.name);
+    return { person, base, parts: [...parts, ...bySurname(base)] };
+  });
+  const surnamed = [...new Set(names.flatMap((n) => bySurname(n.base)))];
+  /** A Chinese title is stepped over, except where it and the surname before it are what a teammate is called. */
+  const overTitle = (by: string) => (m: string, at: number, all: string) => {
+    const upTo = all.slice(Math.max(0, at - 2), at + m.length);
+    return surnamed.some((s) => upTo.endsWith(s)) ? m : by;
+  };
   const mine = names.find((n) => n.person === open)?.parts ?? namesOf(open.name).parts;
   const titled = new Set(titles.flatMap(partsOf));
   const unspaced = [...new Set(names.flatMap((n) => n.parts.filter((p) => UNSPACED.test(p))))].sort((x, y) => y.length - x.length);
   /** "批准陈伟明" holds a name with no space before it. */
   const split = (raw: string) => unspaced.length ? raw.normalize('NFKC').replace(new RegExp(unspaced.join('|'), 'gu'), (m, at: number, all: string) =>
-    `${/[\p{L}\p{N}]/u.test(all[at - 1] ?? '') ? ' ' : ''}${m}${/[\p{L}\p{N}]/u.test(all[at + m.length] ?? '') ? ' ' : ''}`) : raw.normalize('NFKC');
+    `${/[\p{L}\p{N}]/u.test(all[at - 1] ?? '') || AFTER_THAI_TITLE.test(all.slice(Math.max(0, at - 8), at)) ? ' ' : ''}${m}${/[\p{L}\p{N}]/u.test(all[at + m.length] ?? '') ? ' ' : ''}`) : raw.normalize('NFKC');
   const holding = (run: string[]) => names.filter((n) => run.every((w) => n.parts.some((p) => isPart(p, w))));
   const starting = (w: string) => names.filter((n) => n.parts.some((p) => isPart(p, w) || w.length >= 3 && p.startsWith(w)));
   const known = (w: string) => holding([w]).length > 0 || w.length >= 3 && !ORDINARY.has(w) && starting(w).length > 0;
@@ -129,7 +147,9 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
   function bare(words: readonly Said[]): Said[] {
     const said = [...words], out: Said[] = [];
     for (let i = 0; i < said.length;) {
-      const title = BEFORE.find((t) => t.every((w, k) => said[i + k]?.word === w)), next = title && said[i + title.length];
+      // "Datuk Wira" with a Wira in the team and no name after it is the title "Datuk" and then Wira.
+      const title = BEFORE.find((t) => t.every((w, k) => said[i + k]?.word === w) && !(t.length > 1 && BEFORE.some((s) => s.length === 1 && s[0] === t[0])
+        && holding(t.slice(1)).length && !known(said[i + t.length]?.word ?? ''))), next = title && said[i + title.length];
       if (title && (!holding(title).length || next && known(next.word) && !holding([...title, next.word]).length)) {
         const { after, given } = said[i];
         i += title.length;
@@ -138,7 +158,7 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
     }
     return out;
   }
-  const read = (text: string) => bare(saidIn(text.replace(OWNED_AFTER, '').replace(AFTER, ' ').replace(JOINED, '$1 ').replace(THAI_TITLE, ' $& ')));
+  const read = (text: string) => bare(saidIn(text.replace(OWNED_AFTER, overTitle('')).replace(AFTER, overTitle(' ')).replace(JOINED, '$1 ').replace(THAI_TITLE, ' $& ')));
 
   /** Whole names come first, at any length; the start of a name counts only when no whole one does. */
   function whom(said: Said[], how: 'command' | 'records' | 'passed' | 'address'): Clash<T> | null {

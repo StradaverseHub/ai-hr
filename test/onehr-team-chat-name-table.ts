@@ -88,10 +88,10 @@ export const LED_CROSSED: Led[] = Object.entries(LEADS).flatMap(([language, lead
 
 /** The titles each language of the app puts beside a name, `@` the name. */
 export const TITLED: Record<string, string[]> = {
-  en: ['Mr @', 'mr. @', 'Mrs @', 'MS @', 'Miss @', 'Mdm @', 'Madam @', 'Dr. @', 'Ir @', 'Ts. @'],
-  ms: ['Encik @', 'En. @', 'Puan @', 'Pn @', 'Cik @', 'Tuan @', 'Dato @', "Dato' @", 'Dato’ @', 'Datuk @', 'Datin @', 'Tan Sri @', 'Puan Sri @', "Dato' Sri @", 'Datuk Seri @', 'Haji @', 'Hajah @', 'Abang @', 'Bang @', 'Kak @', 'Kakak @'],
-  vi: ['anh @', 'Chị @', 'em @', 'Ông @', 'bà @', 'cô @', 'chú @'],
-  th: ['คุณ@', 'คุณ @', 'นาย@', 'นาง @', 'นางสาว@'],
+  en: ['Mr @', 'mr. @', 'Mrs @', 'MS @', 'Miss @', 'Mdm @', 'Madam @', 'Dr. @', 'Ir @', 'Ts. @', 'Prof @', 'prof. @', 'Sir @', 'Bro @'],
+  ms: ['Encik @', 'En. @', 'Puan @', 'Pn @', 'Cik @', 'Tuan @', 'Dato @', "Dato' @", 'Dato’ @', 'Datuk @', 'Datin @', 'Tan Sri @', 'Puan Sri @', "Dato' Sri @", 'Datuk Seri @', 'Haji @', 'Hajah @', 'Abang @', 'Bang @', 'Kak @', 'Kakak @', 'Datuk Wira @', 'Tun @', 'Toh Puan @', 'YB @', 'Hj. @', 'Hjh @', 'Saudara @', 'Saudari @'],
+  vi: ['anh @', 'Chị @', 'em @', 'Ông @', 'bà @', 'cô @', 'chú @', 'bạn @', 'bác @', 'thầy @'],
+  th: ['คุณ@', 'คุณ @', 'นาย@', 'นาง @', 'นางสาว@', 'พี่ @', 'น้อง @', 'ดร. @', 'น.ส. @'],
   ta: ['திரு @', 'திருமதி @'],
   zh: ['@先生', '@ 女士', '@小姐', '@经理', '@經理'],
 };
@@ -102,5 +102,6 @@ export const TITLED_CROSSED: Led[] = Object.entries(TITLED).flatMap(([language, 
     ...NAMES.filter((row) => row.expected !== 'unknown').flatMap((row) => Object.entries(FORMS).flatMap(([kind, list]) => list.map((f) => ({ row, kind, words: f.words.replace('@', `\u0000`) })))),
     ...LED_CROSSED.filter((c) => c.language === language).map((c) => ({ row: c.row, kind: c.kind, words: c.words.replace(c.row.said, `\u0000`) })),
   ];
-  return forms.map((f, i) => ({ language, row: f.row, kind: f.kind, words: f.words.replace('\u0000', titles[i % titles.length].replace('@', f.row.said)) }));
+  // A list left empty fails the test that names the language, not the loading of this file.
+  return (titles.length ? forms : []).map((f, i) => ({ language, row: f.row, kind: f.kind, words: f.words.replace('\u0000', titles[i % titles.length].replace('@', f.row.said)) }));
 });
