@@ -29,6 +29,7 @@ import {runLoop} from '../core/loops/run';
 import {confirmMissedClockOut} from '../core/loops/clock-out-confirm';
 import {clockOutReasonText} from '../lib/today/clock-out-reasons';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
+import {lockDates,openDates} from './helpers/attendance-close-fixture';
 import {configureAttendanceSubmissionFixtures,seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixture';
 
 type Person={uid:string;employmentId:string;personId:string};
@@ -98,6 +99,11 @@ describe('Confirm on the missed clock-out card',()=>{
   expect(await confirmMissedClockOut(await caller(),{caseId:id,reason:'Device problem',confirm:true})).toEqual({kind:'refused',reason:'pending'});
   expect(await requests()).toHaveLength(1);
  });
+ it('77cc26d7: sends nothing for a day whose attendance HR closed since the card, and the card works again once it is unlocked',async()=>{
+  const id=await caseId();await lockDates({b:base,ctx:adminCtx(base)},worker.employmentId,[worked]);
+  expect(await confirmMissedClockOut(await caller(),{caseId:id,reason:'Forgot to clock out',confirm:true})).toMatchObject({kind:'refused'});expect(await requests()).toHaveLength(0);
+  await openDates(worker.employmentId);expect(await confirmMissedClockOut(await caller(),{caseId:id,reason:'Forgot to clock out',confirm:true})).toEqual({kind:'submitted'});
+ },120_000);
  it('refuses someone else\'s case, a day changed since the card and a loop switched off, writing nothing',async()=>{
   const id=await caseId();
   browser.selected=colleague.uid;

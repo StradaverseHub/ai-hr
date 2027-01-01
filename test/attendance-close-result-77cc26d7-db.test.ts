@@ -81,6 +81,8 @@ describe('77cc26d7 · a close stores the results as Attendance Payroll Results s
    const [day]=await stored(id,{from:date,to:date}),[source]=await owner.db.select().from(s.attendanceOvertimeSource).where(eq(s.attendanceOvertimeSource.employmentId,id));
    expect(day.overtime).toEqual([{kind:'pattern',minutes:{numerator:'120',denominator:'1'},state:'counted'}]);
    expect(day.lines).toMatchObject([{category:'overtime',payMonth:date.slice(0,7),payItem:{id:item,code:'OTN'},quantity:'2',unit:'hours',effect:'earning',source:{kind:'overtime_pattern',sourceId:source.id,calculationId:source.currentCalculationId}}]);
+   // The overtime record of a closed date is locked like the day itself.
+   for(const change of [owner.client`update attendance_overtime_source set attendance_date=${hrDay.day(-41)}::date where id=${source.id}::uuid`,owner.client`update attendance_overtime_source set revision=revision+1 where id=${source.id}::uuid`])await expect(change).rejects.toMatchObject({code:'23514',constraint_name:'attendance_closed'});
   }finally{hrDay.release();}
  },240_000);
 

@@ -23,6 +23,7 @@ import {OvertimeBackdateNotAllowedError,cancelPlannedOvertime} from '../core/att
 import {attendanceApplicationDetail} from '../core/attendance-application-history';
 import {createMovementEvent,editMovementEvent,movementHistory} from '../core/movement';
 import {closeAll,migrateTestDb,owner,type Base} from './harness';
+import {lockDates,openDates} from './helpers/attendance-close-fixture';
 import {autoPlansOf,clockAt,drain,employeeCtx,planOn,runNightly,switchOff,switchOn,type Approver} from './helpers/auto-preplanned-fixture';
 import {PAID,approveBy,closedRunOf,journeyBase,journeySteps,markOf,moveTo,payableWorker,requestOvertime,weekShiftIn} from './helpers/auto-preplanned-journey';
 import {countedOvertime,dayFromToday as day,onDay,saveOvertimeSetting,transferableMinutes} from './helpers/auto-preplanned-setting-fixture';
@@ -243,6 +244,8 @@ describe('what HR is shown',()=>{
   // One is withdrawn; then the month of the first date is closed for both.
   await withdraw(planOn((await mine()).filter(row=>row.employmentId===people[0].employmentId&&row.status==='approved'),dates[11]).id);
   expect((await listed()).outdated).toBe(23);
+  // 77cc26d7: a date whose attendance HR closed keeps its plan, as one behind a closed payroll does, and is listed again once it is open.
+  await lockDates({b,ctx},people[1].employmentId,[dates[5]]);expect((await listed()).outdated).toBe(22);await openDates(people[1].employmentId);expect((await listed()).outdated).toBe(23);
   const month=dates[0].slice(0,7);await closedRunOf(b,dates[0],people.map(who=>who.employmentId));
   const after=await listed(),open=(await mine()).filter(row=>row.status==='approved'&&row.attendanceDate.slice(0,7)!==month);
   expect(after.outdated).toBe(open.length);
