@@ -20,8 +20,8 @@ import {redrawPageKeepingFrame} from '@/lib/action-navigation';
 import {formatDmy,formatDmyTime} from '@/lib/date-display';
 import {addHolidayDays} from '@/lib/holiday-replacement';
 import {pageHref} from '@/lib/pagination';
-import {REPLACEMENT_HISTORY_PARAM,REPLACEMENT_RESULTS,replacementListParams,type ReplacementCaseRow,type ReplacementHistory,type ReplacementHistoryEntry,type ReplacementListFilters,type ReplacementResult,type ReplacementResultFilter} from '@/lib/replacement-holiday-list';
-import type {ReplacementAdjustIntent,ReplacementAdjustReply} from '@/lib/replacement-holiday-rule';
+import {REPLACEMENT_HISTORY_PARAM,REPLACEMENT_RESULTS,replacementListParams,replacementWaitsFor,type ReplacementAdjustIntent,type ReplacementAdjustReply,type ReplacementCaseRow,type ReplacementHistory,type ReplacementHistoryEntry,type ReplacementListFilters,type ReplacementResult,type ReplacementResultFilter} from '@/lib/replacement-holiday-list';
+import {dayUsedText} from '@/lib/day-type-text';
 import {replacementReasonText,skippedDaysText,type ReplacementReasonTexts} from '@/lib/replacement-holiday-text';
 import {applicationStatusHref,parseApplicationStatusQuery} from '@/lib/leave-application-status';
 import {REPLACEMENT_LIST_PATH} from '@/lib/roster-replacement';
@@ -31,13 +31,17 @@ type Choice={value:string;label:string};
 const linkCls='rounded-sm font-medium text-primary underline underline-offset-4 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring';
 /** How long typing may pause before the list is searched. */
 const SEARCH_PAUSE_MS=600;
+/** Eight columns: on a laptop the gaps between them are narrower, and a little narrower again in Tamil, as in Leave › Application History,
+ *  so Adjust and History stay on the screen. */
+const listCls=cn('@3xl:@max-5xl:[&_:is(td,th):not(:first-child)]:pl-2! @3xl:@max-5xl:[&_:is(td,th):not(:last-child)]:pr-2!',
+ '@3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:first-child)]:pl-1.5! @3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:last-child)]:pr-1.5!');
 
-export function ReplacementCases({rows,filters,companies,years,size,history,adjust,children}:{
+export function ReplacementCases({rows,filters,companies,years,size,history,adjust,statement,children}:{
  rows:readonly ReplacementCaseRow[];filters:ReplacementListFilters;companies:readonly Choice[];years:readonly string[];/** Rows per page, kept when the filters change. */size:string;
  /** The case the address names, or null when there is none to show. */history:ReplacementHistory|null;
- adjust:(formData:FormData)=>Promise<ReplacementAdjustReply>;/** The pager. */children:ReactNode;
+ adjust:(formData:FormData)=>Promise<ReplacementAdjustReply>;/** What is always done, above the filters. */statement:ReactNode;/** The pager. */children:ReactNode;
 }){
- const t=useTranslations('replacementHoliday.list'),router=useRouter(),[busy,start]=useTransition(),[adjusting,setAdjusting]=useState<{row:ReplacementCaseRow;opener:Element|null}|null>(null);
+ const t=useTranslations('replacementHoliday.list'),tDay=useTranslations('dayType'),router=useRouter(),[busy,start]=useTransition(),[adjusting,setAdjusting]=useState<{row:ReplacementCaseRow;opener:Element|null}|null>(null);
  const pathname=usePathname(),params=useSearchParams(),inAddress=params.get(REPLACEMENT_HISTORY_PARAM);
  const [asked,setAsked]=useState<string|null>(null),[closed,setClosed]=useState<string|null>(null);
  const open=inAddress!==null&&inAddress!==closed?inAddress:asked;
@@ -47,15 +51,18 @@ export function ReplacementCases({rows,filters,companies,years,size,history,adju
  const show=(next:ReplacementListFilters)=>start(()=>router.push(pageHref(REPLACEMENT_LIST_PATH,{...replacementListParams(next),size}),{scroll:false}));
  const filtered=Object.keys(filters).length>0;
  return <Card data-replacement-cases="">
+  {/* Atelier draws a card's filters and pager before the rest of it; the sentence stays above them. */}
+  {statement&&<div className="px-4 pt-4 atelier:-order-3!">{statement}</div>}
   <CaseFilters filters={filters} companies={companies} years={years} show={show} busy={busy}/>
   {children}
-  <StackedTable label={t('title')} wrapHeadings className={cn('transition-opacity',busy&&'opacity-60')}>
-   <StackedHead><StackedTh>{t('employee')}</StackedTh><StackedTh>{t('holiday')}</StackedTh><StackedTh>{t('replacement')}</StackedTh><StackedTh>{t('result')}</StackedTh><StackedTh>{t('reason')}</StackedTh><StackedTh>{t('at')}</StackedTh><StackedTh><span className="sr-only">{t('actions')}</span></StackedTh></StackedHead>
+  <StackedTable label={t('title')} wrapHeadings tableClassName={listCls} className={cn('transition-opacity',busy&&'opacity-60')}>
+   <StackedHead><StackedTh>{t('employee')}</StackedTh><StackedTh>{t('holiday')}</StackedTh><StackedTh>{t('replacement')}</StackedTh><StackedTh>{tDay('used')}</StackedTh><StackedTh>{t('result')}</StackedTh><StackedTh>{t('reason')}</StackedTh><StackedTh>{t('at')}</StackedTh><StackedTh><span className="sr-only">{t('actions')}</span></StackedTh></StackedHead>
    <StackedBody>{rows.map(row=><StackedRow key={row.id} id={`case-${row.id}`} className="@max-3xl:px-4">
     <StackedTd role="title" label={t('employee')}><span className="block font-medium [overflow-wrap:anywhere]">{row.name}</span><EmployeeCode code={row.code}/></StackedTd>
     <StackedTd label={t('holiday')}><span className={tableDateCls}>{formatDmy(row.sourceDate)}</span><span className="block text-xs text-muted-foreground">{row.sourceName}</span></StackedTd>
     <StackedTd label={t('replacement')}>{row.replacementDate?<span className={cn('font-medium',tableDateCls)}>{formatDmy(row.replacementDate)}</span>:null}
      {row.proposedDate?<span className="block text-muted-foreground">{t.rich('proposed',{date:()=><span className={tableDateCls}>{formatDmy(row.proposedDate)}</span>})}</span>:row.replacementDate?null:<span className="text-muted-foreground">{t(row.result==='none'?'nothing':'noneYet')}</span>}</StackedTd>
+    <StackedTd label={tDay('used')}><CaseDays row={row}/></StackedTd>
     <StackedTd label={t('result')}><ResultBadge result={row.result}/></StackedTd>
     <StackedTd label={t('reason')}><CaseReason row={row}/></StackedTd>
     <StackedTd label={t('at')}><span className={tableDateCls}>{formatDmyTime(row.at)}</span></StackedTd>
@@ -95,11 +102,20 @@ function CaseFilters({filters,companies,years,show,busy}:{filters:ReplacementLis
 const TONE={assigned:'success',hr:'warning',waiting:'default',none:'default'} as const satisfies Record<ReplacementResult,string>;
 function ResultBadge({result}:{result:ReplacementResult}){const t=useTranslations('replacementHoliday.list');return <Badge variant={TONE[result]} className="whitespace-nowrap normal-case">{t(`results.${result}`)}</Badge>;}
 
-type Explained=Pick<ReplacementCaseRow,'result'|'reason'|'manual'|'skipped'|'replacementDate'|'proposedDate'>&{ruleOff?:boolean};
+/** "08-Nov: Rest day", and below it the replacement date, or what the day waits for. The year stands in the columns before. */
+function CaseDays({row}:{row:ReplacementCaseRow}){
+ const t=useTranslations('replacementHoliday.list'),tDay=useTranslations('dayType'),[source,...given]=row.days,waits=given.length?null:replacementWaitsFor(row.result);
+ const line=({date,used}:(typeof row.days)[number])=><><span className="whitespace-nowrap tabular-nums">{formatDmy(date).slice(0,6)}</span>: {dayUsedText(tDay,used)}</>;
+ return <span className="block" data-case-days=""><span className="block">{line(source)}</span>
+  {given.map(day=><span key={day.date} className="block text-xs text-muted-foreground">{line(day)}</span>)}
+  {waits&&<span className="block text-xs text-muted-foreground">{t(waits)}</span>}</span>;
+}
+
+type Explained=Pick<ReplacementCaseRow,'result'|'reason'|'manual'|'skipped'|'replacementDate'|'proposedDate'>;
 /** Why the day is what it is: for a day the system gave, the days it passed over, otherwise the rest day itself. */
 function useReason(){
- const t=useTranslations('replacementHoliday') as unknown as ReplacementReasonTexts&((key:'reasonRuleOff')=>string),skippedT=useTranslations('roster.replacement');
- return (row:Explained):string=>row.ruleOff?t('reasonRuleOff'):row.result==='assigned'&&!row.manual&&row.skipped.length?skippedDaysText(skippedT as never,row.skipped):replacementReasonText(t,{reason:row.reason,kept:row.replacementDate,proposed:row.proposedDate});
+ const t=useTranslations('replacementHoliday') as unknown as ReplacementReasonTexts,skippedT=useTranslations('roster.replacement');
+ return (row:Explained):string=>row.result==='assigned'&&!row.manual&&row.skipped.length?skippedDaysText(skippedT as never,row.skipped):replacementReasonText(t,{reason:row.reason,kept:row.replacementDate,proposed:row.proposedDate});
 }
 function CaseReason({row}:{row:ReplacementCaseRow}){
  const t=useTranslations('replacementHoliday.list'),decided=useTranslations('replacementHoliday')('manual'),reason=useReason()(row);
@@ -168,13 +184,14 @@ function CaseHistory({open,history,loading,close}:{open:string|null;history:Repl
  </Drawer>;
 }
 function HistoryEntry({entry}:{entry:ReplacementHistoryEntry}){
- const t=useTranslations('replacementHoliday.past'),reason=useReason(),{from,to}=entry;
+ const t=useTranslations('replacementHoliday.past'),tDay=useTranslations('dayType'),reason=useReason(),{from,to}=entry;
  const what=from===to?to?t('kept',{date:formatDmy(to)}):t('open'):!from?t('given',{date:formatDmy(to)}):!to?t('takenBack',{date:formatDmy(from)}):t('moved',{from:formatDmy(from),to:formatDmy(to)});
  return <li className="space-y-1 border-b border-border pb-4 last:border-0">
   <p className="text-xs text-muted-foreground"><span className="tabular-nums">{formatDmyTime(entry.at)}</span>, {entry.by??t('system')}</p>
   <p className="flex flex-wrap items-center gap-2 font-medium">{what} <ResultBadge result={entry.result}/></p>
   <p>{t('holiday',{date:formatDmy(entry.sourceDate),name:entry.sourceName})}</p>
   <p>{t('reason',{reason:reason({...entry,replacementDate:to,proposedDate:entry.proposed})})}</p>
+  <p>{tDay('used')}: {entry.days.map((day,index)=><span key={day.date}>{index>0?', ':''}<span className="whitespace-nowrap tabular-nums">{formatDmy(day.date)}</span> {dayUsedText(tDay,day.used)}</span>)}</p>
   {entry.proposed&&<p>{t('proposed',{date:formatDmy(entry.proposed)})}</p>}
   {entry.manualReason&&<p className="[overflow-wrap:anywhere]">{entry.manualReason}</p>}
  </li>;

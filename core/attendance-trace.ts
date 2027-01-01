@@ -41,6 +41,12 @@
 /** Structurally identical to core/attendance.ts `DayType`. Pinned by test. */
 export type TraceDayType = 'workday' | 'rest_day' | 'holiday';
 
+/** Structurally identical to lib/day-type.ts `DayUse`. Pinned by test. */
+export type TraceDayUse = {
+  used: 'workday' | 'rest_day' | 'off_day' | 'public_holiday' | 'replacement_holiday';
+  also: { kind: 'workday' | 'rest_day' | 'off_day' } | { kind: 'public_holiday'; movedTo: string };
+};
+
 /** Structurally identical to core/attendance-calc.ts `OtSplit`. Pinned by test. */
 export type TraceOtSplit = {
   flat: number;
@@ -201,6 +207,9 @@ export type AttendanceTraceV1 = {
     fullDayNormalMinutes?:number;
     source: TraceScheduleSource;
     dayType: TraceDayType;
+    /** 274894d1: the day type used and the other one true of the date. Absent when the date had one only, when HR set the day, and
+     *  on every trace written before it was kept. */
+    dayUse?: TraceDayUse;
     /** Null on a branch with no resolved start/end (a rest day resolved from company policy). */
     startAbs: number | null;
     endAbs: number | null;
@@ -246,3 +255,5 @@ export function isAttendanceTrace(v: unknown): v is AttendanceTraceV1 {
   const t = v as Partial<AttendanceTraceV1>;
   return t.v === ATTENDANCE_TRACE_VERSION && !!t.schedule && !!t.punch;
 }
+/** The day type used and the other one true of a recorded date, as they were when the day was worked out. */
+export const traceDayUse = (v: unknown): TraceDayUse | undefined => (isAttendanceTrace(v) ? v.schedule.dayUse : undefined);

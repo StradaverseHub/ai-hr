@@ -4,9 +4,10 @@ import { LeaveAttachmentCell } from '@/components/leave/leave-request-cells';
 import { EmployeeCode } from '@/components/ui';
 import { approvalRowDomId } from '@/lib/approvals-focus';
 import { formatDmy } from '@/lib/date-display';
+import { dayUsedText } from '@/lib/day-type-text';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { formatMinutesToHM } from '@/lib/overtime-duration';
-import type { listAttendanceCorrections, PlanOtDayType } from '@/packs/attendance/service';
+import type { listAttendanceCorrections, PlanOtDay } from '@/packs/attendance/service';
 import { BulkGroupActions, BulkGroupSelectAll, BulkRowCheckbox } from './bulk-selection';
 
 /**
@@ -33,13 +34,13 @@ export function overtimeApplicationGroups<R extends { id: string; overtimeApplic
 
 export async function OvertimeApplicationCard({ rows, dayTypes, decidable, own }: {
   rows: Correction[];
-  dayTypes: ReadonlyMap<string, PlanOtDayType>;
+  dayTypes: ReadonlyMap<string, PlanOtDay>;
   /** Whether this reader decides this date now. */
   decidable: (row: Correction) => boolean;
   /** The reader filed it, or it is about them. */
   own: boolean;
 }) {
-  const [t, th, locale, today] = [await getTranslations('approvals'), await getTranslations('attendanceHistory'), await getLocale(), todayInKualaLumpur()];
+  const [t, th, tDay, locale, today] = [await getTranslations('approvals'), await getTranslations('attendanceHistory'), await getTranslations('dayType'), await getLocale(), todayInKualaLumpur()];
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
   const first = rows[0], last = rows[rows.length - 1];
   const ids = rows.filter(decidable).map((row) => row.id);
@@ -53,8 +54,8 @@ export async function OvertimeApplicationCard({ rows, dayTypes, decidable, own }
   }
   const attachment = rows.find((row) => row.hasAttachment);
   const dayLabel = (row: Correction) => {
-    const kind = dayTypes.get(`${row.employmentId}|${row.attendanceDate}`);
-    return kind === 'rest_day' ? t('otDayRestDay') : kind === 'holiday' ? t('otDayHoliday') : null;
+    const day = dayTypes.get(`${row.employmentId}|${row.attendanceDate}`), kind = day?.dayType;
+    return kind === 'rest_day' ? t('otDayRestDay') : kind !== 'holiday' ? null : day?.dayUse ? dayUsedText(tDay, day.dayUse.used) : t('otDayHoliday');
   };
   const cell = 'px-3 py-2';
   return (

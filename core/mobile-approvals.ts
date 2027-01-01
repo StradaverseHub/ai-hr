@@ -344,7 +344,7 @@ export async function taskDetailV2(ctx: SessionContext, kind: NativeTaskKind, id
   const overtime = isOvertimeCorrection(a);
   // The decider applies an HR amendment in place of the employee's proposal; show what would be applied.
   const amended = a.adminAmendment ?? null;
-  const dayType = overtime ? (await dayTypesForPairs(ctx, [{ employmentId: a.employmentId, date: a.attendanceDate }])).get(`${a.employmentId}|${a.attendanceDate}`) ?? null : null;
+  const dayType = overtime ? (await dayTypesForPairs(ctx, [{ employmentId: a.employmentId, date: a.attendanceDate }])).get(`${a.employmentId}|${a.attendanceDate}`)?.dayType ?? null : null;
   return { outcome: 'found', task: {
     kind, id: a.id, subject: { name: a.employee, code: a.employeeCode ?? null }, createdAt: iso(a.createdAt), reasonRequiredToReject: true,
     application: overtime ? 'overtime' : 'correction', date: a.attendanceDate,

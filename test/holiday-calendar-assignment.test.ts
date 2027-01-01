@@ -8,7 +8,8 @@ import {createCompany,createDepartment,createHolidayGroup} from '../core/admin';
 import {setCompensation} from '../core/comp';
 import {saveEmploymentHolidayCalendarAssignment,employmentHolidayCalendarHistory,holidayCalendarInclusiveEnd} from '../core/holiday-calendar-assignment';
 import {holidayDatesFor,holidayDatesByEmployment} from '../core/holidays';
-import {reconcileReplacementHolidaysTx,saveReplacementHolidayPolicy} from '../core/holiday-replacements';
+import {reconcileReplacementHolidaysTx} from '../core/holiday-replacements';
+import {alwaysOn} from './helpers/replacement-holiday-fixture';
 import {listReplacementHolidays} from '../core/holiday-replacement-read';
 import {workingDatesForSpan} from '../packs/leave/service';
 import {createShift,assignDefaultShift} from '../core/roster';
@@ -100,7 +101,7 @@ describe('dated calendar owner and shared consumers',()=>{
   const e=await hire(),future=`${Number(today.slice(0,4))+2}-06-14`,dow=new Date(future+'T00:00:00Z').getUTCDay()||7;
   const shift=await createShift(ctx,{name:'Future rest day',code:'FUTURE',startTime:'09:00',endTime:'18:00',breakMinutes:60,weeklyPattern:[1,2,3,4,5,6,7].filter(day=>day!==dow)});
   await assignDefaultShift(ctx,{employmentId:e.employmentId,shiftId:shift.id});await stateHoliday(future,'Selangor');
-  await saveReplacementHolidayPolicy(ctx,{companyId:b.companyId,effectiveFrom:today,regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:false,searchDays:30,reason:'Fictional confirmed future policy.'});
+  await alwaysOn(b.tenantId);
   await withTenant(ctx,tx=>reconcileReplacementHolidaysTx(tx,ctx,e.employmentId,{sourceWindow:{from:future,to:future}}));
   const futureRows=(await listReplacementHolidays(ctx,{employmentId:e.employmentId})).filter(row=>row.sourceDate===future);
   expect(futureRows).toHaveLength(1);expect(futureRows[0]).toMatchObject({status:'allocated',replacementDate:add(future,1)});

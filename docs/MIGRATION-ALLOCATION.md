@@ -2,11 +2,11 @@
 
 Reserve `11220_leave_replaces_annual_leave`, journal index `14620`, timestamp `1795495011220`, SQL SHA-256
 `05a7daf3c51aa1f39145cc796ddef7982c9cd45d6bc251bbdedc3aa8b06141a7`. PROVISIONAL: allocated by the release
-coordinator on 2 January 2027, after `11200` (index `14600`) and `11210` (index `14610`), which belong to other branches. A lower number
-arriving after a higher one is applied would be silently skipped, so nothing below 11220 may be installed after it. It needs `10580` (the
-key of an application it refers to), `10910` (the Entitlement Type) and the turns of `10420` and `10430`, and none of its neighbours.
-Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted
-owner.
+coordinator on 2 January 2027. Follows `11200_replacement_holidays_always_on` (index `14600`); `11210` (index `14610`) belongs to another
+branch. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11220 may be installed after
+it. It needs `10580` (the key of an application it refers to), `10910` (the Entitlement Type) and the turns of `10420` and `10430`, and
+none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+Applies as the restricted owner.
 
 Two columns with a constant default, so neither table is rewritten. `leave_type.replaces_annual_leave` (false) is the tick "Replace
 approved Annual Leave on the same dates". It is switched on for every leave type with a balance whose role is sick, hospitalization or
@@ -21,6 +21,26 @@ migrations after `10430` `test/leave-proration-11170-upgrade.test.ts`, as the re
 `test/restricted-owner-release-upgrade.test.ts`. What an installation has and what it gets:
 `scripts/list-leave-types-a57a182b.sql` (read only). Decision: `docs/adr/2027-01-02-approved-sick-leave-replaces-annual-leave.md`. This
 record carries no deployment authority.
+
+# Replacement public holidays are always on (board 274894d1, revision 2), 2 January 2027
+
+Reserve `11200_replacement_holidays_always_on`, journal index `14600`, timestamp `1795495011200`, SQL SHA-256
+`258c94c7164ac56a68a480bff80129fa5d2d0c95ff42ee06fe74059fc2dde022`. PROVISIONAL: allocated by the release
+coordinator on 1 January 2027. Follows `11190_payroll_history_effective_steady_plan` (index `14590`). A lower number arriving after a
+higher one is applied would be silently skipped, so nothing below 11200 may be installed after it. It needs `11180` and none of its
+neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
+the restricted owner.
+
+It writes rows: each organisation whose latest own version in `replacement_holiday_policy` on 1 November 2026 (or on 1 January of last
+year, when that is later) is missing or switched off gets a confirmed one from that date, and the trigger of 11180 queues that
+organisation's employees once. An organisation that is switched on already gets nothing, and nobody of it is queued: on staging, whose
+version starts on 1 November 2026, no row of this table, no case and no queue row changes. Versions of companies, and versions that are
+switched off, stay as history. The unique index of the organisation's versions is replaced by one that also names `confirmed`.
+`app.replacement_holiday_cases` is restated behind a check of its installed source: a public holiday before the start is found under
+"Not required". The kind `replacement_holiday_effect` leaves `bulk_job_kind`, with the finished calculations of that kind.
+`app.validate_replacement_holiday` is not changed. No case, attendance, payroll or leave row is written. `lock_timeout` is 5 seconds.
+Rollback: leave it; the previous build reads the version as an organisation rule that is switched on. Evidence:
+`test/replacement-holidays-always-on-11200-upgrade.test.ts`. This record carries no deployment authority.
 
 # The payslip history filter keeps a steady plan, 1 January 2027
 

@@ -28,7 +28,7 @@ import { listLeaveRequests, listPendingLeaveCancellations, leaveRequestDateBreak
 // cross-module substrate awaiting an approvals contract, ADR-0080 open decision 6) — this widens no
 // allowlist and copies no new pattern.
 import { AttendanceWorkflowProgress } from '@/components/attendance-workflow-progress';
-import { dayTypesForPairs, listAttendanceCorrections, type PlanOtDayType } from '@/packs/attendance/service';
+import { dayTypesForPairs, listAttendanceCorrections, type PlanOtDay } from '@/packs/attendance/service';
 // r261 stage three — the tenant's answer to "who approves a profile change?" (ess.profile_change_approver),
 // read the quiet page way and resolved by the one shared interpretation.
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
@@ -150,6 +150,7 @@ export default async function ApprovalsPage({
   const tCreditReview=await getTranslations('replacementRequest.formulaReview');
   const tClock = await getTranslations('attendance.clockData');
   const tHistory = await getTranslations('attendanceHistory');
+  const tDay = await getTranslations('dayType');
   const tLeave = await getTranslations('leave'); // Emergency Leave (0106) — group label for EL child rows
   // r260 — Personnel Management's own field labels, so a proposed profile change is named in the
   // approver's queue exactly as the employee reads it on their record and HR reads it on the card.
@@ -229,7 +230,7 @@ export default async function ApprovalsPage({
           .filter(c => (c.workflow?.routingVersion !== 3 && c.workflow?.routingVersion !== 4) || admin || manager)
           .map((c) => ({ employmentId: c.employmentId, date: c.attendanceDate })),
       )
-    : new Map<string, PlanOtDayType>();
+    : new Map<string, PlanOtDay>();
   // "Long plan": four hours or more. That is the threshold the rejected auto-escalation rule named, kept
   // as a MARKER rather than a gate — the plan's explicit decision.
   const LONG_PLAN_MINUTES = 4 * 60;
@@ -801,14 +802,14 @@ export default async function ApprovalsPage({
                         already carries the hours. */}
                     {c.requestedOtMinutes != null && (
                       <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
-                        {otDayTypes.get(`${c.employmentId}|${c.attendanceDate}`) === 'rest_day' && (
+                        {otDayTypes.get(`${c.employmentId}|${c.attendanceDate}`)?.dayType === 'rest_day' && (
                           <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
                             {t('otDayRestDay')}
                           </span>
                         )}
-                        {otDayTypes.get(`${c.employmentId}|${c.attendanceDate}`) === 'holiday' && (
+                        {otDayTypes.get(`${c.employmentId}|${c.attendanceDate}`)?.dayType === 'holiday' && (
                           <span className="rounded-full bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-500/10 dark:text-violet-400">
-                            {t('otDayHoliday')}
+                            {otDayTypes.get(`${c.employmentId}|${c.attendanceDate}`)?.dayUse?.used === 'replacement_holiday' ? tDay('kinds.replacement_holiday') : t('otDayHoliday')}
                           </span>
                         )}
                         {c.requestedOtMinutes >= LONG_PLAN_MINUTES && (

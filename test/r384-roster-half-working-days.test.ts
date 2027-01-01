@@ -13,7 +13,7 @@ describe('canonical roster includes half working days without changing rest/off 
   const shift=await createShift(ctx,{companyId:b.companyId,name:'Mixed full and half week',code:'HALF',startTime:'09:00:00',endTime:'18:00:00',breakMinutes:60,weeklyPattern:[1,2,3,4],halfPattern:[5],offPattern:[6]});
   await assignDefaultShift(ctx,{employmentId:employee.employmentId,shiftId:shift.id});
   const view=await rosterWindowView(ctx,{companyIds:[b.companyId],employmentIds:[employee.employmentId],from:'2026-03-02',to:'2026-03-08'});
-  expect(view.usual[employee.employmentId]).toEqual({shiftId:shift.id,pattern:[1,2,3,4],halfPattern:[5]});
+  expect(view.usual[employee.employmentId]).toEqual({shiftId:shift.id,pattern:[1,2,3,4],halfPattern:[5],offPattern:[6]});
   const friday=resolveRosterCell('2026-03-06',null,view.usual[employee.employmentId]);expect(friday).toEqual({kind:'usual',shiftId:shift.id});expect(cellIsWorking(friday)).toBe(true);
   expect(resolveRosterCell('2026-03-07',null,view.usual[employee.employmentId])).toEqual({kind:'off'});
   const userId=await createAppUser(b.tenantId,employee.personId,'employee');

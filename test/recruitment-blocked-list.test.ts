@@ -842,9 +842,26 @@ describe('review follow-ups — races, the creating transaction, declines, scree
 
   it('measures a new application with 1,000 active entries: indexed lookups, no slower than a bounded cost', async () => {
     const f = await fixture();
+    // Gate 53190238159 (2 Jan 2027) measured 3,059 ms once where every other run measures 10 to 30 ms, and about 1,100 further
+    // applications did not show it again. So each application's own time is kept, and while one takes longer than a second the
+    // database is asked what every session is doing and waiting for. The limit below is what it was.
+    const each: string[] = [];
+    const seen: string[] = [];
+    const watched = async (work: Promise<unknown>) => {
+      const ask = setInterval(() => {
+        if (seen.length < 20) void owner.client`select coalesce(json_agg(json_build_object('pid', pid, 'state', state, 'wait', concat_ws('/', wait_event_type, wait_event),
+          'blocked_by', pg_blocking_pids(pid), 'running_ms', round(extract(epoch from clock_timestamp() - query_start) * 1000), 'query', left(query, 300))), '[]')::text as now
+          from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and state is distinct from 'idle'`.then(([r]) => { seen.push(String(r.now)); }, (e: unknown) => { seen.push(String(e)); });
+      }, 1000);
+      try { await work; } finally { clearInterval(ask); }
+    };
     const timed = async (label: string) => {
       const started = performance.now();
-      for (let i = 0; i < 5; i++) await manual(f.r1, f.job1, { fullName: `Fictional Timing ${label} ${i}`, email: `timing.${label}.${i}@example.test` });
+      for (let i = 0; i < 5; i++) {
+        const at = performance.now();
+        await watched(manual(f.r1, f.job1, { fullName: `Fictional Timing ${label} ${i}`, email: `timing.${label}.${i}@example.test` }));
+        each.push(`${label} ${i}: ${(performance.now() - at).toFixed(1)} ms`);
+      }
       return (performance.now() - started) / 5;
     };
     const none = await timed('none');
@@ -870,10 +887,10 @@ describe('review follow-ups — races, the creating transaction, declines, scree
       where tenant_id = ${base.tenantId}::uuid and company_id = ${base.companyId}::uuid and name_norm = 'fictional listed 500' and email_norm = 'listed500@example.test'`))
       .map((r) => r['QUERY PLAN']).join('\n');
     // Printed, and appended to $CHECKS_TIMING_LOG when set (passing tests' output is not shown).
-    const text = `[slice 13 timing] new application: ${none.toFixed(1)} ms with no entry, ${many.toFixed(1)} ms with 1,000 active entries\n${plan}`;
+    const text = `[slice 13 timing] new application: ${none.toFixed(1)} ms with no entry, ${many.toFixed(1)} ms with 1,000 active entries\n${each.join(', ')}\n${seen.length ? `sessions while one was slow:\n${seen.join('\n')}\n` : ''}${plan}`;
     console.log(text);
     if (process.env.CHECKS_TIMING_LOG) appendFileSync(process.env.CHECKS_TIMING_LOG, `${text}\n`);
     expect(plan).toMatch(/Index Scan|Bitmap Index Scan/);
-    expect(many).toBeLessThan(Math.max(4 * none, none + 250));
+    expect(many, text).toBeLessThan(Math.max(4 * none, none + 250));
   });
 });

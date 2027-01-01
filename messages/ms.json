@@ -281,11 +281,9 @@
     "legendSearch": "Cari syif mengikut kod atau nama",
     "legendEmpty": "Tiada syif sepadan",
     "legendClose": "Tutup petunjuk syif",
-    "publicHoliday": "Cuti umum",
-    "replacementHoliday": "Cuti umum gantian",
     "approvedLeave": "Cuti diluluskan",
     "approvedPartLeave": "Cuti diluluskan (sebahagian hari)",
-    "dayContextHelp": "Label hari berasingan daripada penetapan syif. Butiran cuti kekal dalam Cuti.",
+    "dayContextHelp": "Butiran cuti kekal dalam Cuti.",
     "colPosition": "Jawatan",
     "replacement": {
       "title": "Pindahkan cuti umum?",
@@ -6280,7 +6278,8 @@
         "employeeId": "ID Pekerja",
         "employeeName": "Nama pekerja",
         "date": "Tarikh kehadiran",
-        "dayType": "Jenis hari",
+        "dayType": "Jenis hari yang dikira",
+        "dayAlso": "Juga pada tarikh ini",
         "shift": "Syif / jadual",
         "clockIn": "Masuk",
         "clockOut": "Keluar",
@@ -6334,7 +6333,8 @@
         "normal": "Hari biasa",
         "off": "Hari tidak bekerja",
         "rest": "Hari rehat",
-        "holiday": "Cuti umum"
+        "holiday": "Cuti umum",
+        "replacement": "Cuti umum gantian"
       },
       "kind": {
         "allowance": "Elaun kehadiran",
@@ -6425,7 +6425,10 @@
         "empty": "Tiada pekerja bekerja dalam [[legalEntity.otherLower]] anda dalam tarikh ini.",
         "tooLarge": "Fail akan mempunyai lebih banyak baris daripada yang dibenarkan oleh Excel. Pilih kurang hari.",
         "unavailable": "Fail tidak dapat dimulakan. Semak tarikh dan cuba lagi."
-      }
+      },
+      "alsoMoved": "Cuti umum, dipindahkan ke {date}",
+      "alsoShift": "{day}, {shift}",
+      "alsoReference": "{text} (untuk rujukan sahaja)"
     }
   },
   "org": {
@@ -36542,7 +36545,8 @@
   },
   "replacementHoliday": {
     "title": "Cuti umum gantian",
-    "description": "Apabila hari rehat jatuh pada cuti umum, pekerja mendapat cuti umum bergaji pada hari bekerja berikutnya. Cuti umum asal kekal dalam kalendar.",
+    "description": "Cuti umum yang jatuh pada hari rehat, dan hari bergaji yang diterima setiap pekerja sebagai gantinya.",
+    "alwaysOn": "Cuti umum yang jatuh pada hari rehat dipindahkan ke hari bekerja berikutnya. Ini sentiasa dihidupkan, untuk setiap [[legalEntity.oneLower]], bagi cuti umum mulai {date}.",
     "back": "Kembali ke Cuti",
     "noCompany": "Tiada [[legalEntity.otherLower]] dalam skop anda.",
     "original": "Cuti umum asal",
@@ -36551,7 +36555,7 @@
     "manual": "Diputuskan oleh HR",
     "automatic": "Automatik",
     "reasonRest": "Hari rehat pada cuti umum",
-    "reasonPolicy": "Tiada peraturan dihidupkan untuk tarikh ini",
+    "reasonPolicy": "Cuti umum ini sebelum tarikh mula cuti umum dipindahkan",
     "reasonJurisdiction": "Negeri lokasi kerja tiada, atau tidak diliputi oleh peraturan",
     "reasonSource": "Tarikh cuti umum belum disahkan",
     "reasonSchedule": "Jadual kerja atau hari rehat tidak jelas untuk tarikh ini",
@@ -36565,102 +36569,20 @@
     "reasonNotRest": "Hanya hari rehat terakhir dalam minggu dikira",
     "reasonReview": "HR perlu menyemak kes ini",
     "calendarHint": "Cuti umum gantian anda",
-    "originalKept": "Cuti umum asal dan hari rehat berjadual kekal dalam rekod.",
+    "originalKept": "Kerja pada cuti umum asal kemudian dikira sebagai kerja pada hari rehat. Kerja pada hari gantian dikira sebagai kerja pada cuti umum.",
     "reasonSourceDate": "Cuti umum telah berpindah ke tarikh lain",
     "reasonCollision": "Dua cuti umum jatuh pada tarikh yang sama",
     "reasonCoverage": "[[legalEntity.one]] pekerja tidak jelas untuk tarikh ini",
     "reasonTenure": "Tarikh ini di luar tempoh pekerjaan",
     "reasonHistoricalSchedule": "Jadual kerja pada masa itu tidak diketahui",
-    "reasonRuleOff": "Peraturan dimatikan untuk tarikh ini. Hari itu kekal.",
     "reasonAttendanceOn": "Kehadiran direkodkan pada {date}",
-    "rule": {
-      "title": "Satu peraturan untuk semua [[legalEntity.otherLower]]",
-      "none": "Tiada peraturan yang dihidupkan.",
-      "noneOwn": "[[legalEntity.one]] ini tiada peraturan sendiri.",
-      "noEditAll": "Hanya pentadbir bagi semua [[legalEntity.otherLower]] boleh mengubah peraturan ini. Anda boleh menetapkan peraturan lain untuk [[legalEntity.oneLower]] yang anda tadbir.",
-      "different": "Tetapkan peraturan lain untuk satu [[legalEntity.oneLower]]",
-      "ownTitle": "[[legalEntity.other]] dengan peraturan sendiri",
-      "ownHint": "Peraturan untuk semua [[legalEntity.otherLower]] tidak terpakai kepada [[legalEntity.otherLower]] ini.",
-      "change": "Ubah",
-      "changeOf": "Ubah peraturan {company}",
-      "oneTitle": "Peraturan lain untuk satu [[legalEntity.oneLower]]",
-      "oneHint": "Mulai tarikhnya, peraturan ini menggantikan peraturan untuk semua [[legalEntity.otherLower]] di [[legalEntity.oneLower]] yang anda pilih.",
-      "close": "Tutup",
-      "company": "[[legalEntity.one]]",
-      "chooseCompany": "Pilih [[legalEntity.oneLower]]",
-      "on": "Dihidupkan mulai {date}.",
-      "off": "Dimatikan mulai {date}.",
-      "follows": "Mengikut peraturan untuk semua [[legalEntity.otherLower]] mulai {date}.",
-      "everyCounts": "Setiap hari rehat dikira.",
-      "lastCounts": "Hanya hari rehat terakhir dalam minggu dikira.",
-      "ea": "Akta Kerja 1955, seksyen 60D.",
-      "sabah": "Ordinan Buruh Sabah, seksyen 103.",
-      "later": "Disimpan untuk kemudian: {rule}",
-      "versions": "Peraturan terdahulu",
-      "move": "Pindahkan cuti umum yang jatuh pada hari rehat ke hari bekerja berikutnya",
-      "applies": "Peraturan yang terpakai kepada [[legalEntity.oneLower]] ini",
-      "appliesOwn": "Peraturan sendiri: pindahkan cuti umum ke hari bekerja berikutnya",
-      "appliesAll": "Ikut peraturan untuk semua [[legalEntity.otherLower]]",
-      "appliesNone": "Dimatikan: tiada cuti umum gantian",
-      "startDate": "Tarikh mula",
-      "offFrom": "Matikan mulai",
-      "chooseDate": "Pilih tarikh",
-      "startHint": "Rekod terdahulu mulai tarikh ini turut disemak. Hari dengan kehadiran yang direkodkan atau gaji yang diproses tidak diubah.",
-      "offHint": "Cuti umum gantian yang sudah diberikan kekal dan dikira. Cuti umum pada hari rehat mulai tarikh ini tidak mendapat cuti umum gantian.",
-      "restDays": "Hari rehat yang dikira",
-      "every": "Setiap hari rehat",
-      "everyHint": "Juga apabila pekerja mempunyai dua hari rehat dalam seminggu.",
-      "last": "Hanya hari rehat terakhir dalam minggu",
-      "lastHint": "Jika Sabtu dan Ahad ialah hari rehat, hanya Ahad dikira.",
-      "effect": "Pada {year}: <b>{employees, number} pekerja</b>, <b>{days, number} hari bergaji</b>",
-      "effectNone": "Kesannya belum ditunjukkan.",
-      "chooseBetween": "Pilih tarikh dari {from} hingga {to}.",
-      "effectFirst": "Tunjukkan kesannya dahulu. Kemudian anda boleh menyimpan peraturan.",
-      "effectRunning": "Mengira kesannya: {percent}%. Anda boleh meninggalkan halaman ini.",
-      "effectReady": "Ini kesan pilihan ini. Belum ada apa-apa yang disimpan.",
-      "effectOld": "Peraturan telah disimpan sejak itu, atau kesan ini sudah lebih sehari. Tunjukkan kesannya sekali lagi.",
-      "effectFailed": "Kesannya tidak dapat dikira. Tekan Tunjukkan kesan untuk mencuba lagi.",
-      "showEffect": "Tunjukkan kesan",
-      "stayCounting": "Mengira cuti umum gantian yang kekal…",
-      "stayUnknown": "Cuti umum gantian yang kekal tidak dapat dikira. Pilih tarikh sekali lagi.",
-      "stay": "{count, plural, =0 {Tiada cuti umum gantian diberikan bagi cuti umum mulai {date}.} other {# cuti umum gantian telah diberikan bagi cuti umum mulai {date}. Semuanya kekal.}}",
-      "switchOnAll": "Hidupkan untuk semua [[legalEntity.otherLower]]",
-      "changeAll": "Ubah peraturan untuk semua [[legalEntity.otherLower]]",
-      "switchOffAll": "Matikan untuk semua [[legalEntity.otherLower]]",
-      "switchOnOne": "Hidupkan untuk [[legalEntity.oneLower]] ini",
-      "changeOne": "Ubah peraturan [[legalEntity.oneLower]] ini",
-      "switchOffOne": "Matikan untuk [[legalEntity.oneLower]] ini",
-      "saveFollow": "Ikut peraturan untuk semua [[legalEntity.otherLower]]",
-      "saved": "Peraturan disimpan. Rekod sedia ada sedang disemak.",
-      "savedOff": "Peraturan dimatikan mulai {date}. Cuti umum gantian yang diberikan kekal.",
-      "tableTitle": "Kesan bagi setiap tahun",
-      "columns": {
-        "year": "Tahun",
-        "employees": "Pekerja",
-        "days": "Hari bergaji",
-        "given": "Baharu",
-        "moved": "Dipindahkan",
-        "takenBack": "Ditarik balik",
-        "review": "HR memutuskan",
-        "leave": "Cuti pada hari baharu"
-      },
-      "refused": {
-        "notAllowed": "Anda tidak boleh mengubah peraturan ini. Hanya pentadbir bagi semua [[legalEntity.otherLower]] boleh mengubah peraturan untuk semuanya.",
-        "date": "Pilih tarikh mula yang sah. Yang paling awal ialah {date}.",
-        "laterThanSaved": "Peraturan dengan tarikh mula ini atau yang lebih lewat sudah disimpan. Pilih tarikh yang lebih lewat.",
-        "effect": "Kesan pilihan ini belum ditunjukkan, atau ada perubahan sejak itu. Tunjukkan kesannya, kemudian simpan.",
-        "nothingToSwitchOff": "Tiada peraturan yang dihidupkan mulai tarikh ini, jadi tiada apa-apa untuk dimatikan.",
-        "companyOnly": "Pilih [[legalEntity.oneLower]] dahulu."
-      }
-    },
     "check": {
       "title": "Menyemak rekod sedia ada",
       "done": "Rekod sedia ada telah disemak",
       "count": "{checked, number} daripada {employees, number} pekerja",
-      "hint": "Ini berjalan di latar belakang. Setiap pekerja disemak semula setiap hari.",
       "attention": "Pekerja untuk disemak",
       "failed": "Semakan pekerja ini tidak selesai. Ia akan dicuba lagi.",
-      "conflict": "Kehadiran dan kalendar menamakan jenis hari yang berbeza. Kehadiran dan gaji tidak diubah. Semak hari berikut:",
+      "conflict": "Kehadiran direkodkan dengan jenis hari yang berbeza daripada kalendar sekarang. Kehadiran dan gaji tidak berubah dengan sendirinya. Jika gaji belum diproses, gunakan Kira semula kehadiran untuk hari berikut:",
       "moreEmployees": "{count, number} pekerja lagi tidak ditunjukkan."
     },
     "list": {
@@ -36698,7 +36620,9 @@
       "movedTo": "Cuti umum kini pada {date}.",
       "leaveApproved": "Cuti yang diluluskan meliputi hari ini ({same, select, yes {{from}} other {{from} hingga {to}}}). Sistem tidak mengubah cuti. HR memutuskan.",
       "leavePending": "Permohonan cuti yang menunggu kelulusan meliputi hari ini ({same, select, yes {{from}} other {{from} hingga {to}}}) dan masih mengiranya. HR boleh meminta pekerja menghantarnya semula.",
-      "openLeave": "Buka permohonan cuti"
+      "openLeave": "Buka permohonan cuti",
+      "untilHr": "sehingga HR membuat keputusan",
+      "untilDate": "sehingga tarikhnya disahkan"
     },
     "adjusting": {
       "title": "Laraskan cuti umum gantian",
@@ -36707,12 +36631,12 @@
       "chooseDate": "Pilih tarikh",
       "reason": "Sebab",
       "hint": "Pilih hari bekerja selepas cuti umum dan tulis sebab. Sebab disimpan dalam sejarah.",
-      "release": "Ikut peraturan semula",
+      "release": "Biar sistem tentukan semula",
       "waive": "Cuti umum gantian tidak diperlukan",
       "cancel": "Batal",
       "save": "Simpan",
       "saved": "Keputusan anda disimpan.",
-      "released": "Peraturan menentukan semula. Semakan seterusnya akan mengira harinya.",
+      "released": "Sistem menentukan semula. Semakan seterusnya akan mengira harinya.",
       "openAttendance": "Buka kehadiran pada {date}",
       "refused": {
         "payroll": "Gaji sudah diproses untuk {date}. Pilih hari dalam tempoh gaji yang kemudian.",
@@ -36724,7 +36648,7 @@
         "date": "Pilih tarikh cuti umum gantian.",
         "order": "Pilih hari selepas cuti umum dan dalam tempoh pekerjaan.",
         "coverage": "Pekerja tidak bekerja untuk [[legalEntity.oneLower]] yang sama pada {date}, atau rekodnya tidak jelas. Semak rekod pekerjaan dahulu.",
-        "noRule": "Tiada peraturan yang dihidupkan untuk pekerja ini. Hidupkan peraturan dahulu.",
+        "noRule": "Cuti umum ini sebelum tarikh mula cuti umum dipindahkan, jadi tiada cuti umum gantian diberi.",
         "workingDay": "{date} bukan hari bekerja pekerja ini. Pilih hari bekerja.",
         "publicHoliday": "{date} sudah merupakan cuti umum. Pilih hari lain.",
         "taken": "{date} sudah menjadi cuti umum gantian pekerja ini. Pilih hari lain."
@@ -36744,6 +36668,25 @@
       "reason": "Sebab: {reason}",
       "proposed": "Hari yang dicadangkan: {date}"
     }
+  },
+  "dayType": {
+    "used": "Jenis hari yang dikira",
+    "also": "Juga pada tarikh ini",
+    "kinds": {
+      "workday": "Hari bekerja",
+      "rest_day": "Hari rehat",
+      "off_day": "Hari tidak bekerja",
+      "public_holiday": "Cuti umum",
+      "replacement_holiday": "Cuti umum gantian"
+    },
+    "movedTo": "Cuti umum, dipindahkan ke {date}",
+    "withShift": "{day}, {shift}",
+    "reference": "{text} (untuk rujukan sahaja)",
+    "codes": {
+      "public_holiday": "PH",
+      "replacement_holiday": "RPH"
+    },
+    "legend": "{rd} hari rehat, {ph} cuti umum, {rph} cuti umum gantian. Label besar ialah jenis hari yang dikira untuk kehadiran dan gaji. Label kecil untuk rujukan sahaja."
   },
   "overtimePatterns": {
     "quantityPricedInPayroll": "Dinilai dalam Gaji oleh Item Gaji",
@@ -49555,16 +49498,16 @@
       },
       "replacementHolidayEffect": {
         "completed": {
-          "title": "Kesan peraturan telah dikira",
-          "body": "Belum ada apa-apa dihidupkan. Buka Cuti umum gantian untuk melihat bilangan hari yang diberi, kemudian buat keputusan."
+          "title": "Cuti umum gantian sentiasa dihidupkan",
+          "body": "Cuti umum yang jatuh pada hari rehat kini sentiasa dipindahkan ke hari bekerja berikutnya. Tiada lagi peraturan untuk diputuskan."
         },
         "failed": {
-          "title": "Kesan peraturan tidak dapat dikira",
-          "body": "Tiada apa-apa diubah. Buka Cuti umum gantian dan mulakan semula."
+          "title": "Cuti umum gantian sentiasa dihidupkan",
+          "body": "Cuti umum yang jatuh pada hari rehat kini sentiasa dipindahkan ke hari bekerja berikutnya. Tiada lagi kesan yang perlu dikira."
         },
         "cancelled": {
-          "title": "Pengiraan kesan peraturan dihentikan",
-          "body": "Tiada apa-apa diubah. Mulakan semula apabila anda bersedia."
+          "title": "Cuti umum gantian sentiasa dihidupkan",
+          "body": "Cuti umum yang jatuh pada hari rehat kini sentiasa dipindahkan ke hari bekerja berikutnya. Tiada apa-apa yang perlu dimulakan semula."
         }
       }
     },

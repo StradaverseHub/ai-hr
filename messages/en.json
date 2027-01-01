@@ -281,11 +281,9 @@
     "legendSearch": "Search shifts by code or name",
     "legendEmpty": "No matching shifts",
     "legendClose": "Close shift legend",
-    "publicHoliday": "Public holiday",
-    "replacementHoliday": "Replacement public holiday",
     "approvedLeave": "Approved leave",
     "approvedPartLeave": "Approved leave (part day)",
-    "dayContextHelp": "Day labels are separate from shift assignments. Leave details remain in Leave.",
+    "dayContextHelp": "Leave details remain in Leave.",
     "colPosition": "Position",
     "replacement": {
       "title": "Move the public holiday?",
@@ -6280,7 +6278,8 @@
         "employeeId": "Employee ID",
         "employeeName": "Employee name",
         "date": "Attendance date",
-        "dayType": "Day type",
+        "dayType": "Day type used",
+        "dayAlso": "Also on this date",
         "shift": "Shift / schedule",
         "clockIn": "Clock in",
         "clockOut": "Clock out",
@@ -6334,7 +6333,8 @@
         "normal": "Normal day",
         "off": "Off day",
         "rest": "Rest day",
-        "holiday": "Public holiday"
+        "holiday": "Public holiday",
+        "replacement": "Replacement public holiday"
       },
       "kind": {
         "allowance": "Attendance allowance",
@@ -6425,7 +6425,10 @@
         "empty": "No employees were employed in your [[legalEntity.otherLower]] during these dates.",
         "tooLarge": "The file would have more rows than Excel allows. Choose fewer days.",
         "unavailable": "The file could not be started. Check the dates and try again."
-      }
+      },
+      "alsoMoved": "Public holiday, moved to {date}",
+      "alsoShift": "{day}, {shift}",
+      "alsoReference": "{text} (for reference only)"
     }
   },
   "org": {
@@ -36542,7 +36545,8 @@
   },
   "replacementHoliday": {
     "title": "Replacement public holidays",
-    "description": "When a rest day falls on a public holiday, the employee gets a paid public holiday on the next working day. The original public holiday stays on the calendar.",
+    "description": "Public holidays that fall on a rest day, and the paid day each employee gets for them.",
+    "alwaysOn": "A public holiday that falls on a rest day moves to the next working day. This is always on, for every [[legalEntity.oneLower]], for public holidays from {date}.",
     "back": "Back to Holidays",
     "noCompany": "No [[legalEntity.otherLower]] are in your scope.",
     "original": "Original public holiday",
@@ -36551,7 +36555,7 @@
     "manual": "Decided by HR",
     "automatic": "Automatic",
     "reasonRest": "Rest day on a public holiday",
-    "reasonPolicy": "No rule is switched on for this date",
+    "reasonPolicy": "The public holiday is before the date from which public holidays move",
     "reasonJurisdiction": "The state of the work location is missing, or the rule does not cover it",
     "reasonSource": "The holiday date is not confirmed yet",
     "reasonSchedule": "The work schedule or rest day is not clear for these dates",
@@ -36565,102 +36569,20 @@
     "reasonNotRest": "Only the last rest day of the week counts",
     "reasonReview": "HR needs to check this case",
     "calendarHint": "Your replacement public holidays",
-    "originalKept": "The original public holiday and scheduled rest day remain on record.",
+    "originalKept": "Work on the original public holiday then counts as work on a rest day. Work on the replacement day counts as work on a public holiday.",
     "reasonSourceDate": "The public holiday moved to another date",
     "reasonCollision": "Two public holidays are on the same date",
     "reasonCoverage": "The employee’s [[legalEntity.oneLower]] is not clear for these dates",
     "reasonTenure": "The date is outside the employment period",
     "reasonHistoricalSchedule": "The work schedule of that time is not known",
-    "reasonRuleOff": "The rule is off for this date. The day stays.",
     "reasonAttendanceOn": "Attendance is recorded on {date}",
-    "rule": {
-      "title": "One rule for all [[legalEntity.otherLower]]",
-      "none": "No rule is switched on.",
-      "noneOwn": "This [[legalEntity.oneLower]] has no rule of its own.",
-      "noEditAll": "Only an administrator of all [[legalEntity.otherLower]] can change this rule. You can set a different rule for a [[legalEntity.oneLower]] you administer.",
-      "different": "Set a different rule for one [[legalEntity.oneLower]]",
-      "ownTitle": "[[legalEntity.other]] with their own rule",
-      "ownHint": "The rule for all [[legalEntity.otherLower]] does not reach these [[legalEntity.otherLower]].",
-      "change": "Change",
-      "changeOf": "Change the rule of {company}",
-      "oneTitle": "A different rule for one [[legalEntity.oneLower]]",
-      "oneHint": "From its start date, this rule replaces the rule for all [[legalEntity.otherLower]] in the [[legalEntity.oneLower]] you choose.",
-      "close": "Close",
-      "company": "[[legalEntity.one]]",
-      "chooseCompany": "Choose a [[legalEntity.oneLower]]",
-      "on": "On from {date}.",
-      "off": "Off from {date}.",
-      "follows": "Follows the rule for all [[legalEntity.otherLower]] from {date}.",
-      "everyCounts": "Every rest day counts.",
-      "lastCounts": "Only the last rest day of the week counts.",
-      "ea": "Employment Act 1955, section 60D.",
-      "sabah": "Sabah Labour Ordinance, section 103.",
-      "later": "Saved for later: {rule}",
-      "versions": "Earlier rules",
-      "move": "Move a public holiday that falls on a rest day to the next working day",
-      "applies": "What applies to this [[legalEntity.oneLower]]",
-      "appliesOwn": "Its own rule: move the public holiday to the next working day",
-      "appliesAll": "Follow the rule for all [[legalEntity.otherLower]]",
-      "appliesNone": "Off: no replacement public holidays",
-      "startDate": "Start date",
-      "offFrom": "Switch off from",
-      "chooseDate": "Choose a date",
-      "startHint": "Earlier records from this date are checked too. Days with recorded attendance or processed payroll are not changed.",
-      "offHint": "Replacement public holidays that are already assigned stay and count. A public holiday on a rest day from this date gets no replacement public holiday.",
-      "restDays": "Which rest days count",
-      "every": "Every rest day",
-      "everyHint": "Also when an employee has two rest days in the week.",
-      "last": "Only the last rest day of the week",
-      "lastHint": "With Saturday and Sunday as rest days, only Sunday counts.",
-      "effect": "In {year}: <b>{employees, plural, one {# employee} other {# employees}}</b>, <b>{days, plural, one {# paid day} other {# paid days}}</b>",
-      "effectNone": "The effect is not shown yet.",
-      "chooseBetween": "Choose a date from {from} to {to}.",
-      "effectFirst": "Show the effect first. Then you can save the rule.",
-      "effectRunning": "Working out the effect: {percent}%. You can leave this page.",
-      "effectReady": "This is the effect of these choices. Nothing is saved yet.",
-      "effectOld": "A rule was saved since, or this effect is more than a day old. Show the effect again.",
-      "effectFailed": "The effect could not be worked out. Press Show the effect to try again.",
-      "showEffect": "Show the effect",
-      "stayCounting": "Counting the replacement public holidays that stay…",
-      "stayUnknown": "The replacement public holidays that stay could not be counted. Choose the date again.",
-      "stay": "{count, plural, =0 {No replacement public holiday is assigned for a public holiday from {date}.} one {# replacement public holiday is assigned for a public holiday from {date}. It stays.} other {# replacement public holidays are assigned for public holidays from {date}. They stay.}}",
-      "switchOnAll": "Switch on for all [[legalEntity.otherLower]]",
-      "changeAll": "Change the rule for all [[legalEntity.otherLower]]",
-      "switchOffAll": "Switch off for all [[legalEntity.otherLower]]",
-      "switchOnOne": "Switch on for this [[legalEntity.oneLower]]",
-      "changeOne": "Change the rule of this [[legalEntity.oneLower]]",
-      "switchOffOne": "Switch off for this [[legalEntity.oneLower]]",
-      "saveFollow": "Follow the rule for all [[legalEntity.otherLower]]",
-      "saved": "The rule is saved. Existing records are being checked.",
-      "savedOff": "The rule is switched off from {date}. Assigned replacement public holidays stay.",
-      "tableTitle": "The effect in each year",
-      "columns": {
-        "year": "Year",
-        "employees": "Employees",
-        "days": "Paid days",
-        "given": "New",
-        "moved": "Moved",
-        "takenBack": "Taken back",
-        "review": "HR decides",
-        "leave": "Leave on the new day"
-      },
-      "refused": {
-        "notAllowed": "You cannot change this rule. Only an administrator of all [[legalEntity.otherLower]] can change the rule for all of them.",
-        "date": "Choose a valid start date. The earliest is {date}.",
-        "laterThanSaved": "A rule with this start date or a later one is already saved. Choose a later date.",
-        "effect": "The effect of these choices is not shown yet, or something changed since. Show the effect, then save.",
-        "nothingToSwitchOff": "No rule is on from this date, so there is nothing to switch off.",
-        "companyOnly": "Choose a [[legalEntity.oneLower]] first."
-      }
-    },
     "check": {
       "title": "Checking existing records",
       "done": "Existing records are checked",
       "count": "{checked, number} of {employees, plural, one {# employee} other {# employees}}",
-      "hint": "This runs in the background. Every employee is checked again each day.",
       "attention": "Employees to check",
       "failed": "The check of this employee did not finish. It is tried again.",
-      "conflict": "Attendance and the calendar name a different type of day. Attendance and pay are not changed. Check these days:",
+      "conflict": "Attendance was recorded with a different type of day than the calendar has now. Attendance and pay are not changed by themselves. If payroll is not processed yet, use Recompute attendance for these days:",
       "moreEmployees": "{count, plural, one {# more employee is not shown.} other {# more employees are not shown.}}"
     },
     "list": {
@@ -36698,7 +36620,9 @@
       "movedTo": "The public holiday is now on {date}.",
       "leaveApproved": "Approved leave covers this day ({same, select, yes {{from}} other {{from} to {to}}}). The system does not change leave. HR decides.",
       "leavePending": "A leave request that waits for approval covers this day ({same, select, yes {{from}} other {{from} to {to}}}) and still counts it. HR can ask the employee to send it again.",
-      "openLeave": "Open the leave request"
+      "openLeave": "Open the leave request",
+      "untilHr": "until HR decides",
+      "untilDate": "until the date is confirmed"
     },
     "adjusting": {
       "title": "Adjust a replacement public holiday",
@@ -36707,12 +36631,12 @@
       "chooseDate": "Choose a date",
       "reason": "Reason",
       "hint": "Choose a working day after the public holiday and write a reason. The reason is kept in the history.",
-      "release": "Follow the rule again",
+      "release": "Let the system decide again",
       "waive": "No replacement public holiday required",
       "cancel": "Cancel",
       "save": "Save",
       "saved": "Your decision is saved.",
-      "released": "The rule decides again. The next check works out the day.",
+      "released": "The system decides again. The next check works out the day.",
       "openAttendance": "Open attendance on {date}",
       "refused": {
         "payroll": "Payroll is already processed for {date}. Choose a day in a later pay period.",
@@ -36724,7 +36648,7 @@
         "date": "Choose the date of the replacement public holiday.",
         "order": "Choose a day after the public holiday and within the employment period.",
         "coverage": "The employee did not work for the same [[legalEntity.oneLower]] on {date}, or this is not clear in the record. Check the employment record first.",
-        "noRule": "No rule is switched on for this employee. Switch the rule on first.",
+        "noRule": "This public holiday is before the date from which public holidays move, so it gets no replacement public holiday.",
         "workingDay": "{date} is not a working day of this employee. Choose a working day.",
         "publicHoliday": "{date} is already a public holiday. Choose another day.",
         "taken": "{date} is already a replacement public holiday of this employee. Choose another day."
@@ -36744,6 +36668,25 @@
       "reason": "Reason: {reason}",
       "proposed": "Proposed day: {date}"
     }
+  },
+  "dayType": {
+    "used": "Day type used",
+    "also": "Also on this date",
+    "kinds": {
+      "workday": "Working day",
+      "rest_day": "Rest day",
+      "off_day": "Off day",
+      "public_holiday": "Public holiday",
+      "replacement_holiday": "Replacement public holiday"
+    },
+    "movedTo": "Public holiday, moved to {date}",
+    "withShift": "{day}, {shift}",
+    "reference": "{text} (for reference only)",
+    "codes": {
+      "public_holiday": "PH",
+      "replacement_holiday": "RPH"
+    },
+    "legend": "{rd} rest day, {ph} public holiday, {rph} replacement public holiday. The large label is the day type used for attendance and pay. The small label is for reference only."
   },
   "overtimePatterns": {
     "quantityPricedInPayroll": "Priced in Payroll by the Pay Item",
@@ -49555,16 +49498,16 @@
       },
       "replacementHolidayEffect": {
         "completed": {
-          "title": "Effect of the rule worked out",
-          "body": "Nothing is switched on yet. Open Replacement public holidays to see how many days it gives, then decide."
+          "title": "Replacement public holidays are always on",
+          "body": "A public holiday that falls on a rest day now always moves to the next working day. There is no rule left to decide on."
         },
         "failed": {
-          "title": "Effect of the rule not worked out",
-          "body": "Nothing was changed. Open Replacement public holidays and start it again."
+          "title": "Replacement public holidays are always on",
+          "body": "A public holiday that falls on a rest day now always moves to the next working day. There is no effect left to work out."
         },
         "cancelled": {
-          "title": "Working out the effect was stopped",
-          "body": "Nothing was changed. Start it again when you are ready."
+          "title": "Replacement public holidays are always on",
+          "body": "A public holiday that falls on a rest day now always moves to the next working day. There is nothing to start again."
         }
       }
     },

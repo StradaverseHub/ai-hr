@@ -13,7 +13,7 @@ import { clockingPlace, nameableClockingPosition, MAX_NAMED_CLOCKING_LOCATIONS, 
 import { anchorAttendanceClockMinute } from './attendance-timeline';
 import { clockCaptureInstantTx } from './attendance-clock';
 import { isOwnProfileEditEmploymentTx } from './read';
-import { holidayDatesFor } from './holidays';
+import { holidayDaysFor } from './holidays';
 import { sharedReadWindow } from '../db/shared-read';
 import { calendarWindowInputsFrom, calendarWindowSql, sharedCalendarWindowInputs, stagedHomeReads, type CalendarWindowInputs } from './calendar-window-inputs';
 
@@ -86,7 +86,7 @@ export async function readOwnClockDayInputsTx(tx: Tx, employmentId: string, now:
       // The bundle holds exactly yesterday's and today's dated rows; any other date would read as "no row".
       if (date !== today && date !== yesterday) throw new Error('The own clock day bundle covers yesterday and today only.');
       // scheduleBaseFor's holiday read for this one date, from the calendar window by the holiday owner itself.
-      const holidays = calendar ? holidayDatesFor(tx, { employmentId, startDate: date, endDate: date }, calendar) : undefined;
+      const holidays = calendar ? holidayDaysFor(tx, { employmentId, startDate: date, endDate: date }, calendar) : undefined;
       holidays?.catch(() => undefined);
       return ownClockScheduleMemo(schedule, employmentId, date, holidays);
     },

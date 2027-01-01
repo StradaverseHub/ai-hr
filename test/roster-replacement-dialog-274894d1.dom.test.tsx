@@ -31,6 +31,8 @@ function grid(context:React.ComponentProps<typeof RosterGrid>['dayContext']=CONT
 /** Its cell of one date: the tick box, the name, the occupation and the Edit link come first. */
 const cellOf=(id:string,iso:string)=>document.querySelector(`tr[data-roster-employment-id="${id}"]`)!.children[4+DATES.indexOf(iso)] as HTMLElement;
 const button=(iso:string,id='e1')=>within(cellOf(id,iso)).getByRole('button',{hidden:true});
+/** What a date shows: the large label, and the small one below it (null where the date has one day type only). */
+const labels=(iso:string,id='e1')=>[button(iso,id).textContent,cellOf(id,iso).querySelector('[data-day-also]')?.textContent??null];
 const dialog=()=>document.querySelector<HTMLDialogElement>('dialog[data-replacement-question]')!;
 const inDialog=()=>within(dialog());
 const chooseRest=()=>{fireEvent.click(document.querySelector('[aria-haspopup="dialog"]')!);fireEvent.click(screen.getByRole('button',{name:'RD Rest day'}));};
@@ -46,16 +48,17 @@ describe('one cell of the roster',()=>{
   expect(state.cell.mock.calls).toEqual([[{employmentId:'e1',shiftDate:'2026-11-08',brush:'rest'}]]);
   expect(inDialog().getByRole('heading')).toHaveTextContent('Move the public holiday?');
   expect(dialog()).toHaveTextContent('08-Nov-2026 is a public holiday (Deepavali). Because this date is assigned as a rest day, the public holiday will be moved to 09-Nov-2026 as a replacement public holiday. Do you want to proceed?');
-  expect(button('2026-11-08')).toHaveTextContent('—');expect(button('2026-11-08')).not.toHaveAttribute('aria-busy');
+  expect(labels('2026-11-08')).toEqual(['PH','']);expect(button('2026-11-08')).not.toHaveAttribute('aria-busy');
   // A double click: the second press comes before the first is answered.
   const confirm=inDialog().getByRole('button',{name:'Confirm'});fireEvent.click(confirm);fireEvent.click(confirm);
   expect(state.cell).toHaveBeenCalledTimes(2);expect(state.cell).toHaveBeenLastCalledWith({employmentId:'e1',shiftDate:'2026-11-08',brush:'rest',confirmed:'digest-1'});
-  expect(button('2026-11-08')).toHaveTextContent('—');
+  expect(labels('2026-11-08')).toEqual(['PH','']);
   // While it saves, neither Cancel nor Escape ends it.
   fireEvent.click(inDialog().getByRole('button',{name:'Cancel'}));fireEvent(dialog(),new Event('cancel',{cancelable:true}));expect(dialog().open).toBe(true);
   await act(async()=>saved.resolve({ok:true,rows:[row()]}));
-  expect(dialog().open).toBe(false);expect(button('2026-11-08')).toHaveTextContent('RD');
-  expect(cellOf('e1','2026-11-08')).toHaveTextContent('Public holiday');expect(cellOf('e1','2026-11-09')).toHaveTextContent('Replacement public holiday');
+  // The rest day counts on the public holiday, and the other date is the replacement; before anything is read again.
+  expect(dialog().open).toBe(false);expect([labels('2026-11-08'),labels('2026-11-09')]).toEqual([['RD','Public holiday'],['RPH','']]);
+  expect(button('2026-11-08')).toHaveAccessibleName('RD: Rest day. Public holiday, moved to 09-Nov-2026 (for reference only)');expect(button('2026-11-09')).toHaveAccessibleName('RPH: Replacement public holiday');
   expect(state.toast.error).not.toHaveBeenCalled();
  });
  it('lists the days that were passed over, with the chosen day last',async()=>{
@@ -67,7 +70,7 @@ describe('one cell of the roster',()=>{
  it.each([['Cancel',()=>fireEvent.click(inDialog().getByRole('button',{name:'Cancel'}))],['Escape',()=>fireEvent(dialog(),new Event('cancel',{cancelable:true}))]] as const)('%s changes nothing, and the cell can be pressed again',async(_name,leave)=>{
   state.cell.mockResolvedValue(ask([row()]));grid();chooseRest();
   fireEvent.click(button('2026-11-08'));await waitFor(()=>expect(dialog().open).toBe(true));act(()=>{leave();});
-  expect(dialog().open).toBe(false);expect(button('2026-11-08')).toHaveTextContent('—');expect(state.cell).toHaveBeenCalledTimes(1);
+  expect(dialog().open).toBe(false);expect(labels('2026-11-08')).toEqual(['PH','']);expect(state.cell).toHaveBeenCalledTimes(1);
   fireEvent.click(button('2026-11-08'));await waitFor(()=>expect(dialog().open).toBe(true));expect(state.cell).toHaveBeenCalledTimes(2);
  });
  it('paints a day away from every public holiday at once, and puts it back when the server asks after all',async()=>{
@@ -83,8 +86,8 @@ describe('one cell of the roster',()=>{
  it('waits for the answer near a replacement public holiday too, not only on the public holiday',async()=>{
   const answer=deferred<object>();state.cell.mockReturnValueOnce(answer.promise);
   grid({...CONTEXT,[cellKey('e1','2026-11-16')]:{replacementHoliday:true}});chooseRest();fireEvent.click(button('2026-11-16'));
-  expect(button('2026-11-16')).toHaveTextContent('—');expect(button('2026-11-16')).toHaveAttribute('aria-busy','true');
-  await act(async()=>answer.resolve({ok:true}));expect(button('2026-11-16')).toHaveTextContent('RD');expect(button('2026-11-16')).not.toHaveAttribute('aria-busy');expect(dialog().open).toBe(false);
+  expect(labels('2026-11-16')).toEqual(['RPH','']);expect(button('2026-11-16')).toHaveAttribute('aria-busy','true');
+  await act(async()=>answer.resolve({ok:true}));expect(labels('2026-11-16')).toEqual(['RPH','Rest day']);expect(button('2026-11-16')).not.toHaveAttribute('aria-busy');expect(dialog().open).toBe(false);
  });
  it('says that a replacement public holiday is taken back when the rest day goes, and the note leaves the day',async()=>{
   const back=row({kind:'takeBack',from:'2026-11-09',to:null,proposed:null,reason:'original_working_day'});
@@ -92,7 +95,8 @@ describe('one cell of the roster',()=>{
   grid({...CONTEXT,[cellKey('e1','2026-11-09')]:{replacementHoliday:true}});fireEvent.click(button('2026-11-08'));await waitFor(()=>expect(dialog().open).toBe(true));
   expect(dialog()).toHaveTextContent('08-Nov-2026 (Deepavali) will no longer be a rest day. The replacement public holiday on 09-Nov-2026 is taken back. Do you want to proceed?');
   await act(async()=>{fireEvent.click(inDialog().getByRole('button',{name:'Confirm'}));});
-  expect(button('2026-11-08')).toHaveTextContent('MB28');expect(cellOf('e1','2026-11-09')).not.toHaveTextContent('Replacement public holiday');
+  // A working day now: the public holiday counts on its own date, with the shift for reference.
+  expect([labels('2026-11-08'),labels('2026-11-09')]).toEqual([['PH','MB28'],['—',null]]);
  });
  it('asks about a past date and a public holiday in one dialog, never in two',async()=>{
   const past=row({holidayDate:'2026-10-31',to:'2026-11-02'});
@@ -111,15 +115,15 @@ describe('one cell of the roster',()=>{
   state.cell.mockResolvedValueOnce(ask([row()])).mockResolvedValueOnce(ask([row({to:'2026-11-10'})],{digest:'digest-2',changed:true})).mockResolvedValueOnce({ok:true,rows:[row({to:'2026-11-10'})]});
   grid();chooseRest();fireEvent.click(button('2026-11-08'));await waitFor(()=>expect(dialog().open).toBe(true));
   await act(async()=>{fireEvent.click(inDialog().getByRole('button',{name:'Confirm'}));});
-  expect(dialog().open).toBe(true);expect(inDialog().getByRole('alert')).toHaveTextContent('Something changed since this question was shown. Check the dates again.');expect(dialog()).toHaveTextContent('10-Nov-2026');expect(button('2026-11-08')).toHaveTextContent('—');
+  expect(dialog().open).toBe(true);expect(inDialog().getByRole('alert')).toHaveTextContent('Something changed since this question was shown. Check the dates again.');expect(dialog()).toHaveTextContent('10-Nov-2026');expect(labels('2026-11-08')).toEqual(['PH','']);
   await act(async()=>{fireEvent.click(inDialog().getByRole('button',{name:'Confirm'}));});
-  expect(state.cell.mock.calls[2][0]).toMatchObject({confirmed:'digest-2'});expect(dialog().open).toBe(false);expect(cellOf('e1','2026-11-10')).toHaveTextContent('Replacement public holiday');
+  expect(state.cell.mock.calls[2][0]).toMatchObject({confirmed:'digest-2'});expect(dialog().open).toBe(false);expect([labels('2026-11-08'),labels('2026-11-10')]).toEqual([['RD','Public holiday'],['RPH','']]);
  });
  it('a lost answer leaves the grid as it was and claims nothing; an ended session says nothing more',async()=>{
   state.cell.mockResolvedValueOnce(ask([row()])).mockRejectedValueOnce(new TypeError('Failed to fetch'));
   grid();chooseRest();fireEvent.click(button('2026-11-08'));await waitFor(()=>expect(dialog().open).toBe(true));
   await act(async()=>{fireEvent.click(inDialog().getByRole('button',{name:'Confirm'}));});
-  expect(dialog().open).toBe(false);expect(button('2026-11-08')).toHaveTextContent('—');expect(state.toast.error).toHaveBeenCalledExactlyOnceWith(en.common.actionFeedback.uncertain);
+  expect(dialog().open).toBe(false);expect(labels('2026-11-08')).toEqual(['PH','']);expect(state.toast.error).toHaveBeenCalledExactlyOnceWith(en.common.actionFeedback.uncertain);
   // Before any question, on a cell that was painted ahead.
   state.cell.mockRejectedValueOnce(new TypeError('Failed to fetch'));fireEvent.click(button('2026-11-25'));expect(button('2026-11-25')).toHaveTextContent('RD');
   await waitFor(()=>expect(button('2026-11-25')).toHaveTextContent('—'));expect(state.toast.error).toHaveBeenCalledTimes(2);
@@ -129,7 +133,8 @@ describe('one cell of the roster',()=>{
  });
  it('saves the rest day when nobody can say the new day, and names why with the way to the list',async()=>{
   state.cell.mockResolvedValueOnce({ok:true,notes:[row({kind:'review',to:null,reason:'recorded_attendance'})]});
-  grid();chooseRest();fireEvent.click(button('2026-11-08'));await waitFor(()=>expect(button('2026-11-08')).toHaveTextContent('RD'));
+  // Without a new day the public holiday still counts on the rest day, so that nobody loses it.
+  grid();chooseRest();fireEvent.click(button('2026-11-08'));await waitFor(()=>expect(labels('2026-11-08')).toEqual(['PH','Rest day']));
   expect(dialog().open).toBe(false);const [text,options]=state.toast.mock.calls[0];
   expect(text).toBe('No replacement public holiday is assigned for 08-Nov-2026 (Deepavali). Reason: Attendance is recorded on 09-Nov-2026.');
   options.action.onClick();expect(state.push).toHaveBeenCalledExactlyOnceWith('/admin/holidays/replacements?q=A0001&year=2026');
@@ -137,7 +142,7 @@ describe('one cell of the roster',()=>{
  it('shows the reason of a refusal and puts the cell back',async()=>{
   state.cell.mockResolvedValue({ok:false,error:'Payroll for these dates is finalised.'});grid();chooseRest();
   await act(async()=>{fireEvent.click(button('2026-11-08'));fireEvent.click(button('2026-11-25'));});
-  expect(button('2026-11-08')).toHaveTextContent('—');expect(button('2026-11-25')).toHaveTextContent('—');expect(state.toast.error.mock.calls).toEqual([['Payroll for these dates is finalised.'],['Payroll for these dates is finalised.']]);
+  expect(labels('2026-11-08')).toEqual(['PH','']);expect(button('2026-11-25')).toHaveTextContent('—');expect(state.toast.error.mock.calls).toEqual([['Payroll for these dates is finalised.'],['Payroll for these dates is finalised.']]);
  });
 });
 
@@ -157,10 +162,12 @@ describe('many employees',()=>{
    ['Nurul Ain A0002','08-Nov-2026Deepavali','10-Nov-2026','09-Nov-2026 is a rest day'],
    ['Wan Nurhaliza A0008','08-Nov-2026Deepavali','None yet','Attendance is recorded on 09-Nov-2026. HR decides in the list.'],
   ]);
-  expect(button('2026-11-08')).toHaveTextContent('—');
+  expect(labels('2026-11-08')).toEqual(['PH','']);
   await act(async()=>{fireEvent.click(inDialog().getByRole('button',{name:'Confirm'}));});
   expect(state.bulk.mock.calls[1][0]).toMatchObject({employmentIds:['e1','e2'],confirmed:'digest-1'});expect(state.bulk.mock.calls[1][0]).not.toHaveProperty('ask');
-  await waitFor(()=>expect(state.replace).toHaveBeenCalledExactlyOnceWith('/roster?month=2026-11&replacementJob=job-1',{scroll:false}));expect(button('2026-11-08')).toHaveTextContent('RD');
+  await waitFor(()=>expect(state.replace).toHaveBeenCalledExactlyOnceWith('/roster?month=2026-11&replacementJob=job-1',{scroll:false}));
+  // The rest days are on screen; where the public holidays went comes with the page that is read again.
+  expect([labels('2026-11-08'),labels('2026-11-09')]).toEqual([['PH','Rest day'],['RD',null]]);
  });
  it('shows a long list in pages and asks once for all of it',async()=>{
   state.bulk.mockResolvedValueOnce(ask(people(120),{employees:120}));grid();chooseRest();fireEvent.click(screen.getByRole('checkbox',{name:'Ahmad Zulkifli'}));

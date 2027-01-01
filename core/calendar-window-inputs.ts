@@ -1,7 +1,7 @@
 /** One employment's date-local calendar facts over one window, read in ONE statement.
  *
  * The original holiday calendar (core/holidays.ts originalHolidayCalendarFor), the retained replacement days
- * (core/holiday-replacement-read.ts replacementHolidayCalendarProjectionsTx) and approved and pending leave presence
+ * (core/holiday-replacement-read.ts replacementHolidayMovesTx) and approved and pending leave presence
  * (core/leave.ts approvedLeaveCalendarPresence) each read in stages: the employment's company and tenure, its dated
  * entity rows and holiday calendar periods, then per (company segment, calendar period, year) a company/group row and
  * up to five holiday statements; the replacement rows and their dated company proof; the presence function. This
@@ -39,7 +39,7 @@ const GROUP_COLUMNS=[holidayGroup.id,holidayGroup.states,holidayGroup.archetype,
 const HOLIDAY_COLUMNS=[holiday.id,holiday.holidayDate,holiday.name,holiday.holidayType,holiday.tentative,holiday.active,holiday.country,holiday.state,
  holiday.companyId,holiday.holidayGroupId];
 const TICK_COLUMNS=[holidayGroupHoliday.holidayGroupId,holidayGroupHoliday.holidayId];
-const REPLACEMENT_COLUMNS=[replacementHoliday.id,replacementHoliday.employmentId,replacementHoliday.companyId,replacementHoliday.sourceDate,replacementHoliday.replacementDate];
+const REPLACEMENT_COLUMNS=[replacementHoliday.id,replacementHoliday.employmentId,replacementHoliday.companyId,replacementHoliday.sourceHolidayId,replacementHoliday.sourceDate,replacementHoliday.replacementDate];
 
 export type CalendarWindowEmployment={companyId:string;hiredOn:string;terminatedOn:string|null;workState:string|null;holidayGroupId:string|null};
 export type CalendarWindowCompany={id:string;country:string;defaultWorkState:string|null};
@@ -48,7 +48,7 @@ export type CalendarWindowHoliday={id:string;holidayDate:string;name:string;holi
  state:string|null;companyId:string|null;holidayGroupId:string|null;
  /** The window's companies for which app.is_company_descendant(company, this row's company) holds. */
  descendantOf:string[]};
-export type CalendarWindowReplacement={id:string;employmentId:string;companyId:string;sourceDate:string;replacementDate:string|null};
+export type CalendarWindowReplacement={id:string;employmentId:string;companyId:string;sourceHolidayId:string;sourceDate:string;replacementDate:string|null};
 /** `edge`: the date holds the half day of a half-day-edge request (core/leave-edge-presence.ts); a display shows it as a
  *  half day, absence relief keeps `presence`. */
 export type CalendarWindowPresence={employmentId:string;date:string;presence:'full_day'|'part_day';edge:boolean};
@@ -65,7 +65,7 @@ const presenceSql=(ids:string,from:string,to:string,status:'approved'|'pending')
 
 /** The statement, as one scalar jsonb expression (so it can ride beside another read in the same statement). Each CTE is
  *  the owner's own predicate: `w_entity` is entityRowsFor's, `w_periods` holidayCalendarPeriodsByEmploymentTx's and
- *  `w_replacements` replacementHolidayCalendarProjectionsTx's; presence and proof are the owners' own functions. */
+ *  `w_replacements` replacementHolidayMovesTx's; presence and proof are the owners' own functions. */
 export function calendarWindowSql(employmentId:string,from:string,to:string,opts:{presence:boolean}){
  const id=sql`${employmentId}::uuid`,f=sql`${from}::date`,t=sql`${to}::date`;
  const yearFrom=from.slice(0,4)+'-01-01',yearTo=to.slice(0,4)+'-12-31',ids=JSON.stringify([employmentId]);
@@ -85,7 +85,8 @@ export function calendarWindowSql(employmentId:string,from:string,to:string,opts
    or ${a('g',holidayGroup.id)} in (select ${a('pg',holidayGroup.parentGroupId)} from ${holidayGroup} pg where ${a('pg',holidayGroup.id)} in (select id from w_chain))),
   w_replacements as (select ${sql.join(REPLACEMENT_COLUMNS.map(column=>a('r',column)),sql`,`)} from ${replacementHoliday} r
    where ${a('r',replacementHoliday.employmentId)} in (${id}) and ${a('r',replacementHoliday.replacementDate)} is not null
-   and ${a('r',replacementHoliday.replacementDate)}>=${f} and ${a('r',replacementHoliday.replacementDate)}<=${t})
+   and (${a('r',replacementHoliday.replacementDate)}>=${f} and ${a('r',replacementHoliday.replacementDate)}<=${t}
+    or ${a('r',replacementHoliday.sourceDate)}>=${f} and ${a('r',replacementHoliday.sourceDate)}<=${t}))
  select jsonb_build_object(
   'employment',(select ${jsonColumnsSql('w_employment',EMPLOYMENT_COLUMNS)} from w_employment),
   'entity',(select ${list('w_entity',ENTITY_COLUMNS,'w_entity.valid_from,w_entity.id')} from w_entity),
@@ -121,7 +122,7 @@ export class CalendarWindowInputs{
  readonly groups:Map<string,CalendarWindowGroup>;
  readonly holidays:CalendarWindowHoliday[];
  readonly ticks:{holidayGroupId:string;holidayId:string}[];
- /** replacementHolidayCalendarProjectionsTx's rows for the window, in its order. */
+ /** replacementHolidayMovesTx's rows for the window, in its order. */
  readonly replacements:CalendarWindowReplacement[];
  /** app.proven_company_date_points for every date of the window and the replacement rows' source and replacement dates. */
  readonly proofs:Map<string,{companyId:string|null;reason:string|null}>;

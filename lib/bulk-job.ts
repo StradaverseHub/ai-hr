@@ -89,9 +89,10 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  auto_preplanned_overtime:{messages:'autoPreplannedOvertime',linkPath:'/admin/attendance'},
  // cd72cebb (10470) — the check before a shift's overtime time windows end.
  shift_ot_window_comparison:{messages:'shiftWindowComparison',linkPath:'/admin/attendance'},
- // 274894d1 (11180) — the effect of a replacement public holiday rule was worked out: the page shows it, nothing is switched on.
- replacement_holiday_effect:{messages:'replacementHolidayEffect',linkPath:'/admin/holidays/replacements'},
 };
+/** Kinds that are gone, whose notices are still in somebody's bell: they are shown in words as before, and no job sends one again.
+ *  274894d1 (11200) — the effect of a replacement public holiday rule, before those holidays were always on. */
+const RETIRED_NOTICES:readonly string[]=['replacementHolidayEffect'];
 export function bulkJobNoticeKeys(kind:string,outcome:string){
  const notice=BULK_JOB_NOTICES[kind];
  const result=outcome==='completed'||outcome==='cancelled'?outcome:'failed';
@@ -101,6 +102,6 @@ export function bulkJobNoticeKeys(kind:string,outcome:string){
 /** Inverse of bulkJobNoticeKeys for the bell: only exact known keys are translated, anything else is shown as stored. */
 export function parseBulkJobNoticeKey(key:string):{group:string;outcome:BulkJobNoticeOutcome;part:'title'|'body'}|null{
  const match=/^bulkJobs\.notification\.([a-zA-Z]+)\.(completed|failed|cancelled)\.(title|body)$/.exec(key);
- if(!match||!Object.values(BULK_JOB_NOTICES).some(n=>n.messages===match[1]))return null;
+ if(!match||!RETIRED_NOTICES.includes(match[1])&&!Object.values(BULK_JOB_NOTICES).some(n=>n.messages===match[1]))return null;
  return{group:match[1],outcome:match[2] as BulkJobNoticeOutcome,part:match[3] as 'title'|'body'};
 }

@@ -443,6 +443,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14580,version:'7',when:1795495011180,tag:'11180_replacement_holiday_organisation_rule',breakpoints:true},
  // 1 Jan 2027 (11190, PROVISIONAL) — app.payroll_history_effective_ids finds the payslips asked about by id before it meets the history tables: one restated function body, the same answers. No table, policy, grant or row changes.
  {idx:14590,version:'7',when:1795495011190,tag:'11190_payroll_history_effective_steady_plan',breakpoints:true},
+ // 2 Jan 2027 (board 274894d1 revision 2, 11200, PROVISIONAL) — replacement public holidays are always on: every organisation without a switched-on version on the start date gets one in replacement_holiday_policy (which queues its employees), the index of the organisation's versions also names confirmed, app.replacement_holiday_cases is restated, and the kind replacement_holiday_effect leaves bulk_job_kind with its finished calculations. No case, attendance, payroll or leave row changes.
+ {idx:14600,version:'7',when:1795495011200,tag:'11200_replacement_holidays_always_on',breakpoints:true},
  // 2 Jan 2027 (board a57a182b, 11220, PROVISIONAL) — approved Sick Leave takes its dates out of approved Annual Leave: leave_type.replaces_annual_leave (not null, default false; on for the sick, hospitalization and maternity roles, and for a type without a role whose code is SICK, HOSPITALIZATION, MATERNITY or MC, one system leave-type.updated event each), leave_request.replaced_by_request_id (null on every existing row) with a self key on the (tenant, employment, id) key of 10580, a CHECK and a partial index, and one new read-only definer for an approver outside the reporting line. No other row, policy, grant, trigger or function changes.
  {idx:14620,version:'7',when:1795495011220,tag:'11220_leave_replaces_annual_leave',breakpoints:true},
 ];
@@ -918,6 +920,21 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
      }
      continue;
     }
+    // 11200 (274894d1 revision 2) gives every customer without one the version that always applies, and a new version asks for
+    // the check of each employee again (the queue's own trigger): one more generation, unclaimed, asked for now. Every original
+    // row is still there, and nothing else in any of them changes.
+    if(table==='public.replacement_holiday_queue'){
+     type QueueRow={tenant_id:string;employment_id:string;generation:number;requested_at:string};
+     const byEmployment=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as QueueRow;return [value.tenant_id+' '+value.employment_id,value] as const;}));
+     const before=byEmployment(original.rows),after=byEmployment(retained[table].rows);
+     expect(before.size,table+' has one row per employee').toBe(original.rows.length);expect(after.size,table+' keeps every employee').toBe(before.size);
+     for(const [id,row]of before){
+      const now=after.get(id)!;expect(now,table+' keeps '+id).toBeDefined();
+      expect(now,table+' asks once more for '+id).toEqual({...row,generation:Number(row.generation)+1,claimed_at:null,claimed_generation:null,requested_at:now.requested_at});
+      expect(Date.parse(now.requested_at),table+' asks for '+id+' now').toBeGreaterThan(Date.parse(row.requested_at));
+     }
+     continue;
+    }
     const counts=new Map<string,number>();for(const row of retained[table].rows)counts.set(row,(counts.get(row)??0)+1);
     for(const row of original.rows){expect(counts.get(row)??0,table+' retains each1069 PostgreSQL row image with multiplicity').toBeGreaterThan(0);counts.set(row,counts.get(row)!-1);}
    }
@@ -960,6 +977,10 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.leave_approval_workflow_order':row=>(row.report as {startedBy?:string}|null)?.startedBy==='11060'?['started_at','changed_at']:[],
     // 11170 (80f9d462) writes the first rule of each leave type, with a fresh id and the time it ran.
     'public.leave_type_proration_rule':()=>['id','saved_at'],
+    // 11200 (274894d1) gives each organisation the version of the replacement holiday rule that is always on, with a fresh id at the time it ran.
+    // That version asks for a check of its employees, at the time it ran.
+    'public.replacement_holiday_policy':row=>row.created_by==='system'?['id','created_at']:[],
+    'public.replacement_holiday_queue':()=>['requested_at'],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

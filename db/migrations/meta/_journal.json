@@ -9467,6 +9467,13 @@
       "breakpoints": true
     },
     {
+      "idx": 14600,
+      "version": "7",
+      "when": 1795495011200,
+      "tag": "11200_replacement_holidays_always_on",
+      "breakpoints": true
+    },
+    {
       "idx": 14620,
       "version": "7",
       "when": 1795495011220,

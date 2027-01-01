@@ -66,9 +66,7 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   // cd72cebb — Auto Pre-Planned Overtime (10460): one employee per step, about 30 looked at together; idle employees take no lock.
   'auto_preplanned_overtime',
   // cd72cebb — the check before a shift's overtime windows end (10470): one employee per step, read-only, no exclusive lock.
-  'shift_ot_window_comparison',
-  // 274894d1 — what a replacement public holiday rule would do (11180): 50 employees per step, read-only, no lock.
-  'replacement_holiday_effect']),
+  'shift_ot_window_comparison']),
 });
 
 export const WORKER_LANE_ENV='AIHR_WORKER_LANE';

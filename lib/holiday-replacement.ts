@@ -1,7 +1,7 @@
 /** Deterministic allocation from original holidays and the raw dated schedule. No effective-holiday recursion. */
 export type ReplacementDayKind='full'|'half'|'off'|'rest'|'unknown';
 /** One immutable version of a rule. No company = the organisation's rule (274894d1). followsOrganisation = from this date the
- *  company has no rule of its own again. */
+ *  company has no rule of its own again. Since revision 2 nobody saves one: they are the history of the dates before ALWAYS_ON_FROM. */
 export type ReplacementPolicy={id:string;companyId?:string|null;followsOrganisation?:boolean;effectiveFrom:string;regime:'MY_EA_60D'|'MY_SABAH_103'|'company_confirmed';confirmed:boolean;restMode:'scheduled_rest'|'last_weekly_rest';halfEligible:boolean;searchDays:number};
 export type OriginalHoliday={id:string;companyId?:string;date:string;name:string;holidayType:string;tentative:boolean;active:boolean};
 /** A day the search passed over, and why it could not become the replacement public holiday. */
@@ -9,12 +9,29 @@ export type SkippedReplacementDay={date:string;kind:'holiday'|'replacement'|'res
 export type ReplacementDecision={source:OriginalHoliday;policyId:string|null;status:'allocated'|'review'|'not_required';date:string|null;reason:string;skipped?:SkippedReplacementDay[]};
 export const addHolidayDays=(date:string,n:number)=>new Date(Date.parse(date+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 const latestOn=<P extends Pick<ReplacementPolicy,'effectiveFrom'>>(policies:readonly P[],date:string)=>policies.filter(p=>p.effectiveFrom<=date).reduce<P|null>((a,b)=>!a||b.effectiveFrom>a.effectiveFrom?b:a,null);
-/** The version that decides a holiday on `date`: the company's own latest version, also when that version is switched off; without
- *  one, or when the company follows the organisation again, the organisation's latest version. */
+/** 274894d1, revision 2 — the first public holiday that always moves when it falls on a rest day: every company, every employee, every
+ *  rest day, half days count, the search looks a year ahead. Nothing switches it off and no company has a rule of its own from here on. */
+export const ALWAYS_ON_FROM='2026-11-01';
+const ALWAYS_ON={regime:'company_confirmed',restMode:'scheduled_rest',halfEligible:true,searchDays:366} as const satisfies Partial<ReplacementPolicy>;
+/** The version that decides a holiday on `date`. From ALWAYS_ON_FROM: the organisation's latest confirmed one, which every organisation
+ *  has (migration 11200), with the terms above whatever it was saved with. Before it, as it was saved: the company's own latest version,
+ *  also when that version is switched off; without one, or when the company follows the organisation again, the organisation's. */
 export function policyOn<P extends ReplacementPolicy>(policies:readonly P[],date:string,companyId?:string|null):P|null{
+ if(date>=ALWAYS_ON_FROM){const version=latestOn(policies.filter(p=>!p.companyId&&p.confirmed),date);return version&&{...version,...ALWAYS_ON};}
  if(!companyId)return latestOn(policies,date);
  const own=latestOn(policies.filter(p=>p.companyId===companyId),date);
  return own&&!own.followsOrganisation?own:latestOn(policies.filter(p=>!p.companyId),date);
+}
+/** Since when public holidays on a rest day move without a gap, for what the page says: ALWAYS_ON_FROM, or the earlier date HR had switched
+ *  the organisation's rule on. Null without a version, which migration 11200 and a new organisation's set-up leave nobody with. */
+export function alwaysOnSince(policies:readonly ReplacementPolicy[]):string|null{
+ let since:string|null=null;
+ // A version that was switched off says nothing about a date the rule is always on for.
+ for(const version of policies.filter(p=>!p.companyId&&(p.confirmed||p.effectiveFrom<ALWAYS_ON_FROM)).sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom))){
+  if(!version.confirmed)break;
+  since=version.effectiveFrom;
+ }
+ return since;
 }
 export function replacementPolicyMatches(regime:ReplacementPolicy['regime'],country:string,state:string|null,knownState=false):boolean {
  if(regime==='company_confirmed')return true;

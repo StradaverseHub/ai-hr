@@ -182,7 +182,7 @@ async function applicationRowsTx(tx: Tx, ctx: SessionContext, employmentId: stri
       return at ? [at.from + 1440] : [];
     });
     const row = {
-      date, kind,
+      date, kind, ...(kind && day?.dayUse ? { dayUse: day.dayUse } : {}),
       shiftCode: day?.shiftCode ?? null, shiftName: day?.shiftName ?? null, shiftStart: day?.scheduleStart ?? null, shiftEnd: day?.scheduleEnd ?? null,
       onLeave: standing.onLeave,
       check: overtimeDateCheck({ ...standing, kind, tooLate: standing.tooLate !== null, claim: standing.claim && overtimePayRefusal(standing.claim) }),

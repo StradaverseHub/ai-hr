@@ -1,15 +1,12 @@
-/** Board 274894d1 — the list of the page "Replacement public holidays", the history of a case, and what the page's two actions answer to a
- * post, whoever sends it and whatever it carries. Real database. Dates: 08 Nov 2026 and 14 Mar 2027 are Sundays. */
+/** Board 274894d1 — the list of the page "Replacement public holidays" with the day type used on both dates, the history of a case, and what
+ * the page's action answers to a post, whoever sends it and whatever it carries. Real database. Dates: 08 Nov 2026 and 14 Mar 2027 are Sundays. */
 import {randomUUID} from 'node:crypto';
 import {eq} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
-import {runBulkJobTick} from '../core/bulk-job-worker';
 import {adjustReplacementHoliday} from '../core/holiday-replacements';
 import {replacementCaseHistory,replacementCasesPage,type ReplacementCaseQuery} from '../core/replacement-holiday-cases';
-import {replacementEffectJobHandler} from '../core/replacement-holiday-effect-job';
-import {replacementRuleView} from '../core/replacement-holiday-rule';
 import {setCompensation} from '../core/comp';
 import {setRestDay} from '../core/roster';
 import {formatDmy} from '../lib/date-display';
@@ -17,8 +14,8 @@ import {checkIn,checkOut} from '../packs/attendance/service';
 import {createBatch,generatePayslips} from '../packs/payroll/service';
 import {sweepReplacementHolidayQueue} from '../scripts/replacement-holiday-sweep';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
-import {companyAdmin,employeeSession,publicHoliday,replacementBase,revisionCount,rosteredEmployee,saveRule,secondCompany,storedCases,weekShift} from './helpers/replacement-holiday-fixture';
-import {MONTH_END,NEXT_YEAR,YEAR,daysAfter,on} from './helpers/replacement-holiday-dates';
+import {alwaysOn,companyAdmin,employeeSession,publicHoliday,replacementBase,revisionCount,rosteredEmployee,saveRule,secondCompany,storedCases,weekShift} from './helpers/replacement-holiday-fixture';
+import {ALWAYS_ON,MONTH_END,NEXT_YEAR,YEAR,daysAfter,on} from './helpers/replacement-holiday-dates';
 
 let session:SessionContext;
 vi.mock('../lib/session',async original=>({...(await original<typeof import('../lib/session')>()),getSession:async()=>session}));
@@ -26,7 +23,7 @@ vi.mock('next-intl/server',async()=>{
  const {createTranslator}=await import('next-intl'),{default:messages}=await import('../messages/en.json');
  return {getLocale:async()=>'en',getTranslations:async(namespace?:string)=>createTranslator({locale:'en',messages:messages as never,namespace:namespace as never})};
 });
-import {adjustReplacementAction,saveReplacementPolicyAction} from '../app/admin/holidays/replacements/actions';
+import {adjustReplacementAction} from '../app/admin/holidays/replacements/actions';
 
 let b:Base,admin:SessionContext,shiftId:string;
 beforeAll(migrateTestDb);afterAll(closeAll);
@@ -64,7 +61,11 @@ describe('the list',()=>{
    ['Fictional Badrul','FX-0002',on('2026-11-08'),'Deepavali',on('2026-11-10'),null,'assigned','public_holiday_on_rest',[{date:on('2026-11-09'),kind:'rest'}]],
    ['Fictional Chandra','FX-0003',on('2026-11-08'),'Deepavali',null,on('2026-11-09'),'hr','recorded_attendance',[]],
    ['Fictional Dahlia','FX-0004',on('2027-03-14'),'Hari Raya Aidilfitri',null,null,'waiting','source_unconfirmed',[]]]);
-  for(const row of rows){expect(row.at).toMatch(ISO);expect(row).toMatchObject({manual:false,manualReason:null,movedTo:null,ruleOff:false,leave:[]});}
+  for(const row of rows){expect(row.at).toMatch(ISO);expect(row).toMatchObject({manual:false,manualReason:null,movedTo:null,leave:[]});}
+  // The day type used on both dates; without a day that was given the public holiday stays one.
+  expect(rows.map(row=>row.days.map(day=>[day.date,day.used]))).toEqual([
+   [[on('2026-11-08'),'rest_day'],[on('2026-11-09'),'replacement_holiday']],[[on('2026-11-08'),'rest_day'],[on('2026-11-10'),'replacement_holiday']],
+   [[on('2026-11-08'),'public_holiday']],[[on('2027-03-14'),'public_holiday']]]);
   // The moment a day was given stays the same when a later check changes nothing; an open case shows its last check.
   await owner.client`update replacement_holiday_queue set requested_at=now()`;await check();
   const again=(await page()).rows;expect(again.slice(0,2).map(row=>row.at)).toEqual(rows.slice(0,2).map(row=>row.at));expect(again[2].at>rows[2].at).toBe(true);
@@ -116,15 +117,14 @@ describe('the list',()=>{
   // The system changes neither request (D5).
   expect((await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.id,approved)))[0]).toMatchObject({status:'approved',days:'1.00'});
  });
- it('after the rule is switched off an assigned day stays assigned and says why; a new case waits',async()=>{
-  const aina=await person('Fictional Aina','FX-0001');await publicHoliday(b,on('2026-11-08'));await saveRule(b);await check();
-  await saveRule(b,{effectiveFrom:on('2026-11-01'),confirmed:false});await publicHoliday(b,on('2026-12-06'),'Fictional Later');await check();
-  expect((await page()).rows.map(row=>[row.sourceDate,row.result,row.replacementDate,row.reason,row.ruleOff])).toEqual([
-   [on('2026-11-08'),'assigned',on('2026-11-09'),'public_holiday_on_rest',true],[on('2026-12-06'),'waiting',null,'policy_unconfirmed',false]]);
-  expect(await names({result:'hr'})).toEqual([]);
-  // A decision HR took itself is not the rule's.
-  const [stays]=await storedCases(aina.employmentId);await adjustReplacementHoliday(admin,{allocationId:stays.id,date:on('2026-11-12'),reason:'Agreed with the shop, fictional.'});
-  expect((await page()).rows[0]).toMatchObject({result:'assigned',replacementDate:on('2026-11-12'),manual:true,manualReason:'Agreed with the shop, fictional.',ruleOff:false});
+ it('a public holiday before the start needs no replacement and waits for nothing',async()=>{
+  const aina=await person('Fictional Aina','FX-0001'),early=daysAfter(ALWAYS_ON,-28),holiday=await publicHoliday(b,early,'Fictional Early');await alwaysOn(b.tenantId);
+  // As the check of an earlier build left it, while no rule was switched on.
+  await owner.client.begin(async tx=>{await tx`set local session_replication_role = replica`;await tx`insert into replacement_holiday (tenant_id, employment_id, company_id, source_holiday_id, source_date, source_name, input_digest, status, reason)
+   values (${b.tenantId}::uuid, ${aina.employmentId}::uuid, ${b.companyId}::uuid, ${holiday.id}::uuid, ${early}, 'Fictional Early', 'fixture', 'review', 'policy_unconfirmed')`;});
+  await check();
+  expect((await page()).rows.map(row=>[row.sourceDate,row.result,row.replacementDate,row.reason,row.days])).toEqual([[early,'none',null,'policy_unconfirmed',[{date:early,used:'public_holiday'}]]]);
+  for(const [result,found] of [['none',['Fictional Aina']],['waiting',[]],['hr',[]]] as const)expect(await names({result}),result).toEqual(found);
  });
  it('a given day that no calendar counts any more is HR’s to decide, not assigned',async()=>{
   const aina=await person('Fictional Aina','FX-0001');await publicHoliday(b,on('2026-11-08'));await saveRule(b);await check();
@@ -144,6 +144,7 @@ it('the history names every date, who decided it and why, newest first',async()=
   {from:on('2026-11-10'),to:on('2026-11-12'),by:'Fictional Company HR',reason:'manual_adjustment',manual:true,manualReason:'The shop is closed, fictional.',skipped:[],result:'assigned'},
   {from:on('2026-11-09'),to:on('2026-11-10'),by:null,reason:'public_holiday_on_rest',manual:false,manualReason:null,skipped:[{date:on('2026-11-09'),kind:'rest'}],result:'assigned'},
   {from:null,to:on('2026-11-09'),by:null,reason:'public_holiday_on_rest',manual:false,manualReason:null,skipped:[],result:'assigned'}]);
+ expect(history.entries.map(entry=>entry.days.map(day=>[day.date,day.used]))).toEqual([on('2026-11-12'),on('2026-11-10'),on('2026-11-09')].map(to=>[[on('2026-11-08'),'rest_day'],[to,'replacement_holiday']]));
 });
 
 describe('a post of HR’s decision',()=>{
@@ -181,37 +182,5 @@ describe('a post of HR’s decision',()=>{
   const refused:Record<string,string>[]=[{date:daysAfter(paid,30)},{intent:'waive',date:''}];
   for(const over of refused)expect(await post(row.id,over)).toEqual({ok:false,message:`Payroll is already processed for ${formatDmy(paid)}, the replacement public holiday that was given, so this day stays. Correct a difference in pay in a later pay period.`});
   expect((await storedCases(e.employmentId))[0]).toEqual(row);
- });
-});
-
-describe('a post of the rule',()=>{
- const post=(over:Record<string,string>={})=>saveReplacementPolicyAction(form({intent:'save',companyId:'',action:'on',effectiveFrom:on('2026-01-01'),restMode:'scheduled_rest',jobId:'',...over}));
- const rules=()=>owner.db.select().from(schema.replacementHolidayPolicy);
- const effect=async()=>{
-  expect(await post({intent:'effect'})).toEqual({ok:true});const id=(await replacementRuleView(session))!.effect!.jobId;
-  for(let i=0;i<500;i++){const [job]=await owner.client<{state:string}[]>`select state from bulk_job where id=${id}::uuid`;if(job.state==='completed')return id;if(!await runBulkJobTick(owner.client,{handlers:[replacementEffectJobHandler]}))await new Promise(resolve=>setTimeout(resolve,20));}
-  throw new Error('effect job did not finish');
- };
- it('saves once, only with the effect of the same choice, and only for an administrator of every company',async()=>{
-  const e=await person('Fictional Aina','FX-0001'),other=await secondCompany(b);await publicHoliday(b,on('2026-11-08'));
-  const unseen='The effect of these choices is not shown yet, or something changed since. Show the effect, then save.',jobId=await (async()=>{expect(await post()).toEqual({ok:false,message:unseen});return effect();})();
-  expect(await post({jobId,effectiveFrom:on('2026-02-01')})).toEqual({ok:false,message:unseen});expect(await post({jobId,restMode:'every_day'})).toEqual({ok:false,message:unseen});expect(await post({jobId,intent:'delete'})).toEqual({ok:false,message:unseen});
-  expect(await post({jobId,effectiveFrom:'2024-12-31'})).toMatchObject({ok:false,message:expect.stringMatching(/^Choose a valid start date\. The earliest is 01-Jan-20\d\d\.$/)});expect(await post({action:'follow',jobId})).toMatchObject({ok:false,message:expect.stringContaining('first.')});
-  for(const who of [await companyAdmin(b,other.companyId),await employeeSession(b,e),{...admin,roles:['manager'],grants:[{role:'manager',companyId:null}]} as SessionContext]){
-   session=who;for(const intent of ['effect','stay','save'])expect(await post({intent,jobId}),intent).toMatchObject({ok:false,message:expect.stringContaining('You cannot change this rule.')});
-  }
-  expect(await rules()).toEqual([]);session=admin;
-  const [first,second]=await Promise.all([post({jobId}),post({jobId})]);
-  expect([first,second].filter(reply=>reply.ok)).toHaveLength(1);expect([first,second].find(reply=>!reply.ok)).toEqual({ok:false,message:'A rule with this start date or a later one is already saved. Choose a later date.'});
-  expect(await rules()).toHaveLength(1);await check();expect(await names()).toEqual(['Fictional Aina']);
- });
- it('names how many assigned days stay before the rule is switched off, and refuses when none is on',async()=>{
-  await person('Fictional Aina','FX-0001');await publicHoliday(b,on('2026-11-08'));await publicHoliday(b,on('2026-12-06'),'Fictional Later');
-  expect(await post({action:'off',effectiveFrom:on('2026-12-01')})).toEqual({ok:false,message:'No rule is on from this date, so there is nothing to switch off.'});
-  await saveRule(b);await check();
-  expect(await post({intent:'stay',action:'off',effectiveFrom:on('2026-11-01')})).toEqual({ok:true,days:2});expect(await post({intent:'stay',action:'off',effectiveFrom:on('2026-12-01')})).toEqual({ok:true,days:1});
-  expect(await rules()).toHaveLength(1);
-  expect(await post({action:'off',effectiveFrom:on('2026-12-01'),restMode:''})).toEqual({ok:true});await check();
-  expect((await page()).rows.map(row=>[row.result,row.ruleOff])).toEqual([['assigned',false],['assigned',true]]);
  });
 });
