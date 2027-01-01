@@ -895,6 +895,19 @@ describe('past cycles: who leads today, and who led then', () => {
     expect((await perf.getOnehrLedPerson(N.bu, R.A1))?.role).toBe('bu');
   }, 120_000);
 
+  it('a CEO\'s tab opened by one cycle is open in the next one too, and shut in both while no Year-End result is out', async () => {
+    await owner.db.execute(sql`update employment set grade_id = (select grade_id from employment where id = ${P.A1.employmentId}::uuid) where tenant_id = ${b.tenantId}::uuid and grade_id is null`);
+    const next = await openCycle('Next assessment');
+    const seen = (ctx: SessionContext, id: string) => withTenant(ctx, async (tx) => [...await tx.execute<{ tabs: string[] }>(sql`select tabs from app.onehr_led_people(${id}::uuid)`)].map((r) => r.tabs.join()).sort());
+    const kind = (k: string) => quietly((tx) => tx.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{kind}', ${JSON.stringify(k)}::jsonb) where cycle_id = ${cycleId}::uuid`));
+    for (const id of [cycleId, next]) expect(await seen(N.bu, id)).toEqual([]);
+    await putOut('A1', false);
+    for (const id of [cycleId, next]) expect(await seen(N.bu, id)).toEqual(ACME.map(() => 'bu'));
+    // a result out in a Mid-Year opens neither
+    await kind('mid_year');
+    for (const id of [cycleId, next]) expect(await seen(N.bu, id)).toEqual([]);
+  }, 120_000);
+
   it('the list names each person\'s leader role from the tabs, and opens the same result as the person\'s own page', async () => {
     await putOut('A1', true);
     // B1's HOD is now B1's line manager too: two tabs on one person.
@@ -952,8 +965,8 @@ describe('past cycles: who leads today, and who led then', () => {
 
   it('only the reads a page calls are granted to the app role; every one is a definer with a pinned search path', async () => {
     const rows = await owner.client`select p.proname, p.prosecdef, p.proconfig, has_function_privilege('ai_hr_app', p.oid, 'EXECUTE') as app, exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x where x.grantee = 0) as pub
-      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app' and p.proname in ('onehr_360_result_out', 'onehr_calibrator_on', 'onehr_closed_subject_now', 'onehr_history_cycles', 'onehr_history_people', 'onehr_history_tabs', 'onehr_leader_role_as', 'onehr_led_all', 'onehr_led_cycle_counts', 'onehr_led_open_cycles', 'onehr_led_open_rows', 'onehr_led_open_tabs', 'onehr_led_person_open', 'onehr_led_shut', 'onehr_result_as', 'onehr_result_counted', 'onehr_user_role_held')`;
-    expect(rows).toHaveLength(17);
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app' and p.proname in ('onehr_360_result_out', 'onehr_calibrator_on', 'onehr_closed_subject_now', 'onehr_history_cycles', 'onehr_history_people', 'onehr_history_tabs', 'onehr_leader_role_as', 'onehr_led_all', 'onehr_led_cycle_counts', 'onehr_led_cycle_rows', 'onehr_led_open_cycles', 'onehr_led_open_rows', 'onehr_led_open_tabs', 'onehr_led_person_open', 'onehr_led_shut', 'onehr_result_as', 'onehr_result_counted', 'onehr_user_role_held')`;
+    expect(rows).toHaveLength(18);
     expect(rows.filter((r) => r.app).map((r) => r.proname).sort()).toEqual(['onehr_history_cycles', 'onehr_history_people', 'onehr_led_open_cycles', 'onehr_led_person_open']);
     expect(rows.every((r) => r.prosecdef && !r.pub && (r.proconfig as string[]).some((c) => c.startsWith('search_path=')))).toBe(true);
   });
