@@ -48,6 +48,7 @@ import type {
   AdjustmentReviewCursor,
   AdjustmentReviewLine,
   AdjustmentReviewPage,
+  EmployeePick,
   SelectionCursor,
 } from '@/packs/leave/service';
 
@@ -89,6 +90,7 @@ export function AdjustmentForm({
   leaveTypes,
   leaveTypeNote,
   criteriaSections,
+  chosen,
 }: {
   actions: AdjustmentFormActions;
   today: string;
@@ -96,6 +98,8 @@ export function AdjustmentForm({
   /** Said under the leave types, when one is adjusted on another screen. */
   leaveTypeNote?: ReactNode;
   criteriaSections: readonly CriteriaSection[];
+  /** 470dbc9d — what the link that opened the page has chosen already, as the server found it. HR can change all of it. */
+  chosen?: { leaveTypeIds: string[]; employees: EmployeePick[] };
 }) {
   const t = useTranslations('admin.leave');
   const tForm = useTranslations('admin.leaveAdjustments.form');
@@ -107,10 +111,10 @@ export function AdjustmentForm({
   const router = useRouter();
 
   // ── What HR entered ─────────────────────────────────────────────────────────────────────────────────────────────────
-  const [leaveTypeIds, setLeaveTypeIds] = useState<string[]>([]);
-  const [mode, setMode] = useState<'criteria' | 'individual'>('criteria');
+  const [leaveTypeIds, setLeaveTypeIds] = useState<string[]>(chosen?.leaveTypeIds ?? []);
+  const [mode, setMode] = useState<'criteria' | 'individual'>(chosen?.employees.length ? 'individual' : 'criteria');
   const [criteria, setCriteria] = useState<CriteriaValues>({});
-  const pick = useEmployeePick(actions.readPasted);
+  const pick = useEmployeePick(actions.readPasted, chosen?.employees);
   const [direction, setDirection] = useState<'add' | 'deduct'>('add');
   const [days, setDays] = useState('');
   const [effectiveOn, setEffectiveOn] = useState(today);

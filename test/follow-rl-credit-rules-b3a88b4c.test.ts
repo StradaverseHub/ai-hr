@@ -151,10 +151,12 @@ describe('while the box is ticked, only an approved credit gives or takes days',
     const before = await ledger(w.id.ada, w.rl);
     expect(before.map((r) => Number(r.days))).toEqual([1]);
 
-    const preview = await openLeaveYear(w.ctx, { year: YEAR, dryRun: true });
+    // The table ended today, so its last day was yesterday: on 1 January that is a day of the year before.
+    const year = Number(addDays(TODAY, -1).slice(0, 4));
+    const preview = await openLeaveYear(w.ctx, { year, dryRun: true });
     const outcome = (rows: typeof preview.rows, leaveTypeId: string) => [...new Set(rows.filter((r) => r.leaveTypeId === leaveTypeId).map((r) => r.outcome))];
     expect(outcome(preview.rows, w.rl), 'the preview says why').toEqual(['follows_replacement_credit']);
-    const opened = await openLeaveYear(w.ctx, { year: YEAR, leaveTypeIds: [w.rl, w.b.annualLeaveTypeId] });
+    const opened = await openLeaveYear(w.ctx, { year, leaveTypeIds: [w.rl, w.b.annualLeaveTypeId] });
     expect(outcome(opened.rows, w.rl)).toEqual(['follows_replacement_credit']);
     expect(await balanceOf(w.id.ada, w.b.annualLeaveTypeId), 'Annual Leave opened as always').toBe(12);
     for (const asOf of [TODAY, `${YEAR}-12-31`]) await reprojectEntitlementForLeaveTypeCohort(w.ctx, { leaveTypeId: w.rl, trigger: 'fictional', asOf });
@@ -163,7 +165,7 @@ describe('while the box is ticked, only an approved credit gives or takes days',
 
     // The same table with the box unticked does what it always did, so the silence above is the box's.
     await follow(w, false);
-    const again = await openLeaveYear(w.ctx, { year: YEAR, leaveTypeIds: [w.rl], dryRun: true });
+    const again = await openLeaveYear(w.ctx, { year, leaveTypeIds: [w.rl], dryRun: true });
     expect(outcome(again.rows, w.rl)).not.toContain('follows_replacement_credit');
   });
 

@@ -24,7 +24,7 @@ describe('shared read-only Native payroll input owners',()=>{
   await owner.db.insert(s.payrollBatchComponent).values({tenantId:base.tenantId,batchId:otherBatch,employmentId:employee,componentId:catalogue.id,amount:'700.00'});
   const result=await owner.db.transaction(tx=>readPayrollComponentInputsTx(tx,{...period,employmentIds:[employee],batchId:batch}));
   expect(result.recurring).toHaveLength(1);expect(result.recurring[0]).toMatchObject({sourceId:included.id,employmentId:employee,amount:'123.45',prorateOverride:false,code:catalogue.code,kind:'allowance',epf:true,socso:true,pcb:true,hrdf:true,orpOvertime:true,orpUnpaidLeave:true,prorates:false,rounding:'nearest',rule:catalogue.rule,resolutionOrder:3,displayCategory:'overtime',formulaContext:null});
-  expect(result.batch).toHaveLength(1);expect(result.batch[0]).toMatchObject({sourceId:oneOff.id,amount:'0.01',oneOff:true});
+  expect(result.batch).toHaveLength(1);expect(result.batch[0]).toMatchObject({sourceId:oneOff.id,amount:'0.01',oneOff:true,rule:catalogue.rule,catalogRule:catalogue.rule});
   expect(await owner.db.transaction(tx=>readPayrollComponentInputsTx(tx,{...period,employmentIds:[],batchId:batch}))).toEqual({recurring:[],batch:[]});
   expect((await owner.db.transaction(tx=>readPayrollComponentInputsTx(tx,{...period,employmentIds:[employee]}))).batch).toEqual([]);
  });
@@ -34,7 +34,7 @@ describe('shared read-only Native payroll input owners',()=>{
   await owner.db.insert(s.payrollIndividualTxn).values(values.map(value=>({tenantId:base.tenantId,companyId:base.companyId,payPeriod:'2026-10',employmentId:employee,componentId:catalogue.id,kind:'earning' as const,txnDate:'2026-10-15',amount:'12.34',source:'import',sourceRef:randomUUID(),...value})));
   await owner.db.insert(s.payrollIndividualTxn).values({tenantId:base.tenantId,batchId:batch,employmentId:otherEmployee,kind:'earning',txnDate:'2026-10-15',amount:'900.00',notes:'other employee'});
   const before=await owner.db.select().from(s.payrollIndividualTxn);
-  const attached=await owner.db.transaction(tx=>readPayrollIndividualLedgerTx(tx,{batchId:batch}));expect(attached.map(row=>row.notes).sort()).toEqual(['attached unpaid','other employee','same-run replay']);expect(attached.find(row=>row.notes==='attached unpaid')).toMatchObject({amount:'12.34',compRule:catalogue.rule,compResolutionOrder:3,compEpf:true,compSocso:true,compPcb:true,compHrdf:true});
+  const attached=await owner.db.transaction(tx=>readPayrollIndividualLedgerTx(tx,{batchId:batch}));expect(attached.map(row=>row.notes).sort()).toEqual(['attached unpaid','other employee','same-run replay']);expect(attached.find(row=>row.notes==='attached unpaid')).toMatchObject({amount:'12.34',compRule:catalogue.rule,compResolutionOrder:3,compEpf:true,compSocso:true,compPcb:true,compHrdf:true,compOrpOvertime:true,compOrpUnpaidLeave:true});
   const unattached={companyId:base.companyId,payPeriod:'2026-10',payrollCycleId:regularCycle,runType:'regular'};
   expect((await owner.db.transaction(tx=>readPayrollIndividualLedgerTx(tx,{batchId:batch,employmentIds:[employee]}))).map(row=>row.notes).sort()).toEqual(['attached unpaid','same-run replay']);expect(await owner.db.transaction(tx=>readPayrollIndividualLedgerTx(tx,{batchId:batch,employmentIds:[]}))).toEqual([]);
   const regular=await owner.db.transaction(tx=>readPayrollIndividualLedgerTx(tx,{batchId:batch,unattached,employmentIds:[employee]}));expect(regular.map(row=>row.notes).sort()).toEqual(['attached unpaid','regular named','regular unnamed','same-run replay']);

@@ -11,7 +11,7 @@
  * While an entitlement table still gives the type days the box is greyed out and the card names the table. Nothing here
  * decides: the save asks every condition again under the configuration lock (core/admin.ts updateLeaveType).
  */
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ConfirmDialog, NoticeDialog } from '@/components/ui/confirm-submit';
@@ -42,12 +42,15 @@ export function FollowReplacementCreditCard({
   data,
   action,
   check,
+  onFollows,
 }: {
   id: string;
   name: string;
   data: ReplacementLeaveCardData;
   action: Action;
   check: CheckFollowReplacementCredit;
+  /** 80f9d462 — the box as it stands on the page: the Automatic Entitlement Scheduler below follows it before it is saved. */
+  onFollows?: (follows: boolean) => void;
 }) {
   const t = useTranslations('admin.followReplacementCredit');
   const box = useRef<HTMLInputElement | null>(null);
@@ -55,6 +58,7 @@ export function FollowReplacementCreditCard({
   const [asking, setAsking] = useState(false);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const blocked = data.tables.length > 0 && !data.follows;
+  useEffect(() => onFollows?.(ticked), [onFollows, ticked]);
 
   const tick = async () => {
     // Ticking a box that is stored ticked only takes back an untick nobody saved.

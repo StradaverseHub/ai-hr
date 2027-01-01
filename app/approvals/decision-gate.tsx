@@ -9,11 +9,15 @@ import { cn } from '@/lib/utils';
 /**
  * 8c6b510b — what a page asks for before any leave decision on it, and what every decision on it carries: `ready` says whether a
  * decision may go on (and shows what is missing when it may not), `fields` go with every decision as hidden fields, and `steady`
- * keeps the page's buttons as wide as they are while they work. Neither page asks for anything today: Approvals is as it was, and
+ * keeps the page's buttons as wide as they are while they work. No page asks for anything today: Approvals is as it was, and
  * Leave › HR › Approve on Behalf is `steady` (SteadyDecisions).
+ *
+ * 46df174c — `send` is for a page that sends its decisions, and follows their answers, itself: View Details on Leave › HR ›
+ * Application History keeps its own address, which with many filters is longer than an answer may carry.
  */
 export type DecisionFields = Readonly<Record<string, string>>;
-export type DecisionGate = { ready: () => boolean; fields: DecisionFields; steady?: boolean };
+type DecisionAction = ComponentProps<typeof ActionNavigateForm>['action'];
+export type DecisionGate = { ready: () => boolean; fields: DecisionFields; steady?: boolean; send?: (action: DecisionAction, formData: FormData) => Promise<void> };
 const Gate = createContext<DecisionGate>({ ready: () => true, fields: {} });
 export const DecisionGateProvider = Gate.Provider;
 export const useDecisionGate = () => useContext(Gate);
@@ -23,10 +27,10 @@ export const SteadyDecisions = ({ children }: { children: ReactNode }) => <Decis
 
 /** The form of one decision: the save form (components/action-navigate-form.tsx) with the row's own hidden `fields` and the
  *  page's. A decision that is not ready is not sent, and nothing typed in the form is lost; `onSent` runs when it is. */
-export function DecisionForm({ fields, onSent, children, ...form }: Omit<ComponentProps<typeof ActionNavigateForm>, 'onSubmit'> & { fields?: DecisionFields; onSent?: () => void }) {
-  const gate = useDecisionGate();
+export function DecisionForm({ action, fields, onSent, children, ...form }: Omit<ComponentProps<typeof ActionNavigateForm>, 'onSubmit'> & { fields?: DecisionFields; onSent?: () => void }) {
+  const gate = useDecisionGate(), { send } = gate;
   return (
-    <ActionNavigateForm {...form} onSubmit={(event) => { if (gate.ready()) onSent?.(); else event.preventDefault(); }}>
+    <ActionNavigateForm {...form} action={send ? (formData) => send(action, formData) : action} onSubmit={(event) => { if (gate.ready()) onSent?.(); else event.preventDefault(); }}>
       {children}
       {Object.entries({ ...fields, ...gate.fields }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
     </ActionNavigateForm>

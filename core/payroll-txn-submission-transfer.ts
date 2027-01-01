@@ -28,7 +28,7 @@ import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import type { BulkJobHandler, BulkJobStepOutcome } from './bulk-job-worker';
 import type { BulkJobRow } from './bulk-job';
-import { deriveIndividualTxnAmountTx } from './pay-components';
+import { deriveIndividualTxnAmountTx, orpTotalsOfItemsTx } from './pay-components';
 import { checkIndividualTxnRowsTx, createIndividualTxnsBulkTx } from './payroll-individual-txn';
 import { pgSqlState } from '../lib/db-error';
 import { SUBMISSION_AMOUNT_MAX, SUBMISSION_IMPORT_JOB_CHUNK, SUBMISSION_MAX_LINES, isTransferable, sameAmount, type SubmissionStatus, type TransferProblem } from '../lib/payroll-txn-submission-model';
@@ -104,8 +104,16 @@ async function applyLineTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, lineId:
   const quantity = line.quantity == null ? null : Number(line.quantity);
   try {
     const ids = await tx.transaction(async (sp) => {
+      // db45b286 — an amount worked out from an ORP total is priced as the check priced it: without the rows this same
+      // transfer has already written. Otherwise the second row of an employee would be refused as "price changed".
+      const exceptTxnIds = line.rule && (await orpTotalsOfItemsTx(sp, ctx, [line.component_id])).needs.size
+        ? (await sp.execute<{ txn_id: string }>(sql`select l.txn_id from payroll_txn_submission_check k
+            join payroll_txn_submission_check_line c on c.submission_id = k.submission_id and c.job_id = k.job_id
+            join payroll_txn_submission_line l on l.id = c.line_id
+            where k.submission_id = ${line.submission_id}::uuid and k.transfer_job_id = ${job.id}::uuid and l.txn_id is not null`)).map((r) => r.txn_id)
+        : [];
       const priced = await deriveIndividualTxnAmountTx(sp, ctx, { componentId: line.component_id, employmentId: line.employment_id, companyId: line.company_id,
-        payPeriod: line.pay_period, quantity, unit: line.unit, effectiveDate: line.txn_date, profileDailyRate: 'lump' });
+        payPeriod: line.pay_period, quantity, unit: line.unit, effectiveDate: line.txn_date, profileDailyRate: 'lump', cycleId: line.payroll_cycle_id, exceptTxnIds });
       const amount = priced.derived ? priced.amount : line.amount == null ? null : Number(line.amount);
       if (amount == null || !(amount > 0)) throw Object.assign(new Error('The Pay Item did not price this row.'), { name: 'AmountNotPositiveError' });
       const problem = amountProblem(line.amount, amount) ?? (line.checked_amount != null && sameAmount(line.checked_amount, amount) ? null : 'priceChanged');
@@ -113,7 +121,7 @@ async function applyLineTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, lineId:
       const written = await createIndividualTxnsBulkTx(sp, ctx, {
         companyId: line.company_id, payPeriod: line.pay_period, employmentIds: [line.employment_id], refuseAfterLeavingDate: true, entry: 'lump',
         // The cycle HR chose on the submission (null: the regular payroll): the writer puts the row in that cycle's run and refuses a cycle that is not the company's.
-        intendedCycleId: line.payroll_cycle_id,
+        intendedCycleId: line.payroll_cycle_id, exceptTxnIds,
         rows: [{ kind, txnDate: line.txn_date, amount, quantity, unit: line.unit, componentId: line.component_id,
           notes: [line.reference, line.remarks].filter(Boolean).join(' · ').slice(0, 500) || null, source: 'submission', sourceRef: line.id }],
       });

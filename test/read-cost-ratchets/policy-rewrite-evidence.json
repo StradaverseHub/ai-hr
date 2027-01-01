@@ -73,6 +73,7 @@
  "11080_leave_type_schedule.sql": "test/leave-type-schedule-11080-timing.test.ts",
  "11130_attendance_requests_waiting.sql": "test/attendance-on-behalf-read-budget-1d8bcf8e.test.ts",
  "11150_entitlement_selection_exclusions.sql": "test/entitlement-exclusions-11150-timing.test.ts",
+ "11170_leave_type_proration_rule.sql": "test/leave-proration-11170-timing.test.ts",
  "12010_onehr_yearend_release.sql": "test/onehr-yearend-12010-timing.test.ts",
  "12020_onehr_yearend_inputs.sql": "test/onehr-yearend-12010-timing.test.ts",
  "12030_onehr_yearend_repin_queue.sql": "test/onehr-yearend-12010-timing.test.ts",

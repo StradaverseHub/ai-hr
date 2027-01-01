@@ -19,7 +19,7 @@ import { compensationEffectiveOn } from './comp';
 import { packFor } from '../localization/registry';
 import { assertStatutory } from './company-tier';
 import { resolveAssignedPolicy } from './payroll-policy';
-import { deriveIndividualTxnAmountTx } from './pay-components';
+import { deriveIndividualTxnAmountTx, preloadOrpTotalsTx } from './pay-components';
 import { isDatabaseError } from '../lib/db-error';
 import { overtimeFormulaAmountCents, overtimeFormulaInputText, overtimeFormulaPostedQuantity, overtimePayItemPricing, overtimePayItemTreatmentMatches, overtimePostedQuantity } from './overtime-pattern-pay-item';
 import { priceOvertimeFormulaQuantityTx } from '../packs/payroll/individual-calculation';
@@ -203,6 +203,10 @@ async function priceQuantityLinesTx(tx:Tx,ctx:SessionContext,batch:typeof payrol
   const group=groups.get(key)??{employmentId:line.employmentId,earningItemId:line.earningItemId,pricing:priced.pricing,unit:priced.unit,total:{n:BigInt(0),d:BigInt(1)},members:[]};
   group.total=radd(group.total,priced.value);group.members.push({line,value:priced.value});groups.set(key,group);
  }
+ // db45b286 — the ORP totals of every employee whose overtime is priced at a rate from one, read once. An overtime line of a
+ // pattern is never itself part of a total: it is not a Fixed or an Individual Transaction.
+ const orpTotals=await preloadOrpTotalsTx(tx,ctx,{companyId:batch.companyId,payPeriod:batch.payPeriod,batchId:batch.id,
+  rows:[...groups.values()].filter(group=>group.pricing!=='formula_builder').map(group=>({componentId:group.earningItemId,employmentId:group.employmentId}))});
  for(const group of [...groups.values()].sort((a,b)=>a.employmentId.localeCompare(b.employmentId)||a.earningItemId.localeCompare(b.earningItemId)||a.unit.localeCompare(b.unit))){
   if(group.total.n<=BigInt(0))continue;
   let cents:bigint;
@@ -210,7 +214,7 @@ async function priceQuantityLinesTx(tx:Tx,ctx:SessionContext,batch:typeof payrol
   else{
    if(group.unit==='minutes')fail('mapping');
    let priced;
-   try{priced=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:group.earningItemId,employmentId:group.employmentId,companyId:batch.companyId,payPeriod:batch.payPeriod,quantity:Number(group.total.n)/Number(group.total.d),unit:group.unit});}
+   try{priced=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:group.earningItemId,employmentId:group.employmentId,companyId:batch.companyId,payPeriod:batch.payPeriod,quantity:Number(group.total.n)/Number(group.total.d),unit:group.unit,batchId:batch.id,orpTotals});}
    catch(error){if(isDatabaseError(error))throw error;fail('mapping');}
    if(!priced.derived||priced.zeroDivisor||priced.inputUnit!==group.unit||!Number.isFinite(priced.amount)||priced.amount<0)fail('mapping');
    cents=BigInt(Math.round(priced.amount*100));

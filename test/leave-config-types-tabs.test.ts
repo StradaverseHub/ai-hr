@@ -159,10 +159,9 @@ const MARKERS = [
   // post from an old tab keeps the stored mark.
   // d5444f97 revision 2 — `payrollImpact` is DELIBERATELY GONE with "Send to payroll module": nothing read the notice it sent. The
   // action does not read it and refuses a page that still posts it (pinned below).
-  // a32e894e Stage 1 — Paid left Basic Information; d5444f97: it is "This leave type is unpaid" on Leave Policy. Its OWN marker:
-  // the identity card no longer posts `paid`, so an identity save leaves Paid exactly as stored, and only the
-  // Unpaid Leave card (which always draws the box) may write it.
-  'paidSetting',
+  // a32e894e Stage 1 — Paid left Basic Information, so an identity save leaves it exactly as stored. d5444f97 revision 5:
+  // `paidSetting` ("This leave type is unpaid") and `allowUpl` are DELIBERATELY GONE. One box, Allow Unpaid Leave, decides, and its
+  // card's marker is `allowUnpaidUnder`: the Entitlement Type the page was drawn for, so its value is not 1 (pinned below).
   // 0a9934e0 stage 1 — Step 1's application-rule sections. Three NEW markers, none merged into a neighbour:
   // `minDays` (the new Minimum days per application), `counting` (Leave Duration Calculation, now HR-writable)
   // and `applicationFields` (Attachment / Reason Required or Optional, which left the document card on tab 4).
@@ -174,9 +173,9 @@ const MARKERS = [
   // force and are read, not edited. The action no longer reads its fields and refuses an older page that still posts them
   // (pinned below).
   // TAB 3 — what they are entitled to
-  // r299 (3de1453a) — "This is our Annual Leave", on the Earning Method form. A NEW marker, not a merge:
-  // the switch is its own tri-state (the role column), posted only while the switch is editable.
-  'annualLeaveRendered',
+  // 80f9d462: `annualLeaveRendered` (r299) is DELIBERATELY GONE with the "Annual Leave" switch of the Earning Method form. The action
+  // does not read it, so every leave type keeps the mark it has. The scheduler and Allow proration, beside that form, have no marker:
+  // each is a card of a kind of its own in the tab's one Save (core/leave-type-tab-save.ts).
   'earningRendered',
   // 54667f1a — HR chose, on this card, that the leave type earns over the year. A NEW marker, not a merge: posted only then, so a
   // save that merely shows a method nobody chose does not put it in use (test/leave-earning-method-card-54667f1a.dom.test.tsx).
@@ -190,7 +189,6 @@ const MARKERS = [
   'entitlementRoundingMethodRendered',
   'carryBlockRendered',
   'negativeBalance',
-  'allowUpl',
   // TAB 4 — how it is applied for
   // 54667f1a (owner-approved plan) — `durations`, `balanceSource`, `overrideRules` and `duplicatePolicy` are DELIBERATELY GONE with
   // their cards: the action reads none of them and refuses a page that still posts one (pinned below). `minDaysDurations` says
@@ -218,7 +216,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity, c3d7050f added halfShift, ea12f4c1 removed eligibility, 54667f1a added earningChosen, minDaysDurations and offerEmergencyShown and removed durations, balanceSource, overrideRules and duplicatePolicy, d5444f97 removed payrollImpact)', () => {
+  it('renders the listed markers and no more — nothing was merged into a neighbour (80f9d462 removed annualLeaveRendered, r301 added cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity, c3d7050f added halfShift, ea12f4c1 removed eligibility, 54667f1a added earningChosen, minDaysDurations and offerEmergencyShown and removed durations, balanceSource, overrideRules and duplicatePolicy, d5444f97 removed payrollImpact)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -246,8 +244,8 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     // post their own actions and deliberately carry no marker (they touch no configuration column).
     expect([...configForms, ...fieldForms].length, 'expected the configuration forms to be found').toBeGreaterThan(10);
     for (const body of [...configForms, ...fieldForms]) {
-      // df384f3d — the Reason setting is a marker of its own: its card posts no other.
-      if (!body.includes('<LeaveReasonSettingField')) expect(body).toContain('value="1"');
+      // df384f3d — the Reason setting is a marker of its own: its card posts no other. d5444f97 — so is `allowUnpaidUnder`.
+      if (!body.includes('<LeaveReasonSettingField') && !body.includes('name="allowUnpaidUnder"')) expect(body).toContain('value="1"');
       expect(body).toContain('name="id"');
       // The hidden `name` is half of the contract: updateLeaveTypeAction always writes it, so a form
       // that omits it renames the leave type to an empty string on every save.
@@ -320,14 +318,11 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   // updateLeaveTypeAction — `identityFields`. 5dce39eb removed the optional audit `reason` input: the action
   // still reads it (an absent reason ⇒ the event carries none), but no form here posts it any more.
   // a32e894e Stage 1 — Description and Paid left Basic Information. The action now forwards `description` only when
-  // a form posts it (none does here: stored descriptions are kept) and reads Paid under `paidSetting` alone.
+  // a form posts it (none does here: stored descriptions are kept), and Paid is written with Allow Unpaid Leave.
   identity: [posted('code')],
   yearCycle: [posted('yearCycleValue')],
   visual: [posted('color'), posted('icon')],
-  paidSetting: [posted('unpaid')],
   // setLeaveTypeRulesAction — the earning half and the rounding half ride two markers on ONE form.
-  // r299 — and the Annual Leave switch rides a third, on the same form: its value is a hidden '1'/'0'.
-  annualLeaveRendered: [posted('isAnnualLeave')],
   earningRendered: [posted('method'), posted('accrualDay')],
   // 54667f1a — that HR chose a method which earns over the year, and the method HR confirmed the legal minimum warning for.
   earningChosen: [posted('earningConfirmed')],
@@ -346,7 +341,6 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
     posted('carryForwardIncludeEarned'),
   ],
   negativeBalance: [posted('allowNegativeBalanceValue'), posted('maxNegativeBalance')],
-  allowUpl: [posted('allowUnpaidLeaveValue')],
   halfShift: [posted('halfShiftFullDeduction')],
   // 0a9934e0 stage 1 — the attachment and reason Required / Optional switches LEFT this card for Step 1's
   // Application Fields (below); the card keeps the attachment details and the HR remark.
@@ -572,10 +566,12 @@ describe('a6fe37fc R2 · the setting that moves onto the leave type', () => {
     expect(at.every((x) => x > 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     const card = read(PAY_ITEMS);
-    expect(card).toContain('name="paidSetting" value="1"');
-    // ea12f4c1 — ticked and locked for a No Balance leave type; a locked box posts nothing, so the value has a field of its own.
-    expect(card).toContain("name={noBalance ? undefined : 'unpaid'}");
-    expect(card).toContain('<input type="hidden" name="unpaid" value="on" />');
+    // d5444f97 revision 5 — one box, whose answer and whose marker (the Entitlement Type it was drawn for) are always posted, and
+    // both are read by the action. No page posts the two former boxes.
+    expect(card).toContain('<input type="hidden" name="allowUnpaidUnder" value={under} />');
+    expect(card).toContain("<input type=\"hidden\" name=\"allowUnpaid\" value={ticked ? 'yes' : 'no'} />");
+    for (const field of ['allowUnpaidUnder', 'allowUnpaid']) expect(posted(field).inAction.test(actionsSrc), field).toBe(true);
+    for (const gone of ['name="paidSetting"', 'name="unpaid"', 'name="allowUpl"', 'name="allowUnpaidLeaveValue"']) expect(newScreen, gone).not.toContain(gone);
   });
 
   it('Per-date approval is on tab 5, with its marker and its field', () => {
@@ -633,14 +629,13 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     ['F19 consecutive cap', 'name="maxConsecutiveDays"'],
     ['F20 negative balance', 'name="allowNegativeBalanceValue"'],
     ['F20 negative floor', 'name="maxNegativeBalance"'],
-    ['F22 unpaid leave', 'name="allowUnpaidLeaveValue"'],
+    ['F22 unpaid leave', 'name="allowUnpaid"'],
     ['F24 day types', 'name={`dayType_${k}`}'],
     ['54667f1a the Emergency Leave offer (was one of the override rules)', 'name="offerEmergencyLeave"'],
     // a32e894e Stage 1 — the backdating and advance-notice messages were removed (owner-approved); the minimum-days
     // message and the apply-time notice stay.
     ['F29 minimum days message', 'name="customMessageMinDays"'],
     ['F29 apply-time message', 'name="customMessageApplyNotice"'],
-    ['a32e894e unpaid leave (was Paid)', 'name="unpaid"'],
     ['F32 visual', 'name="icon"'],
   ])('%s survived the move (%s)', (_fn, field) => {
     expect(newScreen).toContain(field);
@@ -769,14 +764,13 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     expect(identityForm).toContain('<LeaveIconPicker');
     expect(identityForm).toContain('<LeaveColourPicker');
     // 3ac01b97 — the dirty-gated Save + Discard moved to the tab's one save bar (tab-save.tsx), and a change to the
-    // Name or Code still asks "Save changes?" there. a32e894e: Paid moved to the Unpaid leave card, which names it.
+    // Name or Code still asks "Save changes?" there, and so does the Entitlement Type (d5444f97: with what it means for pay).
     expect(identityForm).not.toContain('<ConfirmSubmit');
     expect(identityForm).not.toContain("{t('discardChanges')}");
     expect(rawTabsSrc).toContain(
-      '<TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction}',
+      '<TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} ask={ask} action={updateTypeAction}',
     );
     expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'entitlementType'];");
-    expect(rawFormsSrc).toContain("const UNPAID_CONFIRM_FIELDS = ['unpaid'];");
     // a32e894e revision 4, 10581fd1 — the Status switch, Duplicate and Delete are on the leave type's row in the list; no form
     // of this tab carries them.
     expect(tabsSrc).not.toContain('archiveTypeAction');
@@ -947,8 +941,11 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     'tabHint.application',
     // ea12f4c1 — Entitlement Type, and the line of help for each kind of leave type.
     'entitlementType.title', 'entitlementType.balance', 'entitlementType.balanceHelp', 'entitlementType.none', 'entitlementType.noneHelp', 'entitlementType.checkFailed',
-    'entitlementType.refusedTitle', 'entitlementType.close', 'entitlementType.confirmTitle', 'entitlementType.confirmBody', 'entitlementType.confirmButton', 'entitlementType.alwaysUnpaid',
-    'entitlementType.refused.statutory', 'entitlementType.refused.balance_used', 'entitlementType.refused.follows_credit', 'entitlementType.refused.always_unpaid',
+    'entitlementType.refusedTitle', 'entitlementType.close', 'entitlementType.confirmTitle', 'entitlementType.confirmBody', 'entitlementType.confirmButton',
+    'entitlementType.result.balance.ticked', 'entitlementType.result.balance.notTicked', 'entitlementType.result.none.ticked', 'entitlementType.result.none.notTicked',
+    'payrollItems.unpaidAllowLabel', 'payrollItems.unpaidAllowMore', 'payrollItems.unpaidAllowMoreNone', 'payrollItems.unpaidHelp.balance', 'payrollItems.unpaidHelp.none',
+    'payrollItems.unpaidHelp.older', 'payrollItems.unpaidSentStay',
+    'entitlementType.refused.statutory', 'entitlementType.refused.balance_used', 'entitlementType.refused.follows_credit', 'entitlementType.refused.emergency_unpaid',
     'entitlementType.refused.source_has_no_balance', 'entitlementType.refused.balance_held', 'saveBar.eligibilityRemoved',
     // 54667f1a — the message for a page from before the change, and the limits card with its table.
     'saveBar.pageChanged', 'step1Rules.keptDurations', 'step1Rules.attachmentOptional', 'step1Rules.choiceCaption', 'step1Rules.choiceMinimum', 'step1Rules.choiceDurations', 'step1Rules.choiceNow',

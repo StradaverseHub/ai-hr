@@ -15,6 +15,7 @@ import { holiday, leaveType } from '../../db/schema';
 import { seededLeaveTypeAiSensitive } from '../../core/ai-sensitive-names';
 import { leaveCategoryFor } from '../../lib/leave-category';
 import { NEW_LEAVE_TYPE_MINIMUM } from '../../lib/leave-durations';
+import { unpaidLeaveColumns } from '../../lib/leave-entitlement-type';
 import { MY_LEAVE_TYPES } from './leave';
 import { MY_HOLIDAY_CALENDARS } from './holidays';
 import { packHolidayValues } from '../../core/holiday-pack-rows';
@@ -39,6 +40,8 @@ export async function seedReferenceDataMY(tx: Tx, tenantId: string): Promise<Rec
         code: lt.code,
         name: lt.name,
         paid: lt.paid,
+        // d5444f97 (D4): every other type keeps the column defaults, as before.
+        ...(lt.noBalance ? { entitlementType: 'none' as const, ...unpaidLeaveColumns({ ticked: !lt.paid, noBalance: true, wasNoBalance: true }) } : {}),
         counting: lt.counting,
         eligibility: lt.eligibility ?? null,
         requiresDocument: lt.requiresDocument ?? false,

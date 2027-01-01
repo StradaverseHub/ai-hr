@@ -5,8 +5,8 @@
  * only that card. The tab now has one Save, and it saves every changed card on the tab TOGETHER:
  *
  *   · each card is applied by the SAME service its own Save called (`updateLeaveType`, `setLeaveTypeRules`,
- *     `setLeaveTypeDefaultTemplate`, `saveLeaveTypeSchedule`, and for the pay items core/leave-unpaid-pay-item.ts), with the same
- *     validation, locks and audit event —
+ *     `setLeaveTypeDefaultTemplate`, `saveLeaveTypeSchedule`, `saveLeaveTypeProration`, and for the pay items
+ *     core/leave-unpaid-pay-item.ts), with the same validation, locks and audit event —
  *     one event per card, exactly as before;
  *   · all of them run in ONE tenant transaction, in card order (the order on screen). Each card runs in its own
  *     savepoint so that every refusal is collected, not just the first; if ANY card is refused the whole
@@ -35,16 +35,17 @@ import { setLeaveTypeRules, updateLeaveType } from './admin';
 import { lockLeaveDependenciesWaitTx, lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { setLeaveTypeDefaultTemplate } from './entitlement-template';
 import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
+import { saveLeaveTypeProration, type LeaveTypeProrationTicks } from './leave-type-proration';
 import { saveLeaveTypeSchedule, type LeaveTypeScheduleSettings } from './leave-type-schedule';
 import {
   assertUnpaidPayItemTx, setLeaveTypeNegativePayItem, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem,
 } from './leave-unpaid-pay-item';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { leaveTypeMayBeUnpaid } from '../lib/leave-entitlement-type';
+import { leaveTypeAllowsUnpaid, leaveTypeHasNoBalance, leaveTypeUnpaidWithBalance } from '../lib/leave-entitlement-type';
 
 /**
- * The most cards one tab holds. 54667f1a, d5444f97: Leave Policy holds 5 card forms (Leave Cycle, Earning Method with rounding,
- * Negative Balance, Unpaid Leave, When an employee resigns) and Application Rules 11 (Application Limits, Minimum Advance Notice, how days are counted,
+ * The most cards one tab holds. 54667f1a, d5444f97, 80f9d462: Leave Policy holds 7 card forms (Leave Cycle, Earning Method with
+ * rounding, the Automatic Entitlement Scheduler, Allow proration, Negative Balance, Unpaid Leave, When an employee resigns) and Application Rules 11 (Application Limits, Minimum Advance Notice, how days are counted,
  * Half-day shifts, the day types also counted, Backdated leave, Attachment, Supporting Document, Reason, Apply Notice and Cancel
  * Approved Leave; acf8325b made Attachment and Reason two cards); test/69d66f90-leave-policy-one-page.dom.test.tsx counts them on the drawn pages. Until 565e61c4 all of
  * them were on Leave Policy (69d66f90 Stage 1), and until 4a310717 the default entitlement table was the twentieth: a page
@@ -61,17 +62,19 @@ export type LeaveTypeTabCommand =
   | { kind: 'type'; identity: boolean; params: UpdateLeaveTypeParams }
   | { kind: 'rules'; params: SetLeaveTypeRulesParams }
   | { kind: 'defaultTable'; templateLineageId: string | null }
-  /** d5444f97 — Leave Policy's Unpaid Leave: the Paid setting, Allow Unpaid Leave (absent for a No Balance type, and from a page
-   *  opened before they shared a card), and the pay item they need. An absent pay item was not on the page: what is stored stays. */
-  | { kind: 'unpaidLeave'; params: UpdateLeaveTypeParams & { paid: boolean }; payItemId?: string | null }
+  /** d5444f97 — Leave Policy's Unpaid Leave: Allow Unpaid Leave (`allowUnpaid`) and the pay item it needs. A page opened before
+   *  the section had one box posts `paidOnPage` too. An absent pay item was not on the page: what is stored stays. */
+  | { kind: 'unpaidLeave'; params: UpdateLeaveTypeParams; payItemId?: string | null }
   /** d5444f97 — Leave Policy's Negative Balance with its pay item. Null clears the item; absent leaves it as stored. */
   | { kind: 'negativeBalance'; params: UpdateLeaveTypeParams & { allowNegativeBalance: boolean; maxNegativeBalance: number | null }; payItemId?: string | null }
   /** d5444f97 — Leave Policy's "When an employee resigns", on Annual Leave. */
   | { kind: 'resignationPayItems'; payItemIds: Record<ResignationPayItem, string | null> }
   /** d5444f97 — the pay item of a negative balance alone, from a Payroll Impact page opened before that step was removed. */
   | { kind: 'negativePayItem'; payItemId: string | null }
-  /** dea9ee30 — Basic Information's Automatic Entitlement Scheduler. */
-  | { kind: 'schedule'; settings: LeaveTypeScheduleSettings };
+  /** dea9ee30, 80f9d462 — Leave Policy's Automatic Entitlement Scheduler. */
+  | { kind: 'schedule'; settings: LeaveTypeScheduleSettings }
+  /** 80f9d462 — Allow proration, under the scheduler: who gets only a part of the year's leave. */
+  | { kind: 'proration'; ticks: LeaveTypeProrationTicks };
 
 /** A refusal of the whole request, before any card ran. */
 export class LeaveTypeTabError extends Error {
@@ -129,9 +132,9 @@ export async function saveLeaveTypeTab(
     await withTenant(ctx, async (tx) => {
       // 0daeb440 — every card takes this lock first. Taken here once, the save waits its turn once: a refusal is the whole save's
       // (LeaveDependencyUnavailable), not one card's after another, each having waited as long.
-      // The scheduler's card alone needs the settings to hold still, not to itself (core/leave-type-schedule.ts), so background work
-      // is not in its way.
-      if (commands.every((c) => c.kind === 'schedule')) await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, []);
+      // The scheduler's section alone needs the settings to hold still, not to itself (core/leave-type-schedule.ts,
+      // core/leave-type-proration.ts), so background work is not in its way.
+      if (commands.every((c) => c.kind === 'schedule' || c.kind === 'proration')) await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, []);
       else await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
       const [type] = await tx
         .select({
@@ -166,20 +169,16 @@ export async function saveLeaveTypeTab(
                 defaultTableSaved = true;
                 return;
               case 'unpaidLeave': {
-                // Each setting is written, locked and recorded only when it changed. While neither is on, the pay item is not on
-                // the screen and stays as saved.
-                const { paid, allowUnpaidLeave = type.allowUnpaidLeave, ...rest } = command.params;
-                if (paid !== type.paid || allowUnpaidLeave !== type.allowUnpaidLeave) {
-                  await updateLeaveType(
-                    ctx,
-                    {
-                      ...rest, id: leaveTypeId, name: nameToWrite,
-                      ...(paid !== type.paid ? { paid } : {}), ...(allowUnpaidLeave !== type.allowUnpaidLeave ? { allowUnpaidLeave } : {}),
-                    },
-                    savepoint,
-                  );
+                // The box is written, locked and recorded only when it changed, or when the page may be out of date: the service
+                // then refuses it (`page_changed`). While no day may be unpaid, the pay item is not on the screen and stays as saved.
+                const { allowUnpaid, paidOnPage } = command.params;
+                const ticked = allowUnpaid?.ticked ?? leaveTypeAllowsUnpaid(type);
+                const outdated = (allowUnpaid !== undefined && allowUnpaid.under !== (leaveTypeHasNoBalance(type) ? 'none' : 'balance'))
+                  || (paidOnPage !== undefined && paidOnPage !== type.paid);
+                if (ticked !== leaveTypeAllowsUnpaid(type) || outdated) {
+                  await updateLeaveType(ctx, { ...command.params, id: leaveTypeId, name: nameToWrite }, savepoint);
                 }
-                if (command.payItemId !== undefined && leaveTypeMayBeUnpaid({ paid, allowUnpaidLeave, entitlementType: type.entitlementType })) {
+                if (command.payItemId !== undefined && (ticked || leaveTypeUnpaidWithBalance(type))) {
                   await setLeaveTypeUnpaidPayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
                 }
                 return;
@@ -204,9 +203,13 @@ export async function saveLeaveTypeTab(
               case 'negativePayItem':
                 await setLeaveTypeNegativePayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
                 return;
-              // After the details card, so it is judged against the Entitlement Type this same Save leaves.
+              // After Leave Cycle and Earning Method, so it is judged against what this same Save leaves.
               case 'schedule':
                 await saveLeaveTypeSchedule(ctx, { leaveTypeId, ...command.settings }, savepoint);
+                return;
+              // After Leave Cycle: a change of it writes a row with the ticks as they were, and this one stands on top.
+              case 'proration':
+                await saveLeaveTypeProration(ctx, { leaveTypeId, ...command.ticks }, savepoint);
                 return;
               default:
                 throw new LeaveTypeTabError('invalid', 'That card cannot be saved here.');
@@ -235,7 +238,7 @@ export async function saveLeaveTypeTab(
       // d5444f97 (D2) — a leave type that is unpaid, or allows unpaid leave, has a pay item: asked when Unpaid Leave was changed, on
       // its card or by any other card that turns one of the two on. A leave type saved without one before is reminded on the
       // screen, and holds no other setting back. Read after the cards, so it is what would be committed.
-      const unpaidTouched = commands.some((c) => c.kind === 'unpaidLeave' || (c.kind === 'type' && (c.params.paid === false || c.params.allowUnpaidLeave === true)));
+      const unpaidTouched = commands.some((c) => c.kind === 'unpaidLeave' || (c.kind === 'type' && (c.params.paid === false || c.params.allowUnpaidLeave === true || c.params.allowUnpaid?.ticked === true)));
       if (failures.length === 0 && unpaidTouched) {
         try {
           await assertUnpaidPayItemTx(tx, ctx, leaveTypeId);

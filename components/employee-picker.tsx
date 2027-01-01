@@ -31,8 +31,11 @@ const PASTE_WAIT_MS = 400;
 /** Rows of the selected list drawn at a time; its search and pages reach the rest. */
 const SELECTED_PAGE = 50;
 
-export function useEmployeePick(resolve: ResolvePasted) {
-  const [picked, setPicked] = useState<ReadonlyMap<string, EmployeePick>>(() => new Map());
+const byId = (rows: readonly EmployeePick[]): ReadonlyMap<string, EmployeePick> => new Map(rows.map((r) => [r.id, r] as const));
+
+/** `chosen`: the employees the page was opened with (470dbc9d); read once. */
+export function useEmployeePick(resolve: ResolvePasted, chosen: readonly EmployeePick[] = []) {
+  const [picked, setPicked] = useState<ReadonlyMap<string, EmployeePick>>(() => byId(chosen));
   const [pasted, setPasted] = useState('');
   const [answer, setAnswer] = useState<{ pasted: string; result: SearchAnswer<PastedEmployees> } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -85,6 +88,11 @@ export function useEmployeePick(resolve: ResolvePasted) {
         next.delete(id);
         return next;
       }),
+    /** These and nobody else. */
+    replace: (rows: readonly EmployeePick[]) => {
+      setPicked(byId(rows));
+      setPasted('');
+    },
     clear: () => {
       setPicked(new Map());
       setPasted('');

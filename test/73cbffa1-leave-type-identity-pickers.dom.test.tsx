@@ -104,7 +104,7 @@ function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab =
     >
       <LeaveTypeTabs
         type={data}
-        sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        sweep={{ leaveTypeName: data.name, annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         openTab={openTab}
         updateTypeAction={noop}
@@ -265,15 +265,15 @@ describe('73cbffa1 · one Save / Discard, dirty-gated (in the tab\'s save bar si
     expect(sentForm(saveTab).get('icon')).toBe('plane');
   });
 
-  // a32e894e Stage 1, d5444f97 — the Paid setting is now "This leave type is unpaid" on Leave Policy. It keeps the
-  // confirmation it had on tab 1.
-  it('an "unpaid" change (Leave Policy) asks "Save changes?" first, and Cancel sends nothing', async () => {
+  // a32e894e Stage 1, d5444f97 — Paid is written with Allow Unpaid Leave on Leave Policy, for a leave type without a balance. It
+  // keeps the confirmation it had on tab 1.
+  it('a change of paid or unpaid (Leave Policy) asks "Save changes?" first, and Cancel sends nothing', async () => {
     const user = userEvent.setup();
     const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: true, saved: 1 }));
-    mount('en', typeData(), saveTab, 'entitlement');
+    mount('en', typeData({ entitlementType: 'none', paid: false, allowUnpaidLeave: true }), saveTab, 'entitlement');
     const section = screen.getByTestId('policy-unpaid-leave');
-    const unpaid = within(section).getByRole('checkbox', { name: en.admin.leaveConfigTypes.payrollItems.unpaidTypeLabel }) as HTMLInputElement;
-    expect(unpaid.checked, 'a paid type is unticked').toBe(false);
+    const unpaid = within(section).getByRole('checkbox', { name: en.admin.leaveConfigTypes.payrollItems.unpaidAllowLabel }) as HTMLInputElement;
+    expect(unpaid.checked, 'an unpaid type is ticked').toBe(true);
     await user.click(unpaid);
     await waitFor(() => expect(saveBtn('en').disabled).toBe(false));
     await user.click(saveBtn('en'));

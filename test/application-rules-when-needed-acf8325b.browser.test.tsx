@@ -40,7 +40,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
-import { LeaveTypeStepBar, LeaveTypeStepLinks } from '../app/admin/leave-config/types/leave-type-steps';
+import { LeaveTypeStepBar } from '../app/admin/leave-config/types/leave-type-steps';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_CLS } from '../app/admin/leave-config/types/leave-type-workspace';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
@@ -66,7 +66,7 @@ async function mount(width: Width, { locale = 'en', theme = 'atelier', over = {}
   document.body.style.margin = '0';
   const type = { id: ID, name: 'Fictional Family Leave', code: 'FAMILY_FIC', noBalance: false, completedSteps: { basic: true, policy: true, application: true, tables: false } };
   const at = { type, current: 'leaveApplicationRules' } as unknown as Parameters<typeof LeaveTypeStepBar>[0];
-  const [stepBar, stepButtons] = [await LeaveTypeStepBar(at), await LeaveTypeStepLinks(at)];
+  const stepBar = await LeaveTypeStepBar(at);
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={words(locale) as never}>
       <div className={theme === 'atelier' ? 'h-dvh overflow-hidden' : 'h-dvh overflow-hidden bg-canvas p-3 lg:p-4 monolith:bg-background! monolith:p-0!'}>
@@ -77,10 +77,9 @@ async function mount(width: Width, { locale = 'en', theme = 'atelier', over = {}
             <main data-testid="main" className="relative min-w-0 flex-1 overflow-y-auto pb-1">
               <div {...{ [LEAVE_TYPE_WORKSPACE_ATTR]: '' }} className={WORKSPACE_CLS}>
                 <LeaveTypeTabs
-                  stepButtons={stepButtons}
                   stepBar={stepBar}
                   type={replacementLeaveType({ id: ID, name: type.name, code: type.code, role: null, reasonOptions: REASONS, offersEmergencyLeave: true, ...over })}
-                  sweep={{ leaveTypeName: type.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+                  sweep={{ leaveTypeName: type.name, annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
                   checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
                   view="application"
                   leaveReasonsHref="/admin/leave-config/reasons"

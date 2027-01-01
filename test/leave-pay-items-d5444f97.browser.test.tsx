@@ -5,7 +5,7 @@
  *     down only, and unticked again everything is where it was;
  *   · opening a list and choosing from it move nothing; every list is on the screen, with its search box and its choices;
  *   · the message of a missing pay item is directly under its field, and choosing one afterwards moves nothing;
- *   · a No Balance leave type shows Unpaid Leave alone, ticked and locked, with the reason and the pay item under it;
+ *   · a No Balance leave type shows Unpaid Leave alone, its line under the box, and the box moves nothing above the pay item;
  *   · nothing runs over the edge of the screen.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -132,7 +132,7 @@ describe('the pay items hold still', () => {
     expect(runsOver(main)).toEqual([]);
     const start = places(main);
     expect(start.size, 'non-vacuous').toBeGreaterThan(15);
-    for (const [label, use] of [[RAW[locale].admin.leave.negativeBalanceHelp, 'negative'], [words.unpaidTypeLabel, 'unpaid'], [words.unpaidAllowLabel, 'unpaid']] as const) {
+    for (const [label, use] of [[RAW[locale].admin.leave.negativeBalanceHelp, 'negative'], [words.unpaidAllowLabel, 'unpaid']] as const) {
       const choice = tick(label), item = screen.getByTestId(`pay-item-${use}`), line = lineOf(choice, main);
       expect(seen(item), `${label}: not needed yet`).toBe(false);
       await press(choice);
@@ -151,17 +151,15 @@ describe('the pay items hold still', () => {
     const words = RAW[locale].admin.leaveConfigTypes.payrollItems;
     const saveTab = vi.fn<SaveLeaveTypeTab>(async (input) => ({ ok: true, saved: input.cards.length }));
     const main = await mount(width, locale, saveTab, { negative: true });
-    await press(tick(words.unpaidTypeLabel));
+    await press(tick(words.unpaidAllowLabel));
     const start = places(main);
     await choose(main, width, 'unpaid', LONG.code);
     await choose(main, width, 'encashment', LONG.code);
     expect(moved(start, places(main)), 'two chosen, with a long name').toEqual([]);
     expect(runsOver(main), 'a long name').toEqual([]);
 
-    // Save with one missing: "Save changes?" first, because "This leave type is unpaid" was ticked.
+    // Save with one missing.
     act(() => [...screen.getByTestId('tab-save-bar').querySelectorAll('button')].at(-1)!.click());
-    const dialog = await screen.findByRole('alertdialog');
-    act(() => within(dialog).getByRole('button', { name: RAW[locale].admin.leave.saveConfirmConfirm }).click());
     const message = await within(screen.getByTestId('pay-item-overtaken')).findByText(words.chooseFor.replace('{use}', words.use.overtaken));
     const gap = message.getBoundingClientRect().top - trigger('overtaken').getBoundingClientRect().bottom;
     expect(gap, 'directly under its field').toBeGreaterThanOrEqual(0);
@@ -177,17 +175,24 @@ describe('the pay items hold still', () => {
     expect(moved(asked, places(main)), 'the message answered').toEqual([]);
   });
 
-  it.each(cases)('%s at %i pixels: a No Balance leave type shows Unpaid Leave alone, locked, with the reason and the reminder', async (locale, width) => {
+  it.each(cases)('%s at %i pixels: a No Balance leave type shows Unpaid Leave alone, and its box moves nothing but the pay item', async (locale, width) => {
     const words = RAW[locale].admin.leaveConfigTypes.payrollItems;
-    const main = await mount(width, locale, vi.fn<SaveLeaveTypeTab>(async () => ({ ok: true, saved: 0 })), { annual: false, noBalance: true });
+    const main = await mount(width, locale, vi.fn<SaveLeaveTypeTab>(async () => ({ ok: true, saved: 0 })), { annual: false, noBalance: true, paid: false, allowUnpaid: true });
     expect([...main.querySelectorAll('section[data-testid]')].map((el) => el.getAttribute('data-testid'))).toEqual(['policy-unpaid-leave']);
-    const choice = tick(words.unpaidTypeLabel), why = screen.getByTestId('unpaid-always');
-    expect([choice.checked, choice.disabled]).toEqual([true, true]);
-    expect(why.getBoundingClientRect().top - choice.closest('label')!.getBoundingClientRect().bottom, 'the reason is under the choice').toBeLessThan(12);
+    const choice = tick(words.unpaidAllowLabel), help = screen.getByTestId('unpaid-help');
+    expect([choice.checked, choice.disabled]).toEqual([true, false]);
+    expect(help.textContent).toBe(words.unpaidHelp.none);
+    expect(help.getBoundingClientRect().top - choice.closest('label')!.getBoundingClientRect().bottom, 'the line is under the box').toBeLessThan(12);
     const reminder = screen.getByText(words.chooseFor.replace('{use}', words.use.unpaid));
     const gap = reminder.getBoundingClientRect().top - trigger('unpaid').getBoundingClientRect().bottom;
     expect(gap, 'directly under its field').toBeGreaterThanOrEqual(0);
     expect(gap, 'directly under its field').toBeLessThan(12);
     expect(runsOver(main)).toEqual([]);
+    const start = places(main);
+    await press(choice);
+    expect(seen(screen.getByTestId('pay-item-unpaid')), 'every day is paid: nothing to name').toBe(false);
+    expect([help, choice].map((el) => places(main).get(el)), 'the box and its line stay').toEqual([help, choice].map((el) => start.get(el)));
+    await press(choice);
+    expect(moved(start, places(main)), 'ticked again: everything is where it was').toEqual([]);
   });
 });

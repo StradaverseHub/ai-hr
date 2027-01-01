@@ -2,9 +2,8 @@
 /**
  * d5444f97 — THE PAY ITEMS ON LEAVE POLICY, each on the card of the setting it belongs to (three cards of the tab's one Save):
  *
- *   · Unpaid Leave: "This leave type is unpaid" and "Allow Unpaid Leave when the balance is not enough", with the deduction pay
- *     item payslips show those days under. It is needed while either is ticked, and asked for when the card is saved. A leave
- *     type that has none yet says so and holds no other setting back.
+ *   · Unpaid Leave: "Allow Unpaid Leave", with the deduction pay item payslips show those days under. It is needed while the box is
+ *     ticked, and asked for when the card is saved. A leave type that has none yet says so and holds no other setting back.
  *   · Negative Balance: whether a balance may drop below zero, how far, and the Negative Leave pay item, which is optional.
  *   · When an employee resigns, on Annual Leave only: Leave Encashment and Overtaken Leave. Once one of them is changed both
  *     are needed.
@@ -18,7 +17,6 @@
  * The page holds still: a message is drawn under its field, and its line stays until the tab is saved or discarded.
  */
 import { useId, useState } from 'react';
-import { Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { inputCls } from '@/components/ui';
@@ -28,6 +26,7 @@ import type { LeavePayItemChoice, LeavePayItemUse, LeaveTypePayItems, Resignatio
 import { formatDayInput, normalizeDayFieldOnBlur } from '@/lib/day-format';
 import { cn } from '@/lib/utils';
 import { OfLeaveType, type LeaveTypeName } from './application-fields';
+import { useUnpaidResult } from './entitlement-type';
 import { DependentSettings, SettingField, TICK_CLS, TICK_ROW_CLS } from './dependent-settings';
 import type { Action } from './leave-type-sub-forms';
 import { TabCardForm } from './tab-save';
@@ -123,48 +122,57 @@ function PayItemField({
 /** The titles of the two sections whose settings show only when needed: the name of those settings. */
 export const UNPAID_TITLE_ID = 'leave-policy-unpaid-title';
 export const NEGATIVE_TITLE_ID = 'leave-policy-negative-title';
-/** The Paid setting still asks "Save changes?" before the tab saves (a32e894e). */
-const UNPAID_CONFIRM_FIELDS = ['unpaid'];
 
 /**
- * Unpaid Leave: `paidSetting=1` with `unpaid` is the leave type's Paid setting the way round it is read here, `allowUpl=1` with
- * `allowUnpaidLeaveValue` is Allow Unpaid Leave. ea12f4c1 — a No Balance leave type is always unpaid: the box is ticked, locked
- * and says why, and there is no balance to be short of.
+ * Unpaid Leave: ONE BOX, "Allow Unpaid Leave" (owner, 31 December 2026), and under it the pay item while a day may be unpaid.
  *
- * Allow Unpaid Leave stands beside a ticked "This leave type is unpaid" too: such a leave type can have a balance, and without
- * it an application above that balance is refused.
+ *   · Balance-Based: ticked, the days above the balance are unpaid.
+ *   · No Balance: ticked, every day is unpaid; not ticked, every day is paid. Changing it changes what payroll deducts, so the
+ *     tab's Save says the result and asks first.
+ *   · `everyDayUnpaid`: an older leave type that keeps a balance and is unpaid all the same (owner decision D3). It stays so: one
+ *     line says it, the pay item is there, and the box decides only whether an application may go above the balance.
+ *
+ * `allowUnpaidUnder` is the marker and the Entitlement Type this page was drawn for, because the box means something else for each:
+ * the service refuses a page that is out of date (core/admin.ts). The lines under the box are there from the start and do not
+ * change with it, so nothing beside it moves.
  */
 export function UnpaidLeaveCard({
   leaveType,
   payItems,
-  unpaid: savedUnpaid,
-  allowed: savedAllowed,
+  ticked: savedTicked,
+  everyDayUnpaid,
   noBalance,
   action,
 }: {
   leaveType: LeaveTypeName;
   payItems: LeaveTypePayItems;
-  unpaid: boolean;
-  /** Allow Unpaid Leave. */
-  allowed: boolean;
+  /** Allow Unpaid Leave as stored (`leaveTypeAllowsUnpaid`). */
+  ticked: boolean;
+  /** The older kind: Balance-Based, and every day unpaid (`leaveTypeUnpaidWithBalance`). */
+  everyDayUnpaid: boolean;
   noBalance: boolean;
   action: Action;
 }) {
   const t = useTranslations('admin.leaveConfigTypes.payrollItems');
-  const tType = useTranslations('admin.leaveConfigTypes.entitlementType');
+  const tLeave = useTranslations('admin.leave');
+  const result = useUnpaidResult(leaveType.name);
   const id = useId();
   const field = `${id}-pay-item`;
   const saved = payItems.saved.unpaid;
-  const [unpaid, setUnpaid] = useState(savedUnpaid || noBalance);
-  const [allowed, setAllowed] = useState(savedAllowed && !noBalance);
+  const [ticked, setTicked] = useState(savedTicked);
   const [chosen, setChosen] = useState(saved?.id ?? '');
   const [asked, setAsked] = useState(false);
-  const needed = unpaid || allowed;
+  const needed = ticked || everyDayUnpaid;
+  const under = noBalance ? 'none' : 'balance';
   return (
     <TabCardForm
       kind="unpaidLeave"
-      confirmFields={UNPAID_CONFIRM_FIELDS}
       action={action}
+      ask={async () =>
+        noBalance && ticked !== savedTicked && (!needed || problemOf(chosen, saved) === null)
+          ? { title: tLeave('saveConfirmTitle'), description: `${result(under, ticked)} ${t('unpaidSentStay')}`, confirmLabel: tLeave('saveConfirmConfirm') }
+          : null
+      }
       check={(changed) => {
         // Only a change here asks for the pay item. What was saved without one holds nothing else on the tab back.
         if (!changed || !needed || problemOf(chosen, saved) === null) return null;
@@ -174,45 +182,23 @@ export function UnpaidLeaveCard({
       className="space-y-3 rounded-lg"
     >
       <OfLeaveType leaveType={leaveType} />
-      {/* marker: tells the action to touch the paid column (tri-state guard). A locked box posts nothing, so its value is here. */}
-      <input type="hidden" name="paidSetting" value="1" />
-      {noBalance ? <input type="hidden" name="unpaid" value="on" /> : null}
-      <div className="space-y-2">
+      <input type="hidden" name="allowUnpaidUnder" value={under} />
+      <input type="hidden" name="allowUnpaid" value={ticked ? 'yes' : 'no'} />
+      <div className="space-y-1.5">
         <label className={TICK_ROW_CLS}>
           <input
             type="checkbox"
-            name={noBalance ? undefined : 'unpaid'}
-            checked={unpaid}
-            disabled={noBalance}
-            aria-describedby={noBalance ? `${id}-always` : undefined}
+            checked={ticked}
+            aria-describedby={`${id}-help`}
             aria-controls={`${id}-settings`}
-            onChange={(event) => setUnpaid(event.target.checked)}
+            onChange={(event) => setTicked(event.target.checked)}
             className={TICK_CLS}
           />
-          {t('unpaidTypeLabel')}
+          {t('unpaidAllowLabel')}
         </label>
-        {noBalance ? (
-          <p id={`${id}-always`} data-testid="unpaid-always" className="flex items-start gap-1.5 text-xs text-foreground">
-            <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-            {tType('alwaysUnpaid')}
-          </p>
-        ) : (
-          <>
-            {/* marker: tells the action to touch the allow_unpaid_leave column; an unticked box alone would post nothing */}
-            <input type="hidden" name="allowUpl" value="1" />
-            <input type="hidden" name="allowUnpaidLeaveValue" value={allowed ? 'yes' : 'no'} />
-            <label className={TICK_ROW_CLS}>
-              <input
-                type="checkbox"
-                checked={allowed}
-                aria-controls={`${id}-settings`}
-                onChange={(event) => setAllowed(event.target.checked)}
-                className={TICK_CLS}
-              />
-              {t('unpaidAllowLabel')}
-            </label>
-          </>
-        )}
+        <p id={`${id}-help`} data-testid="unpaid-help" className="text-xs text-muted-foreground">
+          {t(everyDayUnpaid ? 'unpaidHelp.older' : `unpaidHelp.${under}`)}
+        </p>
       </div>
       <DependentSettings id={`${id}-settings`} shown={needed} labelledBy={UNPAID_TITLE_ID}>
         <PayItemField
@@ -227,7 +213,7 @@ export function UnpaidLeaveCard({
           value={chosen}
           onChange={setChosen}
           asked={asked}
-          missing={saved === null && (savedUnpaid || savedAllowed || noBalance)}
+          missing={saved === null && (savedTicked || everyDayUnpaid)}
         />
       </DependentSettings>
     </TabCardForm>

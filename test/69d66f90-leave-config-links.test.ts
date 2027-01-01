@@ -37,9 +37,9 @@ const ID = '7c1d2e3f-4a5b-4c6d-8e7f-69d66f90aa01';
 const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('69d66f90 · sections and places', () => {
-  it('Leave Policy names its section and five places (d5444f97: Unpaid Leave and the pay items for a resignation); Application Rules its section and one; Leave Type its two sections (ea12f4c1: Who is eligible is gone)', () => {
+  it('Leave Policy names its section and six places (d5444f97: Unpaid Leave and the pay items for a resignation; 80f9d462: the scheduler); Application Rules its section and one; Leave Type its two sections (ea12f4c1: Who is eligible is gone)', () => {
     expect(leaveWorkspaceSectionsFor('type')).toEqual(['identity', 'approvers']);
-    expect(leaveWorkspaceSectionsFor('policy')).toEqual(['entitlement', 'cycle', 'earning', 'balance', 'unpaid', 'resignation']);
+    expect(leaveWorkspaceSectionsFor('policy')).toEqual(['entitlement', 'cycle', 'earning', 'scheduler', 'balance', 'unpaid', 'resignation']);
     expect(leaveWorkspaceSectionsFor('application')).toEqual(['application', 'applicationLimits']);
     for (const gone of ['tables', 'carry', 'review', 'eligibility', 'payroll', 'general', '', null, undefined]) expect(leaveWorkspaceViewOf(gone), String(gone)).toBeNull();
     for (const place of LEAVE_POLICY_PLACES) expect(leaveWorkspaceViewOf(place), place).toBe('policy');

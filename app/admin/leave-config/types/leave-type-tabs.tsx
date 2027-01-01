@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
-import type { LeaveEntitlementType } from '@/lib/leave-entitlement-type';
+import { allowsUnpaidAfterEntitlementChange, leaveTypeAllowsUnpaid, leaveTypeUnpaidWithBalance, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
+import { prorationBlocks } from '@/lib/leave-proration';
 import { leaveReasonSettingOf } from '@/lib/leave-reason-choice';
+import { scheduleBlockOnPage } from '@/lib/leave-schedule';
 import { cn } from '@/lib/utils';
 import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
 import type { LeaveWorkspaceSection, LeaveWorkspaceStep, LeaveWorkspaceView } from '@/lib/leave-configuration-tabs';
@@ -23,12 +25,13 @@ import {
   LeaveColourPicker,
   LeaveIconPicker,
   type Action,
+  type ChosenEarning,
   type EarnedSweepFacts,
   type LeaveTypeRules,
 } from './leave-type-sub-forms';
 // 3ac01b97 — one Save per tab: the bar, the card wrapper and the tab's registry of changed cards.
 import { ApprovalWorkflowField, type ApprovalWorkflowFieldData, type CheckLeaveTypeWorkflow } from './approval-workflow-field';
-import { EntitlementTypeChoice, type CheckNoBalance } from './entitlement-type';
+import { EntitlementTypeChoice, useUnpaidResult, type CheckNoBalance } from './entitlement-type';
 import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
 import type { LeaveReasonSettingData } from './leave-reason-setting';
 import { HintWithNote, PolicyBox, TitleWithNote } from './policy-box';
@@ -36,6 +39,7 @@ import { NEGATIVE_TITLE_ID, NegativeBalanceCard, ResignationPayItemsCard, UNPAID
 import { WORKSPACE_BODY_CLS, WORKSPACE_PASS_CLS } from './leave-type-workspace';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
 import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
+import type { LeaveTypeProrationView } from '@/core/leave-type-proration';
 import type { LeaveTypeScheduleView } from '@/core/leave-type-schedule';
 import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
 
@@ -106,7 +110,7 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * Document is no longer a section: its settings stand under Attachment, the choice they belong to. Nothing is stored differently.
  *
  * d5444f97 (owner-approved plan, revision 3) — THE PAY ITEMS ARE ON LEAVE POLICY, each with the setting it belongs to
- * (pay-item-cards.tsx): the Paid setting, Allow Unpaid Leave and their pay item on one card, the negative balance with its own,
+ * (pay-item-cards.tsx): Allow Unpaid Leave with its pay item on one card, the negative balance with its own,
  * and on Annual Leave the two for a resignation. The Payroll Impact step is gone. A No Balance leave type has Leave Policy
  * again, with Unpaid Leave alone. Nothing is stored differently.
  */
@@ -268,6 +272,7 @@ export function LeaveTypeTabs({
   isAnnualLeave = false,
   replacement = null,
   schedule = null,
+  proration = null,
   checkFollowAction,
   leaveReasonsHref = '',
   conditionsLine = null,
@@ -275,7 +280,6 @@ export function LeaveTypeTabs({
   updateTypeAction,
   setTypeRulesAction,
   saveTabAction,
-  stepButtons,
   stepBar,
   notice,
 }: {
@@ -335,9 +339,11 @@ export function LeaveTypeTabs({
    * method, rounding and negative balance cards are not drawn (and so post nothing). Null: any other leave type, and an account without Replacement Credit, where the tab is as it always was.
    */
   replacement?: ReplacementLeaveCardData | null;
-  /** dea9ee30 — the Automatic Entitlement Scheduler of this leave type, under Basic Information. Null where there is none: a
-   *  leave type without a yearly entitlement, and the tabs that do not draw the section. */
+  /** dea9ee30 — the Automatic Entitlement Scheduler of this leave type. 80f9d462: on Leave Policy, beside Earning Method. Null where
+   *  there is none: a leave type without days of its own (No Balance, from credits, from another type's balance), and the other tabs. */
   schedule?: LeaveTypeScheduleView | null;
+  /** 80f9d462 — Allow proration, in the same section: the ticks as stored and what can make them grey. */
+  proration?: LeaveTypeProrationView | null;
   checkFollowAction?: CheckFollowReplacementCredit;
   /** df384f3d — where the reasons are kept, for the link under the Reason setting. */
   leaveReasonsHref?: string;
@@ -345,9 +351,8 @@ export function LeaveTypeTabs({
   setTypeRulesAction: Action;
   /** 3ac01b97 — the tab's one Save (`saveLeaveTypeTabAction`): every changed card on the tab, in one transaction. */
   saveTabAction: SaveLeaveTypeTab;
-  /** 10581fd1 — what the page draws above the part that scrolls: Previous Step and Next Step (in the save bar), the steps,
-   *  and a message the address carries. */
-  stepButtons?: ReactNode;
+  /** 10581fd1 — what the page draws above the part that scrolls, under the save bar: the steps, and a message the address
+   *  carries. */
   stepBar?: ReactNode;
   notice?: ReactNode;
 }) {
@@ -456,13 +461,25 @@ export function LeaveTypeTabs({
   // rev 4) starts blank: the field asks HR to choose one and will not save blank.
   const storedCycle = yearCycleOverride != null && (LEAVE_CYCLE_CHOICES as readonly string[]).includes(yearCycleOverride) ? yearCycleOverride : '';
   const [cycleChoice, setCycleChoice] = useState<string>(storedCycle);
+  // 80f9d462 — the other choices of Leave Policy a section beside them follows before they are saved. The card that holds each one
+  // reports it, also when Discard Changes draws the card again from what is stored.
+  const [chosen, setChosen] = useState<ChosenEarning>({ method: rules.accrualMethod ?? null, usable: rules.accrualUnconfigured == null && !sweep.notInUse });
+  const [follows, setFollows] = useState(replacement?.follows === true);
+  const [joinersTicked, setJoinersTicked] = useState(proration?.joiners === true);
+  const greyTicks = prorationBlocks({
+    cycle: cycleChoice || null,
+    companyCycle: proration?.companyCycle ?? null,
+    method: chosen.method,
+    keepsFullDays: proration?.keepsFullDays === true,
+  });
   // Role first, seeded code as the fallback — the same reading core/leave.ts leaveTypeIs gives the service.
   const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';
   /** 54667f1a — Emergency Leave never offers itself, whatever the page is given. */
   const offersBox = offersEmergencyLeave != null && !isEmergencyType;
   const isReplacementType = role ? role === 'replacement' : code === 'REPLACEMENT';
-  // ea12f4c1 — a No Balance leave type is given no days, and every day of it is unpaid leave.
+  // ea12f4c1 — a No Balance leave type is given no days. d5444f97: Allow Unpaid Leave says whether they are paid.
   const noBalance = entitlementType === 'none';
+  const allowsUnpaid = leaveTypeAllowsUnpaid({ paid, allowUnpaidLeave, entitlementType });
   // b3a88b4c — what the Leave Policy tab draws of this type's own settings (everything, except for Replacement Leave). d5444f97 —
   // a No Balance leave type has Unpaid Leave alone there: no cycle, no earning and no balance.
   const shows = noBalance ? { tables: false, earning: false, negativeBalance: false } : (replacement?.shows ?? { tables: true, earning: true, negativeBalance: true });
@@ -547,7 +564,7 @@ export function LeaveTypeTabs({
   };
 
   const dayTypeLabel = (k: string) => t(`dayTypeInclusion.${k}`);
-  const workspace = { stepButtons, stepBar, notice, scrolledTo };
+  const workspace = { stepBar, notice, scrolledTo };
 
   return (
     // a32e894e revision 4 — the leave type's name and code stand above, in the one header all five steps share
@@ -589,6 +606,7 @@ export function LeaveTypeTabs({
                 icon={icon}
                 color={color}
                 entitlementType={entitlementType}
+                allowsUnpaid={allowsUnpaidAfterEntitlementChange({ paid, allowUnpaidLeave, entitlementType })}
                 noBalanceRefused={noBalanceRefused}
                 checkNoBalanceAction={checkNoBalanceAction}
                 updateTypeAction={updateTypeAction}
@@ -608,16 +626,6 @@ export function LeaveTypeTabs({
               {conditionsLine}
             </CardContent>
           </Card>
-          {/* dea9ee30 — a card of its own, in the same Save. Keyed on what is stored, so a saved one starts clean. */}
-          {schedule ? (
-            <AutomaticSchedulerCard
-              key={[schedule.enabled, schedule.hour, schedule.existing, schedule.newJoiners, schedule.block ?? ''].join('|')}
-              id={id}
-              method={rules.accrualMethod ?? null}
-              annualLeave={isAnnualLeave}
-              schedule={schedule}
-            />
-          ) : null}
           </section>
         )}
 
@@ -716,11 +724,13 @@ export function LeaveTypeTabs({
                   data={replacement}
                   action={updateTypeAction}
                   check={checkFollowAction}
+                  onFollows={setFollows}
                 />
               ) : null}
-              {/* Two columns on a wide screen: the cycle beside the earning method with its rounding (one form, one save), then
-                  the negative balance beside unpaid leave, then the pay items for a resignation across both. In one column they
-                  stand in the order they are decided: cycle, earning, rounding, negative balance, unpaid leave, resignation. */}
+              {/* Two columns on a wide screen: the cycle and under it the scheduler, beside the earning method with its rounding (one
+                  form, one save), then the negative balance beside unpaid leave, then the pay items for a resignation across both. In
+                  one column they stand in the order they are decided: cycle, earning, rounding, scheduler, negative balance, unpaid
+                  leave, resignation. The cards are saved in that order too, so the scheduler is judged against the two above it. */}
               {noBalance ? null : (
               <div className="grid items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
               {/* F8 — the leave year cycle. Its own form and its own `yearCycle=1` marker: the cycle is
@@ -815,10 +825,28 @@ export function LeaveTypeTabs({
                   action={setTypeRulesAction}
                   leaveTypeId={id}
                   sweep={sweep}
+                  perEvent={cycleChoice === 'event'}
+                  joinersPart={proration !== null && joinersTicked && greyTicks.joiners === null}
+                  onMethod={setChosen}
                 />
               </div>
               )}
 
+              {/* dea9ee30, 80f9d462 — when the leave is added by itself, and who gets only a part of the year. */}
+              {schedule && (
+                <AutomaticSchedulerCard
+                  id={id}
+                  placeId={sectionId('scheduler')}
+                  schedule={schedule}
+                  blockNow={scheduleBlockOnPage({ stored: schedule.block, cycle: cycleChoice, follows, hasMethod: chosen.usable })}
+                  daily={chosen.method === 'earned_daily'}
+                  annualDaily={isAnnualLeave && rules.accrualMethod === 'earned_daily'}
+                  proration={proration}
+                  prorationBlocks={greyTicks}
+                  onJoiners={setJoinersTicked}
+                  className={cn(shows.earning && 'lg:col-start-1 lg:row-start-2')}
+                />
+              )}
               </div>
               )}
               {/* F20 F22 — the BALANCE rules. They were on the old Condition step's application-rule grid; they are not application
@@ -838,20 +866,20 @@ export function LeaveTypeTabs({
                   />
                 </PolicyBox>
                 )}
-                {/* a32e894e, d5444f97 — the leave type's Paid setting, Allow Unpaid Leave and the pay item of the days they make unpaid. */}
+                {/* a32e894e, d5444f97 — Allow Unpaid Leave and the pay item of the days it makes unpaid. */}
                 <PolicyBox
                   id={sectionId('unpaid')}
                   testId="policy-unpaid-leave"
                   titleId={UNPAID_TITLE_ID}
                   title={tPayItems('use.unpaid')}
-                  more={[tPayItems('unpaidTypeMore'), !noBalance && tPayItems('unpaidAllowMore')]}
+                  more={[tPayItems(noBalance ? 'unpaidAllowMoreNone' : 'unpaidAllowMore')]}
                 >
                   <UnpaidLeaveCard
                     key={[paid, entitlementType, allowUnpaidLeave, payItems.saved.unpaid?.id].join()}
                     leaveType={{ id, name }}
                     payItems={payItems}
-                    unpaid={!paid}
-                    allowed={allowUnpaidLeave}
+                    ticked={allowsUnpaid}
+                    everyDayUnpaid={leaveTypeUnpaidWithBalance({ paid, entitlementType })}
                     noBalance={noBalance}
                     action={updateTypeAction}
                   />
@@ -914,6 +942,7 @@ export function LeaveTypeTabs({
                     maxDaysPerLeaveYear,
                     maxDaysPeriod,
                     minDaysMessage: customMessages?.minDaysPerApplication ?? '',
+                    paidWithoutBalance: noBalance && paid,
                   }}
                   action={updateTypeAction}
                 />
@@ -1151,17 +1180,15 @@ export function LeaveTypeTabs({
 type ScrolledTo = { cards: number; page: number };
 
 /**
- * 10581fd1 — what stands around a tab's cards: the bar with the four buttons, the steps and a message, which stay, and the part
+ * 10581fd1 — what stands around a tab's cards: the bar with the buttons, the steps and a message, which stay, and the part
  * that scrolls, which holds the cards.
  */
 function TabWorkspace({
-  stepButtons,
   stepBar,
   notice,
   scrolledTo,
   children,
 }: {
-  stepButtons: ReactNode;
   stepBar: ReactNode;
   notice: ReactNode;
   scrolledTo: { readonly current: ScrolledTo | null };
@@ -1177,7 +1204,7 @@ function TabWorkspace({
   }, [scrolledTo]);
   return (
     <>
-      <TabSaveBar stepButtons={stepButtons} />
+      <TabSaveBar />
       {stepBar}
       {notice}
       <div ref={putBack} data-testid="leave-type-scroll-body" className={WORKSPACE_BODY_CLS}>{children}</div>
@@ -1186,7 +1213,7 @@ function TabWorkspace({
 }
 
 /** 3ac01b97 — the details card's fields whose change still asks "Save changes?" (Name, Code, and ea12f4c1's Entitlement
- *  Type). The Paid setting is Leave Policy's Unpaid Leave card, which keeps its own confirmation (pay-item-cards.tsx). */
+ *  Type, which asks a question of its own). Allow Unpaid Leave asks on its card, on Leave Policy (pay-item-cards.tsx). */
 const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'entitlementType'];
 /** d5444f97 — what Leave Policy draws when its page read no pay items (the other tabs never draw them). */
 const NO_PAY_ITEMS: LeaveTypePayItems = { deductions: [], earnings: [], saved: { unpaid: null, encashment: null, overtaken: null, negative: null } };
@@ -1225,6 +1252,7 @@ function LeaveTypeIdentityForm({
   icon,
   color,
   entitlementType,
+  allowsUnpaid,
   noBalanceRefused,
   checkNoBalanceAction,
   updateTypeAction,
@@ -1236,6 +1264,8 @@ function LeaveTypeIdentityForm({
   icon: string | null;
   color: string | null;
   entitlementType: LeaveEntitlementType;
+  /** d5444f97 — Allow Unpaid Leave as a change of the Entitlement Type leaves it: as it is (core/admin.ts updateLeaveType). */
+  allowsUnpaid: boolean;
   noBalanceRefused: string | null;
   checkNoBalanceAction: CheckNoBalance;
   updateTypeAction: Action;
@@ -1249,14 +1279,21 @@ function LeaveTypeIdentityForm({
   const [nameDraft, setNameDraft] = useState<string>(name);
   const preview = leaveVisual({ icon: selIcon || null, color: selColor || null, code });
   const PreviewIcon = preview.Icon;
+  // d5444f97 — before a change of the Entitlement Type is saved, HR reads what it means: paid or unpaid.
+  const chosenType = useRef(entitlementType);
+  const result = useUnpaidResult(name);
+  const ask = async () =>
+    chosenType.current === entitlementType
+      ? null
+      : { title: t('saveConfirmTitle'), description: result(chosenType.current, allowsUnpaid), confirmLabel: t('saveConfirmConfirm') };
 
   // 3ac01b97 — a change to the Name or Code still asks "Save changes?" before the tab saves; the other fields here do
   // not (the Paid setting's confirmation is on Leave Policy, with it).
   return (
-    <TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction} className="space-y-4">
+    <TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} ask={ask} action={updateTypeAction} className="space-y-4">
       <input type="hidden" name="id" value={id} />
       {/* marker: tells the action to touch name / code (tri-state guard); description only if posted, and paid never
-          (it has its own `paidSetting=1` card on Leave Policy) */}
+          (it is written with Allow Unpaid Leave, on Leave Policy) */}
       <input type="hidden" name="identity" value="1" />
       {/* marker: tells the action to touch the color + icon columns (tri-state guard). The pickers below
           always render their hidden `icon` / `color` inputs, open or closed. */}
@@ -1302,10 +1339,19 @@ function LeaveTypeIdentityForm({
             )}
           </Field>
           {/* a32e894e Stage 1 (owner-approved plan) — Description and Paid are no longer here. Description is not
-              shown or asked for (saved text is kept; the action leaves it alone when the field is absent). Paid is the
-              "This leave type is unpaid" on Leave Policy, the same setting on its own card (`paidSetting=1`). */}
+              shown or asked for (saved text is kept; the action leaves it alone when the field is absent). Paid is
+              written with Allow Unpaid Leave, on Leave Policy (d5444f97). */}
         </div>
-        <EntitlementTypeChoice id={id} name={name} stored={entitlementType} refused={noBalanceRefused} check={checkNoBalanceAction} />
+        <EntitlementTypeChoice
+          id={id}
+          name={name}
+          stored={entitlementType}
+          refused={noBalanceRefused}
+          check={checkNoBalanceAction}
+          onChoice={(choice) => {
+            chosenType.current = choice;
+          }}
+        />
       </fieldset>
       {/* 5bd47b9c stage 2 — B. Visual Appearance: Icon and Colour together, a live preview, and the note that they are
           appearance only. */}

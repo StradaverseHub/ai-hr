@@ -119,7 +119,7 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
     >
       <LeaveTypeTabs
         type={extra.data ?? typeData()}
-        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        sweep={{ leaveTypeName: 'Compassionate Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}
@@ -390,7 +390,7 @@ describe('5bd47b9c stage 1 · the frame around the tabs', () => {
     return input;
   };
 
-  it('no identity line and no step buttons here (a32e894e: the screen\'s header names the type); 10581fd1: only the sections scroll, under their bar', () => {
+  it('no identity line and no steps here (a32e894e: the screen\'s header names the type); 10581fd1: only the sections scroll, under their bar', () => {
     const { view } = mount('en', 'identity');
     const body = within(view.container).getByTestId('leave-type-scroll-body');
     expect(within(view.container).queryByTestId('leave-type-fixed-header')).toBeNull();
@@ -407,12 +407,12 @@ describe('5bd47b9c stage 1 · the frame around the tabs', () => {
     expect(within(visibleBar()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Discard Changes', 'Save']);
   });
 
-  it('10581fd1 · the page\'s own parts stand in their places around the cards: buttons in the bar, the steps below it, a message under them', () => {
+  it('10581fd1 · the page\'s own parts stand in their places around the cards: the way back in the bar, the steps below it, a message under them', () => {
     const { container } = render(
       <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={en}>
         <LeaveTypeTabs
           type={typeData()}
-          sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+          sweep={{ leaveTypeName: 'Compassionate Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           approvalWorkflow={workflowField()}
           checkWorkflowAction={nothingChanges}
@@ -420,18 +420,16 @@ describe('5bd47b9c stage 1 · the frame around the tabs', () => {
           updateTypeAction={noop}
           setTypeRulesAction={noop}
           saveTabAction={saveSpy()}
-          stepButtons={<nav aria-label="buttons" />}
           stepBar={<nav aria-label="steps" />}
           notice={<p>A message of the page</p>}
         />
       </NextIntlClientProvider>,
     );
-    const [buttons, steps, message, body] = [
-      screen.getByRole('navigation', { name: 'buttons' }), screen.getByRole('navigation', { name: 'steps' }),
+    const [back, steps, message, body] = [
+      within(visibleBar()).getByRole('link', { name: 'Back to Leave Settings' }), screen.getByRole('navigation', { name: 'steps' }),
       screen.getByText('A message of the page'), within(container).getByTestId('leave-type-scroll-body'),
     ];
-    expect(visibleBar().contains(buttons)).toBe(true);
-    for (const [before, after] of [[buttons, barDiscard()], [barSave(), steps], [steps, message], [message, body]] as const) {
+    for (const [before, after] of [[back, barDiscard()], [barSave(), steps], [steps, message], [message, body]] as const) {
       expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(body.contains(before)).toBe(false);
     }

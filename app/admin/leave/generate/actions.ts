@@ -2,21 +2,22 @@
 
 import { requireAdmin } from '@/lib/authz';
 import {
-  leaveGenerationPreviewPage,
   leaveGenerationRunAdded,
   leaveGenerationRunEmployees,
+  leaveGenerationRunFailed,
   leaveGenerationRunResults,
-  previewLeaveGenerationSummary,
+  leaveGenerationSelectionPage,
   readLeaveGenerationRuns,
   type LeaveGenerationAddedPage,
+  type LeaveGenerationFailedPage,
   type LeaveGenerationPeoplePage,
-  type LeaveGenerationPreview,
   type LeaveGenerationRequest,
   type LeaveGenerationRunRecord,
   type LeaveGenerationRunResults,
+  type LeaveGenerationSelectionPage,
 } from '@/packs/leave/service';
 import { orgCriteriaFromFields } from '@/core/org-criteria';
-import type { GenerationPersonStatus } from '@/lib/leave-generation-status';
+import { generationTargetMode, type GenerationPersonStatus, type GenerationTargetMode } from '@/lib/leave-generation-status';
 import { publicErrorMessage } from '@/lib/public-error';
 
 type Answer<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -25,14 +26,12 @@ type Answer<T> = { ok: true; value: T } | { ok: false; error: string };
 type Asked = {
   year: number;
   leaveTypeIds: string[];
-  targetMode: 'criteria' | 'individual';
+  targetMode: GenerationTargetMode;
   criteria: Record<string, string[] | string>;
   employmentIds: string[];
-  /** 790f6fbc — absent when no leave type in the run uses Monthly Accrual. The service checks it as it checks the run's. */
-  untilMonth?: number;
 };
 
-/** The selection through the SAME `orgCriteriaFromFields` the form post goes through, so a check and the run read it alike. */
+/** The selection through the SAME `orgCriteriaFromFields` the form post goes through, so the list and the run read it alike. */
 function requestOf(p: Asked): LeaveGenerationRequest {
   const raw = p.criteria ?? {};
   const criteria = orgCriteriaFromFields(
@@ -47,57 +46,53 @@ function requestOf(p: Asked): LeaveGenerationRequest {
   );
   return {
     year: Number(p.year),
-    leaveTypeIds: p.leaveTypeIds ?? [],
-    targetMode: p.targetMode === 'individual' ? 'individual' : 'criteria',
+    leaveTypeIds: (p.leaveTypeIds ?? []).map(String),
+    targetMode: generationTargetMode(p.targetMode),
     criteria,
-    employmentIds: p.employmentIds ?? [],
-    ...(p.untilMonth == null ? {} : { untilMonth: Number(p.untilMonth) }),
+    employmentIds: (p.employmentIds ?? []).map(String),
   };
 }
 
 /**
- * 93249794, fed8129b — THE CHECK OF STEP 3, and the counts of step 2, in ONE call: how many employees each of the four statuses has,
- * and the first page of them.
- *
- * READ-ONLY. It runs the real calculation with `dryRun: true`: no ledger row, no domain event, no record of a run.
+ * 470dbc9d — WHO IS SELECTED: how many employees a run with these choices would be for, and one page of them, or the ones a name or an
+ * Employee ID finds. Step 2 lists them and step 3 says their number. Nothing is worked out and nothing is written; the run selects
+ * them again when it starts.
  *
  * ⚠️ THE WRITE ACTION IS NOT HERE. Process posts to `openLeaveYearAction` in app/admin/actions.ts, which
  * `test/leave-generate-page.test.ts` guards as the ONE route from a browser to the grant sweep.
- *
- * Guarded by `requireAdmin` like the write: the answer says who has what entitlement.
  */
-export async function previewLeaveGenerationAction(p: Asked): Promise<LeaveGenerationPreview> {
-  const s = await requireAdmin();
-  return previewLeaveGenerationSummary(s, requestOf(p));
-}
-
-/**
- * fed8129b — ANOTHER PAGE OF THAT CHECK: the next twenty-five employees, those of one status, or those a name or an Employee ID
- * finds. `statuses` and `selection` are the check's own, given back; they choose what is listed and grant nothing. `changed`: the
- * check on the screen is out of date.
- */
-export async function previewLeaveGenerationPageAction(p: {
+export async function readGenerationSelectionAction(p: {
   asked: Asked;
-  statuses: string;
-  selection: string;
-  status: GenerationPersonStatus | null;
-  /** Who they are only (step 2). */
-  names?: boolean;
   search: string;
   after: string | null;
-}): Promise<Answer<LeaveGenerationPeoplePage | { changed: true }>> {
+}): Promise<Answer<LeaveGenerationSelectionPage>> {
   const s = await requireAdmin();
   try {
     return {
       ok: true,
-      value: await leaveGenerationPreviewPage(s, {
-        request: requestOf(p.asked),
-        statuses: String(p.statuses ?? ''),
-        selection: String(p.selection ?? ''),
-        status: p.status,
-        names: p.names === true,
-        search: String(p.search ?? ''),
-        after: p.after ? String(p.after) : null,
+      value: await leaveGenerationSelectionPage(s, { request: requestOf(p.asked), search: String(p.search ?? ''), after: p.after ? String(p.after) : null }),
+    };
+  } catch (e) {
+    return { ok: false, error: publicErrorMessage(e) };
+  }
+}
+
+/** 470dbc9d — WHOM ONE PAST RUN FAILED FOR, a page at a time, with why and what to do. Null for a run that is not there. */
+export async function readGenerationRunFailedAction(input: {
+  runId: string;
+  reason: string | null;
+  search: string;
+  after: string | null;
+}): Promise<Answer<LeaveGenerationFailedPage | null>> {
+  const s = await requireAdmin();
+  try {
+    return {
+      ok: true,
+      value: await leaveGenerationRunFailed(s, {
+        runId: String(input?.runId ?? ''),
+        reason: input?.reason ? String(input.reason) : null,
+        search: String(input?.search ?? ''),
+        after: input?.after ? String(input.after) : null,
       }),
     };
   } catch (e) {
