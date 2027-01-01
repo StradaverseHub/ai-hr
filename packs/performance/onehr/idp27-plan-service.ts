@@ -10,7 +10,8 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { loadAccess } from './access-store';
 import { isSelf, loadCycle } from './review-access';
-import { assertWindow } from './model';
+import { assertWindow, type KPI } from './model';
+import { planYearSql } from './idp27-checkin-gates';
 import { chairModerateOff, kpiSettingFinal } from './idp27-plan-gates';
 import {
   ALREADY_FINAL, CAPS, PLAN_NOT_YOURS, POINT_KIND, PlanRefused, STALE_PLAN, cleanPlan, mayReadPlan, planMissing, planWriteRefusal,
@@ -145,6 +146,21 @@ async function writable(tx: Tx, session: SessionContext, cycleId: string, employ
   if (final) throw new PlanRefused(final);
   if ((current?.revision ?? 0) !== revision) throw new PlanRefused(STALE_PLAN);
   return { cycle, current };
+}
+
+/** The same gate as a write, for a draft of one: the plan year and the names on the person's KPIs for it. */
+export async function idp27DraftGate(session: SessionContext, cycleId: string, employmentId: string) {
+  return withPerformanceTenant(session, async (tx) => {
+    const current = await stored(tx, cycleId, employmentId);
+    const { cycle } = await writable(tx, session, cycleId, employmentId, current?.revision ?? 0);
+    const year = planYear(cycle);
+    const rows = await tx.select({ kpis: onehrReview.kpis }).from(onehrReview)
+      .innerJoin(reviewCycle, eq(reviewCycle.id, onehrReview.cycleId))
+      .innerJoin(onehrCycle, eq(onehrCycle.cycleId, onehrReview.cycleId))
+      .where(and(eq(onehrReview.employmentId, employmentId), sql`${onehrCycle.policy}->>'kpiOneWay' = 'true'`,
+        sql`${planYearSql} = ${year}`));
+    return { year, kpiNames: rows.flatMap((r) => (r.kpis as KPI[]).map((k) => k.title)) };
+  });
 }
 
 const draftAt = (cycleId: string, employmentId: string, revision: number) => and(

@@ -5,6 +5,7 @@ import { getSession } from '@/lib/session';
 import { publicErrorMessage } from '@/lib/public-error';
 import { PlanRefused } from '@/packs/performance/onehr/idp27-plan-model';
 import { saveIdp27Plan, submitIdp27Plan } from '@/packs/performance/onehr/idp27-plan-service';
+import { draftIdp27Plan, type DraftReply } from '@/packs/performance/onehr/idp27-draft-service';
 
 // Errors come back as values, never a redirect, so the words on the page stay.
 export type Idp27Reply = { revision: number; error?: string };
@@ -36,4 +37,13 @@ export async function shareIdp27Action(
     revalidatePath('/performance/team/plan27');
     return { revision: done.revision };
   } catch (e) { return { revision: saved.revision, error: words(e) }; }
+}
+
+/** Words for the form only: nothing is stored. */
+export async function draftIdp27Action(cycleId: string, employmentId: string): Promise<DraftReply> {
+  const session = await getSession();
+  try {
+    const k = key.omit({ revision: true }).parse({ cycleId, employmentId });
+    return await draftIdp27Plan(session, k.cycleId, k.employmentId);
+  } catch (e) { return { error: words(e) }; }
 }

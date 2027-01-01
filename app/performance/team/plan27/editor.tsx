@@ -7,7 +7,8 @@ import {
   CAPS, KIND_LABEL, KIND_PART, PART_KINDS, POINT_KIND, planMissing,
   type Kind, type Part, type PlanBody, type PlanItem,
 } from '@/packs/performance/onehr/idp27-plan-model';
-import { saveIdp27Action, shareIdp27Action } from '@/app/performance/idp27-actions';
+import { applyDraft } from '@/packs/performance/onehr/idp27-draft-model';
+import { draftIdp27Action, saveIdp27Action, shareIdp27Action } from '@/app/performance/idp27-actions';
 
 export interface EditorView {
   year: number; plan: PlanBody; revision: number; final: boolean; editable: boolean; shut: string | null;
@@ -37,7 +38,9 @@ function summary(plan: PlanBody, part: Part) {
   }).join(' · ');
 }
 
-export function Idp27Editor({ cycleId, employmentId, view }: { cycleId: string; employmentId: string; view: EditorView }) {
+export function Idp27Editor({ cycleId, employmentId, view, ai }: {
+  cycleId: string; employmentId: string; view: EditorView; ai: boolean;
+}) {
   const router = useRouter();
   const [plan, setPlan] = useState<PlanBody>(view.plan);
   const [revision, setRevision] = useState(view.revision);
@@ -50,6 +53,8 @@ export function Idp27Editor({ cycleId, employmentId, view }: { cycleId: string; 
   const [dropping, setDropping] = useState<{ part: 70 | 20; choice: string; lose: PlanItem[] } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const [before, setBefore] = useState<PlanBody | null>(null);
+  const [drafting, startDraft] = useTransition();
   const can = view.editable;
   const dirty = can && JSON.stringify(plan) !== kept;
 
@@ -95,6 +100,17 @@ export function Idp27Editor({ cycleId, employmentId, view }: { cycleId: string; 
     const lose = itemsOf(plan, part).filter((i) => choice !== 'both' && i.kind !== choice && filled(i));
     if (lose.length) setDropping({ part, choice, lose }); else apply(part, choice);
   };
+
+  const draft = () => startDraft(async () => {
+    setError(''); setNote('');
+    try {
+      const reply = await draftIdp27Action(cycleId, employmentId);
+      if ('error' in reply) { setError(reply.error); return; }
+      // What is typed while the model works is kept: the draft fills only what is still empty.
+      setPlan((p) => { setBefore(p); return applyDraft(p, reply.words); });
+      setOpen(70);
+    } catch { setError("That draft didn't come out right. Try again, or write it yourself."); }
+  });
 
   const savePart = (part: Part) => {
     setTried((t) => [...t, part]);
@@ -204,6 +220,13 @@ export function Idp27Editor({ cycleId, employmentId, view }: { cycleId: string; 
         <span className="text-sm text-muted-foreground">{view.final ? 'Final' : `required for a Star or Super Star · their ${view.year} plan at Done`}</span>
       </div>
       {view.shut && !view.final && <p className="text-sm text-muted-foreground">{view.shut}</p>}
+      {can && ai && (
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <span className="min-w-0 flex-1 text-sm text-muted-foreground">Draft with AI suggests the words; you type the people and pick the programmes. It never fills a name.</span>
+          {before && <Button type="button" variant="outline" size="sm" onClick={() => { setPlan(before); setBefore(null); }}>Undo the draft</Button>}
+          <Button type="button" variant="outline" size="sm" disabled={busy || drafting} onClick={draft}>{drafting ? 'Drafting with AI…' : 'Draft with AI'}</Button>
+        </div>
+      )}
       {STEPS.map(part)}
       {error && <ErrorBanner message={error} />}
       {can && (
