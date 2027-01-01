@@ -19,9 +19,13 @@ a second time, or stand as cancelled with its money still in the payroll month.
 2. **The lock comes before the Access lock.** An approval takes the Access lock exclusively, because it may add the two Back Pay items to
    the pay item list. It must not hold that lock while it waits for a Calculate. Nothing that holds the Access lock may ask for this one.
 3. **The wait has the same limit as the Access lock, 5 seconds,** and ends with the same "busy, try again" error. Nothing is saved then.
-4. **A lock on the run's own row was rejected.** It does not help two Calculates, which have no run yet, and its wait has no limit.
+4. **Cancel also takes the payroll lock of the month the money was posted to,** before it checks that this month's run is still a draft.
+   Otherwise payroll could be processed between the check and the removal, and the payslip kept the back pay of a cancelled run. The wait
+   has the same limit. Approve needs no such step: it holds the Access lock exclusively, and every payroll step takes it shared.
+5. **A lock on the run's own row was rejected.** It does not help two Calculates, which have no run yet, and its wait has no limit.
 
 ## Consequences
 
 - The second of two equal Calculates answers that there is nothing to calculate. One that asked for more takes what is left.
-- Any new code that changes a Back Pay run takes this lock first.
+- A Cancel that meets the month's payroll run waits for it, and is refused once the run is no longer a draft.
+- Any new code that changes a Back Pay run takes this lock first, then the Access lock, then the payroll lock of the month.

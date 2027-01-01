@@ -1,5 +1,6 @@
-import {acquireBoundedAdvisoryLockTx} from './access-configuration-lock';
+import {ACCESS_CONFIGURATION_LOCK_WAIT_MS, acquireBoundedAdvisoryLockTx} from './access-configuration-lock';
 import {lockPayComponentCatalogTx} from './pay-component-catalog-lock';
+import {lockNativePayrollPeriodsTx} from './payroll-period-lock';
 /**
  * Back Pay (Arrears) — item 2ef69d1e, pass 1.
  *
@@ -1459,6 +1460,10 @@ export function approveAndPostBackPay(
  * somebody's payslip, and silently pulling it back out is exactly the kind of quiet edit this feature
  * exists to avoid. The run and its lines are KEPT: a cancelled run is the record of what was calculated
  * and withdrawn, and cancelling is what releases its salary revisions back to detection.
+ *
+ * "Still draft" must stay true until the money is out, so the month's payroll lock comes before the check: the one that
+ * opening, processing and closing its run take, and every other writer of one-off transactions. An approval needs no such
+ * step. It holds the Access lock exclusively, which each of them takes shared.
  */
 export function cancelBackPayRun(ctx: SessionContext, p: { runId: string }): Promise<{ runId: string; removed: number }> {
   return withTenant(ctx, async (tx) => {
@@ -1467,6 +1472,9 @@ export function cancelBackPayRun(ctx: SessionContext, p: { runId: string }): Pro
 
     let removed = 0;
     if (run.status === 'posted') {
+      // That lock waits without a limit of its own, and the company's other Back Pay requests wait for this one.
+      await tx.execute(sql`select set_config('lock_timeout', ${`${ACCESS_CONFIGURATION_LOCK_WAIT_MS}ms`}, true)`);
+      await lockNativePayrollPeriodsTx(tx, ctx, [{ companyId: run.companyId, payPeriod: run.targetPayPeriod }]);
       const [target] = await tx
         .select({ status: payrollBatch.status })
         .from(payrollBatch)
