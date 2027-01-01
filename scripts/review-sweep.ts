@@ -49,6 +49,7 @@ import { sql } from 'drizzle-orm';
 import { createDb, withTenant, type SessionContext } from '../db/client';
 import { describeSkips, loadSweepScope } from '../core/sweep-scope';
 import { sweepDueReviews, sweepReviewReminders } from '../core/employment-review';
+import { followLineManagersToday } from '../packs/performance/onehr/line-change';
 import { sweepLeaveApprovalEscalations } from '../core/leave-escalation';
 import { sweepAttendanceWorkflowEscalations } from '../core/attendance-workflow-escalation';
 import { startNightlyAutoPreplannedOvertime } from '../packs/attendance/service';
@@ -187,6 +188,9 @@ async function main() {
       // FIRST, before the reviews: an employee whose termination arrived while the job was off must be closed off
       // before the opener looks, or a leaver gets a review and its notices minutes before leaving.
       const { applied: movementsApplied, failed: movementsFailed } = await sweepDueMovements(ctx, { today }, owner.withTenant);
+      // A manager whose line starts today takes over the open OneHR assessments; a line changed today or earlier already has.
+      const followed = await followLineManagersToday(ctx, owner.withTenant);
+      if (followed > 0) console.log(`  · Reviews: ${followed} moved to the line manager who starts today.`);
       const { opened, endedEarlier } = await sweepDueReviews(ctx, { today });
       totalEndedEarlier += endedEarlier;
       if (endedEarlier > 0) console.log(`  · Reviews: ${endedEarlier} not opened, their end date passed more than a month ago; HR can start them by hand.`);

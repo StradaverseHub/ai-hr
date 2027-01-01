@@ -39,6 +39,11 @@ import {createOnehrServiceFixtures,restrictedReminderMailOwner,year} from './one
 describe('Native performance workflow and Rewards boundary with real RLS',()=>{
   let b:Base,a:SessionContext,subject:{employmentId:string;personId:string},manager:{employmentId:string;personId:string},self:SessionContext,mgr:SessionContext,cycleId:string,reviewId:string;
   let peers:{employmentId:string;ctx:SessionContext}[];
+  // A report date stored on an assessment that is still open, as an older row can hold it.
+  const storedReportRelease=(review:string)=>owner.db.transaction(async tx=>{
+    await tx.execute(sql`set local session_replication_role=replica`);
+    await tx.insert(schema.assessmentRelease).values({tenantId:b.tenantId,reviewId:review,feedbackReleasedAt:new Date(),updatedBy:a.userId!,updatedAt:new Date()}).onConflictDoUpdate({target:schema.assessmentRelease.reviewId,set:{feedbackReleasedAt:new Date()}});
+  });
 const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtures({get b(){return b;},get a(){return a;},get subject(){return subject;},get manager(){return manager;},get self(){return self;},get mgr(){return mgr;},get cycleId(){return cycleId;},get reviewId(){return reviewId;},get peers(){return peers;}});
 
   afterEach(()=>vi.unstubAllEnvs());
@@ -462,8 +467,10 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect(frozen.result).toMatchObject({provenance:{reviewerRemarks:[expect.objectContaining({actorUserId:mgr.userId,author:'Assessment manager',remark:'Verified delivery across the period.'})]}});
     await expect(withTenant(mgr,tx=>tx.update(schema.assessmentReviewerRemark).set({remark:'Rewrite frozen words'}).where(eq(schema.assessmentReviewerRemark.actorUserId,mgr.userId!)))).rejects.toThrow();
   });
+  /** The potential band the database works out, read by its owner: open 360 answers are held from everyone else here. */
+  const workedOut=()=>owner.db.transaction(async tx=>{await tx.execute(sql`select set_config('app.tenant_id',${b.tenantId},true)`);const [row]=await tx.execute<{band:string|null}>(sql`select app.assessment_working_result(${reviewId}::uuid)->>'potential' band`);return row.band;});
   it('runs the complete assessment and releases only explicitly selected frozen components',async()=>{
-    await complete();expect((await view()).potential).toBe('High');
+    await complete();expect([(await view()).potential,(await view(a)).potential]).toEqual([null,null]);expect(await workedOut()).toBe('High'); // Held from the line manager and a scoped administrator until the reading rule passes.
     expect((await view(self)).competencies.map(c=>c.self)).toEqual(['no','no']);
     expect((await view(self)).peers).toEqual([]);expect((await view(self)).potential).toBeNull();
     expect(await withTenant(self,tx=>tx.select().from(schema.peerFeedbackRequest).where(eq(schema.peerFeedbackRequest.reviewId,reviewId)))).toEqual([]);
@@ -473,34 +480,33 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect((await perf.getPerformanceAttachment(mgr,attachment.id))?.content.toString()).toBe('Verified release evidence.');
     const frozenId=await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);
     expect((await view(self)).result).toMatchObject({id:frozenId,performance:null,potential:null,talent:null});
-    expect(await withTenant(self,tx=>tx.select().from(schema.onehrResult))).toEqual([]);
+    expect(await withTenant(self,tx=>tx.select({id:schema.onehrResult.id}).from(schema.onehrResult))).toEqual([]);
     await perf.releaseOnehrResult(a,reviewId,'performance',true);expect((await view(self)).result).toMatchObject({performance:'ME',potential:null,talent:null});
     // WP-E: the per-person panel is the single-step release, as step 'both': leaders and the person together.
     const [both]=await owner.db.select().from(schema.assessmentRelease).where(eq(schema.assessmentRelease.reviewId,reviewId));
     expect(both.performanceLeaderReleasedAt).toBeInstanceOf(Date);expect(both.performanceReleasedAt).toBeInstanceOf(Date);expect(both.potentialLeaderReleasedAt).toBeNull();
     await perf.releaseOnehrResult(a,reviewId,'talent',true);expect((await view(self)).result?.talent).toBe('Star');
     await perf.releaseOnehrResult(a,reviewId,'feedback',true);const own=await view(self);expect(own.feedbackReport).toHaveLength(7);expect(JSON.stringify(own.feedbackReport)).not.toMatch(/employmentId|requestId|count|relationship/);
+    const anonymous=own.anonymousFeedback!;expect(anonymous.statements.length).toBeGreaterThan(0);expect(anonymous.statements.every(s=>s.agreementPct===50)).toBe(true);
+    expect(JSON.stringify(anonymous)).not.toMatch(/employmentId|requestId|relationship|submittedAt|score|count/);
     await perf.releaseOnehrResult(a,reviewId,'performance',false);expect((await view(self)).result?.performance).toBeNull();
     const [revoked]=await owner.db.select().from(schema.assessmentRelease).where(eq(schema.assessmentRelease.reviewId,reviewId));
     expect([revoked.performanceLeaderReleasedAt,revoked.performanceReleasedAt]).toEqual([null,null]);expect(revoked.talentLeaderReleasedAt).toBeInstanceOf(Date);
     await expect(perf.submitOnehrResults(self,reviewId,(await view(self)).revision,[])).rejects.toThrow(/finalized/);
-    await expect(withTenant(a,tx=>tx.update(schema.onehrResult).set({digest:'tampered'}).where(eq(schema.onehrResult.id,frozenId)))) .rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/immutable/)})});
+    await expect(withTenant(a,tx=>tx.update(schema.onehrResult).set({digest:'tampered'}).where(eq(schema.onehrResult.id,frozenId)))) .rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/permission denied/)})});
+    await expect(owner.db.update(schema.onehrResult).set({digest:'tampered'}).where(eq(schema.onehrResult.id,frozenId)).execute()).rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/immutable/)})});
     await expect(perf.configureOnehrCycle(a,cycleId,1,defaultPolicy(framework))).rejects.toThrow(/fixed/);
   });
   it('releases live interim components independently, follows locked calibration, and keeps Rewards frozen-only',async()=>{
     await expect(perf.releaseOnehrResult(a,reviewId,'performance',true)).rejects.toThrow(/no result/);
-    await expect(perf.releaseOnehrResult(a,reviewId,'feedback',true)).rejects.toThrow(/valid feedback/);
+    await expect(perf.releaseOnehrResult(a,reviewId,'feedback',true)).rejects.toThrow(/Close this assessment before releasing/);
     await complete(false);
-    expect((await view()).potential).toBe('Mid'); // Pending competencies use the 360 alone, never a zero or blocked band.
+    expect([(await view()).potential,(await view(a)).potential]).toEqual([null,null]);expect(await workedOut()).toBe('Mid'); // Pending competencies use the 360 alone, never a zero or blocked band.
     expect((await view(self)).result).toMatchObject({interim:true,performance:null,potential:null,talent:null});
     await expect(perf.releaseOnehrResult(mgr,reviewId,'performance',true)).rejects.toThrow(/administrator/);
     await perf.releaseOnehrResult(a,reviewId,'performance',true);
     expect(await view(self)).toMatchObject({finalized:false,result:{interim:true,performance:'ME',potential:null,talent:null}});
-    await perf.releaseOnehrResult(a,reviewId,'feedback',true);
-    const anonymous=(await view(self)).anonymousFeedback!;
-    expect(anonymous.statements.length).toBeGreaterThan(0);
-    expect(anonymous.statements.every(s=>s.agreementPct===50)).toBe(true);
-    expect(JSON.stringify(anonymous)).not.toMatch(/employmentId|requestId|relationship|submittedAt|score|count/);
+    await expect(perf.releaseOnehrResult(a,reviewId,'feedback',true)).rejects.toThrow(/Close this assessment before releasing/);expect((await view(self)).anonymousFeedback).toBeNull();
     expect(await withTenant(self,tx=>tx.select().from(schema.assessmentRelease))).toEqual([]);
     await expect(withTenant(self,tx=>tx.execute(sql`select app.assessment_working_result(${reviewId}::uuid)`))).rejects.toThrow();
     expect(await owner.db.select().from(schema.onehrResult).where(eq(schema.onehrResult.reviewId,reviewId))).toEqual([]);
@@ -560,7 +566,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await expect(withTenant(mgr,tx=>tx.execute(sql`select app.assessment_record_summary_store(${reviewId}::uuid,'record_cycle',${stored.visibilityKey},${stored.fingerprint},'plain','{"paragraph":"forged"}'::jsonb)`))).rejects.toThrow();
   });
   it('rechecks personal releases and the review assistance switch after generating and uses plain fallbacks',async()=>{
-    await complete();await perf.releaseOnehrResult(a,reviewId,'performance',true);const group={...a,grants:[{role:'hr_admin',companyId:null}]};vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
+    await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'performance',true);const group={...a,grants:[{role:'hr_admin',companyId:null}]};vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
     vi.mocked(generateDraft).mockResolvedValue('{"snapshot":"Your potential band is High and you deserve a promotion."}');expect(await perf.getAssessmentRecordInsight(self,reviewId,'cycle',{generate:true})).toMatchObject({source:'plain',data:{paragraph:'After calibration your final performance band was Meet Expectation.'}});
     await perf.setAssessmentAiSwitch(group,'review',false);expect(await perf.getAssessmentRecordInsight(self,reviewId,'present',{generate:true})).toMatchObject({source:'plain'});expect(generateDraft).toHaveBeenCalledOnce();
     await perf.setAssessmentAiSwitch(group,'review',true);vi.mocked(generateDraft).mockImplementationOnce(async(cfg,args)=>{await perf.setAssessmentAiSwitch(group,'review',false);return referenceReply(cfg,args);});await expect(perf.getAssessmentRecordInsight(self,reviewId,'present',{generate:true})).rejects.toThrow(/record or released information changed/);
@@ -587,8 +593,8 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect(record.history).toEqual([]);expect(record.current).toMatchObject({performance:'ME',allLocked:true});
     expect(record.current).not.toHaveProperty('potential');expect(record.current).not.toHaveProperty('talent');
     await expect(perf.getAssessmentPersonalRecord(mgr,reviewId)).rejects.toThrow(/not assigned/);
-    await perf.releaseOnehrResult(a,reviewId,'feedback',true);
-    record=await perf.getAssessmentPersonalRecord(self,reviewId);expect(record.history).toEqual([]);expect(record.current?.report).not.toBeNull();
+    await expect(perf.releaseOnehrResult(a,reviewId,'feedback',true)).rejects.toThrow(/Close this assessment before releasing/);
+    record=await perf.getAssessmentPersonalRecord(self,reviewId);expect(record.history).toEqual([]);expect(record.current?.report).toBeNull();
     await perf.releaseOnehrResult(a,reviewId,'performance',true);
     record=await perf.getAssessmentPersonalRecord(self,reviewId,reviewId);
     expect(record.selected).toMatchObject({performance:'ME',potential:null,talent:null});
@@ -606,9 +612,12 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await complete();
     const records=await perf.getAssessmentRatingRecords(a,cycleId);
     const recorded=records.rows.find(r=>r.reviewId===reviewId)!;
-    expect(recorded).toMatchObject({lastEvent:'f360_submit',frozenAt:null,snapshot:{selfScore:3,selfBand:'ME',weightCovered:10000,weightTotal:10000,managerScore:3,managerBand:'ME',leadershipScore:17.5,leadershipMax:35,submitted:4,valid:true,competencySelf:0,competencyReviewed:2.5,competencyMax:2.5,potentialScore:30,potentialMax:37.5,potential360Pct:50,potentialCompetencyPct:100,potentialBasis:'combined',potential:'High'}});
+    const boss=await entitledCtx(b,['super_admin']);
+    expect((await perf.getAssessmentRatingRecords(boss,cycleId)).rows.find(r=>r.reviewId===reviewId)).toMatchObject({lastEvent:'f360_submit',recordedAt:expect.any(Date),frozenAt:null,snapshot:{selfScore:3,selfBand:'ME',weightCovered:10000,weightTotal:10000,managerScore:3,managerBand:'ME',leadershipScore:17.5,leadershipMax:35,submitted:4,valid:true,competencySelf:0,competencyReviewed:2.5,competencyMax:2.5,potentialScore:30,potentialMax:37.5,potential360Pct:50,potentialCompetencyPct:100,potentialBasis:'combined',potential:'High'}});
+    // Everyone else: the signed-off scores, with the 360 figures left blank until the panel closes.
+    expect(recorded).toMatchObject({lastEvent:'updated',recordedAt:null,frozenAt:null,snapshot:{selfScore:3,selfBand:'ME',managerScore:3,managerBand:'ME',leadershipScore:null,submitted:null,valid:null,competencyReviewed:2.5,potentialScore:null,potential360Pct:null,potentialBasis:null,computedPotential:null}});
     const originalName=recorded.snapshot.name;
-    expect(await withTenant(self,tx=>tx.select().from(schema.assessmentRatingRecord))).toEqual([]);
+    for(const ctx of [self,a])await expect(withTenant(ctx,tx=>tx.select().from(schema.assessmentRatingRecord))).rejects.toThrow();
     await expect(perf.exportAssessmentRatingRecords(mgr,cycleId)).rejects.toThrow(/administrator/);
     await expect(withTenant(a,tx=>tx.update(schema.assessmentRatingRecord).set({lastEvent:'forged'}).where(eq(schema.assessmentRatingRecord.reviewId,reviewId)))).rejects.toThrow();
     await owner.db.update(schema.person).set({fullName:'Changed after sign-off'}).where(eq(schema.person.id,subject.personId));
@@ -639,7 +648,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await expect(withTenant(a,tx=>tx.execute(sql`select app.assessment_kpi_score(1::numeric,'{}'::jsonb)`))).rejects.toThrow();
   });
   it('preserves archived feedback, reopens submitted answers as a draft, and revokes changed reports',async()=>{
-    await complete();await perf.releaseOnehrResult(a,reviewId,'feedback',true);
+    await complete();await expect(perf.releaseOnehrResult(a,reviewId,'feedback',true)).rejects.toThrow(/Close this assessment before releasing/);await storedReportRelease(reviewId);
     const [original]=await owner.db.select().from(schema.onehrPanel).where(and(eq(schema.onehrPanel.reviewId,reviewId),eq(schema.onehrPanel.peerEmploymentId,peers[0].employmentId)));
     const before=(await perf.getAssessmentRatingRecords(a,cycleId)).rows.find(r=>r.reviewId===reviewId)!;
     await expect(perf.changeAssessmentPanelState(mgr,reviewId,(await view(mgr)).revision,original.requestId,'archive')).rejects.toThrow(/administrator/);
@@ -651,7 +660,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect((await perf.getAssessmentRatingRecords(a,cycleId)).rows.find(r=>r.reviewId===reviewId)).toEqual(before); // A stored sign-off is not recomputed on a panel edit.
     await perf.changeAssessmentPanelState(a,reviewId,(await view(a)).revision,original.requestId,'restore');
     expect((await perf.getOnehrFeedback(peers[0].ctx,original.requestId)).submitted).toBe(true);
-    await perf.releaseOnehrResult(a,reviewId,'feedback',true);
+    await storedReportRelease(reviewId);
     await perf.changeAssessmentPanelState(a,reviewId,(await view(a)).revision,original.requestId,'reset');
     const draft=await perf.getOnehrFeedback(peers[0].ctx,original.requestId);
     expect(draft).toMatchObject({submitted:false,answers:original.answers});expect(draft.resetAt).toBeTruthy();
@@ -659,10 +668,9 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await perf.submitOnehrFeedback(peers[0].ctx,original.requestId,draft.answers!,'Reviewed the prior answers.');
     [stored]=await owner.db.select().from(schema.onehrPanel).where(eq(schema.onehrPanel.requestId,original.requestId));expect(stored.submittedAt).not.toBeNull();
     expect((await view(self)).anonymousFeedback).toBeNull(); // Resubmission does not silently re-release.
-    await perf.releaseOnehrResult(a,reviewId,'feedback',true);expect((await view(self)).anonymousFeedback).not.toBeNull();
     const notices=await withTenant(self,tx=>tx.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId,reviewId),eq(schema.domainEvent.eventType,'onehr.result-revoked'))));
     expect(notices).toHaveLength(2);expect(JSON.stringify(notices.map(n=>n.payload))).not.toMatch(/requestId|peerEmploymentId|answers/);
-    await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);
+    await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);expect((await view(self)).anonymousFeedback).not.toBeNull();
     await expect(perf.changeAssessmentPanelState(a,reviewId,(await view(a)).revision,original.requestId,'reset')).rejects.toThrow(/finalized/);
   });
   it('preserves the opening company and grade after the native employment changes company',async()=>{
@@ -842,11 +850,11 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await expect(perf.importAssessmentPanels(a,cycleId,bad,'add')).rejects.toThrow(/different active assessor/);expect(await owner.db.select().from(schema.onehrPanel)).toEqual([]);
     await perf.importAssessmentPanels(a,cycleId,source,'add',preview.token);
     for(const peer of peers){const req=(await perf.onehrAssignments(peer.ctx)).feedback.find(f=>f.subject==='Assessment subject')!,card=await perf.getOnehrFeedback(peer.ctx,req.id);await perf.submitOnehrFeedback(peer.ctx,req.id,Object.fromEntries(card.statements.map(s=>[s.id,'no'])),'');}
-    await perf.releaseOnehrResult(a,reviewId,'feedback',true);
+    await storedReportRelease(reviewId);
     const request=(await view(a)).peers.find(p=>p.employmentId===peers[0].employmentId)!.requestId;
     const original=await perf.getOnehrFeedback(peers[0].ctx,request),change=file([[code(subject.employmentId),code(peers[0].employmentId),'matrix manager']]);
     const edit=await perf.importAssessmentPanels(a,cycleId,change,'add');expect(edit.rows).toMatchObject([{created:0,updated:1}]);await perf.importAssessmentPanels(a,cycleId,change,'add',edit.token);
-    expect((await perf.getOnehrFeedback(peers[0].ctx,request)).answers).toEqual(original.answers);expect((await view(self)).result?.feedbackReleased).toBe(true);
+    expect((await perf.getOnehrFeedback(peers[0].ctx,request)).answers).toEqual(original.answers);expect((await owner.db.select().from(schema.assessmentRelease).where(eq(schema.assessmentRelease.reviewId,reviewId)))[0].feedbackReleasedAt).not.toBeNull();
     await expect(perf.importAssessmentPanels(a,cycleId,change,'replace')).rejects.toThrow(/Keep every submitted assessor/);expect((await view(a)).peers).toHaveLength(4);
     await perf.changeAssessmentPanelState(a,reviewId,(await view(a)).revision,request,'archive','Retain the submitted feedback');
     const restore=await perf.importAssessmentPanels(a,cycleId,change,'add');expect(restore.rows).toMatchObject([{restored:1}]);

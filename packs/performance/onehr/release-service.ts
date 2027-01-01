@@ -8,8 +8,7 @@
  *   - release 2 (to the person) needs release 1 (to leaders) for that component, else "leaders first";
  *   - revoking release 1 is refused while release 2 stands, else "still with the person";
  *   - the 360 report is single-step to the person and needs the valid minimum of submissions.
- * The employee columns are mirrored into performance_onehr_result (compatibility projection for frozen
- * readers); leader columns are never mirrored.
+ * The database copies the employee columns into a closed performance_onehr_result (12160); leader columns stay here.
  *
  * Authority stays AI-HR's (E-3): the cycle's OneHR administrator who administers the person's company and is
  * not the person (app.onehr_release_admin, the release row's own policy).
@@ -30,10 +29,11 @@ import { eq, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
-import { assessmentRelease, assessmentReleaseNotice, notificationEmailPolicy, onehrResult } from '../../../db/schema';
+import { assessmentRelease, assessmentReleaseNotice, notificationEmailPolicy } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { isModuleEnabled } from '../../../core/entitlements';
-import { policySchema, type Policy } from './model';
+import { minimumRaters, policySchema, type Policy } from './model';
+import { cycleMembers } from './panel-membership';
 import {
   chainSteps, decideRelease, ledRelease, ledSummary, ledTabs, leaderComponents, matchesReleaseStatus, releaseResults, releaseRowState, releaseStatuses, releaseSteps,
   requestedComponents, seesAtOnce, type BoardCell, type LedTab, type LeaderChain, type LeaderComponent, type ReleaseAction, type ReleaseComponent, type ReleaseOutcome,
@@ -54,9 +54,11 @@ async function lockReview(tx: Tx, reviewId: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${reviewId},0))`);
 }
 type Card = { frozen: boolean; result: { performance: string | null; potential: string | null; talent: string | null; performanceSource: string | null; potentialSource: string | null } } | null;
-async function resultCard(tx: Tx, reviewId: string): Promise<Card> {
-  const [row] = await tx.execute<{ value: Card }>(sql`select app.onehr_result_card(${reviewId}::uuid) as value`);
-  return row?.value ?? null;
+/** Whether each part has a result to release, and whether the result is frozen. Never the result itself. */
+type Resolves = { performance: boolean; potential: boolean; talent: boolean; closed: boolean };
+async function resolves(tx: Tx, reviewId: string): Promise<Resolves | undefined> {
+  const [row] = await tx.execute<Resolves>(sql`select * from app.onehr_result_resolves(${reviewId}::uuid)`);
+  return row;
 }
 type Review = { reviewId: string; cycleId: string; employmentId: string; companyId: string; grade: string };
 async function cyclePolicy(tx: Tx, cycleId: string): Promise<{ cycleId: string; policy: Policy; status: string }> {
@@ -66,11 +68,10 @@ async function cyclePolicy(tx: Tx, cycleId: string): Promise<{ cycleId: string; 
   if (!row) throw Error('Performance review cycle not found.');
   return { cycleId, policy: policySchema.parse(row.policy), status: row.status };
 }
-/** The 360 report needs the valid minimum: one submission for a lettered grade, the cycle minimum otherwise. */
+/** The 360 report is released from a closed result only (12170), and needs the valid minimum: `minimumRaters`, which 12210 repeats in the database. */
 async function feedbackReady(tx: Tx, review: Review, policy: Policy): Promise<boolean> {
-  const [row] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from performance_onehr_panel p where p.review_id=${review.reviewId}::uuid and p.archived_at is null and p.submitted_at is not null`);
-  const minimum = /^\d+$/.test(review.grade.replace(/^JG\s*/i, '').trim()) ? policy.minValid : 1;
-  return (row?.n ?? 0) >= minimum;
+  const [row] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from app.onehr_panel_members(ARRAY[${review.reviewId}::uuid]) p where p.archived_at is null and p.submitted_at is not null`);
+  return (row?.n ?? 0) >= minimumRaters(review.grade, policy);
 }
 
 type Change = { review: Review; component: ReleaseComponent; outcome: ReleaseOutcome; next: ReleaseRow; before: ReleaseRow };
@@ -81,7 +82,7 @@ type Change = { review: Review; component: ReleaseComponent; outcome: ReleaseOut
  */
 async function releaseReviewTx(tx: Tx, ctx: SessionContext, review: Review, policy: Policy, components: readonly ReleaseComponent[], step: ReleaseStep, action: ReleaseAction, now: Date): Promise<Change[]> {
   const [locked] = await tx.select().from(assessmentRelease).where(eq(assessmentRelease.reviewId, review.reviewId)).for('update');
-  const card = action === 'release' ? await resultCard(tx, review.reviewId) : null;
+  const has = action === 'release' ? await resolves(tx, review.reviewId) : undefined;
   const patch: Record<string, Date | null> = {}, changes: Change[] = [];
   for (const component of components) {
     const before: ReleaseRow = {
@@ -89,8 +90,8 @@ async function releaseReviewTx(tx: Tx, ctx: SessionContext, review: Review, poli
       leader: isLeaderComponent(component) ? ((locked?.[LEADER[component]] as Date | null | undefined) ?? null) : null,
     };
     const resolvable = action !== 'release' ? true
-      : component === 'feedback' ? !!card && await feedbackReady(tx, review, policy)
-      : !!card?.result[component];
+      : component === 'feedback' ? !!has?.closed && await feedbackReady(tx, review, policy)
+      : !!has?.[component];
     const decided = decideRelease(component, before, step, action, resolvable, now);
     if (decided.outcome === 'done') {
       if (decided.next.employee?.getTime() !== before.employee?.getTime()) patch[EMPLOYEE[component]] = decided.next.employee;
@@ -102,10 +103,7 @@ async function releaseReviewTx(tx: Tx, ctx: SessionContext, review: Review, poli
   const columns = patch as Partial<typeof assessmentRelease.$inferInsert>;
   if (locked) await tx.update(assessmentRelease).set({ ...columns, updatedBy: ctx.userId!, updatedAt: now }).where(eq(assessmentRelease.reviewId, review.reviewId));
   else await tx.insert(assessmentRelease).values({ tenantId: ctx.tenantId, reviewId: review.reviewId, ...columns, updatedBy: ctx.userId!, updatedAt: now });
-  // Compatibility projection for frozen-result readers: employee columns only.
-  const mirror = Object.fromEntries(Object.entries(patch).filter(([k]) => (Object.values(EMPLOYEE) as string[]).includes(k)));
-  if (Object.keys(mirror).length) await tx.update(onehrResult).set(mirror as Partial<typeof onehrResult.$inferInsert>).where(eq(onehrResult.reviewId, review.reviewId));
-  const interim = !card?.frozen;
+  const interim = !has?.closed;
   for (const c of changes.filter((x) => x.outcome === 'done')) {
     const employeeChanged = c.next.employee?.getTime() !== c.before.employee?.getTime();
     // Release 1 alone is administration history: the person is not told their result went to their leaders.
@@ -185,7 +183,9 @@ export async function releaseOnehrResult(ctx: SessionContext, reviewId: string, 
     if (!(await flag(tx, sql`app.onehr_release_admin(${reviewId}::uuid)`))) throw Error('Performance administrator access is required.');
     const cycle = await cyclePolicy(tx, row.cycleId), now = new Date();
     await lockReview(tx, reviewId);
-    if (release && !(await resultCard(tx, reviewId))) throw Error('This assessment is not available for release.');
+    const has = release ? await resolves(tx, reviewId) : undefined;
+    if (release && !has) throw Error('This assessment is not available for release.');
+    if (release && component === 'feedback' && !has?.closed) throw Error('Close this assessment before releasing its 360 report.');
     const [change] = await releaseReviewTx(tx, ctx, row, cycle.policy, [component], 'both', release ? 'release' : 'revoke', now);
     if (change.outcome === 'no-result') throw Error(component === 'feedback' ? 'Enough valid feedback submissions are required before releasing the report.' : 'There is no result to release for this component yet.');
     if (release) await noticesTx(tx, ctx, cycle, [change], 'both', now);
@@ -275,7 +275,7 @@ export async function getOnehrReleaseBoard(ctx: SessionContext, cycleId: string,
         where a.employment_id=r.employment_id and a.tenant_id=r.tenant_id and a.superseded_at is null and a.valid_from<=(now() at time zone 'Asia/Kuala_Lumpur')::date
          and (a.valid_to is null or a.valid_to>(now() at time zone 'Asia/Kuala_Lumpur')::date) order by a.valid_from desc, a.id limit 1) as department,
        app.onehr_result_card(r.review_id) as card,
-       (select count(*)::int from performance_onehr_panel pp where pp.review_id=r.review_id and pp.tenant_id=r.tenant_id and pp.archived_at is null and pp.submitted_at is not null) as panels,
+       coalesce(pp.n,0) as panels,
        rel.performance_leader_released_at as pl, rel.potential_leader_released_at as ol, rel.talent_leader_released_at as tl,
        rel.performance_released_at as pe, rel.potential_released_at as oe, rel.talent_released_at as te, rel.feedback_released_at as fe
       from performance_onehr_review r
@@ -283,12 +283,13 @@ export async function getOnehrReleaseBoard(ctx: SessionContext, cycleId: string,
       left join company bg on bg.id=co.parent_company_id and bg.tenant_id=co.tenant_id
       left join lateral (select x.full_name, x.employee_code from app.onehr_person_labels(array[r.employment_id]::uuid[]) x limit 1) l on true
       left join performance_assessment_release rel on rel.review_id=r.review_id and rel.tenant_id=r.tenant_id
+      left join (select m.review_id,count(*)::int as n from ${cycleMembers(cycleId)} m where m.archived_at is null and m.submitted_at is not null group by m.review_id) pp on pp.review_id=r.review_id
       where r.cycle_id=${cycleId}::uuid and r.tenant_id=app.current_tenant_id() and app.onehr_release_admin(r.review_id)
       order by l.full_name nulls last, r.review_id`);
     const withResult = rows.filter((r) => r.card);
     const leaders = withResult.length ? await tx.execute<{ review_id: string; leader_role: 'lm' | 'hod' | 'bu'; full_name: string }>(sql`
       select review_id, leader_role, full_name from app.onehr_release_leaders(${uuids(withResult.map((r) => r.review_id))}) order by review_id, leader_role, full_name`) : [];
-    const minimum = (grade: string) => (/^\d+$/.test(grade.replace(/^JG\s*/i, '').trim()) ? cycle.policy.minValid : 1);
+    const minimum = (grade: string) => minimumRaters(grade, cycle.policy);
     const cell = (band: string | null | undefined, source: string | null | undefined, frozen: boolean, leaderAt: string | null, employeeAt: string | null): ReleaseBoardCell | null =>
       band ? { band, final: frozen, stage: frozen ? 'final' : source ?? null, leaderAt: iso(leaderAt), employeeAt: iso(employeeAt) } : null;
     const all: ReleaseBoardRow[] = withResult.map((r) => {

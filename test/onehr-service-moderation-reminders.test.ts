@@ -97,7 +97,9 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);
     const [f]=await owner.db.select().from(schema.onehrResult).where(eq(schema.onehrResult.reviewId,reviewId));expect((f.result as {provenance:{evidence:unknown[]}}).provenance.evidence).toHaveLength(0);
     const [panel]=await owner.db.select().from(schema.onehrPanel).where(eq(schema.onehrPanel.reviewId,reviewId));
-    await expect(withTenant(a,tx=>tx.update(schema.onehrPanel).set({remark:'Restate frozen evidence'}).where(eq(schema.onehrPanel.requestId,panel.requestId)))) .rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/immutable/)})});
+    const restate=(ctx:SessionContext)=>withTenant(ctx,tx=>tx.update(schema.onehrPanel).set({remark:'Restate frozen evidence'}).where(eq(schema.onehrPanel.requestId,panel.requestId)).returning());
+    expect(await restate(a)).toHaveLength(0);// a cycle admin who is not the super admin cannot reach a rater's row at all
+    expect(await restate(await entitledCtx(b,['super_admin']))).toHaveLength(0);// 12120: nor can the super admin change one; only the rater's own row is writable
   });
 
   it('caches file contents under native attachment visibility and never reads images from an ordinary cached chat query',async()=>{
@@ -455,7 +457,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
   it('suggests development goals only from released own feedback and applies kept goals as an unshared draft',async()=>{
     await complete();vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
     expect(await perf.suggestAssessmentDevelopmentGoals(self,reviewId,randomUUID())).toMatchObject({empty:true,goals:[],remaining:5});expect(generateDraft).not.toHaveBeenCalled();
-    await perf.releaseOnehrResult(a,reviewId,'feedback',true);
+    await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);
     const native=await assessmentDevelopmentContext(self,reviewId),expected=native.gaps.pool[0];expect(expected).toMatchObject({id:'lp:0',kind:'leadership'});
     vi.mocked(generateDraft).mockResolvedValueOnce('{"items":[0,999]}');await expect(perf.suggestAssessmentDevelopmentGoals(self,reviewId,randomUUID())).rejects.toThrow(/No usable goal/);expect(await owner.db.select().from(schema.assessmentAiUse)).toEqual([]);
     vi.mocked(generateDraft).mockResolvedValue('{"items":[0]}');
@@ -471,18 +473,18 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect((await withTenant(mgr,tx=>tx.execute<{value:unknown}>(sql`select app.assessment_development_feedback(${reviewId}::uuid) as value`)))[0].value).toBeNull();
   });
   it('limits successful development suggestion runs to five per Malaysia day and never charges malformed proposals',async()=>{
-    await complete();await perf.releaseOnehrResult(a,reviewId,'feedback',true);vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
+    await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
     vi.mocked(generateDraft).mockResolvedValueOnce('not JSON');await expect(perf.suggestAssessmentDevelopmentGoals(self,reviewId,randomUUID())).rejects.toThrow(/No usable goal/);expect(await owner.db.select().from(schema.assessmentAiUse)).toEqual([]);
     vi.mocked(generateDraft).mockResolvedValue('{"items":[0]}');
     for(let i=0;i<5;i++)expect((await perf.suggestAssessmentDevelopmentGoals(self,reviewId,randomUUID())).remaining).toBe(4-i);
     await expect(perf.suggestAssessmentDevelopmentGoals(self,reviewId,randomUUID())).rejects.toThrow(/All 5 development/);expect(generateDraft).toHaveBeenCalledTimes(6);expect((await view(self)).plans).toEqual([]);expect((await view(self)).developmentQuota).toMatchObject({remaining:0,limit:5});
   });
   it('discards development proposals when their released feedback is withdrawn and refuses stale keep/drop actions',async()=>{
-    await complete();await perf.releaseOnehrResult(a,reviewId,'feedback',true);vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
+    await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
     const response='{"items":[0]}';
     vi.mocked(generateDraft).mockImplementationOnce(async()=>{await perf.releaseOnehrResult(a,reviewId,'feedback',false);return response;});
     await expect(perf.suggestAssessmentDevelopmentGoals(self,reviewId,randomUUID())).rejects.toThrow(/assessment or plan changed/);expect(await owner.db.select().from(schema.assessmentAiUse)).toEqual([]);
-    await perf.releaseOnehrResult(a,reviewId,'feedback',true);vi.mocked(generateDraft).mockResolvedValue(response);const result=await perf.suggestAssessmentDevelopmentGoals(self,reviewId,randomUUID());
+    await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);vi.mocked(generateDraft).mockResolvedValue(response);const result=await perf.suggestAssessmentDevelopmentGoals(self,reviewId,randomUUID());
     await perf.releaseOnehrResult(a,reviewId,'feedback',false);
     await expect(perf.applyAssessmentDevelopmentGoals(self,reviewId,null,{careerRevision:null,career:{aspiration:'Develop delivery',mobility:'stay',mobilityNote:'',targetProfileId:null},goals:[]},result.goals,result.sourceDigest)).rejects.toThrow(/released feedback or reviewed competencies changed/);expect((await view(self)).plans).toEqual([]);
   });
@@ -504,7 +506,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await expect(perf.suggestAssessmentCareerPlan(mgr,reviewId,randomUUID())).rejects.toThrow(/only for your/);
   });
   it('counts partial whole-plan drafts independently and refuses stale assessment or career changes',async()=>{
-    await complete();await perf.releaseOnehrResult(a,reviewId,'feedback',true);vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
+    await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
     // A profile-only success still counts; a malformed action response does not invent generic goals.
     vi.mocked(generateDraft).mockImplementation(async(_cfg,request)=>JSON.parse(request.prompt).passages.some((p:{kind:string})=>p.kind==='authored')?'{"items":[0]}':'not JSON');
     const request=randomUUID(),first=await perf.suggestAssessmentCareerPlan(self,reviewId,request,{aspirationLong:'Grow my practice'});expect(first).toMatchObject({goals:[],aspirationLong:'Grow my practice',remaining:4});
@@ -518,7 +520,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect((await view(self)).careerProfile?.career.aspirationLong).toBe('My own longer-term words');expect((await view(self)).plans).toEqual([]);
   });
   it('rejects an in-flight whole-plan draft after evidence release is withdrawn without charging quota',async()=>{
-    await complete();await perf.releaseOnehrResult(a,reviewId,'feedback',true);vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
+    await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
     vi.mocked(generateDraft).mockImplementation(async(_cfg,request)=>{await perf.releaseOnehrResult(a,reviewId,'feedback',false);return '{"items":[0]}';});
     await expect(perf.suggestAssessmentCareerPlan(self,reviewId,randomUUID())).rejects.toThrow(/changed/);expect(await owner.db.select().from(schema.assessmentAiUse)).toEqual([]);expect((await view(self)).plans).toEqual([]);
   });

@@ -18,7 +18,7 @@ import {createCompany,createDepartment} from '../core/admin';
 import {hireEmployee} from '../core/org';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
 import {deleteTerminationReason,saveTerminationReason} from '../core/termination-reason-catalog';
-import {DIGEST_10390,DIGEST_8040,MIGRATION_10390,NEW_USING_10390,OLD_USING_10390} from './helpers/domain-event-scope-10390';
+import {DIGEST_10390,DIGEST_12130,DIGEST_8040,MIGRATION_10390,MIGRATION_12130,NEW_USING_10390,OLD_USING_10390} from './helpers/domain-event-scope-10390';
 
 const HIRED='2024-01-02';
 const PROBE='fictional-scope-10390';
@@ -161,11 +161,29 @@ describe('10390: domain_event_read follows the HR administrator\'s companies for
   await expect(deleteTerminationReason(H1,code)).rejects.toThrow(/already used by recorded terminations/);
  });
 
+ it('writes the 360 card-event rule without the verifier setting once the chain is read by its own function',async()=>{
+  const statements=MIGRATION_12130.split('--> statement-breakpoint').filter(text=>/CREATE POLICY onehr_feedback_event_read|\$onehr_feedback_event_12130_chain\$/.test(text));
+  let rule='';
+  await owner.client.begin(async tx=>{
+   await tx.unsafe(`do $stub$ begin if to_regprocedure('app.verify_audit_chain()') is null then
+    create function app.verify_audit_chain() returns integer language sql as 'select 1'; end if; end $stub$`);
+   await tx.unsafe('drop policy onehr_feedback_event_read on public.domain_event');
+   for(const text of statements)await tx.unsafe(text);
+   [{rule}]=await tx<{rule:string}[]>`select qual as rule from pg_policies where schemaname='public' and tablename='domain_event' and policyname='onehr_feedback_event_read'`;
+   throw new Error('rolled back');
+  }).catch((error:Error)=>{if(error.message!=='rolled back')throw error;});
+  expect(rule).toContain('onehr.feedback-submitted');
+  expect(rule).toContain('super_admin');
+  expect(rule).not.toContain('audit_chain_verification');
+ });
+
  it('moves the Audit Trail anchors\' pin with the rule, so they keep serving and offer nothing the caller cannot read',async()=>{
   const [state]=await owner.client<{d:string;held:boolean}[]>`select app.audit_filter_policy_digest() as d,app.audit_filter_pins_hold() as held`;
   console.info('[10390 digest]',state.d);
   expect(state.d).not.toBe(DIGEST_8040);
-  expect(state.d).toBe(DIGEST_10390);
+  // 12130 (360 card events) moved the pin on from the 10390 digest.
+  expect(MIGRATION_12130).toContain(DIGEST_10390!);
+  expect(state.d).toBe(DIGEST_12130);
   expect(state.held).toBe(true);
   // A payload-company event of C1 about C2's employee: hidden from the C1 administrator's read, so the anchors' record
   // types must not offer it; one about no employee stays offered.

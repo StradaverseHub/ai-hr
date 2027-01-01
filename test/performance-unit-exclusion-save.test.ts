@@ -12,7 +12,7 @@ import * as schema from '../db/schema';
 import * as perf from '../packs/performance/service';
 import { closeAll, eventTypesFor, owner } from './harness';
 import {
-  bringBack, buildFixture, cycleRevision, exclude, kpiLine, kpisOf, refusal, reviewOf, revisionOf, setKpis, valueAs, type Fixture,
+  bringBack, buildFixture, cycleRevision, exclude, kpiLine, kpisOf, refusal, reviewOf, revisionOf, setKpis, type Fixture,
 } from './performance-unit-exclusion-fixture';
 
 let f: Fixture;
@@ -31,7 +31,12 @@ async function submitAs(rater: string, subject: string) {
   await perf.submitOnehrFeedback(f.U[rater], req[`${rater}>${subject}`], answers, 'A dependable colleague.');
 }
 const panel = async (key: string) => (await owner.db.select().from(schema.onehrPanel).where(eq(schema.onehrPanel.requestId, req[key])))[0];
-const leadership = async (review: string) => (await valueAs<{ leadership: unknown[] }>(f.a, sql`app.onehr_assessment_inputs(${review}::uuid)`)).leadership.length;
+/** How many ratings the score itself counts, read by the database owner: no caller gets a count below the cycle's minimum. */
+const leadership = (review: string) => owner.db.transaction(async (tx) => {
+  await tx.execute(sql`select set_config('app.tenant_id', ${f.b.tenantId}, true)`);
+  const [row] = await tx.execute<{ result: { leadership: { count: number }[] } }>(sql`select app.assessment_working_result(${review}::uuid) result`);
+  return row.result.leadership[0]?.count ?? 0;
+});
 const preview = () => perf.previewUnitExclusion(f.a, f.cycleId, { companyId: f.b.companyId, departmentId: f.dept.X });
 
 beforeEach(async () => {
@@ -43,8 +48,12 @@ beforeEach(async () => {
   await assign('M0', ['R', 'Q']);
   await assign('F', ['Q']);
   await submitAs('Q', 'C');
-  await withTenant(f.a, (tx) => tx.insert(schema.assessmentRelease).values({ tenantId: f.b.tenantId, reviewId: rid.C, feedbackReleasedAt: new Date(), updatedBy: f.a.userId!, updatedAt: new Date() }));
-  await withTenant(f.a, (tx) => tx.insert(schema.onehrResult).values({ tenantId: f.b.tenantId, reviewId: rid.F, cycleId: f.cycleId, employmentId: f.P.F.employmentId, result: { version: 1 }, digest: 'fixture-frozen' }));
+  // A report date stored while the assessment is open, as an older row can hold it.
+  await owner.db.transaction(async (tx) => {
+    await tx.execute(sql`set local session_replication_role=replica`);
+    await tx.insert(schema.assessmentRelease).values({ tenantId: f.b.tenantId, reviewId: rid.C, feedbackReleasedAt: new Date(), updatedBy: f.a.userId!, updatedAt: new Date() });
+  });
+  await owner.db.insert(schema.onehrResult).values({ tenantId: f.b.tenantId, reviewId: rid.F, cycleId: f.cycleId, employmentId: f.P.F.employmentId, result: { version: 1 }, digest: 'fixture-frozen' });
   const now = new Date().toISOString(), M0 = f.P.M0.employmentId, M1 = f.P.M1.employmentId;
   const s = [
     kpiLine({ title: 'Untouched', moderator: M0 }),
@@ -82,6 +91,11 @@ describe('360 rows (E4)', () => {
   });
 
   it('a submitted rating is archived too and leaves the colleague\'s score', async () => {
+    // One rater is enough here. The policy of an opened cycle is fixed, so the owner sets it with the triggers off.
+    await owner.db.transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role=replica`);
+      await tx.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{minValid}', '1') where cycle_id = ${f.cycleId}`);
+    });
     expect(await leadership(rid.C), 'non-vacuous: the submitted rating scores').toBe(1);
     await exclude(f.a, f.cycleId, f.b.companyId, f.dept.X);
     expect(await leadership(rid.C)).toBe(0);

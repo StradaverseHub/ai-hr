@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
-import { assessmentRelease, company, jobGrade, onehrPanel, onehrResult, onehrReview, performanceReview, person } from '../../../db/schema';
+import { assessmentRelease, company, jobGrade, onehrResult, onehrReview, performanceReview, person } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { loadAssessmentAdminCycleTx, auditAssessmentAdminTx } from './admin-context';
@@ -10,6 +10,7 @@ import { additivePanelPlan, buildPanelCandidates, panelImportRows, type PanelPer
 import { assignOnehrPanelTx, changeAssessmentPanelStateTx } from './service';
 import { onehrLabel } from './person-labels';
 import { onehrEmployment } from './employment-projection';
+import { panelMembers } from './panel-membership';
 
 async function applyOrValidate(tx:Tx,apply:boolean,write:(tx:Tx)=>Promise<void>){
  if(apply){await write(tx);return;}
@@ -35,7 +36,8 @@ async function state(tx:Tx,cycleId:string){
  const reviews=await tx.select({id:onehrReview.reviewId,employmentId:onehrReview.employmentId,revision:onehrReview.revision,grade:onehrReview.grade,finalized:sql<boolean>`${performanceReview.closedAt} is not null or ${onehrResult.id} is not null`,released:sql<boolean>`case when ${assessmentRelease.reviewId} is not null then ${assessmentRelease.feedbackReleasedAt} is not null else ${onehrResult.feedbackReleasedAt} is not null end`,self:sql<boolean>`app.is_self_person(${onehrEmployment.personId})`})
   .from(onehrReview).innerJoin(performanceReview,eq(performanceReview.id,onehrReview.reviewId)).innerJoin(onehrEmployment,eq(onehrEmployment.id,onehrReview.employmentId)).leftJoin(onehrResult,eq(onehrResult.reviewId,onehrReview.reviewId)).leftJoin(assessmentRelease,eq(assessmentRelease.reviewId,onehrReview.reviewId))
   .where(and(eq(onehrReview.cycleId,cycleId),sql`app.onehr_admin(${onehrReview.companyId}) and app.onehr_admin(${onehrEmployment.companyId})`)).orderBy(asc(onehrReview.reviewId)).for('update',{of:onehrReview});
- const panels=await tx.select({requestId:onehrPanel.requestId,reviewId:onehrPanel.reviewId,employmentId:onehrPanel.peerEmploymentId,personId:onehrEmployment.personId,relationship:onehrPanel.relationship,archivedAt:onehrPanel.archivedAt,submittedAt:onehrPanel.submittedAt}).from(onehrPanel).innerJoin(onehrReview,eq(onehrReview.reviewId,onehrPanel.reviewId)).innerJoin(onehrEmployment,eq(onehrEmployment.id,onehrPanel.peerEmploymentId)).where(eq(onehrReview.cycleId,cycleId)).orderBy(asc(onehrPanel.requestId));
+ const members=panelMembers(tx,{cycleId});
+ const panels=await tx.select({requestId:members.requestId,reviewId:members.reviewId,employmentId:members.peerEmploymentId,personId:onehrEmployment.personId,relationship:members.relationship,archivedAt:members.archivedAt,submittedAt:members.submittedAt}).from(members).innerJoin(onehrReview,eq(onehrReview.reviewId,members.reviewId)).innerJoin(onehrEmployment,eq(onehrEmployment.id,members.peerEmploymentId)).where(eq(onehrReview.cycleId,cycleId)).orderBy(asc(members.requestId));
  return {reviews,panels};
 }
 export async function buildAssessmentPanels(ctx:SessionContext,cycleId:string,mode:'missing'|'topup',token?:string){

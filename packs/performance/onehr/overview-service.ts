@@ -24,7 +24,7 @@ export async function getAssessmentOverview(ctx:SessionContext,cycleId?:string){
      and app.assessment_review_participates(r.review_id) and (e.terminated_on is null or e.terminated_on>${todayInKualaLumpur()}::date)
    ), panels as (
     select v.group_id,count(*)::int as total,count(*) filter(where p.submitted_at is not null)::int as done from visible v
-    join performance_onehr_panel p on p.review_id=v.review_id and p.tenant_id=v.tenant_id where p.archived_at is null group by v.group_id
+    join app.onehr_panel_members((select coalesce(array_agg(review_id),'{}'::uuid[]) from visible)) p on p.review_id=v.review_id and p.tenant_id=v.tenant_id where p.archived_at is null group by v.group_id
    ), units as (
     select distinct group_id,company_id from visible where has_kpis
    ), locks as (

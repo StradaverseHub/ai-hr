@@ -32742,6 +32742,7 @@
     "feedback360": "360 feedback",
     "anonymousHelp": "Feedback is combined into an anonymous principle report. The employee cannot see reviewer identities, relationships or response counts.",
     "managerPotential": "Manager potential assessment",
+    "potentialHeld": "Held until the 360 feedback is shared with you",
     "panelAssigned": "The feedback panel has been assigned.",
     "panelHelp": "Choose distinct reviewers. Letter-grade employees receive one assessment from their line manager; numeric-grade employees need the configured minimum valid responses.",
     "relationship": "Reviewer relationship",

@@ -9528,6 +9528,104 @@
       "when": 1795495012100,
       "tag": "12100_onehr_review_reviewer_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 15510,
+      "version": "7",
+      "when": 1795495012110,
+      "tag": "12110_onehr_panel_rater_anonymity",
+      "breakpoints": true
+    },
+    {
+      "idx": 15520,
+      "version": "7",
+      "when": 1795495012120,
+      "tag": "12120_onehr_panel_blank_insert_private_draft",
+      "breakpoints": true
+    },
+    {
+      "idx": 15530,
+      "version": "7",
+      "when": 1795495012130,
+      "tag": "12130_onehr_feedback_event_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 15540,
+      "version": "7",
+      "when": 1795495012140,
+      "tag": "12140_onehr_rating_record_reader",
+      "breakpoints": true
+    },
+    {
+      "idx": 15550,
+      "version": "7",
+      "when": 1795495012150,
+      "tag": "12150_onehr_result_card_reader",
+      "breakpoints": true
+    },
+    {
+      "idx": 15560,
+      "version": "7",
+      "when": 1795495012160,
+      "tag": "12160_onehr_result_one_writer",
+      "breakpoints": true
+    },
+    {
+      "idx": 15570,
+      "version": "7",
+      "when": 1795495012170,
+      "tag": "12170_onehr_feedback_release_closed",
+      "breakpoints": true
+    },
+    {
+      "idx": 15580,
+      "version": "7",
+      "when": 1795495012180,
+      "tag": "12180_onehr_result_reader",
+      "breakpoints": true
+    },
+    {
+      "idx": 15590,
+      "version": "7",
+      "when": 1795495012190,
+      "tag": "12190_onehr_panel_own_card",
+      "breakpoints": true
+    },
+    {
+      "idx": 15600,
+      "version": "7",
+      "when": 1795495012200,
+      "tag": "12200_onehr_360_answers_held",
+      "breakpoints": true
+    },
+    {
+      "idx": 15610,
+      "version": "7",
+      "when": 1795495012210,
+      "tag": "12210_onehr_360_minimum_raters",
+      "breakpoints": true
+    },
+    {
+      "idx": 15620,
+      "version": "7",
+      "when": 1795495012220,
+      "tag": "12220_onehr_frozen_record_from_the_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 15630,
+      "version": "7",
+      "when": 1795495012230,
+      "tag": "12230_onehr_360_readers_by_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 15640,
+      "version": "7",
+      "when": 1795495012240,
+      "tag": "12240_onehr_360_reviewer_follows_line",
+      "breakpoints": true
     }
   ]
 }

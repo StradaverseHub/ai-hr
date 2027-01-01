@@ -28,6 +28,8 @@ import {profileTestPhase} from './profile';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync,writeFileSync } from 'node:fs';
 import {join} from 'node:path';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
@@ -148,8 +150,12 @@ async function templateIsReusable(
  * Enumerated from pg_tables rather than from harness's hand-maintained ALL_TABLES: that list is
  * maintained by hand, and a table added to the schema but forgotten there would silently keep its rows
  * across runs — exactly the leak this exists to prevent.
+ *
+ * Rows the migrations themselves insert (access_capability, profile_option, payroll_import_code, the
+ * reserved system tenant and others) are put back from the template, so a WIPED worker database holds
+ * what a freshly-CLONED one does. No list of those tables to keep by hand: the template is the list.
  */
-async function wipeAllTables(url: string): Promise<void> {
+async function wipeAllTables(url: string, seeded: Map<string, Buffer>): Promise<void> {
   await adminSql(url, async (sql) => {
     const rows = (await sql.unsafe(
       `SELECT tablename FROM pg_tables
@@ -160,14 +166,32 @@ async function wipeAllTables(url: string): Promise<void> {
     // ONE statement: TRUNCATE takes an AccessExclusiveLock per table, and issuing them separately is how
     // the lock-ordering deadlock this suite already sees gets created. One statement takes them together.
     await sql.unsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
-    // Re-seed the reserved system tenant exactly as resetDb does after its own TRUNCATE: pre-auth auth
-    // events (app.append_auth_event stamps tenant 0…0) carry a foreign key to it. A freshly-CLONED worker
-    // database inherited it from the template; a WIPED one would not.
-    await sql.unsafe(
-      `INSERT INTO tenant (id, workos_org_id, name)
-       VALUES ('00000000-0000-0000-0000-000000000000'::uuid, 'org_system_auth_audit', 'System (auth audit)')
-       ON CONFLICT (id) DO NOTHING`,
-    );
+    // The rows were already checked when the migrations wrote them; replica mode keeps the triggers from
+    // running on them again, and lets the tables arrive in any order.
+    await sql.unsafe(`SET session_replication_role = replica`);
+    for (const [table, copy] of seeded) {
+      await pipeline(Readable.from([copy]), await sql.unsafe(`COPY ${table} FROM STDIN`).writable());
+    }
+  });
+}
+
+/** Every row the template holds, by table, in COPY text form; the two catalogs above are never emptied. */
+async function seededRows(templateUrl: string): Promise<Map<string, Buffer>> {
+  return adminSql(templateUrl, async (sql) => {
+    const rows = (await sql.unsafe(
+      `SELECT tablename FROM pg_tables
+       WHERE schemaname = 'public' AND tablename NOT IN ('module', 'setting_definition', '${FINGERPRINT_TABLE}')`,
+    )) as unknown as { tablename: string }[];
+    const seeded = new Map<string, Buffer>();
+    for (const { tablename } of rows) {
+      const table = `"public"."${tablename}"`;
+      const [{ held }] = (await sql.unsafe(`SELECT EXISTS(SELECT 1 FROM ${table}) AS held`)) as unknown as { held: boolean }[];
+      if (!held) continue;
+      const chunks: Buffer[] = [];
+      for await (const chunk of await sql.unsafe(`COPY ${table} TO STDOUT`).readable()) chunks.push(chunk as Buffer);
+      seeded.set(table, Buffer.concat(chunks));
+    }
+    return seeded;
   });
 }
 
@@ -262,8 +286,9 @@ async function setupImpl({ provide }: { provide?: (k: string, v: unknown) => voi
     // which a freshly-CREATEd one always was. Handing those a database holding the previous run's rows
     // is the textbook "passes for the wrong reason" setup, and it would surface in a file nobody touched.
     // TRUNCATE gives the same clean slate without forcing a checkpoint.
+    const seeded = await seededRows(withDatabase(adminUrl, templateName));
     for (let i = 1; i <= workers; i++) {
-      await wipeAllTables(withDatabase(migrationUrl, `${workerPrefix}${i}`));
+      await wipeAllTables(withDatabase(migrationUrl, `${workerPrefix}${i}`), seeded);
     }
     console.log(
       `[global-setup] template ${templateName} reused (fingerprint match), ${workers} worker DBs wiped in ${Date.now() - t0}ms`,

@@ -155,9 +155,11 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await expect(perf.getAssessmentAdminAssistant(self)).rejects.toThrow(/administrator access/);
     await expect(perf.runAssessmentAdminAction(a,undefined,{tool:'build_report',args:{kind:'participants'}})).rejects.toThrow(/Open a cycle/);
   });
-  it('Performance admin readiness reads release grants before freezing and reflects revocation',async()=>{
-    await complete();await perf.releaseOnehrResult(a,reviewId,'performance',true);await perf.releaseOnehrResult(a,reviewId,'feedback',true);
+  it('Performance admin readiness reads result releases before closing, the report after it, and reflects revocation',async()=>{
+    await complete();await perf.releaseOnehrResult(a,reviewId,'performance',true);
     expect(await owner.db.select().from(schema.onehrResult).where(eq(schema.onehrResult.reviewId,reviewId))).toEqual([]);
+    const open=await perf.getAssessmentAdminReadiness(a,cycleId);expect(open.steps.find(s=>s.label==='Results released')).toMatchObject({detail:'1 people',done:true});expect(open.steps.find(s=>s.label==='Reports released')).toMatchObject({detail:'0 of 1 people',done:false});
+    await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);
     const ready=await perf.getAssessmentAdminReadiness(a,cycleId);expect(ready.steps.find(s=>s.label==='Reports released')).toMatchObject({detail:'1 of 1 people',done:true});expect(ready.steps.find(s=>s.label==='Results released')).toMatchObject({detail:'1 people',done:true});
     await perf.releaseOnehrResult(a,reviewId,'performance',false);await perf.releaseOnehrResult(a,reviewId,'feedback',false);
     const revoked=await perf.getAssessmentAdminReadiness(a,cycleId);expect(revoked.steps.find(s=>s.label==='Reports released')).toMatchObject({detail:'0 of 1 people',done:false});expect(revoked.steps.find(s=>s.label==='Results released')).toMatchObject({detail:'Nothing yet',done:false});

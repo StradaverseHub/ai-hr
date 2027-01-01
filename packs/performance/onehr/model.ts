@@ -112,11 +112,18 @@ export function scoreAnswers(statements:Statement[],answers:Record<string,'yes'|
   if(Object.keys(answers).length!==statements.length||statements.some(s=>!['yes','no'].includes(answers[s.id])))throw Error('Answer every assigned statement exactly once.');
   return statements.reduce((a,s)=>({score:a.score+(answers[s.id]==='yes'?(s.future?1.5:1):0),max:a.max+(s.future?1.5:1)}),{score:0,max:0});
 }
-export function potential(leadership:{score:number;max:number}[],tech:{score:number;max:number}|null,policy:Policy,grade:string):{pct:number|null;band:PotentialBand|null;valid:boolean} {
-  const normalizedGrade=grade.replace(/^JG\s*/i,'').trim();const min=/^\d+$/.test(normalizedGrade)?policy.minValid:1;
-  if(leadership.length<min||leadership.some(s=>!Number.isFinite(s.score)||!Number.isFinite(s.max)||s.max<=0))return {pct:null,band:null,valid:false};
-  const pct360=leadership.reduce((n,s)=>n+s.score/s.max*100,0)/leadership.length;
-  const w=policy.weights[normalizedGrade]??10000;
+const plainGrade=(grade:string|null|undefined)=>(grade??'').replace(/^\s*JG\s*/i,'').trim();
+/** A grade that is no number, such as an operator's: rated by one person. No grade on file is not a lettered one. */
+export const letteredGrade=(grade:string|null|undefined)=>{const g=plainGrade(grade);return g!==''&&!/^\d+$/.test(g);};
+/** How many raters a 360 needs before anything is worked out from it; `app.onehr_360_minimum` is the same rule in the database. */
+export const minimumRaters=(grade:string|null|undefined,policy:Pick<Policy,'minValid'>)=>letteredGrade(grade)?1:Math.max(1,policy.minValid);
+/** `count` marks a combined entry: that many raters' percentages already added together, never one rater's. */
+export function potential(leadership:{score:number;max:number;count?:number}[],tech:{score:number;max:number}|null,policy:Policy,grade:string):{pct:number|null;band:PotentialBand|null;valid:boolean} {
+  const min=minimumRaters(grade,policy);
+  const raters=leadership.reduce((n,s)=>n+(s.count??1),0);
+  if(raters<min||leadership.some(s=>!Number.isFinite(s.score)||!Number.isFinite(s.max)||s.max<=0))return {pct:null,band:null,valid:false};
+  const pct360=leadership.reduce((n,s)=>n+(s.count===undefined?s.score/s.max*100:s.score),0)/raters;
+  const w=policy.weights[plainGrade(grade)]??10000;
   const pct=tech&&tech.max>0&&w<10000?(pct360*w+(tech.score/tech.max*100)*(10000-w))/10000:pct360;
   return {pct,band:pct<=policy.lowMaxPct?'Low':pct<=policy.midMaxPct?'Mid':'High',valid:true};
 }

@@ -71,7 +71,7 @@ const withoutUsdCap=async()=>{await owner.db.execute(sql`delete from app.ai_spen
 async function alternativeNativeReviewer(){const next=await f.hire('Actual second-level manager');await setReportingLine(a,{subordinateEmploymentId:manager.employmentId,managerEmploymentId:next.employmentId,lineType:'administrative',validFrom:`${year-2}-01-01`});return next;}
 const sources=['narrative','guide','development','career'] as const;
 type Source=typeof sources[number];
-async function prepare(kind:Source){if(kind==='development'||kind==='career'){await f.complete();await perf.releaseOnehrResult(a,reviewId,'feedback',true);}}
+async function prepare(kind:Source){if(kind==='development'||kind==='career'){await f.complete();await perf.freezeOnehrReview(a,reviewId,(await perf.getOnehrReview(a,reviewId)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);}}
 const call=(kind:Source)=>kind==='narrative'?perf.draftOnehrNarrative(self,reviewId,'Completed the agreed delivery.'):kind==='guide'?askPerformanceGuide(self,'What are my current tasks?'):kind==='development'?perf.suggestAssessmentDevelopmentGoals(self,reviewId,randomUUID()):perf.suggestAssessmentCareerPlan(self,reviewId,randomUUID());
 describe('independent summary generation control and late native cache barrier',()=>{
  beforeEach(withoutUsdCap);
