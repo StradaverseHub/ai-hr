@@ -135,14 +135,15 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
     );
   }
 
-  /** The panel keeps the active tab when it changes employee; the picker keys it manages itself. */
-  const panelPreserve: Record<string, string> = { tab, ...(rawYear ? { leaveYear: rawYear } : {}) };
   /** A tab link keeps the employee and the panel's search, and changes only the tab. */
   const pickerParams = new URLSearchParams();
   for (const key of [...INQUIRY_PICKER_KEYS, ...LEAVE_MANAGEMENT_PICKER_KEYS]) {
     const value = sp[key];
     if (typeof value === 'string' && value) pickerParams.set(key, value);
   }
+  /** The panel keeps the active tab when it changes employee. Its own search comes along (1e25a432): the list is on the screen from
+   *  the first moment now, so the server has to draw it as the address says, and not empty until the browser reads the address. */
+  const panelPreserve: Record<string, string> = { ...Object.fromEntries(pickerParams), tab, ...(rawYear ? { leaveYear: rawYear } : {}) };
   // a8ccc5ab — Adjustment History's period, when it is a valid one, and (acb42d8f) Leave History's year.
   const periodRead = parseReportingPeriod({ period: sp.period, from: sp.from, to: sp.to }, today);
   const periodKeep: Record<string, string> = tab === 'history' || !periodRead.ok ? {} : reportingPeriodParams(periodRead.period);
@@ -239,7 +240,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
         }
         panel={
           // The list scrolls on its own, beside the workspace (independent scroll on desktop widths).
-          <Card className="p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+          // 1e25a432 — it stays on the screen now, so a longer or a shorter list never changes its width: the room of its scroll bar is kept.
+          <Card className="p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:[scrollbar-gutter:stable]">
             <h2 className="text-sm font-semibold">{t('panelHeading')}</h2>
             <p className="mt-1 text-xs text-muted-foreground">{t('panelHint')}</p>
             <div className="mt-3">
