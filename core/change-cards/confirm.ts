@@ -107,6 +107,8 @@ export async function confirmChatChange(supplied:SessionContext,token:unknown,hu
   if(result.outcome==='reopen')return refused('changed');
   // Slice S4: a daily, monthly or concurrent AI limit. Nothing is recorded and the record stays open; the page works.
   if(result.outcome==='try_later')return refused('aiStopped',page);
+  // A new outcome fails the type check until it has its own answer here.
+  result satisfies never;
   return refused('unavailable');
  }catch(error){
   if(error instanceof ChangeReviewError){
