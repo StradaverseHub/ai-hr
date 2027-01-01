@@ -48,6 +48,7 @@ async function open(tx: Tx, ctx: SessionContext, wanted: { companyId?: string; c
   const ratio = buRatio(unit, offline, stored, cycle.cycleId);
   return {
     cycle, me, unit, offline, ratio,
+    over: gradehWindowShut(dates, 'gradeh_buceo'),
     shut: gradehWindowShut(dates, 'gradeh_buceo') ?? buEarlyShut(gradehSetting('bu_fallback_at', stored, cycle.cycleId), unit, new Date()),
     spread: (axis: (typeof HOD_STAGES)[number]) => stageSpread(
       [...unit.people.map(buShown), ...offline].map((b) => ({ bands: { pot: { lm: null, hod: b.pot }, perf: { lm: null, hod: b.perf } } })),
@@ -90,9 +91,9 @@ export async function gradehBuReview(ctx: SessionContext, companyId?: string) {
   return withPerformanceTenant(ctx, async (tx) => {
     const o = await open(tx, ctx, { companyId });
     const { unit } = o, base = { cycleId: o.cycle.cycleId, cycleName: o.cycle.name, companyId: unit.companyId, unitName: unit.name, units: unit.units };
-    if (o.shut && !unit.signedAt) return { ...base, shut: o.shut, review: null };
+    if (o.shut && !unit.signedAt) return { ...base, shut: o.shut, over: o.over, review: null };
     return {
-      ...base, shut: null,
+      ...base, shut: null, over: o.over,
       review: {
         signedAt: unit.signedAt, block: unit.signedAt ? null : buSignBlock(o.ratio), openHods: unit.openHods, people: unit.people.map(row(await hodShares(tx, o.cycle.cycleId, unit.companyId))),
         // Nobody reads their own result here before it is released.
@@ -115,17 +116,30 @@ export const gradehBuMoveSchema = z.object({
 }).strict();
 export const gradehBuSignSchema = z.object(target).strict();
 
+/** Every gate a move passes before it is written. */
+function moveCheck(o: Opened, input: { employmentId: string; perf: string; pot: string }) {
+  const listed = o.unit.people.find((p) => p.employmentId === input.employmentId), offline = o.offline.find((p) => p.employmentId === input.employmentId);
+  // Someone rated on paper moves by the same rules, from the bands that stand for them.
+  const person = listed ?? offline, now = listed ? buShown(listed) : offline && { perf: offline.perf, pot: offline.pot };
+  if (!person || !now) throw new Error("That person isn't in your unit.");
+  writable(o);
+  const next = { perf: input.perf, pot: input.pot }, held = person.self ? null : listed ? buListedBlock(listed) : offline ? buOfflineBlock(offline, o.unit) : null, block = held ?? buMoveBlock(person, now, next, o.ratio);
+  if (block) throw new Error(block);
+  return { now, next, offline };
+}
+
+/** Whether this move would be taken, asked without writing: throws the words the save would. */
+export async function checkGradehBuMove(ctx: SessionContext, input: { cycleId: string; companyId: string; employmentId: string; perf: string; pot: string }) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    moveCheck(await open(tx, ctx, input), input);
+  });
+}
+
 /** Other bands for one person, both parts at once, with a remark if there is one. Every move is kept. */
 export async function moveGradehBu(ctx: SessionContext, input: z.infer<typeof gradehBuMoveSchema>) {
   return withPerformanceTenant(ctx, async (tx) => {
     const o = await open(tx, ctx, input);
-    const listed = o.unit.people.find((p) => p.employmentId === input.employmentId), offline = o.offline.find((p) => p.employmentId === input.employmentId);
-    // Someone rated on paper moves by the same rules, from the bands that stand for them.
-    const person = listed ?? offline, now = listed ? buShown(listed) : offline && { perf: offline.perf, pot: offline.pot };
-    if (!person || !now) throw new Error("That person isn't in your unit.");
-    writable(o);
-    const next = { perf: input.perf, pot: input.pot }, held = person.self ? null : listed ? buListedBlock(listed) : offline ? buOfflineBlock(offline, o.unit) : null, block = held ?? buMoveBlock(person, now, next, o.ratio);
-    if (block) throw new Error(block);
+    const { now, next, offline } = moveCheck(o, input);
     const why = remark(input.remark, 'remark', false) || null;
     await tx.execute(sql`SELECT ${sql.raw(offline ? 'app.onehr_gradeh_bu_offline_move' : 'app.onehr_gradeh_bu_move')}(${input.cycleId}::uuid, ${input.companyId}::uuid, ${input.employmentId}::uuid, ${input.perf}, ${input.pot}, ${why})`);
     await appendEvent(tx, {

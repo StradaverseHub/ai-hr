@@ -1,0 +1,179 @@
+/**
+ * Who a typed message means (the line manager's team chat). Pure, as team-chat-model.ts. Whom a command names is read
+ * from its own words; whom a comment is for is read from its start ("for Ng: good", "Ng - good") or its end
+ * ("good (for Ng)"). A colleague mentioned inside a comment stays a mention.
+ */
+const words = (list: string) => new Set(list.split(' '));
+/** The only words a command may hold beside its date and the open person's name. Any other word would not be recorded
+    or followed, so it refuses the command: "a", "my" and "plans" are not here, as they can mean the whole team. */
+export const FILL = words('lock approve confirm close sign off signoff finalise finalize submit accept '
+  + 'kpi kpis result results performance scorecard assessment competency competencies competence competences review rating ratings development career plan conversation answers statements '
+  + 'the it this that these those them him his her their all both everything rest of for me and but also only just too then now yet please thanks thank you ok okay yes');
+/** Ordinary words some people are called. Alone, one is a name only where it is written as one: "for May", "May's", "Approve May". */
+const ORDINARY = words([...FILL].join(' ') + ' a an my our your we us he she i is are was were be been being am has have had do does did done can could would should will may might must shall '
+  + 'to with on up at in or not if as by from no so go such than except without other apart rather instead never dont who what when where why how which '
+  + 'mark bill art pat rich frank drew chase grant dean sue hope joy grace faith rose summer may june april august ray guy man low long young new old good well best better more less high fair fine '
+  + 'bright wise kind real main king page day song sun son see say set show open check look add note record change move rate sales price stone field case bin binti pros cons');
+/** Words that follow "for", "of", "to" or "give" without being anybody: "for next year: ...", "to improve: ...". */
+const COMMON = words([...ORDINARY].join(' ') + ' next last this every each any some another one two three first second third half full final overall whole top key big small short great strong clear '
+  + 'year years quarter month months week weeks today tomorrow future present past time date deadline start end january february march july september october november december monday tuesday wednesday thursday friday '
+  + 'goal goals target targets actual actuals figure figures score scores mark marks band bands number numbers amount total value percent points point item items line lines part parts section objective objectives skill skills behaviour behaviours statement '
+  + 'improve improvement improvements develop grow growth learn learning training course courses work working job role roles reach meet keep build make take get give help support lead leading leadership manage managing become prepare consider continue focus finish complete achieve strengthen '
+  + 'example examples instance reference information info context detail details feedback advice comment comments remark remarks notes reason reasons evidence attention credit guidance ideas idea tips summary draft reply answer question thought thoughts '
+  + 'team teams company business department unit group customer customers client clients employee employee\'s colleague colleagues person people everyone everybody someone anyone staff manager himself herself themselves myself yourself me them '
+  + 'delivery quality safety cost costs revenue profit budget project projects process service compliance efficiency productivity attendance above below met exceeded zero 明年 今年 下年 将来 未来 大家');
+const LED = words('for of to about re regarding on 给 給 为 為 致 对 對');
+const STRICT = words('for of to 给 給 为 為 致 对 對');
+const GREET = words('please ok okay hi hello hey dear note comment remark feedback this is');
+const FILLER = words([...FILL].join(' ') + ' goal goals comment remark 的');
+const GIVEN = /^(?:to|give|award|score|rate|tell|send)$/;
+/** A request to put something down, which the review chat may turn into a saved draft. */
+const RECORDS = /^\W*(?:(?:please|ok(?:ay)?|yes|now|and|can|could|would|you|let'?s)[ ,]+)*(?:give|record|set|put|enter|score|rate|award|add|note|save|mark|change|update|write|log|key in|fill|tell|send)\b/i;
+
+/** A Chinese command with someone or something straight after it, and what that may be besides a person. */
+const HAN_COMMAND = /^\W*(?:请|請)?(?:批准|核准|确认|確認|锁定|鎖定|关闭|關閉|给|給)\s*(\p{Script=Han}{2,4}?)(?=的|\P{Script=Han}|$)/u;
+const HAN_COMMON = /计划|計劃|能力|结果|結果|目标|目標|绩效|績效|评|評|发展|發展|全部|所有|一切|这|這|那|他|她|它|我|你|大家|意见|意見|建议|建議|分/;
+
+export type Said = { word: string; owned: boolean; after: boolean; given: boolean; capital: boolean };
+/** A text's words, marks folded ("Zoë" is "zoe"), each with how it was written. Names are split the same way. */
+export function saidIn(raw: string): Said[] {
+  const text = raw.normalize('NFKC').replace(/[’‘ʼ`]/g, "'").replace(/(?<![\p{L}\p{N}])[asd]\/[lpo](?![\p{L}\p{N}])/giu, ' ');
+  const out: Said[] = [];
+  for (const m of text.matchAll(/[\p{L}\p{N}\p{M}][\p{L}\p{N}\p{M}']*/gu)) {
+    const owned = /'s$/i.test(m[0]) || /s'$/i.test(m[0]);
+    const word = m[0].replace(/'s$/i, '').replace(/'+$/, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('en').replace(/đ/g, 'd');
+    const last = out.at(-1), before = out.at(-2);
+    const after = !!last && (/^(?:for|of)$/.test(last.word) || /^(?:and|or)$/.test(last.word) && !!before?.after);
+    out.push({ word, owned, after, given: !!last && GIVEN.test(last.word), capital: /^\p{Lu}/u.test(m[0]) && !!last && !/[.!?:：\n]\s*$/.test(text.slice(0, m.index)) });
+  }
+  return out;
+}
+const partsOf = (name: string) => saidIn(name).map((t) => t.word);
+const isNumber = (word: string | undefined) => !!word && /^\p{N}/u.test(word);
+
+/** Scripts written without spaces: a name is looked for inside the run of letters. */
+const UNSPACED = /^[\p{Script=Han}\p{Script=Thai}\p{Script=Hiragana}\p{Script=Katakana}]{2,}\p{M}*$/u;
+/** `base`: the whole name. `parts`: what may stand for it, a Chinese given name without its surname included. */
+function namesOf(name: string): { base: string[]; parts: string[] } {
+  const said = partsOf(name), han = said.length > 0 && said.every((p) => /^\p{Script=Han}+$/u.test(p));
+  const base = han ? [said.join('')] : said, chars = [...base.join('')];
+  return { base, parts: han ? [...base, ...said, ...(chars.length >= 3 ? [chars.slice(1).join('')] : []), ...(chars.length === 4 ? [chars.slice(2).join('')] : [])] : base };
+}
+/** Tamil joins "to", "of" and the like to the name's end, changing its last mark. */
+const isPart = (part: string, word: string) => part === word || /^\p{Script=Tamil}/u.test(part) && part.length >= 3 && word.startsWith(part.replace(/\p{M}$/u, ''));
+
+/** Words in a command that are neither its own nor the open person's name. */
+export function strayWords(text: string, person: string): string[] {
+  const mine = namesOf(person).parts;
+  return saidIn(text).filter((t) => !FILL.has(t.word) && !mine.some((n) => isPart(n, t.word))
+    && !((t.after || t.owned) && t.word.length >= 3 && mine.some((n) => n.startsWith(t.word)))).map((t) => t.word);
+}
+
+/** `another`: only someone else. `both`: the words fit the open person too. `unknown`: a name nobody in the team has. */
+export type Clash<T> = { fits: 'another' | 'both' | 'unknown'; people: T[] };
+
+/** Breaks between a name and the words for them. Soft ones (a comma, a stop, a tight hyphen) also stand inside a sentence. */
+const BREAK = /[:;∶=>→|()[\]\n]|\s+[-‐‑‒–—―−~]+|[-‐‑‒~]+\s|[–—―−]+|[,.!?。、]|[-‐‑‒]/g;
+const SOFT = /^[,.!?。、\-‐‑‒]$/;
+
+export function nameReader<T extends { name: string }>(open: T, team: readonly T[], titles: readonly string[] = []) {
+  const names = team.map((person) => ({ person, ...namesOf(person.name) }));
+  const mine = names.find((n) => n.person === open)?.parts ?? namesOf(open.name).parts;
+  const titled = new Set(titles.flatMap(partsOf));
+  const unspaced = [...new Set(names.flatMap((n) => n.parts.filter((p) => UNSPACED.test(p))))].sort((x, y) => y.length - x.length);
+  /** "批准陈伟明" holds a name with no space before it. */
+  const split = (raw: string) => unspaced.length ? raw.normalize('NFKC').replace(new RegExp(unspaced.join('|'), 'gu'), (m, at: number, all: string) =>
+    `${/[\p{L}\p{N}]/u.test(all[at - 1] ?? '') ? ' ' : ''}${m}${/[\p{L}\p{N}]/u.test(all[at + m.length] ?? '') ? ' ' : ''}`) : raw.normalize('NFKC');
+  const holding = (run: string[]) => names.filter((n) => run.every((w) => n.parts.some((p) => isPart(p, w))));
+  const starting = (w: string) => names.filter((n) => n.parts.some((p) => isPart(p, w) || w.length >= 3 && p.startsWith(w)));
+  const known = (w: string) => holding([w]).length > 0 || w.length >= 3 && !ORDINARY.has(w) && starting(w).length > 0;
+  const nobody = (w: string) => !COMMON.has(w) && !isNumber(w) && !titled.has(w) && !known(w);
+
+  /** Whole names come first, at any length; the start of a name counts only when no whole one does. */
+  function whom(said: Said[], how: 'command' | 'records' | 'passed' | 'address'): Clash<T> | null {
+    const command = how === 'command', address = how === 'address';
+    const found: (typeof names)[] = [];
+    for (let i = 0; i < said.length;) {
+      let end = i;
+      while (end < said.length && holding(said.slice(i, end + 1).map((t) => t.word)).length) end += 1;
+      const run = said.slice(i, Math.max(end, i + 1)), spoken = run.map((t) => t.word), next = said[i + run.length]?.word, first = i === 0;
+      i += run.length;
+      const whole = end > i - run.length ? holding(spoken) : [];
+      const marked = (t: Said) => t.after || t.owned || address || how === 'records' && t.given;
+      if (whole.length) {
+        const full = whole.filter((n) => n.base.length === spoken.length && n.base.every((p) => spoken.some((w) => isPart(p, w))));
+        const asName = run.some((t) => !ORDINARY.has(t.word) || marked(t) || t.capital) || first && isNumber(next) || run.length > 1 && full.length > 0;
+        // The open person's own full name is theirs, even where a longer name holds the same words.
+        if (asName && !(full.length === 1 && full[0].person === open)) found.push(whole);
+        continue;
+      }
+      const [t] = run;
+      if (t.word.length < 3 || ORDINARY.has(t.word) || !command && !marked(t)) continue;
+      const near = starting(t.word);
+      // "Alis results": the name with its apostrophe left out.
+      found.push(near.length || !command || !t.word.endsWith('s') ? near : starting(t.word.slice(0, -1)));
+    }
+    const clash = found.filter((f) => f.some((n) => n.person !== open));
+    const another = clash.filter((f) => !f.some((n) => n.person === open)), use = another.length ? another : clash;
+    return use.length ? { fits: another.length ? 'another' : 'both', people: [...new Set(use.flat().map((n) => n.person))] } : null;
+  }
+
+  /** "for Ng's plan" is for someone; "Learn from Ng" is not. Undefined: not an address. Null: the open person's. */
+  function addressed(segment: string, rule: { bare: 'any' | 'rare' | 'never'; strangers: 'any' | 'capital' | 'never' }): Clash<T> | null | undefined {
+    const said = saidIn(split(segment).replace(/^(\s*)([给給为為致对對])(?=\p{L})/u, '$1$2 '));
+    let led = false, strict = false;
+    while (said.length && (LED.has(said[0].word) || GREET.has(said[0].word)) && !(said.length === 1 && known(said[0].word))) { const { word } = said.shift()!; led ||= LED.has(word); strict = STRICT.has(word); }
+    const people = said.filter((t) => known(t.word));
+    if (people.length && said.every((t) => known(t.word) || FILLER.has(t.word))) {
+      const fits = led || rule.bare === 'any' || rule.bare === 'rare' && people.some((t) => !ORDINARY.has(t.word));
+      return fits ? whom(said, 'address') : undefined;
+    }
+    const rest = said.filter((t) => !FILLER.has(t.word) && !mine.includes(t.word));
+    const stranger = strict && rest.length > 0 && rest.length <= 3 && rest.every((t) => nobody(t.word))
+      && (rule.strangers === 'any' || rule.strangers === 'capital' && rest.every((t) => t.capital));
+    return stranger ? { fits: 'unknown', people: [] } : undefined;
+  }
+
+  /** Whom a comment, the talk or a KPI is for, from its first words. The longest reading wins: "Anne-Marie:" is not "Anne". */
+  function atStart(body: string): Clash<T> | null {
+    const text = body.normalize('NFKC').replace(/^[\s@([{"'*]+/, '');
+    for (const m of [...text.slice(0, 90).matchAll(BREAK)].reverse()) {
+      const soft = SOFT.test(m[0]), who = addressed(text.slice(0, m.index), { bare: soft ? 'rare' : 'any', strangers: soft ? 'never' : 'any' });
+      if (who !== undefined) return who;
+    }
+    const [first, second] = saidIn(split(text));
+    return first?.owned && known(first.word) && /^(?:plans?|goals?|review|results?|kpis?|competenc\w+|career|scorecard)$/.test(second?.word ?? '') ? whom([first], 'address') : null;
+  }
+  /** The same from its last words: "good - Ng", "good, for Ng". `title`: a KPI's or goal's name, where "for Ng" needs no break. */
+  function atEnd(body: string, title = false): Clash<T> | null {
+    const text = body.normalize('NFKC').replace(/[\s.!?)\]。"']+$/, ''), breaks = [...text.matchAll(BREAK)].slice(-4);
+    const inTitle = title ? text.match(/\s(?:for|of|to)\s+(?:(?!\s(?:for|of|to)\s).)+$/iu) : null;
+    if (inTitle) { const who = addressed(inTitle[0], { bare: 'never', strangers: 'capital' }); if (who) return who; }
+    // The longest reading wins here too: "- Anne-Marie" is not "Marie".
+    for (const at of breaks) {
+      const tail = text.slice(at.index + at[0].length), hard = !SOFT.test(at[0]) && !/[:;∶]/.test(at[0]) && !/\b(?:and|or)\b|&/i.test(tail);
+      const who = addressed(tail, { bare: hard ? 'any' : 'never', strangers: at[0] === '-' ? 'never' : 'capital' });
+      if (who !== undefined) return who;
+    }
+    return null;
+  }
+
+  /** A message for the review chat: every word is read, and a figure for a name nobody has is not passed on. */
+  function passedOn(raw: string, opens: boolean): Clash<T> | null {
+    // A KPI's or goal's own name is not a person's: "Set Grace period to 95".
+    let text = split(raw);
+    for (const title of titles) if (title.trim()) text = text.replace(new RegExp(title.normalize('NFKC').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), ' - ');
+    const said = saidIn(text), records = RECORDS.test(text) || said.some((t) => isNumber(t.word));
+    const who = whom(said, records ? 'records' : 'passed') ?? atStart(text) ?? (records ? atStart(text.slice(text.search(/[:：]/) + 1)) : null) ?? atEnd(text);
+    if (who) return who;
+    const han = text.match(HAN_COMMAND)?.[1];
+    if (han && !HAN_COMMON.test(han) && !mine.includes(han) && !titled.has(han)) return { fits: 'unknown', people: [] };
+    if (!records && !opens) return null;
+    const stranger = said.some((t, i) => nobody(t.word) && !mine.includes(t.word) && !(t.word.length >= 3 && mine.some((n) => n.startsWith(t.word)))
+      && (t.owned || t.after || records && t.given || opens && i > 0 && said[i - 1].word === 'open' || opens && t.capital && i === said.length - 1
+        || records && i === 0 && !RECORDS.test(text) && isNumber(said[1]?.word)));
+    return stranger ? { fits: 'unknown', people: [] } : null;
+  }
+
+  return { command: (raw: string) => whom(saidIn(split(raw)), 'command'), atStart, atEnd, passedOn };
+}

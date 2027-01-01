@@ -2,22 +2,25 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { requireModule } from '@/lib/authz';
-import { chairReviewPage } from '@/packs/performance/onehr/chair-review-service';
+import { chairTalentPage } from '@/packs/performance/onehr/chair-talent-service';
 import type { BoxPerson } from '@/packs/performance/onehr/yearend-talent-box-service';
+import { ChairInsight } from './insight';
 import { ChairTalentBoxScreen } from './screen';
+import { ChairTalentChat } from './talent-chat';
 
 /** The Executive Chairman's Talent Box, read only, over every business group. Anyone without his seat gets not found. */
 export default async function YearendChairTalentBoxPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireModule('performance');
   const q = await searchParams;
   const one = (key: string) => (typeof q[key] === 'string' ? (q[key] as string) : undefined);
-  const view = await chairReviewPage({ group: one('group'), unit: one('unit') });
-  if (!view) notFound();
+  const got = await chairTalentPage({ group: one('group'), unit: one('unit') }, one('show'));
+  if (!got) notFound();
+  const { view, insight, only, chat } = got;
   const t = await getTranslations('onehr.chairReview');
   const groupLabels = new Map(view.groups.map((g) => [g.key, g.label]));
   const unitLabels = new Map(view.units.map((u) => [u.key, u.label]));
   const axis = (band: string) => ({ band, isDefault: false, cameIn: null, remark: '', setByGroupPeople: false });
-  const people: BoxPerson[] = view.people.map((p) => ({
+  const people: BoxPerson[] = view.people.filter((p) => !only || only.has(p.id)).map((p) => ({
     id: p.id, name: p.name, placed: true, pm: axis(p.performance), pot: axis(p.potential), reason: t('readOnly'),
     company: view.group ? unitLabels.get(p.unit) ?? p.company : [groupLabels.get(p.group), p.company].filter(Boolean).join(' · '),
   }));
@@ -49,6 +52,12 @@ export default async function YearendChairTalentBoxPage({ searchParams }: { sear
             t(u.locked ? 'unitLocked' : 'groupCount', { label: u.label, n: u.n })))}
         </nav>
       ) : null}
+      {only ? (
+        <p id="chair-show" className="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-muted px-3 py-2 text-sm">
+          <span>{t('insight.only', { n: people.length })}</span>
+          <Link className="ml-auto text-primary" href={view.group ? groupHref : '?'}>{t('insight.showAll')}</Link>
+        </p>
+      ) : null}
       {view.totals ? (
         <p className="mt-3 text-sm text-muted-foreground">
           {[view.releasedAt ? t('releasedOn', { date: view.releasedAt }) : null,
@@ -65,8 +74,12 @@ export default async function YearendChairTalentBoxPage({ searchParams }: { sear
   } : null;
   const picked = new URLSearchParams([['group', view.group], ['unit', view.unit]].filter(([, v]) => v)).toString();
   return (
-    <ChairTalentBoxScreen key={`${view.group}|${view.unit}`} title={t('title')} unit={view.label ?? t('allGroups')} nav={nav}
-      download={{ href: `/performance/yearend/talent-box/chair/stars${picked ? `?${picked}` : ''}`, label: t('stars.download'), title: t('stars.downloadTitle') }}
-      notReleased={notReleased} box={{ people, pat: null, locked: true, closedReason: t('readOnly') }} />
+    <>
+      {insight ? <ChairInsight insight={insight} /> : null}
+      <ChairTalentBoxScreen key={`${view.group}|${view.unit}|${only ? one('show') : ''}`} title={t('title')} unit={view.label ?? t('allGroups')} nav={nav}
+        download={{ href: `/performance/yearend/talent-box/chair/stars${picked ? `?${picked}` : ''}`, label: t('stars.download'), title: t('stars.downloadTitle') }}
+        notReleased={notReleased} box={{ people, pat: null, locked: true, closedReason: t('readOnly') }} />
+      {chat ? <ChairTalentChat panel={chat} /> : null}
+    </>
   );
 }

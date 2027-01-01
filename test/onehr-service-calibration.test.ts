@@ -459,15 +459,19 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const final=(await view(self)).plans[0];expect(final).toMatchObject({status:'closed',managerComment:'The planned workshop will develop facilitation.',conversation:'We discussed the workshop and reflection.',conversationHeldOn:null});expect(final.goals.find(g=>g.id===goalId)?.managerComment).toBe('Include a retrospective after the workshop.');
     expect((await view(self)).careerProfile?.managerComment).toBe('Practise facilitation with an experienced colleague.');expect(generateDraft).not.toHaveBeenCalled();
   });
-  it('allows an assigned co-reviewer to own overall plan feedback when the line manager is outside the KPI chain or inactive',async()=>{
-    const {matrix,plan}=await reviewerPlan(true);expect((await view()).planRemarkWriter).toBe(false);expect((await view(matrix.ctx)).planRemarkWriter).toBe(true);
-    await perf.sendReviewMessage(matrix.ctx,reviewId,'career',null,randomUUID(),'Plan comment: Agreed learning actions for the assigned work.');
-    expect((await view(matrix.ctx)).plans[0].managerComment).toBe('Agreed learning actions for the assigned work.');expect((await view(self)).plans[0].managerComment).toBe('');
-    await expect(perf.reviewOnehrPlan(mgr,plan.id,(await view()).plans[0].revision,'Outside-chain overwrite','')).rejects.toThrow(/eligible line manager/);
-    // With the line manager restored into the chain, losing their active login transfers the fallback.
-    const id=(await view(a)).kpis[0].id;await perf.assignAssessmentKpiModerator(a,reviewId,(await view(a)).revision,id,manager.employmentId);expect((await view(matrix.ctx)).planRemarkWriter).toBe(false);
+  it('keeps overall plan feedback with a line manager who approves no KPI, and passes it to the assigned co-reviewer once that login is out of use',async()=>{
+    const {matrix,plan}=await reviewerPlan(true);expect((await view()).planRemarkWriter).toBe(true);expect((await view(matrix.ctx)).planRemarkWriter).toBe(false);
+    await expect(perf.sendReviewMessage(matrix.ctx,reviewId,'career',null,randomUUID(),'Plan comment: Agreed learning actions for the assigned work.')).rejects.toThrow(/eligible line manager/);
+    await expect(perf.reviewOnehrPlan(matrix.ctx,plan.id,(await view(matrix.ctx)).plans[0].revision,'Approver overwrite','')).rejects.toThrow(/eligible line manager/);
+    await perf.reviewOnehrPlan(mgr,plan.id,(await view()).plans[0].revision,'Agreed learning actions for the year.','');
+    expect((await view(matrix.ctx)).plans[0].managerComment).toBe('Agreed learning actions for the year.');expect((await view(self)).plans[0].managerComment).toBe('');
     await owner.db.update(schema.appUser).set({archivedAt:new Date()}).where(eq(schema.appUser.id,mgr.userId!));expect((await view(matrix.ctx)).planRemarkWriter).toBe(true);
-    await perf.reviewOnehrPlan(matrix.ctx,plan.id,(await view(matrix.ctx)).plans[0].revision,'Revised with the available assigned reviewer.','');expect((await view(matrix.ctx)).plans[0].managerComment).toBe('Revised with the available assigned reviewer.');expect((await view(self)).plans[0].managerComment).toBe('');
+    await perf.sendReviewMessage(matrix.ctx,reviewId,'career',null,randomUUID(),'Plan comment: Revised with the available assigned reviewer.');
+    // Back in use: the remark someone else wrote is still shown to the line manager, who may change it.
+    await owner.db.update(schema.appUser).set({archivedAt:null}).where(eq(schema.appUser.id,mgr.userId!));
+    expect(await view()).toMatchObject({planRemarkWriter:true,plans:[{managerComment:'Revised with the available assigned reviewer.'}]});expect((await view(matrix.ctx)).planRemarkWriter).toBe(false);
+    await perf.reviewOnehrPlan(mgr,plan.id,(await view()).plans[0].revision,'Revised with the available assigned reviewer.','We talked it through.',true);
+    expect((await view(self)).plans[0]).toMatchObject({status:'closed',managerComment:'Revised with the available assigned reviewer.'});
   });
   it('confirms only explicit human KPI instructions, keeps the remaining private values and rolls back stale conversations',async()=>{
     const ids=[randomUUID(),randomUUID()],scoring={mechanism:'A' as const,method:'more' as const,rates:[0,50,100,150,200] as [number,number,number,number,number]};

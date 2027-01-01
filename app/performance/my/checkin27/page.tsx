@@ -5,6 +5,7 @@ import { Card } from '@/components/ui';
 import {
   NOTHING_RUNS, NO_PLAN, STATUSES, STATUS_LABEL, day, itemLabel, type QuarterWindow,
 } from '@/packs/performance/onehr/idp27-checkin-model';
+import { idp27Model } from '@/packs/performance/onehr/idp27-ai';
 import { readMyIdp27Checkin } from '@/packs/performance/onehr/idp27-checkin-service';
 import { Idp27CheckinForm } from './form';
 
@@ -20,12 +21,13 @@ export default async function Checkin27Page({ searchParams }: { searchParams: Pr
   if (!view) return <main className="p-4"><p className="text-sm text-muted-foreground">{NO_PLAN}</p></main>;
   const { now, cards } = view;
   const next = view.windows.find((w) => w.state === 'not_yet');
+  const ai = !!now && !now.shut && !!await idp27Model(s);
   const opens = next?.opens ? `Q${next.q} check-in opens ${day(next.opens)}.` : '';
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
       <h1 className="text-lg font-semibold">{view.year} development plan · set on {view.setOn}</h1>
       {now && !now.submittedOn && (now.asked.length
-        ? <Idp27CheckinForm key={`${view.cycleId}-${now.q}`} cycleId={view.cycleId} now={{ ...now, dueLabel: day(now.due) }} />
+        ? <Idp27CheckinForm key={`${view.cycleId}-${now.q}`} cycleId={view.cycleId} now={{ ...now, dueLabel: day(now.due) }} ai={ai} />
         : <p className="text-sm text-muted-foreground">{NOTHING_RUNS}</p>)}
       {now?.submittedOn && <p className="text-sm">Your Q{now.q} check-in is in ({now.submittedOn}).{opens && ` Your ${opens}`}</p>}
       {!now && opens && <p className="text-sm">Your {opens}</p>}

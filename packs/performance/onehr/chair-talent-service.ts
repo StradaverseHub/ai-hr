@@ -1,0 +1,113 @@
+/** The Executive Chairman's talent chat and insight on this app's session and logins. The database answers the holder of the seat only,
+ * signed in as himself and with the switch on (migration 20031); everyone else gets null, which the caller shows as not found. */
+import { sql } from 'drizzle-orm';
+import { getTranslations } from 'next-intl/server';
+import { z } from 'zod';
+import { withTenant, type SessionContext, type Tx } from '@/db/client';
+import { scopedSession } from '@/lib/scope';
+import { todayInKualaLumpur } from '@/lib/hr-date';
+import { CHAIR_CHIPS, CHAIR_TALENT, EMPTY_STATE, chairInsight, chairTalentLeaks, insightPeople, readCommand, runTool, talentWorld, type ChairRender, type ChairState, type Say, type TalentJobs, type TalentRow, type ToolResult } from './chair-talent-model';
+import { chairView, type ChairPick, type ChairReview, type ChairView } from './chair-review-model';
+import { loadChairReview } from './chair-review-service';
+import { chairOn } from './core-live-result';
+import { audit } from './review-access';
+import { screenMessage } from './source-screen';
+
+export type ChairReply = {
+  say: string; render?: ChairRender; quick: string[]; state: ChairState; chatId: string | null;
+  /** False when nothing was kept: asked too fast, or an empty message. */
+  kept: boolean;
+};
+export type ChairChat = { id: string; at: string; messages: { role: 'user' | 'assistant'; text: string }[] };
+export type ChairPanel = { chips: string[]; chats: ChairChat[] };
+
+const reading = z.object({ title: z.string().max(80), gradeMin: z.number().int(), gradeMax: z.number().int().nullable(), skills: z.array(z.string().max(300)).max(12), newSkills: z.array(z.string().max(60)).max(6) });
+const stateSchema = z.object({ listed: z.array(z.number().int()).max(CHAIR_TALENT.listMax), reading: reading.nullable(), waiting: z.enum(['skills', 'grade', 'role', 'people']).nullable() });
+const askSchema = z.object({ message: z.string().max(10_000), chatId: z.uuid().nullable(), state: stateSchema });
+
+const words = async (): Promise<Say> => {
+  const t = await getTranslations('onehr.chairTalent.say');
+  return (key, values) => t(key as never, values as never);
+};
+const onTx = async (tx: Tx): Promise<boolean> => (await tx.execute<{ ok: boolean }>(sql`select app.onehr_chair_talent_on() as ok`))[0]?.ok === true;
+
+async function loadWorld(s: SessionContext, review: ChairReview, say: Say) {
+  const got = await withTenant(s, async (tx) => {
+    const [row] = await tx.execute<{ people: TalentRow[] | null; jobs: TalentJobs | null }>(sql`select app.onehr_chair_talent_people() as people, app.onehr_chair_talent_jobs() as jobs`);
+    return row;
+  });
+  if (!got?.people) return null;
+  return talentWorld(got.people, got.jobs ?? { profiles: [], skills: [], careerRoutes: [], keyRule: {} }, review, todayInKualaLumpur(), say);
+}
+
+/** What the panel opens with: the chips and his kept chats. Null for anyone else and while the switch is off. */
+export async function chairTalentPanel(s: SessionContext): Promise<ChairPanel | null> {
+  if (!chairOn(process.env)) return null;
+  return withTenant(s, async (tx) => {
+    if (!await onTx(tx)) return null;
+    const rows = await tx.execute<{ id: string; at: string; messages: ChairChat['messages'] }>(sql`select id, to_jsonb(last_at)#>>'{}' as at, messages from app.onehr_chair_chats()`);
+    return { chips: [...CHAIR_CHIPS], chats: rows.map((r) => ({ id: r.id, at: r.at, messages: r.messages.map(({ role, text }) => ({ role, text })) })) };
+  });
+}
+
+/** One question. In live OneHR's order: the seat, the six a minute (counted and logged before anything reads the words), the screen, the
+ * tool, the leak check, and only then is it kept and shown. */
+export async function askChairTalent(s: SessionContext, raw: unknown): Promise<ChairReply | null> {
+  if (!chairOn(process.env)) return null;
+  const input = askSchema.parse(raw), say = await words(), message = input.message.trim().slice(0, CHAIR_TALENT.messageMax);
+  const counted = await withTenant(s, async (tx) => {
+    if (!await onTx(tx)) return null;
+    if (!message) return 'empty' as const;
+    const [row] = await tx.execute<{ ok: boolean | null }>(sql`select app.onehr_chair_chat_ask() as ok`);
+    return row?.ok ?? null;
+  });
+  if (counted === null) return null;
+  const plain = (text: string, kept: boolean): ChairReply => ({ say: text, quick: [], state: input.state, chatId: input.chatId, kept });
+  if (counted === 'empty') return plain(say('empty'), false);
+  if (!counted) return plain(say('slowed'), false);
+
+  const blocked = screenMessage(message);
+  let done: Pick<ToolResult, 'say' | 'render' | 'quick' | 'state'> & Partial<ToolResult>;
+  if (blocked) done = { say: say(blocked === 'not_allowed' ? 'notAllowed' : 'outside'), quick: [], state: { ...input.state, waiting: null } };
+  else {
+    const got = await loadChairReview(s);
+    const world = got && await loadWorld(s, got.review, say);
+    if (!world) return null;
+    const command = readCommand(world, message, input.state, say);
+    done = command ? runTool(world, command, input.state, say) : { say: say('unread'), quick: [...CHAIR_CHIPS], state: { ...EMPTY_STATE, reading: input.state.reading } };
+  }
+  // A reply that carries the AI's own instructions is dropped whole: nothing of it is shown, kept or logged as shown.
+  if (chairTalentLeaks([done.say, done.render, done.quick, done.state])) done = { say: say('outside'), quick: [], state: EMPTY_STATE };
+
+  const chatId = await withTenant(s, async (tx) => {
+    const [row] = await tx.execute<{ id: string | null }>(sql`select app.onehr_chair_chat_save(${input.chatId}::uuid, ${message}, ${done.say}) as id`);
+    if (!row?.id) return null;
+    if (done.found !== undefined) await audit(tx, s, s.tenantId, 'chair-talent-listed', { tool: done.tool, found: done.found });
+    for (const employment of done.opened ?? []) if (employment) await audit(tx, s, employment, 'chair-talent-person', { how: done.how });
+    return row.id;
+  });
+  // The seat or the switch went while this was worked out: nothing is shown.
+  if (!chatId) return null;
+  return { say: done.say, render: done.render, quick: done.quick, state: done.state, chatId, kept: true };
+}
+
+/** Takes one of his chats off his list. */
+export async function hideChairChat(s: SessionContext, id: unknown): Promise<boolean | null> {
+  const wanted = z.uuid().parse(id);
+  if (!chairOn(process.env)) return null;
+  return withTenant(s, async (tx) => {
+    if (!await onTx(tx)) return null;
+    const [row] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_chair_chat_hide(${wanted}::uuid) as ok`);
+    return row?.ok === true;
+  });
+}
+
+/** His Talent Box page: the box, the insight over it, the people an insight's link narrows it to, and the chat while it is on. */
+export async function chairTalentPage(pick: ChairPick, show?: string): Promise<{
+  view: ChairView; insight: ReturnType<typeof chairInsight>; only: ReadonlySet<number> | null; chat: ChairPanel | null;
+} | null> {
+  const { s } = await scopedSession();
+  const got = await loadChairReview(s);
+  if (!got) return null;
+  return { view: chairView(got.review, pick), insight: chairInsight(got.review, await words()), only: insightPeople(got.review, show), chat: await chairTalentPanel(s) };
+}

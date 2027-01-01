@@ -6,7 +6,7 @@ import {
   CHECKIN_CAPS, REMARK_PROMPTS, STATUSES, day, type Answer, type CheckinItem,
 } from '@/packs/performance/onehr/idp27-checkin-model';
 import { KIND_LABEL } from '@/packs/performance/onehr/idp27-plan-model';
-import { writeIdp27CheckinAction } from '@/app/performance/idp27-checkin-actions';
+import { suggestIdp27RemarkAction, writeIdp27CheckinAction } from '@/app/performance/idp27-checkin-actions';
 
 interface Now {
   q: number; dueLabel: string; revision: number; shut: string | null;
@@ -16,7 +16,7 @@ interface Now {
 const BLANK: Answer = { status: null, remark: '', measure: '' };
 const isPerson = (it: CheckinItem) => it.kind === 'shadowing' || it.kind === 'mentor' || it.kind === 'coach';
 
-export function Idp27CheckinForm({ cycleId, now }: { cycleId: string; now: Now }) {
+export function Idp27CheckinForm({ cycleId, now, ai }: { cycleId: string; now: Now; ai: boolean }) {
   const [work, setWork] = useState<Record<string, Answer>>(
     () => Object.fromEntries(now.asked.map((it) => [it.id, now.answers[it.id] ?? BLANK])));
   const [revision, setRevision] = useState(now.revision);
@@ -25,6 +25,9 @@ export function Idp27CheckinForm({ cycleId, now }: { cycleId: string; now: Now }
   const [note, setNote] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [busy, start] = useTransition();
+  // The words each remark held before AI+ wrote over them.
+  const [undo, setUndo] = useState<Record<string, string>>({});
+  const [wording, startWording] = useTransition();
   const dirty = JSON.stringify(work) !== kept;
   const off = !!now.shut || busy;
 
@@ -38,6 +41,22 @@ export function Idp27CheckinForm({ cycleId, now }: { cycleId: string; now: Now }
   const change = (id: string, patch: Partial<Answer>) => {
     setWork((w) => ({ ...w, [id]: { ...w[id], ...patch } }));
     setNote('');
+  };
+
+  const wordIt = (id: string) => startWording(async () => {
+    setError(''); setNote('AI+ is wording it…');
+    const notes = work[id].remark;
+    try {
+      const reply = await suggestIdp27RemarkAction(cycleId, now.q, id, notes);
+      if ('error' in reply) { setNote(''); setError(reply.error); return; }
+      setUndo((u) => ({ ...u, [id]: notes }));
+      change(id, { remark: reply.remark });
+      setNote('AI+ worded it from your notes. Read it and change what you like; nothing is saved until you save.');
+    } catch { setNote(''); setError("AI+ couldn't word that. Write it yourself, or try again."); }
+  });
+  const takeBack = (id: string) => {
+    change(id, { remark: undo[id] });
+    setUndo((u) => Object.fromEntries(Object.entries(u).filter(([key]) => key !== id)));
   };
 
   const send = (submit: boolean) => start(async () => {
@@ -96,17 +115,23 @@ export function Idp27CheckinForm({ cycleId, now }: { cycleId: string; now: Now }
               <span className="text-muted-foreground">
                 Remark <span className={words > CHECKIN_CAPS.words ? 'text-destructive' : ''}>· {words} of {CHECKIN_CAPS.words} words</span>
               </span>
-              <textarea className={`${inputCls} h-auto`} rows={5} value={a.remark} disabled={!!now.shut}
+              <textarea className={`${inputCls} h-auto`} rows={5} value={a.remark} disabled={!!now.shut || wording}
                 placeholder={REMARK_PROMPTS.join('\n')} onChange={(e) => change(it.id, { remark: e.target.value })} />
             </label>
+            {!now.shut && (ai || it.id in undo) && (
+              <div className="flex flex-wrap justify-end gap-2">
+                {it.id in undo && <Button type="button" variant="outline" size="sm" disabled={off || wording} onClick={() => takeBack(it.id)}>Undo AI+ words</Button>}
+                {ai && <Button type="button" variant="outline" size="sm" disabled={off || wording} onClick={() => wordIt(it.id)}>Word it with AI+</Button>}
+              </div>
+            )}
           </div>
         );
       })}
       {error && <ErrorBanner message={error} />}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <span role="status" className="text-sm text-muted-foreground">{note}</span>
-        <Button type="button" variant="outline" disabled={off} onClick={() => send(false)}>Save for later</Button>
-        <Button type="button" disabled={off} onClick={ask}>Submit check-in</Button>
+        <Button type="button" variant="outline" disabled={off || wording} onClick={() => send(false)}>Save for later</Button>
+        <Button type="button" disabled={off || wording} onClick={ask}>Submit check-in</Button>
       </div>
       {confirming && <ConfirmDialog variant="default" title={`Submit your Q${now.q} check-in?`}
         description="Once it's in, it's final: your line manager sees it and may add feedback." confirmLabel="Submit check-in"

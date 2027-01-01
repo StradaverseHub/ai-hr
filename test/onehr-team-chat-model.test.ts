@@ -1,0 +1,137 @@
+/** How the team chat reads who and what a message means. Every name here is invented. */
+import { describe, expect, it } from 'vitest';
+import { namesAnother, readTeamIntent, type TeamIntent } from '../packs/performance/onehr/team-chat-model';
+import { CROSSED, FORMS, NAMES, OPEN_NAME } from './onehr-team-chat-name-table';
+
+const people = (...names: string[]) => names.map((name) => ({ name }));
+/** What becomes of a message with the first person open: an act on them, a refusal, or whom it names instead. */
+function read(message: string, names: string[]): string {
+  const team = people(...names), [open] = team, intent = readTeamIntent(message, open.name);
+  const clash = namesAnother(message, intent.kind, open, team);
+  return clash ? `${clash.fits}: ${clash.people.map((p) => p.name).join(', ')}` : intent.kind;
+}
+
+/** Every act, with the place a name goes. */
+const ACTS = ['Lock the KPI results for @', "Lock @'s KPI results", 'Confirm KPI for @: Example delivery', "Approve @'s competencies", 'Approve competencies for @', "Close @'s development plan", 'Close the plan for @: we talked', 'Lock it for @', 'approve everything for @'];
+const COMMENTS = ['Goal comment for @: Facilitation: good', 'Plan comment for @: good', "Career comment on @'s plan: good"];
+const PASSED_ON = ['Record 95 for @', "Show @'s figures", 'Set the first result to 95 for @'];
+
+describe('a message that names someone', () => {
+  const OPEN = 'Example Subject';
+  it.each([
+    // Short names, names that are ordinary or command words, marks, hyphens and full names.
+    ['Ng', 'Ng Sample'], ['ng', 'Ng Sample'], ['Li', 'Li Sample'], ['May', 'May Sample'], ['may', 'May Sample'], ['Will', 'Will Sample'], ['Mark', 'Mark Sample'], ['mark', 'Mark Sample'], ['Grace', 'Grace Sample'],
+    ['An', 'An Sample'], ['Plan', 'Plan Sample'], ['Zoe', 'Zoë Sample'], ['Anne-Marie', 'Anne-Marie Sample'], ["O'Dell", "Pat O'Dell"], ['Ng Sample', 'Ng Sample'], ['May Will Mark', 'May Will Mark'], ['Samp', 'Ng Sample'],
+  ])('never acts on the open person for "%s"', (said, name) => {
+    for (const form of [...ACTS, ...COMMENTS, ...PASSED_ON]) expect(read(form.replace('@', said), [OPEN, name]), form.replace('@', said)).toBe(`another: ${name}`);
+  });
+
+  it.each([
+    ['Ali', ['Alison Sample', 'Ali Example'], 'another: Ali Example'],
+    ['Alison', ['Ali Example', 'Alison Sample'], 'another: Alison Sample'],
+    ['Mei Tan', ['Mei Ling Tan', 'Mei Tan'], 'both: Mei Ling Tan, Mei Tan'],
+    ['Mei', ['Mei Ling Tan', 'Mei Sample'], 'both: Mei Ling Tan, Mei Sample'],
+    ['Tan', ['Mei Ling Tan', 'Example Tan'], 'both: Mei Ling Tan, Example Tan'],
+    ['Ali', ['Ali Sample', 'Ali Example'], 'both: Ali Sample, Ali Example'],
+    ['Exam', ['Example Subject', 'Examiner Sample'], 'both: Example Subject, Examiner Sample'],
+    ['Mei and Ng', ['Mei Ling Tan', 'Ng Sample'], 'another: Ng Sample'],
+    ['Mei and may', ['Mei Ling Tan', 'May Sample'], 'another: May Sample'],
+  ])('asks, or opens the other one, for "%s" among %j', (said, names, expected) => {
+    for (const form of [...ACTS, ...COMMENTS, ...PASSED_ON]) expect(read(form.replace('@', said), names), form.replace('@', said)).toBe(expected);
+  });
+
+  it.each([
+    ['Example', ['Example Subject', 'Sample Colleague']], ['Exam', ['Example Subject', 'Sample Colleague']], ['Mei Tan', ['Mei Tan', 'Mei Ling Tan']], ['Mei Ling Tan', ['Mei Ling Tan', 'Mei Tan']], ['Ng', ['Ng Sample', 'Ali Example']], ['May', ['May Sample', 'Ali Example']],
+  ])('acts on the open person by their own name: "%s"', (said, names) => {
+    for (const form of ACTS.filter((a) => !a.startsWith('Confirm KPI for'))) expect(read(form.replace('@', said), names), form.replace('@', said)).toBe('act');
+    for (const form of PASSED_ON) expect(['other', 'open', 'band'], form).toContain(read(form.replace('@', said), names));
+  });
+
+  it('refuses a name nobody in the team has, in every act and comment', () => {
+    for (const said of ['Zorro', 'zo', 'Exampleton', 'Example Zorro']) for (const form of [...ACTS, ...COMMENTS]) expect(read(form.replace('@', said), [OPEN, 'Sample Colleague']), form.replace('@', said)).toBe('unread');
+  });
+
+  it('reads a name written as one without "for", and a name with its apostrophe left out', () => {
+    expect(read('Approve May competencies', [OPEN, 'May Sample'])).toBe('another: May Sample');
+    expect(read('Approve Alis competencies', [OPEN, 'Ali Sample'])).toBe('another: Ali Sample');
+    expect(read('approve ng competencies', [OPEN, 'Ng Sample'])).toBe('another: Ng Sample');
+    expect(read('Approve the competencies but not for Ng', [OPEN, 'Ng Sample'])).toBe('another: Ng Sample');
+  });
+
+  it('leaves a colleague mentioned inside a comment, the talk or a KPI title alone', () => {
+    const team = [OPEN, 'Ng Sample', 'May Example'];
+    for (const words of ["Plan comment: Learn from Ng and do May's course.", 'Goal comment: Facilitation: Run one for May.', "Career comment: Could take Ng's role."]) expect(read(words, team), words).toBe('comment');
+    for (const words of ['Close development plan: Ng will coach.', "Confirm KPI: Ng's accounts"]) expect(read(words, team), words).toBe('act');
+  });
+
+  it('does not take ordinary words for a name', () => {
+    const team = [OPEN, 'May Will', 'Mark An', 'Grace So', 'Low Long'];
+    for (const words of ['Is there anything I may add so it will not look low?', 'What mark would be an average one for the year?', 'Set sales to 95']) expect(read(words, team), words).not.toMatch(/another|both/);
+    for (const words of ['Approve the competencies', 'approve it now please', 'Close development plan', 'Lock all KPI results']) expect(read(words, team), words).toBe('act');
+  });
+});
+
+describe('every kind of name, in every place, in every kind of message', () => {
+  const titles = ['Facilitation', 'Example delivery'];
+  const clashOf = (words: string, names: string[], known = titles) => { const team = people(...names); return namesAnother(words, readTeamIntent(words, names[0]).kind, team[0], team, known); };
+  it.each(NAMES.map((row) => [row.kind, row.said, row] as const))('is never for the open person: %s, "%s"', (_kind, _said, row) => {
+    const mine = CROSSED.filter((c) => c.row === row), wrong: string[] = [];
+    for (const { words } of mine) {
+      const clash = clashOf(words, [OPEN_NAME, ...row.team]);
+      const got = clash ? clash.fits === 'another' && clash.people.length > 1 ? 'several' : clash.fits : readTeamIntent(words, OPEN_NAME).kind;
+      // An unknown name before the colon is a stray word, which is refused as well.
+      if (got !== row.expected && !(row.expected === 'unknown' && got === 'unread')) wrong.push(`${words} => ${got}`);
+    }
+    expect(wrong).toEqual([]);
+    expect(new Set(mine.map((c) => c.kind))).toEqual(new Set(Object.keys(FORMS)));
+  });
+
+  it('still takes a comment for the open person, with their own name or a teammate mentioned in it', () => {
+    const team = [OPEN_NAME, 'Ng Sample', 'May Colleague', 'Mark An', 'Anne-Marie Tan'];
+    for (const words of ["Plan comment: Learn from Ng and do May's course.", 'Plan comment: Shadow Ng - twice a month', 'Plan comment: Good work - keep going', 'Plan comment: a well-run year', 'Plan comment: For next year: improve', 'Plan comment: Strengths: clear; to improve: speed', 'Plan comment: To improve delivery - join the May course',
+      'Plan comment: In May: start the course', 'Career comment: Ready for more, with support from Ng.', `Plan comment: ${OPEN_NAME}: good`, 'Plan comment: for Example: good', 'Goal comment: Leadership: good', 'Goal comment: [Facilitation]: Run one for May.', 'Goal comment: Facilitation: For next year: lead two', 'Career comment: To be promoted: needs two projects']) expect([words, clashOf(words, team)]).toEqual([words, null]);
+    for (const words of ['Record 95 for sales', 'Give sales 95', 'Sales: 95', 'Set Example to 95', 'Give me ideas', '批准计划', '给他95分']) expect([words, clashOf(words, team)]).toEqual([words, null]);
+  });
+
+  it("does not take the review's own KPI and goal names for a person", () => {
+    const team = [OPEN_NAME, 'Grace Sample', 'May Colleague'], known = ['Grace period', 'May'];
+    for (const words of ['Set Grace period to 95', 'Goal comment: May: good', 'Confirm KPI: Grace period']) {
+      expect([words, clashOf(words, team, known)]).toEqual([words, null]);
+    }
+    expect(clashOf('Goal comment: May: for Grace: good', team, known)).toMatchObject({ fits: 'another', people: [{ name: 'Grace Sample' }] });
+  });
+});
+
+describe('the words a command leaves over', () => {
+  const ACT = ['Lock the KPI results', 'Approve the competencies', 'Close the plan', 'Lock it', 'Approve everything'];
+  it('refuses every act with a word it would drop', () => {
+    for (const act of ACT) for (const more of ['but change statement 3 to no', 'for everyone', 'for both', 'for all', 'for the rest', 'and tell me who is left', 'and raise the band', 'with a note', 'except statement 3', 'last Tuesday', '3', 'for my team', 'as agreed']) {
+      expect(readTeamIntent(`${act} ${more}`, 'Example Subject').kind, `${act} ${more}`).toBe('unread');
+    }
+  });
+  it('refuses words after a colon that only closing a plan records', () => {
+    for (const words of ['close it: talked about next year', 'Lock the KPI results: well done', 'Approve the competencies: well done', 'approve everything: all good', 'lock: fine', 'Confirm KPI: ', 'close it on 2027-01-04']) {
+      const intent: TeamIntent = readTeamIntent(words, 'Example Subject');
+      expect(intent.kind, words).toBe(words === 'Confirm KPI: ' ? 'act' : 'unread');
+    }
+    expect(readTeamIntent('close the plan: talked about next year')).toEqual({ kind: 'act', acts: ['plan'], not: [], heldOn: null, text: 'talked about next year' });
+  });
+  it('refuses a part left out with more in it', () => {
+    expect(readTeamIntent('approve the plan, not the competencies for statement 2').kind).toBe('unread');
+    for (const words of ['Approve the competencies but not now', 'approve the plan but not for her']) expect(readTeamIntent(words).kind, words).toBe('unread');
+  });
+  it('tells how a comment starts instead of passing on one the review chat would not read', () => {
+    for (const words of ['Please plan comment: good', 'Plan comments: good', 'Goal comment on the first goal: good']) expect(readTeamIntent(words, 'Example Subject').kind, words).toBe('unread');
+  });
+  it.each([
+    ['Confirm all KPI results', ['results']], ['lock the kpis', ['results']], ['Ok, lock the KPI results now please', ['results']], ['Could you please approve the results?', ['results']], ['sign off the scorecard', ['results']],
+    ['Approve competency review', ['competencies']], ['approve the competency results', ['competencies']], ['approve only the competencies, thanks', ['competencies']], ['Approve the competencies for Example', ['competencies']],
+    ['Close development plan', ['plan']], ["close Example's career plan", ['plan']], ['Close the plan held on 2027-01-04', ['plan']],
+    ['lock it', []], ['approve both', []], ['approve everything', []], ['submit that', []], ['approve it for him', []],
+  ])('still does the ordinary "%s"', (words, acts) => {
+    expect(readTeamIntent(words, 'Example Subject')).toMatchObject({ kind: 'act', acts });
+  });
+  it('still answers what is not a command', () => {
+    for (const [words, kind] of [['Who is left?', 'left'], ['can you confirm who is left?', 'left'], ['yes', 'hold'], ['approve', 'hold'], ["don't close the plan", 'hold'], ['Open Ng', 'open'], ['raise the band', 'band'], ['How did the year go?', 'other']] as const) expect(readTeamIntent(words, 'Example Subject').kind, words).toBe(kind);
+  });
+});

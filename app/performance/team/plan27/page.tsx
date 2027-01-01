@@ -3,6 +3,7 @@ import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
 import { Card, ErrorBanner } from '@/components/ui';
 import { PlanRefused } from '@/packs/performance/onehr/idp27-plan-model';
+import { idp27Model } from '@/packs/performance/onehr/idp27-ai';
 import { readIdp27Plan } from '@/packs/performance/onehr/idp27-plan-service';
 import { idp27Cycle, listIdp27Team } from '@/packs/performance/onehr/idp27-team-view';
 import { Idp27Editor } from './editor';
@@ -24,6 +25,7 @@ export default async function Plan27Page({ searchParams }: { searchParams: Promi
     try { view = await readIdp27Plan(s, cycleId, picked.employmentId); }
     catch (e) { if (!(e instanceof PlanRefused)) throw e; refused = e.message; }
   }
+  const ai = !!view?.editable && !!await idp27Model(s);
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
       {refused && <ErrorBanner message={refused} />}
@@ -31,7 +33,7 @@ export default async function Plan27Page({ searchParams }: { searchParams: Promi
         <>
           <p className="text-sm"><Link href={PAGE} className="text-muted-foreground hover:text-foreground">Back to your people</Link></p>
           <h1 className="text-lg font-semibold">{picked.name}</h1>
-          <Idp27Editor key={picked.employmentId} cycleId={cycleId} employmentId={picked.employmentId} view={view} />
+          <Idp27Editor key={picked.employmentId} cycleId={cycleId} employmentId={picked.employmentId} view={view} ai={ai} />
         </>
       ) : (
         <Card>

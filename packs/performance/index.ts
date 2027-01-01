@@ -164,8 +164,16 @@ export const performancePack: ModulePack = {
     { table: 'performance_assessment_unit_exclusion', note: 'cycle exclusion rule: a company or exact department not taking part in a cycle; ended, never deleted (D-P1-22, ADR-0150)' },
     { table: 'performance_assessment_unit_exclusion_pin', note: 'employments a closed cycle\'s exclusion rules covered on its close day (D-P1-22 D8)' },
     { table: 'performance_assessment_release_notice', note: 'append-only ledger of release notices, one per review, component, step and recipient; no band (WP-E)' },
-
-
+    { table: 'performance_onehr_late_pass', note: 'dated pass that opens one closed step for one person; closed, never deleted' },
+    { table: 'performance_onehr_reopen', note: 'submitted step opened again for one person, with its reason; the submission is kept' },
+    { table: 'performance_onehr_bu_kpi', note: 'KPI set for one unit in one cycle; taken off by a stamp, never deleted' },
+    { table: 'performance_onehr_idp27_plan', note: 'yearly development plan, one per person and cycle' },
+    { table: 'performance_onehr_idp27_item', note: 'skills and strengths a yearly development plan covers' },
+    { table: 'performance_onehr_idp27_point', note: 'learning, KPI and topic lines under a development plan item' },
+    { table: 'performance_onehr_idp27_checkin', note: 'quarterly development check-in, with the plan as it stood when submitted' },
+    { table: 'performance_onehr_idp27_checkin_item', note: 'answers in a quarterly development check-in, one per plan item' },
+    { table: 'performance_onehr_idp27_feedback', note: 'written feedback on a quarterly development check-in, one per check-in' },
+    { table: 'performance_chair_conversation', note: 'Executive Chairman\'s saved talent chats; reached only through its database functions' },
   ],
   serviceFacade: 'packs/performance/service',
 };

@@ -54,7 +54,8 @@ async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
       ?? (key === 'perf' && !review.signed.pot ? 'Submit Grade H potential first: performance opens after it.' : null)
       ?? (signedAt ? `You have submitted ${STAGE_WORD[key]}, so it can't change now.` : null);
     const spread = stageSpread(review.people, key, stageCurve(key, stored, cycle.cycleId, review.unitCurve), policy);
-    return { signedAt, shut, spread, block: submitBlock(review.people, key, spread) };
+    const over = gradehWindowShut(dates, key === 'pot' ? 'gradeh_hod_pot' : 'gradeh_hod_perf');
+    return { signedAt, shut, over, spread, block: submitBlock(review.people, key, spread) };
   };
   return { cycle, me, people: review.people, stage };
 }
@@ -78,9 +79,9 @@ export async function gradehHodReview(ctx: SessionContext) {
       cycleId: o.cycle.cycleId, cycleName: o.cycle.name,
       stages: HOD_STAGES.map((key) => {
         const now = o.stage(key);
-        if (now.shut && !now.signedAt) return { key, shut: now.shut, signedAt: null, block: null, spread: null, people: [] };
+        if (now.shut && !now.signedAt) return { key, shut: now.shut, over: now.over, signedAt: null, block: null, spread: null, people: [] };
         return {
-          key, shut: null, signedAt: now.signedAt, block: now.signedAt ? null : now.block, spread: now.spread,
+          key, shut: null, over: now.over, signedAt: now.signedAt, block: now.signedAt ? null : now.block, spread: now.spread,
           people: o.people.map((p) => ({
             employmentId: p.employmentId, name: p.name, department: p.department, route: p.route,
             figure: key === 'pot' ? p.potScore : p.perfRating, ...p.bands[key],
@@ -99,15 +100,28 @@ export const gradehHodMoveSchema = z.object({ ...target, employmentId: z.uuid(),
 export const gradehHodAgreeSchema = z.object({ ...target, employmentId: z.uuid(), on: z.boolean() }).strict();
 export const gradehHodSignSchema = z.object(target).strict();
 
+/** Every gate a move passes before it is written. Gives the band they have now. */
+function moveCheck(o: Awaited<ReturnType<typeof open>>, input: { stage: HodStage; employmentId: string; band: string }) {
+  writable(o, input.stage);
+  const person = personOf(o, input.employmentId);
+  if (!STAGE_BANDS[input.stage].includes(input.band)) throw new Error('Pick a band from the list.');
+  const before = presentBand(person, input.stage);
+  if (before === input.band) throw new Error('That is the band they already have, so there is nothing to change.');
+  return before;
+}
+
+/** Whether this move would be taken, asked without writing: throws the words the save would. */
+export async function checkGradehHodMove(ctx: SessionContext, input: { cycleId: string; stage: HodStage; employmentId: string; band: string }) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    moveCheck(await open(tx, ctx, input.cycleId), input);
+  });
+}
+
 /** Another band for one person, with the reason. Every move is kept. */
 export async function moveGradehHod(ctx: SessionContext, input: z.infer<typeof gradehHodMoveSchema>) {
   return withPerformanceTenant(ctx, async (tx) => {
     const o = await open(tx, ctx, input.cycleId);
-    writable(o, input.stage);
-    const person = personOf(o, input.employmentId);
-    if (!STAGE_BANDS[input.stage].includes(input.band)) throw new Error('Pick a band from the list.');
-    const before = presentBand(person, input.stage);
-    if (before === input.band) throw new Error('That is the band they already have, so there is nothing to change.');
+    const before = moveCheck(o, input);
     const why = remark(input.remark, 'remark', true);
     await tx.execute(sql`SELECT app.onehr_gradeh_hod_move(${input.cycleId}::uuid, ${input.employmentId}::uuid, ${input.stage}, ${input.band}, ${why})`);
     await appendEvent(tx, {

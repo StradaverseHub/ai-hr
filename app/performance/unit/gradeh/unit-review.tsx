@@ -6,16 +6,18 @@ import { useTranslations } from 'next-intl';
 import { Button, Card, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import type { GradehBuReview } from '@/packs/performance/onehr/gradeh-buceo-service';
+import { askGradehBuHelperAction } from '../../gradeh-helper/actions';
+import { GradehHelperBox } from '../../gradeh-helper/helper-box';
 import { moveGradehBuAction, signGradehBuAction } from './actions';
 
 type Person = GradehBuReview['people'][number];
 
 type Pair = { pot: string; perf: string };
 
-export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
-  cycleId: string; companyId: string; unitName: string; review: GradehBuReview; signedOn: string | null;
+export function UnitReview({ cycleId, companyId, unitName, review, signedOn, helperOn, over }: {
+  cycleId: string; companyId: string; unitName: string; review: GradehBuReview; signedOn: string | null; helperOn: boolean; over: boolean;
 }) {
-  const t = useTranslations('gradehBuceo'), router = useRouter();
+  const t = useTranslations('gradehBuceo'), router = useRouter(), help = useTranslations('gradehHelper');
   const [moving, setMoving] = useState<string | null>(null), [next, setNext] = useState({ pot: '', perf: '' }), [remark, setRemark] = useState('');
   const [asking, setAsking] = useState(false), [error, setError] = useState<{ at: string; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -211,6 +213,14 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
           </table>
         </div>
       </section>
+      <GradehHelperBox
+        on={helperOn} locked={final && over} chips={[help('chipPip'), ...(final ? [] : [help('chipHods')])]}
+        ask={(message) => askGradehBuHelperAction({ message, companyId })}
+        onCard={(card) => {
+          if (card.type === 'sign') setAsking(true);
+          else openMove(card.employmentId, { pot: card.bands.pot ?? '', perf: card.bands.perf ?? '' });
+        }}
+      />
       {/* Nobody on the list: the unit is here to read, with nothing to sign. */}
       {(final || review.people.length > 0) && <Card>
         {final ? <p className="text-sm font-medium">{t('signedOn', { date: signedOn })}</p> : (

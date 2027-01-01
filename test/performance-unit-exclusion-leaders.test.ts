@@ -121,7 +121,7 @@ describe('the stored reviewer whose unit is out', () => {
   it('while the stored reviewer is out, any reviewer of the line may write the overall plan remark', async () => {
     // The stored reviewer's line is one it already moderated, so the save does not move it (E5) and Bring back
     // tests only the derived arm. An untouched line would move to M1 once, at save, and stay there after Bring
-    // back (D3, amended D5); the stored reviewer would then no longer own the remark under the 0540 rule.
+    // back (D3, amended D5). The stored reviewer owns the remark either way (20032).
     const now = new Date().toISOString();
     const lines = [kpiLine({ title: 'Line manager KPI', moderator: f.P.M0.employmentId, chain: [{ employmentId: f.P.M0.employmentId, at: now }], setting: 'approved', actual: 100, locked: true }), kpiLine({ title: 'Matrix KPI', moderator: f.P.A.employmentId, source: 'matrix' })];
     await setKpis(f.a, rid.S, lines);
@@ -131,6 +131,30 @@ describe('the stored reviewer whose unit is out', () => {
     expect(await writer()).toBe(true);
     await bringBack(f.a, f.cycleId, saved.ruleId);
     expect(await writer()).toBe(false);
+  });
+
+  it('the line manager writes the overall plan remark; an approver only when no line manager reviews the plan', async () => {
+    const plan = await sharePlan();
+    const may = async () => Object.fromEntries(await Promise.all(([['manager', f.U.M0], ['approver', f.U.A], ['one up', f.U.M1], ['other team', f.U.E1], ['self', f.U.S], ['signed out', { ...f.U.M0, userId: undefined }]] as [string, SessionContext][])
+      .map(async ([who, ctx]) => [who, await flagAs(ctx, sql`app.assessment_plan_remark_writer(${rid.S}::uuid)`)])));
+    const save = (ctx: SessionContext) => withTenant(ctx, (tx) => tx.update(schema.onehrPlan).set({ managerComment: `Remark ${randomUUID()}` }).where(eq(schema.onehrPlan.id, plan.id)).returning().then((r) => { if (!r.length) throw new Error('No row'); return 'saved'; }));
+    const only = (who?: string, and?: string) => ({ manager: false, approver: false, 'one up': false, 'other team': false, self: false, 'signed out': false, ...(who ? { [who]: true } : {}), ...(and ? { [and]: true } : {}) });
+    const line = (moderator: string, source: 'line' | 'matrix' = 'line') => kpiLine({ title: `Line of ${source}`, moderator, source });
+    await setKpis(f.a, rid.S, [line(f.P.M0.employmentId)]);
+    expect(await may(), 'manager only').toEqual(only('manager'));
+    await setKpis(f.a, rid.S, [line(f.P.M0.employmentId), line(f.P.A.employmentId, 'matrix')]);
+    expect(await may(), 'manager and approver').toEqual(only('manager'));
+    await setKpis(f.a, rid.S, [line(f.P.A.employmentId, 'matrix')]);
+    expect(await may(), 'the manager approves no KPI').toEqual(only('manager'));
+    for (const ctx of [f.U.A, f.U.M1, f.U.E1]) expect(await refusal(save(ctx))).toMatch(/Only the eligible overall plan reviewer|Only the plan reviewer|No row/);
+    expect(await save(f.U.M0)).toBe('saved');
+    const { saved } = await ruleX();
+    expect(await may(), 'the manager is in a unit left out').toEqual(only('approver', 'one up'));
+    expect(await save(f.U.A)).toBe('saved');
+    await bringBack(f.a, f.cycleId, saved.ruleId);
+    expect(await may()).toEqual(only('manager'));
+    await terminateToday(f.P.M0);
+    expect(await may(), 'the manager has left').toEqual(only('approver'));
   });
 
   it('the manager one level up gets no PM, panel or band right', async () => {

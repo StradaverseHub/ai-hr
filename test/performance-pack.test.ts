@@ -74,6 +74,9 @@ describe('ADR-0080 rung 4: performance pack registration', () => {
       'performance_assessment_release',
       'performance_calibration_group',
       'performance_calibration_group_member',
+      'performance_onehr_unit_join',
+      'performance_onehr_bu_group',
+      'performance_onehr_bu_group_member',
       'performance_leader_seat',
       'performance_chair_seat',
       'performance_chair_team',
@@ -83,7 +86,16 @@ describe('ADR-0080 rung 4: performance pack registration', () => {
       'performance_assessment_unit_exclusion',
       'performance_assessment_unit_exclusion_pin',
       'performance_assessment_release_notice',
-
+      'performance_onehr_late_pass',
+      'performance_onehr_reopen',
+      'performance_onehr_bu_kpi',
+      'performance_onehr_idp27_plan',
+      'performance_onehr_idp27_item',
+      'performance_onehr_idp27_point',
+      'performance_onehr_idp27_checkin',
+      'performance_onehr_idp27_checkin_item',
+      'performance_onehr_idp27_feedback',
+      'performance_chair_conversation',
     ]);
   });
 

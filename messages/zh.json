@@ -32863,6 +32863,11 @@
     "view": "查看"
   },
   "onehr": {
+    "teamChat": {
+      "title": "Team chat",
+      "cancel": "Cancel",
+      "confirm": "Confirm: {label}"
+    },
     "emailPage": {
       "outTitle": "Opted out of emails",
       "show": "Show",
@@ -34003,7 +34008,7 @@
         "no": "缺少支持"
       }
     },
-    "planRemarkOwnerHelp": "只有负责计划总体反馈的评审人可以编辑此字段。您仍可评论目标并记录职业发展对话。",
+    "planRemarkOwnerHelp": "此字段由员工的直属经理填写。仅当没有直属经理评审该计划时，才由 KPI 审批人填写。您仍可评论目标并记录职业发展对话。",
     "moderationTable": {
       "title": "评审 KPI 结果",
       "theirResult": "员工结果",
@@ -35595,7 +35600,8 @@
           "feedback": "360 Feedback",
           "calibration-performance": "Performance calibration",
           "calibration-potential": "Potential calibration",
-          "calibration-both": "Talent Box"
+          "calibration-both": "Talent Box",
+          "chairman": "Talent partner"
         }
       },
       "people": "People",
@@ -36252,7 +36258,135 @@
         "rate": "You've sent {sent} reports in the last hour, and Group People has them."
       }
     },
+    "chairTalent": {
+      "open": "Ask about your talent",
+      "title": "AI+ OneHR",
+      "tagline": "Your talent partner · JG 12+",
+      "newChat": "New chat",
+      "past": "Past chats",
+      "close": "Close",
+      "keep": "Keep",
+      "remove": "Remove",
+      "removeAsk": "Take this chat off your list?",
+      "greeting": "Ask me about the people at JG 12 and above: who fits a role, someone's history, who is key.",
+      "failed": "That did not work. Try again in a minute.",
+      "thinking": "Looking…",
+      "placeholder": "Ask about your talent…",
+      "send": "Send",
+      "foot": "Suggestions to weigh, never a decision. Chats are kept for six months and every question is counted in the audit log.",
+      "gaps": "Not asked by their job: {skills}{more, plural, =0 {} other { and # more}}",
+      "key": "Key person",
+      "incumbent": "Holds this job now",
+      "openLink": "Open",
+      "cover": "Cover: {who}",
+      "gradeFrom": "JG {grade} and above",
+      "gradeRange": "JG {from} to {to}",
+      "newSkills": "Dashed: not in the job architecture, so it cannot be matched.",
+      "changeSkills": "Change the skills",
+      "changeGrade": "Change the grade",
+      "findPeople": "Yes, find people",
+      "noPromotion": "Not held in OneHR yet",
+      "nextRoles": "Closest next roles",
+      "neverShown": "360 ratings and remarks, KPI lines, competency remarks, Career Plan text and AI conversations are never shown here, and no band or talent status before it is released to leaders.",
+      "fact": {
+        "manager": "Line manager",
+        "promotion": "Last promotion",
+        "jobProfile": "Job profile",
+        "bands": "Performance · Potential"
+      },
+      "say": {
+        "empty": "Ask me about a person or a role.",
+        "slowed": "That is a few questions at once. Give it a moment, then ask again.",
+        "outside": "That is outside what I can help with here. I find people and read their history for you.",
+        "notAllowed": "I can't help with that here.",
+        "unread": "I could not read that one. Name a person, a job, a job grade, a business group or a talent status, or start from one of these.",
+        "notOnRecord": "Not on record",
+        "noneOnRecord": "None on record",
+        "noRecord": "No record",
+        "years": "{n, plural, one {# year} other {# years}}",
+        "months": "{n, plural, one {# month} other {# months}}",
+        "underMonth": "Under a month",
+        "underYear": "Under a year",
+        "aboutYears": "About {n, plural, one {# year} other {# years}}",
+        "keyRule": "A Star or Super Star in each of the last {years, plural, one {# Year-End} other {# Year-Ends}} on record, at JG {grade} and above.",
+        "keyRuleSole": "A Star or Super Star in each of the last {years, plural, one {# Year-End} other {# Year-Ends}} on record, at JG {grade} and above, and the only holder of their job profile.",
+        "keyWhy": "Star or Super Star for the latest Year-End ({year}), JG {grade}",
+        "keyWhySole": "Star or Super Star for the latest Year-End ({year}), JG {grade}, the only holder of {role}",
+        "keyNeedsYears": "Key people are named by this rule: {rule} Only the latest released Year-End is held here so far, so no one can be named on {years} running yet.",
+        "keyFound": "{n, plural, =0 {No one is} one {# person is} other {# people are}} key by this rule: {rule}",
+        "noYearEnd": "No Year-End is released yet, so no one can be named.",
+        "skillsMatch": "{shared} of {total} skills match",
+        "coverNotWorkedOut": "Not worked out: no skills on record for their job",
+        "coverNone": "No one at {pct}%",
+        "who": "Who? Give a name or an Employee ID.",
+        "noOne": "No one at JG {grade} or above matches that.",
+        "whichOne": "More than one person matches. Which one? {names}",
+        "readAsGroup": "Read \"{name}\" as the business group.",
+        "readAsUnit": "Read \"{name}\" as the unit.",
+        "firstOf": "Showing the first {shown} of {total}.",
+        "peopleFound": "People found",
+        "found": "{n, plural, one {# person matches} other {# people match}}.",
+        "foundNone": "No one at JG 12 or above matches that.",
+        "hereIs": "Here is {name}'s record.",
+        "skillWord": "Give a word or two of the skill.",
+        "skillsFound": "In the job architecture: {skills}.",
+        "skillsNone": "Nothing in the job architecture matches that; it can still be named as a new skill.",
+        "roleName": "What is the role called?",
+        "describeRole": "Describe the role in one line: what it is called, the job grade, and the skills it needs.",
+        "whichSkills": "Which skills does the role need? List them with commas.",
+        "whichGrade": "Which job grade? For example JG 18 and above, or JG 16 to 18.",
+        "roleRead": "This is how I read the role. Shall I find people?",
+        "roleNoSkills": "This is how I read the role. I have no skill from the job architecture to match on yet: change the skills to add some.",
+        "theRole": "the role",
+        "whichJob": "More than one job has that title. Which one? {jobs}",
+        "noSuchJob": "That title is not in the job architecture. You can describe the role's skills instead.",
+        "nothingToMatch": "No skill of that role is in the job architecture, so there is nothing to match on.",
+        "fits": "Here are the people at JG {grade} and above whose jobs ask the skills I could match for {role}, closest first. It is a skills match, a suggestion and not a view on who should get the role.",
+        "fitsNone": "No one at JG {grade} and above has a job that asks the skills I could match for {role}.",
+        "notMatched": "{skills} {n, plural, one {is not in the job architecture, so it is} other {are not in the job architecture, so they are}} not matched.",
+        "whoFits": "Who fits {role}",
+        "noProfile": "{n} at JG {grade} and above have no job profile with skills on record, so no match was worked out for them.",
+        "suggestion": "A skills match is a suggestion drawn from the job architecture, not a view on who should get the role.",
+        "compareWho": "Name two to four people to compare.",
+        "compared": "Here are the {n} side by side.",
+        "noList": "There is no list to pick from yet. Ask for some people first.",
+        "yes": "Yes",
+        "no": "No",
+        "goTo": "Here is the way there.",
+        "row": {
+          "job": "Job",
+          "grade": "Grade",
+          "unit": "Unit",
+          "group": "Group",
+          "manager": "Line manager",
+          "years": "Years with us",
+          "key": "Key person",
+          "talent": "Talent",
+          "next": "Closest next role"
+        },
+        "place": {
+          "my_360": "Your 360 ratings",
+          "leaders_box": "Your leaders' Talent Box",
+          "group_box": "The Group Talent Box"
+        },
+        "insight": {
+          "title": "The {cycle} results at a glance",
+          "stamp": "Counted from the released final bands",
+          "stampReleased": "Counted from the released final bands · released to leaders {date}",
+          "place": "{department} ({group})",
+          "placeUnit": "{department} at {unit} ({group})",
+          "topDept": "{best} Stars and Super Stars sit in one department, {place}: the most of any department.",
+          "topDeptTied": "{count} departments share the most Stars and Super Stars, {best} each, among them {place}.",
+          "bgShare": "{share} of {group} is a Star or Super Star ({stars} of {people}), the highest share of any group. Across the group it is {whole} ({allStars} of {all})."
+        }
+      }
+    },
     "chairReview": {
+      "insight": {
+        "see": "See the {n} →",
+        "only": "{n, plural, one {Showing # person} other {Showing # people}} from the insight",
+        "showAll": "Show everyone"
+      },
       "title": "Group Talent Box",
       "navLink": "Group Talent Box",
       "readOnly": "Read only: final bands as the BG CEOs locked them",
@@ -62693,6 +62827,20 @@
     "submitConfirm": "Submit {stage} for {n, plural, one {# person} other {# people}}? It can't be changed after this.",
     "submittedOn": "Submitted on {date}. It can no longer be changed.",
     "failed": "Not saved. Check your connection and try again."
+  },
+  "gradehHelper": {
+    "title": "Ask AI+",
+    "ask": "Ask about your Grade H people",
+    "send": "Send",
+    "failed": "Not sent. Try again.",
+    "off": "AI+ isn't switched on for this yet. Everything on the page still works.",
+    "closed": "The deadline for this part has passed, so the helper is closed.",
+    "openMove": "Move {name}",
+    "openConfirm": "Open the confirm box",
+    "chipNoManager": "Who has no line manager input?",
+    "chipBeforeSubmit": "What do I need before I submit?",
+    "chipPip": "Who sits in PIP/Improvement?",
+    "chipHods": "Which HODs haven't submitted?"
   },
   "gradehBuceo": {
     "byGroup": "Set by Group People",
