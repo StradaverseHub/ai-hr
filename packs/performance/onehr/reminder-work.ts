@@ -6,7 +6,7 @@ import { assessmentReminderMailSchema,assessmentReminderTaskKeys,type Assessment
 export type ReminderWorkGraph={
  cycle:{id:string;companyId:string|null;name:string;periodEnd:string;policy:Pick<Policy,'kind'|'modules'|'windows'|'opensByDate'>};
  actors:{userId:string;personId:string;name:string;employmentIds:string[];cycleAdmin:boolean}[];
- reviews:{id:string;companyId:string;employmentId:string;personId:string;name:string;reviewerEmploymentId:string|null;moderatorIds:string[];frozen:boolean;facts:ReviewWorkFacts}[];
+ reviews:{id:string;companyId:string;employmentId:string;personId:string;name:string;reviewerEmploymentId:string|null;moderatorIds:string[];frozen:boolean;/** The competency part stays open after a result is worked out, until the potential result is released. */competencyOpen?:boolean;facts:ReviewWorkFacts}[];
  panels:{id:string;employmentId:string;reviewId:string}[];
  sessions:{id:string;companyId:string|null;tier:Tier;reviewerUserIds:string[];adminUserIds:string[];lockedAt:unknown;performanceLockedAt:unknown;potentialLockedAt:unknown;entries:CalibrationWorkEntry[]}[];
 };
@@ -43,7 +43,7 @@ export function assessmentReminderWork(graph:ReminderWorkGraph,enabledCompanies:
    const dates=datesFor(actor.employmentIds,review.employmentId);
    const parts=reviewWorkspaceParts(policy,review.facts,{self,manager,employmentIds:actor.employmentIds});
    for(const part of parts){
-    if(part.state!=='open'||part.locked||review.frozen&&part.module!=='idp')continue;
+    if(part.state!=='open'||part.locked||review.frozen&&part.module!=='idp'&&!(part.module==='tm'&&review.competencyOpen))continue;
     let key:TaskKey;
     if(self){
      // The source reminder omits own KPI setting: it reminds own results/check-in, TC and career plan.

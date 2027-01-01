@@ -1,0 +1,129 @@
+// The BU CEO's Grade H review, one unit at a time. The tables are closed to them: they read through app.onehr_gradeh_bu_review,
+// which gives a head of department's moves as they stand, and write through app.onehr_gradeh_bu_move and _sign.
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { SessionContext, Tx } from '../../../db/client';
+import { actorOf, appendEvent } from '../../../db/events';
+import { onehrGradehSetting as S } from '../../../db/onehr-gradeh-schema';
+import { onehrCycle, reviewCycle } from '../../../db/schema';
+import { withPerformanceTenant } from '../../../core/module-gate';
+import { AREAS_OFF } from './access-admin-items';
+import { loadAccess } from './access-store';
+import { remark } from './gradeh-appraisal-model';
+import { buBand, buEarlyShut, buMoveBlock, buPair, buRatio, buSignBlock, talentOf, type BuPerson, type BuStored } from './gradeh-buceo-model';
+import { HOD_STAGES, stageCurve, stageSpread } from './gradeh-hod-model';
+import { gradehSetting } from './gradeh-model';
+import { gradehWindowShut } from './gradeh-window';
+import { openedPolicy, useUnitPass } from './late-pass-store';
+import { policySchema } from './model';
+
+const NOT_FOUND = 'Not found.';
+const STALE = 'This page is out of date. Open it again.';
+const SIGNED = 'This unit is signed off, so nothing changes now.';
+
+async function open(tx: Tx, ctx: SessionContext, wanted: { companyId?: string; cycleId?: string }) {
+  if (process.env.ONEHR_GRADEH !== '1' || !ctx.userId) throw new Error(NOT_FOUND);
+  const a = await loadAccess(tx, ctx, { ...AREAS_OFF, gradeH: true });
+  const [cycle] = await tx.select({ cycleId: reviewCycle.id, name: reviewCycle.name, policy: onehrCycle.policy })
+    .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
+    .where(and(inArray(reviewCycle.status, ['open', 'calibration']), sql`${onehrCycle.policy}->>'kind' = 'year_end'`))
+    .orderBy(desc(reviewCycle.periodEnd)).limit(1);
+  if (!cycle || !a.link.me || a.isSuper || a.adminItems.size) throw new Error(NOT_FOUND);
+  const policy = policySchema.parse(cycle.policy);
+  if (!policy.modules.gradeh || a.leaderRefusal('bu.gradeh', { name: cycle.name, unitOut: null })) throw new Error(NOT_FOUND);
+  if (wanted.cycleId && wanted.cycleId !== cycle.cycleId) throw new Error(STALE);
+  // Before the read, so nothing changes between the check and the write.
+  if (wanted.cycleId) await tx.execute(sql`SELECT app.onehr_gradeh_bu_lock(${wanted.cycleId}::uuid, ${wanted.companyId ?? null}::uuid)`);
+  // Whose units and people these are, seats and admin accounts included, is the database's one rule. Nobody means no page.
+  const [row] = await tx.select({
+    review: sql<BuStored | null>`app.onehr_gradeh_bu_review(${cycle.cycleId}::uuid, ${wanted.companyId ?? null}::uuid)`,
+  }).from(sql`(SELECT 1) one`);
+  if (!row?.review) throw new Error(NOT_FOUND);
+  const unit = row.review, me = a.link.me.employmentId;
+  const dates = await openedPolicy(tx, ctx, cycle.cycleId, policy, ['gradeh_buceo'], [me], undefined, new Date(), unit.companyId);
+  const stored = new Map((await tx.select({ key: S.key, value: S.value }).from(S)).map((r) => [r.key, r.value]));
+  const ratio = buRatio(unit, stored, cycle.cycleId);
+  return {
+    cycle, me, unit, ratio,
+    shut: gradehWindowShut(dates, 'gradeh_buceo') ?? buEarlyShut(gradehSetting('bu_fallback_at', stored, cycle.cycleId), unit, new Date()),
+    spread: (axis: (typeof HOD_STAGES)[number]) => stageSpread(
+      unit.people.map((p) => ({ bands: { pot: { lm: null, hod: buBand(p, 'pot') }, perf: { lm: null, hod: buBand(p, 'perf') } } })),
+      axis, stageCurve(axis, stored, cycle.cycleId, unit.unitCurve), policy),
+  };
+}
+type Opened = Awaited<ReturnType<typeof open>>;
+
+function writable(o: Opened) {
+  if (o.unit.signedAt) throw new Error(SIGNED);
+  if (o.shut) throw new Error(o.shut);
+}
+const row = (p: BuPerson) => ({
+  employmentId: p.employmentId, self: p.self, name: p.name, department: p.department, route: p.route, status: talentOf(buPair(p)),
+  bands: HOD_STAGES.map((axis) => {
+    const b = p.bands[axis];
+    return {
+      axis, lm: b.lm, hod: b.hod, hodOpen: b.hodOpen, figure: axis === 'pot' ? p.potScore : p.perfRating, shown: buBand(p, axis),
+      isDefault: b.bu === null && b.hod === null && b.lm === null, moved: b.moved, remark: b.remark,
+    };
+  }),
+});
+
+/** All the page draws for one unit, the first when none is named. A review that has not opened gives its reason and no bands. */
+export async function gradehBuReview(ctx: SessionContext, companyId?: string) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    const o = await open(tx, ctx, { companyId });
+    const { unit } = o, base = { cycleId: o.cycle.cycleId, cycleName: o.cycle.name, companyId: unit.companyId, unitName: unit.name, units: unit.units };
+    if (o.shut && !unit.signedAt) return { ...base, shut: o.shut, review: null };
+    return {
+      ...base, shut: null,
+      review: {
+        signedAt: unit.signedAt, block: unit.signedAt ? null : buSignBlock(o.ratio), openHods: unit.openHods, people: unit.people.map(row),
+        spreads: HOD_STAGES.map((axis) => ({ axis, rows: o.spread(axis).rows })),
+        ratio: o.ratio?.entry.statuses.map((s) => ({ status: s.cat, count: s.n, target: s.target, allow: s.allow, word: s.word, fits: s.fits })) ?? null,
+      },
+    };
+  });
+}
+export type GradehBuReview = NonNullable<Awaited<ReturnType<typeof gradehBuReview>>['review']>;
+
+const target = { cycleId: z.uuid(), companyId: z.uuid() };
+export const gradehBuMoveSchema = z.object({
+  ...target, employmentId: z.uuid(), perf: z.string().max(10), pot: z.string().max(10), remark: z.string().max(5000),
+}).strict();
+export const gradehBuSignSchema = z.object(target).strict();
+
+/** Other bands for one person, both parts at once, with a remark if there is one. Every move is kept. */
+export async function moveGradehBu(ctx: SessionContext, input: z.infer<typeof gradehBuMoveSchema>) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    const o = await open(tx, ctx, input);
+    const person = o.unit.people.find((p) => p.employmentId === input.employmentId);
+    if (!person) throw new Error("That person isn't in your unit.");
+    writable(o);
+    const next = { perf: input.perf, pot: input.pot }, block = buMoveBlock(person, next, o.ratio);
+    if (block) throw new Error(block);
+    const why = remark(input.remark, 'remark', false);
+    await tx.execute(sql`SELECT app.onehr_gradeh_bu_move(${input.cycleId}::uuid, ${input.companyId}::uuid, ${input.employmentId}::uuid, ${input.perf}, ${input.pot}, ${why})`);
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: input.cycleId, eventType: 'onehr.gradeh_bu_move', actor: actorOf(ctx),
+      payload: { companyId: input.companyId, employmentId: input.employmentId, from: buPair(person), to: next },
+    });
+  });
+}
+
+/** Signs one unit off. Everyone keeps the band shown, the default where nobody gave one. Final from here. */
+export async function signGradehBu(ctx: SessionContext, input: z.infer<typeof gradehBuSignSchema>) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    const o = await open(tx, ctx, input);
+    writable(o);
+    const block = buSignBlock(o.ratio);
+    if (block) throw new Error(block);
+    // The bands just checked: the database refuses if any has changed since.
+    const bands = Object.fromEntries(o.unit.people.map((p) => [p.employmentId, buPair(p)]));
+    await tx.execute(sql`SELECT app.onehr_gradeh_bu_sign(${input.cycleId}::uuid, ${input.companyId}::uuid, ${JSON.stringify(bands)}::jsonb)`);
+    await useUnitPass(tx, input.cycleId, o.me, 'gradeh_buceo', input.companyId);
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: input.cycleId, eventType: 'onehr.gradeh_bu_signoff', actor: actorOf(ctx),
+      payload: { companyId: input.companyId, people: o.unit.people.length },
+    });
+  });
+}

@@ -57,7 +57,7 @@ export async function readF360(
       .where(inArray(peerFeedbackRequest.id, members.map((m) => m.requestId)))).map((r) => [r.id, r.name] as const)
     : []);
   const released = new Set(access.isSuper ? ids : (await tx.execute<{ id: string }>(sql`
-    select id from unnest(${uuids(ids)}) as id where coalesce(app.onehr_result_360_visible(id), false)`))
+    select review_id as id from app.onehr_admin_360_open(${uuids(ids)})`))
     .map((r) => r.id));
 
   // Grouped once: a download reads a whole cycle.

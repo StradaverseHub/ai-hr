@@ -69,14 +69,16 @@ import { keepLinkedKpis, LINKED_KPI_REFUSAL, assertWindow, earlyYearPolicy, isEa
 import { calibrationPartCells, calibrationPartShut, partDays, type PartDays } from './calibration-list-model';
 import { reportReleaseBelowTx } from './release-service';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
+import { ADMIN_REFUSAL } from './access';
 import { loadAccess } from './access-store';
+import { loadKpiAdminAccess } from './kpi-admin-access';
 import { mayCheckInAs } from './check-in-model';
 import { STORE_TEXT_REFUSAL } from './midyear-competency-model';
 import { storedTextRefusal } from './source-screen';
 import { chairBarred, chairLeavesUnmoderated, followModerators, withoutBarred } from './chair-model';
 import { chairState, reviewChairBarred } from './chair-state';
 import { PM_CHAIR_UNMOD_WHY } from './midyear-moderation-model';
-import { audit, isEffectiveReviewer, isManager, isModerator, isSelf, loadCycle, loadReview, revision, touchReview, writable, assertReviewWindow, stepSubmitted } from './review-access';
+import { audit, finalizedFor, isEffectiveReviewer, isManager, isModerator, isSelf, loadCycle, loadReview, revision, touchReview, writable, assertReviewWindow, stepSubmitted } from './review-access';
 
 const uuid = z.uuid();
 const note = z.string().trim().max(4000);
@@ -215,6 +217,8 @@ export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expe
       if(profile.employmentIds?.length){const selected=await tx.select({id:onehrEmployment.id,companyId:onehrEmployment.companyId}).from(onehrEmployment).where(inArray(onehrEmployment.id,profile.employmentIds));if(selected.length!==new Set(profile.employmentIds).size||profile.companyId&&selected.some(e=>e.companyId!==profile.companyId))throw Error('Profile assignments must use visible native employments in the configured company.');}
     }
     const [existing]=await tx.select().from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));
+    // The Grade H switch is changed only on its settings page (super admin): a policy save keeps it.
+    policy.modules.gradeh=existing?policySchema.parse(existing.policy).modules.gradeh:undefined;
     if(raw!=null)await publishAssessmentCatalogueTx(tx,ctx,cycleId,existing?policySchema.parse(existing.policy):defaultPolicy(framework),policy);
     if(existing){revision(existing.revision,expected!);await tx.update(onehrCycle).set({policy,revision:existing.revision+1}).where(eq(onehrCycle.cycleId,cycleId));}
     else {if(expected!=null)throw Error('Reload before configuring this cycle.');await tx.insert(onehrCycle).values({tenantId:ctx.tenantId,cycleId,policy});}
@@ -272,7 +276,7 @@ export async function updateAssessmentModules(ctx:SessionContext,cycleId:string,
   const change=moduleChange({closed:cycle.native.status==='closed',half,year:Number(cycle.native.periodStart.slice(0,4)),
    was:all(cycle.policy.modules),wanted:all(wanted),started:await moduleStartedTx(tx,cycleId)});
   if('error' in change)throw Error(change.error);
-  const modules=change.modules;
+  const modules={...change.modules,gradeh:cycle.policy.modules.gradeh};
   await tx.update(onehrCycle).set({policy:earlyYearPolicy({...cycle.policy,modules}),revision:cycle.config.revision+1}).where(eq(onehrCycle.cycleId,cycleId));
   await audit(tx,ctx,cycleId,'modules-updated',{previous:cycle.policy.modules,next:modules});
  });
@@ -344,26 +348,38 @@ export async function approveOnehrScorecardTx(tx:Tx,ctx:SessionContext,reviewId:
     if(approve)await notifyKpiApprovers(tx,ctx,reviewId,kpis,'setting');
 }
 
+const submittedLineWhy="Your check-in is submitted, so this can't be changed. Only a KPI that Group People added after you submitted is open for you.";
+/** The lines given to someone after they submitted, still theirs to answer; empty before they submit. */
+const addedKpis=(r:Awaited<ReturnType<typeof loadReview>>)=>r.row.resultsSubmittedAt?r.kpis.filter(k=>k.addedOpen):[];
+/** Submit the results; once they are in, submit only the lines added since. Everything already sent stays as it was. */
 export async function submitOnehrResults(ctx:SessionContext,reviewId:string,expected:number,raw:unknown,overallRemark='') {
   note.parse(overallRemark);
   const inputs=z.array(z.object({id:uuid,actual:z.number().finite(),note})).parse(raw);
   return withPerformanceTenant(ctx,async tx=>{
-    const r=await loadReview(tx,reviewId,true);await writable(tx,r,'pm_results',expected,'self');
+    const r=await loadReview(tx,reviewId,true),adding=addedKpis(r);await writable(tx,r,'pm_results',expected,'self',adding.length>0);
     if(r.cycle.policy.kind==='quarterly')throw Error('Quarterly cycles collect KPI check-in status, not numeric results.');
     if(isEarlyYearCycle(r.cycle.policy))throw Error('Only KPI setting runs in an Early Year.');
-    if(r.row.resultsSubmittedAt||!r.kpis.length||r.kpis.some(k=>k.setting!=='approved'))throw Error('An approved scorecard is required and results can be submitted once.');
-    const ownKpis=r.kpis.filter(k=>!k.hrOwned);
+    if(!adding.length&&r.row.resultsSubmittedAt||!r.kpis.length||r.kpis.some(k=>k.setting!=='approved'))throw Error('An approved scorecard is required and results can be submitted once.');
+    const ownKpis=adding.length?adding:r.kpis.filter(k=>!k.hrOwned);
+    if(adding.length&&inputs.some(i=>!adding.some(k=>k.id===i.id)))throw Error(submittedLineWhy);
     if(inputs.length!==ownKpis.length||new Set(inputs.map(k=>k.id)).size!==inputs.length||ownKpis.some(k=>!inputs.some(i=>i.id===k.id)))throw Error('Provide every employee-owned KPI result. Company KPI results are filled by HR.');
     const kpis=r.kpis.map(k=>({...k,...inputs.find(i=>i.id===k.id)!}));scorecard(kpis,r.cycle.policy,r.row.companyId,false);
-    assertOverallRemark(overallRemark,true);
+    if(!adding.length)assertOverallRemark(overallRemark,true);
     const [lockedProof]=r.cycle.policy.modules.evidence?await tx.execute<{value:{attachmentId:string;kpiId:string}[]}>(sql`select app.assessment_file_lock_proof(${reviewId}::uuid) as value`):[];
-    const submittedProof=(lockedProof?.value??[]).map(({attachmentId,kpiId})=>({attachmentId,kpiId}));
+    const linked=(lockedProof?.value??[]).map(({attachmentId,kpiId})=>({attachmentId,kpiId}));
+    // The files sent the first time stay as they were; only the added lines' own join them.
+    const submittedProof=adding.length?[...r.row.submittedProof,...linked.filter(a=>adding.some(k=>k.id===a.kpiId))]:linked;
     if(r.cycle.policy.modules.evidence){
-      const linked=submittedProof;
-      const standout=kpis.filter(k=>{if(k.hrOwned)return false;const value=scorecard([{...k,weightBp:10000}],r.cycle.policy,r.row.companyId,false);return ['AE','OU'].includes(value.band??'');});
+      const standout=kpis.filter(k=>{if(k.hrOwned||adding.length&&!adding.some(a=>a.id===k.id))return false;const value=scorecard([{...k,weightBp:10000}],r.cycle.policy,r.row.companyId,false);return ['AE','OU'].includes(value.band??'');});
       if(standout.some(k=>!linked.some(a=>a.kpiId===k.id)))throw Error('Attach a supporting file to every Above Expectation or Outstanding KPI before submitting.');
     }
     await clearAssessmentDraftTx(tx,ctx,reviewId,'results');
+    if(adding.length){
+      const answered=kpis.map(k=>adding.some(a=>a.id===k.id)?{...k,addedOpen:undefined}:k);
+      await touchReview(tx,reviewId,{kpis:answered,submittedProof});await stepSubmitted(tx,r,'pm_results',true);
+      await audit(tx,ctx,reviewId,'results-added-submitted',{kpis:adding.map(k=>({id:k.id,title:k.title}))});await notifyKpiApprovers(tx,ctx,reviewId,answered,'results');
+      return;
+    }
     await touchReview(tx,reviewId,{kpis,submittedProof,selfRemark:overallRemark,resultsSubmittedAt:new Date(),...(kpis.every(k=>k.locked)?{managerPerformance:scorecard(kpis,r.cycle.policy,r.row.companyId,true).band,managerScore:String(scorecard(kpis,r.cycle.policy,r.row.companyId,true).score)}:{})});await stepSubmitted(tx,r,'pm_results',true);await audit(tx,ctx,reviewId,'results-submitted');await notifyKpiApprovers(tx,ctx,reviewId,kpis,'results');
   });
 }
@@ -616,7 +632,7 @@ export async function assessment(tx:Tx,reviewId:string,policy:Policy) {
 }
 /** The person being reviewed never reads the raters' overall remarks (the result card holds them back too). */
 const feedbackFor=(report:FrozenResult['anonymousFeedback'],self:boolean)=>report?{...report,remarks:self?[]:report.remarks}:null;
-function assessmentFromInputs(input:Inputs,policy:Policy){
+export function assessmentFromInputs(input:Inputs,policy:Policy){
   const c=input.competencies;
   const tech=input.competencyStatus==='reviewed'&&c.length?scoreAnswers(c,Object.fromEntries(c.map(s=>[s.id,s.manager??s.self!]))):null;
   const bands=input.leadershipBands??null,held={pct:null,band:bands?.manager??null,valid:bands?.manager!=null};
@@ -1448,7 +1464,7 @@ export async function prepareAssessmentEvidenceFileTx(tx:Tx,ctx:SessionContext,r
 export async function prepareAssessmentKpiFileTx(tx:Tx,ctx:SessionContext,reviewId:string,kpiId:string,fileName:string,sizeBytes:number) {
  uuid.parse(kpiId);const r=await loadReview(tx,reviewId,true);validateEvidenceFile(fileName,sizeBytes);
  if(!r.cycle.policy.modules.evidence||!await isSelf(tx,r.row.employmentId))throw Error('Attach supporting files to your own KPI.');
- if(!['open','calibration'].includes(r.cycle.native.status)||r.row.resultsSubmittedAt||r.native.closedAt)throw Error("Your check-in is locked -- files can't be added now.");
+ if(!['open','calibration'].includes(r.cycle.native.status)||r.row.resultsSubmittedAt&&!addedKpis(r).some(k=>k.id===kpiId)||r.native.closedAt)throw Error("Your check-in is locked -- files can't be added now.");
  const kpi=r.kpis.find(k=>k.id===kpiId);if(!kpi)throw Error('Choose an employee-owned KPI.');
  if(kpi.hrOwned)throw Error('Group People fills this KPI -- no supporting file is needed.');
  const [existing]=await tx.select().from(onehrEvidence).where(and(eq(onehrEvidence.employmentId,r.row.employmentId),eq(onehrEvidence.authorUserId,ctx.userId!),eq(onehrEvidence.kind,'recognition'),eq(onehrEvidence.state,'shared'),sql`${onehrEvidence.links} @> ${JSON.stringify([{kind:'kpi',id:kpiId}])}::jsonb`)).orderBy(desc(onehrEvidence.createdAt),desc(onehrEvidence.id)).limit(1);
@@ -1557,7 +1573,7 @@ export async function getOnehrReviewTx(tx:Tx,ctx:SessionContext,reviewId:string)
         for(const own of r.native.ownEmploymentIds){const o=openings.get(own,cell,r.row.employmentId),until=o.reopenUntil??o.latePassUntil;if(until&&(!managerOpen[cell]||Date.parse(until)>Date.parse(managerOpen[cell].until)))managerOpen[cell]={until,closedAt};}}}
     return {managerOpen,developmentQuota,careerDraftQuota,participating:!!participant?.ok,careerInLaterPlan,careerProfile:careerProfile?{...careerProfile,career:careerSchema.parse(careerProfile.career)}:null,careerRoutes:careerGraph.routes.map(route=>({...route,profile:reviewProfile(route.profile)})),careerDirections:careerGraph.directions.map(reviewProfile),careerTargetGap:careerGraph.targetGap?{...careerGraph.targetGap,profile:reviewProfile(careerGraph.targetGap.profile)}:null,profile:profile?reviewProfile(profile):null,profileMatch:r.row.profileMatch,companyId:r.row.companyId,kpiLibrary,ownReviewerRemark,reviewerRemarks,drafts:drafts.map(d=>{const payload=assessmentDraftSchema.parse(d.payload);return {...d,payload:payload.kind==='moderation'?{...payload,remark:ownReviewerRemark}:payload};}),attachmentLinks,managerRated:!pmHidden&&managerRated,calculatedPerformance:pmHidden||!shown.performance?null:scorecard(r.kpis,r.cycle.policy,r.row.companyId,true).band,selfRemark:pmHidden?'':r.row.selfRemark,competencySelfSections:tmHidden?{}:r.row.competencySelfSections,competencyManagerSections:tmHidden?{}:r.row.competencyManagerSections,competencySelfRemark:tmHidden?'':r.row.competencySelfRemark,competencyManagerRemark:tmHidden?'':r.row.competencyManagerRemark,aiEnabled,aiFeatures,viewerUserId:ctx.userId,reviewId,name:name?.name??'',cycle:{id:r.cycle.native.id,name:r.cycle.native.name,status:r.cycle.native.status},policy:pmHidden?{...visiblePolicy,modules:{pm:moderator,tm:reviewer&&visiblePolicy.modules.tm,idp:visiblePolicy.modules.idp,evidence:false}}:visiblePolicy,grade:r.row.grade,revision:r.row.revision,self,manager,planReviewer:manager||moderator||reviewer,planLocked:self&&ownPlanLocked(r.cycle.policy,{kpis:r.kpis,competenciesAssigned:r.competencies.length>0,competencyStatus:r.row.competencyStatus,resultsSubmitted:!!r.row.resultsSubmittedAt,managerPerformance:managerRated?'rated':null}),planRemarkWriter:await canWritePlanRemark(tx,reviewId),admin,moderator,reviewer,moderators:self||manager||admin?moderators.map(({id,name})=>({id,name})):[],mechanism:r.cycle.policy.bBands.some(b=>b.companyId===r.row.companyId)?'B' as const:'A' as const,reviewerEmploymentId:r.native.reviewerEmploymentId,assignedKpiIds:r.kpis.filter(k=>!k.hrOwned&&kpiApprovers(k).some(id=>r.native.ownEmploymentIds.includes(id))).map(k=>k.id),canApproveSettingIds:r.kpis.filter(k=>{const next=pendingSettingApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),canModerateIds:r.kpis.filter(k=>{const next=pendingKpiApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),
       kpis:pmHidden?r.kpis.filter(k=>kpiApprovers(k).some(id=>r.native.ownEmploymentIds.includes(id))):r.kpis,competencies:tmHidden?[]:r.competencies,competencyStatus:r.row.competencyStatus,resultsSubmitted:!!r.row.resultsSubmittedAt,managerPerformance:pmHidden?null:r.row.managerPerformance,managerScore:pmHidden||r.row.managerScore==null?null:Number(r.row.managerScore),managerRemark:pmHidden?'':reviewerRemarks.find(n=>n.role==='Line manager')?.remark??'',
-      potential:leadership?.potential.band??null,potentialHeld:!!leadership&&noBand(leadership),finalized:!!record?.frozen||!!r.native.closedAt||r.cycle.native.status==='closed'||!participant?.ok,result:result?{id:record!.id,digest:record!.digest,interim:!record!.frozen,performance:self?(record!.performanceReleasedAt?result.performance:null):leaderSees&&!leaderSees.performance?null:result.performance,potential:self?(record!.potentialReleasedAt?result.potential:null):leaderSees&&!leaderSees.potential?null:result.potential,talent:self?(record!.talentReleasedAt?result.talent:null):leaderSees&&!leaderSees.talent?null:result.talent,performanceReleased:!!record!.performanceReleasedAt,potentialReleased:!!record!.potentialReleasedAt,talentReleased:!!record!.talentReleasedAt,feedbackReleased:!!record!.feedbackReleasedAt}:null,reportBelow:admin?await reportReleaseBelowTx(tx,r.row,r.cycle.policy):null,plans,planStatus:planState?.status??plans[0]?.status??null,planYear,feedbackReport,anonymousFeedback:result&&record!.feedbackReleasedAt?feedbackFor(result.anonymousFeedback,self):null,evidence:evidence.map(e=>({...e,authorName:evidencePeople?.names[e.authorUserId]??'',files:attachments.filter(a=>a.evidenceId===e.id),details:evidenceDetailsSchema.parse(e.details),links:evidenceLinkSchema.array().parse(e.links),citations:evidenceCitationSchema.array().parse(e.citations).map(c=>({...c,name:evidencePeople?.names[c.userId]??''})),responses:standingResponses(evidenceResponseSchema.array().parse(e.responses)).map(c=>({...c,name:evidencePeople?.names[c.userId]??''}))})),attachments,peers,choices};
+      potential:leadership?.potential.band??null,potentialHeld:!!leadership&&noBand(leadership),finalized:!!record?.frozen||!!r.native.closedAt||r.cycle.native.status==='closed'||!participant?.ok,competencyFinalized:!!r.native.closedAt||r.cycle.native.status==='closed'||!participant?.ok||!!record?.frozen&&await finalizedFor(tx,reviewId,true),result:result?{id:record!.id,digest:record!.digest,interim:!record!.frozen,performance:self?(record!.performanceReleasedAt?result.performance:null):leaderSees&&!leaderSees.performance?null:result.performance,potential:self?(record!.potentialReleasedAt?result.potential:null):leaderSees&&!leaderSees.potential?null:result.potential,talent:self?(record!.talentReleasedAt?result.talent:null):leaderSees&&!leaderSees.talent?null:result.talent,performanceReleased:!!record!.performanceReleasedAt,potentialReleased:!!record!.potentialReleasedAt,talentReleased:!!record!.talentReleasedAt,feedbackReleased:!!record!.feedbackReleasedAt}:null,reportBelow:admin?await reportReleaseBelowTx(tx,r.row,r.cycle.policy):null,plans,planStatus:planState?.status??plans[0]?.status??null,planYear,feedbackReport,anonymousFeedback:result&&record!.feedbackReleasedAt?feedbackFor(result.anonymousFeedback,self):null,evidence:evidence.map(e=>({...e,authorName:evidencePeople?.names[e.authorUserId]??'',files:attachments.filter(a=>a.evidenceId===e.id),details:evidenceDetailsSchema.parse(e.details),links:evidenceLinkSchema.array().parse(e.links),citations:evidenceCitationSchema.array().parse(e.citations).map(c=>({...c,name:evidencePeople?.names[c.userId]??''})),responses:standingResponses(evidenceResponseSchema.array().parse(e.responses)).map(c=>({...c,name:evidencePeople?.names[c.userId]??''}))})),attachments,peers,choices};
 }
 export async function getOnehrCycle(ctx:SessionContext,cycleId:string) {
   return withPerformanceTenant(ctx,async tx=>{uuid.parse(cycleId);const [config]=await tx.select().from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));if(!config)return null;await requireAdmin(tx,cycleId);const cycle=await loadCycle(tx,cycleId);
@@ -1786,10 +1802,12 @@ export async function saveAssessmentDraftTx(tx:Tx,ctx:SessionContext,reviewId:st
     if(contextId!==reviewId)throw Error('Invalid assessment draft context.');
     const r=await loadReview(tx,reviewId,true);
     const cells={results:'pm_results',moderation:'pm_approve',competency_self:'tc_self',competency_manager:'tc_approve'} as const;
-    await writable(tx,r,cells[payload.kind],expectedReview,payload.kind==='moderation'?'moderator':payload.kind==='competency_manager'?'reviewer':'self');
+    const adding=payload.kind==='results'?addedKpis(r):[];
+    await writable(tx,r,cells[payload.kind],expectedReview,payload.kind==='moderation'?'moderator':payload.kind==='competency_manager'?'reviewer':'self',adding.length>0);
     if(payload.kind==='results'||payload.kind==='moderation'){
       if(!ratedPerformance(r.cycle.policy))throw Error('This cycle does not collect numeric results.');
-      if(payload.kind==='results'&&(r.row.resultsSubmittedAt||r.kpis.some(k=>k.setting!=='approved')))throw Error('An approved scorecard awaiting your results is required.');
+      if(payload.kind==='results'&&(r.row.resultsSubmittedAt&&!adding.length||r.kpis.some(k=>k.setting!=='approved')))throw Error('An approved scorecard awaiting your results is required.');
+      if(adding.length&&payload.lines.some(l=>!adding.some(k=>k.id===l.id)))throw Error(submittedLineWhy);
       if(payload.kind==='moderation'&&(!r.row.resultsSubmittedAt||r.row.managerPerformance))throw Error('Submitted results awaiting moderation are required.');
       if(new Set(payload.lines.map(l=>l.id)).size!==payload.lines.length)throw Error('Duplicate KPI.');
       for(const line of payload.lines){
@@ -1817,7 +1835,7 @@ export async function saveAssessmentDraftTx(tx:Tx,ctx:SessionContext,reviewId:st
 export async function linkAssessmentAttachmentTx(tx:Tx,ctx:SessionContext,reviewId:string,attachmentId:string,kpiId:string) {
   uuid.parse(attachmentId);uuid.parse(kpiId);const r=await loadReview(tx,reviewId);
   if(!r.cycle.policy.modules.evidence||!await isSelf(tx,r.row.employmentId)&&!await isManager(tx,reviewId))throw Error('Evidence is not available for this assessment.');
-  if(r.row.resultsSubmittedAt)throw Error('KPI evidence links are fixed when results are submitted.');
+  if(r.row.resultsSubmittedAt&&!addedKpis(r).some(k=>k.id===kpiId))throw Error('KPI evidence links are fixed when results are submitted.');
   if(!r.kpis.some(k=>k.id===kpiId&&!k.hrOwned))throw Error('Choose an employee-owned KPI. Company KPI results do not require employee evidence.');
   const [attachment]=await tx.select({id:performanceAttachment.id,reviewId:performanceAttachment.reviewId,author:performanceAttachment.uploadedByUserId}).from(performanceAttachment).where(eq(performanceAttachment.id,attachmentId));
   if(!attachment||attachment.reviewId!==reviewId||attachment.author!==ctx.userId)throw Error('Choose a file you uploaded to this assessment.');
@@ -1841,8 +1859,7 @@ export async function assessmentReviewTaskRecipientsTx(tx:Tx,reviewId:string,tas
  if(!['open','calibration'].includes(r.cycle.native.status))return [];
  const [participant]=await tx.execute<{ok:boolean}>(sql`select app.assessment_review_participates(${reviewId}::uuid) as ok`);
  if(!participant?.ok)return [];
- const [frozen]=task==='plan'?[]:await tx.select({id:onehrResult.id}).from(onehrResult).where(eq(onehrResult.reviewId,reviewId));
- if(frozen||task!=='plan'&&r.native.closedAt)return [];
+ if(task!=='plan'&&(r.native.closedAt||await finalizedFor(tx,reviewId,task==='competencies')))return [];
  r.kpis=withoutBarred(r.kpis,await reviewChairBarred(tx,reviewId));
  const allowed=await moderatorChoices(tx,reviewId),assigned=new Set(r.kpis.filter(k=>!k.hrOwned).flatMap(kpiApprovers));
  // D-P1-22: competencies and the plan go to the effective reviewer; an approver whose unit is out cannot act.
@@ -1900,11 +1917,39 @@ async function reviewWorkspaceItemsTx(tx:Tx,statusFor:SessionContext|null) {
   for(const {row,cycle,policy:raw,header,self,manager} of reviews){
    const policy=policySchema.parse(raw),competencies=competencySchema.array().parse(row.competencies),kpis=withoutBarred(kpiSchema.array().parse(row.kpis),chairBarred(seat,row.employmentId,header.reviewerEmploymentId)),closed=cycle.status==='closed';
    const base={id:row.reviewId,kind:'review' as const,cycleId:cycle.id,cycle:cycle.name,periodEnd:cycle.periodEnd,view:self?'mine' as const:'team' as const,title:header.name,locked:false};
-   const parts=reviewWorkspaceParts(policy,{kpis,competenciesAssigned:competencies.length>0,competencyStatus:row.competencyStatus,resultsSubmitted:!!row.resultsSubmittedAt,managerPerformance:row.managerPerformance,planStatus:status?.plan(row.employmentId,planYear(policy,cycle.periodEnd))??null},{self,manager,employmentIds:header.ownEmploymentIds});
+   const added={pm:!!row.resultsSubmittedAt&&kpis.some(k=>k.addedOpen),tm:row.competencyStatus==='submitted'&&competencies.some(c=>c.addedOpen)};
+   const parts=reviewWorkspaceParts(policy,{kpis,competencyAdded:added.tm,competenciesAssigned:competencies.length>0,competencyStatus:row.competencyStatus,resultsSubmitted:!!row.resultsSubmittedAt,managerPerformance:row.managerPerformance,planStatus:status?.plan(row.employmentId,planYear(policy,cycle.periodEnd))??null},{self,manager,employmentIds:header.ownEmploymentIds});
    const count=(part:{module:string;stage:string})=>!status||!self?undefined:part.stage==='competency'?competencyCount(competencies,status.draft(row.reviewId,'competency_self')):part.module==='pm'&&part.stage!=='setting'?kpiCount(kpis,!!row.resultsSubmittedAt,status.draft(row.reviewId,'results')):undefined;
-   for(const part of parts)items.push({...base,key:`${row.reviewId}.${part.module}`,...part,state:closed?'done':part.state,count:count(part),days:partDays(policy,[part.cell]),...(!assessmentWorkWindowOpen(policy,part.cell)&&{shut:true})});
+   for(const part of parts)items.push({...base,key:`${row.reviewId}.${part.module}`,...part,state:closed?'done':part.state,count:count(part),days:partDays(policy,[part.cell]),...(!assessmentWorkWindowOpen(policy,part.cell)&&!(self&&part.module!=='idp'&&added[part.module])&&{shut:true})});
   }
   return items;
+}
+/**
+ * The facts the feedback card reads: the workspace's own review and colleague-feedback items (no calibration, so no
+ * leader finish), with each listed review's person, its KPI lines and whether its cycle is an Early Year.
+ */
+export async function journeyFinishFactsTx(tx:Tx,ctx:SessionContext) {
+  const sessions=await workspaceSessionsTx(tx);
+  const items=visibleWorkspaceItems([...await reviewWorkspaceItemsTx(tx,ctx),...await feedbackWorkspaceItemsTx(tx)],await bgLeaderCyclesTx(tx,ctx,sessions));
+  const reviewIds=items.filter(i=>i.kind==='review').map(i=>i.id),cycleIds=[...new Set(items.map(i=>i.cycleId))];
+  const reviews=reviewIds.length?await tx.select({reviewId:onehrReview.reviewId,employmentId:onehrReview.employmentId,kpis:onehrReview.kpis}).from(onehrReview).where(inArray(onehrReview.reviewId,reviewIds)):[];
+  const cycles=cycleIds.length?await tx.select({cycleId:onehrCycle.cycleId,policy:onehrCycle.policy}).from(onehrCycle).where(inArray(onehrCycle.cycleId,cycleIds)):[];
+  return {items,leaderParts:await journeyLeaderPartsTx(tx,ctx,sessions),
+    reviews:new Map(reviews.map(r=>[r.reviewId,{employmentId:r.employmentId,kpis:kpiSchema.array().parse(r.kpis)}])),
+    cycles:new Map(cycles.map(c=>[c.cycleId,policySchema.parse(c.policy)]))};
+}
+/**
+ * The sign-off parts of the calibration sessions the viewer is a named reviewer or seat holder of (seeing a session as an
+ * administrator is not enough), each done only by the session's own locks.
+ */
+async function journeyLeaderPartsTx(tx:Tx,ctx:SessionContext,sessions:WorkspaceSessionRow[]) {
+  if(!sessions.length)return [];
+  const named=new Set((await tx.select({id:onehrCalibration.id}).from(onehrCalibration).where(and(inArray(onehrCalibration.id,sessions.map(s=>s.session.id)),sql`app.onehr_calibration_reviewer(${onehrCalibration.id},app.current_user_id())`))).map(r=>r.id));
+  const noHod=sessions.some(s=>s.session.tier==='hod'&&named.has(s.session.id))&&await viewerHoldsNoHodRole(tx,ctx);
+  return sessions.filter(({session})=>named.has(session.id)&&!(session.tier==='hod'&&noHod)).map(({session,cycle,policy:raw})=>{
+    const policy=policySchema.parse(raw),tier=session.tier as Tier;
+    return {cycleId:cycle.id,periodEnd:cycle.periodEnd,policy,tier,parts:leaderWorkspaceParts(policy,tier,session)};
+  });
 }
 async function feedbackWorkspaceItemsTx(tx:Tx) {
   const items:PerformanceWorkspaceItem[]=[];
@@ -2102,7 +2147,7 @@ type AssessmentImportKind='targets'|'library';
 export async function importAssessmentKpis(ctx:SessionContext,cycleId:string,csv:string,kind:AssessmentImportKind,expectedPreview?:string) {
  z.enum(['targets','library']).parse(kind);const records=assessmentImportRecords(csv);
  return withPerformanceTenant(ctx,async tx=>{
-  const cycle=await loadCycle(tx,cycleId,true);await requireAdmin(tx,cycleId);
+  const cycle=await loadCycle(tx,cycleId,true);await requireAdmin(tx,cycleId);if(!(await loadAccess(tx,ctx)).isSuper)throw Error(ADMIN_REFUSAL);
   if(cycle.native.status==='closed'||!cycle.policy.modules.pm)throw Error('KPI configuration is not open for this cycle.');
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${ctx.tenantId}:performance-kpi-import`},0))`);
   const companies=await tx.select({id:company.id,name:company.legalName}).from(company).where(sql`app.onehr_admin(${company.id})`).orderBy(asc(company.id));
@@ -2214,7 +2259,7 @@ export async function availableKpiLibraryTx(tx:Tx,r:Awaited<ReturnType<typeof lo
 export async function fillAssessmentCompanyKpi(ctx:SessionContext,cycleId:string,raw:unknown,expectedPreview?:string) {
  const input=z.object({companyId:uuid.nullable(),title:z.string().trim().min(1).max(300),actual:z.number().finite(),note}).parse(raw);
  return withPerformanceTenant(ctx,async tx=>{
-  const cycle=await loadCycle(tx,cycleId,true);await requireAdmin(tx,cycleId);
+  const cycle=await loadCycle(tx,cycleId,true);await requireAdmin(tx,cycleId);if(!(await loadKpiAdminAccess(tx,ctx,cycleId)).admin('pm.bu_kpi'))throw Error(ADMIN_REFUSAL);
   if(!['open','calibration'].includes(cycle.native.status)||!ratedPerformance(cycle.policy))throw Error('Company KPI results require an open performance results cycle.');
   if(input.companyId){const [scope]=await tx.execute<{ok:boolean}>(sql`select app.onehr_admin(${input.companyId}::uuid) as ok`);if(!scope?.ok)throw Error('Company outside your scope.');}
   const rows=await tx.select().from(onehrReview).where(and(eq(onehrReview.cycleId,cycleId),sql`app.assessment_review_participates(${onehrReview.reviewId})`,input.companyId?eq(onehrReview.companyId,input.companyId):undefined)).orderBy(asc(onehrReview.reviewId)).for('update');

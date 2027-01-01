@@ -28,6 +28,7 @@ import {
   MODULE_LABEL_EN,
   ACTOR_LABEL,
 } from '@/lib/audit-format';
+import { onehrAuditEvents, onehrAuditFilters } from '@/core/onehr-audit';
 
 export const runtime = 'nodejs'; // pdf-lib needs the Node runtime
 
@@ -71,9 +72,13 @@ export async function GET(req: Request) {
   const leaveType = moduleKey === 'leave' && UUID_RE.test(g('leaveType')) ? g('leaveType') : undefined;
 
   try {
+    // The page's own OneHR filters: they bind for the super admin alone.
+    const onehrEvents = moduleKey === 'performance' || type === 'onehr' ? await onehrAuditEvents(s) : null;
+    const onehr = onehrAuditFilters(onehrEvents, { type, event: g('event'), person: g('person') });
     const rows = await auditEvents(s, {
       module: moduleKey,
       aggregateType: type,
+      ...onehr.filters,
       aggregateId: UUID_RE.test(g('record')) ? g('record') : undefined,
       employmentId: UUID_RE.test(g('employment')) ? g('employment') : undefined,
       eventQuery: g('q') || undefined,

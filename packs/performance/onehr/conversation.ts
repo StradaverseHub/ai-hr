@@ -36,9 +36,11 @@ async function authorizedTx(tx:Tx,ctx:SessionContext,reviewId:string,stage:Conve
  if(['setting','results','moderation'].includes(stage)&&!v.policy.modules.pm||stage==='competency'&&!v.policy.modules.tm||stage==='career'&&!v.policy.modules.idp||stage==='evidence'&&!v.policy.modules.evidence)throw Error('This review module is disabled.');
  return v;
 }
+/** The competency part outlives a worked-out result until the potential result is released; every other part closes with it. */
+const finalizedAt=(view:{finalized:boolean;competencyFinalized:boolean},stage:ConversationStage)=>stage==='competency'?view.competencyFinalized:view.finalized;
 function commandContext(view:NonNullable<Awaited<ReturnType<typeof getOnehrReview>>>,stage:ConversationStage,text:string){
  const reading=stage==='competency'&&view.self&&/^read saved reflection:/i.test(text.trim());
- if(!reading&&(view.finalized||view.policy.kind==='quarterly'))return null;
+ if(!reading&&(finalizedAt(view,stage)||view.policy.kind==='quarterly'))return null;
  const kind=stage==='results'&&view.self?'results':stage==='moderation'&&(view.manager||view.moderator)?'moderation':stage==='competency'&&view.self?'competency_self':stage==='competency'&&(view.manager||view.reviewer)?'competency_manager':null;
  if(!kind||kind==='results'&&view.resultsSubmitted||kind==='moderation'&&!view.canModerateIds.length||kind==='competency_self'&&!reading&&view.competencyStatus!=='pending'||kind==='competency_manager'&&view.competencyStatus!=='submitted')return null;
  const prior=reading&&view.competencyStatus!=='pending'?undefined:view.drafts.find(d=>d.kind===kind);
@@ -65,7 +67,7 @@ function evidenceContext(view:NonNullable<Awaited<ReturnType<typeof getOnehrRevi
 type ReviewView=NonNullable<Awaited<ReturnType<typeof getOnehrReview>>>;
 function humanManagerContext(view:ReviewView,stage:ConversationStage,text:string){
  const plan=view.plans.find(p=>p.planYear===view.planYear)??null;
- const command=readManagerCommand(text,{stage,self:view.self,manager:view.manager,moderator:view.moderator,reviewer:view.reviewer,finalized:!view.participating||view.cycle.status==='closed'||stage!=='career'&&view.finalized,kpis:view.kpis.filter(k=>view.canModerateIds.includes(k.id)),competencyStatus:view.competencyStatus,planRemarkWriter:view.planRemarkWriter,plan});
+ const command=readManagerCommand(text,{stage,self:view.self,manager:view.manager,moderator:view.moderator,reviewer:view.reviewer,finalized:!view.participating||view.cycle.status==='closed'||stage!=='career'&&finalizedAt(view,stage),kpis:view.kpis.filter(k=>view.canModerateIds.includes(k.id)),competencyStatus:view.competencyStatus,planRemarkWriter:view.planRemarkWriter,plan});
  return command?{command,revision:view.revision,ownReviewerRemark:view.ownReviewerRemark,privateDraft:commandContext(view,stage,text),plan,careerRevision:view.careerProfile?.revision??null}:null;
 }
 async function applyHumanManagerCommand(tx:Tx,ctx:SessionContext,view:ReviewView,input:NonNullable<ReturnType<typeof humanManagerContext>>){

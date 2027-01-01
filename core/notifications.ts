@@ -376,6 +376,11 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
   peerFeedback:async(tx,ev)=>{
       const rows=await tx.select({id:employment.id}).from(peerFeedbackRequest).innerJoin(employment,eq(employment.id,peerFeedbackRequest.peerEmploymentId)).innerJoin(appUser,and(eq(appUser.personId,employment.personId),eq(appUser.tenantId,employment.tenantId))).where(and(eq(peerFeedbackRequest.id,ev.aggregateId),eq(peerFeedbackRequest.status,'pending'),isNull(appUser.archivedAt),sql`not app.login_blocked(${appUser.id})`,sql`(${employment.terminatedOn} is null or ${employment.terminatedOn}>(now() at time zone 'Asia/Kuala_Lumpur')::date)`));return [...new Set(rows.map(r=>r.id))];
     },
+  gradehResult:async(tx,ev)=>{
+      if(!ev.subjectEmploymentId)return [];
+      const [row]=await tx.execute<{ok:boolean}>(sql`SELECT app.onehr_gradeh_notice_stands(${ev.aggregateId}::uuid,${ev.subjectEmploymentId}::uuid) AS ok`);
+      return row?.ok?[ev.subjectEmploymentId]:[];
+    },
   assessmentReviewTask:(tx,ev,phase)=>assessmentReviewTaskRecipientsTx(tx,ev.aggregateId,phase),
   assessmentKpiApproval:(tx,ev,payload)=>payload?.phase==='setting'||payload?.phase==='results'?assessmentReviewTaskRecipientsTx(tx,ev.aggregateId,payload.phase):Promise.resolve([]),
   legacyReviewStarted:async (tx, ev) => {

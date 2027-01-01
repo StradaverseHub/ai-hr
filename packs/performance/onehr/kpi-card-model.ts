@@ -12,8 +12,10 @@ export type KpiCardLine = KpiResultLine & {
   byPeople: boolean;
   /** A standout rating with no supporting file, where the cycle asks for one: submit is refused until it has one. */
   needsFile: boolean;
+  /** Already submitted: only a line added since is theirs to fill. */
+  locked: boolean;
 };
-export type KpiCard = Omit<KpiResults, 'lines'> & { lines: KpiCardLine[]; remark: string; editable: boolean };
+export type KpiCard = Omit<KpiResults, 'lines'> & { lines: KpiCardLine[]; remark: string; editable: boolean; /** Submitted, with a line added since still to answer: the remark stays as it was. */ added: boolean };
 
 export function ownKpiCard({ kpis, policy, companyId, draft, submitted, remark, filed, evidence }: {
   kpis: readonly KPI[]; policy: Pick<Policy, 'aBands' | 'bBands'>; companyId: string;
@@ -23,9 +25,10 @@ export function ownKpiCard({ kpis, policy, companyId, draft, submitted, remark, 
   filed: readonly string[];
   evidence: boolean;
 }): KpiCard {
-  const typed = submitted ? null : draft;
+  const added = submitted && kpis.some((k) => k.addedOpen);
+  const open = (k: KPI) => !k.hrOwned && (!submitted || !!k.addedOpen);
   const shown = kpis.map((k) => {
-    const line = k.hrOwned ? undefined : typed?.lines.find((l) => l.id === k.id);
+    const line = !open(k) ? undefined : draft?.lines.find((l) => l.id === k.id);
     return line ? { ...k, actual: line.actual, note: line.note } : k;
   }).sort((a, b) => b.weightBp - a.weightBp);
   const results = kpiResults(shown, policy, companyId);
@@ -33,7 +36,8 @@ export function ownKpiCard({ kpis, policy, companyId, draft, submitted, remark, 
     // One line's band is the overall of a card holding only that line: one banding rule, not a second.
     const band = kpiResults([shown[i]], policy, companyId).overall.band;
     const byPeople = !!shown[i].hrOwned;
-    return { ...line, band, byPeople, needsFile: evidence && !byPeople && (band === 'AE' || band === 'OU') && !filed.includes(line.id) };
+    const locked = !open(shown[i]);
+    return { ...line, band, byPeople, locked, needsFile: evidence && !locked && (band === 'AE' || band === 'OU') && !filed.includes(line.id) };
   });
-  return { ...results, lines, remark: typed?.remark ?? remark, editable: !submitted };
+  return { ...results, lines, remark: submitted ? remark : draft?.remark ?? remark, editable: !submitted || added, added };
 }

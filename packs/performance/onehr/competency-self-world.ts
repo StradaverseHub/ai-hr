@@ -91,7 +91,7 @@ export function selfCard(row: CompetencyRow, policy: Pick<Policy, 'windows' | 'm
     return { description: c.skillTitle ? c.text : null, abilities: c.ability ?? null };
   }, SELF_POINTS);
   return {
-    ...card, editable: card.editable && !selfWindow(policy, now), focusId: own(card.focusId),
+    ...card, editable: card.editable && (row.competencyStatus === 'submitted' || !selfWindow(policy, now)), focusId: own(card.focusId),
     groups: card.groups.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, assignmentId: own(i.assignmentId)! })) })),
   };
 }

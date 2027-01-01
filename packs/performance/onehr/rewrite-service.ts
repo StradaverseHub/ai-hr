@@ -41,7 +41,7 @@ async function rewriteContextTx(tx:Tx,ctx:SessionContext,reviewId:string,target:
  const v=await getOnehrReviewTx(tx,ctx,reviewId);
  if(!v?.participating||!['open','calibration'].includes(v.cycle.status))throw Error('This assessment is no longer editable.');
  const isIdp=target.kind==='idp_action',isTc=target.kind.startsWith('tc_'),feature:AssessmentAiFeature=isIdp?'idp':isTc?'tc':'pm';
- if(!v.policy.modules[isTc?'tm':isIdp?'idp':'pm']||!isIdp&&v.finalized)throw Error('This assessment module is read-only.');
+ if(!v.policy.modules[isTc?'tm':isIdp?'idp':'pm']||!isIdp&&(isTc?v.competencyFinalized:v.finalized))throw Error('This assessment module is read-only.');
  const manager=['kpi_justification','pm_manager_remark','tc_manager_remark','tc_manager_item','tc_manager_section'].includes(target.kind);
  // D-P1-22: the competency fields of the review one level up belong to the effective reviewer (v.reviewer).
  if(manager?v.self||!v.manager&&!v.moderator&&!(isTc&&v.reviewer):!v.self)throw Error('This drafting field is not assigned to you.');

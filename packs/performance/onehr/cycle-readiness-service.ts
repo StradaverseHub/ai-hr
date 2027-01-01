@@ -22,6 +22,7 @@ import { isCycleSuper } from './cycle-start-model';
 import { onehrEmployment } from './employment-projection';
 import { adminPageHref } from './admin-sections';
 import { isEarlyYearCycle, kpiApprovers, minimumRaters } from './model';
+import { gradehSwitchedOn } from './gradeh-people-service';
 import { cycleMembers } from './panel-membership';
 import { assessmentParticipantsTx } from './participation-service';
 import { profitAchievementsTx } from './profit-service';
@@ -30,8 +31,9 @@ import { profitAchievementsTx } from './profit-service';
 export type ReadinessPorts = {
   /** Which of these companies have a scoring mechanism set. */
   scoringMechanisms?: (tx: Tx, cycleId: string, companyIds: string[]) => Promise<{ setCompanyIds: string[] }>;
-  /** Grade H results: who is still unreleased, and units left out because no BU CEO is seated. */
-  gradeH?: (tx: Tx, cycleId: string) => Promise<{ unreleased: string[]; unitsWithoutBuCeo: number }>;
+  /** Grade H results: people still unreleased in units a BU CEO can sign off, and units left out because none is seated.
+   * A count of null: this reader can't be told. */
+  gradeH?: (tx: Tx, cycleId: string) => Promise<{ unreleased: number | null; unitsWithoutBuCeo: number }>;
 };
 
 type Card = { result?: { performance?: unknown; potential?: unknown; talent?: unknown } | null } | null;
@@ -160,9 +162,10 @@ async function blockersFromTx(tx: Tx, d: Data, ports: ReadinessPorts): Promise<C
     add(blocking, 'tbox', 'Talent Box not locked', units.unlocked, 'units', { href: partHref(cycleId, 'calibration.sessions'), linkLabel: 'Locks' });
   }
 
-  if (d.reviews.some((r) => isGradeH(r.grade))) {
+  // Only a cycle that runs Grade H Appraisal has these results to release.
+  if (yearEnd && modules.gradeh && gradehSwitchedOn()) {
     const h = ports.gradeH ? await ports.gradeH(tx, cycleId) : null;
-    add(blocking, 'gradeh', 'Grade H results not released', h ? h.unreleased.length : null, 'people', { ...release, people: h?.unreleased ?? [] });
+    add(blocking, 'gradeh', 'Grade H results not released', h ? h.unreleased : null, 'people', release);
     if (h) add(info, 'gradeh_nobu', 'Grade H units with no BU CEO seated', h.unitsWithoutBuCeo, 'units');
   }
   if (modules.tm && !isEarlyYearCycle(d.policy)) {
@@ -174,7 +177,16 @@ async function blockersFromTx(tx: Tx, d: Data, ports: ReadinessPorts): Promise<C
 }
 
 /** The ports this app wires in. The close button and the server refusal both read it. */
-export const wiredPorts: ReadinessPorts = {};
+export const wiredPorts: ReadinessPorts = {
+  // The release board's own rows, which answer the super admin only; anyone else reads "not checked".
+  gradeH: async (tx, cycleId) => {
+    const [row] = await tx.execute<{ super: boolean; unreleased: number; nobu: number }>(sql`
+      select app.onehr_ye_super() as super, coalesce(sum(u.people) filter (where u.seated), 0)::int as unreleased,
+        count(u.company_id) filter (where not u.seated)::int as nobu
+      from (select 1) one left join app.onehr_gradeh_release_state(${cycleId}::uuid) u on u.released_at is null`);
+    return { unreleased: row?.super ? row.unreleased : null, unitsWithoutBuCeo: row?.nobu ?? 0 };
+  },
+};
 
 export async function cycleCloseBlockersTx(tx: Tx, cycleId: string, ports: ReadinessPorts = wiredPorts) {
   const d = await loadTx(tx, cycleId);

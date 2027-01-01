@@ -19,8 +19,8 @@ interface Row extends Record<string, unknown> { kind: 'late' | 'reopen'; holder:
 
 const later = (a: string | null | undefined, b: string) => (a && Date.parse(a) >= Date.parse(b) ? a : b);
 
-/** One query for any number of people. Rows the session may not read are simply absent, so nothing opens by mistake. */
-export async function loadOpenings(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>, cycleId: string, holderEmploymentIds: readonly string[]): Promise<Openings> {
+/** One query for any number of people. `unitId`: a pass given for another unit doesn't count. Rows the session may not read are simply absent, so nothing opens by mistake. */
+export async function loadOpenings(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>, cycleId: string, holderEmploymentIds: readonly string[], unitId?: string): Promise<Openings> {
   const ids = [...new Set(holderEmploymentIds)];
   const list = sql.join(ids.map(id => sql`${id}::uuid`), sql`, `);
   const rows = ids.length ? await tx.execute<Row>(sql`
@@ -28,6 +28,7 @@ export async function loadOpenings(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>
     from (
       select 'late' as kind, tenant_id, cycle_id, holder_employment_id, subject_employment_id, part, until_at
         from performance_onehr_late_pass where closed_at is null and until_at > now()
+          and (${unitId ?? null}::text is null or scope_key is null or scope_key = ${unitId ?? null}::text)
       union all
       select 'reopen', tenant_id, cycle_id, holder_employment_id, subject_employment_id, part, until_at
         from performance_onehr_reopen where closed_at is null and (until_at is null or until_at > now())
@@ -85,7 +86,12 @@ export function withOpenings<P extends Dated>(policy: P, openings: Openings, par
 
 /** `withOpenings`, reading the openings first. No read when none of the steps has closed. */
 export async function openedPolicy<P extends Dated>(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>, cycleId: string, policy: P,
-  parts: readonly WindowCell[], holderEmploymentIds: readonly string[], subjectEmploymentId?: string, now = new Date()): Promise<P> {
+  parts: readonly WindowCell[], holderEmploymentIds: readonly string[], subjectEmploymentId?: string, now = new Date(), unitId?: string): Promise<P> {
   if (!holderEmploymentIds.length || !parts.some(part => partState(datesOf(policy, part), now).state === 'closed')) return policy;
-  return withOpenings(policy, await loadOpenings(tx, ctx, cycleId, holderEmploymentIds), parts, holderEmploymentIds, subjectEmploymentId, now);
+  return withOpenings(policy, await loadOpenings(tx, ctx, cycleId, holderEmploymentIds, unitId), parts, holderEmploymentIds, subjectEmploymentId, now);
+}
+
+/** The same for a step taken one unit at a time: only a pass given for that unit is used up. */
+export async function useUnitPass(tx: Tx, cycleId: string, holderEmploymentId: string, part: WindowCell, unitId: string): Promise<void> {
+  await tx.execute(sql`select app.onehr_unit_pass_used(${cycleId}::uuid, ${holderEmploymentId}::uuid, ${storedCell(part)}, ${unitId}::uuid)`);
 }

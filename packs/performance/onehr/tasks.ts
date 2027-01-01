@@ -129,7 +129,7 @@ function assessmentSources(parsed: ReturnType<typeof parseAssessmentRows>, plans
       const plan = policy.modules.idp && policy.kind === 'year_end'
         ? plans.find((p) => p.employmentId === row.employmentId && p.planYear === planYear(row.periodEnd)) : undefined;
       const parts = reviewWorkspaceParts(policy, {
-        kpis, competenciesAssigned: competencies.length > 0, competencyStatus: row.competencyStatus,
+        kpis, competenciesAssigned: competencies.length > 0, competencyStatus: row.competencyStatus, competencyAdded: competencies.some((c) => c.addedOpen),
         resultsSubmitted: !!row.resultsSubmittedAt, managerPerformance: row.managerPerformance, planStatus: plan?.status ?? null,
       }, { self: false, manager: row.manager, employmentIds: row.header?.ownEmploymentIds ?? mine });
       const subjectName = row.header?.name ?? null;

@@ -17,7 +17,7 @@ export function leaderPendingEntries(policy:Pick<Policy,'modules'|'kind'>,tier:T
   return (pm&&!entry.performanceLocked&&(tier!=='group'&&tier!=='final'||entry.performanceReady))||pot&&!entry.potentialLocked;
  });
 }
-export type ReviewWorkFacts={kpis:KpiWork[];competenciesAssigned:boolean;competencyStatus:string;resultsSubmitted:boolean;managerPerformance:string|null;planStatus:string|null};
+export type ReviewWorkFacts={kpis:KpiWork[];competenciesAssigned:boolean;competencyStatus:string;resultsSubmitted:boolean;/** A competency given after they submitted still waits for their answer. */competencyAdded?:boolean;managerPerformance:string|null;planStatus:string|null};
 export type ReviewWorkActor={self:boolean;manager:boolean;employmentIds:string[]};
 export type ReviewWorkPart={module:'pm'|'tm'|'idp';stage:string;state:'open'|'waiting'|'done'|'later';locked:boolean;cell:WindowCell};
 /** A shared derivation for the person's worklist and actor-neutral notification/reminder readers. */
@@ -29,10 +29,10 @@ export function reviewWorkspaceParts(policy:Pick<Policy,'modules'|'kind'>,facts:
  else if(isEarlyYearCycle(policy)){stage='setting';state='done';}
  else if(policy.kind==='quarterly'){stage='checkin';state=kpis.every(k=>k.checkIn)?'done':self?'open':'waiting';}
  else if(facts.managerPerformance)state='done';
- else if(facts.resultsSubmitted){stage=self?'results':'moderation';state=self?'done':reviewerModerationState(kpis,employmentIds);}
+ else if(facts.resultsSubmitted){stage=self?'results':'moderation';state=self?kpis.some(k=>k.addedOpen)?'open':'done':reviewerModerationState(kpis,employmentIds);}
  else state=self?'open':'waiting';
  if(policy.modules.pm)parts.push({module:'pm',stage,state,locked:false,cell:stage==='setting'?self?'pm_setting':'pm_setting_approve':self?'pm_results':'pm_approve'});
- const tcState=facts.competencyStatus==='reviewed'?'done':facts.competencyStatus==='submitted'?self?'done':'open':self?'open':'waiting';
+ const tcState=facts.competencyStatus==='reviewed'?'done':facts.competencyStatus==='submitted'&&!facts.competencyAdded?self?'done':'open':self?'open':'waiting';
  if(policy.modules.tm&&facts.competenciesAssigned&&(self||manager))parts.push({module:'tm',stage:'competency',state:tcState,locked:false,cell:self?'tc_self':'tc_approve'});
  if(policy.modules.idp&&policy.kind==='year_end'){
   const locked=self&&(policy.modules.pm&&['open','waiting'].includes(state)||policy.modules.tm&&facts.competenciesAssigned&&['open','waiting'].includes(tcState));

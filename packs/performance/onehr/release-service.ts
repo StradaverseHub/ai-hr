@@ -23,6 +23,9 @@
  * (performance_assessment_release_notice, UNIQUE per review/component/step/recipient, ON CONFLICT DO
  * NOTHING) decides "newly" atomically and survives a revoke. Delivery stays under AI-HR's notification rules:
  * the bell always, email only by tenant category policy and the recipient's consent (E-6).
+ *
+ * Grade H is its own release on the same writer (end of this file): a unit at a time, one step, the super admin's alone. The database
+ * functions app.onehr_gradeh_release / _revoke / _final_change hold its rules; its people hear of it by the same event sweep.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { eq, sql, type SQL } from 'drizzle-orm';
@@ -34,6 +37,9 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import { isModuleEnabled } from '../../../core/entitlements';
 import { minimumRaters, isEarlyYearCycle, policySchema, type Policy } from './model';
 import { cycleMembers } from './panel-membership';
+import { remark } from './gradeh-appraisal-model';
+import { gradehSwitchedOn, open as openGradeh, yearEnd } from './gradeh-people-service';
+import { NOT_RUNNING, dayWords } from './gradeh-reopen-model';
 import {
   chainSteps, decideRelease, ledRelease, ledSummary, ledTabs, leaderComponents, matchesReleaseStatus, releaseResults, releaseRowState, releaseStatuses, releaseSteps,
   requestedComponents, seesAtOnce, type BoardCell, type LedTab, type LeaderChain, type LeaderComponent, type ReleaseAction, type ReleaseComponent, type ReleaseOutcome,
@@ -436,5 +442,138 @@ export async function onehrReleaseCounts(session: SessionContext, cycleId: strin
       left join performance_assessment_release rel on rel.review_id=r.review_id and rel.tenant_id=r.tenant_id
       where r.cycle_id=${cycleId}::uuid and r.tenant_id=app.current_tenant_id() and app.onehr_release_admin(r.review_id)`);
     return row;
+  });
+}
+
+// ---- Grade H ----
+const STALE = 'This page is out of date. Open it again.';
+type GradehBands = { perf: string; pot: string };
+type UnitState = { company_id: string; name: string; people: number; submitted: number; acknowledged: number; complete: number; changed: number;
+  signed_at: string | null; seated: boolean; released_at: string | null };
+export type GradehUnitRow = { companyId: string; name: string; people: number; submitted: number; signedOn: string | null; releasedOn: string | null;
+  /** Where the unit is: `waiting` has people with no final band yet (`missing`). */
+  stand: 'released' | 'ready' | 'noCeo' | 'unsigned' | 'waiting'; missing: number };
+
+async function gradehCycle(tx: Tx): Promise<{ cycleId: string; name: string } | null> {
+  const cycle = await yearEnd(tx);
+  return cycle && policySchema.parse(cycle.policy).modules.gradeh ? { cycleId: cycle.cycleId, name: cycle.name } : null;
+}
+/** The running Grade H cycle for a super admin's action, or why not. */
+async function gradehSuper(tx: Tx, ctx: SessionContext, cycleId: string, refusal: string) {
+  if (!(await openGradeh(tx, ctx)).isSuper) throw new Error(refusal);
+  const cycle = await gradehCycle(tx);
+  if (!cycle) throw new Error(NOT_RUNNING);
+  if (cycle.cycleId !== cycleId) throw new Error(STALE);
+  return cycle;
+}
+const gradehUnits = async (tx: Tx, cycleId: string): Promise<UnitState[]> =>
+  [...await tx.execute<UnitState>(sql`SELECT * FROM app.onehr_gradeh_release_state(${cycleId}::uuid)`)];
+const standOf = (u: UnitState): GradehUnitRow['stand'] => (u.released_at ? 'released' : !u.signed_at ? (u.seated ? 'unsigned' : 'noCeo')
+  : u.complete < u.people ? 'waiting' : 'ready');
+
+/** The Grade H card on the release page. Null: not the super admin, or Grade H is not running on this cycle. */
+export async function gradehReleaseCard(ctx: SessionContext, cycleId: string) {
+  if (!gradehSwitchedOn()) return null;
+  return withPerformanceTenant(ctx, async (tx) => {
+    if (!(await openGradeh(tx, ctx)).isSuper) return null;
+    const cycle = await gradehCycle(tx);
+    if (cycle?.cycleId !== cycleId) return null;
+    const units = await gradehUnits(tx, cycleId), sum = (of: (u: UnitState) => number) => units.reduce((n, u) => n + of(u), 0);
+    return {
+      cycleId, cycleName: cycle.name,
+      units: units.map((u): GradehUnitRow => ({ companyId: u.company_id, name: u.name, people: u.people, submitted: u.submitted,
+        signedOn: u.signed_at ? dayWords(u.signed_at) : null, releasedOn: u.released_at ? dayWords(u.released_at) : null,
+        stand: standOf(u), missing: u.people - u.complete })),
+      people: sum((u) => u.people), submitted: sum((u) => u.submitted), acknowledged: sum((u) => u.acknowledged), changed: sum((u) => u.changed),
+      signed: units.filter((u) => u.signed_at).length, released: units.filter((u) => u.released_at).length,
+    };
+  });
+}
+export type GradehReleaseCard = NonNullable<Awaited<ReturnType<typeof gradehReleaseCard>>>;
+
+export const gradehReleaseSchema = z.object({
+  cycleId: uuid, companyIds: z.array(uuid).min(1, 'Pick a unit to release.').max(500),
+  /** How many people the page said this reaches. */
+  expect: z.number().int().min(1), email: z.boolean(),
+}).strict();
+
+/** Releases every unit given, or none. `email` tells their people; it is off unless ticked. */
+export async function releaseGradeh(ctx: SessionContext, input: z.input<typeof gradehReleaseSchema>): Promise<{ message: string }> {
+  const p = gradehReleaseSchema.parse(input);
+  return withPerformanceTenant(ctx, async (tx) => {
+    const cycle = await gradehSuper(tx, ctx, p.cycleId, 'Only the super admin releases results.');
+    const done = [...await tx.execute<{ release_id: string; company_id: string; people: number; tell: string[] }>(
+      sql`SELECT * FROM app.onehr_gradeh_release(${p.cycleId}::uuid, ${uuids(p.companyIds)}, ${p.expect})`)];
+    for (const unit of done) {
+      await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: p.cycleId, eventType: 'onehr.gradeh_released', actor: actorOf(ctx),
+        payload: { companyId: unit.company_id, people: unit.people, email: p.email } });
+      if (!p.email) continue;
+      for (const employmentId of unit.tell) {
+        await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: unit.release_id, eventType: 'onehr.gradeh-result-to-person',
+          actor: actorOf(ctx), subjectEmploymentId: employmentId, payload: { cycleId: p.cycleId, cycleName: cycle.name } });
+      }
+    }
+    const people = done.reduce((n, u) => n + u.people, 0);
+    return { message: `Released ${done.length} ${done.length === 1 ? 'unit' : 'units'} (${people} ${people === 1 ? 'person' : 'people'}).` };
+  });
+}
+
+export const gradehRevokeSchema = z.object({ cycleId: uuid, companyId: uuid }).strict();
+
+/** Takes one unit back. Its people stop seeing the result at once, an email still waiting is dropped by the sweep, and none goes out. */
+export async function revokeGradeh(ctx: SessionContext, input: z.input<typeof gradehRevokeSchema>): Promise<{ message: string }> {
+  const p = gradehRevokeSchema.parse(input);
+  return withPerformanceTenant(ctx, async (tx) => {
+    await gradehSuper(tx, ctx, p.cycleId, 'Only the super admin takes a release back.');
+    const name = (await gradehUnits(tx, p.cycleId)).find((u) => u.company_id === p.companyId)?.name ?? 'That unit';
+    const [row] = await tx.execute<{ people: number }>(sql`SELECT app.onehr_gradeh_revoke(${p.cycleId}::uuid, ${p.companyId}::uuid) AS people`);
+    await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: p.cycleId, eventType: 'onehr.gradeh_revoked', actor: actorOf(ctx),
+      payload: { companyId: p.companyId, people: row!.people } });
+    return { message: `${name} is no longer released. No email goes out for this.` };
+  });
+}
+
+type FinalState = { submitted: boolean; released: boolean; own: boolean; bands: GradehBands; moves: { axis: 'perf' | 'pot'; from: string; to: string; remark: string; at: string }[] };
+async function finalState(tx: Tx, cycleId: string, employmentId: string): Promise<FinalState | null> {
+  const [row] = await tx.execute<{ s: FinalState | null }>(sql`SELECT app.onehr_gradeh_final_state(${cycleId}::uuid, ${employmentId}::uuid) AS s`);
+  return row?.s ?? null;
+}
+const bandsSeen = (cycleId: string, employmentId: string, b: GradehBands): string =>
+  createHash('sha256').update(JSON.stringify([cycleId, employmentId, b.perf, b.pot])).digest('hex');
+
+/** One person's final bands with the changes made. Null: not the super admin, their own appraisal, or nothing submitted yet. */
+export async function gradehFinalForm(ctx: SessionContext, employmentId: string) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    const a = await openGradeh(tx, ctx), person = a.link.person(employmentId);
+    if (!a.isSuper || !person) return null;
+    const cycle = await gradehCycle(tx), s = cycle && await finalState(tx, cycle.cycleId, employmentId);
+    if (!cycle || !s || !s.submitted || s.own) return null;
+    return { cycleId: cycle.cycleId, cycleName: cycle.name, person: person.name, released: s.released, bands: s.bands,
+      moves: s.moves.map((m) => ({ ...m, on: dayWords(m.at) })), seen: bandsSeen(cycle.cycleId, employmentId, s.bands) };
+  });
+}
+export type GradehFinalForm = NonNullable<Awaited<ReturnType<typeof gradehFinalForm>>>;
+
+export const gradehFinalSchema = z.object({
+  cycleId: uuid, employmentId: uuid, perf: z.string().max(10), pot: z.string().max(10), remark: z.string().max(5000), seen: z.string().max(100),
+}).strict();
+
+/** The super admin's final change, before the release: either band or both, one remark, kept on the change and on the audit row. */
+export async function changeGradehFinal(ctx: SessionContext, input: z.input<typeof gradehFinalSchema>): Promise<{ message: string }> {
+  const p = gradehFinalSchema.parse(input);
+  return withPerformanceTenant(ctx, async (tx) => {
+    const cycle = await gradehSuper(tx, ctx, p.cycleId, 'Only the super admin changes a final band.');
+    const why = remark(p.remark, 'remark', true), s = await finalState(tx, cycle.cycleId, p.employmentId);
+    if (!s) throw new Error('That person is not on the Grade H list for this cycle.');
+    if (s.submitted && !s.released && bandsSeen(cycle.cycleId, p.employmentId, s.bands) !== p.seen) throw new Error(STALE);
+    const [row] = await tx.execute<{ r: { before: GradehBands; after: GradehBands } }>(sql`SELECT app.onehr_gradeh_final_change(${cycle.cycleId}::uuid,
+      ${p.employmentId}::uuid, ${p.perf || null}, ${p.pot || null}, ${why}, ${JSON.stringify(s.bands)}::jsonb) AS r`);
+    const { before, after } = row!.r;
+    // The person is named in the payload, not as the subject: a row with a subject is open to them and their manager.
+    await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: cycle.cycleId, eventType: 'onehr.gradeh_final_band', actor: actorOf(ctx),
+      payload: { employmentId: p.employmentId, before, after, remark: why } });
+    const name = (await openGradeh(tx, ctx)).link.person(p.employmentId)?.name ?? 'That person';
+    const said = ([['performance', 'perf'], ['potential', 'pot']] as const).filter(([, k]) => before[k] !== after[k]).map(([word, k]) => `${word} ${before[k]} to ${after[k]}`);
+    return { message: `${name}'s final band is changed: ${said.join(', ')}.` };
   });
 }

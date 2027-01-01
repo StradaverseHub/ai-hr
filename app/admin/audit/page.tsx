@@ -2,6 +2,8 @@ import { ExportDownloadLink } from '@/components/export-download-link';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
+import { isSuperSession } from '@/packs/performance/onehr/role-admin-service';
+import { mayReadFeedback } from '@/packs/performance/onehr/journey-feedback-report';
 import {
   auditActors,
   auditAggregateTypes,
@@ -9,9 +11,11 @@ import {
   listCompanies,
   listLeaveTypes,
 } from '@/core/read';
-import { Card, Field, PageHeader, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
+import { Card, Field, PageHeader, SectionHeader, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { AuditTable } from '@/components/audit-table';
 import { resolveAuditLabels } from '@/core/audit-labels';
+import { onehrAuditEvents, onehrAuditFilters } from '@/core/onehr-audit';
+import { OnehrAuditFields } from './onehr-fields';
 import { aggregateLabel, isModuleKey, moduleKeyOf, MODULE_KEYS, type ModuleKey } from '@/lib/audit-format';
 import { Pager } from '@/components/pager';
 import { keysetPageState, parseKeysetPageQuery } from '@/lib/pagination';
@@ -69,9 +73,12 @@ export default async function AuditPage({
     user?: string;
     company?: string;
     leaveType?: string;
+    event?: string;
+    person?: string;
   }>;
 }) {
   const s = await requireAdmin();
+  const readsFeedback = await mayReadFeedback(s);
   const t = await getTranslations('admin.audit');
   // The Area option labels are the module chip's own labels, read from the chip's namespace, so the two
   // are one string in six languages rather than two free to drift.
@@ -108,11 +115,16 @@ export default async function AuditPage({
     : allTypes;
   const chosenType = types.some((x) => x.aggregateType === sp.type) ? sp.type : undefined;
 
+  // OneHR's events and filters are the super admin's alone; for anyone else the list is null and the params bind nothing.
+  const onehrEvents = chosenModule === 'performance' || sp.type === 'onehr' ? await onehrAuditEvents(s) : null;
+  const onehr = onehrAuditFilters(onehrEvents, { type: sp.type, event: sp.event, person: sp.person });
+
   // fc776376 — the SAME filter object drives the page and its COUNT, so "26-50 of 312" can never
   // disagree with the rows on screen (this replaced a fetch-one-extra next-page probe).
   const filters = {
     module: chosenModule,
     aggregateType: chosenType,
+    ...onehr.filters,
     aggregateId: uuidRe.test(sp.record ?? '') ? sp.record : undefined,
     employmentId: uuidRe.test(sp.employment ?? '') ? sp.employment : undefined,
     eventQuery: sp.q || undefined,
@@ -157,6 +169,7 @@ export default async function AuditPage({
   const activeParams: Record<string, string | undefined> = {
     module: chosenModule,
     type: chosenType,
+    ...onehr.params,
     q: sp.q || undefined,
     action: chosenAction,
     user: chosenUser,
@@ -180,7 +193,21 @@ export default async function AuditPage({
   return (
     <div className="space-y-6">
       <div data-tour="admin-audit">
-        <PageHeader title={t('title')} description={t('description')} />
+        <PageHeader
+          title={t('title')}
+          description={t('description')}
+          actions={isSuperSession(s) || readsFeedback ? (
+            <>
+              {readsFeedback && <Link href="/admin/audit/feedback" className={btnGhost}>{t('feedback.link')}</Link>}
+              {isSuperSession(s) && (
+                <>
+                  <Link href="/admin/audit/ai-use" className={btnGhost}>{t('aiUse.link')}</Link>
+                  <Link href="/admin/audit/usage" className={btnGhost}>{t('usage.link')}</Link>
+                </>
+              )}
+            </>
+          ) : undefined}
+        />
       </div>
 
       {filters.employmentId && <p role="status" className="text-sm text-muted-foreground">{t('personnelSubjectScope')}</p>}
@@ -254,6 +281,7 @@ export default async function AuditPage({
               </select>
             </Field>
           )}
+          {onehrEvents && <OnehrAuditFields events={onehrEvents} event={onehr.params.event} person={onehr.params.person} />}
           <Field label={t('searchEvent')}>
             <input name="q" defaultValue={sp.q ?? ''} placeholder={t('searchPlaceholder')} className={inputCls} />
           </Field>

@@ -57,6 +57,7 @@ export type NotificationRecipientReaders<Reader>={
  overtimeSubmitted:NotificationRecipientReader<Reader>;
  readinessNudge:NotificationRecipientReader<Reader>;
  peerFeedback:NotificationRecipientReader<Reader>;
+ gradehResult:NotificationRecipientReader<Reader>;
  assessmentReviewTask: (reader:Reader,event:EventRef,phase:'results'|'competencies'|'plan')=>Promise<string[]>;
  assessmentKpiApproval:NotificationRecipientReader<Reader>;
  legacyReviewStarted:NotificationRecipientReader<Reader>;
@@ -678,6 +679,12 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
         body:`HR has released the results of ${people} to you.${p?.both===true?' They can see their own results as well.':' They cannot see their own results yet, so you can talk them through first.'}${moved?` The ${ORGANISATION_NAME_DEFAULTS.en['groupRoot.one']} CEO moved ${moved===1?'1 of them':`${moved} of them`}.`:''} Open What you led to see them.`,
         linkPath:'/performance/led'};
     },
+  },
+  // Only the link, never a band; the reader answers nobody once the release is taken back.
+  'onehr.gradeh-result-to-person': {recipientAudience:'reader',recipientPort:'gradehResult',recipients:readers.gradehResult,
+    kind:'performance.update',category:'performance',
+    render:(p)=>({severity:'info',title:'Your final result is ready',
+      body:`Your final Grade H Appraisal result${typeof p?.cycleName==='string'?` for ${p.cycleName}`:''} is on your page. Open it to see it.`,linkPath:'/me/performance/gradeh'}),
   },
   'onehr.results-to-person': {recipientAudience:'subject',
     kind:'performance.update',category:'performance',

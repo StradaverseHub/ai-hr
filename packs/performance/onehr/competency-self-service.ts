@@ -60,11 +60,13 @@ async function changeOwn(tx: Tx, ctx: SessionContext, reviewId: string, change: 
   const mine = await ownSelf(tx, ctx, review.row.employmentId, reviewId);
   if (!mine.isSelf) throw Error(NOT_YOURS);
   const policy = await openedPolicy(tx, ctx, review.row.cycleId, review.cycle.policy, ['tc_self'], [review.row.employmentId], review.row.employmentId);
-  const hooks = selfHooks(policy, new Date());
+  // A competency given after they submitted stays theirs to answer past the closing date.
+  const adding = review.row.competencyStatus === 'submitted' && review.competencies.some((c) => c.addedOpen);
+  const dated = selfHooks(policy, new Date()), hooks = adding ? { ...dated, windowClosed: () => null } : dated;
   // The dates in OneHR's own words, before the shared check says it in general ones.
   const shut = hooks.moduleOff() ?? hooks.windowClosed('tc_self');
   if (shut) return { ok: false, error: shut };
-  await writable(tx, review, 'tc_self', review.row.revision, 'self');
+  await writable(tx, review, 'tc_self', review.row.revision, 'self', adding);
   const { draft } = mine, before = savedRow(review, draft), world = worldOf(before);
   const refused = change({ world, hooks, row: before });
   if (refused) return refused;

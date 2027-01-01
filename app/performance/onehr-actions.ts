@@ -1,4 +1,5 @@
 'use server';
+import { getLocale } from 'next-intl/server';
 import {readCompetencySections} from '@/packs/performance/onehr/competency-section-model';
 import { readKpiSettingForm } from '@/packs/performance/onehr/setting-form-model';
 import { assessmentReturnPath } from '@/lib/performance-navigation';
@@ -8,6 +9,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getSession } from '@/lib/session';
+import { scopedSession } from '@/lib/scope';
 import { publicErrorMessage } from '@/lib/public-error';
 import { getTranslations } from 'next-intl/server';
 import { performanceAiErrorMessage } from '@/packs/performance/onehr/ai-refusal';
@@ -344,14 +346,17 @@ export async function assessmentCalibrationPersonAction(sessionId:string,reviewI
  const s=await getSession();try{return await perf.getAssessmentCalibrationPerson(s,z.uuid().parse(sessionId),z.uuid().parse(reviewId),z.enum(['performance','potential','both']).parse(axis));}catch(error){return {error:await actionError(error)};}
 }
 
+export async function openPerformanceGuideAction(){
+ const {s,scopeIds}=await scopedSession();try{return await perf.getYearendAskOpening(s,scopeIds,await getLocale());}catch(error){return {error:await actionError(error)};}
+}
 export async function askPerformanceGuideAction(question:string,history:unknown=[]){
- const s=await getSession();try{return await perf.askPerformanceGuide(s,question,history);}catch(error){return {error:await actionError(error)};}
+ const {s,scopeIds}=await scopedSession();try{return await perf.askPerformanceGuide(s,question,history,scopeIds,await getLocale());}catch(error){return {error:await actionError(error)};}
 }
 export async function performanceGuideReportAction(filters:unknown={}){
  const s=await getSession();try{return await perf.getPerformanceGuideReport(s,filters);}catch(error){return {error:await actionError(error)};}
 }
 export async function performanceGuideExportAction(filters:unknown={}){
- const s=await getSession();try{if(!await perf.reportOpen(s,'guide-questions'))return {error:await actionError(Error('Performance administrator access is required.'))};const file=await perf.exportPerformanceGuideReport(s,filters);return {bytes:new Uint8Array(file.bytes),type:file.contentType,name:perf.reportRegistry['guide-questions'].file};}catch(error){return {error:await actionError(error)};}
+ const s=await getSession();try{if(!await perf.reportOpen(s,'guide-questions'))return {error:await actionError(Error('Super administrator access is required.'))};const file=await perf.exportPerformanceGuideReport(s,filters);return {bytes:new Uint8Array(file.bytes),type:file.contentType,name:perf.reportRegistry['guide-questions'].file};}catch(error){return {error:await actionError(error)};}
 }
 
 export async function performanceAdminAssistantAction(cycleId?:string){const s=await getSession();try{return await perf.getAssessmentAdminAssistant(s,cycleId);}catch(error){return {error:await actionError(error)};}}

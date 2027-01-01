@@ -9,7 +9,7 @@ const port=(name:string)=>(state:Probe)=>{state.calls.push({port:name});return P
 const readers:NotificationRecipientReaders<Probe>={
  probation:port('probation'),contract:port('contract'),onboardingDigest:port('onboardingDigest'),assessmentReminder:port('assessmentReminder'),
  rewardSuspension:port('rewardSuspension'),rewardUploadChecker:port('rewardUploadChecker'),rewardUploadReady:port('rewardUploadReady'),rewardRouted:port('rewardRouted'),rewardReviewCancelled:port('rewardReviewCancelled'),rewardPreparationReleased:port('rewardPreparationReleased'),rewardPreparationChanged:port('rewardPreparationChanged'),rewardPreparationInvalidated:port('rewardPreparationInvalidated'),rewardPoolChanged:port('rewardPoolChanged'),rewardApproved:port('rewardApproved'),rewardPlanRebound:port('rewardPlanRebound'),rewardPlanCompanyAdded:port('rewardPlanCompanyAdded'),rewardConfigChanged:port('rewardConfigChanged'),rewardLimitsReapplied:port('rewardLimitsReapplied'),rewardBranchInputsChanged:port('rewardBranchInputsChanged'),rewardOffcycleOpened:port('rewardOffcycleOpened'),rewardDataUpdated:port('rewardDataUpdated'),rewardDataFinal:port('rewardDataFinal'),rewardDataSyncFailed:port('rewardDataSyncFailed'),rewardEligibilityChanged:port('rewardEligibilityChanged'),
- leaveSubmitted:port('leaveSubmitted'),leaveCancellationSubmitted:port('leaveCancellationSubmitted'),overtimeSubmitted:port('overtimeSubmitted'),readinessNudge:port('readinessNudge'),peerFeedback:port('peerFeedback'),
+ leaveSubmitted:port('leaveSubmitted'),leaveCancellationSubmitted:port('leaveCancellationSubmitted'),overtimeSubmitted:port('overtimeSubmitted'),readinessNudge:port('readinessNudge'),peerFeedback:port('peerFeedback'),gradehResult:port('gradehResult'),
  assessmentReviewTask:(state,_event,phase)=>{state.calls.push({port:'assessmentReviewTask',selector:phase});return Promise.resolve([resolved]);},
  assessmentKpiApproval:port('assessmentKpiApproval'),legacyReviewStarted:port('legacyReviewStarted'),legacyReviewEvaluated:port('legacyReviewEvaluated'),legacyReviewDecidedLetter:port('legacyReviewDecidedLetter'),legacyReviewReminder:port('legacyReviewReminder'),
  delegationStarted:port('delegationStarted'),delegationEnded:port('delegationEnded'),leaveEscalation:port('leaveEscalation'),attendanceEscalation:port('attendanceEscalation'),automaticReviewChase:port('automaticReviewChase'),
@@ -61,6 +61,7 @@ const expectedRecipeKeys=[
  'notice.published|notice.published',
  'onboarding.digest|onboarding.digest',
  'onehr.competencies-submitted|performance.review-task',
+ 'onehr.gradeh-result-to-person|performance.update',
  'onehr.kpi-approval-needed|performance.review-task',
  'onehr.plan-closed|performance.update',
  'onehr.plan-reviewed|performance.update',

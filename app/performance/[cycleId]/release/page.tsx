@@ -5,6 +5,8 @@ import { notFound } from 'next/navigation';
 import { isOnehrOnlyPerformanceAdmin, requireOnehrAdminAccess } from '@/lib/authz';
 import { getOnehrReleaseBoard, isOnehrAdminCycle } from '@/packs/performance/service';
 import { Button, Card, ErrorBanner, Field, PageHeader, inputCls } from '@/components/ui';
+import { gradehReleaseCard } from '@/packs/performance/onehr/release-service';
+import { GradehReleaseCard } from '../../onehr/gradeh-release-card';
 import { ReleaseBoard } from '../../onehr/release-board';
 import { PerformanceAdminShell } from '../../onehr/admin-shell';
 
@@ -27,6 +29,7 @@ export default async function ReleaseResultsPage({ params, searchParams }: { par
   // ADR-0142 — the performance partner reaches OneHR-native cycles only.
   if (isOnehrOnlyPerformanceAdmin(s) && !await isOnehrAdminCycle(s, cycleId)) notFound();
   const v = await getOnehrReleaseBoard(s, cycleId, { businessGroup: q.businessGroup, companyId: q.companyId, department: q.department, status: q.status as never });
+  const gradeh = await gradehReleaseCard(s, cycleId);
   const outcome = parseOutcome(q.outcome), mid = v.cycle.kind === 'mid_year';
   const base = `/performance/${cycleId}/release`;
   const show = (status: string) => { const p = new URLSearchParams(Object.entries({ ...v.filters, status }).filter((e) => !!e[1])); return `${base}${p.size ? `?${p}` : ''}`; };
@@ -73,5 +76,6 @@ export default async function ReleaseResultsPage({ params, searchParams }: { par
     </Card>
     {v.rows.length ? <ReleaseBoard cycleId={cycleId} cycleName={v.cycle.name} potential={v.cycle.potential} midYear={mid} email={v.email} filters={v.filters} rows={v.rows}/>
       : <Card className="p-5"><p className="text-sm text-muted-foreground">{v.filters.status ? t('emptyStatus') : t('empty')}</p></Card>}
+    {gradeh && <GradehReleaseCard card={gradeh}/>}
   </div></PerformanceAdminShell>;
 }

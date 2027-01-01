@@ -51,7 +51,7 @@ export function KpiCardTable({ draft }: { draft: KpiDraft }) {
           <td className={cell}>{l.byPeople
             ? <><div className="tabular-nums">{l.actual ?? '—'} {l.unit}</div><div className="text-[0.78rem] text-muted-foreground">Group People fills this in</div></>
             : <span className="flex items-center gap-1">
-              <input aria-label={`Result for ${l.title}`} placeholder="Result" inputMode="decimal" readOnly={locked}
+              <input aria-label={`Result for ${l.title}`} placeholder="Result" inputMode="decimal" readOnly={locked || l.locked}
                 value={typed.values[l.id] ?? ''} onChange={(e) => draft.setValue(l.id, e.target.value)} onBlur={() => void draft.save()}
                 onKeyDown={(e) => { if (e.key === 'Enter') void draft.save(); }}
                 className="min-h-9 w-24 rounded-md border border-input bg-background px-2 tabular-nums" />
@@ -61,14 +61,14 @@ export function KpiCardTable({ draft }: { draft: KpiDraft }) {
           <td className={cell}>{l.byPeople && !own.length ? '—' : <>
             {own.map((f) => <div key={f.id} className="flex items-center gap-1">
               <a href={`/performance/attachment/${f.id}?inline=1`} target="_blank" rel="noreferrer" title={f.fileName} className="max-w-32 truncate">{f.fileName}</a>
-              {!locked && f.canRemove && <button type="button" disabled={busy} aria-label={`Remove ${f.fileName}`} onClick={() => void draft.removeFile(f.id)}>×</button>}
+              {!locked && !l.locked && f.canRemove && <button type="button" disabled={busy} aria-label={`Remove ${f.fileName}`} onClick={() => void draft.removeFile(f.id)}>×</button>}
             </div>)}
-            {!locked && !l.byPeople && own.length < MAX_FILES && <label className="cursor-pointer underline-offset-2 focus-within:outline">
+            {!locked && !l.locked && own.length < MAX_FILES && <label className="cursor-pointer underline-offset-2 focus-within:outline">
               Add file<input type="file" aria-label={`Add file for ${l.title}`} disabled={busy} className="sr-only"
                 accept={evidenceFileExtensions.map((e) => `.${e}`).join(',')}
                 onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void draft.addFile(l.id, file); }} />
             </label>}
-            {!own.length && (l.needsFile ? <div className="text-destructive">Evidence required</div> : locked && '—')}
+            {!own.length && (l.needsFile ? <div className="text-destructive">Evidence required</div> : (locked || l.locked) && '—')}
           </>}</td>
         </tr>;
       })}</tbody>
@@ -79,15 +79,15 @@ export function KpiCardTable({ draft }: { draft: KpiDraft }) {
       </tr></tfoot>
     </table></div>
     <h3 className="mt-3 font-semibold">Remarks</h3>
-    {locked && !card.remark ? <p className="text-muted-foreground">No remark written.</p>
+    {(locked || card.added) && !card.remark ? <p className="text-muted-foreground">No remark written.</p>
       : <label className="block">Your overall remark
-        <textarea id="kpi-remark" aria-label="Your overall remark" rows={4} readOnly={locked} placeholder={hint}
+        <textarea id="kpi-remark" aria-label="Your overall remark" rows={4} readOnly={locked || card.added} placeholder={hint}
           value={typed.remark} onChange={(e) => draft.setRemark(e.target.value)} onBlur={() => void draft.save()}
           className="mt-1 w-full rounded-md border border-input bg-background p-2" />
       </label>}
     {error && <p role="alert" className="mt-2 text-destructive">{error}</p>}
     {!locked && <div className="mt-2 flex items-center justify-end gap-3">
-      <span role="status" className="text-muted-foreground">{dirty ? 'Not saved yet' : typed.remark.trim() ? 'Saved' : 'Required before you submit'}</span>
+      <span role="status" className="text-muted-foreground">{dirty ? 'Not saved yet' : card.added || typed.remark.trim() ? 'Saved' : 'Required before you submit'}</span>
       <button type="button" disabled={busy || !dirty} onClick={() => void draft.save()}
         className="min-h-9 rounded-md bg-primary px-4 text-primary-foreground disabled:opacity-50">Save</button>
     </div>}
