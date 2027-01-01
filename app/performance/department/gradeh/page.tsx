@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { Card, PageHeader } from '@/components/ui';
 import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
+import { gradehHelperOn } from '@/packs/performance/onehr/gradeh-agent-service';
 import { gradehHodReview } from '@/packs/performance/onehr/gradeh-hod-service';
 import { HodStageReview } from './stage-review';
 
@@ -14,6 +15,7 @@ export default async function GradehHodPage() {
     if (error instanceof Error && error.message === 'Not found.') notFound();
     throw error;
   });
+  const helperOn = await gradehHelperOn(s);
   const t = await getTranslations('gradehHod'), format = await getFormatter();
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -23,7 +25,7 @@ export default async function GradehHodPage() {
           <h2 className="font-semibold">{t(stage.key)}</h2>
           {stage.shut ? <Card className="p-5 text-sm">{stage.shut}</Card> : (
             <HodStageReview
-              cycleId={v.cycleId} stage={stage}
+              cycleId={v.cycleId} stage={stage} helperOn={helperOn}
               signedOn={stage.signedAt && format.dateTime(new Date(stage.signedAt), { dateStyle: 'medium', timeZone: 'Asia/Kuala_Lumpur' })}
             />
           )}

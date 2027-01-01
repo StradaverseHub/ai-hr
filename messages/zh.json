@@ -62694,6 +62694,20 @@
     "submittedOn": "Submitted on {date}. It can no longer be changed.",
     "failed": "Not saved. Check your connection and try again."
   },
+  "gradehHelper": {
+    "title": "Ask AI+",
+    "ask": "Ask about your Grade H people",
+    "send": "Send",
+    "failed": "Not sent. Try again.",
+    "off": "AI+ isn't switched on for this yet. Everything on the page still works.",
+    "closed": "The deadline for this part has passed, so the helper is closed.",
+    "openMove": "Move {name}",
+    "openConfirm": "Open the confirm box",
+    "chipNoManager": "Who has no line manager input?",
+    "chipBeforeSubmit": "What do I need before I submit?",
+    "chipPip": "Who sits in PIP/Improvement?",
+    "chipHods": "Which HODs haven't submitted?"
+  },
   "gradehBuceo": {
     "byGroup": "Set by Group People",
     "finalByGroup": "Final band · Group People",
