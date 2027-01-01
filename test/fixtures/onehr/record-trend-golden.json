@@ -1,526 +1,796 @@
 [
   {
-    "rows": [],
+    "years": [],
     "plain": null,
     "source": ""
   },
   {
-    "rows": [],
-    "plain": null,
-    "source": ""
-  },
-  {
-    "rows": [],
-    "plain": null,
-    "source": ""
-  },
-  {
-    "rows": [],
-    "plain": null,
-    "source": ""
-  },
-  {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": null
+        "year": 2026,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
       }
     ],
     "plain": null,
     "source": ""
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
+        "year": 2026,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
+      }
+    ],
+    "plain": "Your Year-End result has held at Meet Expectation from 2025 to 2026.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2025 Year-End, the year's final result: final performance band Meet Expectation; talent status Star\n- 2026 Year-End, the year's final result: final performance band Meet Expectation; talent status Star"
+  },
+  {
+    "years": [
+      {
+        "year": 2026,
+        "state": "final",
+        "ye": {
+          "performance": "AE",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Solid Core"
+          }
+        },
+        "mids": [],
+        "rest": []
+      }
+    ],
+    "plain": "Your Year-End result went from Meet Expectation in 2025 to Above Expectation in 2026, and your talent status from Solid Core to Star.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2025 Year-End, the year's final result: final performance band Meet Expectation; talent status Solid Core\n- 2026 Year-End, the year's final result: final performance band Above Expectation; talent status Star"
+  },
+  {
+    "years": [
+      {
+        "year": 2026,
+        "state": "final",
+        "ye": {
+          "performance": "AE",
+          "talent": null
+        },
+        "mids": [],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Solid Core"
+          }
+        },
+        "mids": [],
+        "rest": []
+      }
+    ],
+    "plain": "Your Year-End result went from Meet Expectation in 2025 to Above Expectation in 2026.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2025 Year-End, the year's final result: final performance band Meet Expectation; talent status Solid Core\n- 2026 Year-End, the year's final result: final performance band Above Expectation"
+  },
+  {
+    "years": [
+      {
+        "year": 2026,
+        "state": "final",
+        "ye": {
+          "performance": "OU",
+          "talent": null
+        },
+        "mids": [
+          {
+            "performance": "BE",
+            "talent": null
+          }
+        ],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": null
+        },
+        "mids": [],
+        "rest": []
+      }
+    ],
+    "plain": "Your Year-End result went from Meet Expectation in 2025 to Outstanding in 2026.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2025 Year-End, the year's final result: final performance band Meet Expectation\n- 2026 Year-End, the year's final result: final performance band Outstanding"
+  },
+  {
+    "years": [
+      {
+        "year": 2026,
+        "state": "pending",
+        "ye": {
+          "performance": null,
+          "talent": null
+        },
+        "mids": [
+          {
+            "performance": "BE",
+            "talent": null
+          }
+        ],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
+      }
+    ],
+    "plain": "Your 2025 Year-End result was Meet Expectation. Your 2026 Mid-Year checkpoint is Below Expectation; the Year-End result is still to come.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2025 Year-End, the year's final result: final performance band Meet Expectation; talent status Star\n- 2026 Mid-Year checkpoint, not a final result (the 2026 Year-End result is still to come): final performance band Below Expectation"
+  },
+  {
+    "years": [
+      {
+        "year": 2026,
+        "state": "pending",
+        "ye": {
+          "performance": null,
+          "talent": null
+        },
+        "mids": [
+          {
+            "performance": null,
+            "talent": null
+          }
+        ],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
       }
     ],
     "plain": null,
     "source": ""
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": null
+        "year": 2026,
+        "state": "pending",
+        "ye": {
+          "performance": null,
+          "talent": null
+        },
+        "mids": [],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
       }
     ],
     "plain": null,
     "source": ""
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
+        "year": 2026,
+        "state": "pending",
+        "ye": {
+          "performance": null,
+          "talent": null
+        },
+        "mids": [],
+        "rest": [
+          {
+            "performance": "AE",
+            "talent": {
+              "name": "Star"
+            }
+          }
+        ]
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
+      },
+      {
+        "year": 2024,
+        "state": "final",
+        "ye": {
+          "performance": "UA",
+          "talent": {
+            "name": "Solid Core"
+          }
+        },
+        "mids": [],
+        "rest": []
+      }
+    ],
+    "plain": "Your Year-End result went from Unacceptable in 2024 to Meet Expectation in 2025, and your talent status from Solid Core to Star. Your 2026 Mid-Year checkpoint is Above Expectation; the Year-End result is still to come.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2024 Year-End, the year's final result: final performance band Unacceptable; talent status Solid Core\n- 2025 Year-End, the year's final result: final performance band Meet Expectation; talent status Star\n- 2026 Mid-Year checkpoint, not a final result (the 2026 Year-End result is still to come): final performance band Above Expectation; talent status Star"
+  },
+  {
+    "years": [
+      {
+        "year": 2026,
+        "state": "running",
+        "ye": null,
+        "mids": [
+          {
+            "performance": "BE",
+            "talent": null
+          }
+        ],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
+      }
+    ],
+    "plain": "Your 2025 Year-End result was Meet Expectation. Your 2026 Mid-Year checkpoint is Below Expectation; the Year-End result is still to come.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2025 Year-End, the year's final result: final performance band Meet Expectation; talent status Star\n- 2026 Mid-Year checkpoint, not a final result (the 2026 Year-End result is still to come): final performance band Below Expectation"
+  },
+  {
+    "years": [
+      {
+        "year": 2026,
+        "state": "running",
+        "ye": null,
+        "mids": [
+          {
+            "performance": null,
+            "talent": null
+          }
+        ],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
       }
     ],
     "plain": null,
     "source": ""
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": null
+        "year": 2026,
+        "state": "running",
+        "ye": null,
+        "mids": [],
+        "rest": []
       },
       {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": null
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
       }
     ],
     "plain": null,
     "source": ""
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
+        "year": 2026,
+        "state": "running",
+        "ye": null,
+        "mids": [],
+        "rest": [
+          {
+            "performance": "AE",
+            "talent": {
+              "name": "Star"
+            }
+          }
+        ]
       },
       {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": {
-          "name": "Solid Core"
-        }
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
+      },
+      {
+        "year": 2024,
+        "state": "final",
+        "ye": {
+          "performance": "UA",
+          "talent": {
+            "name": "Solid Core"
+          }
+        },
+        "mids": [],
+        "rest": []
+      }
+    ],
+    "plain": "Your Year-End result went from Unacceptable in 2024 to Meet Expectation in 2025, and your talent status from Solid Core to Star. Your 2026 Mid-Year checkpoint is Above Expectation; the Year-End result is still to come.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2024 Year-End, the year's final result: final performance band Unacceptable; talent status Solid Core\n- 2025 Year-End, the year's final result: final performance band Meet Expectation; talent status Star\n- 2026 Mid-Year checkpoint, not a final result (the 2026 Year-End result is still to come): final performance band Above Expectation; talent status Star"
+  },
+  {
+    "years": [
+      {
+        "year": 2026,
+        "state": "coming",
+        "ye": null,
+        "mids": [
+          {
+            "performance": "BE",
+            "talent": null
+          }
+        ],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
+      }
+    ],
+    "plain": "Your 2025 Year-End result was Meet Expectation. Your 2026 Mid-Year checkpoint is Below Expectation; the Year-End result is still to come.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2025 Year-End, the year's final result: final performance band Meet Expectation; talent status Star\n- 2026 Mid-Year checkpoint, not a final result (the 2026 Year-End result is still to come): final performance band Below Expectation"
+  },
+  {
+    "years": [
+      {
+        "year": 2026,
+        "state": "coming",
+        "ye": null,
+        "mids": [
+          {
+            "performance": null,
+            "talent": null
+          }
+        ],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
       }
     ],
     "plain": null,
     "source": ""
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": null
+        "year": 2026,
+        "state": "coming",
+        "ye": null,
+        "mids": [],
+        "rest": []
       },
       {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": null
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
       }
     ],
     "plain": null,
     "source": ""
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
+        "year": 2026,
+        "state": "coming",
+        "ye": null,
+        "mids": [],
+        "rest": [
+          {
+            "performance": "AE",
+            "talent": {
+              "name": "Star"
+            }
+          }
+        ]
       },
       {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": {
-          "name": "Solid Core"
-        }
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
+      },
+      {
+        "year": 2024,
+        "state": "final",
+        "ye": {
+          "performance": "UA",
+          "talent": {
+            "name": "Solid Core"
+          }
+        },
+        "mids": [],
+        "rest": []
+      }
+    ],
+    "plain": "Your Year-End result went from Unacceptable in 2024 to Meet Expectation in 2025, and your talent status from Solid Core to Star. Your 2026 Mid-Year checkpoint is Above Expectation; the Year-End result is still to come.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2024 Year-End, the year's final result: final performance band Unacceptable; talent status Solid Core\n- 2025 Year-End, the year's final result: final performance band Meet Expectation; talent status Star\n- 2026 Mid-Year checkpoint, not a final result (the 2026 Year-End result is still to come): final performance band Above Expectation; talent status Star"
+  },
+  {
+    "years": [
+      {
+        "year": 2026,
+        "state": "none",
+        "ye": null,
+        "mids": [
+          {
+            "performance": "BE",
+            "talent": null
+          }
+        ],
+        "rest": []
+      },
+      {
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
       }
     ],
     "plain": null,
     "source": ""
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": null
+        "year": 2026,
+        "state": "none",
+        "ye": null,
+        "mids": [
+          {
+            "performance": null,
+            "talent": null
+          }
+        ],
+        "rest": []
       },
       {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": null
-      },
-      {
-        "name": "Cycle 2",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 3",
-        "final_pm": "AE",
-        "talent": null
-      },
-      {
-        "name": "Cycle 4",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 5",
-        "final_pm": "AE",
-        "talent": null
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
       }
     ],
-    "plain": "Your final performance band went from Above Expectation in Cycle 5 to Meet Expectation in Cycle 0.",
-    "source": "Your review cycles, oldest to newest:\n- Cycle 5: final performance band Above Expectation\n- Cycle 4: final performance band Meet Expectation\n- Cycle 3: final performance band Above Expectation\n- Cycle 2: final performance band Meet Expectation\n- Cycle 0: final performance band Meet Expectation"
+    "plain": null,
+    "source": ""
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
+        "year": 2026,
+        "state": "none",
+        "ye": null,
+        "mids": [],
+        "rest": []
       },
       {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": {
-          "name": "Solid Core"
-        }
-      },
-      {
-        "name": "Cycle 2",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
-      },
-      {
-        "name": "Cycle 3",
-        "final_pm": "AE",
-        "talent": {
-          "name": "Solid Core"
-        }
-      },
-      {
-        "name": "Cycle 4",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
-      },
-      {
-        "name": "Cycle 5",
-        "final_pm": "AE",
-        "talent": {
-          "name": "Solid Core"
-        }
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
       }
     ],
-    "plain": "Your final performance band went from Above Expectation in Cycle 5 to Meet Expectation in Cycle 0, and your talent status from Solid Core to Star.",
-    "source": "Your review cycles, oldest to newest:\n- Cycle 5: final performance band Above Expectation; talent status Solid Core\n- Cycle 4: final performance band Meet Expectation; talent status Star\n- Cycle 3: final performance band Above Expectation; talent status Solid Core\n- Cycle 2: final performance band Meet Expectation; talent status Star\n- Cycle 0: final performance band Meet Expectation; talent status Star"
+    "plain": null,
+    "source": ""
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": null
+        "year": 2026,
+        "state": "none",
+        "ye": null,
+        "mids": [],
+        "rest": [
+          {
+            "performance": "AE",
+            "talent": {
+              "name": "Star"
+            }
+          }
+        ]
       },
       {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": null
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": {
+            "name": "Star"
+          }
+        },
+        "mids": [],
+        "rest": []
       },
       {
-        "name": "Cycle 2",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 3",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 4",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 5",
-        "final_pm": "ME",
-        "talent": null
+        "year": 2024,
+        "state": "final",
+        "ye": {
+          "performance": "UA",
+          "talent": {
+            "name": "Solid Core"
+          }
+        },
+        "mids": [],
+        "rest": []
       }
     ],
-    "plain": "Your final performance band has held at Meet Expectation from Cycle 5 to Cycle 0.",
-    "source": "Your review cycles, oldest to newest:\n- Cycle 5: final performance band Meet Expectation\n- Cycle 4: final performance band Meet Expectation\n- Cycle 3: final performance band Meet Expectation\n- Cycle 2: final performance band Meet Expectation\n- Cycle 0: final performance band Meet Expectation"
+    "plain": "Your Year-End result went from Unacceptable in 2024 to Meet Expectation in 2025, and your talent status from Solid Core to Star.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2024 Year-End, the year's final result: final performance band Unacceptable; talent status Solid Core\n- 2025 Year-End, the year's final result: final performance band Meet Expectation; talent status Star"
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
+        "year": 2026,
+        "state": "running",
+        "ye": null,
+        "mids": [
+          {
+            "performance": "ME",
+            "talent": null
+          }
+        ],
+        "rest": []
       },
       {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": {
-          "name": "Solid Core"
-        }
-      },
-      {
-        "name": "Cycle 2",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
-      },
-      {
-        "name": "Cycle 3",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Solid Core"
-        }
-      },
-      {
-        "name": "Cycle 4",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
-      },
-      {
-        "name": "Cycle 5",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Solid Core"
-        }
+        "year": 2025,
+        "state": "coming",
+        "ye": null,
+        "mids": [
+          {
+            "performance": "AE",
+            "talent": null
+          }
+        ],
+        "rest": []
       }
     ],
-    "plain": "Your final performance band has held at Meet Expectation from Cycle 5 to Cycle 0, and your talent status from Solid Core to Star.",
-    "source": "Your review cycles, oldest to newest:\n- Cycle 5: final performance band Meet Expectation; talent status Solid Core\n- Cycle 4: final performance band Meet Expectation; talent status Star\n- Cycle 3: final performance band Meet Expectation; talent status Solid Core\n- Cycle 2: final performance band Meet Expectation; talent status Star\n- Cycle 0: final performance band Meet Expectation; talent status Star"
+    "plain": null,
+    "source": ""
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": null
+        "year": 2026,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": null
+        },
+        "mids": [],
+        "rest": []
       },
       {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": null
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "AE",
+          "talent": null
+        },
+        "mids": [],
+        "rest": []
       },
       {
-        "name": "Cycle 2",
-        "final_pm": "ME",
-        "talent": null
+        "year": 2024,
+        "state": "final",
+        "ye": {
+          "performance": "BE",
+          "talent": null
+        },
+        "mids": [],
+        "rest": []
       },
       {
-        "name": "Cycle 3",
-        "final_pm": "AE",
-        "talent": null
+        "year": 2023,
+        "state": "final",
+        "ye": {
+          "performance": "OU",
+          "talent": null
+        },
+        "mids": [],
+        "rest": []
       },
       {
-        "name": "Cycle 4",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 5",
-        "final_pm": "AE",
-        "talent": null
-      },
-      {
-        "name": "Cycle 6",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 7",
-        "final_pm": "AE",
-        "talent": null
+        "year": 2022,
+        "state": "final",
+        "ye": {
+          "performance": "UA",
+          "talent": null
+        },
+        "mids": [],
+        "rest": []
       }
     ],
-    "plain": "Your final performance band went from Above Expectation in Cycle 5 to Meet Expectation in Cycle 0.",
-    "source": "Your review cycles, oldest to newest:\n- Cycle 5: final performance band Above Expectation\n- Cycle 4: final performance band Meet Expectation\n- Cycle 3: final performance band Above Expectation\n- Cycle 2: final performance band Meet Expectation\n- Cycle 0: final performance band Meet Expectation"
+    "plain": "Your Year-End result went from Outstanding in 2023 to Meet Expectation in 2026.",
+    "source": "Your review years, oldest to newest. A Year-End result is that year's final result; a Mid-Year is only a checkpoint on the way:\n- 2023 Year-End, the year's final result: final performance band Outstanding\n- 2024 Year-End, the year's final result: final performance band Below Expectation\n- 2025 Year-End, the year's final result: final performance band Above Expectation\n- 2026 Year-End, the year's final result: final performance band Meet Expectation"
   },
   {
-    "rows": [
+    "years": [
       {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
+        "year": 2026,
+        "state": "final",
+        "ye": {
+          "performance": null,
+          "talent": null
+        },
+        "mids": [],
+        "rest": []
       },
       {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": {
-          "name": "Solid Core"
-        }
+        "year": 2025,
+        "state": "final",
+        "ye": {
+          "performance": "ME",
+          "talent": null
+        },
+        "mids": [],
+        "rest": []
       },
       {
-        "name": "Cycle 2",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
-      },
-      {
-        "name": "Cycle 3",
-        "final_pm": "AE",
-        "talent": {
-          "name": "Solid Core"
-        }
-      },
-      {
-        "name": "Cycle 4",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
-      },
-      {
-        "name": "Cycle 5",
-        "final_pm": "AE",
-        "talent": {
-          "name": "Solid Core"
-        }
-      },
-      {
-        "name": "Cycle 6",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
-      },
-      {
-        "name": "Cycle 7",
-        "final_pm": "AE",
-        "talent": {
-          "name": "Solid Core"
-        }
+        "year": 2024,
+        "state": "none",
+        "ye": null,
+        "mids": [
+          {
+            "performance": "ME",
+            "talent": null
+          }
+        ],
+        "rest": []
       }
     ],
-    "plain": "Your final performance band went from Above Expectation in Cycle 5 to Meet Expectation in Cycle 0, and your talent status from Solid Core to Star.",
-    "source": "Your review cycles, oldest to newest:\n- Cycle 5: final performance band Above Expectation; talent status Solid Core\n- Cycle 4: final performance band Meet Expectation; talent status Star\n- Cycle 3: final performance band Above Expectation; talent status Solid Core\n- Cycle 2: final performance band Meet Expectation; talent status Star\n- Cycle 0: final performance band Meet Expectation; talent status Star"
-  },
-  {
-    "rows": [
-      {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": null
-      },
-      {
-        "name": "Cycle 2",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 3",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 4",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 5",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 6",
-        "final_pm": "ME",
-        "talent": null
-      },
-      {
-        "name": "Cycle 7",
-        "final_pm": "ME",
-        "talent": null
-      }
-    ],
-    "plain": "Your final performance band has held at Meet Expectation from Cycle 5 to Cycle 0.",
-    "source": "Your review cycles, oldest to newest:\n- Cycle 5: final performance band Meet Expectation\n- Cycle 4: final performance band Meet Expectation\n- Cycle 3: final performance band Meet Expectation\n- Cycle 2: final performance band Meet Expectation\n- Cycle 0: final performance band Meet Expectation"
-  },
-  {
-    "rows": [
-      {
-        "name": "Cycle 0",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
-      },
-      {
-        "name": "Cycle 1",
-        "final_pm": null,
-        "talent": {
-          "name": "Solid Core"
-        }
-      },
-      {
-        "name": "Cycle 2",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
-      },
-      {
-        "name": "Cycle 3",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Solid Core"
-        }
-      },
-      {
-        "name": "Cycle 4",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
-      },
-      {
-        "name": "Cycle 5",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Solid Core"
-        }
-      },
-      {
-        "name": "Cycle 6",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Star"
-        }
-      },
-      {
-        "name": "Cycle 7",
-        "final_pm": "ME",
-        "talent": {
-          "name": "Solid Core"
-        }
-      }
-    ],
-    "plain": "Your final performance band has held at Meet Expectation from Cycle 5 to Cycle 0, and your talent status from Solid Core to Star.",
-    "source": "Your review cycles, oldest to newest:\n- Cycle 5: final performance band Meet Expectation; talent status Solid Core\n- Cycle 4: final performance band Meet Expectation; talent status Star\n- Cycle 3: final performance band Meet Expectation; talent status Solid Core\n- Cycle 2: final performance band Meet Expectation; talent status Star\n- Cycle 0: final performance band Meet Expectation; talent status Star"
+    "plain": null,
+    "source": ""
   }
 ]
