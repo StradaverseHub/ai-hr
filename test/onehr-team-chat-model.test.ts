@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { locales } from '../i18n/config';
 import { namesAnother, readTeamIntent, type TeamIntent } from '../packs/performance/onehr/team-chat-model';
-import { CROSSED, ENGLISH_LEAD, FORMS, LEADS, LED_CROSSED, NAMES, OPEN_NAME } from './onehr-team-chat-name-table';
+import { CROSSED, ENGLISH_LEAD, FORMS, LEADS, LED_CROSSED, NAMES, OPEN_NAME, TITLED, TITLED_CROSSED } from './onehr-team-chat-name-table';
 
 const people = (...names: string[]) => names.map((name) => ({ name }));
 /** What becomes of a message with the first person open: an act on them, a refusal, or whom it names instead. */
@@ -152,6 +152,59 @@ describe("a name led by a word in the app's other languages", () => {
       'Plan comment: cho năm sau', 'Plan comment: cho năm sau: cần cố gắng', 'Plan comment: về dự án này: tốt', 'Plan comment: đối với khách hàng: luôn đúng hẹn', 'Plan comment: chờ Ali phản hồi', 'Plan comment: làm việc tốt với Ali', 'Plan comment: Cho Example học thêm',
       'Plan comment: สำหรับปีหน้า', 'Plan comment: สำหรับปีหน้า: พัฒนาต่อ', 'Plan comment: ถึงเป้าหมายแล้ว', 'Plan comment: ทำงานร่วมกับ Ali ได้ดี',
       'Plan comment: அடுத்த ஆண்டுக்கு', 'Plan comment: அடுத்த ஆண்டுக்கு: மேலும் கற்க', 'Plan comment: வாடிக்கையாளர்களுக்கு நல்ல சேவை', 'Plan comment: Ali உடன் நன்றாக வேலை செய்தார்', 'Plan comment: நல்ல வேலை Ali க்காக',
+    ]) expect([words, clashOf(words, team)]).toEqual([words, null]);
+  });
+});
+
+describe('a title beside a name', () => {
+  const clashOf = (words: string, names: string[]) => { const team = people(...names); return namesAnother(words, readTeamIntent(words, names[0]).kind, team[0], team, ['Facilitation', 'Example delivery']); };
+  const team = [OPEN_NAME, 'Ali Sample', 'Siti Sample', 'May Colleague'];
+
+  it('has titles for every language', () => {
+    expect(Object.keys(TITLED).sort()).toEqual([...locales].sort());
+    for (const [language, titles] of Object.entries(TITLED)) expect(titles.length, language).toBeGreaterThan(0);
+  });
+
+  it.each(Object.keys(TITLED))('is never for the open person: %s', (language) => {
+    const mine = TITLED_CROSSED.filter((c) => c.language === language), wrong: string[] = [];
+    for (const { row, kind, words } of mine) {
+      const clash = clashOf(words, [OPEN_NAME, ...row.team]);
+      const got = clash ? clash.fits === 'another' && clash.people.length > 1 ? 'several' : clash.fits : readTeamIntent(words, OPEN_NAME).kind;
+      if (got !== row.expected && !(got === 'unread' && !kind.endsWith('comment'))) wrong.push(`${words} => ${got}`);
+    }
+    expect(mine.length).toBeGreaterThan(0);
+    expect(wrong.slice(0, 20)).toEqual([]);
+  });
+
+  it.each([
+    ['Plan comment: untuk Encik Ali bagus', 'Ali Sample'], ['Plan comment: cho anh Ali học thêm', 'Ali Sample'], ['Plan comment: Encik Ali: bagus', 'Ali Sample'], ['Plan comment: Mr Ali - good', 'Ali Sample'],
+    ['Plan comment: Encik May, good', 'May Colleague'], ["Plan comment: Dato'Ali: good", 'Ali Sample'], ['Plan comment: untuk Tan Sri Dato Siti bagus', 'Siti Sample'], ['Plan comment: Mr Ali’s plan is good', 'Ali Sample'],
+    ['Plan comment: Tan Sri Siti Sample-க்கு நல்லது', 'Siti Sample'], ['Record 95 for Encik May', 'May Colleague'], ['Give Puan May 95', 'May Colleague'], ['Approve competencies for Dr May', 'May Colleague'],
+    ['Goal comment: Facilitation: untuk Puan Siti bagus', 'Siti Sample'],
+  ])('names the teammate: "%s"', (words, name) => {
+    expect(clashOf(words, team)).toMatchObject({ fits: 'another', people: [{ name }] });
+  });
+
+  it('reads a titled name with no break after it', () => {
+    for (const [words, name] of [['Plan comment: untuk Encik day bagus', 'Siti Day'], ['Plan comment: Dato Seri Siti Day க்கு நல்லது', 'Siti Day']]) {
+      expect(clashOf(words, [OPEN_NAME, 'Siti Day']), words).toMatchObject({ fits: 'another', people: [{ name }] });
+    }
+  });
+
+  it('takes a title that is somebody’s name as the name, unless a name follows it', () => {
+    const named = [OPEN_NAME, 'Anh Sample', 'Ong Colleague', 'Ali Sample'];
+    for (const [words, name] of [['Plan comment: untuk Anh bagus', 'Anh Sample'], ['Plan comment: for Ong good', 'Ong Colleague'], ['Plan comment: cho anh Ali học', 'Ali Sample'], ['Plan comment: for Ong Colleague good', 'Ong Colleague']]) {
+      expect(clashOf(words, named), words).toMatchObject({ fits: 'another', people: [{ name }] });
+    }
+    for (const words of [`Plan comment: cho anh ${OPEN_NAME} học`, 'Plan comment: for Ong Example good']) expect([words, clashOf(words, named)]).toEqual([words, null]);
+  });
+
+  it('still takes a comment that only has a title in it, or titles the open person', () => {
+    for (const words of [
+      'Plan comment: untuk tuan rumah projek', 'Plan comment: kepada puan-puan pelanggan', 'Plan comment: cho em thời gian', 'Plan comment: for Dr appointments', 'Plan comment: en route to site',
+      'Plan comment: for Dr: book early', 'Plan comment: untuk encik dan puan', 'Plan comment: bang up job on the launch', 'Plan comment: คุณภาพงานดี', 'Plan comment: นายจ้างพอใจ', 'Plan comment: 给经理：做得好',
+      'Plan comment: 项目经理培训很好', 'Plan comment: திருப்திகரமான வேலை', 'Plan comment: chị em đoàn kết', 'Plan comment: Mr Example: good', 'Plan comment: untuk Puan Example Subject bagus', 'Plan comment: learn from Encik Ali',
+      'Plan comment: bagus untuk Encik Ali', 'Career comment: ready for Datuk Seri level clients', 'Record 95 for Encik Example',
     ]) expect([words, clashOf(words, team)]).toEqual([words, null]);
   });
 });

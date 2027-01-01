@@ -25,6 +25,12 @@ const COMMON = words([...ORDINARY].join(' ') + ' next last this every each any s
 /** Malay "for" and "to". "pada" and "buat" are left out: they are ordinary words. */
 const MALAY = 'untuk kepada bagi';
 const LED = words(`for of to about re regarding on 给 給 为 為 致 对 對 ${MALAY}`);
+/** The titles people put before a name, and the Chinese ones put after it. A title is stepped over to reach the name;
+    on its own it is never anybody. */
+const TITLES = {
+  before: 'mr|mrs|ms|miss|mdm|madam|dr|ir|ts|encik|en|puan|pn|cik|tuan|dato|datuk|datin|tan sri|puan sri|dato sri|dato seri|datuk sri|datuk seri|datin sri|datin seri|haji|hajah|abang|bang|kak|kakak|anh|chị|em|ông|bà|cô|chú|திரு|திருமதி|คุณ|นาย|นาง|นางสาว',
+  after: '先生|女士|小姐|经理|經理',
+};
 /** After these a name nobody has is reported. */
 const STRICT = words('for of to 给 給 为 為 致 对 對');
 /** After these a teammate's name needs no break. */
@@ -38,7 +44,7 @@ const OTHER_LEAD = new RegExp(`^\\s*(?:(?:${VIETNAMESE})(?=\\s)|(?:${THAI})(?:\\
 /** Tamil puts "to", "for" and "of" after the name, joined, hyphenated or apart. */
 const TAMIL_JOIN = '(?:(?:ுக்|உக்|விற்|ிற்|க்)(?:கு|காக)|(?:யு|ு)டைய|உடைய|யின்|ின்|இன்)(?![\\p{L}\\p{M}])';
 const TAMIL_WORD = new RegExp(`^${TAMIL_JOIN}$`, 'u');
-const TAMIL_AFTER = new RegExp(`^(\\s*(?:\\p{L}[\\p{L}\\p{M}']*[ \\-]*){1,3}?)[ \\-]*${TAMIL_JOIN}`, 'u');
+const TAMIL_AFTER = new RegExp(`^(\\s*(?:\\p{L}[\\p{L}\\p{M}']*[ \\-]*){1,5}?)[ \\-]*${TAMIL_JOIN}`, 'u');
 /** Where a name in another script touches Thai or Tamil letters. */
 const SCRIPT_EDGE = /(?<=[\p{Script=Thai}\p{Script=Tamil}]\p{M}*)(?=\p{Script=Latin})|(?<=\p{Script=Latin}\p{M}*)(?=[\p{Script=Thai}\p{Script=Tamil}])|(?<=\p{Script=Thai}\p{M}*)(?=[\p{Script=Tamil}\p{Script=Han}])|(?<=[\p{Script=Tamil}\p{Script=Han}]\p{M}*)(?=\p{Script=Thai})/gu;
 const LEADS = `for|of|to|${MALAY.replaceAll(' ', '|')}|${VIETNAMESE}`;
@@ -53,7 +59,7 @@ const RECORDS = /^\W*(?:(?:please|ok(?:ay)?|yes|now|and|can|could|would|you|let'
 const HAN_COMMAND = /^\W*(?:请|請)?(?:批准|核准|确认|確認|锁定|鎖定|关闭|關閉|给|給)\s*(\p{Script=Han}{2,4}?)(?=的|\P{Script=Han}|$)/u;
 const HAN_COMMON = /计划|計劃|能力|结果|結果|目标|目標|绩效|績效|评|評|发展|發展|全部|所有|一切|这|這|那|他|她|它|我|你|大家|意见|意見|建议|建議|分/;
 
-export type Said = { word: string; owned: boolean; after: boolean; led: boolean; given: boolean; capital: boolean };
+export type Said = { word: string; owned: boolean; after: boolean; led: boolean; given: boolean; capital: boolean; titled?: boolean };
 /** A text's words, marks folded ("Zoë" is "zoe"), each with how it was written. Names are split the same way. */
 export function saidIn(raw: string): Said[] {
   const text = raw.normalize('NFKC').replace(/[’‘ʼ`]/g, "'").replace(/(?<![\p{L}\p{N}])[asd]\/[lpo](?![\p{L}\p{N}])/giu, ' ');
@@ -69,6 +75,15 @@ export function saidIn(raw: string): Said[] {
   return out;
 }
 const partsOf = (name: string) => saidIn(name).map((t) => t.word);
+const BEFORE = TITLES.before.split('|').map(partsOf).sort((x, y) => y.length - x.length);
+const AFTER = new RegExp(`(?<=[\\p{L}\\p{M}] ?)(?:${TITLES.after})`, 'gu');
+/** "Ng先生's" is "Ng's". */
+const OWNED_AFTER = new RegExp(`(?<=[\\p{L}\\p{M}]) ?(?:${TITLES.after})(?=['’‘ʼ\`]s)`, 'gu');
+/** Thai writes a title against the words around it: it stands apart before a space, a Latin name or another title. */
+const THAI_TITLES = TITLES.before.split('|').filter((t) => /^\p{Script=Thai}/u.test(t)).sort((x, y) => y.length - x.length).join('|').normalize('NFKC');
+const THAI_TITLE = new RegExp(`(?:${THAI_TITLES})(?=\\s|\\p{Script=Latin}|${THAI_TITLES})`, 'gu');
+/** "Dato'Ali" is two words. */
+const JOINED = /(?<!\p{L})(dato)['’‘ʼ`](?=\p{L}{2})/giu;
 const isNumber = (word: string | undefined) => !!word && /^\p{N}/u.test(word);
 
 /** Scripts written without spaces: a name is looked for inside the run of letters. */
@@ -109,10 +124,27 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
   const known = (w: string) => holding([w]).length > 0 || w.length >= 3 && !ORDINARY.has(w) && starting(w).length > 0;
   const nobody = (w: string) => !COMMON.has(w) && !isNumber(w) && !titled.has(w) && !known(w);
 
+  /** A text's words with the titles taken out. A title that is also somebody's name stays one, unless a name follows
+      it. The word after a title is written as a name. */
+  function bare(words: readonly Said[]): Said[] {
+    const said = [...words], out: Said[] = [];
+    for (let i = 0; i < said.length;) {
+      const title = BEFORE.find((t) => t.every((w, k) => said[i + k]?.word === w)), next = title && said[i + title.length];
+      if (title && (!holding(title).length || next && known(next.word) && !holding([...title, next.word]).length)) {
+        const { after, given } = said[i];
+        i += title.length;
+        if (next) said[i] = { ...next, after: next.after || after, given: next.given || given, led: true, titled: true };
+      } else out.push(said[i++]);
+    }
+    return out;
+  }
+  const read = (text: string) => bare(saidIn(text.replace(OWNED_AFTER, '').replace(AFTER, ' ').replace(JOINED, '$1 ').replace(THAI_TITLE, ' $& ')));
+
   /** Whole names come first, at any length; the start of a name counts only when no whole one does. */
   function whom(said: Said[], how: 'command' | 'records' | 'passed' | 'address'): Clash<T> | null {
     const command = how === 'command', address = how === 'address';
     const found: (typeof names)[] = [];
+    said = bare(said);
     for (let i = 0; i < said.length;) {
       let end = i;
       while (end < said.length && holding(said.slice(i, end + 1).map((t) => t.word)).length) end += 1;
@@ -147,7 +179,7 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
     const plain = (two.length === 2 && holding(two).length ? text : text.replace(OTHER_LEAD, '')).replace(TAMIL_AFTER, '$1 ');
     const other = plain !== text;
     text = plain;
-    const said = saidIn(text);
+    const said = read(text);
     let led = other, strict = false, runs = other;
     while (said.length && (LED.has(said[0].word) || GREET.has(said[0].word)) && !(said.length === 1 && known(said[0].word))) { const { word } = said.shift()!; led ||= LED.has(word); strict = STRICT.has(word); runs = RUNS_ON.has(word); }
     return { said, led, strict, runs };
@@ -162,7 +194,7 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
     while (end < said.length && holding(said.slice(0, end + 1).map((t) => t.word)).length) end += 1;
     const [t] = said;
     if (!end) return t.word.length >= 3 && !COMMON.has(t.word) ? whom([t], 'address') : null;
-    if (end === 1 && COMMON.has(t.word) && !t.capital && !names.some((n) => isPart(n.base[0], t.word))) return null;
+    if (end === 1 && COMMON.has(t.word) && !t.capital && !t.titled && !names.some((n) => isPart(n.base[0], t.word))) return null;
     return whom(said.slice(0, end), 'address');
   }
 
@@ -171,7 +203,7 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
     const { said, led, strict } = afterLead(segment);
     const people = said.filter((t) => known(t.word));
     if (people.length && said.every((t) => known(t.word) || FILLER.has(t.word))) {
-      const fits = led || rule.bare === 'any' || rule.bare === 'rare' && people.some((t) => !ORDINARY.has(t.word));
+      const fits = led || rule.bare === 'any' || rule.bare === 'rare' && people.some((t) => t.titled || !ORDINARY.has(t.word));
       return fits ? whom(said, 'address') : undefined;
     }
     const rest = said.filter((t) => !FILLER.has(t.word) && !mine.includes(t.word));
@@ -188,7 +220,7 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
       const soft = SOFT.test(m[0]), who = addressed(text.slice(0, m.index), { bare: soft ? 'rare' : 'any', strangers: soft ? 'never' : 'any' });
       if (who !== undefined) return who;
     }
-    const [first, second] = saidIn(split(text));
+    const [first, second] = read(split(text));
     if (first?.owned && known(first.word) && /^(?:plans?|goals?|review|results?|kpis?|competenc\w+|career|scorecard)$/.test(second?.word ?? '')) return whom([first], 'address');
     return breaks ? null : runsOn(text);
   }
@@ -212,7 +244,7 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
     // A KPI's or goal's own name is not a person's: "Set Grace period to 95".
     let text = split(raw).replace(SCRIPT_EDGE, ' ');
     for (const title of titles) if (title.trim()) text = text.replace(new RegExp(title.normalize('NFKC').replace(SCRIPT_EDGE, ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), ' - ');
-    const said = saidIn(text), records = RECORDS.test(text) || said.some((t) => isNumber(t.word));
+    const said = read(text), records = RECORDS.test(text) || said.some((t) => isNumber(t.word));
     const who = whom(said, records ? 'records' : 'passed') ?? atStart(text, true) ?? (records ? atStart(text.slice(text.search(/[:：]/) + 1), true) : null) ?? atEnd(text);
     if (who) return who;
     const han = text.match(HAN_COMMAND)?.[1];
@@ -224,5 +256,5 @@ export function nameReader<T extends { name: string }>(open: T, team: readonly T
     return stranger ? { fits: 'unknown', people: [] } : null;
   }
 
-  return { command: (raw: string) => whom(saidIn(split(raw).replace(SCRIPT_EDGE, ' ')), 'command'), atStart, atEnd, passedOn };
+  return { command: (raw: string) => whom(read(split(raw).replace(SCRIPT_EDGE, ' ')), 'command'), atStart, atEnd, passedOn };
 }
