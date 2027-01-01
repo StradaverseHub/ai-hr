@@ -5,7 +5,7 @@
  *
  * MEASURED, FRAME BY FRAME, from before the click until after the close: where every heading, row, field and button stands and
  * how large it is, whether it was taken away and came back, how far everything that scrolls is scrolled, and how much there is
- * to scroll. With the employee list folded and open, on its first and second page and searched; by mouse and by keyboard; with
+ * to scroll. With the employee list hidden (1e25a432: as HR left it, in the cookie) and open, on its first and second page and searched; by mouse and by keyboard; with
  * the page scrolled part way and with the button half hidden at the bottom edge; for a leave type with its own balance, one
  * that uses another's and one given per event; for two employees; after moving on inside the panel; and with a slow server.
  *
@@ -107,7 +107,7 @@ it('keeps the page still behind View Details, at three widths and in every theme
   };
   const open = async (userId: string, theme: string, viewport: { width: number; height: number }, address: string, locale = 'en') => {
     const context = await browser!.newContext({ viewport });
-    await context.addCookies([{ name: 'dev_user', value: userId, url: origin }, { name: LOCALE_COOKIE, value: locale, url: origin }, { name: UI_THEME_COOKIE, value: theme, url: origin }]);
+    await context.addCookies([{ name: 'dev_user', value: userId, url: origin }, { name: LOCALE_COOKIE, value: locale, url: origin }, { name: UI_THEME_COOKIE, value: theme, url: origin }, { name: 'leave-management-list', value: '0', url: origin }]);
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
     const a = { open: 0, last: performance.now() }, mine = (url: string) => /[?&]_rsc=|\/api\/leave\/inquiry\/employees/.test(url);
@@ -189,7 +189,7 @@ it('keeps the page still behind View Details, at three widths and in every theme
   const hrAddress = (who: { employmentId: string }) => `${HR}?emp=${who.employmentId}&tab=entitlement`;
   const names = (page: Page) => page.locator(`main ${LIST} button`);
   const openList = async (page: Page) => {
-    await page.locator('main button[aria-expanded="false"]:visible', { hasText: en.leave.inquiry.panelShow }).click();
+    await page.locator('main button[aria-expanded="false"]:visible', { hasText: en.employeePanel.showEmployees }).click();
     await names(page).first().waitFor();
     expect(await names(page).count()).toBe(25);
   };
@@ -255,7 +255,7 @@ it('keeps the page still behind View Details, at three widths and in every theme
         await expect.poll(rowsLeft).toBe(every);
       }
 
-      // ── The list folded, as it is after choosing someone.
+      // ── The list hidden, as HR left it.
       await show(page, detailsButtonId(AL));
       await check(at('own balance, by mouse'), page, detailsButtonId(AL), { close: 'button' });
       await check(at('the button half hidden at the bottom edge'), page, await halfHidden(page, buttons.map((x) => x.id)), { close: 'Escape' });
