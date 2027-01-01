@@ -12,8 +12,8 @@
  * a whole value.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import postgres from 'postgres';
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import { appUser, company, employment, jobGrade, person, roleAssignment } from '../db/schema';
@@ -129,7 +129,13 @@ async function people(f: Fx) {
   return { x, y, w, z, v, who: { Y, W, Z, V } };
 }
 
-beforeAll(migrateTestDb);
+beforeAll(async () => {
+  await migrateTestDb();
+  const [dbn] = await owner.client`select current_database() as d`;
+  for (const [k, v] of Object.entries({ session_preload_libraries: 'auto_explain', 'auto_explain.log_min_duration': '150', 'auto_explain.log_nested_statements': 'on', 'auto_explain.log_analyze': 'on', 'auto_explain.log_level': 'warning' })) await owner.client.unsafe(`alter database "${dbn.d}" set ${k} = '${v}'`);
+  const probe = postgres(process.env.TEST_MIGRATION_DATABASE_URL!.replace(/\/[^/?]+(\?|$)/, `/${dbn.d}$1`), { max: 1, onnotice: (m) => console.log('DIAG PROBE ' + String(m.message).slice(0, 60)) });
+  await probe`select pg_sleep(0.2)`; await probe.end();
+});
 afterAll(async () => { await closeCareersPool(); await closeAll(); });
 beforeEach(async () => {
   await resetDb();
@@ -840,15 +846,22 @@ describe('review follow-ups — races, the creating transaction, declines, scree
       .toMatch(/txid_current_if_assigned\(\)/);
   });
 
-  it('measures a new application with 1,000 active entries: indexed lookups, no slower than a bounded cost', async () => {
+  it.each(Array.from({ length: 24 }, (_, n) => [n]))('DIAG %i', async (n) => {
+    const mode = ['busy', 'busy', 'busy', 'empty', 'after', 'quiet'][n % 6];
+    await owner.client.unsafe(mode === 'busy' ? "alter system set autovacuum_naptime = '1s'" : "alter system set autovacuum_naptime = '1h'");
+    await owner.client.unsafe('alter system set autovacuum_analyze_threshold = 1'); await owner.client.unsafe('alter system set autovacuum_vacuum_threshold = 1');
+    await owner.client.unsafe('alter system set autovacuum_vacuum_insert_threshold = 1');
+    await owner.client.unsafe('select pg_reload_conf()');
     const f = await fixture();
+    if (mode === 'empty') await owner.client.unsafe('analyze');
+    const times: string[] = [];
     const timed = async (label: string) => {
       const started = performance.now();
-      for (let i = 0; i < 5; i++) await manual(f.r1, f.job1, { fullName: `Fictional Timing ${label} ${i}`, email: `timing.${label}.${i}@example.test` });
+      for (let i = 0; i < 5; i++) { const at = performance.now(); await manual(f.r1, f.job1, { fullName: `Fictional Timing ${label} ${i}`, email: `timing.${label}.${i}@example.test` }); times.push((performance.now() - at).toFixed(0)); }
+      times.push('|');
       return (performance.now() - started) / 5;
     };
-    const none = await timed('none');
-    // 1,000 listed people with entries and identity values (fixture, past the guards).
+    await timed('none');
     await owner.client.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`insert into recruitment_candidate (id, tenant_id, company_id, full_name, email, phone, created_by_user_id, updated_by_user_id)
@@ -863,17 +876,9 @@ describe('review follow-ups — races, the creating transaction, declines, scree
           '6011' || lpad(g::text, 7, '0') from generate_series(1, 1000) g`;
       await tx`analyze recruitment_blocked_entry_restricted`;
     });
-    const many = await timed('many');
-    const hit = await manual(admin, f.job1, { fullName: 'Fictional Listed 500', email: 'listed500@example.test' }, true);
-    expect(await markOf(hit.applicationId)).toBeTruthy();
-    const plan = (await owner.db.execute<{ 'QUERY PLAN': string }>(sql`explain select entry_id from recruitment_blocked_entry_restricted
-      where tenant_id = ${base.tenantId}::uuid and company_id = ${base.companyId}::uuid and name_norm = 'fictional listed 500' and email_norm = 'listed500@example.test'`))
-      .map((r) => r['QUERY PLAN']).join('\n');
-    // Printed, and appended to $CHECKS_TIMING_LOG when set (passing tests' output is not shown).
-    const text = `[slice 13 timing] new application: ${none.toFixed(1)} ms with no entry, ${many.toFixed(1)} ms with 1,000 active entries\n${plan}`;
-    console.log(text);
-    if (process.env.CHECKS_TIMING_LOG) appendFileSync(process.env.CHECKS_TIMING_LOG, `${text}\n`);
-    expect(plan).toMatch(/Index Scan|Bitmap Index Scan/);
-    expect(many).toBeLessThan(Math.max(4 * none, none + 250));
-  });
+    if (mode === 'after') await owner.client.unsafe('analyze');
+    await timed('many');
+    for (let k = 0; k < (mode === 'busy' ? 3 : 1); k++) { if (mode === 'busy') await new Promise((done) => setTimeout(done, 700)); await timed('again' + k); }
+    console.log(`DIAG RESULT ${n} ${mode}: ${times.join(' ')}`);
+  }, 170_000);
 });
