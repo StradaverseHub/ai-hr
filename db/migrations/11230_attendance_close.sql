@@ -232,7 +232,7 @@ BEGIN
    AND (NEW.closed_by, NEW.closed_at, NEW.unlocked_by, NEW.unlocked_at, NEW.unlock_reason) IS NOT DISTINCT FROM (OLD.closed_by, OLD.closed_at, OLD.unlocked_by, OLD.unlocked_at, OLD.unlock_reason) THEN RETURN NEW; END IF;
   IF OLD.state = 'closing' AND (NEW.job_id, NEW.company_id) IS NOT DISTINCT FROM (OLD.job_id, OLD.company_id) THEN
    -- Given up: back to what the date was before this job marked it.
-   IF NEW.revision = OLD.revision AND NEW.state = CASE WHEN OLD.revision = 0 THEN 'open' ELSE 'unlocked' END
+   IF NEW.revision = OLD.revision AND NEW.state = (CASE WHEN OLD.revision = 0 THEN 'open' ELSE 'unlocked' END)
     AND (NEW.closed_by, NEW.closed_at, NEW.unlocked_by, NEW.unlocked_at, NEW.unlock_reason) IS NOT DISTINCT FROM (OLD.closed_by, OLD.closed_at, OLD.unlocked_by, OLD.unlocked_at, OLD.unlock_reason) THEN RETURN NEW; END IF;
    IF NEW.state = 'closed' AND NEW.revision = OLD.revision + 1 AND NEW.closed_by = app.current_user_id()
     AND EXISTS (SELECT 1 FROM public.attendance_close_result r WHERE r.tenant_id = NEW.tenant_id AND r.employment_id = NEW.employment_id
