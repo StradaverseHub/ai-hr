@@ -745,6 +745,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
   {idx:23438,version:'7',when:1795495020655,tag:'20655_onehr_cycle_closed_day',breakpoints:true},
   {idx:23439,version:'7',when:1795495020656,tag:'20656_onehr_led_tabs_grade_h',breakpoints:true},
   {idx:23440,version:'7',when:1795495020657,tag:'20657_onehr_leader_result_open',breakpoints:true},
+  {idx:23441,version:'7',when:1795495020658,tag:'20658_onehr_calibrator_live_group',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
