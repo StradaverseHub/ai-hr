@@ -23,9 +23,15 @@ const intl = (children: React.ReactNode) => <NextIntlClientProvider locale="en" 
 
 /** What was asked of the server, and the answer that is still to come. */
 let asked: URL[], answer: (response: Response) => void, saved: string[];
+/** The leave types Export Balances can be narrowed by: how often they were asked for, and the answer, at once unless a case holds it. */
+let typesAsked: number, typesAnswer: () => Response | Promise<Response>;
+const TYPES = { leaveTypes: [{ id: ANNUAL, name: 'Annual Leave' }, { id: MEDICAL, name: 'Medical Leave' }] };
 beforeEach(() => {
-  asked = []; saved = [];
-  vi.stubGlobal('fetch', vi.fn((url: URL) => { asked.push(new URL(url)); return new Promise<Response>((done) => { answer = done; }); }));
+  asked = []; saved = []; typesAsked = 0; typesAnswer = () => Response.json(TYPES);
+  vi.stubGlobal('fetch', vi.fn((url: URL | string) => {
+    if (url === '/api/leave/inquiry/leave-types') { typesAsked += 1; return Promise.resolve(typesAnswer()); }
+    asked.push(new URL(url)); return new Promise<Response>((done) => { answer = done; });
+  }));
   vi.stubGlobal('URL', class extends URL { static createObjectURL = () => 'blob:leave'; static revokeObjectURL = () => {}; });
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
 });
@@ -121,7 +127,7 @@ describe('Export on Application History', () => {
 
 describe('Export Balances on Leave Management', () => {
   const view = (over: Partial<React.ComponentProps<typeof ExportBalances>> = {}) => intl(<ExportBalances companies={['Cendana Holdings', 'Cendana Retail']}
-    departments={[{ id: STORES, name: 'Stores' }, { id: FLEET, name: 'Fleet' }]} leaveTypes={[{ id: ANNUAL, name: 'Annual Leave' }, { id: MEDICAL, name: 'Medical Leave' }]} today="2026-12-28" {...over} />);
+    departments={[{ id: STORES, name: 'Stores' }, { id: FLEET, name: 'Fleet' }]} today="2026-12-28" {...over} />);
   const button = () => screen.getByTestId('leave-balances-export');
   const box = () => screen.getByTestId('leave-balances-export-dialog');
   const inBox = (role: string, name: string | RegExp) => within(box()).getByRole(role, { name });
@@ -130,7 +136,7 @@ describe('Export Balances on Leave Management', () => {
   const date = () => within(box()).getByLabelText(/^As At Date/) as HTMLInputElement;
   const choose = async (menu: string, ...names: string[]) => {
     await press(inBox('button', menu));
-    for (const name of names) await press(inBox('checkbox', name));
+    for (const name of names) await press(await within(box()).findByRole('checkbox', { name }));
     fireEvent.mouseDown(screen.getByRole('heading', { name: 'Export Balances' }));
   };
 
@@ -165,6 +171,58 @@ describe('Export Balances on Leave Management', () => {
     await choose('Department', 'Stores');
     await press(format('CSV'));
     expect(at(asked[1]!)[1]).toEqual(['asOf=2026-06-30', `department=${STORES}`, `type=${MEDICAL}`, 'format=csv']);
+  });
+
+  it('reads the leave types once, when the box is opened, and gives the file without waiting for them', async () => {
+    let arrive: (response: Response) => void;
+    typesAnswer = () => new Promise((done) => { arrive = done; });
+    render(view());
+    expect(typesAsked, 'looking at the page reads nothing').toBe(0);
+    await press(button());
+    await press(inBox('button', 'Leave Type'));
+    const list = document.getElementById(inBox('button', 'Leave Type').getAttribute('aria-controls')!)!;
+    expect(within(list).getByRole('status').textContent).toBe('Loading…');
+    expect(within(list).queryByText('Nothing matches')).toBeNull();
+    expect(within(list).queryAllByRole('checkbox')).toEqual([]);
+    expect(inBox('button', 'Leave Type')).toHaveTextContent('All');
+    await press(format('CSV'));
+    expect(at(asked[0]!)[1]).toEqual(['asOf=2026-12-28', 'format=csv']);
+    await reply(refusal('Not now.'));
+    await act(async () => arrive(Response.json(TYPES)));
+    expect((await within(list).findAllByRole('checkbox')).map((box) => box.closest('label')!.textContent)).toEqual(['Annual Leave', 'Medical Leave']);
+    expect(within(list).queryByRole('status')).toBeNull();
+    fireEvent.mouseDown(screen.getByRole('heading', { name: 'Export Balances' }));
+    await press(inBox('button', 'Close'));
+    await press(button());
+    await choose('Leave Type', 'Annual Leave');
+    expect(typesAsked, 'kept for the next opening').toBe(1);
+  });
+
+  it('says when the leave types could not be read, and reads them again when asked or at the next opening', async () => {
+    typesAnswer = () => new Response('{"error":"unavailable"}', { status: 503 });
+    render(view());
+    await press(button());
+    await press(inBox('button', 'Leave Type'));
+    const list = () => document.getElementById(inBox('button', 'Leave Type').getAttribute('aria-controls')!)!;
+    const again = () => within(list()).getByText('Try again').closest('button')!;
+    await waitFor(() => expect(within(list()).getByRole('status')).toHaveTextContent('The list could not be loaded.'));
+    await press(again());
+    expect([typesAsked, document.activeElement === again()], 'the button keeps the keyboard').toEqual([2, true]);
+    await press(inBox('button', 'Close'));
+    // The next opening asks by itself.
+    await press(button());
+    expect(typesAsked).toBe(3);
+    await press(inBox('button', 'Leave Type'));
+    let arrive: (response: Response) => void;
+    typesAnswer = () => new Promise((done) => { arrive = done; });
+    await press(again());
+    expect(again()).toHaveAttribute('aria-busy', 'true');
+    await press(again());
+    expect(typesAsked, 'one request however often it is pressed').toBe(4);
+    await act(async () => arrive(Response.json(TYPES)));
+    expect(await within(list()).findAllByRole('checkbox')).toHaveLength(2);
+    // The button is gone with its words; the keyboard stands on the search field of the same menu.
+    expect(document.activeElement).toBe(within(list()).getByRole('textbox', { name: 'Search…' }));
   });
 
   it('without a date asks nothing and says so; a refusal stands beside the buttons and keeps what was chosen', async () => {

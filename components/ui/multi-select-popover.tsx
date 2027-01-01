@@ -72,8 +72,12 @@
  *
  * ── 4a310717 — ONE MORE: `nameWhenOne` ───────────────────────────────────────────────────────────────────
  * A single choice shows its own name on the button instead of "1 selected". Omit it and nothing changes.
+ *
+ * ── 0c66303a — ONE MORE: `instead` ───────────────────────────────────────────────────────────────────────
+ * A caller that reads its options when they are asked for has none to show yet. What it says then stands in the place of the
+ * list, and the menu does not claim that a search found nothing. Omit it and nothing changes.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NoSearchResults } from './no-search-results';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -89,6 +93,17 @@ const NOTE_TONE: Record<MultiSelectOptionNote['tone'], string> = {
   positive: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
   neutral: 'bg-muted text-muted-foreground',
 };
+
+/** 0c66303a — stands where the options will. A focus inside it (on "Try again") goes to the search field when the options take its place. */
+function InPlaceOfOptions({ toSearch, children }: { toSearch: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const moveFocus = useRef(toSearch);
+  useLayoutEffect(() => {
+    const box = ref.current, move = moveFocus.current;
+    return () => { if (box?.contains(document.activeElement)) move(); };
+  }, []);
+  return <div ref={ref} role="status" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-2 py-3 text-center text-sm text-muted-foreground">{children}</div>;
+}
 
 export function MultiSelectPopover({
   label,
@@ -113,6 +128,7 @@ export function MultiSelectPopover({
   triggerClassName,
   panelClassName,
   nameWhenOne = false,
+  instead,
 }: {
   /** Translated caption shown above the trigger (owned by the component — no <Field> at the call site). */
   label: string;
@@ -173,6 +189,8 @@ export function MultiSelectPopover({
   panelClassName?: string;
   /** 4a310717 — opt-in: with one option selected, the button shows its name rather than the count. */
   nameWhenOne?: boolean;
+  /** 0c66303a — opt-in: what stands in the place of the options while there are none to show: they are being read, or could not be. */
+  instead?: ReactNode;
 }) {
   const captionId = useId();
   const summaryId = useId();
@@ -316,7 +334,10 @@ export function MultiSelectPopover({
             </div>
             {/* r287 — said out loud, naming what was typed. An empty box asserts nothing (CLAUDE.md §8);
                 this is the difference between "no such employee" and "the screen is still thinking". */}
-            {noMatches && (
+            {instead != null && (
+              <InPlaceOfOptions toSearch={() => panelRef.current?.querySelector('input')?.focus()}>{instead}</InPlaceOfOptions>
+            )}
+            {instead == null && noMatches && (
               <NoSearchResults message={emptyLabelFor?.(search.trim())}/>
             )}
             <div className="max-h-56 min-h-0 overflow-y-auto">

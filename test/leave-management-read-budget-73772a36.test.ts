@@ -14,8 +14,9 @@
  *  - the active tab is kept in every tab link and in the panel's selection links;
  *  - acb42d8f: Leave History reads its years, the list and the days taken, and with an application open its record and one
  *    balance, in the same snapshot; closed, it reads no balance;
- *  - 0c66303a: Export Balances is there with and without an employee and names the companies of this administrator, and the
- *    list of recalculations and the Replacement Leave answer are read on their own tab only.
+ *  - 0c66303a: Export Balances is there with and without an employee and names the companies of this administrator. The leave
+ *    types it can be narrowed by are read when its box is opened, and no view of the page reads them: that read is measured here too.
+ *    The list of recalculations and the Replacement Leave answer are read on their own tab only.
  * BUDGETS are the CI measurements. All names are invented. */
 import {createElement} from 'react';
 import {and,asc,desc,eq} from 'drizzle-orm';
@@ -46,6 +47,7 @@ import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import LeaveManagementPage from '../app/admin/leave-config/leave-management/page';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {GET as exportLeaveTypes} from '../app/api/leave/inquiry/leave-types/route';
 import {setToilPolicy} from '../core/toil';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
@@ -53,28 +55,29 @@ import {explainStatements,observeStatements,type Captured} from './helpers/state
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 /** The page with nobody chosen. Measured on CI (run 50014821056): 2 transactions and 27 statements.
- *  0c66303a: every view also reads the leave types Export Balances can be narrowed by, one statement. Measured on CI (run 53196547640): 28. */
+ *  0c66303a adds to what this page shows and to none of its limits. */
 const BUDGETS={
- page:{transactions:2,statements:28},
+ page:{transactions:2,statements:27},
  // faec69d3: the Leave Entitlement tab adds the overview (Employee Balances' row read, the year inputs and the leave
  // years, and the ineligible-type count) to the same snapshot. Measured on CI (run 50018265680): 63 for every persona.
- // 0c66303a: and, where the customer has Replacement Leave, the answer whether the employee may ask for it today, in one savepoint:
- // the same read as on Employee Balances before. 19 statements for one employee, whatever the number of companies or employees.
- // Measured on CI (run 53196547640): 83.
- entitlement:{transactions:2,statements:83},
+ // 0c66303a: and, where the customer has Replacement Leave, the answer whether the employee may ask for it today. To keep the limit
+ // the employee's leave rows are read once (core/own-leave-inputs.ts) for both balance reads, the year inputs and the years. The
+ // tenant of this test has two leave types since then, where the 63 were measured with one: each type costs its own breakdown.
+ entitlement:{transactions:2,statements:63},
  // e69ea031: an open Details section adds one savepoint and up to three bounded record reads to that same snapshot
- // (63 + savepoint + 3 reads + release = 68). With the two of 0c66303a above, measured on CI (run 53196547640): 88.
- details:{transactions:2,statements:88},
+ // (63 + savepoint + 3 reads + release = 68).
+ details:{transactions:2,statements:68},
  // acb42d8f: one tab does what Leave History (43) and Leave Taken (67) did. It reads the years with leave, Employee Leave
  // Record's keyset page with the parts and the type list, and the approved leave of the year with the leave owner's day
  // weights (schedule and holidays once). An open application adds four bounded reads of its record and, in one savepoint, the
- // balance of its leave type. Measured on CI (run 52502080289): 52, and 78 with an application open, for every persona; since
- // 0c66303a 53 and 79 (run 53196547640).
- history:{transactions:2,statements:53},
- historyOpen:{transactions:2,statements:79},
+ // balance of its leave type. Measured on CI (run 52502080289): 52, and 78 with an application open, for every persona.
+ history:{transactions:2,statements:52},
+ historyOpen:{transactions:2,statements:78},
  // a8ccc5ab: Adjustment History adds one ledger read. Measured on CI (run 50288221615): 38 for every persona.
- // 0c66303a: and the entitlement recalculations under the list, with the employment they belong to. Measured (run 53196547640): 43.
- adjustments:{transactions:2,statements:43}};
+ // 0c66303a: the entitlement recalculations under the list come with the adjustments, in the same statement.
+ adjustments:{transactions:2,statements:38}};
+/** 0c66303a: the leave types of Export Balances, when its box is opened: who asks, and the list. */
+const LEAVE_TYPES={transactions:1,statements:2};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 /** 0c66303a: the tenant has Replacement Leave, so its tab says whether the employee may ask for it. */
@@ -179,11 +182,11 @@ describe('73772a36: Leave Management at group scale',()=>{
   expect(byTestId(none.result,'leave-management-header')).toHaveLength(0);
   expect(byTestId(none.result,'leave-management-tabs')).toHaveLength(0);
   // 0c66303a: the file of balances can be asked for with and without an employee, for the companies of who asks.
-  const exported=(tree:unknown)=>byType(tree,'ExportBalances')[0] as unknown as {companies:string[];departments:{id:string}[];leaveTypes:{id:string;name:string}[];today:string};
+  expect(none.statements.filter(s=>/"leave_type"/.test(s.sql)),'the page reads no list of leave types for it').toEqual([]);
+  const exported=(tree:unknown)=>byType(tree,'ExportBalances')[0] as unknown as {companies:string[];departments:{id:string}[];today:string};
   const ofSingle=(await owner.db.select({name:schema.company.legalName}).from(schema.company).where(eq(schema.company.id,fixture.singleCompanyId))).map(c=>c.name);
   for(const [who,run,count] of [['group, nobody',none,71],['group',group,71],['multi',multi,71]] as const)expect(exported(run.result).companies.length,who).toBe(count);
   expect(exported(single.result).companies).toEqual(ofSingle);
-  expect(exported(none.result).leaveTypes.map(t=>t.id).sort()).toEqual([b.annualLeaveTypeId,replacement].sort());
   expect(exported(none.result).today).toBe(todayInKualaLumpur());
   // The header: independent expected values for s1 (current assignment, grade, confirmed, no end date).
   for(const run of [group,single]){
@@ -205,6 +208,18 @@ describe('73772a36: Leave Management at group scale',()=>{
   expect(pickerOf(group.result).preserve).toEqual({tab:'history'});
   expect(byTestId(group.result,'leave-management-tabpanel')[0]['data-tab']).toBe('history');
  },600_000);
+
+ it('0c66303a: the leave types of Export Balances are read when its box is opened, whoever asks, and by no view of the page',async()=>{
+  for(const persona of ['group','multi','single'] as const){
+   state.session=personaCtx(persona);
+   const observed=await observeStatements(()=>exportLeaveTypes(new Request('https://hr.example/api/leave/inquiry/leave-types')));
+   measured[`export leave types|${persona}`]={transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
+   expect([observed.result.status,((await observed.result.json()) as {leaveTypes:{id:string}[]}).leaveTypes.map(t=>t.id).sort()],persona).toEqual([200,[b.annualLeaveTypeId,replacement].sort()]);
+   expect(observed.transactions,persona).toBe(LEAVE_TYPES.transactions);
+   expect(observed.statements.length,persona).toBeLessThanOrEqual(LEAVE_TYPES.statements);
+   if(persona==='group')await databaseMs('export leave types group',observed.statements);
+  }
+ },120_000);
 
  it('a8ccc5ab: Adjustment History reads in the same snapshot, within budget, for every persona',async()=>{
   const runs=[] as Awaited<ReturnType<typeof measure>>[];

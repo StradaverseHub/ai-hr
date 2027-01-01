@@ -4,10 +4,14 @@
  * Board 0c66303a — Export Balances, at the right of Leave Management's title, with or without an employee chosen: the file of leave
  * balances for every employee of the companies chosen at the top of the screen (./export/route.ts), as at a date, for all or some
  * departments and leave types. A file that is refused says why beside the buttons, and what was chosen stays.
+ *
+ * The leave types are read when the box is opened (app/api/leave/inquiry/leave-types), once for as long as the page is open: the page
+ * is looked at far more often than a file is asked for. The file can be asked for before they are there, and their menu has one height
+ * whatever it says, so nothing moves when they arrive.
  */
 import { X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { DateField } from '@/components/ui/date-field';
 import { ModalDialog } from '@/components/ui/modal-dialog';
@@ -19,10 +23,31 @@ import { cn } from '@/lib/utils';
 
 type Choice = { id: string; name: string };
 type Format = 'csv' | 'xlsx';
+const LEAVE_TYPES = '/api/leave/inquiry/leave-types';
 
-export function ExportBalances({ companies, departments, leaveTypes, today }: { /** Their names. */ companies: string[]; departments: Choice[]; leaveTypes: Choice[]; today: string }) {
+function useLeaveTypes() {
+  const [read, setRead] = useState<{ types: Choice[] | null; reading: boolean; failed: boolean }>({ types: null, reading: false, failed: false });
+  /** Once; after a failure at the next opening of the box, or when it is asked for. */
+  const load = async () => {
+    if (read.types || read.reading) return;
+    setRead({ ...read, reading: true });
+    try {
+      const response = await fetch(LEAVE_TYPES, { cache: 'no-store' });
+      if (!response.ok) throw new Error('unavailable');
+      const { leaveTypes } = (await response.json()) as { leaveTypes: Choice[] };
+      setRead({ types: leaveTypes, reading: false, failed: false });
+    } catch {
+      setRead({ types: null, reading: false, failed: true });
+    }
+  };
+  return { ...read, load };
+}
+
+export function ExportBalances({ companies, departments, today }: { /** Their names. */ companies: string[]; departments: Choice[]; today: string }) {
   const t = useTranslations('admin.leaveManagement.exportBalances');
   const tWord = useTranslations('leaveApplicationStatus.filter');
+  const tList = useTranslations('components.pagedSearch');
+  const leaveTypes = useLeaveTypes();
   const locale = useLocale();
   const [open, setOpen] = useState(false), [asOf, setAsOf] = useState(today), [chosen, setChosen] = useState<{ department: string[]; type: string[] }>({ department: [], type: [] });
   const [format, setFormat] = useState<Format | null>(null), [refused, setRefused] = useState<string | null>(null);
@@ -43,7 +68,7 @@ export function ExportBalances({ companies, departments, leaveTypes, today }: { 
     if (done) setOpen(false);
   };
   /** All of them is the same as none chosen: the file also holds what no list offers, such as an employee without a department. */
-  const menu = (key: 'department' | 'type', options: Choice[]) => (
+  const menu = (key: 'department' | 'type', options: Choice[], instead?: ReactNode) => (
     <MultiSelectPopover
       label={t(key)}
       allLabel={tWord('all')}
@@ -56,14 +81,15 @@ export function ExportBalances({ companies, departments, leaveTypes, today }: { 
       selectedCount={(count) => tWord('chosen', { count })}
       emptyLabelFor={() => tWord('noResults')}
       nameWhenOne
+      instead={instead}
       triggerClassName="w-full"
-      panelClassName="w-full [&_label>span]:whitespace-normal [&_label>span]:[overflow-wrap:anywhere]"
+      panelClassName={cn('w-full [&_label>span]:whitespace-normal [&_label>span]:[overflow-wrap:anywhere]', key === 'type' && 'h-78')}
     />
   );
   const few = companies.length <= 3;
   return (
     <>
-      <button ref={trigger} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} data-testid="leave-balances-export" className={cn(btnGhost, 'whitespace-nowrap max-sm:px-2.5')}>{t('button')}</button>
+      <button ref={trigger} type="button" aria-haspopup="dialog" onClick={() => { setOpen(true); void leaveTypes.load(); }} data-testid="leave-balances-export" className={cn(btnGhost, 'whitespace-nowrap max-sm:px-2.5')}>{t('button')}</button>
       <ModalDialog open={open} opener={trigger.current} onCancel={close} labelledBy={title} data-testid="leave-balances-export-dialog" className="max-w-lg overflow-visible [@media(max-height:34rem)]:overflow-y-auto">
         {open && (
           <form noValidate onSubmit={(e: FormEvent) => e.preventDefault()} className="space-y-4 p-5">
@@ -87,7 +113,12 @@ export function ExportBalances({ companies, departments, leaveTypes, today }: { 
               <DateField id={date} data-first-focus required value={asOf} onChange={(e) => { setAsOf(e.target.value); setRefused(null); }} label={t('asAt')} emptyText={tWord('chooseDate')} className={inputCls} />
             </div>
             {menu('department', departments)}
-            {menu('type', leaveTypes)}
+            {menu('type', leaveTypes.types ?? [], leaveTypes.types ? undefined : leaveTypes.failed ? (
+              <>
+                <p className="text-destructive">{tList('failed')}</p>
+                <SteadyButton busy={leaveTypes.reading} kind="loading" onClick={() => void leaveTypes.load()} className="font-medium text-primary underline underline-offset-4">{tList('retry')}</SteadyButton>
+              </>
+            ) : tList('loading'))}
             {/* The room for a refusal is there from the start, so the buttons stay where they are. */}
             <div className="flex min-h-16 items-end justify-between gap-4 max-sm:flex-col max-sm:gap-2">
               <p role="alert" className="min-w-0 flex-1 text-xs text-destructive max-sm:min-h-12 max-sm:self-stretch" data-testid="leave-balances-export-refused">{refused}</p>

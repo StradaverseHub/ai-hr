@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
-import { listLeaveTypes } from '@/core/read';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { Card, PageHeader, StatusBadge, pageWideCls } from '@/components/ui';
 import { CollapsibleEmployeePanel, EmployeeScopePanel } from '@/components/collapsible-employee-panel';
@@ -100,8 +99,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   /** 639fc85c — leave types with entitlement tables of which none covers this employee: counted in a line, not listed. */
   let notCovered: number;
   let report: ReportTabData | null;
-  /** 0c66303a — whose balances Export Balances can give: the companies of this read, and what it can be narrowed by. */
-  let exported: { companies: string[]; leaveTypes: { id: string; name: string }[] };
+  /** 0c66303a — whose balances Export Balances can give: the companies of this read. */
+  let companies: string[];
   let replacement: Awaited<ReturnType<typeof replacementAvailabilityTx>> | null;
   // e69ea031 — `?type=`: the leave type whose Details section is open under the overview.
   const rawType = typeof sp.type === 'string' && sp.type ? sp.type : undefined;
@@ -121,11 +120,9 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
       const overview = every && own ? { ...every, rows: own.rows } : null;
       const details = overview ? await leaveEntitlementDetailsTx(tx, session, scope, query, overview, rawType) : null;
       const report = scope.selected && tab !== 'entitlement' ? await readReportTabTx(tx, session, scope, query, { tab, sp, today, locale }) : null;
-      const leaveTypes = await listLeaveTypes(session, { locale }, tx);
       // r219 — without an active Replacement Leave type there is nothing to explain, and nothing is asked.
       const replacement = every?.hasReplacementLeave ? await replacementAvailabilityTx(tx, session, every, today) : null;
-      return { picker, profile, overview, details, report, replacement, notCovered: own?.notCovered ?? 0,
-        exported: { companies: scope.companies.map((c) => c.name), leaveTypes: leaveTypes.map(({ id, name }) => ({ id, name })) } };
+      return { picker, profile, overview, details, report, replacement, notCovered: own?.notCovered ?? 0, companies: scope.companies.map((c) => c.name) };
     });
     picker = frame.picker;
     profile = frame.profile;
@@ -133,7 +130,7 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
     details = frame.details;
     notCovered = frame.notCovered;
     report = frame.report;
-    exported = frame.exported;
+    companies = frame.companies;
     replacement = frame.replacement;
   } catch (error) {
     if (!(error instanceof InquiryQueryError)) throw error;
@@ -219,7 +216,7 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
 
   return (
     <WorkspaceFrame title={header.title} description={header.description}
-      actions={<ExportBalances companies={exported.companies} departments={picker.allDepartmentOptions} leaveTypes={exported.leaveTypes} today={today} />}>
+      actions={<ExportBalances companies={companies} departments={picker.allDepartmentOptions} today={today} />}>
       <CollapsibleEmployeePanel
         defaultOpen={panelDefaultOpen}
         workspace={{ selected: profile?.employmentId ?? null }}
