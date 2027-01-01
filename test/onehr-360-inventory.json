@@ -94,6 +94,7 @@
     "onehr_result_resolves": {"gives": "facts", "to": "panel admins", "what": "four yes or no facts"},
     "onehr_retire_calibration_entry": {"gives": "facts", "to": "the seat writer", "what": "writes"},
     "onehr_review_takes_part": {"gives": "facts", "to": "no direct caller", "what": "whether the review takes part in a module: yes or no"},
+    "onehr_subject_released": {"gives": "facts", "to": "the late 360 pass and reopen checks", "what": "whether any result of the person has gone out: yes or no"},
     "onehr_validate_links": {"gives": "facts", "to": "trigger", "what": "writes only"},
     "peer_feedback_not_360": {"gives": "facts", "to": "trigger", "what": "writes or refuses only"},
     "reward_config_created_unit_source": {"gives": "bands", "to": "reward admins", "what": "closed bands; no 360 part"},
