@@ -18135,6 +18135,8 @@
           "hours": "Sehari penuh, separuh hari, jam"
         },
         "choiceNow": "Pekerja boleh memilih: {list}",
+        "replacesAnnualLabel": "Gantikan Cuti Tahunan yang telah diluluskan pada tarikh yang sama",
+        "replacesAnnualHelp": "Apabila cuti ini diluluskan, tarikh yang sama dikeluarkan daripada Cuti Tahunan yang telah diluluskan dan hari tersebut dikembalikan. Akta Kerja menghendaki ini bagi cuti sakit dan cuti bersalin.",
         "durationTitle": "Pengiraan Tempoh Cuti",
         "durationCount": "Kira",
         "durationCalendar": "Setiap hari kalendar dikira",

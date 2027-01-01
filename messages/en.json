@@ -18135,6 +18135,8 @@
           "hours": "Full days, half days, hours"
         },
         "choiceNow": "Employees can choose: {list}",
+        "replacesAnnualLabel": "Replace approved Annual Leave on the same dates",
+        "replacesAnnualHelp": "When this leave is approved, the same dates are taken out of approved Annual Leave and those days are returned. The Employment Act asks for this for sick leave and maternity leave.",
         "durationTitle": "Leave Duration Calculation",
         "durationCount": "Count",
         "durationCalendar": "Every calendar day counts",

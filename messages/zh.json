@@ -18135,6 +18135,8 @@
           "hours": "全天、半天、小时"
         },
         "choiceNow": "员工可以选择：{list}",
+        "replacesAnnualLabel": "替换相同日期已批准的年假",
+        "replacesAnnualHelp": "此假期获批准后，相同日期会从已批准的年假中取出，并退回这些天数。《雇佣法令》对病假和产假有此要求。",
         "durationTitle": "假期天数计算",
         "durationCount": "计算方式",
         "durationCalendar": "每个日历日都计算",

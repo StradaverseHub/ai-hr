@@ -9,6 +9,9 @@ import {INFORMATION_LEAVE_FIELDS} from '../lib/information-correction';
 import { aliasedTable, and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { randomUUID, createHash } from 'node:crypto';
 import {cancellationSplitGroupSql} from './leave-group-origin-sql';
+import { splitSpanForCancellation, type WeightedDate } from '../lib/leave-span-split';
+import { annualLeavePlan, annualReplacementReasonOf, chargeRemainingLeave, leaveDayPart, leaveDayPartsClash, leaveTypeReplacesAnnualLeave, type AnnualReplacementBlock, type AnnualReplacementPreview } from '../lib/leave-annual-replacement';
+import { annualLeaveMetAtApprovalTx, annualLeaveMetByApplicationTx, annualLeaveMetByRequestsTx, annualLeaveMetOutsideTx, annualLeaveTypeSql, approvedLeaveMetByAnnualTx, AnnualLeaveDateTakenError, AnnualLeaveFullDayRequiredError, AnnualLeaveReplacementBlockedError, releaseApprovedAnnualDatesTx, type ChargeableLeave, type MetAnnualLeave } from './leave-annual-replacement';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import type { OwnLeaveInputs } from './own-leave-inputs';
 import { sharedReadWindow, sharedSnapshotValue } from '../db/shared-read';
@@ -62,7 +65,7 @@ import { leaveTypeWorkflowDecision, leaveTypeWorkflowSql } from './leave-type-wo
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
 import { leaveReasonSettingOf } from '../lib/leave-reason-choice';
 // 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
-import { inLeaveDecisionTurnTx, inStandInTurn, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
+import { inLeaveDecisionTurnTx, inStandInTurn, LeaveOutsideApproverReviewError, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
 import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, leaveOnBehalfPersonTx, leaveStepApproversSql, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
 // bf9cab9e — whose turn it is, and which of the open steps one decision closes: the application's one definition of both.
@@ -108,6 +111,7 @@ import {
   type RestoreBlock,
 } from './toil';
 import {
+  holidayDatesByEmployment,
   holidayDatesFor,
   effectiveHolidayState,
   readHolidayCompletenessWarnings,
@@ -117,7 +121,7 @@ import {
 } from './holidays';
 import { isoWeekday } from './attendance';
 import { rotationLookupTx } from '../packs/attendance/service';
-import { arrangementsForEmploymentTx, pickArrangementOn } from './shift-arrangement-resolve';
+import { liveArrangementsTx, pickArrangementOn } from './shift-arrangement-resolve';
 import type { WeekDayKind } from './week-pattern';
 import { packFor } from '../localization/registry';
 import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
@@ -1051,6 +1055,30 @@ async function assertNoLeaveSlotConflictTx(tx:Tx,p:{
   )).limit(1);
   if(conflict)throw new Error('This date already has a conflicting leave request');
 }
+/**
+ * a57a182b (owner decision D2) — only a full day of Sick Leave replaces Annual Leave, so half a day of it, or some hours, is refused
+ * on a date with a full day of approved Annual Leave: a single date, and the half day at either end of a longer application. Asked
+ * before the slots above, which would say no more than that something is there. Nothing is read for an application of full days.
+ */
+async function assertFullDayOverAnnualLeaveTx(
+  tx: Tx, type: { name: string; i18n: Record<string, { name: string }> | null; counting: string | null; dayTypeInclusion: unknown }, leave: LeaveSpanAsked,
+): Promise<void> {
+  const partial = leave.durationType === 'full_day' ? leaveHalfDayEdgeDays({ ...leave, halfDayEdge: leave.halfDayEdge ?? null }).map((half) => half.date) : [leave.startDate];
+  if (partial.length === 0) return;
+  const annual = (await annualLeaveMetByApplicationTx(tx, chargeableAsAsked(type, leave))).map((met) => met.annual);
+  if (annual.length === 0) return;
+  const counted = await chargedLeaveDatesTx(tx, annual);
+  const taken = partial.filter((date) => annual.some((other) => leaveDayPart(other, date) === 'full' && counted.get(other.id)!.some((day) => day.date === date)));
+  if (taken.length > 0) throw new AnnualLeaveFullDayRequiredError({ name: type.name, i18n: type.i18n }, taken);
+}
+/** Applications of any leave type but Annual Leave, for a statement that reads leave_request unaliased. */
+const notAnnualLeaveSql = sql`not exists (select 1 from leave_type annual_type where annual_type.id = ${leaveRequest.leaveTypeId} and ${annualLeaveTypeSql('annual_type')})`;
+type LeaveSpanAsked = { employmentId: string; startDate: string; endDate: string; durationType: LeaveDurationType; halfDayEdge?: LeaveHalfDayEdge | null };
+/** An application that is not saved yet, as the counting reads a saved one. */
+const chargeableAsAsked = (type: { counting: string | null; dayTypeInclusion: unknown; halfShiftFullDeduction?: boolean | null }, leave: LeaveSpanAsked, days = 1): ChargeableLeave => ({
+  id: 'asked', employmentId: leave.employmentId, startDate: leave.startDate, endDate: leave.endDate, durationType: leave.durationType, halfDayEdge: leave.halfDayEdge ?? null,
+  days: String(days), halfShiftFullDeduction: type.halfShiftFullDeduction ?? null, counting: type.counting, dayTypeInclusion: type.dayTypeInclusion, dates: null,
+});
 export const LEAVE_DURATION_TYPES: readonly LeaveDurationType[] = [
   'full_day',
   'half_day_am',
@@ -3180,8 +3208,14 @@ async function resolveSchedule(
   tx: Tx,
   employmentId: string,
 ): Promise<LeaveResolvedSchedule> {
-  const [row] = await tx
+  return (await resolveSchedules(tx, [employmentId])).get(employmentId)!;
+}
+/** The same for several employments: a fixed number of statements, however many there are (a57a182b). Every id gets an answer; one
+ *  this session cannot see gets the Mon-Fri fallback, as above. */
+async function resolveSchedules(tx: Tx, employmentIds: readonly string[]): Promise<Map<string, LeaveResolvedSchedule>> {
+  const rows = employmentIds.length === 0 ? [] : await tx
     .select({
+      id: employment.id,
       workingDays: attendancePolicy.workingDays,
       halfWorkingDays: attendancePolicy.halfWorkingDays,
       halfCountsFull: company.leaveHalfDayFullDeduction,
@@ -3192,36 +3226,44 @@ async function resolveSchedule(
     .from(employment)
     .innerJoin(company, eq(company.id, employment.companyId))
     .leftJoin(attendancePolicy, eq(attendancePolicy.companyId, employment.companyId))
-    .where(eq(employment.id, employmentId))
-    .limit(1);
-  let rotationKindOn: LeaveResolvedSchedule['rotationKindOn'];
-  if (row?.hasRotations) {
+    .where(inArray(employment.id, [...employmentIds]));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  let rotationOf: ((row: (typeof rows)[number]) => LeaveResolvedSchedule['rotationKindOn']) | undefined;
+  if (rows.some((row) => row.hasRotations)) {
     const rotationLookup = await rotationLookupTx(tx);
-    const periods = await arrangementsForEmploymentTx(tx, employmentId);
-    const ids = [...new Set([...periods.map(p=>p.shiftId), ...(row.defaultShiftId?[row.defaultShiftId]:[])])];
+    const arrangements = await liveArrangementsTx(tx, [...byId.keys()]);
+    const ids = [...new Set([...[...arrangements.values()].flatMap(periods=>periods.map(p=>p.shiftId)), ...rows.flatMap(row=>row.defaultShiftId?[row.defaultShiftId]:[])])];
     const shifts = ids.length ? await tx.select({id:shift.id,ruleId:shift.ruleId}).from(shift).where(inArray(shift.id,ids)) : [];
     const byShift = new Map(shifts.map(sh=>[sh.id,sh.ruleId]));
     // Only explicitly opted-in rotation dates use the new schedule. Legacy leave
     // weekdays remain unchanged; on rotation dates explicit roster and holidays win.
     const first = rotationLookup.versions.reduce((a,v)=>v.effectiveFrom<a?v.effectiveFrom:a,'9999-12-31');
-    const roster = await tx.select({date:rosterAssignment.shiftDate,isRestDay:rosterAssignment.isRestDay,
+    const roster = await tx.select({employmentId:rosterAssignment.employmentId,date:rosterAssignment.shiftDate,isRestDay:rosterAssignment.isRestDay,
       shiftId:rosterAssignment.shiftId}).from(rosterAssignment)
-      .where(and(eq(rosterAssignment.employmentId,employmentId),gte(rosterAssignment.shiftDate,first)));
-    const byDate = new Map(roster.map(r=>[r.date,r]));
-    if(rotationLookup.versions.some(v=>row.ruleId ? v.ruleId===row.ruleId : [...byShift.values()].includes(v.ruleId))) rotationKindOn = date => {
-      const period = pickArrangementOn(periods,date);
-      const rotated = rotationLookup(row.ruleId ?? byShift.get(period?.shiftId ?? row.defaultShiftId ?? ''),date);
-      if (!rotated) return null;
-      const override = byDate.get(date);
-      return override ? override.isRestDay ? 'rest' : 'full' : rotated.day.kind;
+      .where(and(inArray(rosterAssignment.employmentId,[...byId.keys()]),gte(rosterAssignment.shiftDate,first)));
+    const byDate = new Map(roster.map(r=>[`${r.employmentId}|${r.date}`,r]));
+    rotationOf = row => {
+      const periods = arrangements.get(row.id) ?? [];
+      const ownRules = new Set([...periods.map(p=>p.shiftId), row.defaultShiftId ?? ''].flatMap(id=>byShift.get(id) ?? []));
+      if(!rotationLookup.versions.some(v=>row.ruleId ? v.ruleId===row.ruleId : ownRules.has(v.ruleId))) return undefined;
+      return date => {
+        const period = pickArrangementOn(periods,date);
+        const rotated = rotationLookup(row.ruleId ?? byShift.get(period?.shiftId ?? row.defaultShiftId ?? ''),date);
+        if (!rotated) return null;
+        const override = byDate.get(`${row.id}|${date}`);
+        return override ? override.isRestDay ? 'rest' : 'full' : rotated.day.kind;
+      };
     };
   }
-  return {
-    rotationKindOn,
-    workingDaysIso: row?.workingDays ?? DEFAULT_WORKING_DAYS_ISO,
-    halfDaysIso: row?.halfWorkingDays ?? [],
-    halfCountsFull: row?.halfCountsFull ?? false,
-  };
+  return new Map(employmentIds.map((id) => {
+    const row = byId.get(id);
+    return [id, {
+      rotationKindOn: row && rotationOf?.(row),
+      workingDaysIso: row?.workingDays ?? DEFAULT_WORKING_DAYS_ISO,
+      halfDaysIso: row?.halfWorkingDays ?? [],
+      halfCountsFull: row?.halfCountsFull ?? false,
+    }];
+  }));
 }
 
 /**
@@ -3768,6 +3810,8 @@ const leaveTypeRequestColumns = {
   // Duplicate Leave Application Restriction (d5e51c34): the same-date double-booking policy, enforced
   // below AFTER the AM/PM slot-clash guard. null ⇒ 'allow' (no extra check).
   duplicateApplicationPolicy: leaveType.duplicateApplicationPolicy,
+  // a57a182b — its approval replaces approved Annual Leave on the same dates, so Annual Leave does not stop the application.
+  replacesAnnualLeave: leaveType.replacesAnnualLeave,
   // Configurable Negative Leave Balance Validation (0ef0defd): false ⇒ reject a submit that would take
   // the balance negative (enforced below, after `days` is known); true ⇒ skip the submit-time check.
   allowNegativeBalance: leaveType.allowNegativeBalance,
@@ -4478,6 +4522,9 @@ export async function requestLeave(
         creditDateWeights = eachDate(p.startDate, p.endDate).map(date => ({date, days: edgeAwareDayWeight(date, edgeSpan, lt?.counting, sched, hols, incl)})).filter(row => row.days > 0);
     }
 
+    // a57a182b — its approval takes the same dates out of approved Annual Leave, which is then no clash.
+    const replacesAnnual = leaveTypeReplacesAnnualLeave(lt);
+    if (lt && replacesAnnual) await assertFullDayOverAnnualLeaveTx(tx, lt, { employmentId: p.employmentId, startDate: p.startDate, endDate: p.endDate, durationType, halfDayEdge });
     let days: number;
     if (durationType === 'full_day') {
       days = lt?.counting === 'working_days'
@@ -4517,7 +4564,8 @@ export async function requestLeave(
     // DATE range overlap: a pending/approved application whose [startDate, endDate] intersects the requested
     // [startDate, endDate]. 'restrict_same' scopes the check to the SAME leave type; 'restrict_any' matches any
     // type. 'allow'/null ⇒ no extra check (today's behaviour). Fires for admins too — double-booking is a data
-    // rule, not a permission (unlike backdating/advance-notice, which isAdmin bypasses).
+    // rule, not a permission (unlike backdating/advance-notice, which isAdmin bypasses). a57a182b: for a type that replaces
+    // Annual Leave, whatever its policy, Annual Leave is left out; every other leave type is asked about as before.
     const dupPolicy = lt?.duplicateApplicationPolicy ?? 'allow';
     if (dupPolicy === 'restrict_same' || dupPolicy === 'restrict_any') {
       const overlap = await tx
@@ -4530,6 +4578,7 @@ export async function requestLeave(
             lte(leaveRequest.startDate, p.endDate),
             gte(leaveRequest.endDate, p.startDate),
             ...(dupPolicy === 'restrict_same' ? [eq(leaveRequest.leaveTypeId, p.leaveTypeId)] : []),
+            ...(replacesAnnual ? [notAnnualLeaveSql] : []),
           ),
         )
         .limit(1);
@@ -5057,6 +5106,9 @@ export async function previewLeaveDeduction(
   /** b19e17cd D2 — the chosen half-day date when it is not a day this type counts (a holiday or rest day). The
    *  submission refuses it (LeaveHalfDayEdgeNotWorkingDayError); the form says so before the employee submits. */
   halfDayEdgeNotWorkingDay?: readonly LeaveHalfDayEdgeNotWorkingDay[];
+  /** a57a182b — the approved Annual Leave on these dates that the approval would replace, and what would stop it. Present only when
+   *  there is some. An estimate: the approval works it out again. */
+  annualReplacement?: AnnualReplacementPreview;
 }> {
   const previewDurationType: LeaveDurationType = p.durationType ?? 'full_day';
   // D5(c): resolved before the transaction, as requestLeave resolves the window before it counts a day.
@@ -5088,6 +5140,8 @@ export async function previewLeaveDeduction(
         dailySchedule: dailyLeaveScheduleSql,
         // ea12f4c1 — No Balance, exactly as the submission reads it.
         entitlementType: leaveType.entitlementType,
+        // a57a182b — whether its approval takes the same dates out of approved Annual Leave.
+        replacesAnnualLeave: leaveType.replacesAnnualLeave,
         // Override Leave Application (56910869): the configured exceptions + the notice rule trigger 1 fires
         // on + the name the pop-out says. Read here so the preview evaluates the SAME rules the submission
         // will, rather than the form guessing from what it happens to know.
@@ -5199,6 +5253,13 @@ export async function previewLeaveDeduction(
       });
     }
 
+    // a57a182b — what the approval would take out of approved Annual Leave. Nothing is read for a leave type without the tick.
+    const annualReplacement = lt && !isEmergencySplit && leaveTypeReplacesAnnualLeave(lt)
+      ? (await annualReplacementPreviewsTx(tx, await annualLeaveMetByApplicationTx(tx, chargeableAsAsked(lt, {
+        employmentId: p.employmentId, startDate: p.startDate, endDate: p.endDate, durationType, halfDayEdge: previewEdge,
+      }, days)))).get('asked')
+      : undefined;
+
     // Allow Unpaid Leave (a7fab30b): the same measurement requestLeave will make — availableLeaveBalance
     // (ledger minus everything already reserved), not the raw ledger balance above, because a pending
     // application the employee already filed is a day they no longer have. Only computed for an opted-in
@@ -5274,6 +5335,7 @@ export async function previewLeaveDeduction(
       ...(holidayWarnings !== undefined ? { holidayWarnings } : {}),
       ...(eventQuota ? { eventQuota } : {}),
       ...(halfDayEdgeNotWorkingDay ? { halfDayEdgeNotWorkingDay } : {}),
+      ...(annualReplacement ? { annualReplacement } : {}),
     };
   };
   return existingTx ? perform(existingTx) : withTenant(ctx, perform);
@@ -6899,6 +6961,180 @@ export async function resolveSubjectHead(
 // different records (lib/leave-recorded-days.ts) and a row read without the column would be neither.
 type DecidableLeave = { id: string; employmentId: string; leaveTypeId: string; days: string; startDate: string; endDate: string; unpaidDays: string | null; eventDate?: string | null };
 
+const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/** What an approval took out of one approved Annual Leave application, as the events of both leaves carry it. */
+type ReplacedAnnualLeave = {
+  /** The Annual Leave application, as it was. */
+  requestId: string; startDate: string; endDate: string;
+  dates: string[]; returnedDays: number; unpaidDays: number; cancelledRowIds: string[]; parentGroupId: string | null;
+};
+
+/**
+ * a57a182b — APPROVED SICK LEAVE TAKES ITS DATES OUT OF APPROVED ANNUAL LEAVE, inside the last approval and in its transaction: both
+ * are saved or neither is. Only finalizeLeaveApproval calls it, which every path to an approval ends in, so each date is charged
+ * once whatever the path: the last level, date by date, on behalf, by a stand-in, in bulk, by email or on the phone.
+ *
+ * LOCKS. Every decision of leave holds the employee's leave dependencies (lockLeaveRequestDependenciesTx) before it reads a row, so
+ * two approvals, or an approval and a cancellation, of one employee are one after the other. The Annual Leave rows are then locked
+ * in id order and checked against what was counted. An approval that comes second meets Annual Leave without the dates, and writes
+ * nothing.
+ *
+ * AUTHORITY. The approver's right is the one they have over the Sick Leave. The Annual Leave and its ledger are read under the
+ * approver's own row security; where they may not read them, the approval stops (annualLeaveMetAtApprovalTx answers null). A read
+ * that row security emptied is never taken as no leave or as 0 days.
+ *
+ * D5: what cannot be replaced safely is refused before anything is written, and the refusal rolls back whatever came before it.
+ */
+async function replaceAnnualLeaveTx(
+  tx: Tx, ctx: SessionContext, req: DecidableLeave, lt: { name: string; i18n: Record<string, { name: string }> | null; role: string | null; code: string },
+  deciderEmploymentId: string | null,
+): Promise<ReplacedAnnualLeave[]> {
+  const read = await annualLeaveMetAtApprovalTx(tx, { requestId: req.id, employmentId: req.employmentId });
+  if (!read) throw new LeaveOutsideApproverReviewError();
+  const { leave: own, met } = read;
+  if (met.length === 0 && !read.waiting) return [];
+  const facts = { replacedByRequestId: req.id, reasonCode: annualReplacementReasonOf(lt) };
+  const system: Actor = { type: 'system' };
+  const counted = await chargedLeaveDatesTx(tx, [own, ...met.map(({ annual }) => annual)]);
+  const ownDates = { ...own, counted: counted.get(own.id)! };
+  // An application that still waits, of which a date was approved already: it lets go of the date. It was charged for nothing yet, so
+  // nothing goes back.
+  for (const waiting of read.waiting ? await releaseApprovedAnnualDatesTx(tx, {
+    employmentId: req.employmentId, dates: ownDates.counted.filter((day) => leaveDayPart(own, day.date) === 'full').map((day) => day.date),
+  }) : [])
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId, aggregateType: 'leave-request', aggregateId: waiting.id, eventType: 'leave-request.replaced', actor: system, subjectEmploymentId: req.employmentId,
+      payload: { ...facts, dates: waiting.dates, returnedDays: 0, unpaidDays: 0, cancelledRowIds: [], stillWaiting: true, leaveTypeName: null, replacedByTypeName: lt.name, deciderEmploymentId },
+    });
+
+  const today = todayInKualaLumpur();
+  const plans = met.map(({ annual }) => {
+    // The employee's hire date is read with the rest; without it there is no leave year to ask about.
+    const yearStart = annual.hiredOn === null ? null : earnedCycleStart(annual.hiredOn, today, resolveLeaveYearCycle(annual.yearCycleOverride, annual.leaveCycle));
+    if (annual.charged === null) throw new LeaveOutsideApproverReviewError();
+    return { annual, yearStart, ...annualLeavePlan(ownDates, { ...annual, counted: counted.get(annual.id)!, charged: Number(annual.charged), unpaid: Number(annual.unpaidDays ?? 0) }, yearStart) };
+  }).filter((plan) => plan.dates.length > 0 || plan.halfDay.length > 0);
+  const blocked = (block: AnnualReplacementBlock, dates: readonly string[]) => new AnnualLeaveReplacementBlockedError(block, lt, [...new Set(dates)].sort());
+  const halfDays = plans.flatMap((plan) => plan.halfDay), emergency = plans.filter((plan) => plan.annual.grouped).flatMap((plan) => plan.dates);
+  if (halfDays.length > 0) throw blocked('halfDay', halfDays);
+  if (emergency.length > 0) throw blocked('emergency', emergency);
+  if (plans.length === 0) return [];
+
+  const rows = new Map((await tx.select().from(leaveRequest).where(inArray(leaveRequest.id, plans.map((plan) => plan.annual.id))).orderBy(asc(leaveRequest.id)).for('update')).map((row) => [row.id, row]));
+  const [annualTypes, dateRows] = [
+    new Map((await tx.select({ id: leaveType.id, ...splitLeaveTypeColumns }).from(leaveType).where(inArray(leaveType.id, [...new Set([...rows.values()].map((row) => row.leaveTypeId))]))).map((type) => [type.id, type])),
+    await tx.select({ id: leaveRequestDate.id, requestId: leaveRequestDate.leaveRequestId, leaveDate: leaveRequestDate.leaveDate }).from(leaveRequestDate).where(inArray(leaveRequestDate.leaveRequestId, [...rows.keys()])),
+  ];
+  const replaced: ReplacedAnnualLeave[] = [];
+  for (const plan of plans) {
+    const row = rows.get(plan.annual.id);
+    if (!row || row.status !== 'approved' || row.startDate !== plan.annual.startDate || row.endDate !== plan.annual.endDate || Number(row.days) !== Number(plan.annual.days))
+      throw new LeaveDependencyUnavailable('changed');
+    const type = annualTypes.get(row.leaveTypeId);
+    let done: { cancelledRowIds: string[]; returnedDays: number; parentGroupId: string | null };
+    try {
+      if (plan.whole) {
+        const hits = await lockPayrollForLeaveCancellationTx(tx, row.id, row.startDate, [], plan.dates, 'replacement');
+        const returnedDays = await cancelWholeLeaveTx(tx, ctx, { req: row, lt: type, actorEmploymentId: null, replacedByRequestId: req.id });
+        await appendEvent(tx, {
+          tenantId: ctx.tenantId, aggregateType: 'leave-request', aggregateId: row.id, eventType: 'leave-request.cancelled', actor: system, subjectEmploymentId: row.employmentId,
+          payload: { cancelDate: row.startDate, restoredDays: returnedDays, ...facts },
+        });
+        await applyLeavePayrollEffectsTx(tx, hits, 'replacement');
+        done = { cancelledRowIds: [row.id], returnedDays, parentGroupId: row.parentGroupId };
+      } else {
+        const split = await splitApprovedLeaveTx(tx, ctx, {
+          req: row, lt: type, counted: counted.get(row.id)!, dateRows: dateRows.filter((date) => date.requestId === row.id), cancelDates: plan.dates,
+          actor: system, deciderEmploymentId, replacement: facts,
+        });
+        await applyLeavePayrollEffectsTx(tx, split.payrollHits, 'replacement');
+        done = { cancelledRowIds: split.cancelledRowIds, returnedDays: split.restoredDays, parentGroupId: split.parentGroupId };
+      }
+    } catch (error) {
+      if (error instanceof LeaveCancellationPeriodClosedError) throw blocked('closedPayroll', plan.dates);
+      throw error;
+    }
+    // A request of the employee to cancel this leave cannot be decided on a leave that changed under it. Its dates are gone, or the
+    // employee asks again for the ones that are still there, and is told so.
+    const asked = (await closeOpenCancellationsTx(tx, ctx, row, {
+      deciderEmploymentId: null, actor: system, eventType: LEAVE_CANCELLATION_OVERTAKEN, payload: { ...facts, replacedDates: plan.dates },
+    })).flat();
+    const withdrawn = [...new Set(asked)].filter((date) => !plan.dates.includes(date)).sort();
+    const one = { dates: plan.dates, returnedDays: done.returnedDays, unpaidDays: plan.unpaidDays, cancelledRowIds: done.cancelledRowIds, parentGroupId: done.parentGroupId };
+    const closedYear = plan.closedYearDays > 0 && plan.yearStart ? { closedYearDays: plan.closedYearDays, closedYearEndedOn: dayBefore(plan.yearStart) } : {};
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId, aggregateType: 'leave-request', aggregateId: row.id, eventType: 'leave-request.replaced', actor: system, subjectEmploymentId: row.employmentId,
+      payload: {
+        ...facts, ...one, ...closedYear, startDate: row.startDate, endDate: row.endDate, leaveTypeCode: type?.code ?? null, leaveTypeName: type?.name ?? null,
+        replacedByTypeName: lt.name, deciderEmploymentId, ...(withdrawn.length > 0 ? { withdrawnCancellationDates: withdrawn } : {}),
+      },
+    });
+    // The carry forward rule of the year that is over may take these days again, so HR is told too.
+    if (plan.closedYearDays > 0)
+      await appendEvent(tx, {
+        tenantId: ctx.tenantId, aggregateType: 'leave-request', aggregateId: row.id, eventType: 'leave-request.returned-to-closed-year', actor: system, subjectEmploymentId: row.employmentId,
+        payload: { ...facts, ...closedYear, leaveTypeName: type?.name ?? null, replacedByTypeName: lt.name },
+      });
+    replaced.push({ requestId: row.id, startDate: row.startDate, endDate: row.endDate, ...one });
+  }
+  return replaced;
+}
+
+/**
+ * a57a182b — what the approval would do, for the form and for whoever approves: the same counting and the same arithmetic
+ * (annualLeavePlan), before anything is locked. By application. Applications that meet no Annual Leave they would change are not in
+ * it. Every employee's schedule and holidays are read once for all of them.
+ *
+ * A reader who cannot see the employee cannot read their working days either: where one of the two leaves counts those, they are
+ * told that the dates are worked out at the approval, and get no count. Closed payroll is known only at the approval.
+ */
+async function annualReplacementPreviewsTx(tx: Tx, met: readonly MetAnnualLeave[]): Promise<Map<string, AnnualReplacementPreview>> {
+  const calendarOnly = (leave: ChargeableLeave) => leave.counting === 'calendar_days' || leave.durationType !== 'full_day';
+  const countable = met.filter((row) => row.visible || (calendarOnly(row.leave) && calendarOnly(row.annual)));
+  const counted = await chargedLeaveDatesTx(tx, [...new Map(countable.flatMap((row) => [row.leave, row.annual]).map((leave) => [leave.id, leave])).values()]);
+  const today = todayInKualaLumpur(), previews = new Map<string, AnnualReplacementPreview>();
+  for (const row of met) {
+    const { leave, annual } = row, seen = { annualStart: annual.startDate, annualEnd: annual.endDate };
+    const preview = previews.get(leave.id) ?? { overlaps: [], closedYear: null };
+    if (!countable.includes(row)) {
+      preview.overlaps.push({ ...seen, dates: null, days: null, unpaidDays: 0, block: annual.grouped ? 'emergency' : null });
+    } else {
+      const yearStart = row.visible && annual.hiredOn !== null ? earnedCycleStart(annual.hiredOn, today, resolveLeaveYearCycle(annual.yearCycleOverride, annual.leaveCycle)) : null;
+      const plan = annualLeavePlan({ ...leave, counted: counted.get(leave.id)! },
+        { ...annual, counted: counted.get(annual.id)!, charged: annual.charged === null ? null : Number(annual.charged), unpaid: Number(annual.unpaidDays ?? 0) }, yearStart);
+      if (plan.halfDay.length > 0) preview.overlaps.push({ ...seen, dates: plan.halfDay, days: 0, unpaidDays: 0, block: 'halfDay' });
+      if (plan.dates.length > 0) preview.overlaps.push({ ...seen, dates: plan.dates, days: annual.grouped ? 0 : plan.days, unpaidDays: annual.grouped ? 0 : plan.unpaidDays, block: annual.grouped ? 'emergency' : null });
+      if (plan.closedYearDays > 0 && !annual.grouped && yearStart) preview.closedYear = { days: round2((preview.closedYear?.days ?? 0) + plan.closedYearDays), endedOn: dayBefore(yearStart) };
+    }
+    if (preview.overlaps.length > 0) previews.set(leave.id, preview);
+  }
+  return previews;
+}
+/** For applications that wait for a decision: what approving each would do to approved Annual Leave. Two statements whatever their
+ *  number while nobody's working days count, and three more when somebody's do. */
+export const annualReplacementsForRequestsTx = async (tx: Tx, requestIds: readonly string[]): Promise<Map<string, AnnualReplacementPreview>> =>
+  annualReplacementPreviewsTx(tx, await annualLeaveMetByRequestsTx(tx, requestIds));
+/** The same for the applications that wait for the caller although they cannot see the employee (10420, 10430). */
+export const annualReplacementsWaitingOutsideTx = async (tx: Tx, requestId: string | null = null): Promise<Map<string, AnnualReplacementPreview>> =>
+  annualReplacementPreviewsTx(tx, await annualLeaveMetOutsideTx(tx, requestId));
+
+/**
+ * a57a182b (plan item 7) — Annual Leave that waited is not approved for a date the employee has approved leave of a ticked type on:
+ * it would be charged twice. Asked for the whole application, or only for the `dates` being approved, so the other dates of an
+ * application decided date by date can still be approved. Nothing is asked for an application of any other leave type.
+ */
+async function assertAnnualLeaveDatesFreeTx(tx: Tx, requestId: string, dates?: readonly string[]): Promise<void> {
+  const met = await approvedLeaveMetByAnnualTx(tx, requestId);
+  if (met.length === 0) return;
+  const annual = met[0].annual, counted = await chargedLeaveDatesTx(tx, [annual, ...met.map(({ leave }) => leave)]);
+  const asked = new Set(counted.get(annual.id)!.map((day) => day.date).filter((date) => !dates || dates.includes(date)));
+  for (const { leave } of met) {
+    const taken = counted.get(leave.id)!.map((day) => day.date).filter((date) => asked.has(date) && leaveDayPartsClash(leaveDayPart(leave, date), leaveDayPart(annual, date)));
+    if (taken.length > 0) throw new AnnualLeaveDateTakenError({ name: leave.name, i18n: leave.i18n }, taken);
+  }
+}
+
 /** Final approval: balance gate + ledger debit + status flip + event. daysOverride (ADR-0068 §4E) lets the
  *  per-date finalization debit only the sum of APPROVED dates instead of the whole request span; it defaults
  *  to req.days for every non-per-date caller (byte-identical behaviour). Guard: since §4C excludes REPLACEMENT
@@ -6953,10 +7189,18 @@ async function finalizeLeaveApproval(
       eventDaysPerEvent: leaveType.eventDaysPerEvent,
       eventMaxEvents: leaveType.eventMaxEvents,
       eventMaxTotalDays: leaveType.eventMaxTotalDays,
+      // a57a182b — approved Sick Leave replaces approved Annual Leave on the same dates.
+      replacesAnnualLeave: leaveType.replacesAnnualLeave,
+      i18n: leaveType.i18n,
     })
     .from(leaveType)
     .where(eq(leaveType.id, req.leaveTypeId))
     .limit(1);
+  // a57a182b — before the balance and the limits are asked, so a leave type that shares the balance or a limit with Annual Leave is
+  // judged with the days that come back. Any refusal below takes the replacement back with it. Annual Leave decided date by date was
+  // asked about each date when it was approved.
+  const replacedAnnualLeave = lt && leaveTypeReplacesAnnualLeave(lt) ? await replaceAnnualLeaveTx(tx, ctx, req, lt, deciderEmploymentId ?? null) : [];
+  if (leaveTypeIs(lt, 'annual') && daysOverride === undefined) await assertAnnualLeaveDatesFreeTx(tx, req.id);
   // Balance Deduction Source (cdf9ca48): the ledger this approval actually moves. Resolved from the SAME
   // column availableLeaveBalance read at submission, so the gate below and the guard the employee already
   // passed are talking about one balance. NULL ⇒ the request's own type (every type until one is switched).
@@ -7173,6 +7417,7 @@ async function finalizeLeaveApproval(
       // the notification renderer emits a self-contained body listing the approved + rejected dates and the
       // rejection reason — the reporter's ask #5. Only spread when present ⇒ byte-identical for every other caller.
       ...(mixed && perDateOutcome ? { perDateOutcome } : {}),
+      ...(replacedAnnualLeave.length > 0 ? { replacedAnnualLeave } : {}),
     },
   }, { returnId: returnEventId });
 }
@@ -7490,7 +7735,7 @@ async function readLeaveRequestWithDependenciesTx<T extends { employmentId: stri
 }
 
 /** 10420 — the refusals of a decision that say why the leave cannot be approved: a balance, a quota or limit, a
- * payroll period, a credit. An approver outside the reporting line, or a stand-in who cannot see the employee (10430), may
+ * payroll period, a credit, other leave. An approver outside the reporting line, or a stand-in who cannot see the employee (10430), may
  * not see that, so they get one neutral sentence instead (LeaveOutsideApproverReviewError). A missing reject reason, a
  * step that moved on, a busy record and every authority refusal keep their own answer: they say nothing about the
  * employee. */
@@ -7499,6 +7744,8 @@ const concealedFromOutsideApprover = (error: unknown): boolean => [
   CombinedLeaveApplicationTooLongError, LeaveTypeApplicationTooLongError, LeaveYearApplicationLimitExceededError,
   LeaveInformationCorrectionReviewError, LeaveCancellationNotAllowedError, LeaveCancellationPeriodClosedError, LeavePayrollClosedError,
   ReplacementLeaveRestoreBlockedError, MarriageLeaveMaritalStatusWriteError,
+  // a57a182b — which other leave the employee has approved on the date of the Annual Leave.
+  AnnualLeaveDateTakenError,
 ].some((refusal) => error instanceof refusal);
 
 /** 8c6b510b — an application locked for its decision, and whether it is decided date by date: asked in the statement that
@@ -8089,6 +8336,7 @@ export async function decideLeaveDate(
       .limit(1);
     if (!row) throw new Error('leave date not found on this request');
     if (row.status !== 'pending') throw new Error(`leave date is already ${row.status}`);
+    if (p.decision === 'approved') await assertAnnualLeaveDatesFreeTx(tx, req.id, [p.leaveDate]);
 
     await tx
       .update(leaveRequestDate)
@@ -8237,6 +8485,8 @@ async function decideLeaveDatesEffectTx(
   decisions: readonly { leaveDate: string; decision: 'approved' | 'rejected'; rejectReason: string | null }[],
   deciderEmploymentId?: string, acting?: LeaveActing,
 ) {
+  const approving = decisions.filter((d) => d.decision === 'approved').map((d) => d.leaveDate);
+  if (approving.length > 0) await assertAnnualLeaveDatesFreeTx(tx, req.id, approving);
   for (const d of decisions) {
     const [row] = await tx
       .select()
@@ -8276,55 +8526,8 @@ async function decideLeaveDatesEffectTx(
 // plannedAbsences) filters status='approved', a cancelled segment disappears from balance/calendar/payroll
 // for free — no read-layer span math. See ADR-0065.
 
-/** A counted date paired with its leave-deduction weight — 1 for a calendar-counted date or Full working day,
- *  0.5/1.0 for a Half day per the company toggle. */
-export type WeightedDate = { date: string; weight: number };
-
-/** Pure date math (no DB) so the service and tests share one implementation. Given the request's full ordered
- *  list of counted dates (each optionally carrying its deduction WEIGHT — Feedback 31474452 4e) and the set of
- *  dates to cancel, partition the working dates into maximal contiguous runs such that every cancelled date
- *  sits in its own single-date segment. Returns the segments (each `{ from, to, days }`, days = the SUM of the
- *  run's weights — 1 per date when no weights are supplied, so callers passing a plain `string[]` see exactly
- *  today's behaviour) in date order, plus the indexes of the segments that are fully cancelled. Cancelling ALL
- *  working dates yields every segment cancelled — the "cancel-all == cancel request" case falls out with no
- *  special path.
- *
- *  Accepts either a plain `string[]` (back-compat — every date weighs 1) or `WeightedDate[]` (the caller
- *  supplies each date's real weight, e.g. from dayWeight/resolveSchedule). */
-export function splitSpanForCancellation(
-  allWorkingDates: string[] | WeightedDate[],
-  cancelDates: string[],
-): { segments: { from: string; to: string; days: number }[]; cancelledSegmentIndexes: number[] } {
-  const weighted: WeightedDate[] = allWorkingDates.map((d) =>
-    typeof d === 'string' ? { date: d, weight: 1 } : d,
-  );
-  const cancelSet = new Set(cancelDates);
-  const ordered = [...weighted].sort((a, b) => a.date.localeCompare(b.date));
-  const segments: { from: string; to: string; days: number }[] = [];
-  const cancelledSegmentIndexes: number[] = [];
-  let run: WeightedDate[] = [];
-  let runCancelled: boolean | null = null;
-  const flush = () => {
-    if (run.length === 0) return;
-    const idx = segments.length;
-    const days = round2(run.reduce((s, r) => s + r.weight, 0));
-    segments.push({ from: run[0].date, to: run[run.length - 1].date, days });
-    if (runCancelled) cancelledSegmentIndexes.push(idx);
-    run = [];
-    runCancelled = null;
-  };
-  for (const wd of ordered) {
-    const isCancelled = cancelSet.has(wd.date);
-    // A cancelled date is always its own single-date segment; a surviving date extends the current surviving
-    // run. So flush whenever the cancelled-ness flips OR the current date is cancelled (force a new segment).
-    if (run.length > 0 && (isCancelled || runCancelled !== isCancelled)) flush();
-    run.push(wd);
-    runCancelled = isCancelled;
-    if (isCancelled) flush(); // a cancelled date never merges with a following date
-  }
-  flush();
-  return { segments, cancelledSegmentIndexes };
-}
+/** The split of a span is pure date math in a module of its own, shared with the preview of a replacement (a57a182b). */
+export { splitSpanForCancellation, type WeightedDate };
 
 /** ADR-0065 §4 — the request's real WORKING dates in [start, end] (roster + holiday aware, the SAME frame the
  *  service splits/validates against). Exported so the read layer can surface the exact cancellable candidates
@@ -8447,6 +8650,38 @@ export async function countedDateWeightsForSpans(
   return out;
 }
 
+/**
+ * a57a182b — what each of these approved or waiting applications charges, date by date: the half days of its ends, the half-day-shift
+ * rule stamped on it and, where it is decided date by date, only the dates it still holds. The split below and everything that
+ * says what a replacement would do count here. A half day or some hours is one date, whatever the calendar says of it now. The
+ * employees' schedules and holidays are read once for all of them, and not at all for leave types that count calendar days.
+ */
+async function chargedLeaveDatesTx(tx: Tx, leaves: readonly ChargeableLeave[]): Promise<Map<string, WeightedDate[]>> {
+  const working = leaves.filter((leave) => leave.durationType === 'full_day' && leave.counting !== 'calendar_days');
+  const people = [...new Set(working.map((leave) => leave.employmentId))];
+  let schedules = new Map<string, LeaveResolvedSchedule>();
+  let holidays = new Map<string, Set<string>>();
+  if (people.length > 0) {
+    const from = working.reduce((date, leave) => (leave.startDate < date ? leave.startDate : date), working[0].startDate);
+    const to = working.reduce((date, leave) => (leave.endDate > date ? leave.endDate : date), working[0].endDate);
+    holidays = people.length === 1 ? new Map([[people[0], await resolveHolidaySet(tx, people[0], from, to)]])
+      : await holidayDatesByEmployment(tx, { employmentIds: people, startDate: from, endDate: to });
+    schedules = await resolveSchedules(tx, people);
+  }
+  return new Map(leaves.map((leave) => {
+    if (leave.durationType !== 'full_day') return [leave.id, Number(leave.days) > 0 ? [{ date: leave.startDate, weight: Number(leave.days) }] : []];
+    const held = leave.dates && new Set(leave.dates);
+    const schedule = schedules.get(leave.employmentId);
+    const inclusion = normalizeDayTypeInclusion(leave.dayTypeInclusion);
+    return [leave.id, eachDate(leave.startDate, leave.endDate)
+      // b19e17cd — a half day on the first or last date weighs 0.5 (edgeAwareDayWeight), so taking it out gives back 0.5
+      // and the parts still sum to what the row was charged.
+      .map((date) => ({ date, weight: edgeAwareDayWeight(date, leave, leave.counting, schedule ? scheduleForRequest(schedule, leave) : null,
+        holidays.get(leave.employmentId) ?? new Set(), inclusion) }))
+      .filter((day) => day.weight > 0 && (!held || held.has(day.date)))];
+  }));
+}
+
 async function isCancellationSplitGroup(tx: Tx, parentGroupId: string, employmentId: string): Promise<boolean> {
   const [row] = await tx.select({id:leaveRequest.id}).from(leaveRequest)
     .where(and(eq(leaveRequest.parentGroupId,parentGroupId),eq(leaveRequest.employmentId,employmentId),cancellationSplitGroupSql)).limit(1);
@@ -8464,10 +8699,12 @@ async function personIdForEmployment(tx: Tx, employmentId: string): Promise<stri
 }
 
 /** Preserve the Leave error contract while Payroll resolves real cut-offs and private membership. */
-async function lockPayrollForLeaveCancellationTx(tx: Tx, requestId: string, date: string, survivorStarts: readonly string[], changedDates?: readonly string[]) {
+async function lockPayrollForLeaveCancellationTx(tx: Tx, requestId: string, date: string, survivorStarts: readonly string[], changedDates?: readonly string[],
+  /** a57a182b — 'replacement': other leave takes the same dates, so the employee is not absent on them. */
+  action: 'cancellation' | 'replacement' = 'cancellation') {
   try {
     return await lockPayrollForLeaveChangeTx(tx, {
-      requestIds: [requestId], action: 'cancellation',
+      requestIds: [requestId], action,
       survivorStarts: new Map([[requestId, survivorStarts]]),
       ...(changedDates ? { changedDates: new Map([[requestId, changedDates]]) } : {}),
     });
@@ -9086,92 +9323,43 @@ async function leaveTypeNameForRequest(tx: Tx, leaveRequestId: string): Promise<
   return row?.name ?? null;
 }
 
+type LeavePayrollHits = Awaited<ReturnType<typeof lockPayrollForLeaveChangeTx>>;
+/** The leave type columns the split below reads. */
+const splitLeaveTypeColumns = {
+  counting: leaveType.counting, dayTypeInclusion: leaveType.dayTypeInclusion, role: leaveType.role, code: leaveType.code, name: leaveType.name,
+} as const;
+type SplitLeaveType = { counting: string | null; dayTypeInclusion: unknown; role: string | null; code: string; name: string };
+
 /**
- * THE APPROVE BODY of a cancellation — extracted from decideLeaveCancellation (r301) so an automatic approval
- * performs exactly it, not a second copy. Callers: decideLeaveCancellation once the last level approves (or
- * the single-level decision), and requestLeaveCancellation's auto-approve, as a `system` actor.
+ * TAKE SOME DATES OUT OF AN APPROVED LEAVE. The one split of approved leave and of its ledger rows, whoever asks: a cancellation of
+ * some dates (applyLeaveCancellationApprovalTx) and approved Sick Leave that replaces them (a57a182b, replaceAnnualLeaveTx). The
+ * caller locked the row, proved that it may be split and that every date is one it charges (`counted`).
  *
- * In one transaction: split the approved span into contiguous sibling rows (each with its own debit), flip the
- * cancelled segment(s) to 'cancelled' and reverse their debit, give a Replacement Leave's credit back to the
- * register, mark the cancellation approved, and append events on BOTH aggregates — every one of them carrying
- * `p.actor`, so an automatic approval is recorded as the system's and a manual one as the approver's.
+ * The approved span becomes contiguous sibling rows (each with its own debit), the segment(s) taken out become 'cancelled' and
+ * their debit is reversed, a Replacement Leave's credit goes back to the register, and each row gets its event.
+ *
+ * A replacement differs in five things, and only there: dates that follow each other stay one cancelled row, that row names the
+ * leave that took them, the unpaid days of the leave go first (owner decision D4: chargeRemainingLeave), what stays is never
+ * charged more than the leave was, and payroll does not read the dates as an absence.
  */
-async function applyLeaveCancellationApprovalTx(
+async function splitApprovedLeaveTx(
   tx: Tx,
   ctx: SessionContext,
   p: {
-    cr: { id: string; leaveRequestId: string; cancelDates: unknown };
-    deciderEmploymentId: string | null;
+    req: typeof leaveRequest.$inferSelect;
+    lt: SplitLeaveType | undefined;
+    counted: readonly WeightedDate[];
+    /** Its date-by-date rows; empty for a leave that was decided whole. */
+    dateRows: readonly { id: string; leaveDate: string }[];
+    cancelDates: readonly string[];
     actor: Actor;
-    /** r301 — set when the leave type approves cancellations automatically; stamped on the approved event. */
-    autoApproved?: boolean;
-    /** 8c6b510b — see decideLeaveCancellationEffectTx. */
-    acting?: LeaveActing;
+    deciderEmploymentId: string | null;
+    /** a57a182b — the approved leave that takes the dates, and the reason its events give. */
+    replacement?: { replacedByRequestId: string; reasonCode: string };
   },
-): Promise<{ restoredDays: number; remainingDays: number; remainingDates: string[] }> {
-  const { cr } = p;
-  // r301 hand-fix (verifier defect 1): locked — both callers already hold it; taking it here keeps this body
-  // safe for any future caller that does not.
-  const [req] = await tx.select().from(leaveRequest).where(eq(leaveRequest.id, cr.leaveRequestId)).limit(1).for('update');
-  if (!req) throw new Error('leave request not found');
-  // Re-assert the request is still a cancellable approved row. A prior cancellation may have split it (giving
-  // it a parentGroupId) — that survivor is STILL cancellable (R5 Build #2 — iterative cancellation), so admit
-  // a cancellation-split group here as well; only genuine EL / per-date children stay blocked.
-  if (
-    req.status !== 'approved' ||
-    (req.parentGroupId != null && !(await isCancellationSplitGroup(tx, req.parentGroupId, req.employmentId)))
-  ) {
-    throw new LeaveCancellationNotAllowedError('the leave is no longer in a cancellable state', 'no_longer_cancellable');
-  }
-  // Allow Unpaid Leave (a7fab30b): a part-unpaid request cannot go through the give-back SPLIT. This path
-  // works by reversing the whole-span debit and re-debiting each surviving segment — which only balances
-  // because sum(segment days) === req.days. On a part-unpaid request the original debit was smaller than
-  // req.days, and there is no fact on the row saying WHICH dates were the unpaid ones, so any split would
-  // restore days the employee was never charged for. Refused rather than silently mis-restored; whole-request
-  // cancellation (which reverses the actual net ledger movement) still works and is the correct route.
-  // r301: requestLeaveCancellation now refuses this at request time too; this copy stays for a request that
-  // was already pending when that check shipped.
-  if (Number(req.unpaidDays ?? 0) > 0) {
-    throw new LeaveCancellationNotAllowedError('leave with unpaid days cannot be partially cancelled', 'unpaid_days');
-  }
-
-  const cancelDates = (cr.cancelDates as string[]) ?? [];
-  // Recheck the request-time contract for older pending cancellations as well.
-  if (req.durationType !== 'full_day' || req.hours != null || req.fromTime != null || req.toTime != null) {
-    throw new LeaveCancellationNotAllowedError('only full-day leave can be partially cancelled', 'not_full_day');
-  }
-  const hols = await resolveHolidaySet(tx, req.employmentId, req.startDate, req.endDate);
-  // Day Type Inclusion (feedback ef6d7146): resolve the type's re-inclusion vector so the give-back split
-  // spans exactly the day types the original debit counted. Without this a re-included rest/PH date would be
-  // absent from workingDates, so sum(segment days) < req.days and the whole-span reversal below would
-  // over-restore. undefined ⇒ byte-identical legacy split.
-  const [decLt] = await tx
-    // 3fb1a611: role + code as well — the register give-back below is keyed on leaveTypeIs(decLt, 'replacement').
-    // r301: name, for the employee's notification.
-    .select({ counting: leaveType.counting, dayTypeInclusion: leaveType.dayTypeInclusion, role: leaveType.role, code: leaveType.code, name: leaveType.name })
-    .from(leaveType)
-    .where(eq(leaveType.id, req.leaveTypeId))
-    .limit(1);
-  const decIncl = normalizeDayTypeInclusion(decLt?.dayTypeInclusion);
-  // Feedback 31474452 (4e): resolve the CURRENT schedule and thread each working date's real WEIGHT through the split,
-  // so a cancelled Half date gives back 0.5 or 1.0 instead of always 1. c3d7050f — which of the two is the rule stamped
-  // on the leave when it was charged, not the setting as it is now; a leave without a stamp reads the company setting.
-  const sched = scheduleForRequest(await resolveSchedule(tx, req.employmentId), req);
-  // r301 hand-fix (verifier defect 2) — A PER-DATE-APPROVED LEAVE SPLITS OVER ITS APPROVED DATES ONLY. This used
-  // to split the whole span, so a date the approver REJECTED became part of a surviving row with no per-date
-  // rows of its own — i.e. approved leave (approvedLeaveDates expands such a row's span) that /leave then
-  // offered for cancellation, giving back a day that was never charged. requestLeaveCancellation and the /leave
-  // read already offer only the approved dates; the split now agrees with them.
-  const dateRows = await tx
-    .select({ id: leaveRequestDate.id, leaveDate: leaveRequestDate.leaveDate, status: leaveRequestDate.status })
-    .from(leaveRequestDate)
-    .where(eq(leaveRequestDate.leaveRequestId, req.id));
-  const approvedDateSet = dateRows.length > 0 ? new Set(dateRows.filter((d) => d.status === 'approved').map((d) => d.leaveDate)) : null;
-  // b19e17cd — a half day on the first or last date weighs 0.5 (edgeAwareDayWeight), so cancelling it gives
-  // back 0.5 and the segments still sum to what the row was charged.
-  const workingDates = eachDate(req.startDate, req.endDate)
-    .map((date) => ({ date, weight: edgeAwareDayWeight(date, req, decLt?.counting, sched, hols, decIncl) }))
-    .filter((day) => day.weight > 0 && (!approvedDateSet || approvedDateSet.has(day.date)));
+): Promise<{ parentGroupId: string; cancelledRowIds: string[]; restoredDays: number; remainingDays: number; remainingDates: string[]; payrollHits: LeavePayrollHits }> {
+  const { req, lt: decLt, counted, dateRows, cancelDates, replacement } = p;
+  const replacing = replacement !== undefined;
   // b19e17cd — a segment that still holds an edge date keeps that edge (as its own first or last date), so a leave
   // with both ends half splits into a 'first' piece and a 'last' piece; every other segment has none.
   const reqHalves = leaveHalfDayEdgeDays(req);
@@ -9180,48 +9368,13 @@ async function applyLeaveCancellationApprovalTx(
     const last = reqHalves.some((half) => half.edge === 'last' && half.date === seg.to);
     return first && last ? 'both' : first ? 'first' : last ? 'last' : null;
   };
-  // r301 hand-fix (verifier defect 4) — EVERY DATE ASKED FOR MUST STILL BE ON THIS ROW. A cancellation decided
-  // after another one split the row (a second pending request from before the one-pending rule, or the row
-  // changed some other way) used to be approved with 0 days given back and a notification saying the leave was
-  // cancelled. Refused instead; the approver can reject it and the employee asks again on the leave as it is now.
-  const cancellableNow = new Set(workingDates.map((w) => w.date));
-  if (cancelDates.length === 0 || cancelDates.some((d) => !cancellableNow.has(d))) {
-    throw new LeaveCancellationNotAllowedError('the leave is no longer in a cancellable state', 'no_longer_cancellable');
-  }
-  const { segments, cancelledSegmentIndexes } = splitSpanForCancellation(workingDates, cancelDates);
-  // Both the original start and surviving starts can move the kernel's unpaid-day attribution.
-  // Payroll checks them under its own authority; a manager never needs payslip visibility.
-  const payrollHits = await lockPayrollForLeaveCancellationTx(tx, req.id, req.startDate,
-    segments.filter((_, i) => !cancelledSegmentIndexes.includes(i)).map(segment => segment.from), cancelDates);
-
-  // Split-and-cancel. We REUSE the original row id for the first segment (preserving attachments / FKs) and
-  // create new sibling rows for the rest, all sharing a fresh parent_group_id. The original carried ONE
-  // debit over the whole span (finalizeLeaveApproval), so we first reverse that whole-span debit, then give
-  // each segment its own debit — net zero for survivors, net +1×cancelled-days restored for cancelled ones.
-  // Keep PostgreSQL's full timestamp precision. The Date-valued request projection truncates
-  // microseconds; serializing it into a sibling silently changes recorded submission/consent facts.
-  const [originalTimestamps] = await tx.select({
-    createdAt: sql<string>`${leaveRequest.createdAt}::text`,
-    decidedAt: sql<string | null>`${leaveRequest.decidedAt}::text`,
-    unpaidConsentAt: sql<string | null>`${leaveRequest.unpaidConsentAt}::text`,
-  }).from(leaveRequest).where(eq(leaveRequest.id, req.id)).limit(1);
-  if (!originalTimestamps) throw new Error('leave request not found');
-
-  const parentGroupId = randomUUID();
-  // Balance Deduction Source (cdf9ca48): the reversal and the per-segment re-debits below must land on the
-  // SAME ledger finalizeLeaveApproval debited, or a give-back would credit a balance that was never charged
-  // and leave the borrowed one permanently short. Resolved once for the whole split.
-  const cancelBalanceTypeId = await resolveBalanceSourceTypeId(tx, req.leaveTypeId);
-  // 1) Reverse what this row was ACTUALLY charged (inverse of finalizeLeaveApproval's single debit, or of a
+  const { segments, cancelledSegmentIndexes } = splitSpanForCancellation(counted, cancelDates, { joinCancelled: replacing });
+  // What this row was ACTUALLY charged (inverse of finalizeLeaveApproval's single debit, or of a
   //    previous split's re-debit). r301 hand-fix (verifier defect 2): this reversed `req.days`, which on a
   //    per-date-approved leave still counts the rejected dates the debit never included — 5 reversed against a
   //    4-day debit, balanced only while the rejected day sat inside a survivor. The net ledger sum sourced to the
   //    row is what adminCancelLeave reverses for the same reason; for every other leave it equals -req.days.
-  const [netRow] = await tx
-    .select({ net: sql<string>`coalesce(sum(${leaveLedger.days}), 0)` })
-    .from(leaveLedger)
-    .where(eq(leaveLedger.sourceRequestId, req.id));
-  const chargedDays = round2(-Number(netRow?.net ?? 0));
+  const chargedDays = await leaveChargeTx(tx, req.id);
   /**
    * 3f15ffdb (r362) — DID THIS ROW EVER COST A BALANCE DAY? The whole re-debit dance below assumed it
    * always did, and the assumption is now false.
@@ -9250,17 +9403,41 @@ async function applyLeaveCancellationApprovalTx(
    * either way because it tests the ledger rather than guessing at the reason.
    */
   const wasCharged = chargedDays > 0;
-  if (chargedDays > 0) {
-    await tx.insert(leaveLedger).values({
-      tenantId: ctx.tenantId,
-      employmentId: req.employmentId,
-      leaveTypeId: cancelBalanceTypeId,
-      entryType: 'debit',
-      days: chargedDays.toFixed(2), // positive = reversal of the original negative debit
-      sourceRequestId: req.id,
-      effectiveOn: req.startDate, // same cycle/carry window as the original debit (window-consistent, §1 caveat)
-    });
-  }
+  const recordedUnpaid = Number(req.unpaidDays ?? 0);
+  // a57a182b — what each kept part is charged, and what of it stays unpaid. A cancellation never reaches an unpaid day (its caller
+  // refuses one), so its parts are charged their own days, as they always were.
+  const keptSegments = segments.filter((_, i) => !cancelledSegmentIndexes.includes(i));
+  const keptCharges = new Map(keptSegments.map((seg, i) => [seg, replacing
+    ? chargeRemainingLeave(chargedDays, keptSegments.map((kept) => kept.days)).parts[i]
+    : { charged: seg.days, unpaid: 0 }]));
+  let unpaidTaken = round2(recordedUnpaid - [...keptCharges.values()].reduce((sum, part) => sum + part.unpaid, 0));
+  // Both the original start and surviving starts can move the kernel's unpaid-day attribution.
+  // Payroll checks them under its own authority; a manager never needs payslip visibility.
+  const payrollHits = await lockPayrollForLeaveCancellationTx(tx, req.id, req.startDate,
+    keptSegments.filter((seg) => !replacing || recordedUnpaid <= 0 || keptCharges.get(seg)!.unpaid > 0).map((seg) => seg.from), cancelDates,
+    replacing ? 'replacement' : 'cancellation');
+
+  // Split-and-cancel. We REUSE the original row id for the first segment (preserving attachments / FKs) and
+  // create new sibling rows for the rest, all sharing a fresh parent_group_id. The original carried ONE
+  // debit over the whole span (finalizeLeaveApproval), so we first reverse that whole-span debit, then give
+  // each segment its own debit — net zero for survivors, net +1×cancelled-days restored for cancelled ones.
+  // Keep PostgreSQL's full timestamp precision. The Date-valued request projection truncates
+  // microseconds; serializing it into a sibling silently changes recorded submission/consent facts.
+  const [originalTimestamps] = await tx.select({
+    createdAt: sql<string>`${leaveRequest.createdAt}::text`,
+    decidedAt: sql<string | null>`${leaveRequest.decidedAt}::text`,
+    unpaidConsentAt: sql<string | null>`${leaveRequest.unpaidConsentAt}::text`,
+  }).from(leaveRequest).where(eq(leaveRequest.id, req.id)).limit(1);
+  if (!originalTimestamps) throw new Error('leave request not found');
+
+  // a57a182b — a leave that already lost dates to approved Sick Leave keeps its group: that is how every part of it still says
+  // "Adjusted" after a later cancellation of some of its days.
+  const parentGroupId = req.parentGroupId !== null && await leaveGroupHasReplacedPartTx(tx, req.parentGroupId) ? req.parentGroupId : randomUUID();
+  // Balance Deduction Source (cdf9ca48): the reversal and the per-segment re-debits below must land on the
+  // SAME ledger finalizeLeaveApproval debited, or a give-back would credit a balance that was never charged
+  // and leave the borrowed one permanently short. Resolved once for the whole split.
+  const cancelBalanceTypeId = await resolveBalanceSourceTypeId(tx, req.leaveTypeId);
+  await reverseLeaveChargeTx(tx, ctx, req, { days: chargedDays, balanceTypeId: cancelBalanceTypeId });
 
   const cancelledRowIds: string[] = [];
   const remainingDates: string[] = [];
@@ -9275,6 +9452,11 @@ async function applyLeaveCancellationApprovalTx(
     const seg = segments[i];
     const isCancelled = cancelledSegmentIndexes.includes(i);
     const segDays = seg.days;
+    // a57a182b — of a part with unpaid days: what it keeps of them, or what goes with it (`null` is how a leave without any is stored).
+    const segUnpaid = isCancelled ? round2(Math.min(segDays, Math.max(0, unpaidTaken))) : keptCharges.get(seg)!.unpaid;
+    if (isCancelled) unpaidTaken = round2(unpaidTaken - segUnpaid);
+    const segUnpaidDays = recordedUnpaid > 0 ? (segUnpaid > 0 ? segUnpaid.toFixed(2) : null) : req.unpaidDays;
+    const replacedBy = isCancelled && replacement ? { replacedByRequestId: replacement.replacedByRequestId } : {};
     let rowId: string;
     if (i === 0) {
       // Reuse the original row for the first segment (preserve its attachments / approval-step FKs).
@@ -9287,7 +9469,9 @@ async function applyLeaveCancellationApprovalTx(
           days: segDays.toFixed(2),
           halfDayEdge: segmentEdge(seg),
           parentGroupId,
+          unpaidDays: segUnpaidDays,
           status: isCancelled ? 'cancelled' : 'approved',
+          ...replacedBy,
         })
         .where(eq(leaveRequest.id, req.id));
     } else {
@@ -9314,7 +9498,8 @@ async function applyLeaveCancellationApprovalTx(
           allowanceEligible: req.allowanceEligible,
           // 2e1666ba Part 3 — a kept segment still belongs to the event, so the quota keeps counting it.
           eventDate: req.eventDate,
-          unpaidDays: req.unpaidDays,
+          unpaidDays: segUnpaidDays,
+          ...replacedBy,
           entitlementYear: req.entitlementYear,
           submittedOn: req.submittedOn,
           importedHistory: req.importedHistory,
@@ -9379,12 +9564,12 @@ async function applyLeaveCancellationApprovalTx(
           employmentId: req.employmentId,
           leaveTypeId: cancelBalanceTypeId,
           entryType: 'debit',
-          days: (-segDays).toFixed(2),
+          days: (-keptCharges.get(seg)!.charged).toFixed(2),
           sourceRequestId: rowId,
           effectiveOn: seg.from,
         });
       }
-      remainingDates.push(...workingDates.filter((day) => day.date >= seg.from && day.date <= seg.to).map((day) => day.date));
+      remainingDates.push(...counted.filter((day) => day.date >= seg.from && day.date <= seg.to).map((day) => day.date));
       remainingDays += segDays;
       if (i > 0) survivingNewRowIds.push(rowId); // a survivor that is NOT the reused segment[0] row
     } else {
@@ -9393,7 +9578,7 @@ async function applyLeaveCancellationApprovalTx(
       // move, so reporting days restored (to the caller, to the cancellation event, and to the
       // Replacement-Leave credit restore keyed off this figure) would claim a balance movement that did
       // not happen. The two must agree, so this follows the same premise as the debit above.
-      const segRestored = wasCharged ? segDays : 0;
+      const segRestored = wasCharged ? round2(segDays - segUnpaid) : 0;
       restoredDays += segRestored;
       await appendEvent(tx, {
         tenantId: ctx.tenantId,
@@ -9402,7 +9587,7 @@ async function applyLeaveCancellationApprovalTx(
         eventType: 'leave-request.cancelled',
         actor: p.actor,
         subjectEmploymentId: req.employmentId,
-        payload: { cancelDate: seg.from, restoredDays: segRestored, parentGroupId },
+        payload: { cancelDate: seg.from, restoredDays: segRestored, parentGroupId, ...replacement },
       });
     }
   }
@@ -9474,6 +9659,222 @@ async function applyLeaveCancellationApprovalTx(
     requestId: req.id,
     employmentId: req.employmentId,
     actorEmploymentId: p.deciderEmploymentId ?? null,
+  });
+
+  return { parentGroupId, cancelledRowIds, restoredDays, remainingDays, remainingDates, payrollHits };
+}
+
+/**
+ * CANCEL A WHOLE LEAVE, and give back everything it took: HR's cancellation (adminCancelLeave), and approved Sick Leave that takes
+ * every date of it (a57a182b). The caller locked the row and its payroll, and writes the event that says who and why. Returns the
+ * days given back. `replacedByRequestId`: the leave that took its dates, written with the status.
+ */
+async function cancelWholeLeaveTx(
+  tx: Tx, ctx: SessionContext,
+  p: {
+    req: { id: string; employmentId: string; leaveTypeId: string; startDate: string; eventDate: string | null };
+    lt: { code?: string | null; role?: string | null } | undefined; actorEmploymentId: string | null; replacedByRequestId?: string;
+  },
+): Promise<number> {
+  const { req, lt } = p;
+  // 1) Restore the balance by reversing the NET ledger debit sourced to this request. Net-sum (not req.days)
+  //    is robust to per-date partial approvals, survivors of a prior cancellation split (whose rows net to
+  //    the survivor's current debit), half-day/hourly fractions, and unpaid types that never debited (net 0
+  //    ⇒ nothing to reverse). Pending leave has no debit ⇒ net 0 ⇒ restoredDays 0. The net already covers the
+  //    unpaid split correctly — it reverses what was actually debited.
+  const restoredDays = Math.max(0, await leaveChargeTx(tx, req.id));
+  await reverseLeaveChargeTx(tx, ctx, req, { days: restoredDays });
+  // 2e1666ba Part 3 — and the approval's event-quota credit goes with the days (no-op for any other leave).
+  await releaseEventQuotaCreditTx(tx, ctx, req, restoredDays);
+
+  // 1b) 3fb1a611 (r299) — …and give the CREDIT back to the register, for Replacement Leave, against the same `restoredDays`, so the
+  //     two halves cannot disagree about how much came back. Refuses, naming the credit and its expiry date, where a credit expired
+  //     since the leave used it; the refusal rolls this whole transaction back, so the leave stays approved rather than
+  //     half-cancelled. A PENDING one never consumed anything (restoredDays 0 ⇒ nothing to give back).
+  if (leaveTypeIs(lt, 'replacement') && restoredDays > 0) {
+    try {
+      await restoreReplacementLeaveTx(tx, ctx, {
+        employmentId: req.employmentId,
+        requestId: req.id,
+        need: restoredDays,
+        effectiveOn: req.startDate,
+        asOf: todayInKualaLumpur(),
+      });
+    } catch (e) {
+      if (e instanceof ReplacementLeaveRestoreBlockedError)
+        throw new ReplacementCreditCancellationBlockedError(e.message, e.blocked);
+      throw e;
+    }
+  }
+
+  // 2) Flip the request, and its remaining dates, to cancelled. decidedByEmploymentId/decidedAt are left untouched
+  //    (they record the ORIGINAL approval decision; the cancellation's who/when lives in the caller's event).
+  await tx.update(leaveRequest).set({ status: 'cancelled', ...(p.replacedByRequestId === undefined ? {} : { replacedByRequestId: p.replacedByRequestId }) }).where(eq(leaveRequest.id, req.id));
+  await cancelRemainingLeaveDatesTx(tx, req.id);
+
+  // 2b) Marriage Leave (72fca31d rule 4) — revoking an approved Marriage Leave puts the marital
+  //     status back to 'single', but ONLY when migration 0485's persisted pointer says this very
+  //     application is what set it. A value a human typed carries no pointer and is left alone; so is
+  //     one whose application is only partly cancelled. After the status flip, so the writer's "is any
+  //     of it still approved" test reads the rows as they now are. A pending leave never set anything,
+  //     so this is a no-op for it.
+  await revertMarriageLeaveMaritalStatusTx(tx, ctx, {
+    lt,
+    requestId: req.id,
+    employmentId: req.employmentId,
+    actorEmploymentId: p.actorEmploymentId,
+  });
+  return restoredDays;
+}
+
+/** a57a182b — approved Sick Leave took dates of a leave that the employee had asked to cancel. An event of its own, by the system:
+ *  nobody decided the request, and the employee is told by the notice of the replacement. */
+const LEAVE_CANCELLATION_OVERTAKEN = 'leave-cancellation.overtaken' as const;
+
+/** Close any open request of the employee to cancel this leave, which something else just cancelled or split, so no dangling
+ *  pending card sits in /approvals (decideLeaveCancellation would then error on it). The column CHECK is
+ *  pending|approved|rejected, so a superseded row becomes 'rejected', plus an event for each row whose type and `payload` say
+ *  what overtook it. Returns the dates each one asked for. */
+async function closeOpenCancellationsTx(
+  tx: Tx, ctx: SessionContext, req: { id: string; employmentId: string },
+  p: { deciderEmploymentId: string | null; actor: Actor; eventType: 'leave-cancellation.rejected' | typeof LEAVE_CANCELLATION_OVERTAKEN; payload: Record<string, unknown> },
+): Promise<string[][]> {
+  const openGiveBacks = await tx
+    .select({ id: leaveCancellationRequest.id, cancelDates: leaveCancellationRequest.cancelDates })
+    .from(leaveCancellationRequest)
+    .where(and(eq(leaveCancellationRequest.leaveRequestId, req.id), eq(leaveCancellationRequest.status, 'pending')));
+  if (openGiveBacks.length === 0) return [];
+  await tx
+    .update(leaveCancellationRequest)
+    .set({ status: 'rejected', decidedByEmploymentId: p.deciderEmploymentId, decidedAt: sql`now()` })
+    .where(and(eq(leaveCancellationRequest.leaveRequestId, req.id), eq(leaveCancellationRequest.status, 'pending')));
+  for (const gb of openGiveBacks) {
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId,
+      aggregateType: 'leave-cancellation-request',
+      aggregateId: gb.id,
+      eventType: p.eventType,
+      actor: p.actor,
+      subjectEmploymentId: req.employmentId,
+      payload: { leaveRequestId: req.id, ...p.payload },
+    });
+  }
+  return openGiveBacks.map((gb) => [...((gb.cancelDates as string[] | null) ?? [])].sort());
+}
+
+/** What a leave took from its balance and did not give back yet: the net of the ledger rows sourced to it. */
+async function leaveChargeTx(tx: Tx, leaveRequestId: string): Promise<number> {
+  const [netRow] = await tx
+    .select({ net: sql<string>`coalesce(sum(${leaveLedger.days}), 0)` })
+    .from(leaveLedger)
+    .where(eq(leaveLedger.sourceRequestId, leaveRequestId));
+  return round2(-Number(netRow?.net ?? 0));
+}
+/** Give a leave's whole charge back to the ledger it came out of. Nothing for a leave that was never charged. */
+async function reverseLeaveChargeTx(
+  tx: Tx, ctx: SessionContext, req: { id: string; employmentId: string; leaveTypeId: string; startDate: string }, charge: { days: number; balanceTypeId?: string },
+): Promise<void> {
+  if (!(charge.days > 0)) return;
+  await tx.insert(leaveLedger).values({
+    tenantId: ctx.tenantId,
+    employmentId: req.employmentId,
+    // Balance Deduction Source (cdf9ca48): the days go back to the ledger they came out of.
+    leaveTypeId: charge.balanceTypeId ?? await resolveBalanceSourceTypeId(tx, req.leaveTypeId),
+    entryType: 'debit',
+    days: charge.days.toFixed(2), // positive = reversal of the original negative debit
+    sourceRequestId: req.id,
+    effectiveOn: req.startDate, // same cycle/carry window as the original debit (window-consistent, §1 caveat)
+  });
+}
+async function leaveGroupHasReplacedPartTx(tx: Tx, parentGroupId: string): Promise<boolean> {
+  const [row] = await tx.select({ id: leaveRequest.id }).from(leaveRequest)
+    .where(and(eq(leaveRequest.parentGroupId, parentGroupId), sql`${leaveRequest.replacedByRequestId} is not null`)).limit(1);
+  return !!row;
+}
+
+/**
+ * THE APPROVE BODY of a cancellation — extracted from decideLeaveCancellation (r301) so an automatic approval
+ * performs exactly it, not a second copy. Callers: decideLeaveCancellation once the last level approves (or
+ * the single-level decision), and requestLeaveCancellation's auto-approve, as a `system` actor.
+ *
+ * In one transaction: check the leave can still give these dates back, take them out of it (splitApprovedLeaveTx),
+ * mark the cancellation approved, and append events on BOTH aggregates — every one of them carrying
+ * `p.actor`, so an automatic approval is recorded as the system's and a manual one as the approver's.
+ */
+async function applyLeaveCancellationApprovalTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: {
+    cr: { id: string; leaveRequestId: string; cancelDates: unknown };
+    deciderEmploymentId: string | null;
+    actor: Actor;
+    /** r301 — set when the leave type approves cancellations automatically; stamped on the approved event. */
+    autoApproved?: boolean;
+    /** 8c6b510b — see decideLeaveCancellationEffectTx. */
+    acting?: LeaveActing;
+  },
+): Promise<{ restoredDays: number; remainingDays: number; remainingDates: string[] }> {
+  const { cr } = p;
+  // r301 hand-fix (verifier defect 1): locked — both callers already hold it; taking it here keeps this body
+  // safe for any future caller that does not.
+  const [req] = await tx.select().from(leaveRequest).where(eq(leaveRequest.id, cr.leaveRequestId)).limit(1).for('update');
+  if (!req) throw new Error('leave request not found');
+  // Re-assert the request is still a cancellable approved row. A prior cancellation may have split it (giving
+  // it a parentGroupId) — that survivor is STILL cancellable (R5 Build #2 — iterative cancellation), so admit
+  // a cancellation-split group here as well; only genuine EL / per-date children stay blocked.
+  if (
+    req.status !== 'approved' ||
+    (req.parentGroupId != null && !(await isCancellationSplitGroup(tx, req.parentGroupId, req.employmentId)))
+  ) {
+    throw new LeaveCancellationNotAllowedError('the leave is no longer in a cancellable state', 'no_longer_cancellable');
+  }
+  // Allow Unpaid Leave (a7fab30b): a part-unpaid request cannot go through the give-back SPLIT. This path
+  // works by reversing the whole-span debit and re-debiting each surviving segment — which only balances
+  // because sum(segment days) === req.days. On a part-unpaid request the original debit was smaller than
+  // req.days, and there is no fact on the row saying WHICH dates were the unpaid ones, so any split would
+  // restore days the employee was never charged for. Refused rather than silently mis-restored; whole-request
+  // cancellation (which reverses the actual net ledger movement) still works and is the correct route.
+  // r301: requestLeaveCancellation now refuses this at request time too; this copy stays for a request that
+  // was already pending when that check shipped.
+  if (Number(req.unpaidDays ?? 0) > 0) {
+    throw new LeaveCancellationNotAllowedError('leave with unpaid days cannot be partially cancelled', 'unpaid_days');
+  }
+
+  const cancelDates = (cr.cancelDates as string[]) ?? [];
+  // Recheck the request-time contract for older pending cancellations as well.
+  if (req.durationType !== 'full_day' || req.hours != null || req.fromTime != null || req.toTime != null) {
+    throw new LeaveCancellationNotAllowedError('only full-day leave can be partially cancelled', 'not_full_day');
+  }
+  // Day Type Inclusion (feedback ef6d7146): resolve the type's re-inclusion vector so the give-back split
+  // spans exactly the day types the original debit counted. Without this a re-included rest/PH date would be
+  // absent from the counted dates, so sum(segment days) < req.days and the whole-span reversal would over-restore.
+  const [decLt] = await tx.select(splitLeaveTypeColumns).from(leaveType).where(eq(leaveType.id, req.leaveTypeId)).limit(1);
+  // r301 hand-fix (verifier defect 2) — A PER-DATE-APPROVED LEAVE SPLITS OVER ITS APPROVED DATES ONLY. This used
+  // to split the whole span, so a date the approver REJECTED became part of a surviving row with no per-date
+  // rows of its own — i.e. approved leave (approvedLeaveDates expands such a row's span) that /leave then
+  // offered for cancellation, giving back a day that was never charged. requestLeaveCancellation and the /leave
+  // read already offer only the approved dates; the split now agrees with them.
+  const dateRows = await tx
+    .select({ id: leaveRequestDate.id, leaveDate: leaveRequestDate.leaveDate, status: leaveRequestDate.status })
+    .from(leaveRequestDate)
+    .where(eq(leaveRequestDate.leaveRequestId, req.id));
+  // Feedback 31474452 (4e): each working date carries its real WEIGHT through the split, so a cancelled Half date gives back
+  // 0.5 or 1.0 instead of always 1. c3d7050f — which of the two is the rule stamped on the leave when it was charged, not the
+  // setting as it is now; a leave without a stamp reads the company setting.
+  const counted = (await chargedLeaveDatesTx(tx, [{
+    ...req, counting: decLt?.counting ?? null, dayTypeInclusion: decLt?.dayTypeInclusion,
+    dates: dateRows.length > 0 ? dateRows.filter((d) => d.status === 'approved').map((d) => d.leaveDate) : null,
+  }])).get(req.id)!;
+  // r301 hand-fix (verifier defect 4) — EVERY DATE ASKED FOR MUST STILL BE ON THIS ROW. A cancellation decided
+  // after another one split the row (a second pending request from before the one-pending rule, or the row
+  // changed some other way) used to be approved with 0 days given back and a notification saying the leave was
+  // cancelled. Refused instead; the approver can reject it and the employee asks again on the leave as it is now.
+  const cancellableNow = new Set(counted.map((w) => w.date));
+  if (cancelDates.length === 0 || cancelDates.some((d) => !cancellableNow.has(d))) {
+    throw new LeaveCancellationNotAllowedError('the leave is no longer in a cancellable state', 'no_longer_cancellable');
+  }
+  const { parentGroupId, cancelledRowIds, restoredDays, remainingDays, remainingDates, payrollHits } = await splitApprovedLeaveTx(tx, ctx, {
+    req, lt: decLt, counted, dateRows, cancelDates, actor: p.actor, deciderEmploymentId: p.deciderEmploymentId,
   });
 
   await tx
@@ -9565,115 +9966,13 @@ export async function adminCancelLeave(
       .where(eq(leaveType.id, req.leaveTypeId))
       .limit(1);
 
-    // 3fb1a611 (r299) — THIS USED TO REFUSE an APPROVED Replacement Leave outright: it had consumed the register
-    // at approval and there was no inverse of consumeReplacementLeaveTx. The inverse exists now and runs below,
-    // after the net ledger reversal, against the same `restoredDays` — so the two halves cannot disagree about
-    // how much came back. A PENDING one never consumed anything (restoredDays 0 ⇒ nothing to give back).
-    const isReplacement = leaveTypeIs(lt, 'replacement');
-
     const payrollHits = await lockPayrollForWholeCancellationTx(tx, req);
 
     // ── Effect ──────────────────────────────────────────────────────────────────────────────────────────
-    // 1) Restore the balance by reversing the NET ledger debit sourced to this request. Net-sum (not req.days)
-    //    is robust to per-date partial approvals, survivors of a prior cancellation split (whose rows net to
-    //    the survivor's current debit), half-day/hourly fractions, and unpaid types that never debited (net 0
-    //    ⇒ nothing to reverse). Pending leave has no debit ⇒ net 0 ⇒ restoredDays 0.
-    const [netRow] = await tx
-      .select({ net: sql<string>`coalesce(sum(${leaveLedger.days}), 0)` })
-      .from(leaveLedger)
-      .where(eq(leaveLedger.sourceRequestId, req.id));
-    const net = Number(netRow?.net ?? 0);
-    let restoredDays = 0;
-    if (net < 0) {
-      restoredDays = round2(-net);
-      await tx.insert(leaveLedger).values({
-        tenantId: ctx.tenantId,
-        employmentId: req.employmentId,
-        // Balance Deduction Source (cdf9ca48): give the days back to the ledger they came out of. The net
-        // above already covers the unpaid split correctly — it reverses what was actually debited.
-        leaveTypeId: await resolveBalanceSourceTypeId(tx, req.leaveTypeId),
-        entryType: 'debit',
-        days: restoredDays.toFixed(2), // positive = reversal of the original negative debit
-        sourceRequestId: req.id,
-        effectiveOn: req.startDate, // same cycle/carry window as the original debit
-      });
-    }
-    // 2e1666ba Part 3 — and the approval's event-quota credit goes with the days (no-op for any other leave).
-    await releaseEventQuotaCreditTx(tx, ctx, req, restoredDays);
+    const restoredDays = await cancelWholeLeaveTx(tx, ctx, { req, lt, actorEmploymentId: p.cancelledByEmploymentId ?? null });
+    await closeOpenCancellationsTx(tx, ctx, req, { deciderEmploymentId: p.cancelledByEmploymentId ?? null, actor: actorOf(ctx), eventType: 'leave-cancellation.rejected', payload: { supersededByAdminCancellation: true } });
 
-    // 1b) 3fb1a611 — …and give the CREDIT back to the register, for Replacement Leave. Refuses, naming the credit
-    //     and its expiry date, where a credit expired since the leave used it; the refusal rolls this whole
-    //     transaction back, so the leave stays approved rather than half-cancelled.
-    if (isReplacement && restoredDays > 0) {
-      try {
-        await restoreReplacementLeaveTx(tx, ctx, {
-          employmentId: req.employmentId,
-          requestId: req.id,
-          need: restoredDays,
-          effectiveOn: req.startDate,
-          asOf: todayInKualaLumpur(),
-        });
-      } catch (e) {
-        if (e instanceof ReplacementLeaveRestoreBlockedError)
-          throw new ReplacementCreditCancellationBlockedError(e.message, e.blocked);
-        throw e;
-      }
-    }
-
-    // 2) Flip the request, and its remaining dates, to cancelled. decidedByEmploymentId/decidedAt are left untouched
-    //    (they record the ORIGINAL approval decision; the cancellation's who/when lives in the event below).
-    await tx.update(leaveRequest).set({ status: 'cancelled' }).where(eq(leaveRequest.id, req.id));
-    await cancelRemainingLeaveDatesTx(tx, req.id);
-
-    // 2b) Marriage Leave (72fca31d rule 4) — HR revoking an approved Marriage Leave puts the marital
-    //     status back to 'single', but ONLY when migration 0485's persisted pointer says this very
-    //     application is what set it. A value a human typed carries no pointer and is left alone; so is
-    //     one whose application is only partly cancelled. After the status flip, so the writer's "is any
-    //     of it still approved" test reads the rows as they now are. A pending leave never set anything,
-    //     so this is a no-op for previousStatus==='pending'.
-    await revertMarriageLeaveMaritalStatusTx(tx, ctx, {
-      lt,
-      requestId: req.id,
-      employmentId: req.employmentId,
-      actorEmploymentId: p.cancelledByEmploymentId ?? null,
-    });
-
-    // 3) Supersede any open employee give-back on this leave, so no dangling pending card sits in /approvals
-    //    (decideLeaveCancellation would then error on it). The column CHECK is pending|approved|rejected, so a
-    //    superseded row becomes 'rejected' with HR as decider, plus a per-row rejected event.
-    const openGiveBacks = await tx
-      .select({ id: leaveCancellationRequest.id })
-      .from(leaveCancellationRequest)
-      .where(
-        and(
-          eq(leaveCancellationRequest.leaveRequestId, req.id),
-          eq(leaveCancellationRequest.status, 'pending'),
-        ),
-      );
-    if (openGiveBacks.length > 0) {
-      await tx
-        .update(leaveCancellationRequest)
-        .set({ status: 'rejected', decidedByEmploymentId: p.cancelledByEmploymentId ?? null, decidedAt: sql`now()` })
-        .where(
-          and(
-            eq(leaveCancellationRequest.leaveRequestId, req.id),
-            eq(leaveCancellationRequest.status, 'pending'),
-          ),
-        );
-      for (const gb of openGiveBacks) {
-        await appendEvent(tx, {
-          tenantId: ctx.tenantId,
-          aggregateType: 'leave-cancellation-request',
-          aggregateId: gb.id,
-          eventType: 'leave-cancellation.rejected',
-          actor: actorOf(ctx),
-          subjectEmploymentId: req.employmentId,
-          payload: { leaveRequestId: req.id, supersededByAdminCancellation: true },
-        });
-      }
-    }
-
-    // 4) Substrate discipline — the audit trail for this HR action. A DISTINCT event type (not the split
+    // Substrate discipline — the audit trail for this HR action. A DISTINCT event type (not the split
     //    machinery's leave-request.cancelled) so the notification registry keys the employee notice without
     //    also firing on a manager approving an employee's own give-back. Payload carries the display fields
     //    (type/dates) the notification renderer needs (renderers are payload-only) + the full audit facts.
@@ -10031,6 +10330,8 @@ async function editLeaveRequestInTransaction(
       }
     }
 
+    const replacesAnnual = leaveTypeReplacesAnnualLeave(lt);
+    if (replacesAnnual) await assertFullDayOverAnnualLeaveTx(tx, lt, { employmentId: req.employmentId, startDate: p.startDate, endDate: p.endDate, durationType, halfDayEdge });
     let days: number;
     if (durationType === 'full_day') {
       days = lt.counting === 'working_days'
@@ -10069,6 +10370,7 @@ async function editLeaveRequestInTransaction(
             gte(leaveRequest.endDate, p.startDate),
             sql`${leaveRequest.id} <> ${req.id}`,
             ...(dupPolicy === 'restrict_same' ? [eq(leaveRequest.leaveTypeId, p.leaveTypeId)] : []),
+            ...(replacesAnnual ? [notAnnualLeaveSql] : []),
           ),
         )
         .limit(1);

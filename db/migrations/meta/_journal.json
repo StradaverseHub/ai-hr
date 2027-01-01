@@ -9465,6 +9465,13 @@
       "when": 1795495011190,
       "tag": "11190_payroll_history_effective_steady_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 14620,
+      "version": "7",
+      "when": 1795495011220,
+      "tag": "11220_leave_replaces_annual_leave",
+      "breakpoints": true
     }
   ]
 }

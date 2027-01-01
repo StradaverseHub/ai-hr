@@ -186,6 +186,9 @@ export type LeaveTypeTabsData = {
   hasApplications?: boolean;
   /** c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" as stored (absent reads as off). */
   halfShiftFullDeduction?: boolean;
+  /** a57a182b — "Replace approved Annual Leave on the same dates" as stored, or null where the box is not drawn: on Annual Leave,
+   *  Emergency Leave and a No Balance leave type (lib/leave-annual-replacement.ts). */
+  replacesAnnualLeave?: boolean | null;
   perDateApproval: boolean;
   /** 54667f1a, 559b2b0e — "When the minimum advance notice is not met, submit as Emergency Leave" as stored, or null where the
    *  box is not drawn: on Emergency Leave itself, and in an organisation with no active Emergency Leave type
@@ -387,6 +390,7 @@ export function LeaveTypeStep({
     keptDurations = null,
     hasApplications = false,
     halfShiftFullDeduction = false,
+    replacesAnnualLeave = null,
     perDateApproval,
     offersEmergencyLeave = null,
     allowNegativeBalance,
@@ -833,6 +837,7 @@ export function LeaveTypeStep({
                     maxDaysPeriod,
                     minDaysMessage: customMessages?.minDaysPerApplication ?? '',
                     paidWithoutBalance: noBalance && paid,
+                    replacesAnnualLeave,
                   }}
                   action={updateTypeAction}
                 />

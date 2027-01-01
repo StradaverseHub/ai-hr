@@ -18135,6 +18135,8 @@
           "hours": "Cả ngày, nửa ngày, theo giờ"
         },
         "choiceNow": "Nhân viên có thể chọn: {list}",
+        "replacesAnnualLabel": "Thay thế Nghỉ phép năm đã duyệt trong cùng ngày",
+        "replacesAnnualHelp": "Khi loại nghỉ này được duyệt, các ngày trùng sẽ được lấy ra khỏi Nghỉ phép năm đã duyệt và số ngày đó được hoàn lại. Đạo luật Việc làm yêu cầu điều này đối với nghỉ ốm và nghỉ thai sản.",
         "durationTitle": "Cách tính thời lượng nghỉ",
         "durationCount": "Cách tính",
         "durationCalendar": "Tính mọi ngày theo lịch",

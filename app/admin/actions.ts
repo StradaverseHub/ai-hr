@@ -1951,6 +1951,10 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // saving the card's other fields keeps the stored choice.
   const halfShiftFields: { halfShiftFullDeduction?: boolean } =
     fd.get('halfShift') === '1' ? { halfShiftFullDeduction: fd.get('halfShiftFullDeduction') === 'on' } : {};
+  // a57a182b: "Replace approved Annual Leave on the same dates" stands in Application Limits with a marker of its own,
+  // `replacesAnnual=1`: a leave type that cannot have it does not show it, and a save of the card's other fields keeps what is stored.
+  const replacesAnnualFields: { replacesAnnualLeave?: boolean } =
+    fd.get('replacesAnnual') === '1' ? { replacesAnnualLeave: fd.get('replacesAnnualLeave') === 'on' } : {};
   // ba72bef2: the Approval Workflow card posts `approvalWorkflow=1` and the chosen workflow's id, blank for no choice. Whatever
   // was posted goes to the service as it came: it takes nothing but the id of an available workflow of this account.
   const approvalWorkflowFields: { approvalTemplateId?: string | null } =
@@ -2261,6 +2265,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ...followFields,
       ...entitlementTypeFields,
       ...halfShiftFields,
+      ...replacesAnnualFields,
       ...approvalWorkflowFields,
       ...docFields,
       ...leaveReasonFields,
