@@ -422,7 +422,9 @@ test and not a Save. The default table and the table open for editing are two of
   and Escape give the wait up, with everything typed still there. Discard has the page read itself and does not rely on the read after the
   Save, which may have failed, so it can always be pressed again; where the server cannot be reached the question closes and the bar says why.
   Only what is on the screen is read: a hidden step that holds such a change is opened for it, and HR is brought back. A step
-  with nothing unsaved is left as it is, since it shows what was saved. After a Save whose answer was lost the page does not know what it
+  with nothing unsaved is left as it is, since it shows what was saved. The browser's Back can ask its own question on top of the one that
+  waits: it stays as it was asked also when the page arrives under it, Stay gives the focus back to the one that waits, and the page is never
+  left blocked. After a Save whose answer was lost the page does not know what it
   saved, so there the older value can still show for a moment until the page is read (`test/leave-discard-after-save-10581fd1.dom.test.tsx`).
 - **The recalculation of leave balances is started once, after the commit**, also when an entitlement table, the default table and the
   first earning method were changed together. It never runs inside the Save.

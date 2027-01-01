@@ -8,12 +8,13 @@
  *   · the question waits for that page. It is the same question, with its button busy; Keep editing and Escape give the wait up;
  *   · no wait is for a page that does not come: Discard has the page read itself, and can be pressed again;
  *   · a step that is not on the screen is opened to be read, and HR is brought back; no question comes up about leaving;
+ *   · the browser's Back meanwhile asks its own question on top of it, and neither leaves the page blocked;
  *   · somebody else's change is still taken over, and still not written over.
  *
  * For a field of Application Rules, the table open for editing and the default table. The shipping screen and bar with the stand-ins of
  * test/helpers/leave-one-save-screen.tsx. On the real pages: test/leave-config-workspace-10581fd1-rendered.test.ts. Fictional values.
  */
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -61,6 +62,7 @@ async function go(user: User, view: LeaveTypeScreenView) {
   await user.click(within(screen.getByTestId('step-progress')).getByRole('link', { name: new RegExp(`^${STEP[view]}:`) }));
   await settle();
 }
+const back = async () => { await act(async () => { window.history.back(); await new Promise((done) => setTimeout(done, 60)); }); };
 /** The page is read again from now on, and its answers stay away until `land`. What was asked before `lost` never comes. */
 function hold(server: OneSaveServer) {
   let land = () => {};
@@ -235,8 +237,6 @@ describe.each(PARTS)('10581fd1 · Discard Changes right after a Save, $name', ({
 });
 
 describe('10581fd1 · Discard Changes and the steps that are not on the screen', () => {
-  const back = async () => { await act(async () => { window.history.back(); await new Promise((done) => setTimeout(done, 60)); }); };
-
   it('left before the page after the Save was there: Discard reads the step that is open, and the other one shows what is saved', async () => {
     const { user, server } = start(at('application'));
     await put(user, noticeField(), '7');
@@ -325,6 +325,80 @@ describe('10581fd1 · Discard Changes and the steps that are not on the screen',
     expect(question()).not.toBeNull();
     await land();
     expect([question(), defaultTable().value, draft().value]).toEqual([null, STANDARD_TABLE, 'Fictional New Table']);
+  });
+});
+
+describe('10581fd1 · the browser\'s Back while the question of Discard Changes waits: two questions, one on the other', () => {
+  const LIST = '/admin/leave-config/types';
+  const onTheList = () => window.location.pathname + window.location.search === LIST;
+  /** Every question there is, the one on top last. `question` is the one HR can answer: the other is hidden behind it. */
+  const asked = () => screen.queryAllByRole('alertdialog', { hidden: true }).map((box) => box.querySelector('h2')!.textContent);
+
+  /** Opened from the list, saved, typed again and discarded with the page after the Save held back; then Back. */
+  async function both() {
+    window.history.pushState(null, '', LIST);
+    window.history.pushState(null, '', at('application'));
+    const { user, server } = start(at('application'));
+    const leaving = LEAVE.workspaceSaveFirstTitle.replace('{name}', server.stored.type.name);
+    await put(user, noticeField(), '7');
+    const land = hold(server);
+    await save(user);
+    await put(user, noticeField(), '12');
+    await discard(user);
+    await back();
+    expect([asked(), question()!.querySelector('h2')!.textContent, onTheList()]).toEqual([[BAR.discardConfirmTitle, leaving], leaving, false]);
+    return { user, server, land, leaving };
+  }
+  /** No question is left over the page, and HR goes on typing in the field, which shows what was saved. */
+  async function goesOn(user: User) {
+    expect([asked(), document.body.style.pointerEvents, noticeField().closest('[aria-hidden="true"]'), noticeField().value]).toEqual([[], '', null, '7']);
+    await user.click(noticeField());
+    expect(document.activeElement).toBe(noticeField());
+    await put(user, noticeField(), '5');
+    expect([noticeField().value, says(), onTheList()]).toEqual(['5', BAR.notSaved.replace('{steps}', STEP.application), false]);
+  }
+  const STAYS = [['Stay', (user: User) => user.click(answer(LEAVE.workspaceLeaveUnsavedStay))], ['Escape', (user: User) => user.keyboard('{Escape}')]] as const;
+
+  it.each(STAYS)('%s, then the page arrives: both are gone, the field shows what was saved and can be used', async (_, stay) => {
+    const { user, server, land } = await both();
+    await stay(user);
+    await settle();
+    expect([asked(), noticeField().value, document.activeElement === answer(LEAVE.discardChanges)], 'the other question still waits, with the focus in it').toEqual([[BAR.discardConfirmTitle], '12', true]);
+    await land();
+    await goesOn(user);
+    expect([server.stored.type.minAdvanceDays, server.saves.length, alerts()]).toEqual([7, 1, []]);
+  });
+
+  it.each(STAYS)('the page arrives first, then %s: the same', async (_, stay) => {
+    const { user, server, land, leaving } = await both();
+    const text = question()!.textContent;
+    await land();
+    expect([asked(), noticeField().value], 'the question about leaving is still HR\'s to answer').toEqual([[leaving], '7']);
+    expect(question()!.textContent, 'in the words it was asked in').toBe(text);
+    await stay(user);
+    await settle();
+    await goesOn(user);
+    expect([server.stored.type.minAdvanceDays, server.saves.length, alerts()]).toEqual([7, 1, []]);
+  });
+
+  it.each([
+    ['Leave, before the page is there', LEAVE.workspaceLeaveUnsavedLeave, false, 7],
+    ['Leave, after the page arrived', LEAVE.workspaceLeaveUnsavedLeave, true, 7],
+    ['Save, before the page is there', LEAVE.save, false, 12],
+    ['Save, after the page arrived', LEAVE.save, true, 7],
+  ] as const)('%s: HR is on the list, and nothing asks again', async (_, button, arrived, stored) => {
+    const { user, server, land } = await both();
+    if (arrived) await land();
+    await user.click(answer(button));
+    await settle(100);
+    // Nothing was saved or read: the question of Discard Changes goes with its screen, when the list is there.
+    const left = stored === 7 && !arrived ? [BAR.discardConfirmTitle] : [];
+    const entries = window.history.length;
+    expect([onTheList(), asked(), server.stored.type.minAdvanceDays]).toEqual([true, left, stored]);
+    await settle(1_200);
+    expect([onTheList(), asked(), window.history.length], 'also later, with the list still on its way').toEqual([true, left, entries]);
+    cleanup();
+    expect([asked(), document.body.style.pointerEvents, document.querySelector('[aria-hidden="true"]')], 'the list can be used').toEqual([[], '', null]);
   });
 });
 

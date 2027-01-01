@@ -64,10 +64,15 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
   const leavingFor = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Where the focus was when the question appeared: Stay gives it back. */
   const from = useRef<HTMLElement | null>(null);
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = pending !== null;
+  }, [pending]);
   const question = useCallback((next: Pending) => {
     const at = document.activeElement;
-    // Back pressed again while the question is open: the focus is in it, and there is one question, for the last thing asked.
-    if (!at?.closest('[role="alertdialog"]')) from.current = at instanceof HTMLElement ? at : null;
+    // Back pressed again while the question is open: the focus is in it, and there is one question, for the last thing asked. In another
+    // question, which then waits below this one (Discard Changes), it is given back to that one.
+    if (!isOpen.current) from.current = at instanceof HTMLElement ? at : null;
     setPending(next);
   }, []);
 
@@ -175,21 +180,27 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
     else leave(next);
   };
 
+  /**
+   * What the question names. Discard Changes can be carried out while it is up (that waits for the page after a Save). Nothing is unsaved
+   * then, and the question stays as it was asked until HR answers it.
+   */
+  const [named, setNamed] = useState({ cards, draft, steps: saves.steps });
+  if (hasUnsaved && (named.cards !== cards || named.draft !== draft || named.steps !== saves.steps)) setNamed({ cards, draft, steps: saves.steps });
   /** The question, in the words of what would be lost. */
   const words = (next: Pending) => {
     if (next.loses === 'table') return { title: t('workspaceCloseTableTitle'), description: t('workspaceCloseTableDescription'), leave: t('workspaceCloseTableLeave') };
     if (next.loses === 'draft') return { title: t('workspaceDropDraftTitle'), description: t('workspaceDropDraftDescription'), leave: t('workspaceDropDraftLeave') };
     const leaveWords = t('workspaceLeaveUnsavedLeave');
-    if (!cards) return { title: t('workspaceLeaveUnsavedTitle'), description: t('workspaceLeaveDraftDescription'), leave: leaveWords };
-    if (!saves.save || !saves.steps) return { title: t('workspaceLeaveUnsavedTitle'), description: t('workspaceLeaveUnsavedDescription'), leave: leaveWords };
+    if (!named.cards) return { title: t('workspaceLeaveUnsavedTitle'), description: t('workspaceLeaveDraftDescription'), leave: leaveWords };
+    if (!saves.save || !named.steps) return { title: t('workspaceLeaveUnsavedTitle'), description: t('workspaceLeaveUnsavedDescription'), leave: leaveWords };
     return {
       title: name ? t('workspaceSaveFirstTitle', { name }) : t('workspaceLeaveUnsavedTitle'),
-      description: t(draft ? 'workspaceSaveFirstDescriptionDraft' : 'workspaceSaveFirstDescription', { steps: saves.steps }),
+      description: t(named.draft ? 'workspaceSaveFirstDescriptionDraft' : 'workspaceSaveFirstDescription', { steps: named.steps }),
       leave: leaveWords,
     };
   };
   const asks = pending && words(pending);
-  const canSave = saves.save !== null && (pending?.loses === 'table' || (pending?.loses === 'all' && cards));
+  const canSave = saves.save !== null && (pending?.loses === 'table' || (pending?.loses === 'all' && named.cards));
 
   return (
     <LeaveTypeUnsavedContext.Provider value={reporter}>
