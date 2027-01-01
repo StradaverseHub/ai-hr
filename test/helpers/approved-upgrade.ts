@@ -1215,6 +1215,16 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:23415,when:1795495020015,tag:'20015_onehr_talent_pool_person'},
  {idx:23416,when:1795495020016,tag:'20016_onehr_talent_pool_year_box'},
  {idx:23417,when:1795495020017,tag:'20017_onehr_talent_pool_no_plan'},
+ {idx:23418,when:1795495020018,tag:'20018_onehr_admin_role_scope'},
+ {idx:23419,when:1795495020019,tag:'20019_onehr_kpi_targets'},
+ {idx:23420,when:1795495020020,tag:'20020_onehr_kpi_targets_own_row'},
+ {idx:23421,when:1795495020021,tag:'20021_onehr_admin_report_reads'},
+ {idx:23422,when:1795495020022,tag:'20022_onehr_leader_360_reading'},
+ {idx:23423,when:1795495020023,tag:'20023_onehr_leader_released_band'},
+ {idx:23424,when:1795495020024,tag:'20024_onehr_chair_review'},
+ {idx:23425,when:1795495020025,tag:'20025_onehr_chair_summary'},
+ {idx:23426,when:1795495020026,tag:'20026_onehr_chair_leaders'},
+ {idx:23427,when:1795495020027,tag:'20027_onehr_led_cycles_kept'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -2113,6 +2123,16 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '20015_onehr_talent_pool_person':'446960098f3755d74d4e6904b69146c3830bae2cb48d83d09af65406cae3a237',
  '20016_onehr_talent_pool_year_box':'ce623e6c262ac4377cee1e5962ee136c59cc0dbaa8856cc7c0b00f5224f664db',
  '20017_onehr_talent_pool_no_plan':'03e96dce55c97447883b28573cb66354ccd719e964ad9de16c26f57907afd859',
+ '20018_onehr_admin_role_scope':'1ecde53b11ffb1e24a00cd0f5d8ae99c968145d76e4ec660401ecbaa5ff545c3',
+ '20019_onehr_kpi_targets':'1119ca75f6a5e875d104e7e6d6dcc6b2203588b9524e631403c0235188a777da',
+ '20020_onehr_kpi_targets_own_row':'5e520866320e5d83df909597d5a0fb40f29afa02c3924b6cfe07b27050770655',
+ '20021_onehr_admin_report_reads':'384d2cbde76e00d701e6de16b761e54ad82b23faf2f83172ca7b583ccaf9820d',
+ '20022_onehr_leader_360_reading':'ecb17ca7f2d3a339fcdd930d7c502e7baeeebdeee2daed54475b0e2c2078c76f',
+ '20023_onehr_leader_released_band':'6e480938d3df6ed16ac208c210eadf4526e5f569cfdab218551fffe0430330eb',
+ '20024_onehr_chair_review':'39d7dc2e8b433ff81ef3879456aeae69dba7a388ffbd4fc8d91f4d59430b744e',
+ '20025_onehr_chair_summary':'ce1624bdae63dca1d552ef42b20b509ca5f03a6fd04fbb08580e28d0467062b2',
+ '20026_onehr_chair_leaders':'9213d06f50730d2785866e28e44a0ef3998d5a6d396e141038cfbafec857588c',
+ '20027_onehr_led_cycles_kept':'a2ede4a3b0e8c4f6bf9ad76b6c596d1d2d1fba58e087283cba4a2bf9c03c5628',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

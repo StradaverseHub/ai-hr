@@ -722,6 +722,16 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:23415,version:'7',when:1795495020015,tag:'20015_onehr_talent_pool_person',breakpoints:true},
  {idx:23416,version:'7',when:1795495020016,tag:'20016_onehr_talent_pool_year_box',breakpoints:true},
  {idx:23417,version:'7',when:1795495020017,tag:'20017_onehr_talent_pool_no_plan',breakpoints:true},
+ {idx:23418,version:'7',when:1795495020018,tag:'20018_onehr_admin_role_scope',breakpoints:true},
+ {idx:23419,version:'7',when:1795495020019,tag:'20019_onehr_kpi_targets',breakpoints:true},
+ {idx:23420,version:'7',when:1795495020020,tag:'20020_onehr_kpi_targets_own_row',breakpoints:true},
+ {idx:23421,version:'7',when:1795495020021,tag:'20021_onehr_admin_report_reads',breakpoints:true},
+ {idx:23422,version:'7',when:1795495020022,tag:'20022_onehr_leader_360_reading',breakpoints:true},
+ {idx:23423,version:'7',when:1795495020023,tag:'20023_onehr_leader_released_band',breakpoints:true},
+ {idx:23424,version:'7',when:1795495020024,tag:'20024_onehr_chair_review',breakpoints:true},
+ {idx:23425,version:'7',when:1795495020025,tag:'20025_onehr_chair_summary',breakpoints:true},
+ {idx:23426,version:'7',when:1795495020026,tag:'20026_onehr_chair_leaders',breakpoints:true},
+ {idx:23427,version:'7',when:1795495020027,tag:'20027_onehr_led_cycles_kept',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

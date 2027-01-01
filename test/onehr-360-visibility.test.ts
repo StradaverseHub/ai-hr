@@ -454,7 +454,7 @@ describe('the 360 answers stay with who may read them',()=>{
     await assignAll();for(let i=0;i<4;i++)await submitWorth(i);await rate('ME');await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);
     const job:SessionContext={tenantId:b.tenantId,userId:null,personId:null,roles:['super_admin'],grants:[{role:'super_admin',companyId:null}]} as unknown as SessionContext;
     expect(await withTenant(job,tx=>tx.select({id:schema.onehrResult.reviewId}).from(schema.onehrResult))).toEqual([]);
-    expect(await withTenant(job,tx=>tx.select({id:schema.onehrReview.reviewId}).from(schema.onehrReview).where(eq(schema.onehrReview.reviewId,reviewId)))).toEqual([{id:reviewId}]);
+    expect(await withTenant(job,tx=>tx.select({id:schema.onehrReview.reviewId}).from(schema.onehrReview).where(eq(schema.onehrReview.reviewId,reviewId)))).toEqual([]);
   });
 
   it('lists a panel by name, not in the order it was stored',async()=>{
