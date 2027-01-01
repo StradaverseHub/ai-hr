@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
 import { formatDate } from '@/lib/utils';
+import { kpiFigure } from '@/packs/performance/onehr/setting27-model';
 import { getKpiPlan } from '@/packs/performance/onehr/setting27-plan';
 
 /** The plan once KPI setting is Done, for the person and their line manager. The reader decides who and when. */
@@ -24,7 +25,6 @@ export default async function KpiPlanPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const target = (n: number | null, unit: string) => n === null ? '—' : unit === '%' ? `${n}%` : `${n} ${unit}`.trim();
   const total = plan.totalBp / 100;
   const date = plan.setOn ? formatDate(plan.setOn) : null;
   return (
@@ -42,8 +42,8 @@ export default async function KpiPlanPage({ searchParams }: { searchParams: Prom
               <tr key={k.id} className="align-top [&>td]:px-3 [&>td]:py-2">
                 <td>{k.title}</td>
                 <td className="whitespace-nowrap">{k.weightBp / 100}%</td>
-                <td>{target(k.midTarget, k.unit)}</td>
-                <td>{target(k.yearEndTarget, k.unit)}</td>
+                <td>{kpiFigure(k.midTarget, k.unit)}</td>
+                <td>{kpiFigure(k.yearEndTarget, k.unit)}</td>
               </tr>
             ))}
           </tbody>

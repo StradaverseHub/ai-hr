@@ -22,6 +22,7 @@ import { isCycleSuper } from '@/packs/performance/onehr/cycle-start-model';
 import { paginateRows, parsePageQuery } from '@/lib/pagination';
 
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { hasTalentPool, loadTalentPoolRow } from '@/packs/performance/onehr/talent-pool-service';
 import { isSuperSession } from '@/packs/performance/onehr/role-admin-service';
 import { loadResetPage } from '@/packs/strategy-scorecard/onehr/csf-reset-store';
 import { loadBudgetPage } from '@/packs/strategy-scorecard/onehr/csf-budget-store';
@@ -55,7 +56,9 @@ export default async function PerformancePage({
   const leads = await hasLedPeople(s);
   // the CSF links: each page's own loader says who may open it; as in OneHR the super admin gets no signing link here, only from the Reset page
   const [csfSigning, csfReset, csfBudget] = await Promise.all([isSuperSession(s) ? null : loadSigningPage(s), loadResetPage(s), loadBudgetPage(s)]);
-  if (!performanceAdmin && !manager && !leads && !csfSigning && !csfBudget && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
+  const talentPool = await hasTalentPool(s);
+  const talentRow = talentPool ? await loadTalentPoolRow(s) : null;
+  if (!performanceAdmin && !manager && !leads && !csfSigning && !csfBudget && !talentPool && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
   const sp = await searchParams;
   const { error } = sp;
   const today = todayInKualaLumpur();
@@ -99,6 +102,7 @@ export default async function PerformancePage({
       {csfSigning&&<Link href="/performance/csf/signing" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tc('navSigning')}</Link>}
       {csfReset&&<Link href="/performance/csf/signing/reset" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tc('navReset')}</Link>}
       {csfBudget&&<Link href="/performance/csf/signing/budget" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tc('navBudget')}</Link>}
+      {talentRow&&<Link href="/performance/yearend/talent-pool" className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-border px-5 py-4 font-medium text-primary">{to('talentPool.title')}<span className="text-sm font-normal">{talentRow.count===null?to('talentPool.rowNoResults'):to('talentPool.rowCount',{count:talentRow.count})} →</span></Link>}
       {(onehr.reviews.length>0||onehr.sessions.length>0)&&<Card className="space-y-3 p-5"><h2 className="font-semibold">{to('assignments')}</h2>{onehr.reviews.map(r=><p key={r.id}><Link className="text-primary hover:underline" href={`/performance/review/${r.id}`}>{r.name} · {r.cycle} · {r.periodEnd}</Link></p>)}{onehr.sessions.map(c=><p key={c.id}><Link className="text-primary hover:underline" href={`/performance/assessment/calibration/${c.id}`}>{c.name}</Link></p>)}</Card>}
 
       {pending.length > 0 && (
