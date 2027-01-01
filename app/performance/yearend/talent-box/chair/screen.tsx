@@ -10,7 +10,7 @@ export function ChairTalentBoxScreen({ title, unit, nav, box, notReleased, downl
   download: { href: string; label: string; title: string };
 }) {
   if (!notReleased) return (
-    <YearendTalentBox title={title} unit={unit} nav={nav} box={box} summary={(p) => <ChairPersonSummary id={p.id} />}
+    <YearendTalentBox title={title} unit={unit} nav={nav} box={box} summary={(p) => (p.tag ? <p role="status" className="mt-1 text-sm">{p.tag}</p> : <ChairPersonSummary id={p.id} />)}
       actions={<a href={download.href} download title={download.title} className="rounded border px-3 py-1.5 text-sm">{download.label}</a>} />
   );
   return (

@@ -11439,6 +11439,13 @@
       "when": 1795495020050,
       "tag": "20050_onehr_led_one_person",
       "breakpoints": true
+    },
+    {
+      "idx": 23451,
+      "version": "7",
+      "when": 1795495020051,
+      "tag": "20051_onehr_chair_offline_filters",
+      "breakpoints": true
     }
   ]
 }

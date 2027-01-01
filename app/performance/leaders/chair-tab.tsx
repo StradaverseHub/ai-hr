@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { Button, Card, Field, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import { EmployeeSearchField, type EmployeeSearchOption } from '@/components/employee-search-field';
-import { CHAIR_TICKS, type ChairBox, type ChairKind } from '@/packs/performance/onehr/chair-model';
+import { CHAIR_FILTERS, CHAIR_TICKS, type ChairBox, type ChairKind } from '@/packs/performance/onehr/chair-model';
 import type { ActionResult } from './model';
 import { changeChairMemberAction, saveChairAction } from './actions';
 
@@ -42,11 +42,11 @@ export function ChairTab({ box, options }: { box: ChairBox; options: EmployeeSea
   const [picked, setPicked] = useState('');
   const [kind, setKind] = useState<ChairKind>('senior');
   // The ticks being edited belong to the page they were read on; after a save they are read again.
-  const [edit, setEdit] = useState<{ was: string; ticks: ChairBox['ticks'] } | null>(null);
+  const [edit, setEdit] = useState<{ was: string; ticks: ChairBox['ticks']; filters: ChairBox['filters'] } | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, start] = useTransition();
-  const ticks = edit?.was === box.was ? edit.ticks : box.ticks;
+  const { ticks, filters } = edit?.was === box.was ? edit : box;
   const { saved, holds, was } = box;
   const holder = saved ? named(saved.name, saved.code) : '';
   const person = options.find((o) => o.value === picked);
@@ -107,7 +107,7 @@ export function ChairTab({ box, options }: { box: ChairBox; options: EmployeeSea
           <Fact label={t('rate360')} note={t('asLineManager')} chip={t('fixed')} />
           {CHAIR_TICKS.map((k) => (
             <label key={k} className="flex min-h-11 items-start gap-3 py-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={ticks[k]} disabled={busy} onChange={(e) => setEdit({ was, ticks: { ...ticks, [k]: e.target.checked } })} />
+              <input type="checkbox" className="mt-1" checked={ticks[k]} disabled={busy} onChange={(e) => setEdit({ was, filters, ticks: { ...ticks, [k]: e.target.checked } })} />
               <span><span className="block">{t(`ticks.${k}`)}</span><span className="block text-muted-foreground">{ticks[k] ? t('tickOn') : t(`tickOff.${k}`)}</span></span>
             </label>
           ))}
@@ -187,6 +187,19 @@ export function ChairTab({ box, options }: { box: ChairBox; options: EmployeeSea
       </Card>
 
       <Card className="space-y-3 p-4">
+        <Head title={t('filters')} about={t('filtersAbout')} />
+        <div className="divide-y divide-border">
+          {CHAIR_FILTERS.map((k) => (
+            <label key={k} className="flex min-h-11 items-start gap-3 py-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={filters.includes(k)} disabled={busy}
+                onChange={(e) => setEdit({ was, ticks, filters: CHAIR_FILTERS.filter((f) => (f === k ? e.target.checked : filters.includes(f))) })} />
+              <span>{t(`filterNames.${k}`)}</span>
+            </label>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="space-y-3 p-4">
         <Head title={t('cycle')} />
         <div className="divide-y divide-border">
           <Fact label={t('sees')} note={t('seesWhen')} chip={t('fixed')} />
@@ -198,7 +211,7 @@ export function ChairTab({ box, options }: { box: ChairBox; options: EmployeeSea
         <Button type="button" variant="outline" disabled={busy} onClick={() => setEdit(null)}>{t('cancel')}</Button>
         <Button type="button" disabled={busy} onClick={() => setAsk({
           title: t('ticksTitle'), text: t('ticksConfirm'), ok: t('save'),
-          run: () => saveChairAction({ was, team: CHAIR_TICKS.filter((k) => ticks[k]) }),
+          run: () => saveChairAction({ was, team: CHAIR_TICKS.filter((k) => ticks[k]), filters }),
         })}>{t('save')}</Button>
       </div>
 

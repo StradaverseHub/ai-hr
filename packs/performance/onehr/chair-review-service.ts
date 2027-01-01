@@ -2,6 +2,7 @@
 // anyone else gets null, which the page shows as not found.
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '@/db/client';
+import { NO_MORE, type ChairBoxMore } from './chair-box-model';
 import { chairPopulation, chairReview, chairStars, chairSummary, chairView, type ChairBands, type ChairPick, type ChairRead, type ChairReview, type ChairStars, type ChairSummary, type ChairView } from './chair-review-model';
 import { chairState, ownsAny } from './chair-state';
 import { pmEffectiveBand } from './core-bands';
@@ -26,6 +27,11 @@ async function bandsNow(tenantId: string, cycleId: number, ids: readonly number[
     const p = found.get(String(id));
     return p ? [[id, { pm: pmEffectiveBand(p.pm, p.pm.lmOverall), pot: potEffectiveBand(p.pot, p.potInput) }] as const] : [];
   })));
+}
+
+/** The offline people and the filters of his box page. Nothing but the page reads them. */
+export async function loadChairBoxMore(s: SessionContext): Promise<ChairBoxMore> {
+  return withTenant(s, async (tx) => (await tx.execute<{ r: ChairBoxMore | null }>(sql`select app.onehr_ye_chair_box_more() as r`))[0]?.r ?? NO_MORE);
 }
 
 /** Null for anyone but the holder of the seat, and while the Chairman view is off. */

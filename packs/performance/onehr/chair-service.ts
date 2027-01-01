@@ -8,7 +8,7 @@ import { actorOf, appendEvent } from '../../../db/events';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { adminHomeTx } from './admin-agent-service';
-import { CHAIR_TICKS, CHAIR_WORDS as W, isChairKind, isChairTick, type ChairBox, type ChairKind, type ChairPerson, type ChairTick } from './chair-model';
+import { CHAIR_FILTERS, CHAIR_TICKS, CHAIR_WORDS as W, isChairKind, isChairTick, type ChairBox, type ChairFilter, type ChairKind, type ChairPerson, type ChairTick } from './chair-model';
 import { chairState, type Env } from './chair-state';
 import { chairOn } from './core-live-result';
 import { onehrEmployment as e } from './employment-projection';
@@ -16,22 +16,23 @@ import { assessmentParticipantsTx } from './participation-service';
 import { adminPeopleTx } from './people-find-service';
 import { isSuperSession } from './role-admin-service';
 
-type Stored = { chair: string | null; ticks: Record<ChairTick, boolean>; members: { employmentId: string; kind: ChairKind }[] };
+type Stored = { chair: string | null; ticks: Record<ChairTick, boolean>; filters: ChairFilter[]; members: { employmentId: string; kind: ChairKind }[] };
 const live = (today: string) => sql`valid_from <= ${today}::date and (valid_to is null or valid_to > ${today}::date)`;
 
 /** What is saved, a holder who has left included. Row security answers the super admin only. */
 async function storedTx(tx: Tx, today: string): Promise<Stored> {
   const [seat] = await tx.execute<{ id: string }>(sql`select holder_employment_id as id from public.performance_chair_seat where ${live(today)}`);
-  const [team] = await tx.execute<Record<ChairTick, boolean>>(sql`select moderate, behalf, competency, plan from public.performance_chair_team`);
+  const [team] = await tx.execute<Record<ChairTick, boolean> & { box_filters: string[] }>(sql`select moderate, behalf, competency, plan, box_filters from public.performance_chair_team`);
   const members = await tx.execute<{ id: string; kind: ChairKind }>(sql`select employment_id as id, kind from public.performance_chair_member where ${live(today)} order by employment_id`);
   return {
     chair: seat?.id ?? null,
     ticks: { moderate: !!team?.moderate, behalf: !!team?.behalf, competency: !!team?.competency, plan: !!team?.plan },
+    filters: CHAIR_FILTERS.filter((k) => team?.box_filters.includes(k)),
     members: [...members].map((m) => ({ employmentId: m.id, kind: m.kind })),
   };
 }
 const fingerprint = (s: Stored): string =>
-  createHash('sha256').update(JSON.stringify([s.chair, CHAIR_TICKS.map((k) => s.ticks[k]), s.members.map((m) => [m.employmentId, m.kind])])).digest('hex').slice(0, 24);
+  createHash('sha256').update(JSON.stringify([s.chair, CHAIR_TICKS.map((k) => s.ticks[k]), s.members.map((m) => [m.employmentId, m.kind]), s.filters])).digest('hex').slice(0, 24);
 
 async function lockedTx(tx: Tx): Promise<{ cycle: string | null; locked: boolean }> {
   const [row] = await tx.execute<{ name: string; locked: boolean }>(sql`select c.name,
@@ -76,7 +77,7 @@ export async function readChairBox(ctx: SessionContext, env: Env = process.env):
     const taking = new Set(cycleId ? (await assessmentParticipantsTx(tx, cycleId)).filter((p) => p.takingPart).map((p) => p.employmentId) : []);
     const saved = rows.find((r) => r.id === stored.chair);
     return {
-      saved: saved ? personOf(saved) : null, holds: !!chair, ticks: stored.ticks,
+      saved: saved ? personOf(saved) : null, holds: !!chair, ticks: stored.ticks, filters: stored.filters,
       direct: rows.filter(comesIn).map((r) => ({ ...personOf(r), bgCeo: r.bgCeo, groupChief: r.groupChief })),
       added: rows.flatMap((r) => {
         const kind = kindOf.get(r.id);
@@ -111,7 +112,8 @@ async function pickTx(tx: Tx, today: string, chair: string | null, id: string, w
   return row;
 }
 
-const save = z.object({ was: z.string().max(64), chair: z.uuid().nullish(), team: z.array(z.string().max(20)).max(10).optional() });
+const save = z.object({ was: z.string().max(64), chair: z.uuid().nullish(), team: z.array(z.string().max(20)).max(10).optional(),
+  filters: z.array(z.string().max(20)).max(10).optional() });
 
 /** The seat and his switches. A part left out stays as it is; a null `chair` empties the seat. */
 export async function saveChair(ctx: SessionContext, raw: unknown, env: Env = process.env): Promise<string> {
@@ -120,6 +122,8 @@ export async function saveChair(ctx: SessionContext, raw: unknown, env: Env = pr
     if (p.chair) await pickTx(tx, today, null, p.chair, 'Executive Chairman');
     const next = p.chair === undefined ? stored.chair : p.chair;
     if (p.team?.some((k) => !isChairTick(k))) throw Error(W.ticks);
+    if (p.filters?.some((k) => !(CHAIR_FILTERS as readonly string[]).includes(k))) throw Error(W.filters);
+    const filters = p.filters ? CHAIR_FILTERS.filter((k) => p.filters!.includes(k)) : stored.filters;
     const ticks = p.team ? { moderate: p.team.includes('moderate'), behalf: p.team.includes('behalf'), competency: p.team.includes('competency'), plan: p.team.includes('plan') } : stored.ticks;
     const changed: string[] = [];
     if (next !== stored.chair) {
@@ -136,6 +140,13 @@ export async function saveChair(ctx: SessionContext, raw: unknown, env: Env = pr
           plan = excluded.plan, updated_by = excluded.updated_by, updated_at = excluded.updated_at`);
       await log(tx, ctx, next ?? stored.chair ?? ctx.tenantId, 'switches_changed', { from: stored.ticks, to: ticks });
       changed.push('his team abilities');
+    }
+    if (filters.join() !== stored.filters.join()) {
+      await tx.execute(sql`insert into public.performance_chair_team(tenant_id, box_filters, updated_by, updated_at)
+        values (${ctx.tenantId}::uuid, ${`{${filters.join()}}`}::text[], app.current_user_id(), now())
+        on conflict (tenant_id) do update set box_filters = excluded.box_filters, updated_by = excluded.updated_by, updated_at = excluded.updated_at`);
+      await log(tx, ctx, next ?? stored.chair ?? ctx.tenantId, 'box_filters_changed', { from: stored.filters, to: filters });
+      changed.push('his Talent Box filters');
     }
     return changed.length ? W.saved(changed) : W.nothing;
   });

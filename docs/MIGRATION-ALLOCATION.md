@@ -9907,3 +9907,9 @@ Grade H appraisal, profile and added item steps, event records, journey feedback
 | `20048_onehr_hod_seat_readers` | `23448` | `1795495020048` | `5c936cec13c250bbe5aeb39635110c64cf3b96622c71b62641bc3f26dee39c28` |
 | `20049_onehr_hod_seat_scopes` | `23449` | `1795495020049` | `a2af536f24883ee6904efcb378a2e68856829691375d128a9247266a5f8901e0` |
 | `20050_onehr_led_one_person` | `23450` | `1795495020050` | `8d017c183b75edd7d113438b91e3747116fb7dc19c1c254972c4cc969235eaec` |
+
+# Performance: the Executive Chairman's offline people, filters and Year-End steps, 2 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20051_onehr_chair_offline_filters` | `23451` | `1795495020051` | `4da8fe70a7b900da02ef012a9e83397c494d54fc865428239ac8a001e9cfffcb` |

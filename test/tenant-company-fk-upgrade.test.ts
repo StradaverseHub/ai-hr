@@ -964,6 +964,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23448,version:'7',when:1795495020048,tag:'20048_onehr_hod_seat_readers',breakpoints:true},
  {idx:23449,version:'7',when:1795495020049,tag:'20049_onehr_hod_seat_scopes',breakpoints:true},
  {idx:23450,version:'7',when:1795495020050,tag:'20050_onehr_led_one_person',breakpoints:true},
+ {idx:23451,version:'7',when:1795495020051,tag:'20051_onehr_chair_offline_filters',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3049,6 +3050,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_result_counted(uuid,text,boolean,boolean)',app:false},
    // 20044: the day a cycle closed, for the readers of a past cycle; owner only.
    {fn:'app.onehr_closed_day(uuid)',app:false},
+   // 20051: the Executive Chairman's Talent Box filters, its offline people and his Year-End steps.
+   {fn:'app.onehr_chair_place(uuid)',app:false},
+   {fn:'app.onehr_ye_chair_box_more()',app:true},
+   {fn:'app.onehr_ye_chair_steps()',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -4476,6 +4481,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'onehr_ye_cycle_module':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    'onehr_ye_buceo_seat':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    'onehr_ye_chair_lock':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
+   'onehr_ye_offline_band':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'onehr_ye_report_release':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
    'onehr_ye_result_release':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
    'onehr_ye_talent_release':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},

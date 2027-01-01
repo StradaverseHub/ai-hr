@@ -30,6 +30,8 @@ import { loadResetPage } from '@/packs/strategy-scorecard/onehr/csf-reset-store'
 import { loadBudgetPage } from '@/packs/strategy-scorecard/onehr/csf-budget-store';
 import { loadSigningPage } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
 import { holdsChairSeat } from '@/packs/performance/onehr/chair-review-service';
+import { chairYearEndFor } from '@/packs/performance/onehr/chair-leaders-service';
+import { ChairYearEndCard } from './onehr/chair-year-end';
 
 export default async function PerformancePage({
   searchParams,
@@ -63,6 +65,7 @@ export default async function PerformancePage({
   const talentPool = await hasTalentPool(s);
   const talentRow = talentPool ? await loadTalentPoolRow(s) : null;
   const chair = await holdsChairSeat(s);
+  const chairYearEnd = chair ? await chairYearEndFor(s) : null;
   if (!performanceAdmin && !manager && !leads && !csfSigning && !csfBudget && !csfSetup && !talentPool && !chair && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
   const sp = await searchParams;
   const { error } = sp;
@@ -96,6 +99,7 @@ export default async function PerformancePage({
       {performanceAdmin&&<PerformanceAdminAssistant/>}
       {performanceAdmin&&<PerformanceOverview session={s} groups={sp.view==='groups'}/>}
       {isSuperSession(s)&&<PerformanceGuideReportPanel/>}
+      {chairYearEnd&&<ChairYearEndCard card={chairYearEnd}/>}
       <Link href="/performance/workspace" className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-primary bg-primary/5 px-5 py-4 font-medium text-primary">{to('workspace.title')}<span className="text-sm font-normal">{to('workspace.description')} →</span></Link>
       {performanceAdmin&&<Link href="/performance/people" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tp('title')}</Link>}
       {performanceAdmin&&<Link href="/performance/onehr/setup" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{(await getTranslations('onehrSetup'))('title')}</Link>}

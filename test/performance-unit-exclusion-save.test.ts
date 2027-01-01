@@ -6,13 +6,13 @@
  *   On C: L4 [T] (T is in X with nobody above). On P (stored reviewer M0, Xc): L6 [M0], results submitted.
  */
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withTenant } from '../db/client';
 import * as schema from '../db/schema';
 import * as perf from '../packs/performance/service';
 import { closeAll, eventTypesFor, owner } from './harness';
 import {
-  bringBack, buildFixture, cycleRevision, exclude, kpiLine, kpisOf, refusal, reviewOf, revisionOf, setKpis, type Fixture,
+  bringBack, buildFixture, cycleRevision, exclude, kpiLine, kpisOf, moveTo, refusal, reviewOf, revisionOf, setKpis, type Fixture,
 } from './performance-unit-exclusion-fixture';
 
 let f: Fixture;
@@ -135,6 +135,61 @@ describe('360 rows (E4)', () => {
     // M0's direct reports rank S, Q, P (employee code order); the builder takes two. Q's archived pairing bars it.
     expect(offered, 'non-vacuous: the first direct report is offered').toContain(f.P.S.employmentId);
     expect(offered).not.toContain(f.P.Q.employmentId);
+  });
+});
+
+/** M2 holds the Executive Chairman's seat and R is his delegate; A and M1 report to him, C does not. */
+describe('KPI lines one level up, on the Executive Chairman\'s direct reports', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+  const id = (name: string) => f.P[name].employmentId;
+  async function seat(moderate: boolean) {
+    vi.stubEnv('ONEHR_CHAIR', '1');
+    await owner.db.transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role=replica`);
+      await tx.execute(sql`insert into performance_chair_seat(tenant_id,holder_employment_id,valid_from,created_by) values (${f.b.tenantId},${id('M2')},(now() at time zone 'Asia/Kuala_Lumpur')::date,${f.a.userId!})`);
+      await tx.execute(sql`insert into performance_chair_team(tenant_id,delegate_employment_id,moderate) values (${f.b.tenantId},${id('R')},${moderate})`);
+    });
+  }
+  async function lines(subject: string, ...chains: string[][]) {
+    const review = await reviewOf(f.cycleId, f.P[subject]);
+    const seeded = chains.map((chain, i) => kpiLine({ title: `Line ${i}`, moderator: id(chain[0]), source: 'matrix', chain: chain.map((name) => ({ employmentId: id(name), at: null })) }));
+    await setKpis(f.a, review, seeded);
+    return { review, ids: seeded.map((k) => k.id) };
+  }
+  const chainsOf = async (review: string) => (await kpisOf(review)).map((k) => k.approvalChain!.map((s) => s.employmentId));
+
+  it('while his Moderate tick is off, neither he nor his delegate is written back onto a line that moves', async () => {
+    const a = await lines('A', ['M2', 'M0'], ['R', 'M0'], ['M0']);
+    await seat(false);
+    const moves = (await preview()).moves.filter((m) => m.reviewId === a.review);
+    expect(moves.map((m) => m.to)).toEqual([[id('M1')], [id('M1')], [id('M1')]]);
+    await exclude(f.a, f.cycleId, f.b.companyId, f.dept.X);
+    expect(await chainsOf(a.review)).toEqual([[id('M1')], [id('M1')], [id('M1')]]);
+    expect((await kpisOf(a.review))[0].moderatorEmploymentId).toBe(id('M1'));
+  });
+
+  it('with Moderate on, he stays on the line', async () => {
+    const a = await lines('A', ['M2', 'M0'], ['R', 'M0']);
+    await seat(true);
+    await exclude(f.a, f.cycleId, f.b.companyId, f.dept.X);
+    expect(await chainsOf(a.review)).toEqual([[id('M2'), id('M1')], [id('R'), id('M1')]]);
+  });
+
+  it('a line on somebody who does not report to him keeps him', async () => {
+    const c = await lines('C', ['M2', 'M0']);
+    await seat(false);
+    await exclude(f.a, f.cycleId, f.b.companyId, f.dept.X);
+    expect(await chainsOf(c.review)).toEqual([[id('M2'), id('M1')]]);
+  });
+
+  it('a line left with nobody in the unit once he is set aside stays as stored, and is not listed', async () => {
+    const a = await lines('A', ['M2'], ['M2', 'C']);
+    await seat(false);
+    await moveTo(f.P.M2, f.dept.X); // he has nobody above him, so the plain rule would list both lines
+    const { preview: plan } = await exclude(f.a, f.cycleId, f.b.companyId, f.dept.X);
+    expect(plan.moves.filter((m) => m.reviewId === a.review)).toEqual([]);
+    expect(plan.nobodyAbove.filter((n) => n.reviewId === a.review && n.reason === 'kpi')).toEqual([]);
+    expect(await chainsOf(a.review)).toEqual([[id('M2')], [id('M2'), id('C')]]);
   });
 });
 

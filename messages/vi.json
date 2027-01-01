@@ -35104,7 +35104,15 @@
         "lockOpen": "Open",
         "save": "Save",
         "cancel": "Cancel",
-        "remove": "Remove"
+        "remove": "Remove",
+        "filters": "Bộ lọc trên Group Talent Box",
+        "filtersAbout": "Mỗi mục bạn đánh dấu sẽ hiện phía trên hộp khi ông ấy chọn một nhóm kinh doanh. Không mục nào bật cho đến khi bạn đánh dấu. Bộ lọc chỉ thu hẹp những gì ông ấy đã được xem.",
+        "filterNames": {
+          "dept": "Phòng ban",
+          "jg": "Cấp bậc công việc",
+          "cc": "Trung tâm chi phí",
+          "branch": "Chi nhánh"
+        }
       }
     },
     "resultRelease": {
@@ -36537,6 +36545,58 @@
         "kpiBand": "KPI band",
         "potentialBand": "Potential band",
         "talentStatus": "Talent status"
+      },
+      "offlineTag": "Group People đánh giá ngoại tuyến",
+      "filters": {
+        "hint": "Chọn một nhóm kinh doanh để lọc theo {names}.",
+        "names": {
+          "dept": "Phòng ban",
+          "jg": "Cấp bậc công việc",
+          "cc": "Trung tâm chi phí",
+          "branch": "Chi nhánh"
+        },
+        "lower": {
+          "dept": "phòng ban",
+          "jg": "cấp bậc công việc",
+          "cc": "trung tâm chi phí",
+          "branch": "chi nhánh"
+        },
+        "several": {
+          "dept": "{n} phòng ban",
+          "jg": "{n} cấp bậc công việc",
+          "cc": "{n} trung tâm chi phí",
+          "branch": "{n} chi nhánh"
+        },
+        "none": {
+          "dept": "Không có phòng ban",
+          "jg": "Không có cấp bậc công việc",
+          "cc": "Không có trung tâm chi phí",
+          "branch": "Không có chi nhánh"
+        },
+        "notSet": "Chưa đặt",
+        "grade": "JG {band}",
+        "gradeUp": "JG {from} trở lên",
+        "otherGrade": "Khác"
+      },
+      "yearEnd": {
+        "title": "Cuối năm",
+        "sub": "Phần của bạn: 360 và Talent Box của các lãnh đạo thuộc bạn",
+        "unavailable": "Hiện chưa thể hiển thị Talent Box của các lãnh đạo thuộc bạn.",
+        "steps": "Xong {done}/{n} bước",
+        "opens": "Mở vào cuối năm",
+        "ratings": "Đánh giá 360 của bạn",
+        "leaders": "Talent Box của các lãnh đạo thuộc bạn",
+        "results": "Kết quả gửi lãnh đạo",
+        "doneOf": "Xong · {done}/{n}",
+        "ratedOf": "Đã đánh giá {done}/{n}",
+        "noRatings": "Không có ai cần đánh giá",
+        "locked": "Đã khóa",
+        "opensOn": "Mở ngày {date}",
+        "notOpen": "Chưa mở",
+        "noLeaders": "Chưa có lãnh đạo nào",
+        "placed": "Đã xếp {done}/{n}",
+        "released": "Đã công bố ngày {date}",
+        "notYet": "Chưa"
       }
     }
   },

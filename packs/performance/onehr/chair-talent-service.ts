@@ -7,8 +7,9 @@ import { withTenant, type SessionContext, type Tx } from '@/db/client';
 import { scopedSession } from '@/lib/scope';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { CHAIR_CHIPS, CHAIR_TALENT, EMPTY_STATE, NO_PAST, chairInsight, chairLastInsight, chairTalentLeaks, insightPeople, readCommand, runTool, talentWorld, type ChairInsightCard, type ChairRender, type ChairState, type Say, type TalentJobs, type TalentLast, type TalentPast, type TalentRow, type ToolResult } from './chair-talent-model';
-import { chairView, type ChairPick, type ChairRead, type ChairReview, type ChairView } from './chair-review-model';
-import { loadChairReview } from './chair-review-service';
+import { chairBoxView, type ChairBoxView, type ChairPicks } from './chair-box-model';
+import { type ChairPick, type ChairRead, type ChairReview } from './chair-review-model';
+import { loadChairBoxMore, loadChairReview } from './chair-review-service';
 import { chairOn } from './core-live-result';
 import { audit } from './review-access';
 import { screenMessage } from './source-screen';
@@ -117,8 +118,8 @@ async function lastTalent(tx: Tx): Promise<TalentLast | null> {
 }
 
 /** His Talent Box page: the box, the insight over it, the people an insight's link narrows it to, and the chat while it is on. */
-export async function chairTalentPage(pick: ChairPick, show?: string): Promise<{
-  view: ChairView; insight: ChairInsightCard | null; only: ReadonlySet<number> | null; chat: ChairPanel | null;
+export async function chairTalentPage(pick: ChairPick, show?: string, picks: ChairPicks = {}): Promise<{
+  view: ChairBoxView; insight: ChairInsightCard | null; only: ReadonlySet<number> | null; chat: ChairPanel | null;
 } | null> {
   const { s } = await scopedSession();
   const got = await loadChairReview(s);
@@ -126,5 +127,5 @@ export async function chairTalentPage(pick: ChairPick, show?: string): Promise<{
   const year = yearOf(got.read), say = await words(), live = got.review.people.length > 0;
   const past = live ? await withTenant(s, (tx) => pastTalent(tx, true)) : NO_PAST;
   const last = live ? null : await withTenant(s, lastTalent);
-  return { view: chairView(got.review, pick), insight: last ? chairLastInsight(last, got.read.joins, say) : chairInsight(got.review, year, past, say), only: insightPeople(got.review, year, past, show), chat: await chairTalentPanel(s) };
+  return { view: chairBoxView(got.read, got.review, await loadChairBoxMore(s), pick, picks), insight: last ? chairLastInsight(last, got.read.joins, say) : chairInsight(got.review, year, past, say), only: insightPeople(got.review, year, past, show), chat: await chairTalentPanel(s) };
 }
