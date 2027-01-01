@@ -46,7 +46,15 @@ beforeAll(async()=>{
 },600_000);
 afterAll(closeAll);
 
-type PlanNode={'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number};
+type PlanNode={'Node Type':string;'Relation Name'?:string;'Index Name'?:string;'Index Cond'?:string;Filter?:string;'Subplan Name'?:string;'Actual Rows':number;'Actual Loops':number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number;Plans?:PlanNode[]};
+/** The steps of a plan that were run, the one that read most first. */
+function steps(plan:PlanNode):unknown[]{
+ const out:{node:string;index?:string;cond?:string;filter?:string;subplan?:string;rows:number;loops:number;buffers:number}[]=[];
+ const walk=(one:PlanNode)=>{if(one['Actual Loops']>0)out.push({node:`${one['Node Type']} ${one['Relation Name']??''}`.trim(),index:one['Index Name'],cond:one['Index Cond']?.slice(0,300),filter:one.Filter?.slice(0,300),subplan:one['Subplan Name'],rows:one['Actual Rows'],loops:one['Actual Loops'],buffers:(one['Shared Hit Blocks']??0)+(one['Shared Read Blocks']??0)});one.Plans?.forEach(walk);};
+ walk(plan);return out.sort((x,y)=>y.buffers-x.buffers).slice(0,8);
+}
+/** Everything above its limit. Judged at the end, so that one run gives every figure. */
+const over:string[]=[];
 /** Runs the count as this person and explains that very statement. */
 async function measure(label:string,ctx:SessionContext,statement:SQL,limit:typeof LIMITS[keyof typeof LIMITS]|null){
  const observed=await observeStatements(()=>withTenant(ctx,async tx=>Number((await tx.execute<{n:number}>(statement))[0].n))),index=observed.statements.findIndex(one=>/from attendance_overtime_source/i.test(one.sql));
@@ -54,7 +62,8 @@ async function measure(label:string,ctx:SessionContext,statement:SQL,limit:typeo
  const explained=await explainSteady<PlanNode>(identity!,observed.statements[index]);expect(explained.profile,label).toEqual({role:'ai_hr_app',bypass:false,rowSecurity:'on',jit:'off'});
  const buffers=(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0),figures={label,rows:observed.result,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers};
  console.log('POLICY_TIMING_11230 '+JSON.stringify(figures));
- if(limit){expect(figures.executionMs,`${label}: execution ms`).toBeLessThanOrEqual(limit.executionMs);expect(figures.planningMs,`${label}: planning ms`).toBeLessThanOrEqual(limit.planningMs);expect(buffers,`${label}: shared buffers`).toBeLessThanOrEqual(limit.buffers);}
+ console.log('POLICY_STEPS_11230 '+JSON.stringify({label,steps:steps(explained.plan)}));
+ for(const key of ['executionMs','planningMs','buffers'] as const)if(limit&&figures[key]>limit[key])over.push(`${label}: ${key} ${figures[key]}, limit ${limit[key]}`);
  return figures;
 }
 const month=sql`select count(*)::int as n from attendance_overtime_source where attendance_date between ${FROM}::date and ${TO}::date`;
@@ -81,4 +90,5 @@ it('the row rule is asked once for a statement, at 120,000 records, for every ki
   const old=await measure('200 employees, rule before 11230 | group',fixture.personas.group,of(two),null);expect(old.rows).toBe(200*DATES);
   await measure('own and ten reports, rule before 11230 | manager',manager,of(own),null);
  }finally{await owner.client.unsafe(`alter policy overtime_source_subject on attendance_overtime_source using(${now.qual}) with check(${now.check})`);}
+ expect(over).toEqual([]);
 },600_000);
