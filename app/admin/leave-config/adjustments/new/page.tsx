@@ -9,11 +9,11 @@ import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import { isReplacementLeaveType } from '@/core/ess-view';
 import { listLocationChoices } from '@/core/location';
 import { buildOrgCriteriaSections } from '@/core/org-criteria-form';
-import { listAllProfileOptions } from '@/core/profile-options';
 import { listCompanies, listDepartments, listJobGrades, listLeaveTypes } from '@/core/read';
 import { requireAdmin } from '@/lib/authz';
 import { todayInKualaLumpur } from '@/lib/hr-date';
-import { ADJUSTMENTS_HREF } from '@/lib/leave-adjustment-list';
+import { ADJUSTMENTS_HREF, adjustmentForOf } from '@/lib/leave-adjustment-list';
+import { readAdjustmentStart } from '@/packs/leave/service';
 import {
   applyLeaveAdjustmentAction,
   getAdjustmentReviewAction,
@@ -28,12 +28,14 @@ import {
  * ⚠️ THE CRITERIA FIELD NAMES ARE A CONTRACT, not labels: each must be one core/org-criteria.ts reads, or the control
  * renders, posts and narrows nobody. They come from the builder every criteria screen shares, never from here.
  *
- * NO EMPLOYEE LIST IS READ HERE. Picking people one by one asks the server a page at a time, and so does a pasted list.
+ * NO EMPLOYEE LIST IS READ HERE. Picking people one by one asks the server a page at a time, and so does a pasted list. A link that
+ * names one employee (470dbc9d, `adjustmentForHref`) has that one read, under this administrator's own company access.
  *
  * SERVER COMPONENT: the form receives plain data and server actions, never a function (r124).
  */
-export default async function NewLeaveAdjustmentPage() {
+export default async function NewLeaveAdjustmentPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requireAdmin();
+  const asked = adjustmentForOf(await searchParams);
   const [t, tLeave, tNav, tOrg, tEmploymentType, tCrit] = await Promise.all([
     getTranslations('admin.leaveAdjustments'),
     getTranslations('admin.leave'),
@@ -43,11 +45,12 @@ export default async function NewLeaveAdjustmentPage() {
     getTranslations('people.wizard.employmentType'),
     getTranslations('admin.leave.adjustmentsCriteria'),
   ]);
-  const [types, companies, departments, profileOptions, grades, positions, costCenters, businessUnits, locations] = await Promise.all([
+  const [types, companies, departments, { profileOptions, employees }, grades, positions, costCenters, businessUnits, locations] = await Promise.all([
     listLeaveTypes(s, { includeArchived: false }),
     listCompanies(s),
     listDepartments(s),
-    listAllProfileOptions(s),
+    // Read as this administrator: somebody they may not choose is not there.
+    readAdjustmentStart(s, asked.employmentId),
     listJobGrades(s),
     listPositions(s),
     listCostCenters(s),
@@ -62,6 +65,7 @@ export default async function NewLeaveAdjustmentPage() {
   const leaveCreditLive = isModuleEnabledOrFalse(s, 'toil');
   const leftToLeaveCredit = (x: (typeof types)[number]) => leaveCreditLive && isReplacementLeaveType(x);
   const hasReplacementType = types.some(leftToLeaveCredit);
+  const offered = types.filter((x) => !leftToLeaveCredit(x)).map((x) => ({ value: x.id, label: x.name }));
 
   return (
     <div className="space-y-6">
@@ -76,7 +80,8 @@ export default async function NewLeaveAdjustmentPage() {
           readPasted: readPastedEmployeesAction,
         }}
         today={todayInKualaLumpur()}
-        leaveTypes={types.filter((x) => !leftToLeaveCredit(x)).map((x) => ({ value: x.id, label: x.name }))}
+        leaveTypes={offered}
+        chosen={{ leaveTypeIds: offered.filter((x) => x.value === asked.leaveTypeId).map((x) => x.value), employees }}
         leaveTypeNote={
           hasReplacementType ? (
             <p className="text-sm text-muted-foreground" data-testid="adjustments-replacement-note">

@@ -101,7 +101,7 @@ it('chooses by group and by name, confirms who moves, stores it, and holds still
   const open = async () => {
     // From another address, so the page is loaded with the hash it is opened by.
     await page.goto('about:blank');
-    expect((await page.goto(`${origin}/admin/leave-config/entitlement-tables?leaveType=${type.id}&editTemplate=${office}#select-${office}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    expect((await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}&editTemplate=${office}#select-${office}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
     await panel.waitFor();
     await answered();
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));

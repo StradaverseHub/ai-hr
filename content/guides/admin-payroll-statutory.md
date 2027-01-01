@@ -15,6 +15,21 @@ For an employee whose pay mode is Daily, Input type **Days** on a pay item that 
 
 Input type **Minutes** records the quantity in minutes exactly as typed: 90 stays 90 minutes and is never turned into hours. It is offered on a pay item calculated by Pay Formula Builder, whose formula receives the minutes as its Input (a formula that needs hours divides by 60 itself), and on a pay item whose amount you type, where the minutes are kept as the record. A pay item paid per hour, per day or by its own formula keeps its Input type fixed, so Minutes is not offered for it.
 
+### Totals for unpaid leave and overtime rates
+
+On [Pay Items](/admin/pay-components), each pay item has two boxes under **Ordinary Rate of Pay (ORP) Calculation**. They decide which total the item is part of: **Unpaid Leave ORP (with Basic Salary)**, **Overtime ORP (with Basic Salary)**, both or neither.
+
+- Each total is Basic Salary plus the amounts the ticked pay items have in that payroll: fixed transactions, individual transactions (typed or imported) and items worked out by a formula. An item with nothing entered adds RM 0.00.
+- Only entries of the same payroll month and payroll cycle count.
+- Deductions, benefits that are not paid in cash, EPF, SOCSO, EIS and PCB are never counted, even when ticked.
+- An item that is itself worked out from a total is not counted in that total. The page says so when you tick it.
+
+Payroll uses the Unpaid Leave ORP for its own unpaid leave and absence deduction. A ticked amount entered for one month raises the daily rate for that month only, which also lowers the EPF, SOCSO, EIS, PCB and HRDF wages. Review the ticks with that in mind; which pay items belong in each rate is your company's decision.
+
+To use a total in overtime, open the overtime pay item, choose **Calculated by Formula** and pick **Overtime ORP (with Basic Salary)**. Formulas that use Basic salary and **All fixed allowances** keep working as before: they leave out amounts entered for one month. Both totals are also in the variable list of [Pay Formula Builder](/payroll/formula-builder). The page lists the pay items the total counts, and **Check against an employee** shows how the total was reached.
+
+An overtime entry shows an amount from what is entered so far. Processing works it out again from everything entered for the month. When you change a tick, an entry, a Basic Salary or a pay item, process an open payroll again. Closed payrolls do not change.
+
 ### Lines from attendance
 
 A line with the badge **Attendance** was written by payroll from the Late In, Early Out and Absent settings of the employee's Schedule Group (see [Schedule](/admin/attendance/schedule)). Choose **View** to see each date, its minutes and what was not counted. These lines are read-only. Correct the attendance record or the leave, then process the employee again: the line is replaced, or removed when nothing is left to deduct.

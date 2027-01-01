@@ -21,6 +21,8 @@
  * exactly that shape — core/entitlement-template.ts resolves through them. `AccrualConfig` survives as
  * their argument shape (and `parseCarryExpiry`'s), not as a live storage format.
  */
+import type { LeaveProrationRule } from '../lib/leave-proration';
+
 
 /** ADR-0038 carry-forward expiry: the month+day on which the carried-forward ANNUAL portion expires
  *  (e.g. {month:3, day:31} = 31 March of the leave year following the one it was carried into). Stored
@@ -863,6 +865,9 @@ export type LeaveTypeRules = {
    *  OWN: deliberately absent from `hasAnyLeaveTypeRule` and from `applyLeaveTypeRules`, so it can never decide
    *  whether the leave type's other rules engage. It rides `leaveTypeRuleColumns` so every carry reader sees it. */
   carryByTableFromYear?: number | null;
+  /** 80f9d462 (migration 11170) — who gets only a part of the year's leave, and since when (`leaveYearShare`, core/leave.ts). NOT A
+   *  RULE OF THE OVERLAY: absent from `hasAnyLeaveTypeRule` and `applyLeaveTypeRules`, for the reason above. */
+  prorationRules?: readonly LeaveProrationRule[];
 };
 
 /** A finite number, or null — the same "absent / garbage ⇒ not configured" contract every other resolver

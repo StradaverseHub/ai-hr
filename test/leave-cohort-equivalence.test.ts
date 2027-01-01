@@ -262,7 +262,7 @@ describe('Generate Entitlement stays all-or-nothing on the job (staged batches, 
   expect(after!.state.events.map(e=>(e as {event_type:string}).event_type)).toEqual(['leave.earned-accrual.run','leave-year.opened','leave-generation.run']);
  },300_000);
 
- // a90db304 — UPDATED ON PURPOSE: the failed run itself is in Recent Generation Records, once, with nothing under it.
+ // a90db304 — UPDATED ON PURPOSE: the failed run itself is in the History Log, once, with nothing under it.
  it('a year-open batch refused part-way leaves no leave at all: no ledger row, no event, and one record of the failed run',async()=>{
   await fixture(false);
   const pristine=(await snapshot()).state;

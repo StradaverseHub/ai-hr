@@ -53,9 +53,8 @@ describe('which months can be chosen', () => {
 
 describe('the words', () => {
   const KEYS = {
-    'admin.leaveGenerate.month': ['label', 'notEarned', 'none', 'usedFor', 'notStarted', 'yearOver', 'yearNotStarted', 'until'],
-    'admin.leaveGenerate.summary': ['aria', 'month', 'notUsed', 'earned', 'existing', 'additional', 'working', 'adjusted', 'firstYear'],
-    'admin.leave': ['generateReason_joined_after_month', 'generateAccrualFailedMonth', 'generateAccrualHeldBackMonth', 'generateAccrualAsAtMonth', 'generateToastMonth', 'generateToastAccrualFailedMonth', 'generateToastAccrualHeldBackMonth'],
+    'admin.leaveGenerate.month': ['label', 'notEarned', 'none', 'usedFor', 'notStarted', 'yearOver', 'yearNotStarted'],
+    'admin.leave': ['generateToastMonth', 'generateToastAccrualFailedMonth', 'generateToastAccrualHeldBackMonth'],
   };
   const VALUES = {
     month: 'M-NAME', types: 'T-NAMES', type: 'T-NAME', from: 'FROM', to: 'TO', count: 3, left: 3, year: 2026, name: 'P-NAME', annual: '16.00', months: 9, result: '12.00', date: 'D-DATE', monthDate: 'M-DATE', reason: 'R-WHY',

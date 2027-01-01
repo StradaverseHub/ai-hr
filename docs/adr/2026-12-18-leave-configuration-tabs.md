@@ -299,8 +299,8 @@ the bottom of a tab.
 - **One frame** (`types/leave-type-workspace.ts`): the way back and the name, one bar with the buttons, the steps, and the part
   that scrolls. From 640 px on the screen is as tall as the window and only that last part scrolls, on Entitlement Table too. On a
   phone the page scrolls and the bar stays at the top.
-- **One bar on every step** (`TopBar` in `types/tab-save.tsx`): Previous Step, Next Step, what there is to say, Discard Changes,
-  Save. The tab's Save is the same Save; only its bar moved. On Entitlement Table each table is saved in its own form, so the two
+- **One bar on every step** (`TopBar` in `types/tab-save.tsx`): Previous Step and Next Step (Back to Leave Settings since
+  revision 4, below), what there is to say, Discard Changes, Save. The tab's Save is the same Save; only its bar moved. On Entitlement Table each table is saved in its own form, so the two
   stand greyed out with "Each table has its own Save". What the bar says stands in a place of fixed height, so no message moves a
   button; `test/leave-config-workspace-10581fd1.browser.test.tsx` measures that. A refused Save scrolls to the card only when it is
   not wholly on the screen.
@@ -340,7 +340,9 @@ Notice and Backdated leave are drawn as before, greyed-out settings included.
 
 Owner-approved plan. The Payroll Impact step is removed and its pay items stand on Leave Policy, each with the setting it belongs to.
 No migration. No amount, deduction or payroll step changes: a pay item is the name payroll shows for a deduction it already makes.
-This replaces what is said above about a Payroll Impact tab and about a No Balance leave type having no Leave Policy.
+This replaces what is said above about a Payroll Impact tab and about a No Balance leave type having no Leave Policy. Revision 5 of the
+plan, of the same day, made the Paid setting and Allow Unpaid Leave one box: what is said below about two of them, about a locked box
+and about a page opened before is replaced by the second amendment of `2026-12-28-leave-entitlement-type.md`.
 
 - **Unpaid Leave is one card** (`types/pay-item-cards.tsx`): the Paid setting, Allow Unpaid Leave and the pay item, saved together. The
   item shows while either setting is on, and payroll already names those days by it, whichever of the two makes them unpaid.
@@ -362,3 +364,126 @@ This replaces what is said above about a Payroll Impact tab and about a No Balan
   Replacement Credit it goes from 6 and 16 to 7 and 18, by the same read. The number of statements does not depend on how many pay
   items, employees or companies there are (`test/a32e894e-leave-type-screens-read-budget.test.ts`,
   `test/follow-rl-credit-read-budget-b3a88b4c.test.ts`).
+
+## Amendment 2026-12-31 — Back to Leave Settings on every step (board 10581fd1, revision 4, part 1)
+
+Owner-approved plan. Screen only: what a Save sends, and when, does not change. Part 2, one Save for the changes of all the steps, is
+the next amendment.
+
+- **Previous Step and Next Step are gone.** Every step in the bar below is a link already. In their place, at the left end of the top
+  bar on every step, stands Back to Leave Settings. It opens the Leave Settings page (`LEAVE_SETTINGS_HREF`); "Leave Configuration"
+  above the name still leads to the list of leave types. `TopBar` draws it, so no step can leave it out.
+- **A bar as narrow as a phone's shows the arrow alone.** The words stay in the link for a screen reader. The bar's own width decides,
+  not the window's, because Monolith's side menu takes room on a tablet.
+- **It is a way out, so the unsaved-changes question stands before it** (`components/leave-type-unsaved-guard.tsx`), as before every
+  other link. Entitlement Table had no such question: its page now has the same guard, and the default table and the form of a table
+  report a change that is not saved (`entitlement-tables/report-unsaved-form.tsx`). They keep their own Save. The figures above the
+  table list only change what the page lists, so they are let through (`data-unsaved-guard="ignore"`).
+- **A new table that is not created yet keeps its own question** (`entitlement-tables/create-table.tsx`, board 1472380d), so with
+  nothing else changed it is asked once. With an unsaved default table as well, both ask; one question for the step is part 2's.
+- **The browser's Back button is not asked about on Entitlement Table.** That step keeps the filter, the page and the open panel of
+  its employee list in the address, so Back there is mostly a step inside the page. On the other steps it is asked about, as before.
+
+## Amendment 2026-12-31 — one Save for all the steps (board 10581fd1, revision 4, part 2)
+
+Owner-approved plan, with its decisions D1 to D6. No migration, permission or business rule changes. It replaces what is said above
+about a Save for each step, about the tables' own Save buttons and "Each table has its own Save", about the question between two
+steps, and about the separate addresses of Leave Policy and Entitlement Table.
+
+**One screen.** The four steps of a leave type are one page, `/admin/leave-config/types?leaveType=<id>`, with `view=policy`,
+`application` or `tables`. A step is read when it is opened, stays on the page after that, and is `hidden` and `inert` while another
+one is shown, so what HR typed is still there and the browser's own field checks never stop on a field nobody sees. Moving to a step
+that was opened before asks the server for nothing. The first load reads one step and the settings, within the read ceilings each step
+had. `/admin/leave-config/policy` and `/admin/leave-config/entitlement-tables` with a leave type lead to the new address, `#` part
+included, after their permission check; without one, the first leads to the list and the second still lists all tables.
+
+**One Save** (`core/leave-type-tab-save.ts`, `types/tab-save.tsx`). It sends every changed card of every step in one request, saved in
+one transaction with one event for each card, or not at all. A leave type has at most 23 cards with every step open
+(`LEAVE_TYPE_TAB_MAX_CARDS`); `test/leave-one-save-10581fd1-cards.dom.test.tsx` counts them on the screens, so that a new card fails a
+test and not a Save. The default table and the table open for editing are two of them (D1). Enter in a field does the same as Save (D5).
+
+- **What depends on each other is judged as the Save leaves it**, never on a state between two cards. Entitlement Type and Allow Unpaid
+  Leave are one write. Earning method, Leave Cycle and Follow RL Credit know each other's new value. The Automatic Entitlement
+  Scheduler is saved last, and a schedule nobody touched is asked once, at the end, whether the leave type can still be on it. The ticks
+  of Allow proration (80f9d462) are a card of their own on Leave Policy, compared by the two ticks alone: a new Leave Cycle writes a
+  row with the ticks as they are, so it is no change of them. Saved together, the last row has the new cycle and the new ticks.
+- **A card that is not on the page says nothing.** A step that was never opened has no cards, and half a card is refused. So a tick that was
+  not posted is never read as taken off.
+- **Nobody's work is written over (D4).** Each card sends what it was drawn with (`core/leave-type-drawn.ts`). All of them are compared
+  under the configuration lock before the first write, and a card that somebody else changed meanwhile is refused. Different cards of
+  two administrators are both saved. A page opened before this release sends nothing to compare and is saved as before.
+- **An answer that is lost.** A Save can be saved and its answer never arrive. Then nobody on the page can know, so it says that it is
+  not known, keeps the changes and asks HR to press Save again. If that Save is refused because one of those sections was changed, the
+  section says that it may have been HR's own last Save, and not that somebody else did it. The page remembers this until a Save is
+  answered or the changes are discarded. A signed-out Save is refused before anything is read, so there nothing was saved for certain.
+- **Discard Changes right after a Save.** Discard starts the fields again from the page, and the page can still be the one from before HR's own
+  Save. They would show the older value, and a change beside it would be refused as somebody else's. So the question "Discard your changes?"
+  then stays, with its button busy, until the page is there, and the field goes from what was typed straight to what is saved. Keep editing
+  and Escape give the wait up, with everything typed still there. Discard has the page read itself and does not rely on the read after the
+  Save, which may have failed, so it can always be pressed again; where the server cannot be reached the question closes and the bar says why.
+  Only what is on the screen is read: a hidden step that holds such a change is opened for it, and HR is brought back. A step
+  with nothing unsaved is left as it is, since it shows what was saved. The browser's Back can ask its own question on top of the one that
+  waits: it stays as it was asked also when the page arrives under it, Stay gives the focus back to the one that waits, and the page is never
+  left blocked. After a Save whose answer was lost the page does not know what it
+  saved, so there the older value can still show for a moment until the page is read (`test/leave-discard-after-save-10581fd1.dom.test.tsx`).
+- **The recalculation of leave balances is started once, after the commit**, also when an entitlement table, the default table and the
+  first earning method were changed together. It never runs inside the Save.
+- **The overlap check did not become wider.** A Save asks whether two tables select the same employee when it holds a card that asked
+  before: the earning method on Leave Policy (or, from an older page, the entitlement tab). A changed default table or an edited table alone is not
+  refused for an overlap that is there already. Neither decides who is in which table, and the refusal would keep HR from correcting a
+  table's days.
+- **How long the lock is held.** The Save holds the leave configuration lock for its whole transaction, as each step's Save did.
+  Measured on a hosted runner with 16 tables and 1,000 employees: 0.24 to 0.30 seconds for all 23 cards (120 to 125 statements), against
+  0.03 to 0.17 seconds for one step alone. Accepted in the review of this build, not an owner decision. The number of statements depends on
+  the cards and not on employees (`test/leave-one-save-lock-10581fd1.test.ts`).
+
+**What HR sees.** The top bar names the steps with changes ("Not saved yet: Leave Policy, Application Rules"), and each has a dot in the
+steps bar. A refused Save says how many fields to correct and on which step, opens that step at the field, and its dot is red. Leaving
+the leave type with changes asks once, for all steps, with Stay, Leave without saving and Save; a Save that is refused there keeps HR on
+the page. The browser's Back asks the same (below). Closing or reloading the tab asks in the browser's own words. Moving between steps
+never asks.
+
+**The browser's Back.** The screen hears it before the router does (`lib/back-gate.ts`, started in `instrumentation-client.ts`), since the
+router's own listener is there first and would already be on its way to the other page. But a page hears of Back only while it stays in the
+same document. Where the leave type was opened by its own address (a bookmark, a link on another site, a click on a list that is still
+loading), the page before is another document: the browser may ask in its own words, and Safari on an iPhone asks nothing. So with something
+unsaved the guard puts one more entry with the same address on top of such an entry (`components/leave-type-unsaved-guard.tsx`). Back then
+lands on the same address in the same document, and asks our question.
+
+- **Only where it is needed.** The Navigation API says whether the entry below is of this document. It does not name a page of another
+  site, so where it names fewer entries than the history has, what is below counts as another document.
+- **HR does not notice it.** Nothing is added without a change. After Save or Discard it stays, and the next Back passes it: one press
+  leaves. It cuts off Forward to another document, which would leave without a question too.
+- **HR's answer stands until the page they go to is there.** After Leave the browser has the other page's address at once, and this screen
+  stays up until the server has answered, which can take seconds. Nothing is asked meanwhile, and the guard never adds an entry to another
+  page's address, which would be a Back that seems to do nothing. If HR turns back to this leave type, they are asked again.
+- **After a Back the guard returns to the entry HR was on and adds none.** Chromium passes over entries that a page added since HR last
+  touched it, and WebKit's source does the same on Apple's systems, so an entry added then does not hold the next Back.
+- **Older browsers** (Safari before 26.2, Firefox before 147) have no Navigation API. There the entry always comes with the first change,
+  and Back from a step to the one before asks once too often. Nothing is lost by either answer: Leave goes back one step, with everything
+  still on the screen and still guarded.
+- **What was typed a moment ago** counts at once: the guard asks the cards themselves, and not only what was last drawn. That can only add
+  a question. So its listener for closing the tab stands all the time; without a change it does nothing. Firefox keeps such a page for Back
+  all the same, by its source (`docshell.shistory.bfcache.ship_allow_beforeunload_listeners`).
+
+Where the leave type is the first page of a tab and a page of another site comes after it, the browser does not tell that nothing is below.
+The entry is added there too, and after a Save one Back seems to do nothing.
+
+What stays open, where the page before is another document: a Back within milliseconds of the first keystroke is asked about by the browser
+alone, as the entry is not there yet. So is another Back in the few milliseconds of the return, and then not by every browser. Measured
+with Backs made by a script, 25 times for each case: three of them 3 to 15 ms apart were always asked about in Chromium and Firefox, by our
+question or the browser's, and WebKit left without one in 5 of 25 at 8 ms. From 22 ms on our question came every time (524 tries in the three
+engines). On an iPhone nothing asks in these cases. None of this was tried on a real iPhone or in Safari itself: a browser whose own question
+was switched off stood for it.
+`test/leave-type-back-10581fd1.browser.test.tsx` (Chromium, Firefox, WebKit) and `test/leave-type-back-10581fd1-rendered.test.ts` hold it.
+
+**Four actions keep their own confirmation (D2):** creating a table, choosing its employees, stopping or deleting a table, and switching
+carry forward to the tables. While other changes are unsaved they ask HR to save first. A new table that is not created yet is not such
+a change: no Save sends, empties or closes it, and leaving asks about it. Its "same as the leave type" carry forward follows what a Save
+stored meanwhile, and Create is refused with `carry_changed` when the page showed older settings.
+
+**No Balance (D6).** Choosing it while Leave Policy or Entitlement Table hold changes that such a leave type does not use names them
+first. They are then not sent, and on Leave Policy the Leave Cycle, Earning Method, scheduler, Allow proration and Negative Balance are grey
+although nothing is saved yet. Choosing Balance-Based again before saving brings them back.
+
+**Entitlement Tables without a leave type** lists the tables of all leave types. It has no top bar, so each table keeps its own Save there.

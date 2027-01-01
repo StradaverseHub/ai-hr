@@ -74,6 +74,9 @@ export function formulaOperandInWords(operand: FormulaOperand, o: PayRuleWordsOp
     // e318eaec — same shape: a scope figure whose label is the whole phrase.
     case 'calendar_days':
     case 'prorated_basic':
+    // db45b286 — the two ORP totals: which items they count is shown on the item's own screen, not on a list row.
+    case 'unpaid_leave_orp':
+    case 'overtime_orp':
       return base;
     default: {
       // Exhaustiveness guard — a new FormulaOperand ref without a branch is a compile error, which is the

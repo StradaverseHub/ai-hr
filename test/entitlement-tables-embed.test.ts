@@ -50,6 +50,8 @@ const CORE = '/core/entitlement-template.ts';
  * unfiltered, and each leave type's Entitlement step filtered to that type.
  */
 const STANDALONE = '/app/admin/leave-config/entitlement-tables/page.tsx';
+/** 10581fd1 — one leave type's own step, a part of that leave type's screen: the second mount point again. */
+const STEP = '/app/admin/leave-config/entitlement-tables/leave-type-tables-step.tsx';
 const ENTITLEMENTS = '/app/admin/leave-config/types/page.tsx';
 /**
  * a6fe37fc ROUND 5 (cutover) — RE-POINTED, NOT DELETED. `components/leave-type-panel.tsx` (3,367 lines)
@@ -69,6 +71,7 @@ const stripComments = (src: string) =>
 const blockSrc = read(BLOCK);
 const coreCode = stripComments(read(CORE));
 const standaloneCode = stripComments(read(STANDALONE));
+const stepCode = stripComments(read(STEP));
 const entitlementsCode = stripComments(read(ENTITLEMENTS));
 const panelCode = stripComments(PANEL_FILES.map((f) => read(f)).join('\n'));
 const actionsSrc = read(ACTIONS);
@@ -83,10 +86,12 @@ const catalogue = (loc: string) => JSON.parse(read(`/messages/${loc}.json`));
  */
 describe('§1 ee6b7c69 · one definition of the tables, on the Entitlement Table step', () => {
   it('the step mounts the shared block, the leave type page does not, and neither re-declares the forms', () => {
-    expect(standaloneCode, 'the Entitlement Table step must render the shared block').toContain('<EntitlementTablesBlock');
+    expect(standaloneCode, 'the page of every leave type must render the shared block').toContain('<EntitlementTablesBlock');
+    expect(stepCode, 'the Entitlement Table step must render the shared block').toContain('<EntitlementTablesBlock');
     expect(entitlementsCode, 'the leave type page must not draw the tables a second time').not.toContain('<EntitlementTablesBlock');
     for (const [name, code] of [
       ['the standalone screen', standaloneCode],
+      ['the Entitlement Table step', stepCode],
       ['the leave type page', panelCode],
     ] as const) {
       // The two client forms are the parts that could plausibly be copied — they are the editors.
@@ -124,8 +129,10 @@ describe('§1 ee6b7c69 · one definition of the tables, on the Entitlement Table
   it('the reads happen ONCE on the step, and not at all on the leave type page', () => {
     // 4a310717 — the leave type page draws no table, so it reads none (test/a32e894e-leave-type-screens-read-budget.test.ts
     // counts what it does read).
+    // 10581fd1 — it asks for the step instead, and only when the address names it.
     expect(entitlementsCode).not.toContain('loadEntitlementTablesData');
-    expect(standaloneCode.match(/loadEntitlementTablesData\(/g)).toHaveLength(1);
+    expect(entitlementsCode).toContain("const tables = view === 'tables' ? await leaveTypeTablesDraw(s, type, sp) : null;");
+    for (const code of [standaloneCode, stepCode]) expect(code.match(/loadEntitlementTablesData\(/g)).toHaveLength(1);
   });
 });
 
@@ -203,7 +210,7 @@ describe('§3 ee6b7c69 · the Open Entitlement tables link is gone from the step
     expect(entitlements.items.find((i) => i.id === 'entitlementTables')!.href).toBe('/admin/leave-config/entitlement-tables');
     // a32e894e revision 4, 10581fd1 — the steps stand below the leave type's one header; this page mounts both.
     expect(entitlementsCode).toContain('<LeaveTypeScreenHeader');
-    expect(entitlementsCode).toContain('stepBar={await LeaveTypeStepBar(at)}');
+    expect(entitlementsCode).toContain('steps={await leaveTypeStepsOf(type, view)}');
     expect(entitlementsCode).not.toContain("leaveConfigScreenHref('entitlementTables')");
   });
 
@@ -242,8 +249,9 @@ describe('§4 ee6b7c69 · links in the block keep the leave type in view', () =>
     // name it would leave the leave type's screen for the page of every leave type.
     // 3a4efe9f pinned this to `embedded`, because the fragment named a panel only the leave type screen had. The query is
     // read by every tab, so it follows "one leave type is in view" (`scoped`) again; with none in view there is none to keep.
+    // 10581fd1 — the step is in the query as well, so the link is the step's own address, from the one helper that writes those.
     expect(blockSrc).toContain(
-      "const href = (query: string) => (scoped ? `?${LEAVE_TYPE_PARAM}=${encodeURIComponent(viewTypeId!)}${query === '?' ? '' : `&${query.slice(1)}`}` : query);",
+      "const href = (query: string) => (scoped ? leaveTypeScreenHref(viewTypeId!, 'tables', Object.fromEntries(new URLSearchParams(query))) : query);",
     );
     const hrefs = blockSrc.match(/href=\{[^}]*\}/g) ?? [];
     const paramHrefs = hrefs.filter((h) => h.includes('editTemplate=') || h.includes('editRule=') || h === "href={href('?')}");

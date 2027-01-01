@@ -140,7 +140,8 @@ describe('38f1fd40 — the Adjustments sub-step is gone', () => {
         expect(leftBehind.includes(gone), `${gone} must leave ${rel} with the dialog`).toBe(false);
       }
     }
-    const typeScreen = stripComments(read('app/admin/leave-config/types/page.tsx'));
+    // 10581fd1 — what the steps of a leave type show is prepared in one place beside its page.
+    const typeScreen = stripComments(read('app/admin/leave-config/types/leave-type-settings.tsx'));
     expect(typeScreen).toContain('accrualPointer');
   });
 

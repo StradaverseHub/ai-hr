@@ -70,7 +70,8 @@ const panelSrc = LEAVE_TYPE_SCREEN.map((f) => readFileSync(resolve(here, '..', f
 const tabsSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/leave-type-tabs.tsx'), 'utf8');
 const subStepBarSrc = readFileSync(resolve(here, '../components/leave-sub-step-bar.tsx'), 'utf8');
 const generateFormSrc = readFileSync(resolve(here, '../components/leave/generate-form.tsx'), 'utf8');
-const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/page.tsx'), 'utf8');
+/** 10581fd1 — the page, and what it prepares for its first three steps, which is a file of its own beside it. */
+const pageSrc = ['page.tsx', 'leave-type-settings.tsx'].map((file) => readFileSync(resolve(here, '../app/admin/leave-config/types', file), 'utf8')).join('\n');
 /**
  * a6fe37fc ROUND 5 (cutover) — RE-POINTED, NOT DELETED. e4238594's property is that the rows the deleted
  * embed used to maintain are STILL maintained, by the assignment section on the approval screen — the
@@ -279,7 +280,7 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
-    expect(earningForm).toContain('<TabCardForm kind="rules" action={action}');
+    expect(earningForm).toMatch(/<TabCardForm kind="rules" [^>]*action=\{action\}/);
     // The reporter's vocabulary still maps onto the engine's method values; only the destination moved.
     expect(earningForm).toContain('name="method"');
     expect(earningForm).toContain('name="leaveTypeId"');
@@ -422,7 +423,7 @@ describe('e4238594 · the Approval Workflow sub-step is GONE, and nothing is str
     // edited and assigned in one place, Settings > Approval Workflow, so nothing here is a second editor over them.
     const approvers = tabSegment('approvers');
     expect(approvers).toContain('<ApprovalWorkflowField');
-    expect(pageSrc).toContain('approvalWorkflow={');
+    expect(pageSrc).toMatch(/\n      approvalWorkflow,\n/);
     expect(approvers).not.toContain('WorkflowMatrix');
     // No write path to an approval rule or a workflow: no form bound to one of their actions anywhere on the screen.
     for (const action of ['saveLeaveApprovalRuleAction', 'archiveLeaveApprovalRuleAction', 'saveApprovalTemplateAction', 'assignApprovalTemplateAction'])
@@ -452,11 +453,12 @@ describe('e4238594 · the Approval Workflow sub-step is GONE, and nothing is str
     expect(pageSrc).not.toMatch(/^import .*workflow-matrix'/m);
     expect(pageSrc).not.toMatch(/^import .*matrix-labels'/m);
     // ba72bef2 (approved plan): the section is one field that chooses a workflow. Its data are prepared in
-    // approval-workflow-data.ts from ONE read of the workflows (listApprovalTemplates), not per type or company, and
-    // the page itself reads neither workflows nor rules.
+    // approval-workflow-data.ts from ONE read of the workflows, not per type or company, and the page itself reads
+    // neither workflows nor rules. 10581fd1: that read is part of the one the steps are drawn from (core/leave-type-screen.ts).
     expect(pageSrc).not.toMatch(/^import .*leave-approval-(template|rules)'/m);
     expect((pageSrc.match(/approvalWorkflowOf\(/g) ?? []).length).toBe(1);
-    expect((readFileSync(resolve(here, '../app/admin/leave-config/types/approval-workflow-data.ts'), 'utf8').match(/listApprovalTemplates\(/g) ?? []).length).toBe(1);
+    expect(readFileSync(resolve(here, '../app/admin/leave-config/types/approval-workflow-data.ts'), 'utf8')).not.toContain('listApprovalTemplates');
+    expect((readFileSync(resolve(here, '../core/leave-type-screen.ts'), 'utf8').match(/listApprovalTemplatesTx\(/g) ?? []).length).toBe(1);
     expect(pageSrc).not.toMatch(/^import .*leave-approval-policy'/m);
     expect(pageSrc).not.toMatch(/^import \{[^}]*FromEntitlementsAction/m);
     // The derived data is gone too, not merely unrendered.

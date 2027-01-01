@@ -121,10 +121,14 @@ import {
 } from '../db/schema';
 import {
   BASIC_PAY_CODE,
+  orpTotalClosure,
   payRuleDependencies,
+  planOrpTotals,
   resolvePayComponentSet,
   type ResolvablePayComponent,
 } from './pay-rule';
+import { payrollComponentRows } from './pay-formula-runtime';
+import { readPayrollIndividualLedgerTx } from './payroll-formula-inputs';
 import { unpaidDaysByEmployment } from './payroll';
 import { insertIndividualTxnsTx } from './payroll-individual-txn';
 import { seededPayItemAiSensitive } from './ai-sensitive-names';
@@ -401,8 +405,12 @@ async function computeLinesTx(tx: Tx, p: { candidates: ArrearsCandidate[] }): Pr
       prorates: payComponent.prorates,
       rounding: payComponent.roundingMethod,
       nonPayable: payComponent.isNonPayable,
+      orpOvertime: payComponent.orpOvertime,
+      orpUnpaidLeave: payComponent.orpUnpaidLeave,
     })
     .from(payComponent);
+  // db45b286 — the items of the two ORP totals (core/pay-rule.ts), for a pay item worked out from one.
+  const { members: orpMembers } = planOrpTotals(catalog);
   const ruleByCode = new Map<string, PayRule | null>(catalog.map((c) => [c.code.trim().toUpperCase(), c.rule]));
   const catalogById = new Map(catalog.map((c) => [c.id, c]));
 
@@ -604,18 +612,24 @@ async function computeLinesTx(tx: Tx, p: { candidates: ArrearsCandidate[] }): Pr
         // `paidBasic` and `reworkedBasic` ARE basic × the run's own factor — the same quantity the kernel
         // calls basicGross and exposes as `prorated_basic` — so the two recomputes read the figure this
         // batch actually paid, and the one it would now pay, rather than a second derivation of either.
-        const oldResolved = resolvePayComponentSet(entries, {
-          ...base, basic: oldBasic, proratedBasic: paidBasic, components: { [BASIC_PAY_CODE]: oldBasic },
+        // db45b286 — an ORP total also adds the month's one-off entries, at the amount that run paid. They are read only when
+        // an item of this month is worked out from a total, and give the total its amounts; none is an arrears line itself.
+        const oneOffs: ResolvablePayComponent[] = orpTotalClosure(catalog, { codes: entries.map((e) => e.code), withoutMembers: true }).totals.size === 0 ? []
+          : payrollComponentRows({ recurring: [], batch: [], ledger: await readPayrollIndividualLedgerTx(tx, { batchId: slip.batchId, employmentIds: [cand.employmentId] }) }).map((r) => ({ ...r, rule: null, oneOff: true }));
+        const paid = [...entries, ...oneOffs];
+        const oldResolved = resolvePayComponentSet(paid, {
+          ...base, basic: oldBasic, proratedBasic: paidBasic, components: { [BASIC_PAY_CODE]: oldBasic }, orpTotals: { basic: oldBasic, members: orpMembers },
         });
-        const newResolved = resolvePayComponentSet(entries, {
-          ...base, basic: newBasic, proratedBasic: reworkedBasic, components: { [BASIC_PAY_CODE]: newBasic },
+        const newResolved = resolvePayComponentSet(paid, {
+          ...base, basic: newBasic, proratedBasic: reworkedBasic, components: { [BASIC_PAY_CODE]: newBasic }, orpTotals: { basic: newBasic, members: orpMembers },
         });
         for (const [i, e] of entries.entries()) {
           if (e.code.trim().toUpperCase() === BASIC_PAY_CODE) continue; // inert in the kernel; already paid above
           const oldVal = round2(applyProration(oldResolved[i], e.prorate, factor, e.rounding));
           const newVal = round2(applyProration(newResolved[i], e.prorate, factor, e.rounding));
           if (Math.abs(newVal - oldVal) < 0.01) continue; // this item does not follow basic — nothing to pay
-          if (ruleReadsHours(e.code, ruleByCode)) {
+          // An item worked out from an ORP total also reads whatever the items of that total read.
+          if ([...orpTotalClosure(catalog, { codes: [e.code] }).codes].some((code) => ruleReadsHours(code, ruleByCode))) {
             out.push(line({ payCode: e.code, payItemName: e.name, oldAmount: oldVal, needsReview: true, reviewReason: 'hoursNotStored' }));
             continue;
           }

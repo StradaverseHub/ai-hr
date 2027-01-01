@@ -21,7 +21,7 @@ import { spacedDate } from '../lib/leave-details';
 import { UI_THEME_COOKIE } from '../lib/ui-theme';
 import { closeAll, migrateTestDb, owner, resetDb, setModule } from './harness';
 import { bothInView, moved, placesSeen, watchPlaces } from './helpers/holds-still';
-import { addDays, outsideApproverFixture, TODAY, type Person } from './helpers/outside-approver-fixture';
+import { addDays, APPLY_ON, outsideApproverFixture, TODAY, type Person } from './helpers/outside-approver-fixture';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
@@ -49,6 +49,8 @@ const PAIRS = [
 const WHOLE = 912;
 const Y = Number(TODAY.slice(0, 4));
 const day = (n: number) => addDays(TODAY, n);
+/** Annual Leave before what is pending: 5 + 14 + 1 − 2 − 1, and the 20 days the fixture credits on APPLY_ON once that day has come (late in a year it lies in the next). */
+const BEFORE_PENDING = (17 + (APPLY_ON <= TODAY ? 20 : 0)).toFixed(2);
 /** What must stay where it is while a year, a date and a search are chosen and applied. */
 const FRAME = 'main h1, [data-testid="leave-details-identity"], [data-testid="leave-details-form"] :is(label, select, input, button), [data-testid="leave-details-export"], [data-testid="leave-details-as-at"], [data-testid="leave-details-scroll"], [data-testid="leave-details-table"] thead th';
 /** …and while View Details opens and closes: the rows too. */
@@ -223,7 +225,7 @@ it('shows, scrolls and explains every balance at four widths and in all three th
 
       // ── View Details by keyboard: the focus stays inside, comes back, and the page behind does not move.
       const panels: [string, string, RegExp[]][] = [
-        ['annual', AL, [/Earned \+ Brought Forward/, /Leave taken · 2\.00 days/, /Pending leave · 1\.00 day/, /Adjustments · \+1\.00 days\s/, /Fictional long service day/, /Booked after this date · 3\.00 days, not deducted yet/, /How this balance is worked out/, /Other figures/, /Balance before pending leave\s+17\.00/, /Shares one balance with Fictional Emergency Leave/]],
+        ['annual', AL, [/Earned \+ Brought Forward/, /Leave taken · 2\.00 days/, /Pending leave · 1\.00 day/, /Adjustments · \+1\.00 days\s/, /Fictional long service day/, /Booked after this date · 3\.00 days, not deducted yet/, /How this balance is worked out/, /Other figures/, new RegExp(`Balance before pending leave\\s+${BEFORE_PENDING.replace('.', '\\.')}`), /Shares one balance with Fictional Emergency Leave/]],
         ['replacement', RL, [/Total Approved Credits\s+3\.62/, /Credits Used\s+0\.00/, /Expired Credits\s+2\.00/, /Available[^\n]*\s+1\.62/, /1 request is waiting for approval and is not counted here/, /Rest day/i, /1\.25/, /0\.37/, /How this balance is worked out/]],
         ...(size === 'laptop' && count === 6 ? [['event', ML, [/Given per event: up to 3\.00 day\(s\) for each event/, /Pending leave · 3\.00 days/]], ['borrower', EL, [/This leave uses your .* balance/, /Leave taken · 1\.00 day/, /has no entitlement of its own/]]] as [string, string, RegExp[]][] : []),
       ];
