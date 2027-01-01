@@ -20,6 +20,8 @@ import {
   homeNext, homeSlot, notInReason, pastJourney, performanceHomeLayout, teamCounts, toolDoors,
   type HomeWorkItem, type PerformanceHomeView, type RunningLeaderStatus, type RecordLeaderStatus,
 } from '../packs/performance/onehr/performance-home-model';
+import { teamCalls, type TeamPart } from '../packs/performance/onehr/dashboard-leader-model';
+import { submittedHodLine, submittedParts, submittedStrip, type SubmittedRow } from '../packs/performance/onehr/submitted-model';
 import { PERFORMANCE_AREA_TABS, performanceTabState, type PerformanceAreaFacts } from '../packs/performance/onehr/tab-model';
 import { defaultPolicy, pmBands, type PMBand } from '../packs/performance/onehr/model';
 import framework from '../packs/performance/onehr/framework.json';
@@ -185,6 +187,40 @@ describe('the pure composition', () => {
   });
 });
 
+describe('who has submitted, and the team row', () => {
+  const now = new Date('2026-11-10T04:00:00Z'), on = { pm: true, tm: true, idp: true, evidence: false };
+  const row = (o: Partial<SubmittedRow>): SubmittedRow => ({ kind: 'hod', scopeId: 'u1', department: 'Finance', company: 'Unit One', part: 'pm_results', n: 4, done: 1, ...o });
+  it('counts the cycle\'s own parts that have opened, closed ones too', () => {
+    const at = (opensAt: string | null, closesAt: string | null) => ({ opensAt, closesAt });
+    expect(submittedParts({ modules: on, windows: {} }, now)).toEqual(['pm_results', 'tc_self', 'idp_self', 'f360']);
+    expect(submittedParts({ modules: { ...on, idp: false }, windows: { pm_results: at('2026-11-20T00:00:00Z', null), tc_self: at('2026-10-01T00:00:00Z', '2026-11-01T00:00:00Z') } }, now)).toEqual(['tc_self', 'f360']);
+  });
+  it('the HOD line: the first department with anyone to count, its unit only when two share a name', () => {
+    expect(submittedHodLine([])).toBeNull();
+    expect(submittedHodLine([row({ kind: 'bu' })])).toBeNull();
+    expect(submittedHodLine([row({ n: 0, done: 0 })])).toBeNull();
+    const rows = [row({ department: 'Audit', n: 0, done: 0 }), row({}), row({ part: 'tc_self', done: 3 })];
+    expect(submittedHodLine(rows)).toEqual({ department: 'Finance', company: null, part: 'pm_results', n: 4, done: 1 });
+    expect(submittedHodLine([...rows, row({ scopeId: 'u2', company: 'Unit Two' })])?.company).toBe('Unit One');
+  });
+  it('the strip: the first two parts of the scope the card shows, and no other scope', () => {
+    const rows = [row({ kind: 'bu' }), row({ kind: 'bu', part: 'tc_self' }), row({ kind: 'bu', part: 'idp_self' }), row({ kind: 'bu', scopeId: 'u2', n: 9 })];
+    expect(submittedStrip(rows, 'bu', 'u1').map((l) => l.part)).toEqual(['pm_results', 'tc_self']);
+    expect(submittedStrip(rows, 'bu', 'u2')).toEqual([{ part: 'pm_results', n: 9, done: 1 }]);
+    expect(submittedStrip(rows, 'bu', 'u3')).toEqual([]);
+    expect(submittedStrip(rows, 'bg')).toEqual([]);
+  });
+  it('the team row: a chip for each part with someone waiting on the leader, and the one person when there is one', () => {
+    const person = (id: string) => ({ id, name: `Person ${id}`, href: `/performance/workspace?review=${id}` });
+    const part = (key: string, stage: string, turn: string[]) => ({ key, stage, turn: turn.map(person), others: [], done: 0, total: 3 }) as unknown as TeamPart;
+    expect(teamCalls([part('pm.moderation', 'moderation', [])])).toBeNull();
+    const two = teamCalls([part('pm.moderation', 'moderation', ['a', 'b']), part('tm.manager', 'manager', ['a']), part('idp.review', 'review', [])], CYCLE)!;
+    expect([two.count, two.only, two.chips.map((c) => [c.key, c.count])]).toEqual([3, null, [['pm.moderation', 2], ['tm.manager', 1]]]);
+    expect(two.chips[0]!.href).toBe(`/performance/workspace?cycle=${CYCLE}&view=team&module=pm&stage=moderation`);
+    expect(teamCalls([part('tm.manager', 'manager', ['a'])])!.only).toMatchObject({ id: 'a', stage: 'manager' });
+  });
+});
+
 describe('route and screen registration', () => {
   it('/performance/home is one SCREENS entry, placed right before onehrAssignments, behind scopedSession', () => {
     const at = SCREENS.findIndex((s) => s.screenKey === 'performanceHome');
@@ -238,7 +274,7 @@ describe('getPerformanceHome against real RLS: no unreleased band, for the emplo
   let b: Base, a: SessionContext;
   type Hired = { employmentId: string; personId: string };
   const year = () => Number(todayInKualaLumpur().slice(0, 4));
-  beforeEach(async () => { await resetDb(); b = await seedBase(); await setModule(b.tenantId, 'performance', 'active'); a = await entitledCtx(b); });
+  beforeEach(async () => { await resetDb(); b = await seedBase(); await setModule(b.tenantId, 'performance', 'active'); a = { ...await entitledCtx(b, ['super_admin']), userId: await createAppUser(b.tenantId, null, 'super_admin'), grants: [{ role: 'super_admin', companyId: null }] }; });
 
   it('APR-028: the employee sees their manager\'s confirmed band before release, the manager\'s page never carries it, and release shows the released band', async () => {
     const hire = (name: string): Promise<Hired> => hireEmployee(a, { person: { fullName: name, primaryEmail: `${randomUUID()}@pt-x3.test` }, companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: `${year() - 2}-01-01` });
@@ -267,7 +303,8 @@ describe('getPerformanceHome against real RLS: no unreleased band, for the emplo
       catch (e) { if (!/calculated/i.test((e as Error).message)) throw e; }
     }
     const band = confirmed!;
-    expect((await perf.getOnehrReview(self, reviewId))?.managerPerformance, 'non-vacuous: the manager\'s band is decided').toBe(band);
+    const [decided] = await owner.db.select({ band: schema.onehrReview.managerPerformance }).from(schema.onehrReview).where(eq(schema.onehrReview.reviewId, reviewId));
+    expect(decided!.band, 'non-vacuous: the manager\'s band is decided').toBe(band);
 
     for (const ctx of [self, mgr]) {
       const view = await perf.getPerformanceHome(ctx, undefined);

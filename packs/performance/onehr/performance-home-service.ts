@@ -15,6 +15,7 @@ import { getLeaderStatus } from './leader-status-service';
 import { getAssessmentPersonalRecord } from './personal-record-service';
 import { getOnehrReview } from './service';
 import { getPerformanceAreaFactsAndItems } from './tab-service';
+import { getLedCycles, getSubmittedCounts } from './submitted-service';
 import { checkInsDoor } from './check-ins-door';
 import { performanceTabState } from './tab-model';
 import {
@@ -119,10 +120,12 @@ export async function getPerformanceHome(ctx: SessionContext, scopeIds: string[]
       const takingPart = own.some((r) => r.cycleId === cycleId && r.participates);
       if (!takingPart) notIn = { cycleName: cycle.name, reason: await withPerformanceTenant(ctx, (tx) => notInReasonTx(tx, cycleId, mine?.employmentId ?? null)) };
     }
-    return { ...view, mode: 'running', rail, next: homeNext(block, items, cycleId), slot: homeSlot({ block, leader, notIn, items, cycleId }) };
+    const submitted = await getSubmittedCounts(ctx, cycleId, now);
+    return { ...view, mode: 'running', submitted, rail, next: homeNext(block, items, cycleId), slot: homeSlot({ block, leader, notIn, items, cycleId }) };
   }
 
   // Between cycles.
+  view.ledCycles = await getLedCycles(ctx);
   const last = past[0] ?? null;
   const lastOwn = last ? own.find((r) => r.id === last.id) ?? null : null;
   if (last) {

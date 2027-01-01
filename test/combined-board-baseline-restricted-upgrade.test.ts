@@ -735,6 +735,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:23428,version:'7',when:1795495020028,tag:'20028_onehr_signin_help',breakpoints:true},
  {idx:23429,version:'7',when:1795495020029,tag:'20029_onehr_csf_signed_copy_making',breakpoints:true},
  {idx:23430,version:'7',when:1795495020030,tag:'20030_onehr_csf_setup_pages',breakpoints:true},
+  {idx:23431,version:'7',when:1795495020550,tag:'20550_onehr_submitted_counts',breakpoints:true},
+  {idx:23432,version:'7',when:1795495020551,tag:'20551_onehr_led_cycle_lines',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

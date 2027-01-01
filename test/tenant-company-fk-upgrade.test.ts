@@ -944,6 +944,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23428,version:'7',when:1795495020028,tag:'20028_onehr_signin_help',breakpoints:true},
  {idx:23429,version:'7',when:1795495020029,tag:'20029_onehr_csf_signed_copy_making',breakpoints:true},
  {idx:23430,version:'7',when:1795495020030,tag:'20030_onehr_csf_setup_pages',breakpoints:true},
+  {idx:23431,version:'7',when:1795495020550,tag:'20550_onehr_submitted_counts',breakpoints:true},
+  {idx:23432,version:'7',when:1795495020551,tag:'20551_onehr_led_cycle_lines',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2971,6 +2973,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_csf_coordinator_set(text,uuid,text,integer[],boolean)',app:true},
    {fn:'app.onehr_csf_given_role_set(text,text,text,boolean)',app:true},
    {fn:'app.onehr_csf_setup_view(integer)',app:true},
+   // 20550, 20551: the dashboard's Who has submitted and Cycles you led; the user role read is owner only.
+   {fn:'app.onehr_user_role_gives(uuid,text)',app:false},
+   {fn:'app.onehr_submitted_counts(uuid)',app:true},
+   {fn:'app.onehr_led_cycle_lines()',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
