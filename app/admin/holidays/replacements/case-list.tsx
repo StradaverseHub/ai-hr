@@ -31,6 +31,8 @@ type Choice={value:string;label:string};
 const linkCls='rounded-sm font-medium text-primary underline underline-offset-4 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring';
 /** How long typing may pause before the list is searched. */
 const SEARCH_PAUSE_MS=600;
+/** Eight columns: on a laptop the gaps between them are narrower, as in Leave › Application History, so Adjust and History stay on the screen. */
+const listCls='@3xl:@max-5xl:[&_:is(td,th):not(:first-child)]:pl-2! @3xl:@max-5xl:[&_:is(td,th):not(:last-child)]:pr-2!';
 
 export function ReplacementCases({rows,filters,companies,years,size,history,adjust,statement,children}:{
  rows:readonly ReplacementCaseRow[];filters:ReplacementListFilters;companies:readonly Choice[];years:readonly string[];/** Rows per page, kept when the filters change. */size:string;
@@ -51,7 +53,7 @@ export function ReplacementCases({rows,filters,companies,years,size,history,adju
   {statement&&<div className="px-4 pt-4 atelier:-order-3!">{statement}</div>}
   <CaseFilters filters={filters} companies={companies} years={years} show={show} busy={busy}/>
   {children}
-  <StackedTable label={t('title')} wrapHeadings className={cn('transition-opacity',busy&&'opacity-60')}>
+  <StackedTable label={t('title')} wrapHeadings tableClassName={listCls} className={cn('transition-opacity',busy&&'opacity-60')}>
    <StackedHead><StackedTh>{t('employee')}</StackedTh><StackedTh>{t('holiday')}</StackedTh><StackedTh>{t('replacement')}</StackedTh><StackedTh>{tDay('used')}</StackedTh><StackedTh>{t('result')}</StackedTh><StackedTh>{t('reason')}</StackedTh><StackedTh>{t('at')}</StackedTh><StackedTh><span className="sr-only">{t('actions')}</span></StackedTh></StackedHead>
    <StackedBody>{rows.map(row=><StackedRow key={row.id} id={`case-${row.id}`} className="@max-3xl:px-4">
     <StackedTd role="title" label={t('employee')}><span className="block font-medium [overflow-wrap:anywhere]">{row.name}</span><EmployeeCode code={row.code}/></StackedTd>

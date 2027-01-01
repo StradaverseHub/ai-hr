@@ -138,6 +138,7 @@ it('names the same day type on every page, and nothing moves',async({signal})=>{
     const text=(await page.locator('main').textContent())!;for(const words of [t.kinds.rest_day,t.kinds.replacement_holiday,formatDmy(SUN),formatDmy(MON)])expect.soft(text,name).toContain(words);
     const order=await page.locator('main [data-replacement-cases]').evaluate(card=>['[data-replacement-statement]','form[role="search"]','table'].map(part=>card.querySelector(part)!.getBoundingClientRect()).map(r=>[r.top,r.bottom]));
     expect.soft(order[0][1],`${name}: the sentence is above the filters`).toBeLessThanOrEqual(order[1][0]);expect.soft(order[1][1],`${name}: the filters are above the list`).toBeLessThanOrEqual(order[2][0]);
+    if(canDraw(locale))expect.soft(await page.locator('main [data-replacement-cases] table').evaluate(table=>table.parentElement!.scrollWidth-table.parentElement!.clientWidth),`${name}: Adjust and History are on the screen`).toBeLessThanOrEqual(0);
     await page.context().close();}
   }
  }
