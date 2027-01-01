@@ -15,9 +15,9 @@ import { agreedRows, mytStamp, type AgreedRow, type SignerBox, type UnitDoc } fr
 import type { GroupDoc, GroupUnit } from "./csf-pdf-group";
 import type { Stamp } from "./csf-pdf-stamp";
 import { printedPlan, type ActionRow, type FactorRow, type KpiRow, type PlanRows } from "./csf-plan-print";
-import { activeSign, cosignerBlocked, cosignerMembers, groupBuStep, noGceoSlot, NOT_RECORDED, planBuStep, planCompanyOf, ROLE_LABEL, ROLES, ticksOf, unitBuSigners, unitPlan, unitsOf } from "./csf-signing";
+import { activeSign, cosignerBlocked, cosignerMembers, groupBuStep, isBgceoOf, noGceoSlot, NOT_RECORDED, planBuStep, planCompanyOf, ROLE_LABEL, ROLES, ticksOf, unitBuSigners, unitPlan, unitsOf } from "./csf-signing";
 import { screenStore } from "./csf-signing-page";
-import { bmCard, bmRows, mayReadSignedPack, mytDay, readAll, signerTitle, type ReadStore, type ReadWorld } from "./csf-signing-read";
+import { bmCard, bmRows, bmScopeOf, mayReadSignedPack, mytDay, readAll, signerTitle, type ReadStore, type ReadWorld } from "./csf-signing-read";
 import { readWorld, signaturePicture, storeOf } from "./csf-signing-store";
 
 const NOT_YET = "Not yet", MID = "·";
@@ -145,13 +145,20 @@ async function memberBudgets(o: Open, unit: string): Promise<UnitDoc["members"]>
 /** A unit's signing document as it stands now, for whoever reads that unit's pack: the super admin, its BU CEO and co-signers, the BG CEO, the Group approver.
  * A co-signing company gives the document of the unit it signs with. null for anyone else, and for a unit with no plan.
  * A branch manager reads a narrower copy (their own rows only), so gets none here: app.onehr_csf_unit_doc is the last word on that. */
+/** A branch manager with no seat over the unit may not have the whole plan drawn; their own rows' copy is not built. */
+function onlyBranch(session: SessionContext, o: Open, unit: string): boolean {
+  const { s, me, bg, fy, rw } = o;
+  if (isSuperSession(session) || !me || bmScopeOf(s, me, fy, false)?.[1] !== unit) return false;
+  return !(isBgceoOf(me, bg) || s.chairId() === me.id || [...s.buceoSeats(me.id)].some(([sb, sc]) => sb === bg && (sc === unit || planCompanyOf(rw.w, sc) === unit)));
+}
+
 export const gatherUnitDoc = (session: SessionContext, at: { groupId: string; companyId: string; fy: number }): Promise<UnitDoc | null> => withTenant(session, async (tx) => {
   const { groupId, fy } = at, o = await opening(tx, groupId, fy);
   if (o === null) return null;
   const { s, rw, bg, nameOf } = o, asked = o.d.units.find((u) => u.id === at.companyId)?.name;
   if (asked === undefined) return null;
   const unit = planCompanyOf(rw.w, asked) ?? asked, plan = unitPlan(rw.w, unit), unitId = o.idOf(unit);
-  if (plan === null || unitId === undefined || !(isSuperSession(session) || mayReadSignedPack(s, o.me, bg, fy, unit))) return null;
+  if (plan === null || unitId === undefined || !(isSuperSession(session) || mayReadSignedPack(s, o.me, bg, fy, unit)) || onlyBranch(session, o, unit)) return null;
   const doc = await o.planDoc(plan.id);
   if (!doc) return null;
   const f: Facts = { ...o, unit };
