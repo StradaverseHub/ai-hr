@@ -955,6 +955,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
   {idx:23439,version:'7',when:1795495020656,tag:'20656_onehr_led_tabs_grade_h',breakpoints:true},
   {idx:23440,version:'7',when:1795495020657,tag:'20657_onehr_leader_result_open',breakpoints:true},
   {idx:23441,version:'7',when:1795495020658,tag:'20658_onehr_calibrator_live_group',breakpoints:true},
+  {idx:23442,version:'7',when:1795495020660,tag:'20660_onehr_hod_seat_readers',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2993,6 +2994,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_led_cycle_lines()',app:true},
    // 20650, 20651: What you led by today's leaders, and a closed cycle as its leaders of that time read it; the shared rules are owner only.
    {fn:'app.onehr_calibrator_on(uuid,date)',app:false},
+   // 20660-20662: a calibrator holds no HOD role, and one person's tabs worked out alone.
+   {fn:'app.onehr_gradeh_ceo_on(uuid,date)',app:false},
    {fn:'app.onehr_closed_subject_now(uuid)',app:false},
    {fn:'app.onehr_leader_role_as(uuid,boolean)',app:false},
    {fn:'app.onehr_360_result_out(uuid)',app:false},
