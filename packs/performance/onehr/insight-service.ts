@@ -18,7 +18,7 @@ import {withAiAdmissionCheck,preparePrivateAiTask} from '../../../core/ai-govern
 import type {GenerateArgs} from '../../../lib/ai/types';
 import {draftInputDigest} from '../../../lib/ai/draft-input';
 type Source=Awaited<ReturnType<typeof getAssessmentInsightSource>>;
-const fingerprint=(source:Source,texts:Map<string,EvidenceText>,cfg:ResolvedAiConfig|null)=>createHash('sha256').update(JSON.stringify({version:2,name:source.name,facts:source.facts,files:source.attachments.map(f=>({id:f.id,name:f.fileName,size:f.sizeBytes})),texts:[...texts].filter(([,text])=>text.status!=='unread').map(([id,text])=>({id,status:text.status,method:text.method,text:text.text})),writer:cfg?{provider:cfg.provider,model:cfg.model}:null})).digest('hex');
+const fingerprint=(source:Source,texts:Map<string,EvidenceText>,cfg:ResolvedAiConfig|null)=>createHash('sha256').update(JSON.stringify({version:3,rules:performanceInsightInstruction(source.facts.reviewer_kind==='calibrator'),name:source.name,facts:source.facts,files:source.attachments.map(f=>({id:f.id,name:f.fileName,size:f.sizeBytes})),texts:[...texts].filter(([,text])=>text.status!=='unread').map(([id,text])=>({id,status:text.status,method:text.method,text:text.text})),writer:cfg?{provider:cfg.provider,model:cfg.model}:null})).digest('hex');
 async function config(ctx:SessionContext){return withPerformanceTenant(ctx,async tx=>{try{return await assessmentAiConfigTx(tx,ctx,'pm');}catch{return null;}});}
 /** GET is cache-only. Explicit generation is the sole file/provider path, including for calibrators. */
 export async function getAssessmentPerformanceInsight(...args:Parameters<typeof getAssessmentPerformanceInsightActivity>):Promise<Awaited<ReturnType<typeof getAssessmentPerformanceInsightActivity>>>{
@@ -26,12 +26,18 @@ export async function getAssessmentPerformanceInsight(...args:Parameters<typeof 
  if(!(args[3]?.generate))return getAssessmentPerformanceInsightActivity(...args);
  return withAiCentreFunction(args[0],'read:operation_performance_insight',()=>getAssessmentPerformanceInsightActivity(...args));
 }
-async function getAssessmentPerformanceInsightActivity(ctx:SessionContext,reviewId:string,contextId=reviewId,{generate=false}:{generate?:boolean}={}){
+/** What the server's read-ahead timer hears; no page can pass it. The timer keeps its own waits, so the page's ten minutes do not hold it. */
+type Ahead={asking:()=>Promise<void>;failed:(error:unknown)=>void};
+/** The page's own reading, made as the given reader, for the timer. */
+export async function readAheadPerformanceInsight(ctx:SessionContext,reviewId:string,contextId:string,ahead:Ahead){
+ return withAiCentreFunction(ctx,'read:operation_performance_insight',()=>getAssessmentPerformanceInsightActivity(ctx,reviewId,contextId,{generate:true},ahead));
+}
+async function getAssessmentPerformanceInsightActivity(ctx:SessionContext,reviewId:string,contextId=reviewId,{generate=false}:{generate?:boolean}={},ahead?:Ahead){
  ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(g=>({...g}))};
  const source=await withPerformanceTenant(ctx,async tx=>{await assertPerformanceProviderSourceTx(tx,ctx);return getAssessmentInsightSourceTx(tx,ctx,reviewId,contextId);});if(!source.facts.rows.length)return {status:'none' as const,pending:false,source:null,data:null};
  const cfg=await config(ctx),texts=await getAssessmentFileTexts(ctx,reviewId,contextId),fp=fingerprint(source,texts,cfg);
  const [cached]=await withPerformanceTenant(ctx,tx=>tx.select().from(assessmentInsight).where(and(eq(assessmentInsight.reviewId,reviewId),eq(assessmentInsight.contextId,contextId),eq(assessmentInsight.actorUserId,ctx.userId!))));
- const retry=!!cached&&!!cfg&&Date.now()-cached.updatedAt.getTime()>=600000&&(cached.retry||source.attachments.some(file=>/\.(?:png|jpe?g|gif|webp)$/i.test(file.fileName)&&(!texts.has(file.id)||texts.get(file.id)?.status==='retry')));
+ const retry=!!cached&&!!cfg&&(!!ahead||Date.now()-cached.updatedAt.getTime()>=600000)&&(cached.retry||source.attachments.some(file=>/\.(?:png|jpe?g|gif|webp)$/i.test(file.fileName)&&(!texts.has(file.id)||texts.get(file.id)?.status==='retry')));
  if(cached?.fingerprint===fp&&!retry)return {status:'submitted' as const,pending:false,source:cached.source as 'plain'|'ai',data:cached.data};
  if(!generate)return {status:'submitted' as const,pending:true,source:null,data:null};
  const started=Date.now(),readTexts=await readAssessmentFileTexts(ctx,reviewId,{contextId,allowImages:false,budgetMs:30000}),readFp=fingerprint(source,readTexts,cfg);
@@ -53,6 +59,7 @@ async function getAssessmentPerformanceInsightActivity(ctx:SessionContext,review
    const native=plainPerformanceInsight(source.facts,readTexts);
    if(!native.discuss.length){data=native;reason='The native source reading is available; there are no discussion references to organize.';}
    else{
+    await ahead?.asking();
     const task=await preparePrivateAiTask(bound,'performance_narrative_selection_v1',async tx=>{await assertPerformanceProviderSourceTx(tx,ctx);const fresh=await getAssessmentInsightSourceTx(tx,ctx,reviewId,contextId);if(createHash('sha256').update(JSON.stringify(fresh)).digest('hex')!==sourceDigest)throw Error('Current assessment insight source could not be confirmed.');return {task:'assessment_narrative',passages:native.discuss.map((text,index)=>({index,kind:'evidence',text}))};});
     try{if(task.operation!=='draft')throw Error('Protected assessment outline unavailable.');expected=draftInputDigest(task.args as GenerateArgs);const choice:unknown=JSON.parse(await generateDraft(task.configuration,task.args as GenerateArgs));
      if(!choice||typeof choice!=='object'||Array.isArray(choice)||Object.keys(choice).join(',')!=='items'||!Array.isArray((choice as {items:unknown}).items))throw Error('Protected assessment outline selection unavailable.');
@@ -63,8 +70,8 @@ async function getAssessmentPerformanceInsightActivity(ctx:SessionContext,review
     }finally{task.dispose();}
    }
   }
-  catch{again=true;reason='Assessment generation was unavailable.';}
- }else if(cfg){again=true;reason='Supporting files used the reading budget.';}
+  catch(error){again=true;reason='Assessment generation was unavailable.';ahead?.failed(error);}
+ }else if(cfg){again=true;reason='Supporting files used the reading budget.';ahead?.failed(Error(reason));}
  if(!data)data=plainPerformanceInsight(source.facts,readTexts);
  const result=data;
  await withPerformanceTenant(ctx,async tx=>{

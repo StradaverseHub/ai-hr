@@ -293,6 +293,11 @@ const loginBlockedOnce = perRequest(async (id: string) => {
   return Boolean(row?.blocked);
 });
 
+/** One named account's context for server work outside a request, by the same loaders. No cookie or session is made. */
+export async function readerSession(userId: string): Promise<SessionContext> {
+  return withEntitlements(await resolveDevPrincipal(devPrincipalOnce, userId, undefined, loginBlockedOnce));
+}
+
 async function resolveSession(): Promise<SessionContext> {
   return noted(await resolveWebSession(false));
 }

@@ -1,0 +1,152 @@
+import { sql } from 'drizzle-orm';
+import postgres from 'postgres';
+import type { Db, SessionContext, Tx } from '../../../db/client';
+import { readAheadOn } from '../../../db/onehr-read-ahead-switch';
+import { withPerformanceTenant } from '../../../core/module-gate';
+import { AiAllowanceError } from '../../../lib/ai/types';
+import { readerSession } from '../../../lib/session';
+import { todayInKualaLumpur } from '../../../lib/hr-date';
+import { assessmentAiConfigTx } from './ai-settings';
+import { partWindow } from './cycle-window-model';
+import { readAheadPerformanceInsight } from './insight-service';
+import type { Policy } from './model';
+
+export const ATTEMPTS = 3;
+export const STALE_MINUTES = 5;
+export const FAILED_AGAIN_MINUTES = 30;
+export const KEEP_DAYS = 2;
+
+type Job = { id: string; kind: string; review_id: string; context_id: string; reader_user_id: string; attempts: number };
+export type ReadAheadRun = { state: 'off' | 'busy' | 'ran'; done: number; skipped: number; retried: number; held: number };
+export type ReadAheadOptions = { runCap?: number; dayCap?: number; now?: () => Date };
+
+const cap = (name: string, fallback: number) => {
+  const value = Number(process.env[name]);
+  return Number.isInteger(value) && value >= 0 ? value : fallback;
+};
+
+/** One transaction of the timer's login, inside one tenant. */
+const inTenant = <T>(timer: Db, tenantId: string, run: (tx: Tx) => Promise<T>) => timer.transaction(async (tx) => {
+  await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
+  return run(tx as unknown as Tx);
+});
+
+/** Whether the person read about and the manager's part are still live: asked just before the call. */
+async function stillDue(timer: Db, tenantId: string, job: Job, now: Date) {
+  const [row] = await inTenant(timer, tenantId, (tx) => tx.execute<{ policy: Policy }>(sql`
+    select c.policy from performance_onehr_review r
+      join review_cycle rc on rc.id = r.cycle_id and rc.tenant_id = r.tenant_id and rc.status in ('open','calibration')
+      join performance_onehr_cycle c on c.cycle_id = r.cycle_id and c.tenant_id = r.tenant_id
+      join employment s on s.id = r.employment_id and s.tenant_id = r.tenant_id
+        and (s.terminated_on is null or s.terminated_on > ${todayInKualaLumpur(now)}::date)
+     where r.tenant_id = ${tenantId} and r.review_id = ${job.review_id} and r.results_submitted_at is not null`));
+  return !!row && partWindow(row.policy, 'pm_approve', now).state !== 'closed';
+}
+
+/** The reader as signed in now, or null where the account can no longer sign in or the AI switch is off for them. */
+async function reader(tenantId: string, job: Job): Promise<SessionContext | null> {
+  let ctx: SessionContext;
+  try { ctx = await readerSession(job.reader_user_id); } catch { return null; }
+  if (ctx.tenantId !== tenantId) return null;
+  try { return await withPerformanceTenant(ctx, (tx) => assessmentAiConfigTx(tx, ctx, 'pm')) ? ctx : null; } catch { return null; }
+}
+
+type Outcome = { state: 'done' | 'skipped' | 'failed' } | { state: 'held' };
+
+async function work(timer: Db, tenantId: string, job: Job, now: Date): Promise<Outcome> {
+  if (job.kind !== 'pm_lm') return { state: 'skipped' };
+  const ctx = await reader(tenantId, job);
+  if (!ctx || !await stillDue(timer, tenantId, job, now)) return { state: 'skipped' };
+  const heard: unknown[] = [];
+  try {
+    const view = await readAheadPerformanceInsight(ctx, job.review_id, job.context_id, {
+      asking: async () => {
+        const day = todayInKualaLumpur(now);
+        await inTenant(timer, tenantId, (tx) => tx.execute(sql`update onehr_read_ahead_job
+          set calls = case when calls_on = ${day}::date then calls + 1 else 1 end, calls_on = ${day}::date
+          where id = ${job.id} and tenant_id = ${tenantId}`));
+      },
+      failed: (error) => { heard.push(error); },
+    });
+    if (view.status === 'none') return { state: 'skipped' };
+  } catch (error) {
+    // The reading's own refusal to a reader who is no longer assigned is final; anything else is tried again.
+    heard.push(error);
+    if (error instanceof Error && error.message === 'This assessment insight is not assigned to you.') return { state: 'skipped' };
+  }
+  if (heard.some((error) => error instanceof AiAllowanceError)) return { state: 'held' };
+  return { state: heard.length ? 'failed' : 'done' };
+}
+
+async function claim(timer: Db, tenantId: string, now: Date): Promise<Job | undefined> {
+  const at = now.toISOString();
+  const [job] = await inTenant(timer, tenantId, (tx) => tx.execute<Job>(sql`
+    update onehr_read_ahead_job set state = 'running', claimed_at = ${at}::timestamptz, updated_at = ${at}::timestamptz, again = false,
+        attempts = case when state = 'failed' then 1 else attempts + 1 end
+     where id = (select id from onehr_read_ahead_job where tenant_id = ${tenantId} and (
+         (state = 'queued' and due_at <= ${at}::timestamptz)
+         or (state = 'running' and claimed_at <= ${at}::timestamptz - make_interval(mins => ${STALE_MINUTES}))
+         or (state = 'failed' and updated_at <= ${at}::timestamptz - make_interval(mins => ${FAILED_AGAIN_MINUTES})))
+       order by due_at, id limit 1 for update skip locked)
+    returning id, kind, review_id, context_id, reader_user_id, attempts`));
+  return job;
+}
+
+/** Writes a job's end. A save that landed while it ran queues it once more. */
+async function finish(timer: Db, tenantId: string, job: Job, outcome: Outcome, now: Date) {
+  const at = now.toISOString();
+  const held = outcome.state === 'held';
+  const retry = outcome.state === 'failed' && job.attempts < ATTEMPTS;
+  const state = held || retry ? 'queued' : outcome.state;
+  const wait = held ? FAILED_AGAIN_MINUTES : retry ? 2 * 2 ** (job.attempts - 1) : 0;
+  await inTenant(timer, tenantId, (tx) => tx.execute(sql`update onehr_read_ahead_job set
+      state = case when again then 'queued' else ${state} end,
+      attempts = case when again then 0 else ${held ? job.attempts - 1 : job.attempts}::integer end,
+      due_at = case when again then ${at}::timestamptz else ${at}::timestamptz + make_interval(mins => ${wait}) end,
+      again = false, claimed_at = null, updated_at = ${at}::timestamptz
+    where id = ${job.id} and tenant_id = ${tenantId}`));
+}
+
+/** One pass of the timer. One pass runs at a time; with the switch or the review missing it opens no connection. */
+export async function runReadAhead(timerUrl: string, open: () => { db: Db; close: () => Promise<void> }, tenantIds: readonly string[], options: ReadAheadOptions = {}): Promise<ReadAheadRun> {
+  const run: ReadAheadRun = { state: 'off', done: 0, skipped: 0, retried: 0, held: 0 };
+  if (!readAheadOn()) return run;
+  const clock = options.now ?? (() => new Date());
+  const runCap = options.runCap ?? cap('ONEHR_READ_AHEAD_RUN_CAP', 20);
+  const dayCap = options.dayCap ?? cap('ONEHR_READ_AHEAD_DAY_CAP', 200);
+  const lock = postgres(timerUrl, { max: 1, onnotice: () => {} });
+  try {
+    const [held] = await lock<{ ok: boolean }[]>`select pg_try_advisory_lock(hashtext('onehr-read-ahead')) as ok`;
+    if (!held?.ok) return { ...run, state: 'busy' };
+    run.state = 'ran';
+    const timer = open();
+    try {
+      let taken = 0;
+      for (const tenantId of tenantIds) {
+        await inTenant(timer.db, tenantId, (tx) => tx.execute(sql`delete from onehr_read_ahead_job where tenant_id = ${tenantId}
+          and queued_at <= ${clock().toISOString()}::timestamptz - make_interval(days => ${KEEP_DAYS}) and state <> 'running'`));
+        while (taken < runCap) {
+          const now = clock();
+          const [used] = await inTenant(timer.db, tenantId, (tx) => tx.execute<{ calls: number }>(sql`
+            select coalesce(sum(calls), 0)::integer as calls from onehr_read_ahead_job
+             where tenant_id = ${tenantId} and calls_on = ${todayInKualaLumpur(now)}::date`));
+          if (used.calls >= dayCap) break;
+          const job = await claim(timer.db, tenantId, now);
+          if (!job) break;
+          taken += 1;
+          const outcome: Outcome = job.attempts > ATTEMPTS ? { state: 'failed' } : await work(timer.db, tenantId, job, now);
+          await finish(timer.db, tenantId, job, outcome, clock());
+          if (outcome.state === 'done') run.done += 1;
+          else if (outcome.state === 'skipped') run.skipped += 1;
+          else if (outcome.state === 'failed') run.retried += 1;
+          else { run.held += 1; break; } // A provider limit is reached: nothing more for this tenant in this pass.
+        }
+      }
+    } finally {
+      await timer.close();
+    }
+    return run;
+  } finally {
+    await lock.end();
+  }
+}
