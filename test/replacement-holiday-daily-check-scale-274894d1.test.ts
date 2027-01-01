@@ -41,18 +41,20 @@ const print=(label:string,figures:Record<string,number>)=>console.log('DAILY_CHE
 async function timed(options?:Parameters<typeof sweepReplacementHolidayQueue>[1]){
  const started=performance.now(),pass=await sweepReplacementHolidayQueue(owner,options);return {pass,ms:Math.round(performance.now()-started)};
 }
-const everybody=async()=>Number((await owner.client`select count(*)::int as n from employment where tenant_id = ${b.tenantId}::uuid`)[0].n);
+/** Everybody, and those who still work there in November: the fixture has one in fifty who left in June and is given nothing. */
+const everybody=async()=>{const [row]=await owner.client`select count(*)::int as people, count(*) filter (where terminated_on is null)::int as working from employment where tenant_id = ${b.tenantId}::uuid`;return {people:Number(row.people),working:Number(row.working)};};
+const casesOf=async()=>Number((await owner.client`select count(*)::int as n from replacement_holiday where tenant_id = ${b.tenantId}::uuid and status = 'allocated'`)[0].n);
 /** The queue as the database leaves it when somebody changes something that reaches everybody. */
 const askForEverybody=()=>owner.client`update replacement_holiday_queue set requested_at = now() - interval '1 minute', generation = generation + 1, claimed_at = null, claimed_generation = null where tenant_id = ${b.tenantId}::uuid`;
 
 describe('the daily check at group scale (5,000 employments)',()=>{
  it('works out everybody once, and after that a day without a change costs one look at the queue',async()=>{
-  const people=await everybody();expect(people).toBeGreaterThanOrEqual(5_000);
+  const {people,working}=await everybody();expect(people).toBeGreaterThanOrEqual(5_000);
 
   // After the release: every employee has two days to get. One pass of the minute runner, inside its time.
   const first=await timed();
   print('first pass after the release',{...first.pass,ms:first.ms,msPerEmployee:Math.round(first.ms/first.pass.processed*10)/10});
-  expect(first.pass).toMatchObject({failed:0,review:0,changed:first.pass.processed*HOLIDAYS.length});expect(first.pass.processed).toBeGreaterThan(50);
+  expect(first.pass).toMatchObject({failed:0,review:0,changed:await casesOf()});expect(first.pass.processed).toBeGreaterThan(50);expect(first.pass.changed).toBeGreaterThan(first.pass.processed);
   expect(first.ms).toBeLessThanOrEqual(REPLACEMENT_SWEEP_BUDGET_MS+5_000);
 
   // The days of everybody else, in one statement as the following passes would leave them.
@@ -60,12 +62,12 @@ describe('the daily check at group scale (5,000 employments)',()=>{
    await tx`set local session_replication_role = replica`;
    await tx`insert into replacement_holiday (tenant_id, employment_id, company_id, source_holiday_id, source_date, source_name, policy_id, input_digest, status, replacement_date, reason)
      select e.tenant_id, e.id, e.company_id, h.id, h.holiday_date, h.name, (select p.id from replacement_holiday_policy p where p.tenant_id = e.tenant_id and p.company_id is null), 'fixture', 'allocated', h.holiday_date + 1, 'public_holiday_on_rest'
-     from employment e join holiday h on h.tenant_id = e.tenant_id and h.company_id = ${b.companyId}::uuid where e.tenant_id = ${b.tenantId}::uuid
+     from employment e join holiday h on h.tenant_id = e.tenant_id and h.company_id = ${b.companyId}::uuid where e.tenant_id = ${b.tenantId}::uuid and e.terminated_on is null
       and not exists (select 1 from replacement_holiday r where r.employment_id = e.id and r.source_holiday_id = h.id)`;
   });
   await owner.client.unsafe('analyze public.replacement_holiday, public.replacement_holiday_queue');
   const before=await owner.db.select({id:schema.replacementHoliday.id,updatedAt:schema.replacementHoliday.updatedAt}).from(schema.replacementHoliday).where(eq(schema.replacementHoliday.tenantId,b.tenantId)).orderBy(schema.replacementHoliday.id);
-  expect(before).toHaveLength(people*HOLIDAYS.length);
+  expect(before).toHaveLength(working*HOLIDAYS.length);
 
   // One claim, statement by statement: what 25 employees cost together.
   await askForEverybody();
