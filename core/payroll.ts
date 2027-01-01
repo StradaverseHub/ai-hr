@@ -183,7 +183,7 @@ import {
 // `saveTp3` read it, or the gate would guard a different number from the one at risk.
 import { deriveAccumulatorSeed } from './tp3';
 import { applyLoansForBatch, lockLoansForLedgerTx } from './loans';
-import { warnIfHolidaysIncomplete, holidayDatesFor, type HolidayCompletenessWarning } from './holidays';
+import { warnIfHolidaysIncomplete, originalHolidayDatesFor, type HolidayCompletenessWarning } from './holidays';
 import { calendarWindowInputsFrom, calendarWindowSql, type CalendarWindowInputs } from './calendar-window-inputs';
 import type { ShiftDifferential, PayRule, PayrollPolicyConfig } from '../db/schema';
 import {
@@ -5461,7 +5461,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       if (usesWorkingDayProration(prorationSettings)) {
         const holidays = (prorationSettings?.includeHoliday ?? false)
           ? new Set<string>() //              holidays count as worked days ⇒ empty exclusion set
-          : await holidayDatesFor(tx, { employmentId: e.employmentId, startDate: periodStart, endDate: periodEnd }, holidayWindows.get(e.employmentId));
+          : await originalHolidayDatesFor(tx, { employmentId: e.employmentId, startDate: periodStart, endDate: periodEnd }, holidayWindows.get(e.employmentId));
         opts.workingDayBasis = { roster: workingDayRoster(prorationSettings), holidays };
       }
       // c7fdfcf6 (Payroll Schedule) — the SALARY cut-off window for this employment (policy override → company
@@ -5503,11 +5503,12 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // rate from compensation.rate_amount. The former policy.payRule source (and its fallback) is gone —
       // it could never express one daily employee among monthly colleagues on the same policy (resolveRule
       // accepts a per_day rule only on a daily policy). Eligible days = the employee's working days
-      // (Mon–Fri) in the period, less public holidays, within their tenure window. Zero eligible days ⇒
+      // (Mon–Fri) in the period, less public holidays, within their tenure window. 274894d1: the calendar's own public
+      // holidays only, here and in the working-day divisors: a replacement public holiday is a paid day, so it stays one. Zero eligible days ⇒
       // basic = 0 (no divide-by-zero: this is a multiply, not a divide).
       if (e.payMode === 'daily' && e.rateAmount != null) {
         const rate = Number(e.rateAmount);
-        const dailyHolidays = await holidayDatesFor(tx, { employmentId: e.employmentId, startDate: periodStart, endDate: periodEnd }, holidayWindows.get(e.employmentId));
+        const dailyHolidays = await originalHolidayDatesFor(tx, { employmentId: e.employmentId, startDate: periodStart, endDate: periodEnd }, holidayWindows.get(e.employmentId));
         // 3c88d593 — clamped to this employer's entity segment, so a daily-rated employee who transferred
         // on the 11th is paid by the outgoing entity for the working days up to the 10th and by the
         // incoming one for the rest. Unsegmented ⇒ the stored dates ⇒ the identical count as before.
@@ -5689,7 +5690,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       })
       .map((e) => e.employmentId);
     for (const employmentId of wdEmpIds) {
-      const holidays = await holidayDatesFor(tx, { employmentId, startDate: periodStart, endDate: periodEnd }, holidayWindows.get(employmentId));
+      const holidays = await originalHolidayDatesFor(tx, { employmentId, startDate: periodStart, endDate: periodEnd }, holidayWindows.get(employmentId));
       const roster = [1, 2, 3, 4, 5]; // Mon–Fri working-day basis for the leave divisor (no Sat/Sun override here)
       let n = 0;
       for (let t = Date.parse(`${periodStart}T00:00:00Z`); t <= Date.parse(`${periodEnd}T00:00:00Z`); t += 86_400_000) {
@@ -13736,7 +13737,7 @@ export function leaverAdvisory(ctx: SessionContext, batchId: string): Promise<Le
         const encCfg = (await resolveAssignedPolicy(tx, l.employmentId))?.config ?? null;
         let workingDays = 0;
         if (encCfg?.leave?.encashmentDivisor === 'working_days') {
-          const holidays = await holidayDatesFor(tx, { employmentId: l.employmentId, startDate: start, endDate: end });
+          const holidays = await originalHolidayDatesFor(tx, { employmentId: l.employmentId, startDate: start, endDate: end });
           for (let t = Date.parse(`${start}T00:00:00Z`); t <= Date.parse(`${end}T00:00:00Z`); t += 86_400_000) {
             const d = new Date(t).toISOString().slice(0, 10);
             const iso = ((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1; // 1=Mon … 7=Sun

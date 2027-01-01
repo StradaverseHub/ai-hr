@@ -21,7 +21,7 @@ import {employmentInformationAt} from './information-correction-history';
 import {employment,companyPayrollConfig} from '../db/schema';
 import {eq} from 'drizzle-orm';
 import {lockAccessConfigurationTx} from './access-configuration-lock';
-import {holidayDatesFor} from './holidays';
+import {originalHolidayDatesFor} from './holidays';
 import {eligibleWorkingDays,payrollBasicSplit,payrollRateBasic,payrollRoundAmount} from '../lib/payroll-basic';
 import {isModuleEnabled,settingEnabled} from './entitlements';
 import {attendanceLineKind} from '../lib/attendance-deduction';
@@ -288,7 +288,7 @@ async function employeePayrollSourcesTx(tx:Tx,ctx:SessionContext,p:{companyId:st
  const segments=await companySegmentsForPeriodBulk(tx,[employmentId],start,end,new Map([[employmentId,dates.companyId]])),mine=segmentForCompany(segments.get(employmentId)??[],companyId);if(!mine||mine.split||asOf<mine.from||asOf>mine.to)throw unavailable('employer segment for the selected payroll month');
  const hired=mine&&mine.from>dates.hiredOn?mine.from:dates.hiredOn,terminated=mine&&mine.to<end?dates.terminatedOn&&dates.terminatedOn<mine.to?dates.terminatedOn:mine.to:dates.terminatedOn;
  const policy=await resolveAssignedPolicy(tx,employmentId),cfg=policy?.config??null,[companyCfg]=await tx.select().from(companyPayrollConfig).where(eq(companyPayrollConfig.companyId,companyId));
- const settings=resolveProrationSettings(cfg,{isHire:dates.hiredOn>start,isResign:!!dates.terminatedOn&&dates.terminatedOn<end}),divisorDays=prorationDivisorDays(settings,dim),window=cutOffWindowFor('salary',cfg,companyCfg??null,pricingPeriod),workingDayBasis=usesWorkingDayProration(settings)?{roster:workingDayRoster(settings),holidays:settings?.includeHoliday?new Set<string>():await holidayDatesFor(tx,{employmentId:employmentId,startDate:start,endDate:end})}:undefined;
+ const settings=resolveProrationSettings(cfg,{isHire:dates.hiredOn>start,isResign:!!dates.terminatedOn&&dates.terminatedOn<end}),divisorDays=prorationDivisorDays(settings,dim),window=cutOffWindowFor('salary',cfg,companyCfg??null,pricingPeriod),workingDayBasis=usesWorkingDayProration(settings)?{roster:workingDayRoster(settings),holidays:settings?.includeHoliday?new Set<string>():await originalHolidayDatesFor(tx,{employmentId:employmentId,startDate:start,endDate:end})}:undefined;
  const ratio=payrollProrationRatio(pricingPeriod,hired,terminated,{divisorDays:divisorDays===dim?undefined:divisorDays,workingDayBasis,window}),factor=divideFormulaDecimal(String(ratio.numerator),String(ratio.denominator)),legacyFactor=ratio.numerator/ratio.denominator;
  const hours=(await readPayrollAttendanceHoursTx(tx,{employmentIds:[employmentId],periodStart:start,periodEnd:end})).get(employmentId)??0;
  const {recurring,batch:batchRead}=await readPayrollComponentInputsTx(tx,{employmentIds:[employmentId],periodStart:start,periodEnd:end,batchId:run.batchId});
@@ -301,7 +301,7 @@ async function employeePayrollSourcesTx(tx:Tx,ctx:SessionContext,p:{companyId:st
  // The test's source evidence keeps its previous shape (and fingerprint) unless a row's own window prorates it.
  const recurringEvidence=recurring.map(({validFrom:_from,validTo:_to,beforeMonth:_before,...r})=>r),rowProration=components.flatMap(c=>c.prorationRatio&&'sourceId' in c?[{sourceId:(c as {sourceId:string}).sourceId,...c.prorationRatio}]:[]);
  let paidBasic=payrollRateBasic(Number(salary.basic),legacyFactor),basicEvidence:unknown={salary,salaryDate},split:ReturnType<typeof payrollBasicSplit>;
- if(salary.payMode==='daily'){if(salary.rateAmount===null)throw unavailable('daily rate');const holidays=await holidayDatesFor(tx,{employmentId:employmentId,startDate:start,endDate:end}),days=eligibleWorkingDays(pricingPeriod,hired,terminated,holidays);paidBasic=payrollRateBasic(Number(salary.rateAmount),days);basicEvidence={salary,salaryDate,days,holidays:[...holidays].sort()};}
+ if(salary.payMode==='daily'){if(salary.rateAmount===null)throw unavailable('daily rate');const holidays=await originalHolidayDatesFor(tx,{employmentId:employmentId,startDate:start,endDate:end}),days=eligibleWorkingDays(pricingPeriod,hired,terminated,holidays);paidBasic=payrollRateBasic(Number(salary.rateAmount),days);basicEvidence={salary,salaryDate,days,holidays:[...holidays].sort()};}
  else if(salary.payMode==='hourly'){if(salary.rateAmount===null)throw unavailable('hourly rate');paidBasic=payrollRateBasic(Number(salary.rateAmount),hours);basicEvidence={salary,salaryDate,hours};}
  else if(salary.payMode!=='custom_period'){const rows=await tx.execute<{id:string;basic:string;payMode:string;validFrom:string;validTo:string|null}>(sql`select id,basic_salary as basic,pay_mode as "payMode",valid_from::text as "validFrom",valid_to::text as "validTo" from compensation where employment_id=${employmentId}::uuid and valid_from<=${window.end}::date and (valid_to is null or valid_to>${window.start}::date) and superseded_at is null order by valid_from,id`);
   // d8da094f — the payroll run's own split for a month with more than one Basic Salary rate.

@@ -55,6 +55,16 @@ export const AttendanceException = z.enum(['late', 'under', 'odd']);
 export type AttendanceException = z.infer<typeof AttendanceException>;
 
 /**
+ * 274894d1: the day type that counts on a date with a public holiday or a replacement public holiday, and the other one that is true of it
+ * (for reference; null where no schedule is known). lib/day-type.ts decides. Absent on every other date and from an older server.
+ */
+export const DayUseV2 = z.object({
+  used: z.enum(['workday', 'rest_day', 'off_day', 'public_holiday', 'replacement_holiday']),
+  also: z.object({ kind: z.enum(['workday', 'rest_day', 'off_day', 'public_holiday']), movedTo: isoDate.optional() }).nullable(),
+});
+export type DayUseV2 = z.infer<typeof DayUseV2>;
+
+/**
  * One day, in four separate parts that are never merged:
  *   schedule  what the day was scheduled as (the engine's shift display, day type and the context of a no-row day);
  *   punches   the clockings in force on record for the day, as evidence, in the kernel's order (voided originals are
@@ -77,6 +87,7 @@ export const AttendanceDayV2 = z.object({
     rosteredRest: z.boolean(),
     dayType: z.enum(['workday', 'rest_day', 'holiday']).nullable(),
     context: z.enum(['on_leave', 'holiday', 'rest_day']).nullable(),
+    dayUse: DayUseV2.optional(),
   }),
   punches: z.array(z.object({ at: clock, direction: z.enum(['in', 'out']) })).max(100),
   outcome: z.object({
@@ -119,6 +130,7 @@ export const AttendanceRosterDayV2 = z.object({
   shift: z.object({ code: name, name, start: clock.nullable(), end: clock.nullable(), crossesMidnight: z.boolean(), workingMinutes: z.number() }).nullable(),
   plannedMinutes: z.number(),
   note: text(2000).nullable(),
+  dayUse: DayUseV2.optional(),
 });
 export type AttendanceRosterDayV2 = z.infer<typeof AttendanceRosterDayV2>;
 export const AttendanceRosterV2 = z.object({

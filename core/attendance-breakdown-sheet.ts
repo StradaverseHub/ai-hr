@@ -6,6 +6,7 @@
  * Text cells are always written as Excel inline strings (core/../lib/transaction-xlsx-stream.ts), so a value beginning
  * with = + - @ stays text and is never a formula. Q1 (plan): the file keeps the overtime minutes by rate.
  */
+import {formatDmy} from '../lib/date-display';
 import type {TransactionCell} from '../lib/transaction-xlsx-stream';
 import type {BreakdownDay, BreakdownMinutes, BreakdownMoney, BreakdownPeriod, BreakdownPosting} from './attendance-breakdown-read';
 
@@ -14,14 +15,14 @@ export type BreakdownText = (key: string, values?: Record<string, string | numbe
 /** Every key the sheet and the screen read, so a guard test can check each one exists in every locale. */
 export const BREAKDOWN_TEXT_KEYS = [
   'sheetDaily', 'sheetPeriods',
-  'col.employeeId', 'col.employeeName', 'col.date', 'col.dayType', 'col.shift', 'col.clockIn', 'col.clockOut', 'col.actualHours',
+  'col.employeeId', 'col.employeeName', 'col.date', 'col.dayType', 'col.dayAlso', 'col.shift', 'col.clockIn', 'col.clockOut', 'col.actualHours',
   'col.normalHours', 'col.break', 'col.lateIn', 'col.earlyOut', 'col.graceLate', 'col.graceEarlyOut', 'col.shortHours',
   'col.incomplete', 'col.absent', 'col.status', 'col.otActual', 'col.otEligible', 'col.otApproved', 'col.otPayable', 'col.otPayItemCode',
   'col.otPayItemName', 'col.otUnit', 'col.otQuantity', 'col.otAmount', 'col.otPosting', 'col.otPattern', 'col.otFlat', 'col.ot00',
   'col.ot10', 'col.ot15', 'col.ot20', 'col.ot30', 'col.otOther', 'col.allowanceDays', 'col.absenceDeducted',
   'col.type', 'col.code', 'col.description', 'col.periodFrom', 'col.periodTo', 'col.payItemCode', 'col.payItemName', 'col.qualified',
   'col.quantity', 'col.unit', 'col.amount', 'col.posting', 'col.payMonth', 'col.reasons',
-  'dayType.normal', 'dayType.off', 'dayType.rest', 'dayType.holiday',
+  'dayType.normal', 'dayType.off', 'dayType.rest', 'dayType.holiday', 'dayType.replacement', 'alsoMoved', 'alsoShift',
   'kind.allowance', 'kind.absence', 'kind.formula',
   'unit.minutes', 'unit.hours', 'unit.days', 'unit.amount',
   'posting.notSent', 'posting.provisional', 'posting.final',
@@ -45,8 +46,13 @@ const minutesCell = (m: BreakdownMinutes, t: BreakdownText): TransactionCell =>
 const n = (v: number | null): TransactionCell => v ?? null;
 const yesNo = (v: boolean, t: BreakdownText) => t(v ? 'yes' : 'no');
 
+/** What is also true of the date, for reference: the screen's column and the file's say the same. */
+export const dayAlsoText = ({dayAlso: also, shiftCode}: Pick<BreakdownDay, 'dayAlso' | 'shiftCode'>, t: BreakdownText): string => !also ? DASH
+  : also.movedTo ? t('alsoMoved', {date: formatDmy(also.movedTo)})
+    : also.dayType === 'normal' && shiftCode ? t('alsoShift', {day: t('dayType.normal'), shift: shiftCode}) : t('dayType.' + also.dayType);
+
 export function breakdownDailyHeaders(t: BreakdownText): string[] {
-  return ['employeeId', 'employeeName', 'date', 'dayType', 'shift', 'clockIn', 'clockOut', 'actualHours', 'normalHours', 'break', 'lateIn',
+  return ['employeeId', 'employeeName', 'date', 'dayType', 'dayAlso', 'shift', 'clockIn', 'clockOut', 'actualHours', 'normalHours', 'break', 'lateIn',
     'earlyOut', 'graceLate', 'graceEarlyOut', 'shortHours', 'incomplete', 'absent', 'status', 'otActual', 'otEligible', 'otApproved',
     'otPayable', 'otPayItemCode', 'otPayItemName', 'otUnit', 'otQuantity', 'otAmount', 'otPosting', 'otPattern', 'otFlat', 'ot00', 'ot10',
     'ot15', 'ot20', 'ot30', 'otOther', 'allowanceDays', 'absenceDeducted'].map((key) => t('col.' + key));
@@ -65,7 +71,7 @@ export function breakdownDailyCells(d: BreakdownDay, t: BreakdownText, statusTex
   const legacy = ot.kind === 'legacy' ? ot.byRate : null;
   const rate = (v: number | null | undefined): TransactionCell => legacy ? v ?? null : null;
   return [
-    d.employeeCode ?? DASH, d.name, {date: d.date}, t('dayType.' + d.dayType), d.shiftCode ?? DASH, d.checkIn ?? DASH, d.checkOut ?? DASH,
+    d.employeeCode ?? DASH, d.name, {date: d.date}, t('dayType.' + d.dayType), dayAlsoText(d, t), d.shiftCode ?? DASH, d.checkIn ?? DASH, d.checkOut ?? DASH,
     n(d.workedMinutes), n(d.normalMinutes), n(d.breakMinutes), n(d.lateMinutes), n(d.earlyOutMinutes), n(d.lateGraceMinutes), n(d.earlyOutGraceMinutes),
     n(d.shortMinutes), yesNo(d.incomplete, t), yesNo(d.absent, t), statusText,
     ot.kind === 'none' ? null : ot.kind === 'not_recorded' ? t('notRecorded') : n(ot.actualMinutes),

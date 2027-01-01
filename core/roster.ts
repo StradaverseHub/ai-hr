@@ -46,7 +46,8 @@ import {
   weekLookupTx,
 } from './attendance';
 import { breakRowMinutes, checkBreakRow, findBreakOverlaps } from './shift-break-rules';
-import { holidayCalendarFactsByEmployment } from './holidays';
+import { holidayCalendarFactsByEmployment, holidayDaysFor } from './holidays';
+import { holidayOnDay } from '../lib/day-type';
 import { approvedLeavePresenceByEmploymentTx, lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyReadConfigurationTx, lockLeaveDependencyConfigurationTx, LeaveDependencyUnavailable } from '../packs/leave/service';
 import {lockAccessConfigurationTx,lockAccessConfigurationWriteTx} from './access-configuration-lock';
 import {chunkDeadline,lockOperatorChunkTx} from './operator-chunks';
@@ -64,10 +65,12 @@ import {
   monthRange,
   cellIsWorking,
   resolveRosterCell,
+  rosterDayUse,
   rotationDayForUsual,
   shiftCodeOf,
   type AssignedCell,
   type ResolvedCell,
+  type RosterHoliday,
   type UsualShift,
 } from '../lib/roster-month';
 import { normalizeShiftColor } from '../lib/shift-visual';
@@ -2842,6 +2845,8 @@ export type UsualShiftRow = {
   /** ISO weekdays the shift works (1=Mon…7=Sun). NULL ⇒ the shift schedules nothing (same as scheduleFor). */
   pattern: number[] | null;
   halfPattern: number[] | null;
+  /** The days of that week that are off days; the other days without work are rest days. */
+  offPattern?: number[] | null;
 };
 
 /**
@@ -2893,7 +2898,7 @@ export function usualShiftsFor(ctx: SessionContext, employmentIds: string[], exi
       const week=lookup(groupRuleId ?? shiftRuleId, { pattern: r.pattern, halfPattern, offPattern });
       const ids = new Set(rotations.flatMap(v=>v.allowedShiftIds));
       return [{...r,shiftId:r.shiftId??'',code:r.code??null,name:r.name??'',startTime:r.startTime??'00:00:00',endTime:r.endTime??'00:00:00',
-        pattern:week.pattern,halfPattern:week.halfPattern??null,
+        pattern:week.pattern,halfPattern:week.halfPattern??null,...(week.offPattern?.length?{offPattern:week.offPattern}:{}),
         ...(rotations.length?{noDefault:!r.shiftId,rotations:rotations.map(({ruleId,effectiveFrom,anchorDate,unit,length,days})=>({ruleId,effectiveFrom,anchorDate,unit,length,days})),...(periods.length?{rotationPeriods:periods}:{}),
           rotationShifts:rotationLookup.shifts.filter(s=>ids.has(s.id))}:{})}];
     });
@@ -2939,7 +2944,7 @@ export type RosterMonthView = {
   /** `employmentId|date` → what is STORED (null for the dates nobody rostered). */
   cells: Record<string, AssignedCell>;
   /** Independent authorised day facts; never shift assignments or medical details. */
-  dayContext: Record<string, { publicHoliday?: true; replacementHoliday?: true; approvedLeave?: 'full_day' | 'part_day' }>;
+  dayContext: Record<string, RosterHoliday & { approvedLeave?: 'full_day' | 'part_day' }>;
   /** employmentId → usual shift, for the grey ghost cells and the OFF markers. */
   usual: Record<string, UsualShift>;
   usualNames: Record<string, { code: string | null; name: string }>;
@@ -3115,7 +3120,7 @@ export async function hydrateRosterWindow(
   const usual: Record<string, UsualShift> = {};
   const usualNames: Record<string, { code: string | null; name: string }> = {};
   for (const u of usualRows) {
-    usual[u.employmentId] = { shiftId: u.shiftId, pattern: u.pattern, ...(u.rotations?.length?{noDefault:u.noDefault,rotations:u.rotations,rotationPeriods:u.rotationPeriods}:{}), ...(u.halfPattern?.length?{halfPattern:u.halfPattern}:{}) };
+    usual[u.employmentId] = { shiftId: u.shiftId, pattern: u.pattern, ...(u.rotations?.length?{noDefault:u.noDefault,rotations:u.rotations,rotationPeriods:u.rotationPeriods}:{}), ...(u.halfPattern?.length?{halfPattern:u.halfPattern}:{}), ...(u.offPattern?.length?{offPattern:u.offPattern}:{}) };
     usualNames[u.shiftId] = { code: u.code, name: u.name };
     for(const sh of u.rotationShifts??[]) usualNames[sh.id]={code:sh.code,name:sh.name};
   }
@@ -3127,6 +3132,8 @@ export async function hydrateRosterWindow(
     for (const id of visible) for (const date of dates) {
       const facts: RosterMonthView['dayContext'][string] = {};
       if (calendar.holidays.get(id)?.has(date)) facts.publicHoliday = true;
+      const movedTo = calendar.days.get(id)?.movedTo.get(date);
+      if (movedTo) facts.movedTo = movedTo;
       if (calendar.replacements.get(id)?.has(date)) facts.replacementHoliday = true;
       const presence = leave.get(id)?.get(date);
       if (presence) facts.approvedLeave = presence;
@@ -3556,6 +3563,8 @@ export type MyRosterDay = {
    * belongs in `assignShift`, is a kernel WRITE change, and is not this item's to make.
    */
   note: string | null;
+  /** 274894d1 — the day type that counts and the other one, on a date with a public holiday or a replacement public holiday. */
+  dayUse?: NonNullable<ReturnType<typeof rosterDayUse>>;
 };
 
 export type MyRosterView = {
@@ -3626,7 +3635,7 @@ export async function myRosterWindow(
 
   return withTenant(ctx, async (tx) => {
     const usualRow = usualRows[0] ?? null;
-    const usual: UsualShift | null = usualRow ? { shiftId: usualRow.shiftId, pattern: usualRow.pattern, ...(usualRow.rotations?.length?{noDefault:usualRow.noDefault,rotations:usualRow.rotations,rotationPeriods:usualRow.rotationPeriods}:{}), ...(usualRow.halfPattern?.length?{halfPattern:usualRow.halfPattern}:{}) } : null;
+    const usual: UsualShift | null = usualRow ? { shiftId: usualRow.shiftId, pattern: usualRow.pattern, ...(usualRow.rotations?.length?{noDefault:usualRow.noDefault,rotations:usualRow.rotations,rotationPeriods:usualRow.rotationPeriods}:{}), ...(usualRow.halfPattern?.length?{halfPattern:usualRow.halfPattern}:{}), ...(usualRow.offPattern?.length?{offPattern:usualRow.offPattern}:{}) } : null;
 
     // Only the shifts this window actually references — the legend names what is on screen, and a
     // tenant-wide shift list would serialise every template the company has ever authored into the
@@ -3674,6 +3683,7 @@ export async function myRosterWindow(
     );
 
     const assigned = new Map<string, (typeof roster)[number]>(roster.map((r) => [r.shiftDate, r]));
+    const holidays = await holidayDaysFor(tx, { employmentId: me.employmentId, startDate: p.from, endDate: p.to });
 
     const days: MyRosterDay[] = datesBetween(p.from, p.to).map((date) => {
       const row = assigned.get(date);
@@ -3687,6 +3697,9 @@ export async function myRosterWindow(
       const schedule=baseShift?workingShiftSchedule(scheduleInputs.get(baseShift.id)!,kind):null;
       const sh=baseShift&&schedule?{...baseShift,startTime:schedule.shiftStart,endTime:schedule.shiftEnd,
         workingMinutes:schedule.normalMinutes}:baseShift;
+      const holiday = holidayOnDay(holidays, date);
+      const dayUse = rosterDayUse(date, cell, usual, { ...(holiday.original ? { publicHoliday: true } : {}),
+        ...(holiday.movedTo ? { movedTo: holiday.movedTo } : {}), ...(holiday.replacementFor ? { replacementHoliday: true } : {}) });
       return {
         date,
         cell,
@@ -3694,6 +3707,7 @@ export async function myRosterWindow(
         plannedMinutes: sh ? sh.workingMinutes : 0,
         // Only a rostered date can carry a note; a ghosted date has no row behind it.
         note: row?.note ?? null,
+        ...(dayUse ? { dayUse } : {}),
       };
     });
 

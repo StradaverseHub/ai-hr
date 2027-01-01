@@ -21,6 +21,7 @@ import type {FormulaOvertimeRecord} from '../lib/overtime-records';
  * single "On Leave". Do not fabricate sub-codes here.
  */
 import type { DayType } from './attendance';
+import type { DayUse } from '../lib/day-type';
 
 /** A no-work day (rest / off / holiday / leave / plain absence) carries no attendance row. */
 export type DayContext = 'on_leave' | 'holiday' | 'rest_day' | null;
@@ -35,6 +36,8 @@ export type AttendanceDeriveRow = {
   checkInAt: string | null;
   checkOutAt: string | null;
   dayType: DayType | null;
+  /** 274894d1: the day type used and the other one true of the date. Absent when the date has one only. */
+  dayUse?: DayUse;
   workedMinutes: number | null;
   /** Net scheduled work minutes for the resolved shift/policy that day; null on a no-work (rest/off) day. */
   scheduledMinutes: number | null;
@@ -207,15 +210,17 @@ export type AttendanceStatus = 'exempt' | 'present' | 'absent' | 'rest' | 'off' 
  *     present all read as Present; their irregularity surfaces via flagOf.)
  *   • No row → the context that explains it: on_leave → On Leave; holiday → PH; rest_day → Rest when it
  *     came from an explicit rostered rest day, else OFF (a policy / default-shift pattern non-working day).
+ *     A rest day whose public holiday was given another date (274894d1) is Rest on every schedule: that it is the
+ *     rest day, and not an off day, is why the holiday moved.
  *   • No row, no context, a working day → Absent.
  */
-export function statusOf(row: Pick<AttendanceDeriveRow, 'attendanceId' | 'status' | 'context' | 'isRosterRest' | 'exceptionExempt'>): AttendanceStatus {
+export function statusOf(row: Pick<AttendanceDeriveRow, 'attendanceId' | 'status' | 'context' | 'isRosterRest' | 'exceptionExempt' | 'dayUse'>): AttendanceStatus {
   if (row.attendanceId && row.status) {
     return row.status === 'absent' ? row.exceptionExempt?'exempt':'absent' : 'present';
   }
   if (row.context === 'on_leave') return 'on_leave';
   if (row.context === 'holiday') return 'ph';
-  if (row.context === 'rest_day') return row.isRosterRest ? 'rest' : 'off';
+  if (row.context === 'rest_day') return row.isRosterRest || row.dayUse?.used === 'rest_day' ? 'rest' : 'off';
   return row.exceptionExempt?'exempt':'absent';
 }
 

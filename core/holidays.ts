@@ -52,7 +52,8 @@
 import { and, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {holidayCalendarOnTx, holidayCalendarPeriodsByEmploymentTx, holidayCalendarWindows, type HolidayCalendarPeriod} from './holiday-calendar-read';
-import {replacementHolidayDatesByEmployment,replacementHolidayCalendarProjectionsTx,type ReplacementHolidayCalendarProjection} from './holiday-replacement-read';
+import {replacementHolidayMovesTx,replacementHolidayCalendarProjectionsTx,type ReplacementHolidayCalendarProjection} from './holiday-replacement-read';
+import {allHolidayDates,holidayDaysFrom,type HolidayDays} from '../lib/day-type';
 import type {OriginalHoliday} from '../lib/holiday-replacement';
 import {companySegmentsForPeriod,companySegmentsForPeriodBulk,entitySegmentRow,tenureClampedCompanySegments,type CompanySegment} from './employment-company';
 import {readOriginalCalendarFactsTx,sharedCalendarWindowInputs,stagedHomeReads,type CalendarWindowHoliday,type CalendarWindowInputs,type OriginalCalendarFacts} from './calendar-window-inputs';
@@ -371,11 +372,16 @@ export async function originalHolidayCalendarsTx(tx:Tx,p:{employmentIds:readonly
  return out;
 }
 export async function originalHolidayDatesFor(tx:Tx,p:HolidayWindow,pre?:CalendarWindowInputs|null){return new Set((await originalHolidayCalendarFor(tx,p,pre)).map(h=>h.date));}
-/** Effective holiday set: original calendar plus this employee's retained replacement projection. */
+/** Effective holiday set: original calendar plus this employee's retained replacement projection. For what is never leave and never an
+ *  absence. What the date COUNTS as (and pays) is decided by lib/day-type.ts over `holidayDaysFor`. */
 export async function holidayDatesFor(tx:Tx,p:HolidayWindow,pre?:CalendarWindowInputs|null):Promise<Set<string>>{
- const originals=await originalHolidayDatesFor(tx,p,pre);
- const replacements=await replacementHolidayDatesByEmployment(tx,{employmentIds:[p.employmentId],startDate:p.startDate,endDate:p.endDate},pre);
- return new Set([...originals,...replacements.get(p.employmentId)??[]]);
+ return allHolidayDates(await holidayDaysFor(tx,p,pre));
+}
+/** 274894d1 — the same two owners, kept apart: the public holidays of the calendar, the date each one was moved to, and the dates that
+ *  replace one. What `decideDay` (lib/day-type.ts) needs of the calendar, in the statements `holidayDatesFor` sends. */
+export async function holidayDaysFor(tx:Tx,p:HolidayWindow,pre?:CalendarWindowInputs|null):Promise<HolidayDays>{
+ const originals=await originalHolidayCalendarFor(tx,p,pre);
+ return holidayDaysFrom(originals,await replacementHolidayMovesTx(tx,{employmentIds:[p.employmentId],startDate:p.startDate,endDate:p.endDate},pre),p);
 }
 
 /** 66b9acc6 (stage 2) — the switch rehearsal (core/holiday-group-year-rehearsal.ts). Both sides run the ONE resolution
@@ -786,10 +792,10 @@ export function holidayMemoKey(i: HolidayMemoInputs): string {
 export async function holidayCalendarFactsByEmployment(
   tx: Tx,
   { employmentIds, startDate, endDate }: { employmentIds: readonly string[]; startDate: string; endDate: string },
-): Promise<{ holidays: Map<string, Set<string>>; replacements: Map<string, Set<string>> }> {
+): Promise<{ holidays: Map<string, Set<string>>; replacements: Map<string, Set<string>>; days: Map<string, HolidayDays> }> {
   const ids = [...new Set(employmentIds)];
-  const out = new Map<string, Set<string>>();
-  if (ids.length === 0) return { holidays: out, replacements: new Map() };
+  const originals = new Map<string, OriginalHoliday[]>();
+  if (ids.length === 0) return { holidays: new Map(), replacements: new Map(), days: new Map() };
 
   const emps = await tx
     .select({
@@ -805,11 +811,11 @@ export async function holidayCalendarFactsByEmployment(
   const calendars=await holidayCalendarPeriodsByEmploymentTx(tx,emps.map(e=>e.employmentId),startDate,endDate);
   const empById = new Map(emps.map((e) => [e.employmentId, e]));
 
-  const memo = new Map<string, Set<string>>();
+  const memo = new Map<string, OriginalHoliday[]>();
   for (const id of ids) {
     const e = empById.get(id);
     if (!e) {
-      out.set(id, new Set<string>());
+      originals.set(id, []);
       continue;
     }
     const one = { employmentId: id, startDate, endDate };
@@ -820,15 +826,22 @@ export async function holidayCalendarFactsByEmployment(
       companySegments:segments.get(id)??[],
       calendarPeriods:calendars.get(id)??[],
     });
-    let dates = memo.get(key);
-    if (!dates) {
-      dates = await originalHolidayDatesFor(tx, one);
-      memo.set(key, dates);
+    let rows = memo.get(key);
+    if (!rows) {
+      rows = await originalHolidayCalendarFor(tx, one);
+      memo.set(key, rows);
     }
-    out.set(id, new Set(dates));
+    originals.set(id, rows);
   }
-  const replacements=await replacementHolidayDatesByEmployment(tx,{employmentIds:ids,startDate,endDate});
-  return { holidays: out, replacements };
+  const moves = new Map<string, ReplacementHolidayCalendarProjection[]>();
+  for (const row of await replacementHolidayMovesTx(tx,{employmentIds:ids,startDate,endDate})) moves.set(row.employmentId, [...(moves.get(row.employmentId) ?? []), row]);
+  // The calendar is shared by everybody who follows it; the replacement dates are one employee's own.
+  const days = new Map(ids.map((id) => [id, holidayDaysFrom(originals.get(id) ?? [], moves.get(id) ?? [], { startDate, endDate })]));
+  return {
+    days,
+    holidays: new Map([...days].map(([id, own]) => [id, new Set(own.originals)])),
+    replacements: new Map([...days].filter(([, own]) => own.replacementFor.size > 0).map(([id, own]) => [id, new Set(own.replacementFor.keys())])),
+  };
 }
 
 /** Existing consumers need the union; display consumers can retain the two proven calendar facts. */
