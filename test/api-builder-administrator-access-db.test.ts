@@ -117,6 +117,7 @@ const rows=(legacyKey:string)=>THREE.map(capability_id=>({legacy_key:legacyKey,c
 beforeAll(async()=>{
  vi.stubEnv('AI_CONFIG_SECRET','fictional-api-builder-admin-passphrase-0123456789');
  await migrateTestDb();await resetDb();b=await seedBase();
+ await owner.db.execute(sql`update access_capability set supported=true,bindings='[{"owner":"assistant-workforce-profile-fixture","operation":"read-write"}]'::jsonb where id in ('workforce.view','workforce.maintain')`);
  // resetDb leaves the permission catalogue as an earlier test file in this database left it (assistant-workforce-profile-maintenance
  // binds two of these to a fixture, and a publication refuses that). Start from the migrated one, as workforce-capability-publication does.
  await owner.client`delete from app.access_capability_tenant_publication`;await owner.client`delete from app.access_capability_publication`;
