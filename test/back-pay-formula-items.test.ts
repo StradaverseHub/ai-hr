@@ -47,7 +47,7 @@ import type { SessionContext } from '../db/client';
 import { calculateBackPayAction } from '../app/payroll/back-pay/actions';
 import { GET as exportBackPay } from '../app/payroll/back-pay/export/route';
 import BackPayPage from '../app/payroll/back-pay/page';
-import { approveAndPostBackPay, backPayRunDetail, calculateBackPay, listBackPayRuns } from '../core/back-pay';
+import { approveAndPostBackPay, backPayRunDetail, calculateBackPay, listBackPayRuns, cancelBackPayRun } from '../core/back-pay';
 import { setCompensation } from '../core/comp';
 import { hireEmployee } from '../core/org';
 import { seedPayComponentCatalog, setEmploymentPayComponent, upsertPayComponent, type PayComponentInput } from '../core/pay-components';
@@ -234,11 +234,12 @@ describe('Back Pay with a pay item worked out by a saved formula', () => {
     await raise(ann, 6000, exact ? from : `${MARCH}-01`);
 
     // Both amounts are worked out the way payroll does now, so the difference is the salary change and nothing else.
-    const { row } = await calculate();
+    const { row, runId } = await calculate();
     expect(row(ann, 'SKILL')).toMatchObject({ needsReview: false, reviewReason: null });
     expect(row(ann, 'SKILL')?.byPeriod[MARCH]).toMatchObject({ old: now, new: raised });
 
     // Ten sen away is not the same calculation: no amount is claimed.
+    await cancelBackPayRun(ctx, { runId });
     await savedAs(march, 'SKILL', earlier, (Number(earlier) + 0.1).toFixed(2));
     expect((await calculate()).row(ann, 'SKILL')).toMatchObject({ needsReview: true, reviewReason: 'formulaNotReadBack' });
   });

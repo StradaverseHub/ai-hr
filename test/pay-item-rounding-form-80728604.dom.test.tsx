@@ -11,7 +11,8 @@ const actions=vi.hoisted(()=>({draft:vi.fn(),preview:vi.fn(),search:vi.fn(),crea
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn()})}));
 vi.mock('next-intl/server',()=>({getTranslations:async()=>Object.assign((key:string)=>typeof text[key]==='string'?text[key]:key,{has:()=>true})}));
 vi.mock('next/link',()=>({default:({children,...props}:{children:ReactNode})=>createElement('a',props,children)}));
-vi.mock('../components/ui',()=>({
+vi.mock('../components/ui',async()=>({
+ ...await vi.importActual<typeof import('../components/ui')>('../components/ui'),
  Card:({children,...props}:{children:ReactNode})=>createElement('section',props,children),
  ErrorBanner:()=>null,
  Field:({label,children}:{label:ReactNode;children:ReactNode})=>createElement('label',null,createElement('span',null,label),children),

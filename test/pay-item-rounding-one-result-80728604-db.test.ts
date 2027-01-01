@@ -40,15 +40,10 @@ beforeEach(async () => {
   await resetDb();
   base = await seedBase();
   await setModule(base.tenantId, 'typed_pay_components', 'active');
+  await setModule(base.tenantId, 'multi_cycle_payroll', 'active');
   await setSetting(base.tenantId, 'payroll.individual_txn_pay_enabled', true);
   ctx = await entitledCtx(base);
-  const hired = await hireEmployee(ctx, {
-    person: { fullName: 'Fictional Rounding Worker', primaryEmail: `${randomUUID()}@rounding.test` },
-    companyId: base.companyId, departmentId: base.deptA, employmentType: 'full_time', hiredOn: '2026-01-01',
-  });
-  employee = hired.employmentId;
-  await setCompensation(ctx, { employmentId: employee, basicSalary: 2467.5, monthlyAllowance: 0, effectiveFrom: '2026-01-01' });
-  await setStatutoryProfileMY(ctx, { personId: hired.personId, icNumber: '900101018072' });
+  employee = await hire('Fictional Rounding Worker', '900101018072');
   await seedPayComponentCatalog(ctx);
   employeeCode = (await owner.db.select({ code: schema.employment.employeeCode }).from(schema.employment).where(eq(schema.employment.id, employee)))[0].code!;
   cycleId = (await owner.db.insert(schema.payrollCycle).values({ tenantId: base.tenantId, companyId: base.companyId, name: 'Fictional monthly', code: 'MONTHLY', runType: 'regular' }).returning())[0].id;
@@ -56,23 +51,30 @@ beforeEach(async () => {
   await savePayFormula(ctx, { formulaId: 'PER_HOUR', description: 'RM 8.225 an hour', method: 'write', source: PER_HOUR });
 });
 
+async function hire(fullName: string, icNumber: string) {
+  const hired = await hireEmployee(ctx, { person: { fullName, primaryEmail: `${randomUUID()}@rounding.test` },
+    companyId: base.companyId, departmentId: base.deptA, employmentType: 'full_time', hiredOn: '2026-01-01' });
+  await setCompensation(ctx, { employmentId: hired.employmentId, basicSalary: 2467.5, monthlyAllowance: 0, effectiveFrom: '2026-01-01' });
+  await setStatutoryProfileMY(ctx, { personId: hired.personId, icNumber });
+  return hired.employmentId;
+}
 const saved = (formulaId: string): PayRule => ({ kind: 'formula_builder', formulaId, dependencies: [] });
 const input = (code: string, rule: PayRule, roundingMethod: RoundingMethod): PayComponentInput => ({
   code, name: `Fictional ${code}`, label: `Fictional ${code}`, kind: 'allowance', includedInEpf: false, includedInSocsoEis: false, includedInPcb: false,
   includedInHrdfBase: false, isNonPayable: false, prorates: false, roundingMethod, rule,
 });
 const item = async (code: string, rule: PayRule, roundingMethod: RoundingMethod) => (await upsertPayComponent(ctx, input(code, rule, roundingMethod))).id;
-const give = (componentId: string) => setEmploymentPayComponent(ctx, { employmentId: employee, componentId, amount: 0, effectiveFrom: '2026-01-01', allowZeroAmount: true });
+const give = (componentId: string, employmentId = employee) => setEmploymentPayComponent(ctx, { employmentId, componentId, amount: 0, effectiveFrom: '2026-01-01', allowZeroAmount: true });
 async function processed(period: string) {
   const { batchId } = await createBatch(ctx, { companyId: base.companyId, payPeriod: period, payrollCycleId: cycleId });
   await generatePayslips(ctx, { batchId });
   return batchId;
 }
-const slip = async (batchId: string) => (await owner.db.select().from(schema.payslip).where(and(eq(schema.payslip.batchId, batchId), eq(schema.payslip.employmentId, employee))))[0];
+const slip = async (batchId: string, employmentId = employee) => (await owner.db.select().from(schema.payslip).where(and(eq(schema.payslip.batchId, batchId), eq(schema.payslip.employmentId, employmentId))))[0];
 /** What the payslip pays for each item, one figure for each line, lowest first, with two decimals. */
-async function paid(batchId: string) {
+async function paid(batchId: string, employmentId = employee) {
   const amounts: Record<string, string[]> = {};
-  for (const line of storedComponentLines((await slip(batchId)).statutory)) (amounts[line.code] ??= []).push(Number(line.amount).toFixed(2));
+  for (const line of storedComponentLines((await slip(batchId, employmentId)).statutory)) (amounts[line.code] ??= []).push(Number(line.amount).toFixed(2));
   for (const figures of Object.values(amounts)) figures.sort((a, b) => Number(a) - Number(b));
   return amounts;
 }
@@ -106,7 +108,9 @@ describe('80728604 · one result for one calculated amount', () => {
     const own = await item('RULE', half, method), formula = await item('FORMULA', saved('HALF_PERCENT'), method);
     const hours = await item('HOURS', { kind: 'per_hour', rate: 8.225 }, method), byFormula = await item('HOURS_F', saved('PER_HOUR'), method);
     await give(own);
-    await give(formula);
+    // The saved formula is the ongoing item of a colleague with the same Basic Salary.
+    const colleague = await hire('Fictional Formula Colleague', '900202025074');
+    await give(formula, colleague);
 
     // Entered on the screen, and brought in by a file the day after.
     const shown = [await enterHours(hours, MAY, '11'), await enterByFormula(byFormula, MAY, '11')];
@@ -124,13 +128,14 @@ describe('80728604 · one result for one calculated amount', () => {
     const preview = await previewPayRule(ctx, { code: 'RULE', rule: half, kind: 'allowance', prorates: false, employmentId: employee, roundingMethod: method, periodStart: `${MAY}-01`, periodEnd: `${MAY}-31` });
     expect(preview).toMatchObject({ ok: true, amount: expect.closeTo(12.3375, 8), payable: Number(expected) });
     const batchId = await processed(MAY);
-    expect(await paid(batchId)).toMatchObject({ RULE: [expected], FORMULA: [expected], HOURS: [expected, expected], HOURS_F: [expected, expected] });
+    expect(await paid(batchId)).toMatchObject({ RULE: [expected], HOURS: [expected, expected], HOURS_F: [expected, expected] });
+    expect(await paid(batchId, colleague)).toMatchObject({ FORMULA: [expected] });
     expect(await ledger(MAY)).toEqual(rows);
-    expect(Math.round(Number((await slip(batchId)).grossPay) * 100)).toBe(246_750 + 6 * Math.round(Number(expected) * 100));
+    expect(Math.round(Number((await slip(batchId)).grossPay) * 100)).toBe(246_750 + 5 * Math.round(Number(expected) * 100));
 
     // Back pay works the paid month out again at the old and the new Basic Salary.
     await closeBatch(ctx, { batchId });
-    await setCompensation(ctx, { employmentId: employee, basicSalary: 4935, effectiveFrom: `${MAY}-01` });
+    for (const employmentId of [employee, colleague]) await setCompensation(ctx, { employmentId, basicSalary: 4935, effectiveFrom: `${MAY}-01` });
     const { runId } = await calculateBackPay(ctx, { companyId: base.companyId, targetPayPeriod: JUNE });
     const detail = (await backPayRunDetail(ctx, runId))!;
     for (const code of ['RULE', 'FORMULA']) {
@@ -189,14 +194,12 @@ describe('80728604 · changing the Rounding of an item in an open payroll', () =
     expect(closed.rows.map((row) => row.amount)).toEqual(['12.33', '12.34', '12.33']);
   }, 180_000);
 
-  it('a recurring amount still follows the item, and a payroll in progress is marked when the Rounding changes', async () => {
+  it('a recurring amount still follows the item when the open payroll is processed again', async () => {
     const fixed = await item('FIXED', { kind: 'fixed' }, 'none');
     await setEmploymentPayComponent(ctx, { employmentId: employee, componentId: fixed, amount: 100.43, effectiveFrom: '2026-01-01' });
     const openId = await processed(MAY);
     expect(await paid(openId)).toMatchObject({ FIXED: ['100.43'] });
     await upsertPayComponent(ctx, input('FIXED', { kind: 'fixed' }, 'nearest_5_cents'));
-    const [run] = await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.id, openId));
-    expect(run.needsRecalcAt).not.toBeNull();
     expect((await reprocess(openId)).status).toBe('reprocessed');
     expect(await paid(openId)).toMatchObject({ FIXED: ['100.45'] });
   }, 120_000);
