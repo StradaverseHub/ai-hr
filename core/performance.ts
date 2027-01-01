@@ -1,4 +1,6 @@
 import {withAiCentreFunction} from './ai-centre-control';
+import { validateEvidenceFile } from '../packs/performance/onehr/evidence-file-model';
+import { uploadContentRefusal } from '../packs/performance/onehr/evidence-file-content';
 import {derivePerformancePostimageTx,assertPerformancePostimageTx} from './assistant-actions/performance-postimage-proof';
 import { boundedNarrativeFacts, adjudicateNarrative } from '../lib/ai/evidence-selection';
 import {assertPerformanceProviderSourceTx} from './performance-provider-source';
@@ -1090,6 +1092,12 @@ export async function addPerformanceAttachment(
   if (p.content.byteLength === 0) throw new PerfError('Empty file');
   if (p.content.byteLength > 10 * 1024 * 1024) throw new PerfError('File exceeds 10 MB');
   if (p.stageKind != null && !ALL_STAGE_KINDS.includes(p.stageKind)) throw new PerfError('Unknown stage');
+  // Supporting files (an example's or a KPI's) are held to OneHR's rules before anything is written.
+  if (p.evidenceId || p.kpiId) {
+    validateEvidenceFile(p.fileName, p.content.byteLength);
+    const refusal = await uploadContentRefusal(p.fileName.split('.').pop()!.toLowerCase(), p.content);
+    if (refusal) throw Error(refusal);
+  }
   return withTenant(ctx, async (tx) => {
     if(p.evidenceId&&p.kpiId)throw new PerfError('Choose one place for the supporting file.');
     const evidence=p.evidenceId?await prepareAssessmentEvidenceFileTx(tx,ctx,p.reviewId,p.evidenceId,p.fileName,p.content.byteLength):p.kpiId?await prepareAssessmentKpiFileTx(tx,ctx,p.reviewId,p.kpiId,p.fileName,p.content.byteLength):null;

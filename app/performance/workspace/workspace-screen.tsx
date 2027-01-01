@@ -24,6 +24,8 @@ import { ErrorBanner, inputCls } from '@/components/ui';
 import { OnehrReviewView } from '../onehr/review-view';
 import { CompetencyJourneyView } from '../onehr/competency-journey';
 import { ownCompetencyPart } from './competency-part';
+import { ownKpiPart } from './kpi-part';
+import { KpiJourneyView } from '../onehr/kpi-journey';
 import type { ReviewMessage } from '@/packs/performance/onehr/conversation';
 import { FeedbackView } from '../onehr/feedback-view';
 import { WorkspaceRail } from './workspace-rail';
@@ -97,20 +99,21 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
 
  const recordTools=cycleIds.length>1||review?<div className="flex flex-col gap-2">{cycleIds.length>1&&<form className="flex flex-col gap-2" action={basePath}><label><span className="sr-only">{t('workspace.cycle')}</span><select name="cycle" defaultValue={cycle} className={`${inputCls} w-full`}>{cycleIds.map(id=>{const first=items.find(i=>i.cycleId===id)!;return <option key={id} value={id}>{first.cycle}</option>;})}</select></label><ActionButton type="submit" className="min-h-11 w-full rounded-md border border-border px-3 text-sm hover:bg-muted">{t('workspace.openCycle')}</ActionButton></form>}{review&&<nav aria-label={t('workspace.recordsLabel')} className="flex flex-wrap gap-x-4 gap-y-1 text-sm"><Link href={href({stage:'record'},selected)} className="text-primary hover:underline">{t('workspace.record')}</Link>{review.policy.modules.evidence&&<Link href={href({stage:'evidence'},selected)} className="text-primary hover:underline">{t('evidence')}</Link>}{!review.self&&<Link href={scope?.tabId==='pm.team'?`/performance/team/${review.reviewId}`:`/performance/review/${review.reviewId}`} className="text-muted-foreground hover:underline">{t('workspace.fullView')}</Link>}</nav>}</div>:undefined;
  const own=review?.self&&stage==='tm'&&selected?.stage==='competency'&&!selected.locked?await ownCompetencyPart(s,review.reviewId,inView,item=>href({module:item.module,stage:item.module==='tm'?item.stage:undefined},item),conversation&&'revision' in conversation?conversation as {revision:number|null;messages:ReviewMessage[]}:null,items.filter(i=>i.cycleId===cycle&&i.view!==view),item=>href({view:item.view,module:undefined,stage:undefined}),item=>viewNames[item.view]):null;
+const kpi=review?.self&&stage==='pm'&&selected?.stage!=='setting'&&!selected?.locked?await ownKpiPart(s,review.reviewId,conversation&&'revision' in conversation?conversation.messages as ReviewMessage[]:[]):null;
  const greeting=selected&&stage!=='record'&&stage!=='evidence'?pageGreeting({items,inView,cards,selected,landing:!scope&&!query.module&&!query.stage&&!requested,
   untouched:!conversation?.messages.length&&!review?.drafts.length&&!feedback?.draft,policy:review?.policy??null,now:new Date(),
   review:review&&selected.module==='pm'?{buOnly:review.kpis.length>0&&review.kpis.every(k=>!!k.hrOwned),answered:stepProgress.answered,total:stepProgress.total,remark:stepProgress.remark,submitted:review.resultsSubmitted,nextKpi:navigation.find(n=>n.id.startsWith('kpi-')&&!n.done)?.title}:null,
-  hrefOf:item=>href({view:item.view,module:item.module,stage:item.module==='tm'?item.stage:undefined},item),composerHref:own?'':'#review-assistant-message'}):null;
- const greeted=greeting?.lines.length&&!own?<><Greeting lines={greeting.lines} links={greeting.links}/>{journeyWidget}</>:journeyWidget;
- return <JourneyProgressProvider key={own?`${selected?.key}.own`:`${selected?.key}.${stage}.${review?.revision}.${review?.drafts.map(d=>d.revision).join(".")}`} initial={stepProgress} labels={journeyLabels}><div className="mx-auto max-w-[100rem] space-y-3 max-sm:-mx-2">
+  hrefOf:item=>href({view:item.view,module:item.module,stage:item.module==='tm'?item.stage:undefined},item),composerHref:own||kpi?'':'#review-assistant-message'}):null;
+ const greeted=greeting?.lines.length&&!own&&!kpi?<><Greeting lines={greeting.lines} links={greeting.links}/>{journeyWidget}</>:journeyWidget;
+ return <JourneyProgressProvider key={own||kpi?`${selected?.key}.own`:`${selected?.key}.${stage}.${review?.revision}.${review?.drafts.map(d=>d.revision).join(".")}`} initial={stepProgress} labels={journeyLabels}><div className="mx-auto max-w-[100rem] space-y-3 max-sm:-mx-2">
   <h1 className="sr-only">{t('workspace.title')}</h1>
   <ErrorBanner message={query.error}/><div className="flex flex-wrap items-center justify-end gap-x-6">{department&&<Link href="/performance/department" className="inline-flex min-h-11 items-center text-sm text-primary underline">{t('department.link')}</Link>}<PerformanceGuide key={`${s.tenantId}.${s.userId}`}/></div>
   {!items.length?<section className="rounded-lg border border-border p-8"><h2 className="font-semibold">{t('workspace.empty')}</h2><p className="mt-2 text-sm text-muted-foreground">{t('workspace.emptyHelp')}</p><Link href="/me/performance" className="mt-4 mr-6 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.record')}</Link><Link href="/performance" className="mt-4 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.manageCycles')}</Link></section>:<>
    <div className="grid gap-3 lg:grid-cols-[224px_minmax(0,1fr)]">
     <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><JourneyViews views={availableViews} view={view} names={viewNames} href={v=>href({view:v,module:undefined,stage:undefined})}/></div><div id={TODO_SLOT} className="flex-none empty:hidden"/></div>
-    <JourneyTabs tabs={tabs} module={module} stage={part} department={view==='dept'} names={moduleNames} href={(m,stage)=>href({module:m,stage:m==='tm'||m==='cal'?stage:undefined})} steps={own||journeyWidget!==widget?<JourneySteps/>:undefined}/>
+    <JourneyTabs tabs={tabs} module={module} stage={part} department={view==='dept'} names={moduleNames} href={(m,stage)=>href({module:m,stage:m==='tm'||m==='cal'?stage:undefined})} steps={own||kpi||journeyWidget!==widget?<JourneySteps/>:undefined}/>
    </div>
-   {own?<CompetencyJourneyView key={own.reviewId} {...own} welcome={greeting?.welcome?greeting:undefined} switcher={partSwitcher} foot={recordTools}/>:<div className="grid items-start gap-4 lg:grid-cols-[224px_minmax(0,1fr)]">
+   {own?<CompetencyJourneyView key={own.reviewId} {...own} welcome={greeting?.welcome?greeting:undefined} switcher={partSwitcher} foot={recordTools}/>:kpi?<KpiJourneyView key={kpi.reviewId} {...kpi} welcome={greeting?.welcome?greeting:undefined} switcher={partSwitcher} foot={recordTools}/>:<div className="grid items-start gap-4 lg:grid-cols-[224px_minmax(0,1fr)]">
     <WorkspaceRail beside foot={recordTools} label={t('workspace.toDo')} count={navigation.length>0?navigatorItems.filter(n=>!n.done&&!['assessment-overall-remark','assessment-submit-results'].includes(n.id)).length:listGroups(cards).turn.length}>{rail}</WorkspaceRail>
     <main className="min-w-0 rounded-lg border border-border bg-card lg:overflow-hidden">
      <h2 className="sr-only">{selected?.title}</h2>

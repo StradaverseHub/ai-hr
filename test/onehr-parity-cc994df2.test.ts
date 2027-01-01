@@ -119,9 +119,8 @@ describe('OneHR parity baseline cc994df2: falsification', () => {
   it('falsifies every scorer at least once', () => expect(new Set(mutants.map((m) => m.scorer))).toEqual(new Set(scorers)));
 });
 
-describe('OneHR parity baseline cc994df2: the native scorer gap (input to P2 step 5)', () => {
-  // model.ts scoreKPI still follows a644fd6. Record exactly where it parts from cc994df2 so the gap cannot grow
-  // or shrink silently; P2 step 5 moves scoreKPI onto source-scorers and empties this list.
+describe('OneHR parity baseline cc994df2: the native scorer', () => {
+  // model.ts scoreKPI scores with source-scorers, so it parts from cc994df2 on no case.
   const nativeImpl: Impl = {
     pm_rating_mechanism_a: (a: number, method: Method, ...rates: number[]) =>
       scoreKPI(a, { mechanism: 'A', method, rates: rates as [number, number, number, number, number] }),
@@ -133,10 +132,9 @@ describe('OneHR parity baseline cc994df2: the native scorer gap (input to P2 ste
   };
   const close = (a: unknown, b: unknown) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : a === b;
 
-  it('differs from cc994df2 only on negative-target and clamp-at-0 cases', () => {
+  it('answers every recorded scorer case as cc994df2 does', () => {
     const differ = cases.filter((c) => c.fn in nativeImpl && c.fn !== 'talent_category'
       && !close((nativeImpl[c.fn] as (...a: unknown[]) => unknown)(...c.args), expected.get(c.id)));
-    expect(differ.length).toBeGreaterThan(0);
-    for (const c of differ) expect(c.guards.some((g) => g === 'negative-target' || g === 'clamp-at-0'), c.id).toBe(true);
+    expect(differ.map((c) => c.id)).toEqual([]);
   });
 });

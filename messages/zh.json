@@ -33342,7 +33342,7 @@
       }
     },
     "evidenceFiles": {
-      "limits": "每条记录最多四个文件，每个不超过2 MB。支持PDF、图片、Word、Excel、CSV和文本文件。",
+      "limits": "每条记录最多四个文件，每个不超过5 MB。支持PDF、图片、Word、Excel、PowerPoint、CSV和文本文件。",
       "remove": "移除文件",
       "removeConfirm": "移除{name}？已提交KPI的证明文件无法移除。",
       "fileEntry": "文件证据"

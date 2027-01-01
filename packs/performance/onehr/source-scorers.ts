@@ -3,7 +3,7 @@
  *
  * Each function mirrors the OneHR definition of the same name recorded in scripts/onehr-parity/parity-manifest.json,
  * argument for argument, and is held to the re-derived fixture by test/onehr-parity-cc994df2.test.ts. The native
- * scorer (model.ts `scoreKPI`) still follows a644fd6; moving it onto these rules is P2 step 5, not this slice.
+ * scorer (model.ts `scoreKPI`) scores with these.
  * Assessment rules only, never pay.
  */
 import type { PMBand, PotentialBand } from './model';

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { evidenceFileExtensions, evidenceFileLimit, evidenceFileMaxBytes, validateEvidenceFile } from '../packs/performance/onehr/evidence-file-model';
 describe('Source evidence-file contract',()=>{
- it('accepts the original twelve extensions, including case-insensitive names, up to two MB',()=>{
-  expect(evidenceFileExtensions).toEqual(['pdf','png','jpg','jpeg','gif','webp','doc','docx','xls','xlsx','csv','txt']);
+ it("accepts OneHR's fourteen extensions, including case-insensitive names, up to five MB",()=>{
+  expect(evidenceFileExtensions).toEqual(['pdf','png','jpg','jpeg','gif','webp','doc','docx','xls','xlsx','ppt','pptx','csv','txt']);
+  expect(evidenceFileMaxBytes).toBe(5*1024*1024);
   for(const ext of evidenceFileExtensions)expect(()=>validateEvidenceFile(`Supporting proof.${ext.toUpperCase()}`,evidenceFileMaxBytes)).not.toThrow();
   expect(evidenceFileLimit).toBe(4);
  });

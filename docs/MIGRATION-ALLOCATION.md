@@ -1,3 +1,21 @@
+# Performance: KPI scores and files, 30 December 2026
+
+Reserve three migrations. PROVISIONAL: for the release coordinator to confirm. They follow `12240_onehr_360_reviewer_follows_line` in this order.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `12250_onehr_kpi_score_parity` | `15650` | `1795495012250` | `11179bd53467fbd0d4967ea85b63c2fe72f48e5a5837fe7ba7809a6a39483c83` |
+| `12260_onehr_competency_self_waits` | `15660` | `1795495012260` | `5ced78a99810db95364b8ff5e28538827e05f8e0753715e926fbaf75ebb9c69c` |
+| `12270_onehr_supporting_file_rules` | `15670` | `1795495012270` | `255f7334db822258658a2312a12bcede975f306a14b524bb78ae57d105f58914` |
+
+A lower number arriving after a higher one is applied would be silently skipped, so nothing below 12270 may be installed after it.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. They apply as the
+restricted owner. This record carries no deployment authority.
+
+- 12250: the KPI score, the card's total and its band as OneHR works them out, and the rating record that stores them. Needs 12210.
+- 12260: the competency self figure waits for the person's submission, as the KPI self score does.
+- 12270: supporting files up to 5 MB, PowerPoint allowed.
+
 # Performance: 360 feedback and results, 30 December 2026
 
 Reserve fourteen migrations. PROVISIONAL: for the release coordinator to confirm. They follow `12100_onehr_review_reviewer_guard` in this order.

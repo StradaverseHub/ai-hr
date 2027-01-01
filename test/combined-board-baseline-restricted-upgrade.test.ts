@@ -488,6 +488,11 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:15630,version:'7',when:1795495012230,tag:'12230_onehr_360_readers_by_role',breakpoints:true},
  // 30 Dec 2026 (360, 12240, PROVISIONAL) — An open assessment follows the person's line manager.
  {idx:15640,version:'7',when:1795495012240,tag:'12240_onehr_360_reviewer_follows_line',breakpoints:true},
+ // 29 Dec 2026 (Performance KPI results, 12250, PROVISIONAL) — KPI scores, totals and bands as OneHR works them out, and a guard on wrong scales. No table, no stored row changed.
+ {idx:15650,version:'7',when:1795495012250,tag:'12250_onehr_kpi_score_parity',breakpoints:true},
+ // 12260: the competency self figure waits for submission; restates the capture function only. PROVISIONAL.
+ {idx:15660,version:'7',when:1795495012260,tag:'12260_onehr_competency_self_waits',breakpoints:true},
+ {idx:15670,version:'7',when:1795495012270,tag:'12270_onehr_supporting_file_rules',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

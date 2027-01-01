@@ -9626,6 +9626,27 @@
       "when": 1795495012240,
       "tag": "12240_onehr_360_reviewer_follows_line",
       "breakpoints": true
+    },
+    {
+      "idx": 15650,
+      "version": "7",
+      "when": 1795495012250,
+      "tag": "12250_onehr_kpi_score_parity",
+      "breakpoints": true
+    },
+    {
+      "idx": 15660,
+      "version": "7",
+      "when": 1795495012260,
+      "tag": "12260_onehr_competency_self_waits",
+      "breakpoints": true
+    },
+    {
+      "idx": 15670,
+      "version": "7",
+      "when": 1795495012270,
+      "tag": "12270_onehr_supporting_file_rules",
+      "breakpoints": true
     }
   ]
 }

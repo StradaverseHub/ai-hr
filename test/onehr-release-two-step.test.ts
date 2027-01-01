@@ -28,6 +28,9 @@ import { defaultPolicy, type Policy } from '../packs/performance/onehr/model';
 import framework from '../packs/performance/onehr/framework.json';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { readFileSync } from 'node:fs';
+import { ratingRecordExportRow, ratingRecordHeaders, type RatingRecord } from '../packs/performance/onehr/rating-record-model';
+import { saveCompetencyAnswers, saveCompetencyRemark, submitCompetencySelf } from '../packs/performance/onehr/competency-self-service';
 import { bringBack, exclude, moveTo } from './performance-unit-exclusion-fixture';
 
 const year = Number(todayInKualaLumpur().slice(0, 4));
@@ -549,5 +552,143 @@ describe('the release writer', () => {
     const [revoked] = await releaseRows([review]);
     expect([revoked.performanceLeaderReleasedAt, revoked.performanceReleasedAt]).toEqual([null, null]);
     expect(await events('onehr.results-to-person')).toHaveLength(1);
+  });
+});
+
+describe('self scores wait for submission', () => {
+  const kpi = (title: string, extra: object) => ({ id: randomUUID(), title, description: '', weightBp: 5000, unit: '%', scoring: { mechanism: 'A', method: 'more', rates: [10, 20, 30, 40, 50] }, setting: 'approved' as const, settingRemark: '', moderatorEmploymentId: null, actual: 30, note: '', approvedActual: null, moderationRemark: '', locked: false, ...extra });
+  const competencies = { competencyStatus: 'submitted' as const };
+  const stored = async (review: string) => (await owner.db.select().from(schema.assessmentRatingRecord).where(eq(schema.assessmentRatingRecord.reviewId, review)))[0];
+  const self = (snap: unknown) => { const s = snap as Record<string, unknown>; return [s.selfScore, s.selfBand, s.weightCovered]; };
+  const NONE = [null, null, null];
+  const exported = (r: RatingRecord) => ['PM self score', 'PM self band', 'PM self weight covered %'].map((h) => ratingRecordExportRow(r)[ratingRecordHeaders.indexOf(h as never)]);
+  const directly = (ctx: SessionContext, review: string) => withTenant(ctx, async (tx) => (await tx.select({ snapshot: schema.assessmentRatingRecord.snapshot }).from(schema.assessmentRatingRecord).where(eq(schema.assessmentRatingRecord.reviewId, review))));
+  /** What each of the line manager, HOD, BU CEO and the HR administrator reads of the self result, by every route. */
+  async function seen(review: string) {
+    const leaders = [];
+    for (const name of ['lm', 'hod', 'buCeo'] as const) {
+      const chain = await chainOf(U[name], review);
+      expect(chain, `${name} reads a chain`).not.toBeNull();
+      leaders.push({ name, self: shape(chain, 'performance')[0], direct: (await directly(U[name], review)).map((r) => self(r.snapshot)) });
+      await expect(perf.getAssessmentRatingRecords(U[name], cycleId)).rejects.toThrow();
+    }
+    const row = (await perf.getAssessmentRatingRecords(a, cycleId)).rows.find((r) => r.reviewId === review)!;
+    return { leaders, admin: self(row.snapshot), export: exported(row as RatingRecord), direct: (await directly(a, review)).map((r) => self(r.snapshot)) };
+  }
+  async function expectNothing(review: string, route: string) {
+    expect(self((await stored(review)).snapshot), `${route}: stored`).toEqual(NONE);
+    const v = await seen(review);
+    for (const l of v.leaders) {
+      expect(l.self, `${route}: ${l.name} leader result`).toBe('self:none:-');
+      // A leader has no read of the table itself: rows here would mean the access widened.
+      expect(l.direct, `${route}: ${l.name} direct read`).toEqual([]);
+    }
+    expect(v.admin, `${route}: administrator record`).toEqual(NONE);
+    expect(v.export, `${route}: export`).toEqual([null, null, null]);
+    expect(v.direct, `${route}: administrator direct read`).toEqual([NONE]);
+  }
+
+  it('a saved and an HR-filled figure show no self score, band or coverage to anyone by any route until the person submits', async () => {
+    const review = await reviewOf(cycleId, S[0]);
+    const where = eq(schema.onehrReview.reviewId, review);
+    const lines = [kpi('Own figure', {}), kpi('Company figure', { hrOwned: true, locked: true, approvedActual: 30 })];
+    await withTenant(a, (tx) => tx.update(schema.onehrReview).set({ kpis: lines }).where(where));
+    await expectNothing(review, 'HR fill');
+    await withTenant(a, (tx) => tx.update(schema.onehrReview).set(competencies).where(where));
+    expect((await stored(review)).lastEvent).toBe('tc_submit');
+    await expectNothing(review, 'competency submit');
+    await withTenant(a, (tx) => tx.update(schema.onehrReview).set({ managerPerformance: 'ME' }).where(where));
+    await expectNothing(review, 'line manager lock');
+    await perf.assignOnehrPanel(a, review, (await perf.getOnehrReview(a, review))!.revision, [P.outsider, P.successor, P.chief].map((p) => ({ employmentId: p.employmentId, relationship: 'peer' as const })));
+    const request = (await perf.onehrAssignments(U.outsider)).feedback.find((f) => f.subject === 'Subject 0')!;
+    const card = (await perf.getOnehrFeedback(U.outsider, request.id))!;
+    await perf.submitOnehrFeedback(U.outsider, request.id, Object.fromEntries(card.statements.map((x) => [x.id, 'no'])), 'Observed at work.');
+    expect((await stored(review)).lastEvent).toBe('f360_submit');
+    await expectNothing(review, '360 submit');
+    await decide(cycleId, 'hod', [{ review, emp: S[0].employmentId, performance: 'AE', potential: 'Mid', performanceNote: 'HOD reason', potentialNote: 'HOD reason' }]);
+    await withTenant(a, (tx) => tx.update(schema.onehrCalibrationEntry).set({ performanceLockedAt: new Date() }).where(eq(schema.onehrCalibrationEntry.reviewId, review)));
+    expect((await stored(review)).lastEvent).toBe('calibration_lock_or_reopen');
+    await expectNothing(review, 'calibration lock');
+    await withTenant(a, (tx) => tx.execute(sql`select app.assessment_rating_records_capture(${cycleId}::uuid)`));
+    expect((await stored(review)).lastEvent).toBe('admin_capture');
+    await expectNothing(review, 'administrator capture');
+
+    await perf.submitOnehrResults(SU[0], review, (await perf.getOnehrReview(SU[0], review))!.revision, [{ id: lines[0].id, actual: 30, note: '' }], 'A steady year.');
+    expect((await stored(review)).lastEvent).toBe('pm_self_submit');
+    const [score, band, covered] = self((await stored(review)).snapshot);
+    expect([score, covered]).toEqual([3, 10000]);
+    expect(band).toBe('ME');
+    const v = await seen(review);
+    for (const l of v.leaders) {
+      expect(l.self, `${l.name} after submit`).toBe('self:set:ME');
+      expect(l.direct, `${l.name} direct read after submit`).toEqual([]);
+    }
+    expect(v.direct, 'administrator direct read after submit').toEqual([[3, 'ME', 10000]]);
+    expect(v.admin).toEqual([3, 'ME', 10000]);
+    expect(v.export).toEqual([3, 'ME', 100]);
+  });
+
+  it('a saved, unsubmitted competency answer gives no competency self figure and no potential self step', async () => {
+    // The grade's competency list is set on the cycle, so this needs a cycle of its own.
+    const { cycleId: own } = await perf.createCycle(a, { name: 'Year end with competencies', companyId: b.companyId, periodStart: `${year}-01-01`, periodEnd: `${year}-12-31` });
+    const policy = defaultPolicy(framework);
+    policy.profiles = [{ id: randomUUID(), companyId: b.companyId, grade: '12', name: 'Role One', competencies: ['one', 'two'].map((id) => ({ id, principle: 'Technical', text: `Explains ${id}`, future: false, skillTitle: 'Skill A' })) }];
+    policy.minValid = 3;
+    await perf.configureOnehrCycle(a, own, null, policy);
+    await perf.openCycle(a, { cycleId: own });
+    const review = await reviewOf(own, S[0]);
+    expect(await saveCompetencyAnswers(SU[0], review, { one: 'yes' })).toMatchObject({ ok: true, refused: [] });
+    await perf.assignOnehrPanel(a, review, (await perf.getOnehrReview(a, review))!.revision, [P.outsider, P.successor, P.chief].map((p) => ({ employmentId: p.employmentId, relationship: 'peer' as const })));
+    for (const reviewer of [U.outsider, U.successor, U.chief]) {
+      const request = (await perf.onehrAssignments(reviewer)).feedback.find((f) => f.subject === 'Subject 0')!;
+      const card = (await perf.getOnehrFeedback(reviewer, request.id))!;
+      await perf.submitOnehrFeedback(reviewer, request.id, Object.fromEntries(card.statements.map((x) => [x.id, 'yes'])), 'Observed at work.');
+    }
+    const potential = async () => Promise.all((['lm', 'hod', 'buCeo'] as const).map(async (name) => shape(await chainOf(U[name], review), 'potential')[0]));
+    const snapshot = async () => (await stored(review)).snapshot as Record<string, unknown>;
+
+    await withTenant(a, (tx) => tx.execute(sql`select app.assessment_rating_records_capture(${own}::uuid)`));
+    expect(await snapshot()).toMatchObject({ competencyStatus: 'pending', competencySelf: null });
+    expect((await snapshot()).potential360Pct, 'the 360 result is there, so only the self figure holds the step back').not.toBeNull();
+    for (const step of await potential()) expect(step, 'before the person submits').toBe('self:none:-');
+
+    expect(await submitCompetencySelf(SU[0], review)).toMatchObject({ ok: false });
+    expect(await saveCompetencyAnswers(SU[0], review, { two: 'yes' })).toMatchObject({ ok: true, refused: [] });
+    expect(await saveCompetencyRemark(SU[0], review, Array.from({ length: 100 }, () => 'word').join(' '))).toEqual({ ok: true });
+    expect(await submitCompetencySelf(SU[0], review)).toEqual({ ok: true });
+    expect((await snapshot()).competencySelf).toBe(2);
+    for (const step of await potential()) expect(step, 'after the person submits').toMatch(/^self:set:/);
+
+    // A record written before 12260 still holds a draft figure: the migration's clean-up removes it.
+    await owner.db.update(schema.onehrReview).set({ competencyStatus: 'pending' }).where(eq(schema.onehrReview.reviewId, review));
+    expect((await snapshot()).competencySelf).toBe(2);
+    const statements = readFileSync('db/migrations/12260_onehr_competency_self_waits.sql', 'utf8').split('--> statement-breakpoint').slice(-3);
+    for (const statement of statements) await owner.db.execute(sql.raw(statement));
+    expect((await snapshot()).competencySelf).toBeNull();
+  });
+
+  it('the migration clears unfrozen records of unsubmitted results when run as the table owner, and leaves frozen and submitted ones', async () => {
+    const [open, frozen, submitted] = await Promise.all(S.slice(0, 3).map((p) => reviewOf(cycleId, p)));
+    const snapshot = { selfScore: 100, selfBand: 'ME', weightCovered: 10000, managerBand: 'AE' };
+    await owner.db.update(schema.onehrReview).set({ resultsSubmittedAt: new Date() }).where(eq(schema.onehrReview.reviewId, submitted));
+    for (const reviewId of [open, frozen, submitted]) {
+      const row = { lastEvent: 'admin_capture', recordedBy: b.adminUserId, snapshot, frozenAt: reviewId === frozen ? new Date() : null };
+      await owner.db.insert(schema.assessmentRatingRecord).values({ reviewId, tenantId: b.tenantId, ...row }).onConflictDoUpdate({ target: schema.assessmentRatingRecord.reviewId, set: row });
+    }
+    const statements = readFileSync('db/migrations/12250_onehr_kpi_score_parity.sql', 'utf8').split('--> statement-breakpoint').slice(-3);
+    expect(statements[1]).toContain('UPDATE performance_assessment_rating_record');
+    // The test database's tables belong to the superuser; hand them to a plain owner, as on a server, for this one run.
+    const tables = ['performance_assessment_rating_record', 'performance_onehr_review'];
+    await owner.db.transaction(async (tx) => {
+      for (const table of tables) await tx.execute(sql.raw(`ALTER TABLE public.${table} OWNER TO ai_hr_owner`));
+      await tx.execute(sql`set local role ai_hr_owner`);
+      for (const statement of statements) await tx.execute(sql.raw(statement));
+      await tx.execute(sql`reset role`);
+      for (const table of tables) await tx.execute(sql.raw(`ALTER TABLE public.${table} OWNER TO postgres`));
+    });
+    expect(self((await stored(open)).snapshot)).toEqual(NONE);
+    expect((await stored(open)).snapshot).toMatchObject({ managerBand: 'AE' });
+    expect((await stored(frozen)).snapshot).toEqual(snapshot);
+    expect((await stored(submitted)).snapshot).toEqual(snapshot);
   });
 });
