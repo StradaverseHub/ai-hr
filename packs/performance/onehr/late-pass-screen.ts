@@ -2,6 +2,7 @@
 import { sql } from 'drizzle-orm';
 import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
+import type { AdminItem } from './access-admin-items';
 import { loadAccess } from './access-store';
 import { PART_NAME, REOPEN_TICK, sentForms, type LatePart, type ReopenPart } from './late-pass-service';
 
@@ -17,10 +18,13 @@ export interface LateScreen {
 /** Whether the caller's role has a tick that opens this page; the tab is hidden without one. */
 export function canOpenLatePasses(ctx: SessionContext): Promise<boolean> {
   return withPerformanceTenant(ctx, async (tx) => {
-    const access = await loadAccess(tx, ctx);
-    return access.admin('cycle.late_pass') || access.admin('cycle.team_reopen') || Object.values(REOPEN_TICK).some((tick) => access.admin(tick));
+    return latePassTicks(await loadAccess(tx, ctx));
   });
 }
+
+/** The same test for a reader already inside a transaction. */
+export const latePassTicks = (access: { admin: (item: AdminItem) => boolean }): boolean =>
+  access.admin('cycle.late_pass') || access.admin('cycle.team_reopen') || Object.values(REOPEN_TICK).some((tick) => access.admin(tick));
 
 /** null when the caller's role has none of these ticks. */
 export function lateScreen(ctx: SessionContext, cycleId: string, personId?: string, now = new Date()): Promise<LateScreen | null> {
