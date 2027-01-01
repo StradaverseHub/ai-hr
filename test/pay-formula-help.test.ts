@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {describe,expect,it} from 'vitest';
-import {analyzePayFormula,applyFormulaAmount,evaluatePayFormula,parsePayFormula,printPayFormula,type FormulaRequest,type FormulaTraceEvent} from '../lib/pay-formula-language';
+import {analyzePayFormula,evaluatePayFormula,parsePayFormula,printPayFormula,type FormulaRequest,type FormulaTraceEvent} from '../lib/pay-formula-language';
 import {payFormulaFunction,PAY_FORMULA_FUNCTIONS,PAY_FORMULA_REGISTRY_VERSION} from '../lib/pay-formula-registry';
 import {PAY_FORMULA_TEMPLATE_KEYS,payFormulaTemplateSource,isPayFormulaTemplateKey} from '../lib/pay-formula-templates';
 import {diagnosePayFormula,formulaOffset,nearestFormulaName} from '../lib/pay-formula-diagnostics';
@@ -8,6 +8,7 @@ import {describePayFormula,explainPayFormula} from '../lib/pay-formula-explain';
 import {createTranslator} from 'next-intl';
 import en from '../messages/en.json';
 import {runPayFormulaSample} from '../lib/pay-formula-sample';
+import {roundPayItemAmount} from '../lib/pay-item-rounding';
 import {countsTowardFixedAllowances,resolvePayComponentSet,type ResolvablePayComponent} from '../core/pay-rule';
 import {FIXTURES,resolveFixture} from './fixtures/pay-formula-regression';
 
@@ -33,23 +34,21 @@ describe('reference templates',()=>{
   for(const basic of ['3100','3500','4000','4500'])expect(evaluatePayFormula(again,{resolve:facts({Basic:basic,FixedAllowances:'300',UnpaidLeaveORP:basic,OvertimeORP:basic,CalendarDays:'31',Input:'10'})}).amount).toBe(evaluatePayFormula(program,{resolve:facts({Basic:basic,FixedAllowances:'300',UnpaidLeaveORP:basic,OvertimeORP:basic,CalendarDays:'31',Input:'10'})}).amount);
  });
  it('unpaid leave and absent: Basic 3,100, 31 days, 2 days = 200.00',()=>{
-  for(const key of ['UNPAID_LEAVE','ABSENT'] as const){const result=evaluatePayFormula(parsePayFormula(payFormulaTemplateSource(key,note)),{resolve:facts({Basic:'3100',CalendarDays:'31',Input:'2'})});expect(applyFormulaAmount(result.amount)).toBe('200');}
+  for(const key of ['UNPAID_LEAVE','ABSENT'] as const){const result=evaluatePayFormula(parsePayFormula(payFormulaTemplateSource(key,note)),{resolve:facts({Basic:'3100',CalendarDays:'31',Input:'2'})});expect(roundPayItemAmount(result.amount,'none')).toBe('200');}
  });
- it.each([['OT_1_5','1.5'],['OT_2_0','2'],['OT_3_0','3']] as const)('%s: (Basic + allowances) / 26 / 8 x rate x hours, independently computed',(key,rate)=>{
+ // Worked out by hand, 3,800 x rate x 10 / 208: 274.038…, 365.384… and 548.076…. An Exact Pay Item pays them cut after two decimals.
+ it.each([['OT_1_5','274.03','274.04'],['OT_2_0','365.38','365.38'],['OT_3_0','548.07','548.08']] as const)('%s: (Basic + allowances) / 26 / 8 x rate x hours pays %s on Exact and %s on Nearest cent',(key,exact,nearestCent)=>{
   const program=parsePayFormula(payFormulaTemplateSource(key,note));
-  // Independent expectation: 3,800 x rate x 10 / 208, rounded half away from zero to cents.
-  const expected=(Math.round(3800*Number(rate)*10/208*100)/100).toFixed(2).replace(/\.?0+$/,'');
   const result=evaluatePayFormula(program,{resolve:facts({Basic:'3500',FixedAllowances:'300',Input:'10'})});
-  expect(applyFormulaAmount(result.amount)).toBe(expected);expect(result.explanations[0]).toMatch(/^Hourly rate: 18\.26923/);
+  expect(roundPayItemAmount(result.amount,'none')).toBe(exact);expect(roundPayItemAmount(result.amount,'nearest_cent')).toBe(nearestCent);expect(result.explanations[0]).toMatch(/^Hourly rate: 18\.26923/);
   expect(evaluatePayFormula(program,{resolve:facts({Basic:'4000',FixedAllowances:'0',Input:'1'})}).amount).not.toBe('0');
   expect(evaluatePayFormula(program,{resolve:facts({Basic:'4500',FixedAllowances:'300',Input:'10'})}).amount).toBe('0');
  });
- it('OT 1.5 gives 274.04 for Basic 3,500, allowances 300 and 10 hours',()=>{expect(applyFormulaAmount(evaluatePayFormula(parsePayFormula(payFormulaTemplateSource('OT_1_5',note)),{resolve:facts({Basic:'3500',FixedAllowances:'300',Input:'10'})}).amount)).toBe('274.04');});
  it('the two ORP templates divide the ORP total, not Basic Salary: 3,410 / 31 x 2 = 220.00, and 3,744 / 26 / 8 x 1.5 x 10 = 270.00',()=>{
   const values={Basic:'3100',UnpaidLeaveORP:'3410',OvertimeORP:'3744',CalendarDays:'31'};
-  expect(applyFormulaAmount(evaluatePayFormula(parsePayFormula(payFormulaTemplateSource('UNPAID_LEAVE_ORP',note)),{resolve:facts({...values,Input:'2'})}).amount)).toBe('220');
+  expect(roundPayItemAmount(evaluatePayFormula(parsePayFormula(payFormulaTemplateSource('UNPAID_LEAVE_ORP',note)),{resolve:facts({...values,Input:'2'})}).amount,'none')).toBe('220');
   const overtime=evaluatePayFormula(parsePayFormula(payFormulaTemplateSource('OT_1_5_ORP',note)),{resolve:facts({...values,Input:'10'})});
-  expect(applyFormulaAmount(overtime.amount)).toBe('270');expect(overtime.explanations[0]).toBe('Hourly rate: 18');
+  expect(roundPayItemAmount(overtime.amount,'none')).toBe('270');expect(overtime.explanations[0]).toBe('Hourly rate: 18');
  });
  it('escapes a translated note and only accepts known keys',()=>{expect(parsePayFormula(payFormulaTemplateSource('OT_2_0','Say "hi"\n'))).toBeTruthy();expect(isPayFormulaTemplateKey('OT_1_5')).toBe(true);expect(isPayFormulaTemplateKey('constructor')).toBe(false);});
 });
@@ -151,9 +150,9 @@ describe('plain-language explanation',()=>{
 
 describe('sample-value test',()=>{
  const ot=payFormulaTemplateSource('OT_1_5','Hourly rate: ');
- it('uses the payroll evaluator and cent step, with a step trace',()=>{
+ it('uses the payroll evaluator and the Exact cut, with a step trace',()=>{
   const result=runPayFormulaSample(ot,{Basic:'3500',FixedAllowances:'300',CalendarDays:'31',Input:'10'});
-  expect(result).toMatchObject({passed:true,payable:'274.04',error:null});expect(result.amount).toBe(evaluatePayFormula(parsePayFormula(ot),{resolve:facts({Basic:'3500',FixedAllowances:'300',Input:'10'})}).amount);
+  expect(result).toMatchObject({passed:true,payable:'274.03',error:null});expect(result.amount).toBe(evaluatePayFormula(parsePayFormula(ot),{resolve:facts({Basic:'3500',FixedAllowances:'300',Input:'10'})}).amount);
   expect(result.steps.map(s=>s.kind)).toEqual(expect.arrayContaining(['read','set','condition','arithmetic','explain','return']));
   expect(result.steps.find(s=>s.kind==='set')).toMatchObject({name:'Gross',value:{value:'3800'}});
  });

@@ -16,7 +16,7 @@
 import { randomUUID } from 'node:crypto';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,7 +52,7 @@ import {
 } from '../core/back-pay';
 import { setCompensation } from '../core/comp';
 import { hireEmployee } from '../core/org';
-import { seedPayComponentCatalog, setEmploymentPayComponent, upsertPayComponent, type PayComponentInput } from '../core/pay-components';
+import { seedPayComponentCatalog, setEmploymentPayComponent, setPayrollBatchComponent, upsertPayComponent, type PayComponentInput } from '../core/pay-components';
 import { savePayFormula } from '../core/pay-formula';
 import { closeBatch, createBatch, generatePayslips } from '../core/payroll';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
@@ -78,35 +78,38 @@ describe('Back Pay works a paid month out once', () => {
   });
   afterAll(closeAll);
 
-  async function hire(fullName = 'Fictional Ann', basicSalary = 5000) {
+  async function hire(fullName = 'Fictional Ann', basicSalary = 5000, from = '2026-01-01') {
     const e = await hireEmployee(ctx, {
       person: { fullName, primaryEmail: `${randomUUID()}@back-pay-two-changes.test` },
-      companyId: base.companyId, departmentId: base.deptA, employmentType: 'full_time', hiredOn: '2026-01-01',
+      companyId: base.companyId, departmentId: base.deptA, employmentType: 'full_time', hiredOn: from,
     });
-    await setCompensation(ctx, { employmentId: e.employmentId, basicSalary, monthlyAllowance: 0, effectiveFrom: '2026-01-01' });
+    await setCompensation(ctx, { employmentId: e.employmentId, basicSalary, monthlyAllowance: 0, effectiveFrom: from });
     icSeq += 1;
     await setStatutoryProfileMY(ctx, { personId: e.personId, icNumber: `9001010${String(icSeq).padStart(5, '0')}` });
     return e.employmentId;
   }
-  /** A pay item outside every statutory base and not prorated: only its own amount matters here. */
+  /** A pay item outside every statutory base and not prorated: only its own amount matters here. To the nearest cent, unless a
+   *  test says otherwise: Exact cuts after two decimals (80728604), and the last tests here cover it. */
   const item = async (code: string, rule: PayComponentInput['rule'], over: Partial<PayComponentInput> = {}) =>
     (await upsertPayComponent(ctx, {
       code, name: `Fictional ${code}`, label: `Fictional ${code}`, kind: 'allowance', includedInEpf: false, includedInSocsoEis: false,
-      includedInPcb: false, includedInHrdfBase: false, isNonPayable: false, prorates: false, roundingMethod: 'none', rule, ...over,
+      includedInPcb: false, includedInHrdfBase: false, isNonPayable: false, prorates: false, roundingMethod: 'nearest_cent', rule, ...over,
     })).id;
-  const give = (employmentId: string, componentId: string) =>
-    setEmploymentPayComponent(ctx, { employmentId, componentId, amount: 0, effectiveFrom: '2026-01-01', allowZeroAmount: true });
-  async function runAndClose(period: string) {
+  const give = (employmentId: string, componentId: string, amount = 0, effectiveFrom = '2026-01-01') =>
+    setEmploymentPayComponent(ctx, { employmentId, componentId, amount, effectiveFrom, allowZeroAmount: true });
+  async function runAndClose(period: string, onDraft?: (batchId: string) => Promise<unknown>) {
     const { batchId } = await createBatch(ctx, { companyId: base.companyId, payPeriod: period });
+    await onDraft?.(batchId);
     await generatePayslips(ctx, { batchId });
     await closeBatch(ctx, { batchId });
     return batchId;
   }
   const payslips = (batchId: string) => owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId, batchId)).orderBy(schema.payslip.id);
-  const paidLine = async (batchId: string, employmentId: string, code: string) => {
+  const paidLines = async (batchId: string, employmentId: string, code: string) => {
     const [slip] = await owner.db.select().from(schema.payslip).where(and(eq(schema.payslip.batchId, batchId), eq(schema.payslip.employmentId, employmentId)));
-    return (slip.statutory as { componentLines: { code: string; amount: number }[] }).componentLines.find((l) => l.code === code)?.amount;
+    return (slip.statutory as { componentLines: { code: string; amount: number }[] }).componentLines.filter((l) => l.code === code).map((l) => l.amount);
   };
+  const paidLine = async (batchId: string, employmentId: string, code: string) => (await paidLines(batchId, employmentId, code)).at(0);
   const change = async (employmentId: string, basicSalary: number, effectiveFrom: string) =>
     (await setCompensation(ctx, { employmentId, basicSalary, effectiveFrom })).compensationId;
   const waiting = async () => (await detectArrears(ctx, { companyId: base.companyId })).map((c) => c.compensationId);
@@ -353,6 +356,131 @@ describe('Back Pay works a paid month out once', () => {
       const { detail, row } = await calculate();
       expect(detail.rows.map((r) => r.payCode)).toEqual(['ABOVE', 'BASIC']);
       expect(row(ann, 'ABOVE')).toMatchObject({ needsReview: true, reviewReason: 'hoursNotStored' });
+    });
+  });
+
+  // Both the old and the new amount come from the one rounding of 80728604, so only the salary can make a line.
+  describe('80728604 · with a pay item amount rounded once', () => {
+    /** The closed month as a payroll from before the single rounding saved it: to the nearest sen first. */
+    async function savedOnPayslipAs(batchId: string, code: string, amount: number) {
+      await owner.client.begin(async (sql) => {
+        await sql`set local session_replication_role = replica`;
+        const changed = await sql`update payslip set statutory = jsonb_set(statutory, '{componentLines}', (select jsonb_agg(case when l->>'code' = ${code} then jsonb_set(l, '{amount}', to_jsonb(${amount}::numeric)) else l end order by n)
+          from jsonb_array_elements(statutory->'componentLines') with ordinality as x(l, n))) where batch_id = ${batchId}::uuid returning id`;
+        expect(changed).toHaveLength(1);
+      });
+    }
+
+    it.each([
+      // 12.3375 for each row at 2,467.50, 24.675 at 4,935 and 25 at 5,000. Adding the rows first would give 24.67 and 49.35 on Exact.
+      { roundingMethod: 'none', one: 12.33, old: 24.66, raised: 49.34, first: 24.68, second: 0.66 },
+      { roundingMethod: 'nearest_cent', one: 12.34, old: 24.68, raised: 49.36, first: 24.68, second: 0.64 },
+      { roundingMethod: 'nearest_5_cents', one: 12.35, old: 24.7, raised: 49.4, first: 24.7, second: 0.6 },
+      { roundingMethod: 'nearest', one: 12, old: 24, raised: 50, first: 26, second: 0 },
+      { roundingMethod: 'up', one: 13, old: 26, raised: 50, first: 24, second: 0 },
+      { roundingMethod: 'down', one: 12, old: 24, raised: 48, first: 24, second: 2 },
+    ] as const)('$roundingMethod: rounds each of the two rows of an item, then adds them, and ends at 50.00 after two changes', async ({ roundingMethod, one, old, raised, first, second }) => {
+      const ann = await hire('Fictional Ann', 2467.5);
+      const half = await item('HALF', { kind: 'percent_of', base: 'basic', pct: 0.5 }, { roundingMethod });
+      await give(ann, half);
+      const march = await runAndClose(MARCH, (batchId) => setPayrollBatchComponent(ctx, { batchId, employmentId: ann, componentId: half, amount: 1 }));
+      expect(await paidLines(march, ann, 'HALF')).toEqual([one, one]);
+
+      await change(ann, 4935, `${MARCH}-01`);
+      const earlier = await calculate();
+      expect(earlier.row(ann, 'HALF')?.byPeriod[MARCH]).toMatchObject({ old, new: raised, diff: first });
+      await post(earlier.runId);
+
+      await change(ann, 5000, `${MARCH}-01`);
+      const later = await calculate();
+      if (second === 0) expect(later.row(ann, 'HALF')).toBeUndefined();
+      else expect(later.row(ann, 'HALF')?.byPeriod[MARCH]).toMatchObject({ old: raised, new: 50, diff: second });
+    });
+
+    it('takes the exact part of the month, and not the Basic Salary that was rounded for it', async () => {
+      const ann = await hire('Fictional Joiner Ann', 3000, `${MARCH}-10`);
+      await give(ann, await item('PART', { kind: 'percent_of', base: 'basic', pct: 5 }, { prorates: true, roundingMethod: 'none' }), 0, `${MARCH}-10`);
+      await give(ann, await item('FIXED_PART', { kind: 'fixed' }, { prorates: true, roundingMethod: 'none' }), 100, `${MARCH}-10`);
+      const march = await runAndClose(MARCH);
+      // 22 of 31 days: 150 is 106.4516 and 100 is 70.9677. Payroll saved the second as 70.97 before.
+      expect([await paidLine(march, ann, 'PART'), await paidLine(march, ann, 'FIXED_PART')]).toEqual([106.45, 70.96]);
+      await savedOnPayslipAs(march, 'FIXED_PART', 70.97);
+
+      // 310 x 22 / 31 is 220.00 to the sen. With 2,129.03 / 3,000 for the part of the month it would be 219.9997, cut to 219.99.
+      await change(ann, 6200, `${MARCH}-10`);
+      const first = await calculate();
+      expect(first.row(ann, 'PART')?.byPeriod[MARCH]).toMatchObject({ old: 106.45, new: 220, diff: 113.55 });
+      await post(first.runId);
+      await change(ann, 9300, `${MARCH}-10`);
+      const second = await calculate();
+      expect(second.row(ann, 'PART')?.byPeriod[MARCH]).toMatchObject({ old: 220, new: 330, diff: 110 });
+      // The fixed item does not follow the salary. A sen between the payslip and today's rounding makes no line.
+      for (const run of [first, second]) expect(run.detail.rows.map((r) => r.payCode)).toEqual(['BASIC', 'PART']);
+    });
+
+    it.each([
+      { name: 'both together', ticked: [0, 1], now: 75.8, later: 0 },
+      { name: 'the first, then the second', ticked: [0], now: 50, later: 25.8 },
+      // 5,516.13 for the month is 551.61.
+      { name: 'the second, then the first', ticked: [1], now: 51.61, later: 24.19 },
+    ])('pays an Exact item 75.80 in all for two changes: $name', async ({ ticked, now, later }) => {
+      const ann = await hire();
+      await give(ann, await item('DUTY', { kind: 'percent_of', base: 'basic', pct: 10 }, { roundingMethod: 'none' }));
+      await runAndClose(MARCH);
+      const changes = [await change(ann, 5500, `${MARCH}-01`), await change(ann, 6000, `${MARCH}-16`)];
+      const one = await calculate(ticked.map((i) => changes[i]));
+      expect(one.row(ann, 'DUTY')?.total).toBe(now);
+      await post(one.runId);
+      if (later === 0) return expect(await waiting()).toEqual([]);
+      const other = await calculate();
+      // 10% of 5,758.0645 is 575.8064, which Exact pays as 575.80.
+      expect(other.row(ann, 'DUTY')?.byPeriod[MARCH]).toMatchObject({ old: 500 + now, new: 575.8, diff: later });
+    });
+
+    it('takes back the sen an earlier back pay paid under the old rounding with the next salary change, and never on its own', async () => {
+      await savePayFormula(ctx, { formulaId: 'HALF_PERCENT', description: 'Fictional HALF_PERCENT', method: 'write', source: 'Return {#Basic} * 0.005' });
+      const half = { kind: 'percent_of', base: 'basic', pct: 0.5 } as const;
+      const ann = await hire();
+      await give(ann, await item('PLAIN', half, { roundingMethod: 'none' }));
+      await give(ann, await item('SAVED', { kind: 'formula_builder', formulaId: 'HALF_PERCENT', dependencies: [] }, { roundingMethod: 'none' }));
+      await give(ann, await item('TAKEN', half, { roundingMethod: 'none', kind: 'deduction' }));
+      await give(ann, await item('WHOLE', half, { roundingMethod: 'nearest' }));
+      // 33.33% of a fixed 100.20 is 33.3966: 33.40 on a payslip from before, 33.39 now. Neither follows the salary.
+      await give(ann, await item('FIXED', { kind: 'fixed' }, { roundingMethod: 'none' }), 100.2);
+      await give(ann, await item('STAYS', { kind: 'percent_of', base: 'component', componentCode: 'FIXED', pct: 33.33 }, { roundingMethod: 'none' }));
+      const march = await runAndClose(MARCH);
+      for (const code of ['PLAIN', 'SAVED', 'TAKEN', 'WHOLE']) expect(await paidLine(march, ann, code), code).toBe(25);
+      expect(await paidLine(march, ann, 'STAYS')).toBe(33.39);
+      await savedOnPayslipAs(march, 'STAYS', 33.4);
+
+      // Half a percent of 5,099.90 is 25.4995: 25.49 on Exact and 25 on Nearest RM now.
+      await change(ann, 5099.9, `${MARCH}-01`);
+      const first = await calculate();
+      expect(first.detail.rows.map((r) => [r.payCode, r.total])).toEqual([['BASIC', 99.9], ['PLAIN', 0.49], ['SAVED', 0.49], ['TAKEN', -0.49]]);
+      // Before the single rounding it was 25.50, and from there 26 on Nearest RM. This run becomes that one.
+      const [basicLine] = await owner.db.select().from(schema.backPayLine).where(and(eq(schema.backPayLine.runId, first.runId), eq(schema.backPayLine.payCode, 'BASIC')));
+      await owner.db.delete(schema.backPayLine).where(and(eq(schema.backPayLine.runId, first.runId), ne(schema.backPayLine.payCode, 'BASIC')));
+      await owner.db.insert(schema.backPayLine).values([['PLAIN', '25.50', '0.50'], ['SAVED', '25.50', '0.50'], ['TAKEN', '25.50', '-0.50'], ['WHOLE', '26.00', '1.00']]
+        .map(([payCode, newAmount, difference]) => ({ ...basicLine, id: randomUUID(), payCode, payItemName: `Fictional ${payCode}`, oldAmount: '25.00', newAmount, difference })));
+      expect(await post(first.runId)).toBe(101.4);
+
+      // The same salary keyed again moves nothing, so there is nothing to pay or to take back.
+      const again = await change(ann, 5099.9, `${MARCH}-16`);
+      expect(await waiting()).toEqual([again]);
+      await expect(calculate()).rejects.toBeInstanceOf(BackPayNothingToCalculateError);
+
+      // 5,099.90 for 15 days and 6,000 for 16 is 5,564.4677, and half a percent of it 27.8223.
+      await change(ann, 6000, `${MARCH}-16`);
+      const second = await calculate();
+      expect(second.row(ann, 'BASIC')?.byPeriod[MARCH]).toMatchObject({ old: 5099.9, new: 5564.47, diff: 464.57 });
+      // 2.32 and not 2.33: the sen goes back, and March ends at today's figure. The ringgit does too: 2 and not 3.
+      for (const code of ['PLAIN', 'SAVED']) expect(second.row(ann, code)?.byPeriod[MARCH], code).toMatchObject({ old: 25.5, new: 27.82, diff: 2.32 });
+      expect(second.row(ann, 'TAKEN')?.byPeriod[MARCH]).toMatchObject({ old: 25.5, new: 27.82, diff: -2.32 });
+      expect(second.row(ann, 'WHOLE')?.byPeriod[MARCH]).toMatchObject({ old: 26, new: 28, diff: 2 });
+      // No line for the items that do not follow the salary.
+      expect(second.detail.rows.map((r) => r.payCode)).toEqual(['BASIC', 'PLAIN', 'SAVED', 'TAKEN', 'WHOLE']);
+      expect(await post(second.runId)).toBe(468.89);
+      expect(await waiting()).toEqual([]);
     });
   });
 });

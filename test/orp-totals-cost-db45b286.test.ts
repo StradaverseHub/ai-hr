@@ -7,7 +7,7 @@
  * Times are printed as `ORP_TOTALS_DB45B286 {json}` with a ceiling against a regression. Fictional data only.
  *
  * Hand-worked: employee i has Basic Salary 3,000 + i, Travel 500 recurring and Telephone 100 this month, so the Overtime
- * ORP is 3,600 + i. Ten hours at 1.5 for Basic Salary 3,000: 3,600 × 15 / 208 = 259.62 with the total, 3,500 × 15 / 208 =
+ * ORP is 3,600 + i. Ten hours at 1.5 for Basic Salary 3,000: 3,600 × 15 / 208 = 259.61 with the total, 3,500 × 15 / 208 =
  * 252.40 with "All fixed allowances". Where payroll is processed, everybody's Basic Salary is 3,000, so one amount fits all.
  */
 import { eq, sql } from 'drizzle-orm';
@@ -110,7 +110,7 @@ describe('db45b286 — what the ORP totals cost', () => {
     };
     const seen: Record<string, { statements: number; lists: number; ms: number }> = {};
     for (const count of [5, 50])
-      for (const [name, rule, expected] of [['today', AS_TODAY, 252.4], ['total', WITH_TOTAL, 259.62]] as const) {
+      for (const [name, rule, expected] of [['today', AS_TODAY, 252.4], ['total', WITH_TOTAL, 259.61]] as const) {
         await setUp();
         seen[`${name}${count}`] = await run(count, rule, expected);
       }

@@ -23,6 +23,7 @@ import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { createBatch, generatePayslips } from '../core/payroll';
+import type { RoundingMethod } from '../lib/pay-item-rounding';
 import {
   deletePayComponent,
   listPayComponents,
@@ -61,12 +62,14 @@ afterAll(async () => {
 });
 
 describe('ADR-0035 1A — pay-component rounding + attributes + delete guard', () => {
-  // #15 — a wage allowance of 500.75 rounds per the component's method (full month ⇒ factor 1).
+  // #15, 80728604 — a wage allowance of 500.72 follows the component's method (full month ⇒ factor 1).
   it.each([
-    ['none', 500.75],
-    ['down', 500],
-    ['up', 501],
+    ['none', 500.72],
+    ['nearest_cent', 500.72],
+    ['nearest_5_cents', 500.7],
     ['nearest', 501],
+    ['up', 501],
+    ['down', 500],
   ])('rounding=%s applies in the gated kernel ⇒ allowance %s', async (method, expected) => {
     const a = adminCtx(base);
     const e = await hireEmployee(a, {
@@ -87,7 +90,7 @@ describe('ADR-0035 1A — pay-component rounding + attributes + delete guard', (
       includedInEpf: true, includedInSocsoEis: true, includedInPcb: true, includedInHrdfBase: false,
       isNonPayable: false, prorates: true, roundingMethod: method,
     });
-    await setEmploymentPayComponent(a, { employmentId: e.employmentId, componentId: await idByCode(base, 'RND_ALLOW'), amount: 500.75, effectiveFrom: '2026-01-01' });
+    await setEmploymentPayComponent(a, { employmentId: e.employmentId, componentId: await idByCode(base, 'RND_ALLOW'), amount: 500.72, effectiveFrom: '2026-01-01' });
 
     const { batchId } = await createBatch(a, { companyId: base.companyId, payPeriod: '2026-05' });
     // Gate ON for the kernel run only — grant the row, then RE-RESOLVE, because `a`'s snapshot was
@@ -160,7 +163,7 @@ describe('ADR-0035 1A — pay-component rounding + attributes + delete guard', (
     expect(lines.every((l) => l.buckets.length > 0)).toBe(true);
   });
 
-  // #14/#15 and approved EA catalogue: recognised aliases persist; unknown EA lines refuse the save; invalid rounding still cleans to none.
+  // #14/#15 and approved EA catalogue: recognised aliases persist; unknown EA lines refuse the save; so does an unknown rounding (80728604).
   it('persists EA-form line + rounding, and rejects invalid values', async () => {
     const a = adminCtx(base);
     await upsertPayComponent(a, {
@@ -184,11 +187,29 @@ describe('ADR-0035 1A — pay-component rounding + attributes + delete guard', (
     await upsertPayComponent(a, {
       code: 'HOUSING', name: 'Housing', kind: 'allowance',
       includedInEpf: true, includedInSocsoEis: true, includedInPcb: true, includedInHrdfBase: false,
-      isNonPayable: false, prorates: true, eaFormLine: 'EA_B3', roundingMethod: 'sideways',
+      isNonPayable: false, prorates: true, eaFormLine: 'EA_B3', roundingMethod: 'nearest_5_cents',
     });
     housing = (await listPayComponents(a)).find((c) => c.code === 'HOUSING')!;
     expect(housing.eaFormLine).toBe('EA_B3');
-    expect(housing.roundingMethod).toBe('none');
+    expect(housing.roundingMethod).toBe('nearest_5_cents');
+
+    // Read as Exact, a mistyped or newer method would quietly pay another amount. The save is refused and nothing moves.
+    for (const roundingMethod of ['sideways', 'Nearest', 'nearest_10_cents']) {
+      await expect(upsertPayComponent(a, {
+        code: 'HOUSING', name: 'Housing', kind: 'allowance',
+        includedInEpf: true, includedInSocsoEis: true, includedInPcb: true, includedInHrdfBase: false,
+        isNonPayable: false, prorates: true, eaFormLine: 'EA_B3', roundingMethod,
+      })).rejects.toMatchObject({ issues: [{ field: 'roundingMethod', code: 'invalidRounding' }] });
+    }
+    expect((await listPayComponents(a)).find((c) => c.code === 'HOUSING')!.roundingMethod).toBe('nearest_5_cents');
+
+    // Not supplied is Exact, as it always was.
+    await upsertPayComponent(a, {
+      code: 'HOUSING', name: 'Housing', kind: 'allowance',
+      includedInEpf: true, includedInSocsoEis: true, includedInPcb: true, includedInHrdfBase: false,
+      isNonPayable: false, prorates: true, eaFormLine: 'EA_B3',
+    });
+    expect((await listPayComponents(a)).find((c) => c.code === 'HOUSING')!.roundingMethod).toBe('none');
   });
 
   // #21 — hard delete is blocked while referenced; archive (soft) is always allowed; once unreferenced,
@@ -227,7 +248,7 @@ describe('ADR-0035 1A — pay-component rounding + attributes + delete guard', (
  *
  * `earningsOf` stamps `detail: { qty, rate, unit }` onto a component line so a quantity-priced item can
  * print "18 days × MYR 25.00" on a payslip instead of one unexplained figure. It stamps it ONLY when
- * `round2(qty × rate)` IS the amount on that line.
+ * qty × rate, to the sen, IS the amount on that line.
  *
  * THAT EQUALITY IS THE WHOLE GUARANTEE AND IT IS WHAT THESE THREE HOLD DOWN. Two things routinely move
  * `applied` away from the product and neither is exotic: the EA-1955 tenure factor (a mid-period joiner)
@@ -239,13 +260,14 @@ describe('ADR-0035 1A — pay-component rounding + attributes + delete guard', (
  * the stamp never works at all, and both would pass vacuously.
  */
 describe('a96d320c — the pay-rule quantity/rate stamp, and the equality that gates it', () => {
-  /** One employee on BASIC + a `qty_rate` item worth 3 × 10.40 = 31.20, varying only what should break it. */
+  /** One employee on BASIC + a `qty_rate` item worth 3 × 10.40 = 31.20 (or another rate), varying only what should break it. */
   async function runWith(p: {
     email: string;
     ic: string;
     hiredOn: string;
     prorates: boolean;
-    roundingMethod: 'none' | 'nearest';
+    roundingMethod: RoundingMethod;
+    rate?: number;
   }) {
     const a = adminCtx(base);
     const e = await hireEmployee(a, {
@@ -266,7 +288,7 @@ describe('a96d320c — the pay-rule quantity/rate stamp, and the equality that g
       // "a quantity multiplied by a rate" — the one rule kind that carries BOTH operands and is, by
       // validatePayRule's own note, compatible with `prorates`. That compatibility is what makes the
       // proration case below reachable rather than contrived.
-      rule: { kind: 'qty_rate', qty: 3, rate: 10.4 },
+      rule: { kind: 'qty_rate', qty: 3, rate: p.rate ?? 10.4 },
     });
     // 999, deliberately, and it is never paid: a `qty_rate` rule supplies BOTH operands, so
     // `resolvePayRule` returns qty × rate and the stored amount is inert. The assignment row still has to
@@ -294,6 +316,16 @@ describe('a96d320c — the pay-rule quantity/rate stamp, and the equality that g
     // `unit` is null for qty_rate — a bare keyed count, so the document prints no unit word beside it.
     expect(line!.detail).toEqual({ qty: 3, rate: 10.4, unit: null });
     expect(Math.round(line!.detail!.qty * line!.detail!.rate * 100) / 100).toBe(line!.amount);
+  });
+
+  // 80728604 — 3 × 4.4452 = 13.3356. Exact pays 13.33 and Nearest cent 13.34: either is that product to the sen, so the line
+  // keeps its quantity and rate. Nearest 5 Cents pays 13.35, which the two factors do not explain.
+  it.each([
+    ['none', 13.33, true], ['nearest_cent', 13.34, true], ['nearest_5_cents', 13.35, false],
+  ] as const)('on %s, 3 × 4.4452 pays %s; quantity and rate shown: %s', async (roundingMethod, amount, shown) => {
+    const { line } = await runWith({ email: `qr_cut_${roundingMethod}@acme.test`, ic: '900101011204', hiredOn: '2026-01-01', prorates: false, roundingMethod, rate: 4.4452 });
+    expect(line?.amount).toBe(amount);
+    expect(line?.detail).toEqual(shown ? { qty: 3, rate: 4.4452, unit: null } : undefined);
   });
 
   it('REFUSES the stamp when the item ROUNDS to a figure the factors do not produce', async () => {

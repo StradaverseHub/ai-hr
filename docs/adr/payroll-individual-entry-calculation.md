@@ -142,7 +142,7 @@ schema constrains its keys.
 - **Who owns the rate.** `employeeDailyRateFactsTx` (core/pay-components.ts) reads `pay_mode` and `rate_amount` from the
   compensation row in force on a date (not superseded, `valid_from <= d < valid_to`, the ADR-0078 selection), for any
   number of (employment, date) pairs in one statement. `deriveIndividualTxnAmountTx` prices the rule as rate × days
-  through `resolvePayRule`, rounded by `payrollRoundAmount`. Preview, save, the day-by-day grid, both import passes and
+  through `resolvePayRule`, rounded once by the Pay Item's own Rounding (80728604, `lib/pay-item-rounding.ts`). Preview, save, the day-by-day grid, both import passes and
   open-run re-pricing all go through it, and callers pricing many rows pass one preloaded map rather than reading per
   row. The screen does no arithmetic.
 - **Which date's rate (decided 15 December 2026).** The rate is the one in force on the row's own Effective Date. If the
@@ -202,7 +202,7 @@ No migration (10060, provisionally held, was not needed: see the marker below).
 - **One pricing owner.** `deriveIndividualTxnAmountTx` takes the entry style (`profileDailyRate: 'lump' | 'daily'`) from
   every caller that prices a keyed entry: the screen's preview and save, the day-by-day grid, both import passes, the
   pricing marker and open-run re-pricing. Omitted, nothing changes for anyone else. The amount is
-  `payrollRateBasic(rate, days)`, the engine's own round2(rate × days) for daily pay, so RM100 × 30 is 3,000.00 and five
+  rate × days with the Pay Item's own Rounding applied once (80728604), so RM100 × 30 is 3,000.00 and five
   lines of 1 day at RM100 total 500.00. Callers pricing many lines extend the one `employeeDailyRateFactsTx` read
   (`preloadEmployeeDailyRatesTx`, `preloadIndividualTxnPricingTx`); no line reads compensation on its own.
 - **Which date's rate (plan revision 2).** Lump Sum reads the rate in force on the pay month's last day; Day by day reads

@@ -1,3 +1,4 @@
+import {ROUNDING_METHODS} from '../pay-item-rounding';
 import {DayScheduleCorrection as DS} from './day-schedule-correction-contract';
 import {ScheduleGroupMaintenance as SG} from './schedule-group-maintenance-contract';
 import {ProfileRequestRejection as PR} from './profile-request-rejection-contract';
@@ -527,7 +528,7 @@ type AttendanceOwners<Session>=Readonly<{clockSource(session:Session,input:z.inf
 export const PAY_COMPONENT_ACTION_REQUEST_BYTES=33792;
 export const PAY_COMPONENT_ACTION_RESPONSE_BYTES=66560;
 export const PayComponentActionChoices=z.discriminatedUnion('kind',[
- z.object({kind:z.literal('choices'),references:z.array(z.object({code:z.string().min(1).max(200),name:z.string().max(16000)}).strict()).max(256).refine(rows=>new Set(rows.map(row=>row.code)).size===rows.length),roundingMethods:z.array(z.enum(['none','up','down','nearest'])).min(1).max(4),displayCategories:z.array(z.enum(['basic','overtime','bonus','allowance','claim','deduction','bik','vola'])).max(8),eaLines:z.array(z.object({code:z.string().max(200),label:z.string().max(1000)}).strict()).max(128)}).strict(),z.object({kind:z.literal('unavailable')}).strict(),
+ z.object({kind:z.literal('choices'),references:z.array(z.object({code:z.string().min(1).max(200),name:z.string().max(16000)}).strict()).max(256).refine(rows=>new Set(rows.map(row=>row.code)).size===rows.length),roundingMethods:z.array(z.enum(ROUNDING_METHODS)).min(1).max(ROUNDING_METHODS.length),displayCategories:z.array(z.enum(['basic','overtime','bonus','allowance','claim','deduction','bik','vola'])).max(8),eaLines:z.array(z.object({code:z.string().max(200),label:z.string().max(1000)}).strict()).max(128)}).strict(),z.object({kind:z.literal('unavailable')}).strict(),
 ]);export type PayComponentActionChoices=z.infer<typeof PayComponentActionChoices>;
 export const PayComponentModuleActionBrowserPacket=z.discriminatedUnion('operation',[
  z.object({action:z.literal(PAY_COMPONENT_ACTION),operation:z.literal('list')}).strict(),

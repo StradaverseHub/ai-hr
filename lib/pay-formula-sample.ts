@@ -2,9 +2,10 @@
  * (evaluatePayFormula) with a resolver that answers ONLY from values the user typed. It reads no
  * employee data, writes nothing and is never activation evidence: activation still needs the saved
  * revision's employee test. */
-import {applyFormulaAmount,evaluatePayFormula,normalizeFormulaDecimal,parsePayFormula,PayFormulaError,type FormulaTraceEvent,type FormulaValue} from './pay-formula-language';
+import {evaluatePayFormula,normalizeFormulaDecimal,parsePayFormula,PayFormulaError,type FormulaTraceEvent,type FormulaValue} from './pay-formula-language';
 import {PAY_FORMULA_FIELD_TYPES,type FormulaType} from './pay-formula-registry';
 import {isCalendarDate} from './calendar-date';
+import {roundPayItemAmount} from './pay-item-rounding';
 
 export const PAY_FORMULA_SAMPLE_VARIABLES=['Basic','FixedAllowances','UnpaidLeaveORP','OvertimeORP','CalendarDays','Input','Rate','OrdinaryRate','HoursPerDay'] as const;
 export type PayFormulaSampleVariable=typeof PAY_FORMULA_SAMPLE_VARIABLES[number];
@@ -33,7 +34,7 @@ export type PayFormulaSampleResult={
  passed:boolean;
  /** Exact evaluator result (12 decimal places at most). */
  amount:string|null;
- /** The same 2-decimal step payroll applies before any Pay Item proration or rounding setting. */
+ /** What payroll pays for this amount on a Pay Item set to Exact, for a full month: the payroll rounding function itself. */
  payable:string|null;
  explanations:string[];steps:PayFormulaSampleStep[];stepsTruncated:boolean;
  error:null|{code:PayFormulaSampleErrorCode;message:string;line?:number;column?:number;variable?:string};
@@ -81,7 +82,7 @@ export function runPayFormulaSample(source:string,values:PayFormulaSampleValues)
   }});
   // Same Pay Item amount limits the payroll adapter enforces after evaluation.
   if(Number(result.amount)<0||Number(result.amount)>1e8)return {passed:false,...empty,amount:result.amount,explanations:result.explanations,steps,stepsTruncated:truncated,error:{code:'out_of_range',message:'The result is outside the supported Pay Item amount range'}};
-  return {passed:true,amount:result.amount,payable:applyFormulaAmount(result.amount),explanations:result.explanations,steps,stepsTruncated:truncated,error:null};
+  return {passed:true,amount:result.amount,payable:roundPayItemAmount(result.amount,'none'),explanations:result.explanations,steps,stepsTruncated:truncated,error:null};
  }catch(error){
   if(!(error instanceof PayFormulaError))throw error;
   const code:PayFormulaSampleErrorCode=error.code==='sample_missing'||error.code==='sample_invalid'||error.code==='needs_employee_test'||error.code==='division_by_zero'?error.code:'calculation';

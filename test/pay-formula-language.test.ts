@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {PAY_FORMULA_VARIABLE_CATEGORIES,type FormulaValue} from '../lib/pay-formula-registry';
-import {analyzePayFormula,applyFormulaAmount,divideFormulaDecimal,evaluatePayFormula,formulaDependencies,inspectPayFormula,multiplyFormulaDecimal,normalizeFormulaDecimal,parsePayFormula,PayFormulaError,printPayFormula,roundFormulaDecimal,type FormulaProgram,type FormulaRequest} from '../lib/pay-formula-language';
+import {analyzePayFormula,divideFormulaDecimal,evaluatePayFormula,formulaDependencies,inspectPayFormula,multiplyFormulaDecimal,normalizeFormulaDecimal,parsePayFormula,PayFormulaError,printPayFormula,roundFormulaDecimal,type FormulaProgram,type FormulaRequest} from '../lib/pay-formula-language';
+import {roundPayItemAmount} from '../lib/pay-item-rounding';
 const decimal=(value:string):FormulaValue=>({type:'decimal',value});
 const text=(value:string):FormulaValue=>({type:'string',value});
 const facts:Record<string,FormulaValue>={Basic:decimal('3000'),Accumulation:decimal('500'),Payrate:text('Monthly'),OrdinaryRate:decimal('26'),HoursPerDay:decimal('8'),Rate:decimal('1.5'),Input:decimal('10')};
@@ -42,8 +43,9 @@ describe('one exact, bounded payroll formula language',()=>{
   expect(roundFormulaDecimal('1.005',2)).toBe('1.01');expect(roundFormulaDecimal('-0.005',2)).toBe('-0.01');
   expect(normalizeFormulaDecimal('+00012.3400')).toBe('12.34');
   expect(multiplyFormulaDecimal('3000','0.5')).toBe('1500');expect(divideFormulaDecimal('1','3')).toBe('0.333333333333');
-  expect(applyFormulaAmount('100',{factor:divideFormulaDecimal('1','3')})).toBe('33.33');
-  expect(applyFormulaAmount('-1.495',{rounding:'nearest'})).toBe('-2');expect(applyFormulaAmount('-1.235',{rounding:'up'})).toBe('-1');expect(applyFormulaAmount('-1.235',{rounding:'down'})).toBe('-2');
+  expect(roundPayItemAmount('100','none',{numerator:1,denominator:3})).toBe('33.33');
+  // 80728604 — rounded once: -1.495 is nearer to -1. It was rounded to -1.50 first, and from there to -2.
+  expect(roundPayItemAmount('-1.495','nearest')).toBe('-1');expect(roundPayItemAmount('-1.235','up')).toBe('-1');expect(roundPayItemAmount('-1.235','down')).toBe('-2');
  });
  it('round-trips every supported visual construct, typed names, nested conditions, ElseIf and comments through one tree',()=>{
   const source=`' Original purpose retained
