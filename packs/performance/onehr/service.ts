@@ -587,6 +587,8 @@ async function assertFeedbackWindow(tx:Tx,ctx:SessionContext,cycle:Awaited<Retur
   if(closesAt&&Date.now()>=Date.parse(closesAt))throw Error(feedbackClosedMessage(closesAt));
   assertWindow(policy,'f360');
 }
+/** Why their 360 box is closed, or null: the writer's own window rule. */
+export async function feedbackLocked(ctx:SessionContext,requestId:string):Promise<string|null>{return withPerformanceTenant(ctx,async tx=>{const card=await feedbackCard(tx,requestId),cycle=await loadCycle(tx,card.cycleId);try{await assertFeedbackWindow(tx,ctx,cycle,card,requestId);return null;}catch(e){if(e instanceof Error)return e.message;throw e;}});}
 /** One late pass covers every form the rater still owes, so it is used up only by the last one. */
 async function feedbackFinished(tx:Tx,cycleId:string,requestId:string){
   const rater=await raterEmploymentId(tx,requestId);if(!rater)return;
