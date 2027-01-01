@@ -895,6 +895,28 @@ describe('past cycles: who leads today, and who led then', () => {
     expect((await perf.getOnehrLedPerson(N.bu, R.A1))?.role).toBe('bu');
   }, 120_000);
 
+  it('the list names each person\'s leader role from the tabs, and opens the same result as the person\'s own page', async () => {
+    await putOut('A1', true);
+    // B1's HOD is now B1's line manager too: two tabs on one person.
+    await setReportingLine(a, { subordinateEmploymentId: P.B1.employmentId, managerEmploymentId: P.hodB.employmentId, lineType: 'administrative', validFrom: todayInKualaLumpur() });
+    // a running cycle reads the line manager on the review, a closed one today's line
+    await quietly(async (tx) => {
+      await tx.execute(sql`update performance_review set reviewer_employment_id = (select id from employment where person_id = ${N.lm.personId}::uuid) where id = ${R.A1}::uuid`);
+      await tx.execute(sql`update performance_review set reviewer_employment_id = ${P.hodB.employmentId}::uuid where id = ${R.B1}::uuid`);
+    });
+    for (const status of ['closed', 'open']) {
+      await quietly((tx) => tx.execute(sql`update review_cycle set status = ${status} where id = ${cycleId}::uuid`));
+      const roles = new Set<string>(); let doubles = 0;
+      for (const ctx of [N.lm, N.hod, N.bu, N.bg, U.chief, U.hodB]) {
+        const rows = await withTenant(ctx, (tx) => tx.execute(sql`select p.review_id, p.tabs, p.chain = app.onehr_leader_result(p.review_id) as same, p.chain ->> 'role' as role, app.onehr_leader_role(p.review_id) as asked from app.onehr_led_people(${cycleId}::uuid) p`)) as unknown as { tabs: string[]; same: boolean; role: string; asked: string }[];
+        expect(rows.length, status).toBeGreaterThan(0);
+        for (const r of rows) { expect(r.same).toBe(true); expect(r.role).toBe(r.asked); roles.add(r.role); if (r.tabs.length > 1) doubles += 1; }
+      }
+      expect([...roles].sort()).toEqual(['bg', 'bu', 'group', 'hod', 'lm']);
+      expect(doubles).toBeGreaterThan(0);
+    }
+  }, 120_000);
+
   it('a History row carries bands only once every band is out, talent status only on its own release, and a count of moves, never a step or a reason', async () => {
     await putOut('A1', true); await putOut('A2', false);
     const shown = { name: 'Person A1', state: 'released', performance: 'ME', potential: 'Mid', talent: 'Solid Core', moves: 1, midYear: false };
@@ -930,8 +952,8 @@ describe('past cycles: who leads today, and who led then', () => {
 
   it('only the reads a page calls are granted to the app role; every one is a definer with a pinned search path', async () => {
     const rows = await owner.client`select p.proname, p.prosecdef, p.proconfig, has_function_privilege('ai_hr_app', p.oid, 'EXECUTE') as app, exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x where x.grantee = 0) as pub
-      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app' and p.proname in ('onehr_360_result_out', 'onehr_calibrator_on', 'onehr_closed_subject_now', 'onehr_history_cycles', 'onehr_history_people', 'onehr_history_tabs', 'onehr_leader_role_as', 'onehr_led_open_cycles', 'onehr_led_open_tabs', 'onehr_led_person_open', 'onehr_led_shut', 'onehr_result_as', 'onehr_user_role_held')`;
-    expect(rows).toHaveLength(13);
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app' and p.proname in ('onehr_360_result_out', 'onehr_calibrator_on', 'onehr_closed_subject_now', 'onehr_history_cycles', 'onehr_history_people', 'onehr_history_tabs', 'onehr_leader_role_as', 'onehr_led_all', 'onehr_led_cycle_counts', 'onehr_led_open_cycles', 'onehr_led_open_rows', 'onehr_led_open_tabs', 'onehr_led_person_open', 'onehr_led_shut', 'onehr_result_as', 'onehr_result_counted', 'onehr_user_role_held')`;
+    expect(rows).toHaveLength(17);
     expect(rows.filter((r) => r.app).map((r) => r.proname).sort()).toEqual(['onehr_history_cycles', 'onehr_history_people', 'onehr_led_open_cycles', 'onehr_led_person_open']);
     expect(rows.every((r) => r.prosecdef && !r.pub && (r.proconfig as string[]).some((c) => c.startsWith('search_path=')))).toBe(true);
   });

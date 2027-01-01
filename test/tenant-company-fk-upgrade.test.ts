@@ -948,6 +948,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
   {idx:23432,version:'7',when:1795495020551,tag:'20551_onehr_led_cycle_lines',breakpoints:true},
   {idx:23433,version:'7',when:1795495020650,tag:'20650_onehr_led_by_todays_leaders',breakpoints:true},
   {idx:23434,version:'7',when:1795495020651,tag:'20651_onehr_closed_cycle_history',breakpoints:true},
+  {idx:23435,version:'7',when:1795495020652,tag:'20652_onehr_led_list_speed',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2998,6 +2999,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_history_tabs(uuid)',app:false},
    {fn:'app.onehr_history_cycles()',app:true},
    {fn:'app.onehr_history_people(uuid)',app:true},
+   // 20652: What you led works the whole list out in one pass a cycle; owner only.
+   {fn:'app.onehr_led_role(text[])',app:false},
+   {fn:'app.onehr_led_cycle_counts(uuid)',app:false},
+   {fn:'app.onehr_led_all()',app:false},
+   {fn:'app.onehr_led_still_shut(text[])',app:false},
+   {fn:'app.onehr_led_open_rows(uuid)',app:false},
+   {fn:'app.onehr_result_counted(uuid,text,boolean,boolean)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
