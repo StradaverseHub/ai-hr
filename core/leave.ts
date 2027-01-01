@@ -10125,8 +10125,8 @@ async function editLeaveRequestInTransaction(
         // b3a88b4c — an edit asks the same eligibility question as a submission.
         followReplacementCredit: leaveType.followReplacementCredit,
         code: leaveType.code,
-        // a57a182b — the name its refusal over approved Annual Leave gives.
-        name: leaveType.name, i18n: leaveType.i18n,
+        // a57a182b — with its name, what the refusal over approved Annual Leave says.
+        i18n: leaveType.i18n,
         // 3fb1a611: `role` — leaveTypeIs resolves the role first. Without it the Emergency refusal below read
         // the code alone, so a role-classified Emergency type with another code was editable in place.
         role: leaveType.role,
