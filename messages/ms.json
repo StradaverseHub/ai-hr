@@ -35956,7 +35956,8 @@
         "myAppraisal": "My Appraisal",
         "myAppraisalSub": "Your Grade H appraisal",
         "gradeh": "Grade H Appraisal",
-        "gradehSub": "Your Grade H staff to appraise"
+        "gradehSub": "Your Grade H staff to appraise",
+        "talent": "Talent pool"
       },
       "what": {
         "targets": "KPI targets",
@@ -35985,6 +35986,7 @@
         "report": "Your 360 report is ready to open. It never names who wrote what.",
         "record": "Your full record holds your past cycles.",
         "led": "What you led is on your dashboard.",
+        "talent": "Their Talent pool page lists their top talents in their own unit or group, all year, from released results. You do not know who is in it: never name or count anyone.",
         "closedPart": "After a part's last day it can be read, not changed. If you missed it, ask Group People; I can't promise it will open again.",
         "help": "Get Help has quick answers for each page."
       },
@@ -36040,7 +36042,9 @@
         "noticeCloses": "Yes. OneHR closes {when} for {what}, {from} – {to}. About {about}. Save your work before {from}. Anything saved is kept.",
         "noticeOpen": "There's {what} {when}, {from} – {to}. OneHR stays open. Some pages may be slow while it runs.",
         "gradehOwn": "Your Grade H appraisal is on My Appraisal, a page of its own. You choose English or Bahasa Melayu there, and it shows what to do next.",
-        "gradehTeam": "Your Grade H staff are in Grade H Appraisal, under Your team. It shows who is ready for you."
+        "gradehTeam": "Your Grade H staff are in Grade H Appraisal, under Your team. It shows who is ready for you.",
+        "talent": "Your talent pool is a page of its own: your top talents in your own unit or group, from released results. Open a person there to read about them; I don't hold names or results.",
+        "talentNone": "Your talent pool shows nothing yet: it opens once results are released to leaders."
       },
       "suggest": {
         "targets": "Show my KPI targets",

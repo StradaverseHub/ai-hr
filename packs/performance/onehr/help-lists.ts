@@ -7,6 +7,7 @@ import type { CoreRole } from './core-permissions';
 import { policySchema } from './model';
 import { getOnehrReview } from './service';
 import { helpItems, type HelpFacts, type HelpItem } from './midyear-help-model';
+import { loadTalentPoolRow } from './talent-pool-service';
 import source from './midyear-help-source.json';
 
 // Help's quick answers: fixed words, never a model. Which lists a person reads
@@ -16,6 +17,17 @@ import source from './midyear-help-source.json';
 export type HelpList = { name: string; label: string; items: HelpItem[] };
 
 const lists = source.lists as Record<string, { label: string; keys: string[] }>;
+
+// A leader with a talent pool, in every season: here it is a page of its own, so the words say where it opens.
+const TALENT_POOL: HelpList = {
+  name: 'talent_pool',
+  label: 'Talent pool',
+  items: [{
+    key: 'talent_pool',
+    q: 'Where do I see my top talents?',
+    a: 'On the Talent pool page, opened from Performance. It lists your top talents in your own unit or group, all year, from released results. Open a person to read about them.',
+  }],
+};
 
 export async function loadHelpLists(ctx: SessionContext): Promise<HelpList[]> {
   const { access, reviewId } = await withPerformanceTenant(ctx, async (tx) => {
@@ -44,7 +56,8 @@ export async function loadHelpLists(ctx: SessionContext): Promise<HelpList[]> {
       .orderBy(desc(reviewCycle.periodEnd), asc(reviewCycle.id)).limit(1);
     return row ? policySchema.parse(row.policy) : null;
   });
-  if (!policy) return [];
+  const pool = (await loadTalentPoolRow(ctx)) ? [TALENT_POOL] : [];
+  if (!policy) return pool;
   const { modules, kind } = policy;
   const manages = access.link.reports().length > 0;
   const pm = modules.pm && access.module('pm');
@@ -90,7 +103,7 @@ export async function loadHelpLists(ctx: SessionContext): Promise<HelpList[]> {
     ['group', yearEnd && seat('group_chief') && (modules.pm || modules.tm)],
   ];
   const facts = { readyOn: false } as HelpFacts;
-  return shown.flatMap(([name, on]) => {
+  const answers = shown.flatMap(([name, on]) => {
     const list = lists[name];
     if (!on || !list) return [];
     const items = helpItems(
@@ -99,4 +112,5 @@ export async function loadHelpLists(ctx: SessionContext): Promise<HelpList[]> {
     );
     return items.length ? [{ name, label: list.label, items }] : [];
   });
+  return [...answers, ...pool];
 }

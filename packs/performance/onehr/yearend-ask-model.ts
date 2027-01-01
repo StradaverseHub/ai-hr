@@ -41,6 +41,8 @@ export type YearendAskContext = {
   notice: { when: string; soon: boolean; what: string; from: string; to: string; about: string; closes: boolean } | null;
   /** Their ways into Grade H: their own appraisal, and the page for the staff they appraise. */
   gradeh: { own: string | null; team: string | null };
+  /** The leader's talent pool page. `ready`: results are released to them. Null: no pool, or the Chairman. */
+  talent: { href: string; ready: boolean } | null;
   notIn: boolean;
   helpReport: boolean;
 };
@@ -101,6 +103,7 @@ export function yearendAskFacts(c: YearendAskContext, t: AskWords = askWords()):
   if (c.reportHref) add('report', 'record', t('fact.report'), c.reportHref);
   if (c.recordHref) add('record', 'record', t('fact.record'), c.recordHref);
   if (c.led?.open) add('led', 'record', t('fact.led'), c.led.href);
+  if (c.talent?.ready) add('talent', 'leader', t('fact.talent'), c.talent.href);
   add('closed-part', 'guide', t('fact.closedPart'));
   add('help', 'help', t('fact.help'), HELP);
   return out.filter((f) => !factsLeak([f.text]).length);
@@ -132,7 +135,7 @@ const IDP_702010 = pyRe(String.raw`70[- ]?20[- ]?10`);
 
 /** `_ask_intent`: the questions with one right answer. Null: nothing fixed fits, or the page it is about is not here yet. */
 export function yearendAskIntent(msg: string, c: YearendAskContext, t: AskWords = askWords()): YearendAskHit | null {
-  const key = intentKey(msg, { gradeh: Boolean(c.gradeh.own || c.gradeh.team) });
+  const key = intentKey(msg, { gradeh: Boolean(c.gradeh.own || c.gradeh.team), talent: Boolean(c.talent) });
   if (!key || !goGateOpen(key, msg)) return null;
   const hit = (say: string, cards: AskCard[] = []): YearendAskHit => ({ key, say, cards });
   const helpCards = (title: string) => [card(title, t('source.help'), HELP, title)];
@@ -153,6 +156,10 @@ export function yearendAskIntent(msg: string, c: YearendAskContext, t: AskWords 
       if (c.gradeh.own) return hit(t('say.gradehOwn'), [card(t('card.open', { name: t('card.myAppraisal') }), t('card.myAppraisal'), c.gradeh.own, t('card.myAppraisal'), t('card.myAppraisalSub'))]);
       return c.gradeh.team && ABOUT_GRADE_H.test(msg)
         ? hit(t('say.gradehTeam'), [card(t('card.open', { name: t('card.gradeh') }), t('source.team'), c.gradeh.team, t('card.gradeh'), t('card.gradehSub'))]) : null;
+    case 'talent': // where it is; never who is in it, never a count
+      if (!c.talent) return null;
+      return c.talent.ready
+        ? hit(t('say.talent'), [card(t('card.open', { name: t('card.talent') }), t('source.leader'), c.talent.href, t('card.talent'))]) : hit(t('say.talentNone'));
     case 'textsize':
       return hit(t('say.textsize'));
     case 'theme':
@@ -197,7 +204,7 @@ export function yearendAskIntent(msg: string, c: YearendAskContext, t: AskWords 
   }
 }
 /** The intents answered here; the rest wait for their page. */
-export const YEAREND_ASK_KEYS = ['own', 'help', 'missed', 'textsize', 'theme', 'pending', 'approve', 'setting', 'report', 'kpis27', 'targets', 'comps', 'plan', 'records', 'team', 'dept', 'calib', 'led', 'notice', 'gradeh'] as const;
+export const YEAREND_ASK_KEYS = ['own', 'help', 'missed', 'textsize', 'theme', 'pending', 'approve', 'setting', 'report', 'kpis27', 'targets', 'comps', 'plan', 'records', 'team', 'dept', 'calib', 'led', 'notice', 'gradeh', 'talent'] as const;
 
 /** `_ask_suggestions`: up to four, only what is theirs. */
 export function yearendAskSuggestions(c: YearendAskContext, t: AskWords = askWords()): string[] {
