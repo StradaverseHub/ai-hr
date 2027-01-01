@@ -42,7 +42,7 @@ async function refusal(p: Promise<unknown>): Promise<string> {
 describe('Career Plan: whose answers they are', () => {
   let b: Base, a: SessionContext;
   let subject: Hired, subject2: Hired, manager: Hired, skip: Hired, hod: Hired, hodReport: Hired, approver: Hired, partnerPerson: Hired, otherEmployee: Hired;
-  let self: SessionContext, self2: SessionContext, mgr: SessionContext, skipCtx: SessionContext, hodCtx: SessionContext, approverCtx: SessionContext;
+  let self: SessionContext, self2: SessionContext, mgr: SessionContext, skipCtx: SessionContext, hodCtx: SessionContext, approverCtx: SessionContext, starter: SessionContext;
   let partner: SessionContext, partnerOther: SessionContext, hrOther: SessionContext, hrHere: SessionContext;
   let coB: string, cycleId: string, reviewId: string, review2Id: string, sharedPlanId: string, draftPlanId: string;
   const planYear = year + 1; // year-end cycle: the plan belongs to the following year
@@ -50,7 +50,7 @@ describe('Career Plan: whose answers they are', () => {
   async function userCtx(personId: string, role: 'employee' | 'manager'): Promise<SessionContext> {
     return { ...a, userId: await createAppUser(b.tenantId, personId, role), personId, roles: [role], grants: undefined };
   }
-  async function grantCtx(role: 'performance_partner' | 'performance_comp_partner' | 'hr_admin', companyId: string | null, personId: string | null): Promise<SessionContext> {
+  async function grantCtx(role: 'performance_partner' | 'performance_comp_partner' | 'hr_admin' | 'super_admin', companyId: string | null, personId: string | null): Promise<SessionContext> {
     const [u] = await owner.db.insert(schema.appUser).values({ tenantId: b.tenantId, workosUserId: `user_${randomUUID()}`, personId }).returning({ id: schema.appUser.id });
     await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: u.id, companyId, role });
     return { tenantId: b.tenantId, userId: u.id, personId, roles: [role], grants: [{ role, companyId }], entitlements: a.entitlements };
@@ -112,9 +112,11 @@ describe('Career Plan: whose answers they are', () => {
     hrOther = await grantCtx('hr_admin', coB, null);
     hrHere = await grantCtx('hr_admin', b.companyId, null);
 
-    ({ cycleId } = await perf.createCycle(a, { name: 'Plan scope cycle', companyId: b.companyId, periodStart: `${year}-01-01`, periodEnd: `${year}-12-31` }));
-    await perf.configureOnehrCycle(a, cycleId, null, defaultPolicy(framework));
-    await perf.openCycle(a, { cycleId });
+    // Only the super admin starts a cycle.
+    starter = await grantCtx('super_admin', null, null);
+    ({ cycleId } = await perf.createCycle(starter, { name: 'Plan scope cycle', companyId: b.companyId, periodStart: `${year}-01-01`, periodEnd: `${year}-12-31` }));
+    await perf.configureOnehrCycle(starter, cycleId, null, defaultPolicy(framework));
+    await perf.openCycle(starter, { cycleId });
     reviewId = await reviewOf(cycleId, subject);
     review2Id = await reviewOf(cycleId, subject2);
 
@@ -225,9 +227,11 @@ describe('Career Plan: whose answers they are', () => {
     // An administrator passes the older rule; only the audited action takes a plan back.
     expect(await refusal(set(a, { status: 'draft' }))).toMatch(/only through the reopen action/);
     expect(await set(self, { goals: goals.map((g) => ({ ...g, status: 'in_progress' })) })).toHaveLength(1);
-    const { revision } = await planRow(sharedPlanId);
     // This person's KPIs have an approver, so the overall remark is the approver's; the manager records the talk and closes.
-    await perf.reviewOnehrPlan(mgr, sharedPlanId, revision, '', 'We talked', true);
+    const at = async () => (await planRow(sharedPlanId)).revision;
+    await expect(perf.reviewOnehrPlan(mgr, sharedPlanId, await at(), '', 'We talked', true)).rejects.toThrow('Write the overall remark');
+    await perf.reviewOnehrPlan(approverCtx, sharedPlanId, await at(), 'Agreed', '', false);
+    await perf.reviewOnehrPlan(mgr, sharedPlanId, await at(), 'Agreed', 'We talked', true);
     expect((await planRow(sharedPlanId)).status).toBe('closed');
     // What was agreed is final. A later talk may still be recorded by the reviewer, never by an administrator.
     for (const values of [{ status: 'shared' }, { goals: goals.map((g) => ({ ...g, onJob: 'Rewritten' })) }]) expect(await refusal(set(mgr, values))).toMatch(/A closed plan is final|immutable/);
@@ -325,7 +329,8 @@ describe('Career Plan: whose answers they are', () => {
     for (const ctx of [self, mgr]) expect.soft(await refusal(setPlan(ctx, sharedPlanId, { goals: [...goals, goal('Extra')] }))).toMatch(/Shared development goals cannot be added or removed|Shared goal identities are immutable/);
     expect.soft(await refusal(setPlan(self, sharedPlanId, { acknowledgedAt: new Date() }))).toContain('Only a closed plan can be acknowledged');
     expect.soft(await refusal(setPlan(mgr, sharedPlanId, { acknowledgedAt: new Date() }))).toContain('Only the employee may acknowledge their plan');
-    await perf.reviewOnehrPlan(mgr, sharedPlanId, (await planRow(sharedPlanId)).revision, '', 'We talked', true);
+    await perf.reviewOnehrPlan(approverCtx, sharedPlanId, (await planRow(sharedPlanId)).revision, 'Agreed', '', false);
+    await perf.reviewOnehrPlan(mgr, sharedPlanId, (await planRow(sharedPlanId)).revision, 'Agreed', 'We talked', true);
     expect.soft(await refusal(setPlan(mgr, sharedPlanId, { goals: goals.map((g) => ({ ...g, onJob: 'Rewritten' })) }))).toMatch(/A closed plan is final|(Closed plan definitions and remarks|Shared development plan definitions) are immutable/);
     expect.soft(await refusal(setPlan(mgr, sharedPlanId, { status: 'shared' }))).toMatch(/A closed plan is final|(Closed plan definitions and remarks|Shared development plan definitions) are immutable/);
     expect(await planRow(sharedPlanId)).toMatchObject({ status: 'closed', acknowledgedAt: null });
@@ -358,9 +363,9 @@ describe('Career Plan: whose answers they are', () => {
   });
 
   it('a shared career profile does not move back to an earlier year', async () => {
-    const { cycleId: earlier } = await perf.createCycle(a, { name: 'Earlier cycle', companyId: b.companyId, periodStart: `${year - 1}-01-01`, periodEnd: `${year - 1}-12-31` });
-    await perf.configureOnehrCycle(a, earlier, null, defaultPolicy(framework));
-    await perf.openCycle(a, { cycleId: earlier });
+    const { cycleId: earlier } = await perf.createCycle(starter, { name: 'Earlier cycle', companyId: b.companyId, periodStart: `${year - 1}-01-01`, periodEnd: `${year - 1}-12-31` });
+    await perf.configureOnehrCycle(starter, earlier, null, defaultPolicy(framework));
+    await perf.openCycle(starter, { cycleId: earlier });
     const earlierReview = await reviewOf(earlier, subject);
     expect(await refusal(setProfile(self, subject, { reviewId: earlierReview }))).toContain('A career profile cannot move to an earlier plan');
     // Through the service: an older plan keeps its own words, other or the same, and leaves the profile where it is.
@@ -391,9 +396,9 @@ describe('Career Plan: whose answers they are', () => {
 
   /** The next cycle, with the subject's plan for its year still a draft. */
   async function laterDraft(): Promise<string> {
-    const { cycleId: later } = await perf.createCycle(a, { name: 'Later cycle', companyId: b.companyId, periodStart: `${year + 1}-01-01`, periodEnd: `${year + 1}-12-31` });
-    await perf.configureOnehrCycle(a, later, null, defaultPolicy(framework));
-    await perf.openCycle(a, { cycleId: later });
+    const { cycleId: later } = await perf.createCycle(starter, { name: 'Later cycle', companyId: b.companyId, periodStart: `${year + 1}-01-01`, periodEnd: `${year + 1}-12-31` });
+    await perf.configureOnehrCycle(starter, later, null, defaultPolicy(framework));
+    await perf.openCycle(starter, { cycleId: later });
     const laterReview = await reviewOf(later, subject);
     await perf.saveOnehrPlan(self, laterReview, null, { career: career('Words of the later draft'), goals: [goal('Coaching')] });
     expect(await aspirationOf(subject)).toBe('Words of the later draft');
@@ -415,9 +420,9 @@ describe('Career Plan: whose answers they are', () => {
 
   /** An earlier cycle of the same person: a year-end one for the subject's shared plan year minus one, or a mid-year one that looks at the shared plan. */
   async function otherReview(name: string, of: number, kind: 'year_end' | 'mid_year'): Promise<string> {
-    const { cycleId: other } = await perf.createCycle(a, { name, companyId: b.companyId, periodStart: `${of}-01-01`, periodEnd: `${of}-12-31` });
-    await perf.configureOnehrCycle(a, other, null, { ...defaultPolicy(framework), kind });
-    await perf.openCycle(a, { cycleId: other });
+    const { cycleId: other } = await perf.createCycle(starter, { name, companyId: b.companyId, periodStart: `${of}-01-01`, periodEnd: `${of}-12-31` });
+    await perf.configureOnehrCycle(starter, other, null, { ...defaultPolicy(framework), kind });
+    await perf.openCycle(starter, { cycleId: other });
     return reviewOf(other, subject);
   }
   const rowOf = async (hired: Hired) => (await owner.db.select().from(profile).where(eq(profile.employmentId, hired.employmentId)))[0];
@@ -794,9 +799,9 @@ describe('Career Plan: whose answers they are', () => {
   });
 
   it('a refused career save from an older plan files no event', async () => {
-    const { cycleId: earlier } = await perf.createCycle(a, { name: 'Earlier cycle', companyId: b.companyId, periodStart: `${year - 1}-01-01`, periodEnd: `${year - 1}-12-31` });
-    await perf.configureOnehrCycle(a, earlier, null, defaultPolicy(framework));
-    await perf.openCycle(a, { cycleId: earlier });
+    const { cycleId: earlier } = await perf.createCycle(starter, { name: 'Earlier cycle', companyId: b.companyId, periodStart: `${year - 1}-01-01`, periodEnd: `${year - 1}-12-31` });
+    await perf.configureOnehrCycle(starter, earlier, null, defaultPolicy(framework));
+    await perf.openCycle(starter, { cycleId: earlier });
     const [held] = await owner.db.select().from(profile).where(eq(profile.employmentId, subject.employmentId));
     const saved = async () => (await owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.eventType, 'onehr.career-profile-saved'))).length;
     const before = await saved();

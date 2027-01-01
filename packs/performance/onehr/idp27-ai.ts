@@ -17,10 +17,12 @@ async function reviewedModel(_session: SessionContext): Promise<Idp27Model | nul
   return null;
 }
 
-/** Null when Performance AI is switched off, or no reviewed model is wired. */
+/** Null when Performance AI is switched off, no reviewed model is wired, or the switch cannot be read: both pages work by hand. */
 export async function idp27Model(session: SessionContext): Promise<Idp27Model | null> {
-  const on = await withPerformanceTenant(session, (tx) => assessmentAiFeatureEnabledTx(tx, session, 'pm'));
-  return on ? reviewedModel(session) : null;
+  try {
+    const on = await withPerformanceTenant(session, (tx) => assessmentAiFeatureEnabledTx(tx, session, 'pm'));
+    return on ? await reviewedModel(session) : null;
+  } catch { return null; }
 }
 
 /** Counted before the call, so a failed or slow one counts too. False when this minute is used up. */

@@ -1,7 +1,7 @@
 'use client';
 /**
  * The line manager's team chat for Year-End, on the journey frame's own chat. It opens a person on their usual card and
- * shows what an act would record; only Confirm does it.
+ * shows what locking, approving or closing would record; only Confirm does those. Typed comments are saved at once.
  */
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -40,7 +40,7 @@ export function TeamChat({ opening, locked, fixed }: {
     return { say: reply.say };
   });
   const confirm = async (p: TeamProposal) => {
-    const reply = await confirmTeamActAction({ reviewId: p.reviewId, act: p.act, kpiId: p.kpiId, stamp: p.stamp, requestId: crypto.randomUUID() });
+    const reply = await confirmTeamActAction({ reviewId: p.reviewId, act: p.act, kpiId: p.kpiId, heldOn: p.heldOn, text: p.text, stamp: p.stamp, requestId: crypto.randomUUID() });
     if ('error' in reply) { chat.tell({ say: reply.error, chips: [] }); return; }
     chat.tell({ say: reply.say, chips: [] });
     setChips(reply.chips);
