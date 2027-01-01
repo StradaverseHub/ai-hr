@@ -43,7 +43,7 @@ stored and read back.
 - A company's cut-off days are readable by its HR Admins only. Somebody who only runs its payroll is told that the check before processing could
   not be made, instead of an answer for the wrong dates.
 
-- **Open: the row rule of `attendance_overtime_source` is asked once for every date.** `overtime_source_subject` (migration 0551) calls
+- **Open in this step, changed by step 2 (migration 11230): the row rule of `attendance_overtime_source` is asked once for every date.** `overtime_source_subject` (migration 0551) calls
   `app.overtime_attendance_visible`, which reads `attendance` under its own row rule, which works out everybody the reader may see. The rules of
   the calculation and the settlement ask for the source, so they repeat it. Measured with 5,000 employees who all work by an Overtime Pattern and
   165,000 overtime dates, 7 to 10 milliseconds for each date read: 1.5 to 2.1 seconds for a page of 50 employees, 5.0 to 7.4 for 200, 125 to 185
@@ -54,6 +54,8 @@ stored and read back.
   migration 0515 did for `attendance`) gave 0.3 and 0.5 seconds for the pages, 14 for the file, and 0.4 for the warning with the right counts. It
   was tried in a test database only. It needs a migration, which this step does not have:
   step 2 of this board carries it, with a test that compares who sees which rows under both rules, for every kind of reader.
+  The rule that was built asks for the payroll companies once and for the attendance row by its key, so that a record without an attendance row
+  keeps today's answer ([closing attendance](2027-01-02-attendance-close.md), decision 10). The times above are those of the old rule.
 
 ## Rejected
 

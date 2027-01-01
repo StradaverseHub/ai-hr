@@ -24,7 +24,7 @@ import {explainSteady} from './helpers/steady-explain';
 const LIMITS={month:{executionMs:1_200,planningMs:100,buffers:40_000},employees:{executionMs:400,planningMs:100,buffers:40_000},own:{executionMs:200,planningMs:100,buffers:20_000}} as const;
 const DATES=24,FROM='2026-05-01',TO='2026-05-31',REPORTS=10;
 const OLD="tenant_id=app.current_tenant_id() AND(app.overtime_attendance_visible(tenant_id,employment_id,attendance_date) OR app.can_admin_payroll_for(company_id))";
-let b:Base,fixture:ScaleFixture,own:string[],employee:SessionContext,manager:SessionContext;
+let b:Base,fixture:ScaleFixture,selfId:string,own:string[],employee:SessionContext,manager:SessionContext;
 
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();fixture=await buildScaleFixture(b,{employments:5_000,events:200});
@@ -35,13 +35,13 @@ beforeAll(async()=>{
  });
  // An employee, and a manager of ten people in the same company.
  const inFirst=(await owner.client<{id:string;person:string}[]>`select id,person_id as person from employment where tenant_id=${b.tenantId}::uuid and company_id=${b.companyId}::uuid and terminated_on is null and employee_code like 'FX-0%' order by employee_code limit ${REPORTS+2}`).map(row=>({...row}));
- const [self,boss,...reports]=inFirst;expect(reports).toHaveLength(REPORTS);own=[boss.id,...reports.map(row=>row.id)];
+ const [self,boss,...reports]=inFirst;expect(reports).toHaveLength(REPORTS);selfId=self.id;own=[boss.id,...reports.map(row=>row.id)];
  await owner.db.insert(s.reportingLine).values(reports.map(row=>({tenantId:b.tenantId,subordinateEmploymentId:row.id,managerEmploymentId:boss.id,lineType:'administrative' as const,validFrom:'2024-01-01',reason:'Fictional line'})));
- const login=async(role:'employee'|'manager',personId:string,employmentId:string)=>{
+ const login=async(role:'employee'|'manager',personId:string):Promise<SessionContext>=>{
   const [user]=await owner.db.insert(s.appUser).values({tenantId:b.tenantId,workosUserId:`user_${randomUUID()}`,personId}).returning({id:s.appUser.id});await owner.db.insert(s.roleAssignment).values({tenantId:b.tenantId,appUserId:user.id,role,companyId:null});
-  return {...fixture.personas.group,userId:user.id,personId,employmentId,roles:[role],grants:[{role,companyId:null}]} as unknown as SessionContext;
+  return {...fixture.personas.group,userId:user.id,personId,roles:[role],grants:[{role,companyId:null}]};
  };
- employee=await login('employee',self.person,self.id);manager=await login('manager',boss.person,boss.id);
+ employee=await login('employee',self.person);manager=await login('manager',boss.person);
  await owner.client.unsafe('analyze');
 },600_000);
 afterAll(closeAll);
@@ -63,13 +63,15 @@ const of=(ids:readonly string[])=>sql`select count(*)::int as n from attendance_
 it('the row rule is asked once for a statement, at 120,000 records, for every kind of reader',async()=>{
  const everyone=Number((await owner.client`select count(*)::int as n from attendance_overtime_source`)[0].n),inSingle=Number((await owner.client`select count(*)::int as n from attendance_overtime_source where company_id=${fixture.singleCompanyId}::uuid`)[0].n);
  expect(everyone).toBeGreaterThanOrEqual(5_000*DATES);expect(inSingle).toBeGreaterThan(0);
- const two=fixture.employmentIds.slice(0,200),inTwo=Number((await owner.client`select count(*)::int as n from attendance_overtime_source where company_id=${fixture.singleCompanyId}::uuid and employment_id=any(${`{${two.join(',')}}`}::uuid[])`)[0].n);
+ // 150 of the first company and 50 of the one that the third administrator has.
+ const there=(await owner.client<{id:string}[]>`select id from employment where company_id=${fixture.singleCompanyId}::uuid order by id limit 50`).map(row=>row.id),two=[...fixture.employmentIds.slice(0,150),...there];expect(two).toHaveLength(200);
+ const inTwo=Number((await owner.client`select count(*)::int as n from attendance_overtime_source where company_id=${fixture.singleCompanyId}::uuid and employment_id=any(${`{${two.join(',')}}`}::uuid[])`)[0].n);expect(inTwo).toBe(50*DATES);
  for(const persona of ['group','multi','single'] as const){
   const ctx=fixture.personas[persona];
   expect((await measure(`every record of the month | ${persona}`,ctx,month,LIMITS.month)).rows,persona).toBe(persona==='single'?inSingle:everyone);
   expect((await measure(`200 employees | ${persona}`,ctx,of(two),LIMITS.employees)).rows,persona).toBe(persona==='single'?inTwo:200*DATES);
  }
- expect((await measure('own records | employee',employee,of([employee.employmentId as string]),LIMITS.own)).rows).toBe(DATES);
+ expect((await measure('own records | employee',employee,of([selfId]),LIMITS.own)).rows).toBe(DATES);
  expect((await measure('own and ten reports | manager',manager,of(own),LIMITS.own)).rows).toBe((REPORTS+1)*DATES);
 
  // The same question under the rule as it was.
