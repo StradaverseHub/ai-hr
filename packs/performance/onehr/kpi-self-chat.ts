@@ -9,7 +9,7 @@ import { sendReviewMessage } from './conversation';
 import { kpiSignOff } from './kpi-journey-model';
 import { getKpiSelf, type KpiSelf } from './kpi-self-service';
 
-export type KpiAgentReply = { ok: true; revision: number; say: string; data: KpiSelf } | { ok: false; error: string };
+export type KpiAgentReply = { ok: true; revision: number; say: string; data: KpiSelf; /** They typed the sign-off: open the card's own confirmation. */ openSignOff?: boolean } | { ok: false; error: string };
 
 /** What is saved, and what is still open, in the server's words. */
 export function kpiSavedLine(data: KpiSelf): string {
@@ -24,5 +24,5 @@ export async function askKpiAgent(ctx: SessionContext, reviewId: string, revisio
   const sent = await sendReviewMessage(ctx, reviewId, 'results', revision, randomUUID(), words, 'guide');
   const data = (await getKpiSelf(ctx, reviewId)) ?? before;
   const last = sent.messages.at(-1);
-  return { ok: true, revision: sent.revision!, say: sent.draftUpdated ? kpiSavedLine(data) : last?.role === 'assistant' ? last.text : kpiSignOff(data).blockers.join(' '), data };
+  return { ok: true, revision: sent.revision!, say: sent.draftUpdated ? kpiSavedLine(data) : last?.role === 'assistant' ? last.text : kpiSignOff(data).blockers.join(' '), data, openSignOff: 'openSignOff' in sent };
 }

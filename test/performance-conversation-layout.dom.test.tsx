@@ -19,6 +19,15 @@ describe('Performance conversation layout',()=>{
   await waitFor(()=>expect(ports.refresh).toHaveBeenCalledOnce());expect(ports.send.mock.calls[0][5]).toBe('starter');expect((screen.getByRole('button',{name:en.onehr.conversation.starter}) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText('0 of 5 suggestions left today · resets at midnight Malaysia time')).toBeTruthy();
  });
+ it('opens the form\'s own confirmation when the server says the words were the sign-off, and never sends the form itself',async()=>{
+  const sent=vi.fn((e:{preventDefault:()=>void})=>e.preventDefault()),opened=vi.fn();
+  const at=new Date().toISOString(),reply={revision:1,draftUpdated:false,messages:[{id:'a',role:'assistant' as const,kind:'guide' as const,text:'Here is the confirmation.',at}]};
+  ports.send.mockResolvedValueOnce(reply).mockResolvedValueOnce({...reply,revision:2,openSignOff:true});
+  render(<NextIntlClientProvider locale="en" messages={en}><ReviewConversation reviewId="review" stage="career" initial={{revision:null,messages:[]}} aiEnabled labels={en.onehr.conversation}><form onSubmit={sent}><button type="button" data-journey-confirm onClick={opened}>Share</button></form></ReviewConversation></NextIntlClientProvider>);
+  const say=async(words:string)=>{const box=screen.getByRole('textbox',{name:en.onehr.conversation.message});fireEvent.change(box,{target:{value:words}});fireEvent.keyDown(box,{key:'Enter'});await waitFor(()=>expect((screen.getByRole('textbox',{name:en.onehr.conversation.message}) as HTMLTextAreaElement).disabled).toBe(false));};
+  await say('submit a question');expect(opened).not.toHaveBeenCalled();
+  await say('share my plan');await waitFor(()=>expect(opened).toHaveBeenCalledOnce());expect(sent).not.toHaveBeenCalled();
+ });
  it('speaks in bubbles: the agent beside the spark tile, the person on their own side, each named for a screen reader',()=>{
   const at=new Date().toISOString();
   render(<NextIntlClientProvider locale="en" messages={en}><ReviewConversation reviewId="review" stage="results" initial={{revision:1,messages:[{id:'u',role:'user',kind:'guide',text:'My words.',at},{id:'a',role:'assistant',kind:'action',text:'KPI confirmed: Delivery.',at}]}} aiEnabled labels={en.onehr.conversation}><Greeting lines={[{say:'Here is your review.',chips:[]}]} links={{}}/></ReviewConversation></NextIntlClientProvider>);

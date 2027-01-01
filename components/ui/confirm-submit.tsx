@@ -61,6 +61,8 @@ type Props = {
    *  soon as Confirm is pressed, so without this the trigger is clickable again before the first submit has
    *  finished and a second confirm posts the same action twice. Opt-in, so every other caller is unchanged. */
   disableWhilePending?: boolean;
+  /** One more value the confirmed submit posts, for a form whose other button saves without it. */
+  post?: { name: string; value: string };
 } & Omit<ButtonProps, 'type'>;
 
 /**
@@ -86,6 +88,7 @@ export function ConfirmSubmit({
   cancelLabel,
   confirmVariant,
   disableWhilePending,
+  post,
   variant = 'destructive',
   disabled,
   ...props
@@ -96,6 +99,7 @@ export function ConfirmSubmit({
   const resolvedTitle = title ?? t('title');
   const resolvedConfirmLabel = confirmLabel ?? t('confirm');
   const ref = React.useRef<HTMLButtonElement>(null);
+  const postRef = React.useRef<HTMLButtonElement>(null);
   const [reason, setReason] = React.useState('');
   const [step, setStep] = React.useState<1 | 2>(1);
   const [checked, setChecked] = React.useState<string[]>([]);
@@ -119,6 +123,7 @@ export function ConfirmSubmit({
     >
       {/* Hidden mirrors live inside the enclosing <form> (unlike the portalled dialog body) so the
           reason text / checked reason codes are included in the submitted FormData. */}
+      {post ? <button ref={postRef} type="submit" name={post.name} value={post.value} hidden tabIndex={-1} aria-hidden /> : null}
       {reasonField ? <input type="hidden" name={reasonField.name} value={reason} /> : null}
       {acknowledgement && acknowledged ? <input type="hidden" name={acknowledgement.name} value="1" /> : null}
       {dateField ? <input type="hidden" name={dateField.name} value={date} /> : null}
@@ -221,7 +226,7 @@ export function ConfirmSubmit({
                   variant={confirmVariant ?? variant}
                   size="sm"
                   disabled={confirmDisabled}
-                  onClick={() => ref.current?.closest('form')?.requestSubmit()}
+                  onClick={() => ref.current?.closest('form')?.requestSubmit(postRef.current)}
                 >
                   {resolvedConfirmLabel}
                 </Button>

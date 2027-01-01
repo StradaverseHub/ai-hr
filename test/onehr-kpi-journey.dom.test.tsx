@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import type { KpiCardLine } from '../packs/performance/onehr/kpi-card-model';
 import type { KpiSelf } from '../packs/performance/onehr/kpi-self-service';
 
-const server = vi.hoisted(() => ({ saveKpiSelfAction: vi.fn(), submitKpiSelfAction: vi.fn(), addKpiFileAction: vi.fn(), removeKpiFileAction: vi.fn() }));
+const server = vi.hoisted(() => ({ saveKpiSelfAction: vi.fn(), submitKpiSelfAction: vi.fn(), addKpiFileAction: vi.fn(), removeKpiFileAction: vi.fn(), askKpiAgentAction: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock('../app/performance/onehr/kpi-self-actions', () => server);
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -123,6 +123,27 @@ it('submits only after the pop-up is confirmed, then draws the locked card', asy
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirm & submit' })); });
   expect(server.submitKpiSelfAction).toHaveBeenCalledWith('r1', { revision: 1, draftRevision: null });
   expect(box().readOnly).toBe(true);
+});
+
+it('opens the same check when the words typed are the sign-off, and only Confirm submits', async () => {
+  const mine = self({ lines: [line('a', { actual: 3 })], remark: 'Kept' });
+  server.askKpiAgentAction.mockResolvedValueOnce({ ok: true, revision: 2, say: 'Here is the confirmation.', data: mine, openSignOff: true })
+    .mockResolvedValueOnce({ ok: true, revision: 2, say: 'Carry on.', data: mine, openSignOff: false });
+  const send = async (words: string) => {
+    const at = screen.getAllByRole('textbox').at(-1)!;
+    await type(at, words);
+    await act(async () => { fireEvent.keyDown(at, { key: 'Enter' }); });
+  };
+  render(<KpiJourneyView reviewId="r1" self={mine} earlier={[]} switcher={null} talk={{ revision: 1 }} />);
+  await send('confirm & submit');
+  expect(server.askKpiAgentAction).toHaveBeenCalledWith('r1', 1, 'confirm & submit');
+  expect(screen.getByRole('button', { name: 'Confirm & submit' })).toBeTruthy();
+  expect(server.submitKpiSelfAction).not.toHaveBeenCalled();
+  cleanup();
+  render(<KpiJourneyView reviewId="r1" self={mine} earlier={[]} switcher={null} talk={{ revision: 1 }} />);
+  await send('submit a question for me');
+  expect(screen.queryByRole('button', { name: 'Confirm & submit' })).toBeNull();
+  expect(server.submitKpiSelfAction).not.toHaveBeenCalled();
 });
 
 it('keeps the pop-up open with the refusal when a submit is refused', async () => {

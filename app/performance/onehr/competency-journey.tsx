@@ -68,6 +68,8 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
     const reply = await askCompetencyAgentAction(reviewId, revision.current, words);
     if (!reply.ok) return { error: reply.error };
     revision.current = reply.revision;
+    // "confirm & submit" typed: as Save & submit, it saves what is ticked and opens the check; only its Confirm submits.
+    if (reply.openSignOff) { setSignOffAsk((n) => n + 1); return { say: reply.say }; }
     // The words may have set answers: the card starts again from what is saved.
     if (JSON.stringify(reply.card) !== JSON.stringify(card)) { setCard(reply.card); setStartOn(undefined); setRound((n) => n + 1); }
     return { say: reply.say };

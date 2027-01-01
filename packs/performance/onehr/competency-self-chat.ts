@@ -12,7 +12,7 @@ import { ownSelfDraft, takeBackDraft, type SelfDraft } from './competency-self-d
 import { getCompetencySelf, saveCompetencyAnswers, saveCompetencyRemark } from './competency-self-service';
 import { sendReviewMessage } from './conversation';
 
-export type AgentReply = { ok: true; revision: number; say: string; card: CompetencyCardData } | { ok: false; error: string };
+export type AgentReply = { ok: true; revision: number; say: string; card: CompetencyCardData; /** They typed the sign-off: open the card's own confirmation. */ openSignOff?: boolean } | { ok: false; error: string };
 
 const savedDraft = (ctx: SessionContext, reviewId: string) => withPerformanceTenant(ctx, (tx) => ownSelfDraft(tx, ctx, reviewId));
 
@@ -42,5 +42,5 @@ export async function askCompetencyAgent(ctx: SessionContext, reviewId: string, 
   const after = (await getCompetencySelf(ctx, reviewId)) ?? before;
   const steps = !last || last.role !== 'assistant' || last.guidance || last.kind === 'update';
   const next = after.card.editable ? savedLine(after.card) : hereLine({ ...after, partsLeft: [] });
-  return { ok: true, revision: sent.revision, say: steps ? next.say : last.text, card: after.card };
+  return { ok: true, revision: sent.revision, say: steps ? next.say : last.text, card: after.card, openSignOff: 'openSignOff' in sent };
 }

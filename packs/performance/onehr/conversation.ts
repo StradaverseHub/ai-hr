@@ -1,4 +1,5 @@
 import { chatGate } from './review-chat-gate';
+import { signOffTurn } from './signoff-chat';
 import { getKpiSelf,ownKpiWindow } from './kpi-self-service';
 import {withAiCentreFunction} from '../../../core/ai-centre-control';
 import {issuePerformanceMessageSpendTaskTx,type PerformanceMessageSpendTask} from '../../../core/ai-spend-task';
@@ -140,7 +141,9 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
  // After the deadline nothing is read or kept (app.py review_chat).
  if(stage==='results'&&view.self){const closed=(await getKpiSelf(ctx,reviewId))?.window;if(closed)throw Error(`${closed.note} You can still look through it.`);}
  const blocked=await chatGate(ctx,words);
- const help=blocked??(intent==='guide'?await assessmentHelp(ctx,words):null);
+ // "confirm & submit" opens the part's own confirmation: no model, nothing submitted here.
+ const signOff=!blocked&&intent==='guide'?await signOffTurn(ctx,view,stage,words):null;
+ const help=blocked??signOff?.say??(intent==='guide'?await assessmentHelp(ctx,words):null);
  const humanInput=intent==='guide'&&!help?humanManagerContext(view,stage,words):null;
  const commandInput=intent==='guide'&&!help&&!humanInput?commandContext(view,stage,words):null;
  const reflection=intent==='guide'&&stage==='competency'&&commandInput?literalCompetencyReflection(words,commandInput.facts):null;
@@ -225,7 +228,7 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
   const now=new Date().toISOString();
   const next:ReviewMessage[]=[...messages,{id:requestId,role:'user',text:words,at:now,kind:'message'},...(reply?[{id:crypto.randomUUID(),role:'assistant' as const,text:reply,at:now,...(command?.reflection?{reflection:command.reflection}:{}),...(guided?{guidance:true}:{}),kind:command?.reflection?(command.reflection.isDraft?'draft' as const:'guide' as const):humanInput?'action' as const:updated?'update' as const:intent==='starter'?'guide' as const:intent}]:[])];
   const [saved]=row?await tx.update(assessmentConversation).set({messages:next,revision:row.revision+1,updatedAt:new Date()}).where(eq(assessmentConversation.id,row.id)).returning():await tx.insert(assessmentConversation).values({tenantId:ctx.tenantId,reviewId,actorUserId:ctx.userId!,stage:storedStage(stage),contextId:reviewId,messages:next}).returning();
-  return {revision:saved.revision,messages:next,draftUpdated:updated,...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,settingField)}:{})};
+  return {revision:saved.revision,messages:next,draftUpdated:updated,...(signOff?.open?{openSignOff:true}:{}),...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,settingField)}:{})};
  });
 }
 
