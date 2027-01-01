@@ -47,6 +47,7 @@
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { assignment, employment } from '../db/schema';
 import type { Tx } from '../db/client';
+import { uuidArrayParam } from '../db/sql-arrays';
 import { sharedReadWindow, sharedSnapshotValue } from '../db/shared-read';
 import { sharedCalendarWindowInputs, stagedHomeReads, type CalendarWindowInputs } from './calendar-window-inputs';
 
@@ -360,6 +361,18 @@ export function employedByCompanyDuring(companyId: string, from: string, to: str
     where a.employment_id = ${employment.id}
       and a.superseded_at is null
       and a.company_id = ${companyId}
+      and a.valid_from <= ${to}
+      and (a.valid_to is null or a.valid_to > ${from})
+  ))`;
+}
+
+/** The same question for several companies at once (board 77cc26d7): one `uuid[]` parameter, however many there are. */
+export function employedByAnyCompanyDuring(companyIds: readonly string[], from: string, to: string): SQL {
+  return sql`(${employment.companyId} = any(${uuidArrayParam(companyIds)}) or exists (
+    select 1 from assignment a
+    where a.employment_id = ${employment.id}
+      and a.superseded_at is null
+      and a.company_id = any(${uuidArrayParam(companyIds)})
       and a.valid_from <= ${to}
       and (a.valid_to is null or a.valid_to > ${from})
   ))`;

@@ -21,16 +21,15 @@ import type {SessionContext,Tx} from '../../db/client';
 import {actorOf,appendEvents} from '../../db/events';
 import {payComponent,payrollAttendanceDeductionDay,payrollIndividualTxn} from '../../db/schema';
 import {deductAbsentDaysByEmployment} from '../../core/absence-days';
-import {companySegmentsForPeriodBulk} from '../../core/employment-company';
 import {isModuleEnabled} from '../../core/entitlements';
-import {payrollExclusionWindowsTx} from '../../core/payroll-exclusion';
 import {rosterUuidSet} from '../../core/roster-write-batches';
 import {AttendanceDeductionError,ATTENDANCE_LINE_REF,ATTENDANCE_LINE_UNIT,attendanceLineKind,type AttendanceDeductionKind,type AttendanceDeductionRefusal} from '../../lib/attendance-deduction';
 import {payComponentAppliesToCompany} from '../../lib/pay-component-company';
-import {monthBoundsOf,paidStretches} from '../../lib/payroll-exclusion-dates';
+import {monthBoundsOf} from '../../lib/payroll-exclusion-dates';
 import {attendanceDeductionDayKey,attendanceDeductionDaysTx,attendanceDeductionEmployeeTx,type AttendanceDeductionPerson,type AttendanceDeductionTotal} from '../attendance/service';
 import {attendanceDeductionItemsTx} from './attendance-deduction-items';
 import {priceAttendanceDeductionLinesTx} from './individual-calculation';
+import {companyPaidDaysTx,payrollPairKey} from './paid-days';
 
 /** An employee as the run has read them: the employer's last day (payrollEmploymentEnd) and the pay mode it pays them by. */
 export type AttendanceDeductionRunEmployee={employmentId:string;hiredOn:string;terminatedOn:string|null;currentCompanyId:string;payMode:string};
@@ -39,7 +38,7 @@ export type AttendanceDeductionRun={batch:{id:string;companyId:string;payPeriod:
  windows:ReadonlyMap<string,{start:string;end:string}>};
 type Day=AttendanceDeductionTotal['days'][number];
 type Line={employmentId:string;kind:AttendanceDeductionKind;componentId:string;quantity:number;txnDate:string;days:Day[]};
-const later=(a:string,b:string|null)=>b!==null&&b>a?b:a,earlier=(a:string,b:string|null)=>b!==null&&b<a?b:a;
+const later=(a:string,b:string)=>b>a?b:a,earlier=(a:string,b:string)=>b<a?b:a;
 const lineKey=(row:{employmentId:string;kind:AttendanceDeductionKind;componentId:string|null})=>`${row.employmentId}|${row.kind}|${row.componentId??''}`;
 const evidenceOf=(day:Day)=>({attendanceDate:day.date,lateInMinutes:day.lateIn,earlyOutMinutes:day.earlyOut,leaveMinutes:day.leaveMinutes,leaveSession:day.leaveSession,
  overtimeOffsetMinutes:day.overtimeOffset,exempted:day.exempted,counted:day.counted,settingRevisionId:day.revisionId});
@@ -55,18 +54,15 @@ async function peopleTx(tx:Tx,run:AttendanceDeductionRun){
  const {start:monthStart,end:monthEnd}=monthBoundsOf(run.batch.payPeriod),people:AttendanceDeductionPerson[]=[],asOf=new Map<string,string>();
  const paid=run.employees.filter(row=>row.payMode!=='hourly'&&!(row.terminatedOn&&row.terminatedOn<monthStart)&&run.windows.has(row.employmentId));
  if(!paid.length)return {people,asOf,from:monthStart,to:monthEnd};
- const ids=paid.map(row=>row.employmentId),windows=paid.map(row=>run.windows.get(row.employmentId)!);
+ const windows=paid.map(row=>run.windows.get(row.employmentId)!);
  const from=windows.reduce((least,window)=>earlier(least,window.start),monthStart),to=windows.reduce((most,window)=>later(most,window.end),monthEnd);
- const segments=await companySegmentsForPeriodBulk(tx,ids,from,to,new Map(paid.map(row=>[row.employmentId,row.currentCompanyId])));
- const excluded=await payrollExclusionWindowsTx(tx,{companyId:run.batch.companyId,employmentIds:ids,from,to});
- const byPolicy=await deductAbsentDaysByEmployment(tx,ids);
+ const paidDays=await companyPaidDaysTx(tx,{employees:paid,companyIds:[run.batch.companyId],payPeriod:run.batch.payPeriod,from,to});
+ const byPolicy=await deductAbsentDaysByEmployment(tx,paid.map(row=>row.employmentId));
  for(const row of paid){
-  const window=run.windows.get(row.employmentId)!,own=(segments.get(row.employmentId)??[]).filter(segment=>segment.companyId===run.batch.companyId);
   // The price is read on the last day of the month that this company employed them.
-  const last=own.filter(segment=>segment.from<=monthEnd&&segment.to>=monthStart).at(-1);if(!last)continue;
-  asOf.set(row.employmentId,earlier(earlier(monthEnd,last.to),row.terminatedOn));
-  const spans=own.flatMap(segment=>{const start=later(later(segment.from,window.start),row.hiredOn),end=earlier(earlier(segment.to,window.end),row.terminatedOn);
-   return start<=end?paidStretches(start,end,excluded.get(row.employmentId)??[]):[];});
+  const days=paidDays.get(payrollPairKey({employmentId:row.employmentId,companyId:run.batch.companyId}));if(!days)continue;
+  asOf.set(row.employmentId,days.lastDay);
+  const spans=days.within(run.windows.get(row.employmentId)!);
   if(spans.length)people.push({employmentId:row.employmentId,spans,absent:row.payMode!=='daily'&&!byPolicy.has(row.employmentId)});
  }
  return {people,asOf,from,to};

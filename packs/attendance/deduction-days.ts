@@ -29,6 +29,8 @@ export type AttendanceDeductionPerson={employmentId:string;spans:readonly {from:
  absent:boolean};
 /** The days of one kind for one Pay Item, in date order. A day that counts nothing is kept, with the reason. */
 export type AttendanceDeductionTotal={employmentId:string;kind:AttendanceDeductionKind;componentId:string;days:(AttendanceDeductionDay&{revisionId:string})[]};
+/** A day, or a whole employee (no date), that cannot be counted, and why. */
+export type AttendanceDeductionRefused={employmentId:string;reason:'leaveUnknown'|'overtimeUnsettled'|'leaveHidden';date:string|null};
 /** A date another payroll line already charged: `${kind}|${employmentId}|${date}`. It is not counted again. */
 export const attendanceDeductionDayKey=(kind:AttendanceDeductionKind,employmentId:string,date:string)=>`${kind}|${employmentId}|${date}`;
 
@@ -47,8 +49,10 @@ const datesOf=(spans:AttendanceDeductionPerson['spans'])=>{const out:string[]=[]
  for(const span of spans)for(let at=Date.parse(span.from+'T00:00:00Z');at<=Date.parse(span.to+'T00:00:00Z');at+=86_400_000)out.push(new Date(at).toISOString().slice(0,10));
  return out;};
 
-export async function attendanceDeductionDaysTx(tx:Tx,ctx:SessionContext,p:{people:readonly AttendanceDeductionPerson[];charged?:ReadonlySet<string>}):Promise<AttendanceDeductionTotal[]>{
- const today=todayInKualaLumpur(),people=p.people.map(row=>({...row,spans:row.spans.filter(span=>span.from<=span.to&&span.from<=today)})).filter(row=>row.spans.length);
+/** `refused`: a screen passes a list and gets every refusal in it, with the days that could not be counted left out; the payroll run
+ * passes none and stops at the first refusal, by name (AttendanceDeductionError). The days counted are the same either way. */
+export async function attendanceDeductionDaysTx(tx:Tx,ctx:SessionContext,p:{people:readonly AttendanceDeductionPerson[];charged?:ReadonlySet<string>;refused?:AttendanceDeductionRefused[]}):Promise<AttendanceDeductionTotal[]>{
+ const today=todayInKualaLumpur();let people=p.people.map(row=>({...row,spans:row.spans.filter(span=>span.from<=span.to&&span.from<=today)})).filter(row=>row.spans.length);
  if(!people.length)return [];
  const bounds=people.flatMap(row=>row.spans),from=bounds.reduce((least,span)=>span.from<least?span.from:least,bounds[0].from),last=bounds.reduce((most,span)=>span.to>most?span.to:most,bounds[0].to),to=last>today?today:last;
  const revisions=await attendanceDeductionRevisionsTx(tx,ctx);
@@ -59,8 +63,13 @@ export async function attendanceDeductionDaysTx(tx:Tx,ctx:SessionContext,p:{peop
  const datesByEmployee=new Map(people.map(row=>[row.employmentId,datesOf(row.spans).filter(date=>date<=to)]));
  const settings=new Map(people.map(row=>[row.employmentId,new Map((datesByEmployee.get(row.employmentId)??[]).flatMap(date=>{const setting=settingOn(groupOn(row.employmentId,date),date);
   return setting&&(setting.minutesComponentId||setting.absentComponentId)?[[date,setting] as const]:[];}))]));
- await assertLeaveVisibleTx(tx,ctx,{ids,from,to,settings,settingOn});
- const stop=async(employmentId:string,reason:'leaveUnknown'|'overtimeUnsettled',date:string):Promise<never>=>{throw new AttendanceDeductionError({reason,date,employee:await attendanceDeductionEmployeeTx(tx,employmentId)},employmentId);};
+ const hidden=await leaveHiddenTx(tx,ctx,{ids,from,to,settings,settingOn,all:!!p.refused});
+ if(hidden.length){
+  if(!p.refused)throw new AttendanceDeductionError({reason:'leaveHidden',employee:await attendanceDeductionEmployeeTx(tx,hidden[0])},hidden[0]);
+  p.refused.push(...hidden.map(employmentId=>({employmentId,reason:'leaveHidden' as const,date:null})));people=people.filter(row=>!hidden.includes(row.employmentId));
+ }
+ const stop=async(employmentId:string,reason:'leaveUnknown'|'overtimeUnsettled',date:string):Promise<void>=>{if(p.refused){p.refused.push({employmentId,reason,date});return;}
+  throw new AttendanceDeductionError({reason,date,employee:await attendanceDeductionEmployeeTx(tx,employmentId)},employmentId);};
  const charged=(kind:AttendanceDeductionKind,employmentId:string,date:string)=>p.charged?.has(attendanceDeductionDayKey(kind,employmentId,date))===true;
  const totals=new Map<string,AttendanceDeductionTotal>();
  const add=(employmentId:string,kind:AttendanceDeductionKind,componentId:string,day:AttendanceDeductionTotal['days'][number])=>{const key=`${employmentId}|${kind}|${componentId}`,total=totals.get(key)??{employmentId,kind,componentId,days:[]};total.days.push(day);totals.set(key,total);};
@@ -90,7 +99,7 @@ export async function attendanceDeductionDaysTx(tx:Tx,ctx:SessionContext,p:{peop
    for(const {setting,...row} of days){
     const exempted=exceptionOn(setting.ruleId,row.date).enabled,leave=leaveOn.get(row.employmentId+':'+row.date);
     const result=countDeductionMinutes({lateIn:row.lateIn,earlyOut:row.earlyOut,trace:isAttendanceTrace(row.trace)?row.trace:null,leave:leave?leave.leave:[],overtimeOffset:row.overtimeOffset,exempted},setting.minutesMethod!);
-    if(result.state==='unknown')return stop(row.employmentId,result.reason,row.date);
+    if(result.state==='unknown'){await stop(row.employmentId,result.reason,row.date);continue;}
     add(row.employmentId,'late_early',setting.minutesComponentId!,{date:row.date,lateIn:row.lateIn,earlyOut:row.earlyOut,leaveMinutes:result.leaveMinutes,leaveSession:result.leaveSession,overtimeOffset:result.overtimeOffset,
      exempted:result.exempted,counted:result.counted,method:setting.minutesMethod,revisionId:setting.id});
    }
@@ -110,21 +119,20 @@ export async function attendanceDeductionDaysTx(tx:Tx,ctx:SessionContext,p:{peop
 
 /** Payroll rights alone show attendance, but not leave or the roster. Without them approved leave would look like lateness or
  * absence, so an employee with a setting and hidden leave stops the payroll instead of being charged. The group is the one the
- * reader can see, or the one recorded with the attendance. One statement; a second only when somebody is hidden. */
-async function assertLeaveVisibleTx(tx:Tx,ctx:SessionContext,p:{ids:readonly string[];from:string;to:string;settings:ReadonlyMap<string,ReadonlyMap<string,AttendanceDeductionSetting>>;
- settingOn:ReturnType<typeof attendanceDeductionSettingOn>}):Promise<void>{
+ * reader can see, or the one recorded with the attendance. One statement; a second only when somebody is hidden. Returns those
+ * employees, those with a setting the reader can see first; with `all` every one of them, else at least the first. */
+async function leaveHiddenTx(tx:Tx,ctx:SessionContext,p:{ids:readonly string[];from:string;to:string;settings:ReadonlyMap<string,ReadonlyMap<string,AttendanceDeductionSetting>>;
+ settingOn:ReturnType<typeof attendanceDeductionSettingOn>;all:boolean}):Promise<string[]>{
  // Who may read leave: HR of the employee's company (7760) or somebody related to the employee (7240), each answered once.
  const hidden=Array.from(await tx.execute<{id:string}>(sql`with administered as materialized (select app.employment_admin_maps(true)->'a' as companies)
   select ${employment.id} as id from ${employment}, administered where ${employment.tenantId}=${ctx.tenantId}::uuid and ${rosterUuidSet(employment.id,p.ids)}
    and administered.companies->'all' is null and administered.companies->'ids'->${employment.companyId}::text is null
    and not (${employment.id}=any((select app.access_visible_employment_ids())::uuid[])) order by 1`));
- if(!hidden.length)return;
- let refused=hidden.find(row=>p.settings.get(row.id)?.size)?.id;
- if(!refused){
-  const recorded=await tx.selectDistinct({employmentId:attendance.employmentId,ruleId:sql<string|null>`${attendance.calcTrace}#>>'{schedule,ruleId}'`,date:attendance.attendanceDate}).from(attendance)
-   .where(and(eq(attendance.tenantId,ctx.tenantId),rosterUuidSet(attendance.employmentId,hidden.map(row=>row.id)),gte(attendance.attendanceDate,p.from),lte(attendance.attendanceDate,p.to)))
-   .orderBy(asc(attendance.employmentId),asc(attendance.attendanceDate));
-  refused=recorded.find(row=>{const setting=p.settingOn(row.ruleId,row.date);return !!setting&&!!(setting.minutesComponentId||setting.absentComponentId);})?.employmentId;
- }
- if(refused)throw new AttendanceDeductionError({reason:'leaveHidden',employee:await attendanceDeductionEmployeeTx(tx,refused)},refused);
+ if(!hidden.length)return [];
+ const seen=hidden.filter(row=>p.settings.get(row.id)?.size).map(row=>row.id),others=hidden.filter(row=>!seen.includes(row.id)).map(row=>row.id);
+ if(!others.length||!p.all&&seen.length)return seen;
+ const recorded=await tx.selectDistinct({employmentId:attendance.employmentId,ruleId:sql<string|null>`${attendance.calcTrace}#>>'{schedule,ruleId}'`,date:attendance.attendanceDate}).from(attendance)
+  .where(and(eq(attendance.tenantId,ctx.tenantId),rosterUuidSet(attendance.employmentId,others),gte(attendance.attendanceDate,p.from),lte(attendance.attendanceDate,p.to)))
+  .orderBy(asc(attendance.employmentId),asc(attendance.attendanceDate));
+ return [...new Set([...seen,...recorded.filter(row=>{const setting=p.settingOn(row.ruleId,row.date);return !!setting&&!!(setting.minutesComponentId||setting.absentComponentId);}).map(row=>row.employmentId)])];
 }

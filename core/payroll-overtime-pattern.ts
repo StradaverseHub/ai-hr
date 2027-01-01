@@ -112,13 +112,16 @@ export async function assertNoHeldOvertimeDaysTx(tx:Tx,ctx:SessionContext,days:r
 /** 08baa4ba — which of these days have a Replacement Credit whose days HR entered. Such a day pays no overtime, whatever the overtime is,
  * and its attendance cannot change while the credit stands: holding the run for it would leave nothing HR could do. Any other
  * credited day holds the run as it did. One statement, and none where no held day has a credit. */
-async function daysCreditedByHrTx(tx:Tx,days:readonly {employmentId:string;date:string}[]):Promise<Set<string>>{
+export async function daysCreditedByHrTx(tx:Tx,days:readonly {employmentId:string;date:string}[]):Promise<Set<string>>{
  if(!days.length)return new Set();
  const rows=await tx.select({employmentId:toilAccrual.employmentId,date:toilAccrual.workedDate}).from(toilAccrual).where(and(
   sql`(${toilAccrual.employmentId},${toilAccrual.workedDate}) in (select * from unnest(${`{${days.map(d=>uuid(d.employmentId)).join(',')}}`}::uuid[],${`{${days.map(d=>date(d.date)).join(',')}}`}::date[]))`,
   notInArray(toilAccrual.status,['lapsed','reversed']),daysEnteredByHr));
  return new Set(rows.map(row=>row.employmentId+'|'+row.date));
 }
+
+/** The day's overtime has no usable source: it is never paid as older overtime, and it holds the run unless HR credited the day. */
+export function overtimeSourceUnavailable(trace:unknown):boolean{const marker=record(record(trace)?.overtimePattern);return marker?.status==='refused'&&marker.reason==='sourceUnavailable';}
 
 /** All selected formula outcomes exclude legacy payment. Missing source identity is a durable refusal.
  * `refuseUnresolved` refuses the held days inside each employee's own overtime cut-off, by name; 'collect' returns them in
@@ -131,7 +134,7 @@ export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{
  const covered=ids.length?await listCoveredOvertimeDaysTx(tx,ctx,{employmentIds:ids,from:p.from,to:p.to}):[];
  const keys=new Set(covered.filter(r=>r.companyId===p.companyId).map(r=>r.employmentId+'|'+r.date));
  const refused:typeof days=[];
- for(const day of days){const marker=record(record(day.trace)?.overtimePattern);if(marker?.status==='refused'&&marker.reason==='sourceUnavailable'){keys.add(day.employmentId+'|'+day.date);refused.push(day);}}
+ for(const day of days)if(overtimeSourceUnavailable(day.trace)){keys.add(day.employmentId+'|'+day.date);refused.push(day);}
  const enteredByHr=await daysCreditedByHrTx(tx,refused.filter(day=>!day.cashEligible));
  const unresolved:{employmentId:string;date:string}[]=refused.filter(day=>!enteredByHr.has(day.employmentId+'|'+day.date));
  const held:HeldOvertimeDay[]=[];

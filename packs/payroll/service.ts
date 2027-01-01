@@ -114,6 +114,8 @@ export {overtimeExcessPayItemsTx,type OvertimeExcessPayItem} from './overtime-ex
 // Board 9f9e4adb — the one owner of which Pay Items may take the Late In / Early Out and the Absent deduction.
 export {attendanceDeductionItemsTx,type AttendanceDeductionItem} from './attendance-deduction-items';
 export {attendanceDeductionLines} from './attendance-deduction-evidence';
+// Board 77cc26d7 — the cut-off period of each type and the dates a company pays an employee for, as the payroll run takes them.
+export {employmentCutOffPeriodsTx,companyPaidDaysTx,payrollPairKey,type PayrollPair,type PaidPeriod,type PaidDaysEmployee,type CompanyPaidDays} from './paid-days';
 export { payComponentCompanyChoices, PayComponentCompanyError } from '../../core/pay-component-company';
 
 export {payrollHistoryMaintenanceRecords,payrollHistoryMaintenanceRecord} from '../../core/payroll-history-maintenance-read';
