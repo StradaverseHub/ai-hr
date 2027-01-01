@@ -1,3 +1,4 @@
+import {acquireBoundedAdvisoryLockTx} from './access-configuration-lock';
 import {lockPayComponentCatalogTx} from './pay-component-catalog-lock';
 /**
  * Back Pay (Arrears) — item 2ef69d1e, pass 1.
@@ -257,9 +258,9 @@ export function detectArrears(ctx: SessionContext, p: { companyId: string }): Pr
 }
 
 /**
- * The tx-level detector. `calculateBackPay` calls THIS rather than `detectArrears` so detection and
- * computation share one transaction — a revision that becomes covered by another run in between would
- * otherwise be paid twice, which is the exact failure the duplicate guard exists to prevent.
+ * The tx-level detector. `calculateBackPay` calls THIS rather than `detectArrears` so that detection, computation and the
+ * saved run share one transaction, under `lockBackPayTx`. The transaction alone does not keep a revision from being paid
+ * twice: a run that another request is still saving cannot be seen here.
  */
 async function detectArrearsTx(tx: Tx, p: { companyId: string }): Promise<ArrearsCandidate[]> {
   const rows = await tx
@@ -967,6 +968,19 @@ function applyProration(resolved: number, prorate: boolean, factor: number, roun
 
 // ───────────────────────────────── run lifecycle ─────────────────────────────────
 
+/**
+ * ONE COMPANY'S BACK PAY DOES ONE THING AT A TIME. Calculate, Verify, Approve and Cancel all decide from what the other runs
+ * say: which changes are carried, what was paid so far, and the status of the run. Each takes this lock before it reads any
+ * of that, so the second of two requests starts when the first one is saved, and sees it.
+ *
+ * Take it BEFORE the Access lock, never after. An approval takes the Access lock exclusively, and must not hold it while it
+ * waits for a Calculate here: that would stop everybody else. The wait has a limit, like the Access lock's, and ends with the
+ * same retryable 55P03.
+ */
+async function lockBackPayTx(tx: Tx, ctx: SessionContext, companyId: string): Promise<void> {
+  await acquireBoundedAdvisoryLockTx(tx, `back-pay:${ctx.tenantId}:${companyId.toLowerCase()}`, false);
+}
+
 export type BackPayRunSummary = {
   id: string;
   companyId: string;
@@ -995,6 +1009,7 @@ export function calculateBackPay(
 ): Promise<{ runId: string; lineCount: number; total: number }> {
   if (!isBackPayPeriod(p.targetPayPeriod)) throw new Error('back-pay-invalid-period');
   return withTenant(ctx, async (tx) => {
+    await lockBackPayTx(tx, ctx, p.companyId);
     const candidates = await detectArrearsTx(tx, { companyId: p.companyId });
     const wanted = p.compensationIds && p.compensationIds.length > 0 ? new Set(p.compensationIds) : null;
     const selected = wanted ? candidates.filter((c) => wanted.has(c.compensationId)) : candidates;
@@ -1300,7 +1315,7 @@ export function listBackPayRuns(ctx: SessionContext, p: { companyIds: string[] }
  *  A separate step from posting on purpose: "verified" is what a manager signs, "posted" is what pays. */
 export function verifyBackPayRun(ctx: SessionContext, p: { runId: string }): Promise<{ runId: string }> {
   return withTenant(ctx, async (tx) => {
-    const run = await loadRunTx(tx, p.runId);
+    const run = await lockRunTx(tx, ctx, p.runId);
     if (run.status !== 'draft') throw new BackPayStatusError(run.status, 'draft');
     await tx.update(backPayRun).set({ status: 'verified', updatedAt: new Date() }).where(eq(backPayRun.id, run.id));
     await appendEvent(tx, {
@@ -1319,6 +1334,13 @@ async function loadRunTx(tx: Tx, runId: string) {
   const [run] = await tx.select().from(backPayRun).where(eq(backPayRun.id, runId)).limit(1);
   if (!run) throw new BackPayRunNotFoundError();
   return run;
+}
+
+/** The run to change, read again once nothing else in its company's Back Pay is under way. Its company never changes. */
+async function lockRunTx(tx: Tx, ctx: SessionContext, runId: string) {
+  const { companyId } = await loadRunTx(tx, runId);
+  await lockBackPayTx(tx, ctx, companyId);
+  return loadRunTx(tx, runId);
 }
 
 /**
@@ -1341,8 +1363,8 @@ export function approveAndPostBackPay(
 ): Promise<{ runId: string; postedCount: number; total: number }> {
   p={...p};ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(g=>({...g}))};
   return withTenant(ctx, async (tx) => {
+    const run = await lockRunTx(tx, ctx, p.runId);
     await lockPayComponentCatalogTx(tx,ctx);
-    const run = await loadRunTx(tx, p.runId);
     if (run.status !== 'draft' && run.status !== 'verified') throw new BackPayStatusError(run.status, 'verified');
 
     const [target] = await tx
@@ -1440,7 +1462,7 @@ export function approveAndPostBackPay(
  */
 export function cancelBackPayRun(ctx: SessionContext, p: { runId: string }): Promise<{ runId: string; removed: number }> {
   return withTenant(ctx, async (tx) => {
-    const run = await loadRunTx(tx, p.runId);
+    const run = await lockRunTx(tx, ctx, p.runId);
     if (run.status === 'cancelled') throw new BackPayStatusError(run.status, 'draft|verified|posted');
 
     let removed = 0;
