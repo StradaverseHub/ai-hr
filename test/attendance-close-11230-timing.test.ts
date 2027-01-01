@@ -11,10 +11,10 @@
  * company before, so that one person's records name that one; for an employee and a manager: their own. The question names the customer, as
  * every read of the product does: without it the key of an employee's date cannot be used, before 11230 as well as now.
  *
- * The administrator of one company may not read every record of the month by another way than one by one: the rule of attendance itself asks a
- * function for each row. No page asks that; each names its companies or its employees. It has a wider limit, which only the plan that is not
- * wanted would pass by far. Ten employees are read under both rules: the old one took so long for a row that more would say nothing new. Every
- * figure is printed as POLICY_TIMING_11230, then json. All names are invented. */
+ * For the administrator of one company, every record of the month means one question for each record of another company, and the rule of
+ * attendance itself asks a function for each of those. No page asks that; each names its companies or its employees. Ten employees are read under both rules: the old one
+ * needed about 5 ms for a row, so more of them would say nothing new. Every figure is printed as POLICY_TIMING_11230, then json. All names are
+ * invented. */
 import {randomUUID} from 'node:crypto';
 import {sql,type SQL} from 'drizzle-orm';
 import {afterAll,beforeAll,expect,it} from 'vitest';
@@ -25,8 +25,11 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
 import {explainSteady} from './helpers/steady-explain';
 
-/** Ceilings per statement (ms on the CI runner, EXPLAIN ANALYZE overhead included; shared buffers of the whole statement). */
-const LIMITS={month:{executionMs:1_200,planningMs:100,buffers:40_000},employees:{executionMs:400,planningMs:100,buffers:40_000},own:{executionMs:200,planningMs:100,buffers:20_000},everybody:{executionMs:60_000,planningMs:100,buffers:3_000_000}} as const;
+/** What run 53212953235 measured (ms with EXPLAIN ANALYZE on the CI runner, and shared buffers of the whole statement). The buffers hardly
+ * change from run to run: three times as many is another plan. The time may be five times as long, or 25 ms where a statement takes one or two. */
+const MEASURED={month:{group:[64,1_971],multi:[69,2_545],single:[6_862,1_698_904]},employees:{group:[2.5,757],multi:[7.5,1_331],single:[149,38_303]},
+ own:[1.4,219],reports:[2.1,1_469],page:[13,2_870],ten:{group:[0.7,249],single:[13,1_786]}} as const;
+const limitOf=([ms,buffers]:readonly [number,number])=>({executionMs:Math.max(25,ms*5),planningMs:25,buffers:buffers*3});
 const DATES=24,FROM='2026-05-01',TO='2026-05-31',REPORTS=10;
 const OLD="tenant_id=app.current_tenant_id() AND(app.overtime_attendance_visible(tenant_id,employment_id,attendance_date) OR app.can_admin_payroll_for(company_id))";
 let b:Base,fixture:ScaleFixture,selfId:string,movedId:string,own:string[],employee:SessionContext,manager:SessionContext;
@@ -64,14 +67,14 @@ function steps(plan:PlanNode):unknown[]{
 /** Everything above its limit. Judged at the end, so that one run gives every figure. */
 const over:string[]=[];
 /** Runs the count as this person and explains that very statement. */
-async function measure(label:string,ctx:SessionContext,statement:SQL,limit:typeof LIMITS[keyof typeof LIMITS]|null){
+async function measure(label:string,ctx:SessionContext,statement:SQL,measured:readonly [number,number]|null){
  const observed=await observeStatements(()=>withTenant(ctx,async tx=>Number((await tx.execute<{n:number}>(statement))[0].n))),index=observed.statements.findIndex(one=>/from attendance_overtime_source/i.test(one.sql));
  expect(index,label).toBeGreaterThan(0);const identity=[...observed.statements.slice(0,index)].reverse().find(one=>isIdentityStatement(one.sql));expect(identity,`${label}: its identity statement`).toBeTruthy();
  const explained=await explainSteady<PlanNode>(identity!,observed.statements[index]);expect(explained.profile,label).toEqual({role:'ai_hr_app',bypass:false,rowSecurity:'on',jit:'off'});
  const buffers=(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0),figures={label,rows:observed.result,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers};
  console.log('POLICY_TIMING_11230 '+JSON.stringify(figures));
  console.log('POLICY_STEPS_11230 '+JSON.stringify({label,steps:steps(explained.plan)}));
- for(const key of ['executionMs','planningMs','buffers'] as const)if(limit&&figures[key]>limit[key])over.push(`${label}: ${key} ${figures[key]}, limit ${limit[key]}`);
+ const limit=measured&&limitOf(measured);for(const key of ['executionMs','planningMs','buffers'] as const)if(limit&&figures[key]>limit[key])over.push(`${label}: ${key} ${figures[key]}, limit ${limit[key]}`);
  return figures;
 }
 const month=sql`select count(*)::int as n from attendance_overtime_source where tenant_id=app.current_tenant_id() and attendance_date between ${FROM}::date and ${TO}::date`;
@@ -86,18 +89,18 @@ it('the row rule is asked once for a statement, at 120,000 records, for every ki
  const inTwo=Number((await owner.client`select count(*)::int as n from attendance_overtime_source where company_id=${fixture.singleCompanyId}::uuid and employment_id=any(${`{${two.join(',')}}`}::uuid[])`)[0].n);expect(inTwo).toBe(49*DATES);
  for(const persona of ['group','multi','single'] as const){
   const ctx=fixture.personas[persona];
-  expect((await measure(`every record of the month | ${persona}`,ctx,month,persona==='single'?LIMITS.everybody:LIMITS.month)).rows,persona).toBe(persona==='single'?inSingle:everyone);
-  expect((await measure(`200 employees | ${persona}`,ctx,of(two),LIMITS.employees)).rows,persona).toBe(persona==='single'?inTwo+DATES:200*DATES);
+  expect((await measure(`every record of the month | ${persona}`,ctx,month,MEASURED.month[persona])).rows,persona).toBe(persona==='single'?inSingle:everyone);
+  expect((await measure(`200 employees | ${persona}`,ctx,of(two),MEASURED.employees[persona])).rows,persona).toBe(persona==='single'?inTwo+DATES:200*DATES);
  }
- expect((await measure('own records | employee',employee,of([selfId]),LIMITS.own)).rows).toBe(DATES);
- expect((await measure('own and ten reports | manager',manager,of(own),LIMITS.own)).rows).toBe((REPORTS+1)*DATES);
+ expect((await measure('own records | employee',employee,of([selfId]),MEASURED.own)).rows).toBe(DATES);
+ expect((await measure('own and ten reports | manager',manager,of(own),MEASURED.reports)).rows).toBe((REPORTS+1)*DATES);
 
  // A page of the one company: fifty employees, and only the one who moved is asked for by the key of their dates.
- expect((await measure('50 employees, one who moved | single',fixture.personas.single,of(there),LIMITS.own)).rows).toBe(50*DATES);
+ expect((await measure('50 employees, one who moved | single',fixture.personas.single,of(there),MEASURED.page)).rows).toBe(50*DATES);
 
  // Ten employees under this rule, and under the rule as it was.
  const ten=there.filter(id=>id!==movedId).slice(0,9).concat(movedId),asked=[['group',fixture.personas.group,10*DATES],['single',fixture.personas.single,10*DATES]] as const;
- for(const [name,ctx,rows] of asked)expect((await measure(`10 employees | ${name}`,ctx,of(ten),LIMITS.own)).rows,name).toBe(rows);
+ for(const [name,ctx,rows] of asked)expect((await measure(`10 employees | ${name}`,ctx,of(ten),MEASURED.ten[name])).rows,name).toBe(rows);
  const [now]=await owner.client<{qual:string;check:string}[]>`select qual,with_check as check from pg_policies where tablename='attendance_overtime_source' and policyname='overtime_source_subject'`;
  await owner.client.unsafe(`alter policy overtime_source_subject on attendance_overtime_source using(${OLD}) with check(${OLD})`);
  try{
