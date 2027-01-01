@@ -125,7 +125,8 @@ export const INTERCHANGEABLE_COMPARISON_KINDS: readonly ComparisonKind[] = COMPA
   (k) => k !== 'confirmation' && k !== 'entityTransfer' && k !== 'contractRenewal',
 );
 
-/** Same resolved-behavior trigger for manual action and atomic Movement import entitlement parity. */
+/** Same resolved-behavior trigger for manual action and atomic Movement import entitlement parity. Not a termination: the last day
+ * corrects the leave itself, in the transaction that writes it (core/leave-last-day.ts, 80f9d462). */
 export function movementNeedsEntitlementReprojection(behaviourKind:string):boolean{
-  return isComparisonKind(behaviourKind)||behaviourKind==='probationExtension'||behaviourKind==='groupJoinDateCorrection'||behaviourKind==='termination';
+  return isComparisonKind(behaviourKind)||behaviourKind==='probationExtension'||behaviourKind==='groupJoinDateCorrection';
 }

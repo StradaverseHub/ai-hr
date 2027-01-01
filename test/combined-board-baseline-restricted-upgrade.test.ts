@@ -434,6 +434,32 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14540,version:'7',when:1795495011140,tag:'11140_leave_reason_two_settings',breakpoints:true},
  // 31 Dec 2026 (board 1472380d, 11150, PROVISIONAL) — the employees HR took out of an entitlement table chosen by group: the new entitlement_eligibility_exclusion table (tenant read, admin add and remove, no update). 11090 to 11140 belong to other items. No row is written, so every employee keeps the table they had. No existing row, policy, grant, function or trigger changes.
  {idx:14550,version:'7',when:1795495011150,tag:'11150_entitlement_selection_exclusions',breakpoints:true},
+ // 31 Dec 2026 (board 470dbc9d, 11160, PROVISIONAL) — Generate Entitlement for the employees in the entitlement tables: leave_generation_run.target_mode also takes 'tables' (its CHECK is replaced), and leave_generation_run_item.reason_detail, nullable, keeps what stands behind the outcome no_entitlement. No row is written or changed; no policy, grant, function, trigger or index changes.
+ {idx:14560,version:'7',when:1795495011160,tag:'11160_leave_generation_tables_run',breakpoints:true},
+ // 31 Dec 2026 (board 80f9d462, 11170, PROVISIONAL) — who gets only a part of the year's leave: the new append-only leave_type_proration_rule table (tenant read, admin add), one row for each leave type from the day after the migration, two triggers on leave_type that write a row for a new type and for a change of the Leave Cycle, employment.end_recorded_at (null on every existing row) with two triggers, and the movement undo's capture triggers on leave_ledger and leave_entitlement_recalc_audit. No ledger row is read or written.
+ {idx:14570,version:'7',when:1795495011170,tag:'11170_leave_type_proration_rule',breakpoints:true},
+ // 31 Dec 2026 (board 274894d1, 11180, PROVISIONAL) — one replacement public holiday rule for every company: replacement_holiday_policy.company_id may be empty and follows_organisation is new, the check queue gets reconciled_at and individual, an administrator reads the organisation's version, the owner reads the cases first, five read-only functions, two replaced trigger functions and one bulk_job_kind row. No row is written or changed: no rule is saved and nothing is assigned.
+ {idx:14580,version:'7',when:1795495011180,tag:'11180_replacement_holiday_organisation_rule',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
+ {idx:15410,version:'7',when:1795495012010,tag:'12010_onehr_yearend_release',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
+ {idx:15420,version:'7',when:1795495012020,tag:'12020_onehr_yearend_inputs',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12030, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
+ {idx:15430,version:'7',when:1795495012030,tag:'12030_onehr_yearend_repin_queue',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
+ {idx:15440,version:'7',when:1795495012040,tag:'12040_onehr_yearend_released_talent',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12050, PROVISIONAL) — the AI agent guard on the Year-End KPI approvals: one trigger, no table. Additive.
+ {idx:15450,version:'7',when:1795495012050,tag:'12050_onehr_yearend_kpi_approval_guard',breakpoints:true},
+ // 29 Dec 2026: OneHR people link, 12060, PROVISIONAL: one function, app.onehr_seat_people(). No table or policy. Additive.
+ {idx:15460,version:'7',when:1795495012060,tag:'12060_onehr_seat_people',breakpoints:true},
+ // 29 Dec 2026: OneHR people link, 12070, PROVISIONAL: the same function, closed while Performance is off and to a pending or voided holder.
+ {idx:15470,version:'7',when:1795495012070,tag:'12070_onehr_seat_people_module_and_holder',breakpoints:true},
+ // 29 Dec 2026: OneHR people link, 12080, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
+ {idx:15480,version:'7',when:1795495012080,tag:'12080_onehr_group_chief_group_read',breakpoints:true},
+// 29 Dec 2026 (Performance Year-End, 12090, PROVISIONAL) — the line manager's competency review guard: one trigger, no table. Additive.
+ {idx:15490,version:'7',when:1795495012090,tag:'12090_onehr_competency_manager_guard',breakpoints:true},
+// 30 Dec 2026 (Performance Year-End, 12100, PROVISIONAL) — who a review belongs to and who reviews it: one trigger, no table. Additive.
+ {idx:15500,version:'7',when:1795495012100,tag:'12100_onehr_review_reviewer_guard',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -681,26 +707,6 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
   expect(frozen.entries.filter(e=>e.tag==='0220_scheme_leave_combined_limit'||e.tag==='0240_employment_blacklist')).toEqual([
    {idx:220,version:'7',when:1781862219000,tag:'0220_scheme_leave_combined_limit',breakpoints:true},
    {idx:240,version:'7',when:1781862219000,tag:'0240_employment_blacklist',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
- {idx:15410,version:'7',when:1795495012010,tag:'12010_onehr_yearend_release',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
- {idx:15420,version:'7',when:1795495012020,tag:'12020_onehr_yearend_inputs',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12030, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
- {idx:15430,version:'7',when:1795495012030,tag:'12030_onehr_yearend_repin_queue',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
- {idx:15440,version:'7',when:1795495012040,tag:'12040_onehr_yearend_released_talent',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12050, PROVISIONAL) — the AI agent guard on the Year-End KPI approvals: one trigger, no table. Additive.
- {idx:15450,version:'7',when:1795495012050,tag:'12050_onehr_yearend_kpi_approval_guard',breakpoints:true},
- // 29 Dec 2026: OneHR people link, 12060, PROVISIONAL: one function, app.onehr_seat_people(). No table or policy. Additive.
- {idx:15460,version:'7',when:1795495012060,tag:'12060_onehr_seat_people',breakpoints:true},
- // 29 Dec 2026: OneHR people link, 12070, PROVISIONAL: the same function, closed while Performance is off and to a pending or voided holder.
- {idx:15470,version:'7',when:1795495012070,tag:'12070_onehr_seat_people_module_and_holder',breakpoints:true},
- // 29 Dec 2026: OneHR people link, 12080, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
- {idx:15480,version:'7',when:1795495012080,tag:'12080_onehr_group_chief_group_read',breakpoints:true},
-// 29 Dec 2026 (Performance Year-End, 12090, PROVISIONAL) — the line manager's competency review guard: one trigger, no table. Additive.
- {idx:15490,version:'7',when:1795495012090,tag:'12090_onehr_competency_manager_guard',breakpoints:true},
-// 30 Dec 2026 (Performance Year-End, 12100, PROVISIONAL) — who a review belongs to and who reviews it: one trigger, no table. Additive.
- {idx:15500,version:'7',when:1795495012100,tag:'12100_onehr_review_reviewer_guard',breakpoints:true},
   ]);
   const expectedLedger=journal.entries.map(e=>({hash:sha(readFileSync(join(migrations,e.tag+'.sql'))),created_at:String(e.when)}));
   writeFileSync(join(migrations,'meta/_journal.json'),JSON.stringify({...journal,entries:frozen.entries}));
@@ -966,6 +972,8 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.access_configuration':()=>['revision','updated_at'],
     // 11060 (86f2a191) starts the order of an account that has nothing to convert, stamped with the time it ran.
     'public.leave_approval_workflow_order':row=>(row.report as {startedBy?:string}|null)?.startedBy==='11060'?['started_at','changed_at']:[],
+    // 11170 (80f9d462) writes the first rule of each leave type, with a fresh id and the time it ran.
+    'public.leave_type_proration_rule':()=>['id','saved_at'],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

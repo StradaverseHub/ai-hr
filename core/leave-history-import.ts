@@ -68,8 +68,9 @@
  *
  * A NO BALANCE LEAVE TYPE (ea12f4c1) HAS NO BALANCE TO TAKE DAYS FROM: neither its own nor that of a source it had before. Its
  * records are not in the preview's balance table, and are written as `finalizeLeaveApproval` writes the same leave: every day in
- * `unpaid_days`, and a ledger row of 0.00 days. The row moves nothing and is needed all the same. It says that this system settles
- * the days (core/leave-charge.ts), and without it payroll would stop deducting an imported unpaid day it deducts today.
+ * `unpaid_days` while Allow Unpaid Leave is ticked for the type, or 0 there when its days are paid (d5444f97,
+ * lib/leave-recorded-days.ts), and a ledger row of 0.00 days. The row moves nothing and is needed all the same. It says that this
+ * system settles the days (core/leave-charge.ts), and without it payroll would stop deducting an imported unpaid day it deducts today.
  * `unpaid_days` is what Taken adds to the debits (core/read.ts), so the days are still shown as taken. Payroll counts the record's
  * days once: a leave type marked unpaid is counted by its days, never by its days and `unpaid_days`. With opening balances
  * already net neither is written, as for any other type.
@@ -150,7 +151,7 @@ import {
   person,
 } from '../db/schema';
 import { isGroupAdmin, hasGrantFor, withEffectiveGrants } from '../lib/authz-model';
-import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
+import { leaveTypeEveryDayUnpaid, leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import {
   LEAVE_HISTORY_COLUMNS,
   LEAVE_HISTORY_REQUIRED_KEYS,
@@ -256,6 +257,8 @@ type ResolvedRow = {
   balanceTypeId: string;
   /** ea12f4c1 - false for a No Balance leave type: `balanceTypeId` is the type itself, and no day comes off it. */
   usesBalance: boolean;
+  /** d5444f97 - every day of the leave type is unpaid. Asked only of a No Balance type. */
+  unpaid: boolean;
   startDate: string;
   endDate: string;
   days: number;
@@ -559,6 +562,7 @@ async function analyze(
       leaveTypeId: leaveTypeId ?? '',
       balanceTypeId: leaveTypeId ? balanceTypeOf(leaveTypeId) : '',
       usesBalance: !!leaveTypeId && usesBalance(leaveTypeId),
+      unpaid: !!leaveTypeId && leaveTypeEveryDayUnpaid(typeById.get(leaveTypeId)),
       startDate: start ?? '',
       endDate: end ?? '',
       days: Number.isFinite(days) ? days : 0,
@@ -806,7 +810,7 @@ export async function commitLeaveHistoryImport(
         const r = fresh.resolved[0];
         if (fresh.resolved.length !== 1 || !r || r.result.status !== 'valid'
           || r.employmentId !== nominated.employmentId || r.leaveTypeId !== nominated.leaveTypeId
-          || r.balanceTypeId !== nominated.balanceTypeId || r.usesBalance !== nominated.usesBalance || r.entitlementYear !== nominated.entitlementYear
+          || r.balanceTypeId !== nominated.balanceTypeId || r.usesBalance !== nominated.usesBalance || r.unpaid !== nominated.unpaid || r.entitlementYear !== nominated.entitlementYear
           || r.startDate !== nominated.startDate || r.endDate !== nominated.endDate
           || r.days !== nominated.days || r.durationType !== nominated.durationType) {
           throw new Error('That history row changed; review it again.');
@@ -838,8 +842,8 @@ export async function commitLeaveHistoryImport(
           entitlementYear: r.entitlementYear,
           submittedOn: r.submitDate,
           importedHistory: true,
-          // ea12f4c1 - as an approval of a No Balance leave type records it (see the header).
-          ...(deducts && !r.usesBalance ? { unpaidDays: r.days.toFixed(2) } : {}),
+          // ea12f4c1, d5444f97 - as an approval of a No Balance leave type records it (see the header).
+          ...(deducts && !r.usesBalance ? { unpaidDays: (r.unpaid ? r.days : 0).toFixed(2) } : {}),
         }).returning({ id: leaveRequest.id });
         /**
          * r367 - THE OTHER HALF, IN THE SAME TRANSACTION. This is the whole of the money fix: r362 wrote
@@ -864,7 +868,7 @@ export async function commitLeaveHistoryImport(
          * `openingBalancesAreNet = true` writes nothing here, which is r362's behaviour exactly.
          *
          * ea12f4c1 - a No Balance type's row is 0.00 days (see the header), and payroll is told about it as about any other
-         * record this system settles: its days are unpaid, whatever the balance.
+         * record this system settles: its days may be unpaid, whatever the balance.
          */
         if (deducts && created) {
           await tx.insert(leaveLedger).values({

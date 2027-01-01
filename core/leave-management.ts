@@ -955,7 +955,7 @@ type PartRow = MemberRow & {
  * of its supporting documents (the file opens through the existing protected download).
  *
  * acb42d8f — WHO DECIDED, never guessed: the approver of the step, by the person under row security or, for an approver who
- * works only in another company of the group, by app.leave_request_approver_names (10840, the same names Application Status
+ * works only in another company of the group, by app.leave_request_approver_names (10840, the same names Application History
  * shows the same administrator); then the step's login; then, in lib/leave-history-view.ts, the login of the step's own
  * event. The same order for a decision on the application itself. Nothing is written back.
  */

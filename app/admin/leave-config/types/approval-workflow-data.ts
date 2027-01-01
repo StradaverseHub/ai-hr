@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SessionContext } from '@/db/client';
-import { listApprovalTemplates } from '@/core/leave-approval-template';
+import type { ApprovalTemplate } from '@/core/leave-approval-template-fields';
 import { leaveTypeRecordsOtherTypes, mayChooseLeaveTypeWorkflow } from '@/core/leave-type-workflow';
 import { leaveConfigScreenHref } from '@/components/leave-config-map';
 import { readEmployeePicks } from '@/packs/leave/service';
@@ -10,15 +10,16 @@ import { namedInTemplates } from '../approval-chains/page-data';
 import type { ApprovalWorkflowFieldData } from './approval-workflow-field';
 
 /**
- * ba72bef2 — what the Approval Workflow field of one leave type shows: two reads (the workflows, and the names of the people their
- * levels name) whatever the number of companies, workflows or employees. The levels are in the words of the Approval Workflow page.
+ * ba72bef2 — what the Approval Workflow field of one leave type shows: the organisation's workflows, which the page has read
+ * (core/leave-type-screen.ts), and one read for the names of the people their levels name, whatever the number of companies,
+ * workflows or employees. The levels are in the words of the Approval Workflow page.
  */
 export async function approvalWorkflowOf(
   s: SessionContext,
   type: { role: string | null; code: string; balanceSourceTypeId: string | null },
   chosenId: string | null,
+  workflows: readonly ApprovalTemplate[],
 ): Promise<ApprovalWorkflowFieldData> {
-  const workflows = await listApprovalTemplates(s);
   const available = workflows.filter((w) => w.active && w.levels.length > 0);
   const [people, { kindLabels, words }] = await Promise.all([
     readEmployeePicks(s, namedInTemplates(available.map(({ levels }) => ({ levels, cc: [] })))),

@@ -71,7 +71,7 @@ type Tab = { replacement?: ReplacementLeaveCardData | null; check?: CheckFollowR
 const tab = ({ replacement = setup(), check, save, view = 'policy' }: Tab = {}) => (
   <LeaveTypeTabs
     type={replacementLeaveType()}
-    sweep={{ leaveTypeName: 'Replacement Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+    sweep={{ leaveTypeName: 'Replacement Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
     checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
     view={view}
     updateTypeAction={() => {}}
@@ -130,7 +130,6 @@ describe('the box on Leave Policy', () => {
     await click(barSave());
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     const [input] = save.mock.calls[0];
-    expect(input.tab).toBe('policy');
     expect(input.cards.map((c) => c.kind)).toEqual(['type']);
     expect(Object.fromEntries((input.cards[0] as { entries: [string, string][] }).entries)).toEqual({ id: RL, name: 'Replacement Leave', followRlCredit: '1', followRlCreditValue: '1' });
   });

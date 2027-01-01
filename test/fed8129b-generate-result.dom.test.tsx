@@ -1,8 +1,11 @@
 /**
- * Board fed8129b: WHAT A RUN CAME TO, on the screen: the card after a run, its line in Recent Generation Records, and View Results.
+ * Board fed8129b: WHAT A RUN CAME TO, on the screen: the card after a run, its line in the History Log, and View Results.
  * The three show the record's own counts, so they cannot differ. View Results reads the employees a page at a time, narrowed and
  * searched by the server. What the server answers is test/fed8129b-generation-db.test.ts; the look is
  * test/fed8129b-generate-people.browser.test.tsx. Fictional data only.
+ *
+ * UPDATED FOR 470dbc9d revision 2, on purpose: the card says processed, successful and failed, with whom the run failed for and why
+ * (test/470dbc9d-generate-result.dom.test.tsx). The list and View Results keep the four statuses they were approved with.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -22,6 +25,7 @@ vi.mock('next/navigation', async () => {
 import messages from '../messages/en.json';
 import { GenerateRecords } from '../components/leave/generate-records';
 import { GenerateRunCard } from '../components/leave/generate-run-card';
+import { GenerateRunPanel } from '../components/leave/generate-run-panel';
 import type { GenerationPersonRow } from '../lib/leave-generation-people';
 import { GENERATION_RUN_PARAM } from '../lib/leave-generation-results';
 import type { LeaveGenerationRunRecord } from '../packs/leave/service';
@@ -35,7 +39,7 @@ const RUN = '7f4a1c2e-0000-4000-8000-000000000001';
 const OLD = '3b9d22e1-0000-4000-8000-000000000002';
 const run = generationRun({
   id: RUN, everyone: true, employeesSelected: 640, employeesPassed: 613, employeesFailed: 19, employeesNotIncluded: 8, granted: 42,
-  people: { total: 640, ready: 42, granted: 571, notEligible: 19, needsReview: 8 },
+  people: { total: 640, ready: 42, granted: 571, notEligible: 19, needsReview: 8 }, results: { given: 42, already: 571, failed: 20, notApplicable: 7 },
 });
 const old = generationRun({ id: OLD, createdAt: '2026-01-02T01:00:00.000Z', employeesSelected: 598, employeesPassed: 590, employeesFailed: 8, employeesGiven: 571, granted: 571 });
 const about = { leaveTypeId: 'lt-annual', leaveTypeName: 'Annual Leave' };
@@ -61,9 +65,9 @@ function mount(shown: LeaveGenerationRunRecord = run, results = generationResult
   const user = userEvent.setup();
   render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">
-      <GenerateRunCard run={shown} />
-      <GenerateRecords rows={[shown, old]} size={10} from={1} total={{ count: 2, capped: false }} previousHref={null} nextHref={null} narrowed={{}} leaveType={null}
-        {...noReads} readRun={async () => ({ ok: true, value: results })} readPeople={readPeople} />
+      {/* fed8129b revision 2 — UPDATED ON PURPOSE: the card and the panel are Generate Entitlement's; the list is the History Log's. */}
+      <GenerateRunCard run={shown} readFailed={noReads.readFailed} />
+      <GenerateRunPanel rows={[shown]} {...noReads} readRun={async () => ({ ok: true, value: results })} readPeople={readPeople} />
     </NextIntlClientProvider>,
   );
   return user;
@@ -80,33 +84,45 @@ const open = async (user: ReturnType<typeof userEvent.setup>) => {
 const names = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('tr[data-employee]')].map((tr) => tr.dataset.employee);
 
 describe('the card after a run', () => {
-  it('says how many got entitlement and who still needs review, with its five counts', () => {
+  it('says how many got entitlement, and its counts add up to everybody it processed', () => {
     mount();
-    expect(within(card()).getByRole('heading').textContent).toBe('Entitlement generated for 42 employees');
-    expect(card().textContent).toContain('8 employees still need review.');
+    expect(within(card()).getAllByRole('heading')[0].textContent).toBe('Entitlement generated for 42 employees');
     expect(card().textContent).toContain(G.records.status_completed);
-    expect(figures(card())).toEqual(COUNTS);
-    expect([...card().querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([G.result.selected, G.result.given, G.result.granted, G.result.notEligible, G.result.needsReview]);
+    expect(figures(card())).toMatchObject({ total: '640', successful: '613', how: '42 given now, 571 already had it', failed: '20' });
+    expect(figures(card()).not_applicable).toContain('Not applicable: 7 employees.');
+    expect(42 + 571 + 20 + 7).toBe(640);
+    expect([...card().querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([G.result.processed, G.result.successful, G.result.failed]);
     expect(within(card()).getByRole('link', { name: L.generateRunsDownload }).getAttribute('href')).toBe(`/admin/leave/generate/export?run=${RUN}`);
   });
 
-  it('when everybody had it already: nothing was needed, completed, and not an error', () => {
-    mount({ ...run, people: { total: 640, ready: 0, granted: 613, notEligible: 19, needsReview: 8 }, employeesGiven: 0, granted: 0 });
+  it('when everybody had it already: nothing was needed, successful, and not an error', () => {
+    mount({ ...run, people: { total: 640, ready: 0, granted: 640, notEligible: 0, needsReview: 0 }, results: { given: 0, already: 640, failed: 0, notApplicable: 0 }, employeesGiven: 0, granted: 0 });
     expect(within(card()).getByRole('heading').textContent).toBe(G.result.nothingNew);
     expect(card().textContent).toContain(G.records.status_completed);
     expect(card().querySelector('.text-destructive')).toBeNull();
-    expect(figures(card())).toMatchObject({ ready: '0', granted: '613' });
+    expect(figures(card())).toEqual({ total: '640', successful: '640', how: '0 given now, 640 already had it', failed: '0' });
+    expect(within(card()).queryByTestId('generate-failed'), 'nobody failed, so there is no list').toBeNull();
+  });
+
+  it('when nobody was selected by the time it started, it says so', () => {
+    mount({ ...run, people: { total: 0, ready: 0, granted: 0, notEligible: 0, needsReview: 0 }, results: { given: 0, already: 0, failed: 0, notApplicable: 0 }, employeesGiven: 0, granted: 0 });
+    expect(within(card()).getByRole('heading').textContent).toBe(G.result.nobody);
+    expect(figures(card()).total).toBe('0');
   });
 
   it('is not drawn for a run without the counts', () => {
-    render(<NextIntlClientProvider locale="en" messages={messages}><GenerateRunCard run={old} /></NextIntlClientProvider>);
+    render(<NextIntlClientProvider locale="en" messages={messages}><GenerateRunCard run={old} readFailed={noReads.readFailed} /></NextIntlClientProvider>);
     expect(screen.queryByTestId('generate-run-card')).toBeNull();
   });
 });
 
-describe('Recent Generation Records', () => {
+describe('the History Log', () => {
   it('shows the same five counts, and says "Not recorded" for a run made before they were kept', () => {
-    mount();
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">
+        <GenerateRecords rows={[run, old]} size={10} from={1} total={{ count: 2, capped: false }} previousHref={null} nextHref={null} narrowed={{}} leaveType={null} {...noReads} />
+      </NextIntlClientProvider>,
+    );
     expect(cells(RUN).slice(3, 9)).toEqual([G.records.everyone, '640', '42', '571', '19', '8']);
     expect(cells(OLD).slice(3, 7)).toEqual([L.adjustmentsByCriteria, '598', '571', G.records.notRecorded]);
     expect(document.querySelectorAll('thead th')).toHaveLength(15);
@@ -118,8 +134,9 @@ describe('Recent Generation Records', () => {
 });
 
 describe('View Results', () => {
-  it('has the counts, and every employee with their status and why', async () => {
+  it('has the result, the counts by status, and every employee with their status and why', async () => {
     const dialog = await open(mount());
+    expect(figures(within(dialog).getByTestId('generate-results'))).toEqual({ total: '640', successful: '613', how: '42 given now, 571 already had it', failed: '20' });
     expect(figures(within(dialog).getByTestId('generate-figures'))).toEqual(COUNTS);
     expect([...dialog.querySelectorAll<HTMLElement>('tr[data-employee]')].map((tr) => [...tr.children].slice(1, 4).map((td) => td.textContent))).toEqual([
       [G.people.given, '14.00', '14.00 days of Annual Leave added'],
@@ -139,7 +156,7 @@ describe('View Results', () => {
     await waitFor(() => expect(names(dialog)).toEqual(['e-4']));
     expect(readPeople).toHaveBeenLastCalledWith({ runId: RUN, status: 'needs_review', search: '', after: null });
     await user.click(dialog.querySelector<HTMLElement>('button[data-filter="all"]')!);
-    await user.type(within(dialog).getByRole('searchbox', { name: G.search }), 'badrul');
+    await user.type(within(within(dialog).getByTestId('generate-people')).getByRole('searchbox', { name: G.search }), 'badrul');
     await waitFor(() => expect(names(dialog)).toEqual(['e-2']));
     expect(readPeople).toHaveBeenLastCalledWith({ runId: RUN, status: null, search: 'badrul', after: null });
     expect(figures(within(dialog).getByTestId('generate-figures')), 'the counts are of the whole run').toEqual(COUNTS);

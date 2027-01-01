@@ -131,8 +131,9 @@ it('no row of Correct hire details moves when Group structure answers, at 1440 a
       return mine.fail ? route.abort() : route.continue();
     });
     expect((await server.goto(page, movementPageHref(employmentId, 'correct-hire'), { waitUntil: 'load', timeout: 180_000 }))?.status()).toBe(200);
+    // While the page arrives it can hold the form twice, one of them waiting in a hidden part. As in new-event-still.test.ts.
+    await expect.poll(async () => [await page.locator('div[hidden][id^="S:"]').count(), await page.locator(FORM).count()], { timeout: 90_000, message: 'the form has arrived' }).toEqual([0, 1]);
     await page.locator(FORM).waitFor();
-    await expect.poll(() => page.locator('div[hidden][id^="S:"]').count(), { timeout: 90_000 }).toBe(0);
     await expect.poll(() => gate.now.asked.length, { timeout: 90_000, message: 'Group structure is asked' }).toBeGreaterThan(0);
     await page.waitForLoadState('load');
     await page.waitForTimeout(1_000); // the shell's own entrance

@@ -1,5 +1,5 @@
 /**
- * 10581fd1 — THE FRAME OF A LEAVE TYPE'S SCREEN, one definition for all five steps, so that the four buttons, the steps and the
+ * 10581fd1 — THE FRAME OF A LEAVE TYPE'S SCREEN, one definition for all the steps, so that the buttons, the steps and the
  * form stand at the same place on each. From the top: the name, the bar with the buttons (tab-save.tsx), the steps
  * (leave-type-steps.tsx), and the part that scrolls.
  *

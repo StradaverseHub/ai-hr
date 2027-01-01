@@ -68,6 +68,8 @@ vi.mock('../lib/scope', async (importOriginal) => ({
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/admin/leave-config/types',
+  useSearchParams: () => new URLSearchParams(),
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
   },
@@ -298,7 +300,8 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     expect(list).toContain('leaveConfigHealthAll(');
     expect(list).toContain('filter(tablesReachNobody)');
     // The leave type's own screen: the header with its step bar, and the tabs. 4a310717 — the tables block left it.
-    for (const kept of ['<LeaveTypeScreenHeader', '<LeaveTypeTabs'])
+    // 10581fd1 — the steps are one screen.
+    for (const kept of ['<LeaveTypeScreenHeader', '<LeaveTypeScreen\n'])
       expect(types, kept).toContain(kept);
   });
 

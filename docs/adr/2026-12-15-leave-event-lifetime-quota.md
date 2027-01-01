@@ -51,7 +51,7 @@ re-granted the days every year and had no notion of "this event".
 6. **Statutory leave keeps its own rules.** The cycle is refused for the annual, maternity and paternity roles: role
    first, and the seeded code for an unclassified type.
    - The service refuses it with a reason. This includes a later Annual Leave switch that would make an event type
-     annual.
+     annual (off the screen since 31 December 2026, [proration ticks](2026-12-31-leave-proration-ticks.md); support uses the service).
    - The settings screen shows the option disabled.
    - A DB CHECK (`leave_type_event_quota_statutory_check`) is defence in depth.
 7. **No balance sharing.** An event type has no balance to lend or borrow. The service refuses three things:

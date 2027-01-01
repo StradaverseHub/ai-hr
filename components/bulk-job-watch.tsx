@@ -15,7 +15,7 @@ export const BULK_JOB_WATCH_MS = 3_000;
  * own read is its one job row, so its progress, counts and rows stay live. Ticks are chained, never overlapped, and
  * skipped while the browser tab is hidden. Once the page renders the job as finished (`running` false), it stops.
  */
-export function BulkJobWatch({ running }: { running: boolean }) {
+export function BulkJobWatch({ running, everyMs = BULK_JOB_WATCH_MS }: { running: boolean; /** For work of many minutes on a page that reads more than its job. */ everyMs?: number }) {
   const router = useRouter();
   // Read through a ref, so a new router object never restarts the chain.
   const routerRef = useRef(router);
@@ -28,11 +28,11 @@ export function BulkJobWatch({ running }: { running: boolean }) {
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
       if (document.visibilityState !== 'hidden') redrawPageKeepingFrame(routerRef.current);
-      timer = setTimeout(tick, BULK_JOB_WATCH_MS);
+      timer = setTimeout(tick, everyMs);
     };
-    timer = setTimeout(tick, BULK_JOB_WATCH_MS);
+    timer = setTimeout(tick, everyMs);
     return () => clearTimeout(timer);
-  }, [running]);
+  }, [running, everyMs]);
 
   return null;
 }

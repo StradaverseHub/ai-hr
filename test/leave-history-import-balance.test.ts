@@ -959,6 +959,22 @@ describe('ea12f4c1 — a No Balance leave type, with the Balance Deduction Sourc
     expect(await unpaid(START, end), 'and none of them after the undo').toBe(0);
   });
 
+  // d5444f97 revision 5 — No Balance does not mean unpaid: with Allow Unpaid Leave not ticked the same record is paid leave.
+  it.each([false, true])('with Allow Unpaid Leave not ticked its days are Taken and paid, and nobody is deducted for them (balances already net: %s)', async (net) => {
+    await owner.db.update(schema.leaveType).set({ paid: true, allowUnpaidLeave: false }).where(eq(schema.leaveType.id, typeId));
+    expect((await load({}, net)).imported).toBe(1);
+    const req = await record();
+    expect(req).toMatchObject({ status: 'approved', days: `${IMPORTED}.00`, unpaidDays: net ? null : '0.00', importedHistory: true });
+    expect((await sourcedRows()).map((r) => [r.leaveTypeId, r.entryType, Number(r.days)])).toEqual(net ? [] : [[typeId, 'debit', 0]]);
+    if (!net) expect(await shown()).toEqual([{ taken: IMPORTED, balance: 0 }, UNTOUCHED]);
+    expect(await unpaid(START, addDays(START, 30))).toBe(0);
+    // HR ticks the box afterwards: this leave was paid, and stays paid.
+    await owner.db.update(schema.leaveType).set({ paid: false, allowUnpaidLeave: true }).where(eq(schema.leaveType.id, typeId));
+    expect(await unpaid(START, addDays(START, 30))).toBe(0);
+    expect(await adminCancelLeave(adminCtx(b), { leaveRequestId: req.id })).toEqual({ previousStatus: 'approved', restoredDays: 0 });
+    expect(await annual()).toBe(OPENING);
+  });
+
   it('some of its days cannot be cancelled, as for any leave with unpaid days, and nothing changes', async () => {
     await load({ leave_start_date: MON, leave_end_date: FRI, number_of_day: '5' });
     const [req] = await requestRows();

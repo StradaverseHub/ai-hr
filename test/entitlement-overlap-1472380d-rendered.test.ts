@@ -102,7 +102,7 @@ it('labels the tables that share employees, moves them in one confirmed step, an
   await preview.start();
 
   const shot = (name: string) => page.screenshot({ path: join(evidence, `1472380d-${name}.png`) });
-  const typeUrl = `${origin}/admin/leave-config/entitlement-tables?leaveType=${type.id}`;
+  const typeUrl = `${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}`;
   const dialog = page.getByRole('dialog');
   const block = (name: string) => dialog.locator(`[data-block="${name}"]`);
   const whole = (name: string) => block(name).evaluate((box) => box.scrollHeight <= box.clientHeight);
@@ -249,7 +249,7 @@ it('labels the tables that share employees, moves them in one confirmed step, an
     { name: 'Standard Annual Leave, Chosen by Name', rules: [{ name: 'Chosen', criteria: { companyIds: [staffed.id] }, named: employments.slice(5, 8) }] },
   ]);
   await speak('ta');
-  await load(`${origin}/admin/leave-config/entitlement-tables?leaveType=${byName.id}`);
+  await load(`${origin}/admin/leave-config/types?view=tables&leaveType=${byName.id}`);
   await openPanel();
   await still('390 ta, a table', () => dialog.getByRole('radio', { name: new RegExp(`^${STAFF}`) }).click());
   await still('390 ta, a table that would be left with nobody', () => page.getByTestId('entitlement-overlap-all').click());

@@ -332,7 +332,8 @@ describe('r288 §C · all four call sites reach for the ONE rule', () => {
   // 864b2f2d: the page holds no list of employees any more, so it asks the server to read the pasted text. The server read is
   // the same function over the same population, which test/employee-pick.test.ts compares with the save's answer.
   it('the Adjustments page asks the server to read the pasted list, through the SAME function', () => {
-    expect(adjForm).toContain('const pick = useEmployeePick(actions.readPasted);');
+    // 470dbc9d: it also starts with the employees an address names, which the server has read for this administrator.
+    expect(adjForm).toContain('const pick = useEmployeePick(actions.readPasted, chosen?.employees);');
     expect(read('app/admin/leave-config/adjustments/new/page.tsx')).toContain('readPasted: readPastedEmployeesAction,');
     expect(read('app/admin/leave-config/employee-picker-actions.ts')).toContain('resolvePastedEmployees(');
     const reader = read('core/employee-selection.ts');
