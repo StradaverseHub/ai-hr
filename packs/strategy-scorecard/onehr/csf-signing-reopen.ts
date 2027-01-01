@@ -9,7 +9,7 @@
 // Transactions: reopen and resetSigning are ALL OR NOTHING; the caller runs each in one transaction and rolls back on a Refuse (S reset_signing
 // docstring), which matters for resetSigning's branch-manager check, made after its writes.
 // Not ported here (later pieces): branch-manager tick / sign, the readers
-// (may_read_*), group_state / scope_state, budget_figures_clear and budget_agreed internals (store methods), the email outbox wording.
+// (may_read_*), group_state / scope_state, the email outbox wording. budget_agreed and budget_figures_clear are the store's.
 import type { CsfUserRow } from "./csf-access";
 import {
   BM, BM_SEP, GROUP_ROLES, REASON_MAX, ROLES, Refuse, activeSign, cosignerMembers, gceoSkipped, planCompanyOf, settle, signRow, skipBu, unitBuSigners, unitPlan, unitsOf,
@@ -54,7 +54,7 @@ export interface ReopenStore extends SigningStore {
   deleteGceoGroupTicksExcept(bg: string, fy: number, seated: number | null): void;
   /** signed_<role>_by / _at = NULL on the plan. */
   clearStamp(planId: number, role: string): void;
-  /** status 'draft', frozen_by / frozen_at NULL. */
+  /** status 'draft', frozen_by / frozen_at NULL, and target_signed NULL on every KPI row: the next freeze stamps them again. */
   unfreezePlan(planId: number): void;
   /** active csf_commit_copies of the group's year (only `companies` when given) go inactive; their queued copy emails are withdrawn. */
   retireCopies(bg: string, fy: number, companies: readonly string[] | null): void;

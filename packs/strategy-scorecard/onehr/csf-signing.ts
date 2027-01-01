@@ -130,7 +130,8 @@ export interface SigningStore {
   insertSign(bg: string, company: string, fy: number, role: string, uid: number, signatureId: number, wording: string): boolean;
   stampPlan(planId: number, role: string, uid: number): void;
   setStatus(planId: number, status: string): void;
-  /** freeze_plan: sets the plan frozen (frozen_by the Approver); throws Refuse when it cannot (gaps). */
+  /** freeze_plan: sets the plan frozen (frozen_by the Approver) and, in the same write, every KPI row's target_signed (stampAtFreeze); throws
+   *  Refuse when it cannot (gaps). */
   freezePlan(plan: PlanRow, ecId: number): void;
   clearOwed(owedId: number): void;
   /** `extra` is event_audit's extra note (the reopen / reset un-freeze). */
@@ -232,6 +233,11 @@ export function gceoSkipped(s: SigningStore, bg: string, w: SigningWorld): boole
   const units = unitsOf(w);
   if (units.length === 0 || units.some((p) => p.status !== "frozen")) return false;
   return units.some((p) => !p.signedGceoAt && !!p.signedEcAt);
+}
+/** _no_gceo_slot: a unit's BG CEO slot reads "No BG CEO seated": its plan froze without their stamp (whoever is seated or has signed since), else the group's rule. */
+export function noGceoSlot(s: SigningStore, bg: string, w: SigningWorld, unit: string): boolean {
+  const plan = unitPlan(w, planCompanyOf(w, unit) ?? unit);
+  return (plan !== null && plan.status === "frozen" && !plan.signedGceoAt) || gceoSkipped(s, bg, w);
 }
 /** _orphan_units: units with nobody to sign for them (no BU CEO step) while no BG CEO has signed. */
 export function orphanUnits(s: SigningStore, bg: string, w: SigningWorld): number {
