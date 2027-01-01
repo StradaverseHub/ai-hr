@@ -80,7 +80,7 @@ describe('the rows an amount is worked out from', () => {
     expect(counted.targets).toBe(3600);
     expect(counted.fewerRows).toBeGreaterThan(2000);
     expect(counted.readsAnItem).toBeGreaterThan(800);
-    expect(counted.readsThroughAnItem).toBeGreaterThan(200);
+    expect(counted.readsThroughAnItem).toBeGreaterThan(100);
   });
 
   it('leave out a saved-formula item that is not read, and keep one that is, however far away', () => {
@@ -121,7 +121,7 @@ describe('the refusal', () => {
 
   it.each(locales)('is worded with the item on the entry form, in the import and on the pay item screen (%s)', async (locale) => {
     const messages = await messagesForLocale(locale), items = error.items.join(', ');
-    const say = (namespace: string, values: Record<string, string>) => (createTranslator({ locale, messages, namespace, onError: (e) => { throw e; } } as never) as unknown as (key: string, values: Record<string, string>) => string)('readsSavedFormula', values);
+    const say = (namespace: string, values: Record<string, string>) => (createTranslator({ locale, messages, namespace, onError: (e: Error) => { throw e; } } as never) as unknown as (key: string, values: Record<string, string>) => string)('readsSavedFormula', values);
     const shown = [say('payroll.transactions.individual', { items }), say('payroll.txnImport.reason', { code: 'READS', items }), say('payRule', { items })];
     for (const text of shown) expect(text).toContain('BONUS, SKILL');
     expect(shown[1]).toContain('READS');

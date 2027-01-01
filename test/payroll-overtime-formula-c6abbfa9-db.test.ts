@@ -227,8 +227,12 @@ describe('Overtime Settings ranges posted to a Formula ID Pay Item in the Conver
 describe('overtime of an employee who also has an ongoing item worked out by a saved formula',()=>{
  it('is priced at the rate of its Pay Item (1.5 h x 40.00 = 60.00) beside the ongoing item (5,000 x 0.1 = 500.00)',async()=>{
   const f=await fixture({date:hrDay.today(),out:'10:30',basicSalary:5000,item:async ctx=>({item:await payItem(ctx,{kind:'per_hour',rate:40},'overtime','Fictional OT hourly')}),settings:oneRange('hours')});
-  const ongoing=await formulaItem(f.ctx,'Return {#Basic} * 0.1','allowance');
-  await setEmploymentPayComponent(f.ctx,{employmentId:f.e.employmentId,componentId:ongoing.item.id,amount:0,effectiveFrom:'2024-01-01',allowZeroAmount:true});
+  // An ordinary allowance: an item with the treatment of overtime would be added to the overtime pay of the payslip.
+  const pack=requirePackFor('MY'),allowance=pack.payComponents.defaults.find(x=>x.code===pack.payComponents.backfillCodes.allowance)!;
+  await savePayFormula(f.ctx,{formulaId:'FICTIONAL_SKILL',description:'Fictional skill allowance',method:'write',source:'Return {#Basic} * 0.1'});
+  const ongoing=await createPayComponent(f.ctx,{...allowance,code:'SKILL',name:'Fictional skill allowance',label:'Fictional skill allowance',prorates:false,roundingMethod:'none',orpOvertime:false,
+   rule:{kind:'formula_builder',formulaId:'FICTIONAL_SKILL',dependencies:[]},displayCategory:'allowance'});
+  await setEmploymentPayComponent(f.ctx,{employmentId:f.e.employmentId,componentId:ongoing.id,amount:0,effectiveFrom:'2024-01-01',allowZeroAmount:true});
   await activate(f);
   const {transfer}=await calculate(f,f.date);
   const options=await overtimePatternTransferOptions(f.ctx,{employmentId:f.e.employmentId,date:f.date});
@@ -237,6 +241,6 @@ describe('overtime of an employee who also has an ongoing item worked out by a s
   await generatePayslips(f.ctx,{batchId:f.batch.batchId});
   const paid=await slip(f.batch.batchId);
   expect(paid.overtimePay).toBe('60.00');
-  expect(storedComponentLines(paid.statutory).filter(row=>row.code===ongoing.item.code).map(row=>row.amount)).toEqual([500]);
+  expect(storedComponentLines(paid.statutory).filter(row=>row.code==='SKILL').map(row=>row.amount)).toEqual([500]);
  },120_000);
 });
