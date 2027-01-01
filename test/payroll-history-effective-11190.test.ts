@@ -85,7 +85,7 @@ async function readersOf(t:Tenant):Promise<Reader[]>{
 }
 const settings=(tx:postgres.TransactionSql,ctx:SessionContext)=>tx`select set_config('app.tenant_id',${ctx.tenantId},true),set_config('app.user_id',${ctx.userId??''},true),
  set_config('app.roles',${(ctx.roles??[]).join(',')},true),set_config('app.grants',${JSON.stringify(ctx.grants??(ctx.roles??[]).map(role=>({role,companyId:null})))},true),
- set_config('app.agent_principal_id','',true),set_config('jit','off',true)`;
+ set_config('app.agent_principal_id','',true),set_config('app.payroll_tax_basis_reader','1',true),set_config('app.payroll_import_tax_basis_reader','1',true),set_config('jit','off',true)`;
 class Undo{constructor(readonly value:unknown){}}
 async function undone<T>(work:(tx:postgres.TransactionSql)=>Promise<T>):Promise<T>{
  try{await owner.client.begin(async tx=>{throw new Undo(await work(tx));});}catch(error){if(error instanceof Undo)return error.value as T;throw error;}
