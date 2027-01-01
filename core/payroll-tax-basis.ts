@@ -410,22 +410,6 @@ export async function planTaxBasisPreviewTx(tx:Tx,selection:TaxBasisSelection,ch
  }
  return chunks.length?chunks:[{...selection,employmentIds:[]}];
 }
-/** Set-wise payslip reads whose speed does not depend on which payroll tables autovacuum has reached.
- * The payslip row rule asks app.payroll_history_effective once per payslip. Its body joins the one payslip to its run, then
- * to the history records, six tables in one join list. Just after an import, with the runs analyzed and the payslips and
- * records not, PostgreSQL believed the tenant had a handful of records and started there: every payslip then read every
- * record and payslip of the import (540 payslips: about 10,000 buffers and 5 ms each, 2.8 s a statement instead of 0.1 s).
- * join_collapse_limit 3 keeps the function's first three tables (the id, its payslip, its run) as one unit that is joined
- * first, and still lets the planner order the rest. It changes how a statement is planned, never its rows, and is put back
- * before any other statement. Only statements that join at most three tables themselves may run inside. */
-async function steadyPayslipReadsTx<T>(tx:Tx,read:()=>Promise<T>):Promise<T>{
- const [planner]=await tx.execute<{before:string}>(sql`select current_setting('join_collapse_limit') as before`);
- await tx.execute(sql`select set_config('join_collapse_limit','3',true)`);
- // A failed statement ends the transaction, and the setting with it: only a completed read has anything to put back.
- const value=await read();
- await tx.execute(sql`select set_config('join_collapse_limit',${planner.before},true)`);
- return value;
-}
 async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):Promise<Omit<TaxBasisPreview,'previewId'|'previewHash'|'createdAt'|'expiresAt'>>{
  await permission(tx,ctx,selection.companyId);
  const [company]=await tx.execute<{name:string;country:string}>(sql`select legal_name as name,country from company where id=${selection.companyId}::uuid and archived_at is null`);if(!company)fail('Company is unavailable.');
@@ -437,15 +421,13 @@ async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):P
  cache.country=company.country;cache.slips=new Map(employees.map(employee=>[employee.id,[]]));cache.sourceHashes=new Map();
  cache.keepUnitemised=true;
  const allSlips:SourceSlip[]=[];
- await steadyPayslipReadsTx(tx,async()=>{
  if(employees.length){const [budget]=await tx.execute<{bytes:string}>(sql`select coalesce(sum(pg_column_size(p.statutory)),0)::text as bytes from payslip p join payroll_batch b on b.id=p.batch_id where p.employment_id=any(${uuidArray(employees.map(employee=>employee.id))}) and b.company_id=${selection.companyId}::uuid and b.pay_period like ${selection.year+'-%'} and b.status in ('processed','closed')`);if(Number(budget.bytes)>64*1024*1024)fail('The saved payroll sources exceed the preview budget. Select a smaller employee group.');}
  // Page saved sources set-wise, rather than issuing an employee/month query for every subject.
  for(let offset=0;employees.length;offset+=500){
   const page=await tx.execute<SourceSlip&{employmentId:string}>(sql`select p.id,p.employment_id as "employmentId",b.pay_period as period,(row_number() over(partition by p.employment_id,b.pay_period order by b.batch_date,b.payroll_cycle_id,b.run_seq,b.id,p.id))::integer as "runOrder",p.gross_pay as gross,p.basic_salary as basic,p.allowance,p.overtime_pay as overtime,p.bonus,p.other_deductions as deductions,p.statutory,case when app.payroll_history_native_baseline(p.id) then null else b.history_import_attempt_id end as "historyAttemptId",b.payroll_cycle_id as "cycleId" from payslip p join payroll_batch b on b.id=p.batch_id where p.employment_id=any(${uuidArray(employees.map(employee=>employee.id))}) and b.company_id=${selection.companyId}::uuid and b.pay_period like ${selection.year+'-%'} and b.status in ('processed','closed') order by p.employment_id,b.pay_period,b.batch_date,b.payroll_cycle_id,b.run_seq,b.id,p.id limit 500 offset ${offset}`);
-  for(const slip of page){cache.slips!.get(slip.employmentId)!.push(slip);allSlips.push(slip);}
+  for(const slip of page){cache.slips.get(slip.employmentId)!.push(slip);allSlips.push(slip);}
   if(page.length<500)break;
  }
- });
  const attempts=[...new Set(allSlips.map(slip=>slip.historyAttemptId).filter((id):id is string=>!!id))];
  if(attempts.length){
   const [size]=await tx.execute<{bytes:string}>(sql`select coalesce(sum(octet_length(source_content)),0)::text as bytes from payroll_history_import_attempt where id=any(${uuidArray(attempts)})`);
@@ -461,11 +443,11 @@ async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):P
  const cutoffPeriod=selection.year+'-'+String(selection.upToMonth).padStart(2,'0');
  cache.group=await recalcGroupOpeningsTx(tx,selection,employees.flatMap(employee=>{const periods=(cache.slips?.get(employee.id)??[]).map(slip=>slip.period).filter(period=>period<=cutoffPeriod).sort();return periods.length?[{id:employee.id,first:periods[0],last:periods[periods.length-1]}]:[];}));
  cache.rulesStates=await importedTaxRulesStatesTx(tx,[...new Set(allSlips.map(slip=>slip.period))]);
- const sourceRead=await steadyPayslipReadsTx(tx,()=>createTaxBasisPreviewReadTx(tx,ctx,allSlips.map(slip=>slip.id)));
+ const sourceRead=await createTaxBasisPreviewReadTx(tx,ctx,allSlips.map(slip=>slip.id));
  cache.sourceHashes=sourceRead.sourceHashes;
  cache.effective=null;
  try{cache.effective=await sourceRead.readEffective();}catch(error){if(!(error instanceof PayrollTaxBasisError)||!error.message.startsWith('Saved payroll changed')&&!error.message.startsWith('Imported wage inputs require review'))throw error;}
- cache.superseded=await steadyPayslipReadsTx(tx,()=>supersededTaxBasisRowsTx(tx,allSlips.map(slip=>slip.id)));
+ cache.superseded=await supersededTaxBasisRowsTx(tx,allSlips.map(slip=>slip.id));
  for(const who of employees){if(Date.now()-started>25000)fail('The preview timed out while reviewing saved payroll. Generate a fresh preview. If it happens again, contact support.');results.push(await employeeTx(tx,ctx,selection,who,settings,settingsHash,cache));}
  const ready=results.filter(r=>r.status==='ready');
  const sum=(key:'beforeTaxable'|'taxable'|'beforeExempt'|'exempt')=>ready.some(r=>r[key]===null)?null:round(ready.reduce((n,r)=>n+r[key]!,0));
