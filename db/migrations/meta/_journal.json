@@ -9458,6 +9458,13 @@
       "when": 1795495011180,
       "tag": "11180_replacement_holiday_organisation_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 14590,
+      "version": "7",
+      "when": 1795495011190,
+      "tag": "11190_payroll_history_effective_steady_plan",
+      "breakpoints": true
     }
   ]
 }

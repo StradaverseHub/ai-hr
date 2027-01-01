@@ -650,6 +650,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14570,version:'7',when:1795495011170,tag:'11170_leave_type_proration_rule',breakpoints:true},
  // 31 Dec 2026 (board 274894d1, 11180, PROVISIONAL) — one replacement public holiday rule for every company: replacement_holiday_policy.company_id may be empty and follows_organisation is new, the check queue gets reconciled_at and individual, an administrator reads the organisation's version, the owner reads the cases first, five read-only functions, two replaced trigger functions and one bulk_job_kind row. No row is written or changed: no rule is saved and nothing is assigned.
  {idx:14580,version:'7',when:1795495011180,tag:'11180_replacement_holiday_organisation_rule',breakpoints:true},
+ // 1 Jan 2027 (11190, PROVISIONAL) — app.payroll_history_effective_ids finds the payslips asked about by id before it meets the history tables: one restated function body, the same answers. No table, policy, grant or row changes.
+ {idx:14590,version:'7',when:1795495011190,tag:'11190_payroll_history_effective_steady_plan',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
