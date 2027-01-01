@@ -160,6 +160,63 @@ export function calendarWindowInputsFrom(tx:Tx,employmentId:string,from:string,t
  return new CalendarWindowInputs(tx,employmentId,from,to,raw);
 }
 
+/** What the original holiday calendar alone is worked out from (core/holidays.ts): no replacement days, no company proof, no presence. */
+export type OriginalCalendarFacts=Pick<CalendarWindowInputs,'employment'|'entity'|'periods'|'companies'|'groups'|'holidays'|'ticks'>;
+/** 274894d1 — those facts for many employments over one window, in ONE statement: the same rows `calendarWindowSql` reads for one, each table
+ *  read once for all of them. Companies, groups, holidays and ticks are shared, because every owner read filters them by its own predicate.
+ *  An employment is left out when a group it can follow holds states that are not text (`answers` above): its calendar is read alone. */
+export async function readOriginalCalendarFactsTx(tx:Tx,employmentIds:readonly string[],from:string,to:string):Promise<Map<string,OriginalCalendarFacts>>{
+ const ids=[...new Set(employmentIds)],out=new Map<string,OriginalCalendarFacts>();if(!ids.length)return out;
+ const all=sql`any(${'{'+ids.join(',')+'}'}::uuid[])`,f=sql`${from}::date`,t=sql`${to}::date`,yearFrom=from.slice(0,4)+'-01-01',yearTo=to.slice(0,4)+'-12-31';
+ const columns=(alias:string,list:Column[])=>sql.join(list.map(column=>a(alias,column)),sql`,`);
+ const [row]=await tx.execute<{facts:Pick<Raw,'entity'|'periods'|'companies'|'groups'|'holidays'|'ticks'>&{employments:Record<string,unknown>[]}}>(sql`with
+  w_employment as materialized (select ${a('e',employment.id)},${columns('e',EMPLOYMENT_COLUMNS)} from ${employment} e where ${a('e',employment.id)}=${all}),
+  w_entity as materialized (select ${a('x',assignment.employmentId)},${columns('x',ENTITY_COLUMNS)} from ${assignment} x where ${a('x',assignment.employmentId)}=${all}
+   and ${a('x',assignment.supersededAt)} is null and ${a('x',assignment.companyId)} is not null and ${a('x',assignment.validFrom)}<=${t}
+   and (${a('x',assignment.validTo)} is null or ${a('x',assignment.validTo)}>${f})),
+  w_periods as materialized (select ${columns('c',PERIOD_COLUMNS)} from ${employmentHolidayCalendar} c where ${a('c',employmentHolidayCalendar.employmentId)}=${all}
+   and ${a('c',employmentHolidayCalendar.supersededAt)} is null and ${a('c',employmentHolidayCalendar.validFrom)}<=${t}
+   and (${a('c',employmentHolidayCalendar.validTo)} is null or ${a('c',employmentHolidayCalendar.validTo)}>${f})),
+  w_companies as materialized (select ${columns('co',COMPANY_COLUMNS)} from ${company} co where ${a('co',company.id)} in (select company_id from w_employment union select company_id from w_entity)),
+  w_chain as materialized (select holiday_group_id as id from w_employment where holiday_group_id is not null union select holiday_group_id from w_periods where holiday_group_id is not null),
+  w_groups as materialized (select ${columns('g',GROUP_COLUMNS)} from ${holidayGroup} g where ${a('g',holidayGroup.id)} in (select id from w_chain)
+   or ${a('g',holidayGroup.id)} in (select ${a('pg',holidayGroup.parentGroupId)} from ${holidayGroup} pg where ${a('pg',holidayGroup.id)} in (select id from w_chain))),
+  w_holidays as materialized (select ${columns('h',HOLIDAY_COLUMNS)} from ${holiday} h where ${a('h',holiday.holidayDate)}>=${yearFrom}::date and ${a('h',holiday.holidayDate)}<=${yearTo}::date
+   and ${a('h',holiday.country)} in (select country from w_companies)),
+  w_reach as materialized (select scope.company_id,jsonb_agg(w_companies.id order by w_companies.id) as companies
+   from (select distinct company_id from w_holidays where company_id is not null) scope cross join w_companies
+   where app.is_company_descendant(w_companies.id,scope.company_id) group by scope.company_id)
+ select jsonb_build_object(
+  'employments',(select coalesce(jsonb_agg(${jsonColumnsSql('w_employment',[employment.id,...EMPLOYMENT_COLUMNS])}),'[]'::jsonb) from w_employment),
+  'entity',(select ${list('w_entity',[assignment.employmentId,...ENTITY_COLUMNS],'w_entity.valid_from,w_entity.id')} from w_entity),
+  'periods',(select ${list('w_periods',PERIOD_COLUMNS,'w_periods.valid_from,w_periods.id')} from w_periods),
+  'companies',(select ${list('w_companies',COMPANY_COLUMNS,'w_companies.id')} from w_companies),
+  'groups',(select ${list('w_groups',GROUP_COLUMNS,'w_groups.id')} from w_groups),
+  'holidays',(select coalesce(jsonb_agg(${jsonColumnsSql('w_holidays',HOLIDAY_COLUMNS)}||jsonb_build_object('descendantOf',coalesce(w_reach.companies,'[]'::jsonb))
+   order by w_holidays.holiday_date,w_holidays.id),'[]'::jsonb) from w_holidays left join w_reach on w_reach.company_id=w_holidays.company_id),
+  'ticks',(select ${list('k',TICK_COLUMNS,'k.holiday_group_id,k.holiday_id')} from ${holidayGroupHoliday} k
+   where ${a('k',holidayGroupHoliday.holidayGroupId)} in (select id from w_chain union select parent_group_id from w_groups where parent_group_id is not null))
+ ) as facts`);
+ if(!row)throw new Error('The holiday calendars are unavailable.');
+ const raw=row.facts,entity=new Map<string,CalendarWindowInputs['entity']>(),periods=new Map<string,HolidayCalendarPeriod[]>();
+ const add=<T>(map:Map<string,T[]>,id:string,value:T)=>{const own=map.get(id);if(own)own.push(value);else map.set(id,[value]);};
+ for(const value of raw.entity){const {employmentId,companyId,validFrom,validTo}=decodeJsonColumns([assignment.employmentId,...ENTITY_COLUMNS],value) as {employmentId:string;companyId:string;validFrom:string;validTo:string|null};
+  add(entity,employmentId,{companyId,validFrom,validTo});}
+ for(const value of raw.periods){const period=decodeJsonColumns(PERIOD_COLUMNS,value) as HolidayCalendarPeriod;add(periods,period.employmentId,period);}
+ const people=new Map(raw.employments.map(value=>{const {id,...person}=decodeJsonColumns([employment.id,...EMPLOYMENT_COLUMNS],value) as CalendarWindowEmployment&{id:string};return [id,person as CalendarWindowEmployment];}));
+ const companies=new Map(raw.companies.map(value=>{const own=decodeJsonColumns(COMPANY_COLUMNS,value) as CalendarWindowCompany;return [own.id,own];}));
+ const groups=new Map(raw.groups.map(value=>{const own=decodeJsonColumns(GROUP_COLUMNS,value) as CalendarWindowGroup;return [own.id,own];}));
+ const holidays=raw.holidays.map(value=>({...decodeJsonColumns(HOLIDAY_COLUMNS,value),descendantOf:value.descendantOf}) as CalendarWindowHoliday);
+ const ticks=raw.ticks.map(value=>decodeJsonColumns(TICK_COLUMNS,value) as {holidayGroupId:string;holidayId:string});
+ const textual=(id:string|null|undefined)=>{const states=id?groups.get(id)?.states:null;return !Array.isArray(states)||states.every(state=>typeof state==='string');};
+ for(const id of ids){
+  const person=people.get(id)??null,own=periods.get(id)??[];
+  if([person?.holidayGroupId,...own.map(period=>period.holidayGroupId)].some(group=>!textual(group)||!textual(group?groups.get(group)?.parentGroupId:null)))continue;
+  out.set(id,{employment:person,entity:entity.get(id)??[],periods:own,companies,groups,holidays,ticks});
+ }
+ return out;
+}
+
 /** The declared shared window's rows, read once per shared carrier (db/shared-read.ts); a pure function of the snapshot.
  *  Consumers only read them: every owner projects its own new rows. */
 export function sharedCalendarWindowInputs(tx:Tx,employmentId:string,wide:{from:string;to:string}):Promise<CalendarWindowInputs>{

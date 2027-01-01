@@ -243,6 +243,9 @@ describe('61bf109d rev2 — THE SCOPE GUARD: still no parser, no eval, no expres
       'calendar_days',
       'hours',
       'fixed_allowances',
+      // db45b286 — the two ORP totals, added by an approved item under the same discipline.
+      'unpaid_leave_orp',
+      'overtime_orp',
       'component',
     ]);
     expect([...FORMULA_OPS]).toEqual(['+', '-', '*', '/']);

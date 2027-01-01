@@ -747,28 +747,11 @@ const NEW_KEYS = [
   'generateToastAccrualFuture',
   'generateToastAccrualNotAnnualLeave',
   'generateToastAccrualFailed',
-  'generateGrantTitle',
-  'generateGrantNone',
-  'generateGrantColEmployees',
-  'generateGrantColDays',
-  'generateAccrualTitle',
-  'generateAccrualColToppedUp',
-  'generateAccrualColUpToDate',
-  'generateAccrualAsAt',
-  'generateAccrualFuture',
-  'generateAccrualFailed',
-  'generateAccrualNothing',
-  'generateAccrualNotAnnualLeave',
-  'generateIssuesAria',
   // 54667f1a — the same, once another leave type than Annual Leave earns in the run.
   'generateToastAccrualAddedAny',
   'generateToastAccrualNothingAny',
   'generateToastAccrualFutureAny',
   'generateToastAccrualFailedAny',
-  'generateAccrualTitleAny',
-  'generateAccrualAsAtAny',
-  'generateAccrualFutureAny',
-  'generateAccrualFailedAny',
 ] as const;
 
 const accrualOf = (over: Partial<NonNullable<LeaveGenerationResult['accrual']>>): NonNullable<LeaveGenerationResult['accrual']> => ({
@@ -796,8 +779,6 @@ describe('§9 one message, truthful nouns, six locales', () => {
         expect(String(leave[k]).length, `${loc} admin.leave.${k}`).toBeGreaterThan(0);
         if (loc !== 'en') expect(leave[k], `${loc} admin.leave.${k} is still English`).not.toBe(en[k]);
       }
-      // The Failed-preview sentence keeps its link tag, or the way to Run Earned Accrual silently vanishes.
-      for (const k of ['generateAccrualFailed', 'generateAccrualFailedAny']) expect(String(leave[k]), `${loc} ${k} <link>`).toMatch(/<link>[^<]+<\/link>/);
     }
   });
 
@@ -836,14 +817,6 @@ describe('§9 one message, truthful nouns, six locales', () => {
         if (s.name === 'failed') expect(m.error, `${loc} failed reason`).toContain('boom-reason');
         if (s.name === 'stranded') expect(m.toast, `${loc} stranded count`).toContain('3');
       }
-      // The screen's own formatted strings, including the rich link.
-      expect(t('generateAccrualAsAt', { date: `${PAST}-12-31` })).toContain(`${PAST}-12-31`);
-      expect(t('generateAccrualFuture', { year: FUTURE })).toContain(String(FUTURE));
-      expect(t('generateAccrualNotAnnualLeave', { count: 2 })).toContain('2');
-      expect(t('generateAccrualNothing', { date: TODAY })).toContain(TODAY);
-      const rich = t.markup('generateAccrualFailed', { reason: 'boom', link: (c) => `[${c}]` });
-      expect(rich, `${loc} rich`).toContain('boom');
-      expect(rich, `${loc} rich link`).toMatch(/\[[^\]]+\]/);
     }
   });
 });

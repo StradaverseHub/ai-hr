@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check } from 'lucide-react';
 import Link from '@/components/intent-link';
@@ -12,8 +12,21 @@ import { cn } from '@/lib/utils';
  * ef42c78b — a step that is a PAGE OF ITS OWN carries its address in `href` (it is a link then, open whatever its state).
  * 10581fd1 — steps with a `description` are drawn as boxes (`DescribedSteps` below). A step with neither is drawn exactly as
  * before.
+ *
+ * On a step with a description only: `mark` is a dot after its name, for a change that is not saved yet or a Save that was refused
+ * there. `onOpen` opens the step without loading its address: a click on the link calls it, and a click that asks for a new tab or
+ * window still gets the address.
  */
-export type ProgressStep = { key: string; label: string; summary?: string | null; href?: string; description?: string };
+export type StepMark = 'unsaved' | 'failed';
+export type ProgressStep = {
+  key: string;
+  label: string;
+  summary?: string | null;
+  href?: string;
+  description?: string;
+  mark?: StepMark;
+  onOpen?: () => void;
+};
 
 /**
  * THE STEP BAR OF A FULL-PAGE FLOW (boards 864b2f2d and ae9af453): finished, current and coming steps across the page.
@@ -156,8 +169,10 @@ const DESCRIBED_LOOK = {
  * number or tick alone, with the open step's name below. All the steps stay in the row.
  *
  * IT HOLDS STILL. Every name is equally bold, a border never changes its thickness (the open step's second pixel is drawn
- * inside), and the line below keeps the room of the longest description, so the bar is as tall on one step as on another.
+ * inside), and the line below keeps the room of the longest description, so the bar is as tall on one step as on another. The room of
+ * the dot is kept beside every name.
  */
+const MARK_LOOK: Record<StepMark, string> = { unsaved: 'bg-amber-500', failed: 'bg-destructive' };
 function DescribedSteps({
   steps,
   current,
@@ -167,8 +182,22 @@ function DescribedSteps({
 }: Pick<Parameters<typeof StepProgress>[0], 'steps' | 'current' | 'finished' | 'ariaLabel' | 'className'>) {
   const t = useTranslations('components.stepProgress');
   const at = steps.findIndex((s) => s.key === current);
+  const bar = useRef<HTMLElement>(null);
+  /** The step just opened from this bar: its link is no link any more, so the focus goes to what stands in its place. */
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (opened.current !== current) return;
+    opened.current = null;
+    bar.current?.querySelector<HTMLElement>('[aria-current="step"]')?.focus({ preventScroll: true });
+  }, [current]);
+  const open = (step: ProgressStep) => (event: MouseEvent) => {
+    if (!step.onOpen || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    opened.current = step.key;
+    step.onOpen();
+  };
   return (
-    <nav aria-label={ariaLabel} className={cn('@container', className)} data-testid="step-progress">
+    <nav ref={bar} aria-label={ariaLabel} className={cn('@container', className)} data-testid="step-progress">
       <ol className="grid gap-1.5 @min-[60rem]:gap-2.5" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
         {steps.map((step, i) => {
           const isCurrent = i === at;
@@ -176,6 +205,8 @@ function DescribedSteps({
           const state = isCurrent ? 'current' : done ? 'finished' : 'upcoming';
           const word = isCurrent ? t('stateCurrent') : done ? t('stateCompleted') : at < 0 || i < at ? t('stateNotCompleted') : t('stateUpcoming');
           const look = DESCRIBED_LOOK[state];
+          const marked = step.mark ? t(step.mark === 'failed' ? 'markFailed' : 'markUnsaved') : null;
+          const title = marked ? `${word} · ${marked}` : word;
           const box = cn(
             'relative flex h-full min-h-10 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border p-1.5 text-left transition-colors pointer-coarse:min-h-11',
             'flex-col @md:items-start @md:justify-start @min-[38rem]:flex-row @min-[38rem]:items-center @min-[38rem]:gap-2 @min-[38rem]:px-2',
@@ -184,12 +215,19 @@ function DescribedSteps({
           );
           const body: ReactNode = (
             <>
-              <span className="sr-only">{step.label}: {word}</span>
+              <span className="sr-only">{step.label}: {[word, marked].filter(Boolean).join(', ')}</span>
+              {step.mark ? <span aria-hidden className={cn('absolute right-1.5 top-1.5 size-2 rounded-full @md:hidden', MARK_LOOK[step.mark])} /> : null}
               <span aria-hidden className={cn('grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums', look.circle)}>
                 {done ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
               </span>
               <span aria-hidden className="hidden w-full min-w-0 @md:block @min-[38rem]:w-auto @min-[38rem]:flex-1">
-                <span className="block break-words text-xs font-semibold leading-4 @min-[60rem]:text-sm @min-[60rem]:leading-5">{step.label}</span>
+                <span className="block break-words pr-3.5 text-xs font-semibold leading-4 @min-[60rem]:text-sm @min-[60rem]:leading-5">
+                  {step.label}
+                  {/* Out of the flow, right after the last word: it can never take a line of its own. */}
+                  {step.mark ? (
+                    <span data-step-mark={step.mark} className={cn('absolute ml-1.5 mt-1 size-2 rounded-full @min-[60rem]:mt-1.5', MARK_LOOK[step.mark])} />
+                  ) : null}
+                </span>
                 <span className={cn('hidden break-words text-xs leading-4 @min-[60rem]:block', look.note)}>{step.description}</span>
               </span>
             </>
@@ -198,9 +236,9 @@ function DescribedSteps({
             <li key={step.key} data-step={step.key} data-state={state} className="min-w-0">
               {/* The step on screen is not a link to itself. */}
               {isCurrent || !step.href ? (
-                <span aria-current={isCurrent ? 'step' : undefined} title={word} className={box}>{body}</span>
+                <span aria-current={isCurrent ? 'step' : undefined} tabIndex={step.onOpen ? -1 : undefined} title={title} className={box}>{body}</span>
               ) : (
-                <Link href={step.href} title={word} className={box}>{body}</Link>
+                <Link href={step.href} title={title} className={box} {...(step.onOpen ? { prefetch: false, onClick: open(step) } : {})}>{body}</Link>
               )}
             </li>
           );

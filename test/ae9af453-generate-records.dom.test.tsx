@@ -1,6 +1,7 @@
 /**
- * ae9af453: RECENT GENERATION RECORDS, rendered (components/leave/generate-records.tsx): what a run's row says, the pages, the
- * panel View Results opens from a row or from a link, and that the four steps above keep what HR has entered.
+ * ae9af453, fed8129b revision 2: THE LIST OF THE HISTORY LOG, rendered (components/leave/generate-records.tsx): what a run's row says,
+ * the pages, the panel View Results opens from a row or from a link; and the same panel over the steps of Generate Entitlement, which
+ * keep what HR has entered.
  *
  * Which runs and employees the server hands over is in test/ae9af453-generate-records.test.ts. jsdom applies no CSS, so nothing
  * here is about positions or the panel's width. Fictional data only.
@@ -31,6 +32,8 @@ vi.mock('next/navigation', async () => {
 import messages from '../messages/en.json';
 import { GenerateForm } from '../components/leave/generate-form';
 import { GenerateRecords } from '../components/leave/generate-records';
+import { GenerateRunCard } from '../components/leave/generate-run-card';
+import { GenerateRunPanel } from '../components/leave/generate-run-panel';
 import type { LeaveGenerationRunRecord, LeaveGenerationRunResults } from '../packs/leave/service';
 import { TODAY, choose, criteriaSections, figures, hidden, leaveTypes, stubServer } from './helpers/generate-form';
 import { generationResults, generationRun, noReads } from './helpers/generation-run';
@@ -38,7 +41,9 @@ import { generationResults, generationRun, noReads } from './helpers/generation-
 const L = messages.admin.leave as unknown as Record<string, string>;
 const G = messages.admin.leaveGenerate;
 const PAGE = messages.pagination;
-const PATH = '/admin/leave-config/generate';
+// fed8129b revision 2 — UPDATED ON PURPOSE: the list has a page of its own.
+const PATH = '/admin/leave-config/generate/history';
+const STEPS_PATH = '/admin/leave-config/generate';
 const DECEMBER = '7f4a1c2e-0000-4000-8000-000000000001';
 const JANUARY = '3b9d22e1-0000-4000-8000-000000000002';
 
@@ -173,6 +178,19 @@ describe('View Results', () => {
     }
   });
 
+  it('pressed twice at once, Escape goes one step back and not two', async () => {
+    window.history.pushState(null, '', `${PATH}?runsPage=1`);
+    const { user } = mount();
+    await user.click(viewOf(DECEMBER));
+    await panel();
+    const back = vi.spyOn(window.history, 'back');
+    await user.keyboard('{Escape}{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(back).toHaveBeenCalledOnce();
+    back.mockRestore();
+    expect(window.location.pathname + window.location.search).toBe(`${PATH}?runsPage=1`);
+  });
+
   it('a link opens it, also for a run that is not on this page of records', async () => {
     window.history.replaceState(null, '', `${PATH}?results=${JANUARY}`);
     const { user } = mount({ rows: [december] });
@@ -242,19 +260,23 @@ describe('View Results', () => {
   });
 });
 
-describe('the four steps above', () => {
-  it('keep what HR has entered, the step they are on and the last rehearsal while a run is opened, closed and paged past', async () => {
+describe('over the steps of Generate Entitlement (fed8129b revision 2)', () => {
+  // UPDATED ON PURPOSE: the list stood below the steps. What opens over them now is the panel of the run that has just ended.
+  it('keeps what HR has entered, the step they are on and who is selected while the results are opened and closed', async () => {
     const server = stubServer();
-    const page = (rows: LeaveGenerationRunRecord[]) => inApp(
+    const ended = { ...december, people: { total: 128, ready: 110, granted: 10, notEligible: 5, needsReview: 3 }, results: { given: 110, already: 10, failed: 3, notApplicable: 5 } };
+    const page = (runs: LeaveGenerationRunRecord[]) => inApp(
       <>
+        {runs.map((run) => <GenerateRunCard key={run.id} run={run} readFailed={noReads.readFailed} />)}
         <GenerateForm
-          action={server.action} previewAction={server.preview} previewPageAction={server.previewPage} searchEmployees={server.search} readPasted={server.readPasted}
+          action={server.action} selectEmployees={server.select} searchEmployees={server.search} readPasted={server.readPasted}
           years={[2026, 2027]} defaultYear={2026} today={TODAY} leaveTypes={leaveTypes} criteriaSections={criteriaSections}
         />
-        {records({ rows })}
+        <GenerateRunPanel rows={runs} {...noReads} readRun={readRun} />
       </>,
     );
-    const view = render(page([december, january]));
+    window.history.replaceState(null, '', STEPS_PATH);
+    const view = render(page([]));
     const user = userEvent.setup();
     await choose(user, G.types.label, 'Sick Leave');
     await user.click(screen.getByRole('button', { name: L.adjustmentsNext }));
@@ -262,13 +284,18 @@ describe('the four steps above', () => {
     await waitFor(() => expect(form.getAttribute('aria-busy')).toBe('false'));
     const asked = server.asked.length;
 
-    await user.click(viewOf(DECEMBER));
-    await panel();
+    // The run ends: the server draws the page again with its card.
+    window.history.replaceState(null, '', `${STEPS_PATH}?job=${DECEMBER}`);
+    view.rerender(page([ended]));
+    const button = within(screen.getByTestId('generate-run-card')).getByRole('button', { name: L.generateRunsViewResults });
+    await user.click(button);
+    expect(window.location.search).toBe(`?job=${DECEMBER}&results=${DECEMBER}`);
+    const dialog = await panel();
+    expect(within(dialog).getByTestId('generate-run-facts').textContent, 'its own facts at once').toContain('Leave year2027');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    // The next page of records: the server draws the page again with other rows.
-    view.rerender(page([january]));
-    expect(cellsOf(DECEMBER)).toEqual([]);
+    expect(window.location.search).toBe(`?job=${DECEMBER}`);
+    expect(document.activeElement).toBe(button);
 
     expect(screen.getByTestId('generate-form')).toBe(form);
     expect(hidden('leaveTypeIds')).toEqual(['lt-sick']);
@@ -276,5 +303,6 @@ describe('the four steps above', () => {
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(server.asked).toHaveLength(asked);
     expect(server.action).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('generate-records'), 'the list is on its own page').toBeNull();
   });
 });

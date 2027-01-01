@@ -17,7 +17,7 @@
  * WHILE A TABLE IS BEING CREATED (./create-table.tsx, `draft`) the same list settles its overlap before there is anything to write:
  * Follow This Table hands the choice to the page, and the review of the page confirms it with everything else.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { followEntitlementTableAction, searchEntitlementOverlapAction, type FollowedTable } from '@/app/admin/leave/entitlements/templates/overlap-actions';
@@ -33,6 +33,7 @@ import { withSelectionOp } from '@/lib/selection-ops';
 import { cn } from '@/lib/utils';
 import type { SettledOverlap } from '@/lib/entitlement-table-draft';
 import type { SelectionCursor, SelectionOp } from '@/packs/leave/service';
+import { StepShown, useSaveFirst } from '../types/tab-save';
 
 const bold = (chunks: ReactNode) => <b className="font-semibold">{chunks}</b>;
 
@@ -42,22 +43,30 @@ export function OverlapPanel({ leaveTypeId, leaveTypeName, eligibilityOf }: { le
   const saveOf = useSaveOf();
   const [day, setDay] = useState<string | null>(null);
   const [done, setDone] = useState<FollowedTable | null>(null);
+  const saveFirst = useSaveFirst();
+  // 10581fd1: it stands over the page, so it goes with its step.
+  const shown = useContext(StepShown);
+  if (!shown && day !== null) setDay(null);
+  // The address no longer names the panel, so the same label opens it again.
+  const forgetDay = useCallback(() => {
+    if (overlapDayOfHash(window.location.hash)) history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, []);
   useEffect(() => {
     const fromHash = () => {
       const asked = overlapDayOfHash(window.location.hash);
       if (!asked) return;
+      if (saveFirst()) return forgetDay();
       setDone(null);
       setDay(asked);
     };
     fromHash();
     window.addEventListener('hashchange', fromHash);
     return () => window.removeEventListener('hashchange', fromHash);
-  }, []);
+  }, [saveFirst, forgetDay]);
   const close = useCallback(() => {
     setDay(null);
-    // The address no longer names the panel, so the same label opens it again.
-    if (overlapDayOfHash(window.location.hash)) history.replaceState(null, '', window.location.pathname + window.location.search);
-  }, []);
+    forgetDay();
+  }, [forgetDay]);
   return (
     <>
       {day ? <OverlapDrawer key={day} leaveTypeId={leaveTypeId} leaveTypeName={leaveTypeName} day={day} eligibilityOf={eligibilityOf} onClose={close} onDone={setDone} /> : null}

@@ -8,7 +8,7 @@
  *   synchronous revert applies (applyMovementRevertTx, the Movement owner's rollback), for that employee's items with
  *   the revert's reason, under the revert's own locks. What it wrote is captured: the before-image and after-image of
  *   every row of the employee's own movement records it changed (employment, assignment, compensation, reporting lines
- *   as subordinate), the audit events it appended in order, and the database's own
+ *   as subordinate), and of the leave that follows a last day, the audit events it appended in order, and the database's own
  *   per-table write counts. Anything it wrote outside those rows, or any write it cannot account for, marks the revert
  *   for the fallback. Nothing is visible.
  * - **Release**, one short transaction under the same locks: the attempt, its items and confirmation unchanged; the
@@ -72,6 +72,8 @@ const toErrors=(blockers:ImportRevertBlocker[])=>blockers.slice(0,2000).map(b=>(
 const SCOPED:readonly {table:string;by:string}[]=[
  {table:'employment',by:'id'},{table:'assignment',by:'employment_id'},{table:'compensation',by:'employment_id'},
  {table:'reporting_line',by:'subordinate_employment_id'},
+ // 80f9d462 — taking back a last day corrects the employee's leave with it (core/leave-last-day.ts): the ledger row and its history.
+ {table:'leave_ledger',by:'employment_id'},{table:'leave_entitlement_recalc_audit',by:'employment_id'},
 ];
 /** Tables only the database's own triggers write when the captured rows are written again (the audit chain's pending
  * rows, notification processing, the Access revision, tenant epochs, replacement holidays and the indexed Personnel

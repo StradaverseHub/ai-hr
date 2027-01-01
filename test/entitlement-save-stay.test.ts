@@ -147,9 +147,12 @@ describe('9b0503ac — entitlement saves stay on the screen they were made on', 
     const { lineageId, name } = await seedTemplate(`Step Table ${randomUUID().slice(0, 8)}`);
     const typed = { lineageId, name, tablesLeaveTypeId: b.annualLeaveTypeId, serviceBands: JSON.stringify(tier(12, 16, 20)), validFrom: '2027-01-01' };
     const refused = new URL(await captureRedirect(() => updateEntitlementTemplateAction(fd({ ...typed, serviceBands: '[]' }))), 'http://local.example');
-    expect([refused.pathname, refused.searchParams.has('error'), refused.hash]).toEqual([TEMPLATES, true, '']);
+    // 10581fd1 — the step is a part of the leave type's own screen.
+    const STEP = ['/admin/leave-config/types', 'tables', b.annualLeaveTypeId];
+    const stepOf = (url: URL) => [url.pathname, url.searchParams.get('view'), url.searchParams.get('leaveType')];
+    expect([...stepOf(refused), refused.searchParams.has('error'), refused.hash]).toEqual([...STEP, true, '']);
     const edited = new URL(await captureRedirect(() => updateEntitlementTemplateAction(fd(typed))), 'http://local.example');
-    expect([edited.pathname, edited.searchParams.get('leaveType'), edited.searchParams.has('editTemplate'), edited.hash]).toEqual([TEMPLATES, b.annualLeaveTypeId, false, '']);
+    expect([...stepOf(edited), edited.searchParams.has('editTemplate'), edited.hash]).toEqual([...STEP, false, '']);
   });
 
   it('updateEntitlementTemplateAction (an edit, which supersedes) stays on the same screen', async () => {

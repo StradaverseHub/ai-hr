@@ -422,8 +422,9 @@ describe('r209 · the findings actually reach a screen, in every locale', () => 
     expect(block).toContain('<LeaveConfigHealthCard rows={allHealth} />');
     expect(block).toContain('showConfigHealth = true');
     expect(block.indexOf('!showConfigHealth ? null')).toBeLessThan(block.indexOf('<LeaveConfigHealthNotice'));
-    // …and exactly one mount suppresses it: the tab that has the duplicate, never the tab that owns it.
-    expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).toContain('showConfigHealth={false}');
+    // …and the mounts that suppress it are the two of Entitlement Table (10581fd1: every leave type's page, and one leave type's step),
+    // never the tab that owns it.
+    for (const mount of ['page.tsx', 'leave-type-tables-step.tsx']) expect(read(`app/admin/leave-config/entitlement-tables/${mount}`), mount).toContain('showConfigHealth={false}');
     expect(read('app/admin/leave-config/types/page.tsx')).not.toContain('showConfigHealth={false}');
     // ⚠️ THE "no rule points here" MARKER IS PER LEAVE TYPE, not one boolean for the whole table. The
     // unfiltered mount lists every type's tables together, so a single flag would either warn on a healthy

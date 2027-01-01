@@ -12,10 +12,13 @@ vi.mock('next/navigation',()=>({redirect:(href:string)=>{throw new Error('REDIRE
 vi.mock('next-intl/server',()=>({getTranslations:async()=>(key:string)=>key}));
 vi.mock('../core/roster-bulk-job',()=>({enqueueRosterCopyJob:state.copy,enqueueRosterGenerateJob:state.generate,enqueueRosterAssignJob:vi.fn(),RosterBulkJobError:class extends Error{}}));
 vi.mock('../core/roster',()=>({assertRosterAdmin:vi.fn(),assertRosterDatesWritable:vi.fn(),assignRosterRow:vi.fn(),assignShift:vi.fn(),assignShiftBulk:vi.fn(),clearRoster:vi.fn(),setRestDay:vi.fn(),RosterAdminRequiredError:class extends Error{constructor(){super('Administrators only');}}}));
+// 274894d1 — the question itself is decided in core/roster-replacement-holidays.ts (its own tests use a database).
+vi.mock('../core/roster-replacement-holidays',()=>({confirmRosterReplacements:vi.fn(),rosterBrushDays:vi.fn(),saveEmployeeRosterDays:vi.fn(),RosterReplacementConfirmationNeeded:class extends Error{constructor(readonly question:unknown){super('Confirm it first.');}}}));
 vi.mock('../core/toil',()=>({accrueToil:vi.fn(),ToilFirstScheduleConsentRequiredError:Error}));
 vi.mock('../core/roster-presentation',()=>({rosterPopulationIds:state.targets,rosterPopulationReview:state.department}));
 vi.mock('../app/roster/population-scope',()=>({rosterPopulationScope:state.scope}));
 import {copyRosterAction,generateRosterAction} from '../app/roster/actions';
+import {RosterReplacementConfirmationNeeded} from '../core/roster-replacement-holidays';
 const id=(n:number)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 beforeEach(()=>{
  vi.clearAllMocks();state.admin=true;state.ids=[id(1),id(2)];
@@ -99,4 +102,18 @@ it.each([['generate',generateRosterAction],['copy',copyRosterAction]] as const)(
  state.admin=false;
  await expect(action(form([id(1)]))).rejects.toThrow('error=');
  expect(state.generate).not.toHaveBeenCalled();expect(state.copy).not.toHaveBeenCalled();
+});
+it.each([['generate',generateRosterAction,()=>state.generate],['copy',copyRosterAction,()=>state.copy]] as const)('274894d1: %s answers its own form with the question, takes the confirmed answer, and a plain post saves nothing without it',async(name,action,enqueue)=>{
+ const question={rows:[],notes:[],digest:'d'.repeat(64),employees:2},client=()=>{const data=form([id(1),id(2)]);data.set('__aihrNavigation','client');return data;};
+ enqueue().mockRejectedValueOnce(new RosterReplacementConfirmationNeeded(question));
+ expect(await action(client())).toEqual({question});expect(enqueue().mock.calls[0][1]).not.toHaveProperty('replacement');
+ const confirmed=client();confirmed.set('replacementAnswer',question.digest);
+ expect(await action(confirmed)).toEqual({navigate:`/roster?companyId=${id(900)}&month=2027-02&rosterJob=${name}-job`});
+ expect(enqueue().mock.calls[1][1].replacement).toEqual({confirmed:question.digest});
+ enqueue().mockRejectedValueOnce(new Error('Dates must be YYYY-MM-DD'));
+ expect(await action(client())).toEqual({error:'Dates must be YYYY-MM-DD'});
+ enqueue().mockRejectedValueOnce(new RosterReplacementConfirmationNeeded(question));
+ await expect(action(form([id(1),id(2)]))).rejects.toThrow('REDIRECT /roster?companyId='+id(900)+'&error=again');
+ // The answer is no permission: a caller who may not write the roster is refused whatever is posted.
+ state.admin=false;expect(await action(confirmed)).toHaveProperty('error');expect(enqueue()).toHaveBeenCalledTimes(4);
 });

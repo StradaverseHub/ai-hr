@@ -74,6 +74,7 @@ vi.mock('../core/entitlement-coverage', async (importOriginal) => {
 });
 
 import LeaveConfigEntitlementTablesPage from '../app/admin/leave-config/entitlement-tables/page';
+import LeaveConfigTypesPage from '../app/admin/leave-config/types/page';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { addDaysIso } from '../lib/roster-month';
@@ -135,7 +136,12 @@ async function drawn(node: unknown, out: Drawn[] = []): Promise<Drawn[]> {
   for (const child of Object.values(props)) if (isValidElement(child) || Array.isArray(child)) await drawn(child, out);
   return out;
 }
-const draw = async (leaveType?: string) => drawn(await LeaveConfigEntitlementTablesPage({ searchParams: Promise.resolve(leaveType ? { leaveType } : {}) }));
+/** The tables of every leave type; or the Entitlement Table step of one, which its screen is given to show (10581fd1). */
+const draw = async (leaveType?: string) => {
+  if (!leaveType) return drawn(await LeaveConfigEntitlementTablesPage({ searchParams: Promise.resolve({}) }));
+  const page = await drawn(await LeaveConfigTypesPage({ searchParams: Promise.resolve({ leaveType, view: 'tables' }) }));
+  return drawn((of(page, 'LeaveTypeScreen')[0]!.tables as { node: unknown }).node, page);
+};
 const of = (page: Drawn[], name: string) => page.filter((x) => x.name === name).map((x) => x.props);
 
 /** The list drawn without and with the read behind the label, in turns: the median of five each. */

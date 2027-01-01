@@ -162,9 +162,12 @@ import { ReplacementLeaveLinkError, followBlockingTablesTx, followingAmongTx, fo
 // 54667f1a — the minimum days per application decides the durations.
 import { leaveDurationRuleOf, leaveMinimumOf, NEW_LEAVE_TYPE_MINIMUM, storedDurationsFor } from '../lib/leave-durations';
 // ea12f4c1 — Entitlement Type: the one "No Balance" question, and what the save refuses.
-import { isLeaveEntitlementType, leaveTypeHasNoBalance, noBalanceRefusedFor, type LeaveEntitlementType } from '../lib/leave-entitlement-type';
+import {
+  allowsUnpaidAfterEntitlementChange, isLeaveEntitlementType, leaveTypeAllowsUnpaid, leaveTypeHasNoBalance, noBalanceRefusedFor, unpaidLeaveColumns,
+  type LeaveEntitlementType,
+} from '../lib/leave-entitlement-type';
 import { earningNeedsConfirming, earningNotConfirmedError, earningNotInUse, earningRefusedError, earningRefusedFor, earnsOverYear, type LeaveEarningRow } from '../lib/leave-earning';
-import { LeaveTypeNoBalanceError, assertNoBalanceAllowedTx } from './leave-no-balance';
+import { LeaveTypeNoBalanceError, assertEmergencyUnpaidKeptTx, assertNoBalanceAllowedTx } from './leave-no-balance';
 // dea9ee30 — a leave type that can no longer be on its Automatic Entitlement Scheduler has it turned off by the same save.
 import { onScheduleSql, stopLeaveTypeScheduleTx } from './leave-type-schedule';
 import { findReplacementLeaveTypeIdTx } from './toil';
@@ -3635,11 +3638,12 @@ async function otherActiveAnnualLeaveNames(tx: Tx, tenantId: string, excludeId: 
 /**
  * r299 (3de1453a) — "THIS IS OUR ANNUAL LEAVE", DECIDED IN ONE PLACE FOR BOTH OF ITS WRITERS.
  *
+ * 80f9d462: no screen has this switch any more. Support uses it on request; it is still checked and recorded here.
+ *
  * The switch writes `leave_type.role = 'annual'`, the fact every Annual Leave rule keys on (and, for such a type, the
  * earned run: lib/leave-earning.ts). Two services accept it — `updateLeaveType`
- * (the leave type's identity) and `setLeaveTypeRules` (because the switch sits on the Earning Method form,
- * and "switch on + choose Monthly Accrual" has to be ONE save or the method half would be refused against
- * the role the other half was about to write). Both call this, so there is one rule set, not two.
+ * (the leave type's identity) and `setLeaveTypeRules` (because "mark it + choose Monthly Accrual" has to be ONE save
+ * or the method half would be refused against the role the other half was about to write). Both call this, so there is one rule set, not two.
  *
  *   isAnnualLeave undefined ⇒ the role column is untouched (tri-state, like every other sub-form field).
  *   true  ⇒ role = 'annual'. REFUSED when the row already carries a DIFFERENT role (a type classified as
@@ -3681,7 +3685,7 @@ async function resolveAnnualLeaveSwitch(
     const others = await otherActiveAnnualLeaveNames(tx, tenantId, row.id);
     if (others.length > 0) {
       throw new LeaveTypeRuleError(
-        `${others.join(', ')} is already your Annual Leave. Only one active leave type can be your Annual Leave — switch off “Annual Leave” on ${others.join(', ')} first.`,
+        `${others.join(', ')} is already your Annual Leave. Only one active leave type can be your Annual Leave, so ${row.name} cannot be marked as well.`,
       );
     }
     return { roleSet: { role: 'annual' as const }, earningSet: {}, roleBefore, roleAfter: 'annual' };
@@ -3689,7 +3693,7 @@ async function resolveAnnualLeaveSwitch(
   if (roleBefore !== 'annual') {
     if ((roleBefore == null || roleBefore === '') && isEarnedAccrualType(row)) {
       throw new LeaveTypeRuleError(
-        `${row.name} is recognised as Annual Leave by its code ${row.code}, so “Annual Leave” cannot be switched off on it.`,
+        `${row.name} is recognised as Annual Leave by its code ${row.code}, so that mark cannot be taken off it.`,
       );
     }
     return unchanged;
@@ -3699,7 +3703,7 @@ async function resolveAnnualLeaveSwitch(
   // seeded ANNUAL received its role from migration 0387 has exactly this shape.
   if (isEarnedAccrualType({ role: null, code: row.code })) {
     throw new LeaveTypeRuleError(
-      `${row.name} is recognised as Annual Leave by its code ${row.code}, so “Annual Leave” cannot be switched off on it.`,
+      `${row.name} is recognised as Annual Leave by its code ${row.code}, so that mark cannot be taken off it.`,
     );
   }
   if (isEarnedMethod(accrualMethodAfter)) {
@@ -4015,13 +4019,24 @@ export async function updateLeaveType(
      *  core/leave-type-workflow.ts. */
     approvalTemplateId?: string | null;
     /** ea12f4c1 (migration 10910) — Entitlement Type. OWN tri-state (undefined ⇒ column untouched); Basic Information posts
-     *  it with the name and code. Saving No Balance also sets `paid` to false, in this same transaction and
-     *  through the same payroll lock; going back to Balance-Based leaves `paid` as it is. What is refused:
+     *  it with the name and code. d5444f97 — a change keeps Allow Unpaid Leave as it is and writes what the box means for the
+     *  new type (`unpaidLeaveColumns`), in this same transaction and through the same payroll lock. What is refused:
      *  core/leave-no-balance.ts. */
     entitlementType?: LeaveEntitlementType;
-    /** 54667f1a — the earning method the same Save of the Leave Policy tab leaves (core/leave-type-tab-save.ts); undefined ⇒ the
-     *  stored one. Read by the refusal of settings that a type earning over the year cannot have; never written here. */
-    earningMethodAfter?: string | null;
+    /** d5444f97 revision 5 — Allow Unpaid Leave, the one box of Leave Policy's Unpaid Leave, and the Entitlement Type it stood
+     *  under on that page: the box means something else for each, so a page drawn before the type changed is refused. OWN
+     *  tri-state (undefined ⇒ both columns untouched). */
+    allowUnpaid?: { ticked: boolean; under: LeaveEntitlementType };
+    /** d5444f97 revision 5 — "This leave type is unpaid" as a page opened before that box was removed still posts it. It is
+     *  never written: equal to what is stored, the rest of that page is saved; else the save is refused. */
+    paidOnPage?: boolean;
+    /** 54667f1a, 10581fd1 — the settings that depend on each other, as the other cards of the same Save leave them
+     *  (core/leave-type-tab-save.ts); one that is undefined, or a missing `sameSave`, is as stored. Read by the refusals of settings
+     *  that cannot stand together, so that a state between two cards is never judged; never written here. */
+    sameSave?: { accrualMethod?: string | null; yearCycleOverride?: string | null; followReplacementCredit?: boolean };
+    /** 10581fd1 — this card is one of a Save that asks about the leave type's schedule itself, once, after its last card: a state
+     *  between two cards must not turn a schedule off. */
+    scheduleAskedLater?: boolean;
     /** ea12f4c1 — how many employees with a balance HR was told about before confirming No Balance. More than that now
      *  refuses the save and says the new number. The balances themselves are never touched. */
     noBalanceEmployees?: number;
@@ -4140,8 +4155,6 @@ export async function updateLeaveType(
   // touchNegativeBalance. Each has its own sub-form + marker so an unrelated save never resets either. The
   // source's cross-row validation lives in the transaction below (it has to read the candidate source).
   const touchBalanceSource = p.balanceSourceTypeId !== undefined;
-  const touchAllowUpl = p.allowUnpaidLeave !== undefined;
-  const allowUplSet = touchAllowUpl ? { allowUnpaidLeave: p.allowUnpaidLeave } : {};
   // Custom validation messages (custom-messages migration): OWN tri-state, mirroring touchBackdating. The
   // fixed allow-list of rule keys — currently only the one rule that exists (backdating). A future rule
   // adds its config-field name here and to the LeaveType schema comment.
@@ -4539,20 +4552,32 @@ export async function updateLeaveType(
     const leaveReasonChange = p.leaveReason && before
       ? await checkLeaveTypeReasonChoiceTx(tx, { tenantId: ctx.tenantId, leaveTypeId: p.id, before, choice: p.leaveReason })
       : null;
-    // ea12f4c1 — Entitlement Type as this save leaves it. A leave type becoming No Balance becomes unpaid in the same write;
-    // one that already is stays unpaid, whichever card says otherwise.
+    // ea12f4c1 — Entitlement Type as this save leaves it.
     const noBalanceBefore = leaveTypeHasNoBalance(before);
     const noBalanceAfter = p.entitlementType !== undefined ? leaveTypeHasNoBalance(p) : noBalanceBefore;
     const entitlementTypeChanged = !!before && noBalanceAfter !== noBalanceBefore;
-    if (noBalanceAfter && p.paid === true) {
-      throw new LeaveTypeNoBalanceError('always_unpaid', `${before?.name ?? name} is No Balance, so every day taken is unpaid leave. Change its Entitlement Type to Balance-Based first.`);
+    // d5444f97 — Allow Unpaid Leave as this save leaves it: the box HR ticked or cleared; else, when the Entitlement Type changes,
+    // the box as it was. Undefined writes neither column. `paid` and `allowUnpaidLeave` alone (an older page, the services that
+    // set one of them) mean the box too where the leave type has no balance, so the two columns can never disagree there.
+    if (before && ((p.allowUnpaid && (p.allowUnpaid.under === 'none') !== noBalanceBefore) || (p.paidOnPage !== undefined && p.paidOnPage !== before.paid))) {
+      throw new LeaveTypeNoBalanceError('page_changed', `The unpaid setting of ${before.name} changed after this page was opened. Reload the page and try again.`);
     }
+    const alone = p.paid !== undefined ? !p.paid : p.allowUnpaidLeave;
+    const allowsUnpaid = p.allowUnpaid?.ticked ?? (noBalanceAfter ? alone : undefined)
+      ?? (before && entitlementTypeChanged ? allowsUnpaidAfterEntitlementChange(before) : undefined);
+    const unpaidColumns = allowsUnpaid === undefined ? { paid: p.paid, allowUnpaidLeave: p.allowUnpaidLeave }
+      : { paid: p.paid, ...unpaidLeaveColumns({ ticked: allowsUnpaid, noBalance: noBalanceAfter, wasNoBalance: noBalanceBefore }) };
     // Edit Paid/Unpaid on rename (feedback 75953777): its OWN tri-state, mirroring touchPartial — the identity/
     // rename sub-form posts a concrete `paid` boolean, any other save omits it so the paid column stays
     // untouched. Fixes the bug where paid/unpaid was immutable after creation.
-    const nextPaid = entitlementTypeChanged && noBalanceAfter ? false : p.paid;
+    const nextPaid = unpaidColumns.paid;
     const touchPaid = nextPaid !== undefined;
     const paidSet = touchPaid ? { paid: nextPaid } : {};
+    const nextAllowUnpaidLeave = unpaidColumns.allowUnpaidLeave;
+    const touchAllowUpl = nextAllowUnpaidLeave !== undefined;
+    const allowUplSet = touchAllowUpl ? { allowUnpaidLeave: nextAllowUnpaidLeave } : {};
+    // d5444f97 — Emergency Leave takes the days no balance covers as this leave type, and payroll deducts them because it is unpaid.
+    if (before && !before.paid && nextPaid === true) await assertEmergencyUnpaidKeptTx(tx, { name: before.name, code: before.code });
     // r301 (83511d3b) — Replacement Leave is never approved automatically: giving it back returns its credit to
     // the register, which migration 0469's RLS lets only an approver write, and an automatic approval runs in
     // the employee's own session. Refused at save, with the reason, rather than stored and quietly ignored.
@@ -4652,8 +4677,8 @@ export async function updateLeaveType(
       await assertFollowReplacementCreditTx(tx, ctx, {
         id: p.id,
         before,
-        follow: p.followReplacementCredit,
-        cycle: touchYearCycle ? (p.yearCycleOverride ?? null) : undefined,
+        follow: p.followReplacementCredit ?? (p.sameSave?.followReplacementCredit === false ? false : undefined),
+        cycle: touchYearCycle ? (p.yearCycleOverride ?? null) : p.sameSave?.yearCycleOverride,
         balanceSourceTypeId: touchBalanceSource ? (p.balanceSourceTypeId ?? null) : undefined,
       });
     }
@@ -4748,13 +4773,14 @@ export async function updateLeaveType(
     // 54667f1a (owner decision D1), the other direction of the refusal in `setLeaveTypeRules`: a type whose days are earned over
     // the year cannot become one whose days are not. Judged on what this save makes of it and on the method it will have.
     if (before) {
-      const earning: LeaveEarningRow = { ...before, accrualMethod: p.earningMethodAfter !== undefined ? p.earningMethodAfter : before.accrualMethod };
+      const earning: LeaveEarningRow = { ...before, accrualMethod: p.sameSave?.accrualMethod !== undefined ? p.sameSave.accrualMethod : before.accrualMethod };
       const refused = earnsOverYear(earning) ? earningRefusedFor({
         role: roleSet.role !== undefined ? roleSet.role : before.role,
         code: codeSet.code ?? before.code,
-        yearCycleOverride: touchYearCycle ? (p.yearCycleOverride ?? null) : before.yearCycleOverride,
+        yearCycleOverride: touchYearCycle ? (p.yearCycleOverride ?? null)
+          : p.sameSave?.yearCycleOverride !== undefined ? p.sameSave.yearCycleOverride : before.yearCycleOverride,
         entitlementType: p.entitlementType !== undefined ? p.entitlementType : before.entitlementType,
-        followReplacementCredit: p.followReplacementCredit ?? before.followReplacementCredit,
+        followReplacementCredit: p.followReplacementCredit ?? p.sameSave?.followReplacementCredit ?? before.followReplacementCredit,
         balanceSourceTypeId: touchBalanceSource ? (p.balanceSourceTypeId ?? null) : before.balanceSourceTypeId,
       }) : null;
       if (refused) throw earningRefusedError(before.name, refused, 'setting');
@@ -5018,7 +5044,7 @@ export async function updateLeaveType(
               }
             : {}),
           ...(touchBalanceSource ? { balanceSourceTypeId: p.balanceSourceTypeId ?? null } : {}),
-          ...(touchAllowUpl ? { allowUnpaidLeave: p.allowUnpaidLeave ?? before?.allowUnpaidLeave ?? null } : {}),
+          ...(touchAllowUpl ? { allowUnpaidLeave: nextAllowUnpaidLeave ?? null } : {}),
           ...(touchBackdating
             ? { backdatingLimitDays: p.backdatingLimitDays !== undefined ? p.backdatingLimitDays : (before?.backdatingLimitDays ?? null) }
             : {}),
@@ -5074,7 +5100,7 @@ export async function updateLeaveType(
         ...(reason ? { reason } : {}),
       },
     });
-    if (before?.onSchedule) await stopLeaveTypeScheduleTx(tx, ctx, p.id);
+    if (before?.onSchedule && !p.scheduleAskedLater) await stopLeaveTypeScheduleTx(tx, ctx, p.id);
   });
 }
 
@@ -5148,6 +5174,8 @@ export async function setLeaveTypeRules(
     /** 54667f1a (owner decision D2) — the earned method HR confirmed the warning for, on Medical, Hospitalization, Maternity
      *  and Paternity Leave. Another method than the one being saved is no confirmation. */
     confirmedEarningMethod?: string | null;
+    /** 10581fd1 — as in `updateLeaveType`: the Save this card is one of asks about the schedule itself, once. */
+    scheduleAskedLater?: boolean;
     /**
      * r299 (3de1453a) — the "Annual Leave" switch, posted by the Earning Method form it sits on. Same
      * tri-state and the same refusals as `updateLeaveType`'s field of that name (`resolveAnnualLeaveSwitch`
@@ -5481,7 +5509,7 @@ export async function setLeaveTypeRules(
       // 54667f1a (D2) — that HR confirmed the warning is recorded with the save it allowed.
       payload: { before, after: { ...before, ...set }, ...(confirming ? { earningWarningConfirmed: true } : {}) },
     });
-    if (identity.onSchedule) await stopLeaveTypeScheduleTx(tx, ctx, p.id);
+    if (identity.onSchedule && !p.scheduleAskedLater) await stopLeaveTypeScheduleTx(tx, ctx, p.id);
     // bc36c768 — reported to the CALLER, not acted on here. The catch-up cohort reproject must run AFTER
     // this transaction commits (each per-employee recalc opens its own transaction and must read the
     // COMMITTED rules), so this returns the fact and the action fires the reproject. Doing it inline would
@@ -5683,7 +5711,11 @@ export async function duplicateLeaveType(
       }
     }
     // ea12f4c1 — a code that makes the copy one of the leave types that must give days makes it Balance-Based.
-    const mustGiveDays = noBalanceRefusedFor({ role: null, code }) ? { entitlementType: 'balance' as const } : {};
+    // d5444f97 — with Allow Unpaid Leave as the source has it. The older kind of unpaid type, with a balance, is copied as it is.
+    const wasNoBalance = leaveTypeHasNoBalance(settings);
+    const mustGiveDays = noBalanceRefusedFor({ role: null, code })
+      ? { entitlementType: 'balance' as const, ...(wasNoBalance ? unpaidLeaveColumns({ ticked: leaveTypeAllowsUnpaid(settings), noBalance: false, wasNoBalance }) : {}) }
+      : {};
     // 54667f1a — the copy has no role and does not follow Replacement Credit; the source's own answer needs both.
     const copyFacts = { ...settings, ...mustGiveDays, role: null, code, followReplacementCredit: false };
     const earnedKept = settings.accrualUnconfigured == null && earnsOverYear({ ...settings, role: sourceRole, code: sourceCode, followReplacementCredit: sourceFollows })

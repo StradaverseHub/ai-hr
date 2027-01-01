@@ -1,12 +1,16 @@
 import { Check, X } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { DecideButtons } from '@/app/approvals/decide-buttons';
+import { LeaveRequestDecision, leaveTableTexts } from '@/app/approvals/leave-tables';
+import { ApplicationDecision } from '@/components/leave/application-status-decision';
 import { Badge } from '@/components/ui';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
-import { durationText, leaveDatesText, levelLines, type ProgressLine, type StatusTextDeps } from '@/lib/leave-application-status';
+import { approverKindText, durationText, leaveDatesText, levelLines, type ProgressLine, type StatusTextDeps } from '@/lib/leave-application-status';
 import { actingDeciderName } from '@/lib/my-leave-history';
 import { cn } from '@/lib/utils';
-import type { ApplicationStatusDetails, ApplicationStatusRow } from '@/packs/leave/service';
+import type { ApplicationStatusDetails, ApplicationStatusRow, ApplicationTurn } from '@/packs/leave/service';
+import { decideLeaveApplicationAction, decideLeaveApplicationCancellationAction, decideLeaveApplicationDatesAction } from './actions';
 
 const TONE = { pending: 'warning', approved: 'success', rejected: 'danger', cancelled: 'default' } as const;
 
@@ -70,7 +74,8 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 
 /**
  * Board 40efe4ea — VIEW DETAILS: one application, whole, and every level of its approval: done, waiting now, still to come.
- * Rendered on the server from the page's own snapshot. Nothing in it can be pressed but the document's link.
+ * Rendered on the server from the page's own snapshot. At its foot HR decides what waits: a pending application, its dates, or a
+ * request to cancel approved leave (46df174c).
  */
 export async function ApplicationDetails({ details, text }: { details: ApplicationStatusDetails; text: StatusTextDeps }) {
   const t = await getTranslations('leaveApplicationStatus');
@@ -135,7 +140,36 @@ export async function ApplicationDetails({ details, text }: { details: Applicati
           {cancellation && <Progress lines={levelLines(cancellation.levels, cancellation.requestedAt, true, now, text)} />}
         </section>
       )}
-      <p className="border-t border-border pt-4 text-xs text-muted-foreground">{t('panel.viewOnly')}</p>
+      {row.turn && <Decision details={details} turn={row.turn} text={text} />}
     </div>
+  );
+}
+
+/** The page keeps its own address and order (components/leave/application-status-decision.tsx). */
+const NO_NAV = { category: '', sort: '' };
+/**
+ * 46df174c — Approve and Reject for this one application, the ones of Approvals, or why this HR administrator does not decide it.
+ * What stands here is an offer: the decision checks everything again (core/leave-application-decisions.ts).
+ */
+async function Decision({ details: { row, reason, remark, dates, cancellation }, turn, text }: { details: ApplicationStatusDetails; turn: ApplicationTurn; text: StatusTextDeps }) {
+  const tDecide = await getTranslations('leaveApplicationStatus.decide');
+  const fields = { expectedStep: turn.stepIndex === null ? '' : String(turn.stepIndex) };
+  return (
+    <section className="space-y-3 border-t border-border pt-4" data-testid="application-status-decide">
+      {turn.barred ? <p className="text-sm text-muted-foreground">{tDecide(`panel.${turn.barred}`)}</p> : (
+        <>
+          {turn.insteadOf && <p className="text-sm text-amber-700 dark:text-amber-400">{tDecide('panel.insteadOf', { kind: approverKindText(text.t, turn.insteadOf) })}</p>}
+          <ApplicationDecision key={row.id}>
+            {cancellation ? (
+              <DecideButtons action={decideLeaveApplicationCancellationAction} id={cancellation.id} nav={NO_NAV} fields={fields}
+                labels={{ yourRequest: '', approve: tDecide('panel.approveCancellation'), reject: tDecide('panel.rejectCancellation') }} />
+            ) : (
+              <LeaveRequestDecision row={{ id: row.id, employeeRemark: remark, reason }} dates={dates} texts={await leaveTableTexts()} nav={NO_NAV}
+                on={{ whole: decideLeaveApplicationAction, dates: decideLeaveApplicationDatesAction, fields }} />
+            )}
+          </ApplicationDecision>
+        </>
+      )}
+    </section>
   );
 }

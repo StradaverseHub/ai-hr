@@ -16,6 +16,7 @@ import {
   carryByTableApplies,
   carryPolicyForOpening,
   registerTableCarry,
+  sameTableCarry,
   tableCarryColumns,
   tableCarryExpirySummary,
   tableCarryFromColumns,
@@ -178,6 +179,23 @@ describe('a32e894e Stage 2 · the table form', () => {
     expect(tableCarrySummary(tableCarryFromRules({ carryForwardPercent: 50, carryForwardMax: 4 }))).toEqual({ key: 'carryPercentCapped', percent: 50, days: 4 });
     expect(tableCarryExpirySummary(tableCarryFromRules({ carryForwardMax: 6, carryForwardExpiryMode: 'months', carryForwardExpiryMonths: 3 })))
       .toEqual({ key: 'expiryMonths', months: 3 });
+  });
+
+  // 10581fd1 — a draft that says "Same as the leave type" is compared with the leave type's settings by this, on the page and on the server.
+  it('calls two settings the same when they carry the same, whatever is stored for a choice that is not made', () => {
+    const fixed: TableCarry = { method: 'fixed', days: 5, percent: null, expiryMode: 'months', expiryMonths: 3, expiryMonth: null, expiryDay: null };
+    const none: TableCarry = { ...fixed, method: 'none' };
+    const same: [TableCarry | null, TableCarry | null][] = [
+      [null, null], [fixed, { ...fixed }], [fixed, { ...fixed, percent: 50 }], [fixed, { ...fixed, expiryMonth: 3, expiryDay: 31 }],
+      [none, { ...none, days: 0, expiryMode: 'date', expiryMonths: null }],
+    ];
+    const other: [TableCarry | null, TableCarry | null][] = [
+      [null, fixed], [fixed, null], [fixed, none], [fixed, { ...fixed, days: 7 }], [fixed, { ...fixed, days: null }], [fixed, { ...fixed, expiryMonths: 6 }],
+      [fixed, { ...fixed, expiryMode: 'date' }], [fixed, { ...fixed, expiryMode: 'date', expiryMonth: 3, expiryDay: 31 }],
+      [{ ...fixed, method: 'percent', percent: 50 }, { ...fixed, method: 'percent', percent: 40 }],
+    ];
+    expect(same.map(([a, b]) => sameTableCarry(a, b))).toEqual(same.map(() => true));
+    expect(other.map(([a, b]) => sameTableCarry(a, b))).toEqual(other.map(() => false));
   });
 });
 

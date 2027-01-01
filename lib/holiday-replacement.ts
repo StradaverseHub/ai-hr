@@ -1,10 +1,21 @@
 /** Deterministic allocation from original holidays and the raw dated schedule. No effective-holiday recursion. */
 export type ReplacementDayKind='full'|'half'|'off'|'rest'|'unknown';
-export type ReplacementPolicy={id:string;companyId?:string;effectiveFrom:string;regime:'MY_EA_60D'|'MY_SABAH_103'|'company_confirmed';confirmed:boolean;restMode:'scheduled_rest'|'last_weekly_rest';halfEligible:boolean;searchDays:number};
+/** One immutable version of a rule. No company = the organisation's rule (274894d1). followsOrganisation = from this date the
+ *  company has no rule of its own again. */
+export type ReplacementPolicy={id:string;companyId?:string|null;followsOrganisation?:boolean;effectiveFrom:string;regime:'MY_EA_60D'|'MY_SABAH_103'|'company_confirmed';confirmed:boolean;restMode:'scheduled_rest'|'last_weekly_rest';halfEligible:boolean;searchDays:number};
 export type OriginalHoliday={id:string;companyId?:string;date:string;name:string;holidayType:string;tentative:boolean;active:boolean};
-export type ReplacementDecision={source:OriginalHoliday;policyId:string|null;status:'allocated'|'review'|'not_required';date:string|null;reason:string};
+/** A day the search passed over, and why it could not become the replacement public holiday. */
+export type SkippedReplacementDay={date:string;kind:'holiday'|'replacement'|'rest'|'off'|'half'};
+export type ReplacementDecision={source:OriginalHoliday;policyId:string|null;status:'allocated'|'review'|'not_required';date:string|null;reason:string;skipped?:SkippedReplacementDay[]};
 export const addHolidayDays=(date:string,n:number)=>new Date(Date.parse(date+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
-export function policyOn(policies:readonly ReplacementPolicy[],date:string,companyId?:string){return policies.filter(p=>p.effectiveFrom<=date&&(!companyId||p.companyId===companyId)).reduce<ReplacementPolicy|null>((a,b)=>!a||b.effectiveFrom>a.effectiveFrom?b:a,null);}
+const latestOn=<P extends Pick<ReplacementPolicy,'effectiveFrom'>>(policies:readonly P[],date:string)=>policies.filter(p=>p.effectiveFrom<=date).reduce<P|null>((a,b)=>!a||b.effectiveFrom>a.effectiveFrom?b:a,null);
+/** The version that decides a holiday on `date`: the company's own latest version, also when that version is switched off; without
+ *  one, or when the company follows the organisation again, the organisation's latest version. */
+export function policyOn<P extends ReplacementPolicy>(policies:readonly P[],date:string,companyId?:string|null):P|null{
+ if(!companyId)return latestOn(policies,date);
+ const own=latestOn(policies.filter(p=>p.companyId===companyId),date);
+ return own&&!own.followsOrganisation?own:latestOn(policies.filter(p=>!p.companyId),date);
+}
 export function replacementPolicyMatches(regime:ReplacementPolicy['regime'],country:string,state:string|null,knownState=false):boolean {
  if(regime==='company_confirmed')return true;
  if(country!=='MY'||!state||!knownState)return false;
@@ -12,15 +23,16 @@ export function replacementPolicyMatches(regime:ReplacementPolicy['regime'],coun
  const sabah=['SABAH','SBH','MY-12','12'].includes(value),sarawak=['SARAWAK','SWK','MY-13','13'].includes(value);
  return regime==='MY_SABAH_103'?sabah:!sabah&&!sarawak;
 }
-export function allocateReplacementHolidays(p:{sources:readonly OriginalHoliday[];policies:readonly ReplacementPolicy[];days:ReadonlyMap<string,ReplacementDayKind>;reserved:ReadonlySet<string>;existingDates?:ReadonlyMap<string,string>;retained?:ReadonlyMap<string,string|null>;companyCountry:string;state:string|null;knownState:boolean;companyContexts?:ReadonlyMap<string,{country:string;state:string|null;knownState:boolean}>;sourceContexts?:ReadonlyMap<string,{country:string;state:string|null;knownState:boolean}>;companyCoverage?:ReadonlyMap<string,{companyId:string|null;reason:string|null}>;scheduleUnknownReasons?:ReadonlyMap<string,string>;employmentFrom:string;employmentTo:string|null}):ReplacementDecision[]{
- const originals=new Set(p.sources.map(h=>h.date)),occupied=new Set(p.reserved),assigned=new Set<string>(),out:ReplacementDecision[]=[];
+export function allocateReplacementHolidays(p:{sources:readonly OriginalHoliday[];/** Holiday dates of the calendar outside `sources`: never a replacement date. */otherHolidays?:ReadonlySet<string>;policies:readonly ReplacementPolicy[];days:ReadonlyMap<string,ReplacementDayKind>;reserved:ReadonlySet<string>;existingDates?:ReadonlyMap<string,string>;retained?:ReadonlyMap<string,string|null>;companyCountry:string;state:string|null;knownState:boolean;companyContexts?:ReadonlyMap<string,{country:string;state:string|null;knownState:boolean}>;sourceContexts?:ReadonlyMap<string,{country:string;state:string|null;knownState:boolean}>;companyCoverage?:ReadonlyMap<string,{companyId:string|null;reason:string|null}>;scheduleUnknownReasons?:ReadonlyMap<string,string>;employmentFrom:string;employmentTo:string|null}):ReplacementDecision[]{
+ const originals=new Set([...p.sources.map(h=>h.date),...p.otherHolidays??[]]),occupied=new Set(p.reserved),assigned=new Set<string>(),out:ReplacementDecision[]=[];
  const publicSourcesByDate=new Map<string,Set<string>>();
  for(const source of p.sources)if(source.holidayType==='public'){const ids=publicSourcesByDate.get(source.date)??new Set<string>();ids.add(source.id);publicSourcesByDate.set(source.date,ids);}
  for(const source of [...p.sources].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))){
   if(source.holidayType!=='public'||source.date<p.employmentFrom||p.employmentTo&&source.date>p.employmentTo)continue;
   const policy=policyOn(p.policies,source.date,source.companyId),kind=p.days.get(source.date)??'unknown';
   const context=p.sourceContexts?.get(source.id)??(source.companyId?p.companyContexts?.get(source.companyId):null);
-  const emit=(status:ReplacementDecision['status'],date:string|null,reason:string)=>out.push({source,policyId:policy?.id??null,status,date,reason});
+  const skipped:SkippedReplacementDay[]=[];
+  const emit=(status:ReplacementDecision['status'],date:string|null,reason:string)=>out.push({source,policyId:policy?.id??null,status,date,reason,...(skipped.length?{skipped}:{})});
   if(p.retained?.has(source.id)){const retained=p.retained.get(source.id)??null;if(retained){occupied.add(retained);assigned.add(retained);}emit(retained?'allocated':'not_required',retained,retained?'manual_retained':'manual_waived');continue;}
   if(kind==='full'||kind==='half'){emit('not_required',null,'original_working_day');continue;}
   if(kind==='off'){emit('not_required',null,'original_off_day');continue;}
@@ -48,8 +60,10 @@ export function allocateReplacementHolidays(p:{sources:readonly OriginalHoliday[
    if(candidate==='unknown'){unknown=true;unknownReason=p.scheduleUnknownReasons?.get(date)??'unknown_schedule';break;}
    // An owner can retain its protected old date, but cannot reclaim that date after an earlier
    // source has selected it in this pass. Old projections may move together after a schedule change.
-   if(originals.has(date)||assigned.has(date)||occupied.has(date)&&p.existingDates?.get(source.id)!==date)continue;
+   if(originals.has(date)){skipped.push({date,kind:'holiday'});continue;}
+   if(assigned.has(date)||occupied.has(date)&&p.existingDates?.get(source.id)!==date){skipped.push({date,kind:'replacement'});continue;}
    if(candidate==='full'||candidate==='half'&&policy.halfEligible){chosen=date;break;}
+   skipped.push({date,kind:candidate as 'half'|'off'|'rest'});
   }
   if(chosen){occupied.add(chosen);assigned.add(chosen);emit('allocated',chosen,'public_holiday_on_rest');}
   else emit('review',null,coverageUnknown?'company_coverage_unknown':unknown?unknownReason:'search_exhausted');
