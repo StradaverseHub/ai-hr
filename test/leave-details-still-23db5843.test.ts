@@ -192,6 +192,7 @@ it('keeps the page still behind View Details, at three widths and in every theme
     await page.locator('main button[aria-expanded="false"]:visible', { hasText: en.employeePanel.showEmployees }).click();
     await names(page).first().waitFor();
     expect(await names(page).count()).toBe(25);
+    await page.waitForTimeout(400); // the details make room for it in 200 ms (1e25a432); what is recorded begins after that
   };
   const nextPage = async (page: Page) => {
     await page.locator(`main [aria-label="${en.employeePanel.heading}"] button`, { hasText: en.employeePanel.nextPage }).click();
@@ -326,12 +327,14 @@ it('keeps the page still behind View Details, at three widths and in every theme
     for (const [theme, width, locale] of [['atelier', 1280, 'en'], ['atelier', 1440, 'en'], ['atelier', 1024, 'en'], ['atelier', 1280, 'ms'], ['atelier', 1280, 'ta'], ['atelier', 1440, 'ta'], ['classic', 1280, 'en'], ['monolith', 1280, 'en']] as const) {
       const where = `the entitlement table, ${theme}, ${width}, ${locale}`, page = await open(b.adminUserId, theme, { width, height: 900 }, hrAddress(first), locale);
       const seen = await page.getByTestId('leave-entitlement-overview-table').evaluate((table) => {
-        const box = table.parentElement!, end = Math.max(...[...table.querySelectorAll('th, td')].map((el) => el.getBoundingClientRect().right));
-        return { end: Math.round(end), box: Math.round(box.getBoundingClientRect().right), room: box.clientWidth, scrolls: getComputedStyle(box).overflowX === 'auto' };
+        // 1e25a432: with too little room the rows are blocks, and the headings are for a screen reader only.
+        const box = table.parentElement!, as = getComputedStyle(table).display, end = Math.max(...[...table.querySelectorAll(as === 'table' ? 'th, td' : 'td')].map((el) => el.getBoundingClientRect().right));
+        return { end: Math.round(end), box: Math.round(box.getBoundingClientRect().right), room: box.clientWidth, scrolls: getComputedStyle(box).overflowX === 'auto', as };
       });
       checks[where] = seen;
       await page.screenshot({ path: join(evidence, `23db5843-table-${theme}-${width}-${locale}.png`) });
       if (locale === 'en' && width >= 1280) expect.soft(seen.end, `${where}: it fits`).toBeLessThanOrEqual(seen.box + 1);
+      expect.soft(seen.as, `${where}: a table, or blocks`).toBe(width >= 1280 ? 'table' : 'block');
       expect.soft(seen.end <= seen.box + 1 || seen.scrolls, `${where}: it fits, or it can be scrolled`).toBe(true);
       await page.context().close();
     }

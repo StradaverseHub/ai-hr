@@ -168,7 +168,7 @@ it('keeps the employee list as HR left it, at every width and in both languages'
     return {
       page: doc.scrollWidth - doc.clientWidth, main: main.scrollWidth - main.clientWidth,
       boxes: [...main.querySelectorAll('*')].filter((el) => scrolls(el) && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1).map((el) => `${name(el)}: ${el.scrollWidth - el.clientWidth}`),
-      past: [...main.querySelectorAll('h1, h2, h3, p, label, dt, dd, th, td, a, button, select, input')].filter((el) => {
+      past: [...main.querySelectorAll('h1, h2, h3, p, label, dt, dd, th, td, a, button, select, input, [data-testid="leave-management-header"] *')].filter((el) => {
         const r = el.getBoundingClientRect(), card = (el.closest('[data-ui-card]') ?? main).getBoundingClientRect();
         const head = el.closest('thead')?.getBoundingClientRect().width ?? 2; // one pixel: the headings of rows that are blocks
         return shown(el) && r.width > 1 && head > 1 && !inBox(el) && r.right > card.right + 1;
@@ -227,7 +227,7 @@ it('keeps the employee list as HR left it, at every width and in both languages'
         await press(page);
         checks[where] = { withList, without };
         expect.soft({ page: withList.page, main: withList.main, past: withList.past, cut: withList.cut, boxes: withList.boxes }, `${where}, list open`).toEqual({ page: 0, main: 0, past: [], cut: [], boxes: [] });
-        expect.soft({ page: without.page, main: without.main, past: without.past }, `${where}, list hidden`).toEqual({ page: 0, main: 0, past: [] });
+        expect.soft({ page: without.page, main: without.main, past: without.past, as: without.table?.as }, `${where}, list hidden`).toEqual({ page: 0, main: 0, past: [], as: 'table' });
       }
       await page.context().close();
     }
