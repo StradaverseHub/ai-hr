@@ -5,7 +5,7 @@ import {leadershipPrinciples} from '../packs/performance/onehr/framework-model';
 import { kpiLibraryImportHeaders } from '../packs/performance/onehr/import-model';
 import { architectureHeaders } from '../packs/performance/onehr/architecture-model';
 import { recordLoginSucceeded } from '../core/auth';
-import { parseCsv,toCsv } from '../lib/csv';
+import { toCsv } from '../lib/csv';
 import { randomUUID } from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -439,6 +439,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await expect(withTenant(group,tx=>tx.update(schema.onehrReview).set({statements:[]}).where(eq(schema.onehrReview.reviewId,reviewId)))).rejects.toThrow();
   });
   it('keeps finalized framework inputs and published results fixed while updating other unfinished people',async()=>{
+    const sup={...a,grants:[{role:'super_admin',companyId:null},{role:'hr_admin',companyId:null}]};
     await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);
     const [before]=await owner.db.select().from(schema.onehrReview).where(eq(schema.onehrReview.reviewId,reviewId)),[result]=await owner.db.select().from(schema.onehrResult).where(eq(schema.onehrResult.reviewId,reviewId));
     let cycle=(await perf.getOnehrCycle(a,cycleId))!;const statement=cycle.policy.framework[0].statements[0];
@@ -781,7 +782,8 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect((await perf.getAssessmentProgress(a,cycleId,{q:'Assessment subject',module:'calibration'})).rows[0].cells.calibration?.state).toBe('done');
     await recordLoginSucceeded({tenantId:b.tenantId,userId:peers[0].ctx.userId!});
     const assessors=await perf.getAssessmentAssessorProgress(a,cycleId);expect(assessors).toHaveLength(4);expect(assessors.find(r=>r.employmentId===peers[0].employmentId)).toMatchObject({assigned:1,done:1,remaining:0,state:'done',lastLogin:expect.any(String)});
-    const csv=parseCsv(await perf.exportAssessmentAssessorProgress(a,cycleId,{q:'Peer 0',state:'done'}));expect(csv).toHaveLength(2);expect(csv[0]).toEqual(['Group','Company','Name','Employee ID','Job grade','Job title','Department','Line manager','Line manager employee ID','Email','Assigned','Done','Remaining','Status','Last login (MYT)']);expect(csv[1][2]).toBe('Peer 0');expect(csv[1].slice(10,14)).toEqual(['1','1','0','Done']);
+    const file=await perf.exportAssessmentAssessorProgress(a,cycleId,{q:'Peer 0',state:'done'}),XLSX=await import('xlsx'),book=XLSX.read(file.bytes,{type:'array'});
+    const [title,...csv]=XLSX.utils.sheet_to_json<string[]>(book.Sheets[book.SheetNames[0]],{header:1,raw:false,blankrows:false});expect(title).toEqual(['Assessor progress']);expect(csv).toHaveLength(2);expect(csv[0]).toEqual(['Group','Company','Name','Employee ID','Job grade','Job title','Department','Line manager','Line manager employee ID','Email','Assigned','Done','Remaining','Status','Last login (MYT)']);expect(csv[1][2]).toBe('Peer 0');expect(csv[1].slice(10,14)).toEqual(['1','1','0','Done']);
     const sheet=await (await import('jszip')).default.loadAsync((await perf.exportAssessmentProgress(a,cycleId,{q:'Assessment subject',module:'competency',state:'done'})).bytes);
     expect((await Promise.all(Object.values(sheet.files).map(f=>f.async('string')))).join('')).not.toMatch(/Observed delivery|Consistently observed|Keep this draft/);
     expect((await owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.eventType,'onehr.assessor-progress-exported')))).toHaveLength(1);
