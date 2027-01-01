@@ -1,34 +1,15 @@
 'use server';
-/** 274894d1 — the two actions of Replacement public holidays: the rule, and HR's decision on one case. Each answers with a value; the
- *  screen draws its page again below the app frame. The services check the person, the company and every value again. */
+/** 274894d1 — the action of Replacement public holidays: HR's decision on one case. It answers with a value; the screen draws its page again
+ *  below the app frame. The service checks the person, the company and every value again. */
 import {getTranslations} from 'next-intl/server';
 import {leaveLockRefusalText} from '@/app/admin/leave-config/leave-busy-text';
-import {adjustReplacementHoliday,earliestReplacementRuleStart,ReplacementAdjustmentRefused} from '@/core/holiday-replacements';
-import {replacementDaysThatStay,ReplacementRuleRefused,saveReplacementRule,startReplacementEffect} from '@/core/replacement-holiday-rule';
+import {adjustReplacementHoliday,ReplacementAdjustmentRefused} from '@/core/holiday-replacements';
 import {formatDmy} from '@/lib/date-display';
 import {publicErrorMessage} from '@/lib/public-error';
-import type {ReplacementAdjustReply,ReplacementRestMode,ReplacementRuleAction,ReplacementRuleReply} from '@/lib/replacement-holiday-rule';
+import type {ReplacementAdjustReply} from '@/lib/replacement-holiday-list';
 import {getSession} from '@/lib/session';
 
 const text=(fd:FormData,name:string)=>{const value=fd.get(name);return typeof value==='string'?value:'';};
-
-export async function saveReplacementPolicyAction(fd:FormData):Promise<ReplacementRuleReply>{
- const ctx=await getSession(),intent=text(fd,'intent');
- const choice={companyId:text(fd,'companyId')||null,action:text(fd,'action') as ReplacementRuleAction,effectiveFrom:text(fd,'effectiveFrom')};
- try{
-  if(intent==='effect'){await startReplacementEffect(ctx,choice);return {ok:true};}
-  if(intent==='stay')return {ok:true,days:await replacementDaysThatStay(ctx,{companyId:choice.companyId,from:choice.effectiveFrom})};
-  if(intent!=='save')throw new ReplacementRuleRefused('effect');
-  await saveReplacementRule(ctx,{...choice,restMode:(text(fd,'restMode')||undefined) as ReplacementRestMode|undefined,jobId:text(fd,'jobId')||null});
-  return {ok:true};
- }catch(error){
-  if(error instanceof ReplacementRuleRefused){
-   const t=await getTranslations('replacementHoliday.rule.refused');
-   return {ok:false,message:t(error.reason,{date:formatDmy(earliestReplacementRuleStart())})};
-  }
-  return {ok:false,message:await leaveLockRefusalText(error)??publicErrorMessage(error)};
- }
-}
 
 export async function adjustReplacementAction(fd:FormData):Promise<ReplacementAdjustReply>{
  const ctx=await getSession(),intent=text(fd,'intent'),allocationId=text(fd,'allocationId'),date=text(fd,'date');

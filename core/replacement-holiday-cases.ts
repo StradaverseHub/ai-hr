@@ -5,12 +5,11 @@
  * holiday and the name. Everything a row shows comes with the page, whatever its size, in one statement each. */
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
-import {replacementHolidayPolicy} from '../db/schema';
 import {isAdmin} from '../lib/authz-model';
-import {policyOn,type SkippedReplacementDay} from '../lib/holiday-replacement';
+import type {SkippedReplacementDay} from '../lib/holiday-replacement';
 import {cappedTotal,keysetReadLimit,keysetSlice,listCountCap,type KeysetPageQuery,type KeysetRead} from '../lib/pagination';
-import type {ReplacementCaseRow,ReplacementHistory,ReplacementLeave,ReplacementResult,ReplacementResultFilter} from '../lib/replacement-holiday-list';
-import {REPLACEMENT_WAITING_REASONS} from '../lib/roster-replacement';
+import {replacementCaseDays,type ReplacementCaseRow,type ReplacementHistory,type ReplacementLeave,type ReplacementResult,type ReplacementResultFilter} from '../lib/replacement-holiday-list';
+import {REPLACEMENT_BEFORE_START,REPLACEMENT_WAITING_REASONS} from '../lib/roster-replacement';
 import {actorDisplayNameSql} from './actor-display-names';
 import {replacementHolidayProjectionCoverageTx} from './holiday-replacement-read';
 
@@ -23,10 +22,11 @@ type Stored={
  given_at:string|null;skipped:SkippedReplacementDay[]|null;checked_at:string;
 };
 const skippedOf=(value:unknown):SkippedReplacementDay[]=>Array.isArray(value)?value as SkippedReplacementDay[]:[];
-/** A case waits for a holiday date to be confirmed or a rule to be switched on; every other open one is HR's. */
+/** A case waits for a holiday date to be confirmed; a public holiday before the start gets no replacement; every other open one is HR's.
+ *  app.replacement_holiday_cases (11200) filters by the same answer. */
 export function replacementResultOf(row:{status:string;reason:string;replacementDate:string|null}):ReplacementResult{
  if(row.status==='allocated')return 'assigned';
- if(row.status==='not_required')return 'none';
+ if(row.status==='not_required'||!row.replacementDate&&row.reason===REPLACEMENT_BEFORE_START)return 'none';
  return !row.replacementDate&&REPLACEMENT_WAITING_REASONS.includes(row.reason)?'waiting':'hr';
 }
 const iso=(column:ReturnType<typeof sql>)=>sql`to_char(${column} at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
@@ -56,7 +56,6 @@ export async function replacementCasesPage(ctx:SessionContext,query:ReplacementC
   const leave=await leaveOnTheDayTx(tx,given.map(row=>row.id));
   // The same proof as every calendar: a day whose company is not clear is not counted, so the list does not call it assigned.
   const coverage=await replacementHolidayProjectionCoverageTx(tx,given.map(row=>({id:row.id,employmentId:row.employment_id,companyId:row.company_id,sourceDate:row.source_date,replacementDate:row.replacement_date})));
-  const rules=given.length?await tx.select().from(replacementHolidayPolicy):[];
   const [count]=await tx.execute<{seen:number}>(sql`select count(*)::int as seen from ${cases({last:false},page.exactCount?null:cap+1)}`);
   return {
    rows:rows.map((row):ReplacementCaseRow=>{
@@ -65,7 +64,7 @@ export async function replacementCasesPage(ctx:SessionContext,query:ReplacementC
      id:row.id,employmentId:row.employment_id,name:row.full_name,code:row.employee_code,sourceDate:row.source_date,sourceName:row.source_name,
      movedTo:row.current_date_of_source&&row.current_date_of_source!==row.source_date?row.current_date_of_source:null,
      replacementDate:row.replacement_date,proposedDate:row.proposed_date,result,reason:unclear??row.reason,manual:row.manual,manualReason:row.manual?row.manual_reason:null,
-     ruleOff:result==='assigned'&&!row.manual&&!policyOn(rules,row.source_date,row.company_id)?.confirmed,
+     days:replacementCaseDays({sourceDate:row.source_date,replacementDate:unclear?null:row.replacement_date,reason:row.reason,gone:!!row.current_date_of_source&&row.current_date_of_source!==row.source_date}),
      skipped:skippedOf(row.skipped),at:result==='assigned'&&row.given_at?row.given_at:row.checked_at,leave:leave.get(row.id)??[],
     };
    }),
@@ -98,7 +97,8 @@ export async function replacementCaseHistory(ctx:SessionContext,id:string):Promi
   const [head]=rows;
   return {id,name:head.full_name,code:head.employee_code,sourceDate:head.source_date,sourceName:head.source_name,entries:rows.map(({id:entry,at,by,snapshot:{before,after,basis}})=>({
    id:entry,at,by,sourceDate:after.sourceDate,sourceName:after.sourceName,from:before?.replacementDate??null,to:after.replacementDate,proposed:after.proposedDate,
-   result:replacementResultOf({status:after.status,reason:after.reason,replacementDate:after.replacementDate}),reason:after.reason,manual:after.manual,manualReason:after.manual?after.manualReason:null,skipped:skippedOf(basis?.skipped),
+   result:replacementResultOf({status:after.status,reason:after.reason,replacementDate:after.replacementDate}),reason:after.reason,manual:after.manual,manualReason:after.manual?after.manualReason:null,
+   days:replacementCaseDays({sourceDate:after.sourceDate,replacementDate:after.replacementDate,reason:after.reason}),skipped:skippedOf(basis?.skipped),
   }))};
  },{readOnlySnapshot:true});
 }

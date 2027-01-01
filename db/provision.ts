@@ -46,6 +46,7 @@ import { ALL_MODULE_CODES, CORE_MODULE_CODES, missingModuleDependencies, setting
 import { seedPayrollCycleCatalog } from '../core/payroll-cycle';
 import { seedProfileOptions } from '../core/profile-options';
 import {seedEmployeeHomeCardCatalog} from '../core/dashboard-card-config';
+import {addAlwaysOnReplacementPolicyTx} from '../core/holiday-replacements';
 import { seedGuides } from './seed-guides';
 import { lockOwnerTenantCatalogsTx } from './provision-ownership';
 
@@ -133,6 +134,8 @@ export async function seedTenantCatalogs(
   // 'provisioning' exemption names real code rather than describing an intention.
   await seedProfileOptions({ tenantId, entitlementsExempt: 'provisioning' }, tx);
   await seedEmployeeHomeCardCatalog(tx,tenantId);
+  // 274894d1 — replacement public holidays are always on; the version row is what an assigned day points to (ADR-0120).
+  await addAlwaysOnReplacementPolicyTx(tx,tenantId);
 
   return leaveTypeIds;
 }

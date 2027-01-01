@@ -7,12 +7,13 @@ import {actorOf,appendEvent} from '../db/events';
 import {attendance,company,employment,holiday,replacementHoliday,replacementHolidayPolicy,replacementHolidayRevision,replacementHolidayQueue} from '../db/schema';
 import {isAdmin} from '../lib/authz-model';
 import {todayInKualaLumpur} from '../lib/hr-date';
-import {policyOn,type ReplacementPolicy} from '../lib/holiday-replacement';
+import {ALWAYS_ON_FROM,addHolidayDays,policyOn,type ReplacementPolicy} from '../lib/holiday-replacement';
+import {allHolidayDates,decideDay,holidayDaysFrom,holidayOnDay,scheduledDayOf} from '../lib/day-type';
 import {rawScheduleDaysTx} from '../packs/attendance/service';
-import {originalHolidayCalendarFor} from './holidays';
+import {originalHolidayCalendarFor,originalHolidayCalendarsTx} from './holidays';
 import {lockPayrollForAttendanceChange} from '../packs/payroll/service';
 import {provenCompanyDatesTx} from './employment-company';
-import {replacementHolidayDatesByEmployment} from './holiday-replacement-read';
+import {replacementHolidayMovesTx} from './holiday-replacement-read';
 import {openReplacementPlannerTx,replacementDigest,type ReplacementPlan} from './holiday-replacement-plan';
 const isoDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 const uuidText=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,6 +58,17 @@ export async function saveReplacementHolidayPolicyTx(tx:Tx,ctx:SessionContext,p:
  const [row]=await tx.insert(replacementHolidayPolicy).values({...values,tenantId:ctx.tenantId,createdBy:ctx.userId??'system'}).returning({id:replacementHolidayPolicy.id});
  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:p.companyId===null?'tenant':'company',aggregateId:p.companyId??ctx.tenantId,eventType:'holiday.replacement-policy.published',actor:actorOf(ctx),payload:{policyId:row.id,...values}});return row;
 }
+/** The version every organisation has (274894d1, revision 2): a new one gets it with its first catalogues (db/provision.ts), those that
+ *  existed got it from migration 11200. The owner runs this, without a person who signs in: the table asks for an administrator of every
+ *  company also from its owner, so this one insert says so, for this transaction only, and puts back what was set. */
+export async function addAlwaysOnReplacementPolicyTx(tx:Tx,tenantId:string):Promise<void>{
+ const earliest=earliestReplacementRuleStart(),from=earliest>ALWAYS_ON_FROM?earliest:ALWAYS_ON_FROM;
+ const [was]=await tx.execute<{tenant:string;grants:string}>(sql`select coalesce(current_setting('app.tenant_id',true),'') tenant,coalesce(current_setting('app.grants',true),'') grants`);
+ const act=(tenant:string,grants:string)=>tx.execute(sql`select set_config('app.tenant_id',${tenant},true),set_config('app.grants',${grants},true)`);
+ await act(tenantId,JSON.stringify([{role:'hr_admin',companyId:null}]));
+ await tx.insert(replacementHolidayPolicy).values({tenantId,companyId:null,effectiveFrom:from,regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:true,searchDays:366,reason:'Always on, for every company. Every rest day counts.',createdBy:'system'}).onConflictDoNothing();
+ await act(was.tenant,was.grants);
+}
 async function saveRevision(tx:Tx,ctx:SessionContext,row:typeof replacementHoliday.$inferSelect,before:typeof replacementHoliday.$inferSelect|null,basis?:Record<string,unknown>){
  await tx.insert(replacementHolidayRevision).values({tenantId:ctx.tenantId,allocationId:row.id,employmentId:row.employmentId,companyId:row.companyId,snapshot:{before,after:row,basis},createdBy:ctx.userId??'system'});
  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'holiday-replacement',aggregateId:row.id,eventType:row.manual?'holiday.replacement.manually-adjusted':'holiday.replacement.reconciled',subjectEmploymentId:row.employmentId,actor:actorOf(ctx),payload:{sourceHolidayId:row.sourceHolidayId,sourceDate:row.sourceDate,policyId:row.policyId,before:before?{date:before.replacementDate,status:before.status,reason:before.reason}:null,after:{date:row.replacementDate,proposedDate:row.proposedDate,status:row.status,reason:row.reason},manualReason:row.manualReason}});
@@ -91,15 +103,75 @@ export async function writeReplacementPlanTx(tx:Tx,ctx:SessionContext,plan:Repla
  }
  return writes.length;
 }
-/** Recorded days whose type is not what the calendar says now. Attendance and pay are not rewritten; HR reads them on the page. */
-async function calendarConflictsTx(tx:Tx,employmentId:string,plan:ReplacementPlan,hiredOn:string){
- const recorded=await tx.select({date:attendance.attendanceDate,dayType:attendance.dayType}).from(attendance).where(eq(attendance.employmentId,employmentId));
- const from=recorded.reduce((date,row)=>row.date<date?row.date:date,plan.window.from),start=from<hiredOn?hiredOn:from,to=plan.window.to;
- if(!recorded.some(row=>row.date>=start&&row.date<=to))return [];
- const originals=start<plan.window.from?await originalHolidayCalendarFor(tx,{employmentId,startDate:start,endDate:to}):plan.calendar;
- const effective=new Set(originals.map(h=>h.date));
- for(const date of (await replacementHolidayDatesByEmployment(tx,{employmentIds:[employmentId],startDate:start,endDate:to})).get(employmentId)??[])effective.add(date);
- return recorded.filter(row=>row.date>=start&&row.date<=to&&(row.dayType==='holiday')!==effective.has(row.date)).map(row=>({date:row.date,recorded:row.dayType,holiday:effective.has(row.date)}));
+/** A recorded day whose type is not what counts on the date now. `expected`: that type; null when the calendar has no holiday there. */
+export type RecordedDayConflict={date:string;recorded:string|null;expected:'rest_day'|'holiday'|'workday'|null};
+type Planner=Awaited<ReturnType<typeof openReplacementPlannerTx>>;
+/** The recorded days of these employees that do not follow what counts on them now (lib/day-type.ts): a public holiday that moved to
+ *  another date is a rest day there. Attendance and pay are not rewritten; HR reads the days on the page. A day HR corrected is HR's own
+ *  statement and never listed. Every read is for all of them together. */
+async function calendarConflictsTx(tx:Tx,planner:Planner,plans:readonly ReplacementPlan[]):Promise<Map<string,RecordedDayConflict[]>>{
+ const out=new Map<string,RecordedDayConflict[]>();if(!plans.length)return out;
+ const hired=new Map(planner.people.map(person=>[person.id,person.hiredOn])),idList=(ids:readonly string[])=>`{${ids.join(',')}}`;
+ const first=new Map((await tx.execute<{id:string;first:string}>(sql`select a.employment_id as id,min(a.attendance_date)::text as first from attendance a where a.employment_id=any(${idList(plans.map(plan=>plan.employmentId))}::uuid[]) group by 1`)).map(row=>[row.id,row.first]));
+ const asked=plans.flatMap(plan=>{
+  const recorded=first.get(plan.employmentId),hiredOn=hired.get(plan.employmentId)??plan.window.from,to=plan.window.to;if(!recorded)return [];
+  const earliest=recorded<plan.window.from?recorded:plan.window.from,from=earliest<hiredOn?hiredOn:earliest;
+  return recorded>to||from>to?[]:[{plan,from,to}];
+ });
+ if(!asked.length)return out;
+ const ids=asked.map(one=>one.plan.employmentId),window={startDate:asked.map(one=>one.from).reduce((a,b)=>a<b?a:b),endDate:asked.map(one=>one.to).reduce((a,b)=>a>b?a:b)};
+ // The plan read the calendar from its own window on; recorded days can be older.
+ const older=asked.filter(one=>one.from<one.plan.window.from).map(one=>one.plan.employmentId);
+ const calendars=older.length?await originalHolidayCalendarsTx(tx,{employmentIds:older,...window}):new Map<string,ReplacementPlan['calendar']>();
+ const moves=new Map<string,Awaited<ReturnType<typeof replacementHolidayMovesTx>>>();
+ for(const move of await replacementHolidayMovesTx(tx,{employmentIds:ids,...window}))moves.set(move.employmentId,[...moves.get(move.employmentId)??[],move]);
+ const days=new Map(asked.map(({plan,from,to})=>{const inside=(date:string)=>date>=from&&date<=to;
+  return [plan.employmentId,holidayDaysFrom((calendars.get(plan.employmentId)??plan.calendar).filter(h=>inside(h.date)),(moves.get(plan.employmentId)??[]).filter(move=>inside(move.sourceDate)||inside(move.replacementDate)),{startDate:from,endDate:to})];}));
+ // Only a day recorded as a holiday, or recorded on a date the calendar knows, can differ.
+ const points=asked.flatMap(({plan})=>[...allHolidayDates(days.get(plan.employmentId)!)].map(date=>({employmentId:plan.employmentId,date})));
+ const recorded=(await tx.execute<{id:string;date:string;type:string|null}>(sql`select a.employment_id as id,a.attendance_date::text as date,a.day_type::text as type from attendance a
+  where a.employment_id=any(${idList(ids)}::uuid[]) and a.attendance_date between ${window.startDate}::date and ${window.endDate}::date
+   and (a.day_type='holiday' or (a.employment_id,a.attendance_date) in (select * from unnest(${idList(points.map(point=>point.employmentId))}::uuid[],${idList(points.map(point=>point.date))}::date[])))
+   and not exists(select 1 from attendance_day_adjustment hr where hr.employment_id=a.employment_id and hr.attendance_date=a.attendance_date and hr.day_kind is not null)
+  order by 1,2`)).filter(row=>asked.some(one=>one.plan.employmentId===row.id&&row.date>=one.from&&row.date<=one.to));
+ const scheduleOn=await planner.scheduleOn(recorded.filter(row=>days.get(row.id)!.movedTo.has(row.date)).map(row=>({employmentId:row.id,date:row.date})));
+ for(const row of recorded){
+  const own=days.get(row.id)!,holiday=holidayOnDay(own,row.date),schedule=holiday.movedTo?scheduleOn(row.id,row.date):'full';
+  // Nobody can say what a day without a known schedule should be.
+  if(schedule==='unknown')continue;
+  const expected=holiday.original||holiday.replacementFor?decideDay(scheduledDayOf(schedule),holiday).dayType:null;
+  if(row.type!==expected)out.set(row.id,[...out.get(row.id)??[],{date:row.date,recorded:row.type,expected}]);
+ }
+ return out;
+}
+/** A case that recorded attendance or processed payroll holds open. Nothing tells the queue when that changes, so it is asked about again
+ *  every day while the days are recent: after that only HR, or a run that is reopened and recalculated, moves it. */
+const WAITING=new Set(['payroll_protected','recorded_attendance']),RECENT_DAYS=62;
+/** When an employee whose records agree has to be looked at again without anybody changing anything (every change of a roster, holiday,
+ *  shift or employment queues the employee itself): at the turn of the year, which brings a new calendar year; on the day of a holiday
+ *  HR still decides about; tomorrow while a recent day waits for attendance or payroll. */
+export function nextReplacementCheck(plan:ReplacementPlan|null|undefined,conflicts:readonly RecordedDayConflict[],today=todayInKualaLumpur()):string{
+ const tomorrow=addHolidayDays(today,1),recent=addHolidayDays(today,-RECENT_DAYS),dates=[`${Number(today.slice(0,4))+1}-01-01`];
+ if(conflicts.some(row=>row.date>=recent))dates.push(tomorrow);
+ for(const {values} of plan?.outcomes??[])if(values.status==='review'){
+  if(WAITING.has(values.reason)&&[values.sourceDate,values.replacementDate,values.proposedDate].some(date=>!!date&&date>=recent))dates.push(tomorrow);
+  else if(values.sourceDate>today)dates.push(values.sourceDate);
+ }
+ return dates.reduce((a,b)=>a<b?a:b);
+}
+/** The check of many employees in one plan (the minute runner). It reads only: an employee whose records agree needs nothing else, one with
+ *  a change is absent from the answer and takes reconcileReplacementHolidaysTx, which locks and asks again. */
+export async function checkReplacementHolidaysTx(tx:Tx,employmentIds:readonly string[]):Promise<Map<string,{conflicts:RecordedDayConflict[];review:number;next:string}>>{
+ const planner=await openReplacementPlannerTx(tx,{employmentIds}),plans=await planner.plan(),today=todayInKualaLumpur();
+ const settled=planner.people.filter(person=>!plans.get(person.id)?.outcomes.some(outcome=>outcome.changed));
+ const conflicts=await calendarConflictsTx(tx,planner,settled.flatMap(person=>plans.get(person.id)??[]));
+ return new Map(settled.map(person=>{const plan=plans.get(person.id),own=conflicts.get(person.id)??[];
+  return [person.id,{conflicts:own,review:plan?.outcomes.filter(outcome=>outcome.values.status==='review').length??0,next:nextReplacementCheck(plan,own,today)}];}));
+}
+/** Recalculate recorded another type for a day of these employees: the list of days that differ is worked out again in the next pass.
+ *  Attendance itself queues nobody, so a clocking costs nothing here. */
+export async function recheckRecordedDaysTx(tx:Tx,employmentIds:readonly string[]){
+ if(employmentIds.length)await tx.update(replacementHolidayQueue).set({requestedAt:new Date(),generation:sql`${replacementHolidayQueue.generation}+1`,claimedAt:null,claimedGeneration:null,individual:true}).where(inArray(replacementHolidayQueue.employmentId,[...new Set(employmentIds)]));
 }
 export async function reconcileReplacementHolidaysTx(tx:Tx,ctx:SessionContext,employmentId:string,options?:ReplacementReconcileScope){
  ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
@@ -114,9 +186,9 @@ export async function reconcileReplacementHolidaysTx(tx:Tx,ctx:SessionContext,em
  if(sourceWindow&&(Date.parse(sourceWindow.to+'T00:00:00Z')-Date.parse((sourceWindow.from<emp.hiredOn?emp.hiredOn:sourceWindow.from)+'T00:00:00Z'))/86400000>36600)throw new Error('Replacement reconciliation exceeds the 100-year window limit. Narrow the assignment dates.');
  const planner=await openReplacementPlannerTx(tx,{employmentIds:[employmentId],sourceWindow,rosterDates:rosterDates?new Map([[employmentId,rosterDates]]):undefined});
  const plan=await settledReplacementPlanTx(tx,planner,employmentId);
- if(!plan)return {changed:0,review:0,calendarConflicts:[] as {date:string;recorded:string|null;holiday:boolean}[],plan:null};
+ if(!plan)return {changed:0,review:0,calendarConflicts:[] as RecordedDayConflict[],plan:null};
  const changed=await writeReplacementPlanTx(tx,ctx,plan),review=plan.outcomes.filter(outcome=>outcome.values.status==='review').length;
- return {changed,review,calendarConflicts:rosterDates?[]:await calendarConflictsTx(tx,employmentId,plan,emp.hiredOn),plan};
+ return {changed,review,calendarConflicts:rosterDates?[]:(await calendarConflictsTx(tx,planner,[plan])).get(employmentId)??[],plan};
 }
 export function reconcileReplacementHolidays(ctx:SessionContext,employmentId:string){ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};if(!isAdmin(ctx))throw new Error('Only an HR administrator can reconcile replacement holidays.');return withTenant(ctx,tx=>reconcileReplacementHolidaysTx(tx,ctx,employmentId));}
 export type ReplacementAdjustmentRefusal='payroll'|'paid'|'attendance'|'notAllowed'|'gone'|'reason'|'date'|'order'|'coverage'|'noRule'|'workingDay'|'publicHoliday'|'taken';
@@ -151,7 +223,7 @@ export function adjustReplacementHoliday(ctx:SessionContext,p:{allocationId:stri
    if(!policy)throw new ReplacementAdjustmentRefused('noRule',null,'Choose a confirmed policy in effect for this company before assigning a manual replacement.');
    policyId=policy.id;
    const raw=await rawScheduleDaysTx(tx,emp.id,adjustmentDate,adjustmentDate),kind=raw.get(adjustmentDate);
-   if(kind!=='full'&&!(kind==='half'&&policy.halfEligible))throw new ReplacementAdjustmentRefused('workingDay',adjustmentDate,'Choose an eligible scheduled working day.');
+   if(kind!=='full'&&!(kind==='half'&&(policy.halfEligible||original.holidayDate>=ALWAYS_ON_FROM)))throw new ReplacementAdjustmentRefused('workingDay',adjustmentDate,'Choose an eligible scheduled working day.');
    const originals=await originalHolidayCalendarFor(tx,{employmentId:emp.id,startDate:adjustmentDate,endDate:adjustmentDate});if(originals.length)throw new ReplacementAdjustmentRefused('publicHoliday',adjustmentDate,'That date is already an original holiday.');
    const [occupied]=await tx.select({id:replacementHoliday.id}).from(replacementHoliday).where(and(eq(replacementHoliday.employmentId,emp.id),eq(replacementHoliday.replacementDate,adjustmentDate)));
    if(occupied&&occupied.id!==old.id)throw new ReplacementAdjustmentRefused('taken',adjustmentDate,'That date already replaces another public holiday.');
