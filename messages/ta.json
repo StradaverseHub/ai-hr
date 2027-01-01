@@ -10880,6 +10880,7 @@
       "traceEpfModeAuto": "தானியங்கி (சட்டப்பூர்வ அட்டவணை)",
       "traceEpfModeElection": "ஊழியரின் சொந்த EPF வகை (கீழே பதிவான EPF கணக்கீட்டைப் பார்க்கவும்)",
       "traceNotApplicable": "பொருந்தாது",
+      "traceNoWage": "இந்த மாதம் இந்தப் பங்களிப்புக்கான சம்பளம் இல்லை, எனவே பங்களிப்பு இல்லை",
       "traceEpfAge75": "75 வயதிலிருந்து EPF பங்களிப்பு இல்லை",
       "traceEpfExempt": "ஊழியரின் EPF வகை விலக்கு",
       "traceEpfNormalWages": "சாதாரண EPF சம்பளம்",

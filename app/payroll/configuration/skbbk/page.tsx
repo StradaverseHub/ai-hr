@@ -8,7 +8,7 @@ import { StatutoryConfigForm } from '@/components/statutory-config-form';
 import type { StatutorySource } from '@/localization/my/statutory-config';
 import type { SocsoBand } from '@/localization/my/statutory-tables';
 import Link from 'next/link';
-import { rm, fmtUpTo, SourceMeta, VersionBadge, OverrideHistoryTable } from '../shared';
+import { rm, fmtFrom, fmtUpTo, SourceMeta, VersionBadge, OverrideHistoryTable } from '../shared';
 
 const BASE = '/payroll/configuration';
 const SELF = `${BASE}/skbbk`;
@@ -108,6 +108,7 @@ export default async function SkbbkConfigPage({
           <table className="w-full text-sm">
             <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
+                <th className="py-1.5 pr-4 font-medium">{t('colWageFrom')}</th>
                 <th className="py-1.5 pr-4 font-medium">{t('colWageTo')}</th>
                 <th className="py-1.5 font-medium">{t('colSkbbkRm')}</th>
               </tr>
@@ -115,6 +116,7 @@ export default async function SkbbkConfigPage({
             <tbody>
               {bands.map((b, i) => (
                 <tr key={i} className="border-t border-border">
+                  <td className="py-1.5 pr-4 font-mono tabular-nums">{fmtFrom(bands, i)}</td>
                   <td className="py-1.5 pr-4 font-mono tabular-nums">{fmtUpTo(b.upTo, t('topBand'))}</td>
                   <td className="py-1.5 font-mono tabular-nums">{rm(b.skbbk)}</td>
                 </tr>

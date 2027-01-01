@@ -873,7 +873,7 @@ export type SkippedEmployee = {
  *
  * r369 (item eb949191) ADDS THE TWO REGULAR-RUN CAUSES. Until this round only an additional run ever
  * skipped anybody; a REGULAR run over an employee with no monthly basic and nothing payable wrote a
- * payslip BELOW ZERO and filed a zero wage with the agencies (see the arithmetic in the skip block).
+ * payslip and filed a zero wage with the agencies (see the reasons in the skip block).
  *
  *   • NOTHING_PAYABLE_THIS_PERIOD — a regular run: the salary record names no monthly basic and not one
  *                                  of the run's money doors carries a positive line for them this period.
@@ -7446,29 +7446,21 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // A Director paid fees quarterly has no monthly basic salary. Until this round a zero basic was a
     // pre-flight BLOCKER, so one such employee stopped the whole company's run; the reporter rejected
     // that (the batch is all-or-nothing, and they were right). What a zero basic must NOT become instead
-    // is a processed payslip, and this is the arithmetic that decides it — verified, not assumed:
+    // is a processed payslip: it files a zero wage with the agencies for a month the person was not paid,
+    // and a waiting deduction would take its net below zero (`statDeductions` above is EXPLICITLY never
+    // clamped; see its own comment: a 2,000 zakat election against a 1,000 basic gave a net of -1,116.65).
     //
-    //   `bandFor` (localization/my/payroll.ts) returns the FIRST band for a wage of 0 and never falls off
-    //   the bottom of the table, and `statDeductions` above is EXPLICITLY never clamped (see its own
-    //   comment: a 2,000 zakat election against a 1,000 basic produced a net of -1,116.65). At a zero
-    //   wage EPF is nil (Part A/E first bands) and PCB is 0 (the P <= 5000 short-circuit), but SOCSO
-    //   employee is RM0.10, EIS employee RM0.05, and SKBBK — where the employee is subject to it — a
-    //   further RM0.20. So processing them writes a payslip whose NET IS BELOW ZERO, and files a zero
-    //   wage with PERKESO for a month the person was not paid.
-    //
-    //   ⚠️ THE FIGURE IS -0.15 BY DEFAULT, NOT -0.35, and the plan told the reporter "roughly 35 sen".
-    //   `employee_statutory_my.subject_to_skbbk` DEFAULTS FALSE (db/schema.ts), so the ordinary profile
-    //   nets 0.10 + 0.05 = -0.15 and only an employee ticked subject to SKBBK reaches -0.35. Both are
-    //   below zero, which is the whole point, but do not quote 0.35 as the universal figure.
-    //   test/r369-zero-basic-skip.test.ts asserts BOTH against real processed payslips, so nobody can
-    //   "simplify" this predicate later on the belief that a zero-gross payslip costs nothing.
+    //   Board db78f269 — the statutory part of that arithmetic is gone. SOCSO, SKBBK and EIS used to charge
+    //   their first row on a zero wage, so the payslip netted -0.15 (-0.35 with SKBBK). Their tables start at
+    //   RM0.01 now, and a processed zero-wage payslip nets 0.00. The skip stays: the zero filing and the
+    //   deduction case are still real. test/r369-zero-basic-skip.test.ts asserts both figures on real payslips.
     //
     // ── THE R226 BIAS INVERTS HERE, AND THIS IS THE ONE PLACE IT DOES ─────────────────────────────
     // The additional-run skip below records the rule "THE BIAS MUST POINT AT PROCESSING: a false 'has
     // something' costs one zero payslip, which is exactly today's behaviour; a false 'has nothing' costs
     // somebody their money." That reasoning is correct THERE and false HERE, and the difference is the
     // population. For an employee whose gross would be zero a false "has something" does not cost one
-    // harmless zero payslip — it costs a payslip BELOW ZERO and a zero wage filed with an agency. So for
+    // harmless zero payslip — it files a zero wage with an agency, and a deduction puts it BELOW ZERO. So for
     // this population the bias points at skipping, and the asymmetry is drawn on ONE line:
     //
     //   • A DEDUCTION NEVER KEEPS THEM IN THE RUN. `hasWork`'s door (b) counts loan, TP1 and zakat, which
@@ -7681,8 +7673,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     //     ⚠️ r369 — THIS RULE INVERTS FOR THE REGULAR-RUN POPULATION, and the inversion is real rather
     //     than a preference. Here every skipped employee HAS a basic salary, so a false "has something"
     //     really does cost only one harmless zero payslip. For an employee with NO monthly basic it costs a
-    //     payslip whose net is BELOW ZERO (SOCSO/EIS have no zero band) and a zero wage filed with the
-    //     agencies for a month nobody was paid. So the regular-run predicate points its bias the other way
+    //     zero wage filed with the agencies for a month nobody was paid, and a net BELOW ZERO when a deduction
+    //     is waiting. So the regular-run predicate points its bias the other way
     //     and refuses to let a DEDUCTION keep somebody in the run. See `regularRunNothingPayable` above for
     //     the arithmetic and for the one thing that does still count, an unresolved ruled earning.
     //

@@ -10880,6 +10880,7 @@
       "traceEpfModeAuto": "自动（法定附表）",
       "traceEpfModeElection": "雇员自身的公积金类别（见下方已记录的公积金计算）",
       "traceNotApplicable": "不适用",
+      "traceNoWage": "本月没有计入此项缴纳的工资，因此无需缴纳",
       "traceEpfAge75": "75 岁起无需缴纳公积金",
       "traceEpfExempt": "雇员的公积金类别为豁免",
       "traceEpfNormalWages": "公积金普通工资",

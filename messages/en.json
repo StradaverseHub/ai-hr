@@ -10880,6 +10880,7 @@
       "traceEpfModeAuto": "Auto (statutory schedule)",
       "traceEpfModeElection": "Employee's own EPF category (see the recorded EPF calculation below)",
       "traceNotApplicable": "Not applicable",
+      "traceNoWage": "No wages for this contribution this month, so nothing is charged",
       "traceEpfAge75": "No EPF contribution from age 75",
       "traceEpfExempt": "The employee's EPF category is Exempt",
       "traceEpfNormalWages": "Normal EPF wages",
