@@ -60,8 +60,11 @@ const buttonsOf = (at: Locator) => at.evaluate((el) => [...el.querySelectorAll('
 const whole = (at: Locator) => at.evaluate((el) => {
   const r = el.getBoundingClientRect(), problems: string[] = [];
   if (r.left < 0 || r.right > window.innerWidth + 0.5 || r.top < 0 || r.bottom > window.innerHeight + 0.5) problems.push(`outside the window: ${[r.left, r.top, r.right, r.bottom].map(Math.round).join(' ')} of ${window.innerWidth} ${window.innerHeight}`);
-  for (const [x, y] of [[r.left + 8, r.top + 8], [r.right - 8, r.top + 8], [r.left + 8, r.bottom - 8], [r.right - 8, r.bottom - 8]] as const)
-    if (!el.contains(document.elementFromPoint(x, y))) problems.push(`covered at ${Math.round(x - r.left)},${Math.round(y - r.top)}`);
+  for (const [x, y] of [[r.left + 8, r.top + 8], [r.right - 8, r.top + 8], [r.left + 8, r.bottom - 8], [r.right - 8, r.bottom - 8]] as const) {
+    // The round button of the development build, at the bottom left, is not part of the application.
+    const top = document.elementsFromPoint(x, y).find((on) => on.localName !== 'nextjs-portal');
+    if (!top || !el.contains(top)) problems.push(`covered at ${Math.round(x - r.left)},${Math.round(y - r.top)}`);
+  }
   if (el.scrollWidth > el.clientWidth + 1) problems.push(`slides sideways by ${el.scrollWidth - el.clientWidth}`);
   for (const word of el.querySelectorAll<HTMLElement>('button, h2, label, p')) if (word.getClientRects().length && word.scrollWidth > word.clientWidth + 1 && getComputedStyle(word).display !== 'inline') problems.push(`cut: ${word.textContent!.trim().slice(0, 30)}`);
   return problems;

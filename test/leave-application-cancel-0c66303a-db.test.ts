@@ -53,7 +53,7 @@ import { observeStatements } from './helpers/statement-observer';
 
 const T = en.leaveApplicationStatus.decide, CANCELLED = 'Leave cancelled. The employee is informed.';
 /** Ceiling, measured on the Actions runner: who is asking and for which companies in one transaction, then the cancellation. */
-const BUDGET = { transactions: 2, statements: 45 };
+const BUDGET = { transactions: 2, statements: 28 };
 
 let f: OutsideApproverFixture, hana: Person;
 beforeAll(migrateTestDb);
