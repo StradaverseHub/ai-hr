@@ -17,6 +17,10 @@
  * is refused for a section somebody else has changed (core/leave-type-tab-save.ts). Entitlement Table is one server drawing; its two
  * parts that can hold changes keep themselves (`HoldWhileUnsaved`), and the draft of a new table is never touched.
  *
+ * DISCARD CHANGES starts the fields again from the newest drawing, and never from one that is missing what HR saved on this page: an
+ * unsaved step drawn like that is read first, while the question waits (`DiscardWait`), on the screen if it is hidden, since the server
+ * draws what is on the screen. A step with nothing unsaved drawn like that stays as it is: it shows what was saved.
+ *
  * `at` is always the server's clock: a drawing begun after a Save was committed has what it saved.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -40,7 +44,7 @@ import { LeaveTypeFrame } from './leave-type-frame';
 import { LeaveTypeStepBar, type LeaveTypeScreenStep } from './leave-type-step-bar';
 import { LeaveTypeStep, type LeaveTypeStepProps } from './leave-type-tabs';
 import { sessionState } from './session-state';
-import { DiscardCount, type OwnSave, type SaveLeaveTypeTab, type StepDraw } from './tab-save';
+import { DiscardCount, type DiscardWait, type OwnSave, type SaveLeaveTypeTab, type StepDraw } from './tab-save';
 
 /** Basic Information, Leave Policy and Application Rules, drawn from one read (leave-type-settings.tsx). */
 export type SettingsDraw = StepDraw & { props: LeaveTypeStepProps };
@@ -73,6 +77,12 @@ const baseOf = (draw: StepDraw, writes: readonly OwnSave[]): LeaveTypeDrawn =>
 const isTables = (setting: string) => setting === 'default_entitlement_template_lineage_id' || setting.startsWith('table:');
 const differ = (a: LeaveTypeDrawn, b: LeaveTypeDrawn, matters: (setting: string) => boolean) =>
   [...new Set([...Object.keys(a), ...Object.keys(b)])].some((setting) => matters(setting) && a[setting] !== b[setting]);
+
+/** Basic Information, Leave Policy and Application Rules are one drawing, Entitlement Table another. */
+const partOf = (view: LeaveTypeScreenView) => (view === 'tables' ? 'tables' : 'settings');
+/** Whether a drawing is from before a Save of this page that changed something it shows. */
+const misses = (draw: StepDraw | null, writes: readonly OwnSave[], matters: (setting: string) => boolean) =>
+  draw !== null && differ(baseOf(draw, writes), draw.drawn, matters);
 
 const drawnAt = (drawing: Drawing) => Math.max(drawing.settings?.at ?? -1, drawing.tables?.at ?? -1);
 /** The browser's Back can bring an older drawing of the page: the bar keeps the newest steps. */
@@ -137,7 +147,10 @@ export function LeaveTypeScreen({
   const [asked, setAsked] = useState<{ view: LeaveTypeScreenView; at: LeaveTypeScreenView } | null>(null);
   /** A drawing begun at or before this moment (the server's clock) is to be read again. */
   const [staleUntil, setStaleUntil] = useState(-1);
-  const [discards, setDiscards] = useState(0);
+  /** How often the fields of each drawing were started again by Discard Changes. */
+  const [discards, setDiscards] = useState({ settings: 0, tables: 0 });
+  /** Discard Changes waits to be carried out: the step it was pressed on. */
+  const [discardOn, setDiscardOn] = useState<LeaveTypeScreenView | null>(null);
   const [notOpened, setNotOpened] = useState<{ text: string } | null>(null);
 
   const [heldBefore, setHeld] = useState(NOTHING_HELD);
@@ -220,6 +233,36 @@ export function LeaveTypeScreen({
   );
   const openStep = useCallback((view: LeaveTypeScreenView) => void open(view), [open]);
 
+  const missing = { settings: misses(newest, writes, (setting) => !isTables(setting)), tables: misses(tablesRead, writes, isTables) };
+  const unread = unsaved.filter((view) => missing[partOf(view)]);
+  const unreadHere = unread.some((view) => partOf(view) === partOf(shown));
+  const readFirst = unreadHere ? shown : (unread[0] ?? null);
+  /** What Discard Changes has read while it waits. By a read of its own: the one after the Save may have failed, or its answer was dropped. */
+  const toRead = discardOn === null ? null : readFirst;
+  useEffect(() => {
+    if (toRead === null) return;
+    let given = false;
+    void sessionState().then((state) => {
+      if (given) return;
+      const { shown: here, links: all } = latest.current;
+      if (state !== 'alive') {
+        // The read would end on another page, without what was typed.
+        setDiscardOn(null);
+        setNotOpened({ text: t(state === 'offline' ? 'notOpenedOffline' : 'notOpenedSignedOut', { step: all.find((x) => x.view === toRead)?.label ?? '' }) });
+      } else if (toRead === here) redrawPageKeepingFrame(router);
+      // Opened, it is read as any step that is out of date.
+      else openStep(toRead);
+    });
+    return () => {
+      given = true;
+    };
+  }, [toRead, openStep, router, t]);
+  const discardNeeded = readFirst !== null;
+  const discardWait = useMemo<DiscardWait>(
+    () => ({ needed: discardNeeded, running: discardOn !== null, start: () => setDiscardOn(shown), stop: () => setDiscardOn(null) }),
+    [discardNeeded, discardOn, shown],
+  );
+
   const leavingFor = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(leavingFor.current), []);
   const newestAt = Math.max(newest?.at ?? -1, tablesRead?.at ?? -1);
@@ -231,11 +274,10 @@ export function LeaveTypeScreen({
     else stale();
   };
   const onDiscard = () => {
-    setDiscards((n) => n + 1);
+    setDiscards((n) => ({ settings: n.settings + (missing.settings ? 0 : 1), tables: n.tables + (missing.tables ? 0 : 1) }));
     setUnsaved([]);
-    // The fields start again from their drawing, which has none of what was saved since; the newer one is read now.
-    setWrites([]);
     setStaleUntil((before) => Math.max(before, newestAt));
+    if (discardOn !== null && discardOn !== shown) openStep(discardOn);
   };
 
   const saveSteps = useMemo(() => held.steps.map(({ view, label }) => ({ view, label })), [held.steps]);
@@ -254,14 +296,14 @@ export function LeaveTypeScreen({
     const step = held.settings[view];
     return {
       view,
-      drawn: step ? `${step.key}.${discards}` : 'loading',
+      drawn: step ? `${step.key}.${discards.settings}` : 'loading',
       draw: step?.draw ?? null,
       content: step ? <LeaveTypeStep {...step.draw.props} view={view} /> : <StepLoading />,
     };
   });
 
   return (
-    <DiscardCount.Provider value={discards}>
+    <DiscardCount.Provider value={discards.tables}>
       <LeaveTypeChoices stored={newest?.props.type.entitlementType ?? 'balance'}>
         <LeaveTypeFrame
           leaveTypeId={leaveTypeId}
@@ -275,6 +317,7 @@ export function LeaveTypeScreen({
           notice={noticeOn === shown && (params.has('error') || params.has('asOf')) ? notice : null}
           baseOf={(draw) => baseOf(draw, writes)}
           onDiscard={onDiscard}
+          discardWait={discardWait}
           onSaved={onSaved}
           onChanged={setUnsaved}
           notOpened={notOpened}

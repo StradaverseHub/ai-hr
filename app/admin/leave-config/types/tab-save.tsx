@@ -137,19 +137,28 @@ type PanelState = {
   named: (steps: readonly LeaveTypeScreenView[]) => string;
   requestSave: () => void;
   discard: () => void;
+  discardWait: DiscardWait;
 };
 
 /** 10581fd1 (D4) — what a step was drawn with, and when the server began to draw it. */
 export type StepDraw = { drawn: LeaveTypeDrawn; at: number };
 /** What a Save of this page wrote, and when the server had written it. */
 export type OwnSave = { values: LeaveTypeDrawn; at: number };
+/**
+ * 10581fd1 — DISCARD CHANGES RIGHT AFTER A SAVE. The fields start again from a drawing of the server, and the one on the page can be from
+ * before HR's own Save: they would show the older value. So the question stays, with its button busy, until the page after the Save is
+ * there. `needed`: an unsaved step is drawn like that. `start` has the page read; the wait ends by itself when nothing is `needed` any
+ * more, when the server cannot be reached, or with `stop` (Keep editing).
+ */
+export type DiscardWait = { needed: boolean; running: boolean; start: () => void; stop: () => void };
+const NO_WAIT: DiscardWait = { needed: false, running: false, start: () => {}, stop: () => {} };
 
 const PanelContext = createContext<PanelApi | null>(null);
 const PanelStateContext = createContext<PanelState | null>(null);
 const StepDrawContext = createContext<StepDraw | null>(null);
 const HoldContext = createContext<((changed: boolean) => void) | null>(null);
 
-/** How often Discard Changes was pressed. A part of the Entitlement Table step starts anew with it. */
+/** How often Discard Changes started the Entitlement Table step again: its parts start anew with it. */
 export const DiscardCount = createContext(0);
 
 /** 10581fd1 — whether the step around this is the one on the screen. What stands over the page (a panel, a question) is drawn outside
@@ -267,6 +276,7 @@ export function TabSavePanel({
   baseOf,
   openStep,
   onDiscard,
+  discardWait = NO_WAIT,
   onSaved,
   onChanged,
   notOpened = null,
@@ -285,6 +295,7 @@ export function TabSavePanel({
   openStep?: (view: LeaveTypeScreenView) => void;
   /** Draws every step again from what is stored. */
   onDiscard: () => void;
+  discardWait?: DiscardWait;
   /** A Save went through. `leaving`: it was asked for by the reminder, and HR goes on to another page. */
   onSaved: (own: OwnSave | null, leaving: boolean) => void;
   /** Told which steps hold a change, so nothing draws those again. */
@@ -556,6 +567,11 @@ export function TabSavePanel({
     noAnswer.current.clear();
     latest.current.onDiscard();
   }, [forgetStepRefused]);
+  useEffect(() => {
+    if (!discardWait.running || discardWait.needed) return;
+    discardWait.stop();
+    discard();
+  }, [discardWait, discard]);
 
   // 5bd47b9c, 10581fd1 — the screen around it asks before unsaved changes are lost, names the steps, and can save.
   const changedNow = useCallback(() => {
@@ -584,8 +600,8 @@ export function TabSavePanel({
     [register, setDirty, requestSave, changedNow],
   );
   const state = useMemo<PanelState>(
-    () => ({ leaveTypeId, ...marks, phase, toCorrect, general, notOpened: stepRefused.text, named, requestSave, discard }),
-    [leaveTypeId, marks, phase, toCorrect, general, stepRefused.text, named, requestSave, discard],
+    () => ({ leaveTypeId, ...marks, phase, toCorrect, general, notOpened: stepRefused.text, named, requestSave, discard, discardWait }),
+    [leaveTypeId, marks, phase, toCorrect, general, stepRefused.text, named, requestSave, discard, discardWait],
   );
   const answer = (yes: boolean) => {
     question?.answer(yes);
@@ -817,8 +833,15 @@ export function TabSaveBar() {
   const tStep = useTranslations('admin.leaveConfigMap.item');
   // 5bd47b9c — Discard Changes asks first; it is only enabled while something has changed.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const waits = state?.discardWait.running ?? false;
+  const [waited, setWaited] = useState(waits);
+  if (waited !== waits) {
+    setWaited(waits);
+    // However the wait ended: carried out, given up, or not possible, which the bar then says.
+    if (!waits) setConfirmDiscard(false);
+  }
   if (!state) return null;
-  const { leaveTypeId, unsavedSteps, failedSteps, phase, toCorrect, general, notOpened, named, requestSave, discard } = state;
+  const { leaveTypeId, unsavedSteps, failedSteps, phase, toCorrect, general, notOpened, named, requestSave, discard, discardWait } = state;
   const changed = unsavedSteps.length > 0;
   const refusal = () =>
     general?.message ?? (toCorrect > 0 ? tBar('correct', { count: toCorrect, steps: named(failedSteps) }) : tBar('failed', { steps: named(failedSteps) }));
@@ -863,11 +886,16 @@ export function TabSaveBar() {
           description={tBar('discardConfirmDescription', { steps: named(unsavedSteps) })}
           confirmLabel={tLeave('discardChanges')}
           cancelLabel={tBar('discardConfirmKeep')}
+          busy={waits}
           onConfirm={() => {
+            if (changed && discardWait.needed) return discardWait.start();
             setConfirmDiscard(false);
             if (changed) discard();
           }}
-          onCancel={() => setConfirmDiscard(false)}
+          onCancel={() => {
+            discardWait.stop();
+            setConfirmDiscard(false);
+          }}
         />
       ) : null}
     </TopBar>

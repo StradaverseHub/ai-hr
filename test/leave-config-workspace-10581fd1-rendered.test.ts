@@ -15,6 +15,8 @@
  *   · With a new entitlement table typed and not created (1472380d) it asks once, and the bar and the steps stand where they were, on a
  *     phone and in Monolith too. With an unsaved default table as well it is still one question.
  *   · A change, a save that the server refuses and one that it accepts move neither the buttons, the steps nor a field of the card.
+ *   · Discard Changes shows what is saved, and nothing older on the way, also when it is pressed before the page after a Save is there,
+ *     and when that page was lost: HR stays, and presses it again.
  *   · The left menu is icons on these pages and open on the others; each remembers its own choice.
  *   · An address that asked for a copy of the leave type opens the list with that question.
  *
@@ -27,7 +29,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
-import { chromium, type Browser, type Dialog, type Locator, type Page } from 'playwright';
+import { chromium, type Browser, type Dialog, type Locator, type Page, type Route } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import { createEntitlementTemplate } from '../core/entitlement-template';
 import { hireEmployee } from '../core/org';
@@ -205,6 +207,21 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   const saveBar = page.getByTestId('tab-save-bar');
   const save = saveBar.getByRole('button', { name: en.admin.leave.save, exact: true });
   const discard = saveBar.getByRole('button', { name: en.admin.leave.discardChanges, exact: true });
+  /** Starts to note every number the field of Application Rules shows, whichever element draws it. */
+  const shownBy = async (field: string) => {
+    await page.evaluate((name) => {
+      const seen: number[] = [];
+      (window as unknown as { aihrShown: number[] }).aihrShown = seen;
+      const look = () => {
+        const now = document.querySelector<HTMLInputElement>(`[data-leave-step="application"] input[name="${name}"]`)?.value;
+        if (now !== undefined && Number(now) !== seen.at(-1)) seen.push(Number(now));
+      };
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true });
+      const everyFrame = () => { look(); requestAnimationFrame(everyFrame); };
+      everyFrame();
+    }, field);
+    return () => page.evaluate(() => (window as unknown as { aihrShown: number[] }).aihrShown);
+  };
   /** By how much the window itself could be scrolled by a program (its frame has no scroll bar), and what stands below its edge. */
   const belowTheWindow = () => page.evaluate(() => {
     const root = document.documentElement, by = root.scrollHeight - root.clientHeight;
@@ -638,14 +655,16 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     expect([Number(now.min), Number(now.max)]).toEqual([5, 7]);
     await picture(`saved-${width}`);
 
-    // Discard Changes shows what is saved again, at the same place.
+    // Discard Changes shows what is saved again, at the same place, and nothing older on the way.
     await type(maximum, '12');
+    const shown = await shownBy('maxConsecutiveDays');
     await discard.click();
     await question.waitFor();
     await answer(en.admin.leave.discardChanges);
     await question.waitFor({ state: 'detached' });
     await expect.poll(async () => Number(await maximum.inputValue()), soon).toBe(7);
     expect(await places(), `${width}: discarded`).toEqual(before);
+    expect(await shown(), `${width}: what the field showed`).toEqual([12, 7]);
     expect([await discard.isDisabled(), await save.isDisabled()]).toEqual([true, true]);
 
     // A refused card that is out of view is brought back, and only the part with the cards scrolls for it.
@@ -666,6 +685,68 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await question.waitFor({ state: 'detached' });
     await expect.poll(async () => Number(await maximum.inputValue()), soon).toBe(7);
   }
+
+  // Pressed before the page after a Save is there: the question waits for it, as it is, with its button busy.
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  const readAgain = (url: URL) => url.pathname === TYPES && url.searchParams.has('_rsc');
+  await page.route(readAgain, async (route) => { await held; await route.continue().catch(() => {}); });
+  await type(maximum, '9');
+  await save.click();
+  await saveBar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
+  await type(maximum, '12');
+  const shownMeanwhile = await shownBy('maxConsecutiveDays');
+  await discard.click();
+  await question.waitFor();
+  const look = () => question.evaluate((el) => [el.textContent, ...[el, ...el.querySelectorAll('button')].map((part) => { const { x, y, width, height } = part.getBoundingClientRect(); return [x, y, width, height]; })]);
+  const asking = await look();
+  const confirm = question.getByRole('button', { name: en.admin.leave.discardChanges, exact: true });
+  await confirm.click();
+  await expect.poll(() => confirm.getAttribute('aria-busy'), soon).toBe('true');
+  await page.waitForTimeout(1_500);
+  expect(await look(), 'the question holds still while it waits').toEqual(asking);
+  expect([await confirm.getAttribute('aria-disabled'), await confirm.evaluate((el) => el === document.activeElement), await question.getByRole('button', { name: en.admin.leaveConfigTypes.saveBar.discardConfirmKeep, exact: true }).isEnabled()]).toEqual(['true', true, true]);
+  await picture('discard-waits');
+  release();
+  await question.waitFor({ state: 'detached' });
+  await page.unroute(readAgain);
+  await expect.poll(async () => Number(await maximum.inputValue()), soon).toBe(9);
+  await page.waitForLoadState('networkidle');
+  expect([await shownMeanwhile(), Number((await limits()).max), await discard.isDisabled()], 'never the 7 from before the Save').toEqual([[12, 9], 9, true]);
+
+  // The page after the Save and the one Discard asks for are both lost on the way. The router then opens the address anew, and the browser
+  // asks, as something is unsaved. HR stays: the question is no dead end, and Discard works once the connection is back.
+  const browserAsks: string[] = [];
+  const stay = (d: Dialog) => {
+    browserAsks.push(d.type());
+    void d.dismiss();
+  };
+  page.on('dialog', stay);
+  let lose = () => {};
+  const until = new Promise<void>((done) => { lose = done; });
+  const lost = async (route: Route) => { await until; await route.abort('connectionfailed').catch(() => {}); };
+  await page.route(readAgain, lost);
+  await type(maximum, '8');
+  await save.click();
+  await saveBar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
+  await type(maximum, '12');
+  const shownAfterLoss = await shownBy('maxConsecutiveDays');
+  await discard.click();
+  await answer(en.admin.leave.discardChanges);
+  await expect.poll(() => confirm.getAttribute('aria-busy'), soon).toBe('true');
+  lose();
+  await expect.poll(() => browserAsks, soon).toEqual(['beforeunload']);
+  await answer(en.admin.leaveConfigTypes.saveBar.discardConfirmKeep);
+  await question.waitFor({ state: 'detached' });
+  expect([Number(await maximum.inputValue()), await discard.isEnabled()], 'Keep editing: what was typed is still there').toEqual([12, true]);
+  await page.unroute(readAgain, lost);
+  await discard.click();
+  await answer(en.admin.leave.discardChanges);
+  await question.waitFor({ state: 'detached' });
+  await expect.poll(async () => Number(await maximum.inputValue()), soon).toBe(8);
+  await page.waitForLoadState('networkidle');
+  expect([await shownAfterLoss(), Number((await limits()).max), browserAsks], 'never the 9 from before the Save').toEqual([[12, 8], 8, ['beforeunload']]);
+  page.off('dialog', stay);
 
   // ── The left menu ────────────────────────────────────────────────────────────────────────────────────────────────
   await page.setViewportSize({ width: 1280, height: 900 });

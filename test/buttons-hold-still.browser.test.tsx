@@ -5,10 +5,12 @@
  *   · Save beside Cancel in the form of an email address template (59c30760);
  *   · Duplicate beside Cancel in the prompt of the leave type list (a32e894e).
  * The spinner also stays off the word. Fictional values only.
+ *
+ * A question whose answer takes a moment (`busy` of ConfirmDialog, 10581fd1) shows no spinner: it stays as it is, and only greys its button.
  */
 import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
@@ -31,6 +33,7 @@ import { LeaveTypeDuplicateButton } from '../app/admin/leave-config/types/leave-
 import { WorkEmailTemplateForm } from '../app/admin/settings/work-email/template-form';
 import { WorkEmailRow, useWorkEmail } from '../components/work-email-field';
 import { Field } from '../components/ui';
+import { ConfirmDialog } from '../components/ui/confirm-submit';
 import type { WorkEmailSuggestion } from '../core/work-email-generator';
 
 const RAW = { en, ta } as const;
@@ -139,6 +142,52 @@ describe('a button that works keeps its width', () => {
       const dialog = await screen.findByTestId('leave-type-duplicate-dialog');
       await holdsStill(dialog, within(dialog).getByTestId('duplicate-confirm'), () => made.answer({ ok: true, navigate: '/admin/leave-config/policy?leaveType=0aaaaaaa-0000-4000-8000-000000000002' }));
       await waitFor(() => expect(screen.queryByTestId('leave-type-duplicate-dialog')).toBeNull());
+      cleanup();
+    }
+  });
+});
+
+describe('10581fd1 · a question whose answer takes a moment', () => {
+  const looks = (button: Element) => { const { color, backgroundColor, borderTopWidth, borderTopColor, fontSize, fontWeight, opacity, textDecorationLine } = getComputedStyle(button); return { color, backgroundColor, borderTopWidth, borderTopColor, fontSize, fontWeight, opacity, textDecorationLine }; };
+  const still = () => waitFor(() => expect(document.getAnimations().filter((one) => one.playState === 'running' && one.effect?.getComputedTiming().iterations !== Infinity)).toEqual([]));
+
+  it.each(cases)('%s at %i pixels: it looks as every question does, and holds still while it waits', async (theme, width) => {
+    for (const locale of LOCALES) {
+      const words = RAW[locale].admin.leaveConfigTypes.saveBar, confirm = vi.fn(), cancel = vi.fn();
+      const ask = (busy?: boolean) => (
+        <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={RAW[locale] as never}>
+          <ConfirmDialog
+            title={words.discardConfirmTitle} description={words.discardConfirmDescription.replace('{steps}', RAW[locale].admin.leaveConfigMap.item.leaveApplicationRules)}
+            confirmLabel={RAW[locale].admin.leave.discardChanges} cancelLabel={words.discardConfirmKeep} onConfirm={confirm} onCancel={cancel} busy={busy}
+          />
+        </NextIntlClientProvider>
+      );
+      await page.viewport(width, 900);
+      document.documentElement.setAttribute('data-ui-theme', theme);
+      const { rerender } = render(ask());
+      await document.fonts.ready;
+      const question = screen.getByRole('alertdialog');
+      const button = () => within(question).getByRole('button', { name: RAW[locale].admin.leave.discardChanges });
+      const all = () => [...[question].map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(half); }), ...places(question)];
+      await still();
+      const [usual, usualLooks] = [all(), looks(button())];
+      expect(usual.length).toBeGreaterThan(3);
+
+      rerender(ask(false));
+      await still();
+      expect([all(), looks(button())], 'the same question as without the property').toEqual([usual, usualLooks]);
+      button().focus();
+      await userEvent.keyboard('{Enter}');
+      expect([confirm.mock.calls.length, cancel.mock.calls.length, question.isConnected], 'confirming does not close it').toEqual([1, 0, true]);
+
+      rerender(ask(true));
+      await still();
+      expect(all(), 'while it waits').toEqual(usual);
+      expect([looks(button()).opacity, button().getAttribute('aria-busy'), button().getAttribute('aria-disabled'), document.activeElement === button()]).toEqual(['0.5', 'true', 'true', true]);
+      await userEvent.keyboard('{Enter}');
+      expect([confirm.mock.calls.length, cancel.mock.calls.length], 'pressed once').toEqual([1, 0]);
+      await userEvent.keyboard('{Escape}');
+      expect(cancel.mock.calls.length, 'Escape still answers').toBe(1);
       cleanup();
     }
   });

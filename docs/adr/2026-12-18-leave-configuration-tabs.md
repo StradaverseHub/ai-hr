@@ -416,6 +416,14 @@ test and not a Save. The default table and the table open for editing are two of
   not known, keeps the changes and asks HR to press Save again. If that Save is refused because one of those sections was changed, the
   section says that it may have been HR's own last Save, and not that somebody else did it. The page remembers this until a Save is
   answered or the changes are discarded. A signed-out Save is refused before anything is read, so there nothing was saved for certain.
+- **Discard Changes right after a Save.** Discard starts the fields again from the page, and the page can still be the one from before HR's own
+  Save. They would show the older value, and a change beside it would be refused as somebody else's. So the question "Discard your changes?"
+  then stays, with its button busy, until the page is there, and the field goes from what was typed straight to what is saved. Keep editing
+  and Escape give the wait up, with everything typed still there. Discard has the page read itself and does not rely on the read after the
+  Save, which may have failed, so it can always be pressed again; where the server cannot be reached the question closes and the bar says why.
+  Only what is on the screen is read: a hidden step that holds such a change is opened for it, and HR is brought back. A step
+  with nothing unsaved is left as it is, since it shows what was saved. After a Save whose answer was lost the page does not know what it
+  saved, so there the older value can still show for a moment until the page is read (`test/leave-discard-after-save-10581fd1.dom.test.tsx`).
 - **The recalculation of leave balances is started once, after the commit**, also when an entitlement table, the default table and the
   first earning method were changed together. It never runs inside the Save.
 - **The overlap check did not become wider.** A Save asks whether two tables select the same employee when it holds a card that asked

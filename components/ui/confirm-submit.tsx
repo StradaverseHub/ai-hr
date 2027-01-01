@@ -4,7 +4,7 @@ import * as React from 'react';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { useFormStatus } from 'react-dom';
 import { useTranslations } from 'next-intl';
-import { Button, type ButtonProps } from './button';
+import { Button, buttonVariants, type ButtonProps } from './button';
 import { DateField } from './date-field';
 import { cn } from '@/lib/utils';
 
@@ -289,6 +289,7 @@ export function ConfirmDialog({
   onCloseAutoFocus,
   children,
   bodyIsWords = false,
+  busy,
 }: {
   title?: string;
   description?: string;
@@ -308,6 +309,9 @@ export function ConfirmDialog({
   children?: React.ReactNode;
   /** 10581fd1 — `children` are words only: they are read out with the description when the question opens. */
   bodyIsWords?: boolean;
+  /** 10581fd1 — for an answer that takes a moment. Given (also as false), confirming does not close the question: its owner takes it away.
+   *  True: it is being carried out. The button is greyed and keeps the focus, and Cancel and Escape still answer. */
+  busy?: boolean;
 }) {
   const t = useTranslations('components.confirmSubmit');
   const wordsId = React.useId();
@@ -344,9 +348,25 @@ export function ConfirmDialog({
               </AlertDialog.Action>
             ) : null}
             <AlertDialog.Action asChild>
-              <Button type="button" variant={variant} size="sm" onClick={onConfirm}>
-                {confirmLabel ?? t('confirm')}
-              </Button>
+              {busy === undefined ? (
+                <Button type="button" variant={variant} size="sm" onClick={onConfirm}>
+                  {confirmLabel ?? t('confirm')}
+                </Button>
+              ) : (
+                // Not <Button>: a busy one is disabled, which loses the focus, and grows by its turning mark.
+                <button
+                  type="button"
+                  aria-busy={busy}
+                  aria-disabled={busy}
+                  className={cn(buttonVariants({ variant, size: 'sm' }), busy && 'pointer-events-none opacity-50')}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    if (!busy) onConfirm();
+                  }}
+                >
+                  {confirmLabel ?? t('confirm')}
+                </button>
+              )}
             </AlertDialog.Action>
           </div>
         </AlertDialog.Content>
