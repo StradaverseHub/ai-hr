@@ -8,8 +8,13 @@
  * THE RULE NOW. One company's Back Pay does one thing at a time. The second request starts when the first one is saved, so
  * it sees that run.
  *
+ * THE SAME FAULT AGAINST PAYROLL. Cancel takes its money out of the month it was posted to, which it may do only while that
+ * month's payroll run is a draft. Payroll could be processed between that check and the removal: the payslip kept the back
+ * pay of a cancelled run, and the change was paid again. Cancel now takes the month's payroll lock before it checks.
+ *
  * Every overlap here is real and in a fixed order: another connection holds a row that the first request needs before it
- * can finish, and the row is let go only when PostgreSQL itself reports both requests as waiting.
+ * can finish. The row is let go only when PostgreSQL itself reports the second request as waiting too, or when the second
+ * one has already finished in the middle of the first.
  */
 import { randomUUID } from 'node:crypto';
 import { eq, sql, type SQL } from 'drizzle-orm';
@@ -18,13 +23,15 @@ import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { ACCESS_CONFIGURATION_LOCK_WAIT_MS } from '../core/access-configuration-lock';
 import {
-  approveAndPostBackPay, BackPayNothingToCalculateError, BackPayStatusError, calculateBackPay, cancelBackPayRun, detectArrears,
-  verifyBackPayRun,
+  approveAndPostBackPay, BackPayNothingToCalculateError, BackPayStatusError, BackPayTargetRunNotDraftError, calculateBackPay,
+  cancelBackPayRun, detectArrears, verifyBackPayRun,
 } from '../core/back-pay';
+import { runBulkJobTick } from '../core/bulk-job-worker';
 import { setCompensation } from '../core/comp';
 import { hireEmployee } from '../core/org';
 import { seedPayComponentCatalog } from '../core/pay-components';
 import { closeBatch, createBatch, generatePayslips } from '../core/payroll';
+import { payrollProcessJobHandler, requestPayrollProcessing } from '../core/payroll-processing-job';
 import { pgSqlState } from '../lib/db-error';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
@@ -72,12 +79,12 @@ describe('two Back Pay requests at the same moment', () => {
     .map((t) => (t.kind === 'deduction' ? -1 : 1) * Number(t.amount));
   const payslips = (batchId: string) => owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId, batchId)).orderBy(schema.payslip.id);
 
-  /** Wait until PostgreSQL reports this many requests of this database as held back by another one. */
-  async function untilHeldBack(count: number) {
-    for (let i = 0; i < 300; i++) {
+  /** Wait until PostgreSQL reports this many requests of this database as held back by another one, or until `over`. */
+  async function untilHeldBack(count: number, over = () => false) {
+    for (let i = 0; i < 1500; i++) {
       const [row] = await owner.db.execute<{ n: number }>(sql`select count(*)::int as n from pg_stat_activity
         where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`);
-      if (row.n === count) return;
+      if (row.n === count || over()) return;
       await new Promise((next) => setTimeout(next, 10));
     }
     throw new Error(`Expected ${count} requests to be held back`);
@@ -93,7 +100,7 @@ describe('two Back Pay requests at the same moment', () => {
   /** Every new Back Pay run needs its company's row, and every new status needs the run's own row. */
   const companyRow = () => sql`select 1 from company where id = ${base.companyId}::uuid for update`;
   const runRow = (runId: string) => sql`select 1 from back_pay_run where id = ${runId}::uuid for update`;
-  /** Both requests under way at once: the first one first, and neither finished before the second one had started. */
+  /** Both requests under way at once: the first one first, and not finished before the second one waits or is done. */
   async function overlap<A, B>(row: SQL, first: () => Promise<A>, second: () => Promise<B>) {
     const release = await hold(row);
     const started: Promise<unknown>[] = [];
@@ -102,7 +109,9 @@ describe('two Back Pay requests at the same moment', () => {
       const one = start(first);
       await untilHeldBack(1);
       const two = start(second);
-      await untilHeldBack(2);
+      let done = false;
+      void two.then(() => { done = true; }, () => { done = true; });
+      await untilHeldBack(2, () => done);
       await release();
       return await Promise.allSettled([one, two]);
     } finally {
@@ -139,6 +148,8 @@ describe('two Back Pay requests at the same moment', () => {
     expect(await waiting()).toEqual([]);
   });
 
+  const answer = (s: PromiseSettledResult<unknown>) => (s.status === 'fulfilled' ? 'done'
+    : s.reason instanceof BackPayStatusError || s.reason instanceof BackPayTargetRunNotDraftError ? `refused: ${s.reason.status}` : s.reason);
   const request = {
     approve: (runId: string) => approveAndPostBackPay(ctx, { runId }),
     cancel: (runId: string) => cancelBackPayRun(colleague, { runId }),
@@ -158,8 +169,7 @@ describe('two Back Pay requests at the same moment', () => {
     const { runId } = await calculate();
 
     const settled = await overlap<unknown, unknown>(runRow(runId), () => request[first](runId), () => request[second](runId));
-    const answers = settled.map((s) => (s.status === 'fulfilled' ? 'done' : s.reason instanceof BackPayStatusError ? `refused: ${s.reason.status}` : s.reason));
-    const after = { answers, status: (await runs())[0].status, april: await inApril() };
+    const after = { answers: settled.map(answer), status: (await runs())[0].status, april: await inApril() };
     // HR carries on: approve this run if it still can be, and calculate and approve whatever is waiting again.
     await approveAndPostBackPay(ctx, { runId }).catch(() => undefined);
     if ((await waiting()).length > 0) await approveAndPostBackPay(ctx, { runId: (await calculate()).runId });
@@ -233,4 +243,93 @@ describe('two Back Pay requests at the same moment', () => {
     expect(await runs()).toHaveLength(1);
     await expect(calculate(colleague)).rejects.toBeInstanceOf(BackPayNothingToCalculateError);
   }, 30_000);
+
+  describe('and the payroll run of the month it is paid in', () => {
+    /** April's payroll as the screen runs it: opened when there is no run yet, then processed by the worker's job. */
+    async function processApril(batchId?: string) {
+      const run = batchId ?? (await createBatch(ctx, { companyId: base.companyId, payPeriod: APRIL })).batchId;
+      const { jobId } = await requestPayrollProcessing(ctx, { batchId: run });
+      for (let i = 0; i < 400; i++) {
+        const [job] = await owner.client<{ state: string; notified: boolean }[]>`select state, notified_at is not null as notified from bulk_job where id = ${jobId}::uuid`;
+        if (job.state === 'completed' && job.notified) return;
+        if (['failed', 'cancelled'].includes(job.state)) throw new Error(`The payroll job is ${job.state}`);
+        if (!await runBulkJobTick(owner.client, { handlers: [payrollProcessJobHandler] })) await new Promise((next) => setTimeout(next, 40));
+      }
+      throw new Error('The payroll job did not finish');
+    }
+    /** April's gross pay: 6,000, and 1,000 more when the payslip carries the back pay. */
+    const aprilGross = async () => (await owner.db.select({ gross: schema.payslip.grossPay }).from(schema.payslip)
+      .innerJoin(schema.payrollBatch, eq(schema.payrollBatch.id, schema.payslip.batchId)).where(eq(schema.payrollBatch.payPeriod, APRIL))).map((r) => Number(r.gross));
+    const linesOf = (runId: string) => sql`select 1 from back_pay_line where run_id = ${runId}::uuid for update`;
+    const postedIn = (batchId: string) => sql`select 1 from payroll_individual_txn where batch_id = ${batchId}::uuid for update`;
+    /** 1,000 is owed for March, and April's run is a draft. */
+    async function owed() {
+      const { employmentId } = await paidInMarch();
+      const changed = await change(employmentId, 6000, `${MARCH}-01`);
+      return { changed, runId: (await calculate()).runId };
+    }
+    const openApril = async () => (await createBatch(ctx, { companyId: base.companyId, payPeriod: APRIL })).batchId;
+
+    it.each([{ name: 'a draft run', opened: true }, { name: 'no run yet', opened: false }])(
+      'Cancel, then payroll for a month with $name: the payslip does not carry the cancelled back pay', async ({ opened }) => {
+        const { changed, runId } = await owed();
+        const batchId = opened ? await openApril() : undefined;
+        await approveAndPostBackPay(ctx, { runId });
+
+        const settled = await overlap<unknown, unknown>(linesOf(runId), () => request.cancel(runId), () => processApril(batchId));
+        expect({ answers: settled.map(answer), status: (await runs())[0].status, aprilGross: await aprilGross(), waiting: await waiting() })
+          .toEqual({ answers: ['done', 'done'], status: 'cancelled', aprilGross: [6000], waiting: [changed] });
+      });
+
+    it('payroll, then Cancel: Cancel is refused, and the back pay stays posted and paid', async () => {
+      const { runId } = await owed();
+      const batchId = await openApril();
+      await approveAndPostBackPay(ctx, { runId });
+
+      const settled = await overlap<unknown, unknown>(postedIn(batchId), () => generatePayslips(ctx, { batchId }), () => request.cancel(runId));
+      expect({ answers: settled.map(answer), status: (await runs())[0].status, aprilGross: await aprilGross(), waiting: await waiting() })
+        .toEqual({ answers: ['done', 'refused: processed'], status: 'posted', aprilGross: [7000], waiting: [] });
+    });
+
+    it('Approve, then payroll: the payslip carries the back pay', async () => {
+      const { runId } = await owed();
+      const batchId = await openApril();
+
+      const settled = await overlap<unknown, unknown>(linesOf(runId), () => request.approve(runId), () => processApril(batchId));
+      expect({ answers: settled.map(answer), status: (await runs())[0].status, aprilGross: await aprilGross() })
+        .toEqual({ answers: ['done', 'done'], status: 'posted', aprilGross: [7000] });
+    });
+
+    it('payroll, then Approve: Approve is refused, and nothing is posted', async () => {
+      const { runId } = await owed();
+      const batchId = await openApril();
+
+      const settled = await overlap<unknown, unknown>(sql`select 1 from payroll_batch where id = ${batchId}::uuid for update`,
+        () => generatePayslips(ctx, { batchId }), () => request.approve(runId));
+      expect({ answers: settled.map(answer), status: (await runs())[0].status, aprilGross: await aprilGross(), posted: await inApril() })
+        .toEqual({ answers: ['done', 'refused: processed'], status: 'draft', aprilGross: [6000], posted: [] });
+    });
+
+    // It waits out the whole limit, 5 seconds.
+    it('a Cancel held back by payroll for too long gives up with the "busy, try again" error and changes nothing', async () => {
+      const { runId } = await owed();
+      const batchId = await openApril();
+      await approveAndPostBackPay(ctx, { runId });
+
+      const release = await hold(postedIn(batchId));
+      const payroll = generatePayslips(ctx, { batchId });
+      void payroll.catch(() => undefined);
+      let cancelling: Promise<unknown> | undefined;
+      try {
+        await untilHeldBack(1);
+        cancelling = request.cancel(runId).then(() => 'cancelled', (e: unknown) => pgSqlState(e) ?? e);
+        expect(await Promise.race([cancelling, new Promise((next) => setTimeout(next, ACCESS_CONFIGURATION_LOCK_WAIT_MS + 3000, 'still waiting'))])).toBe('55P03');
+      } finally {
+        await release();
+        await cancelling;
+      }
+      await payroll;
+      expect({ status: (await runs())[0].status, aprilGross: await aprilGross(), posted: await inApril() }).toEqual({ status: 'posted', aprilGross: [7000], posted: [1000] });
+    }, 30_000);
+  });
 });
