@@ -516,6 +516,7 @@ describe('2ef69d1e — Back Pay (Arrears)', () => {
       'nonPayableItem',
       'noBaselineSalary',
       'unpaidLeaveInPeriod',
+      'formulaNotReadBack',
     ];
     for (const loc of ['en', 'ms', 'zh', 'ta', 'th', 'vi']) {
       const msgs = JSON.parse(fs.readFileSync(path.join(root, 'messages', `${loc}.json`), 'utf8'));

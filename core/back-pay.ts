@@ -80,6 +80,8 @@ import {lockPayComponentCatalogTx} from './pay-component-catalog-lock';
  *                         into `payslip.basic_salary`, so a backdated rise raises it too. Reworking only
  *                         the basic would OVERPAY such a month. Pass 2 owns unpaid-leave arrears; pass 1
  *                         will not guess, and under-paying with an explanation beats overpaying quietly.
+ *  - `formulaNotReadBack` — an item worked out by a saved formula (Pay Formula Builder), or from such an item, whose
+ *                         calculation that month cannot be repeated exactly. See paidMonthFormulasTx.
  *
  * ── SIGN ──────────────────────────────────────────────────────────────────────────────────────────────
  *
@@ -103,6 +105,9 @@ import { type SessionContext, type Tx } from '../db/client';
 import { withPayrollTenant as withTenant } from './module-gate';
 import { actorOf, appendEvent } from '../db/events';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
+import { payFormulaRowInputs } from '../lib/pay-formula-input';
+import { divideFormulaDecimal, PayFormulaError as FormulaLanguageError } from '../lib/pay-formula-language';
+import { PayFormulaError } from '../lib/pay-formula-model';
 import {
   backPayLine,
   backPayRun,
@@ -123,11 +128,14 @@ import {
   BASIC_PAY_CODE,
   orpTotalClosure,
   payRuleDependencies,
+  PayRuleEvalError,
   planOrpTotals,
   resolvePayComponentSet,
+  type PayRuleFormulaRuntime,
+  type PayRuleScope,
   type ResolvablePayComponent,
 } from './pay-rule';
-import { payrollComponentRows } from './pay-formula-runtime';
+import { payrollComponentRows, preparePayFormulaRuntimeTx } from './pay-formula-runtime';
 import { readPayrollIndividualLedgerTx } from './payroll-formula-inputs';
 import { unpaidDaysByEmployment } from './payroll';
 import { insertIndividualTxnsTx } from './payroll-individual-txn';
@@ -156,6 +164,7 @@ export const BACK_PAY_REVIEW_REASONS = [
   'nonPayableItem',
   'noBaselineSalary',
   'unpaidLeaveInPeriod',
+  'formulaNotReadBack',
 ] as const;
 export type BackPayReviewReason = (typeof BACK_PAY_REVIEW_REASONS)[number];
 
@@ -363,12 +372,153 @@ export function ruleReadsHours(
   return payRuleDependencies(rule).some((dep) => ruleReadsHours(dep, byCode, seen));
 }
 
+/** What the payslip itself says it paid for one pay item: a processed run's lines, or an imported month's. */
+function paidOnPayslip(statutory: unknown, code: string): number {
+  const saved = (statutory ?? {}) as { componentLines?: unknown; importedLines?: unknown };
+  const lines = [saved.componentLines, saved.importedLines].flatMap((l) => (Array.isArray(l) ? (l as { code?: unknown; amount?: unknown }[]) : []));
+  return round2(lines.reduce((sum, l) => (String(l.code ?? '').trim().toUpperCase() === code ? sum + (Number(l.amount) || 0) : sum), 0));
+}
+
+/** One value a formula read while it was calculated: what it asked for, and the answer. */
+type FormulaRead = { code: string; args: { type: string; value: unknown }[]; value: { type: string; value: unknown } };
+type FormulaCalculation = Pick<Awaited<ReturnType<typeof preparePayFormulaRuntimeTx>>, 'runtime' | 'applied' | 'evaluations'>;
+const readKey = (r: FormulaRead) => JSON.stringify([r.code, ...r.args.map((a) => [a.type, a.value])]);
+/** Everything one calculation of an item stands on: the formula revision, each value it read, and the amount. */
+const calculationProof = (c: { revisionId: string; amount: string; reads: FormulaRead[] }) =>
+  JSON.stringify([c.revisionId, c.amount, c.reads.map((r) => [readKey(r), r.value.type, r.value.value])]);
+/** The formula runtime's own "I cannot answer that". Anything else, a database error above all, is a real failure. */
+const isFormulaRefusal = (error: unknown) =>
+  error instanceof PayFormulaError || error instanceof FormulaLanguageError || error instanceof PayRuleEvalError;
+
+/**
+ * THE PAY ITEMS A SAVED FORMULA WORKS OUT (Pay Formula Builder), for one payslip at the old and the new salary.
+ *
+ * Both calculations use the payroll run's own formula runtime, prepared once from the sources of the paid month. The
+ * formula, the employee's record and the month's entries may all have changed since, so nothing is taken on trust: the run
+ * saved each calculation (`pay_formula_evaluation`) with the formula revision, every value it read and the amount, and
+ *  1. the calculation at the OLD salary must give back exactly that, and
+ *  2. the calculation at the NEW salary may read only what the old one read. A salary that takes another branch of the
+ *     formula would otherwise read a value nobody can show that month had. Nor may it read the result of a month this
+ *     back pay changes too ({#AnotherPayItems}): that payslip still holds the amount before the change.
+ * An item that fails either, or that the run saved nothing for, is in `notReadBack`, and the caller lists it for review
+ * without a figure. Its amount stands at 0 inside the calculation only so that the other items can still be worked out.
+ *
+ * Read-only, like the rest of this engine: these calculations are never saved as payroll evidence.
+ */
+async function paidMonthFormulasTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: {
+    slip: { id: string; batchId: string; statutory: unknown };
+    employmentId: string;
+    period: string;
+    factor: number;
+    /** The earliest month this back pay changes for the employee. */
+    changedFrom: string;
+    rows: readonly ResolvablePayComponent[];
+    oldScope: PayRuleScope;
+    newScope: PayRuleScope;
+  },
+) {
+  const keyOf = (code: string) => code.trim().toUpperCase();
+  // A run that was processed again keeps the earlier calculations too. The payslip's own were written with it.
+  const saved = await tx.execute<{
+    code: string; companyId: string; revisionId: string; amount: string; reads: FormulaRead[]; cycleId: string; asOf: string;
+    factor: string | null; rowProration: { numerator: number; denominator: number } | null;
+  }>(sql`select e.component_code as code, e.company_id as "companyId", e.revision_id as "revisionId", e.amount, e.payload->'reads' as reads,
+      e.payload->'sources'->'context'->>'cycleId' as "cycleId", e.payload->'sources'->'context'->>'asOf' as "asOf",
+      e.payload->'sources'->>'factor' as factor, e.payload->'sources'->'rowProration' as "rowProration"
+    from payslip p join pay_formula_evaluation e on e.tenant_id = p.tenant_id and e.batch_id = p.batch_id and e.employment_id = p.employment_id
+    where p.id = ${p.slip.id}::uuid and p.tenant_id = ${ctx.tenantId}::uuid
+      and (e.created_at = p.created_at
+        or coalesce(p.statutory->'formulaEvaluations', '[]'::jsonb) @> jsonb_build_array(jsonb_build_object('evaluationId', e.id::text)))
+    order by e.id`);
+  const savedOf = (code: string) => saved.filter((s) => keyOf(s.code) === code);
+
+  const byFormula = p.rows.filter((r) => r.rule?.kind === 'formula_builder');
+  const codes = new Set(byFormula.map((r) => keyOf(r.code)));
+  // 5bca6164 — an item whose own dates cut into the month was prorated by its own days, and the run saved them.
+  for (const code of codes) {
+    const rows = byFormula.filter((r) => keyOf(r.code) === code);
+    const own = savedOf(code);
+    if (rows.length === 1 && own.length === 1 && own[0].rowProration) rows[0].prorationRatio = own[0].rowProration;
+  }
+
+  let atOld: FormulaCalculation | null = null;
+  let atNew: FormulaCalculation | null = null;
+  if (saved.length > 0) {
+    const { companyId, cycleId, asOf } = saved[0];
+    const proration = (p.slip.statutory as { reportContext?: { proration?: { factor?: unknown } } } | null)?.reportContext?.proration?.factor;
+    const basic = String(p.oldScope.basic), proratedBasic = String(p.oldScope.proratedBasic);
+    try {
+      const prepared = await preparePayFormulaRuntimeTx(
+        tx, ctx,
+        { companyId, employmentId: p.employmentId, period: p.period, cycleId, asOf, currentCode: '', input: '0' },
+        {
+          components: p.rows, scope: p.oldScope, basic, proratedBasic, batchId: p.slip.batchId,
+          legacyFactor: typeof proration === 'number' ? proration : p.factor,
+          // The run's own exact factor, saved with every row it prorated. Without one, no formula row used a factor.
+          factor: saved.find((s) => s.factor != null && !s.rowProration)?.factor ?? divideFormulaDecimal(proratedBasic, basic),
+        },
+      );
+      atNew = prepared.atBasic({ basic: p.newScope.basic, proratedBasic: p.newScope.proratedBasic ?? 0, scope: p.newScope });
+      atOld = prepared;
+    } catch (error) {
+      if (!isFormulaRefusal(error)) throw error;
+    }
+  }
+
+  const refused = new Set<string>();
+  const runtimeOf = (calculation: FormulaCalculation | null): PayRuleFormulaRuntime => ({
+    resolve(rule, component, orpTotal) {
+      try {
+        if (calculation) return calculation.runtime.resolve(rule, component, orpTotal);
+      } catch (error) {
+        if (!isFormulaRefusal(error)) throw error;
+      }
+      refused.add(keyOf(component.code));
+      return '0';
+    },
+    publish(code, components) {
+      try {
+        calculation?.runtime.publish(code, components);
+      } catch (error) {
+        if (!isFormulaRefusal(error)) throw error;
+        refused.add(keyOf(code));
+      }
+    },
+  });
+  const calculated = (calculation: FormulaCalculation | null, code: string) =>
+    (calculation?.evaluations ?? []).filter((e) => keyOf(e.componentCode) === code)
+      .map((e) => ({ revisionId: e.formula.revisionId, amount: e.amount, reads: e.reads as FormulaRead[] }));
+  const proven = (code: string) => {
+    const before = calculated(atOld, code);
+    const known = new Set(before.flatMap((c) => c.reads.map(readKey)));
+    const stands = (r: FormulaRead) =>
+      r.code === 'Basic' || (known.has(readKey(r)) && !(r.code === 'AnotherPayItems' && String(r.args[1]?.value) >= p.changedFrom));
+    const proofs = (list: Parameters<typeof calculationProof>[0][]) => list.map(calculationProof).sort().join('\n');
+    return before.length > 0 && proofs(before) === proofs(savedOf(code))
+      && calculated(atNew, code).every((c) => c.reads.every(stands));
+  };
+  return {
+    atOld: runtimeOf(atOld),
+    atNew: runtimeOf(atNew),
+    /** Ask only after both calculations: the pay codes no figure can be given for. */
+    notReadBack: () => new Set([...refused, ...[...codes].filter((code) => !proven(code))]),
+    /** What the runtime pays for one formula row, proration and rounding included; undefined for any other row. */
+    amounts: (row: ResolvablePayComponent) => {
+      const old = atOld?.applied.get(row), reworked = atNew?.applied.get(row);
+      return old === undefined || reworked === undefined ? undefined : { old: Number(old), new: Number(reworked) };
+    },
+  };
+}
+
 /**
  * Compute every arrears line for one company, for the given compensation revisions.
  *
  * Read-only: it opens no batch, writes no payslip and touches nothing the payroll engine owns.
  */
-async function computeLinesTx(tx: Tx, p: { candidates: ArrearsCandidate[] }): Promise<ComputedLine[]> {
+async function computeLinesTx(tx: Tx, ctx: SessionContext, p: { candidates: ArrearsCandidate[] }): Promise<ComputedLine[]> {
   const out: ComputedLine[] = [];
   const empIds = [...new Set(p.candidates.map((c) => c.employmentId))];
   if (empIds.length === 0) return out;
@@ -413,6 +563,12 @@ async function computeLinesTx(tx: Tx, p: { candidates: ArrearsCandidate[] }): Pr
   const { members: orpMembers } = planOrpTotals(catalog);
   const ruleByCode = new Map<string, PayRule | null>(catalog.map((c) => [c.code.trim().toUpperCase(), c.rule]));
   const catalogById = new Map(catalog.map((c) => [c.id, c]));
+
+  const changedFrom = new Map<string, string>();
+  for (const c of p.candidates) for (const period of c.affectedPeriods) {
+    const first = changedFrom.get(c.employmentId);
+    if (!first || period < first) changedFrom.set(c.employmentId, period);
+  }
 
   for (const cand of p.candidates) {
     const history = historyByEmp.get(cand.employmentId) ?? [];
@@ -576,7 +732,10 @@ async function computeLinesTx(tx: Tx, p: { candidates: ArrearsCandidate[] }): Pr
           nonPayable: c.nonPayable,
           isNonPayable: c.nonPayable,
           prorate: r.prorateOverride ?? c.prorates,
+          prorates: c.prorates,
+          prorateOverride: r.prorateOverride,
           rounding: c.rounding,
+          ...payFormulaRowInputs({ amount: r.amount }),
         });
       }
       for (const r of batchComps) {
@@ -596,7 +755,9 @@ async function computeLinesTx(tx: Tx, p: { candidates: ArrearsCandidate[] }): Pr
           // r168 — a BATCH row is a one-off and must NOT count towards the fixed_allowances aggregate.
           oneOff: true,
           prorate: c.prorates,
+          prorates: c.prorates,
           rounding: c.rounding,
+          ...payFormulaRowInputs({ amount: r.amount }),
         });
       }
 
@@ -612,24 +773,49 @@ async function computeLinesTx(tx: Tx, p: { candidates: ArrearsCandidate[] }): Pr
         // `paidBasic` and `reworkedBasic` ARE basic × the run's own factor — the same quantity the kernel
         // calls basicGross and exposes as `prorated_basic` — so the two recomputes read the figure this
         // batch actually paid, and the one it would now pay, rather than a second derivation of either.
-        // db45b286 — an ORP total also adds the month's one-off entries, at the amount that run paid. They are read only when
-        // an item of this month is worked out from a total, and give the total its amounts; none is an arrears line itself.
-        const oneOffs: ResolvablePayComponent[] = orpTotalClosure(catalog, { codes: entries.map((e) => e.code), withoutMembers: true }).totals.size === 0 ? []
-          : payrollComponentRows({ recurring: [], batch: [], ledger: await readPayrollIndividualLedgerTx(tx, { batchId: slip.batchId, employmentIds: [cand.employmentId] }) }).map((r) => ({ ...r, rule: null, oneOff: true }));
+        // db45b286 — an ORP total also adds the month's one-off entries, at the amount that run paid, and a saved formula can
+        // read one. They are read only when an item of this month needs them; none is an arrears line itself.
+        const needsOneOffs = entries.some((e) => e.rule?.kind === 'formula_builder')
+          || orpTotalClosure(catalog, { codes: entries.map((e) => e.code), withoutMembers: true }).totals.size > 0;
+        const oneOffs: ResolvablePayComponent[] = !needsOneOffs ? []
+          : payrollComponentRows({ recurring: [], batch: [], ledger: await readPayrollIndividualLedgerTx(tx, { batchId: slip.batchId, employmentIds: [cand.employmentId] }) });
         const paid = [...entries, ...oneOffs];
-        const oldResolved = resolvePayComponentSet(paid, {
-          ...base, basic: oldBasic, proratedBasic: paidBasic, components: { [BASIC_PAY_CODE]: oldBasic }, orpTotals: { basic: oldBasic, members: orpMembers },
+        const scopeAt = (basic: number, proratedBasic: number): PayRuleScope => ({
+          ...base, basic, proratedBasic, components: { [BASIC_PAY_CODE]: basic }, orpTotals: { basic, members: orpMembers },
         });
-        const newResolved = resolvePayComponentSet(paid, {
-          ...base, basic: newBasic, proratedBasic: reworkedBasic, components: { [BASIC_PAY_CODE]: newBasic }, orpTotals: { basic: newBasic, members: orpMembers },
-        });
+        const oldScope = scopeAt(oldBasic, paidBasic);
+        const newScope = scopeAt(newBasic, reworkedBasic);
+        // An item worked out by a saved formula needs the sources the payroll run gave the same evaluator.
+        const formulas = paid.some((c) => c.rule?.kind === 'formula_builder')
+          ? await paidMonthFormulasTx(tx, ctx, {
+            slip, employmentId: cand.employmentId, period, factor, changedFrom: changedFrom.get(cand.employmentId) ?? period, rows: paid, oldScope, newScope,
+          })
+          : null;
+        const oldResolved = resolvePayComponentSet(paid, { ...oldScope, formulaBuilder: formulas?.atOld });
+        const newResolved = resolvePayComponentSet(paid, { ...newScope, formulaBuilder: formulas?.atNew });
+        const notReadBack = formulas?.notReadBack() ?? new Set<string>();
+        const listed = new Set<string>();
         for (const [i, e] of entries.entries()) {
-          if (e.code.trim().toUpperCase() === BASIC_PAY_CODE) continue; // inert in the kernel; already paid above
-          const oldVal = round2(applyProration(oldResolved[i], e.prorate, factor, e.rounding));
-          const newVal = round2(applyProration(newResolved[i], e.prorate, factor, e.rounding));
-          if (Math.abs(newVal - oldVal) < 0.01) continue; // this item does not follow basic — nothing to pay
+          const code = e.code.trim().toUpperCase();
+          if (code === BASIC_PAY_CODE) continue; // inert in the kernel; already paid above
           // An item worked out from an ORP total also reads whatever the items of that total read.
-          if ([...orpTotalClosure(catalog, { codes: [e.code] }).codes].some((code) => ruleReadsHours(code, ruleByCode))) {
+          const reads = () => [...orpTotalClosure(catalog, { codes: [e.code] }).codes];
+          const readsHours = () => reads().some((c) => ruleReadsHours(c, ruleByCode));
+          if (notReadBack.size > 0 && reads().some((c) => notReadBack.has(c))) {
+            // No figure of this item can be stood behind, so the line shows what the payslip paid and claims nothing.
+            if (listed.has(code)) continue;
+            listed.add(code);
+            out.push(line({
+              payCode: e.code, payItemName: e.name, oldAmount: paidOnPayslip(slip.statutory, code), needsReview: true,
+              reviewReason: readsHours() ? 'hoursNotStored' : e.isNonPayable ? 'nonPayableItem' : 'formulaNotReadBack',
+            }));
+            continue;
+          }
+          const byFormula = formulas?.amounts(e);
+          const oldVal = byFormula ? byFormula.old : round2(applyProration(oldResolved[i], e.prorate, factor, e.rounding));
+          const newVal = byFormula ? byFormula.new : round2(applyProration(newResolved[i], e.prorate, factor, e.rounding));
+          if (Math.abs(newVal - oldVal) < 0.01) continue; // this item does not follow basic — nothing to pay
+          if (readsHours()) {
             out.push(line({ payCode: e.code, payItemName: e.name, oldAmount: oldVal, needsReview: true, reviewReason: 'hoursNotStored' }));
             continue;
           }
@@ -718,7 +904,7 @@ export function calculateBackPay(
     const candidates = await detectArrearsTx(tx, { companyId: p.companyId });
     const wanted = p.compensationIds && p.compensationIds.length > 0 ? new Set(p.compensationIds) : null;
     const selected = wanted ? candidates.filter((c) => wanted.has(c.compensationId)) : candidates;
-    const lines = await computeLinesTx(tx, { candidates: selected });
+    const lines = await computeLinesTx(tx, ctx, { candidates: selected });
     if (lines.length === 0) throw new BackPayNothingToCalculateError();
 
     const [run] = await tx
@@ -779,9 +965,13 @@ export type BackPayGridRow = {
   payCode: string;
   payItemName: string;
   /** period → { old, new, diff } — the "one line per pay item, one column per affected month" grid. */
-  byPeriod: Record<string, { old: number; new: number | null; diff: number }>;
+  byPeriod: Record<string, { old: number; new: number | null; diff: number; needsReview: boolean }>;
+  /** The months that could be calculated. A month that needs review adds nothing, here or to what posts. */
   total: number;
+  /** At least one month of this item needs review. */
   needsReview: boolean;
+  /** At least one month was calculated, so `total` is a figure and not an empty sum. */
+  hasFigure: boolean;
   reviewReason: BackPayReviewReason | null;
 };
 
@@ -854,17 +1044,21 @@ export function backPayRunDetail(ctx: SessionContext, runId: string): Promise<Ba
           byPeriod: {},
           total: 0,
           needsReview: false,
+          hasFigure: false,
           reviewReason: null,
         } satisfies BackPayGridRow);
       row.byPeriod[l.affectedPeriod] = {
         old: Number(l.oldAmount),
         new: l.newAmount == null ? null : Number(l.newAmount),
         diff: Number(l.difference),
+        needsReview: l.needsReview,
       };
       row.total = round2(row.total + Number(l.difference));
       if (l.needsReview) {
         row.needsReview = true;
         row.reviewReason = (l.reviewReason as BackPayReviewReason | null) ?? row.reviewReason;
+      } else {
+        row.hasFigure = true;
       }
       rowByKey.set(key, row);
     }
@@ -874,7 +1068,7 @@ export function backPayRunDetail(ctx: SessionContext, runId: string): Promise<Ba
 
     const perEmpMap = new Map<string, { employmentId: string; employeeName: string; employeeCode: string | null; total: number }>();
     for (const r of rows) {
-      if (r.needsReview) continue; // asserts no figure — excluded from what posts
+      if (!r.hasFigure) continue; // asserts no figure — excluded from what posts
       const hit = perEmpMap.get(r.employmentId) ?? {
         employmentId: r.employmentId,
         employeeName: r.employeeName,
