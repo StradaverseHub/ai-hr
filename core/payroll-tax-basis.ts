@@ -419,6 +419,7 @@ export async function planTaxBasisPreviewTx(tx:Tx,selection:TaxBasisSelection,ch
  * first, and still lets the planner order the rest. It changes how a statement is planned, never its rows, and is put back
  * before any other statement. Only statements that join at most three tables themselves may run inside. */
 async function steadyPayslipReadsTx<T>(tx:Tx,read:()=>Promise<T>):Promise<T>{
+ if((globalThis as {__noSteady?:boolean}).__noSteady)return read();
  const [planner]=await tx.execute<{before:string}>(sql`select current_setting('join_collapse_limit') as before`);
  await tx.execute(sql`select set_config('join_collapse_limit','3',true)`);
  // A failed statement ends the transaction, and the setting with it: only a completed read has anything to put back.
@@ -427,6 +428,14 @@ async function steadyPayslipReadsTx<T>(tx:Tx,read:()=>Promise<T>):Promise<T>{
  return value;
 }
 async function computeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection):Promise<Omit<TaxBasisPreview,'previewId'|'previewHash'|'createdAt'|'expiresAt'>>{
+ const diag=(globalThis as {__taxPlan?:{explain:boolean;out:(s:string)=>void;set?:[string,string][]}}).__taxPlan;
+ for(const [k,v] of diag?.set??[])await tx.execute(sql`select set_config(${k},${v},true)`);
+ if(diag){const real=tx;tx=new Proxy(real,{get(t,k){if(k!=='execute'){const v=Reflect.get(t,k);return typeof v==='function'?v.bind(t):v;}
+  return async(q:ReturnType<typeof sql>)=>{const head=JSON.stringify((q as unknown as {queryChunks:unknown[]}).queryChunks?.map(c=>(c as {value?:unknown}).value??'').flat().join('?')).slice(0,150);
+   const at=performance.now(),rows=await t.execute(q),ms=Math.round(performance.now()-at);
+   if(ms>=40)diag.out('STMT '+ms+' ms '+head);
+   if(diag.explain&&ms>=250&&/^"\s*select/.test(head)){const plan=await t.execute<Record<string,string>>(sql`explain (analyze,buffers,settings) ${q}`);diag.out(plan.map(r=>Object.values(r)[0].slice(0,420)).join('\n'));}
+   return rows;};}}) as Tx;}
  await permission(tx,ctx,selection.companyId);
  const [company]=await tx.execute<{name:string;country:string}>(sql`select legal_name as name,country from company where id=${selection.companyId}::uuid and archived_at is null`);if(!company)fail('Company is unavailable.');
  const settings=await settingsTx(tx);const settingsHash=hash(settings);
