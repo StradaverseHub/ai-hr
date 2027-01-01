@@ -79,10 +79,11 @@ describe("the employee's own competency self-assessment, with real row security"
   });
 
   it("is nobody else's: not the manager's, not a colleague's", async () => {
-    for (const who of [mgr, peer]) {
+    // The manager can open the review but it is not theirs; a colleague cannot open it at all.
+    for (const [who, why] of [[mgr, 'This action is not assigned to you.'], [peer, 'Assessment not found or access has been removed.']] as const) {
       await expect(getCompetencySelf(who, reviewId)).rejects.toThrow();
-      await expect(saveCompetencyAnswers(who, reviewId, { 'a-now': 'yes' })).rejects.toThrow();
-      await expect(saveCompetencyRemark(who, reviewId, WORDS)).rejects.toThrow();
+      await expect(saveCompetencyAnswers(who, reviewId, { 'a-now': 'yes' })).rejects.toThrow(why);
+      await expect(saveCompetencyRemark(who, reviewId, WORDS)).rejects.toThrow(why);
       await expect(submitCompetencySelf(who, reviewId)).rejects.toThrow();
     }
     expect((await stored()).competencies).toMatchObject([{ self: null }, { self: null }]);
@@ -96,7 +97,7 @@ describe("the employee's own competency self-assessment, with real row security"
   it('refuses a remark over 300 words whole, never trimmed', async () => {
     expect(await saveCompetencyRemark(self, reviewId, 'word '.repeat(300))).toEqual({ ok: true });
     expect(await saveCompetencyRemark(self, reviewId, 'word '.repeat(301))).toMatchObject({ ok: false, error: expect.stringContaining('301 words') });
-    expect((await stored()).competencySelfRemark.split(' ')).toHaveLength(300);
+    expect((await getCompetencySelf(self, reviewId))!.card.overallRemark.split(' ')).toHaveLength(300);
   });
 
   it('writes nothing once the date has passed, and says when', async () => {
@@ -114,18 +115,35 @@ describe("the employee's own competency self-assessment, with real row security"
     const drafts = async () => (await owner.db.select().from(schema.assessmentDraft).where(eq(schema.assessmentDraft.reviewId, reviewId))).length;
     const reply = { revision: 1, messages: [{ id: randomUUID(), role: 'assistant', text: 'Noted.', at: new Date().toISOString(), kind: 'update' }] };
 
-    it('goes to the saved answers, the same ones the card shows, and never submits', async () => {
+    it('goes to their saved draft, the same answers the card shows, never the shared row, and never submits', async () => {
       talk.sendReviewMessage.mockImplementationOnce(async () => { await draft({ 'a-now': 'yes', 'a-next': null }); return { ...reply, draftUpdated: true }; });
       const said = await askCompetencyAgent(self, reviewId, null, 'Demonstrate for the first one');
       expect(said).toMatchObject({ ok: true, revision: 1, card: { answered: 1, status: 'pending' }, say: expect.stringContaining('Skill A') });
-      expect([((await stored()).competencies as { self: unknown }[]).map((c) => c.self), await drafts()]).toEqual([['yes', null], 0]);
+      expect([((await stored()).competencies as { self: unknown }[]).map((c) => c.self), await drafts()]).toEqual([[null, null], 1]);
     });
-    it('never brings back an older private draft over the saved answers', async () => {
-      await draft({ 'a-now': 'no', 'a-next': 'no' }, 'Old words');
+    it('leaves no draft behind when they had saved nothing and the reading answers nothing', async () => {
+      talk.sendReviewMessage.mockImplementationOnce(async () => { await draft({ 'a-now': null, 'a-next': null }); return { ...reply, draftUpdated: true }; });
+      expect(await askCompetencyAgent(self, reviewId, null, 'Tell me more')).toMatchObject({ ok: true, card: { answered: 0 } });
+      expect(await drafts()).toBe(0);
+    });
+    it('leaves what they saved as it was when the words change nothing', async () => {
+      await saveCompetencyRemark(self, reviewId, WORDS);
       await saveCompetencyAnswers(self, reviewId, { 'a-now': 'yes' });
-      talk.sendReviewMessage.mockImplementationOnce(async () => { expect(await drafts()).toBe(0); return { ...reply, draftUpdated: false }; });
-      await askCompetencyAgent(self, reviewId, null, 'What is Skill A?');
-      expect(await stored()).toMatchObject({ competencySelfRemark: '', competencies: [{ self: 'yes' }, { self: null }] });
+      talk.sendReviewMessage.mockImplementationOnce(async () => ({ ...reply, draftUpdated: false }));
+      const said = await askCompetencyAgent(self, reviewId, null, 'What is Skill A?');
+      expect(said).toMatchObject({ ok: true, card: { answered: 1, overallRemark: WORDS } });
+      expect(await stored()).toMatchObject({ competencySelfRemark: '', competencies: [{ self: null }, { self: null }] });
+    });
+    it('changes only what the words changed: a reading that drops an answer does not blank it', async () => {
+      await saveCompetencyRemark(self, reviewId, WORDS);
+      await saveCompetencyAnswers(self, reviewId, { 'a-now': 'yes' });
+      talk.sendReviewMessage.mockImplementationOnce(async () => {
+        await owner.db.update(schema.assessmentDraft).set({ payload: { kind: 'competency_self', sections: {}, remark: WORDS, answers: { 'a-now': { answer: null, remark: '' }, 'a-next': { answer: 'no', remark: '' } } } })
+          .where(eq(schema.assessmentDraft.reviewId, reviewId));
+        return { ...reply, draftUpdated: true };
+      });
+      const said = await askCompetencyAgent(self, reviewId, null, 'Not yet for the second one');
+      expect(said).toMatchObject({ ok: true, card: { answered: 2, overallRemark: WORDS } });
     });
     it("is not open to the manager, and sends nothing once the date has passed", async () => {
       talk.sendReviewMessage.mockClear();

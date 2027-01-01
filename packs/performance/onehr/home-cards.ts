@@ -246,7 +246,7 @@ export function deriveHomeBlock(input: {
     competency: !policy.modules.tm || review.competencies.length === 0 ? null
       : review.competencyStatus === 'reviewed' ? 'reviewed' : review.competencyStatus === 'submitted' ? 'withManager' : 'notSubmitted',
     ...(policy.modules.tm && review.competencies.length > 0 && review.competencyStatus === 'reviewed'
-      ? { competencyDemonstrated: { done: review.competencies.filter((c) => c.manager === 'yes').length, total: review.competencies.length } } : {}),
+      ? { competencyDemonstrated: { done: review.competencies.filter((c) => (c.manager ?? c.self) === 'yes').length, total: review.competencies.length } } : {}),
     feedback360: review.result?.feedbackReleased ? 'released' : 'notReleased',
     careerTarget: target ? { state: 'set', title: target.jobTitle || target.name } : { state: 'notSet' },
   };
