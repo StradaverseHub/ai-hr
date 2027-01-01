@@ -199,6 +199,7 @@
  "removeAssessmentEvidenceFile",
  "renameCalibrationGroup",
  "reopenAssessmentPlan",
+ "reopenOnehrKpiResults",
  "requestPeerFeedback",
  "respondOnehrEvidence",
  "retireCalibrationGroup",

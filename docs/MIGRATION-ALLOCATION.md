@@ -1,3 +1,35 @@
+# Performance: development plans and career answers, 30 December 2026
+
+Reserve ten migrations. PROVISIONAL: for the release coordinator to confirm. They follow `12270_onehr_supporting_file_rules` in this order.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `12280_onehr_plan_privacy` | `15680` | `1795495012280` | `ac1a17efda15579d040be5a01a4229a2697e7374f47b4d7338b95625fb7f6d4f` |
+| `12290_onehr_career_plan_year` | `15690` | `1795495012290` | `5dff9e75a008baf40422aa77a3791f7635a024cde19b2555621fbf3598e3bb23` |
+| `12300_onehr_plan_event_privacy` | `15700` | `1795495012300` | `9a7e948f11d65caaaf939ec092cef6b4cc76e00cb869bd146dfcd64e8a6b23b7` |
+| `12310_onehr_plan_reminder_status` | `15710` | `1795495012310` | `1cc3d92791fe6b476c26b987863e3462e9a356356301d05492e3eb32c0f248da` |
+| `12320_onehr_plan_admin_reading` | `15720` | `1795495012320` | `eaa308fcc9555c5165add5953cf6931cc32f48f7f1b9371b20561201f683da1c` |
+| `12330_onehr_evidence_event_read` | `15730` | `1795495012330` | `d8fa42575c02aa0c9b28d9e631ab89a430d7b747644cbcff8a0f46040514a697` |
+| `12340_onehr_review_task_facts` | `15740` | `1795495012340` | `03882aa1c17b1dc7cfef237b9f215d2b74e49826fca55beb98f7952ca98c808f` |
+| `12350_audit_chain_reader` | `15750` | `1795495012350` | `0f6e0f05eb57184b06f39c64bc078c9c86f20c7b51852c6ea02d0982234412e3` |
+| `12360_onehr_feedback_event_rule` | `15760` | `1795495012360` | `6a9f9715f012d2d799b18ed78914db0b447b7a1bfa12d722d47fc118c4792cf8` |
+| `12370_onehr_review_event_read` | `15770` | `1795495012370` | `73a07cd5893a1221fc440c330574c5ec7f7bd859e1ea18530428db7164a81e74` |
+
+A lower number arriving after a higher one is applied would be silently skipped, so nothing below 12370 may be installed after it.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. They apply as the
+restricted owner. This record carries no deployment authority.
+
+- 12280: who reads and changes a development plan, career answer and KPI answer at each stage.
+- 12290: a career answer is read for its own plan year.
+- 12300: the read rule for the plan and KPI events, with the Audit Trail anchor digest moved to match.
+- 12310: reminders read plan status through one function.
+- 12320: administrators read plans and career answers in their own scope.
+- 12330: the evidence note event joins the 12300 rule.
+- 12340: reminders read review facts through one function.
+- 12350: the audit chain check reads through one function.
+- 12360: the 360 card event rule and the Talent Box source, stated once with the plan year rule. Needs 12130 and 12290.
+- 12370: seven review events join the 12300 rule. Needs 12350 and 12360.
+
 # Performance: KPI scores and files, 30 December 2026
 
 Reserve three migrations. PROVISIONAL: for the release coordinator to confirm. They follow `12240_onehr_360_reviewer_follows_line` in this order.

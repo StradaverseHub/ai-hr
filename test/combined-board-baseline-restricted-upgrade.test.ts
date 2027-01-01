@@ -493,6 +493,21 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  // 12260: the competency self figure waits for submission; restates the capture function only. PROVISIONAL.
  {idx:15660,version:'7',when:1795495012260,tag:'12260_onehr_competency_self_waits',breakpoints:true},
  {idx:15670,version:'7',when:1795495012270,tag:'12270_onehr_supporting_file_rules',breakpoints:true},
+ // 29 Dec 2026 (Performance plan privacy, 12280, PROVISIONAL) — nobody but the person reads or writes a draft plan: guards and functions, no table. Additive.
+ {idx:15680,version:'7',when:1795495012280,tag:'12280_onehr_plan_privacy',breakpoints:true},
+ // A summary reads the career words of its own plan year.
+ {idx:15690,version:'7',when:1795495012290,tag:'12290_onehr_career_plan_year',breakpoints:true},
+ // Who reads older plan and KPI entries of the event log.
+ {idx:15700,version:'7',when:1795495012300,tag:'12300_onehr_plan_event_privacy',breakpoints:true},
+ // The reminder job reads the status of a plan, not the plan.
+ {idx:15710,version:'7',when:1795495012310,tag:'12310_onehr_plan_reminder_status',breakpoints:true},
+ {idx:15720,version:'7',when:1795495012320,tag:'12320_onehr_plan_admin_reading',breakpoints:true},
+ {idx:15730,version:'7',when:1795495012330,tag:'12330_onehr_evidence_event_read',breakpoints:true},
+ {idx:15740,version:'7',when:1795495012340,tag:'12340_onehr_review_task_facts',breakpoints:true},
+ {idx:15750,version:'7',when:1795495012350,tag:'12350_audit_chain_reader',breakpoints:true},
+ // 30 Dec 2026 (360, 12360, PROVISIONAL) — The 360 card-event rule and the Talent Box evidence, stated once after the plan stream
+ {idx:15760,version:'7',when:1795495012360,tag:'12360_onehr_feedback_event_rule',breakpoints:true},
+ {idx:15770,version:'7',when:1795495012370,tag:'12370_onehr_review_event_read',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

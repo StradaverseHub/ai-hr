@@ -92,6 +92,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const id=await perf.addOnehrEvidence(self,reviewId,{kind:'delivery',body:'Delivered the release.',occurredOn:todayInKualaLumpur(),state:'shared',supersedesId:null,links:[]});
     await expect(perf.respondOnehrEvidence(self,id,'endorse','Own endorsement')).rejects.toThrow(/another author/);
     await perf.respondOnehrEvidence(mgr,id,'endorse','Verified delivery');await perf.respondOnehrEvidence(mgr,id,'dispute','A correction is needed');
+    expect((await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.tenantId,b.tenantId),eq(schema.domainEvent.eventType,'onehr.evidence-response-recorded'))).orderBy(schema.domainEvent.occurredAt,schema.domainEvent.id)).map(e=>e.payload)).toEqual([{fields:['stance','note']},{fields:['stance','note']}]);
     expect((await view(self)).evidence[0].responses.map(r=>r.stance)).toEqual(['dispute']);
     await expect(withTenant(self,tx=>tx.update(schema.onehrEvidence).set({responses:[]}).where(eq(schema.onehrEvidence.id,id)))) .rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/standing evidence response/)})});
     await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);
@@ -222,6 +223,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect((await view(a)).evidence.some(e=>e.id===id)).toBe(true);
     await perf.citeAssessmentEvidence(mgr,reviewId,id,entry.revision,'supports','moderation');entry=(await view(self)).evidence.find(e=>e.id===id)!;
     await perf.citeAssessmentEvidence(mgr,reviewId,id,entry.revision,'qualifies','moderation');entry=(await view(self)).evidence.find(e=>e.id===id)!;
+    expect((await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.tenantId,b.tenantId),eq(schema.domainEvent.eventType,'onehr.evidence-cited'))).orderBy(schema.domainEvent.occurredAt,schema.domainEvent.id)).map(e=>e.payload)).toEqual([{reviewId,fields:['stance']},{reviewId,fields:['stance']}]);
     expect(entry.citations).toHaveLength(1);expect(entry.citations[0]).toMatchObject({stance:'qualifies',decisionKind:'moderation',userId:mgr.userId});
     await perf.linkAssessmentEvidence(self,reviewId,id,entry.revision,{kind:'kpi',id:kpi.id},false);
     expect((await view(self)).evidence.find(e=>e.id===id)?.body).toBe('Delivered the improved programme.');
@@ -800,7 +802,12 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const competencies=current.competencies.map((c,index)=>({...c,skillTitle:'Service',skillLevel:index+1}));
     policy.profiles=[{...current,employmentIds:[subject.employmentId,peers[0].employmentId],competencies},{...current,id:targetId,name:'Advanced service',grade:'13',employmentIds:[peers[1].employmentId],competencies:competencies.map(c=>({...c,skillLevel:(c.skillLevel??1)+1}))}];
     await owner.db.update(schema.onehrCycle).set({policy}).where(eq(schema.onehrCycle.cycleId,cycleId));
-    await perf.saveOnehrPlan(self,reviewId,null,{career:{aspiration:'Grow service skills',mobility:'stay',mobilityNote:'',targetProfileId:targetId},goals:[]});
+    const career={aspiration:'Grow service skills',mobility:'stay',mobilityNote:'',targetProfileId:targetId};
+    await perf.saveOnehrPlan(self,reviewId,null,{career,goals:[]});
+    expect((await view(self)).careerTargetGap?.profile.id).toBe(targetId);
+    expect((await view(mgr)).careerTargetGap,'the target role is private until the plan is shared').toBeNull();
+    expect((await view(a)).careerTargetGap?.profile.id,'an administrator reads the draft plan').toBe(targetId);
+    await perf.saveOnehrPlan(self,reviewId,(await view(self)).plans[0].revision,{career,goals:[{id:randomUUID(),area:'Current skill',dueOn:'',onJob:'Practise the current skill',fromOthers:'',formalLearning:'',status:'not_started'}]},true);
     for(const ctx of [self,mgr,a]){
       const visible=await view(ctx);expect(visible.profile?.id).toBe(current.id);expect(visible.careerRoutes.length).toBeGreaterThan(0);expect(visible.careerDirections.length).toBeGreaterThan(0);expect(visible.careerTargetGap?.profile.id).toBe(targetId);
       for(const profile of [...visible.policy.profiles,...visible.careerRoutes.map(r=>r.profile),...visible.careerDirections,visible.careerTargetGap!.profile,visible.profile!])expect(profile).not.toHaveProperty('employmentIds');

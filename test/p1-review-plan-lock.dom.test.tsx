@@ -64,3 +64,37 @@ describe('own career plan on the review page', () => {
     expect(screen.queryByRole('button', { name: en.onehr.sharePlan })).toBeNull();
   });
 });
+
+describe('career profile controls the save would refuse', () => {
+  const careerProfile = { career: savedDraft.career, managerComment: 'Ready for wider work', revision: 1 };
+  const commentForm = () => document.querySelector('input[name="action"][value="career-comment"]');
+  const asManager = { self: false, manager: true, planReviewer: true, careerProfile };
+
+  it('offers the manager the comment form when this review\'s own year has a shared plan', async () => {
+    await show(view({ ...asManager, plans: [sharedPlan] }));
+    expect(commentForm()).not.toBeNull();
+  });
+  it('shows the manager the words only when this review\'s own year has no shared plan', async () => {
+    for (const plans of [[], [savedDraft]]) {
+      await show(view({ ...asManager, plans }));
+      expect(commentForm()).toBeNull();
+      expect(screen.getByText('Ready for wider work').tagName).toBe('P');
+      cleanup();
+    }
+  });
+});
+
+describe('the year-end plan form beside a later plan', () => {
+  const saveProfile = () => screen.queryByRole('button', { name: en.onehr.saveCareerProfile });
+
+  it('offers Save career profile while no later plan is started', async () => {
+    await show(view({ planLocked: false, plans: [savedDraft], careerInLaterPlan: false }));
+    expect(saveProfile()).not.toBeNull();
+  });
+  it('keeps the older draft and Share, but no Save career profile, once a later plan is started', async () => {
+    await show(view({ planLocked: false, plans: [savedDraft], careerInLaterPlan: true }));
+    expect(saveProfile()).toBeNull();
+    expect(document.querySelector('input[name="action"][value="plan"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: en.onehr.sharePlan })).toBeTruthy();
+  });
+});

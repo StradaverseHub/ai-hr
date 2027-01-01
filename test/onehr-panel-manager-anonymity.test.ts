@@ -331,7 +331,7 @@ describe('D-TM-01: a line manager cannot read raw 360 panel rows',()=>{
     }
   });
 
-  it('shows who submitted or declined a card, and when, in the event log to the super admin and the chain verifier only',async()=>{
+  it('shows who submitted or declined a card, and when, in the event log to the super admin only',async()=>{
     await assignAll();await submit(0);
     const second=(await perf.onehrAssignments(peers[1].ctx)).feedback[0];await perf.declineOnehrFeedback(peers[1].ctx,second.id);
     const types=['onehr.feedback-submitted','onehr.feedback-declined'];
@@ -341,9 +341,8 @@ describe('D-TM-01: a line manager cannot read raw 360 panel rows',()=>{
     });
     expect(await events(await entitledCtx(b,['super_admin']))).toEqual(types);
     for(const ctx of [a,mgr,self,peers[0].ctx,peers[1].ctx,peers[2].ctx])expect(await events(ctx)).toEqual([]);
-    // The chain verifier must read every chained row; the setting gives a non-administrator nothing.
-    expect(await events(a,true)).toEqual(types);
-    for(const ctx of [mgr,self,peers[2].ctx])expect(await events(ctx,true)).toEqual([]);
+    // The chain check reads the rows through its own function; the setting gives nobody anything.
+    for(const ctx of [a,mgr,self,peers[2].ctx])expect(await events(ctx,true)).toEqual([]);
     expect((await withTenant(a,tx=>tx.execute<{n:number}>(sql`select count(*)::int as n from domain_event where event_type not in (${types[0]},${types[1]})`)))[0].n).toBeGreaterThan(0);
   });
 });
