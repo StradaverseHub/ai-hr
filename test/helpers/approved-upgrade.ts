@@ -938,6 +938,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14590,when:1795495011190,tag:'11190_payroll_history_effective_steady_plan'},
  // 2 Jan 2027 (board 274894d1 revision 2, 11200, PROVISIONAL) — replacement public holidays are always on: every organisation without a switched-on version on the start date gets one in replacement_holiday_policy (which queues its employees), the index of the organisation's versions also names confirmed, app.replacement_holiday_cases is restated, and the kind replacement_holiday_effect leaves bulk_job_kind with its finished calculations. No case, attendance, payroll or leave row changes.
  {idx:14600,when:1795495011200,tag:'11200_replacement_holidays_always_on'},
+ // 2 Jan 2027 (board 77cc26d7 step 2, 11230, PROVISIONAL) — HR closes attendance: six new tables (a date and its state, each close with its lines, allowance periods, unlock and leave notes, and the check before a close), triggers that refuse a write on a closed date on attendance, attendance_punch, attendance_correction, attendance_day_adjustment, attendance_overtime_source, roster_assignment, employment_shift_arrangement and toil_accrual, two background job kinds, and overtime_source_subject asked once for each statement (the same rows). Follows 11220, which belongs to board a57a182b. No row is written, so a company that never closes keeps exactly what it had.
+ {idx:14630,when:1795495011230,tag:'11230_attendance_close'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1137,6 +1139,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11180_replacement_holiday_organisation_rule':'c44310fb58fc2f144263c8266ebe9fc35da5e34a671d362f31c0216c4eafd67a',
  '11190_payroll_history_effective_steady_plan':'83439aba85a63702d1767f71f006965f0e8f636f5b50ada78843a337f387cc99',
  '11200_replacement_holidays_always_on':'258c94c7164ac56a68a480bff80129fa5d2d0c95ff42ee06fe74059fc2dde022',
+ '11230_attendance_close':'cbee82a69ceac9fa01ffe6b02b5c0ea1b25cd915aafaa84069f77be96d49ff32',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -1,3 +1,26 @@
+# HR closes attendance (board 77cc26d7, step 2), 2 January 2027
+
+Reserve `11230_attendance_close`, journal index `14630`, timestamp `1795495011230`, SQL SHA-256
+`cbee82a69ceac9fa01ffe6b02b5c0ea1b25cd915aafaa84069f77be96d49ff32`. PROVISIONAL: allocated by the release
+coordinator on 2 January 2027. Follows `11220` (index `14620`), which belongs to board a57a182b and arrives first; `11210` is dropped and
+must not be used. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11230 may be
+installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation. Applies as the restricted owner.
+
+Six new tables: `attendance_close` (the state of an employee's date), `attendance_close_result` and `attendance_close_line` (each close, never
+changed), `attendance_close_allowance` (an allowance period whose last date was closed), `attendance_close_event` (unlocks and leave that
+changed a closed date) and `attendance_close_check` (what a check found, until HR closes it). Statement triggers named
+`zz_attendance_closed_*` on `attendance`, `attendance_punch`, `attendance_correction`, `attendance_day_adjustment`, `attendance_overtime_source`,
+`roster_assignment`, `employment_shift_arrangement` and `toil_accrual` refuse a write that changes a closed date. The policy
+`overtime_source_subject` is restated: the same rows, asked once for each statement instead of for every row. Two rows of `bulk_job_kind`:
+`attendance_close_check` and `attendance_close`. No existing row is written, so a company that never closes keeps exactly what it had.
+Creating the triggers makes writers of those eight tables wait until the migration ends (a few statements), and the policy readers of
+`attendance_overtime_source` too; `lock_timeout` is 5 seconds.
+Rollback: the previous build does not read these tables, and closed dates stay locked in the database; to lift the lock, set the dates to
+`unlocked` first. Evidence: `test/attendance-close-11230-upgrade.test.ts` (as the restricted owner, over existing rows),
+`test/attendance-close-11230-timing.test.ts` (the row rule at scale) and `test/attendance-close-row-rule-77cc26d7.test.ts` (the same rows, by role).
+This record carries no deployment authority.
+
 # Replacement public holidays are always on (board 274894d1, revision 2), 2 January 2027
 
 Reserve `11200_replacement_holidays_always_on`, journal index `14600`, timestamp `1795495011200`, SQL SHA-256

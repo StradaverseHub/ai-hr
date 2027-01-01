@@ -444,6 +444,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14590,version:'7',when:1795495011190,tag:'11190_payroll_history_effective_steady_plan',breakpoints:true},
  // 2 Jan 2027 (board 274894d1 revision 2, 11200, PROVISIONAL) — replacement public holidays are always on: every organisation without a switched-on version on the start date gets one in replacement_holiday_policy (which queues its employees), the index of the organisation's versions also names confirmed, app.replacement_holiday_cases is restated, and the kind replacement_holiday_effect leaves bulk_job_kind with its finished calculations. No case, attendance, payroll or leave row changes.
  {idx:14600,version:'7',when:1795495011200,tag:'11200_replacement_holidays_always_on',breakpoints:true},
+ // 2 Jan 2027 (board 77cc26d7 step 2, 11230, PROVISIONAL) — HR closes attendance: six new tables (a date and its state, each close with its lines, allowance periods, unlock and leave notes, and the check before a close), triggers that refuse a write on a closed date on attendance, attendance_punch, attendance_correction, attendance_day_adjustment, attendance_overtime_source, roster_assignment, employment_shift_arrangement and toil_accrual, two background job kinds, and overtime_source_subject asked once for each statement (the same rows). Follows 11220, which belongs to board a57a182b. No row is written, so a company that never closes keeps exactly what it had.
+ {idx:14630,version:'7',when:1795495011230,tag:'11230_attendance_close',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
