@@ -7261,6 +7261,7 @@
     "otRangeFollowsShift": "Giờ bắt đầu theo ca của ngày này.",
     "otRangeHasOvertime": "Bạn đã có đơn tăng ca cho ngày này.",
     "otRangeHasRequest": "Một yêu cầu chấm công khác cho ngày này đang chờ.",
+    "otRangeAttendanceClosed": "HR đã đóng chấm công của ngày này.",
     "otRangeHasApproved": "Tăng ca đã được duyệt cho ngày này.",
     "otRangeHasCounted": "Tăng ca của ngày này đã được duyệt và tính.",
     "otRangeHasCreditRequest": "Bạn có yêu cầu tín dụng nghỉ bù đang mở cho ngày này.",

@@ -53,6 +53,7 @@ export {startNightlyAutoPreplannedOvertime} from '../../core/attendance-auto-ove
 
 export * from '../../core/attendance-clock-data';
 export { ClockDataChangedError, AttendancePayrollClosedError } from '../../core/attendance-punch-change';
+export { AttendanceClosedError, isAttendanceClosedRefusal } from '../../core/attendance-close-guard';
 
 export * from '../../core/attendance-rotation';
 export * from '../../core/attendance-workflow';
@@ -74,6 +75,12 @@ export * from '../../core/attendance-shortfall';
 export {attendancePayResultsTx,attendancePayMonthsFor} from './pay-results';
 export {ATTENDANCE_PAY_PAGE_MAX,attendancePayListPage,attendancePayChunkTx,attendancePayEmployee,attendancePayForDates,attendancePayFilters,attendancePayUnsentTx,attendancePayUnsentCompanies,
   type AttendancePayEmployee,type AttendancePayFilter,type AttendancePayListRow,type AttendancePayUnsent,type AttendancePayUnsentCompany} from './pay-results-list';
+
+// Board 77cc26d7, step 2 — closing attendance: the check and the close (background jobs), unlocking, the status of a range and the history of a date.
+export {attendanceCloseAccess,startAttendanceCloseCheck,readAttendanceCloseCheck,startAttendanceClose,readAttendanceClose,stopAttendanceClose,unlockAttendance,attendanceCloseStates,attendanceCloseStatesTx,
+  storedCloseDays,storedCloseDaysTx,attendanceCloseHistory,type AttendanceCloseState,type CloseCheckRow,type CloseHistoryEntry,type StoredCloseDay} from './close';
+export {AttendanceCloseRefused} from './close-access';
+export {attendanceCloseCheckJobHandler,attendanceCloseJobHandler} from './close-job';
 
 // ADR0123 — canonical recorded inputs, consumed through this facade by Attendance writers.
 export { captureCanonicalOvertimePersonnelContextTx } from './overtime-input';

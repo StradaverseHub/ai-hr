@@ -7261,6 +7261,7 @@
     "otRangeFollowsShift": "开始时间按当天班次。",
     "otRangeHasOvertime": "您已有此日期的加班申请。",
     "otRangeHasRequest": "此日期另有一份考勤申请待处理。",
+    "otRangeAttendanceClosed": "HR 已关闭此日期的考勤。",
     "otRangeHasApproved": "此日期的加班已获批准。",
     "otRangeHasCounted": "此日期的加班已批准并计入。",
     "otRangeHasCreditRequest": "您有一份此日期的替假额度申请尚未处理。",

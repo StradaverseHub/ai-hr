@@ -2,6 +2,7 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { leaveRequest, leaveRequestDate, leaveType } from '../db/schema';
+import { markClosedAttendanceLeaveTx } from './attendance-close-guard';
 import { cutOffWindowFor, payrollScheduleFor, type PayrollPolicyConfig } from './payroll-policy-config';
 import { payslipSegmentOf } from './payslip-segment';
 import { attendanceDeductionLeaveHitsTx } from '../packs/payroll/leave-attendance';
@@ -124,6 +125,9 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
       else hits.push(hit);
     }
   }
+  // 77cc26d7 (D3) — leave may change on a date whose attendance is closed: the date is marked for HR, its stored result stays.
+  if (p.action !== 'paid_setting') await markClosedAttendanceLeaveTx(tx, p.action === 'charged_import' ? 'import' : p.action, requests.map(({ id, start, end }) => ({ requestId: id,
+    dates: p.changedDates?.get(id) ?? approvedDates.get(id) ?? datesBetween(start, end) })));
   return hits;
 }
 

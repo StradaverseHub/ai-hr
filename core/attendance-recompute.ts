@@ -38,6 +38,7 @@
  * day, plus one `attendance-recompute.run` event carrying the whole per-day before/after array. That run
  * event is what lets the screen re-open a past run, and it is why the history needs no table of its own.
  */
+import { closedAttendanceDaysTx } from './attendance-close-guard';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { lockLeaveDependenciesTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from '../packs/leave/service';
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
@@ -251,7 +252,7 @@ export async function recomputeAttendance(ctx: SessionContext, p: RecomputeScope
     // Protect every changed result (see recomputePayAffecting and closedRecomputeDayTx).
     const payAffecting = recomputePayAffecting(changedRows);
     const closed = await closedRecomputeDayTx(tx, changedRows);
-    if (closed) throw new RecomputeScopeError(closedRecomputeMessage(closed.date));
+    if (closed) throw new RecomputeScopeError(closedRecomputeMessage(closed));
     const batchWarnings = await batchesCoveringAttendanceDates(tx, {
       companyId: p.companyId,
       entries: payAffecting,
@@ -502,18 +503,26 @@ export function recomputePayAffecting(changedRows: RecomputeRow[]): { employment
     .map((c) => ({ employmentId: c.employmentId, date: c.date }));
 }
 
+export type ClosedRecomputeDay = { employmentId: string; date: string; attendanceClosed?: true };
 /** Protect every changed result, including late/early penalties used by downstream consumers. The payroll
  *  helper locks existing runs and uses their actual attendance cut-off window. A closed run refuses the entire
  *  preview/apply; no earlier day can be partly rewritten. Returns the first changed day (employment, then date
- *  order) that a CLOSED run owns, or null. */
-export async function closedRecomputeDayTx(tx: Tx, changedRows: RecomputeRow[]): Promise<{ employmentId: string; date: string } | null> {
+ *  order) that a CLOSED run owns, or whose attendance HR closed (77cc26d7), or null. */
+export async function closedRecomputeDayTx(tx: Tx, changedRows: RecomputeRow[]): Promise<ClosedRecomputeDay | null> {
+  if (!changedRows.length) return null;
+  const dates = changedRows.map((row) => row.date).sort();
+  const attendanceClosed = new Set((await closedAttendanceDaysTx(tx, { employmentIds: changedRows.map((row) => row.employmentId), from: dates[0], to: dates[dates.length - 1] }))
+    .map((day) => `${day.employmentId}|${day.date}`));
   for (const row of [...changedRows].sort((a,b) => a.employmentId.localeCompare(b.employmentId) || a.date.localeCompare(b.date))) {
     const covering=await lockPayrollForAttendanceChange(tx, row.employmentId, row.date);
     if(covering.some(batch=>batch.status==='closed'))return { employmentId: row.employmentId, date: row.date };
+    if(attendanceClosed.has(`${row.employmentId}|${row.date}`))return { employmentId: row.employmentId, date: row.date, attendanceClosed: true };
   }
   return null;
 }
-export const closedRecomputeMessage = (date: string) => `Attendance on ${date} belongs to a closed payroll and cannot be recalculated.`;
+export const closedRecomputeMessage = (day: Pick<ClosedRecomputeDay, 'date' | 'attendanceClosed'>) => day.attendanceClosed
+  ? `Attendance on ${day.date} is closed and cannot be recalculated. An administrator must unlock it first.`
+  : `Attendance on ${day.date} belongs to a closed payroll and cannot be recalculated.`;
 
 /** Write only the CALCULATED columns of each changed day, its overtime-pattern refresh and its per-day event. */
 export async function writeRecomputedDaysTx(tx: Tx, ctx: SessionContext, runId: string, changed: RecomputeChange[]): Promise<void> {

@@ -1,6 +1,7 @@
 /** Dated calendar assignment owns its history; calendar, Attendance and Payroll retain their calculations. */
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
+import { closedAttendanceDatesTx } from './attendance-close-guard';
 import { lockAccessConfigurationTx } from './access-configuration-lock';
 import { lockLeaveDependenciesWaitTx } from '../packs/leave/service';
 import { actorOf, appendEvent } from '../db/events';
@@ -112,8 +113,10 @@ export async function saveEmploymentHolidayCalendarAssignment(ctx:SessionContext
     const credits=await tx.select({date:toilAccrual.workedDate}).from(toilAccrual).where(and(eq(toilAccrual.employmentId,p.employmentId),sql`${toilAccrual.status}<>'reversed'`));
     if(credits.some(row=>changedDates.includes(row.date)))fail('credit');
     let updated=0;const reviewDates:string[]=[];
+    // 77cc26d7 — the calendar may change; a day whose attendance HR closed keeps what was recorded and is listed for review.
+    const attendanceClosed=new Set(await closedAttendanceDatesTx(tx,p.employmentId,changedDates));
     for(const day of days.filter(day=>changedDates.includes(day.attendanceDate))){
-      if(!day.checkInAt||!day.checkOutAt||day.status==='absent'){reviewDates.push(day.attendanceDate);continue;}
+      if(!day.checkInAt||!day.checkOutAt||day.status==='absent'||attendanceClosed.has(day.attendanceDate)){reviewDates.push(day.attendanceDate);continue;}
       const approved=await attendanceDayCalculationTx(tx,ctx,p.employmentId,day.attendanceDate);
       const result=await recomputeDayFigures(tx,ctx,{employmentId:p.employmentId,date:day.attendanceDate,checkInAt:day.checkInAt,checkOutAt:day.checkOutAt,approvedOtMinutes:approved.approvedOtMinutes});
       await tx.update(attendance).set(result.columns).where(eq(attendance.id,day.id));

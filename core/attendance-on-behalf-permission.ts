@@ -4,15 +4,18 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
 import { payrollPermissionGrant } from '../db/schema';
-import { decidePayrollPermission } from '../lib/payroll-permissions';
+import { decidePayrollPermission, type PayrollPermissionKey } from '../lib/payroll-permissions';
 
 export type AttendanceOnBehalfPurpose = 'request' | 'approve';
 export const ATTENDANCE_ON_BEHALF_KEYS = { request: 'attendance.request_on_behalf', approve: 'attendance.approve_on_behalf' } as const;
 const KEYS = ATTENDANCE_ON_BEHALF_KEYS;
 
 /** Companies of the tenant where the caller holds the key. One read of override rows and one of company ids. */
-export async function permittedCompaniesTx(tx: Tx, ctx: SessionContext, purpose: AttendanceOnBehalfPurpose): Promise<string[]> {
-  const key = KEYS[purpose];
+export const permittedCompaniesTx = (tx: Tx, ctx: SessionContext, purpose: AttendanceOnBehalfPurpose): Promise<string[]> => companiesWithPermissionTx(tx, ctx, KEYS[purpose]);
+
+/** The same for any permission key decided per company (77cc26d7: attendance.close and attendance.unlock). `asRole`: only companies
+ *  where the caller also holds one of these roles, for a write that the database gives to those roles alone. */
+export async function companiesWithPermissionTx(tx: Tx, ctx: SessionContext, key: PayrollPermissionKey, asRole?: readonly string[]): Promise<string[]> {
   const overrides = await tx.select({ role: payrollPermissionGrant.role, allowed: payrollPermissionGrant.allowed, companyId: payrollPermissionGrant.companyId })
     .from(payrollPermissionGrant).where(and(eq(payrollPermissionGrant.tenantId, ctx.tenantId), eq(payrollPermissionGrant.permissionKey, key)));
   // Roles count only for the company they cover and that the database confirms (app.has_role_for), one set-based
@@ -27,7 +30,7 @@ export async function permittedCompaniesTx(tx: Tx, ctx: SessionContext, purpose:
        or exists(select 1 from candidate above where above.role=r.role and app.is_company_descendant(c.id,above."companyId")) then app.has_role_for(r.role,c.id) else false end order by r.role) as roles
     from company c where c.tenant_id=${ctx.tenantId}::uuid`);
   const companies = held.map(row => ({ id: row.id, callerRoles: row.roles }));
-  return companies.filter(row => decidePayrollPermission({ key, callerRoles: row.callerRoles,
+  return companies.filter(row => !asRole || row.callerRoles.some(role => asRole.includes(role))).filter(row => decidePayrollPermission({ key, callerRoles: row.callerRoles,
     overrides: overrides.filter(o => o.companyId == null || o.companyId === row.id).map(o => ({ role: o.role, allowed: o.allowed, companyScoped: o.companyId != null })) })).map(row => row.id);
 }
 
