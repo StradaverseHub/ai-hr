@@ -108,8 +108,8 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     expect(node.children.map(c => c.href)).toEqual([
       // 67ecc50f — Leave Data Import left the HR group for the last Settings card.
       '/admin/leave-config/adjustments',
-      '/admin/leave-config/leave-credit', '/leave/employee-balances',
-      // 73772a36 (revision 3) — Leave Management is a Leave > HR row directly after Employee Leave Inquiry.
+      '/admin/leave-config/leave-credit',
+      // 73772a36 (revision 3) — Leave Management is a Leave > HR row.
       '/admin/leave-config/leave-management',
       // 40efe4ea — Application Status, directly after Leave Management.
       '/leave/application-status',

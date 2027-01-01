@@ -171,10 +171,8 @@ const CHILDREN = LEAVE_ADMIN_DESTINATIONS.children;
 /**
  * 5ca446db (r269) — the five CONFIGURATION rows, which is what this file has always been about.
  *
- * The fly-out gained a sixth child (Employee Leave Inquiry → `/leave/employee-balances`) that is not a
- * Leave Config screen: no page under `app/admin/leave-config/**`, its own `leaveEmployeeBalances`
- * permission column, its own PageHeader. Every case below that reasons about "the rows and their tabs"
- * means these five; the sixth has its own case in §A and in test/leave-flyout-nav.test.ts.
+ * The fly-out once had a child that is not a Leave Config screen, Employee Leave Inquiry. 0c66303a removed it, so the filter below
+ * takes nothing away now; a later such child still fails the case in §A until it is named there.
  */
 /**
  * r279 (3fbf7a02) — SIX now, not five, and the FILTER IS UNCHANGED. Leave Balance Health joined as a row
@@ -214,37 +212,18 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     expect(ROWS).toHaveLength(13);
   });
 
-  it('5ca446db — the Leave Inquiry door is the only child with no map group, and it is where r269 put it', () => {
-    // UPDATED, NOT LOOSENED: `expect(ROWS).toHaveLength(6)` above still holds exactly, because ROWS is
-    // the rows whose destinations live under the module. The extra child is pinned here rather than
-    // excluded quietly — a second mapless row would fail the last assertion in this case.
-    //
-    // r279 (3fbf7a02) — STILL ONE ENTRY. Leave Balance Health is a Leave Config page, so it took a map
-    // group rather than joining this list; that is exactly why this case did not have to grow.
-    const mapless = CHILDREN.filter((c) => !ROWS.includes(c));
-    expect(mapless.map((c) => ({ href: c.href, labelKey: c.labelKey }))).toEqual([
-      { href: '/leave/employee-balances', labelKey: 'employeeLeaveInquiry' },
-    ]);
-    // Both its neighbours are pinned, rather than "last". r269 asked for it after Company rules, which closed the
-    // configuration rows; a708233b — UPDATED, NOT LOOSENED: Company rules and Special Setting, the row after it, are gone.
-    expect(CHILDREN.map((c) => c.labelKey).slice(-7)).toEqual([
+  it('no child is without a map group, and the last rows stand in their order', () => {
+    // 5ca446db (r269) put Employee Leave Inquiry here as the one child with no map group; 0c66303a removed it with its two screens.
+    expect(CHILDREN.filter((c) => !ROWS.includes(c))).toEqual([]);
+    expect(CHILDREN.map((c) => c.labelKey).slice(-6)).toEqual([
       'leaveApprovalWorkflow',
-      'employeeLeaveInquiry',
       'leaveReasons',
       'replacementCreditConfig',
       'leaveManagement',
       'leaveDataImport',
       'leaveBfImport',
     ]);
-    // Its route is registered, unmoved, and on its OWN column — not on leaveConfig.
-    expect(REGISTERED_ROUTES.has('/leave/employee-balances')).toBe(true);
-    expect(SCREENS.find((s) => s.screenKey === 'leaveConfig')!.routes).not.toContain('/leave/employee-balances');
-    const own = SCREENS.find((s) => s.screenKey === 'leaveEmployeeBalances')!;
-    expect(own.routes).toEqual(['/leave/employee-balances']);
-    expect(own.guard).toBe('scopedAdmin');
-    // …and the matrix column keeps its OWN name: the row is the area, the column is the screen.
-    expect(own.labelKey).toBe('admin.users.screen.leaveEmployeeBalances');
-    expect(en.nav.employeeLeaveInquiry).toBe('Employee Leave Inquiry');
+    expect(SCREENS.some((s) => s.routes.includes('/leave/employee-balances')), 'a page that only forwards has no permission column').toBe(false);
   });
 
   it('every leaveConfig route is on exactly one row, and no route moved (bookmarks keep working)', () => {
@@ -619,7 +598,8 @@ describe('§D · the moves, and what deliberately did not move', () => {
       expect(src, gone).not.toContain(gone);
     // THE WAY IN THAT REPLACED IT — asserted here so this case can never go green on a page that simply
     // lost its link with nothing put in its place.
-    expect(CHILDREN.map((c) => c.href)).toContain('/leave/employee-balances');
+    // 0c66303a: it was Employee Leave Inquiry; Leave Management shows the same balances.
+    expect(CHILDREN.map((c) => c.href)).toContain('/admin/leave-config/leave-management');
     // …and the orphaned caption retires with its only reader, in all six catalogues.
     for (const [loc, cat] of Object.entries(CATALOGUES))
       expect(getPath(cat, 'admin.leave.employeeBalancesAction'), `${loc}: the caption must be pruned`).toBeUndefined();

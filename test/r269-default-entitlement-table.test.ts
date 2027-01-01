@@ -625,7 +625,7 @@ describe('§C · the sentences that made a scheme a precondition are gone, in si
     // and canonical default/coverage projections tested in this file remain.
     expect(profile).not.toContain('leaveBalancesCard');
     expect(profile).not.toContain('schemeUnmatchedNotice');
-    expect(read('app/leave/employee-balances/page.tsx')).toContain('EntitlementRecalcHistory');
+    expect(read('app/admin/leave-config/leave-management/report-tabs.tsx')).toContain('EntitlementRecalcHistory');
 
     // The write reprojects AFTER the transaction has committed — the ordering `setLeaveTypeRules` obeys.
     const actions = read('app/admin/leave/entitlements/templates/actions.ts');

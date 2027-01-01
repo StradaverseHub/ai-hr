@@ -249,35 +249,24 @@ describe('2a57a007 (r340) · (b) the r209 GUARD — the suppression must not wid
 
 describe('2a57a007 (r340) · (c) the three surfaces read ONE decision', () => {
   it('the screen and the export take the caption from the same function, not from the status map', () => {
-    const page = read('app/leave/employee-balances/page.tsx');
-    const route = read('app/leave/employee-balances/export/route.ts');
-    for (const [name, src] of [['page', page], ['export route', route]] as const) {
-      expect(src, `${name} must read the ONE pooled decision, not re-derive it`).toContain('pooledEntitlementCaption(r)');
-      expect(src, `${name} must not test for a pool by hand`).not.toContain('r.entitlementFromPool != null');
-      // Every OTHER row is untouched: both surfaces still resolve the shared status map exactly as 31e39d74
-      // and r266 pin them. A pooled branch that replaced that map would have moved fifteen other states.
-      expect(src, `${name} must still read the shared status map for every other row`).toContain(
-        'ENTITLEMENT_STATUS_LABEL_KEY[r.entitlementStatus]',
-      );
-    }
-    // r378 wraps the same caption and exact note in the compact inquiry tooltip.
-    const start = page.indexOf('const entitlementCaptionCell =');
-    const split = page.indexOf('if (!entitlementStatusNeedsNotice', start);
-    const end = page.indexOf('const params =', split);
-    expect(start).toBeGreaterThan(-1);
-    expect(split).toBeGreaterThan(start);
-    expect(end).toBeGreaterThan(split);
-    const pooled = page.slice(start, split);
-    expect(pooled, 'the pooled caption is MUTED — nothing here is wrong').toContain('className="inline text-muted-foreground"');
-    expect(pooled).toContain('data-testid="entitlement-pooled-caption"');
-    expect(pooled).toContain('<InquiryNote');
-    expect(pooled).toContain('pooled.labelKey');
-    expect(pooled).toContain('pooled.tipKey');
-    expect(pooled).not.toMatch(/text-amber|text-destructive/);
-    const notice = page.slice(split, end);
-    expect(notice, 'amber remains reserved for a real misconfiguration').toContain('className="inline text-amber-700 dark:text-amber-500"');
-    expect(notice).toContain('ENTITLEMENT_STATUS_LABEL_KEY[r.entitlementStatus]');
-    expect(notice).toContain('ENTITLEMENT_STATUS_TIP_KEY[r.entitlementStatus]');
+    // 0c66303a: HR reads these figures on Leave Management (Leave Entitlement) and in its file, Export Balances.
+    const page = read('app/admin/leave-config/leave-management/entitlement-overview.tsx');
+    const reasons = read('lib/leave-entitlement-overview.ts');
+    const route = read('app/admin/leave-config/leave-management/export/route.ts');
+    expect(route, 'export route must read the ONE pooled decision, not re-derive it').toContain('pooledEntitlementCaption(r)');
+    expect(route, 'export route must not test for a pool by hand').not.toContain('r.entitlementFromPool != null');
+    // Every OTHER row is untouched: both surfaces still resolve the shared status map exactly as 31e39d74
+    // and r266 pin them. A pooled branch that replaced that map would have moved fifteen other states.
+    expect(route).toContain('ENTITLEMENT_STATUS_LABEL_KEY[r.entitlementStatus]');
+    expect(reasons).toContain('ENTITLEMENT_STATUS_LABEL_KEY[row.entitlementStatus]');
+    // The screen asks the one owner of its reasons, and that owner answers for a pool before any status. Muted: nothing is wrong here.
+    expect(page).toContain('const z = zeroBalanceReason(r);');
+    expect(page).not.toContain('entitlementFromPool');
+    const owner = reasons.slice(reasons.indexOf('export function zeroBalanceReason('));
+    const pooled = owner.indexOf("return { kind: 'pooled', labelKey: 'statusPooledEntitlement', pool: row.entitlementFromPool, tone: 'muted' };");
+    expect(pooled).toBeGreaterThan(-1);
+    expect(owner.indexOf('entitlementStatusNeedsNotice(row.entitlementStatus)')).toBeGreaterThan(pooled);
+    expect(page, 'amber remains reserved for a real misconfiguration').toContain("z.tone === 'warn' ? 'text-amber-800 dark:text-amber-400' : 'text-muted-foreground'");
   });
 
   /**

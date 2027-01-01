@@ -1,6 +1,11 @@
 /**
  * Feedback 388e53c2 — "move the HR admin sections under Team Leave Tracker" — the relocation guard.
  *
+ * ⚠️ 0c66303a removed the HR sections themselves (Employee Balances and Employee Leave Record): their addresses only forward
+ * (test/leave-inquiry-forward-0c66303a-db.test.ts), and HR works in Leave Management and Application History. What is kept here is what
+ * 388e53c2 promised everybody else: the calendar stays open to all staff, every link to it works, My Leave is only your own, and the
+ * sidebar lights exactly one row. Points 1 and 3 below are history.
+ *
  * THE REPORTER'S COMPLAINT, in their own screenshot: they were reading Employee Leave Record, and the
  * sidebar had "My Leave" lit. The three HR sections already existed and already moved between each other
  * through the left-side rail; only their ENTRY POINT was wrong, because the first of the three lived on
@@ -49,7 +54,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { leavePack } from '../packs/leave';
-import { LEAVE_INQUIRY_SUBMENU } from '../lib/navigation/module-submenus';
 import { CARD_META } from '../lib/dashboard-cards';
 import { buildCalendarFocusHref } from '../lib/calendar-focus';
 import { isNavRowActive } from '../components/nav-flyout';
@@ -62,7 +66,6 @@ const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 
 const trackerPage = read('app/leave/tracker/page.tsx');
 const leavePage = leaveRequestSource();
-const nav = read('components/leave/leave-inquiry-nav.tsx');
 const actions = read('app/leave/actions.ts');
 
 /** The admin surface is everything before the calendar banner; the calendar is everything after it. */
@@ -133,7 +136,7 @@ describe('388e53c2 · every inbound pointer at /leave/tracker still resolves', (
     // nothing. The union type on the dialog is the other half of the same guard.
     expect(actions).toContain("if (backRaw === '/leave/tracker') back = '/leave/tracker?calendar=1';");
     expect(read('components/leave/admin-cancel-leave-dialog.tsx')).toContain(
-      "back: '/leave' | '/leave/employee-records' | '/leave/tracker';",
+      "back: '/leave' | '/leave/tracker';",
     );
     // The route now also hosts the Employee Details listing, so every leave mutation that already
     // revalidated it keeps that surface fresh too. Three call sites, unchanged by this item.
@@ -141,17 +144,13 @@ describe('388e53c2 · every inbound pointer at /leave/tracker still resolves', (
   });
 });
 
-describe('r378 · inquiry has exactly two destinations under Leave Config', () => {
-  it('balances remains first, records second, with exact selected employee and picker context', () => {
-    expect(nav).not.toContain("key: 'details'");
-    expect(LEAVE_INQUIRY_SUBMENU.map(({key,href,labelKey})=>({key,href,labelKey}))).toEqual([
-      {key:'balances',href:'/leave/employee-balances',labelKey:'employeeBalances'},
-      {key:'records',href:'/leave/employee-records',labelKey:'employeeLeaveRecord'},
-    ]);
-    expect(nav).toContain("p.set('emp', employmentId)");
-    for(const key of ['pickerQ','pickerCompany','pickerDepartment','pickerStatus'])expect(nav).toContain(key);
-    for(const rel of ['employee-balances','employee-records'])expect(read(`app/leave/${rel}/page.tsx`)).toContain('<LeaveInquiryNav');
-    expect(trackerPage).not.toContain('<LeaveInquiryNav');
+describe('0c66303a · an administrator who did not ask for the calendar is sent to Leave Management', () => {
+  it('with the employee and the search of an old link, before anything is read', () => {
+    const at = trackerPage.indexOf('if (admin && !calendarIntent)');
+    expect(at).toBeGreaterThan(-1);
+    const branch = trackerPage.slice(at, trackerPage.indexOf(CALENDAR_BANNER));
+    expect(branch).toContain('redirect(`${LEAVE_MANAGEMENT_PATH}${p.size ? `?${p}` : \'\'}`);');
+    expect(branch).not.toContain('await ');
   });
 });
 
@@ -209,12 +208,9 @@ describe('388e53c2 · My Leave means your own leave again', () => {
     for (const loc of LOCALES) {
       const m = JSON.parse(read(`messages/${loc}.json`)) as Record<string, Record<string, string>>;
       expect(m.me.notLinked, `${loc} me.notLinked`).toBeTruthy();
-      expect(m.leave.inquiryMovedToTracker, `${loc} leave.inquiryMovedToTracker`).toBeTruthy();
-      // Both are rendered by a bare t() with NO arguments: a {brace} throws FORMATTING_ERROR at render,
+      // Rendered by a bare t() with NO arguments: a {brace} throws FORMATTING_ERROR at render,
       // which tsc, the suite and `next build` all pass.
-      for (const v of [m.me.notLinked, m.leave.inquiryMovedToTracker]) {
-        expect(String(v), `${loc}: unexpected ICU argument`).not.toMatch(/[{}]/);
-      }
+      expect(String(m.me.notLinked), `${loc}: unexpected ICU argument`).not.toMatch(/[{}]/);
     }
   });
 
@@ -239,79 +235,55 @@ describe('388e53c2 → 5ca446db · the sidebar lights exactly one row, and it is
   const leaveNode = leavePack.navNodes!.find(n=>n.group==='main')!;
   const leaveRow = leaveNode.children.find(c=>c.href==='/leave')!;
   const trackerRow = leavePack.navLinks!.find((l) => l.href === '/leave/tracker')!;
-  /** 5ca446db — the two inquiry paths' owner. r281 — resolved BY NAME: it was the fly-out's last child
-   *  until an unrelated item appended Special Setting below it, and what this block is about is which row
-   *  owns which path, never which index it sits at. */
-  const inquiryRow = leavePack.navNodes!.find((n) => n.group === 'admin')!.children.find(
-    (c) => c.labelKey === 'employeeLeaveInquiry',
-  )!;
+  /** 0c66303a — HR's two rows for what the inquiry screens did. */
+  const hr = leavePack.navNodes!.find((n) => n.group === 'admin')!.children;
+  const managementRow = hr.find((c) => c.labelKey === 'leaveManagement')!;
+  const applicationsRow = hr.find((c) => c.labelKey === 'leaveApplicationStatus')!;
 
   it('declares the relationship as DATA on the pack, not as behaviour in the sidebar', () => {
     // The sidebar owns the predicate; the pack only says which paths belong to which row.
     expect(leaveRow.exactHref, '/leave must opt out of prefix matching').toBe(true);
-    // 5ca446db (r269) — UPDATED, NOT DELETED. The tracker row's
-    // `ownedSubpaths: ['/leave/employee-balances', '/leave/employee-records']` was a TRANSFER, not a loss:
-    // the reporter asked for a Leave Config menu row that opens Employee Balances, and two rows claiming
-    // the same paths would light two rows in two groups at once (activeSectionKey would then resolve to
-    // Manage, the earlier group). So ownership moved onto the new row, which keeps the SAME property this
-    // case has always held: the paths are declared as data on the pack, and exactly one row answers for
-    // each. `/leave/tracker` still answers for itself by the plain prefix rule.
-    expect(trackerRow.ownedSubpaths, 'the two inquiry paths transferred to the Leave Config row').toBeUndefined();
-    expect(inquiryRow.labelKey).toBe('employeeLeaveInquiry');
-    expect(inquiryRow.href).toBe('/leave/employee-balances');
-    expect(inquiryRow.ownedSubpaths).toEqual(['/leave/employee-records']);
+    // The two inquiry paths, which this row and then Employee Leave Inquiry claimed, belong to no row: they only forward.
+    expect(trackerRow.ownedSubpaths).toBeUndefined();
+    expect(hr.flatMap((c) => c.ownedSubpaths ?? []).filter((path) => path.startsWith('/leave/employee-'))).toEqual([]);
     // Highlighting flags are NOT gates. The tracker row carrying adminOnly would remove the leave
-    // calendar from every plain employee — asserted here as well as in the two sibling guards. The new
-    // row is inside the adminOnly Administration GROUP and carries no per-row flag of its own either.
+    // calendar from every plain employee — asserted here as well as in the two sibling guards.
     expect(trackerRow.adminOnly, 'ownedSubpaths must not have become a gate').toBeUndefined();
     expect(trackerRow.managerUp, 'ownedSubpaths must not have become a gate').toBeUndefined();
-    expect(inquiryRow.adminOnly, 'ownedSubpaths must not have become a gate').toBeUndefined();
-    expect(inquiryRow.managerUp, 'ownedSubpaths must not have become a gate').toBeUndefined();
   });
 
-  // The reporter's screenshot is row 3 of this table: they were on Employee Leave Record and "My Leave"
-  // was lit. Every row is driven through the real exported predicate.
-  //
-  // 5ca446db (r269) — the third column is NEW and the second column's last two rows flip with it. The
-  // DISCLOSED CONSEQUENCE of putting the inquiry row in Leave Config is exactly this table: stepping across
-  // the inquiry rail's three tabs moves the highlight between Manage (Employee Details, /leave/tracker) and
-  // Leave config (Balances, Leave Record). The invariant the table exists for is unchanged and is still
-  // asserted below — EXACTLY ONE of the three rows lights on every path.
-  const TRUTH: ReadonlyArray<readonly [string, boolean, boolean, boolean]> = [
-    // pathname                      My Leave   Team Leave Tracker   Employee Leave Inquiry
-    ['/leave', true, false, false],
+  // Every row is driven through the real exported predicate. The invariant: EXACTLY ONE of the four rows lights on every path.
+  const TRUTH: ReadonlyArray<readonly [string, 'mine' | 'tracker' | 'management' | 'applications']> = [
+    ['/leave', 'mine'],
     // c507f512 — '/leave/history' stood here; it only redirects to '/leave' now, so no screen is drawn on it.
     // c7655244 — Leave › Approval Status, the person's own applications: a My Leave row.
-    ['/leave/approval-status', true, false, false],
-    ['/leave/credit', true, false, false],
+    ['/leave/approval-status', 'mine'],
+    ['/leave/credit', 'mine'],
     // ff39792c — Leave › Leave Calendar: a My Leave row, and not Team Leave Tracker.
-    ['/leave/calendar', true, false, false],
-    ['/leave/tracker', false, true, false],
-    ['/leave/employee-balances', false, false, true],
-    ['/leave/employee-records', false, false, true],
+    ['/leave/calendar', 'mine'],
+    ['/leave/tracker', 'tracker'],
+    // 0c66303a — where the inquiry screens' work is done now.
+    ['/admin/leave-config/leave-management', 'management'],
+    ['/leave/application-status', 'applications'],
   ];
 
-  it.each(TRUTH)('on %s the correct single row is lit', (pathname, myLeaveLit, trackerLit, inquiryLit) => {
-    expect(leaveNode.children.some(child => isNavRowActive(pathname, '', child)), `My Leave on ${pathname}`).toBe(myLeaveLit);
-    expect(isNavRowActive(pathname, '', trackerRow), `Team Leave Tracker on ${pathname}`).toBe(
-      trackerLit,
-    );
-    expect(isNavRowActive(pathname, '', inquiryRow), `Employee Leave Inquiry on ${pathname}`).toBe(
-      inquiryLit,
-    );
+  it.each(TRUTH)('on %s the correct single row is lit', (pathname, expected) => {
+    const lit = {
+      mine: leaveNode.children.some((child) => isNavRowActive(pathname, '', child)),
+      tracker: isNavRowActive(pathname, '', trackerRow),
+      management: isNavRowActive(pathname, '', managementRow),
+      applications: isNavRowActive(pathname, '', applicationsRow),
+    };
     // Never two rows at once, and never none — that is the property the table exists to hold.
-    expect(
-      [myLeaveLit, trackerLit, inquiryLit].filter(Boolean).length,
-      `exactly one leave row must light on ${pathname}`,
-    ).toBe(1);
+    expect(Object.entries(lit).filter(([, on]) => on).map(([row]) => row)).toEqual([expected]);
   });
 
   it('still lights a genuine child path of the row that owns it', () => {
-    // ownedSubpaths matches the path and anything below it, so a future detail screen under one of the
-    // inquiry addresses keeps its entry point lit rather than going dark on arrival. 5ca446db moved which
-    // row that is; the property is unchanged.
-    expect(isNavRowActive('/leave/employee-records/EMP-0003', '', inquiryRow)).toBe(true);
-    expect(isNavRowActive('/leave/employee-records/EMP-0003', '', trackerRow)).toBe(false);
+    // ownedSubpaths matches the path and anything below it, so a detail screen under an owned address keeps its entry point lit
+    // rather than going dark on arrival.
+    const owner = { href: '/leave/one', ownedSubpaths: ['/leave/two'] };
+    expect(isNavRowActive('/leave/two/EMP-0003', '', owner)).toBe(true);
+    expect(isNavRowActive('/leave/two/EMP-0003', '', trackerRow)).toBe(false);
     // …and the tracker keeps its own subtree (the calendar's deep links).
     expect(isNavRowActive('/leave/tracker', 'view=team', trackerRow)).toBe(true);
   });

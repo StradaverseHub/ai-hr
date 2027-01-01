@@ -241,50 +241,36 @@ describe('r279 §4: fifteen of sixteen leave types have no entitlement table —
 
 // ── 5. The screen and its export carry both columns ─────────────────────────────────────────────────
 
-describe('r279 §5: Employee Balances renders both columns, and its export cannot disagree', () => {
-  const page = read('/app/leave/employee-balances/page.tsx');
+describe('r279 §5: HR’s balances (Leave Management since 0c66303a) render both columns, and the export cannot disagree', () => {
+  const page = read('/app/admin/leave-config/leave-management/entitlement-overview.tsx');
 
   it('renders the two headers, with Full Entitlement before the earned figure it explains', () => {
-    const full = page.indexOf("tMe('leaveBalanceTable.colFullEntitlement')");
+    const thead = page.slice(page.indexOf('<thead'), page.indexOf('</thead>'));
+    const full = thead.indexOf('{col.fullEntitlement}');
     // 7da0a4e7 (r340) — the header is still asserted and still ordered; it simply takes its NAME from
     // lib/leave-figure-labels.ts now, so the screen and the export cannot call one figure two things.
-    const earned = page.indexOf('tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled)');
+    expect(page).toContain('ytdEntitled: tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled)');
+    const earned = thead.indexOf('{col.ytdEntitled}');
     expect(full, 'Full Entitlement header missing').toBeGreaterThan(-1);
     expect(earned, 'Earned to Date header missing').toBeGreaterThan(-1);
     expect(full).toBeLessThan(earned);
   });
 
   it('renders both VALUES through the shared day formatter', () => {
-    expect(page).toContain('{num(r.fullEntitlement)}');
-    expect(page).toContain('{num(r.ytdEntitled)}');
-    expect(page).toContain('const num = (v: number | null) => formatDays(v)');
+    expect(page).toContain('{figure(r.fullEntitlement)}');
+    expect(page).toContain('{figure(r.ytdEntitled)}');
+    expect(page).toMatch(/const figure = \(v: number \| null\) =>\s+v == null \? <span [^>]*>—<\/span> : formatDays\(v\);/);
   });
 
-  it('the empty-state colSpan spans all 20 headers, including the four All-employee identity columns', () => {
-    const from = page.indexOf('<thead');
-    const to = page.indexOf('</thead>', from);
-    expect(from, 'balance table header starts').toBeGreaterThan(-1);
-    expect(to, 'balance table header ends').toBeGreaterThan(from);
-    const thead = page.slice(from, to);
-    const headers = thead.match(/<th\b/g) ?? [];
-    // 39136455 (r306) took this table from 13 columns to 15: Share and Pending Share landed between
-    // Adjustment and Balance. The CLAIM this test makes is unchanged and is the line below — the empty
-    // state must span EVERY header — and it is the one that actually catches a stale colSpan. The count is
-    // restated rather than dropped so that a column arriving or leaving still has to be noticed here.
-    // r355 (4c63b37e) NOTICED IT, WHICH IS WHAT THE SENTENCE ABOVE ASKS FOR: Available Balance landed
-    // immediately after Balance and made it 16. The figure was already on the row — this is the column, not
-    // a new calculation — so nothing else in this file moved.
-    // 23e87eef adds Employee ID, Name, Company and Department for the approved All employees view.
-    // They are identities carried by each canonical balance row, not four new calculated figures.
-    for (const label of ["t('filters.employeeId')", "t('colEmployee')", "t('filters.company')", "t('filters.department')"]) expect(thead).toContain(label);
-    expect(headers.length).toBe(20);
-    expect(page).toContain(`colSpan={${headers.length}}`);
-    const rowFrom = page.indexOf('{rows.map((r) => (', to);
-    const rowTo = page.indexOf('</tbody>', rowFrom);
-    expect(rowFrom, 'balance rows start after their headers').toBeGreaterThan(to);
-    expect(rowTo, 'balance rows end').toBeGreaterThan(rowFrom);
-    const cells = page.slice(rowFrom, rowTo).match(/<td\b/g) ?? [];
-    expect(cells).toHaveLength(headers.length);
+  it('every row has a cell under each of the nine headings, and a heading line over a shared balance spans them all', () => {
+    // 0c66303a: the grid of all employees (twenty columns) is gone; its identity columns are in the file (leave-files-0c66303a-db).
+    const headers = page.slice(page.indexOf('<thead'), page.indexOf('</thead>')).match(/<th\b/g) ?? [];
+    expect(headers).toHaveLength(9);
+    expect(page).toContain(`const COLS = ${headers.length};`);
+    expect(page).toContain('colSpan={COLS}');
+    const row = page.slice(page.indexOf('const rowFor ='), page.indexOf('<thead'));
+    // The name, the seven figures (Available Balance is written once for a shared balance and once for its own) and Details.
+    expect((row.match(/<th\b/g) ?? []).length + (row.match(/<td\b/g) ?? []).length - 1).toBe(headers.length);
   });
 
   /**
@@ -318,7 +304,7 @@ describe('r279 §5: Employee Balances renders both columns, and its export canno
   });
 
   it('the export adds the header AND the cell, in the same place (a one-sided add shifts every figure)', () => {
-    const src = read('/app/leave/employee-balances/export/route.ts');
+    const src = read('/app/admin/leave-config/leave-management/export/route.ts');
     const columns = src.slice(src.indexOf('columns: ['), src.indexOf('rows: rows.map'));
     const cells = src.slice(src.indexOf('rows: rows.map'));
     expect(columns).toContain("tMe('colFullEntitlement')");

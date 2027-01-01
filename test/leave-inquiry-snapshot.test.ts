@@ -96,7 +96,7 @@ describe('23e87eef: one explicit authorized export snapshot', () => {
 // The concurrency checks exercise the owners; this contract pins the routes that must use them.
 it('both export routes pass the same explicit snapshot through membership and canonical hydration', async () => {
   const { readFile } = await import('node:fs/promises');
-  const balances = await readFile(new URL('../app/leave/employee-balances/export/route.ts', import.meta.url), 'utf8');
+  const balances = await readFile(new URL('../app/admin/leave-config/leave-management/export/route.ts', import.meta.url), 'utf8');
   const records = await readFile(new URL('../app/leave/employee-records/export/route.ts', import.meta.url), 'utf8');
   const hydration = await readFile(new URL('../app/leave/balance-rows/inquiry-data.ts', import.meta.url), 'utf8');
   const rows = await readFile(new URL('../app/leave/balance-rows/rows.ts', import.meta.url), 'utf8');

@@ -12,7 +12,7 @@ import { leaveBalances, leaveBalancesTx, leaveEntitlementBreakdown, leaveEntitle
 import { withTenant } from '../db/client';
 import { inquiryBalancePage } from '../app/leave/balance-rows/inquiry-data';
 import { employeeBalanceRows } from '../app/leave/balance-rows/rows';
-import { parseInquiryQuery, inquiryDate, inquiryScopeReturnPath } from '../lib/leave-inquiry-query';
+import { parseInquiryQuery, inquiryDate } from '../lib/leave-inquiry-query';
 import { adminCtx, migrateTestDb, resetDb, seedBase, seedEntitlement, closeAll, owner, type Base } from './harness';
 let b: Base, ctx: SessionContext, company2: string, other: string, mine: string, empty: string, poolType: string;
 const ids: string[] = [];
@@ -35,12 +35,10 @@ beforeAll(async () => {
 }, 90_000);
 afterAll(closeAll);
 describe('23e87eef: authorized All/single inquiry', () => {
-  it('defaults to All and 50; strict dates, enumerations, offsets and redirects refuse malformed input', () => {
+  it('defaults to All and 50; strict dates, enumerations and offsets refuse malformed input', () => {
     expect(q().emp).toBeUndefined(); expect(q().pq.limit).toBe(50);
     for (const input of [{ emp: randomUUID() + 'bad' }, { asOf: '2026-02-30' }, { status: 'anything' }, { dir: 'down' }, { size: '500000' }, { page: '9007199254740991' }, { from: '2026-10-15', to: '2026-10-14' }]) expect(() => q(input)).toThrow();
     expect(inquiryDate('2024-02-29')).toBe(true); expect(inquiryDate('2026-02-29')).toBe(false);
-    for (const value of ['https://evil.test', '//evil.test', '/leave/employee-balances?emp=x', '/other', null]) expect(inquiryScopeReturnPath(value)).toBeUndefined();
-    expect(inquiryScopeReturnPath('/leave/employee-records')).toBe('/leave/employee-records');
   });
   it('rejects employee/manager, cross-company/tenant/unknown selection, forged contexts and changed selection', async () => {
     for (const role of ['employee', 'manager']) await expect(leaveInquiryContext({ ...ctx, roles: [role] }, [b.companyId], q())).rejects.toThrow('Forbidden');

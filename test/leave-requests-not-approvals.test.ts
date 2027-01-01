@@ -49,11 +49,10 @@ const read = (rel: string) => readFileSync(root + rel, 'utf8');
 const leavePage = leaveRequestSource();
 const ownHistory = read('components/leave/own-leave-history.tsx');
 const ownRead = read('core/own-leave-screens.ts');
-const balancesPage = read('app/leave/employee-balances/page.tsx');
 const leaveActionsSrc = read('app/leave/actions.ts');
 const approvalsPage = read('app/approvals/page.tsx');
 const approvalsActions = read('app/approvals/actions.ts');
-const recordsPage = read('app/leave/employee-records/page.tsx');
+const applicationDetails = read('app/leave/application-status/details.tsx');
 
 /** Every .ts/.tsx under the app's own source roots (node_modules and test/ excluded by construction). */
 const sourceFiles = (): string[] => {
@@ -172,10 +171,10 @@ describe('§2 r80 hold: the Requests subsection is not a second Approval Items',
   });
 
   it('ENUMERATION: admin cancel-on-behalf moved OFF /leave and is not on /approvals either', () => {
-    // NOT a loss: fe3eb141 had already moved this action onto Employee Leave Record, and the dashboard
+    // NOT a loss: HR cancels in View Details of Application History (0c66303a; before it on Employee Leave Record), and the
     // calendar carries it too. /leave simply stops being a third home for it.
     expect(leavePage).not.toContain('<AdminCancelLeaveDialog');
-    expect(recordsPage).toContain('<AdminCancelLeaveDialog');
+    expect(applicationDetails).toContain('<DecisionForm action={cancelLeaveApplicationAction}');
     expect(read('components/planned-absences-grid.tsx')).toContain('<AdminCancelLeaveDialog');
     // Cancelling an already-APPROVED leave is not a decision on a pending item, so the approvals inbox
     // still has no such control — its only cancellation flow decides an employee's give-back REQUEST.
@@ -207,19 +206,12 @@ describe('§2 r80 hold: the Requests subsection is not a second Approval Items',
     expect(approvalsPage).not.toMatch(/<EditLeaveDialog/);
   });
 
-  it('ENUMERATION: 23e87eef explicitly replaces the per-employee restriction with authorized All/single inquiry', () => {
-    // The later approved plan requests All employees on this separate inquiry surface. The removed
-    // /leave Requests subsection stays removed; its former single-employee restriction is no longer policy.
-    expect(recordsPage).toContain('await scopedAdmin()');
-    // e066cf54 reads the authorized context and its records in ONE admitted read-only snapshot
-    // (docs/adr/2026-11-07-leave-inquiry-presentation-read-frame.md); the records page reader is
-    // still handed that freshly resolved scope, never a wider employee source.
-    expect(recordsPage).toContain('await leaveInquirySnapshot(session,scopeIds,query,async(tx,scope)');
-    // ADR 0181 Phase 4 (PR 327): the screen pages by key; it hands the same freshly resolved scope to the
-    // keyset reader, whose rules are pinned below alongside the OFFSET reader the export keeps.
-    expect(recordsPage).toContain('inquiry:scope,result:await leaveInquiryRecordsKeysetPageTx(tx,session,scope,query,keyset),');
-    expect(recordsPage).not.toContain('leaveInquiryRecordsPageTx(');
-    expect(recordsPage).not.toContain('listLeaveRequestsPage(session,');
+  it('ENUMERATION: HR reads leave of every employee it may see, in a snapshot that resolves the scope itself', () => {
+    // The removed /leave Requests subsection stays removed; HR's list of every application is Application History, and the readers
+    // below serve Leave Management › Leave History and the file of leave records (0c66303a).
+    expect(read('app/leave/application-status/page.tsx')).toContain('await scopedAdmin()');
+    expect(read('app/leave/employee-records/export/route.ts')).toContain('leaveInquirySnapshot(');
+    expect(read('core/leave-management.ts')).toContain('await leaveInquiryRecordsKeysetPageTx(tx, ctx, scope, p.records, p.page)');
     const owner = read('core/leave-inquiry.ts');
     // The snapshot resolves the SAME authorized All/single context the page previously read separately.
     const snapshotFrom = owner.indexOf('export async function leaveInquirySnapshot<T>(');
@@ -245,26 +237,25 @@ describe('§2 r80 hold: the Requests subsection is not a second Approval Items',
     expect(recordsRead).toContain('scope = authorizedScope(ctx, scope, query)');
     expect(recordsRead).toContain('if (!scope.companyIds.length) return { rows: [], total: 0 }');
     expect(recordsRead).toContain('companyIds: scope.companyIds, employmentIds: scope.selected ? [scope.selected.employmentId] : undefined');
-    expect(recordsPage).toContain('<AdminCancelLeaveDialog');
+    // 0c66303a: HR cancels for the employee in View Details of Application History.
+    expect(applicationDetails).toContain('<DecisionForm action={cancelLeaveApplicationAction}');
     // The three subject-only controls remain absent here, which is why an ADMIN editing their own pending
     // request is the one capability with no home left. Disclosed and accepted in the approved plan.
     for (const absent of ['<EditLeaveDialog', '<CancelLeaveDialog', '<CancelDatesDialog']) {
-      expect(recordsPage.includes(absent), absent).toBe(false);
+      expect(applicationDetails.includes(absent), absent).toBe(false);
     }
   });
 
-  it('the subsection is REMOVED, and the inquiry surface it sat inside is intact at its new address', () => {
+  it('the subsection is REMOVED, and the addresses of the surface it sat inside lead on', () => {
     // REPOINTED BY 388e53c2, not weakened: the admin landing view — the employee listing and its
     // left-side nav — moved to the Team Leave Tracker route, so it is asserted there. What this test is
     // actually about is that the ORG-WIDE REQUEST TABLE stayed removed, and that is checked on both.
     const trackerPage = read('app/leave/tracker/page.tsx');
-    // r378 removes the listing; legacy admin inquiry URLs forward to the selected employee's balances.
+    // r378 removes the listing; an administrator's old addresses forward to Leave Management, on the same employee (0c66303a).
     expect(trackerPage).toContain('if (admin && !calendarIntent) {');
-    expect(trackerPage).toContain('redirect(`/leave/employee-balances');
+    expect(trackerPage).toContain('redirect(`${LEAVE_MANAGEMENT_PATH}');
     expect(trackerPage).toContain("if (emp) p.set('emp', emp)");
     expect(trackerPage).not.toContain('<LeaveInquiryNav');
-    expect(balancesPage).toContain('<LeaveInquiryNav active="balances"');
-    expect(recordsPage).toContain('<LeaveInquiryNav active="records"');
     expect(trackerPage).toContain('<PlannedAbsences');
     // The retired table's pager goes with it, on either page.
     expect(leavePage).not.toContain('<Pager hrefFor={pagerHref}');

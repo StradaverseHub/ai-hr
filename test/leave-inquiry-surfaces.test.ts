@@ -2,10 +2,12 @@
  * The HR-admin leave inquiry rebuild — feedback 8ec63139, 20c699f8, 953be4b0 — plus the
  * Carried Forward → Brought Forward rename (37a1141e).
  *
- * The RSC pages cannot render in this suite, so the composition, the gating and the i18n are asserted
- * statically (precedent: test/my-absence-layout-restore.test.ts). The employee-selection rule IS pure, so
- * it is exercised for real. The read-layer filters these screens depend on are proven end-to-end in
- * test/leave-filters.test.ts.
+ * 0c66303a removed the two screens that rebuild made, Employee Balances and Employee Leave Record. What it promised HR lives on in
+ * Leave Management (the figures, the Explain panel, the file of balances) and in Application History (the applications, Cancel Leave,
+ * the file of records), and is asserted there. The rows, columns and figures of both files are literals in
+ * test/leave-files-0c66303a-db.test.ts, for the same filters as before.
+ *
+ * Composition, gating and i18n are asserted statically here. The ordering of employees IS pure, so it is exercised for real.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -24,23 +26,11 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 const msgs = (loc: string) => JSON.parse(read(`messages/${loc}.json`)) as Record<string, never>;
 
 const leavePage = leaveRequestSource();
-const balancesPage = read('app/leave/employee-balances/page.tsx');
-const recordsPage = read('app/leave/employee-records/page.tsx');
+const details = read('app/admin/leave-config/leave-management/entitlement-details.tsx');
+const overviewData = read('app/admin/leave-config/leave-management/overview-data.ts');
+const balancesFile = read('app/admin/leave-config/leave-management/export/route.ts');
+const recordsFile = read('app/leave/application-status/export/route.ts');
 const panel = read('components/filter-panel.tsx');
-/** Keep the empty state aligned with every literal or sortable header; reject missing slice anchors. */
-const assertInquiryColumns = (page: string, expected: number) => {
-  const from = page.indexOf('<thead');
-  const to = page.indexOf('</thead>', from);
-  expect(from, 'inquiry header exists').toBeGreaterThan(-1);
-  expect(to, 'inquiry header closes').toBeGreaterThan(from);
-  const header = page.slice(from, to);
-  const columns = (header.match(/<th\b|\{sortableTh\(/g) ?? []).length;
-  expect(columns).toBe(expected);
-  expect(page).toContain(`colSpan={${columns}}`);
-};
-// 388e53c2 — Employee Details moved to the Team Leave Tracker route. The listing is the same code; only
-// the file holding it and its forms' base path changed, so the assertions below moved with it rather than
-// being dropped. Sliced to the ADMIN branch, because that page also renders the leave calendar.
 const trackerPage = read('app/leave/tracker/page.tsx');
 const trackerAdminBranch = trackerPage.slice(0, trackerPage.indexOf('  // ── The Leave Calendar'));
 
@@ -99,11 +89,13 @@ describe('8ec63139, as c507f512 revision 5 leaves it: own leave is on this page 
     expect(myLeave).toContain('leaveEntitlementBreakdowns(ctx, employmentId, yearItems, locale, existingTx, own)');
     expect(myLeave).toContain('leaveTypeApplySummariesTx(ownTx, ctx, employmentId, currentTypeIds, own)');
     expect(myLeave).toContain('leaveEntitlementBreakdownsTx(ownTx, ctx, employmentId, yearItems, locale, own)');
-    // afd0a87c — AdminCancelLeaveDialog went with the request table, and is NOT a loss: cancelling
-    // someone else's leave lives on Employee Leave Record and on the dashboard calendar. Asserted at both
-    // surviving homes rather than merely dropped, so a later edit cannot quietly leave it homeless.
+    // afd0a87c — AdminCancelLeaveDialog went with the request table, and is NOT a loss: HR cancels someone else's leave in
+    // View Details of Application History (0c66303a; before it, on Employee Leave Record) and on the calendar. Asserted at
+    // both homes, so a later edit cannot quietly leave it homeless. What the first one does and refuses, run against its
+    // action: test/leave-application-cancel-0c66303a-db.test.ts.
     expect(leavePage.includes('<AdminCancelLeaveDialog')).toBe(false);
-    expect(read('app/leave/employee-records/page.tsx')).toContain('<AdminCancelLeaveDialog');
+    expect(read('app/leave/application-status/details.tsx')).toContain('cancelLeaveApplicationAction');
+    expect(read('app/leave/application-status/actions.ts')).toContain('cancelLeaveApplication(');
     expect(read('components/planned-absences-grid.tsx')).toContain('<AdminCancelLeaveDialog');
   });
 
@@ -119,9 +111,7 @@ describe('8ec63139, as c507f512 revision 5 leaves it: own leave is on this page 
     for (const param of ['businessUnitIds:', 'locationIds:', 'durationTypes:']) {
       expect(leavePage.includes(param), param).toBe(false);
     }
-    // The Employee Details listing keeps its OWN filters — company, department and employment status —
-    // on the page it moved to (388e53c2). Asserted THERE, and asserted absent here, because a listing
-    // left behind on /leave is the half-move that relights "My Leave" all over again.
+    // Nor those of the Employee Details listing, which moved off this page (388e53c2) and then retired (r378).
     for (const name of ["name: 'edCompany'", "name: 'edDept'", "name: 'edStatus'"]) {
       expect(trackerAdminBranch.includes(name), name).toBe(false);
       expect(leavePage.includes(name), `${name} still on /leave`).toBe(false);
@@ -139,13 +129,7 @@ describe('8ec63139, as c507f512 revision 5 leaves it: own leave is on this page 
     expect(panel).toContain('selectAll?: string;');
   });
 
-  it('ships the bulk labels in every locale', () => {
-    for (const loc of LOCALES) {
-      const filters = (msgs(loc) as unknown as { leave: { filters: Record<string, string> } }).leave.filters;
-      expect(filters.selectAll, `${loc} leave.filters.selectAll`).toBeTruthy();
-      expect(filters.deselectAll, `${loc} leave.filters.deselectAll`).toBeTruthy();
-    }
-  });
+});
 });
 
 describe('20c699f8 / 953be4b0: which employee an inquiry screen shows', () => {
@@ -174,7 +158,7 @@ describe('20c699f8 / 953be4b0: which employee an inquiry screen shows', () => {
   });
 });
 
-describe('20c699f8: Employee Balances', () => {
+describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', () => {
   const rowsHelper = read('app/leave/balance-rows/rows.ts');
 
   it('derives from the SAME reads and the SAME helper the employee sees on their own page', () => {
@@ -207,53 +191,6 @@ describe('20c699f8: Employee Balances', () => {
     expect(rowsHelper).toContain('essView: {}');
   });
 
-  it('retains every balance figure and adds the four approved All-employee identity columns', () => {
-    // UPDATED BY r242 AND AGAIN BY r279 (AGENTS rule 18), not rewritten. The eleven the reporter asked for in
-    // 20c699f8 are still asserted one by one and none of them moved; what changed is that a TWELFTH column
-    // was added on the reporter's approved plan — the Explanation column whose button opens the read-only
-    // entitlement side-sheet — and then a THIRTEENTH, Full Entitlement. 39136455 (r306) added a FOURTEENTH
-    // and FIFTEENTH, Share and Pending Share, between Adjustment and Balance. Deleting the eleven-column
-    // claim to make room for any of them would have retired a promise that is still being kept; the
-    // empty-state colSpan is the one figure that HAD to move with them, because a colSpan that no longer
-    // spans the header is a visibly broken empty row.
-    for (const col of [
-      // 23e87eef: combined rows identify their employee and company without changing any figure owner.
-      "t('filters.employeeId')",
-      "t('colEmployee')",
-      "t('filters.company')",
-      "t('filters.department')",
-      "tInq('colLeaveCode')",
-      "tInq('colEntitlementYear')",
-      // r279 — the full-year allowance, immediately before the earned-to-date figure it explains.
-      "tMe('leaveBalanceTable.colFullEntitlement')",
-      // 7da0a4e7 (r340) — UPDATED, not deleted: the column is still asserted, it just takes its NAME from
-      // lib/leave-figure-labels.ts now, so the screen and the CSV/Excel export cannot call one figure two
-      // things. The eleven-column promise below is untouched.
-      'tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled)',
-      "tInq('colBroughtForward')",
-      "tMe('leaveBalanceTable.colTaken')",
-      "tInq('colPendingApproval')",
-      "tMe('leaveBalanceTable.colAdjustment')",
-      "tMe('leaveBalanceTable.colShare')",
-      "tMe('leaveBalanceTable.colPendingShare')",
-      "tMe('leaveBalanceTable.colAdjustment')",
-      "tMe('leaveBalanceTable.colOverutilized')",
-      "tInq('colForfeitedBf')",
-      "tMe('leaveBalanceTable.colBalance')",
-      // r355 (4c63b37e) — the SIXTEENTH column, immediately after Balance, named from the shared figure
-      // dictionary (7da0a4e7) so the screen and the export cannot call one figure two things. It is a column
-      // over a figure the row already carried, not a new read: the pin below on the single `leaveBalances`
-      // call is untouched and is what keeps it that way.
-      'tf(LEAVE_FIGURE_LABEL_KEY.available)',
-      "tInq('colDate')",
-      // r242 — the Explanation column, LAST, so no numeric column is pushed around by it.
-      "tInq('colExplanation')",
-    ]) {
-      expect(balancesPage.includes(col), col).toBe(true);
-    }
-    assertInquiryColumns(balancesPage, 20);
-  });
-
   /**
    * r242 — THE EXPLANATION BUTTON, AND THE ONE THING THAT MUST NOT BE TRUE OF IT.
    *
@@ -277,24 +214,26 @@ describe('20c699f8: Employee Balances', () => {
     expect(rowsHelper).toContain('visual: { color: b.color, icon: b.icon, code: b.code },');
 
     // The SCREEN reads nothing of its own for the panel: it renders what the row handed it.
-    expect(balancesPage).toContain('<EntitlementBreakdown');
-    expect(balancesPage).toContain('data={r.breakdown}');
-    expect(balancesPage).toContain('summary={{ available: r.available }}');
-    expect(balancesPage).toContain('visual={r.visual}');
+    expect(details).toContain('<EntitlementBreakdown');
+    expect(details).toContain('const { row, records } = details;');
+    expect(details).toContain('const bd = row.breakdown!;');
+    expect(details).toContain('data={bd}');
+    expect(details).toContain('summary={{ available: row.available }}');
+    expect(details).toContain('visual={row.visual}');
     // A breakdown read on the page would be the second source. Asserted on the CALL SHAPE, so the
     // explanatory prose in this file and in the page may keep naming the function (AGENTS 27).
-    expect(balancesPage, 'the page must not read the breakdown itself').not.toMatch(/leaveEntitlementBreakdown\(/);
+    for (const src of [details, overviewData]) expect(src, 'the screen must not read the breakdown itself').not.toMatch(/leaveEntitlementBreakdown(?:s|Tx|sTx)?\(/);
     // Same as-at date as every figure in the row: the panel is titled "As at {date}", so a panel opened
-    // from a back-dated grid must answer for that date and not for today.
-    expect(balancesPage).toMatch(/<EntitlementBreakdown[\s\S]{0,400}?asOf=\{asOf\}/);
+    // for a past leave year must answer for that year's date and not for today.
+    expect(details).toMatch(/<EntitlementBreakdown[\s\S]{0,400}?asOf=\{row\.asOf\}/);
   });
 
   it('keeps the retained HR explanation free from ESS-only figure gates', () => {
-    const start = balancesPage.indexOf('<EntitlementBreakdown');
-    const end = balancesPage.indexOf('/>', start);
+    const start = details.indexOf('<EntitlementBreakdown');
+    const end = details.indexOf('/>', start);
     expect(start, 'the canonical HR panel is actually mounted').toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
-    const mount = balancesPage.slice(start, end);
+    const mount = details.slice(start, end);
     expect(mount.length).toBeGreaterThan(100);
     expect(mount, 'HR must not be ESS-gated').not.toContain('applyEssConfig');
     // 39306a9e retires the duplicate Personnel panel, retaining the Leave inquiry owner.
@@ -308,9 +247,9 @@ describe('20c699f8: Employee Balances', () => {
    * sentences is the SAME `bd` (`derivation: true` on the one read) — no second read, no second source. The
    * Personnel record is the other HR mount and passes it too; the employee's My Leave dashboard never does.
    */
-  it('r303: Leave Inquiry owns HR sentences; Personnel and the employee mount carry no duplicate', () => {
-    const mount = balancesPage.slice(balancesPage.indexOf('<EntitlementBreakdown'));
-    expect(mount.slice(0, mount.indexOf('/>'))).toContain('hrExplanation={r.hrExplanation}');
+  it('r303: Leave Management owns HR sentences; Personnel and the employee mount carry no duplicate', () => {
+    const mount = details.slice(details.indexOf('<EntitlementBreakdown'));
+    expect(mount.slice(0, mount.indexOf('/>'))).toContain('hrExplanation={row.hrExplanation}');
     // 2a57a007 (r340) — THE OBJECT GAINED A SECOND FIELD AND THIS LITERAL WAS UPDATED TO MATCH, because the
     // claim it makes is unchanged: the switch is still built off the SAME balance row this screen's figures came
     // from, in the row builder, with no second read. `entitlementFromPool` is the one fact the panel cannot
@@ -331,8 +270,10 @@ describe('20c699f8: Employee Balances', () => {
   });
 
   it('re-runs BOTH reads when the as-at date changes (nothing is cached against another date)', () => {
-    expect(balancesPage).toContain('name="asOf"');
-    expect(balancesPage).toContain('inquiryBalancePage(session,scope,query,locale,query.pq,tx)');
+    // The date HR asks for is in the file of balances (Export Balances); the screen shows a leave year at its own date.
+    expect(read('app/admin/leave-config/leave-management/export-balances.tsx')).toContain('asOf');
+    expect(balancesFile).toContain('inquiryBalancePage(session, inquiry, query, locale, window, tx)');
+    expect(overviewData).toContain('employeeBalanceRows(ctx, employmentId, asOf, locale, {}, { tx,');
     expect(read('app/leave/balance-rows/inquiry-data.ts')).toContain('employeeBalanceRows(hydrationContext, employmentId, query.asOf, locale');
     // 3ddae357 — the title of this case was true of the BREAKDOWN and false of the balances, which is how
     // the defect passed review for four releases. The claim is only worth making if both reads take the
@@ -347,24 +288,23 @@ describe('20c699f8: Employee Balances', () => {
     expect(read('lib/leave-inquiry-query.ts')).toContain("kind === 'records' ? 'desc' : 'asc'");
   });
 
-  it('carries search, a multi-select filter with bulk controls, and both export formats', () => {
-    expect(balancesPage).toContain("tInq('searchPlaceholder')");
-    expect(balancesPage).toContain("kind: 'multi'");
-    expect(balancesPage).toContain("selectAll: t('filters.selectAll')");
-    expect(balancesPage).toContain('/leave/employee-balances/export?');
+  it('the file can be narrowed by department and leave type, and is made as CSV or Excel', () => {
+    const query = read('lib/leave-inquiry-query.ts');
+    for (const name of ["'department'", "'type'", "'format'"]) expect(query, name).toContain(name);
+    expect(balancesFile).toContain('return leaveFileResponse(data, format);');
   });
 
-  it('a leave row opens that type’s records for the same employee', () => {
-    expect(balancesPage).toContain('/leave/employee-records?emp=');
+  it('a leave row leads to that type’s applications of the same employee', () => {
+    expect(details).toContain('leaveHistoryHref(');
   });
 });
 
-describe('953be4b0: Employee Leave Record', () => {
+describe('953be4b0: the leave records HR reads, on Application History since 0c66303a', () => {
   it('reads the canonical transaction projection within the authorized All/single scope and leave-type filter', () => {
-    expect(recordsPage).toContain('await leaveInquirySnapshot(session,scopeIds,query,async(tx,scope)');
-    // ADR 0181 Phase 4: the screen reads the keyset page under the same verified context and principal;
-    // the export keeps leaveInquiryRecordsPageTx (pinned in test/leave-inquiry-employee-search.test.ts).
-    expect(recordsPage).toContain('leaveInquiryRecordsKeysetPageTx(tx,session,scope,query,keyset)');
+    // The file at its former address keeps leaveInquiryRecordsPageTx (pinned in test/leave-inquiry-employee-search.test.ts).
+    // ADR 0181 Phase 4: the keyset page is read under the same verified context and principal; Leave Management › Leave History
+    // and the assistant's leave tool use it.
+    expect(read('core/leave-management.ts') + read('packs/leave/tools.ts')).toContain('leaveInquiryRecordsKeysetPageTx(');
     {
       const owner = read('core/leave-inquiry.ts');
       const at = owner.indexOf('export async function leaveInquiryRecordsKeysetPageTx(');
@@ -393,46 +333,14 @@ describe('953be4b0: Employee Leave Record', () => {
     expect(read('lib/leave-inquiry-query.ts')).toContain("kind === 'records' ? 'desc' : 'asc'");
   });
 
-  it('retains all thirteen record columns and adds Company and Department for All employees', () => {
-    for (const col of [
-      "t('filters.employeeId')",
-      "t('colEmployee')",
-      "t('filters.company')",
-      "t('filters.department')",
-      "t('filters.dateFrom')",
-      "t('filters.dateTo')",
-      "t('colDays')",
-      "tInq('colLeaveCode')",
-      "tInq('colReason')",
-      "tInq('colAttachment')",
-      "t('colApplied')",
-      "tInq('colFinalApproval')",
-      // fe3eb141 — the reference the Requests subsection shows, a Status column (without which
-      // "why is there no Cancel button" is unanswerable), and the Action column itself.
-      "t('filters.reference')",
-      "t('filters.statusLabel')",
-      "t('colAction')",
-    ]) {
-      expect(recordsPage.includes(col), col).toBe(true);
-    }
-    assertInquiryColumns(recordsPage, 15);
+  it('reuses the existing per-request attachment route and its authorization; the file only says whether there is one', () => {
+    expect(read('app/leave/application-status/details.tsx')).toContain('/me/leave/attachment/${row.id}?inline=1');
+    expect(read('app/leave/leave-file.ts')).toContain("r.hasDocument ? tInq('attachmentYes') : ''");
   });
 
-  it('reuses the existing per-request attachment route and its authorization', () => {
-    expect(recordsPage).toContain('/me/leave/attachment/${r.id}?inline=1');
-  });
-
-  it('offers leave code / date range / status filters and both export formats', () => {
-    expect(recordsPage).toContain("name: 'type'");
-    expect(recordsPage).toContain("name: 'status'");
-    expect(recordsPage).toContain("name: 'from'");
-    expect(recordsPage).toContain("name: 'to'");
-    expect(recordsPage).toContain('/leave/employee-records/export?');
-  });
-
-  it('both export routes are admin-gated and event-free', () => {
-    for (const rel of ['app/leave/employee-balances/export/route.ts', 'app/leave/employee-records/export/route.ts']) {
-      const src = read(rel);
+  it('every export route is admin-gated and event-free, and the former address of the balances serves the new file', () => {
+    expect(read('app/leave/employee-balances/export/route.ts')).toMatch(/export \{ GET \} from '@\/app\/admin\/leave-config\/leave-management\/export\/route';/);
+    for (const [rel, src] of [['balances', balancesFile], ['records', recordsFile], ['records, former address', read('app/leave/employee-records/export/route.ts')]] as const) {
       expect(src.includes('isAdmin(session)'), rel).toBe(true);
       expect(src.includes('403'), rel).toBe(true);
       expect(src.includes('appendEvent'), rel).toBe(false);
@@ -440,30 +348,22 @@ describe('953be4b0: Employee Leave Record', () => {
   });
 
   it('ships every inquiry string in every locale', () => {
-    const keys = [
-      'navLabel', 'employeeDetails', 'employeeBalances', 'employeeLeaveRecord', 'balancesTitle',
-      'balancesDescription', 'recordsTitle', 'recordsDescription', 'employee', 'searchPlaceholder',
-      'recordsSearchPlaceholder', 'colLeaveCode', 'colEntitlementYear', 'colBroughtForward',
-      'colPendingApproval', 'colForfeitedBf', 'colDate', 'colReason', 'colAttachment',
-      'colFinalApproval', 'viewAttachment', 'attachmentYes', 'noRows', 'noRecords', 'noEmployees',
-      // r242 — the Explanation column heading and its button caption. Both are rendered by a bare
-      // tInq(...) with no argument, so a {brace} in any catalogue would throw at render behind a green
-      // 200 (AGENTS 6); the ICU check below is the other half of that.
-      'colExplanation', 'explainAction',
-    ];
+    // Exactly what is left of the namespace: the columns of both files, their refusals, and the captions other leave screens share.
+    const keys = ['attachmentYes', 'colAttachment', 'colBroughtForward', 'colDate', 'colEntitlementStatus', 'colEntitlementYear', 'colExplanation', 'colFinalApproval',
+      'colForfeitedBf', 'colLeaveCode', 'colPendingApproval', 'colReason', 'employee', 'exportChanged', 'exportLimit', 'invalidQuery', 'leaveDates', 'noRows', 'noteLabel',
+      'resolvedEntitlementTable', 'searchPlaceholder', 'sharedBalanceWith'];
     for (const loc of LOCALES) {
       const inquiry = (msgs(loc) as unknown as { leave: { inquiry: Record<string, string> } }).leave.inquiry;
-      for (const k of keys) expect(inquiry?.[k], `${loc} leave.inquiry.${k}`).toBeTruthy();
-      for (const k of ['colExplanation', 'explainAction']) {
-        expect(inquiry[k], `${loc} leave.inquiry.${k} must take no ICU argument`).not.toMatch(/[{}]/);
-      }
+      expect(Object.keys(inquiry).sort(), `${loc} leave.inquiry`).toEqual(keys);
+      for (const k of keys) expect(inquiry[k], `${loc} leave.inquiry.${k}`).toBeTruthy();
+      // Rendered by a bare t() with no argument: a {brace} would throw at render behind a green 200.
+      expect(inquiry.colExplanation, `${loc} leave.inquiry.colExplanation must take no ICU argument`).not.toMatch(/[{}]/);
     }
   });
 });
 
-// r378 retires the Employee Details listing; its shape tests are replaced by
-// complete-removal and compatibility guards. Balances/records data guards above stay intact.
-describe('r378 · the old employee listing is gone, while scoped inquiry selection remains', () => {
+// r378 retired the Employee Details listing; its shape tests are replaced by complete-removal and compatibility guards.
+describe('r378 · the old employee listing is gone, and its saved addresses lead to Leave Management', () => {
   it('tracker contains no listing read, forms, columns or three-tab navigation', () => {
     for (const token of ['listEmployeesPage(', '<LeaveInquiryNav', 'employeeFilterFields', 'colPosition', 'inquiryPageWindow(']) expect(trackerPage).not.toContain(token);
     expect(trackerPage).toContain('if (admin && !calendarIntent)');
@@ -473,14 +373,12 @@ describe('r378 · the old employee listing is gone, while scoped inquiry selecti
     expect(trackerPage).toContain("edStatus: 'pickerStatus'");
     expect(trackerPage).toContain("p.set('emp', emp)");
   });
-  it('both remaining views read the fenced list and validate selection against it', () => {
-    for(const name of ['employee-balances','employee-records']) {
-      const source=read(`app/leave/${name}/page.tsx`);
-      expect(source).toContain('await scopedAdmin()');
-      expect(source).toContain('await leaveInquirySnapshot(session,scopeIds,query,async(tx,scope)');
-      expect(source).toContain('const selected = inquiry.selected;');
-      expect(source).toContain('preservePicker');
-    }
+  it('Leave Management reads the fenced list and validates the selection against it', () => {
+    const source = read('app/admin/leave-config/leave-management/page.tsx');
+    expect(source).toContain('await scopedAdmin()');
+    expect(source).toContain('await leaveInquirySnapshot(session, scopeIds, query,');
+    expect(source).toContain('scope.selected');
+    expect(source).toContain('preservePicker');
   });
   it('numbers the pages — 1 2 3 Next >, with the far ends always one click away', () => {
     expect(trackerAdminBranch).not.toContain('inquiryPageWindow(edPage, employeePageCount)');

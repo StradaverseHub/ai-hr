@@ -29,8 +29,8 @@ const applicationStatusRow = '/leave/application-status';
 const onBehalfRows = ['/leave/on-behalf/request', '/leave/on-behalf/approve'];
 const expectedOperations = [
   '/admin/leave-config/adjustments',
-  '/admin/leave-config/leave-credit', '/leave/employee-balances',
-  // 73772a36 (revision 3) — Leave Management, directly after Employee Leave Inquiry.
+  '/admin/leave-config/leave-credit',
+  // 73772a36 (revision 3) — Leave Management. 0c66303a — Employee Leave Inquiry, which stood before it, is gone.
   '/admin/leave-config/leave-management',
 ];
 describe('Leave Settings retains every destination with exactly one menu owner', () => {
@@ -176,15 +176,15 @@ describe('Leave Settings retains every destination with exactly one menu owner',
     expect(en.nav.leaveDataImport).toBe('Import Leave History');
     expect(en.nav.leaveBfImport).toBe('Import Carry Forward');
   });
-  it('73772a36 revision 3 — Leave Management is a Leave > HR entry after Employee Leave Inquiry: same address, same access, no back link', () => {
+  it('73772a36 revision 3 — Leave Management is a Leave > HR entry: same address, same access, no back link', () => {
     const href = '/admin/leave-config/leave-management';
     // Not a Settings card any more, and the Settings row does not own (or light on) its address.
     expect(LEAVE_SETTINGS_DESTINATIONS.map(row => row.labelKey)).not.toContain('leaveManagement');
     const settingsRow = sidebar.children.find(row => row.href === LEAVE_SETTINGS_HREF)!;
     expect(settingsRow.ownedSubpaths).not.toContain(href);
-    // Its own rail row, DIRECTLY after Employee Leave Inquiry and before the Settings row.
+    // Its own rail row, DIRECTLY after Leave Credit and before the Settings row.
     const keys = sidebar.children.map(row => row.labelKey);
-    expect(keys.indexOf('leaveManagement')).toBe(keys.indexOf('employeeLeaveInquiry') + 1);
+    expect(keys.indexOf('leaveManagement')).toBe(keys.indexOf('leaveCredit') + 1);
     expect(keys.at(-1)).toBe('leaveSettings');
     // On the screen (and with its query string), the HR row lights and nothing else; it is placed under Leave › HR.
     const lit = (pathname: string) => sidebar.children.filter(row => isNavRowActive(pathname, '', row)).map(row => row.labelKey);

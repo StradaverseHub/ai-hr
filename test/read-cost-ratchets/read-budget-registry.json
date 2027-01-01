@@ -176,6 +176,8 @@
  "app/leave/credit-details/page.tsx": "test/my-leave-request-read-budget-c507f512.test.ts",
  "app/leave/credit/page.tsx": "test/my-leave-request-read-budget-c507f512.test.ts",
  "app/leave/details/page.tsx": "test/leave-details-read-budget-6c8fb705.test.ts",
+ "app/leave/employee-balances/page.tsx": "test/leave-inquiry-forward-0c66303a-db.test.ts",
+ "app/leave/employee-records/page.tsx": "test/leave-inquiry-forward-0c66303a-db.test.ts",
  "app/leave/history/page.tsx": "test/my-leave-request-read-budget-c507f512.test.ts",
  "app/leave/page.tsx": "test/my-leave-request-read-budget-c507f512.test.ts",
  "app/leave/resubmit-actions.ts#leaveResubmissionFormAction": "test/leave-resubmit-actions-c507f512.test.ts",

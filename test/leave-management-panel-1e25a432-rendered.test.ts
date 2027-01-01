@@ -451,16 +451,6 @@ it('keeps the employee list as HR left it, at every width and in both languages'
     {
       const page = await visit({ width: 1440 });
       const last = () => button(page).evaluate((el) => el.parentElement!.lastElementChild === el && el.parentElement!.firstElementChild !== el);
-      await open(page, {}, '/leave/employee-balances');
-      await shot(page, 'other-employee-balances');
-      await names(page).filter({ hasText: 'Fictional 02' }).click();
-      await page.waitForURL((url) => url.searchParams.has('emp'));
-      await settle(page);
-      expect.soft(await page.locator(LIST).count(), 'Employee Leave Inquiry closes its list after a choice, as before').toBe(0);
-      expect.soft(await button(page).innerText()).toContain(en.leave.inquiry.panelShow);
-      expect.soft(await last(), 'its button is at the end of the row').toBe(true);
-      expect.soft(await button(page).locator('svg').count()).toBe(1);
-      await shot(page, 'other-employee-balances-chosen');
       await open(page, {}, '/payroll/individual-payslip');
       expect.soft(await isOpen(page)).toBe(true);
       expect.soft(await last(), 'the payslip\'s button is at the end of the row').toBe(true);

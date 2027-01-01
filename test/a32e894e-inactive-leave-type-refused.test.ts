@@ -12,7 +12,7 @@
  *     and withdrawn. It cannot be moved INTO another inactive type.
  *  §4 the Leave Request page (/leave), rendered for the employee: the Edit form of a waiting application still offers
  *     its own inactive type and no other, saving it unchanged keeps the type, and the apply form and the balances leave
- *     inactive types out. HR's records filter lists inactive types after the active ones.
+ *     inactive types out. HR's filter on Application History lists inactive types after the active ones.
  *
  * Fictional data only. Days come from the HR date owner (test/helpers/leave-year-days.ts), never from a fixed date.
  */
@@ -36,6 +36,7 @@ vi.mock('../lib/session', async (orig) => ({
 vi.mock('../lib/scope', async (orig) => ({
   ...(await orig<typeof import('../lib/scope')>()),
   scopedSession: vi.fn(async () => ({ s: caller, scopeIds: [], allowedCount: 1 })),
+  scopedAdmin: vi.fn(async () => ({ s: caller, scopeIds: [b.companyId], allowedCompanyIds: [b.companyId] })),
 }));
 vi.mock('next/navigation', () => ({
   redirect: (p: string): never => {
@@ -61,14 +62,15 @@ import { leaveRequestsFor, listLeaveTypes } from '../core/read';
 import { requestLeaveAction } from '../app/leave/actions';
 import { myRequestLeave } from '../app/me/actions';
 import LeavePage from '../app/leave/page';
+import ApplicationStatusPage from '../app/leave/application-status/page';
 import ApprovalStatusPage from '../app/leave/approval-status/page';
 import { EditLeaveDialog, type EditLeaveTypeOption } from '../components/leave/edit-leave-dialog';
+import { ApplicationStatusFilters } from '../components/leave/application-status-filters';
 import { MyLeaveDashboard } from '../components/leave/my-leave-dashboard';
 import { OwnLeaveHistory } from '../components/leave/own-leave-history';
 import { OwnListFilter } from '../components/leave/own-list-filter';
 import { RequestLeaveDialog } from '../components/leave/request-leave-dialog';
 import { APPLY_STEPS } from '../packs/leave/changes';
-import { recordsLeaveTypeOptions } from '../lib/leave-type-options';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { bookableWeekdays } from './helpers/leave-year-days';
@@ -393,12 +395,14 @@ describe('§4 the lists around it', () => {
     expect(await requests()).toMatchObject([{ id: leaveRequestId, leaveTypeId: own, status: 'pending', startDate: DAY, endDate: DAY }]);
   });
 
-  it('HR’s records filter lists the active types first, then the inactive ones, marked', async () => {
+  it('HR’s filter on Application History lists the active types first, then the inactive ones, marked', async () => {
     const inactive = await leaveType({ code: 'AAA_FIC', name: 'Aaa Fictional' });
     const active = await leaveType({ code: 'ZZZ_FIC', name: 'Zzz Fictional' });
     await makeInactive(inactive);
-    const options = recordsLeaveTypeOptions(await listLeaveTypes(adminCtx(b), { includeArchived: true }), (name) => `${name} (inactive)`);
-    expect(options.map((o) => o.value)).toEqual([b.annualLeaveTypeId, active, inactive]);
-    expect(options.map((o) => o.label)).toEqual(['ANNUAL · Annual Leave', 'ZZZ_FIC · Zzz Fictional', 'AAA_FIC · Aaa Fictional (inactive)']);
+    caller = adminCtx(b);
+    const page = await ApplicationStatusPage({ searchParams: Promise.resolve({}) });
+    expect(only(propsOf(page, ApplicationStatusFilters)).leaveTypes).toEqual([
+      { id: b.annualLeaveTypeId, name: 'Annual Leave' }, { id: active, name: 'Zzz Fictional' }, { id: inactive, name: 'Aaa Fictional (inactive)' },
+    ]);
   });
 });

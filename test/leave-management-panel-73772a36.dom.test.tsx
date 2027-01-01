@@ -51,10 +51,10 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('73772a36 — the shared panel, flags off (every existing consumer)', () => {
   it('renders none of the new controls and sends none of the new keys', async () => {
-    window.history.replaceState(null, '', '/leave/employee-balances?emp=' + A);
+    window.history.replaceState(null, '', '/attendance/application-history?emp=' + A);
     const initial = page({ query: '', companyId: '', businessUnitId: '', departmentId: '', status: '' }, false);
     const view = render(wrap(<EmployeeScopePanel remote={{ initial, endpoint: '/api/leave/inquiry/employees' }} selectedId={A}
-      basePath="/leave/employee-balances" selectParam="emp" preservePicker allowAll resetToAll />));
+      basePath="/attendance/application-history" selectParam="emp" preservePicker allowAll />));
     expect(screen.queryByTestId('employee-panel-sort')).toBeNull();
     expect(screen.queryByTestId('employee-panel-position')).toBeNull();
     expect(screen.queryByTestId('employee-panel-grade')).toBeNull();

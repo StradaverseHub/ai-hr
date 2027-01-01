@@ -63,7 +63,7 @@ vi.mock('next-intl/server', () => {
   };
 });
 
-import { GET } from '../app/leave/employee-balances/export/route';
+import { GET } from '../app/admin/leave-config/leave-management/export/route';
 
 const en = JSON.parse(readFileSync(join(ROOT, 'messages/en.json'), 'utf8')) as {
   leave: { colType: string; inquiry: Record<string, string> };
@@ -122,7 +122,7 @@ const hire = () =>
 /** The route, invoked, and its CSV turned into one record per row keyed by the header the reader sees. */
 async function exportRows(employmentId: string) {
   const res = await GET(
-    new Request(`http://t.local/leave/employee-balances/export?emp=${employmentId}&asOf=${AS_OF}&format=csv`),
+    new Request(`http://t.local/admin/leave-config/leave-management/export?emp=${employmentId}&asOf=${AS_OF}&format=csv`),
   );
   expect(res.status, 'the export must have been produced').toBe(200);
   const grid = parseCsv(await res.text()).filter((r) => r.some((c) => c !== ''));

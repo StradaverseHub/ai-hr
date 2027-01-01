@@ -103,7 +103,7 @@ async function openPanel(locale: string, messages: Record<string, unknown>) {
         summary={{ available: -10.5 }}
         visual={{ color: null, icon: null, code: 'ANNUAL' }}
         asOf="2026-08-04"
-        action="/leave/employee-balances"
+        action="/personnel/fictional-employee"
         hrExplanation={{ sharedBalance: null }}
       />
     </NextIntlClientProvider>,

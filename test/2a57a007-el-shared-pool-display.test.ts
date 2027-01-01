@@ -309,21 +309,23 @@ describe('2a57a007 · (e) the badge is DATA — one per contributing leave type'
     expect(isPoolBorrower(screen), 'the render guard that suppresses the badge on a borrower row').toBe(true);
   });
 
-  it('the page renders the badge from the data, guards it to the pool row, and never writes a literal code', () => {
-    const page = read('app/leave/employee-balances/page.tsx');
-    expect(page, 'the badge label comes off the contribution').toContain('{c.code ?? c.leaveType}');
-    expect(page, 'and is suppressed on a borrower row').toContain('if (!r.sharedBalance || isPoolBorrower(r)) return null;');
-    expect(page, 'the tooltip is a native title, so a plain GET carries it').toContain('title={tMe(`leaveBalanceTable.${tipKey}`, {');
+  it('the page names each borrower from the data, guards it to the pool row, and never writes a literal code', () => {
+    // 0c66303a: HR reads the pool's row on Leave Management. A line under its name says which type used how many days.
+    const page = read('app/admin/leave-config/leave-management/entitlement-overview.tsx');
+    expect(page, 'the line comes off the contribution').toContain("for (const c of poolBadges(r.sharedBalance, 'share')) notes.push(t('poolShare', { type: c.leaveType, v: formatDays(c.share) }));");
+    const borrower = page.indexOf('if (r.sharedBalance && isPoolBorrower(r)) {');
+    expect(borrower).toBeGreaterThan(-1);
+    expect(page.indexOf('} else if (r.sharedBalance) {', borrower), 'and is suppressed on a borrower row').toBeGreaterThan(borrower);
     // The CODE, not the comments: this file's own warnings name "EL" on purpose, and a ratchet that a
     // comment can trip is a ratchet nobody keeps.
     const code = page.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    expect(/['"`]EL['"`]/.test(code), 'no hardcoded leave code in the badge — it must come off the data').toBe(false);
+    expect(/['"`]EL['"`]/.test(code), 'no hardcoded leave code — it must come off the data').toBe(false);
   });
 });
 
 describe('2a57a007 · (f) the export carries the two source columns', () => {
   it('the route adds Share Source and Pending Share Source beside the figures they explain', () => {
-    const route = read('app/leave/employee-balances/export/route.ts');
+    const route = read('app/admin/leave-config/leave-management/export/route.ts');
     expect(route, 'the new header, in the screen’s own column order').toContain("tMe('colShareSource')");
     expect(route).toContain("tMe('colPendingShareSource')");
     expect(route, 'and the cell beside each figure').toContain("shareSource(r, 'share')");

@@ -166,27 +166,13 @@ describe('a6fe37fc — the leave configuration map', () => {
     // the list is declared rather than derived — and it is pinned in both directions: every group is a
     // row of LEAVE_ADMIN_NAV (same order), and every row is a group. The first item of a group is the
     // row's href, so the row and the tab it lands on are the same screen.
-    // 5ca446db (r269) — UPDATED, NOT LOOSENED. The fly-out has SIX children now and this map still has
-    // five groups, so "every group is a row / every row is a group" becomes "the five groups ARE the five
-    // CONFIGURATION rows, in order", with the sixth named explicitly below. The sixth row (Employee Leave
-    // Inquiry) opens `/leave/employee-balances`, a Leave Inquiry screen with no page under
-    // `app/admin/leave-config/**` and its own `leaveEmployeeBalances` permission column — giving it a group
-    // here would make `leaveConfigPageHeader` claim a page it does not own and break this file's own "every
-    // screen here IS a declared route on its screen key" case.
-    // r279 (3fbf7a02) — THE RULE IS UNCHANGED AND SO IS THIS FILTER: every fly-out row whose destination
-    // lives under the module IS a group here, one for one, in order. Leave Balance Health joined as a row
-    // AND as a group in the same commit, so the two lists moved together and the only child still outside
-    // them is the one whose destination is not a Leave Config page at all.
+    // 0c66303a: EVERY destination has its group now. The one that had none, Employee Leave Inquiry, opened a screen outside the module
+    // and is gone with its row.
     const children = LEAVE_ADMIN_DESTINATIONS.children;
     const rows = children.filter((c) => c.href.startsWith('/admin/leave-config/'));
     expect(LEAVE_CONFIG_MAP.map((g) => g.navKey)).toEqual(rows.map((r) => r.labelKey));
     expect(LEAVE_CONFIG_MAP.map((g) => g.items[0].href)).toEqual(rows.map((r) => r.href));
-    // The one child that is deliberately NOT a group, named so the exclusion above cannot grow silently.
-    const mapless = children.filter((c) => !rows.includes(c));
-    expect(mapless.map((c) => ({ href: c.href, labelKey: c.labelKey }))).toEqual([
-      { href: '/leave/employee-balances', labelKey: 'employeeLeaveInquiry' },
-    ]);
-    expect(LEAVE_CONFIG_MAP.flatMap((g) => g.items.map((i) => i.href))).not.toContain('/leave/employee-balances');
+    expect(children.filter((c) => !rows.includes(c)), 'a destination outside the module needs a word here').toEqual([]);
     // r279 (3fbf7a02) — UPDATED, NOT LOOSENED: `balanceHealth` is SECOND, because its row is second.
     // r281 (09386e29) — UPDATED, NOT LOOSENED: `earnedAccrual` sits immediately after `generate`. Run
     // earned accrual was a card filed INSIDE Generate Entitlement, which is the one operation it must not

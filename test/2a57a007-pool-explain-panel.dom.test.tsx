@@ -118,7 +118,6 @@ async function openPool(loc: EmployeePanelLocale) {
         summary={{ available: 8 }}
         visual={{ color: null, icon: null, code: 'ANNUAL' }}
         asOf="2026-12-31"
-        action="/leave/employee-balances"
         triggerLabel="Explain"
         hrExplanation={{ sharedBalance: POOL }}
       />
@@ -179,7 +178,6 @@ describe('2a57a007: the pool row’s Explain panel itemises Share and Pending Sh
           summary={{ available: 8 }}
           visual={{ color: null, icon: null, code: 'ANNUAL' }}
           asOf="2026-12-31"
-          action="/leave/employee-balances"
           triggerLabel="Explain"
           hrExplanation={{ sharedBalance: null }}
         />

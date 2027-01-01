@@ -32,7 +32,7 @@ it('renders affected operational routes at desktop and mobile widths without pag
  const origin='http://127.0.0.1:3159';preview=new OwnedVisualPreview(origin,join(evidence,'operational-preview.log'),signal,evidence);
  browser=await chromium.launch({channel:'chrome',headless:true});const context=await browser.newContext();
  await context.addCookies([{name:'dev_user',value:b.adminUserId,url:origin},{name:LOCALE_COOKIE,value:'en',url:origin}]);
- const routes=['/admin/settings/system-labels','/roster','/rewards','/admin/personnel','/attendance/daily','/payroll','/me','/claims','/approvals','/leave','/leave/employee-balances','/leave/employee-records','/reports','/reports/employee-master/new','/recruitment','/analytics','/admin/settings/people','/'];
+ const routes=['/admin/settings/system-labels','/roster','/rewards','/admin/personnel','/attendance/daily','/payroll','/me','/claims','/approvals','/leave','/admin/leave-config/leave-management','/leave/application-status','/reports','/reports/employee-master/new','/recruitment','/analytics','/admin/settings/people','/'];
  const checks:unknown[]=[],overflowFailures:unknown[]=[];
  for(let index=0;index<routes.length;index+=2){
   const pairStarted=Date.now();
