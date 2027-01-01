@@ -51,6 +51,7 @@ import {
   readLeaveAdjustmentDetailsAction,
   reverseLeaveAdjustmentAction,
 } from '../app/admin/leave/adjustments/actions';
+import { AdjustmentForm } from '../components/leave/adjustment-form';
 import { AdjustmentTable } from '../components/leave/adjustment-list';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
@@ -116,7 +117,7 @@ afterAll(closeAll);
 
 /** The driver's own array-type lookup, sent once on each connection the pool newly opens. */
 const driverSetUp = (text: string) => /^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
-async function measure<T>(key: Key, label: string, persona: Persona, work: () => Promise<T>): Promise<{ value: T; statements: number }> {
+async function measure<T>(key: Key, label: string, persona: Persona, work: () => Promise<T>): Promise<{ value: T; statements: number; transactions: number }> {
   state.session = { ...fixture.personas[persona] } satisfies SessionContext;
   const observed = await observeStatements(work);
   const statements = observed.statements.filter((s) => !driverSetUp(s.sql)).length;
@@ -124,7 +125,7 @@ async function measure<T>(key: Key, label: string, persona: Persona, work: () =>
   expect(observed.transactions, `${key} ${label} ${persona} transactions`).toBeGreaterThan(0);
   expect.soft(observed.transactions, `${key} ${label} ${persona} transactions`).toBeLessThanOrEqual(BUDGETS[key].transactions);
   expect.soft(statements, `${key} ${label} ${persona} statements`).toBeLessThanOrEqual(BUDGETS[key].statements);
-  return { value: observed.result, statements };
+  return { value: observed.result, statements, transactions: observed.transactions };
 }
 const ok = <T,>(r: { ok: true; value: T } | { ok: false; error: string }): T => {
   if (!r.ok) throw new Error(`expected ok, got ${r.error}`);
@@ -134,6 +135,14 @@ const count = async (query: ReturnType<typeof sql>): Promise<number> => Number([
 /** The company an administrator is limited to, for the owner's own counts. A person also sees their own record. */
 const within = (persona: Persona) => persona === 'single'
   ? sql`(e.company_id = ${fixture.singleCompanyId}::uuid or e.person_id = ${fixture.personas.single.personId}::uuid)` : sql`true`;
+
+/** What the Add Adjustment page has chosen already in its form. */
+function chosenIn(node: ReactNode): Parameters<typeof AdjustmentForm>[0]['chosen'] {
+  if (Array.isArray(node)) return node.map(chosenIn).find(Boolean);
+  if (!isValidElement(node)) return undefined;
+  const el = node as ReactElement<{ children?: ReactNode; chosen?: Parameters<typeof AdjustmentForm>[0]['chosen'] }>;
+  return el.type === AdjustmentForm ? el.props.chosen : chosenIn(el.props.children);
+}
 
 type Table = { rows: LeaveAdjustmentRow[]; filtered: boolean };
 /** Draws the page's own server component and finds the table in what it returned. */
@@ -173,10 +182,22 @@ describe('Leave Adjustments at group scale (71 companies, 1,000 employments, 1,2
     expect(new Set(costs).size, `one cost: ${costs.join(', ')}`).toBe(1);
   }, 600_000);
 
-  it('Add Adjustment reads its choices and no list of employees', async () => {
-    const costs = new Set<number>();
-    for (const persona of PERSONAS) costs.add((await measure('new', 'open', persona, () => NewAdjustmentPage())).statements);
-    expect(costs.size, `one cost: ${[...costs].join(', ')}`).toBe(1);
+  it('Add Adjustment reads its choices and no list of employees; 470dbc9d: with an employee in its address, them alone, at the same limit', async () => {
+    const [mine] = [...(await owner.db.execute<{ id: string }>(sql`select id from employment where company_id = ${fixture.singleCompanyId}::uuid and terminated_on is null order by id limit 1`))];
+    const [theirs] = [...(await owner.db.execute<{ id: string }>(sql`select id from employment where company_id <> ${fixture.singleCompanyId}::uuid and terminated_on is null and person_id <> ${fixture.personas.single.personId}::uuid order by id limit 1`))];
+    const costs = new Set<string>();
+    for (const persona of PERSONAS) {
+      const open = (address: Record<string, string>) => () => NewAdjustmentPage({ searchParams: Promise.resolve(address) });
+      const plain = await measure('new', 'open', persona, open({}));
+      expect(chosenIn(plain.value)).toEqual({ leaveTypeIds: [], employees: [] });
+      const named = await measure('new', 'with an employee', persona, open({ employee: mine.id, leaveType: leaveTypeIds[1] }));
+      expect(chosenIn(named.value)).toMatchObject({ leaveTypeIds: [leaveTypeIds[1]], employees: [{ id: mine.id }] });
+      // Somebody of a company this administrator does not have, or no id at all, is nobody.
+      const other = await measure('new', 'with somebody else', persona, open({ employee: persona === 'single' ? theirs.id : 'not-an-id', leaveType: 'not-an-id' }));
+      expect(chosenIn(other.value)).toEqual({ leaveTypeIds: [], employees: [] });
+      costs.add(`${plain.transactions} and ${named.transactions} transactions, ${plain.statements} and ${named.statements} statements`);
+    }
+    expect(costs.size, `one cost: ${[...costs].join('; ')}`).toBe(1);
   }, 300_000);
 
   it('the details, View Employees, the review and the live count cost the same for three people and for everybody', async () => {

@@ -4,15 +4,17 @@
  * ef42c78b: the four figures of one leave type. Covered, Uncovered and Requires Review add up to every active employee the
  * administrator may see. Each opens its own records in Employee Coverage below. Total Tables goes to the table list.
  */
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { ClipboardList } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { COVERAGE_STATUSES, type CoverageStatus } from '@/lib/entitlement-coverage';
 import { EMPLOYEE_COVERAGE_ID, employeeCoverageHref } from '@/lib/leave-configuration-tabs';
+import { UNSAVED_GUARD_ATTR } from '@/lib/unsaved-changes';
 import { cn } from '@/lib/utils';
 import { addressWith, coverageViewFrom } from './coverage-address';
 import { STATUS_LOOK } from './coverage-words';
+import { useTablesSearchParams } from './tables-address';
 
 export const ENTITLEMENT_TABLE_LIST_ID = 'entitlement-table-list';
 
@@ -33,17 +35,19 @@ export const isPlainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKe
 
 /**
  * A figure that opens its own records in Employee Coverage. A plain click sets the filter in the address without drawing the
- * page again, so nothing on it moves; a new tab or a copied link opens the same list.
+ * page again, so nothing on it moves and nothing typed on it is lost (the unsaved-changes question lets it through); a new tab
+ * or a copied link opens the same list.
  */
 export function CoverageLink({
   leaveTypeId,
   filter,
   ...props
 }: { leaveTypeId: string; filter: { status?: CoverageStatus; table?: string } } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'onClick'>) {
-  const params = useSearchParams();
+  const params = useTablesSearchParams();
   return (
     <a
       {...props}
+      {...{ [UNSAVED_GUARD_ATTR]: 'ignore' }}
       href={employeeCoverageHref(leaveTypeId, filter)}
       onClick={(e) => {
         if (!isPlainClick(e)) return;
@@ -64,7 +68,7 @@ const cardCls =
 export function CoverageCards({ typeId, figures }: { typeId: string; figures: CoverageFigures | null }) {
   const t = useTranslations('admin.entitlementCoverage');
   const router = useRouter();
-  const params = useSearchParams();
+  const params = useTablesSearchParams();
   const { asked, filter } = coverageViewFrom(params);
   const only = asked && !filter.q && !filter.companyIds?.length && !filter.gradeIds?.length && !filter.employmentTypes?.length && !filter.tableLineageIds?.length && filter.statuses?.length === 1 ? filter.statuses[0] : null;
   const number = (n: number | undefined) => <span className="text-2xl font-semibold tabular-nums">{n ?? '—'}</span>;

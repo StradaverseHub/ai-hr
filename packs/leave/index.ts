@@ -528,7 +528,7 @@ export const LEAVE_ON_BEHALF_ROWS = [
   { href: '/leave/on-behalf/request', labelKey: 'leaveRequestOnBehalf', icon: UserPen, adminOnly: true },
   { href: '/leave/on-behalf/approve', labelKey: 'leaveApproveOnBehalf', icon: UserCheck, adminOnly: true },
 ] as const;
-/** 40efe4ea — Leave › HR › Application Status: every leave application in HR's companies, and who it waits for. View only. */
+/** 40efe4ea — Leave › HR › Application History: every leave application in HR's companies, who it waits for, and HR's decision (46df174c). */
 export const LEAVE_APPLICATION_STATUS_ROW = {
   href: '/leave/application-status', labelKey: 'leaveApplicationStatus', icon: FileClock, adminOnly: true, exactHref: true,
 } as const;
@@ -536,7 +536,7 @@ const LEAVE_ADMIN_NAV: NavNodeGroupDescriptor = {
   ...LEAVE_ADMIN_DESTINATIONS,
   children: [
     ...LEAVE_ADMIN_DESTINATIONS.children.filter(row => !LEAVE_SETTINGS_KEYS.has(row.labelKey)),
-    // 40efe4ea — Application Status, directly after Leave Management (the last destination above). A rail row only, like the
+    // 40efe4ea — Application History, directly after Leave Management (the last destination above). A rail row only, like the
     // on-behalf rows below: a screen under /leave, with no Leave Config map group. The page's own guard is `scopedAdmin`.
     // Not Leave › Mine › Approval Status (LEAVE_SELF_NAV), which is the signed-in person's own applications.
     LEAVE_APPLICATION_STATUS_ROW,
@@ -600,6 +600,7 @@ export const leavePack: ModulePack = {
     { table: 'leave_reason', note: 'the tenant\'s flat list of leave reasons an application picks from (f03e1456, migration 10190)' },
     { table: 'leave_type_reason', note: 'the leave reasons an administrator ticked for a leave type (df384f3d, migration 10930)' },
     { table: 'leave_type_schedule', note: 'when the entitlement of a leave type is added by itself (dea9ee30, migration 11080)' },
+    { table: 'leave_type_proration_rule', note: 'from which day a leave type gives a joiner and a leaver a part of the year (80f9d462, migration 11170)' },
     { table: 'entitlement_reset_archive', note: 'read-only text record of the scheme + policy configuration the reset clears' },
     // r88 1ef1cf95 — a shared group is tenant-level, not per benefit scheme (migration 0339), which is why
     // it outlived the scheme tables that used to own it rather than being dropped with them.

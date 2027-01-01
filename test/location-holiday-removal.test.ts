@@ -240,7 +240,17 @@ describe('ADR-0086 — the site register removed from holiday resolution', () =>
     expect(key).toContain('[i.companyId,i.workState,i.holidayGroupId]');
     expect(key).toContain('if(i.companySegments)inputs.push(i.companySegments.map(segment=>[segment.companyId,segment.from,segment.to]))');
     expect(key).toContain('return JSON.stringify(inputs)');
-    expect(holidays.match(/\bholidayMemoKey\s*\(/g) ?? []).toHaveLength(2); // definition + batch caller
+    // Definition + two callers that read many employees at once: the dates (holidayCalendarFactsByEmployment) and the calendars with their
+    // names (originalHolidayCalendarsTx, 274894d1).
+    expect(holidays.match(/\bholidayMemoKey\s*\(/g) ?? []).toHaveLength(3);
+    const calendarsStart = holidays.indexOf('export async function originalHolidayCalendarsTx('), calendarsEnd = holidays.indexOf('\n}', calendarsStart);
+    expect(calendarsStart).toBeGreaterThan(-1);
+    expect(calendarsEnd).toBeGreaterThan(calendarsStart);
+    const calendars = holidays.slice(calendarsStart, calendarsEnd);
+    expect(calendars, 'it gives the shared key every determining input').toContain(
+      'holidayMemoKey({companyId,workState,holidayGroupId,companySegments:await reads.segments(window),calendarPeriods})',
+    );
+    expect(calendars, 'its periods are the dated ones, cut to the window').toContain('const calendarPeriods=(await reads.periods(window)).map(');
     expect(absence.match(/\bholidayMemoKey\s*\(/g) ?? []).toHaveLength(1);
     const HAND_ROLLED = /JSON\.stringify\(\[[^\]]*companyId|\$\{[\w.]*companyId\}\|/g;
     expect((holidays.slice(0, keyStart) + holidays.slice(keyEnd + 2)).match(HAND_ROLLED) ?? [], 'no second spelling outside the canonical definition').toHaveLength(0);

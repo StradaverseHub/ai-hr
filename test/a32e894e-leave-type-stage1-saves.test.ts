@@ -4,10 +4,9 @@
  * The rendered forms are pinned in test/a32e894e-leave-type-list.dom.test.tsx and test/leave-config-types-tabs.test.ts; this file sends exactly the FormData those forms now submit and asserts the
  * stored result:
  *
- *  §1 Paid left Basic Information (d5444f97: "This leave type is unpaid" on Leave Policy) (its own `paidSetting` marker). Ticking it stores paid=false and
- *     payroll's unpaidDaysByEmployment then counts the type's approved days — the business rule is unchanged, only
- *     where the setting is drawn. The Basic Information save no longer posts Paid or Description, so it leaves both
- *     exactly as stored.
+ *  §1 Paid left Basic Information (d5444f97: Allow Unpaid Leave on Leave Policy, which for a leave type without a balance says
+ *     whether every day is unpaid). Ticked, payroll's unpaidDaysByEmployment counts the approved days of the applications sent
+ *     from then on. The Basic Information save posts neither Paid nor Description, so it leaves both exactly as stored.
  *  §2 "+ Add Leave" posts no category: the database trigger leave_type_category_fill fills it.
  *  §3 Delete on a type with records is refused, history is never erased (revision 4: test/a32e894e-leave-type-delete-rule
  *     .test.ts has the whole rule); the switch makes it inactive and keeps the records, and brings it back; the
@@ -116,9 +115,9 @@ async function grant(employmentId: string, leaveTypeId: string, days: number) {
   });
 }
 
-/** What the Paid half of the Unpaid Leave card posts. */
+/** What the Unpaid Leave card of a No Balance leave type posts. */
 const unpaidCard = (id: string, name: string, unpaid: boolean): FormData =>
-  fd([['id', id], ['name', name], ['paidSetting', '1'], ...(unpaid ? ([['unpaid', 'on']] as [string, string][]) : [])]);
+  fd([['id', id], ['name', name], ['allowUnpaidUnder', 'none'], ['allowUnpaid', unpaid ? 'yes' : 'no']]);
 
 /** Exactly what the Basic Information identity card posts now: no Paid, no Description. */
 const identityCard = (id: string, code: string, name: string): FormData =>
@@ -137,25 +136,23 @@ beforeEach(async () => {
 });
 
 describe('§1 a32e894e · Unpaid leave still drives payroll’s unpaid days', () => {
-  it('ticking Unpaid leave stores paid=false and payroll counts the approved days; unticking counts none', async () => {
+  it('ticking Allow Unpaid Leave stores paid=false and payroll counts the days applied for from then on; what was sent before stays as it was', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
-    const lt = await leaveType(true);
+    const lt = await leaveType(true, { entitlementType: 'none' });
     const { name, code } = await row(lt);
-    await grant(employmentId, lt, 10);
-    const { leaveRequestId } = await requestLeave(ctx, {
-      employmentId,
-      leaveTypeId: lt,
-      startDate: '2026-06-01',
-      endDate: '2026-06-03',
-      today: '2026-06-01',
-    });
-    await decideLeave(adminCtx(b), { leaveRequestId, decision: 'approved' });
+    const taken = async (startDate: string, endDate: string) => {
+      const { leaveRequestId } = await requestLeave(ctx, { employmentId, leaveTypeId: lt, startDate, endDate, today: '2026-06-01' });
+      await decideLeave(adminCtx(b), { leaveRequestId, decision: 'approved' });
+    };
+    await taken('2026-06-01', '2026-06-03');
     const unpaidDays = async () =>
       (await unpaidLeaveDaysForPeriod(adminCtx(b), '2026-06-01', '2026-06-30')).get(employmentId) ?? 0;
     expect(await unpaidDays(), 'a paid type contributes nothing').toBe(0);
 
     await run(() => updateLeaveTypeAction(unpaidCard(lt, name, true)));
-    expect((await row(lt)).paid).toBe(false);
+    expect(await row(lt)).toMatchObject({ paid: false, allowUnpaidLeave: true });
+    expect(await unpaidDays(), 'the employee was told it is paid').toBe(0);
+    await taken('2026-06-08', '2026-06-10');
     expect(await unpaidDays(), 'the whole 3-day span is unpaid').toBe(3);
 
     // The Basic Information save carries no Paid any more: it must leave the stored "unpaid" alone.
@@ -164,11 +161,13 @@ describe('§1 a32e894e · Unpaid leave still drives payroll’s unpaid days', ()
     expect(await unpaidDays()).toBe(3);
 
     await run(() => updateLeaveTypeAction(unpaidCard(lt, name, false)));
-    expect((await row(lt)).paid).toBe(true);
-    expect(await unpaidDays()).toBe(0);
+    expect(await row(lt)).toMatchObject({ paid: true, allowUnpaidLeave: false });
+    expect(await unpaidDays(), 'and those stay unpaid').toBe(3);
+    await taken('2026-06-15', '2026-06-16');
+    expect(await unpaidDays()).toBe(3);
   });
 
-  it('a save of any other card (no paidSetting marker) never touches Paid', async () => {
+  it('a save of any other card never touches Paid', async () => {
     const lt = await leaveType(false);
     const { name } = await row(lt);
     await run(() => updateLeaveTypeAction(fd([['id', lt], ['name', name], ['partialApproval', '1'], ['perDateApproval', 'on']])));

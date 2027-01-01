@@ -18,13 +18,12 @@ import {
   setLeaveTypeDefaultTemplate,
   updateEligibilityRule,
   updateEntitlementTemplate,
-  type ServiceBand,
 } from '@/packs/leave/service';
 import type { SessionContext } from '@/db/client';
 import { createLeaveRecalcJob } from '@/core/leave-cohort-job';
-import { tableCarryFromForm } from '@/core/leave-table-carry';
 import { leaveConfigTabHref } from '@/lib/leave-configuration-tabs';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { entitlementTableFrom } from './table-form';
 
 /**
  * 6e9a126e RELEASE TWO — the writes behind the Entitlement Tables + Employee Eligibility editor.
@@ -47,30 +46,6 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
  * on `?error=NEXT_REDIRECT` over a row that was in fact written. 18103ba4 shipped exactly that defect on
  * the Adjustments screen; its header documents the cost.
  */
-
-/** The bands the client editor posts as one JSON field (the existing band editors' own convention). */
-function bandsFrom(fd: FormData): ServiceBand[] {
-  const raw = String(fd.get('serviceBands') ?? '');
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    // A parse failure is a broken client, not a validation message the operator can act on — but it must
-    // still read as a sentence rather than "Unexpected token < in JSON". `validateServiceBands` inside the
-    // service will reject the empty array with the real message.
-    parsed = [];
-  }
-  return Array.isArray(parsed) ? (parsed as ServiceBand[]) : [];
-}
-
-/** a32e894e Stage 2 — the table's own Carry Forward, when the form carried that section (else the table keeps its
- *  carry). Read by the pure reader the service's validator pairs with. */
-function carryFrom(fd: FormData) {
-  return tableCarryFromForm((name) => {
-    const v = fd.get(name);
-    return v == null ? null : String(v);
-  });
-}
 
 /**
  * ee6b7c69 — WHERE THIS SAVE CAME FROM, AND THEREFORE WHERE IT MUST RETURN TO.
@@ -255,24 +230,18 @@ export async function setLeaveTypeDefaultTemplateAction(formData: FormData) {
  */
 export async function updateEntitlementTemplateAction(formData: FormData) {
   const s = await requireAdmin();
-  const lineageId = String(formData.get('lineageId') ?? '');
+  const table = entitlementTableFrom(formData);
   try {
-    await updateEntitlementTemplate(s, {
-      lineageId,
-      name: String(formData.get('name') ?? ''),
-      serviceBands: bandsFrom(formData),
-      validFrom: String(formData.get('validFrom') ?? ''),
-      carry: carryFrom(formData),
-    });
+    await updateEntitlementTemplate(s, table);
   } catch (e) {
     return refused(formData, e);
   }
   await recomputeAfterSave(
     s,
-    await leaveTypeIdForTemplateLineage(s, lineageId),
+    await leaveTypeIdForTemplateLineage(s, table.lineageId),
     'entitlement_template_updated',
   );
-  saved(formData, `Saved ${String(formData.get('name') ?? '')}`);
+  saved(formData, `Saved ${table.name}`);
 }
 
 /**

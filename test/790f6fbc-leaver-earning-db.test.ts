@@ -1,18 +1,17 @@
 /**
  * Board 790f6fbc: DOES MONTHLY EARNING STOP AT AN EMPLOYEE'S LAST WORKING DAY?
  *
- * The approved plan left this open and asked for a test before anything was built. Measured on the engines as they were
- * before the month field existed, the answer depends on how the employee gets their entitlement table:
+ * The approved plan left this open and asked for a test before anything was built. The answer depended on how the employee gets their
+ * entitlement table, until board 80f9d462 gave every employee whose last day is recorded from then on the same end:
  *
  *  - AN ELIGIBILITY RULE GIVES IT: earning stops. A rule covers only people employed on the as-at date
  *    (`resolveOrgCriteriaTargets`), so after the last working day no table is found and nothing is added. That is also true
  *    of days they had earned and were not given yet: a run made after they left adds none of them.
- *  - THE LEAVE TYPE HAS ONE TABLE AND NO RULE: earning does NOT stop. That table applies without asking whether the person is
- *    still employed (r193 fault 3), `accrueEarnedLeave` takes everyone employed at any time in the year, and the monthly
- *    branch of `earnedToDateFor` counts months to the as-at date. Someone who left on 30 June is still given July.
+ *  - THE LEAVE TYPE HAS ONE TABLE AND NO RULE: that table applies without asking whether the person is still employed (r193 fault 3), and
+ *    `accrueEarnedLeave` takes everyone employed at any time in the year. Someone who left on 30 June was still given July. Since
+ *    80f9d462 the months are counted to the last day and no further (`leaveServiceEnd`).
  *
- * This file RECORDS both; it does not approve them. They belong to the shared calculation and need their own board item.
- * When that lands, the figures marked TODAY change, and this file is where it is seen.
+ * The figure marked TODAY is recorded here, not approved.
  */
 import {randomUUID} from 'node:crypto';
 import {and,asc,eq} from 'drizzle-orm';
@@ -70,22 +69,22 @@ describe('a leaver and monthly earning, in the shared calculation as it is today
   expect(await rowsOf(june)).toEqual([]);
  });
 
- it('where the leave type has one table and no rule, a June leaver is given every month up to today',async()=>{
+ it('where the leave type has one table and no rule, a June leaver is given their months up to the last day, and no more',async()=>{
   await bySoleTable();
   const stayer=await hire('Stayer',null),june=await hire('June Leaver','2026-06-30'),before=await hire('Left Last Year','2025-12-31');
   await runLeaveGeneration(adminCtx(b),everyone);
   expect(await rowsOf(stayer)).toEqual([{days:11,on:'2026-11-16',type:'accrual'}]);
-  // TODAY: 11, not the 6 earned up to 30 June.
-  expect(await rowsOf(june)).toEqual([{days:11,on:'2026-11-16',type:'accrual'}]);
+  // The 6 earned up to 30 June. It was 11, to today, before 80f9d462.
+  expect(await rowsOf(june)).toEqual([{days:6,on:'2026-06-30',type:'accrual'}]);
   expect(await rowsOf(before)).toEqual([]);
  });
 
- it('and the automatic monthly run gives that June leaver July as well',async()=>{
+ it('and the automatic monthly run gives that June leaver nothing for July',async()=>{
   await bySoleTable();
   const june=await hire('June Leaver','2026-06-30');
   await accrueEarnedLeave(adminCtx(b),{asOf:'2026-06-30'});
-  // TODAY: one more day, dated the day after they left.
-  expect((await accrueEarnedLeave(adminCtx(b),{asOf:'2026-07-01'})).granted).toBe(1);
-  expect(await rowsOf(june)).toEqual([{days:6,on:'2026-06-30',type:'accrual'},{days:1,on:'2026-07-01',type:'accrual'}]);
+  // Before 80f9d462: one more day, dated the day after they left.
+  expect((await accrueEarnedLeave(adminCtx(b),{asOf:'2026-07-01'})).granted).toBe(0);
+  expect(await rowsOf(june)).toEqual([{days:6,on:'2026-06-30',type:'accrual'}]);
  });
 });

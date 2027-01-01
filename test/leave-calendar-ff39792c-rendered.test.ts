@@ -12,12 +12,15 @@
 import { type Page } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import { locales } from '../i18n/config';
+import { todayInKualaLumpur } from '../lib/hr-date';
 import { LEAVE_COLOR_TOKENS } from '../lib/leave-visual';
 import { leaveTypeOf, storeLeave } from './helpers/leave-calendar-fixture';
 import { FITS, JANUARY, LIST, PANEL_FITS, PATH, RenderedCalendar, SIZES, at, calendarStory, contrasts, cutOff, dialog, jan, moved, names, panelCutOff, soon, viewSwitch, watch } from './helpers/leave-calendar-rendered';
 import { canDraw } from './helpers/script-fonts';
 
 const rendered = new RenderedCalendar('ff39792c');
+/** What the address says of the month that starts on `date`: nothing while it is the month of today, as January 2027 is all through that month. */
+const dated = (date: string) => (date.slice(0, 7) === todayInKualaLumpur().slice(0, 7) ? {} : { date });
 afterAll(() => rendered.close(), 30_000);
 
 /** The focused workflow installs the pinned Noto fonts only beside a test it lists for them (test/security-center-sidebar.dom.test.tsx, for one): select this
@@ -92,18 +95,18 @@ it('fits, holds still, reads only, and shows each person their own calendar', as
       expect(await month(), `${size}: ${want} is as tall as January`).toBe(height);
     }
     await page.getByTestId('leave-calendar-previous').click();
-    await soon(() => at(page).date).toBe('2027-04-01');
+    await soon(() => at(page)).toEqual(dated('2027-04-01'));
     await page.getByTestId('leave-calendar-view-list').click();
-    await soon(() => at(page)).toEqual({ view: 'list', date: '2027-04-01' });
+    await soon(() => at(page)).toEqual({ view: 'list', ...dated('2027-04-01') });
     await page.getByTestId('leave-calendar-empty').waitFor();
-    for (const want of ['2027-03-01', '2027-02-01', '2027-01-01']) { await page.getByTestId('leave-calendar-previous').click(); await soon(() => at(page).date).toBe(want); }
+    for (const want of ['2027-03-01', '2027-02-01', '2027-01-01']) { await page.getByTestId('leave-calendar-previous').click(); await soon(() => at(page)).toEqual({ view: 'list', ...dated(want) }); }
     await page.getByTestId('leave-calendar-list').waitFor();
     await page.getByTestId('leave-calendar-filter').getByRole('button', { name: /^Leave type/ }).click();
     await page.getByTestId('leave-calendar-filter').getByRole('option', { name: 'Medical Leave' }).click();
     await soon(() => at(page).type).toBe(medical);
     await settled(page);
     await page.getByTestId('leave-calendar-view-month').click();
-    await soon(() => at(page)).toEqual({ date: '2027-01-01', type: medical });
+    await soon(() => at(page)).toEqual({ ...dated('2027-01-01'), type: medical });
     await settled(page);
     checks[`${size} moved`] = await moved(page);
     save();
@@ -123,7 +126,7 @@ it('fits, holds still, reads only, and shows each person their own calendar', as
     await more.focus();
     await page.keyboard.press('Enter');
     await page.getByTestId('leave-calendar-day').waitFor();
-    expect(at(page)).toEqual({ date: '2027-01-01', day: jan(11) });
+    expect(at(page)).toEqual({ ...dated('2027-01-01'), day: jan(11) });
     expect(await dialog(page).evaluate((el) => el.contains(document.activeElement)), 'the focus is in the panel').toBe(true);
     expect(await dialog(page).innerText()).toContain('12 people on leave');
     await dialog(page).getByRole('button', { name: /^Priya Contoh/ }).click();
@@ -132,7 +135,7 @@ it('fits, holds still, reads only, and shows each person their own calendar', as
     await page.getByTestId('leave-calendar-day').waitFor();
     await page.keyboard.press('Escape');
     await dialog(page).waitFor({ state: 'detached' });
-    await soon(() => at(page)).toEqual({ date: '2027-01-01' });
+    await soon(() => at(page)).toEqual(dated('2027-01-01'));
     expect(await more.evaluate((el) => el === document.activeElement), `${size}: the focus is back on "+X more"`).toBe(true);
     // Tab goes on by date: from the 11th to an entry that starts later.
     await page.keyboard.press('Tab');

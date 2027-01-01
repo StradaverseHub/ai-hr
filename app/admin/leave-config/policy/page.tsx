@@ -1,50 +1,37 @@
 import { requireAdmin } from '@/lib/authz';
+import { ForwardAddress } from '@/components/forward-address';
+import RouteLoading from '@/components/route-loading';
+import { LEAVE_POLICY_HREF, leaveTypeIdFrom, leaveTypeStepMovedHref } from '@/lib/leave-configuration-tabs';
 import LeaveTypesPage from '../types/page';
-import { LEAVE_POLICY_VIEW } from '../types/leave-configuration-view';
-import { leaveTypeMetadata } from '../types/leave-type-identity';
 
 /**
- * 9fc1a7ab (Stage 1) — LEAVE POLICY (`/admin/leave-config/policy`), the second tab of Leave Configuration.
+ * 10581fd1 — LEAVE POLICY'S OLDER ADDRESS (`/admin/leave-config/policy`). The steps of a leave type are one page now (../types/page.tsx),
+ * so an address that names a leave type here opens its Leave Policy step there, with the section, the message and the `#part` it
+ * asked for. Saved links, and links in messages sent before, keep working.
  *
- * The same leave types, the same workspace, the same reads and the same writers as the Leave Type tab
- * (`../types/page.tsx`), drawn with the policy section: the leave cycle, earning, rounding and balance rules (565e61c4: the
- * application rules are a tab of their own). ONE page component draws both tabs, so there is one mapping of the leave type's columns and no second
- * rule store: a value saved here is the value the engine reads, through `saveLeaveTypeTabAction` and `setLeaveTypeRules`
- * exactly as before.
+ * Without a leave type this address is a row of the menu and shows the list of leave types, as it did.
  *
- * 4a310717 — HOW THE LEAVE TYPE WORKS, AND NOTHING ELSE. How much leave employees receive (the tables, the default table,
- * carry forward) is the Entitlement Table step's. An older address that opened any of those here opens the page that holds
- * it now.
- *
- * Guard: `requireAdmin()` runs here first (and again in the leave type page) before anything is read; the address is in
- * lib/permissions.ts's leaveConfig routes, so the menu and the route guard ask the same permission as the Leave Type
- * tab.
- *
- * a32e894e revision 4 — the leave type is named in the address (`?leaveType=`). Without one this address shows the list of
- * leave types, like the Leave Type tab's.
+ * Guard: `requireAdmin()` runs before the address is forwarded and before anything is read; the address is in
+ * lib/permissions.ts's leaveConfig routes, so the menu and the route guard ask the same permission as the leave type's page.
  */
 type PolicySearchParams = Promise<{ error?: string; leaveType?: string; openStep?: string; openType?: string; editTemplate?: string; editRule?: string }>;
 
-export const generateMetadata = ({ searchParams }: { searchParams: PolicySearchParams }) => leaveTypeMetadata(searchParams);
-
-export default async function LeavePolicyPage({
-  searchParams,
-}: {
-  searchParams: PolicySearchParams;
-}) {
+export default async function LeavePolicyPage({ searchParams }: { searchParams: PolicySearchParams }) {
   await requireAdmin();
   const sp = await searchParams;
-  // Only the parameters this tab answers are passed on: the Leave Type tab's (`setup`, `duplicate`) do nothing here.
-  // `editTemplate` and `editRule` are older addresses of a table and of a benefit scheme: both open on Entitlement Table.
+  const { openType, ...asked } = sp;
+  const moved = leaveTypeStepMovedHref(LEAVE_POLICY_HREF, { ...asked, leaveType: leaveTypeIdFrom(sp.leaveType) ?? openType });
+  if (moved) {
+    return (
+      <>
+        <ForwardAddress to={moved} />
+        <RouteLoading />
+      </>
+    );
+  }
+  // Only what the list answers is passed on. `editTemplate` and `editRule` are older addresses of a table and of a benefit scheme:
+  // both open on Entitlement Table.
   return LeaveTypesPage({
-    searchParams: Promise.resolve({
-      error: sp.error,
-      leaveType: sp.leaveType,
-      openStep: sp.openStep,
-      openType: sp.openType,
-      editTemplate: sp.editTemplate,
-      editRule: sp.editRule,
-      [LEAVE_POLICY_VIEW]: true,
-    }),
+    searchParams: Promise.resolve({ error: sp.error, leaveType: sp.leaveType, editTemplate: sp.editTemplate, editRule: sp.editRule }),
   });
 }

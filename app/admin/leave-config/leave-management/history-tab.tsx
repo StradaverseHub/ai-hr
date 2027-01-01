@@ -14,7 +14,7 @@ import { HistoryDetails, LeaveHistoryStatusPill } from './history-details';
 import { historyWords } from './history-words';
 import { hrefWith, type Base } from './report-tabs';
 
-/** Eight columns. Between the width where rows stop being blocks and a wide screen, the gaps are narrower, as on Application Status.
+/** Eight columns. Between the width where rows stop being blocks and a wide screen, the gaps are narrower, as on Application History.
  *  Tamil words need them on a laptop as well (1366 wide), or the list slides sideways there. */
 const listCls = cn(
   '@max-3xl:px-4 @max-3xl:[overflow-wrap:anywhere]',

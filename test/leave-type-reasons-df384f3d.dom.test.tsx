@@ -69,7 +69,7 @@ function mountCard(setting: Setting, options = reasons(), over: { locale?: Local
   const save = vi.fn<SaveLeaveTypeTab>(async (input) => ({ ok: true, saved: input.cards.length }));
   const { container } = render(said(over.locale ?? 'en',
     <LeaveTypeTabs type={typeData({ employeeRemarkRequired: setting === 'required', reasonOptions: options, ...over.data })}
-      sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }} checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
+      sweep={{ leaveTypeName: 'Compassionate Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }} checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
       approvalWorkflow={workflowField()} checkWorkflowAction={nothingChanges} openTab="application" view="application" leaveReasonsHref="/admin/leave-config/reasons"
       updateTypeAction={() => {}} setTypeRulesAction={() => {}} saveTabAction={save} />));
   return { save, container };

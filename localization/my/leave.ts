@@ -5,6 +5,8 @@ export type MyLeaveTypeDef = {
   code: string;
   name: string;
   paid: boolean;
+  /** d5444f97 — No Balance: no days are given, and "Allow Unpaid Leave" (from `paid`) says whether they are paid. */
+  noBalance?: true;
   counting: 'working_days' | 'calendar_days';
   eligibility?: LeaveEligibility; // ADR-0038 2A-1 — lawful gate (only where the Act restricts)
   requiresDocument?: boolean; // ADR-0038 2A-2 — supporting document needed (e.g. MC)
@@ -59,6 +61,8 @@ export const MY_LEAVE_TYPES: MyLeaveTypeDef[] = [
     code: 'UNPAID',
     name: 'Unpaid Leave',
     paid: false,
+    // Owner decision D4 of d5444f97: a new organisation's Unpaid Leave gives no days, and every day of it is unpaid.
+    noBalance: true,
     counting: 'calendar_days',
     i18n: { ms: { name: 'Cuti Tanpa Gaji' }, zh: { name: '无薪假' }, ta: { name: 'ஊதியமில்லா விடுப்பு' }, th: { name: 'การลาโดยไม่รับค่าจ้าง' }, vi: { name: 'Nghỉ không lương' } },
   },

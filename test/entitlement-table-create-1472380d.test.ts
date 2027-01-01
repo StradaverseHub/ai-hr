@@ -6,7 +6,8 @@
  *     ones HR lets follow another table keep that one; nobody else's table, days or matches change, and no earlier day does; the
  *     figures HR confirmed are those numbers, and the coverage, the overlap check and View list agree;
  *  B. what is refused with nothing written: figures that are out of date, an overlap HR has not settled, nobody chosen, a table that
- *     would be left empty, companies the administrator does not manage, a faulty table, no administrator, and the second of two at once;
+ *     would be left empty, companies the administrator does not manage, a faulty table, no administrator, the second of two at once, and
+ *     (10581fd1) carry forward settings that are not the leave type's any more, when HR was told they are;
  *  C. without employees the table is the one that was always created, and who loses the leave type's only table is counted;
  *  D. an administrator of one company creates a table for their own company only.
  * Employees with a Leave Benefit Date to come keep their earlier Job Grade's table throughout. Every name is invented.
@@ -422,6 +423,29 @@ describe('1472380d B: refused, with nothing written', () => {
     expect(await post({ settled: [{ keepLineageId: 'x', ops: [], employees: 1 }] })).toBe('invalid');
     expect(await post({ settled: Array.from({ length: SETTLED_MAX + 1 }, () => ({ keepLineageId: NEW_TABLE_ID, ops: [], employees: 0 })) })).toBe('too_many_changes');
     expect(await stored(type.id)).toEqual(was);
+  }, 600_000);
+
+  // 10581fd1 — the leave type can be saved while the draft of a table is open, by the same administrator or by another one.
+  it('the leave type\'s Carry Forward as the page showed it, which it is not any more; settings of the table\'s own are HR\'s', async () => {
+    const type = await leaveTypeWith(b, 'Create on old carry', []);
+    const saved = (max: number) => owner.client`update leave_type set carry_forward_enabled = true, carry_forward_max = ${max}, carry_forward_percent = null,
+      carry_forward_expiry_mode = 'months', carry_forward_expiry_months = 3, carry_forward_expiry_month = null, carry_forward_expiry_day = null where id = ${type.id}::uuid`;
+    await saved(5);
+    const draft: Draft = { leaveTypeId: type.id, name: NEW, validFrom: today, selection: null, settled: [] };
+    const shown = (await ask('group', draft)).check!;
+    expect(shown.typeCarry).toMatchObject({ method: 'fixed', days: 5, expiryMode: 'months', expiryMonths: 3 });
+    await saved(8);
+    const was = await stored(type.id);
+    expect(await attempt('group', draft, { carry: shown.typeCarry, sameCarry: true })).toBe('carry_changed');
+    expect(await stored(type.id)).toEqual(was);
+    // What the page shows after that is the new one, and it is what the table gets.
+    const now = (await ask('group', draft)).check!;
+    expect(now.typeCarry).toMatchObject({ method: 'fixed', days: 8 });
+    expect(await attempt('group', draft, { carry: now.typeCarry, sameCarry: true })).toBe('created');
+    // The same figures typed by HR for this table are the table's own.
+    expect(await attempt('group', { ...draft, name: 'Own settings' }, { carry: shown.typeCarry })).toBe('created');
+    const rows = await owner.client`select name, carry_method, carry_days::float8 as days, carry_expiry_months as months from entitlement_template where leave_type_id = ${type.id}::uuid order by name`;
+    expect([...rows]).toEqual([{ name: NEW, carry_method: 'fixed', days: 8, months: 3 }, { name: 'Own settings', carry_method: 'fixed', days: 5, months: 3 }]);
   }, 600_000);
 
   it('of two administrators who create at once, one is told that it changed', async () => {

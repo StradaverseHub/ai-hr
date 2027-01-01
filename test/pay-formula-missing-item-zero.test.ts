@@ -171,14 +171,15 @@ describe('a Pay Item the employee does not have in this run counts as 0 (owner r
       const a0100: ResolvablePayComponent = { code: 'A0100', kind: 'allowance', amount: 312, rule: { kind: 'fixed' }, prorates: false, rounding: 'none', resolutionOrder: 0 };
       const prepare = (source: string) => preparePayFormulaRuntimeTx(tx, ctx, context, { components: [a0100, onor], scope: { basic: 2600, daysWorked: 31, hours: 0, components: { BASIC: 2600 } }, basic: '2600', proratedBasic: '2600', factor: '1' }, probe(source));
       const rule = onor.rule as Extract<PayRule, { kind: 'formula_builder' }>;
+      const noTotal = () => { throw new Error('this formula reads no ORP total'); };
       for (const call of ['PayItemInput', 'PayItem', 'PayItemNoProrate']) {
         const prepared = await prepare(`Return {#${call}}("A0100")`);
-        expect(() => prepared.runtime.resolve(rule, onor)).toThrow(`Payroll source ${call} is unavailable or not permitted`);
+        expect(() => prepared.runtime.resolve(rule, onor, noTotal)).toThrow(`Payroll source ${call} is unavailable or not permitted`);
         expect(prepared.evaluations).toEqual([]);
       }
       // In the same snapshot an item the employee does not have is the only zero.
       const prepared = await prepare('Return {#PayItemInput}("A0128") + {#PayItem}("S0002") + 5');
-      expect(prepared.runtime.resolve(rule, onor)).toBe('5');
+      expect(prepared.runtime.resolve(rule, onor, noTotal)).toBe('5');
       expect(prepared.evaluations[0].missingItems).toEqual([{ source: 'PayItemInput', code: 'A0128' }, { source: 'PayItem', code: 'S0002' }]);
     });
   });

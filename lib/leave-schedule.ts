@@ -33,7 +33,8 @@ export function scheduleMomentLabel(at: Date | string): string {
 
 /**
  * Why a leave type cannot be on a schedule.
- *   event, no_balance, replacement_credit   it has no yearly entitlement, so the section is not shown (owner decision D9);
+ *   event       it is given for each event, so there is no yearly leave to add;
+ *   no_balance, replacement_credit   it has no entitlement of its own, so the section is not shown (owner decision D9);
  *   inactive    a run would skip it: make it active first;
  *   no_method   it has no earning method in use, so nobody can tell how much leave to add. A run would even mark its leave year
  *               as opened with nothing in it.
@@ -49,8 +50,21 @@ export function scheduleBlockOf(type: ScheduledLeaveType, followsReplacementCred
   if (type.archivedAt != null) return 'inactive';
   return type.accrualUnconfigured != null || earningNotInUse(type) ? 'no_method' : null;
 }
-/** The leave types whose Basic Information has no such section at all. */
-export const scheduleHidden = (block: ScheduleBlock | null): boolean => block === 'event' || block === 'no_balance' || block === 'replacement_credit';
+/**
+ * The same question with what HR has chosen on Leave Policy and not saved yet, so the section greys and wakes with the choices beside
+ * it and never sends a schedule the save would refuse. `stored`: the answer for the leave type as saved.
+ */
+export function scheduleBlockOnPage(p: { stored: ScheduleBlock | null; cycle: string; follows: boolean; hasMethod: boolean }): ScheduleBlock | null {
+  if (p.cycle === 'event') return 'event';
+  if (p.stored === 'no_balance') return 'no_balance';
+  if (p.follows) return 'replacement_credit';
+  if (p.stored === 'inactive') return 'inactive';
+  return p.hasMethod ? null : 'no_method';
+}
+
+/** The leave types that have no such section at all. 80f9d462: one given for each event has it, grey, with the reason: its Leave Cycle
+ *  is chosen on the same page. */
+export const scheduleHidden = (block: ScheduleBlock | null): boolean => block === 'no_balance' || block === 'replacement_credit';
 
 /** The first day a New Joiner may have joined on, for a run dated `day` ('YYYY-MM-DD'). */
 export const newJoinersFrom = (day: string): string => `${day.slice(0, 4)}-01-01`;

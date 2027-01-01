@@ -3,7 +3,11 @@
  * time and timers are untouched. */
 import {sql} from 'drizzle-orm';
 import {vi} from 'vitest';
+import {todayInKualaLumpur} from '../../lib/hr-date';
 import {owner} from '../harness';
+
+/** The HR year, as the product and the tests that use these read it: the UTC clock is eight hours behind on 1 January. */
+const hrYear=()=>todayInKualaLumpur().slice(0,4);
 
 export async function openRewardOffcycleYearFixture(tenantId:string,cycleId:string,openedBy:string,window:{from:string;to:string}|null=null){
  await owner.db.transaction(async tx=>{
@@ -13,8 +17,8 @@ export async function openRewardOffcycleYearFixture(tenantId:string,cycleId:stri
  });
 }
 /** A mid-June day of the current year: outside the blackout and inside offcycleMidyearWindowFixture. */
-export const offcycleOpenDay=()=>`${new Date().getUTCFullYear()}-06-15`;
-export const offcycleMidyearWindowFixture=()=>({from:`${new Date().getUTCFullYear()}-06-01`,to:`${new Date().getUTCFullYear()}-06-30`});
+export const offcycleOpenDay=()=>`${hrYear()}-06-15`;
+export const offcycleMidyearWindowFixture=()=>({from:`${hrYear()}-06-01`,to:`${hrYear()}-06-30`});
 export async function outsideOffcycleBlackout<T>(work:()=>Promise<T>,day=offcycleOpenDay()):Promise<T>{
  vi.useFakeTimers({toFake:['Date'],now:new Date(`${day}T04:00:00Z`)});
  try{return await work();}finally{vi.useRealTimers();}

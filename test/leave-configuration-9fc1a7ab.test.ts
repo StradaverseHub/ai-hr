@@ -105,6 +105,10 @@ afterAll(async()=>{console.log('LEAVE_CONFIGURATION_BUDGET_SUMMARY '+JSON.string
 
 const personaCtx=(persona:Persona):SessionContext=>({...fixture.personas[persona]});
 const renderPolicy=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeavePolicyPage,{searchParams:Promise.resolve(sp)}));
+/** 10581fd1 — a step of one leave type: a view of the leave type's one page. */
+const renderStep=(view:'policy'|'tables',sp:Record<string,string>={})=>serverTreeSnapshot(createElement(LeaveTypesPage,{searchParams:Promise.resolve({view,leaveType:typeId,...sp})}));
+/** Where a page of its own sends an older address on, in the browser. */
+const sentOnBy=(page:unknown)=>leaves(page,n=>typeof (n.props as Record<string,unknown>).to==='string').map(props=>props.to);
 /** What the list hands one leave type's controls, as it is (a snapshot drops booleans): the notes the Duplicate prompt shows. */
 async function duplicatePrompt(ctx:SessionContext,leaveTypeId:string){
  state.session=ctx;
@@ -162,9 +166,9 @@ const redirectOf=async(run:()=>Promise<unknown>)=>{
 describe('9fc1a7ab: Leave Configuration at group scale',()=>{
  it('the Leave Policy tab renders within budget for every persona, and shows no review',async()=>{
   // a32e894e revision 4 — the tab belongs to one leave type; without one the address is the list, which has no steps.
-  state.session=personaCtx('group');await renderPolicy({leaveType:typeId});
+  state.session=personaCtx('group');await renderStep('policy');
   const runs=[] as Awaited<ReturnType<typeof measure>>[];
-  for(const persona of ['group','multi','single'] as const)runs.push(await measure('policy',persona,()=>renderPolicy({leaveType:typeId}),'policy'));
+  for(const persona of ['group','multi','single'] as const)runs.push(await measure('policy',persona,()=>renderStep('policy'),'policy'));
   noWider(runs[0],runs[2]);noWider(runs[1],runs[2]);
   await databaseMs('policy group',runs[0].statements);
   expect(byTestId(runs[0].result,'leave-type-header'),'the leave type is drawn').toHaveLength(1);
@@ -176,9 +180,9 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
  it('the Entitlement Table step renders within budget, and the look-up equals the engine for a matched and an unmatched employee',async()=>{
   // Drawn once before it is measured: it is the first page here to ask for many reads at once, and the connections it opens
   // ask the server for its types (the policy page did that while it still read the tables).
-  state.session=personaCtx('group');await renderTables({leaveType:typeId});
+  state.session=personaCtx('group');await renderStep('tables');
   const runs=[] as Awaited<ReturnType<typeof measure>>[];
-  for(const persona of ['group','multi','single'] as const)runs.push(await measure('tables',persona,()=>renderTables({leaveType:typeId}),'tables'));
+  for(const persona of ['group','multi','single'] as const)runs.push(await measure('tables',persona,()=>renderStep('tables'),'tables'));
   noWider(runs[0],runs[2]);
   await databaseMs('tables group',runs[0].statements);
   const lookup=await measure('lookup','group',()=>readEmployeeTablesAction({employmentId:inSingle}),'lookup');
@@ -216,9 +220,11 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   const [emp]=await owner.db.select({personId:schema.employment.personId}).from(schema.employment).where(eq(schema.employment.id,inSingle));
   state.session={...(await entitledCtx(b,['employee'])),personId:emp.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]};
   expect(await redirectOf(()=>renderTables({})),'requireAdmin sends a non-administrator home').toBe('/');
-  expect(await redirectOf(()=>renderTables({leaveType:typeId}))).toBe('/');
+  expect(await redirectOf(()=>renderTables({leaveType:typeId})),'and does not send the address on for them').toBe('/');
+  for(const view of ['policy','tables'] as const)expect(await redirectOf(()=>renderStep(view)),view).toBe('/');
   expect(await redirectOf(()=>readEmployeeTablesAction({employmentId:inSingle}))).toBe('/');
   expect(await redirectOf(()=>renderPolicy({}))).toBe('/');
+  expect(await redirectOf(()=>renderPolicy({leaveType:typeId}))).toBe('/');
  },300_000);
 
  // a32e894e revision 4: the question shows the waiting applications only, so that is all it reads.
@@ -272,7 +278,7 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   let target='';
   const run=await measure('duplicate','group',async()=>{const done=await duplicateLeaveTypeAction(fd);if(!done.ok||!done.navigate)throw new Error('expected an address to open');target=done.navigate;},'duplicate');
   expect(run.row.transactions).toBeGreaterThan(0);
-  expect(target.startsWith('/admin/leave-config/policy?')).toBe(true);
+  expect(target).toMatch(/^\/admin\/leave-config\/types\?view=policy&/);
   const [copy]=await owner.db.select().from(schema.leaveType).where(and(eq(schema.leaveType.tenantId,b.tenantId),eq(schema.leaveType.code,'FICT_COPY_9FC')));
   const [source]=await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id,typeId));
   expect(copy.archivedAt,'starts inactive').not.toBeNull();
@@ -312,20 +318,30 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   state.session=personaCtx('group');
   const tpl=(await owner.db.select({lineageId:schema.entitlementTemplate.lineageId}).from(schema.entitlementTemplate).where(eq(schema.entitlementTemplate.leaveTypeId,typeId)))[0].lineageId;
   const types=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveTypesPage,{searchParams:Promise.resolve(sp)}));
+  const step=`/admin/leave-config/types?view=tables&leaveType=${typeId}`;
   expect(await redirectOf(()=>types({editTemplate:tpl}))).toBe(`/admin/leave-config/entitlement-tables?table=${tpl}#table-${tpl}`);
   // 4a310717 — a benefit scheme is its table's employee selection now; an id that is no scheme opens the step itself.
   const rule=(await owner.db.select({lineageId:schema.entitlementEligibilityRule.lineageId}).from(schema.entitlementEligibilityRule).where(eq(schema.entitlementEligibilityRule.templateLineageId,t1Lineage)))[0].lineageId;
-  expect(await redirectOf(()=>types({editRule:rule}))).toBe(`/admin/leave-config/entitlement-tables?leaveType=${typeId}&table=${t1Lineage}#select-${t1Lineage}`);
+  expect(await redirectOf(()=>types({editRule:rule}))).toBe(`${step}&table=${t1Lineage}#select-${t1Lineage}`);
   expect(await redirectOf(()=>types({editRule:tpl}))).toBe('/admin/leave-config/entitlement-tables');
   // ef42c78b — an explain address, on either page, opens the same employee, on the same day, on Entitlement Table.
   const asked={explainQ:'Fictional',explainEmployment:inSingle,explainAsOf:'2026-02-28'};
   const answer=`/admin/leave-config/entitlement-tables?employee=${inSingle}&q=Fictional&asOf=2026-02-28`;
   expect(await redirectOf(()=>renderTables(asked))).toBe(answer);
   expect(await forwarded(asked)).toBe(answer);
-  expect(await forwarded({...asked,explainLeaveType:typeId})).toBe(answer.replace('?',`?leaveType=${typeId}&`));
+  expect(await forwarded({...asked,explainLeaveType:typeId})).toBe(`${step}&employee=${inSingle}&q=Fictional&asOf=2026-02-28`);
   const sentOn=await observeStatements(()=>forwarded({leaveType:typeId}));
-  expect(sentOn.result).toBe(`/admin/leave-config/entitlement-tables?leaveType=${typeId}`);
+  expect(sentOn.result).toBe(step);
   expect([sentOn.transactions,sentOn.statements.length],'the old address reads nothing').toEqual([0,0]);
+  // 10581fd1 — the two steps that had a page of their own: the address is sent on in the browser, which keeps its `#part`.
+  for(const [draw,sp,to] of [
+   [renderTables,{leaveType:typeId,editTemplate:tpl},`${step}&editTemplate=${tpl}`],
+   [renderPolicy,{leaveType:typeId,openStep:'earning'},`/admin/leave-config/types?view=policy&leaveType=${typeId}&openStep=earning`],
+  ] as const){
+   const old=await observeStatements(()=>draw(sp as unknown as Record<string,string>));
+   expect(sentOnBy(old.result)).toEqual([to]);
+   expect([old.transactions,old.statements.length],to).toEqual([0,0]);
+  }
   // The address it opens is drawn there, not sent on.
   const drawn=new URL(answer,'http://app.test').searchParams;
   expect(byTestId(await renderTables(Object.fromEntries(drawn)),'show-uncovered-employees')).toHaveLength(1);
@@ -412,7 +428,7 @@ describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',(
 
  it('a date that is not a calendar day is reported instead of failing, as Employee Assignment did',async()=>{
   state.session=personaCtx('group');
-  const at=async(explainAsOf:string)=>JSON.stringify(await renderTables(Object.fromEntries(new URL(
+  const at=async(explainAsOf:string)=>JSON.stringify(await renderStep('tables',Object.fromEntries(new URL(
    await forwarded({leaveType:typeId,explainEmployment:inSingle,explainLeaveType:typeId,explainAsOf}),'http://app.test').searchParams)));
   const bad=await at('2026-13-45');
   expect(bad).toContain('invalidAsOf');
