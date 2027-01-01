@@ -49,6 +49,27 @@ export async function snapshotAssessmentParticipantsTx(tx:Tx,ctx:SessionContext,
  }
  return takingPart;
 }
+type ParticipantCycle={status:string;openedOn:string|null;minJobGrade:number|null};
+type ParticipantFacts={employmentId:string;name:string;companyId:string;hiredOn:string;confirmationDate:string|null;terminatedOn:string|null;jobGrade:string|null;snapshot:{eligibleAtOpen:boolean;reason:string;override:string|null;revision:number}|null;unitOut:boolean;frozen:boolean;hasReview:boolean};
+/** Who takes part and why, from one person's facts. Every list of participants asks this. */
+function participantOf(person:ParticipantFacts,cycle:ParticipantCycle,dates?:ReadonlyMap<string,string>){
+ const live=['open','calibration'].includes(cycle.status);
+ const {snapshot,unitOut,frozen,hasReview,...row}=person;
+ // A preview asks what the same rules say with a confirmation date that is not saved yet.
+ const given=dates?.get(row.employmentId),e=given?{...row,confirmationDate:given}:row;
+ const original=currentParticipation(e,cycle,snapshot,frozen);
+ const override=snapshot?.override as ParticipationOverride;
+ // Grade H first, then the lowest job grade, then the unit rule; each one beats a hand-made choice.
+ const outside=gradeHOutside(e.jobGrade)?'grade_h' as const:!frozen&&belowFloor(e.jobGrade,cycle.minJobGrade)?'below_min_grade' as const:unitOut?'unit_out' as const:null;
+ const base={employmentId:e.employmentId,name:e.name,companyId:e.companyId,override,revision:snapshot?.revision??null,hasSnapshot:!!snapshot,hasReview};
+ if(outside)return {...base,takingPart:false,reason:outside,moved:null};
+ const takingPart=override?override==='add':original.takingPart;
+ // Who the confirmation date (or a year of service) has moved since the cycle opened.
+ const moved=!live||!snapshot||override?null
+  :takingPart&&!snapshot.eligibleAtOpen&&!defaultParticipation({...e,jobGrade:null},cycle.openedOn??todayInKualaLumpur()).takingPart?'in' as const
+  :!takingPart&&snapshot.eligibleAtOpen&&original.reason==='not_confirmed'?'out' as const:null;
+ return {...base,takingPart,reason:override?override==='add'?'added' as const:'removed' as const:original.reason,moved};
+}
 /** HR's list includes non-participants. It never grants access to their private draft inputs. */
 export async function assessmentParticipantsTx(tx:Tx,cycleId:string,dates?:ReadonlyMap<string,string>){
  const [cycle]=await tx.select({companyId:reviewCycle.companyId,status:reviewCycle.status,openedOn:onehrCycle.participationOpenedOn,minJobGrade:onehrCycle.minJobGrade}).from(reviewCycle).innerJoin(onehrCycle,eq(onehrCycle.cycleId,reviewCycle.id)).where(eq(reviewCycle.id,cycleId));
@@ -64,23 +85,14 @@ export async function assessmentParticipantsTx(tx:Tx,cycleId:string,dates?:Reado
    hasReview:sql<boolean>`exists(select 1 from performance_review pr where pr.cycle_id=${cycleId}::uuid and pr.employment_id=${onehrEmployment.id})`})
   .from(onehrEmployment).leftJoin(person,eq(person.id,onehrEmployment.personId)).leftJoin(jobGrade,eq(jobGrade.id,onehrEmployment.gradeId)).leftJoin(assessmentParticipationSnapshot,and(eq(assessmentParticipationSnapshot.employmentId,onehrEmployment.id),eq(assessmentParticipationSnapshot.cycleId,cycleId)))
   .where(and(cycle.companyId?eq(onehrEmployment.companyId,cycle.companyId):undefined,isNull(onehrEmployment.terminatedOn),sql`app.onehr_admin(${onehrEmployment.companyId})`,sql`(${person.id} is not null or ${onehrLabel.visible(onehrEmployment.id)})`)).orderBy(asc(name),asc(onehrEmployment.id));
- const live=['open','calibration'].includes(cycle.status);
- return rows.map(({snapshot,unitOut,frozen,hasReview,...row})=>{
-  // A preview asks what the same rules say with a confirmation date that is not saved yet.
-  const given=dates?.get(row.employmentId),e=given?{...row,confirmationDate:given}:row;
-  const original=currentParticipation(e,cycle,snapshot,frozen);
-  const override=snapshot?.override as ParticipationOverride;
-  // Grade H first, then the lowest job grade, then the unit rule; each one beats a hand-made choice.
-  const outside=gradeHOutside(e.jobGrade)?'grade_h' as const:!frozen&&belowFloor(e.jobGrade,cycle.minJobGrade)?'below_min_grade' as const:unitOut?'unit_out' as const:null;
-  const base={employmentId:e.employmentId,name:e.name,companyId:e.companyId,override,revision:snapshot?.revision??null,hasSnapshot:!!snapshot,hasReview};
-  if(outside)return {...base,takingPart:false,reason:outside,moved:null};
-  const takingPart=override?override==='add':original.takingPart;
-  // Who the confirmation date (or a year of service) has moved since the cycle opened.
-  const moved=!live||!snapshot||override?null
-   :takingPart&&!snapshot.eligibleAtOpen&&!defaultParticipation({...e,jobGrade:null},cycle.openedOn??todayInKualaLumpur()).takingPart?'in' as const
-   :!takingPart&&snapshot.eligibleAtOpen&&original.reason==='not_confirmed'?'out' as const:null;
-  return {...base,takingPart,reason:override?override==='add'?'added' as const:'removed' as const:original.reason,moved};
- });
+ return rows.map(row=>participantOf(row,cycle,dates));
+}
+/** The same list for a report by an administrator who covers part of the group: everyone working in their companies now (20021). */
+export async function reportParticipantsTx(tx:Tx,cycleId:string){
+ const [cycle]=await tx.select({status:reviewCycle.status,openedOn:onehrCycle.participationOpenedOn,minJobGrade:onehrCycle.minJobGrade}).from(reviewCycle).innerJoin(onehrCycle,eq(onehrCycle.cycleId,reviewCycle.id)).where(eq(reviewCycle.id,cycleId));
+ if(!cycle)return [];
+ const rows=await tx.execute<{employment_id:string;name:string;code:string|null;company_id:string;department:string;hired_on:string;confirmation_date:string|null;job_grade:string|null;eligible_at_open:boolean|null;reason:string|null;override:string|null;revision:number|null;unit_out:boolean;frozen:boolean;has_review:boolean}>(sql`select employment_id,name,code,company_id,department,hired_on::text,confirmation_date::text,job_grade,eligible_at_open,reason,override,revision,unit_out,frozen,has_review from app.onehr_report_participants(${cycleId}::uuid)`);
+ return rows.map(r=>({code:r.code,department:r.department,...participantOf({employmentId:r.employment_id,name:r.name,companyId:r.company_id,hiredOn:r.hired_on,confirmationDate:r.confirmation_date,terminatedOn:null,jobGrade:r.job_grade,snapshot:r.eligible_at_open===null||r.reason===null||r.revision===null?null:{eligibleAtOpen:r.eligible_at_open,reason:r.reason,override:r.override,revision:r.revision},unitOut:r.unit_out,frozen:r.frozen,hasReview:r.has_review},cycle)}));
 }
 /** The 360 about one person follows their part in the cycle: taken out, every live rater row is
  * archived and its request declined; back in, the rows a take-out rule archived are restored. Rows

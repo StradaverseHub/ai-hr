@@ -1,4 +1,5 @@
 import { panelRulesTx } from './panel-rules';
+import {yearendAdminItemsTx} from './admin-agent-yearend';
 import {withAiCentreFunction} from '../../../core/ai-centre-control';
 import {assertPerformanceProviderSourceTx} from './provider-source-authority';
 import {createHash} from 'node:crypto';
@@ -38,6 +39,10 @@ export async function adminHomeTx(tx:Tx){
  const [active]=await tx.select({id:reviewCycle.id,name:reviewCycle.name,status:reviewCycle.status,periodEnd:reviewCycle.periodEnd}).from(reviewCycle).innerJoin(onehrCycle,eq(onehrCycle.cycleId,reviewCycle.id)).where(sql`app.onehr_cycle_admin(${reviewCycle.id}) and ${reviewCycle.status} in ('open','calibration')`).orderBy(desc(reviewCycle.periodEnd),desc(reviewCycle.createdAt),desc(reviewCycle.id)).limit(1);
  return {admin:rights.admin,companies:companies.length,people:people.n,cycles,active:active??null};
 }
+/** Whether the admin report opens for this login: the one rule the report itself asks. */
+async function reportOpensTx(tx:Tx,cycleId:string):Promise<boolean>{
+ const [row]=await tx.execute<{ok:boolean|null}>(sql`select app.onehr_report_opens(${cycleId}::uuid) as ok`);return !!row?.ok;
+}
 /** Authorized pages, current settings and downloads share one index. No model-authored URLs. */
 export async function getAssessmentAdminIndex(ctx:SessionContext,cycleId?:string,outerTx?:Tx):Promise<{cycle:{id:string;name:string;status:string}|null;items:PerformanceAdminIndexItem[]}>{
  const run=<T>(fn:(tx:Tx)=>Promise<T>):Promise<T>=>outerTx?fn(outerTx):withPerformanceTenant(ctx,fn);
@@ -70,8 +75,9 @@ export async function getAssessmentAdminIndex(ctx:SessionContext,cycleId?:string
   items.push({kind:'setting',label:'Reminder schedule',path:'Performance › Settings',href:base+'#reminders',value:`${schedule.enabled?'On':'Off'}; opening day ${schedule.onOpen?'on':'off'}; ${schedule.daysBefore.join(', ')} days before close; repeat every ${schedule.everyDays} days; ${schedule.sendTime} Malaysia time`,scope:'Group-wide',canEdit:rights.group});
   items.push({kind:'setting',label:'Reminder email wording',path:'Performance › Settings',href:base+'#reminders',value:reminder.words?`${reminder.words.subject} · ${reminder.words.opening}`:'Standard wording',scope:'Group-wide',canEdit:rights.group});
   if(rights.admin){const ai=await assessmentAiStateTx(tx,ctx);for(const [key,on] of Object.entries(ai.switches))items.push({kind:'setting',label:`${labels[key]??key} AI assistance`,path:'System settings › AI',href:'/admin/ai',value:on?'On':'Off',scope:'Group-wide',canEdit:rights.group});}
-  for(const [label,params] of [['Performance progress',{kind:'progress',module:'pm'}],['360 assessor progress',{kind:'progress',module:'f360'}],['Competency progress',{kind:'progress',module:'competency'}],['Calibration progress',{kind:'progress',module:'calibration'}],['PBT achievement',{kind:'pbt'}],['Scoring mechanisms',{kind:'scoring'}],['Participants',{kind:'participants'}]] as const){const p={...params,groupBy:'business_group' as const,status:'all' as const};items.push({kind:'report',label,path:'Performance › Reports · Excel',href:assessmentAdminReportLinks(cycleId,p).xlsx});}
+  if(await reportOpensTx(tx,cycleId))for(const [label,params] of [['Performance progress',{kind:'progress',module:'pm'}],['360 assessor progress',{kind:'progress',module:'f360'}],['Competency progress',{kind:'progress',module:'competency'}],['Calibration progress',{kind:'progress',module:'calibration'}],['PBT achievement',{kind:'pbt'}],['Scoring mechanisms',{kind:'scoring'}],['Participants',{kind:'participants'}]] as const){const p={...params,groupBy:'business_group' as const,status:'all' as const};items.push({kind:'report',label,path:'Performance › Reports · Excel',href:assessmentAdminReportLinks(cycleId,p).xlsx});}
   items.push({kind:'report',label:'Rating records',path:'Performance › Reports · Excel',href:`${base}/records/export`},{kind:'report',label:'Competency catalogue',path:'Performance › Reports · JSON',href:`/performance/assessment/catalogue/${cycleId}`});
+  items.push(...await yearendAdminItemsTx(tx,ctx,cycleId,policy,new Set(items.map(i=>i.href))));
   const hidden=new Set<string>();
   if(!['open','calibration'].includes(cycle.status)){hidden.add('participants');hidden.add('modules');hidden.add('calendar');hidden.add('panels');}
   if(cycle.status==='draft')hidden.add('progress');
@@ -152,6 +158,11 @@ async function askAssessmentAdminActivity(ctx:SessionContext,cycleId:string|unde
  if(hash(fresh)!==hash(before)||hash(freshCfg&&{provider:freshCfg.provider,model:freshCfg.model})!==hash(cfg&&{provider:cfg.provider,model:cfg.model}))chosenCardIndices=null;
  // Native structured administration controls still own report generation and navigation. Protected
  // AI only prioritizes already authorized search cards; it cannot invent or execute a tool call.
- return {text:'Here are the current settings, pages and downloads matching your question.',mode:chosenCardIndices?.length?'answer':'search',cards:chosenCardIndices?.length?chosenCardIndices.map(index=>searched[index]):findPerformanceAdminItems(fresh.items,question,['setting','page','report'],4)};
+ return {text:cfg?'Here are the current settings, pages and downloads matching your question.':'AI assistance is off, so this is a plain search of settings, pages and downloads.',mode:chosenCardIndices?.length?'answer':'search',cards:chosenCardIndices?.length?chosenCardIndices.map(index=>searched[index]):findPerformanceAdminItems(fresh.items,question,['setting','page','report'],4)};
 }
-export async function getAssessmentAdminAssistant(ctx:SessionContext,cycleId?:string){const index=await getAssessmentAdminIndex(ctx,cycleId);return {...index,history:index.cycle?await getAssessmentAdminReportHistory(ctx,index.cycle.id):[]};}
+/** The assistant opens for every administrator of the cycle; its report builder and history follow the reports tick. */
+export async function getAssessmentAdminAssistant(ctx:SessionContext,cycleId?:string){
+ const index=await getAssessmentAdminIndex(ctx,cycleId),id=index.cycle?.id;
+ const canBuildReports=!!id&&await withPerformanceTenant(ctx,tx=>reportOpensTx(tx,id));
+ return {...index,canBuildReports,history:id&&canBuildReports?await getAssessmentAdminReportHistory(ctx,id):[]};
+}

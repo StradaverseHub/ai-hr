@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { SectionCard } from '@/components/ui/section-card';
 import { StackedTable } from '@/components/ui/stacked-table';
 import { requireModule } from '@/lib/authz';
+import { requireCsf } from '@/app/performance/csf/gate';
 import { isSuperSession } from '@/packs/performance/onehr/role-admin-service';
 import { loadBudgetHistory } from '@/packs/strategy-scorecard/onehr/csf-budget-lines-store';
 import { budgetScopeOf } from '../scope';
@@ -10,6 +11,7 @@ import { budgetScopeOf } from '../scope';
 /** Every change of one Budget, newest first: the super admin's alone. */
 export default async function CsfBudgetHistoryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireModule('performance');
+  await requireCsf(session, '/csf/commit/budget/history');
   const at = isSuperSession(session) ? budgetScopeOf(await searchParams) : null;
   const view = at && await loadBudgetHistory(session, at);
   if (!view) notFound();

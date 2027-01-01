@@ -24,9 +24,12 @@ import { paginateRows, parsePageQuery } from '@/lib/pagination';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { hasTalentPool, loadTalentPoolRow } from '@/packs/performance/onehr/talent-pool-service';
 import { isSuperSession } from '@/packs/performance/onehr/role-admin-service';
+import { csfPathOpen } from '@/packs/strategy-scorecard/onehr/csf-gate';
+import { loadSetupPage } from '@/packs/strategy-scorecard/onehr/csf-setup-store';
 import { loadResetPage } from '@/packs/strategy-scorecard/onehr/csf-reset-store';
 import { loadBudgetPage } from '@/packs/strategy-scorecard/onehr/csf-budget-store';
 import { loadSigningPage } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
+import { holdsChairSeat } from '@/packs/performance/onehr/chair-review-service';
 
 export default async function PerformancePage({
   searchParams,
@@ -55,10 +58,12 @@ export default async function PerformancePage({
   // WP-E — a leader (HOD, BU CEO, BG CEO or group chief seat) reaches "What you led" from here.
   const leads = await hasLedPeople(s);
   // the CSF links: each page's own loader says who may open it; as in OneHR the super admin gets no signing link here, only from the Reset page
-  const [csfSigning, csfReset, csfBudget] = await Promise.all([isSuperSession(s) ? null : loadSigningPage(s), loadResetPage(s), loadBudgetPage(s)]);
+  const [csfSigning, csfReset, csfBudget, csfSetup] = await Promise.all([isSuperSession(s) ? null : loadSigningPage(s), loadResetPage(s), loadBudgetPage(s),
+    csfPathOpen(s, '/admin/csf/plan').then((open) => open ? loadSetupPage(s, Number(todayInKualaLumpur().slice(0, 4))) : null)]);
   const talentPool = await hasTalentPool(s);
   const talentRow = talentPool ? await loadTalentPoolRow(s) : null;
-  if (!performanceAdmin && !manager && !leads && !csfSigning && !csfBudget && !talentPool && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
+  const chair = await holdsChairSeat(s);
+  if (!performanceAdmin && !manager && !leads && !csfSigning && !csfBudget && !csfSetup && !talentPool && !chair && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
   const sp = await searchParams;
   const { error } = sp;
   const today = todayInKualaLumpur();
@@ -100,6 +105,7 @@ export default async function PerformancePage({
       {isSuperSession(s)&&<Link href="/performance/onehr/user-roles" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">User roles</Link>}
       {leads&&<Link href="/performance/led" className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-border px-5 py-4 font-medium text-primary">{to('led.link')}<span className="text-sm font-normal">{to('led.linkHelp')} →</span></Link>}
       {csfSigning&&<Link href="/performance/csf/signing" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tc('navSigning')}</Link>}
+      {csfSetup&&(csfSetup.year||csfSetup.dates||csfSetup.units||csfSetup.roles)&&<Link href="/performance/csf/setup" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tc('navSetup')}</Link>}
       {csfReset&&<Link href="/performance/csf/signing/reset" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tc('navReset')}</Link>}
       {csfBudget&&<Link href="/performance/csf/signing/budget" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tc('navBudget')}</Link>}
       {talentRow&&<Link href="/performance/yearend/talent-pool" className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-border px-5 py-4 font-medium text-primary">{to('talentPool.title')}<span className="text-sm font-normal">{talentRow.count===null?to('talentPool.rowNoResults'):to('talentPool.rowCount',{count:talentRow.count})} →</span></Link>}
@@ -194,6 +200,12 @@ export default async function PerformancePage({
             </ul>
           )}
         </Card>
+      )}
+
+      {chair && (
+        <div className="flex justify-end text-sm">
+          <Link className="text-primary" href="/performance/yearend/talent-box/chair">{(await getTranslations('onehr.chairReview'))('navLink')}</Link>
+        </div>
       )}
 
       {yearendSuper && (

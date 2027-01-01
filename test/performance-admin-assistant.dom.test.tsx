@@ -7,7 +7,7 @@ vi.mock('next/navigation',()=>({useRouter:()=>({push:mocks.push})}));
 vi.mock('../app/performance/onehr-actions',()=>({performanceAdminAssistantAction:mocks.load,performanceAdminAskAction:mocks.ask,performanceAdminToolAction:mocks.tool}));
 import {PerformanceAdminAssistant} from '../app/performance/onehr/admin-assistant';
 const setup=async()=>{render(<NextIntlClientProvider locale="en" messages={messages}><PerformanceAdminAssistant cycleId="cycle"/></NextIntlClientProvider>);fireEvent.click(screen.getByRole('button',{name:'Performance admin assistant'}));await waitFor(()=>expect(screen.getByRole('button',{name:'Check cycle readiness'})).toBeEnabled());};
-beforeEach(()=>{cleanup();vi.clearAllMocks();HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};mocks.load.mockResolvedValue({cycle:{id:'cycle',name:'Cycle'},history:[]});});
+beforeEach(()=>{cleanup();vi.clearAllMocks();HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};mocks.load.mockResolvedValue({cycle:{id:'cycle',name:'Cycle'},canBuildReports:true,history:[]});});
 it('supports a direct report without a provider and exposes complete report and download links',async()=>{
  mocks.tool.mockResolvedValue({text:'Report ready.',mode:'answer',cards:[],reports:[{title:'Progress',total:2,columns:['Company','Complete'],rows:[['Acme',2]],page:'/performance/cycle/reports?kind=progress',csv:'/report.csv',xlsx:'/report.xlsx'}]});await setup();fireEvent.click(screen.getByText('Build report',{selector:'summary'}));fireEvent.change(screen.getByLabelText('Group by'),{target:{value:'company'}});fireEvent.click(screen.getByRole('button',{name:'Build report'}));await screen.findByText('Report ready.');expect(mocks.tool).toHaveBeenCalledWith('cycle',{tool:'build_report',args:{kind:'progress',module:'pm',groupBy:'company',status:'all'}});expect(screen.getByRole('link',{name:'Open full report'})).toHaveAttribute('href','/performance/cycle/reports?kind=progress');expect(mocks.ask).not.toHaveBeenCalled();
 });
@@ -23,5 +23,9 @@ it('closes the drawer when following a returned in-page setting link',async()=>{
 });
 
 it('keeps administration search and readiness available without an open cycle',async()=>{
- mocks.load.mockResolvedValue({cycle:null,history:[]});await setup();expect(screen.queryByRole('button',{name:'Build report'})).not.toBeInTheDocument();expect(screen.getByText('Open a cycle to view its settings and build reports.')).toBeVisible();expect(screen.getByRole('button',{name:'Check cycle readiness'})).toBeEnabled();
+ mocks.load.mockResolvedValue({cycle:null,canBuildReports:false,history:[]});await setup();expect(screen.queryByRole('button',{name:'Build report'})).not.toBeInTheDocument();expect(screen.getByText('Open a cycle to view its settings and build reports.')).toBeVisible();expect(screen.getByRole('button',{name:'Check cycle readiness'})).toBeEnabled();
+});
+
+it('leaves out the report builder when the report does not open for this administrator',async()=>{
+ mocks.load.mockResolvedValue({cycle:{id:'cycle',name:'Cycle'},canBuildReports:false,history:[]});await setup();await screen.findByText('Cycle');expect(screen.queryByText('Build report',{selector:'summary'})).not.toBeInTheDocument();expect(screen.getByRole('button',{name:'Check cycle readiness'})).toBeEnabled();
 });

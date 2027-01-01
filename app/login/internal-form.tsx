@@ -33,7 +33,7 @@ function InternalAuthFields({ organization = '', organizationFromLink = false, r
   const router = useRouter();
   const rememberedCopy = rememberedMfaCopy(locale);
   const copy = useTranslations('loginPresentation');
-  const editorial = useTranslations('loginEditorial');
+  const editorial = useTranslations('loginEditorial');const help = useTranslations('signinHelp');
   const passwordId = useId();
   const [showPassword, setShowPassword] = useState(false);
   const [state, setState] = useState<Reply>({ step: mode });
@@ -186,6 +186,7 @@ function InternalAuthFields({ organization = '', organizationFromLink = false, r
         <ActionButton aria-busy={busy} type="submit" disabled={busy || checklistBlocks} guardNavigation={false} className={button}>{busy ? t('working') : t(state.step === 'login' ? 'signIn' : state.step === 'recovery' ? 'sendLink' : state.step === 'reset' ? 'resetSubmit' : 'continue')}</ActionButton>
         {checklistBlocks && <p className="text-center text-xs text-muted-foreground" data-password-waiting>{t('rules.waiting')}</p>}
         {state.step === 'login' && <a href="/reset-password" className="block text-sm font-medium underline">{t('forgot')}</a>}
+        {state.step === 'login' && <a href={`/login/help?organization=${encodeURIComponent(microsoftOrganization)}`} className="block text-sm font-medium underline">{help('link')}</a>}
         {state.step === 'invite' && <a href={`/login?returnTo=${encodeURIComponent(`/invite/${invitation}/activate`)}`} className="block text-center text-sm underline">{t('existingLogin')}</a>}
         {!['login','invite','accept'].includes(state.step) && <a href="/login" className="block text-center text-sm underline">{t('back')}</a>}
       </form>}

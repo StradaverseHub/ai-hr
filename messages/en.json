@@ -36251,6 +36251,66 @@
         "shotType": "The screenshot must be an image: PNG or JPG.",
         "rate": "You've sent {sent} reports in the last hour, and Group People has them."
       }
+    },
+    "chairReview": {
+      "title": "Group Talent Box",
+      "navLink": "Group Talent Box",
+      "readOnly": "Read only: final bands as the BG CEOs locked them",
+      "allGroups": "All business groups",
+      "groupsLabel": "Business group",
+      "unitsLabel": "Unit",
+      "allUnits": "All units",
+      "groupCount": "{label} · {n}",
+      "groupNotReleased": "{label} · Not released yet",
+      "unitLocked": "{label} · {n} · Locked",
+      "unitsLocked": "{locked} of {all} units locked",
+      "releasedOn": "Released to leaders {date}",
+      "totals": "Super Star {superStar} · Star {star} · PIP {pip} · All others {others}",
+      "notReleased": "Not released yet",
+      "notReleasedFirst": "The results go to leaders first (step 1), then they show here.",
+      "notReleasedScope": "Nothing in {scope} is released to leaders yet.",
+      "turn": {
+        "notReleased": "Nothing is released to leaders yet, so there are no final bands to show. Once Group People releases the results to leaders (step 1), every business group shows here.",
+        "open": "Here is the Group Talent Box for every business group: the final bands as the BG CEOs locked them, read only. Pick a business group at the top to narrow it to its units, and open a name for a short summary."
+      },
+      "leaders": {
+        "title": "Your leaders' Talent Box",
+        "navLink": "Your leaders",
+        "back": "Group Talent Box",
+        "groupsLabel": "Group",
+        "all": "All",
+        "unit": "Your leaders",
+        "failedMove": "That change wasn't saved. Refresh the page and try again.",
+        "failedLock": "The Talent Box wasn't locked. Refresh the page and try again."
+      },
+      "summary": {
+        "loading": "Loading…",
+        "none": "Not in the released results.",
+        "failed": "Couldn’t open their summary. Try again.",
+        "kpiBand": "Final KPI band",
+        "potentialBand": "Final potential band",
+        "talentStatus": "Talent status",
+        "jobTitle": "Job title",
+        "unit": "Business unit",
+        "businessGroup": "Business group",
+        "lineManager": "Line manager"
+      },
+      "stars": {
+        "download": "Download",
+        "downloadTitle": "Download Stars and Super Stars (Excel)",
+        "title": "Stars and Super Stars",
+        "name": "Name",
+        "employeeId": "Employee ID",
+        "jobTitle": "Job title",
+        "businessGroup": "Business group",
+        "unit": "Unit",
+        "department": "Department",
+        "jobGrade": "Job grade",
+        "lineManager": "Line manager",
+        "kpiBand": "KPI band",
+        "potentialBand": "Potential band",
+        "talentStatus": "Talent status"
+      }
     }
   },
   "performanceCore": {
@@ -63051,10 +63111,38 @@
     "finalLevel": "Final",
     "at": "{band} ({level, select, lm {line manager’s band} hod {HOD level} bu {BU CEO level} other {final}})"
   },
+  "csfSetup": {
+    "title": "CSF set-up, FY{fy}",
+    "year": "Financial year",
+    "calendar": "Calendar",
+    "calendarMade": "FY{fy} has its calendar.",
+    "calendarNone": "FY{fy} has no calendar yet.",
+    "make": "Make calendar",
+    "dates": "Set-up dates",
+    "noPlans": "No unit of yours has a plan for this year.",
+    "openDate": "Set-up opens",
+    "closeDate": "Set-up closes",
+    "opensOn": "Set-up opens: {day}",
+    "notSet": "not set",
+    "save": "Save",
+    "coordinators": "Unit coordinators",
+    "coordinatorsNote": "A person also needs the Coordinator role below to work as a unit's coordinator.",
+    "noFrozen": "No unit of yours has a frozen plan.",
+    "nobody": "Nobody yet.",
+    "employeeId": "Employee ID",
+    "add": "Add",
+    "remove": "Remove",
+    "roles": "CSF roles",
+    "coord": "Coordinator",
+    "owner": "Owner",
+    "confirm": "Please confirm",
+    "confirmYes": "Confirm"
+  },
   "csfSigning": {
     "navSigning": "CSF signing",
     "navReset": "Reset CSF signing",
     "navBudget": "CSF Budget PDFs",
+    "navSetup": "CSF set-up",
     "budgetTitle": "FY{fy} Budget PDFs",
     "budgetOwnPage": "{unit}, own page",
     "budgetUpload": "Upload",
@@ -63186,5 +63274,51 @@
     "resetConfirmBudgets": "These Budgets lose their Revenue and PAT, and Finance enters them again: {budgets}. The old figures are kept in the history.",
     "owedNotice": "The super admin reset these signatures. One signature signs them all again.",
     "signOwedConfirm": "{name}, you sign the FY{fy} CSF plan again as {role}, for: {units}. A signature is final."
+  },
+  "signinHelp": {
+    "title": "Help signing in",
+    "subtitle": "Tell Group People what is happening. Nobody is signed in by this form.",
+    "sent": "Your request is in. Group People will reply by email if the details match their records.",
+    "organization": "Organisation code",
+    "issueLabel": "What is happening?",
+    "issue": {
+      "password": "Forgot my password",
+      "locked": "Account locked",
+      "first": "First time signing in",
+      "id": "Employee ID isn't recognised",
+      "email": "Reset email didn't arrive",
+      "code": "I can't get my code",
+      "other": "Something else"
+    },
+    "name": "Your name",
+    "employeeId": "Employee ID",
+    "email": "Work email",
+    "detail": "Anything else (up to 500 characters)",
+    "send": "Send",
+    "back": "Back to sign in",
+    "link": "Get help signing in",
+    "problem": {
+      "name": "Put in your name.",
+      "employeeId": "Put in your Employee ID.",
+      "email": "That doesn't look like an email address.",
+      "detail": "Keep it to 500 characters.",
+      "organization": "That organisation code was not recognised."
+    },
+    "admin": {
+      "title": "Sign-in help",
+      "subtitle": "Requests sent from the sign-in page. The details are as the person typed them.",
+      "none": "No requests.",
+      "closed": "Closed {when}.",
+      "emailed": "The reply was emailed.",
+      "notEmailed": "No email went.",
+      "did": "What you did (optional)",
+      "reply": "Your reply",
+      "canReply": "Your reply will be emailed to the address on their account.",
+      "cannotReply": "The address they typed is not the one on an open account for that Employee ID, so nothing will be emailed.",
+      "close": "Close request",
+      "confirmTitle": "Close {ref} from {name} ({code})?",
+      "confirmEmail": "Your reply will be emailed to {email}.",
+      "confirmNoEmail": "No email will be sent."
+    }
   }
 }

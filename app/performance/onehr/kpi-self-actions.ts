@@ -1,6 +1,7 @@
 'use server';
 import { addPerformanceAttachment } from '@/core/performance';
 import { getSession } from '@/lib/session';
+import { askKpiAgent, type KpiAgentReply } from '@/packs/performance/onehr/kpi-self-chat';
 import { publicErrorMessage } from '@/lib/public-error';
 import {
   getKpiSelf, saveKpiSelf, submitKpiSelf,
@@ -48,4 +49,9 @@ export async function removeKpiFileAction(reviewId: string, attachmentId: string
     await removeAssessmentEvidenceFile(await getSession(), reviewId, attachmentId);
     return await current(reviewId);
   } catch (error) { return refused(error); }
+}
+
+/** Words typed to the agent on the KPI part. It never submits. */
+export async function askKpiAgentAction(reviewId: string, revision: number | null, words: string): Promise<KpiAgentReply> {
+  try { return await askKpiAgent(await getSession(), reviewId, revision, words); } catch (error) { return refused(error); }
 }

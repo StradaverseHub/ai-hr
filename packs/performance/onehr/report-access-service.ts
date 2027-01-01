@@ -28,7 +28,8 @@ export async function reportReaderTx(tx: Tx, ctx: SessionContext, cycleId?: stri
   if (access.admin('idp.export')) ticks.add('idp_export');
   if (access.admin('reports.libraries')) ticks.add('libraries');
   if (cycleId && z.uuid().safeParse(cycleId).success) {
-    const [admin] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_cycle_admin(${cycleId}::uuid) as ok`);
+    const [admin] = await tx.execute<{ ok: boolean; builds: boolean }>(sql`select app.onehr_cycle_admin(${cycleId}::uuid) as ok, app.onehr_report_opens(${cycleId}::uuid) as builds`);
+    if (admin?.builds) ticks.add('report_builder');
     const [row] = admin?.ok
       ? await tx.select({ status: reviewCycle.status, policy: onehrCycle.policy }).from(onehrCycle).innerJoin(reviewCycle, eq(reviewCycle.id, onehrCycle.cycleId)).where(eq(onehrCycle.cycleId, cycleId))
       : [];

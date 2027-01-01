@@ -14,7 +14,8 @@ export function progressStages(module:ProgressModule,kind:Policy['kind']):readon
   case 'career':return ['not_shared','plan_draft','plan_shared','plan_closed'];
  }
 }
-export function assessmentProgress(input:{kpis:KPI[];performanceConfirmed:boolean;resultsSubmitted:boolean;competencyStatus:string;competencyCount:number;panelCount:number;panelSubmitted:number;calibration:'none'|'draft'|'locked';planStatus:string|null;grade?:string|null;policy:Policy}):Partial<Record<ProgressModule,ProgressCell>>{
+/** Of a KPI line, only where its setting stands and whether a check-in is there is read here. */
+export function assessmentProgress(input:{kpis:ReadonlyArray<{setting?:KPI['setting'];checkIn?:unknown}>;performanceConfirmed:boolean;resultsSubmitted:boolean;competencyStatus:string;competencyCount:number;panelCount:number;panelSubmitted:number;calibration:'none'|'draft'|'locked';planStatus:string|null;grade?:string|null;policy:Policy}):Partial<Record<ProgressModule,ProgressCell>>{
  const {policy}=input,out:Partial<Record<ProgressModule,ProgressCell>>={};
  const cell=(state:ProgressState,label:string,count:number,completed:number):ProgressCell=>({state,label,count,completed});
  if(policy.modules.pm&&policy.kind==='early_year'){

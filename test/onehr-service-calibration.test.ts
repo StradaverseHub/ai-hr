@@ -66,9 +66,10 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const [grade]=await owner.db.insert(schema.jobGrade).values({tenantId:b.tenantId,code:'12',name:'Grade 12'}).returning();
     for(const e of [subject,manager,...peers])await owner.db.update(schema.employment).set({gradeId:grade.id}).where(eq(schema.employment.id,e.employmentId));
     for(const e of [subject,...peers])await setReportingLine(a,{subordinateEmploymentId:e.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:`${year-2}-01-01`});
-    ({cycleId}=await perf.createCycle(a,{name:'Native annual assessment',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`}));
+    const cycleOwner:SessionContext={...await entitledCtx(b,['super_admin']),userId:await createAppUser(b.tenantId,null,'super_admin'),grants:[{role:'super_admin',companyId:null}]};// only the super admin starts a cycle
+    ({cycleId}=await perf.createCycle(cycleOwner,{name:'Native annual assessment',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`}));
     const policy=defaultPolicy(framework);policy.modules.evidence=true;policy.profiles=[{id:randomUUID(),companyId:b.companyId,grade:'12',name:'Engineering',competencies:[{id:'skill-1',principle:'Technical',text:'Current skill',future:false},{id:'skill-2',principle:'Technical',text:'Future skill',future:true}]}];
-    await perf.configureOnehrCycle(a,cycleId,null,policy);await perf.openCycle(a,{cycleId});
+    await perf.configureOnehrCycle(cycleOwner,cycleId,null,policy);await perf.openCycle(cycleOwner,{cycleId});
     const [r]=await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId,cycleId),eq(schema.performanceReview.employmentId,subject.employmentId)));reviewId=r.id;
   });
   afterAll(closeAll);
@@ -757,5 +758,61 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect(await view(matrix.ctx)).toMatchObject({managerPerformance:null,managerScore:null,managerRemark:''});
     await owner.db.update(schema.reportingLine).set({validTo:`${year}-01-01`}).where(and(eq(schema.reportingLine.managerEmploymentId,matrix.employmentId),eq(schema.reportingLine.lineType,'functional')));
     expect((await view(matrix.ctx)).kpis.map(k=>k.id)).toEqual([id]);
+  });
+  it('counts a person’s review and calibration messages together: the 21st in a minute is refused and not kept',async()=>{
+    const id=await perf.createOnehrCalibration(a,cycleId,{name:'Message limit',companyId:b.companyId,tier:'hod',reviewerUserIds:[mgr.userId!,peers[0].ctx.userId!],reviewIds:[reviewId],pbtAchievement:null,mode:'after'});
+    let review:number|null=null,calibration:number|null=null;
+    for(let i=0;i<10;i++){
+      review=(await perf.sendReviewMessage(mgr,reviewId,'moderation',review,randomUUID(),`Help: STAR ${i}`)).revision;
+      calibration=(await perf.sendCalibrationMessage(mgr,id,'performance',calibration,randomUUID(),`Help: STAR ${i}`)).revision;
+    }
+    await expect(perf.sendReviewMessage(mgr,reviewId,'moderation',review,randomUUID(),'Help: STAR')).rejects.toThrow(/few at once/);
+    await expect(perf.sendCalibrationMessage(mgr,id,'performance',calibration,randomUUID(),'Help: STAR')).rejects.toThrow(/few at once/);
+    expect((await perf.getReviewConversation(mgr,reviewId,'moderation')).messages.filter(m=>m.role==='user')).toHaveLength(10);
+    expect((await perf.getCalibrationConversation(mgr,id,'performance')).messages.filter(m=>m.role==='user')).toHaveLength(10);
+    // The limit is each person's own.
+    expect((await perf.sendCalibrationMessage(peers[0].ctx,id,'performance',null,randomUUID(),'Help: STAR')).messages).toHaveLength(2);
+  });
+  it('keeps nothing when the results check-in closes while the reply is being made',async()=>{
+    const id=randomUUID();await perf.saveOnehrKpis(self,reviewId,(await view(self)).revision,[{id,title:'Example delivery',description:'',weightBp:10000,unit:'units',scoring:{mechanism:'A',method:'more',rates:[0,50,100,150,200]},moderatorEmploymentId:manager.employmentId}],true);
+    await perf.approveOnehrScorecard(mgr,reviewId,(await view()).revision,true,'');
+    await prepareMockedSpend('performance_assistant');vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
+    const closes=(at:string|null)=>owner.db.execute(sql`UPDATE performance_onehr_cycle SET policy=jsonb_set(policy,'{windows}',policy->'windows'||jsonb_build_object('pm_results',jsonb_build_object('opensAt',NULL,'closesAt',${at}::text))) WHERE cycle_id=${cycleId}`);
+    const send=()=>perf.sendReviewMessage(self,reviewId,'results',null,randomUUID(),'Record Example delivery at 120');
+    vi.mocked(generateDraft).mockImplementationOnce(async()=>{await closes(new Date(Date.now()-60_000).toISOString());return '{"items":[0]}';});
+    await expect(send()).rejects.toThrow(/results check-in closed on/);expect(generateDraft).toHaveBeenCalledTimes(1);
+    expect((await perf.getReviewConversation(self,reviewId,'results')).messages).toEqual([]);expect((await view(self)).drafts).toEqual([]);
+    await closes(null);expect((await send()).messages).toHaveLength(2);
+  });
+  it('stores a signed scorecard copy only for a signer of that group and only while it is owed',async()=>{
+    const unit=randomUUID(),people=[self,mgr,peers[0].ctx,peers[1].ctx],[bu,bg,approver,other]=people,fy=year+1,t=b.tenantId,g=b.companyId;
+    const png=Buffer.from('89504e470d0a1a0a00','hex'),pdf=Buffer.from('%PDF-example');
+    await owner.db.transaction(async tx=>{
+      await tx.execute(sql`SET LOCAL session_replication_role=replica`);
+      await tx.execute(sql`INSERT INTO company(id,tenant_id,legal_name,parent_company_id) VALUES(${unit},${t},'Example Unit',${g})`);
+      for(const [i,p] of people.entries()){
+        await tx.execute(sql`INSERT INTO onehr_ye_person(tenant_id,id,employment_id,role,full_name) SELECT ${t},${9001+i},e.id,'user',${`Example ${i}`} FROM employment e WHERE e.person_id=${p.personId}`);
+        if(i<3)await tx.execute(sql`INSERT INTO onehr_csf_signature(tenant_id,person_id,kind,image) VALUES(${t},${9001+i},'draw',${png})`);
+      }
+      for(const [type,company,p] of [['bu_ceo',unit,bu],['bg_ceo',g,bg]] as const)await tx.execute(sql`INSERT INTO performance_leader_seat(tenant_id,seat_type,company_id,holder_employment_id,valid_from,source,created_by)
+        SELECT ${t},${type},${company},e.id,'2020-01-01','admin',${a.userId} FROM employment e WHERE e.person_id=${p.personId}`);
+      await tx.execute(sql`INSERT INTO performance_chair_seat(tenant_id,holder_employment_id,valid_from,created_by) SELECT ${t},e.id,'2020-01-01',${a.userId} FROM employment e WHERE e.person_id=${approver.personId}`);
+      await tx.execute(sql`INSERT INTO onehr_ye_app_setting VALUES(${t},'onehr_csf','1'),(${t},'onehr_csf_seats','1')`);
+      await tx.execute(sql`INSERT INTO onehr_csf_plan(tenant_id,company_id,fy) VALUES(${t},${unit},${fy})`);
+      await tx.execute(sql`INSERT INTO onehr_csf_sign_window(tenant_id,fy,opens_on,closes_on,set_by) VALUES(${t},${fy},current_date-30,current_date+30,${a.userId})`);
+      await tx.execute(sql`INSERT INTO onehr_csf_sign_open(tenant_id,fy,role,open,set_by) SELECT ${t},${fy},r,true,${a.userId} FROM unnest(ARRAY['bu','gceo','ec']) r`);
+    });
+    const agree=(who:SessionContext,role:string,company:string|null)=>withTenant(who,tx=>tx.execute(sql`INSERT INTO onehr_csf_tick(tenant_id,group_id,company_id,fy,role,wording) VALUES(${t},${g},${company}::uuid,${fy},${role},'I agree')`));
+    const sign=(who:SessionContext,role:string,company:string|null)=>withTenant(who,tx=>tx.execute(sql`INSERT INTO onehr_csf_sign(tenant_id,group_id,company_id,fy,role,signature_id,wording)
+      SELECT ${t},${g},${company}::uuid,${fy},${role},s.id,'I sign' FROM onehr_csf_signature s WHERE s.person_id=${9001+people.indexOf(who)}`));
+    const owed=(who:SessionContext)=>withTenant(who,async tx=>[...await tx.execute<{role:string}>(sql`SELECT role FROM app.onehr_csf_copies_missing(${g}::uuid,${fy}::integer) ORDER BY role`)].map(r=>r.role));
+    const put=(who:SessionContext,role:string,company:string|null)=>refused(withTenant(who,tx=>tx.execute(sql`SELECT app.onehr_csf_copy_put(${g}::uuid,${company}::uuid,${fy}::integer,${role},clock_timestamp(),${pdf})`)));
+    await agree(bu,'bu',unit);await sign(bu,'bu',unit);expect(await put(bu,'bu',unit)).toMatch(/No signed copy is owed/);
+    await agree(bg,'gceo',null);await sign(bg,'gceo',null);await sign(approver,'ec',null);
+    expect(await owed(other)).toEqual([]);expect(await put(other,'bu',unit)).toMatch(/not yours to make/);
+    // Whoever signs last stores everyone's; a stored one is then no longer owed and stays as it is.
+    expect(await owed(approver)).toEqual(['bu','ec','gceo']);expect(await put(approver,'bu',unit)).toBe('accepted');
+    expect(await put(bg,'bu',unit)).toMatch(/No signed copy is owed/);expect(await owed(approver)).toEqual(['ec','gceo']);
+    expect([...await owner.db.execute(sql`SELECT role,active FROM onehr_csf_signed_copy WHERE tenant_id=${t}`)]).toEqual([{role:'bu',active:true}]);
   });
 });

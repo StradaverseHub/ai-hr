@@ -40,10 +40,10 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
   const tabs = current.tabs.filter((x) => !(hideLate && x.key === 'latePasses') && (x.key !== 'gradeh' || gradeh));
   const emailLink = current.key === 'email' && await canOpenEmails(await requireOnehrAdminAccess());
   // The KPI pages show only to a role that may open them on this cycle.
-  const kpiPage = (x: { route?: string }) => x.route === 'kpi-targets' || x.route === 'bu-kpis';
+  const kpiPage = (x: { route?: string }) => x.route === 'kpi-targets' || x.route === 'bu-kpis' ? x.route : null;
   const listed = visibleAdminPages(active);
-  const hideKpi = listed.some(kpiPage) && !await canViewKpiAdmin(await requireOnehrAdminAccess(), cycleId);
-  const pages = listed.filter((x) => !(hideKpi && kpiPage(x))), pageKey = page ?? pages[0]?.key, title = t(`sections.${current.key}`);
+  const kpiOpens = listed.some(kpiPage) ? await canViewKpiAdmin(await requireOnehrAdminAccess(), cycleId) : null;
+  const pages = listed.filter((x) => { const kpi = kpiPage(x); return !kpi || !!kpiOpens?.[kpi]; }), pageKey = page ?? pages[0]?.key, title = t(`sections.${current.key}`);
   // Not a registry section: the import home belongs to no cycle, and only the super admin has it.
   const imports = await isImportSuper(await getSession());
   return (

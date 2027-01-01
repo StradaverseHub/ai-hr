@@ -931,6 +931,19 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23415,version:'7',when:1795495020015,tag:'20015_onehr_talent_pool_person',breakpoints:true},
  {idx:23416,version:'7',when:1795495020016,tag:'20016_onehr_talent_pool_year_box',breakpoints:true},
  {idx:23417,version:'7',when:1795495020017,tag:'20017_onehr_talent_pool_no_plan',breakpoints:true},
+ {idx:23418,version:'7',when:1795495020018,tag:'20018_onehr_admin_role_scope',breakpoints:true},
+ {idx:23419,version:'7',when:1795495020019,tag:'20019_onehr_kpi_targets',breakpoints:true},
+ {idx:23420,version:'7',when:1795495020020,tag:'20020_onehr_kpi_targets_own_row',breakpoints:true},
+ {idx:23421,version:'7',when:1795495020021,tag:'20021_onehr_admin_report_reads',breakpoints:true},
+ {idx:23422,version:'7',when:1795495020022,tag:'20022_onehr_leader_360_reading',breakpoints:true},
+ {idx:23423,version:'7',when:1795495020023,tag:'20023_onehr_leader_released_band',breakpoints:true},
+ {idx:23424,version:'7',when:1795495020024,tag:'20024_onehr_chair_review',breakpoints:true},
+ {idx:23425,version:'7',when:1795495020025,tag:'20025_onehr_chair_summary',breakpoints:true},
+ {idx:23426,version:'7',when:1795495020026,tag:'20026_onehr_chair_leaders',breakpoints:true},
+ {idx:23427,version:'7',when:1795495020027,tag:'20027_onehr_led_cycles_kept',breakpoints:true},
+ {idx:23428,version:'7',when:1795495020028,tag:'20028_onehr_signin_help',breakpoints:true},
+ {idx:23429,version:'7',when:1795495020029,tag:'20029_onehr_csf_signed_copy_making',breakpoints:true},
+ {idx:23430,version:'7',when:1795495020030,tag:'20030_onehr_csf_setup_pages',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2897,7 +2910,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // Who calibrates a review, whether its 360 is over and the bands it gives meanwhile are read by those
    // readers alone; the two triggers keep a 360 answer to its own form and its own window.
    {fn:'app.onehr_follow_line_manager(uuid,uuid,uuid)',app:false},{fn:'app.onehr_reporting_line_followed()',app:false},{fn:'app.onehr_360_calibrator(uuid,uuid)',app:false},{fn:'app.onehr_360_closed(uuid)',app:false},
-   {fn:'app.onehr_360_bands(uuid)',app:false},{fn:'app.onehr_360_manager_ready(uuid)',app:false},
+   {fn:'app.onehr_360_bands(uuid)',app:false},{fn:'app.onehr_360_manager_ready(uuid)',app:false},{fn:'app.onehr_360_result_ready(uuid)',app:false},
    {fn:'app.peer_feedback_not_360()',app:false},{fn:'app.onehr_panel_answer_window()',app:false},
    {fn:'app.onehr_panel_admin_reviews(uuid[],uuid)',app:false},
    {fn:'app.onehr_panel_members(uuid[],uuid)',app:true},
@@ -2914,6 +2927,50 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.assessment_band_for(double precision,jsonb)',app:false},
    {fn:'app.assessment_scale_valid(jsonb)',app:false},
    {fn:'app.assessment_scale_guard()',app:false},
+   // 20018 to 20020: whom an administrator role covers, and the KPI targets a reader may open.
+   {fn:'app.onehr_scope_admin(uuid)',app:true},
+   {fn:'app.onehr_admin_covers(text,uuid)',app:false},
+   {fn:'app.onehr_cycle_companies(uuid)',app:false},
+   {fn:'app.onehr_cycle_admin_view(uuid)',app:true},
+   {fn:'app.onehr_review_takes_part(uuid)',app:false},
+   {fn:'app.onehr_kpi_targets(uuid)',app:true},
+   // 20021: the administrator reports; the helpers are owner only.
+   {fn:'app.onehr_report_company(uuid)',app:false},
+   {fn:'app.onehr_report_person(uuid)',app:false},
+   {fn:'app.onehr_report_department(uuid)',app:false},
+   {fn:'app.onehr_report_opens(uuid)',app:true},
+   {fn:'app.onehr_report_companies(uuid)',app:true},
+   {fn:'app.onehr_report_progress(uuid)',app:true},
+   {fn:'app.onehr_report_assessors(uuid)',app:true},
+   {fn:'app.onehr_report_participants(uuid)',app:true},
+   // 20024 and 20026: the Chairman review; the seat and box checks are owner only.
+   {fn:'app.onehr_ye_chair_read()',app:true},
+   {fn:'app.onehr_ye_chair_leaders()',app:true},
+   {fn:'app.onehr_ye_chair_move(integer,jsonb,jsonb,text)',app:true},
+   {fn:'app.onehr_ye_chair_lock_box(jsonb)',app:true},
+   {fn:'app.onehr_ye_chair_call_clear(uuid)',app:true},
+   {fn:'app.onehr_ye_chair_seat_now()',app:false},
+   {fn:'app.onehr_ye_chair_box()',app:false},
+   {fn:'app.onehr_ye_chair_open()',app:false},
+   // 20027: who led a person when a cycle closed; owner only.
+   {fn:'app.onehr_led_then(uuid,text,uuid)',app:false},
+   {fn:'app.onehr_talent_past(uuid)',app:false},
+   // 20028: a sign-in help request.
+   {fn:'app.onehr_signin_request_add(uuid,text,text,text,text,text)',app:true},
+   // 20029: making the signed copies; who may make one is owner only.
+   {fn:'app.onehr_csf_copy_may(uuid,uuid,integer)',app:false},
+   {fn:'app.onehr_csf_copy_asked(uuid,uuid,integer)',app:true},
+   {fn:'app.onehr_csf_copy_drawn(uuid,uuid,integer)',app:true},
+   {fn:'app.onehr_csf_copies_missing(uuid,integer)',app:true},
+   {fn:'app.onehr_csf_copy_put(uuid,uuid,integer,text,timestamp with time zone,bytea)',app:true},
+   // 20030: the scorecard set-up page; the date and the admin check are owner only.
+   {fn:'app.onehr_csf_today()',app:false},
+   {fn:'app.onehr_csf_admin_has(text)',app:false},
+   {fn:'app.onehr_csf_year_set(integer,boolean)',app:true},
+   {fn:'app.onehr_csf_setup_date_set(uuid,integer,text,text,text,boolean)',app:true},
+   {fn:'app.onehr_csf_coordinator_set(text,uuid,text,integer[],boolean)',app:true},
+   {fn:'app.onehr_csf_given_role_set(text,text,text,boolean)',app:true},
+   {fn:'app.onehr_csf_setup_view(integer)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

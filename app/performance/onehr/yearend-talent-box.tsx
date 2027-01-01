@@ -10,12 +10,20 @@ export interface TalentBoxConfirm { title: string; message: string; ok: string }
 export interface TalentBoxProps {
   /** The chosen unit's or group's name. */
   unit: string;
+  /** The card's title, where it isn't the calibration's. */
+  title?: string;
   /** The unit buttons; empty when there is nothing to choose. */
   nav: ReactNode;
   box: TalentBox;
-  confirm: (box: TalentBoxConfirm) => Promise<boolean>;
-  /** Resolves to the words to show; the host passes the new `box` back. */
-  onMove: (subjectId: number, perf: string, potential: string, remark: string) => Promise<string>;
+  confirm?: (box: TalentBoxConfirm) => Promise<boolean>;
+  /** Resolves to the words to show; the host passes the new `box` back. Left out, with `confirm`, where the box is read only. */
+  onMove?: (subjectId: number, perf: string, potential: string, remark: string) => Promise<string>;
+  /** True where a move needs no remark. */
+  remarkOptional?: boolean;
+  /** What opens under a name where the box is read only. */
+  summary?: (person: BoxPerson) => ReactNode;
+  /** The card's own actions, bottom right. */
+  actions?: ReactNode;
   /** Left out where this box has no lock. */
   onLock?: () => Promise<string>;
 }
@@ -35,8 +43,8 @@ const inCell = (p: BoxPerson, bands: readonly string[], pot: string): boolean =>
   p.placed && bands.includes(p.pm.band ?? '') && p.pot.band === pot;
 const labelOf = (axis: 'pm' | 'pot', band: string): string => TABLE_BANDS[axis].find(([b]) => b === band)?.[1] ?? band;
 
-function Editor({ person, locked, confirm, onMove, say }: {
-  person: BoxPerson; locked: boolean; confirm: TalentBoxProps['confirm']; onMove: TalentBoxProps['onMove']; say: (w: string) => void;
+function Editor({ person, locked, remarkOptional, confirm, onMove, say }: {
+  person: BoxPerson; locked: boolean; remarkOptional: boolean; confirm: NonNullable<TalentBoxProps['confirm']>; onMove: NonNullable<TalentBoxProps['onMove']>; say: (w: string) => void;
 }) {
   const [perf, setPerf] = useState(person.pm.isDefault ? '' : person.pm.band ?? '');
   const [pot, setPot] = useState(person.pot.isDefault ? '' : person.pot.band ?? '');
@@ -60,7 +68,7 @@ function Editor({ person, locked, confirm, onMove, say }: {
           </select>
         </label>
       ))}
-      <textarea className="rounded border p-2 text-sm" aria-label={`Remark for ${person.name}`} placeholder="Remark" rows={2}
+      <textarea className="rounded border p-2 text-sm" aria-label={`Remark for ${person.name}`} placeholder={remarkOptional ? 'Remark (optional)' : 'Remark'} rows={2}
         value={remark} disabled={locked || busy} onChange={(e) => setRemark(e.target.value)} />
       <div className="flex justify-end">
         <button type="button" className="primary" disabled={locked || busy || !perf || !pot} onClick={() => void move()}>Move</button>
@@ -69,7 +77,7 @@ function Editor({ person, locked, confirm, onMove, say }: {
   );
 }
 
-export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: TalentBoxProps) {
+export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, box, confirm, onMove, remarkOptional = false, summary, actions, onLock }: TalentBoxProps) {
   const [locking, setLocking] = useState(false);
   const [cell, setCell] = useState<{ column: number; pot: string } | null>(null);
   const [movedOnly, setMovedOnly] = useState(false);
@@ -77,7 +85,7 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
   const [open, setOpen] = useState<number | null>(null);
   const [words, setWords] = useState<string | null>(null);
   const lock = async () => {
-    if (!onLock || !(await confirm({ title: 'Lock the Talent Box?', message: `${unit}: Performance and Potential lock together. You can't change them after.`, ok: 'Lock' }))) return;
+    if (!onLock || !(await confirm?.({ title: 'Lock the Talent Box?', message: `${unit}: Performance and Potential lock together. You can't change them after.`, ok: 'Lock' }))) return;
     setLocking(true);
     setWords(await onLock());
     setLocking(false);
@@ -88,10 +96,8 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
   const someOpen = box.people.some((p) => p.reason === null);
   const list = placed.filter((p) => (!movedOnly || moved(p))
     && (cell === null || inCell(p, COLUMNS[cell.column]!.bands, cell.pot)));
-  const row = (p: BoxPerson) => (
-    <li key={p.id} className="border-b py-2">
-      <button type="button" className="flex w-full items-center gap-2 text-left" aria-expanded={open === p.id}
-        onClick={() => setOpen(open === p.id ? null : p.id)}>
+  const face = (p: BoxPerson) => (
+    <>
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[0.6875rem]">{initials(p.name)}</span>
         <span>
           <span className="block text-sm">{p.name}</span>
@@ -101,17 +107,25 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
               p.reason !== null && someOpen ? 'Closed' : null].filter(Boolean).join(' · ')}
           </span>
         </span>
-      </button>
+    </>
+  );
+  const row = (p: BoxPerson) => (
+    <li key={p.id} className="border-b py-2">
+      {onMove || summary ? (
+        <button type="button" className="flex w-full items-center gap-2 text-left" aria-expanded={open === p.id}
+          onClick={() => setOpen(open === p.id ? null : p.id)}>{face(p)}</button>
+      ) : <div className="flex w-full items-center gap-2">{face(p)}</div>}
       {open === p.id && p.reason && p.reason !== box.closedReason ? <p role="status" className="mt-1 text-sm">{p.reason}</p> : null}
-      {open === p.id ? (
-        <Editor key={`${p.pm.band}-${p.pot.band}`} person={p} locked={p.reason !== null} confirm={confirm} onMove={onMove} say={setWords} />
+      {open === p.id && onMove && confirm ? (
+        <Editor key={`${p.pm.band}-${p.pot.band}`} person={p} locked={p.reason !== null} remarkOptional={remarkOptional} confirm={confirm} onMove={onMove} say={setWords} />
       ) : null}
+      {open === p.id && summary ? summary(p) : null}
     </li>
   );
   return (
     <section className="rounded-xl border p-4">
       <header className="flex flex-wrap items-center gap-3">
-        <h2 className="font-semibold">Talent Box Calibration</h2>
+        <h2 className="font-semibold">{title}</h2>
         <span className="text-sm text-muted-foreground">
           {[unit, box.pat === null ? null : `PAT ${box.pat}%`, `${placed.length} placed`,
             unplaced.length ? `${unplaced.length} not placed yet` : null].filter(Boolean).join(' · ')}
@@ -177,6 +191,7 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
           <button type="button" aria-pressed={movedOnly} onClick={() => setMovedOnly(!movedOnly)}>Show moved {movedCount}</button>
         </div>
       ) : null}
+      {actions ? <div className="mt-3 flex justify-end">{actions}</div> : null}
       {box.locked || !onLock ? null : (
         <div className="mt-3 flex justify-end">
           <button type="button" className="primary" disabled={locking || box.closedReason !== null} onClick={() => void lock()}>Lock</button>
