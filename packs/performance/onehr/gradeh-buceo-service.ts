@@ -125,7 +125,7 @@ function moveCheck(o: Opened, input: { employmentId: string; perf: string; pot: 
   writable(o);
   const next = { perf: input.perf, pot: input.pot }, held = person.self ? null : listed ? buListedBlock(listed) : offline ? buOfflineBlock(offline, o.unit) : null, block = held ?? buMoveBlock(person, now, next, o.ratio);
   if (block) throw new Error(block);
-  return { now, offline };
+  return { now, next, offline };
 }
 
 /** Whether this move would be taken, asked without writing: throws the words the save would. */
@@ -139,7 +139,7 @@ export async function checkGradehBuMove(ctx: SessionContext, input: { cycleId: s
 export async function moveGradehBu(ctx: SessionContext, input: z.infer<typeof gradehBuMoveSchema>) {
   return withPerformanceTenant(ctx, async (tx) => {
     const o = await open(tx, ctx, input);
-    const { now, offline } = moveCheck(o, input);
+    const { now, next, offline } = moveCheck(o, input);
     const why = remark(input.remark, 'remark', false) || null;
     await tx.execute(sql`SELECT ${sql.raw(offline ? 'app.onehr_gradeh_bu_offline_move' : 'app.onehr_gradeh_bu_move')}(${input.cycleId}::uuid, ${input.companyId}::uuid, ${input.employmentId}::uuid, ${input.perf}, ${input.pot}, ${why})`);
     await appendEvent(tx, {
