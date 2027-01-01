@@ -178,9 +178,12 @@ describe('every EPF branch × every SOCSO / SKBBK / EIS switch × every PCB path
           socsoSkbbk: t.skbbk.employee, eisEmployee: t.eis.employee, eisEmployer: t.eis.employer };
         for (const k of STATUTORY_TRACE_AMOUNT_KEYS) if (month[k] !== amountsOf(r)[k]) failures.push(`${shape}: trace ${k} ${month[k]} ≠ result ${amountsOf(r)[k]}`);
         if (t.rulesetVersion !== r.version) failures.push(`${shape}: ruleset ${t.rulesetVersion} ≠ ${r.version}`);
-        if ((flags.subjectToSocso === false) !== (t.socso.notApplicable != null)) failures.push(`${shape}: SOCSO not-applicable flag disagrees with the switch`);
-        if ((flags.eisEligible === false) !== (t.eis.notApplicable != null)) failures.push(`${shape}: EIS not-applicable flag disagrees with the switch`);
-        if (flags.subjectToSkbbk === false && t.skbbk.notApplicable !== 'not_subject') failures.push(`${shape}: SKBBK off but traced as charged`);
+        // Board db78f269 — the switch names its own reason; switched on, the only reason left is a month without SOCSO/EIS wages.
+        const on = wage + (additional === 60.62 ? 60.62 : 0) > 0 ? undefined : 'no_wage';
+        const request = flags.trace ?? TRACE_REQUEST;
+        if (t.socso.notApplicable !== (flags.subjectToSocso === false ? request.socsoNotApplicable : on)) failures.push(`${shape}: SOCSO reason ${t.socso.notApplicable} disagrees with the switch and the wages`);
+        if (t.eis.notApplicable !== (flags.eisEligible === false ? request.eisNotApplicable : on)) failures.push(`${shape}: EIS reason ${t.eis.notApplicable} disagrees with the switch and the wages`);
+        if (t.skbbk.notApplicable !== (flags.subjectToSkbbk === false ? 'not_subject' : on)) failures.push(`${shape}: SKBBK reason ${t.skbbk.notApplicable} disagrees with the switch and the wages`);
         const read = readStatutoryTrace(stampedSingleRun(t, r), amountsOf(r));
         if (read.status !== 'recorded') failures.push(`${shape}: the explanation reads it as ${read.status}`);
       }

@@ -36,12 +36,19 @@ calculation was saved to the nearest sen and paid by the setting, so the saved a
    (`statutoryFloor`) as before. Overtime without a minimum, or still at it after the cut, stays cut. A whole-ringgit, Nearest
    5 Cents or Nearest cent item below the minimum is refused, never raised. Only overtime that a pattern posts to Payroll is
    checked against a minimum; entered, imported and recurring overtime was not checked before and is not now.
-7. **Amounts saved under the old rule are recognised, and never decide what is paid.** Closed months keep theirs: back pay and a
-   second run of the month use `payItemAmountBeforeSingleRounding`. An open run also keeps its old amounts until it is processed
+7. **Amounts saved under the old rule are recognised, and never decide what is paid.** Closed months keep theirs: back pay (decision
+   8) and a second run of the month use `payItemAmountBeforeSingleRounding`. An open run also keeps its old amounts until it is processed
    again, so the import, the check of a Transaction Submission and the entry form's "identical entry" warning look for a
    system-priced row by both amounts: what it is priced at now, and what the same calculation was saved as (`amountBefore`: the
    nearest sen for a price rule, the nearest sen and then the method for a saved formula). Run or month, employee, item, input
    type, quantity and date must match as before. Two typed amounts one sen apart stay two entries.
+8. **Back pay works the old and the new amount out with the same single rounding**, each row of an item on its own, then added. It
+   pays the new amount less the old one and less what earlier back pay paid
+   ([record](2027-01-01-back-pay-works-a-paid-month-out-once.md)). Taking the old amount under the old rule was rejected: an item
+   that does not follow the salary would get a line for a sen. The old rule only recognises two things: a saved formula calculation
+   of the closed month, and an earlier back pay that already paid the month in full. Such a back pay can be a sen (a ringgit for
+   the whole-ringgit methods) off today's figure. The next change that moves that month's salary settles it, and the month then
+   ends at today's figure. A change that leaves the salary where it is gets no line for it.
 
 Basic Salary, EPF, SOCSO, SKBBK, EIS, tax and the company's rounding of total pay keep their own owners.
 

@@ -6,9 +6,8 @@ import { settingsBack } from '@/app/payroll/setup/back';
 import { StatutoryTabs } from '@/components/statutory-tabs';
 import { StatutoryConfigForm } from '@/components/statutory-config-form';
 import type { StatutorySource } from '@/localization/my/statutory-config';
-import type { ContribBand } from '@/localization/my/statutory-tables';
 import Link from 'next/link';
-import { pct, rm, fmtUpTo, Row, SourceMeta, VersionBadge, OverrideHistoryTable } from '../shared';
+import { pct, rm, fmtBandRange, Row, SourceMeta, VersionBadge, OverrideHistoryTable } from '../shared';
 
 const BASE = '/payroll/configuration';
 const SELF = `${BASE}/socso`;
@@ -65,7 +64,7 @@ export default async function SocsoConfigPage({
     );
   }
 
-  const sampleBands = (bands: ContribBand[]) => [bands[0], bands[bands.length - 1]];
+  const cat1 = ruleset.socso.category1;
   const socsoOverrides = componentOverrides.filter((co) => co.body === 'socso');
 
   return (
@@ -93,8 +92,8 @@ export default async function SocsoConfigPage({
         <div className="mt-2 divide-y divide-border">
           <Row label={`${t('rate')} (employer / employee)`} value={`${pct(ruleset.socso.rates.employer)} / ${pct(ruleset.socso.rates.employee)}`} />
           <Row label="Category 1 / 2 bands" value={`${ruleset.socso.category1.length} / ${ruleset.socso.category2.length}`} />
-          {sampleBands(ruleset.socso.category1).map((b, i) => (
-            <Row key={i} label={`Cat 1 ≤ ${fmtUpTo(b.upTo, t('topBand'))}`} value={`${rm(b.employer)} / ${rm(b.employee)}`} />
+          {[0, cat1.length - 1].map((i) => (
+            <Row key={i} label={`Cat 1 ${fmtBandRange(cat1, i, i, t('topBand'))}`} value={`${rm(cat1[i].employer)} / ${rm(cat1[i].employee)}`} />
           ))}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{t('bandsReadOnly', { count: ruleset.socso.category1.length })}</p>
