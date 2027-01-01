@@ -7,7 +7,7 @@
  *
  * Covered where their own set-up is: offline clockings (2) in mobile-offline-adjudicator, the nightly overtime job (9) in
  * auto-preplanned-stale-approved-cd72cebb, the missed clock-out card (27) in loop-clock-out-confirm. Enable Exception (19) and rotation (20)
- * can only be saved from tomorrow on, and a date that can be closed is over: their effect is tested as an allowed change.
+ * can only be saved from tomorrow on, and a date that can be closed is over, so both are allowed changes.
  * May 2026, as in the other tests of this item. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {and,eq} from 'drizzle-orm';
@@ -19,6 +19,7 @@ import {cancelAttendanceApplication,cancelOwnAttendanceCorrection,cancelPlannedO
 import {clockFingerprint} from '../core/attendance-punch-change';
 import {recomputeAttendance} from '../core/attendance-recompute';
 import {startRecomputeJob} from '../core/attendance-recompute-job';
+import {getScheduleRotation,saveScheduleRotation} from '../core/attendance-rotation';
 import {updateAttendanceRuleSection} from '../core/attendance-rule';
 import {saveEmploymentHolidayCalendarAssignment} from '../core/holiday-calendar-assignment';
 import {reconcileReplacementHolidaysTx} from '../core/holiday-replacements';
@@ -27,6 +28,7 @@ import {setLeaveApprovalPolicy} from '../core/leave-approval-policy';
 import {createMovementEvent} from '../core/movement';
 import {setReportingLine} from '../core/org';
 import {addPayrollExclusion} from '../core/payroll-exclusion';
+import {markPayrollAfterLeaveApprovalTx} from '../core/payroll-leave';
 import {seedPayComponentCatalog} from '../core/pay-components';
 import {assignShift,assignShiftBulk,clearRoster,createShift,setEmploymentScheduleGroup,setRestDay,updateShift} from '../core/roster';
 import {enqueueRosterAssignJob} from '../core/roster-bulk-job';
@@ -216,7 +218,17 @@ describe('77cc26d7 · changes that stay allowed do not move what was stored',()=
   expect({...await sources(),roster_assignment:[]},'no recorded day changed either').toEqual({...recorded,roster_assignment:[]});
  },480_000);
 
- it('13 and 14 · leave approved, cancelled or replaced on a closed date is allowed and noted on each date (D3)',async()=>{
+ it('20 · a rotation of the Schedule Group, which starts tomorrow at the earliest',async()=>{
+  const ruleId=await group(f,'Fictional rotating group');await savedSetting(f,{ruleId,from:may(1),minutes:await minutesItem(f),absent:await daysItem(f)});
+  who=await worker(f,{ruleId,name:'Fictional rotating'});id=who.employmentId;await setEmploymentScheduleGroup(f.ctx,{employmentId:id,attendanceRuleId:ruleId});await clocked(f,id,may(4),'09:20','18:00');
+  expect(await closeNow(f.ctx,{companyIds:[f.b.companyId],employmentIds:[id],from:may(1),to:may(31)})).toMatchObject({employees:1,days:31});
+  const before=await storedRows(f.b.tenantId),recorded=await sources(),today=todayInKualaLumpur(),tomorrow=addCalendarDays(today,1);
+  const save=async(from:string)=>saveScheduleRotation(f.ctx,{ruleId,expectedRevision:(await getScheduleRotation(f.ctx,ruleId)).revision,allowedShiftIds:[who.shiftId],cycle:{unit:'day',length:2,effectiveFrom:from,anchorDate:from,days:[{kind:'full',shiftId:who.shiftId},{kind:'off',shiftId:null}]}});
+  await expect(save(today)).rejects.toThrow(/tomorrow or later/);expect(await save(tomorrow)).toMatchObject({effectiveFrom:tomorrow});
+  expect(await storedRows(f.b.tenantId)).toEqual(before);expect(await sources()).toEqual(recorded);
+ },180_000);
+
+ it('13 and 14 · leave approved, imported as taken, or cancelled on a closed date is allowed and noted on each date (D3)',async()=>{
   const boss=await worker(f,{ruleId:null,name:'Fictional manager'}),manager=await personWith(f,'manager',[null],boss.personId);
   await setReportingLine(f.ctx,{subordinateEmploymentId:id,managerEmploymentId:boss.employmentId,lineType:'administrative',validFrom:'2026-01-01'});await setLeaveApprovalPolicy(f.ctx,{companyId:f.b.companyId,levels:['direct_manager']});
   const [type]=await owner.db.insert(s.leaveType).values({tenantId:f.b.tenantId,code:'PAIDX',name:'Fictional paid',paid:true,counting:'working_days',allowNegativeBalance:true,maxNegativeBalance:'30',durations:['full_day']}).returning({id:s.leaveType.id});
@@ -227,8 +239,10 @@ describe('77cc26d7 · changes that stay allowed do not move what was stored',()=
   const before=await storedRows(f.b.tenantId),stored=({attendance_close_event:_events,...rest}:Record<string,unknown[]>)=>rest,entries=async(date:string)=>(await attendanceCloseHistory(f.ctx,{employmentId:id,date})).map(entry=>entry.kind==='leave_changed'?entry.action:entry.kind);
   await decideLeave(manager,{leaveRequestId:waiting,decision:'approved'});
   expect(await entries(DATE)).toEqual(['closed','approval']);expect(await entries(NEXT),'an open date needs no note').toEqual([]);
+  // The leave history import tells Payroll, and with it the closed date, through this one function.
+  await withTenant(f.ctx,tx=>markPayrollAfterLeaveApprovalTx(tx,waiting,'charged_import'));expect(await entries(DATE)).toEqual(['closed','approval','charged_import']);
   await adminCancelLeave(f.ctx,{leaveRequestId:waiting,reason:'Fictional cancellation'});
-  expect(await entries(DATE)).toEqual(['closed','approval','cancellation']);expect(stored(await storedRows(f.b.tenantId))).toEqual(stored(before));
+  expect(await entries(DATE)).toEqual(['closed','approval','charged_import','cancellation']);expect(stored(await storedRows(f.b.tenantId))).toEqual(stored(before));
   // The manager who decided reads nothing of the close.
   expect(Array.from(await withTenant(manager,tx=>tx.select().from(s.attendanceCloseEvent)))).toEqual([]);
  },240_000);
