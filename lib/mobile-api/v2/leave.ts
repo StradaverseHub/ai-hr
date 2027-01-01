@@ -94,6 +94,9 @@ export const LeaveRequestDetailV2 = z.object({
     cancelDates: z.array(isoDate).max(400),
     levels: z.array(z.object({ level: z.number().int().positive(), status: z.enum(['approved', 'waiting', 'not_reached']) })).max(20),
   }).nullable(),
+  /** a57a182b: what approved Sick Leave did to approved Annual Leave, on either application: the "Adjusted" label, one sentence and
+   *  the other application, which is the employee's own too. Optional for older servers, null when there is nothing to say. */
+  replacement: z.object({ label: name.nullable(), text: z.string().max(4000), others: z.array(z.object({ id: z.string().uuid(), period: name })).max(60) }).nullable().optional(),
   /** What the employee may do now, from the web's own predicates. `cancelDates` null ⇒ no Cancel dates action. */
   actions: z.object({ withdraw: z.boolean(), cancelDates: z.array(isoDate).max(400).nullable() }),
 });
