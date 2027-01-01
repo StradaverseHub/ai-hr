@@ -11348,6 +11348,13 @@
       "when": 1795495020654,
       "tag": "20654_onehr_led_one_cycle_first",
       "breakpoints": true
+    },
+    {
+      "idx": 23438,
+      "version": "7",
+      "when": 1795495020655,
+      "tag": "20655_onehr_cycle_closed_day",
+      "breakpoints": true
     }
   ]
 }

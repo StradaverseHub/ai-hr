@@ -196,6 +196,8 @@ export async function prepareAssessmentClosureTx(tx:Tx,ctx:SessionContext,cycleI
   if(refusal)throw Error(closeRefusalFor(gate.name,refusal));
   // D-P1-22 D8: a closed cycle keeps the unit exclusion that applied on its close day.
   await tx.execute(sql`select app.assessment_unit_exclusion_pin(${cycleId}::uuid)`);
+  // History reads the leaders of this day (app.onehr_closed_day); closing again writes the later one.
+  await tx.update(onehrCycle).set({closedOn:sql`(now() at time zone 'Asia/Kuala_Lumpur')::date`}).where(eq(onehrCycle.cycleId,cycleId));
   await audit(tx,ctx,cycleId,'cycle-closed',{info:gate.info.map(i=>({kind:i.kind,count:i.count}))});
 }
 export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expected:number|null,raw?:unknown) {
