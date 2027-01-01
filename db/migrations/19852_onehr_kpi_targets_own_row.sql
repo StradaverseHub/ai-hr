@@ -1,6 +1,5 @@
--- app.onehr_kpi_targets(cycle): as 19851, and the super admin reads their own targets too, as before 19851. An administrator who
---   covers part of the group still never reads their own row here. Targets only: no result, remark, evidence or approval step. A voided record, or one still
---   waiting in an import, stays off the list, as before 19851.
+-- app.onehr_kpi_targets(cycle): as 19851, and a voided record, or one still waiting in an import, stays off the list, as before 19851.
+--   Targets only: no result, remark, evidence or approval step.
 CREATE OR REPLACE FUNCTION app.onehr_kpi_targets(wanted_cycle uuid)
 RETURNS TABLE (review_id uuid, subject uuid, manager_id uuid, name text, code text, company text, manager text, kpis jsonb)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -17,8 +16,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     LEFT JOIN public.employment m ON m.id = pr.reviewer_employment_id AND m.tenant_id = r.tenant_id
     LEFT JOIN public.person mp ON mp.id = m.person_id AND mp.tenant_id = m.tenant_id
   WHERE r.cycle_id = wanted_cycle AND r.tenant_id = app.current_tenant_id()
-    AND r.company_id IN (SELECT u.id FROM public.company u WHERE u.tenant_id = r.tenant_id AND app.onehr_scope_admin(u.id))
-    AND app.onehr_admin_ticked('pm.read', e.id) AND (app.onehr_ye_super() OR NOT app.is_self_person(e.person_id))
+    AND e.company_id IN (SELECT u.id FROM public.company u WHERE u.tenant_id = r.tenant_id AND app.onehr_admin_covers('pm.read', u.id))
     AND e.voided_at IS NULL AND app.import_marker_visible(e.import_pending_attempt_id)
     AND app.onehr_review_takes_part(r.review_id)
 $$;

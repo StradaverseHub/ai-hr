@@ -87,7 +87,7 @@ export async function assessmentParticipantsTx(tx:Tx,cycleId:string,dates?:Reado
   .where(and(cycle.companyId?eq(onehrEmployment.companyId,cycle.companyId):undefined,isNull(onehrEmployment.terminatedOn),sql`app.onehr_admin(${onehrEmployment.companyId})`,sql`(${person.id} is not null or ${onehrLabel.visible(onehrEmployment.id)})`)).orderBy(asc(name),asc(onehrEmployment.id));
  return rows.map(row=>participantOf(row,cycle,dates));
 }
-/** The same list for a report by an administrator who covers part of the group: their companies' people, never themselves (19853). */
+/** The same list for a report by an administrator who covers part of the group: everyone working in their companies now (19853). */
 export async function reportParticipantsTx(tx:Tx,cycleId:string){
  const [cycle]=await tx.select({status:reviewCycle.status,openedOn:onehrCycle.participationOpenedOn,minJobGrade:onehrCycle.minJobGrade}).from(reviewCycle).innerJoin(onehrCycle,eq(onehrCycle.cycleId,reviewCycle.id)).where(eq(reviewCycle.id,cycleId));
  if(!cycle)return [];

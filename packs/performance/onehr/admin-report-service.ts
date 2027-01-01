@@ -25,19 +25,20 @@ export async function assessmentAdminCompaniesTx(tx:Tx,cycleId:string){
  return tx.select({id:company.id,name:company.legalName,parent:company.parentCompanyId,group:sql<string>`coalesce((select c.legal_name from company c where c.id=company.parent_company_id and c.tenant_id=company.tenant_id),'')`}).from(company)
  .where(and(isNull(company.archivedAt),sql`app.onehr_admin(${company.id})`,cycle.companyId?eq(company.id,cycle.companyId):undefined)).orderBy(asc(company.legalName),asc(company.id));
 }
-/** The cycle and companies a report covers. Someone who administers the cycle reads as before. An administrator who covers part of
- * a group-wide cycle opens it too with the reports tick (`partial`): their companies only, each read through 19853's functions.
+/** The cycle and companies a report covers. Everyone needs the reports tick (the super admin always has it). Someone who
+ * also administers the cycle reads all of it; an administrator who covers part of it (`partial`) reads their companies only, through
+ * 19853's functions.
  * The narrower check above stays as it is for the pages that share it. */
 async function reportScopeTx(tx:Tx,cycleId:string){
  z.uuid().parse(cycleId);
  const [open]=await tx.execute<{full:boolean;ok:boolean}>(sql`select coalesce(app.onehr_cycle_admin(${cycleId}::uuid),false) as full,app.onehr_report_opens(${cycleId}::uuid) as ok`);
- if(open?.full){const companies=await assessmentAdminCompaniesTx(tx,cycleId);return {...await assessmentAdminReadCycleTx(tx,cycleId),companies:companies.map(c=>({...c,figures:null as ProfitAchievement[]|null})),partial:false};}
  if(!open?.ok)throw Error('Performance administrator access is required.');
+ if(open.full){const companies=await assessmentAdminCompaniesTx(tx,cycleId);return {...await assessmentAdminReadCycleTx(tx,cycleId),companies:companies.map(c=>({...c,figures:null as ProfitAchievement[]|null})),partial:false};}
  const [row]=await tx.select({cycle:reviewCycle,policy:onehrCycle.policy}).from(onehrCycle).innerJoin(reviewCycle,eq(reviewCycle.id,onehrCycle.cycleId)).where(eq(onehrCycle.cycleId,cycleId));
  if(!row)throw Error('Assessment cycle not found.');
- const units=await tx.execute<{id:string;name:string;parent:string|null;group_name:string;own_pct:string|null;group_pct:string|null}>(sql`select * from app.onehr_report_companies(${cycleId}::uuid) order by name,id`);
+ const units=await tx.execute<{id:string;name:string;parent:string|null;group_name:string;own_pct:string|null}>(sql`select * from app.onehr_report_companies(${cycleId}::uuid) order by name,id`);
  const figure=(companyId:string,pct:string|null)=>({companyId,achievementPct:pct===null?null:Number(pct),revision:0});
- return {cycle:row.cycle,policy:policySchema.parse(row.policy),partial:true,companies:units.map(u=>({id:u.id,name:u.name,parent:u.parent,group:u.group_name,figures:[figure(u.id,u.own_pct),...(u.parent?[figure(u.parent,u.group_pct)]:[])] as ProfitAchievement[]|null}))};
+ return {cycle:row.cycle,policy:policySchema.parse(row.policy),partial:true,companies:units.map(u=>({id:u.id,name:u.name,parent:u.parent,group:u.group_name,figures:[figure(u.id,u.own_pct)] as ProfitAchievement[]|null}))};
 }
 export function assessmentAdminReportLinks(cycleId:string,params:AdminReportParams){
  const query=new URLSearchParams(Object.entries(adminReportParams.parse(params)).filter((v):v is [string,string]=>typeof v[1]==='string'&&!!v[1]));
@@ -51,9 +52,9 @@ export async function getAssessmentAdminReport(ctx:SessionContext,cycleId:string
  if(p.kind==='progress'){
   const module=p.module!;
   if(module==='f360'){
-   if(!base.policy.modules.tm)throw Error('360 feedback is switched off for this cycle.');data.assessors=base.partial?await withPerformanceTenant(ctx,tx=>scopedAssessorsTx(tx,cycleId,base.companies)):await getAssessmentAssessorProgress(ctx,cycleId);
+   if(!base.policy.modules.tm)throw Error('360 feedback is switched off for this cycle.');data.assessors=base.partial?await withPerformanceTenant(ctx,tx=>scopedAssessorsTx(tx,cycleId)):await getAssessmentAssessorProgress(ctx,cycleId);
   }else if(base.partial){
-   data.progress=await withPerformanceTenant(ctx,tx=>scopedProgressTx(tx,cycleId,base,module));
+   data.progress=await withPerformanceTenant(ctx,tx=>scopedProgressTx(tx,cycleId,base.policy,module));
   }else{
    const progress=await getAssessmentProgress(ctx,cycleId,{module});
    // The progress screen may choose a different available tab. A named report must never relabel it.
@@ -61,7 +62,8 @@ export async function getAssessmentAdminReport(ctx:SessionContext,cycleId:string
   }
  }else if(p.kind==='pbt'){
   const figures=base.partial?[]:await withPerformanceTenant(ctx,async tx=>{await assessmentAdminReadCycleTx(tx,cycleId);return profitAchievementsTx(tx,cycleId);});
-  data.profit=base.companies.map(c=>{const figure=profitCurveFor(c.id,c.parent,c.figures??figures);return {group:c.group,company:c.name,achievementPct:figure.achievementPct,inherited:figure.source==='bg'};});
+  // A company's own figure only: with none entered it reads as not entered, whatever its business group has.
+  data.profit=base.companies.map(c=>{const figure=profitCurveFor(c.id,null,c.figures??figures);return {group:c.group,company:c.name,achievementPct:figure.achievementPct,inherited:figure.source==='bg'};});
  }else{
   const people=await withPerformanceTenant(ctx,async tx=>{
    if(base.partial){const covered=new Map(base.companies.map(c=>[c.id,c]));return (await reportParticipantsTx(tx,cycleId)).flatMap(p=>{const c=covered.get(p.companyId);return c?[{...p,company:c.name,group:c.group}]:[];});}
