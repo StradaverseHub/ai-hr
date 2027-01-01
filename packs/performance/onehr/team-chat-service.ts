@@ -147,7 +147,7 @@ export async function askTeamChat(ctx: SessionContext, raw: string, openId: stri
   const people = await withPerformanceTenant(ctx, (tx) => teamTx(tx, ctx));
   if (!people.length) return { say: TEAM_SAY.noTeam, chips: [], open: null };
   if (shut(people)) return { say: TEAM_SAY.locked, chips: [] };
-  const blocked = await chatGate(ctx, text);
+  const blocked = await chatGate(ctx, text, 'manager');
   if (blocked) return { say: blocked, chips: [] };
   // The open person is looked up in the team just read, never trusted from the page.
   const person = people.find((p) => p.reviewId === openId) ?? null;

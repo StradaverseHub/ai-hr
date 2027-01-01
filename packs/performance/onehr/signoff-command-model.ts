@@ -39,6 +39,14 @@ export function signOffCommand(message: string, part: SignOffPart, colleague = '
   return said.some((w) => NOUNS[part].has(w)) || !Object.values(NOUNS).some((nouns) => said.some((w) => nouns.has(w)));
 }
 
+/** `_remark_approval`, for a sign-off typed right after a proposed reflection: does it also say yes to those words ("Yes, confirm",
+ * "yes, save and submit")? The button's own words ("save & submit", "submit") are the sign-off alone. */
+export function keepsReflection(message: string): boolean {
+  const said = message.trim();
+  return said.split(/\s+/).length <= 10 && !/^[^a-z0-9]*(?:save\s*(?:&|and|\+)\s*(?:submit|share)\b|(?:submit|share)[^a-z0-9]*$)/i.test(said)
+    && /^\s*(?:yes|yeah|yep|ok(?:ay)?|sure|great|perfect|good|fine|all good|go ahead|(?:please )?save(?: it| that| this)?|(?:that|this|it)(?:'?s| is| looks)? ?(?:good|great|fine|perfect)|looks? (?:good|great|fine))\b/i.test(said);
+}
+
 export const SIGN_OFF_SAY = {
   open: "Here's the confirmation -- check the short summary, then tap Submit, or Cancel to keep editing. Once confirmed, you won't be able to make changes.",
   share: "Here's the confirmation -- check the short summary, then tap Share to send it to your manager, or Cancel to keep editing. Once shared, you won't be able to make changes.",

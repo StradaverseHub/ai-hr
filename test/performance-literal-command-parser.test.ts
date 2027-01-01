@@ -1,11 +1,11 @@
 import {describe,expect,it} from 'vitest';
-import {ownClosed} from '../packs/performance/onehr/conversation';
+import {ownClosed} from '../packs/performance/onehr/own-closed';
 import {literalCareerProposal,literalSettingProposal,literalReviewProposal,literalEvidenceProposal} from '../packs/performance/onehr/literal-command-parser';
 import {adjudicateSettingCommands,type SettingCommandFacts} from '../packs/performance/onehr/setting-command-model';
 import {adjudicateCareerCommands,type CareerCommandFacts} from '../packs/performance/onehr/career-command-model';
 import {adjudicateReviewCommands,type ReviewCommandFacts} from '../packs/performance/onehr/review-command-model';
 import {adjudicateEvidenceCommands,type EvidenceCommandFacts} from '../packs/performance/onehr/evidence-command-model';
-import {signOffCommand} from '../packs/performance/onehr/signoff-command-model';
+import {keepsReflection,signOffCommand} from '../packs/performance/onehr/signoff-command-model';
 import {kpiSchema,careerSchema} from '../packs/performance/onehr/model';
 const id='00000000-0000-4000-8000-000000000001';
 const kpi=()=>kpiSchema.parse({id,title:'Delivery 🧑🏽‍💻 100',description:'',weightBp:10000,unit:'units',scoring:{mechanism:'A',method:'more',rates:[0,50,100,150,200]},moderatorEmploymentId:null,setting:'draft',settingRemark:'',actual:null,note:'',approvedActual:null,moderationRemark:'',locked:false});
@@ -40,6 +40,8 @@ describe('explicit local Performance command grammar and original adjudicators',
  });
  it.each(['confirm & submit','Yes, submit it','go ahead and submit my kpi','save & submit','Review and submit','SUBMIT'])('reads "%s" as the sign-off of the part they are on',words=>{expect(signOffCommand(words,'results')).toBe(true);});
  it.each(['confirm & submit later','submit?',"don't submit",'confirm my rating is 5','submit my competency','how do I submit','I submitted it','submit a question','review and submit later',''])('never reads "%s" as the sign-off of the KPI part',words=>{expect(signOffCommand(words,'results')).toBe(false);});
+ it.each(['Yes, confirm','yes, save and submit','ok submit','Looks good, submit it','Save it and submit'])('reads "%s" as a yes to the words just proposed',words=>expect(keepsReflection(words)).toBe(true));
+ it.each(['submit','save & submit','confirm & submit','Save and share','yes but first tell me what the second competency is asking of me please'])('reads "%s" as no yes to them',words=>expect(keepsReflection(words)).toBe(false));
  it('takes the name of the colleague being rated, and nobody else\'s',()=>{expect(signOffCommand("submit Aminah's feedback",'feedback','Aminah Example')).toBe(true);expect(signOffCommand("submit Farid's feedback",'feedback','Aminah Example')).toBe(false);});
 });
 describe('the career and competency words a person types',()=>{

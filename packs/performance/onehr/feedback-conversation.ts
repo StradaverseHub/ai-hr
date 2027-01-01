@@ -61,7 +61,7 @@ async function sendFeedbackMessageActivity(ctx:SessionContext,reviewId:string,co
  let spendIntent:Promise<PerformanceMessageSpendTask>|undefined;
  const spendTask=()=>spendIntent??=(withPerformanceTenant(ctx,async tx=>{await assertPerformanceProviderSourceTx(tx,ctx);await authorizedTx(tx,ctx,reviewId,contextId);return issuePerformanceMessageSpendTaskTx(tx,ctx,{reviewId,contextId,requestId,channel:'feedback'});}));
  const locked=await feedbackLocked(ctx,contextId);if(locked)throw Error(`${locked} You can still look through it.`);
- const blocked=await chatGate(ctx,words);
+ const blocked=await chatGate(ctx,words,'employee');
  const facts=context(card,words);
  const signOff=!blocked&&intent==='guide'&&facts.draft.kind==='feedback'?feedbackSignOffTurn(card,facts.draft,(await withPerformanceTenant(ctx,tx=>loadCycle(tx,card.cycleId))).policy.midMaxPct,words):null;
  const help=blocked??signOff?.say??(intent==='guide'?await assessmentHelp(ctx,words):null);

@@ -28,6 +28,14 @@ describe('Performance conversation layout',()=>{
   await say('submit a question');expect(opened).not.toHaveBeenCalled();
   await say('share my plan');await waitFor(()=>expect(opened).toHaveBeenCalledOnce());expect(sent).not.toHaveBeenCalled();
  });
+ it('waits for the refreshed form before it opens the confirmation when the same words also saved something',async()=>{
+  const old=vi.fn(),fresh=vi.fn(),at=new Date().toISOString();ports.send.mockResolvedValueOnce({revision:1,draftUpdated:true,openSignOff:true,messages:[{id:'a',role:'assistant',kind:'update',text:'Saved.',at}]});
+  const page=(opened:()=>void)=><NextIntlClientProvider locale="en" messages={en}><ReviewConversation reviewId="review" stage="competency" initial={initial} aiEnabled labels={en.onehr.conversation}><button type="button" data-journey-confirm onClick={opened}>Submit</button></ReviewConversation></NextIntlClientProvider>,initial={revision:null,messages:[]};
+  const {rerender}=render(page(old)),box=screen.getByRole('textbox',{name:en.onehr.conversation.message});
+  fireEvent.change(box,{target:{value:'Yes, save and submit'}});fireEvent.keyDown(box,{key:'Enter'});await waitFor(()=>expect(ports.refresh).toHaveBeenCalled());
+  await waitFor(()=>expect((screen.getByRole('textbox',{name:en.onehr.conversation.message}) as HTMLTextAreaElement).disabled).toBe(false));expect(old).not.toHaveBeenCalled();
+  rerender(page(fresh));await waitFor(()=>expect(fresh).toHaveBeenCalledOnce());expect(old).not.toHaveBeenCalled();
+ });
  it('speaks in bubbles: the agent beside the spark tile, the person on their own side, each named for a screen reader',()=>{
   const at=new Date().toISOString();
   render(<NextIntlClientProvider locale="en" messages={en}><ReviewConversation reviewId="review" stage="results" initial={{revision:1,messages:[{id:'u',role:'user',kind:'guide',text:'My words.',at},{id:'a',role:'assistant',kind:'action',text:'KPI confirmed: Delivery.',at}]}} aiEnabled labels={en.onehr.conversation}><Greeting lines={[{say:'Here is your review.',chips:[]}]} links={{}}/></ReviewConversation></NextIntlClientProvider>);

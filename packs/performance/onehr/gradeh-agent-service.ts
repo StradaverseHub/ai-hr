@@ -13,9 +13,7 @@ import { checkGradehBuMove, gradehBuReview, type GradehBuReview } from './gradeh
 import { HOD_STAGES, STAGE_BANDS, STAGE_WORD, type HodStage } from './gradeh-hod-model';
 import { checkGradehHodMove, gradehHodReview, type GradehHodStage } from './gradeh-hod-service';
 import { gradehTalentLabel } from './gradeh-model';
-import { audit } from './review-access';
 import { CHAT_SLOW_SAY, chatGate } from './review-chat-gate';
-import { screenMessage } from './source-screen';
 
 const CLOSED = 'The deadline for this part has passed, so the helper is closed. You can still read everything on the page.';
 const OFF = "AI+ isn't switched on for this yet. Everything on the page still works.";
@@ -56,18 +54,11 @@ async function keep(ctx: SessionContext, at: Thread, question: string, reply: He
   return reply;
 }
 
-/** The words to answer with instead, or null to carry on: the shared limit and screen, then the AI switch. None of these is kept. A
- * message that tried to change the AI, or asked for what is not allowed, leaves a log row (live `_screen_trace`): its kind, never its words. */
+/** The words to answer with instead, or null to carry on: the shared limit and screen, then the AI switch. None of these is kept. */
 async function gate(ctx: SessionContext, words: string): Promise<string | null> {
   try {
-    const refused = await chatGate(ctx, words);
-    if (refused) {
-      const kind = screenMessage(words);
-      if (kind === 'injection' || kind === 'not_allowed') {
-        await withPerformanceTenant(ctx, (tx) => audit(tx, ctx, ctx.tenantId, 'screen-blocked', { kind, role: 'leader' }));
-      }
-      return refused;
-    }
+    const refused = await chatGate(ctx, words, 'leader');
+    if (refused) return refused;
   } catch (error) {
     if (error instanceof Error && error.message === CHAT_SLOW_SAY) return CHAT_SLOW_SAY;
     throw error;
