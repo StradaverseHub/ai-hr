@@ -135,6 +135,7 @@ import {
   pickArrangementOn,
   type ArrangementPeriod,
 } from './shift-arrangement-resolve';
+import { rosterUuidSet } from './roster-write-batches';
 import { extendedMinutesAfterShiftEnd, findReplacementLeaveTypeIdTx, maybeAutoAccrueOnApprovalTx } from './toil';
 // r336 cbfa8b0b — the ONE double-claim predicate, shared with core/replacement-request.ts. See that file's
 // header for why a second copy of the rule here would have been the defect rather than the fix.
@@ -1091,6 +1092,8 @@ async function scheduleFor(tx: Tx, employmentId: string, date: string, memo?: Sc
   }: {})};
 }
 
+/** A Full Flexi shift without its normal working hours: no day of it can be measured. */
+class FullFlexiHoursUnavailableError extends Error{constructor(){super('Full Flexi normal working hours are unavailable. Ask HR to correct the shift.');this.name='FullFlexiHoursUnavailableError';}}
 async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?: ScheduleMemo, datedShiftId?:string): Promise<ResolvedSchedule> {
   const pol = await memoized(memo, `pol|${employmentId}`, () => policyFor(tx, employmentId, true));
   const grace = Math.max(0, toMinutes(pol.lateAfter) - toMinutes(pol.workStart)); // 15m by default
@@ -1227,7 +1230,7 @@ async function scheduleBaseFor(tx: Tx, employmentId: string, date: string, memo?
   });
 
   const fullFlexiSchedule=(row:{pattern?:number[]|null;shiftId:string|null;code:string|null;name:string|null;override:number|null;brk:number|null;periods:BreakPeriod[]|null;cutoffOn:boolean|null;cutoffAt:string|null;flexOn:boolean|null;flexMin:number|null;otRule:ShiftOtRule|null},rule:ResolvedAttendanceRule|null,kind:'full'|'half'|'off'|'rest',source:'roster-shift'|'default-shift'):ResolvedSchedule=>{
-   if(row.override==null||row.override<=0)throw new Error('Full Flexi normal working hours are unavailable. Ask HR to correct the shift.');
+   if(row.override==null||row.override<=0)throw new FullFlexiHoursUnavailableError();
    const required=kind==='half'?Math.floor(row.override/2):kind==='full'?row.override:0;
    return {dayType:isHoliday?'holiday':isWorkingDayKind(kind)?'workday':'rest_day',lateAfter:pol.lateAfter,halfDayBefore:pol.halfDayBefore,
     scheduledMinutes:required,normalMinutesOverride:required,fullDayNormalMinutes:row.override,breakMinutes:row.brk??0,breakPeriods:row.periods,
@@ -9013,15 +9016,72 @@ export async function rawScheduleDayFactsTx(tx:Tx,employmentId:string,from:strin
  const dates:string[]=[];for(let date=from;date<=to;date=addDays(date,1))dates.push(date);
  const [employee]=await tx.select({companyId:employment.companyId}).from(employment).where(eq(employment.id,employmentId)).limit(1);
  const companies=await provenCompanyDatesTx(tx,dates.map(date=>({employmentId,date})));
- const out=new Map<string,{kind:'full'|'half'|'off'|'rest'|'unknown';reason:'historical_schedule_policy_unknown'|null}>();
- for(const date of dates){
-  const schedule=await scheduleFor(tx,employmentId,date,memo),company=companies.get(`${employmentId}|${date}`);
-  const missingPolicy=schedule.source==='policy'&&company?.companyId&&company.companyId!==employee?.companyId;
-  // Off days use the workday money rules in Attendance, but remain ineligible replacement dates.
-  const kind=missingPolicy?'unknown':schedule.dayType==='rest_day'?(schedule.scheduleDayKind==='off'?'off':'rest'):schedule.dayType==='workday'?(schedule.scheduleDayKind==='off'?'off':schedule.scheduleDayKind==='half'?'half':'full'):'unknown';
-  out.set(date,{kind,reason:missingPolicy?'historical_schedule_policy_unknown':null});
- }
+ const out=new Map<string,RawScheduleDayFact>();
+ for(const date of dates)out.set(date,rawScheduleDayFact(await scheduleFor(tx,employmentId,date,memo),companies.get(`${employmentId}|${date}`)?.companyId??null,employee?.companyId));
  return out;
+}
+export type RawScheduleDayFact={kind:'full'|'half'|'off'|'rest'|'unknown';reason:'historical_schedule_policy_unknown'|null};
+/** One resolved day (without any holiday) as the replacement search reads it. `companyId` is the proven company of the date. */
+function rawScheduleDayFact(schedule:ResolvedSchedule,companyId:string|null,currentCompanyId:string|undefined):RawScheduleDayFact{
+ const missingPolicy=schedule.source==='policy'&&companyId!==null&&companyId!==currentCompanyId;
+ // Off days use the workday money rules in Attendance, but remain ineligible replacement dates.
+ const kind=missingPolicy?'unknown':schedule.dayType==='rest_day'?(schedule.scheduleDayKind==='off'?'off':'rest'):schedule.dayType==='workday'?(schedule.scheduleDayKind==='off'?'off':schedule.scheduleDayKind==='half'?'half':'full'):'unknown';
+ return {kind,reason:missingPolicy?'historical_schedule_policy_unknown':null};
+}
+/** A roster change that is not saved yet: what the day's roster row would be. */
+export type RosterDayChange={kind:'rest'}|{kind:'clear'}|{kind:'shift';shiftId:string};
+/** Roster changes that are not saved yet, asked for one day at a time: a year of a department is never written out cell by cell. */
+export type RosterDayChanges={/** Every shift a change names. */shiftIds:readonly string[];on:(employmentId:string,date:string)=>RosterDayChange|undefined};
+/** 274894d1 — rawScheduleDayFactsTx for MANY employees and for the dates a caller asks for, with unsaved roster changes laid over the
+ * saved rows. The same resolver (scheduleFor) decides every day; only the reads are set-based: the per-employee reads it memoizes
+ * (company policy, dated arrangements, default shift) are filled once for everybody, and each call reads the roster rows and day
+ * adjustments of its dates in two statements. `companyOn` is the caller's proof of the dated company. Reads only. */
+export async function rawScheduleDayReaderTx(tx:Tx,p:{employmentIds:readonly string[];companyOn:(employmentId:string,date:string)=>string|null;changes?:RosterDayChanges}){
+ const ids=[...new Set(p.employmentIds)],cache:ScheduleMemo['cache']=new Map(),datedShifts=new Map<string,RosterRow>(),currentCompany=new Map<string,string>();
+ const fill=(key:string,value:unknown)=>{if(!cache.has(key))cache.set(key,Promise.resolve(value));};
+ for(const {employmentId,companyId,...policy} of await tx.select({employmentId:employment.id,companyId:employment.companyId,scheduleGroupId:employment.attendanceRuleId,
+   lateAfter:attendancePolicy.lateAfter,halfDayBefore:attendancePolicy.halfDayBefore,workStart:attendancePolicy.workStart,workEnd:attendancePolicy.workEnd,
+   breakMinutes:attendancePolicy.breakMinutes,workingDays:attendancePolicy.workingDays,halfWorkingDays:attendancePolicy.halfWorkingDays})
+  .from(employment).leftJoin(attendancePolicy,eq(attendancePolicy.companyId,employment.companyId)).where(rosterUuidSet(employment.id,ids))){
+  currentCompany.set(employmentId,companyId);fill(`pol|${employmentId}`,policyFromRow(policy));
+ }
+ const arrangements=await liveArrangementsTx(tx,ids);for(const id of ids)fill(`arr|${id}`,arrangements.get(id)??[]);
+ for(const {employmentId,...row} of await tx.select({employmentId:employment.id,...defaultShiftColumns}).from(employment).innerJoin(shift,eq(shift.id,employment.defaultShiftId)).where(rosterUuidSet(employment.id,ids)))
+  fill(`dshift|${employmentId}`,[row]);
+ for(const id of ids)fill(`dshift|${id}`,[]);
+ const loadShifts=async(shiftIds:readonly string[])=>{
+  const missing=[...new Set(shiftIds)].filter(id=>!datedShifts.has(id));
+  if(missing.length)for(const row of await tx.select({...rosterRowCols,isRestDay:sql<boolean>`false`}).from(shift).where(rosterUuidSet(shift.id,missing)))if(row.shiftId)datedShifts.set(row.shiftId,row);
+ };
+ await loadShifts(p.changes?.shiftIds??[]);
+ const rest:RosterRow={...Object.fromEntries(Object.keys(rosterRowCols).map(key=>[key,null])) as unknown as RosterRow,isRestDay:true};
+ return async(points:readonly {employmentId:string;date:string}[])=>{
+  const out=new Map<string,RawScheduleDayFact>();if(!points.length)return out;
+  const employmentIds=[...new Set(points.map(point=>point.employmentId))],dates=[...new Set(points.map(point=>point.date))].sort();
+  const onDates=(column:typeof rosterAssignment.shiftDate|typeof attendanceDayAdjustment.attendanceDate)=>sql`${column}=any(${'{'+dates.join(',')+'}'}::date[])`;
+  const roster=new Map<string,RosterRow>(),adjustments=new Map<string,typeof attendanceDayAdjustment.$inferSelect>();
+  for(const {employmentId,shiftDate,...row} of await tx.select({employmentId:rosterAssignment.employmentId,shiftDate:rosterAssignment.shiftDate,...rosterRowCols}).from(rosterAssignment)
+    .leftJoin(shift,eq(shift.id,rosterAssignment.shiftId)).where(and(rosterUuidSet(rosterAssignment.employmentId,employmentIds),onDates(rosterAssignment.shiftDate))))roster.set(`${employmentId}|${shiftDate}`,row);
+  for(const row of await tx.select().from(attendanceDayAdjustment).where(and(rosterUuidSet(attendanceDayAdjustment.employmentId,employmentIds),onDates(attendanceDayAdjustment.attendanceDate))))adjustments.set(`${row.employmentId}|${row.attendanceDate}`,row);
+  await loadShifts([...adjustments.values()].flatMap(row=>row.shiftId?[row.shiftId]:[]));
+  if(p.changes)for(const {employmentId,date} of points){
+   const change=p.changes.on(employmentId,date),key=`${employmentId}|${date}`;if(!change)continue;
+   if(change.kind==='clear')roster.delete(key);
+   else{const row=change.kind==='rest'?rest:datedShifts.get(change.shiftId);if(!row)throw new Error('Shift not found.');roster.set(key,row);}
+  }
+  const memo:ScheduleMemo={from:dates[0],to:dates[dates.length-1],cache,originalSchedule:true,roster,adjustments,datedShifts};
+  for(const {employmentId,date} of points){
+   const key=`${employmentId}|${date}`;if(out.has(key))continue;
+   const schedule=await scheduleFor(tx,employmentId,date,memo).catch(error=>{
+    // A Full Flexi shift without its normal hours has no usable day. For this search the day is unknown (HR sees the case); one
+    // employee's shift must not stop a question about many.
+    if(error instanceof FullFlexiHoursUnavailableError)return null;
+    throw error;
+   });
+   out.set(key,schedule?rawScheduleDayFact(schedule,p.companyOn(employmentId,date),currentCompany.get(employmentId)):{kind:'unknown',reason:null});
+  }
+  return out;
+ };
 }
 export async function rawScheduleDaysTx(tx:Tx,employmentId:string,from:string,to:string){
  return new Map([...(await rawScheduleDayFactsTx(tx,employmentId,from,to))].map(([date,fact])=>[date,fact.kind]));

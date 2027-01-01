@@ -241,8 +241,9 @@ describe('§E nothing earns and no active Annual Leave — the sentence says so 
     mount(none, []);
     const text = screen.getByTestId('earned-annual-only').textContent ?? '';
     expect(text).toBe(en.admin.leave.earnedAnnualOnlyNoneActive);
-    expect(text).toContain('switch on “Annual Leave”');
+    // 80f9d462: the switch is gone; an Earning Method is what makes a leave type earn.
     expect(text).toContain('Earning Method');
+    expect(text).not.toContain('switch');
   });
 });
 

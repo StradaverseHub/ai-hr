@@ -2,18 +2,26 @@
  * Board 10581fd1 — THE LEAVE CONFIGURATION WORKSPACE RENDERED in a real browser against the real pages (Turbopack preview, test
  * database, a fictional HR administrator). Pictures and measures go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
  *
- *   · Previous Step, Next Step, Discard Changes, Save, the steps and the part with the cards stand at the same place on all five
- *     steps, at 1920, 1440, 1280, 1024, 768 and 375 pixels, in English and Tamil; nothing slides sideways.
+ *   · Back to Leave Settings, Discard Changes, Save, the steps and the part with the cards stand at the same place on all four
+ *     steps, at 1920, 1440, 1280, 1024, 768 and 375 pixels, in English and Tamil; nothing slides sideways. Part 2: the steps are one
+ *     screen, and each is measured from its own address, and again as the bar opens it.
  *   · In Monolith, whose left menu cannot be narrowed, the same at 768 pixels in Tamil.
+ *   · The three buttons stand on one row at every one of those widths, on a phone in the three looks.
  *   · How wide the cards are, beside the room a page has with the menu open and its usual margins, as these pages had.
- *   · By mouse and by keyboard, Previous Step and Next Step go through every step, first to last and back; Replacement Leave has
- *     four and a No Balance leave type three.
- *   · With an unsaved change, Previous Step, Next Step, a step, the left menu and the browser's Back ask first; Stay keeps it.
+ *   · By mouse and by keyboard, the steps in the bar go through every step, first to last and back, and Back to Leave Settings opens
+ *     Leave Settings from each of them; Replacement Leave and a No Balance leave type have three.
+ *   · With an unsaved change on any step, Entitlement Table too, Back to Leave Settings asks first, as the way back to the list, the
+ *     left menu and the browser's Back do; Stay keeps the change. Another step asks nothing and keeps it.
+ *   · With a new entitlement table typed and not created (1472380d) it asks once, and the bar and the steps stand where they were, on a
+ *     phone and in Monolith too. With an unsaved default table as well it is still one question.
  *   · A change, a save that the server refuses and one that it accepts move neither the buttons, the steps nor a field of the card.
+ *   · Discard Changes shows what is saved, and nothing older on the way, also when it is pressed before the page after a Save is there,
+ *     and when that page was lost: HR stays, and presses it again.
  *   · The left menu is icons on these pages and open on the others; each remembers its own choice.
  *   · An address that asked for a copy of the leave type opens the list with that question.
  *
- * The frame in the three themes and a refused card brought into view: test/leave-config-workspace-10581fd1.browser.test.tsx. The round AI
+ * The frame in the three themes and a refused card brought into view: test/leave-config-workspace-10581fd1.browser.test.tsx. The one Save itself:
+ * test/leave-one-save-10581fd1-rendered.test.ts. The round AI
  * button: test/assistant-launcher.dom.test.tsx (this test organisation has no AI provider, so no page draws it here). The focused
  * workflow installs the pinned Noto fonts only beside test/security-center-sidebar.dom.test.tsx: select this file together with
  * it, or the widths of Tamil are recorded but not judged (test/helpers/script-fonts.ts).
@@ -21,7 +29,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
-import { chromium, type Browser, type Locator, type Page } from 'playwright';
+import { chromium, type Browser, type Dialog, type Locator, type Page, type Route } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import { createEntitlementTemplate } from '../core/entitlement-template';
 import { hireEmployee } from '../core/org';
@@ -32,6 +40,7 @@ import { storedDurationsFor } from '../lib/leave-durations';
 import { UI_THEME_COOKIE } from '../lib/ui-theme';
 import en from '../messages/en.json';
 import ta from '../messages/ta.json';
+import { LEAVE_SETTINGS_HREF } from '../packs/leave';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, setModule } from './harness';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 import { canDraw } from './helpers/script-fonts';
@@ -51,9 +60,9 @@ const STEPS = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlemen
 type Step = (typeof STEPS)[number];
 const addressOf = (step: Step, id: string) => ({
   leaveTypes: `${TYPES}?leaveType=${id}`,
-  leavePolicy: `/admin/leave-config/policy?leaveType=${id}`,
+  leavePolicy: `${TYPES}?view=policy&leaveType=${id}`,
   leaveApplicationRules: `${TYPES}?view=application&leaveType=${id}`,
-  entitlementTables: `/admin/leave-config/entitlement-tables?leaveType=${id}`,
+  entitlementTables: `${TYPES}?view=tables&leaveType=${id}`,
 })[step];
 const SIZES = [[1920, 1080], [1440, 900], [1280, 900], [1024, 768], [768, 1024], [375, 812]] as const;
 const soon = { timeout: 60_000 };
@@ -61,7 +70,8 @@ const soon = { timeout: 60_000 };
 /** Where the parts of the frame stand in the window, to half a pixel, and how far anything slides sideways. */
 const frame = (page: Page) => page.evaluate(() => {
   const box = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2); };
-  const the = (id: string) => document.querySelector(`main [data-testid="${id}"]`)!;
+  // A step that was opened before stays on the page, hidden.
+  const the = (id: string) => document.querySelector(`main [data-testid="${id}"]:not([hidden])`)!;
   const main = document.querySelector('main')!, root = document.documentElement;
   const cards = the('leave-type-scroll-body'), body = box(cards);
   return {
@@ -76,9 +86,38 @@ const frame = (page: Page) => page.evaluate(() => {
     sideways: Math.max(0, cards.scrollWidth - cards.clientWidth, main.scrollWidth - main.clientWidth, root.scrollWidth - root.clientWidth),
   };
 });
+/** How far apart the middles of the bar's three buttons stand: on one row, next to nothing. */
+const offOneRow = ({ buttons }: { buttons: number[][] }) => {
+  const middles = buttons.map((b) => b[1]! + b[3]! / 2);
+  return Math.max(...middles) - Math.min(...middles);
+};
+const heights = ({ buttons }: { buttons: number[][] }) => [...new Set(buttons.map((b) => b[3]!))];
+/** What makes the page slide: the smallest part without which it does not, found by hiding one part after another. */
+const whatSlides = (page: Page) => page.evaluate(() => {
+  const wide = (el: Element) => el.scrollWidth - el.clientWidth;
+  const outer = [document.querySelector('main [data-testid="leave-type-scroll-body"]:not([hidden])')!, document.querySelector('main')!, document.documentElement].find((el) => wide(el) > 0);
+  if (!outer) return null;
+  const by = wide(outer), path: string[] = [];
+  let part: Element = outer;
+  for (;;) {
+    const next = [...part.children].find((el) => {
+      if (!(el instanceof HTMLElement || el instanceof SVGElement)) return false;
+      const was = el.getAttribute('style');
+      el.style.setProperty('display', 'none', 'important');
+      const holds = wide(outer) <= 0;
+      if (was === null) el.removeAttribute('style'); else el.setAttribute('style', was);
+      return holds;
+    });
+    if (!next) break;
+    part = next;
+    const r = part.getBoundingClientRect();
+    path.push(`${part.tagName.toLowerCase()} ${part.getAttribute('data-testid') ?? ''} "${part.getAttribute('class')?.slice(0, 90) ?? ''}" ${[r.left, r.right].map(Math.round).join('-')}`);
+  }
+  return { of: outer.getAttribute('data-testid') ?? outer.tagName.toLowerCase(), by, edge: Math.round(outer.getBoundingClientRect().left + outer.clientLeft + outer.clientWidth), path: path.slice(-5), text: part === outer ? null : part.textContent?.slice(0, 80) };
+});
 /** Every field of the card that holds `name`, and how far the page is scrolled. */
 const fieldsOf = (page: Page, name: string) => page.evaluate((field) => {
-  const body = document.querySelector('[data-testid="leave-type-scroll-body"]')!;
+  const body = document.querySelector('[data-testid="leave-type-scroll-body"]:not([hidden])')!;
   const form = body.querySelector(`form [name="${field}"]:not([type="hidden"])`)!.closest('form')!;
   const boxes = [...form.querySelectorAll<HTMLElement>('input:not([type="hidden"]),select,textarea,[role="combobox"],[role="switch"]')].map((el) => {
     const r = el.getBoundingClientRect();
@@ -144,7 +183,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await page.getByTestId(part).filter({ visible: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
     // A streamed part first lies in a hidden box at the end of the page; read before it is moved, an element is there twice.
-    await expect.poll(() => page.getByTestId(part).count(), { ...soon, message: what }).toBe(1);
+    await expect.poll(() => page.locator(`[data-testid="${part}"]:not([hidden])`).count(), { ...soon, message: what }).toBe(1);
     // Drawn by the server, a control does nothing until React has taken it over: a press or a typed word would be lost.
     await page.waitForFunction(() => {
       const controls = [...document.querySelectorAll('main :is(button, input:not([type="hidden"]), select, textarea, a[href])')];
@@ -164,11 +203,25 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   };
   const stepBar = page.getByTestId('step-progress');
   const current = () => stepBar.locator('li[data-state="current"]').getAttribute('data-step');
-  const links = page.getByTestId('leave-type-step-links').locator('a');
-  const previous = links.first(), next = links.last();
+  const back = page.getByTestId('leave-settings-back');
   const saveBar = page.getByTestId('tab-save-bar');
   const save = saveBar.getByRole('button', { name: en.admin.leave.save, exact: true });
   const discard = saveBar.getByRole('button', { name: en.admin.leave.discardChanges, exact: true });
+  /** Starts to note every number the field of Application Rules shows, whichever element draws it. */
+  const shownBy = async (field: string) => {
+    await page.evaluate((name) => {
+      const seen: number[] = [];
+      (window as unknown as { aihrShown: number[] }).aihrShown = seen;
+      const look = () => {
+        const now = document.querySelector<HTMLInputElement>(`[data-leave-step="application"] input[name="${name}"]`)?.value;
+        if (now !== undefined && Number(now) !== seen.at(-1)) seen.push(Number(now));
+      };
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true });
+      const everyFrame = () => { look(); requestAnimationFrame(everyFrame); };
+      everyFrame();
+    }, field);
+    return () => page.evaluate(() => (window as unknown as { aihrShown: number[] }).aihrShown);
+  };
   /** By how much the window itself could be scrolled by a program (its frame has no scroll bar), and what stands below its edge. */
   const belowTheWindow = () => page.evaluate(() => {
     const root = document.documentElement, by = root.scrollHeight - root.clientHeight;
@@ -196,23 +249,24 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     for (const step of STEPS) {
       await page.setViewportSize({ width: 1280, height: 900 });
       await openStep(step);
-      const words = (locale === 'en' ? en : ta).admin;
-      expect(await page.getByTestId('tab-save-says').innerText(), `${locale} ${step}`).toBe(step === 'entitlementTables' ? words.entitlementCoverage.eachTableSaves : '');
+      expect(await page.getByTestId('tab-save-says').innerText(), `${locale} ${step}`).toBe('');
       for (const [width, height] of SIZES) {
         const where = `${locale} ${width} ${step}`;
         await page.setViewportSize({ width, height });
         await page.waitForTimeout(200);
         await settled();
         const { sideways, ...places } = await frame(page);
-        expect([places.buttons.length, places.steps.length], where).toEqual([4, STEPS.length]);
+        expect([places.buttons.length, places.steps.length], where).toEqual([3, STEPS.length]);
         checks[where] = { ...places, sideways, judged };
         expect.soft(await belowTheWindow(), `${where}: nothing below the window's edge`).toEqual({ by: 0, out: [] });
         first[width] ??= places;
         if (judged) {
           expect.soft(sideways, `${where}: nothing slides sideways`).toBe(0);
+          expect.soft(offOneRow(places), `${where}: the three buttons on one row`).toBeLessThanOrEqual(1);
+          expect.soft(heights(places), `${where}: as high as each other`).toHaveLength(1);
           expect.soft(places, `${where}: the same place as on the first step`).toEqual(first[width]);
         }
-        if (locale === 'en' && step === 'leaveTypes') cards[width] = await page.locator('[data-testid="leave-type-scroll-body"] [data-ui-card]').first().evaluate((el) => el.getBoundingClientRect().width);
+        if (locale === 'en' && step === 'leaveTypes') cards[width] = await page.locator('[data-testid="leave-type-scroll-body"]:not([hidden]) [data-ui-card]').first().evaluate((el) => el.getBoundingClientRect().width);
         if (width === 1280 || (width === 375 && locale === 'en') || step === 'leaveTypes') await picture(`${step}-${width}-${locale}`);
         if (width === 1280 && locale === 'en') {
           await picture(`${step}-${width}-${locale}-dark`, true);
@@ -250,22 +304,59 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await openStep(step);
     expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe('monolith');
     const { sideways, ...places } = await frame(page);
-    checks[`monolith ta 768 ${step}`] = { ...places, sideways, judged: canDraw('ta') };
+    const slides = sideways ? await whatSlides(page) : null;
+    checks[`monolith ta 768 ${step}`] = { ...places, sideways, slides, judged: canDraw('ta') };
     await picture(`${step}-768-ta-monolith`);
     if (!canDraw('ta')) continue;
     monolith ??= places;
-    expect.soft(sideways, `Monolith, ${step}: nothing slides sideways`).toBe(0);
+    expect.soft({ sideways, slides }, `Monolith, ${step}: nothing slides sideways`).toEqual({ sideways: 0, slides: null });
     expect.soft(places, `Monolith, ${step}: the same place as on the first step`).toEqual(monolith);
+    if (step !== 'entitlementTables') continue;
+    // The window is wide and the step is not: in a new table the employees in words and the carry forward in words stand on a row of
+    // their own, and not squeezed beside their buttons.
+    const widthOf = (id: string) => page.getByTestId(id).evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    const words = { section: await widthOf('entitlement-create-employees'), employees: await widthOf('entitlement-create-sentence'), carry: await widthOf('entitlement-create-carry-line') };
+    checks['monolith ta 768, a new table in words'] = words;
+    for (const part of ['employees', 'carry-line'] as const) {
+      await page.getByTestId(`entitlement-create-${part}`).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await picture(`new-table-${part}-768-ta-monolith`);
+    }
+    expect.soft(Math.min(words.employees, words.carry) / words.section, JSON.stringify(words)).toBeGreaterThan(0.8);
+  }
+  // On a phone the three buttons keep to one row in the other two looks as well: Atelier is measured above. What slides is measured
+  // in <main>, all that this screen draws: the row above it also holds the switch of user that only development has
+  // (components/dev-identity-switcher.tsx), and in Tamil in Monolith that one is wider than a phone.
+  await page.setViewportSize({ width: 375, height: 812 });
+  const slidesInMain = () => page.evaluate(() => Math.max(...[document.querySelector('main')!, document.querySelector('main [data-testid="leave-type-scroll-body"]:not([hidden])')!].map((el) => el.scrollWidth - el.clientWidth)));
+  for (const theme of ['monolith', 'classic'] as const) {
+    await cookie(UI_THEME_COOKIE, theme);
+    let onPolicy: unknown = null;
+    for (const step of ['leavePolicy', 'entitlementTables'] as const) {
+      await openStep(step);
+      expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe(theme);
+      const { sideways: withTheTopRow, ...places } = await frame(page);
+      const sideways = await slidesInMain();
+      checks[`${theme} ta 375 ${step}`] = { ...places, sideways, withTheTopRow, judged: canDraw('ta') };
+      await picture(`${step}-375-ta-${theme}`);
+      if (!canDraw('ta')) continue;
+      onPolicy ??= places;
+      expect.soft(sideways, `${theme}, a phone, ${step}: nothing slides sideways`).toBe(0);
+      expect.soft(offOneRow(places), `${theme}, a phone, ${step}: the three buttons on one row`).toBeLessThanOrEqual(1);
+      expect.soft(heights(places), `${theme}, a phone, ${step}: as high as each other`).toHaveLength(1);
+      expect.soft(places, `${theme}, a phone, ${step}: the same place as on Leave Policy`).toEqual(onPolicy);
+    }
   }
   await context.clearCookies({ name: UI_THEME_COOKIE });
   await cookie(LOCALE_COOKIE, 'en');
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // ── Previous Step and Next Step ──────────────────────────────────────────────────────────────────────────────────
+  // ── The steps, and Back to Leave Settings from each of them ──────────────────────────────────────────────────────
   const BY = { mouse: (link: Locator) => link.click(), keyboard: async (link: Locator) => { await link.focus(); await page.keyboard.press('Enter'); } };
-  const leadsNowhere = async (link: Locator) => {
-    expect([await link.getAttribute('href'), await link.getAttribute('aria-disabled')]).toEqual([null, 'true']);
-    expect(await link.evaluate((el: HTMLElement) => { el.focus(); return document.activeElement === el; }), 'it takes no focus').toBe(false);
+  const stepLink = (step: Step) => stepBar.locator(`li[data-step="${step}"] a`);
+  const leaveSettings = async (what: string) => {
+    await expect.poll(address, { ...soon, message: what }).toBe(LEAVE_SETTINGS_HREF);
+    await page.getByRole('heading', { level: 1, name: en.leaveSettingsHub.title, exact: true }).waitFor();
+    await page.waitForLoadState('networkidle');
   };
   for (const [id, steps, ways] of [
     [study, STEPS, ['mouse', 'keyboard']],
@@ -275,68 +366,250 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     for (const way of ways) {
       await openStep(steps[0]!, id);
       expect(await stepBar.locator('li').evaluateAll((els) => els.map((el) => el.getAttribute('data-step')))).toEqual(steps);
-      await leadsNowhere(previous);
       const start = await frame(page);
-      for (const [link, order] of [[next, steps.slice(1)], [previous, steps.slice(0, -1).reverse()]] as const) {
-        for (const step of order) {
-          expect(await link.getAttribute('title'), `${way}: the name of the step it opens`).toBe(en.admin.leaveConfigMap.item[step]);
-          await BY[way](link);
-          await expect.poll(current, { ...soon, message: `${way} to ${step}` }).toBe(step);
-          await arrived('leave-type-scroll-body', step);
-          expect(new URL(page.url()).searchParams.get('leaveType'), step).toBe(id);
-          expect(await frame(page), `${way}, ${steps.length} steps, ${step}`).toEqual(start);
-          if (step === steps.at(-1)) await leadsNowhere(next);
-        }
+      for (const step of [...steps.slice(1), ...steps.slice(0, -1).reverse()]) {
+        await BY[way](stepLink(step));
+        await expect.poll(current, { ...soon, message: `${way} to ${step}` }).toBe(step);
+        await arrived('leave-type-scroll-body', step);
+        expect(new URL(page.url()).searchParams.get('leaveType'), step).toBe(id);
+        expect(await frame(page), `${way}, ${steps.length} steps, ${step}`).toEqual(start);
       }
-      await leadsNowhere(previous);
+      for (const step of steps) {
+        await openStep(step, id);
+        expect(await saveBar.locator('a, button').first().getAttribute('data-testid'), 'the first in the bar').toBe('leave-settings-back');
+        await BY[way](back);
+        await leaveSettings(`${way}, ${steps.length} steps, from ${step}`);
+      }
     }
   }
-  // A step in the bar, by keyboard.
-  await openStep('leaveTypes');
-  await BY.keyboard(stepBar.locator('li[data-step="entitlementTables"] a'));
-  await expect.poll(current, soon).toBe('entitlementTables');
-  await arrived('leave-type-scroll-body', 'entitlementTables');
-  expect([await discard.isDisabled(), await save.isDisabled()], 'each table has its own Save').toEqual([true, true]);
+  // The name above it still leads to the list of leave types.
+  await openStep('leavePolicy');
+  await page.getByTestId('leave-type-back').click();
+  await expect.poll(address, soon).toBe(TYPES);
+  // On a phone the arrow alone is drawn; the name is there for a screen reader.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openStep('entitlementTables');
+  expect([await discard.isDisabled(), await save.isDisabled()], 'nothing is changed').toEqual([true, true]);
+  const named = page.getByRole('link', { name: en.leaveSettingsHub.back, exact: true });
+  expect(await named.getAttribute('data-testid')).toBe('leave-settings-back');
+  expect(await back.locator('span').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width) > 1))).toEqual([true, false]);
+  await named.click();
+  await leaveSettings('on a phone');
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // ── Unsaved changes ──────────────────────────────────────────────────────────────────────────────────────────────
-  await openStep('leaveApplicationRules');
-  const minimum = page.locator('[data-testid="leave-type-scroll-body"] input[name="minDaysPerApplication"]');
-  const maximum = page.locator('[data-testid="leave-type-scroll-body"] input[name="maxConsecutiveDays"]');
+  const body = page.locator('[data-testid="leave-type-scroll-body"]:not([hidden])');
+  const minimum = body.locator('input[name="minDaysPerApplication"]');
+  const maximum = body.locator('input[name="maxConsecutiveDays"]');
   /** Types until the page answers: it does only once its browser part has started. */
   const type = async (field: Locator, value: string) => {
     await expect.poll(async () => { await field.fill('9'); await field.fill(value); await page.waitForTimeout(100); return save.isEnabled(); }, soon).toBe(true);
     expect(await field.inputValue()).toBe(value);
   };
+  const question = page.getByRole('alertdialog');
+  const answer = async (words: string) => question.getByRole('button', { name: words, exact: true }).click();
+  const asked = async (what: string) => {
+    await question.waitFor();
+    expect(await question.innerText(), what).toContain(en.admin.leave.workspaceSaveFirstTitle.replace('{name}', 'Fictional Study Leave'));
+  };
+
+  // Back to Leave Settings on each step, with something changed that nobody has saved.
+  const [standard] = await owner.db.select({ lineageId: s.entitlementTemplate.lineageId }).from(s.entitlementTemplate).where(eq(s.entitlementTemplate.leaveTypeId, study));
+  const defaultTable = page.getByTestId('default-table-select');
+  const table = page.getByTestId('entitlement-table-form');
+  const savedSettings = async () => (await owner.db.select().from(s.leaveType).where(eq(s.leaveType.id, study)))[0]!;
+  const savedTables = () => owner.db.select().from(s.entitlementTemplate).where(eq(s.entitlementTemplate.leaveTypeId, study));
+  const untouched = { settings: await savedSettings(), tables: await savedTables() };
+  const leaveName = body.locator('input[name="name"]:not([type="hidden"])').first();
+  const negative = body.locator('[data-testid="policy-negative-balance"] input[type="checkbox"]');
+  const editTable = `${addressOf('entitlementTables', study)}&editTemplate=${standard!.lineageId}`;
+  /** What HR changes, where, how, and what the page shows then. */
+  const CHANGES: [string, string, () => Promise<unknown>, () => Promise<unknown>, unknown][] = [
+    ['Basic Information', addressOf('leaveTypes', study), () => leaveName.fill('Fictional Renamed Leave'), () => leaveName.inputValue(), 'Fictional Renamed Leave'],
+    ['Leave Policy', addressOf('leavePolicy', study), () => negative.check(), () => negative.isChecked(), true],
+    ['Application Rules', addressOf('leaveApplicationRules', study), () => minimum.fill('3'), async () => Number(await minimum.inputValue()), 3],
+    ['Entitlement Table, the default table', addressOf('entitlementTables', study), () => defaultTable.selectOption(standard!.lineageId), () => defaultTable.inputValue(), standard!.lineageId],
+    ['Entitlement Table, the name of a table', editTable, () => table.locator('input[name="name"]').fill('Fictional Renamed Table'), () => table.locator('input[name="name"]').inputValue(), 'Fictional Renamed Table'],
+    ['Entitlement Table, one more range', editTable, () => table.getByRole('button', { name: en.admin.entitlementTemplates.bandAdd, exact: true }).click(), async () => (JSON.parse(await table.locator('input[name="serviceBands"]').inputValue()) as unknown[]).length, 2],
+  ];
+  for (const [what, path, change, shown, now] of CHANGES) {
+    await open(path, 'leave-type-scroll-body');
+    const before = await frame(page);
+    await change();
+    expect(await shown(), what).toBe(now);
+    await settled();
+    expect([await save.isEnabled(), await page.getByTestId('tab-save-says').innerText()], what).toEqual([true, en.admin.leaveConfigTypes.saveBar.notSaved.replace('{steps}', what.split(',')[0]!)]);
+    await back.click();
+    await asked(what);
+    if (what.endsWith('default table')) await picture('unsaved-question-entitlement-table');
+    await answer(en.admin.leave.workspaceLeaveUnsavedStay);
+    await question.waitFor({ state: 'detached' });
+    expect([address(), await shown()], `${what}: Stay keeps the page and the change`).toEqual([path, now]);
+    expect(await frame(page), `${what}: nothing on the bar moved`).toEqual(before);
+    await back.click();
+    await asked(what);
+    expect(await question.innerText(), what).toContain(en.admin.leave.workspaceSaveFirstDescription.replace('{steps}', what.split(',')[0]!));
+    await answer(en.admin.leave.workspaceLeaveUnsavedLeave);
+    await leaveSettings(what);
+  }
+  expect({ settings: await savedSettings(), tables: await savedTables() }, 'leaving saves nothing').toEqual(untouched);
+  // A figure on Entitlement Table only changes the list below it, and another step keeps this one: nothing is lost, so nothing is asked.
+  await open(addressOf('entitlementTables', study), 'leave-type-scroll-body');
+  await defaultTable.selectOption(standard!.lineageId);
+  await page.getByTestId('coverage-card-covered').click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('status'), soon).toBe('covered');
+  expect([await question.count(), await defaultTable.inputValue()]).toEqual([0, standard!.lineageId]);
+  await stepLink('leavePolicy').click();
+  await expect.poll(current, soon).toBe('leavePolicy');
+  await arrived('leave-type-scroll-body', 'a step, from Entitlement Table');
+  expect(await page.getByTestId('tab-save-says').innerText()).toBe(en.admin.leaveConfigTypes.saveBar.notSaved.replace('{steps}', en.admin.leaveConfigMap.item.entitlementTables));
+  await stepLink('entitlementTables').click();
+  await expect.poll(current, soon).toBe('entitlementTables');
+  expect([await question.count(), await defaultTable.inputValue(), new URL(page.url()).searchParams.get('status')], 'kept, and the list as it was').toEqual([0, standard!.lineageId, 'covered']);
+  // Put back to what is saved: nothing is asked any more.
+  await defaultTable.selectOption('');
+  await back.click();
+  await leaveSettings('nothing is changed any more');
+
+  // A new table that is not created yet is asked about with the same question: once, and without Save, which does not create it.
+  const newTable = page.getByTestId('entitlement-table-create');
+  const newName = newTable.locator('input[name="name"]');
+  const native: string[] = [];
+  const onNative = (d: Dialog) => {
+    native.push(`${d.type()}: ${d.message()}`);
+    void d.dismiss();
+  };
+  page.on('dialog', onNative);
+  const tablesStep = addressOf('entitlementTables', study);
+  /** Where the frame stands with the page scrolled to its top: on a phone the page itself scrolls to a field that is typed in. */
+  const frameAtTop = async () => {
+    await page.evaluate(() => { for (const el of [document.scrollingElement!, document.querySelector('main')!, document.querySelector('[data-testid="leave-type-scroll-body"]:not([hidden])')!]) el.scrollTop = 0; });
+    await settled();
+    const { sideways: _, ...places } = await frame(page);
+    return places;
+  };
+  const buttonsOf = () => question.getByRole('button').allInnerTexts();
+  for (const [theme, locale, width, height] of [['atelier', 'en', 1280, 900], ['monolith', 'ta', 1280, 900], ['atelier', 'en', 375, 812], ['monolith', 'ta', 375, 812]] as const) {
+    const where = `a new table, ${theme} ${locale} ${width}`;
+    const words = (locale === 'en' ? en : ta).admin.leave;
+    await cookie(UI_THEME_COOKIE, theme);
+    await cookie(LOCALE_COOKIE, locale);
+    await page.setViewportSize({ width, height });
+    await openStep('entitlementTables');
+    const before = await frameAtTop();
+    await newName.fill('Fictional New Table');
+    await newTable.getByTestId('entitlement-tier-add').click();
+    await newTable.getByTestId('entitlement-tier-2').waitFor();
+    await settled();
+    await picture(`new-table-${theme}-${locale}-${width}`);
+    const places = await frameAtTop(), sideways = await slidesInMain();
+    checks[where] = { ...places, sideways, judged: locale === 'en' || canDraw(locale) };
+    expect(places, `${where}: the bar and the steps stand where they were`).toEqual(before);
+    expect([await page.getByTestId('tab-save-says').innerText(), await saveBar.getByRole('button', { name: words.save, exact: true }).isDisabled()], `${where}: the Save at the top is not for it`).toEqual(['', true]);
+    if (locale === 'en' || canDraw(locale)) {
+      expect.soft(sideways, `${where}: nothing slides sideways`).toBe(0);
+      expect.soft(offOneRow(places), `${where}: the three buttons on one row`).toBeLessThanOrEqual(1);
+    }
+    await back.click();
+    await question.waitFor();
+    expect(await question.innerText(), where).toContain(words.workspaceLeaveDraftDescription);
+    expect(await buttonsOf(), `${where}: no Save, which would not create it`).toEqual([words.workspaceLeaveUnsavedStay, words.workspaceLeaveUnsavedLeave]);
+    await answer(words.workspaceLeaveUnsavedStay);
+    await question.waitFor({ state: 'detached' });
+    expect([address(), await newName.inputValue()], `${where}: staying keeps the page and the draft`).toEqual([tablesStep, 'Fictional New Table']);
+    await back.click();
+    await answer(words.workspaceLeaveUnsavedLeave);
+    await expect.poll(address, { ...soon, message: where }).toBe(LEAVE_SETTINGS_HREF);
+    await page.waitForLoadState('networkidle');
+    expect([native.splice(0), await question.count()], `${where}: asked once, then gone`).toEqual([[], 0]);
+  }
+  await context.clearCookies({ name: UI_THEME_COOKIE });
+  await cookie(LOCALE_COOKIE, 'en');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // With an unsaved default table as well it is still one question, which names both, whichever came first.
+  for (const order of [['default table', 'new table'], ['new table', 'default table']] as const) {
+    const what = order.join(', then ');
+    await openStep('entitlementTables');
+    for (const one of order) {
+      if (one === 'new table') await newName.fill('Fictional New Table');
+      else await defaultTable.selectOption(standard!.lineageId);
+      await settled();
+    }
+    await back.click();
+    await question.waitFor();
+    expect(await question.innerText(), what).toContain(en.admin.leave.workspaceSaveFirstDescriptionDraft.replace('{steps}', en.admin.leaveConfigMap.item.entitlementTables));
+    expect(await buttonsOf(), what).toEqual([en.admin.leave.workspaceLeaveUnsavedStay, en.admin.leave.workspaceLeaveUnsavedLeave, en.admin.leave.save]);
+    await answer(en.admin.leave.workspaceLeaveUnsavedStay);
+    await question.waitFor({ state: 'detached' });
+    expect([address(), await defaultTable.inputValue(), await newName.inputValue()], `${what}: staying keeps both`).toEqual([tablesStep, standard!.lineageId, 'Fictional New Table']);
+    await back.click();
+    await answer(en.admin.leave.workspaceLeaveUnsavedLeave);
+    await leaveSettings(what);
+    expect([native.splice(0), await question.count()], `${what}: asked once, then gone`).toEqual([[], 0]);
+  }
+  page.off('dialog', onNative);
+  expect({ settings: await savedSettings(), tables: await savedTables() }, 'nothing of it is saved').toEqual(untouched);
+
+  // Every way out of a step.
+  await openStep('leaveApplicationRules');
   // acf8325b — a maximum is asked for once it is Limited.
   const consecutive = page.getByTestId('limit-consecutive');
   await expect.poll(async () => { await consecutive.locator('input[type="radio"][value="limited"]').check(); return maximum.isVisible(); }, soon).toBe(true);
   await type(maximum, '7');
   const here = address();
-  const question = page.getByRole('alertdialog');
-  const answer = async (words: string) => question.getByRole('button', { name: words, exact: true }).click();
   const WAYS: [string, () => Promise<unknown>][] = [
-    ['Previous Step', () => previous.click()],
-    ['Next Step', () => next.click()],
-    ['Next Step by keyboard', () => BY.keyboard(next)],
-    ['a step', () => stepBar.locator('li[data-step="entitlementTables"] a').click()],
-    ['the way back', () => page.getByTestId('leave-type-back').click()],
+    ['Back to Leave Settings', () => back.click()],
+    ['Back to Leave Settings by keyboard', () => BY.keyboard(back)],
+    ['the way back to the list', () => page.getByTestId('leave-type-back').click()],
     ['the left menu', () => page.locator('[data-app-sidebar] a[href="/"]').first().click()],
-    ['Back', () => page.evaluate(() => window.history.back())],
   ];
   for (const [way, go] of WAYS) {
     await go();
-    await question.waitFor();
-    expect(await question.innerText(), way).toContain(en.admin.leave.workspaceLeaveUnsavedTitle);
-    if (way === 'Next Step') await picture('unsaved-question');
+    await asked(way);
+    if (way === 'Back to Leave Settings') await picture('unsaved-question');
     await answer(en.admin.leave.workspaceLeaveUnsavedStay);
     await question.waitFor({ state: 'detached' });
     // A number field writes its two decimals once HR leaves it.
     expect([address(), Number(await maximum.inputValue())], `${way}: Stay keeps the page and the change`).toEqual([here, 7]);
   }
-  await next.click();
+  for (const go of [() => stepLink('entitlementTables').click(), () => BY.keyboard(stepLink('leaveApplicationRules'))]) {
+    await go();
+    await settled();
+    expect(await question.count(), 'a step asks nothing').toBe(0);
+  }
+  expect([await current(), Number(await maximum.inputValue())]).toEqual(['leaveApplicationRules', 7]);
+  await page.getByTestId('leave-type-back').click();
   await question.waitFor();
   await answer(en.admin.leave.workspaceLeaveUnsavedLeave);
-  await expect.poll(async () => (await stepBar.count()) === 1 ? current() : null, soon).toBe('entitlementTables');
+  await expect.poll(address, soon).toBe(TYPES);
+  // The browser's Back: from step to step it asks nothing, and out of the leave type it asks.
+  const goBack = () => page.evaluate(() => window.history.back());
+  // The address changes before the list answers to a click: until React has taken it over, a link opens a document of its own, which is
+  // the case of test/leave-type-back-10581fd1-rendered.test.ts.
+  const fromTheList = page.getByTestId(`leave-type-open-${study}`);
+  await expect.poll(() => fromTheList.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber'))), soon).toBe(true);
+  await fromTheList.click();
+  await arrived('leave-type-scroll-body', 'opened from the list');
+  await stepLink('leaveApplicationRules').click();
+  await expect.poll(current, soon).toBe('leaveApplicationRules');
+  await expect.poll(async () => { await consecutive.locator('input[type="radio"][value="limited"]').check(); return maximum.isVisible(); }, soon).toBe(true);
+  await type(maximum, '7');
+  await goBack();
+  await expect.poll(current, soon).toBe('leaveTypes');
+  expect(await question.count(), 'Back to another step asks nothing').toBe(0);
+  await goBack();
+  await asked('Back');
+  await answer(en.admin.leave.workspaceLeaveUnsavedStay);
+  await question.waitFor({ state: 'detached' });
+  expect([address(), await current()]).toEqual([addressOf('leaveTypes', study), 'leaveTypes']);
+  await stepLink('leaveApplicationRules').click();
+  await expect.poll(current, soon).toBe('leaveApplicationRules');
+  expect(Number(await maximum.inputValue()), 'Stay keeps the change').toBe(7);
+  await stepLink('leaveTypes').click();
+  await expect.poll(current, soon).toBe('leaveTypes');
+  await page.getByTestId('leave-type-back').click();
+  await answer(en.admin.leave.workspaceLeaveUnsavedLeave);
+  await expect.poll(address, soon).toBe(TYPES);
   expect(await limits(), 'leaving saves nothing').toEqual(nothingStored);
 
   // ── A change, a refusal and a save hold still ────────────────────────────────────────────────────────────────────
@@ -367,7 +640,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await save.click();
     const refusal = page.locator('form[data-card-problem="true"] [role="alert"]').first();
     await refusal.waitFor();
-    expect(await saveBar.getByRole('alert').innerText()).toBe(en.admin.leaveConfigTypes.saveBar.failed);
+    expect(await saveBar.getByRole('alert').innerText()).toBe(en.admin.leaveConfigTypes.saveBar.failed.replace('{steps}', en.admin.leaveConfigMap.item.leaveApplicationRules));
     expect(await places(), `${width}: refused`).toEqual(before);
     expect([Number(await minimum.inputValue()), Number(await maximum.inputValue())], 'what HR entered is still there').toEqual([5, 2]);
     expect(await limits()).toEqual(stored);
@@ -382,21 +655,23 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     expect([Number(now.min), Number(now.max)]).toEqual([5, 7]);
     await picture(`saved-${width}`);
 
-    // Discard Changes shows what is saved again, at the same place.
+    // Discard Changes shows what is saved again, at the same place, and nothing older on the way.
     await type(maximum, '12');
+    const shown = await shownBy('maxConsecutiveDays');
     await discard.click();
     await question.waitFor();
     await answer(en.admin.leave.discardChanges);
     await question.waitFor({ state: 'detached' });
     await expect.poll(async () => Number(await maximum.inputValue()), soon).toBe(7);
     expect(await places(), `${width}: discarded`).toEqual(before);
+    expect(await shown(), `${width}: what the field showed`).toEqual([12, 7]);
     expect([await discard.isDisabled(), await save.isDisabled()]).toEqual([true, true]);
 
     // A refused card that is out of view is brought back, and only the part with the cards scrolls for it.
     const held = await frame(page);
     const above = () => card.evaluate((el) => Math.round(el.getBoundingClientRect().top - el.closest('[data-testid="leave-type-scroll-body"]')!.getBoundingClientRect().top));
     await type(maximum, '2');
-    await page.getByTestId('leave-type-scroll-body').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await body.evaluate((el) => { el.scrollTop = el.scrollHeight; });
     expect(await above(), `${width}: the card is out of view`).toBeLessThan(-50);
     await save.click();
     await refusal.waitFor();
@@ -410,6 +685,68 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await question.waitFor({ state: 'detached' });
     await expect.poll(async () => Number(await maximum.inputValue()), soon).toBe(7);
   }
+
+  // Pressed before the page after a Save is there: the question waits for it, as it is, with its button busy.
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  const readAgain = (url: URL) => url.pathname === TYPES && url.searchParams.has('_rsc');
+  await page.route(readAgain, async (route) => { await held; await route.continue().catch(() => {}); });
+  await type(maximum, '9');
+  await save.click();
+  await saveBar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
+  await type(maximum, '12');
+  const shownMeanwhile = await shownBy('maxConsecutiveDays');
+  await discard.click();
+  await question.waitFor();
+  const look = () => question.evaluate((el) => [el.textContent, ...[el, ...el.querySelectorAll('button')].map((part) => { const { x, y, width, height } = part.getBoundingClientRect(); return [x, y, width, height]; })]);
+  const asking = await look();
+  const confirm = question.getByRole('button', { name: en.admin.leave.discardChanges, exact: true });
+  await confirm.click();
+  await expect.poll(() => confirm.getAttribute('aria-busy'), soon).toBe('true');
+  await page.waitForTimeout(1_500);
+  expect(await look(), 'the question holds still while it waits').toEqual(asking);
+  expect([await confirm.getAttribute('aria-disabled'), await confirm.evaluate((el) => el === document.activeElement), await question.getByRole('button', { name: en.admin.leaveConfigTypes.saveBar.discardConfirmKeep, exact: true }).isEnabled()]).toEqual(['true', true, true]);
+  await picture('discard-waits');
+  release();
+  await question.waitFor({ state: 'detached' });
+  await page.unroute(readAgain);
+  await expect.poll(async () => Number(await maximum.inputValue()), soon).toBe(9);
+  await page.waitForLoadState('networkidle');
+  expect([await shownMeanwhile(), Number((await limits()).max), await discard.isDisabled()], 'never the 7 from before the Save').toEqual([[12, 9], 9, true]);
+
+  // The page after the Save and the one Discard asks for are both lost on the way. The router then opens the address anew, and the browser
+  // asks, as something is unsaved. HR stays: the question is no dead end, and Discard works once the connection is back.
+  const browserAsks: string[] = [];
+  const stay = (d: Dialog) => {
+    browserAsks.push(d.type());
+    void d.dismiss();
+  };
+  page.on('dialog', stay);
+  let lose = () => {};
+  const until = new Promise<void>((done) => { lose = done; });
+  const lost = async (route: Route) => { await until; await route.abort('connectionfailed').catch(() => {}); };
+  await page.route(readAgain, lost);
+  await type(maximum, '8');
+  await save.click();
+  await saveBar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
+  await type(maximum, '12');
+  const shownAfterLoss = await shownBy('maxConsecutiveDays');
+  await discard.click();
+  await answer(en.admin.leave.discardChanges);
+  await expect.poll(() => confirm.getAttribute('aria-busy'), soon).toBe('true');
+  lose();
+  await expect.poll(() => browserAsks, soon).toEqual(['beforeunload']);
+  await answer(en.admin.leaveConfigTypes.saveBar.discardConfirmKeep);
+  await question.waitFor({ state: 'detached' });
+  expect([Number(await maximum.inputValue()), await discard.isEnabled()], 'Keep editing: what was typed is still there').toEqual([12, true]);
+  await page.unroute(readAgain, lost);
+  await discard.click();
+  await answer(en.admin.leave.discardChanges);
+  await question.waitFor({ state: 'detached' });
+  await expect.poll(async () => Number(await maximum.inputValue()), soon).toBe(8);
+  await page.waitForLoadState('networkidle');
+  expect([await shownAfterLoss(), Number((await limits()).max), browserAsks], 'never the 9 from before the Save').toEqual([[12, 8], 8, ['beforeunload']]);
+  page.off('dialog', stay);
 
   // ── The left menu ────────────────────────────────────────────────────────────────────────────────────────────────
   await page.setViewportSize({ width: 1280, height: 900 });

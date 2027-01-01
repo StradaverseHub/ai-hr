@@ -36,17 +36,17 @@ import * as schema from '../db/schema';
 import CompanyRulesPage from '../app/admin/leave-config/company-rules/page';
 import SpecialSettingPage from '../app/admin/leave-config/special-setting/page';
 import LeaveConfigTypesPage from '../app/admin/leave-config/types/page';
-import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
+import { LeaveTypeScreen } from '../app/admin/leave-config/types/leave-type-screen';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { observeStatements } from './helpers/statement-observer';
 
 let b: Base;
-/** What the page hands the leave type's tabs. */
+/** What the page hands the leave type's steps (10581fd1: one screen, which draws all of them from it). */
 function mounted(node: unknown): Record<string, unknown> | null {
   if (Array.isArray(node)) { for (const child of node) { const found = mounted(child); if (found) return found; } return null; }
   if (!isValidElement(node)) return null;
   const props = node.props as Record<string, unknown>;
-  return node.type === LeaveTypeTabs ? props : mounted(props.children);
+  return node.type === LeaveTypeScreen ? (props.settings as { props: Record<string, unknown> }).props : mounted(props.children);
 }
 
 beforeAll(migrateTestDb);
@@ -70,7 +70,7 @@ describe('a708233b · the two old addresses', () => {
 });
 
 describe('54667f1a · no step of a leave type asks about a company', () => {
-  it.each([undefined, 'application'])('view %s', async (view) => {
+  it.each([undefined, 'policy', 'application'])('view %s', async (view) => {
     state.session = adminCtx(b);
     const opened = await observeStatements(() => LeaveConfigTypesPage({ searchParams: Promise.resolve({ leaveType: b.annualLeaveTypeId, ...(view ? { view } : {}) }) }));
     const tabs = mounted(opened.result);

@@ -1005,7 +1005,12 @@ export function TxnWorkspace({
           dayEntryDate(form?.txnDate ?? ''),
           // 7fbcc1e0 (plan revision 2) — the entry style decides the date a profile daily rate is read on.
           form?.entry ?? 'lump',
-          ...(formulaBuilder?[resolvedCycleId,resolvedBatchId]:[]),
+          resolvedCycleId,
+          resolvedBatchId,
+          // db45b286 — an amount worked out from an ORP total adds the employee's other entries: ask again after one is
+          // saved or deleted, and do not add the row being edited to the total it is priced from.
+          form?.mode === 'edit' ? (form.id ?? '') : '',
+          String(reloadNonce),
         ].join('|')
       : '';
   const [derivedState, setDerivedState] = useState<{
@@ -1021,7 +1026,7 @@ export function TxnWorkspace({
   useEffect(() => {
     if (!derivedKey) return;
     let live = true;
-    const [componentId, employmentId, companyId, payPeriod, quantity, unit, txnDate, entry, cycleId, batchId] = derivedKey.split('|');
+    const [componentId, employmentId, companyId, payPeriod, quantity, unit, txnDate, entry, cycleId, batchId, txnId] = derivedKey.split('|');
     previewTxnAmountAction({
       componentId: componentId!,
       employmentId: employmentId!,
@@ -1031,7 +1036,10 @@ export function TxnWorkspace({
       unit: unit === '' ? null : unit!,
       txnDate: txnDate ? txnDate : null,
       ...(entry === 'daily' ? { entry: 'daily' as const } : {}),
-      ...(formulaBuilder?{calculationMethod:'formula' as const,cycleId:cycleId||null,batchId:batchId||null}:{}),
+      cycleId: cycleId || null,
+      batchId: batchId || null,
+      txnId: txnId || null,
+      ...(formulaBuilder?{calculationMethod:'formula' as const}:{}),
     })
       .then((r) => {
         if (!live) return;
@@ -1081,6 +1089,10 @@ export function TxnWorkspace({
           // Every (date, quantity) pair is IN the key, so moving one line to another date invalidates the
           // figures on screen and a late reply for the old dates is discarded by the guard below.
           dailyEntries.map((e) => `${e.txnDate}~${e.quantity}`).join(','),
+          // db45b286 — the run or cycle the grid goes to, and the entries saved since, as for the single entry above.
+          resolvedCycleId,
+          resolvedBatchId,
+          String(reloadNonce),
         ].join('|')
       : '';
   const [dailyDerived, setDailyDerived] = useState<{
@@ -1097,13 +1109,15 @@ export function TxnWorkspace({
   useEffect(() => {
     if (!dailyDerivedKey) return;
     let live = true;
-    const [componentId, employmentId, companyId, payPeriod, unit, entries] = dailyDerivedKey.split('|');
+    const [componentId, employmentId, companyId, payPeriod, unit, entries, cycleId, batchId] = dailyDerivedKey.split('|');
     previewTxnAmountsAction({
       componentId: componentId!,
       employmentId: employmentId!,
       companyId: companyId!,
       payPeriod: payPeriod!,
       unit: unit === '' ? null : unit!,
+      cycleId: cycleId || null,
+      batchId: batchId || null,
       entries: entries!
         .split(',')
         .filter(Boolean)

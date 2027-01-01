@@ -434,6 +434,80 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14540,version:'7',when:1795495011140,tag:'11140_leave_reason_two_settings',breakpoints:true},
  // 31 Dec 2026 (board 1472380d, 11150, PROVISIONAL) — the employees HR took out of an entitlement table chosen by group: the new entitlement_eligibility_exclusion table (tenant read, admin add and remove, no update). 11090 to 11140 belong to other items. No row is written, so every employee keeps the table they had. No existing row, policy, grant, function or trigger changes.
  {idx:14550,version:'7',when:1795495011150,tag:'11150_entitlement_selection_exclusions',breakpoints:true},
+ // 31 Dec 2026 (board 470dbc9d, 11160, PROVISIONAL) — Generate Entitlement for the employees in the entitlement tables: leave_generation_run.target_mode also takes 'tables' (its CHECK is replaced), and leave_generation_run_item.reason_detail, nullable, keeps what stands behind the outcome no_entitlement. No row is written or changed; no policy, grant, function, trigger or index changes.
+ {idx:14560,version:'7',when:1795495011160,tag:'11160_leave_generation_tables_run',breakpoints:true},
+ // 31 Dec 2026 (board 80f9d462, 11170, PROVISIONAL) — who gets only a part of the year's leave: the new append-only leave_type_proration_rule table (tenant read, admin add), one row for each leave type from the day after the migration, two triggers on leave_type that write a row for a new type and for a change of the Leave Cycle, employment.end_recorded_at (null on every existing row) with two triggers, and the movement undo's capture triggers on leave_ledger and leave_entitlement_recalc_audit. No ledger row is read or written.
+ {idx:14570,version:'7',when:1795495011170,tag:'11170_leave_type_proration_rule',breakpoints:true},
+ // 31 Dec 2026 (board 274894d1, 11180, PROVISIONAL) — one replacement public holiday rule for every company: replacement_holiday_policy.company_id may be empty and follows_organisation is new, the check queue gets reconciled_at and individual, an administrator reads the organisation's version, the owner reads the cases first, five read-only functions, two replaced trigger functions and one bulk_job_kind row. No row is written or changed: no rule is saved and nothing is assigned.
+ {idx:14580,version:'7',when:1795495011180,tag:'11180_replacement_holiday_organisation_rule',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
+ {idx:15410,version:'7',when:1795495012010,tag:'12010_onehr_yearend_release',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
+ {idx:15420,version:'7',when:1795495012020,tag:'12020_onehr_yearend_inputs',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12030, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
+ {idx:15430,version:'7',when:1795495012030,tag:'12030_onehr_yearend_repin_queue',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
+ {idx:15440,version:'7',when:1795495012040,tag:'12040_onehr_yearend_released_talent',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12050, PROVISIONAL) — the AI agent guard on the Year-End KPI approvals: one trigger, no table. Additive.
+ {idx:15450,version:'7',when:1795495012050,tag:'12050_onehr_yearend_kpi_approval_guard',breakpoints:true},
+ // 29 Dec 2026: OneHR people link, 12060, PROVISIONAL: one function, app.onehr_seat_people(). No table or policy. Additive.
+ {idx:15460,version:'7',when:1795495012060,tag:'12060_onehr_seat_people',breakpoints:true},
+ // 29 Dec 2026: OneHR people link, 12070, PROVISIONAL: the same function, closed while Performance is off and to a pending or voided holder.
+ {idx:15470,version:'7',when:1795495012070,tag:'12070_onehr_seat_people_module_and_holder',breakpoints:true},
+ // 29 Dec 2026: OneHR people link, 12080, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
+ {idx:15480,version:'7',when:1795495012080,tag:'12080_onehr_group_chief_group_read',breakpoints:true},
+// 29 Dec 2026 (Performance Year-End, 12090, PROVISIONAL) — the line manager's competency review guard: one trigger, no table. Additive.
+ {idx:15490,version:'7',when:1795495012090,tag:'12090_onehr_competency_manager_guard',breakpoints:true},
+// 30 Dec 2026 (Performance Year-End, 12100, PROVISIONAL) — who a review belongs to and who reviews it: one trigger, no table. Additive.
+ {idx:15500,version:'7',when:1795495012100,tag:'12100_onehr_review_reviewer_guard',breakpoints:true},
+ // 29 Dec 2026 (360, 12110, PROVISIONAL) — a 360 rater's name beside an answer is the super admin's alone: the panel policies and its reader functions, no table. Additive.
+ {idx:15510,version:'7',when:1795495012110,tag:'12110_onehr_panel_rater_anonymity',breakpoints:true},
+ // 29 Dec 2026 (360, 12120, PROVISIONAL) — a 360 card starts blank and stays its rater's until submitted: the panel policies and two readers, no table. Additive.
+ {idx:15520,version:'7',when:1795495012120,tag:'12120_onehr_panel_blank_insert_private_draft',breakpoints:true},
+ // 29 Dec 2026 (360, 12130, PROVISIONAL) — who submitted or declined a 360 card, in the event log: one restrictive policy, no table. Additive.
+ {idx:15530,version:'7',when:1795495012130,tag:'12130_onehr_feedback_event_privacy',breakpoints:true},
+ // 29 Dec 2026 (360, 12140, PROVISIONAL) — the rating record is read through one function and the 360 result written through one: one policy condition, one lost SELECT, no table.
+ {idx:15540,version:'7',when:1795495012140,tag:'12140_onehr_rating_record_reader',breakpoints:true},
+ // 30 Dec 2026 (360, 12150, PROVISIONAL) — one rule for who reads the 360 part of a result card, and whether a part has a result for the release step: functions only, no table.
+ {idx:15550,version:'7',when:1795495012150,tag:'12150_onehr_result_card_reader',breakpoints:true},
+ // 30 Dec 2026 (360, 12160, PROVISIONAL) — a closed result has one writer
+ {idx:15560,version:'7',when:1795495012160,tag:'12160_onehr_result_one_writer',breakpoints:true},
+ // 30 Dec 2026 (360, 12170, PROVISIONAL) — A date of release of the 360 report needs a closed result
+ {idx:15570,version:'7',when:1795495012170,tag:'12170_onehr_feedback_release_closed',breakpoints:true},
+ // 30 Dec 2026 (360, 12180, PROVISIONAL) — What a closed result says is read through one reader
+ {idx:15580,version:'7',when:1795495012180,tag:'12180_onehr_result_reader',breakpoints:true},
+ // 30 Dec 2026 (360, 12190, PROVISIONAL) — A rater saves or declines their own 360 card, dated by the database.
+ {idx:15590,version:'7',when:1795495012190,tag:'12190_onehr_panel_own_card',breakpoints:true},
+ // 30 Dec 2026 (360, 12200, PROVISIONAL) — A 360 answer stays with who may read it, and a closed result is worked out by the database.
+ {idx:15600,version:'7',when:1795495012200,tag:'12200_onehr_360_answers_held',breakpoints:true},
+ // 30 Dec 2026 (360, 12210, PROVISIONAL) — One rule says how many raters a 360 needs, and a 360 report is released only once they have submitted.
+ {idx:15610,version:'7',when:1795495012210,tag:'12210_onehr_360_minimum_raters',breakpoints:true},
+ // 30 Dec 2026 (360, 12220, PROVISIONAL) — A closed result is written from the review's own rows, and its checksum goes to administrators only.
+ {idx:15620,version:'7',when:1795495012220,tag:'12220_onehr_frozen_record_from_the_review',breakpoints:true},
+ // 30 Dec 2026 (360, 12230, PROVISIONAL) — 360 readers follow the reader's role and whether the 360 has closed.
+ {idx:15630,version:'7',when:1795495012230,tag:'12230_onehr_360_readers_by_role',breakpoints:true},
+ // 30 Dec 2026 (360, 12240, PROVISIONAL) — An open assessment follows the person's line manager.
+ {idx:15640,version:'7',when:1795495012240,tag:'12240_onehr_360_reviewer_follows_line',breakpoints:true},
+ // 29 Dec 2026 (Performance KPI results, 12250, PROVISIONAL) — KPI scores, totals and bands as OneHR works them out, and a guard on wrong scales. No table, no stored row changed.
+ {idx:15650,version:'7',when:1795495012250,tag:'12250_onehr_kpi_score_parity',breakpoints:true},
+ // 12260: the competency self figure waits for submission; restates the capture function only. PROVISIONAL.
+ {idx:15660,version:'7',when:1795495012260,tag:'12260_onehr_competency_self_waits',breakpoints:true},
+ {idx:15670,version:'7',when:1795495012270,tag:'12270_onehr_supporting_file_rules',breakpoints:true},
+ // 29 Dec 2026 (Performance plan privacy, 12280, PROVISIONAL) — nobody but the person reads or writes a draft plan: guards and functions, no table. Additive.
+ {idx:15680,version:'7',when:1795495012280,tag:'12280_onehr_plan_privacy',breakpoints:true},
+ // A summary reads the career words of its own plan year.
+ {idx:15690,version:'7',when:1795495012290,tag:'12290_onehr_career_plan_year',breakpoints:true},
+ // Who reads older plan and KPI entries of the event log.
+ {idx:15700,version:'7',when:1795495012300,tag:'12300_onehr_plan_event_privacy',breakpoints:true},
+ // The reminder job reads the status of a plan, not the plan.
+ {idx:15710,version:'7',when:1795495012310,tag:'12310_onehr_plan_reminder_status',breakpoints:true},
+ {idx:15720,version:'7',when:1795495012320,tag:'12320_onehr_plan_admin_reading',breakpoints:true},
+ {idx:15730,version:'7',when:1795495012330,tag:'12330_onehr_evidence_event_read',breakpoints:true},
+ {idx:15740,version:'7',when:1795495012340,tag:'12340_onehr_review_task_facts',breakpoints:true},
+ {idx:15750,version:'7',when:1795495012350,tag:'12350_audit_chain_reader',breakpoints:true},
+ // 30 Dec 2026 (360, 12360, PROVISIONAL) — The 360 card-event rule and the Talent Box evidence, stated once after the plan stream
+ {idx:15760,version:'7',when:1795495012360,tag:'12360_onehr_feedback_event_rule',breakpoints:true},
+ {idx:15770,version:'7',when:1795495012370,tag:'12370_onehr_review_event_read',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -681,74 +755,6 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
   expect(frozen.entries.filter(e=>e.tag==='0220_scheme_leave_combined_limit'||e.tag==='0240_employment_blacklist')).toEqual([
    {idx:220,version:'7',when:1781862219000,tag:'0220_scheme_leave_combined_limit',breakpoints:true},
    {idx:240,version:'7',when:1781862219000,tag:'0240_employment_blacklist',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
- {idx:15410,version:'7',when:1795495012010,tag:'12010_onehr_yearend_release',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
- {idx:15420,version:'7',when:1795495012020,tag:'12020_onehr_yearend_inputs',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12030, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
- {idx:15430,version:'7',when:1795495012030,tag:'12030_onehr_yearend_repin_queue',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
- {idx:15440,version:'7',when:1795495012040,tag:'12040_onehr_yearend_released_talent',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12050, PROVISIONAL) — the AI agent guard on the Year-End KPI approvals: one trigger, no table. Additive.
- {idx:15450,version:'7',when:1795495012050,tag:'12050_onehr_yearend_kpi_approval_guard',breakpoints:true},
- // 29 Dec 2026: OneHR people link, 12060, PROVISIONAL: one function, app.onehr_seat_people(). No table or policy. Additive.
- {idx:15460,version:'7',when:1795495012060,tag:'12060_onehr_seat_people',breakpoints:true},
- // 29 Dec 2026: OneHR people link, 12070, PROVISIONAL: the same function, closed while Performance is off and to a pending or voided holder.
- {idx:15470,version:'7',when:1795495012070,tag:'12070_onehr_seat_people_module_and_holder',breakpoints:true},
- // 29 Dec 2026: OneHR people link, 12080, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
- {idx:15480,version:'7',when:1795495012080,tag:'12080_onehr_group_chief_group_read',breakpoints:true},
-// 29 Dec 2026 (Performance Year-End, 12090, PROVISIONAL) — the line manager's competency review guard: one trigger, no table. Additive.
- {idx:15490,version:'7',when:1795495012090,tag:'12090_onehr_competency_manager_guard',breakpoints:true},
-// 30 Dec 2026 (Performance Year-End, 12100, PROVISIONAL) — who a review belongs to and who reviews it: one trigger, no table. Additive.
- {idx:15500,version:'7',when:1795495012100,tag:'12100_onehr_review_reviewer_guard',breakpoints:true},
- // 29 Dec 2026 (360, 12110, PROVISIONAL) — a 360 rater's name beside an answer is the super admin's alone: the panel policies and its reader functions, no table. Additive.
- {idx:15510,version:'7',when:1795495012110,tag:'12110_onehr_panel_rater_anonymity',breakpoints:true},
- // 29 Dec 2026 (360, 12120, PROVISIONAL) — a 360 card starts blank and stays its rater's until submitted: the panel policies and two readers, no table. Additive.
- {idx:15520,version:'7',when:1795495012120,tag:'12120_onehr_panel_blank_insert_private_draft',breakpoints:true},
- // 29 Dec 2026 (360, 12130, PROVISIONAL) — who submitted or declined a 360 card, in the event log: one restrictive policy, no table. Additive.
- {idx:15530,version:'7',when:1795495012130,tag:'12130_onehr_feedback_event_privacy',breakpoints:true},
- // 29 Dec 2026 (360, 12140, PROVISIONAL) — the rating record is read through one function and the 360 result written through one: one policy condition, one lost SELECT, no table.
- {idx:15540,version:'7',when:1795495012140,tag:'12140_onehr_rating_record_reader',breakpoints:true},
- // 30 Dec 2026 (360, 12150, PROVISIONAL) — one rule for who reads the 360 part of a result card, and whether a part has a result for the release step: functions only, no table.
- {idx:15550,version:'7',when:1795495012150,tag:'12150_onehr_result_card_reader',breakpoints:true},
- // 30 Dec 2026 (360, 12160, PROVISIONAL) — a closed result has one writer
- {idx:15560,version:'7',when:1795495012160,tag:'12160_onehr_result_one_writer',breakpoints:true},
- // 30 Dec 2026 (360, 12170, PROVISIONAL) — A date of release of the 360 report needs a closed result
- {idx:15570,version:'7',when:1795495012170,tag:'12170_onehr_feedback_release_closed',breakpoints:true},
- // 30 Dec 2026 (360, 12180, PROVISIONAL) — What a closed result says is read through one reader
- {idx:15580,version:'7',when:1795495012180,tag:'12180_onehr_result_reader',breakpoints:true},
- // 30 Dec 2026 (360, 12190, PROVISIONAL) — A rater saves or declines their own 360 card, dated by the database.
- {idx:15590,version:'7',when:1795495012190,tag:'12190_onehr_panel_own_card',breakpoints:true},
- // 30 Dec 2026 (360, 12200, PROVISIONAL) — A 360 answer stays with who may read it, and a closed result is worked out by the database.
- {idx:15600,version:'7',when:1795495012200,tag:'12200_onehr_360_answers_held',breakpoints:true},
- // 30 Dec 2026 (360, 12210, PROVISIONAL) — One rule says how many raters a 360 needs, and a 360 report is released only once they have submitted.
- {idx:15610,version:'7',when:1795495012210,tag:'12210_onehr_360_minimum_raters',breakpoints:true},
- // 30 Dec 2026 (360, 12220, PROVISIONAL) — A closed result is written from the review's own rows, and its checksum goes to administrators only.
- {idx:15620,version:'7',when:1795495012220,tag:'12220_onehr_frozen_record_from_the_review',breakpoints:true},
- // 30 Dec 2026 (360, 12230, PROVISIONAL) — 360 readers follow the reader's role and whether the 360 has closed.
- {idx:15630,version:'7',when:1795495012230,tag:'12230_onehr_360_readers_by_role',breakpoints:true},
- // 30 Dec 2026 (360, 12240, PROVISIONAL) — An open assessment follows the person's line manager.
- {idx:15640,version:'7',when:1795495012240,tag:'12240_onehr_360_reviewer_follows_line',breakpoints:true},
- // 29 Dec 2026 (Performance KPI results, 12250, PROVISIONAL) — KPI scores, totals and bands as OneHR works them out, and a guard on wrong scales. No table, no stored row changed.
- {idx:15650,version:'7',when:1795495012250,tag:'12250_onehr_kpi_score_parity',breakpoints:true},
- // 12260: the competency self figure waits for submission; restates the capture function only. PROVISIONAL.
- {idx:15660,version:'7',when:1795495012260,tag:'12260_onehr_competency_self_waits',breakpoints:true},
- {idx:15670,version:'7',when:1795495012270,tag:'12270_onehr_supporting_file_rules',breakpoints:true},
- // 29 Dec 2026 (Performance plan privacy, 12280, PROVISIONAL) — nobody but the person reads or writes a draft plan: guards and functions, no table. Additive.
- {idx:15680,version:'7',when:1795495012280,tag:'12280_onehr_plan_privacy',breakpoints:true},
- // A summary reads the career words of its own plan year.
- {idx:15690,version:'7',when:1795495012290,tag:'12290_onehr_career_plan_year',breakpoints:true},
- // Who reads older plan and KPI entries of the event log.
- {idx:15700,version:'7',when:1795495012300,tag:'12300_onehr_plan_event_privacy',breakpoints:true},
- // The reminder job reads the status of a plan, not the plan.
- {idx:15710,version:'7',when:1795495012310,tag:'12310_onehr_plan_reminder_status',breakpoints:true},
- {idx:15720,version:'7',when:1795495012320,tag:'12320_onehr_plan_admin_reading',breakpoints:true},
- {idx:15730,version:'7',when:1795495012330,tag:'12330_onehr_evidence_event_read',breakpoints:true},
- {idx:15740,version:'7',when:1795495012340,tag:'12340_onehr_review_task_facts',breakpoints:true},
- {idx:15750,version:'7',when:1795495012350,tag:'12350_audit_chain_reader',breakpoints:true},
- // 30 Dec 2026 (360, 12360, PROVISIONAL) — The 360 card-event rule and the Talent Box evidence, stated once after the plan stream
- {idx:15760,version:'7',when:1795495012360,tag:'12360_onehr_feedback_event_rule',breakpoints:true},
- {idx:15770,version:'7',when:1795495012370,tag:'12370_onehr_review_event_read',breakpoints:true},
   ]);
   const expectedLedger=journal.entries.map(e=>({hash:sha(readFileSync(join(migrations,e.tag+'.sql'))),created_at:String(e.when)}));
   writeFileSync(join(migrations,'meta/_journal.json'),JSON.stringify({...journal,entries:frozen.entries}));
@@ -1014,6 +1020,8 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.access_configuration':()=>['revision','updated_at'],
     // 11060 (86f2a191) starts the order of an account that has nothing to convert, stamped with the time it ran.
     'public.leave_approval_workflow_order':row=>(row.report as {startedBy?:string}|null)?.startedBy==='11060'?['started_at','changed_at']:[],
+    // 11170 (80f9d462) writes the first rule of each leave type, with a fresh id and the time it ran.
+    'public.leave_type_proration_rule':()=>['id','saved_at'],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

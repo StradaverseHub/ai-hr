@@ -105,11 +105,10 @@ export function saveScheduleGroupControl(ctx:SessionContext,p:{ruleId:string;kin
 }
 /** No caller-supplied purpose can bypass this guard. Automatic rotations are derived, not manual rows. */
 export class DutyRosterWriteRefusal extends Error {constructor(readonly category:'permission'|'validation',message:string){super(message);this.name='DutyRosterWriteRefusal';}}
-export async function assertDutyRosterWriteTx(tx:Tx,ctx:SessionContext,changes:readonly {employmentId:string;shiftDate:string;shiftId?:string|null;isRestDay?:boolean;note?:string|null;clear?:boolean}[]) {
- ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
- if(!isAdmin(ctx))throw new DutyRosterWriteRefusal('permission','Only an HR administrator can change the roster.');
- changes=changes.map(change=>({...change}));
- const ids=[...new Set(changes.map(c=>c.employmentId))];if(!ids.length)return;
+/** The locks every writer of roster days takes first, in their one order: Access, the employees' leave dependencies, their employment rows,
+ * the Schedule Groups, then the target shifts. A writer that must lock payroll days before its first roster row (274894d1: the days of a
+ * replacement public holiday) takes these before them. Taking them again in the same transaction waits for nothing. */
+export async function lockDutyRosterScopeTx(tx:Tx,ctx:SessionContext,ids:readonly string[],shiftIds:readonly string[]){
  // A cell edit writes only its employees' roster days, so it shares the Access lock and waits for their
  // employment locks; those and the employment rows below serialise it with every other writer of the same
  // people. Bulk batches take the exclusive lock first and keep it, with the original no-wait subject locks.
@@ -118,13 +117,20 @@ export async function assertDutyRosterWriteTx(tx:Tx,ctx:SessionContext,changes:r
  const employees=await tx.select({id:employment.id,groupId:employment.attendanceRuleId,defaultShiftId:employment.defaultShiftId}).from(employment).where(rosterUuidSet(employment.id,ids)).orderBy(asc(employment.id)).for('update');
  if(employees.length!==ids.length)throw new DutyRosterWriteRefusal('permission','An employee is unavailable in your company scope.');
  const rules=await tx.select().from(attendanceRule).orderBy(asc(attendanceRule.id)).for('update');
- const targetIds=[...new Set(changes.flatMap(c=>c.shiftId?[c.shiftId]:[]))];
  // Group rows, then the target shifts, both in id order and before any payroll lock or audit event: the
  // order assertShiftsAllowedForEmploymentsTx takes them in. Under the shared lock a cell writer must already
  // own these rows when it appends its event, or it could wait for a shift held by a writer that is waiting
  // for the audit chain this transaction then holds.
- if(targetIds.length)await tx.select({id:shift.id}).from(shift).where(rosterUuidSet(shift.id,targetIds)).orderBy(asc(shift.id)).for('update');
- const targetShifts=targetIds.length?await tx.select({id:shift.id,ruleId:shift.ruleId}).from(shift).where(rosterUuidSet(shift.id,targetIds)):[];
+ if(shiftIds.length)await tx.select({id:shift.id}).from(shift).where(rosterUuidSet(shift.id,shiftIds)).orderBy(asc(shift.id)).for('update');
+ const targetShifts=shiftIds.length?await tx.select({id:shift.id,ruleId:shift.ruleId}).from(shift).where(rosterUuidSet(shift.id,shiftIds)):[];
+ return {employees,rules,targetShifts};
+}
+export async function assertDutyRosterWriteTx(tx:Tx,ctx:SessionContext,changes:readonly {employmentId:string;shiftDate:string;shiftId?:string|null;isRestDay?:boolean;note?:string|null;clear?:boolean}[]) {
+ ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+ if(!isAdmin(ctx))throw new DutyRosterWriteRefusal('permission','Only an HR administrator can change the roster.');
+ changes=changes.map(change=>({...change}));
+ const ids=[...new Set(changes.map(c=>c.employmentId))];if(!ids.length)return;
+ const {employees,rules,targetShifts}=await lockDutyRosterScopeTx(tx,ctx,ids,[...new Set(changes.flatMap(c=>c.shiftId?[c.shiftId]:[]))]);
  const allDates=changes.map(c=>c.shiftDate).sort();const groupOn=await scheduleGroupLookupTx(tx,ids,allDates[0],allDates.reduce((a,b)=>a>b?a:b));
  for(const emp of employees){
   const [permission]=await tx.execute(sql`select app.can_admin_employment(${emp.id}::uuid) as allowed`) as unknown as {allowed:boolean}[];

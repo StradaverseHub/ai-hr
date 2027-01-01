@@ -90,6 +90,8 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
   // The real inquiry tab links project current picker context from the URL.
   useSearchParams: () => new URLSearchParams(),
+  // 10581fd1 — the leave type's one screen remembers the address it is on, for the question of the browser's Back.
+  usePathname: () => '/admin/leave-config/types',
 }));
 vi.mock('next-intl/server', async () => {
   const { createTranslator: make } = await import('next-intl');
@@ -258,7 +260,8 @@ describe('5ca446db — six rows in the Leave Config fly-out, the new one last', 
     // still pinned, and the card's new home is asserted instead, so this cannot go green on a page that
     // simply lost it.
     // a32e894e revision 4 — the page is one leave type's screen (or the list): its header carries the tab row now.
-    for (const kept of ['<LeaveTypeScreenHeader', '<LeaveTypeTabs'])
+    // 10581fd1 — and its steps are one screen.
+    for (const kept of ['<LeaveTypeScreenHeader', '<LeaveTypeScreen\n'])
       expect(src, kept).toContain(kept);
     // 4a310717 — the tables are on the Entitlement Table step, and there only.
     expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).toContain('<EntitlementTablesBlock');

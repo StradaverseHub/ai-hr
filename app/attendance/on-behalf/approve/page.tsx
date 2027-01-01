@@ -17,7 +17,7 @@ import { OnBehalfReview } from './review';
 
 /** Nine columns: on a small laptop the gaps between them are narrower, so the whole row fits beside the menu. */
 const listCls = '@max-3xl:px-4 @3xl:@max-5xl:[&_:is(td,th):not(:first-child)]:pl-2! @3xl:@max-5xl:[&_:is(td,th):not(:last-child)]:pr-2!';
-/** Review stays at the end of the list whatever the words before it need, as View Details does in Leave › Application Status.
+/** Review stays at the end of the list whatever the words before it need, as View Details does in Leave › Application History.
  *  Its cells have the background of their row, or the words that slide under them would show through. */
 const lastCls = '@3xl:sticky @3xl:right-0 @3xl:z-[5]';
 const lastHeadCls = cn(lastCls, '@3xl:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] @3xl:atelier:bg-sidebar @3xl:monolith:bg-card');

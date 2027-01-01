@@ -299,7 +299,7 @@ it('one list, one screen per leave type, and controls that stay where they are',
     await page.getByTestId('leave-type-header').waitFor();
     const at = href ?? `${LIST}?leaveType=${annual}`;
     expect(await page.locator('main h1').allInnerTexts(), at).toEqual([name]);
-    // Basic Information and Leave Policy have switches of their own; the one that sets the status is on the list alone.
+    // Leave Policy has a switch of its own, its scheduler's (dea9ee30); the one that sets the status is on the list alone.
     expect(await page.locator('main [data-switch="status"], main [data-testid^="leave-type-status-"]').count(), at).toBe(0);
     headerBoxes[at] = await page.evaluate(() => {
       const box = (el: Element) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((n) => Math.round(n)); };
@@ -317,8 +317,8 @@ it('one list, one screen per leave type, and controls that stay where they are',
   const drawnHeaders = Object.values(headerBoxes);
   expect(drawnHeaders).toHaveLength(4);
   for (const box of drawnHeaders) expect(box, 'nothing above the form moves from step to step').toEqual(drawnHeaders[0]);
-  // 10581fd1 — Previous Step, Next Step, Discard Changes, Save; the controls of the leave type are on the list alone.
-  expect((drawnHeaders[0] as { buttons: unknown[] }).buttons).toHaveLength(4);
+  // 10581fd1 — Back to Leave Settings, Discard Changes, Save; the controls of the leave type are on the list alone.
+  expect((drawnHeaders[0] as { buttons: unknown[] }).buttons).toHaveLength(3);
   checks.header = headerBoxes;
 
   // 10581fd1 — all four steps scroll below the header, the buttons and the steps, Entitlement Table too: the page itself does not.
@@ -339,7 +339,7 @@ it('one list, one screen per leave type, and controls that stay where they are',
     });
     expect(room.page, `${at}: the page itself stays`).toBe(0);
     if (room.long) expect(room.form, `${at}: the form scrolls`).toBe(60);
-    if (/entitlement-tables|leave-config\/policy|view=application/.test(at)) expect(room.long, `${at} is long enough to scroll`).toBe(true);
+    if (/view=(?:tables|policy|application)/.test(at)) expect(room.long, `${at} is long enough to scroll`).toBe(true);
     expect(await fixed(), at).toEqual(before);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -361,8 +361,8 @@ it('one list, one screen per leave type, and controls that stay where they are',
   await expect.poll(async () => {
     await nameBox.fill('Fictional');
     await nameBox.fill('Fictional Changed Name');
-    return page.evaluate(() => JSON.stringify(window.history.state ?? {}).includes('__aihrLeaveTypeUnsaved'));
-  }, { timeout: 60000 }).toBe(true);
+    return page.getByTestId('tab-save-says').innerText();
+  }, { timeout: 60000 }).not.toBe('');
   const stay = page.getByRole('button', { name: en.admin.leave.workspaceLeaveUnsavedStay, exact: true });
   const leave = page.getByRole('button', { name: en.admin.leave.workspaceLeaveUnsavedLeave, exact: true });
   await page.evaluate(() => window.history.back());

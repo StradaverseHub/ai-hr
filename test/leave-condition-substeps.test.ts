@@ -62,6 +62,7 @@ const here = dirname(fileURLToPath(import.meta.url));
  */
 const LEAVE_TYPE_SCREEN = [
   'app/admin/leave-config/types/page.tsx',
+  'app/admin/leave-config/types/leave-type-settings.tsx',
   'app/admin/leave-config/types/leave-type-tabs.tsx',
   'app/admin/leave-config/types/leave-type-sub-forms.tsx',
   'app/admin/leave-config/types/application-limits.tsx',
@@ -167,9 +168,10 @@ describe('ea12f4c1 · Criteria — no form on the leave type screen sets who is 
   });
 
   it('the Entitlement Table step reads the saved conditions, and Basic Information reads them for a No Balance leave type', () => {
-    const tablesPage = readFileSync(resolve(here, '../app/admin/leave-config/entitlement-tables/page.tsx'), 'utf8');
-    expect(tablesPage).toContain('<SavedConditionsBox');
-    expect(pageSrc).toContain('await SavedConditionsLine({ conditions })');
+    // 10581fd1 — each step's content is prepared in a file of its own beside its page.
+    const tablesStep = readFileSync(resolve(here, '../app/admin/leave-config/entitlement-tables/leave-type-tables-step.tsx'), 'utf8');
+    expect(tablesStep).toContain('<SavedConditionsBox');
+    expect(readFileSync(resolve(here, '../app/admin/leave-config/types/leave-type-settings.tsx'), 'utf8')).toContain('await SavedConditionsLine({ conditions })');
     // Read only: the component that names them draws no field and no button.
     const readOnly = readFileSync(resolve(here, '../app/admin/leave-config/types/eligibility-conditions.tsx'), 'utf8');
     for (const control of ['<input', '<select', '<button', '<form', '<textarea']) expect(readOnly, control).not.toContain(control);

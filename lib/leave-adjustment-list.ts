@@ -26,6 +26,16 @@ export type LeaveAdjustmentFilters = {
   search?: string;
 };
 
+/** 470dbc9d — Add Adjustment with one employee, and a leave type, chosen already: a link from an employee Generate Entitlement leaves
+ *  to HR. The page checks both again for whoever opens it, and leaves out what they may not choose. */
+export function adjustmentForHref(employmentId: string, leaveTypeId?: string | null): string {
+  return `${ADJUSTMENTS_NEW_HREF}?${new URLSearchParams({ employee: employmentId, ...(leaveTypeId ? { leaveType: leaveTypeId } : {}) })}`;
+}
+export function adjustmentForOf(values: Values): { employmentId: string | null; leaveTypeId: string | null } {
+  const id = (key: string) => (typeof values[key] === 'string' && UUID.test(values[key]) ? values[key].toLowerCase() : null);
+  return { employmentId: id('employee'), leaveTypeId: id('leaveType') };
+}
+
 const PARAMS = { companyId: 'company', leaveTypeId: 'leaveType', direction: 'direction', from: 'from', to: 'to', search: 'q' } as const;
 type Values = Record<string, string | string[] | undefined>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

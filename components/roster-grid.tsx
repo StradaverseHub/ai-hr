@@ -16,7 +16,11 @@ import { ActionButton } from '@/components/ui/action-button';
  *   · an un-rostered date shows the person's USUAL shift in grey, so the month reads as covered without
  *     rostering every day by hand. The precedence is lib/roster-month.ts's, which mirrors the engine's;
  *   · an Edit link per row opens that person's month on ITS OWN SCREEN (a57f0584 rev 2 — see below);
- *   · a date today or earlier prompts the administrator to confirm before it saves.
+ *   · a date today or earlier prompts the administrator to confirm before it saves;
+ *   · 274894d1 — a rest day that moves a public holiday asks first, with the new date. That question and the
+ *     past-date one are ONE dialog (components/roster-replacement-dialog.tsx). A cell with a public holiday or a
+ *     replacement public holiday near it is painted once the server has saved it; every other cell is painted
+ *     first, as before, and put back in the rare case that the server asks.
  *
  * WHO MAY CHANGE ANYTHING: only an HR administrator, and the grid now says so instead of implying
  * otherwise. Writing roster_assignment requires app.can_admin_employment → app.is_admin_for, so a
@@ -69,8 +73,9 @@ import { ActionButton } from '@/components/ui/action-button';
  *    separate decision nobody has asked about. A roster spanning every company no longer says whose
  *    employee a row is — the Company FILTER is the answer, and the plan said so before this was built.
  */
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { paginateRows } from '@/lib/pagination';
 import { ClientPager, useClientPageQuery } from '@/components/client-pager';
 
@@ -79,6 +84,9 @@ import { toast } from 'sonner';
 import { assignCellAction, bulkAssignAction } from '@/app/roster/actions';
 import { waitForRosterBulkJob } from '@/lib/roster-bulk-job-poll';
 import { ROSTER_WRITE_FAILED } from '@/lib/roster-bulk-job';
+import { useRosterReplacementQuestion } from '@/components/roster-replacement-dialog';
+import { useRosterChangeFeedback } from '@/components/roster-replacement-feedback';
+import type { RosterReplacementRow } from '@/lib/roster-replacement';
 import { RosterLegend } from '@/components/roster-legend';
 import { EmployeeCode } from '@/components/ui';
 import { shiftChipClass, shiftChipStyle } from '@/lib/shift-visual';
@@ -151,6 +159,12 @@ const DATE_W = 88;
 const HEAD_CLS = 'truncate bg-muted px-2 py-2 text-left text-[11px] font-medium uppercase tracking-wide';
 const CELL_MUTED = 'truncate bg-background px-2 py-1.5 text-xs text-muted-foreground';
 
+type DayContext = Record<string, { publicHoliday?: true; replacementHoliday?: true; approvedLeave?: 'full_day' | 'part_day' }>;
+const NO_CONTEXT: DayContext = {};
+/** 274894d1 — this many days either side of a cell are looked at for a public holiday before it is painted ahead of the server. It is
+ *  only a guess about what to draw first; whether a public holiday moves is the server's answer, always. */
+const HOLIDAY_REACH = 7;
+
 /**
  * Sticky left offsets, recomputed rather than constant because the read-only grid has fewer columns.
  *
@@ -180,7 +194,7 @@ export function RosterGrid({
   employees,
   shifts,
   initial,
-  dayContext = {},
+  dayContext = NO_CONTEXT,
   usual,
   isAdmin,
   today,
@@ -191,7 +205,7 @@ export function RosterGrid({
   employees: GridEmployee[];
   shifts: ShiftLite[];
   initial: Record<string, AssignedCell>;
-  dayContext?: Record<string, { publicHoliday?: true; replacementHoliday?: true; approvedLeave?: 'full_day' | 'part_day' }>;
+  dayContext?: DayContext;
   /** employmentId → the person's usual (default) shift, for the grey ghost cells. */
   usual: Record<string, UsualShift>;
   /** HR administrator. THE ONLY ROLE THAT MAY CHANGE ANYTHING HERE — see the file header. False renders
@@ -211,6 +225,17 @@ export function RosterGrid({
   const [brush, setBrush] = useState<Brush>(shifts[0]?.id ?? 'rest');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [rosterPending, startTx] = useTransition();
+  const router = useRouter();
+  const { run, dialog } = useRosterReplacementQuestion();
+  const { tellNotes, tellFailure } = useRosterChangeFeedback();
+  /** Cells whose change is on its way, with the brush. The second press of a double click ends here. */
+  const underWay = useRef(new Map<string, Brush>());
+  /** Cells that wait for the server before they are painted. */
+  const [checking, setChecking] = useState<ReadonlySet<string>>(new Set());
+  const bulkUnderWay = useRef(false);
+  /** Replacement public holidays given, moved or taken back on this screen, until the page is read again. */
+  const [moved, setMoved] = useState<{ base: DayContext; days: Record<string, boolean> }>({ base: dayContext, days: {} });
+  const isReplacement = (key: string) => (moved.base === dayContext ? moved.days[key] : undefined) ?? !!dayContext[key]?.replacementHoliday;
 
   const shiftById = useMemo(() => new Map(shifts.map((s) => [s.id, s])), [shifts]);
   const shiftIndex = (id: string) => shifts.findIndex((s) => s.id === id);
@@ -230,63 +255,136 @@ export function RosterGrid({
   /** Only an HR administrator can change the roster AT ALL — the database, not this flag, is the guard. */
   const canEdit = isAdmin;
   const isPast = (iso: string) => iso <= today;
-  /**
-   * The half of the past-date requirement that does work: confirm before overwriting a day that has
-   * probably already been attended. Only ever reached by an administrator.
-   *
-   * a57f0584 rev 2 KEPT THIS `window.confirm` DELIBERATELY. The confirm that went away with the row
-   * editor was the EDIT flow's ("set N dates for this employee?"), and it went away because the edit
-   * moved to a screen of its own where the Apply button says what it will do. This one is the PAST-DATE
-   * rule (requirement 9), it fires on a single click on a cell that is already painted, and there is no
-   * screen to move it to: a page transition per painted cell is not a confirmation, it is a different
-   * product. Replacing it with a dialog component is a separate change to make on purpose.
-   */
-  const confirmPast = (isoDates: string[]): boolean => {
-    const past = isoDates.filter(isPast);
-    if (past.length === 0) return true;
-    return window.confirm(t('pastConfirm', { count: past.length }));
+  const isHoliday = (key: string) => !!dayContext[key]?.publicHoliday || isReplacement(key);
+  const nearHoliday = (employmentId: string, iso: string) => {
+    const at = dates.findIndex((d) => d.iso === iso);
+    return dates.slice(Math.max(0, at - HOLIDAY_REACH), at + HOLIDAY_REACH + 1).some((d) => isHoliday(cellKey(employmentId, d.iso)));
+  };
+  const showMoved = (rows: readonly RosterReplacementRow[]) => {
+    if (rows.length === 0) return;
+    setMoved((m) => {
+      const days = { ...(m.base === dayContext ? m.days : {}) };
+      // One holiday can take the day another one leaves: first every day that is given up, then every new one.
+      for (const row of rows) if (row.from) days[cellKey(row.employmentId, row.from)] = false;
+      for (const row of rows) if (row.to) days[cellKey(row.employmentId, row.to)] = true;
+      return { base: dayContext, days };
+    });
   };
 
+  /**
+   * One cell. A date today or earlier has always asked before it is overwritten (requirement 9: it has probably been
+   * attended); 274894d1 made that question part of the one dialog and replaced `window.confirm`.
+   *
+   * WHAT IS PAINTED WHEN. Such a date, and a cell with a public holiday near it, is painted after the server answered.
+   * Everything else is painted at once and saved behind it. Whatever goes wrong, the cell shows what it showed before.
+   */
   const paint = (employmentId: string, iso: string) => {
     if (!canEdit) return;
-    if (!confirmPast([iso])) return;
     const key = cellKey(employmentId, iso);
+    const past = isPast(iso) ? 1 : 0;
+    const waits = past > 0 || nearHoliday(employmentId, iso);
+    const before = underWay.current.get(key);
+    if (before !== undefined && (waits || before === brush)) return;
+    underWay.current.set(key, brush);
     const prev = cells[key] ?? null;
-    setCells((c) => ({ ...c, [key]: cellFromBrush(brush) }));
-    startTx(async () => {
-      const r = await assignCellAction({ employmentId, shiftDate: iso, brush });
-      if (!r.ok) {
-        setCells((c) => ({ ...c, [key]: prev }));
-        toast.error(r.error);
-      }
-    });
+    const show = () => setCells((c) => ({ ...c, [key]: cellFromBrush(brush) }));
+    const undo = () => setCells((c) => ({ ...c, [key]: prev }));
+    const answered = () => setChecking((c) => { const n = new Set(c); n.delete(key); return n; });
+    const end = () => { if (underWay.current.get(key) === brush) underWay.current.delete(key); answered(); };
+    // Whether the cell shows the new day already. Its answer paints or takes back only its own press, never a later one's.
+    let painted = !waits;
+    if (painted) show();
+    else setChecking((c) => new Set(c).add(key));
+    startTx(() =>
+      run({
+        rest: brush === 'rest',
+        past,
+        ask: past > 0,
+        post: (answer) => assignCellAction({ employmentId, shiftDate: iso, brush, ...answer }),
+        asked: () => { if (painted) undo(); painted = false; answered(); },
+        cancelled: end,
+        settled: (r) => {
+          end();
+          if (!r.ok) {
+            if (painted) undo();
+            toast.error(r.error);
+            return;
+          }
+          if (!painted) show();
+          showMoved(r.rows ?? []);
+          tellNotes(r.notes ?? []);
+        },
+        failed: (error) => {
+          end();
+          if (painted) undo();
+          tellFailure(error);
+        },
+      }),
+    );
   };
 
   const applyBulk = () => {
-    if (!canEdit || selected.size === 0) return;
+    if (!canEdit || selected.size === 0 || bulkUnderWay.current) return;
+    bulkUnderWay.current = true;
     const empIds = [...selected];
     const isoDates = dates.map((d) => d.iso);
-    if (!confirmPast(isoDates)) return;
+    const past = isoDates.filter(isPast).length;
+    const waits = past > 0 || empIds.some((e) => isoDates.some((d) => isHoliday(cellKey(e, d))));
     const snapshot = cells;
-    setCells((c) => {
-      const n = { ...c };
-      for (const e of empIds) for (const d of isoDates) n[cellKey(e, d)] = cellFromBrush(brush);
-      return n;
-    });
-    startTx(async () => {
-      // The bar's writes run as a background roster job (app/roster/actions.ts bulkAssignAction): the brush stays
-      // painted while it runs, and its outcome is reported exactly as the synchronous action's was.
-      const r = await bulkAssignAction({ employmentIds: empIds, shiftDates: isoDates, brush });
-      // A brush queued behind another roster job starts by itself when that one ends; say so once.
-      let toldWaiting = false;
-      const job = r.ok && r.jobId ? await waitForRosterBulkJob('/roster/jobs', r.jobId, (j) => {
-        if (j.waiting && !toldWaiting) { toldWaiting = true; toast(tJob('queuedBehind')); }
-      }) : null;
-      if (!r.ok || (job && job.state !== 'completed')) {
-        setCells(snapshot);
-        toast.error(r.ok ? job?.error || ROSTER_WRITE_FAILED : r.error);
-      } else toast.success(t('bulkDone', { n: empIds.length }));
-    });
+    const show = () =>
+      setCells((c) => {
+        const n = { ...c };
+        for (const e of empIds) for (const d of isoDates) n[cellKey(e, d)] = cellFromBrush(brush);
+        return n;
+      });
+    const undo = () => setCells(snapshot);
+    const end = () => { bulkUnderWay.current = false; };
+    let painted = !waits;
+    if (painted) show();
+    startTx(() =>
+      run({
+        rest: brush === 'rest',
+        past,
+        ask: past > 0,
+        post: (answer) => bulkAssignAction({ employmentIds: empIds, shiftDates: isoDates, brush, ...answer }),
+        asked: () => { if (painted) undo(); painted = false; },
+        cancelled: end,
+        failed: (error) => {
+          end();
+          if (painted) undo();
+          tellFailure(error);
+        },
+        settled: (r) => {
+          if (!r.ok) {
+            end();
+            if (painted) undo();
+            toast.error(r.error);
+            return;
+          }
+          if (!painted) show();
+          startTx(async () => {
+            // The bar's writes run as a background roster job (app/roster/actions.ts bulkAssignAction): the brush stays
+            // painted while it runs, and its outcome is reported exactly as the synchronous action's was.
+            // A brush queued behind another roster job starts by itself when that one ends; say so once.
+            let toldWaiting = false;
+            const job = r.jobId ? await waitForRosterBulkJob('/roster/jobs', r.jobId, (j) => {
+              if (j.waiting && !toldWaiting) { toldWaiting = true; toast(tJob('queuedBehind')); }
+            }) : null;
+            end();
+            if (job && job.state !== 'completed') {
+              undo();
+              toast.error(job.error || ROSTER_WRITE_FAILED);
+              return;
+            }
+            toast.success(t('bulkDone', { n: empIds.length }));
+            tellNotes(r.notes ?? []);
+            // What became of the replacement public holidays stands above the roster, with the names of employees who got another
+            // day; the page is read again, so the days show where they are now.
+            if (job?.replacements) router.replace(`/roster?${editQuery ? `${editQuery}&` : ''}replacementJob=${job.id}`, { scroll: false });
+          });
+        },
+      }),
+    );
   };
 
   const toggle = (id: string) =>
@@ -326,6 +424,8 @@ export function RosterGrid({
   const pinned = pinnedLayout(canEdit);
 
   return (
+    <>
+    {dialog}
     <div className="space-y-3" aria-busy={rosterPending} data-action-region>
       <div className="flex flex-wrap items-center gap-3">
         <RosterLegend entries={legendEntries} active={brush} onChoose={canEdit ? setBrush : undefined} />
@@ -478,10 +578,11 @@ export function RosterGrid({
                 {dates.map((d) => {
                   const cell = resolve(e.employmentId, d.iso);
                   const weekend = isWeekendDate(d.iso);
-                  const context = dayContext[cellKey(e.employmentId, d.iso)];
+                  const key = cellKey(e.employmentId, d.iso);
+                  const context = dayContext[key];
                   const notes = [
                     ...(context?.publicHoliday ? [t('publicHoliday')] : []),
-                    ...(context?.replacementHoliday ? [t('replacementHoliday')] : []),
+                    ...(isReplacement(key) ? [t('replacementHoliday')] : []),
                     ...(context?.approvedLeave ? [t(context.approvedLeave === 'full_day' ? 'approvedLeave' : 'approvedPartLeave')] : []),
                   ];
                   const label = rosterCellLabel(cell, codeOf, t('rdCode'), t('offCode'));
@@ -497,8 +598,9 @@ export function RosterGrid({
                         <button
                           type="button"
                           onClick={() => paint(e.employmentId, d.iso)}
+                          aria-busy={checking.has(key) || undefined}
                           style={cell.kind === 'shift' ? shiftChipStyle(shiftById.get(cell.shiftId)?.color) : undefined}
-                          className={`${box} transition hover:ring-1 hover:ring-foreground/30`}
+                          className={`${box} transition hover:ring-1 hover:ring-foreground/30 aria-busy:cursor-progress aria-busy:opacity-60`}
                         >
                           {label}
                         </button>
@@ -518,6 +620,7 @@ export function RosterGrid({
         </table>
       </div>
     </div>
+    </>
   );
 }
 

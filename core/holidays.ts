@@ -55,7 +55,7 @@ import {holidayCalendarOnTx, holidayCalendarPeriodsByEmploymentTx, holidayCalend
 import {replacementHolidayDatesByEmployment,replacementHolidayCalendarProjectionsTx,type ReplacementHolidayCalendarProjection} from './holiday-replacement-read';
 import type {OriginalHoliday} from '../lib/holiday-replacement';
 import {companySegmentsForPeriod,companySegmentsForPeriodBulk,entitySegmentRow,tenureClampedCompanySegments,type CompanySegment} from './employment-company';
-import {sharedCalendarWindowInputs,stagedHomeReads,type CalendarWindowHoliday,type CalendarWindowInputs} from './calendar-window-inputs';
+import {readOriginalCalendarFactsTx,sharedCalendarWindowInputs,stagedHomeReads,type CalendarWindowHoliday,type CalendarWindowInputs,type OriginalCalendarFacts} from './calendar-window-inputs';
 // 0e276da0 — the calendar-coverage read at the foot of this file is SESSION-scoped (a screen asks it),
 // unlike every resolver above, which runs inside the caller's tx. `withTenant` is the only addition.
 import { withTenant, type SessionContext, type Tx } from '../db/client';
@@ -352,6 +352,24 @@ async function originalHolidayCalendarForWindow(p:HolidayWindow,reads:OriginalCa
  }
  return uniqueOriginalHolidays(result);
 }
+/** 274894d1 — the original calendars of many employments over one window, each exactly as `originalHolidayCalendarFor` answers it, worked out
+ *  from one statement for all of them and once per distinct set of determining inputs (`holidayMemoKey`): those of one calendar share the list. */
+export async function originalHolidayCalendarsTx(tx:Tx,p:{employmentIds:readonly string[];startDate:string;endDate:string}):Promise<Map<string,OriginalHoliday[]>>{
+ const ids=[...new Set(p.employmentIds)],facts=await readOriginalCalendarFactsTx(tx,ids,p.startDate,p.endDate),out=new Map<string,OriginalHoliday[]>();
+ const memo=new Map<string,OriginalHoliday[]>();
+ for(const employmentId of ids){
+  const window={employmentId,startDate:p.startDate,endDate:p.endDate},own=facts.get(employmentId);
+  if(!own){out.set(employmentId,await originalHolidayCalendarFor(tx,window));continue;}
+  if(!own.employment){out.set(employmentId,[]);continue;}
+  const reads=preloadedOriginalCalendarReads(own),{companyId,workState,holidayGroupId}=own.employment;
+  // A period that began before the window, or ends after it, is the same calendar inside it.
+  const calendarPeriods=(await reads.periods(window)).map(period=>({...period,validFrom:period.validFrom<p.startDate?p.startDate:period.validFrom,validTo:period.validTo&&period.validTo>p.endDate?null:period.validTo}));
+  const key=holidayMemoKey({companyId,workState,holidayGroupId,companySegments:await reads.segments(window),calendarPeriods});
+  let rows=memo.get(key);if(!rows){rows=await originalHolidayCalendarForWindow(window,reads);memo.set(key,rows);}
+  out.set(employmentId,rows);
+ }
+ return out;
+}
 export async function originalHolidayDatesFor(tx:Tx,p:HolidayWindow,pre?:CalendarWindowInputs|null){return new Set((await originalHolidayCalendarFor(tx,p,pre)).map(h=>h.date));}
 /** Effective holiday set: original calendar plus this employee's retained replacement projection. */
 export async function holidayDatesFor(tx:Tx,p:HolidayWindow,pre?:CalendarWindowInputs|null):Promise<Set<string>>{
@@ -531,7 +549,7 @@ function liveOriginalCalendarReads(tx: Tx): OriginalCalendarReads {
  *  that statement reads: `yearRow` is the employment ⋈ company (inner) ⋈ group ⋈ parent (left) row, and each holiday
  *  method filters the window's holiday rows (every row of its calendar years in its companies' countries) by its own
  *  WHERE, the company-subtree test being the owner's definer helper evaluated in that statement. Fresh rows each call. */
-function preloadedOriginalCalendarReads(w: CalendarWindowInputs): OriginalCalendarReads {
+function preloadedOriginalCalendarReads(w: OriginalCalendarFacts): OriginalCalendarReads {
   const original = (h: CalendarWindowHoliday): OriginalHoliday =>
     ({ id: h.id, date: h.holidayDate, name: h.name, holidayType: h.holidayType, tentative: h.tentative, active: h.active });
   const within = (h: CalendarWindowHoliday, from: string, to: string, country: string) => h.holidayDate >= from && h.holidayDate <= to && h.country === country;

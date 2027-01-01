@@ -116,8 +116,8 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
     const bar = readFileSync(resolve(here, '../app/admin/leave-config/types/tab-save.tsx'), 'utf8');
     const barStart = bar.indexOf('function TopBar(');
     expect(barStart).toBeGreaterThan(-1);
-    // The tab's bar, and the one of the step whose tables save themselves, are both that one drawing.
-    expect(bar.match(/<TopBar\b/g)).toHaveLength(2);
+    // 10581fd1 — one bar for every step, Entitlement Table included.
+    expect(bar.match(/<TopBar\b/g)).toHaveLength(1);
     expect(bar.indexOf('export function TabSaveBar(')).toBeGreaterThan(barStart);
     const discardIdx = bar.indexOf("{tLeave('discardChanges')}", barStart);
     const saveIdx = bar.indexOf("tLeave('save')", barStart);
