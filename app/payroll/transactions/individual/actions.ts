@@ -12,6 +12,7 @@ import {
   deriveIndividualTxnAmount,
   employeeDailyRateBasis,
   EmployeeDailyRateUnavailableError,
+  PayItemReadsSavedFormulaError,
   preloadEmployeeDailyRates,
   preloadOrpTotals,
   TxnEffectiveDateInvalidError,
@@ -82,6 +83,8 @@ const txnErrorValues = (e: unknown): { errorValues?: Record<string, string> } =>
   if (e instanceof PayrollExclusionCoversPeriodError) return { errorValues: { period: e.period } };
   // 7fbcc1e0 — whose entry it is and the date the daily rate was read on (the screen formats the date).
   if (e instanceof EmployeeDailyRateUnavailableError) return { errorValues: { employee: e.employeeName, date: e.date } };
+  // The ongoing items, worked out by a saved formula, that the amount reads.
+  if (e instanceof PayItemReadsSavedFormulaError) return { errorValues: { items: e.items.join(', ') } };
   return leftOn ? { errorValues: { leftOn } } : {};
 };
 
@@ -113,6 +116,10 @@ const txnErrorKey = (e: unknown): string =>
       ? e.reason === 'not_daily'
         ? 'dailyRateNotDaily'
         : 'dailyRateMissing'
+    : // The amount reads an ongoing item that a saved formula works out. Before the general branch below, which would
+      // send HR to the Pay Item's set-up, and the set-up is right: the amount is entered instead.
+      e instanceof PayItemReadsSavedFormulaError
+      ? 'readsSavedFormula'
     : // 2da9937a — a pay item that works its amount out from a keyed quantity, saved without one. Two keys
       // rather than one interpolated sentence: the screen resolves an error key with no values, and the
       // operator needs to be told WHICH box, not that a box is missing.

@@ -55,7 +55,7 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'narrowToNothingPayable','nothingPayableSkipKind','orpPricingStages','orpTotalClosure','orpTotalMembersOfRows','overallStatusOf','overtimeFormulaAmountCents','overtimeFormulaInputText',
   'overtimeFormulaPostedQuantity','overtimeLineKey','overtimeNaturalPricingUnit','overtimePayItemFits','overtimePayItemPricing','overtimePayItemQuantityUnit','overtimePayItemTreatmentMatches',
   'overtimePostedQuantity','overtimePostedQuantityDisplay','parseAdjustmentAmount','parseIndividualInquirySort','payAverageCells','payItemEntry',
-  'payItemFeedsOvertimeOrp','payItemMayCountInOrpTotal','payRuleAcceptsMinutes','payRuleAllowsDayByDay','payRuleDependencies','payRuleDerivesAmount',
+  'payItemFeedsOvertimeOrp','payItemMayCountInOrpTotal','payItemRowsReadBy','payRuleAcceptsMinutes','payRuleAllowsDayByDay','payRuleDependencies','payRuleDerivesAmount',
   'payRuleInputUnit','payRuleMayNeedOrpTotal','payRuleOrpTotals','payRuleQuantityAndRate','payRuleReadsFixedAllowanceTotal','payRuleReadsOperand','payRuleUsesProfileDailyRate',
   'payrollComponentRows','payrollCompensationEffectiveOn','payrollExclusionCoversDay','payrollExclusionCoversPeriod','payrollExclusionWindowCovers','payrollFrequencyOf',
   'payrollHistoryFailureReason','payrollImportedHistoryCoversPeriod','payrollImportedHistoryCycleFilter','payrollMonthRuns','payrollPeriodBounds',

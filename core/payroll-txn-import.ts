@@ -109,6 +109,7 @@ import {
   listPayrollCyclesForCompanies,
   priceIndividualTxnInputTx,
   EmployeeDailyRateUnavailableError,
+  PayItemReadsSavedFormulaError,
   EmployeeDailyRateRecurringError,
   PayRuleOneOffOnlyError,
   employeeDailyRateFacts,
@@ -195,6 +196,9 @@ export function txnImportReason(e: unknown): { reason: string; detail?: Record<s
   if (e instanceof EmployeeDailyRateUnavailableError) {
     return { reason: e.reason === 'not_daily' ? 'dailyRateNotDaily' : 'dailyRateMissing', detail: { employee: e.employeeName, date: e.date } };
   }
+  // The amount reads an ongoing item that a saved formula works out. Named, with the way to enter it, before the general
+  // formula refusal below.
+  if (e instanceof PayItemReadsSavedFormulaError) return { reason: 'readsSavedFormula', detail: { code: e.payItemCode, items: e.items.join(', ') } };
   if (e instanceof PayRuleOneOffOnlyError) return { reason: 'derivedAmountUnavailable' };
   // 7fbcc1e0 — a Fixed Transaction row on a Pay Item priced at the employee's own daily rate (the writer's refusal).
   if (e instanceof EmployeeDailyRateRecurringError) return { reason: 'employeeDailyRateRecurring', detail: { code: e.code } };

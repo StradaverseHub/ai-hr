@@ -64,7 +64,7 @@ export function transferErrorCode(e: unknown): TransferProblem {
   const name = e instanceof Error ? e.name : '';
   const known: Record<string, TransferProblem | undefined> = {
     TxnAfterLeavingDateError: 'afterLastDay', CompanyMismatchError: 'otherCompany', EmploymentNotInBatchScopeError: 'notInRun',
-    PayComponentCompanyError: 'payItem', PayComponentCalculationPendingError: 'payItem',
+    PayComponentCompanyError: 'payItem', PayComponentCalculationPendingError: 'payItem', PayItemReadsSavedFormulaError: 'payItem',
     EmploymentNotActiveInPeriodError: 'notEmployed', PayrollExclusionCoversPeriodError: 'excluded', ComponentRequiredError: 'payItem',
     InvalidTxnComponentError: 'payItem', AmountNotPositiveError: 'amount', DuplicateTxnRowError: 'duplicate', InvalidTxnDateError: 'date',
     TxnEffectiveDateInvalidError: 'date', TxnQuantityRequiredError: 'quantity', EmployeeDailyRateUnavailableError: 'dailyRate',
