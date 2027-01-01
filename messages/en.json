@@ -34008,7 +34008,7 @@
         "no": "Not backed"
       }
     },
-    "planRemarkOwnerHelp": "Only the reviewer responsible for overall plan feedback can edit this field. You can still comment on goals and record the career conversation.",
+    "planRemarkOwnerHelp": "The person's line manager writes this field. Someone who approves their KPIs writes it only when no line manager reviews the plan. You can still comment on goals and record the career conversation.",
     "moderationTable": {
       "title": "Review KPI results",
       "theirResult": "Their result",

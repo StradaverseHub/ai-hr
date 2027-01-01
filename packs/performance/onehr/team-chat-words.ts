@@ -12,7 +12,7 @@ export const TEAM_SAY = {
   band: 'I do not choose or move ratings or bands from here. Change them on the card.',
   unread: 'Nothing is done, because part of that would not be recorded. Ask for one thing at a time, for the person who is open. Start a comment with "Plan comment:", "Goal comment:" or "Career comment:". To record the talk as you close a plan, type "Close development plan on YYYY-MM-DD: what you agreed". The date and the words are optional.',
   remarkYours: 'Type "Plan comment: ..." to write it.',
-  remarkTheirs: 'It is written by the person who approves their KPIs.',
+  remarkTheirs: 'Their line manager writes it. Someone who approves their KPIs writes it only when no line manager reviews the plan.',
   nothingToAct: 'Nothing on this review is waiting for that from you.',
   whichAct: 'Which one?',
   propose: 'Check this, then press Confirm. Nothing is done yet.',

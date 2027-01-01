@@ -34008,7 +34008,7 @@
         "no": "Tidak disokong"
       }
     },
-    "planRemarkOwnerHelp": "Hanya penyemak yang bertanggungjawab terhadap maklum balas keseluruhan pelan boleh mengedit medan ini. Anda masih boleh mengulas matlamat dan merekodkan perbincangan kerjaya.",
+    "planRemarkOwnerHelp": "Medan ini ditulis oleh pengurus langsung pekerja. Pelulus KPI menulisnya hanya apabila tiada pengurus langsung yang menyemak pelan ini. Anda masih boleh mengulas matlamat dan merekodkan perbincangan kerjaya.",
     "moderationTable": {
       "title": "Semak keputusan KPI",
       "theirResult": "Keputusan mereka",

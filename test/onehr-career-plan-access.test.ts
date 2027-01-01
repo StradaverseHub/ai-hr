@@ -227,10 +227,10 @@ describe('Career Plan: whose answers they are', () => {
     // An administrator passes the older rule; only the audited action takes a plan back.
     expect(await refusal(set(a, { status: 'draft' }))).toMatch(/only through the reopen action/);
     expect(await set(self, { goals: goals.map((g) => ({ ...g, status: 'in_progress' })) })).toHaveLength(1);
-    // This person's KPIs have an approver, so the overall remark is the approver's; the manager records the talk and closes.
+    // The overall remark is the line manager's, though someone else approves this person's KPIs; the manager records the talk and closes.
     const at = async () => (await planRow(sharedPlanId)).revision;
     await expect(perf.reviewOnehrPlan(mgr, sharedPlanId, await at(), '', 'We talked', true)).rejects.toThrow('Write the overall remark');
-    await perf.reviewOnehrPlan(approverCtx, sharedPlanId, await at(), 'Agreed', '', false);
+    await expect(perf.reviewOnehrPlan(approverCtx, sharedPlanId, await at(), 'Agreed', '', false)).rejects.toThrow(/eligible line manager/);
     await perf.reviewOnehrPlan(mgr, sharedPlanId, await at(), 'Agreed', 'We talked', true);
     expect((await planRow(sharedPlanId)).status).toBe('closed');
     // What was agreed is final. A later talk may still be recorded by the reviewer, never by an administrator.
@@ -329,7 +329,6 @@ describe('Career Plan: whose answers they are', () => {
     for (const ctx of [self, mgr]) expect.soft(await refusal(setPlan(ctx, sharedPlanId, { goals: [...goals, goal('Extra')] }))).toMatch(/Shared development goals cannot be added or removed|Shared goal identities are immutable/);
     expect.soft(await refusal(setPlan(self, sharedPlanId, { acknowledgedAt: new Date() }))).toContain('Only a closed plan can be acknowledged');
     expect.soft(await refusal(setPlan(mgr, sharedPlanId, { acknowledgedAt: new Date() }))).toContain('Only the employee may acknowledge their plan');
-    await perf.reviewOnehrPlan(approverCtx, sharedPlanId, (await planRow(sharedPlanId)).revision, 'Agreed', '', false);
     await perf.reviewOnehrPlan(mgr, sharedPlanId, (await planRow(sharedPlanId)).revision, 'Agreed', 'We talked', true);
     expect.soft(await refusal(setPlan(mgr, sharedPlanId, { goals: goals.map((g) => ({ ...g, onJob: 'Rewritten' })) }))).toMatch(/A closed plan is final|(Closed plan definitions and remarks|Shared development plan definitions) are immutable/);
     expect.soft(await refusal(setPlan(mgr, sharedPlanId, { status: 'shared' }))).toMatch(/A closed plan is final|(Closed plan definitions and remarks|Shared development plan definitions) are immutable/);

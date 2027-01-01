@@ -9868,3 +9868,9 @@ Grade H appraisal, profile and added item steps, event records, journey feedback
 | Tag | Index | Timestamp | SQL SHA-256 |
 |---|---|---|---|
 | `20031_onehr_chair_talent` | `23431` | `1795495020031` | `66c5188977c5ecf1dffae4651a79cbdca8a38f9e56ba6c546c64bc48fa2ab040` |
+
+# Performance: who writes the overall Career Plan remark, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20032_onehr_plan_remark_line_manager` | `23432` | `1795495020032` | `b29322309c5a7653d2e7c831893cd1973da6f74960e8ddb0a0002865faab4b7b` |

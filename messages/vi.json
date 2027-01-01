@@ -34008,7 +34008,7 @@
         "no": "Chưa có minh chứng"
       }
     },
-    "planRemarkOwnerHelp": "Chỉ người đánh giá phụ trách phản hồi chung về kế hoạch mới có thể chỉnh sửa mục này. Bạn vẫn có thể nhận xét mục tiêu và ghi lại cuộc trao đổi nghề nghiệp.",
+    "planRemarkOwnerHelp": "Quản lý trực tiếp của nhân viên viết mục này. Người phê duyệt KPI chỉ viết khi không có quản lý trực tiếp nào đánh giá kế hoạch này. Bạn vẫn có thể nhận xét mục tiêu và ghi lại cuộc trao đổi nghề nghiệp.",
     "moderationTable": {
       "title": "Đánh giá kết quả KPI",
       "theirResult": "Kết quả của nhân viên",

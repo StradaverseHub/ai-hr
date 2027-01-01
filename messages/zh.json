@@ -34008,7 +34008,7 @@
         "no": "缺少支持"
       }
     },
-    "planRemarkOwnerHelp": "只有负责计划总体反馈的评审人可以编辑此字段。您仍可评论目标并记录职业发展对话。",
+    "planRemarkOwnerHelp": "此字段由员工的直属经理填写。仅当没有直属经理评审该计划时，才由 KPI 审批人填写。您仍可评论目标并记录职业发展对话。",
     "moderationTable": {
       "title": "评审 KPI 结果",
       "theirResult": "员工结果",
