@@ -110,12 +110,12 @@ it('the employee, the approver and HR read what is replaced before and after the
   };
   for (const look of LOOKS) {
     const [size, locale, theme] = look, name = `${size}-${locale}-${theme}`, page = await as(f.employee, look);
-    // Opened on a day outside the Annual Leave: no box. Then the dates are changed.
-    const dialog = await applied(page, `start=${day(4)}&applyEnd=${day(4)}`);
+    // Opened on two days outside the Annual Leave: no box. Then the dates are changed.
+    const dialog = await applied(page, `start=${day(4)}&applyEnd=${day(5)}`);
     expect(await page.getByTestId('annual-replacement').count(), `${name}: nothing to say about another day`).toBe(0);
     const places = () => dialog.evaluate((el) => {
       const top = el.getBoundingClientRect().top - el.scrollTop, inner = [...el.querySelectorAll('*')].find((one) => one.scrollHeight > one.clientHeight + 4 && getComputedStyle(one).overflowY !== 'visible');
-      return Object.fromEntries(['input[name="startDate"]', 'input[name="endDate"]', '[data-testid="leave-type-field"]', 'input[type="file"]', 'select[name="durationType"], input[name="durationType"]'].map((selector) => {
+      return Object.fromEntries(['input[name="startDate"]', 'input[name="endDate"]', '[name="leaveTypeId"]', '[name="durationType"]', 'input[type="file"]'].map((selector) => {
         const at = el.querySelector(selector)?.getBoundingClientRect();
         return [selector, at ? [at.left, at.top - top + (inner?.scrollTop ?? 0), at.width, at.height].map(Math.round).join(' ') : 'none'];
       }));
