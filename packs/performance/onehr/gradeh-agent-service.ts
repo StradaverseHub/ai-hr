@@ -6,14 +6,13 @@ import { z } from 'zod';
 import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { publicErrorMessage } from '../../../lib/public-error';
-import { RequestBudgetExceeded, takeRequestBudget } from '../../../lib/request-budget';
 import { assessmentAiConfigTx } from './ai-settings';
 import { listReply, parseAsk, people, spreadReply, subjectOf, type Ask, type HelperReply } from './gradeh-agent-model';
 import { checkGradehBuMove, gradehBuReview, type GradehBuReview } from './gradeh-buceo-service';
 import { HOD_STAGES, STAGE_BANDS, STAGE_WORD, type HodStage } from './gradeh-hod-model';
 import { checkGradehHodMove, gradehHodReview, type GradehHodStage } from './gradeh-hod-service';
 import { gradehTalentLabel } from './gradeh-model';
-import { CHAT_PER_MINUTE, CHAT_SLOW_SAY, chatGate } from './review-chat-gate';
+import { CHAT_SLOW_SAY, chatGate } from './review-chat-gate';
 
 const CLOSED = 'The deadline for this part has passed, so the helper is closed. You can still read everything on the page.';
 const OFF = "AI+ isn't switched on for this yet. Everything on the page still works.";
@@ -28,14 +27,13 @@ export async function gradehHelperOn(ctx: SessionContext): Promise<boolean> {
   return withPerformanceTenant(ctx, async (tx) => (await assessmentAiConfigTx(tx, ctx, 'calib')) !== null).catch(() => false);
 }
 
-/** The words to answer with instead, or null to carry on: the screen, the per-minute limit, the AI switch. */
+/** The words to answer with instead, or null to carry on: the shared limit and screen, then the AI switch. */
 async function gate(ctx: SessionContext, words: string): Promise<string | null> {
   try {
     const refused = await chatGate(ctx, words);
     if (refused) return refused;
-    await takeRequestBudget(['gradeh-helper', ctx.tenantId, ctx.userId!], CHAT_PER_MINUTE, 60);
   } catch (error) {
-    if (error instanceof RequestBudgetExceeded || (error instanceof Error && error.message === CHAT_SLOW_SAY)) return CHAT_SLOW_SAY;
+    if (error instanceof Error && error.message === CHAT_SLOW_SAY) return CHAT_SLOW_SAY;
     throw error;
   }
   return (await gradehHelperOn(ctx)) ? null : OFF;

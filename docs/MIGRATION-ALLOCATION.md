@@ -9862,3 +9862,9 @@ Grade H appraisal, profile and added item steps, event records, journey feedback
 | Tag | Index | Timestamp | SQL SHA-256 |
 |---|---|---|---|
 | `20030_onehr_csf_setup_pages` | `23430` | `1795495020030` | `8bfdc6fec8f345fbdfd3d933161a0e46032f3247db2b7f083827f68c115759d8` |
+
+# Performance: the Executive Chairman's talent chat, 1 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20031_onehr_chair_talent` | `23431` | `1795495020031` | `66c5188977c5ecf1dffae4651a79cbdca8a38f9e56ba6c546c64bc48fa2ab040` |
