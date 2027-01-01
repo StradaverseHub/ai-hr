@@ -41,7 +41,8 @@ const Y = Number(TODAY.slice(0, 4)), L = Y - 1, P = Y - 2;
 const LONG_TYPE = 'Extended Compassionate and Family Responsibility Leave', LONG_NAME = 'Muhammad Hafizuddin bin Abdul Rahman';
 const REASON = `My cousin's wedding in Kuching. ${'The family travels together and comes back on the last ferry of the week. '.repeat(14)}`.slice(0, 1000);
 const soon = <T,>(read: () => T | Promise<T>) => expect.poll(read, { timeout: 60_000 });
-const at = (page: Page) => Object.fromEntries(new URL(page.url()).searchParams.entries());
+/** The address of the tab. The employee list, which stays open beside it (1e25a432), keeps its own order and search there too. */
+const at = (page: Page) => Object.fromEntries([...new URL(page.url()).searchParams.entries()].filter(([key]) => !key.startsWith('picker')));
 const dialog = (page: Page) => page.getByRole('dialog');
 const links = (page: Page) => page.getByTestId('leave-history-details-link');
 

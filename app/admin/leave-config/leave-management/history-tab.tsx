@@ -20,6 +20,8 @@ const listCls = cn(
   '@max-3xl:px-4 @max-3xl:[overflow-wrap:anywhere]',
   '@3xl:@max-5xl:[&_:is(td,th):not(:first-child)]:pl-2! @3xl:@max-5xl:[&_:is(td,th):not(:last-child)]:pr-2!',
   '@3xl:@max-6xl:[&:lang(ta)_:is(td,th):not(:first-child)]:pl-1.5! @3xl:@max-6xl:[&:lang(ta)_:is(td,th):not(:last-child)]:pr-1.5!',
+  // 1440 wide with the employee list open (1e25a432).
+  '@3xl:@max-[53rem]:[&:lang(ta)_:is(td,th):not(:first-child)]:pl-1! @3xl:@max-[53rem]:[&:lang(ta)_:is(td,th):not(:last-child)]:pr-1!',
 );
 /** View Details stays at the end of the table whatever the words before it need. Its cells have the background of their row, or
  *  the words that slide under them would show through. */
