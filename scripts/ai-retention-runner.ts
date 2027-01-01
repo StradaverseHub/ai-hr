@@ -17,6 +17,8 @@ export async function runAiRetentionTick(owner: MaintenanceDatabase) {
     // AI change review records (migration 9510, ADR 2026-12-14 AI-native rebuild, S3): prepared records past their
     // expiry close as expired and their sealed input goes, in this same owner transaction. Records stay as audit.
     const changeReviews = await retireExpiredChangeReviewsTx(tx as unknown as Tx);
+    // The Executive Chairman's talent chats (migration 20300): gone six months after the last message, 500 a pass.
+    await tx.execute(sql`select app.onehr_chair_chats_purge()`);
     const [queue] = await tx.execute<{ remaining: boolean; oldest_age_seconds: number | null }>(sql`with oldest as (
       ${expiredAiCustodyQueueSql()}
       union all ${expiredTerasChatQueueSql()}

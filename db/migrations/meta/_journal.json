@@ -11299,6 +11299,13 @@
       "when": 1795495020030,
       "tag": "20030_onehr_csf_setup_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 23700,
+      "version": "7",
+      "when": 1795495020300,
+      "tag": "20300_onehr_chair_talent",
+      "breakpoints": true
     }
   ]
 }
