@@ -70,7 +70,7 @@ const roleContentWitness=new Map([
 export function nativePreflightContentWitness(role,requested){
  return roleContentWitness.get(role+':'+requested)??null;
 }
-const expectedCounts=Object.freeze({employee:30,manager:16,companyHR:72,groupHR:74});
+const expectedCounts=Object.freeze({employee:30,manager:16,companyHR:70,groupHR:72});
 const nativeRoutes=Object.freeze(Object.entries(routePools).flatMap(([role,routes])=>
  routes.map(requested=>{
   const compatibility=compatibilityRoutes.get(requested);

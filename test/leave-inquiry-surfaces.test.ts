@@ -128,8 +128,6 @@ describe('8ec63139, as c507f512 revision 5 leaves it: own leave is on this page 
     // Optional, so pages that have not adopted them are not forced to supply two more strings.
     expect(panel).toContain('selectAll?: string;');
   });
-
-});
 });
 
 describe('20c699f8 / 953be4b0: which employee an inquiry screen shows', () => {

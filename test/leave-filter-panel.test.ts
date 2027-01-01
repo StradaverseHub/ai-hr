@@ -308,6 +308,4 @@ describe('leave filter panel: i18n keys exist in en.json', () => {
       expect(en.leave.filters[key], `leave.filters.${key}`).toBeTruthy();
     }
   });
-
-});
 });

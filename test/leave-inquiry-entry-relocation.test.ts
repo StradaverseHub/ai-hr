@@ -134,7 +134,7 @@ describe('388e53c2 · every inbound pointer at /leave/tracker still resolves', (
     expect(read('components/planned-absences-grid.tsx')).toContain('back="/leave/tracker"');
     // A back whitelist compared by STRING EQUALITY: a miss falls through to /leave silently, and tsc sees
     // nothing. The union type on the dialog is the other half of the same guard.
-    expect(actions).toContain("if (backRaw === '/leave/tracker') back = '/leave/tracker?calendar=1';");
+    expect(actions).toContain("const back = formData.get('back') === '/leave/tracker' ? '/leave/tracker?calendar=1' : '/leave';");
     expect(read('components/leave/admin-cancel-leave-dialog.tsx')).toContain(
       "back: '/leave' | '/leave/tracker';",
     );

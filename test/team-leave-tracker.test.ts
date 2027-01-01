@@ -312,7 +312,7 @@ describe('every pointer at the old location follows the calendar', () => {
 
   it('the HR-admin cancel dialog returns to the calendar, and the action whitelists that surface', () => {
     expect(read('components/planned-absences-grid.tsx')).toContain('back="/leave/tracker"');
-    expect(read('app/leave/actions.ts')).toContain("if (backRaw === '/leave/tracker') back = '/leave/tracker?calendar=1';");
+    expect(read('app/leave/actions.ts')).toContain("const back = formData.get('back') === '/leave/tracker' ? '/leave/tracker?calendar=1' : '/leave';");
     // The cancel paths must also refresh the page they were posted from.
     expect(read('app/leave/actions.ts')).toContain("revalidatePath('/leave/tracker')");
   });
