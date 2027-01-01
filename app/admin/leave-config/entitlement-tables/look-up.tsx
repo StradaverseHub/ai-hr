@@ -8,7 +8,6 @@
  * The search is the employee picker's own (searchEmployeePicksAction), one page at a time.
  */
 import { useEffect, useRef } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAddressDrawer } from '@/components/leave/address-drawer';
 import { PagedSearchBox, PagedSearchPager, usePagedSearch } from '@/components/paged-search';
@@ -17,20 +16,20 @@ import { Drawer } from '@/components/ui/drawer';
 import { formatDmy } from '@/lib/date-display';
 import type { EmployeePick, SelectionCursor } from '@/packs/leave/service';
 import { searchEmployeePicksAction } from '../employee-picker-actions';
-import { addressWith, coverageViewFrom } from './coverage-address';
+import { coverageViewFrom } from './coverage-address';
 import { readEmployeeTablesAction } from './coverage-actions';
 import { DayField, askableDay } from './coverage-drawer';
 import { EmployeeTablesList, type FollowingTypes } from './employee-tables';
+import { useTablesSearchParams, writeTablesAddress } from './tables-address';
 import { useAnswer } from './use-answer';
 
 const BUTTON_ID = 'employee-look-up';
 const askTables = (question: string) => readEmployeeTablesAction(JSON.parse(question));
-const change = (next: Parameters<typeof addressWith>[1], how: 'pushState' | 'replaceState' = 'pushState') =>
-  window.history[how](null, '', addressWith(new URLSearchParams(window.location.search), next));
+const change = writeTablesAddress;
 
 export function EmployeeLookUp({ today, following, button = true }: { today: string; following: FollowingTypes; button?: boolean }) {
   const t = useTranslations('admin.entitlementCoverage');
-  const params = useSearchParams();
+  const params = useTablesSearchParams();
   const { employee, asOf } = coverageViewFrom(params);
   const open = employee !== null || params.get('lookup') === '1';
   const day = asOf && askableDay(asOf) && asOf !== today ? asOf : null;

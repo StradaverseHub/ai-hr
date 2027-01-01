@@ -15,6 +15,7 @@ import {
   nextSlot,
   SCHEDULE_HOURS,
   scheduleBlockOf,
+  scheduleBlockOnPage,
   scheduleHidden,
   scheduleHourLabel,
   scheduleMomentLabel,
@@ -83,9 +84,19 @@ describe('which leave types can be on a schedule', () => {
     // A method that builds up over the year, chosen before it did anything for this leave type: nothing uses it.
     expect(scheduleBlockOf(type({ accrualMethod: 'earned_monthly' }), false)).toBe('no_method');
   });
-  it('one with no yearly entitlement has no such section at all (D9); the others show why it is off', () => {
-    expect((['event', 'no_balance', 'replacement_credit'] as const).map(scheduleHidden)).toEqual([true, true, true]);
-    expect(([null, 'inactive', 'no_method'] as const).map(scheduleHidden)).toEqual([false, false, false]);
+  it('one that gives no days of its own has no such section at all (D9); the others show why it is off, 80f9d462: Event / Lifetime Quota too', () => {
+    expect((['no_balance', 'replacement_credit'] as const).map(scheduleHidden)).toEqual([true, true]);
+    expect(([null, 'event', 'inactive', 'no_method'] as const).map(scheduleHidden)).toEqual([false, false, false, false]);
+  });
+  it('80f9d462: on the page, what is chosen beside it counts before it is saved', () => {
+    const page = (over: Partial<Parameters<typeof scheduleBlockOnPage>[0]> = {}) => scheduleBlockOnPage({ stored: null, cycle: 'c2c', follows: false, hasMethod: true, ...over });
+    expect(page()).toBeNull();
+    // Chosen now, whatever is stored.
+    expect([page({ cycle: 'event' }), page({ follows: true }), page({ hasMethod: false })]).toEqual(['event', 'replacement_credit', 'no_method']);
+    // Stored, and put right on the page.
+    expect([page({ stored: 'event' }), page({ stored: 'no_method' }), page({ stored: 'replacement_credit' })]).toEqual([null, null, null]);
+    // Neither of these can be put right on this page.
+    expect([page({ stored: 'inactive' }), page({ stored: 'no_balance' }), page({ stored: 'inactive', hasMethod: false })]).toEqual(['inactive', 'no_balance', 'inactive']);
   });
 });
 

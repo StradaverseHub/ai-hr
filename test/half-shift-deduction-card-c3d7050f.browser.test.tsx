@@ -54,7 +54,7 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, { counting,
             id: '0aaaaaaa-0000-4000-8000-0000c3d7050f', name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c',
             counting, halfShiftFullDeduction: ticked,
           })}
-          sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+          sweep={{ leaveTypeName: 'Fictional Study Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           view="application"
           updateTypeAction={noop}

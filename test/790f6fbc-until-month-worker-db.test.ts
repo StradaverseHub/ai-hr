@@ -32,7 +32,6 @@ vi.mock('../lib/session', async (importOriginal) => ({
 }));
 
 import { openLeaveYearAction } from '../app/admin/actions';
-import { previewLeaveGenerationAction } from '../app/admin/leave/generate/actions';
 import { runBulkJobTick } from '../core/bulk-job-worker';
 import { createLeaveGenerationJob, leaveGenerationJobInput, leaveGenerationRequestOf, readLeaveCohortJob } from '../core/leave-cohort-job';
 import { leaveGenerationJobHandler } from '../core/leave-cohort-worker';
@@ -237,16 +236,11 @@ describe('the page’s own actions', () => {
     for (const [name, value] of Object.entries({ year: '2026', targetMode: 'criteria', ...entries })) data.append(name, value);
     return data;
   };
-  const asked = (untilMonth?: number) => previewLeaveGenerationAction({ year: 2026, leaveTypeIds: [], targetMode: 'criteria', criteria: {}, employmentIds: [], untilMonth });
   const sentTo = async (promise: Promise<unknown>) => promise.then(() => 'nowhere', (e: Error) => decodeURIComponent(e.message));
 
   it('queue the month HR chose, and nothing for a blank one', async () => {
     await w.monthlyAnnual();
     const aina = await w.hire('Fictional Aina');
-    // fed8129b: the screen is given the counts and one page of employees.
-    const { people, first } = await asked(9);
-    expect(people).toEqual({ total: 1, ready: 1, granted: 0, notEligible: 0, needsReview: 0 });
-    expect(first.rows.find((r) => r.employmentId === aina)?.summary?.find((l) => l.leaveTypeId === w.annual)?.summary).toMatchObject({ untilMonth: 9, additional: 9 });
     expect(await sentTo(openLeaveYearAction(form({ untilMonth: '9' })))).toMatch(/^NEXT_REDIRECT \/admin\/leave-config\/generate\?job=/);
     const [job] = await owner.db.select({ id: schema.bulkJob.id, input: schema.bulkJob.input }).from(schema.bulkJob);
     expect(job.input).toMatchObject({ year: 0, untilYear: 2026, untilMonth: 9 });
@@ -271,7 +265,6 @@ describe('the page’s own actions', () => {
       expect(where, JSON.stringify(entries)).toMatch(/error=/);
       expect(where.replaceAll('+', ' '), JSON.stringify(entries)).toContain(message);
     }
-    await expect(asked(12)).rejects.toThrow('December 2026 has not started');
     expect(await w.stored()).toEqual(before);
   });
 
@@ -282,7 +275,6 @@ describe('the page’s own actions', () => {
     for (const role of ['employee', 'manager'] as const) {
       state.session = { ...w.ctx, userId: await createAppUser(b.tenantId, null, role), roles: [role], grants: undefined } as SessionContext;
       expect(await sentTo(openLeaveYearAction(form({ untilMonth: '9' }))), role).toMatch(/^NEXT_REDIRECT (?!.*job=)/);
-      await expect(asked(9), role).rejects.toThrow(/NEXT_REDIRECT/);
     }
     expect(await w.stored()).toEqual(before);
   });

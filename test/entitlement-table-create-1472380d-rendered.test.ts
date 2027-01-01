@@ -119,7 +119,7 @@ it('creates a table with its employees and the overlap settled, all at once, on 
   };
   const load = async () => {
     await page.goto('about:blank');
-    expect((await page.goto(`${origin}/admin/leave-config/entitlement-tables?leaveType=${type.id}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    expect((await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
     await form.waitFor();
     await page.waitForFunction(() => { const el = document.querySelector('[data-testid="entitlement-create-select"]'); return !!el && Object.keys(el).some((k) => k.startsWith('__reactFiber')); });
     expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);

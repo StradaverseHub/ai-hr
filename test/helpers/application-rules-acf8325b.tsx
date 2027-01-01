@@ -36,7 +36,7 @@ export function mountRules(data: LeaveTypeTabsData, { locale = 'en', saveTab }: 
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={CATALOGUES[locale]} onError={(e) => { errors.push(e.message); }}>
       <LeaveTypeTabs
         type={type}
-        sweep={{ leaveTypeName: type.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        sweep={{ leaveTypeName: type.name, annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}
@@ -141,7 +141,8 @@ export const DRAWN_FOR: Record<string, Partial<LeaveTypeTabsData>> = {
   'Emergency Leave': { ...BASES.on, ...KINDS.emergency },
   'Replacement Leave': { ...BASES.on, ...KINDS.replacement },
 };
-/** The markup of those sections. The ids React makes up are counted anew, so another component above them changes nothing. */
+/** The markup of those sections. The ids React makes up are counted anew, so another component above them changes nothing. 10581fd1: a
+ *  card's form leaves the browser's own field messages to the one Save (`novalidate`), which draws nothing. */
 export function untouchedMarkup(over: Partial<LeaveTypeTabsData>, locale: Locale): Record<string, string> {
   const { container } = mountRules(ruleType(over), { locale });
   const out: Record<string, string> = {};
@@ -149,7 +150,7 @@ export function untouchedMarkup(over: Partial<LeaveTypeTabsData>, locale: Locale
     const section = container.querySelector(`[data-testid="${testId}"]`);
     if (!section) continue;
     const seen = new Map<string, string>();
-    out[testId] = section.outerHTML.replace(/_[rR]_[0-9a-z]+_|«[rR][0-9a-z]+»|:[rR][0-9a-z]+:/g, (id) => seen.get(id) ?? (seen.set(id, `id${seen.size + 1}`), seen.get(id)!));
+    out[testId] = section.outerHTML.replaceAll(' novalidate=""', '').replace(/_[rR]_[0-9a-z]+_|«[rR][0-9a-z]+»|:[rR][0-9a-z]+:/g, (id) => seen.get(id) ?? (seen.set(id, `id${seen.size + 1}`), seen.get(id)!));
   }
   return out;
 }

@@ -136,6 +136,8 @@ const ADJUSTMENT_SUB_SCREENS = [
 ];
 /** 3f49a779 — the page opened by the button at the top of the Replacement Credit list, a sub-screen in the same shape. */
 const CREDIT_SUB_SCREENS = ['app/admin/leave-config/leave-credit/new/page.tsx'];
+/** fed8129b revision 2 — the page opened by the button at the top of Generate Entitlement, a sub-screen in the same shape. */
+const GENERATE_SUB_SCREENS = ['app/admin/leave-config/generate/history/page.tsx'];
 const ADJUSTMENT_LIST = 'app/admin/leave-config/adjustments/list-screen.tsx';
 /** The file that draws a page: its own, but for the one the Leave Adjustments list and its history share. */
 const drawnBy = (rel: string) => (rel === 'app/admin/leave-config/adjustments/page.tsx' ? ADJUSTMENT_LIST : rel);
@@ -151,18 +153,18 @@ const PAGES = pages().filter(
     !TEMPLATE_SUB_SCREENS.includes(p) &&
     !SHARED_GROUP_SUB_SCREENS.includes(p) &&
     !ADJUSTMENT_SUB_SCREENS.includes(p) &&
-    !CREDIT_SUB_SCREENS.includes(p),
+    !CREDIT_SUB_SCREENS.includes(p) &&
+    !GENERATE_SUB_SCREENS.includes(p),
 );
 /**
  * a32e894e revision 4 — THE TWO ADDRESSES THAT ONLY DRAW ONE LEAVE TYPE'S SCREEN (or, without one, the list). They mount no
- * row of tabs themselves: the leave type's one header does, for whichever step is asked for. Entitlement Table draws that
- * same header when the address names a leave type, and its own heading and row when it does not. ef42c78b — Employee
+ * row of tabs themselves: the leave type's one header does, for whichever step is asked for. Entitlement Table is one
+ * of those steps (10581fd1); its page of every leave type has its own heading and row, and sends an address that names a leave type on. ef42c78b — Employee
  * Assignment, which did the same, is a redirect now.
  */
 const LEAVE_TYPE_HEADER = 'app/admin/leave-config/types/leave-type-screen-header.tsx';
 const LEAVE_TYPE_LIST = 'app/admin/leave-config/types/leave-type-list-screen.tsx';
 const OF_ONE_LEAVE_TYPE = ['app/admin/leave-config/types/page.tsx', 'app/admin/leave-config/policy/page.tsx'];
-const EITHER_WAY = ['app/admin/leave-config/entitlement-tables/page.tsx'];
 const MAP_SRC = read('components/leave-config-map.tsx');
 const MAP_CODE = stripComments(MAP_SRC);
 const CHILDREN = LEAVE_ADMIN_DESTINATIONS.children;
@@ -255,7 +257,7 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // r279 (3fbf7a02) — STILL ONE named exception. Balance Health took a map group, so it is on exactly
     // one row like every other route, and this loop needed no second exemption.
     expect(LEAVE_CONFIG_RECORDS_HREF).toBe('/admin/leave-config/records');
-    const subScreenRoutes = [...SHARED_GROUP_SUB_SCREENS, ...ADJUSTMENT_SUB_SCREENS, ...CREDIT_SUB_SCREENS].map(routeOf);
+    const subScreenRoutes = [...SHARED_GROUP_SUB_SCREENS, ...ADJUSTMENT_SUB_SCREENS, ...CREDIT_SUB_SCREENS, ...GENERATE_SUB_SCREENS].map(routeOf);
     for (const r of subScreenRoutes) expect(leaveConfig.routes, `${r} is on the screen key`).toContain(r);
     for (const r of leaveConfig.routes) {
       expect(onMap.filter((h) => h === r), r).toHaveLength(r === '/admin/leave-config/settings' || r === LEAVE_CONFIG_RECORDS_HREF || subScreenRoutes.includes(r) || Object.keys(IMPORT_ALIASES).some((p) => p.replace(/^app/, '').replace(/\/page\.tsx$/, '') === r) ? 0 : 1);
@@ -331,8 +333,8 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     }
     expect(read('app/admin/leave-config/shared-groups/form-page.tsx')).toContain("back={{ href: sharedGroupsRoot, label: t('back') }}");
     // 864b2f2d — the three pages behind Leave Adjustments' buttons: guarded, no tab row, a heading of their own and a back link.
-    // 3f49a779 — and the one behind the Replacement Credit list's button.
-    for (const rel of [...ADJUSTMENT_SUB_SCREENS, ...CREDIT_SUB_SCREENS]) {
+    // 3f49a779 — and the one behind the Replacement Credit list's button. fed8129b — and the one behind Generate Entitlement's.
+    for (const rel of [...ADJUSTMENT_SUB_SCREENS, ...CREDIT_SUB_SCREENS, ...GENERATE_SUB_SCREENS]) {
       const src = read(rel);
       expect(src, `${rel} keeps the screen's guard`).toContain('await requireAdmin()');
       expect(src).not.toContain('<LeaveConfigMap');
@@ -394,18 +396,20 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
 
   it('every page mounts the map exactly once with its own id, and the id\'s group is the page\'s row', () => {
     // a32e894e revision 4 — a leave type's screen draws the row once, with its own id. ef42c78b — the row is the numbered step
-    // bar, whose steps and addresses are this map's (leave-type-steps.tsx). 10581fd1 — each page draws it below the one header.
+    // bar, whose steps are this map's (leave-type-steps.tsx). 10581fd1 — the leave type's one page gives them to its one screen.
     const header = stripComments(read(LEAVE_TYPE_HEADER));
     expect(header).not.toContain('LeaveTypeStepBar');
     expect(stripComments(read('app/admin/leave-config/types/leave-type-steps.tsx'))).toContain("LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!.items");
     expect(header.match(/<nav /g) ?? [], 'the way back is its one navigation').toHaveLength(1);
     const types = stripComments(read(OF_ONE_LEAVE_TYPE[0]));
     expect(types.match(/<LeaveTypeScreenHeader/g) ?? [], 'one header for the tabs the page draws').toHaveLength(1);
-    // 565e61c4 — each view's tab, written once.
-    expect(types).toContain('const at = { type, current: STEP_OF_VIEW[view] };');
-    expect(types.match(/LeaveTypeStepBar\(at\)/g) ?? []).toHaveLength(1);
-    expect(types).toMatch(/STEP_OF_VIEW[^=]*= \{\s*type: 'leaveTypes',\s*policy: 'leavePolicy',\s*application: 'leaveApplicationRules',?\s*\}/);
-    expect(stripComments(read(OF_ONE_LEAVE_TYPE[1])), 'Leave Policy is that page, on its own tab').toContain('return LeaveTypesPage({');
+    // 565e61c4 — each view's step, written once.
+    expect(types.match(/leaveTypeStepsOf\(type, view\)/g) ?? []).toHaveLength(1);
+    const steps = stripComments(read('app/admin/leave-config/types/leave-type-steps.tsx'));
+    for (const [id, view] of [['leaveTypes', 'type'], ['leavePolicy', 'policy'], ['leaveApplicationRules', 'application'], ['entitlementTables', 'tables']]) {
+      expect(steps.split(`${id}: { view: '${view}', done: `), id).toHaveLength(2);
+    }
+    expect(stripComments(read(OF_ONE_LEAVE_TYPE[1])), 'Leave Policy without a leave type is that page').toContain('return LeaveTypesPage({');
     for (const rel of [...OF_ONE_LEAVE_TYPE, LEAVE_TYPE_LIST]) {
       expect(stripComments(read(rel)), `${rel} draws no row of its own`).not.toMatch(/<LeaveConfigMap|<nav /);
     }
@@ -413,10 +417,8 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
       const src = read(drawnBy(rel));
       const mounts = [...src.matchAll(/<LeaveConfigMap current="([a-zA-Z]+)" \/>/g)];
       expect(mounts, `${rel} must mount the tab row exactly once`).toHaveLength(1);
-      // The other arm, with a leave type in the address, is the same tab.
-      const ofOneType = [...src.matchAll(/const at = \{ type: screenType, current: '([a-zA-Z]+)' \} as const;/g)].map((m) => m[1]);
-      expect(src.match(/LeaveTypeStepBar\(at\)/g) ?? [], rel).toHaveLength(ofOneType.length);
-      expect(ofOneType, rel).toEqual(EITHER_WAY.includes(rel) ? [mounts[0][1]] : []);
+      // 10581fd1 — no page but the leave type's own draws its steps.
+      expect(src, rel).not.toMatch(/leaveTypeStepsOf|LeaveTypeStepBar|<LeaveTypeScreen/);
       const id = mounts[0][1] as MappedLeaveConfigScreenId;
       const own = rel.replace(/^app/, '').replace(/\/page\.tsx$/, '');
       expect(leaveConfigGroupOf(id).items.map((i) => i.href), `${rel} mounts a tab of another row`).toContain(own);
@@ -632,7 +634,8 @@ describe('§D · the moves, and what deliberately did not move', () => {
     // scroll from the operation it must never be confused with. It has a row and a page of its own now.
     const accrual = read('app/admin/leave-config/earned-accrual/page.tsx');
     const generate = read('app/admin/leave-config/generate/page.tsx');
-    const types = read('app/admin/leave-config/types/page.tsx');
+    // 10581fd1 — what the steps are drawn from has a file of its own beside the page.
+    const types = ['page.tsx', 'leave-type-settings.tsx'].map((file) => read(`app/admin/leave-config/types/${file}`)).join('\n');
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
     expect(accrual.match(/<EarnedAccrualDialog/g)).toHaveLength(1);
     // ONE PLACE, NOT TWO: a half-done move that leaves a second mount behind fails here.
@@ -689,9 +692,8 @@ describe('§D · the moves, and what deliberately did not move', () => {
       expect(types, `${gone} must have left the Entitlements screen with the pop-up`).not.toContain(gone);
     }
     // …and it is not handed into the leave type's tabs as a slot either, which would be the same defect by prop.
-    expect(types).toContain('<LeaveTypeTabs');
-    const workspaceMount = types.slice(types.indexOf('<LeaveTypeTabs'));
-    expect(workspaceMount.slice(0, workspaceMount.indexOf('/>'))).not.toContain('SharedGroup');
+    expect(types).toContain('<LeaveTypeScreen');
+    for (const file of ['page.tsx', 'leave-type-settings.tsx', 'leave-type-screen.tsx']) expect(read(`app/admin/leave-config/types/${file}`), file).not.toContain('SharedGroup');
   });
 
   it('the submenu row stays lit on its tabs: the two rows own exactly their other tabs (plus the named sub-screen)', () => {

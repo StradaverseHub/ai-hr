@@ -81,6 +81,18 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+/**
+ * THE BODY HAS A LOADING STATE OF ITS OWN, so a late one never takes the page away. Radix draws the panel one step after
+ * the page that opens it (its portal waits for the first layout effect). Contents rendered on the server are therefore
+ * first read in an urgent update, not in the navigation, which would have waited for them. If they have not arrived yet,
+ * React shows the nearest boundary: without this one that is the route's loading.tsx around the whole page, and the page
+ * behind the panel vanished for a moment and came back scrolled to the top (Leave Management, View Details).
+ */
+function LateBody() {
+  const t = useTranslations('common');
+  return <p role="status" className="route-loading text-sm text-muted-foreground">{t('loading')}</p>;
+}
+
 export function Drawer({
   open,
   onOpenChange,
@@ -215,7 +227,7 @@ export function Drawer({
             </div>
           </div>
           <div data-drawer-body="" className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-            {children}
+            <React.Suspense fallback={<LateBody />}>{children}</React.Suspense>
           </div>
           {footer ? (
             <div data-drawer-footer="" className="shrink-0 border-t border-border bg-popover px-5 py-3">

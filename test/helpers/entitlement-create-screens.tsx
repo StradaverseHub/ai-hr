@@ -17,12 +17,14 @@ export const FILTER_FIELDS = [
   { name: 'companyIds', label: 'Company', options: [{ value: 'c1', label: 'Cendana Office' }, { value: 'c2', label: 'Cendana Works' }] },
   { name: 'gradeIds', label: 'Job Grade', options: [{ value: 'g1', label: 'JG1' }, { value: 'g2', label: 'JG2' }] },
 ];
+/** The leave type's own carry forward. */
+export const TYPE_CARRY: ComponentProps<typeof CreateTable>['seedCarry'] = { method: 'fixed', days: 5, percent: null, expiryMode: 'months', expiryMonths: 3, expiryMonth: null, expiryDay: null };
 export const createProps = (over: Partial<ComponentProps<typeof CreateTable>> = {}): ComponentProps<typeof CreateTable> => ({
   leaveType: LEAVE_TYPE,
   today: CREATE_TODAY,
   maxTiers: 20,
   ownTierRules: null,
-  seedCarry: { method: 'fixed', days: 5, percent: null, expiryMode: 'months', expiryMonths: 3, expiryMonth: null, expiryDay: null },
+  seedCarry: TYPE_CARRY,
   carryFromYear: null,
   filterFields: FILTER_FIELDS,
   limitFields: FILTER_FIELDS,
@@ -98,7 +100,7 @@ export function createServer(over: { matching?: number; names?: string[]; other?
       settledChanged: decided.some((d) => d.employees !== d.was),
       employees: chosen ? matching - open.length - following(other.lineageId) : 0,
       leaving: joining ? [{ lineageId: other.lineageId, name: other.name, employees: joining, before: other.employees, after: other.employees - joining }] : [],
-      byEarlierGrade: 0, losing: 0, refusal: null, refusedTables: [],
+      byEarlierGrade: 0, losing: 0, refusal: null, refusedTables: [], typeCarry: TYPE_CARRY,
       ...over.check,
     };
     return { ok: true, value: { page, check: ask.after ? null : check } };

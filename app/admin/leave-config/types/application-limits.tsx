@@ -2,7 +2,7 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Check } from 'lucide-react';
+import { Check, TriangleAlert } from 'lucide-react';
 import { inputCls } from '@/components/ui';
 import { formatDayInput, normalizeDayFieldOnBlur } from '@/lib/day-format';
 import { durationsForMinimum, LEAVE_MINIMUM_ROWS, leaveMinimumRowOf, type LeaveMinimumRow } from '@/lib/leave-durations';
@@ -25,6 +25,8 @@ export type ApplicationLimits = {
   /** 'leave_year' | 'calendar_year' | 'employment'. NULL ⇒ leave year. */
   maxDaysPeriod: string | null;
   minDaysMessage: string;
+  /** d5444f97 — a No Balance leave type whose days are paid: only the yearly maximum can stop an employee. */
+  paidWithoutBalance: boolean;
 };
 
 /** The minimum that stands for each row, only to name what the row allows. */
@@ -51,6 +53,8 @@ function rowOfTyped(text: string): LeaveMinimumRow | null {
  * short application is there while a minimum is filled in. What the card posts did not change: Unlimited posts the maximum blank,
  * which clears it with its unit or period, and a hidden message is not posted, so it stays as saved. New is that a maximum left
  * empty under Limited is asked for, so nobody saves "no limit" without choosing it.
+ *
+ * d5444f97 — a paid leave type with No Balance and no yearly maximum says that nothing limits it. It stops nobody: HR may want it so.
  */
 export function ApplicationLimitsForm({ id, name, limits, emergency, action }: { id: string; name: string; limits: ApplicationLimits; emergency: boolean; action: Action }) {
   const t = useTranslations('admin.leave');
@@ -158,6 +162,7 @@ export function ApplicationLimitsForm({ id, name, limits, emergency, action }: {
           more={[t('conditionStep.applicationLimitHelp'), t('conditionStep.applicationLimitPeriodHelp')]}
           label={t('conditionStep.applicationLimitMaxLabel')}
           countedLabel={t('conditionStep.applicationLimitPeriodLabel')}
+          unlimitedNote={limits.paidWithoutBalance ? t('conditionStep.applicationLimitPaidNoBalance') : undefined}
         >
           <select id={yearly.countedId} name="maxDaysPeriod" defaultValue={limits.maxDaysPeriod ?? 'leave_year'} className={inputCls}>
             <option value="leave_year">{t('conditionStep.applicationLimitPeriodLeaveYear')}</option>
@@ -255,6 +260,7 @@ function MaximumSetting({
   more,
   label,
   countedLabel,
+  unlimitedNote,
   children,
 }: {
   testId: string;
@@ -265,6 +271,8 @@ function MaximumSetting({
   more: LongHelp;
   label: string;
   countedLabel: string;
+  /** What Unlimited means for this leave type, where HR should know it. */
+  unlimitedNote?: string;
   /** The list of what the maximum counts: its unit, or its period. */
   children: ReactNode;
 }) {
@@ -319,6 +327,17 @@ function MaximumSetting({
           </p>
         </div>
       </DependentSettings>
+      {/* Its place is kept under Limited, so only the maximum's own fold moves the page. */}
+      {unlimitedNote ? (
+        <p
+          data-testid={`${testId}-note`}
+          aria-hidden={limited || undefined}
+          className={cn('flex items-start gap-1.5 text-xs text-foreground', limited && 'invisible')}
+        >
+          <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-500" />
+          {unlimitedNote}
+        </p>
+      ) : null}
     </div>
   );
 }

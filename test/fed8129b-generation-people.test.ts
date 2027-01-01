@@ -8,7 +8,7 @@ import { INFORMATION_LEAVE_FIELDS } from '../lib/information-correction';
 import { GENERATION_WHY_SENTENCES, orderWhy, storedVerdict, whySentence, type GenerationWhy } from '../lib/leave-generation-people';
 import { NOT_INCLUDED_REASONS, generationLineVerdict, notIncludedVerdict, storedOutcome } from '../lib/leave-generation-results';
 import {
-  GENERATION_FAILURE_REASONS, GENERATION_NOT_GRANTED_REASONS, GENERATION_PERSON_STATUSES, countPeople, generationPairStatuses, generationPersonStatus, peopleInStatus, readGenerationPeople,
+  GENERATION_FAILURE_REASONS, GENERATION_NOT_GRANTED_REASONS, GENERATION_PERSON_STATUSES, GENERATION_REASON_DETAILS, countPeople, generationPairStatuses, generationPersonStatus, peopleInStatus, readGenerationPeople,
   statusLetter, statusOfLetter, type GenerationPersonStatus,
 } from '../lib/leave-generation-status';
 
@@ -76,9 +76,9 @@ describe('the reason', () => {
   });
 
   it('every reason has a sentence of its own', () => {
-    const codes = [...GENERATION_NOT_GRANTED_REASONS, ...GENERATION_FAILURE_REASONS, ...NOT_INCLUDED_REASONS, 'added', 'up_to_date', 'no_band', 'joined_after_month'];
+    const codes = [...GENERATION_REASON_DETAILS, ...GENERATION_NOT_GRANTED_REASONS, ...GENERATION_FAILURE_REASONS, ...NOT_INCLUDED_REASONS, 'added', 'up_to_date', 'no_band', 'joined_after_month'];
     for (const code of codes) {
-      const { key } = whySentence(why(code), false);
+      const { key } = whySentence(why(code));
       expect(Object.keys(GENERATION_WHY_SENTENCES)).toContain(key);
       if (code !== 'not_reached') expect([code, key]).not.toEqual([code, 'not_reached']);
       expect(whyInLog(why(code), 2026)).not.toMatch(/[{}]|undefined|null/);
@@ -90,6 +90,11 @@ describe('the reason', () => {
     expect(whyInLog(why('up_to_date', { days: 14, on: '2026-01-02' }), 2026)).toBe('14.00 days granted on 02-Jan-2026');
     expect(whyInLog(why('up_to_date', { days: 9, on: '2026-09-01', parts: true }), 2026)).toBe('9.00 days granted, the last on 01-Sep-2026');
     expect(whyInLog(why('no_entitlement'), 2026)).toBe('No Annual Leave entitlement table covers this employee');
+    // 470dbc9d: a run keeps which of the reasons it was, and what the sentence needs.
+    const table = { on: '2027-01-01', tableId: 'x', tableName: 'Annual Leave: Office' };
+    expect(whyInLog(why('no_table', { detail: { kind: 'no_table', on: '2027-01-01' } }), 2027)).toBe('Not in any Annual Leave table');
+    expect(whyInLog(why('no_tier', { detail: { kind: 'no_tier', ...table, years: 0, fromYears: 1 } }), 2027)).toContain('Annual Leave: Office');
+    expect(whyInLog(why('table_later', { detail: { kind: 'table_later', ...table, years: 3 } }), 2027)).toContain('01-Jan-2027');
     expect(whyInLog(why('information_correction_review', { on: '2026-03-01', fields: ['gradeId', 'confirmationDate'] }), 2026)).toBe(
       'Job Grade, Confirmation Date corrected from 01-Mar-2026. Check the days, then add them in Leave Adjustments.');
     expect(whyInLog(why('left_before_year', { hiredOn: '2020-01-02', terminatedOn: '2025-11-30' }), 2026)).toBe('Left on 30-Nov-2025, before 2026');

@@ -10,7 +10,7 @@ import {domainEvent,payComponent,payrollBatch,payrollIndividualTxn,payrollTxnImp
 import {adminCompaniesTx} from './read';
 import {isAdmin} from '../lib/authz-model';
 import {analyzeTxnImport,txnImportReason} from './payroll-txn-import';
-import {BatchNotDraftError,WRITABLE_BATCH_STATUSES,createIndividualTxnsBulkTx,dailyImportUsesProfileDays,deleteImportedIndividualTxnsTx,lockNativePayrollPeriodsTx,deriveIndividualTxnAmountTx,employeeDailyRateFactsTx,isEmployeeDailyRateRule,isProfileDailyRateCandidate,priceIndividualTxnInputTx,profileDailyRateDate,resolveDailyImportInput,type PayRule,type WritableBatchStatus} from '../packs/payroll/service';
+import {BatchNotDraftError,WRITABLE_BATCH_STATUSES,createIndividualTxnsBulkTx,dailyImportUsesProfileDays,deleteImportedIndividualTxnsTx,lockNativePayrollPeriodsTx,deriveIndividualTxnAmountTx,employeeDailyRateFactsTx,isEmployeeDailyRateRule,isProfileDailyRateCandidate,preloadOrpTotalsTx,priceIndividualTxnInputTx,profileDailyRateDate,resolveDailyImportInput,type PayRule,type WritableBatchStatus} from '../packs/payroll/service';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {detectIndividualImportMethod,parseIndividualImport} from '../lib/individual-txn-import-contract';
 import type {IndividualImportMethod,TxnImportPreview,TxnImportRow} from '../lib/payroll-txn-import-schema';
@@ -132,6 +132,11 @@ async function readStep(tx:Tx,ctx:SessionContext,id:string,scopeIds:string[],loc
  return {id:r.id,state:r.state,method:r.method,companyIds:r.company_ids,total:r.total,processed:r.processed,written:r.written,
   fileError:r.file_error,rows:r.rows??[],bindings:r.bindings??{}};
 }
+/** db45b286 — the transactions this import has already written. An ORP total does not count them while the rest of the same
+ * import is confirmed: its preview priced every row before any of them existed. */
+async function writtenByAttemptTx(tx:Tx,attemptId:string):Promise<string[]>{
+ return (await tx.select({id:outcomeTable.transactionId}).from(outcomeTable).where(and(eq(outcomeTable.attemptId,attemptId),eq(outcomeTable.state,'imported')))).flatMap(row=>row.id?[row.id]:[]);
+}
 /** A write transaction ran past the hard ceiling: it is rolled back and retried with fewer rows. */
 class StepOverrun extends Error {}
 /**
@@ -139,7 +144,7 @@ class StepOverrun extends Error {}
  * Rows of the same payee, run and cycle are written by one createIndividualTxnsBulkTx call (its own checks, one
  * insert and one event per row); a group the writer refuses is retried row by row, so each row keeps its own outcome.
  */
-async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,part:TxnImportRow[],bindings:Record<string,PayrollTxnImportBinding>,
+async function writeRows(tx:Tx,ctx:SessionContext,attemptId:string,method:IndividualImportMethod,part:TxnImportRow[],bindings:Record<string,PayrollTxnImportBinding>,
  fresh:Map<number,TxnImportRow>,resolvedRows:Map<number,ResolvedRow>,ceilingAt:number):Promise<IndividualImportOutcome[]>{
  const outcomes=new Map<number,IndividualImportOutcome>();
  const candidates:{row:TxnImportRow;resolved:ResolvedRow}[]=[];
@@ -168,6 +173,16 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
    if(isEmployeeDailyRateRule(rule))return [{employmentId:r.employmentId,date:r.txnDate}];
    return isProfileDailyRateCandidate(rule,r.unit,r.quantity)?[{employmentId:r.employmentId,date:profileDailyRateDate(entry,r.payPeriod,r.txnDate)}]:[];
   }));
+  // db45b286 — the ORP totals the rows priced from one were previewed with: one read for each month, run and cycle of this
+  // step, without the rows earlier steps of this same import wrote. So the amounts confirmed are the ones previewed, and
+  // processing adds the imported rows to the totals.
+  const exceptTxnIds=await writtenByAttemptTx(tx,attemptId);
+  const totalsKey=(r:ResolvedRow)=>[r.targetBatchId??'',r.companyId,r.payPeriod,r.intendedCycleId??''].join('|');
+  const byRun=new Map<string,ResolvedRow[]>();
+  for(const {resolved:r} of candidates)if(r.calculationMethod==null){const list=byRun.get(totalsKey(r));if(list)list.push(r);else byRun.set(totalsKey(r),[r]);}
+  const orpTotals=new Map<string,Awaited<ReturnType<typeof preloadOrpTotalsTx>>>();
+  for(const [key,rows] of byRun)orpTotals.set(key,await preloadOrpTotalsTx(tx,ctx,{companyId:rows[0].companyId,payPeriod:rows[0].payPeriod,batchId:rows[0].targetBatchId,cycleId:rows[0].intendedCycleId,exceptTxnIds,
+   rows:rows.map(r=>({componentId:r.componentId,employmentId:r.employmentId,date:r.txnDate}))}));
   const ready:typeof candidates=[];
   for(const c of candidates){
    const {resolved,row}=c;
@@ -193,14 +208,14 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
     }else if(resolved.calculationMethod==='formula'){
      if(rule?.kind!=='formula_builder')throw new IndividualImportError('previewChanged');
      const priced=await tx.transaction(savepoint=>priceIndividualTxnInputTx(savepoint,ctx,{componentId:resolved.componentId,employmentId:resolved.employmentId,companyId:resolved.companyId,payPeriod:resolved.payPeriod,txnDate:resolved.txnDate,
-      quantity:resolved.quantity,unit:resolved.unit,amount:0,method:'formula',cycleId:resolved.intendedCycleId??null,batchId:resolved.targetBatchId}));
+      quantity:resolved.quantity,unit:resolved.unit,amount:0,method:'formula',cycleId:resolved.intendedCycleId??null,batchId:resolved.targetBatchId,exceptTxnIds}));
      if(priced.amount.toFixed(2)!==row.amount)throw new IndividualImportError('previewChanged');
     }
     // A typed-amount item has nothing to re-price; a calculating item must still price to the previewed amount.
     // 7fbcc1e0 (plan revision 2) — and so must a daily-paid employee's Days row on an item with no calculation of its
     // own: priced again at the profile daily rate, refused by name if the employee is no longer paid by the day.
     else if(rule!=null||resolved.profileDailyRate){
-     const priced=await tx.transaction(savepoint=>deriveIndividualTxnAmountTx(savepoint,ctx,{componentId:resolved.componentId,employmentId:resolved.employmentId,companyId:resolved.companyId,payPeriod:resolved.payPeriod,quantity:resolved.quantity,unit:resolved.unit,effectiveDate:resolved.txnDate,dailyRates,
+     const priced=await tx.transaction(savepoint=>deriveIndividualTxnAmountTx(savepoint,ctx,{componentId:resolved.componentId,employmentId:resolved.employmentId,companyId:resolved.companyId,payPeriod:resolved.payPeriod,quantity:resolved.quantity,unit:resolved.unit,effectiveDate:resolved.txnDate,dailyRates,batchId:resolved.targetBatchId,cycleId:resolved.intendedCycleId,orpTotals:orpTotals.get(totalsKey(resolved)),exceptTxnIds,
       profileDailyRate:entry,...(resolved.profileDailyRate?{requireProfileDailyRate:true}:{})}));
      if(priced.derived&&priced.amount.toFixed(2)!==row.amount)throw new IndividualImportError('previewChanged');
      if(resolved.profileDailyRate&&!priced.derived)throw new IndividualImportError('previewChanged');
@@ -216,7 +231,7 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
    rows:target.map(({resolved:x})=>({kind:x.kind,componentId:x.componentId,txnDate:x.txnDate,amount:x.amount,quantity:x.quantity,unit:x.unit,notes:x.notes,source:'import',sourceRef:x.sourceRef,
     ...(x.calculationMethod?{calculationMethod:x.calculationMethod}:{})})),
    // 7fbcc1e0 (plan revision 2) — the layout's entry style, so a profile-daily-rate row is marked for re-pricing.
-   entry,
+   entry,orpTotals:orpTotals.get(totalsKey(r)),exceptTxnIds,
   });});
   for(const group of groups.values()){
    if(Date.now()>ceilingAt&&part.length>1)throw new StepOverrun();
@@ -323,7 +338,7 @@ export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:strin
   if(writable.length){
    records??=(await withTenant(ctx,tx=>tx.select({records:attempt.records}).from(attempt).where(eq(attempt.id,nominee.id))))[0].records;
    const checked=Date.now();
-   const fresh=await analyzeTxnImport(ctx,{kind:'individual',scopeIds:p.scopeIds,records,focus:new Set(writable)});
+   const fresh=await analyzeTxnImport(ctx,{kind:'individual',scopeIds:p.scopeIds,records,focus:new Set(writable),exceptTxnIds:await withTenant(ctx,tx=>writtenByAttemptTx(tx,nominee.id))});
    if(fresh.kind!=='individual')throw new IndividualImportError('templateMismatch');
    for(const row of safePreview(fresh.preview).rows)freshRows.set(row.rowNum,row);
    for(const [rowNum,row] of fresh.resolved)resolvedRows.set(rowNum,row);
@@ -355,7 +370,7 @@ export async function confirmIndividualImportStep(ctx:SessionContext,p:{id:strin
      // The bounded owner helper locks only these rows' immutable canonical identities.
      // Employment intentionally has no runtime UPDATE grant, so ordinary SELECT FOR SHARE is unavailable.
      if(lockable.length){try{await tx.execute(sql`select app.payroll_txn_import_lock_step_bindings(${r.id}::uuid,${intArray(lockable)}::int[])`);}catch{throw new IndividualImportError('previewChanged');}}
-     const outcomes=await writeRows(tx,ctx,r.method,part,nominee.bindings,freshRows,resolvedRows,started+INDIVIDUAL_IMPORT_STEP_CEILING_MS);
+     const outcomes=await writeRows(tx,ctx,r.id,r.method,part,nominee.bindings,freshRows,resolvedRows,started+INDIVIDUAL_IMPORT_STEP_CEILING_MS);
      await tx.insert(outcomeTable).values(outcomes.map(o=>({attemptId:r.id,rowNum:o.row.rowNum,tenantId:ctx.tenantId,state:o.state,transactionId:o.transactionId??null,outcome:o})));
      const processed=r.processed+outcomes.length,written=r.written+outcomes.filter(o=>o.state==='imported').length;
      if(processed>=r.total){

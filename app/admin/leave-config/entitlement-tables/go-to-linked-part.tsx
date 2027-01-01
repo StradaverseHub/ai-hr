@@ -11,14 +11,14 @@
  * The form (`#new-entitlement-table`) and a selection panel (`#select-<table>`) are brought into view by their own code.
  */
 import { useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { EMPLOYEE_COVERAGE_ID } from '@/lib/leave-configuration-tabs';
 import { goToSection } from './coverage-cards';
+import { useTablesSearchParams } from './tables-address';
 
 const isPart = (id: string) => id === EMPLOYEE_COVERAGE_ID || id.startsWith('table-');
 
 export function GoToLinkedPart() {
-  const params = useSearchParams();
+  const params = useTablesSearchParams();
   useEffect(() => {
     const id = window.location.hash.slice(1);
     if (isPart(id)) goToSection(id);

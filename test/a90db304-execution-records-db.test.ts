@@ -8,6 +8,9 @@
  *  - A reason is a code: no text of the database and no name reaches the record, the screen's answer or the log.
  *  - The records narrow by how a run was started, how it ended and a leave type. An administrator of one company sees the lines of
  *    its employees, and no totals of an automatic run, which covers every company.
+ *
+ * UPDATED FOR 470dbc9d revision 2, on purpose: in a manual run an employee whom no table holds is counted under Failed, because HR can
+ * correct it, and Not Granted is who nothing is due for. How the run ended does not change: Completed, as nothing went wrong in it.
  * All names are invented.
  */
 import { randomUUID } from 'node:crypto';
@@ -112,12 +115,12 @@ async function hrOf(companyId: string): Promise<SessionContext> {
 }
 
 describe.each(HOW)('a run made %s', (how) => {
-  it('nobody failed: Completed, though one employee was not granted; the ledger names the run', async () => {
+  it('nothing went wrong: Completed, though one employee is in no table; the ledger names the run', async () => {
     const { sick, aina, badrul, chitra } = await three();
     const first = await BY[how](everyone(undefined, { leaveTypeIds: [sick] }));
     const { row, results, log } = await read(first);
     expect(row).toMatchObject({ executionType: 'manual', employeeGroup: null, status: 'completed', failureReason: null, stopped: false });
-    expect(counts(row)).toEqual([3, 2, 1, 0]);
+    expect(counts(row)).toEqual([3, 2, 0, 1]);
     expect(results.failures).toEqual([]);
     expect(results.totals).toEqual({
       types: [{ leaveTypeId: sick, leaveTypeName: 'Sick Leave', added: 2, days: 28, upToDate: 0, notGranted: 1, failed: 0 }],
@@ -137,7 +140,7 @@ describe.each(HOW)('a run made %s', (how) => {
     // The same run again: the leave is there, nothing is added, and the counts of the first run stay what they were.
     const again = await read(await BY[how](everyone(undefined, { leaveTypeIds: [sick] })));
     expect(again.row.status).toBe('completed');
-    expect(counts(again.row)).toEqual([3, 2, 1, 0]);
+    expect(counts(again.row)).toEqual([3, 2, 0, 1]);
     expect(again.results.totals!.types[0]).toMatchObject({ added: 0, days: 0, upToDate: 2, notGranted: 1 });
     expect((await leaveGenerationRunAdded(w.ctx, { runId: again.row.id })).rows).toEqual([]);
     expect((await read(first)).results.totals!.types[0]).toMatchObject({ added: 2, days: 28 });
