@@ -916,6 +916,21 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
      }
      continue;
     }
+    // 11200 (274894d1 revision 2) gives every customer without one the version that always applies, and a new version asks for
+    // the check of each employee again (the queue's own trigger): one more generation, unclaimed, asked for now. Every original
+    // row is still there, and nothing else in any of them changes.
+    if(table==='public.replacement_holiday_queue'){
+     type QueueRow={tenant_id:string;employment_id:string;generation:number;requested_at:string};
+     const byEmployment=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as QueueRow;return [value.tenant_id+' '+value.employment_id,value] as const;}));
+     const before=byEmployment(original.rows),after=byEmployment(retained[table].rows);
+     expect(before.size,table+' has one row per employee').toBe(original.rows.length);expect(after.size,table+' keeps every employee').toBe(before.size);
+     for(const [id,row]of before){
+      const now=after.get(id)!;expect(now,table+' keeps '+id).toBeDefined();
+      expect(now,table+' asks once more for '+id).toEqual({...row,generation:Number(row.generation)+1,claimed_at:null,claimed_generation:null,requested_at:now.requested_at});
+      expect(Date.parse(now.requested_at),table+' asks for '+id+' now').toBeGreaterThan(Date.parse(row.requested_at));
+     }
+     continue;
+    }
     const counts=new Map<string,number>();for(const row of retained[table].rows)counts.set(row,(counts.get(row)??0)+1);
     for(const row of original.rows){expect(counts.get(row)??0,table+' retains each1069 PostgreSQL row image with multiplicity').toBeGreaterThan(0);counts.set(row,counts.get(row)!-1);}
    }

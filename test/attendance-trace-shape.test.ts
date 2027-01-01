@@ -12,10 +12,10 @@
  * which file was loaded first". One `import` that is later widened from a type to a value is all it takes,
  * and the symptom appears far from the edit. So the rule enforced here is the blunt one: NO imports at all.
  *
- * WHY THE SHAPES ARE PINNED. TraceDayType and TraceOtSplit are hand copies of core/attendance.ts's
- * `DayType` and core/attendance-calc.ts's `OtSplit`. A copy that silently falls behind its original is
+ * WHY THE SHAPES ARE PINNED. TraceDayType, TraceOtSplit and TraceDayUse are hand copies of core/attendance.ts's
+ * `DayType`, core/attendance-calc.ts's `OtSplit` and lib/day-type.ts's `DayUse`. A copy that silently falls behind its original is
  * worse than an import: the engine would write a bucket the panel cannot read, and only on the days that
- * used it. The two type-level assertions below are compile errors — `Expect<false>` does not type-check —
+ * used it. The three type-level assertions below are compile errors — `Expect<false>` does not type-check —
  * so a divergence fails `tsc --noEmit`, not just this file.
  *
  * No DB, no fixtures: everything here is source text and types.
@@ -27,11 +27,14 @@ import { describe, expect, it } from 'vitest';
 import {
   ATTENDANCE_TRACE_VERSION,
   isAttendanceTrace,
+  traceDayUse,
   type TraceDayType,
+  type TraceDayUse,
   type TraceOtSplit,
 } from '../core/attendance-trace';
 import type { DayType } from '../core/attendance';
 import type { OtSplit } from '../core/attendance-calc';
+import type { DayUse } from '../lib/day-type';
 
 // ── the compile-time half ───────────────────────────────────────────────────────────────────────────
 // Exported so no lint rule can decide an unused alias is dead and delete the guard.
@@ -39,6 +42,7 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Expect<T extends true> = T;
 export type TraceDayTypeStillMatchesDayType = Expect<Equal<TraceDayType, DayType>>;
 export type TraceOtSplitStillMatchesOtSplit = Expect<Equal<TraceOtSplit, OtSplit>>;
+export type TraceDayUseStillMatchesDayUse = Expect<Equal<TraceDayUse, DayUse>>;
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const source = readFileSync(join(ROOT, 'core/attendance-trace.ts'), 'utf8');
@@ -72,5 +76,15 @@ describe('the stored trace declares its version', () => {
     for (const junk of [null, undefined, 0, '', 'trace', [], true]) {
       expect(isAttendanceTrace(junk), `${JSON.stringify(junk)} is not a trace`).toBe(false);
     }
+  });
+});
+
+// 274894d1: a recorded day keeps both day types of its date. A day recorded before that has none and opens as before.
+describe('the day types a recorded day was worked out with', () => {
+  const day = (schedule: object) => ({ v: ATTENDANCE_TRACE_VERSION, schedule, punch: {} });
+  it('are read from a trace that has them, and absent from every other one', () => {
+    const dayUse: TraceDayUse = { used: 'rest_day', also: { kind: 'public_holiday', movedTo: '2026-11-09' } };
+    expect(traceDayUse(day({ dayUse }))).toEqual(dayUse);
+    for (const older of [day({}), { ...day({ dayUse }), v: ATTENDANCE_TRACE_VERSION + 1 }, null, undefined, 'trace']) expect(traceDayUse(older)).toBeUndefined();
   });
 });

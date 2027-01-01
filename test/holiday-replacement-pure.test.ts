@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
-import {addHolidayDays,allocateReplacementHolidays,type OriginalHoliday,type ReplacementPolicy,type ReplacementDayKind} from '../lib/holiday-replacement';
-import {todayInKualaLumpur} from '../lib/hr-date';
-const base=todayInKualaLumpur(),day=(n:number)=>addHolidayDays(base,n);
+import {ALWAYS_ON_FROM,addHolidayDays,allocateReplacementHolidays,type OriginalHoliday,type ReplacementPolicy,type ReplacementDayKind} from '../lib/holiday-replacement';
+// A Sunday before 01 Nov 2026: a saved version still decides those dates with its own terms (274894d1). From that day on see the last block.
+const base='2025-07-06',day=(n:number)=>addHolidayDays(base,n);
 const source=(id:string,n=0):OriginalHoliday=>({id,date:day(n),name:id,holidayType:'public',active:true,tentative:false});
 const policy:ReplacementPolicy={id:'policy',effectiveFrom:day(-7),regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:false,searchDays:7};
 function plan(kinds:ReplacementDayKind[],over:Partial<Parameters<typeof allocateReplacementHolidays>[0]>={}){
@@ -72,5 +72,30 @@ describe('replacement date decisions from original calendar and raw schedule',()
  });
  it('requires tentative and inactive sources to be reviewed',()=>{
   for(const value of [{tentative:true},{active:false}])expect(plan(['rest','full'],{sources:[{...source('uncertain'),...value}]})[0].reason).toBe('source_unconfirmed');
+ });
+});
+describe('from 01 Nov 2026 every public holiday on a rest day moves, whatever was saved (274894d1)',()=>{
+ const sunday='2026-11-08',on=(n:number)=>addHolidayDays(sunday,n);
+ const saved:ReplacementPolicy={...policy,effectiveFrom:'2026-06-01'};
+ const from=(date:string,kinds:ReplacementDayKind[],policies:ReplacementPolicy[],over:Partial<Parameters<typeof allocateReplacementHolidays>[0]>={})=>
+  plan([],{sources:[{...source('original'),date}],days:new Map(kinds.map((kind,n)=>[addHolidayDays(date,n),kind])),policies,...over})[0];
+ it('starts on 01 Nov 2026',()=>expect(ALWAYS_ON_FROM).toBe('2026-11-01'));
+ it('counts a half day and searches a year, also where the saved version says neither',()=>{
+  expect(from(sunday,['rest','half','full'],[saved])).toMatchObject({status:'allocated',date:on(1)});
+  expect(from(sunday,['rest',...Array<ReplacementDayKind>(20).fill('off'),'full'],[{...saved,searchDays:1}])).toMatchObject({status:'allocated',date:on(21)});
+  // The day before the start: the same version, with its own terms. 31 Oct 2026.
+  expect(from('2026-10-31',['rest','half','full'],[saved]).date).toBe('2026-11-02');
+  expect(from('2026-10-31',['rest','off','full'],[{...saved,searchDays:1}]).reason).toBe('search_exhausted');
+ });
+ it('moves it on every rest day and in every state',()=>{
+  const days:ReplacementDayKind[]=['rest','rest','full'];
+  expect(from('2026-11-07',days,[{...saved,restMode:'last_weekly_rest'}])).toMatchObject({status:'allocated',date:'2026-11-09'});
+  for(const state of ['Sabah','Sarawak','Selangor'])expect(from(sunday,['rest','full'],[{...saved,regime:'MY_EA_60D'}],{state})).toMatchObject({status:'allocated',date:on(1)});
+ });
+ it('takes no notice of a version that is switched off or of a company\u2019s own version',()=>{
+  const off={...saved,id:'off',effectiveFrom:'2026-11-05',confirmed:false},own={...saved,id:'own',companyId:'A',effectiveFrom:'2026-11-05',confirmed:false};
+  expect(from(sunday,['rest','full'],[saved,off,own],{sources:[{...source('original'),companyId:'A',date:sunday}]})).toMatchObject({policyId:'policy',status:'allocated',date:on(1)});
+  // Without any confirmed version of the organisation nobody has decided; migration 11200 leaves no organisation like that.
+  expect(from(sunday,['rest','full'],[off,own])).toMatchObject({status:'review',reason:'policy_unconfirmed'});
  });
 });

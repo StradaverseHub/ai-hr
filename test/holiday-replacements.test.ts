@@ -13,13 +13,14 @@ import {checkIn,checkOut,setAttendancePolicy,rawScheduleDaysTx,rawScheduleDayFac
 import {partitionAttendancePolicyWork} from '../packs/attendance/policy-partition';
 import {workingDatesForSpan,lockLeaveDependenciesTx} from '../packs/leave/service';
 import {holidayDatesFor,holidayDatesByEmployment,originalHolidayCalendarFor,holidayCalendarProvenanceFor} from '../core/holidays';
-import {adjustReplacementHoliday,reconcileReplacementHolidays,reconcileReplacementHolidaysTx,saveReplacementHolidayPolicy} from '../core/holiday-replacements';
+import {adjustReplacementHoliday,reconcileReplacementHolidays,reconcileReplacementHolidaysTx} from '../core/holiday-replacements';
 import {listReplacementHolidays,replacementHolidayHistory,replacementHolidayReviewRows} from '../core/holiday-replacement-read';
 import {addHolidayDays} from '../lib/holiday-replacement';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {setCompensation} from '../core/comp';
 import {sweepReplacementHolidayQueue} from '../scripts/replacement-holiday-sweep';
 import {BatchNotDraftError,createBatch,generatePayslips,prefillOvertimeFromAttendance} from '../packs/payroll/service';
+import {alwaysOn} from './helpers/replacement-holiday-fixture';
 let b:Base;
 const day=(n=0)=>addHolidayDays(todayInKualaLumpur(),n),dow=(date:string)=>new Date(date+'T00:00:00Z').getUTCDay()||7;
 beforeAll(migrateTestDb);afterAll(closeAll);beforeEach(async()=>{await resetDb();b=await seedBase();await owner.db.update(schema.company).set({defaultWorkState:'Selangor'}).where(eq(schema.company.id,b.companyId));});
@@ -28,7 +29,7 @@ async function fixture(extraRest:number[]=[]){
  const sh=await createShift(ctx,shiftInput),e=await hireEmployee(ctx,{person:{fullName:'Replacement fixture',primaryEmail:`${randomUUID()}@test.local`},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:day(-366)});await assignDefaultShift(ctx,{employmentId:e.employmentId,shiftId:sh.id});
  await setAttendancePolicy(ctx,{companyId:b.companyId,workStart:'09:00',workEnd:'18:00',breakMinutes:60,lateAfter:'09:00',halfDayBefore:'13:00',workingDays:[1,2,3,4,5,6,7]});
  const [h]=await owner.db.insert(schema.holiday).values({tenantId:b.tenantId,country:'MY',companyId:b.companyId,holidayDate:sourceDate,name:'Original public holiday'}).returning();
- await saveReplacementHolidayPolicy(ctx,{companyId:b.companyId,effectiveFrom:day(),regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:false,searchDays:30,reason:'Confirmed fictional company policy and calendar entitlement.'});
+ await alwaysOn(b.tenantId);
  return {ctx,sh,e,h,sourceDate,shiftInput};
 }
 const rows=async(employmentId:string)=>listReplacementHolidays(adminCtx(b),{employmentId});
@@ -45,7 +46,8 @@ describe('employee replacement owner and shared calendar',()=>{
   expect(provenance.originals).toContainEqual({id:f.h.id,companyId:b.companyId,date:f.sourceDate,holidayType:'public'});
   expect(provenance.replacements).toEqual([{id:row.id,employmentId:f.e.employmentId,companyId:b.companyId,sourceDate:f.sourceDate,replacementDate:replacement}]);
   const calendar=await withTenant(f.ctx,tx=>attendancePolicyCalendarTx(tx,{employmentId:f.e.employmentId,dates:[f.sourceDate,replacement]}));
-  expect(calendar).toMatchObject([{date:f.sourceDate,state:'known',dayClass:'publicHoliday',moneyDay:'holiday'},
+  // 274894d1, revision 2: the rest day counts on the public holiday that has moved; the public holiday itself is paid on the other date.
+  expect(calendar).toMatchObject([{date:f.sourceDate,state:'known',dayClass:'rest',moneyDay:'rest_day'},
     {date:replacement,state:'known',dayClass:'replacementHoliday',moneyDay:'holiday'}]);
   const replacementFact=calendar.find(fact=>fact.date===replacement)!;
   expect(replacementFact.state==='known'&&replacementFact.references).toContain(`replacement-holiday:${row.id}`);
@@ -154,7 +156,8 @@ describe('employee replacement owner and shared calendar',()=>{
   await setRuleShifts(f.ctx,{ruleId:group.id,shiftIds:[f.sh.id]});await setEmploymentScheduleGroup(f.ctx,{employmentId:f.e.employmentId,attendanceRuleId:group.id});
   await saveScheduleRotation(f.ctx,{ruleId:group.id,expectedRevision:(await getScheduleRotation(f.ctx,group.id)).revision,allowedShiftIds:[f.sh.id],cycle:{effectiveFrom:f.sourceDate,anchorDate:f.sourceDate,unit:'day',length:4,days:[{kind:'rest',shiftId:null},{kind:'off',shiftId:null},{kind:'half',shiftId:f.sh.id},{kind:'full',shiftId:f.sh.id}]}});
   const raw=await withTenant(f.ctx,tx=>rawScheduleDaysTx(tx,f.e.employmentId,day(1),day(4)));expect([...raw]).toEqual([[day(1),'rest'],[day(2),'off'],[day(3),'half'],[day(4),'full']]);
-  await reconcileReplacementHolidays(f.ctx,f.e.employmentId);expect((await rows(f.e.employmentId))[0]).toMatchObject({replacementDate:day(4),status:'allocated'});
+  await reconcileReplacementHolidays(f.ctx,f.e.employmentId);// A half day counts as a working day (always on since 274894d1, revision 2).
+  expect((await rows(f.e.employmentId))[0]).toMatchObject({replacementDate:day(3),status:'allocated'});
  });
  it('transactional input triggers drive the real automatic sweep and repeat passes remain inert',async()=>{
   const f=await fixture();
@@ -236,7 +239,6 @@ describe('employee replacement owner and shared calendar',()=>{
   const scoped:SessionContext={...f.ctx,userId,personId:person.id,grants:[{role:'hr_admin',companyId:otherCompany.id}]};
   expect(await withTenant(scoped,tx=>holidayCalendarProvenanceFor(tx,{employmentId:f.e.employmentId,startDate:f.sourceDate,endDate:day(3)}))).toEqual({originals:[],replacements:[]});
   expect(await listReplacementHolidays(scoped,{employmentId:f.e.employmentId})).toEqual([]);await expect(adjustReplacementHoliday(scoped,{allocationId:row.id,date:day(3),reason:'Outside company scope.'})).rejects.toThrow();
-  await expect(saveReplacementHolidayPolicy(scoped,{companyId:b.companyId,effectiveFrom:day(1),regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:false,searchDays:7,reason:'Forged cross-company policy.'})).rejects.toThrow('cannot administer');
   const foreign=adminCtx(await seedBase());expect(await listReplacementHolidays(foreign,{employmentId:f.e.employmentId})).toEqual([]);await expect(adjustReplacementHoliday(foreign,{allocationId:row.id,date:day(3),reason:'Outside tenant scope.'})).rejects.toThrow();
   expect(await withTenant(foreign,tx=>holidayCalendarProvenanceFor(tx,{employmentId:f.e.employmentId,startDate:f.sourceDate,endDate:day(3)}))).toEqual({originals:[],replacements:[]});
   expect((await rows(f.e.employmentId))[0]).toEqual(row);
@@ -253,14 +255,12 @@ describe('employee replacement owner and shared calendar',()=>{
 
 /** Authored actual policy/allocator/manual writer participation; all new cases remain UNRUN. */
 describe('replacement holiday protected source intervals',()=>{
- it.each(['policy','reconcile','reconcile-caller-tx','manual'] as const)
+ it.each(['reconcile','reconcile-caller-tx','manual'] as const)
  ('%s refuses with unchanged allocations/history/policy/queue/events while an employee interval is held',async command=>{
-  const f=await fixture(),policyDate=day(1);
+  const f=await fixture();
   if(command==='manual')await reconcileReplacementHolidays(f.ctx,f.e.employmentId);
   const allocations=await rows(f.e.employmentId),allocation=allocations[0];
-  const mutate=()=>command==='policy'
-   ?saveReplacementHolidayPolicy(f.ctx,{companyId:b.companyId,effectiveFrom:policyDate,regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:false,searchDays:31,reason:'Fictional next policy interval'})
-   :command==='manual'?adjustReplacementHoliday(f.ctx,{allocationId:allocation.id,date:null,reason:'Fictional unused replacement removal'})
+  const mutate=()=>command==='manual'?adjustReplacementHoliday(f.ctx,{allocationId:allocation.id,date:null,reason:'Fictional unused replacement removal'})
     :command==='reconcile-caller-tx'?withTenant(f.ctx,tx=>reconcileReplacementHolidaysTx(tx,f.ctx,f.e.employmentId))
      :reconcileReplacementHolidays(f.ctx,f.e.employmentId);
   const state=async()=>({
@@ -278,11 +278,7 @@ describe('replacement holiday protected source intervals',()=>{
   try{await started;await expect(mutate()).rejects.toThrow('Leave source is unavailable');expect(await state()).toEqual(before);}
   finally{release();clearTimeout(watchdog);await holder;}
   await mutate();const after=await state();
-  if(command==='policy'){
-   expect(after.policies).toHaveLength(before.policies.length+1);
-   expect(after.policies.find(row=>row.effectiveFrom===policyDate)?.searchDays).toBe(31);
-   expect(after.events).toHaveLength(before.events.length+1);
-  }else if(command==='manual'){
+  if(command==='manual'){
    expect(after.allocations.find(row=>row.id===allocation.id)).toMatchObject({manual:true,status:'not_required',replacementDate:null});
    expect(after.revisions).toHaveLength(before.revisions.length+1);expect(after.events).toHaveLength(before.events.length+1);
   }else{

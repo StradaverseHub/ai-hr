@@ -451,10 +451,11 @@ describe('F · the contract between the form and the server action', () => {
     expect(note.filter((name) => /^(\w+:)?h-\d+$/.test(name)).length).toBeGreaterThanOrEqual(1);
     expect(note.filter((name) => /^(\w+:)?(min-h-|max-h-|h-(auto|fit|min|max))/.test(name))).toEqual([]);
     expect(note.some((name) => /^h-\d+$/.test(name)), 'a height without a width condition').toBe(true);
-    // Six facts about the day, none of them conditional, and a line for "already filed" that is always there.
+    // Seven facts about the day, none of them conditional, and a line for "already filed" that is always there. The seventh is
+    // what is also true of the date (274894d1): it is there for every date, so that it moves nothing.
     const panel = code(APPLY);
     const facts = panel.slice(panel.indexOf('<dl '), panel.indexOf('</dl>'));
-    expect(facts.match(/<Fact\b/g)).toHaveLength(6);
+    expect(facts.match(/<Fact\b/g)).toHaveLength(7);
     expect(facts).not.toMatch(/&&\s*\(?\s*<Fact|\?\s*\(?\s*<Fact/);
     expect(panel).toContain("t('otApplyNothingFiled')");
   });

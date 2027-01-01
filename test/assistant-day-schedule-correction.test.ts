@@ -13,7 +13,8 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {createShift,assignDefaultShift} from '../core/roster';
 import {importPunchCsv} from './helpers/punch-import';
 import {saveOvertimePatternDraft,validateOvertimePatternActivation,activateOvertimePattern,saveOvertimePatternAssignment} from '../packs/attendance/overtime-patterns';
-import {saveReplacementHolidayPolicy,reconcileReplacementHolidays} from '../core/holiday-replacements';
+import {reconcileReplacementHolidays} from '../core/holiday-replacements';
+import {alwaysOn} from './helpers/replacement-holiday-fixture';
 import type {OvertimePattern} from '../lib/overtime-pattern-model';
 import {attendanceDayEditor,saveAttendanceDayEdit,attendancePolicyCalendarTx,workedDayKindForTx,setAttendancePolicy} from '../packs/attendance/service';
 import {dayScheduleCorrectionReviews as store,readDayScheduleCorrectionChoices as choices} from '../core/assistant-actions/day-schedule-correction-review-store';
@@ -89,13 +90,13 @@ it('confirms a genuine future Monday override and Auto reset against the retaine
  await assignDefaultShift(root(),{employmentId:target.employmentId,shiftId:base.id});
  await setAttendancePolicy(root(),{companyId:b.companyId,workStart:'08:00',workEnd:'17:00',breakMinutes:60,lateAfter:'08:00',halfDayBefore:'13:00',workingDays:[1,2,3,4,5,6,7]});
  const[original]=await owner.db.insert(s.holiday).values({tenantId:b.tenantId,country:'MY',companyId:b.companyId,holidayDate:sunday,name:'Fictional original Sunday public holiday'}).returning();
- await saveReplacementHolidayPolicy(root(),{companyId:b.companyId,effectiveFrom:today,regime:'company_confirmed',confirmed:true,restMode:'scheduled_rest',halfEligible:false,searchDays:30,reason:'Fictional confirmed replacement entitlement for this calendar fixture.'});
+ await alwaysOn(b.tenantId);
  await reconcileReplacementHolidays(root(),target.employmentId);
  const[replacement]=await owner.db.select().from(s.replacementHoliday).where(and(eq(s.replacementHoliday.employmentId,target.employmentId),eq(s.replacementHoliday.sourceHolidayId,original.id)));
  expect(replacement).toMatchObject({sourceDate:sunday,replacementDate:monday,status:'allocated',manual:false});
  const calendar=()=>withTenant(ctx,tx=>attendancePolicyCalendarTx(tx,{employmentId:target.employmentId,dates:[sunday,monday,tuesday]}));
  const expectedBefore=await calendar();
- expect(expectedBefore).toMatchObject([{date:sunday,state:'known',dayClass:'publicHoliday',moneyDay:'holiday'},{date:monday,state:'known',dayClass:'replacementHoliday',moneyDay:'holiday'},{date:tuesday,state:'known',dayClass:'normal',moneyDay:'workday'}]);
+ expect(expectedBefore).toMatchObject([{date:sunday,state:'known',dayClass:'rest',moneyDay:'rest_day'},{date:monday,state:'known',dayClass:'replacementHoliday',moneyDay:'holiday'},{date:tuesday,state:'known',dayClass:'normal',moneyDay:'workday'}]);
  const mondayFact=expectedBefore.find(row=>row.date===monday);expect(mondayFact?.state==='known'&&mondayFact.references).toContain(`replacement-holiday:${replacement.id}`);
  const preserved=()=>Promise.all([
   owner.db.select().from(s.holiday).orderBy(s.holiday.id),owner.db.select().from(s.replacementHoliday).orderBy(s.replacementHoliday.id),
