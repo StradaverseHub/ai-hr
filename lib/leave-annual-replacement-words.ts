@@ -45,6 +45,7 @@ export function annualReplacementWords(preview: AnnualReplacementPreview, p: {
     const dates = overlap.dates === null ? period : datesOf(overlap.dates);
     if (overlap.block === 'halfDay') stops.push({ key: audience === 'approver' ? 'blockedHalfDay' : own ? 'fullDayOwn' : 'fullDayOther', values: { type, dates } });
     else if (overlap.block === 'emergency') stops.push({ key: audience === 'approver' ? 'blockedEmergency' : own ? 'emergencyOwn' : 'emergencyOther', values: { type, dates } });
+    else if (overlap.inside) lines.push(overlap.dates === null ? { key: 'insideSomeDates', values: {} } : { key: 'insideDates', values: { dates, count: overlap.dates.length } });
     else if (overlap.dates === null) lines.push({ key: 'otherSomeDates', values: { period } });
     else lines.push({ key: own ? 'ownDates' : 'otherDates', values: { dates, count: overlap.dates.length, period } });
   }

@@ -13,6 +13,7 @@ import { annualReplacementMarksTx } from '../core/leave-annual-replacement';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { runBulkDecide } from '../lib/approvals-bulk';
 import { formatDmy } from '../lib/date-display';
+import { annualReplacementWords } from '../lib/leave-annual-replacement-words';
 import { LeavePreviewResponse } from '../lib/mobile-api/contract';
 import { LeaveRequestDetailV2 } from '../lib/mobile-api/v2/leave';
 import { TaskDecisionRefusal, TaskDetailV2 } from '../lib/mobile-api/v2/tasks';
@@ -118,31 +119,47 @@ describe('an approver who cannot see the employee', () => {
     expect(await reads(standIn.ctx)).toMatchObject({ sees: false, ledger: 0, person: before.person });
     expect((await annualReplacementsForApprovals(standIn.ctx, { requestIds: [illness], outside: true })).size).toBe(0);
   });
-  it('a named approver in another company: the same, and only while it is their turn', async () => {
+  /** Somebody in another company of the same customer. */
+  const elsewhere = async () => {
     const [second] = await owner.db.insert(schema.company).values({ tenantId: f.b.tenantId, legalName: 'Contoh Logistics Sdn Bhd' }).returning({ id: schema.company.id });
     const [department] = await owner.db.insert(schema.department).values({ tenantId: f.b.tenantId, companyId: second!.id, name: 'Fleet' }).returning({ id: schema.department.id });
-    const named = await f.hire('Fictional Named Approver', 'employee', { companyId: second!.id, departmentId: department!.id });
-    const leave = await f.annual(0, 3);
+    return f.hire('Fictional Named Approver', 'employee', { companyId: second!.id, departmentId: department!.id });
+  };
+  it('a named approver in another company: the dates and days of this application only, and only while it is their turn', async () => {
+    const named = await elsewhere(), leave = await f.annual(0, 3);
     await levels(named);
     const illness = await f.apply(1, 2);
     const asked = async (who: Person) => (await annualReplacementsForApprovals(who.ctx, { requestIds: [illness], outside: true })).get(illness);
     expect(await asked(named), 'before their turn').toBeUndefined();
     await f.approve(illness);
     expect(await reads(named.ctx)).toEqual({ sees: false, ledger: 0, annual: 0, person: 0 });
-    expect(await asked(named)).toEqual(TOLD);
+    // Not the other dates of the Annual Leave: nothing else shows them that leave.
+    expect(await asked(named)).toEqual({ overlaps: [{ annualStart: D(1), annualEnd: D(2), inside: true, dates: [D(1), D(2)], days: 2, unpaidDays: 0, block: null }], closedYear: null });
     expect(await asked(f.colleague), 'a colleague').toBeUndefined();
     await f.approve(illness, named.ctx);
     await moved(leave);
     expect(await reads(named.ctx)).toEqual({ sees: false, ledger: 0, annual: 0, person: 0 });
     expect(await asked(named), 'after their turn').toBeUndefined();
   });
-  it('whose working days they may not read: no dates and no count, and the approval works it out', async () => {
-    const standIn = await anotherManager();
+  it('whose working days they may not read: that it is replaced, without the dates or a count, and the approval works it out', async () => {
     await owner.db.update(schema.leaveType).set({ counting: 'working_days' }).where(eq(schema.leaveType.id, f.medical));
-    const { leave, illness } = await waiting();
-    expect((await annualReplacementsForApprovals(standIn.ctx, { requestIds: [], outside: true })).get(illness)).toEqual({ overlaps: [{ annualStart: D(0), annualEnd: D(3), dates: null, days: null, unpaidDays: 0, block: null }], closedYear: null });
+    const unknown = { dates: null, days: null, unpaidDays: 0, block: null };
+    // A stand-in for the employee's manager has the request in their ordinary list, and reads the employee's leave requests there.
+    const standIn = await anotherManager(), { leave, illness } = await waiting();
+    expect((await annualReplacementsForApprovals(standIn.ctx, { requestIds: [illness], outside: false })).get(illness)).toEqual({ overlaps: [{ annualStart: D(0), annualEnd: D(3), ...unknown }], closedYear: null });
     await f.approve(illness, standIn.ctx);
     await moved(leave);
+    // A named approver elsewhere reads nothing of the employee: they learn that it happens and no date of the Annual Leave.
+    const named = await elsewhere(), next = await f.annual(7, 10);
+    await levels(named);
+    const again = await f.apply(8, 9);
+    await f.approve(again);
+    const told = (await annualReplacementsForApprovals(named.ctx, { requestIds: [again], outside: true })).get(again)!;
+    expect(told).toEqual({ overlaps: [{ annualStart: D(8), annualEnd: D(9), inside: true, ...unknown }], closedYear: null });
+    expect(annualReplacementWords(told, { typeName: 'Medical Leave', audience: 'approver', last: true, locale: 'en', range: (from, to) => `${from} to ${to}` }).lines).toEqual([
+      { key: 'insideSomeDates', values: {} }, { key: 'approverReturnsSome', values: { type: 'Medical Leave' } }]);
+    await f.approve(again, named.ctx);
+    expect(await f.parts(next)).toEqual([[D(7), D(7), 1, 'approved'], [D(8), D(9), 2, 'cancelled'], [D(10), D(10), 1, 'approved']]);
   });
   it('somebody of another customer can neither read nor decide it', async () => {
     const { illness } = await waiting(), before = await f.rowsOf();

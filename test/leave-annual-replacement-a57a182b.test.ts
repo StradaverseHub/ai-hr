@@ -145,11 +145,18 @@ describe('what the employee and the approver read', () => {
     const lines = said(of(overlap({ dates: null, days: null })), 'approver')!.lines;
     expect(lines).toEqual(['Some of these dates are in the approved Annual Leave (18-Jan-2027 to 21-Jan-2027).', 'If you approve, the days on the same dates go back to the employee\'s Annual Leave. Until then nothing changes.']);
   });
+  it('an approver from outside reads the dates of this application, and not how long the Annual Leave is', () => {
+    const inside = { annualStart: day(18), annualEnd: day(19), inside: true as const };
+    expect(said(of(overlap(inside)), 'approver')!.lines).toEqual(['18-Jan-2027 and 19-Jan-2027 are in approved Annual Leave.', 'If you approve, 2 days go back to the employee\'s Annual Leave. Until then nothing changes.']);
+    expect(said(of(overlap({ ...inside, dates: null, days: null })), 'approver')!.lines[0]).toBe('Some of these dates are in approved Annual Leave.');
+    expect(said(of(overlap({ ...inside, dates: [day(18)], block: 'emergency' })), 'approver')!.lines).toEqual(['This Medical Leave cannot be approved yet. The Annual Leave on 18-Jan-2027 is part of an Emergency Leave application. Ask HR to cancel that Annual Leave first.']);
+  });
   it('nothing for an application that meets no Annual Leave', () => { expect([said(of(), 'own'), annualReplacementPlain(null, words('en') as never, { typeName: 'X', audience: 'own', last: true, locale: 'en' })]).toEqual([null, null]); });
 
   it.each(LOCALES)('%s has every sentence, with every value in it', (locale) => {
     const cases: AnnualReplacementPreview[] = [
       of(overlap()), of(overlap({ dates: [day(18)], days: 1 })), of(overlap({ days: 0, unpaidDays: 2 })), of(overlap({ days: 1, unpaidDays: 1 })), of(overlap({ dates: null, days: null })),
+      of(overlap({ inside: true })), of(overlap({ inside: true, dates: [day(18)], days: 1 })), of(overlap({ inside: true, dates: null, days: null })),
       of(overlap({ block: 'emergency' })), of(overlap({ block: 'halfDay' })), { overlaps: [overlap()], closedYear: { days: 1, endedOn: '2026-12-31' } },
     ];
     const seen = new Set<string>();

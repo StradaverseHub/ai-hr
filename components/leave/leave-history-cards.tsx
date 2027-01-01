@@ -16,7 +16,7 @@
  *
  * Substrate: read-only presentation → NO DomainEvent. // substrate: read-only, no event
  */
-import { type ReactNode, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -203,10 +203,11 @@ export function LeaveHistoryCards({
     <span className="mt-1 block text-xs text-muted-foreground" data-testid="leave-replacement">
       {r.text}
       {r.links.map((link) => (
-        <span key={link.href}>
-          {' · '}
-          <Link href={link.href} scroll={false} aria-label={link.label} className="font-medium text-primary underline underline-offset-2">{link.text}</Link>
-        </span>
+        <Fragment key={link.href}>
+          {' '}
+          {/* Underlined without the class `underline`: in a table the theme draws that one as a button of its own. */}
+          <span className="whitespace-nowrap">· <Link href={link.href} scroll={false} aria-label={link.label} className="font-medium text-primary [text-decoration-line:underline] underline-offset-2">{link.text}</Link></span>
+        </Fragment>
       ))}
     </span>
   );
@@ -290,7 +291,8 @@ export function LeaveHistoryCards({
                     {cellLabel(t('applications.applicationId'))}
                     <span className="font-mono text-xs">{e.applicationId}</span>
                   </td>
-                  <td className={cell}>
+                  {/* On a small screen the theme gives a cell one height; this one grows with its lines. */}
+                  <td className={`${cell} max-lg:h-auto! max-lg:min-h-11`}>
                     <span className="inline-flex flex-wrap items-center gap-1.5">
                       <span className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${badgeCls(e.statusKey)}`}>
                         {e.statusLabel}

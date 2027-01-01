@@ -132,8 +132,11 @@ export const annualReplacementReasonOf = (type: ReplacingType): AnnualReplacemen
 /** One approved Annual Leave application that an application of a ticked leave type meets, before the approval. An estimate: the
  *  approval works it out again under its locks. */
 export type AnnualReplacementOverlap = {
+  /** The period of the Annual Leave. With `inside`, only its part inside the application. */
   annualStart: string;
   annualEnd: string;
+  /** The reader decides from outside the employee's line and is not told that the Annual Leave has other dates. */
+  inside?: true;
   /** The dates that would be replaced, or that stop the approval (`block`), in order. Null: this reader is not told which, because
    *  the employee's working days are not theirs to read. */
   dates: string[] | null;

@@ -4913,6 +4913,8 @@
       "ownDates": "{dates} 在您已批准的年假（{period}）内。",
       "otherDates": "{dates} 在已批准的年假（{period}）内。",
       "otherSomeDates": "其中部分日期在已批准的年假（{period}）内。",
+      "insideDates": "{dates} 在已批准的年假内。",
+      "insideSomeDates": "其中部分日期在已批准的年假内。",
       "ownReturns": "此{type}获批准后，<b>{days} 天</b>会退回您的年假。在此之前不会有任何改变。",
       "otherReturns": "此{type}获批准后，<b>{days} 天</b>会退回员工的年假。在此之前不会有任何改变。",
       "approverReturns": "如果您批准，<b>{days} 天</b>会退回员工的年假。在此之前不会有任何改变。",

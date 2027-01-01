@@ -4913,6 +4913,8 @@
       "ownDates": "{dates} {count, plural, one {is} other {are}} in your approved Annual Leave ({period}).",
       "otherDates": "{dates} {count, plural, one {is} other {are}} in the approved Annual Leave ({period}).",
       "otherSomeDates": "Some of these dates are in the approved Annual Leave ({period}).",
+      "insideDates": "{dates} {count, plural, one {is} other {are}} in approved Annual Leave.",
+      "insideSomeDates": "Some of these dates are in approved Annual Leave.",
       "ownReturns": "When this {type} is approved, {days, plural, one {<b># day</b> goes} other {<b># days</b> go}} back to your Annual Leave. Until then nothing changes.",
       "otherReturns": "When this {type} is approved, {days, plural, one {<b># day</b> goes} other {<b># days</b> go}} back to the employee's Annual Leave. Until then nothing changes.",
       "approverReturns": "If you approve, {days, plural, one {<b># day</b> goes} other {<b># days</b> go}} back to the employee's Annual Leave. Until then nothing changes.",

@@ -97,6 +97,9 @@ it('the employee, the approver and HR read what is replaced before and after the
     const edge = box.getBoundingClientRect();
     return [...(edge.right > innerWidth + 0.5 || edge.left < 0 ? [`the box: ${edge.left} to ${edge.right}`] : []), ...[...box.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > edge.right + 0.5).map((el) => el.textContent)];
   });
+  /** What makes the page wider than its window: everything that reaches out of it and is not inside a list that scrolls by itself. */
+  const sticksOut = (page: Page) => page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => !el.closest('[data-approvals-table-scroll] > *') && el.getBoundingClientRect().right > innerWidth + 1)
+    .map((el) => `${el.tagName.toLowerCase()} to ${Math.round(el.getBoundingClientRect().right)}: ${el.textContent!.trim().slice(0, 60)}`).slice(0, 12));
   const sideways = (page: Page) => page.evaluate(() => { const main = document.querySelector('main')!; return Math.max(document.documentElement.scrollWidth - innerWidth, main.scrollWidth - main.clientWidth); });
 
   // ── 1. The employee applies. ──
@@ -169,9 +172,10 @@ it('the employee, the approver and HR read what is replaced before and after the
   for (const look of LOOKS) {
     const [size, locale, theme] = look, name = `${size}-${locale}-${theme}`, page = await as(f.manager, look);
     await open(page, '/approvals?category=leave', '[data-testid="annual-replacement"]');
-    checks[`${name} approvals`] = { runsOver: await runsOver(page), sideways: await sideways(page), said: await said(page) };
+    checks[`${name} approvals`] = { runsOver: await runsOver(page), sideways: await sideways(page), sticksOut: await sticksOut(page), said: await said(page) };
     save();
     expect.soft(await sideways(page), `${name}: the page does not slide sideways`).toBeLessThanOrEqual(1);
+    expect.soft(await runsOver(page), `${name}: the box is as wide as what shows of the list`).toEqual([]);
     if (locale === 'en') expect.soft(await said(page)).toBe(`Replaces approved Annual Leave ${both} are in the approved Annual Leave (${period}). If you approve, 2 days go back to the employee's Annual Leave. Until then nothing changes.`);
     await whole(page, `2-approvals-${name}`, 1000);
     await page.context().close();
@@ -200,8 +204,15 @@ it('the employee, the approver and HR read what is replaced before and after the
     const [size, locale, theme] = look, name = `${size}-${locale}-${theme}`, page = await as(f.employee, look), words = WORDS[locale].leave.annualReplacement;
     await open(page, '/leave/approval-status', '[data-testid="leave-replacement"]');
     const lines = (await page.getByTestId('leave-replacement').allInnerTexts()).map(plain);
-    checks[`${name} approval status`] = { lines, sideways: await sideways(page) };
+    // The line under the status stands free of what follows it, and its link is part of the sentence.
+    const crowded = await page.getByTestId('leave-history-row').evaluateAll((rows) => rows.flatMap((row) => {
+      const line = row.querySelector('[data-testid="leave-replacement"]')!.getBoundingClientRect(), action = row.querySelector('button')!.getBoundingClientRect();
+      const link = row.querySelector('[data-testid="leave-replacement"] a')?.getBoundingClientRect();
+      return [...(line.bottom > action.top && line.top < action.bottom && line.right > action.left && line.left < action.right ? [`the line ends at ${line.bottom}, View Details starts at ${action.top}`] : []), ...(link && link.height > 24 ? [`the link is ${link.height} high`] : [])];
+    }));
+    checks[`${name} approval status`] = { lines, crowded, sideways: await sideways(page) };
     save();
+    expect.soft(crowded, name).toEqual([]);
     expect.soft(await sideways(page), name).toBeLessThanOrEqual(1);
     // The Medical Leave, the part that was replaced, and the two parts that stay.
     expect.soft(lines.filter((line) => line.startsWith(words.replacedNote)), name).toHaveLength(1);
@@ -214,6 +225,7 @@ it('the employee, the approver and HR read what is replaced before and after the
     await page.getByRole('dialog').getByTestId('leave-replacement').waitFor();
     await expect.poll(() => new URL(page.url()).search).toContain(replacedPart);
     expect.soft(plain(await page.getByRole('dialog').innerText())).toContain(words.reason_sick_leave_approved);
+    if (locale === 'en') expect.soft(await page.getByRole('dialog').innerText(), 'nobody asked for it to be cancelled').not.toContain('Cancellation approved');
     await page.waitForTimeout(500);
     await shot(page, `3-status-panel-${name}`);
     await page.context().close();

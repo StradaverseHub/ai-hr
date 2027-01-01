@@ -324,6 +324,7 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
       : refusal === 'partly_approved' || (isPartial && r.status === 'approved') ? t('resubmit.useApplyPartly') : null;
     // a57a182b — what approved Sick Leave did to this application, or what this one did, in the place of who decided it.
     const note = replacementNote(list.replacements.get(r.id), (key, values) => tReplaced(key, values));
+    const replaced = note !== null && r.status === 'cancelled' && !!list.replacements.get(r.id)?.replacedBy;
     const cancelLevels = leaveStepLevels(pendingCancellation?.levels ?? []), waitingAt = cancelLevels.findIndex((level) => level.some((step) => step.status === 'pending'));
     return {
       id: r.id,
@@ -412,13 +413,14 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
         links: note.others.map((other) => ({ href: openHref(other.id), text: tReplaced('view'),
           label: tReplaced('viewLabel', { type: list.replacements.get(r.id)?.replacedBy ? tReplaced('approvedLeave') : tReplaced('annualLeave'), period: other.period }) })),
       },
-      approverLine: note && r.status === 'cancelled' ? null : (cancellations.get(r.id)?.cancelledAt ? cancellation?.lines[0] : null) ?? approverLine(r, trail, cancellations.get(r.id), lineDeps),
+      approverLine: replaced ? null : (cancellations.get(r.id)?.cancelledAt ? cancellation?.lines[0] : null) ?? approverLine(r, trail, cancellations.get(r.id), lineDeps),
       approvalProgress: approvalProgress(r, trail, cancellations.get(r.id), lineDeps),
       rejectionReason: rejection?.reason ?? null,
       // r302 fix pass (verifier defect 7): a per-date rejection's dates and reasons, formatted by the island —
       // never the event's audit string of raw ISO dates.
       rejectedDates: rejection && rejection.dates.length > 0 ? rejection.dates : null,
-      cancellation,
+      // a57a182b — nobody asked for it to be cancelled: the line under the status says what took its dates.
+      cancellation: replaced ? null : cancellation,
       // Partial Leave Cancellation (ADR-0065): a pending give-back request shows a pill in the panel.
       cancelPendingLabel: r.pendingCancellationId ? t('cancelPendingBadge') : null,
       documentHref: r.hasDocument ? `/me/leave/attachment/${r.id}?inline=1` : null,
@@ -435,7 +437,7 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
                 reason: rejection?.reason
                   ?? (rejection?.dates.map((d) => (d.reason ? `${formatDmy(d.date)}: ${d.reason}` : formatDmy(d.date))).join('; ') || null),
               }
-            : { status: 'cancelled', line: cancellation?.lines[0] ?? null }}
+            : { status: 'cancelled', line: replaced ? note!.text : cancellation?.lines[0] ?? null }}
           returnContext={returnContext}
           formAction={leaveResubmissionFormAction}
           submitAction={resubmitLeaveAction}

@@ -149,6 +149,8 @@ export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplica
     rows.length === 0 ? (
       <p className="px-4 py-5 text-center text-sm text-muted-foreground">{t('noPendingLeave')}</p>
     ) : (
+      // Measured by the box under a request (a57a182b), which is as wide as what shows of the table.
+      <div className="@container">
       <div className="overflow-x-auto" data-approvals-table-scroll="">
       <table className="w-full text-sm">
         <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -293,8 +295,9 @@ export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplica
             </tr>
             {replacements.has(r.id) && (
               <tr data-replacement-row={r.id}>
-                <td colSpan={8} className="px-4 pb-3 pt-0">
-                  <AnnualReplacementBox className="max-w-2xl" preview={replacements.get(r.id)} typeName={r.leaveType} audience={readAs?.(r) ?? 'approver'}
+                <td colSpan={8} className="px-4 pb-3 pt-2">
+                  {/* The table is wider than a small screen and scrolls; the box stays in the part that shows, and as wide as it. */}
+                  <AnnualReplacementBox className="sticky left-4 w-[calc(100cqw-2rem)] max-w-2xl" preview={replacements.get(r.id)} typeName={r.leaveType} audience={readAs?.(r) ?? 'approver'}
                     last={r.stepCount === 0 || r.currentStepIndex === r.stepCount - 1} />
                 </td>
               </tr>
@@ -304,6 +307,7 @@ export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplica
           ))}
         </tbody>
       </table>
+      </div>
       </div>
     )
   );

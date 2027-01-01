@@ -4913,6 +4913,8 @@
       "ownDates": "{dates} nằm trong Nghỉ phép năm đã duyệt của bạn ({period}).",
       "otherDates": "{dates} nằm trong Nghỉ phép năm đã duyệt ({period}).",
       "otherSomeDates": "Một số ngày này nằm trong Nghỉ phép năm đã duyệt ({period}).",
+      "insideDates": "{dates} nằm trong Nghỉ phép năm đã duyệt.",
+      "insideSomeDates": "Một số ngày này nằm trong Nghỉ phép năm đã duyệt.",
       "ownReturns": "Khi {type} này được duyệt, <b>{days} ngày</b> được trả lại cho Nghỉ phép năm của bạn. Cho đến lúc đó, không có gì thay đổi.",
       "otherReturns": "Khi {type} này được duyệt, <b>{days} ngày</b> được trả lại cho Nghỉ phép năm của nhân viên. Cho đến lúc đó, không có gì thay đổi.",
       "approverReturns": "Nếu bạn duyệt, <b>{days} ngày</b> được trả lại cho Nghỉ phép năm của nhân viên. Cho đến lúc đó, không có gì thay đổi.",

@@ -305,7 +305,7 @@ export function BulkSelectAllToggle() {
         onChange={() => (allOn ? clearAll() : selectAll(undefined, true))}
         ariaLabel={t('bulkSelectAll')}
       />
-      <span className="whitespace-nowrap">{t('bulkSelectAll')}</span>
+      <span className="min-w-0">{t('bulkSelectAll')}</span>
     </label>
   );
 }

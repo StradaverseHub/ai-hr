@@ -80,6 +80,18 @@ describe('which dates move', () => {
     expect(await f.chargedOnce()).toBe(true);
   });
 
+  it('a half-day shift on Saturday: each leave type keeps its own rule for it', async () => {
+    await owner.db.insert(schema.attendancePolicy).values({ tenantId: f.b.tenantId, companyId: f.b.companyId, workStart: '09:00', workEnd: '18:00', breakMinutes: 60, lateAfter: '09:15', halfDayBefore: '13:00', workingDays: [1, 2, 3, 4, 5], halfWorkingDays: [6] });
+    await counted('working_days', f.b.annualLeaveTypeId); await counted('working_days', f.medical);
+    await owner.db.update(schema.leaveType).set({ halfShiftFullDeduction: true }).where(eq(schema.leaveType.id, f.medical));
+    const leave = await f.annual(4, 7); // Friday 1, Saturday 0.5, Monday 1.
+    expect(await f.balance()).toEqual({ annual: 7.5, medical: 14 });
+    await f.approved(5, 5); // Medical Leave takes a whole day for it; Annual Leave gets back the half it had taken.
+    expect(await f.parts(leave)).toEqual([[D(4), D(4), 1, 'approved'], [D(5), D(5), 0.5, 'cancelled'], [D(7), D(7), 1, 'approved']]);
+    expect(await f.balance()).toEqual({ annual: 8, medical: 13 });
+    expect(await f.chargedOnce()).toBe(true);
+  });
+
   it('a half day at the start of the Annual Leave gives half a day back', async () => {
     const leave = await f.annual(0, 2, { halfDayEdge: 'first' });
     expect(await f.balance()).toEqual({ annual: 7.5, medical: 14 });

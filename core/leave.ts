@@ -7086,14 +7086,16 @@ async function replaceAnnualLeaveTx(
  *
  * A reader who cannot see the employee cannot read their working days either: where one of the two leaves counts those, they are
  * told that the dates are worked out at the approval, and get no count. Closed payroll is known only at the approval.
+ * `outside`: read for somebody who cannot read the Annual Leave itself; of its dates they get those inside the application only.
  */
-async function annualReplacementPreviewsTx(tx: Tx, met: readonly MetAnnualLeave[]): Promise<Map<string, AnnualReplacementPreview>> {
+async function annualReplacementPreviewsTx(tx: Tx, met: readonly MetAnnualLeave[], outside = false): Promise<Map<string, AnnualReplacementPreview>> {
   const calendarOnly = (leave: ChargeableLeave) => leave.counting === 'calendar_days' || leave.durationType !== 'full_day';
   const countable = met.filter((row) => row.visible || (calendarOnly(row.leave) && calendarOnly(row.annual)));
   const counted = await chargedLeaveDatesTx(tx, [...new Map(countable.flatMap((row) => [row.leave, row.annual]).map((leave) => [leave.id, leave])).values()]);
   const today = todayInKualaLumpur(), previews = new Map<string, AnnualReplacementPreview>();
   for (const row of met) {
-    const { leave, annual } = row, seen = { annualStart: annual.startDate, annualEnd: annual.endDate };
+    const { leave, annual } = row, seen = !outside ? { annualStart: annual.startDate, annualEnd: annual.endDate } : {
+      annualStart: annual.startDate > leave.startDate ? annual.startDate : leave.startDate, annualEnd: annual.endDate < leave.endDate ? annual.endDate : leave.endDate, inside: true as const };
     const preview = previews.get(leave.id) ?? { overlaps: [], closedYear: null };
     if (!countable.includes(row)) {
       preview.overlaps.push({ ...seen, dates: null, days: null, unpaidDays: 0, block: annual.grouped ? 'emergency' : null });
@@ -7115,7 +7117,7 @@ export const annualReplacementsForRequestsTx = async (tx: Tx, requestIds: readon
   annualReplacementPreviewsTx(tx, await annualLeaveMetByRequestsTx(tx, requestIds));
 /** The same for the applications that wait for the caller although they cannot see the employee (10420, 10430). */
 export const annualReplacementsWaitingOutsideTx = async (tx: Tx, requestId: string | null = null): Promise<Map<string, AnnualReplacementPreview>> =>
-  annualReplacementPreviewsTx(tx, await annualLeaveMetOutsideTx(tx, requestId));
+  annualReplacementPreviewsTx(tx, await annualLeaveMetOutsideTx(tx, requestId), true);
 /** Both for one list of approvals. `requestIds`: the listed applications of a ticked leave type, which are the only ones that can
  *  have an answer; `outside`: some of the list waits for the caller from outside their reporting line. Neither ⇒ nothing is read. */
 export async function annualReplacementsForApprovals(ctx: SessionContext, p: { requestIds: readonly string[]; outside: boolean }): Promise<Map<string, AnnualReplacementPreview>> {

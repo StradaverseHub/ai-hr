@@ -35,8 +35,9 @@ were charged for the same date. HR cancelled the Annual Leave by hand.
 9. **The approver's rights do not grow.** An approver who can decide the leave may not be able to read the Annual Leave. The
    decision reads and writes under the decision window of 10420 and 10430, for that employee and that transaction only. If the
    charge of an approved application cannot be read, the approval stops; it is never taken as 0 days. Before the decision, an
-   approver from outside the reporting line gets the dates and the number of days through `app.leave_replacement_waiting_outside`,
-   which answers only for the applications that wait for them. Nobody is told a balance. A refusal that would name the Annual Leave is
+   approver from outside the reporting line gets the dates of this application that are replaced and the number of days through
+   `app.leave_replacement_waiting_outside`, which answers only for the applications that wait for them. They are not told the
+   other dates of the Annual Leave and, where working days count, get neither dates nor a number. Nobody is told a balance. A refusal that would name the Annual Leave is
    given to them without its details.
 10. **Once.** The approval takes the tenant, configuration and employment locks that every leave decision takes. A second
     approval, or a cancellation at the same moment, finds the leave decided, and writes nothing. A request to cancel the

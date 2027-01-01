@@ -4913,6 +4913,8 @@
       "ownDates": "{dates} termasuk dalam Cuti Tahunan anda yang telah diluluskan ({period}).",
       "otherDates": "{dates} termasuk dalam Cuti Tahunan yang telah diluluskan ({period}).",
       "otherSomeDates": "Sebahagian tarikh ini termasuk dalam Cuti Tahunan yang telah diluluskan ({period}).",
+      "insideDates": "{dates} termasuk dalam Cuti Tahunan yang telah diluluskan.",
+      "insideSomeDates": "Sebahagian tarikh ini termasuk dalam Cuti Tahunan yang telah diluluskan.",
       "ownReturns": "Apabila {type} ini diluluskan, <b>{days} hari</b> dikembalikan ke Cuti Tahunan anda. Sehingga itu, tiada apa-apa berubah.",
       "otherReturns": "Apabila {type} ini diluluskan, <b>{days} hari</b> dikembalikan ke Cuti Tahunan pekerja. Sehingga itu, tiada apa-apa berubah.",
       "approverReturns": "Jika anda meluluskannya, <b>{days} hari</b> dikembalikan ke Cuti Tahunan pekerja. Sehingga itu, tiada apa-apa berubah.",

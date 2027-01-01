@@ -434,7 +434,7 @@ export default async function ApprovalsPage({
           // Header actions row (09cda965): Sort dropdown sits top-right. The bulk-approval item (fb99474b)
           // drops its global "Select all" toggle INTO this same flex row, to the LEFT of the sort control.
           actions={
-            <div className="flex items-center gap-3" data-approvals-header-actions>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-approvals-header-actions>
               <BulkSelectAllToggle />
               <ApprovalsSortControl value={sort} labels={sortLabels} />
             </div>
@@ -449,7 +449,7 @@ export default async function ApprovalsPage({
       {!focus&&<div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {summaryCards.map((c) => (
           <Card key={c.key} className="p-5">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
+            <div className="break-words text-xs font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
             <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">{c.value}</div>
           </Card>
         ))}
