@@ -33,3 +33,59 @@ export function holdBack(gate: BackGate): () => void {
   gates().add(gate);
   return () => void gates().delete(gate);
 }
+
+/** The entry of the history the browser is on, as far as it tells. */
+export type HistoryPlace = {
+  key: string;
+  /** Counted from the first entry of this site that stands without another site between. */
+  at: number;
+  /** The entry after this one, when it is of this document. */
+  next: string | null;
+  /** Going back from here stays in this document, or there is nothing to go back to. */
+  backStays: boolean;
+  /** Going forward from here stays in this document, or there is nothing to go forward to. */
+  forwardStays: boolean;
+};
+
+type HistoryEntry = { readonly key: string; readonly index: number; readonly sameDocument: boolean };
+type NavigationApi = {
+  readonly currentEntry: HistoryEntry | null;
+  /** How this document was last opened; also when it came back out of the browser's own cache. */
+  readonly activation?: { readonly navigationType: string } | null;
+  entries: () => readonly HistoryEntry[];
+  traverseTo: (key: string) => { committed: Promise<unknown>; finished: Promise<unknown> };
+};
+const api = () => (window as unknown as { navigation?: NavigationApi }).navigation;
+
+/**
+ * Null where the browser has no Navigation API: Safari before 26.2, Firefox before 147.
+ *
+ * `entries()` leaves out every page of another site, so the first entry in it need not be the first of the tab, nor the last one the
+ * last. Only when it names as many as `history.length` is nothing left out. Otherwise what is not seen counts as another document.
+ */
+export function historyPlace(): HistoryPlace | null {
+  const navigation = api();
+  const here = navigation?.currentEntry;
+  if (!navigation || !here || here.index < 0) return null;
+  const entries = navigation.entries();
+  const complete = window.history.length === entries.length;
+  const next = entries[here.index + 1];
+  return {
+    key: here.key,
+    at: here.index,
+    next: next?.sameDocument ? next.key : null,
+    backStays: here.index > 0 ? entries[here.index - 1]!.sameDocument : complete,
+    // A document just opened by a link or an address has nothing after it.
+    forwardStays: entries.slice(here.index + 1).every((entry) => entry.sameDocument) && (complete || ['push', 'replace'].includes(navigation.activation?.navigationType ?? '')),
+  };
+}
+
+/**
+ * Moves to an entry of this document by its name. By name and not by a number of steps: HR may press Back again before the browser has
+ * moved, and steps would add up to one too far. `refused` is called when it does not get there.
+ */
+export function returnToEntry(key: string, refused: () => void): void {
+  const moved = api()!.traverseTo(key);
+  moved.committed.catch(refused);
+  moved.finished.catch(() => {});
+}

@@ -567,7 +567,11 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   await expect.poll(address, soon).toBe(TYPES);
   // The browser's Back: from step to step it asks nothing, and out of the leave type it asks.
   const goBack = () => page.evaluate(() => window.history.back());
-  await page.getByTestId(`leave-type-open-${study}`).click();
+  // The address changes before the list answers to a click: until React has taken it over, a link opens a document of its own, which is
+  // the case of test/leave-type-back-10581fd1-rendered.test.ts.
+  const fromTheList = page.getByTestId(`leave-type-open-${study}`);
+  await expect.poll(() => fromTheList.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber'))), soon).toBe(true);
+  await fromTheList.click();
   await arrived('leave-type-scroll-body', 'opened from the list');
   await stepLink('leaveApplicationRules').click();
   await expect.poll(current, soon).toBe('leaveApplicationRules');

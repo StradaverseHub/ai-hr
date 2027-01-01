@@ -558,7 +558,11 @@ export function TabSavePanel({
   }, [forgetStepRefused]);
 
   // 5bd47b9c, 10581fd1 — the screen around it asks before unsaved changes are lost, names the steps, and can save.
-  useReportLeaveTypeUnsaved(leaveTypeId, dirty.size);
+  const changedNow = useCallback(() => {
+    for (const card of cards.current.values()) card.settle();
+    return dirtyRef.current.size;
+  }, []);
+  useReportLeaveTypeUnsaved(leaveTypeId, dirty.size, changedNow);
   const saveToLeave = useCallback(() => saving.current(true), []);
   useLeaveTypeSave(saveToLeave, useMemo(() => named(marks.unsavedSteps), [named, marks.unsavedSteps]));
 
@@ -574,13 +578,10 @@ export function TabSavePanel({
           const on = stepOf(card);
           return title === null ? [] : [on ? `${latest.current.named([on])}: ${title}` : title];
         }),
-      holdsChanges: () => {
-        for (const card of cards.current.values()) card.settle();
-        return dirtyRef.current.size > 0;
-      },
+      holdsChanges: () => changedNow() > 0,
       askToSaveFirst: () => setSaveFirst({ back: document.activeElement instanceof HTMLElement ? document.activeElement : null }),
     }),
-    [register, setDirty, requestSave],
+    [register, setDirty, requestSave, changedNow],
   );
   const state = useMemo<PanelState>(
     () => ({ leaveTypeId, ...marks, phase, toCorrect, general, notOpened: stepRefused.text, named, requestSave, discard }),

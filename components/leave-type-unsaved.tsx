@@ -19,6 +19,8 @@ export type SaveLeaveType = () => Promise<boolean>;
 
 export type LeaveTypeUnsavedReporter = {
   report: (key: string, changed: number) => void;
+  /** Lets the screen ask for the count at this moment, until the returned function is called. */
+  countsNow: (key: string, count: () => number) => () => void;
   ask: (go: () => void) => void;
   /** 10581fd1 — the same before a move by the program to an address of this screen, when that would lose something. Whether it went. */
   askFor: (href: string, go: () => void) => boolean;
@@ -55,14 +57,20 @@ export const useLeaveTypeHolds = (): ((key?: string) => boolean) => useContext(L
 /** Whether a leave type's screen is around this, and so asks before what is reported to it would be lost. */
 export const useInLeaveTypeGuard = () => useContext(LeaveTypeUnsavedContext) !== null;
 
-/** Report a count of unsaved changes to the screen around them, if there is one: this type's cards (all steps together), or one of
- *  the two parts above. */
-export function useReportLeaveTypeUnsaved(key: string, changed: number): void {
+/**
+ * Report a count of unsaved changes to the screen around them, if there is one: this type's cards (all steps together), or one of
+ * the two parts above.
+ *
+ * `changed` arrives with the drawing after the change, and on a busy page HR's Back can be there first. `count` answers at once, and
+ * the screen asks it too before it lets anything go. It can only add a question: it need not know everything `changed` counts.
+ */
+export function useReportLeaveTypeUnsaved(key: string, changed: number, count?: () => number): void {
   const reporter = useContext(LeaveTypeUnsavedContext);
   useEffect(() => {
     reporter?.report(key, changed);
   }, [reporter, key, changed]);
   useEffect(() => () => reporter?.report(key, 0), [reporter, key]);
+  useEffect(() => (count ? reporter?.countsNow(key, count) : undefined), [reporter, key, count]);
 }
 
 /** Offer the leave type's one Save to that question, with the steps that are not saved yet. */

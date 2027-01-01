@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { holdBack } from '@/lib/back-gate';
+import { historyPlace, holdBack, returnToEntry, type HistoryPlace } from '@/lib/back-gate';
 import { leaveTypeStepOfAddress } from '@/lib/leave-configuration-tabs';
 import { UNSAVED_GUARD_IGNORE_SELECTOR } from '@/lib/unsaved-changes';
 import { LeaveTypeUnsavedContext, NEW_TABLE_DRAFT, OPEN_TABLE, type LeaveTypeUnsavedReporter, type SaveLeaveType } from './leave-type-unsaved';
@@ -52,33 +52,45 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
   useEffect(() => {
     now.current = { hasUnsaved, draft, unsaved };
   }, [hasUnsaved, draft, unsaved]);
-  const holdsNow = useCallback((key?: string) => (key === undefined ? now.current.hasUnsaved : (now.current.unsaved[key] ?? 0) > 0), []);
+  /** What the parts answer when asked at once (see `useReportLeaveTypeUnsaved`). */
+  const counts = useRef(new Map<string, () => number>());
+  const holdsNow = useCallback(
+    (key?: string) =>
+      key === undefined ? now.current.hasUnsaved || [...counts.current.values()].some((count) => count() > 0) : (now.current.unsaved[key] ?? 0) > 0,
+    [],
+  );
   // Set once HR has answered, so nothing asks a second time on the way out.
   const leaving = useRef(false);
   /** Where the focus was when the question appeared: Stay gives it back. */
   const from = useRef<HTMLElement | null>(null);
   const question = useCallback((next: Pending) => {
-    from.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const at = document.activeElement;
+    // Back pressed again while the question is open: the focus is in it, and there is one question, for the last thing asked.
+    if (!at?.closest('[role="alertdialog"]')) from.current = at instanceof HTMLElement ? at : null;
     setPending(next);
   }, []);
 
   const report = useCallback((key: string, changed: number) => {
     setUnsaved((prev) => ((prev[key] ?? 0) === changed ? prev : { ...prev, [key]: changed }));
   }, []);
+  const countsNow = useCallback((key: string, count: () => number) => {
+    counts.current.set(key, count);
+    return () => void counts.current.delete(key);
+  }, []);
   const ask = useCallback((go: () => void) => {
-    if (now.current.hasUnsaved && !leaving.current) question({ go, loses: 'all', stays: true });
+    if (!leaving.current && holdsNow()) question({ go, loses: 'all', stays: true });
     else go();
-  }, [question]);
+  }, [holdsNow, question]);
   const savesWith = useCallback((save: SaveLeaveType | null, steps: string) => setSaves({ save, steps }), []);
 
   const entry = useLastEntry();
   /** What going to `url` would lose, or null when it loses nothing. */
   const loses = useCallback(
     (url: URL): Loses | null => {
-      if (!now.current.hasUnsaved) return null;
       const from = leaveTypeStepOfAddress(new URL(entry.current.href));
       const to = leaveTypeStepOfAddress(url);
-      if (!from || !to || from.leaveTypeId !== to.leaveTypeId) return 'all';
+      // The cards are compared only for a way off this screen: this also runs for every link that is clicked on it.
+      if (!from || !to || from.leaveTypeId !== to.leaveTypeId) return holdsNow() ? 'all' : null;
       // The other steps do not name a table, and leave the one that is open as it is.
       if (to.view !== 'tables' || (url.searchParams.get(EDIT_PARAM) ?? '') === entry.current.editing) return null;
       return holdsNow(OPEN_TABLE) ? 'table' : holdsNow(NEW_TABLE_DRAFT) && url.searchParams.get(EDIT_PARAM) ? 'draft' : null;
@@ -91,12 +103,12 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
     else go();
     return !lost;
   }, [loses, question]);
-  const reporter = useMemo<LeaveTypeUnsavedReporter>(() => ({ report, ask, askFor, savesWith, holds: holdsNow }), [report, ask, askFor, savesWith, holdsNow]);
+  const reporter = useMemo<LeaveTypeUnsavedReporter>(() => ({ report, countsNow, ask, askFor, savesWith, holds: holdsNow }), [report, countsNow, ask, askFor, savesWith, holdsNow]);
 
+  // Both stand for as long as the screen is there and ask at that moment: what was typed just now may not have been drawn yet.
   useEffect(() => {
-    if (!hasUnsaved) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (leaving.current) return;
+      if (leaving.current || !holdsNow()) return;
       event.preventDefault();
       event.returnValue = '';
     };
@@ -126,9 +138,9 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('click', onClick, true);
     };
-  }, [hasUnsaved, loses, question, router]);
+  }, [holdsNow, loses, question, router]);
 
-  useBackGuard(entry, loses, leaving, question);
+  const keepBackHere = useBackGuard({ entry, hasUnsaved, holdsNow, loses, leaving, question });
 
   /** Goes on without what is unsaved. The answer counts for this one move: a page that is still here afterwards asks again. */
   const leave = (next: Pending) => {
@@ -137,6 +149,7 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
       leaving.current = true;
       setTimeout(() => {
         leaving.current = false;
+        if (holdsNow()) keepBackHere();
       }, 1_000);
     }
     next.go();
@@ -188,51 +201,203 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
   );
 }
 
-type Entry = { href: string; state: unknown; /** The table open for editing on the Entitlement Table step, '' for none. */ editing: string };
+type Entry = {
+  href: string;
+  state: unknown;
+  /** The table open for editing on the Entitlement Table step, '' for none. */
+  editing: string;
+  place: HistoryPlace | null;
+};
+
+/** The history entry the browser is on. `before`: what is not in its address. */
+function entryHere(before: Entry): Entry {
+  const url = new URL(window.location.href);
+  const at = leaveTypeStepOfAddress(url);
+  return {
+    href: url.href,
+    state: window.history.state ?? before.state,
+    // Another step's address does not name the table that is still open on its own.
+    editing: at?.view === 'tables' ? (url.searchParams.get(EDIT_PARAM) ?? '') : before.editing,
+    place: historyPlace(),
+  };
+}
 
 /**
  * The history entry HR is on, as it was before a Back moved off it. The router changes the address without an event, so it is read
  * whenever the address was drawn anew; its own state is kept with it, which is how the router knows an entry as its own.
  */
-function useLastEntry(): { readonly current: Entry } {
+function useLastEntry(): RefObject<Entry> {
   const pathname = usePathname();
   const params = useSearchParams();
-  const entry = useRef<Entry>({ href: 'http://in-app.invalid/', state: null, editing: '' });
+  const entry = useRef<Entry>({ href: 'http://in-app.invalid/', state: null, editing: '', place: null });
   useEffect(() => {
-    const url = new URL(window.location.href);
-    const at = leaveTypeStepOfAddress(url);
-    entry.current = {
-      href: url.href,
-      state: window.history.state ?? entry.current.state,
-      // Another step's address does not name the table that is still open on its own.
-      editing: at?.view === 'tables' ? (url.searchParams.get(EDIT_PARAM) ?? '') : entry.current.editing,
-    };
+    entry.current = entryHere(entry.current);
   }, [pathname, params]);
   return entry;
 }
 
+const sameLeaveType = (a: string, b: string) =>
+  leaveTypeStepOfAddress(new URL(a))?.leaveTypeId === leaveTypeStepOfAddress(new URL(b))?.leaveTypeId;
+
+/** Marks the spare entry where the browser does not tell what is below an entry. The router may drop it. */
+const SPARE = '__aihrLeaveTypeSpare';
+const isSpare = (state: unknown) => typeof state === 'object' && state !== null && SPARE in state;
+/** The state of a spare entry: the router's own of the entry it stands for, by which the router knows it. */
+const spareOf = (state: unknown): unknown => (historyPlace() ? state : { ...(state as object | null), [SPARE]: true });
+
 /**
- * THE BROWSER'S BACK BUTTON. A page cannot refuse it: when `popstate` fires the address has already moved. So this puts the
- * entry HR was on back on top and asks; going on goes back once more. A Back to another step, or to another view of the list of
- * employees, loses nothing and goes to the router as always.
+ * THE BROWSER'S BACK BUTTON. A page cannot refuse it: when `popstate` fires the address has already moved. So HR is brought back to
+ * the entry they were on, and asked; going on makes the same way once more. A Back to another step, or to another view of the list of
+ * employees, loses nothing and goes to the router as always. It is asked before the router and stops the event (lib/back-gate.ts), so
+ * the router never hears of a Back that HR has not answered.
  *
- * It is asked before the router and stops the event (lib/back-gate.ts), so the router never hears of a Back that HR has not answered.
+ * THE SPARE ENTRY. Only a Back inside this document fires `popstate`. Where the leave type was opened by its own address (a bookmark, a
+ * link from another site, a click on a page that was still loading), the page before is another document and Back would simply leave:
+ * the browser may ask in its own words, and Safari on an iPhone asks nothing. So with something unsaved HR never stands on such an
+ * entry: one more entry with the same address is put on top of it. Back then lands on the entry below, in this document and on the same
+ * address, which is how it is known. It asks when something is unsaved, and goes on by itself when nothing is, so that HR leaves with
+ * one press and never notices it. It also cuts off Forward to another document.
+ *
+ * HR COMES BACK TO THE SAME ENTRY, AND NOTHING IS PUSHED AFTER A BACK. Browsers pass over entries that a page added since HR last
+ * touched it, so an entry added after a Back does not hold the next one. For the same reason, when HR goes Back to the first entry of
+ * the document with something unsaved, the entry they came from becomes the spare.
+ *
+ * Without the Navigation API (Safari before 26.2, Firefox before 147) the browser does not tell what is below an entry or how far it
+ * moved. Then every first change puts the spare, entries are pushed, and Back from step to step asks one question too many.
  */
-function useBackGuard(
-  entry: { readonly current: Entry },
-  loses: (url: URL) => Loses | null,
-  leaving: { readonly current: boolean },
-  question: (next: Pending) => void,
-) {
+function useBackGuard({ entry, hasUnsaved, holdsNow, loses, leaving, question }: {
+  entry: RefObject<Entry>;
+  hasUnsaved: boolean;
+  holdsNow: () => boolean;
+  loses: (url: URL) => Loses | null;
+  leaving: RefObject<boolean>;
+  question: (next: Pending) => void;
+}): () => void {
+  const mounted = useRef(false);
+  /** On the way back to an entry: its name, and the address and state it is to have. */
+  const returning = useRef<{ key: string; as: Pick<Entry, 'href' | 'state'> } | null>(null);
+  /** The address HR's answer leads to, as long as they are on the way. */
+  const goal = useRef<string | null>(null);
+  /** An entry was pushed since this document was opened, so nothing unknown is after it. */
+  const pushed = useRef(false);
+
+  /** With something unsaved: Back and Forward from where HR stands now must stay in this document. */
+  const keepBackHere = useCallback(() => {
+    if (!mounted.current || returning.current || leaving.current) return;
+    const place = historyPlace();
+    const stays = place
+      ? place.backStays && (place.forwardStays || pushed.current)
+      : isSpare(entry.current.state) || window.history.length === 1;
+    if (stays) return;
+    window.history.pushState(spareOf(window.history.state), '', window.location.href);
+    pushed.current = true;
+    entry.current = entryHere(entry.current);
+  }, [entry, leaving]);
+
   useEffect(() => {
-    const onPopState = (event: PopStateEvent) => {
-      if (leaving.current) return;
-      const lost = loses(new URL(window.location.href));
-      if (!lost) return;
-      event.stopImmediatePropagation();
-      window.history.pushState(entry.current.state, '', entry.current.href);
-      question({ go: () => window.history.go(-1), loses: lost });
+    if (hasUnsaved) keepBackHere();
+  }, [hasUnsaved, keepBackHere]);
+
+  useEffect(() => {
+    mounted.current = true;
+    /** HR stands on the entry `key` again, which then has this address. Where that is not possible, on a new one. */
+    const standOn = (key: string | null | undefined, as: Pick<Entry, 'href' | 'state'>) => {
+      const push = () => {
+        returning.current = null;
+        window.history.pushState(as.state, '', as.href);
+        entry.current = entryHere(entry.current);
+      };
+      if (!key) return push();
+      const way = { key, as };
+      returning.current = way;
+      // Also when HR was about to leave for another document meanwhile, and stayed.
+      returnToEntry(key, () => {
+        if (returning.current === way && mounted.current) push();
+      });
     };
-    return holdBack(onPopState);
-  }, [entry, loses, leaving, question]);
+    const askAndGo = (from: Entry, lost: Loses, to: { at: number | undefined; steps: number; href: string | null }) => {
+      standOn(from.place?.key, from);
+      question({
+        loses: lost,
+        go: () => {
+          const here = historyPlace();
+          goal.current = here ? to.href : null;
+          window.history.go(here && to.at !== undefined ? to.at - here.at : to.steps);
+        },
+      });
+    };
+    const onPopState = (event: PopStateEvent) => {
+      const way = returning.current;
+      if (way) {
+        event.stopImmediatePropagation();
+        if (historyPlace()?.key !== way.key) return standOn(way.key, way.as);
+        returning.current = null;
+        // Another address when it takes over the one HR went to, or when the router wrote its own meanwhile.
+        if (window.location.href !== way.as.href) window.history.replaceState(way.as.state, '', way.as.href);
+        entry.current = entryHere(entry.current);
+        if (holdsNow()) keepBackHere();
+        return;
+      }
+      const from = entry.current;
+      const to = entryHere(from);
+      /** HR is where they wanted to be, and the router draws it. What is still unsaved on this screen is guarded there. */
+      const arrived = () => {
+        entry.current = to;
+        if (holdsNow() && !to.place?.backStays && !isSpare(to.state)) standOn(to.place?.next, { href: to.href, state: spareOf(to.state) });
+      };
+      if (leaving.current) {
+        const expected = goal.current;
+        goal.current = null;
+        if (expected !== null && to.href !== expected) {
+          // The router wrote the leave type's address on that entry while HR was brought back from it.
+          event.stopImmediatePropagation();
+          window.location.replace(expected);
+        } else if (sameLeaveType(from.href, to.href)) {
+          leaving.current = false;
+          arrived();
+        }
+        return;
+      }
+      const back = !from.place || !to.place || to.place.at < from.place.at;
+      if (to.href === from.href && (to.place ? back || to.place.next !== null : holdsNow() || isSpare(from.state))) {
+        // Between the spare and the entry it stands for.
+        event.stopImmediatePropagation();
+        if (back && holdsNow() && !(to.place?.at && to.place.backStays)) {
+          if (to.place?.backStays) entry.current = to;
+          else askAndGo(from, 'all', { at: to.place ? to.place.at - 1 : undefined, steps: -2, href: null });
+          return;
+        }
+        // Nothing would be lost, or the entry below is of this document too and its own event asks.
+        if (!holdsNow()) entry.current = to;
+        window.history.go(back ? -1 : 1);
+        return;
+      }
+      const lost = loses(new URL(to.href));
+      if (lost) {
+        event.stopImmediatePropagation();
+        askAndGo(from, lost, { at: to.place?.at, steps: -1, href: to.href });
+        return;
+      }
+      arrived();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      // Out of the browser's own cache, as HR left it: what comes after this entry is not known any more.
+      pushed.current = false;
+      leaving.current = false;
+      goal.current = null;
+      entry.current = entryHere(entry.current);
+      if (holdsNow()) keepBackHere();
+    };
+    const letGo = holdBack(onPopState);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      mounted.current = false;
+      returning.current = null;
+      letGo();
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [entry, holdsNow, keepBackHere, loses, leaving, question]);
+
+  return keepBackHere;
 }

@@ -430,9 +430,33 @@ test and not a Save. The default table and the table open for editing are two of
 **What HR sees.** The top bar names the steps with changes ("Not saved yet: Leave Policy, Application Rules"), and each has a dot in the
 steps bar. A refused Save says how many fields to correct and on which step, opens that step at the field, and its dot is red. Leaving
 the leave type with changes asks once, for all steps, with Stay, Leave without saving and Save; a Save that is refused there keeps HR on
-the page. The browser's Back asks the same: the screen hears it before the router does (`lib/back-gate.ts`, started in
-`instrumentation-client.ts`), since the router's own listener is there first and would already be on its way to the other page. Closing or
-reloading the tab asks in the browser's own words. Moving between steps never asks.
+the page. The browser's Back asks the same (below). Closing or reloading the tab asks in the browser's own words. Moving between steps
+never asks.
+
+**The browser's Back.** The screen hears it before the router does (`lib/back-gate.ts`, started in `instrumentation-client.ts`), since the
+router's own listener is there first and would already be on its way to the other page. But a page hears of Back only while it stays in the
+same document. Where the leave type was opened by its own address (a bookmark, a link on another site, a click on a list that is still
+loading), the page before is another document: the browser may ask in its own words, and Safari on an iPhone asks nothing. So with something
+unsaved the guard puts one more entry with the same address on top of such an entry (`components/leave-type-unsaved-guard.tsx`). Back then
+lands on the same address in the same document, and asks our question.
+
+- **Only where it is needed.** The Navigation API says whether the entry below is of this document. It does not name a page of another
+  site, so where it names fewer entries than the history has, what is below counts as another document.
+- **HR does not notice it.** Nothing is added without a change. After Save or Discard it stays, and the next Back passes it: one press
+  leaves. It cuts off Forward to another document, which would leave without a question too.
+- **After a Back the guard returns to the entry HR was on and adds none.** Chromium passes over entries that a page added since HR last
+  touched it, and WebKit's source does the same on Apple's systems, so an entry added then does not hold the next Back.
+- **Older browsers** (Safari before 26.2, Firefox before 147) have no Navigation API. There the entry always comes with the first change,
+  and Back from a step to the one before asks once too often. Nothing is lost by either answer: Leave goes back one step, with everything
+  still on the screen and still guarded.
+- **What was typed a moment ago** counts at once: the guard asks the cards themselves, and not only what was last drawn. That can only add
+  a question. So its listener for closing the tab stands all the time; without a change it does nothing. Firefox keeps such a page for Back
+  all the same, by its source (`docshell.shistory.bfcache.ship_allow_beforeunload_listeners`).
+
+What stays open: a Back within milliseconds of the first keystroke, where the page before is another document, is asked about by the browser
+alone, as the entry is not there yet. So is a second Back in the few milliseconds of the return. On an iPhone nothing asks then. None of this
+was tried on a real iPhone or in Safari itself: a browser whose own question was switched off stood for it.
+`test/leave-type-back-10581fd1.browser.test.tsx` (Chromium, Firefox, WebKit) and `test/leave-type-back-10581fd1-rendered.test.ts` hold it.
 
 **Four actions keep their own confirmation (D2):** creating a table, choosing its employees, stopping or deleting a table, and switching
 carry forward to the tables. While other changes are unsaved they ask HR to save first. A new table that is not created yet is not such

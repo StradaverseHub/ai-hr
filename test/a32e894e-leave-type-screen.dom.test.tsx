@@ -53,6 +53,7 @@ import { leaveTypeStepsOf } from '../app/admin/leave-config/types/leave-type-ste
 import { LeaveTypeDuplicateButton } from '../app/admin/leave-config/types/leave-type-controls';
 import { LeaveTypeUnsavedGuard } from '../components/leave-type-unsaved-guard';
 import { useReportLeaveTypeUnsaved } from '../components/leave-type-unsaved';
+import './helpers/navigation-api';
 
 /** Off `process.cwd()`: the jsdom project rewrites `import.meta.url` to an http URL. */
 const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf8');

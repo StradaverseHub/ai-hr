@@ -10,6 +10,7 @@ import { act } from '@testing-library/react';
 import { useMemo, useSyncExternalStore } from 'react';
 import { vi } from 'vitest';
 import { listenBeforeTheRouter } from '../../lib/back-gate';
+import './navigation-api';
 
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
