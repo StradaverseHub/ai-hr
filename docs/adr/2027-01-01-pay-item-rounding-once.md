@@ -10,7 +10,8 @@ It replaces the rounding part of [ADR-0035](0035-payroll-config-pay-component-co
 
 Three functions turned a calculation into money and disagreed. Two of them rounded to the nearest sen first and then again by
 the method, so Round down paid RM2.00 for 1.99999999 and Nearest RM paid RM101.00 for 100.4996. "Exact (no rounding)" gave the
-nearest sen. A transaction priced by a saved formula ignored the setting.
+nearest sen. Overtime posted at an hourly or daily rate ignored the setting, and a transaction priced by the item's own
+calculation was saved to the nearest sen and paid by the setting, so the saved and the paid amount could differ.
 
 ## Decisions
 
