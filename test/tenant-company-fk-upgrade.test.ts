@@ -952,6 +952,18 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23436,version:'7',when:1795495020036,tag:'20036_onehr_chair_talent_last',breakpoints:true},
  {idx:23437,version:'7',when:1795495020037,tag:'20037_onehr_submitted_counts',breakpoints:true},
  {idx:23438,version:'7',when:1795495020038,tag:'20038_onehr_led_cycle_lines',breakpoints:true},
+ {idx:23439,version:'7',when:1795495020039,tag:'20039_onehr_led_by_todays_leaders',breakpoints:true},
+ {idx:23440,version:'7',when:1795495020040,tag:'20040_onehr_closed_cycle_history',breakpoints:true},
+ {idx:23441,version:'7',when:1795495020041,tag:'20041_onehr_led_list_speed',breakpoints:true},
+ {idx:23442,version:'7',when:1795495020042,tag:'20042_onehr_calibrator_no_hod_role',breakpoints:true},
+ {idx:23443,version:'7',when:1795495020043,tag:'20043_onehr_led_one_cycle_first',breakpoints:true},
+ {idx:23444,version:'7',when:1795495020044,tag:'20044_onehr_cycle_closed_day',breakpoints:true},
+ {idx:23445,version:'7',when:1795495020045,tag:'20045_onehr_led_tabs_grade_h',breakpoints:true},
+ {idx:23446,version:'7',when:1795495020046,tag:'20046_onehr_leader_result_open',breakpoints:true},
+ {idx:23447,version:'7',when:1795495020047,tag:'20047_onehr_calibrator_live_group',breakpoints:true},
+ {idx:23448,version:'7',when:1795495020048,tag:'20048_onehr_hod_seat_readers',breakpoints:true},
+ {idx:23449,version:'7',when:1795495020049,tag:'20049_onehr_hod_seat_scopes',breakpoints:true},
+ {idx:23450,version:'7',when:1795495020050,tag:'20050_onehr_led_one_person',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3006,6 +3018,37 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_progress_ratings(uuid)',app:true},
    {fn:'app.onehr_submitted_counts(uuid)',app:true},
    {fn:'app.onehr_led_cycle_lines()',app:true},
+   // 20039, 20040: What you led by today's leaders, and a closed cycle as its leaders of that time read it; the shared rules are owner only.
+   {fn:'app.onehr_calibrator_on(uuid,date)',app:false},
+   // 20048-20050: a calibrator holds no HOD role, and one person's tabs worked out alone.
+   {fn:'app.onehr_gradeh_ceo_on(uuid,date)',app:false},
+   {fn:'app.onehr_department_review_idle(uuid)',app:false},
+   {fn:'app.onehr_department_review_shut(uuid)',app:true},
+   {fn:'app.onehr_department_review_hods(uuid)',app:true},
+   {fn:'app.onehr_led_tabs_of(uuid,uuid)',app:false},
+   {fn:'app.onehr_led_cycle_rows_of(uuid,uuid)',app:false},
+   {fn:'app.onehr_closed_subject_now(uuid)',app:false},
+   {fn:'app.onehr_leader_role_as(uuid,boolean)',app:false},
+   {fn:'app.onehr_360_result_out(uuid)',app:false},
+   {fn:'app.onehr_result_as(uuid,text,boolean)',app:false},
+   {fn:'app.onehr_led_shut()',app:false},
+   {fn:'app.onehr_led_open_tabs(uuid)',app:false},
+   {fn:'app.onehr_led_open_cycles()',app:true},
+   {fn:'app.onehr_led_person_open(uuid)',app:false},
+   {fn:'app.onehr_user_role_held(uuid)',app:false},
+   {fn:'app.onehr_history_tabs(uuid)',app:false},
+   {fn:'app.onehr_history_cycles()',app:true},
+   {fn:'app.onehr_history_people(uuid)',app:true},
+   // 20041: What you led works the whole list out in one pass a cycle; owner only.
+   {fn:'app.onehr_led_role(text[])',app:false},
+   {fn:'app.onehr_led_cycle_counts(uuid)',app:false},
+   {fn:'app.onehr_led_all()',app:false},
+   {fn:'app.onehr_led_cycle_rows(uuid)',app:false},
+   {fn:'app.onehr_led_still_shut(text[])',app:false},
+   {fn:'app.onehr_led_open_rows(uuid)',app:false},
+   {fn:'app.onehr_result_counted(uuid,text,boolean,boolean)',app:false},
+   // 20044: the day a cycle closed, for the readers of a past cycle; owner only.
+   {fn:'app.onehr_closed_day(uuid)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

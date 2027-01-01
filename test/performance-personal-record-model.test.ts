@@ -20,9 +20,11 @@ describe('Source personal record publication rules',()=>{
   const report=personalFeedback({statements:[{id:'s',text:'Observed behaviour',principle:'A',future:false,agreementPct:67}],comments:[],remarks:[]})!;
   expect(report.strong).toEqual([]);expect(report.statements[0].words).toBe('some');
  });
- it('considers only the first six history rows before filtering and needs two released ratings',()=>{
-  const rows=Array.from({length:7},(_,i)=>({id:String(i),name:`Cycle ${i}`,performance:i===0||i===6?'AE' as const:null,talent:null}));
-  expect(personalTrend(rows)).toBeNull();rows[4].performance='AE';
-  expect(personalTrend(rows)).toMatchObject({first:{id:'4'},last:{id:'0'},rows:[{id:'4'},{id:'0'}]});
+ it('reads the trend from the four newest years and needs two lines',()=>{
+  const year=(n:number,performance:string|null,mid?:string)=>({year:n,state:(performance?'final':'running') as 'final'|'running',ye:performance?{id:`ye${n}`,performance}:null,mids:mid?[{id:`my${n}`,performance:mid}]:[],rest:[]});
+  expect(personalTrend([year(2026,'ME')])).toBeNull();
+  expect(personalTrend([year(2026,'ME','BE'),year(2025,'AE')])!.map(l=>l.row.id),'a Mid-Year is no line once its Year-End is out').toEqual(['ye2025','ye2026']);
+  expect(personalTrend([year(2026,null,'BE'),year(2025,'AE','OU')])!.map(l=>[l.kind,l.row.id])).toEqual([['yearEnd','ye2025'],['checkpoint','my2026']]);
+  expect(personalTrend([2026,2025,2024,2023,2022].map(n=>year(n,'ME')))!.map(l=>l.year)).toEqual([2023,2024,2025,2026]);
  });
 });

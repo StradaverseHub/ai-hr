@@ -60,7 +60,8 @@ export async function getAssessmentPersonalRecordTx(tx:Tx,ctx:SessionContext,rev
   const selectedOut=ownReleased(selected?rows.find(r=>r.id===selected.id)?.card:null,selected?yearEnd.get(selected.id):undefined);
   const currentOut=ownReleased(current?.card,current?yearEnd.get(current.id):undefined);
   const latestYearEnd=history.find(r=>r.half===2)?.id??null;
-  return {selectedOut,latestYearEnd,currentId:current?.id??null,currentCycleId:current?.cycleId??null,currentOut,selection,selected,history,plans,selectedPlan,trend:personalTrend(history),years:recordYears(history,cycles,todayInKualaLumpur())};
+  const years=recordYears(history,cycles,todayInKualaLumpur());
+  return {selectedOut,latestYearEnd,currentId:current?.id??null,currentCycleId:current?.cycleId??null,currentOut,selection,selected,history,plans,selectedPlan,trend:personalTrend(years),years};
  })();
  const {currentOut:out,selectedOut,latestYearEnd,...record}=data;
  const v=record.currentId?await getOnehrReviewTx(tx,ctx,record.currentId):null;

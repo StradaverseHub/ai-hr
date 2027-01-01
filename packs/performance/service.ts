@@ -89,7 +89,7 @@ export {listMyCalibrationSessions,hasCalibrationAssignment,pendingCalibrationTas
 export {listJoinedScopes} from './onehr/joined-units';
 export {saveBuGroup,endBuGroup,listBuGroups,listUnitGroupScopes} from './onehr/bu-group-service';
 // WP-B2 — leader seat registry (BU CEO, BG CEO, group chief), HOD assignment, calibration groups, generated scopes.
-export {listLeaderSeats,appointLeaderSeat,endLeaderSeat,listHodAssignments,previewHodChange,applyHodChange,listCalibrationGroups,createCalibrationGroup,renameCalibrationGroup,retireCalibrationGroup,listCalibrationGroupMembers,addCalibrationGroupMembers,endCalibrationGroupMember,generateCalibrationScopes,importLeaders,getCalibrationGroupBoard,joinCalibrationGroupUnits,takeOutCalibrationGroupUnit,setCalibrationGroupRules,getUnitJoinBoard,joinUnits,separateUnits,type LeaderSeatRow,type HodAssignmentRow,type HodPlan,type HodPreviewRow,type GeneratedScopes} from './onehr/leader-seat-service';
+export {listLeaderSeats,appointLeaderSeat,endLeaderSeat,listHodAssignments,previewHodChange,applyHodChange,explainLeftOut,listCalibrationGroups,createCalibrationGroup,renameCalibrationGroup,retireCalibrationGroup,listCalibrationGroupMembers,addCalibrationGroupMembers,endCalibrationGroupMember,generateCalibrationScopes,importLeaders,getCalibrationGroupBoard,joinCalibrationGroupUnits,takeOutCalibrationGroupUnit,setCalibrationGroupRules,getUnitJoinBoard,joinUnits,separateUnits,type LeaderSeatRow,type HodAssignmentRow,type HodPlan,type HodPreviewRow,type GeneratedScopes} from './onehr/leader-seat-service';
 export {getLeaderRoster,type LeaderRoster,type LeaderRosterPerson,type LeaderRosterCompany} from './onehr/leader-roster-service';
 export {listLeaderSwitchesOff,setLeaderSwitch} from './onehr/leader-switch-service';
 export {chairState} from './onehr/chair-state';
@@ -100,8 +100,8 @@ export {LEADER_SEAT_TYPES,mapLeaderImport,partitionHodPlan,hodPlanFingerprint,ty
 // WP-C (APR-022) — the HOD department view (read-only) and its link flag.
 export {getDepartmentView,hasDepartmentView,type DepartmentView} from './onehr/department-view';
 // WP-E (CF-08) — two-step result release (the one release writer), the release board and the leader read.
-export {releaseOnehrResult,releaseOnehrResults,getOnehrReleaseBoard,listOnehrLedPeople,getOnehrLedPerson,hasLedPeople,type BulkReleaseInput,type BulkReleaseResult,type ReleaseBoardFilters,type ReleaseBoardRow,type ReleaseBoardCell} from './onehr/release-service';
-export {releaseResults,releaseSteps,releaseStatuses,ledTabs,type ReleaseComponent,type ReleaseStep,type ReleaseResult,type ReleaseStatus,type LedTab,type LeaderRole,type ChainTier} from './onehr/release-model';
+export {releaseOnehrResult,releaseOnehrResults,getOnehrReleaseBoard,listOnehrLedPeople,listOnehrHistory,getOnehrLedPerson,hasLedPeople,type BulkReleaseInput,type BulkReleaseResult,type ReleaseBoardFilters,type ReleaseBoardRow,type ReleaseBoardCell} from './onehr/release-service';
+export {releaseResults,releaseSteps,releaseStatuses,ledTabs,historyTabs,type HistoryTab,type ReleaseComponent,type ReleaseStep,type ReleaseResult,type ReleaseStatus,type LedTab,type LeaderRole,type ChainTier} from './onehr/release-model';
 // WP-A3 — leader status data for the home cards (counts, states and dates only; the cards are drawn elsewhere).
 export {getLeaderStatus,leaderStatusSchema,type LeaderStatus,type LeaderStatusSeat} from './onehr/leader-status-service';
 export {pendingPerformanceTasks,pendingPerformanceTasksBundleSql,pendingPerformanceTasksFromBundle} from './onehr/tasks';

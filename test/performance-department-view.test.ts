@@ -41,6 +41,10 @@ let H: SessionContext, HODA: SessionContext, PLAIN: SessionContext;
 
 const hire = (name: string, companyId: string, departmentId: string, positionId?: string, personId?: string) =>
   hireEmployee(a, { person: personId ? { id: personId } : { fullName: name, primaryEmail: `${randomUUID()}@department-view.test` }, companyId, departmentId, positionId, employmentType: 'full_time', hiredOn: `${year - 2}-01-01` });
+/** The super admin of a tenant: seats every leader, and the only one who picks an HOD from any business group. */
+async function superCtx(of: Base): Promise<SessionContext> {
+  return { ...await entitledCtx(of, ['super_admin']), userId: await createAppUser(of.tenantId, null, 'super_admin'), personId: null, grants: [{ role: 'super_admin', companyId: null }] };
+}
 async function login(person: Hired): Promise<SessionContext> {
   const userId = await createAppUser(b.tenantId, person.personId, 'manager');
   return { tenantId: b.tenantId, userId, personId: person.personId, roles: ['manager'], grants: [{ role: 'manager', companyId: null }], entitlements: a.entitlements };
@@ -87,7 +91,7 @@ const names = async (ctx: SessionContext) => (await view(ctx)).map((r) => r.full
 beforeEach(async () => {
   await resetDb(); b = await seedBase();
   await setModule(b.tenantId, 'performance', 'active');
-  a = await entitledCtx(b);
+  a = await superCtx(b);
   const { id: holding } = await createCompany(a, { legalName: 'Holding Group Bhd' });
   await owner.db.update(schema.company).set({ parentCompanyId: holding }).where(eq(schema.company.id, b.companyId));
   ({ id: sister } = await createCompany(a, { legalName: 'Sister Unit Sdn Bhd' }));
@@ -155,13 +159,37 @@ describe('population: the live per-person HOD assignment, and nothing else', () 
     expect((await perf.listHodAssignments(a, { subjectEmploymentId: mia.employmentId, liveOnly: true })).map((h) => h.hodEmploymentId)).toEqual([head.employmentId]);
   });
 
-  it('never returns a person in another business group, even with forced data and a line to the HOD', async () => {
-    await expect(perf.previewHodChange(a, { subjectEmploymentIds: [oz.employmentId], hodEmploymentId: head.employmentId })).rejects.toThrow('A head of department can span business units but not business groups.');
-    await forceHod(oz, head);
-    const [forced] = await owner.db.select().from(schema.hodAssignment).where(eq(schema.hodAssignment.subjectEmploymentId, oz.employmentId));
-    expect(forced?.hodEmploymentId, 'the forced row exists').toBe(head.employmentId);
-    expect(await names(H)).toEqual([]);
+  it('an HOD leads people of another business group once the super admin says so; a line alone never does', async () => {
+    await assignHod([mia], head);
+    expect(await names(H), 'non-vacuous: Oz reports to Head on the line').toEqual(['Mia']);
+    await assignHod([oz], head);
+    expect(await names(H)).toEqual(['Mia', 'Oz']);
+    expect(await names(HODA)).toEqual([]);
   });
+
+  it('a calibrator holds no HOD role: each of the four takes the view and its link away at once, and gives it back', async () => {
+    await assignHod([mia, ian], head);
+    const today = sql`(now() at time zone 'Asia/Kuala_Lumpur')::date`;
+    const quietly = (run: ReturnType<typeof sql>) => owner.db.transaction(async (tx) => { await tx.execute(sql`set local session_replication_role = replica`); await tx.execute(run); });
+    const group = await perf.createCalibrationGroup(a, { name: 'Council' });
+    const seat = (type: string, company: string | null) => quietly(sql`insert into performance_leader_seat (tenant_id, seat_type, company_id, calibration_group_id, holder_employment_id, valid_from, source, created_by) values (${b.tenantId}::uuid, ${type}, ${company}::uuid, ${company ? null : group}::uuid, ${head.employmentId}::uuid, ${today}, 'admin', ${a.userId}::uuid)`);
+    const takes: [string, () => Promise<unknown>][] = [
+      ['BU CEO', () => seat('bu_ceo', sister)], ['BG CEO', () => seat('bg_ceo', other)], ['Group Chief', () => seat('group_chief', null)],
+      ['chief of a unit calibration group', () => quietly(sql`insert into performance_onehr_bu_group (tenant_id, company_id, name, calibrator_employment_id, created_by) values (${b.tenantId}::uuid, ${sister}::uuid, 'North', ${head.employmentId}::uuid, ${a.userId}::uuid)`)],
+    ];
+    for (const [role, take] of takes) {
+      await take();
+      expect([await names(H), await perf.hasDepartmentView(H)], role).toEqual([[], false]);
+      expect((await perf.listHodAssignments(a, { subjectEmploymentId: mia.employmentId, liveOnly: true })).map((h) => h.hodEmploymentId), role).toEqual([head.employmentId]);
+      if (role === 'Group Chief') {
+        await quietly(sql`update performance_calibration_group set retired_at = now(), retired_by = ${a.userId}::uuid where id = ${group}::uuid`);
+        expect(await names(H), 'a retired group gives no role').toEqual(['Ian', 'Mia']);
+      }
+      await quietly(sql`delete from performance_leader_seat where holder_employment_id = ${head.employmentId}::uuid`);
+      await quietly(sql`delete from performance_onehr_bu_group where calibrator_employment_id = ${head.employmentId}::uuid`);
+      expect([await names(H), await perf.hasDepartmentView(H)], `${role}, ended`).toEqual([['Ian', 'Mia'], true]);
+    }
+  }, 60_000);
 
   it("never returns the HOD's own person, even when an assignment names them (forced past the trigger)", async () => {
     await forceHod(headSecond, head);
@@ -192,7 +220,7 @@ describe('population: the live per-person HOD assignment, and nothing else', () 
     const dayAfter = todayInKualaLumpur();
     expect(await names(H), 'an assignment ending today ended yesterday').toEqual(['Mia']);
     const [ended] = await owner.db.select().from(schema.hodAssignment).where(eq(schema.hodAssignment.subjectEmploymentId, ian.employmentId));
-    expect(ended).toMatchObject({ validTo: hrDayBetween(today, dayAfter), endedBy: b.adminUserId });
+    expect(ended).toMatchObject({ validTo: hrDayBetween(today, dayAfter), endedBy: a.userId });
   });
 
   it('keeps tenants apart', async () => {

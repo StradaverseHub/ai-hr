@@ -1,6 +1,7 @@
 import {panelRulesTx,raterCapRefusal} from './panel-rules';
 import {assessmentDefaultPolicyTx,publishAssessmentCatalogueTx} from './catalogue-default-service';
 import { viewerHoldsNoHodRole } from './core-intake-store';
+import { departmentReviewShut } from './department-review';
 import { ONE_WAY_REFUSAL, settingDone } from './setting27-model';
 import { assertRaterRemark, assertRemarkStorable } from './rater-remark';
 import { moderationAbility } from './access-leader';
@@ -196,6 +197,8 @@ export async function prepareAssessmentClosureTx(tx:Tx,ctx:SessionContext,cycleI
   if(refusal)throw Error(closeRefusalFor(gate.name,refusal));
   // D-P1-22 D8: a closed cycle keeps the unit exclusion that applied on its close day.
   await tx.execute(sql`select app.assessment_unit_exclusion_pin(${cycleId}::uuid)`);
+  // History reads the leaders of this day (app.onehr_closed_day); closing again writes the later one.
+  await tx.update(onehrCycle).set({closedOn:sql`(now() at time zone 'Asia/Kuala_Lumpur')::date`}).where(eq(onehrCycle.cycleId,cycleId));
   await audit(tx,ctx,cycleId,'cycle-closed',{info:gate.info.map(i=>({kind:i.kind,count:i.count}))});
 }
 export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expected:number|null,raw?:unknown) {
@@ -762,7 +765,7 @@ export async function moveAssessmentTalentBox(ctx:SessionContext,sessionId:strin
 export async function saveOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:string,expected:number,p:{reviewId:string;axis:'performance'|'potential'|'both';performance:PMBand|null;potential:PotentialBand|null;performanceNote:string;potentialNote:string;pip?:boolean;promotion?:boolean;specialReward?:boolean;confirmTalentDecisions?:boolean},dryRun=false,talentBoxMove=false,options:{enforceMoveCap?:boolean}={}) {
   const {session,cycle}=await loadCalibration(tx,sessionId,expected);if(session.lockedAt||!['open','calibration'].includes(cycle.native.status))throw Error('This calibration is locked.');
   await requireTierSwitchTx(tx,ctx,session.cycleId,session.tier,'move');
-  let {pm,pot}=needsAxes(cycle.policy,p.axis,session.tier);if(!pm&&!pot)throw Error('This assessment axis is disabled.');if(session.tier==='hod'&&await viewerHoldsNoHodRole(tx,ctx))throw Error('A calibrator or CEO holds no HOD role.');
+  let {pm,pot}=needsAxes(cycle.policy,p.axis,session.tier);if(!pm&&!pot)throw Error('This assessment axis is disabled.');if(session.tier==='hod'&&(await viewerHoldsNoHodRole(tx,ctx)||await departmentReviewShut(tx,sessionId)))throw Error('A calibrator or CEO holds no HOD role.');
   calibrationWindows(cycle.policy,session.tier as Tier,p.axis);
   if(talentBoxMove&&!['bu','bg','group'].includes(session.tier))throw Error('This action belongs to the Talent Box.');
   const [entry]=await tx.select().from(onehrCalibrationEntry).where(and(eq(onehrCalibrationEntry.sessionId,sessionId),eq(onehrCalibrationEntry.reviewId,p.reviewId)));
@@ -812,7 +815,7 @@ export async function lockOnehrCalibration(ctx:SessionContext,sessionId:string,e
 export async function lockOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:string,expected:number,overrideReason:string,axis:Axis,reviewId?:string,companyId?:string) {
   const {session,cycle}=await loadCalibration(tx,sessionId,expected);if(!['open','calibration'].includes(cycle.native.status))throw Error('Closed calibration periods are read-only.');
   await requireTierSwitchTx(tx,ctx,session.cycleId,session.tier,'lock');const {pm,pot}=needsAxes(cycle.policy,axis,session.tier);
-  if(!pm&&!pot)throw Error('This assessment axis is disabled.');if(session.lockedAt||pm&&session.performanceLockedAt||pot&&session.potentialLockedAt)throw Error('Calibration axis is already locked.');calibrationWindows(cycle.policy,session.tier as Tier,axis);
+  if(!pm&&!pot)throw Error('This assessment axis is disabled.');if(session.tier==='hod'&&await departmentReviewShut(tx,sessionId))throw Error('A calibrator or CEO holds no HOD role.');if(session.lockedAt||pm&&session.performanceLockedAt||pot&&session.potentialLockedAt)throw Error('Calibration axis is already locked.');calibrationWindows(cycle.policy,session.tier as Tier,axis);
   const [own]=await tx.execute<{present:boolean}>(sql`select app.onehr_cohort_own(${sessionId}::uuid) as present`);if(!reviewId&&!companyId&&own?.present)throw Error('A reviewer cannot lock their own calibration.');
   const entries=await tx.select().from(onehrCalibrationEntry).where(eq(onehrCalibrationEntry.sessionId,sessionId)).orderBy(asc(onehrCalibrationEntry.reviewId));if(!entries.length)throw Error('An empty cohort cannot be locked.');
   if(reviewId&&(!['group','final'].includes(session.tier)||!entries.some(e=>e.reviewId===reviewId)))throw Error('Individual locking is available only within a Group or final cohort.');
@@ -877,6 +880,8 @@ async function unlockOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:strin
   const {session,cycle}=await loadCalibration(tx,sessionId,expected);await requireAdmin(tx,session.cycleId);
   if(!['open','calibration'].includes(cycle.native.status))throw Error('Closed calibration periods are read-only.');
   const {pm,pot}=needsAxes(cycle.policy,axis,session.tier);if(!pm&&!pot)throw Error('This assessment axis is disabled.');
+  // Nobody could lock it again, and its band would stop counting.
+  if(session.tier==='hod'&&await departmentReviewShut(tx,sessionId))throw Error('A calibrator or CEO holds no HOD role.');
   const [own]=await tx.execute<{present:boolean}>(sql`select app.onehr_cohort_own(${sessionId}::uuid) as present`);if(!reviewId&&own?.present)throw Error('Ask another administrator to reopen a cohort containing your assessment.');
   const entries=await tx.select().from(onehrCalibrationEntry).where(eq(onehrCalibrationEntry.sessionId,sessionId)).orderBy(asc(onehrCalibrationEntry.reviewId));
   if(reviewId&&!entries.some(e=>e.reviewId===reviewId))throw Error('Assessment not available in this cohort.');
@@ -1121,7 +1126,7 @@ export async function getOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:s
     const cohortCompanyId=session.companyId??(companyIds.length===1?companyIds[0]:commonParent),cohortCompany=companies.find(c=>c.id===cohortCompanyId),cohortProfit=await joinedCurveTx(tx,session)??profitCurveFor(cohortCompanyId??'',cohortCompany?.parent??null,profitFigures);
     const conversations=await tx.select({axis:calibrationConversation.axis,held:calibrationConversation.held}).from(calibrationConversation).where(and(eq(calibrationConversation.sessionId,sessionId),eq(calibrationConversation.actorUserId,ctx.userId!)));
     const held=Object.fromEntries(conversations.map(c=>{const saved=heldCalibrationSchema.parse(c.held),lines=saved.lines.filter(l=>['open','calibration'].includes(cycle.native.status)&&l.sessionRevision===session.revision&&rows.some(r=>r.entry.reviewId===l.reviewId&&!r.finalized&&!(l.axis==='performance'?r.entry.performanceLockedAt||session.performanceLockedAt:r.entry.potentialLockedAt||session.potentialLockedAt)));return [c.axis,{...saved,lines,focus:(saved.navigation?rows.some(r=>r.entry.reviewId===saved.focus):lines.some(l=>l.reviewId===saved.focus))?saved.focus:null,requestId:lines.length||saved.navigation&&rows.some(r=>r.entry.reviewId===saved.focus)?saved.requestId:null}];})) as Partial<Record<Axis,typeof emptyHeldCalibration>>;
-    return {isReviewer:!!reviewerRow?.ok,canSubmit:{pm:rows.length>0&&rows.every(r=>r.openAxes.pm&&(session.tier!=='hod'||!!r.entry.performanceLockedAt)&&(!r.finalized||!!r.entry.performanceLockedAt)),pot:rows.length>0&&rows.every(r=>r.openAxes.pot&&(session.tier!=='hod'||!!r.entry.potentialLockedAt)&&(!r.finalized||!!r.entry.potentialLockedAt))},held,actorUserId:ctx.userId,units,session,canReopen:await isAdmin(tx,session.cycleId)&&['open','calibration'].includes(cycle.native.status),canLockCohort:!own?.present,cycle:{id:cycle.native.id,name:cycle.native.name,status:cycle.native.status},modules:{...cycle.policy.modules,pm:ratedPerformance(cycle.policy)},axes:needsAxes(cycle.policy,viewAxis,session.tier),rows,curvePolicy:{curveToleranceMode:cycle.policy.curveToleranceMode,curveTolerancePct:cycle.policy.curveTolerancePct,curveTolerancePeople:cycle.policy.curveTolerancePeople},reference:cohortCompanyId?cohortProfit.reference:null,talentBox:{grid:talentBoxSettings(cycle.policy).grid,cap:['bu','bg','group'].includes(session.tier)?await talentCapUsageTx(tx,session,cycle.policy):null}};
+    return {isReviewer:!!reviewerRow?.ok,canSubmit:{pm:rows.length>0&&rows.every(r=>r.openAxes.pm&&(session.tier!=='hod'||!!r.entry.performanceLockedAt)&&(!r.finalized||!!r.entry.performanceLockedAt)),pot:rows.length>0&&rows.every(r=>r.openAxes.pot&&(session.tier!=='hod'||!!r.entry.potentialLockedAt)&&(!r.finalized||!!r.entry.potentialLockedAt))},held,actorUserId:ctx.userId,units,session,canReopen:await isAdmin(tx,session.cycleId)&&['open','calibration'].includes(cycle.native.status)&&!(session.tier==='hod'&&await departmentReviewShut(tx,sessionId)),canLockCohort:!own?.present,cycle:{id:cycle.native.id,name:cycle.native.name,status:cycle.native.status},modules:{...cycle.policy.modules,pm:ratedPerformance(cycle.policy)},axes:needsAxes(cycle.policy,viewAxis,session.tier),rows,curvePolicy:{curveToleranceMode:cycle.policy.curveToleranceMode,curveTolerancePct:cycle.policy.curveTolerancePct,curveTolerancePeople:cycle.policy.curveTolerancePeople},reference:cohortCompanyId?cohortProfit.reference:null,talentBox:{grid:talentBoxSettings(cycle.policy).grid,cap:['bu','bg','group'].includes(session.tier)?await talentCapUsageTx(tx,session,cycle.policy):null}};
 }
 
 /** Selected-person detail uses the same resolver and rechecks membership on every open. */
@@ -1135,7 +1140,7 @@ export async function getAssessmentCalibrationPerson(ctx:SessionContext,sessionI
   if(!row.talent)throw Error('Talent decisions are outside your review scope.');
   const heldRow=await tx.select({held:calibrationConversation.held}).from(calibrationConversation).where(and(eq(calibrationConversation.sessionId,sessionId),eq(calibrationConversation.actorUserId,ctx.userId!),eq(calibrationConversation.axis,viewAxis)));
   const held=heldRow[0]?heldCalibrationSchema.parse(heldRow[0].held):emptyHeldCalibration;
-  return {row:{...row,entry:{...row.entry,...row.talent.actions},talent:row.talent},session,actorUserId:ctx.userId,canReopen:await isAdmin(tx,session.cycleId)&&['open','calibration'].includes(cycle.native.status),axes:needsAxes(cycle.policy,viewAxis,session.tier),held:{...held,lines:held.lines.filter(l=>l.reviewId===reviewId&&l.sessionRevision===session.revision&&!row.finalized&&(l.axis==='performance'?row.canWrite.pm:row.canWrite.pot))}};
+  return {row:{...row,entry:{...row.entry,...row.talent.actions},talent:row.talent},session,actorUserId:ctx.userId,canReopen:await isAdmin(tx,session.cycleId)&&['open','calibration'].includes(cycle.native.status)&&!(session.tier==='hod'&&await departmentReviewShut(tx,sessionId)),axes:needsAxes(cycle.policy,viewAxis,session.tier),held:{...held,lines:held.lines.filter(l=>l.reviewId===reviewId&&l.sessionRevision===session.revision&&!row.finalized&&(l.axis==='performance'?row.canWrite.pm:row.canWrite.pot))}};
  });
 }
 /** Same cohort/axis writer and canonical calculations as manual calibration. No private moderation or ballots leave this projection. */

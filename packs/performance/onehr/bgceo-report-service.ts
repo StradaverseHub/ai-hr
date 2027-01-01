@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { SessionContext } from '@/db/client';
 import { assessmentRelease, company, domainEvent, leaderSeat, onehrCalibration, onehrCalibrationEntry, onehrCycle, onehrReview, performanceReview, reviewCycle } from '@/db/schema';
 import { withPerformanceTenant } from '@/core/module-gate';
+import { trackedScope } from './department-review';
 import { bgrDay, bgrReport, bgrStep, type BgrMove, type BgrOwed, type BgrPerson, type BgrTier } from './bgceo-report-model';
 import { businessGroupOf } from './business-group';
 import { policySchema, type WindowCell, kpiSchema } from './model';
@@ -24,7 +25,7 @@ export async function readBgceoReport(ctx: SessionContext, cycleId: string, want
   if (!z.uuid().safeParse(cycleId).success) return null;
   return withPerformanceTenant(ctx, async (tx) => {
     if (!reportAllowed('bgceo-report', await reportReaderTx(tx, ctx, cycleId))) return null;
-    const [cycle] = await tx.select({ name: reviewCycle.name, policy: onehrCycle.policy, minJobGrade: onehrCycle.minJobGrade })
+    const [cycle] = await tx.select({ name: reviewCycle.name, status: reviewCycle.status, policy: onehrCycle.policy, minJobGrade: onehrCycle.minJobGrade })
       .from(onehrCycle).innerJoin(reviewCycle, eq(reviewCycle.id, onehrCycle.cycleId)).where(eq(onehrCycle.cycleId, cycleId));
     if (!cycle) return null;
     const policy = policySchema.parse(cycle.policy);
@@ -72,7 +73,7 @@ export async function readBgceoReport(ctx: SessionContext, cycleId: string, want
       };
     });
 
-    const sessions = (await tx.select().from(onehrCalibration).where(eq(onehrCalibration.cycleId, cycleId)))
+    const sessions = (await tx.select().from(onehrCalibration).where(and(eq(onehrCalibration.cycleId, cycleId), trackedScope(cycle.status === 'closed'))))
       .filter((s) => s.companyId !== null && bgOf(s.companyId) === bg.id);
     const entries = sessions.length ? await tx.select().from(onehrCalibrationEntry)
       .where(inArray(onehrCalibrationEntry.sessionId, sessions.map((s) => s.id))) : [];

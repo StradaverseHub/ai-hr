@@ -34902,6 +34902,10 @@
         "old_hod_decision_dropped": "Ratings already entered by the current HOD for these people will be dropped from that department calibration.",
         "former_hod_heads_nobody": "After this change these people will no longer head anyone.",
         "new_hod_review_closed": "The new HOD's department calibration window has closed.",
+        "new_hod_no_review_locked": "{count, plural, other {# คน}}จะไม่มี Department Review เพราะการทบทวนของ HOD คนนี้ถูกล็อก เมื่อเปิดใหม่แล้ว ให้สร้างอีกครั้งเพื่อเพิ่มพวกเขา",
+        "new_hod_no_review_calibrator": "{count, plural, other {# คน}}จะไม่มี Department Review เพราะการทบทวนของ HOD คนนี้ถูกล็อก และเปิดใหม่ไม่ได้ตราบใดที่ HOD เป็นผู้ปรับเทียบหรือ CEO จึงจะกำหนดระดับของพวกเขาในการทบทวนขั้นถัดไป",
+        "new_hod_cannot_rate_locked": "HOD คนนี้ให้คะแนน{count, plural, other { # คน}}ให้ครบไม่ได้จนกว่าจะเปิด Department Review ใหม่ เพราะถูกล็อกอยู่",
+        "new_hod_cannot_rate_calibrator": "HOD คนนี้ให้คะแนน{count, plural, other { # คน}}ไม่ได้ เพราะ Department Review ถูกล็อก และเปิดใหม่ไม่ได้ตราบใดที่ HOD เป็นผู้ปรับเทียบหรือ CEO จึงจะกำหนดระดับของพวกเขาในการทบทวนขั้นถัดไป",
         "import_overwrites": "A later leader import can overwrite this change.",
         "future_dated_sessions_not_moved": "This change starts later, so open department calibrations are not moved now."
       },
@@ -34948,6 +34952,14 @@
         "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
+      },
+      "leftOut": {
+        "locked_department_review": "{count, plural, other {# คน}}ไม่มี Department Review เพราะการทบทวนของ HOD ถูกล็อก ให้เปิดการทบทวนใหม่ แล้วสร้างอีกครั้ง",
+        "locked_calibrator_review": "{count, plural, other {# คน}}ไม่มี Department Review เพราะการทบทวนของ HOD ถูกล็อก และเปิดใหม่ไม่ได้ตราบใดที่ HOD เป็นผู้ปรับเทียบหรือ CEO ให้กำหนดระดับของพวกเขาในการทบทวนขั้นถัดไป หรือสิ้นสุดบทบาทนั้น เปิดการทบทวนใหม่ แล้วสร้างอีกครั้ง",
+        "no_department_review": "HOD {leaders, plural, other {# คน}}เป็นผู้ปรับเทียบหรือ CEO จึงไม่มี Department Review ระดับของคนในทีมจะกำหนดในการทบทวนขั้นถัดไป",
+        "outside_your_companies": "การทบทวน {leaders, plural, other {# รายการ}}อยู่นอกเหนือบริษัทที่คุณดูแล จึงไม่มีการเพิ่มรายการใด ผู้ดูแลระดับกลุ่มสามารถสร้างได้",
+        "already_placed": "ผู้นำ {leaders, plural, other {# คน}}ไม่มีการทบทวนใหม่ เพราะคนในทีมอยู่ในการทบทวนอื่นแล้ว",
+        "notShown": "อีก {count, plural, other {# คน}}อยู่นอกบริษัทที่คุณดูแล"
       },
       "seatConfirmTitle": "Change this seat?",
       "seatConfirmReplace": "{incoming} comes in and {outgoing} leaves the seat.",
@@ -35351,7 +35363,65 @@
       "talentFilter": "สถานะทาเลนต์",
       "filterCompany": "[[legalEntity.one]]",
       "filterDepartment": "แผนก",
-      "all": "ทั้งหมด"
+      "all": "ทั้งหมด",
+      "history": {
+        "title": {
+          "team": "ผลการประเมินของคนในทีมคุณ",
+          "dept": "ผลการประเมินของแผนกคุณ",
+          "bu": "ผลการประเมินของ[[legalEntity.oneLower]]ของคุณ",
+          "bg": "ผลการประเมินของ[[groupRoot.oneLower]]ของคุณ"
+        },
+        "sub": {
+          "team": "ลูกน้องโดยตรง · เผยแพร่โดย Group People",
+          "dept": "แผนก ณ วันที่ปิดรอบ · เผยแพร่โดย Group People",
+          "bu": "[[legalEntity.one]] ณ วันที่ปิดรอบ · เผยแพร่โดย Group People",
+          "bg": "[[groupRoot.one]] ณ วันที่ปิดรอบ · เผยแพร่โดย Group People"
+        },
+        "closed": "ปิดเมื่อ {date} · อ่านอย่างเดียว",
+        "cycle": "รอบการประเมินที่ปิดแล้ว",
+        "tabsLabel": "ประวัติตามบทบาท",
+        "tab": "{label} · {count}",
+        "tabs": {
+          "team": "ทีม",
+          "dept": "แผนก",
+          "bu": "[[legalEntity.one]]",
+          "bg": "[[groupRoot.one]]"
+        },
+        "showAs": "แสดงเป็น",
+        "view": {
+          "grid": "Talent Box",
+          "list": "ตาราง"
+        },
+        "released": "เผยแพร่แล้ว {released} จาก {total}",
+        "share": "{count} · {pct}%",
+        "box": "{category}, {count, plural, other {# คน}}",
+        "back": "กลับไปที่ Talent Box",
+        "performance": {
+          "low": "ผลงานต่ำ",
+          "mid": "ผลงานปานกลาง",
+          "high": "ผลงานสูง"
+        },
+        "potential": {
+          "Low": "ศักยภาพต่ำ",
+          "Mid": "ศักยภาพปานกลาง",
+          "High": "ศักยภาพสูง"
+        },
+        "status": "สถานะ",
+        "all": "ทั้งหมด",
+        "state": {
+          "waiting": "ยังไม่เผยแพร่",
+          "none": "ไม่มีผล"
+        },
+        "search": "ค้นหาตามชื่อหรือแผนก",
+        "shown": "แสดง {shown} จาก {total}",
+        "finalPerformance": "ผลงานสุดท้าย",
+        "noPotential": "ไม่มีผลศักยภาพ",
+        "noPotentialCycle": "รอบนี้ไม่มีการประเมินศักยภาพ",
+        "moves": "{count, plural, =0 {ไม่มีการเปลี่ยนแปลง} other {เปลี่ยนแปลง # ครั้ง}}",
+        "noMatch": "ไม่พบผู้ที่ตรงกัน",
+        "nobody": "ไม่มีใครให้แสดง",
+        "more": "แสดงอีก {count} คน"
+      }
     },
     "unitExclusion": {
       "title": "Units not taking part",

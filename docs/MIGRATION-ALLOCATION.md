@@ -9890,3 +9890,20 @@ Grade H appraisal, profile and added item steps, event records, journey feedback
 |---|---|---|---|
 | `20037_onehr_submitted_counts` | `23437` | `1795495020037` | `a8e8f90afe8a650d574b76d75649969a8c9c2554dda8579fec6b843a88c72b6b` |
 | `20038_onehr_led_cycle_lines` | `23438` | `1795495020038` | `d10692490f939ac245d21f50451a4ea9823f41690552d19c4668cfd0a41b1505` |
+
+# Performance: cycles led by today's leaders, past cycles and the Department Review seat rule, 2 January 2027
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `20039_onehr_led_by_todays_leaders` | `23439` | `1795495020039` | `753be772e33b9321dcd859337fb5835e0ef195cf31f6e36845f3060d386ed019` |
+| `20040_onehr_closed_cycle_history` | `23440` | `1795495020040` | `eb77314865efef349aabf8369001a8719dd95954f6ae00f1e878f93188216a68` |
+| `20041_onehr_led_list_speed` | `23441` | `1795495020041` | `62019602b1c122cb8a0305c30ed5370909e45bbf7d77ec03ed10ec78773c5b07` |
+| `20042_onehr_calibrator_no_hod_role` | `23442` | `1795495020042` | `aef61b4b10b5f9d361717fe4fb28ef5b8c20cc0bba901abc8188773b2e0f7dd1` |
+| `20043_onehr_led_one_cycle_first` | `23443` | `1795495020043` | `5f35ac4b4bf2b7e36522e0b2afcbe3e9683360edca611f8c760ee065e915c342` |
+| `20044_onehr_cycle_closed_day` | `23444` | `1795495020044` | `e06be5105718b8f03e573b2e2ff8ac4419bc83339fd1c637553588a6130d0ceb` |
+| `20045_onehr_led_tabs_grade_h` | `23445` | `1795495020045` | `e1ebf1a8b0b1b5812c996e740aeb7731ace58a2c82f967467e303f5edafece5d` |
+| `20046_onehr_leader_result_open` | `23446` | `1795495020046` | `5427b0e48a22287e810e5a409ae20e39614e3f8ddc2a1d86c07b5dfe65ac7b73` |
+| `20047_onehr_calibrator_live_group` | `23447` | `1795495020047` | `87bb5944c3716a9b31ca54a369e1afd5a530df8717b6401bb11b8b502932a947` |
+| `20048_onehr_hod_seat_readers` | `23448` | `1795495020048` | `5c936cec13c250bbe5aeb39635110c64cf3b96622c71b62641bc3f26dee39c28` |
+| `20049_onehr_hod_seat_scopes` | `23449` | `1795495020049` | `a2af536f24883ee6904efcb378a2e68856829691375d128a9247266a5f8901e0` |
+| `20050_onehr_led_one_person` | `23450` | `1795495020050` | `8d017c183b75edd7d113438b91e3747116fb7dc19c1c254972c4cc969235eaec` |

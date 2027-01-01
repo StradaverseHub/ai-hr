@@ -26,14 +26,6 @@ export function personalFeedback(report:AnonymousFeedbackReport|null) {
   comments:report.comments,remarks:[] as string[]};
 }
 
-export type PersonalHistoryRating={id:string;name:string;performance:PMBand|null};
-/** Six history rows are considered before filtering rated rows, in oldest-to-newest order. */
-export function personalTrend(rows:PersonalHistoryRating[]) {
- const rated=rows.slice(0,6).reverse().filter((r):r is PersonalHistoryRating&{performance:PMBand}=>r.performance!==null);
- if(rated.length<2)return null;
- return {first:rated[0],last:rated[rated.length-1],rows:rated};
-}
-
 export type ReleaseStamps={performanceReleasedAt:string|null;potentialReleasedAt:string|null;feedbackReleasedAt:string|null};
 /** OneHR own_view_before_release: until a result is released, the person's own record holds only what they entered themself.
  * Where Year-End holds the cycle its release decides the two bands; the 360 report keeps its own stamp. */
@@ -57,6 +49,17 @@ export function recordYears<R extends YearRow>(rows:R[],cycles:YearCycle[],today
   const state:YearState=ye?(ye.performance||ye.potential?'final':'pending'):yearEnds.some(c=>c.id===active?.id)?'running':!yearEnds.length||yearEnds.some(later)?'coming':'none';
   return {year,state,ye,check:ye?null:mids[0]??rest[0]??null,mids,rest,closes:state==='running'?active!.periodEnd:null};
  });
+}
+
+type TrendResult={performance:string|null;talent?:{name:string}|null};
+export type TrendYear<R extends TrendResult=TrendResult>={year:number;state:YearState;ye:R|null;mids:R[];rest:R[]};
+/** OneHR _record_trend_lines, oldest first: each of the four newest years' released Year-End result and, for the newest
+ * year while its Year-End is still to come, its Mid-Year checkpoint, which is never that year's result. One line is no trend. */
+export function personalTrend<R extends TrendResult>(years:TrendYear<R>[]) {
+ const lines:{kind:'yearEnd'|'checkpoint';year:number;row:R}[]=years.slice(0,4).reverse().flatMap(y=>y.ye?.performance?[{kind:'yearEnd' as const,year:y.year,row:y.ye}]:[]);
+ const top=years[0],check=top&&['pending','running','coming'].includes(top.state)&&!top.ye?.performance?top.mids[0]??top.rest[0]:undefined;
+ if(check?.performance)lines.push({kind:'checkpoint',year:top.year,row:check});
+ return lines.length<2?null:lines;
 }
 
 type CardSource={

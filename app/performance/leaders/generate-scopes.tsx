@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { Button } from '@/components/ui';
 import { generateCalibrationScopesAction } from './actions';
+import { LeftOut } from './left-out';
 import type { GeneratedScopesView } from './model';
 
 export function GenerateCalibrationScopes({ cycleId }: { cycleId: string }) {
@@ -24,7 +25,7 @@ export function GenerateCalibrationScopes({ cycleId }: { cycleId: string }) {
       <p className="text-sm text-muted-foreground">{t('generate.help')} <Link href="/performance/leaders" className="text-primary hover:underline">{t('generate.leadersLink')}</Link></p>
       <Button aria-busy={pending} type="button" variant="secondary" disabled={pending} onClick={run}>{pending ? t('generate.working') : t('generate.button')}</Button>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {result && <p role="status" className="text-sm">{t('generate.result', result)}</p>}
+      {result && <div role="status" className="space-y-2"><p className="text-sm">{t('generate.result', { created: result.created, extended: result.extended, people: result.people, skipped: result.skipped })}</p><LeftOut items={result.leftOut} /></div>}
     </div>
   );
 }

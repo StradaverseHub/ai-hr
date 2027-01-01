@@ -87,6 +87,11 @@ export type LeaderChain = { role: LeaderRole; midYear: boolean; frozen: boolean;
 export const seesAtOnce = (role: LeaderRole) => role === 'bg' || role === 'group';
 export const ledTabs = ['direct', 'dept', 'bu', 'group', 'bg'] as const;
 export type LedTab = (typeof ledTabs)[number];
+/** The roles a closed cycle's record is read by: the ones held when it closed (app.onehr_history_people). */
+export const historyTabs = ['team', 'dept', 'bu', 'bg'] as const;
+export type HistoryTab = (typeof historyTabs)[number];
+/** waiting: a band is not released yet; none: no band at all. */
+export type HistoryState = 'released' | 'waiting' | 'none';
 
 const RANK: Record<'performance' | 'potential', string[]> = { performance: ['UA', 'BE', 'ME', 'AE', 'OU'], potential: ['Low', 'Mid', 'High'] };
 /** Each visible step with the direction of its move and whether it is the viewer's own step. */

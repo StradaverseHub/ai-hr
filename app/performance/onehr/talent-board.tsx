@@ -38,8 +38,8 @@ export const talentCategoryColours:Record<Talent,{slug:string;head:string;tint:s
  Star:{slug:'star',head:'#3f8377',tint:'#e9f3f1',tintDark:'#1b302d'},
  'Super Star':{slug:'super-star',head:'#b28c2b',tint:'#faf3e2',tintDark:'#352d18'},
 };
-const boardColours=Object.fromEntries(Object.values(talentCategoryColours).flatMap(c=>[[`--talent-${c.slug}`,c.head],[`--talent-${c.slug}-tint`,c.tint],[`--talent-${c.slug}-tint-dark`,c.tintDark]])) as unknown as CSSProperties;
-const categoryPaint:Record<Talent,{head:string;tint:string}>={
+export const boardColours=Object.fromEntries(Object.values(talentCategoryColours).flatMap(c=>[[`--talent-${c.slug}`,c.head],[`--talent-${c.slug}-tint`,c.tint],[`--talent-${c.slug}-tint-dark`,c.tintDark]])) as unknown as CSSProperties;
+export const categoryPaint:Record<Talent,{head:string;tint:string}>={
  'PIP/Improvement':{head:'bg-[var(--talent-pip-improvement)]',tint:'bg-[var(--talent-pip-improvement-tint)] dark:bg-[var(--talent-pip-improvement-tint-dark)]'},
  'Solid Core':{head:'bg-[var(--talent-solid-core)]',tint:'bg-[var(--talent-solid-core-tint)] dark:bg-[var(--talent-solid-core-tint-dark)]'},
  Star:{head:'bg-[var(--talent-star)]',tint:'bg-[var(--talent-star-tint)] dark:bg-[var(--talent-star-tint-dark)]'},
