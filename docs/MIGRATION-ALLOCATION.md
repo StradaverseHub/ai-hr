@@ -1,3 +1,19 @@
+# The payslip history filter keeps a steady plan, 1 January 2027
+
+Reserve `11190_payroll_history_effective_steady_plan`, journal index `14590`, timestamp `1795495011190`, SQL SHA-256
+`83439aba85a63702d1767f71f006965f0e8f636f5b50ada78843a337f387cc99`. PROVISIONAL: allocated by the release
+coordinator on 1 January 2027. Follows `11180_replacement_holiday_organisation_rule` (index `14580`). A lower number arriving after a
+higher one is applied would be silently skipped, so nothing below 11190 may be installed after it. It needs `10400` (the body it
+restates) and none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+One function body is restated, behind a check of the installed body (md5 `b1ceab7e883960bf16b5e6c57cff79ff`, from 10400) and of its
+properties: `app.payroll_history_effective_ids(uuid[])`. It finds the payslips asked about by id, then their runs, before it reads the
+history tables. The answers, signature, language, volatility, security mode, owner and grants are unchanged, and it can still be
+inlined (8370). No table, policy, grant, index or row changes. `lock_timeout` is 5 seconds. Rollback: restore the 10400 body. Evidence:
+`test/payroll-history-effective-11190.test.ts` (same answers, by role) and `test/payroll-history-effective-11190-timing.test.ts` (same
+answers and read cost at scale). This record carries no deployment authority.
+
 # One replacement public holiday rule for every company (board 274894d1, revision 1), 31 December 2026
 
 Reserve `11180_replacement_holiday_organisation_rule`, journal index `14580`, timestamp `1795495011180`, SQL SHA-256
