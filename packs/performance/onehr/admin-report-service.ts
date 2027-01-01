@@ -9,7 +9,7 @@ import {assessmentParticipantsTx,reportParticipantsTx} from './participation-ser
 import {scopedAssessorsTx,scopedProgressTx} from './admin-report-scope';
 import {profitAchievementsTx} from './profit-service';
 import {profitCurveFor,type ProfitAchievement} from './calibration-curve-model';
-import {getAssessmentProgress,getAssessmentAssessorProgress} from './progress-service';
+import {getAssessmentProgress} from './progress-service';
 import {onehrEmployment} from './employment-projection';
 import {auditAssessmentAdminTx} from './admin-context';
 import {adminReportParams,buildAdminReport,type AdminReportParams,type AdminReportData} from './admin-report-model';
@@ -25,13 +25,13 @@ export async function assessmentAdminCompaniesTx(tx:Tx,cycleId:string){
  return tx.select({id:company.id,name:company.legalName,parent:company.parentCompanyId,group:sql<string>`coalesce((select c.legal_name from company c where c.id=company.parent_company_id and c.tenant_id=company.tenant_id),'')`}).from(company)
  .where(and(isNull(company.archivedAt),sql`app.onehr_admin(${company.id})`,cycle.companyId?eq(company.id,cycle.companyId):undefined)).orderBy(asc(company.legalName),asc(company.id));
 }
-/** The cycle and companies a report covers. Everyone needs the reports tick (the super admin always has it). Someone who
- * also administers the cycle reads all of it; an administrator who covers part of it (`partial`) reads their companies only, through
+/** The cycle and companies a report covers. Everyone needs the reports tick (the super admin always has it). The super
+ * admin reads all of it; everyone else (`partial`), a cycle administrator included, reads the companies their role covers, through
  * 19853's functions.
  * The narrower check above stays as it is for the pages that share it. */
 async function reportScopeTx(tx:Tx,cycleId:string){
  z.uuid().parse(cycleId);
- const [open]=await tx.execute<{full:boolean;ok:boolean}>(sql`select coalesce(app.onehr_cycle_admin(${cycleId}::uuid),false) as full,app.onehr_report_opens(${cycleId}::uuid) as ok`);
+ const [open]=await tx.execute<{full:boolean;ok:boolean}>(sql`select (app.onehr_ye_super() and coalesce(app.onehr_cycle_admin(${cycleId}::uuid),false)) as full,app.onehr_report_opens(${cycleId}::uuid) as ok`);
  if(!open?.ok)throw Error('Performance administrator access is required.');
  if(open.full){const companies=await assessmentAdminCompaniesTx(tx,cycleId);return {...await assessmentAdminReadCycleTx(tx,cycleId),companies:companies.map(c=>({...c,figures:null as ProfitAchievement[]|null})),partial:false};}
  const [row]=await tx.select({cycle:reviewCycle,policy:onehrCycle.policy}).from(onehrCycle).innerJoin(reviewCycle,eq(reviewCycle.id,onehrCycle.cycleId)).where(eq(onehrCycle.cycleId,cycleId));
@@ -52,7 +52,7 @@ export async function getAssessmentAdminReport(ctx:SessionContext,cycleId:string
  if(p.kind==='progress'){
   const module=p.module!;
   if(module==='f360'){
-   if(!base.policy.modules.tm)throw Error('360 feedback is switched off for this cycle.');data.assessors=base.partial?await withPerformanceTenant(ctx,tx=>scopedAssessorsTx(tx,cycleId)):await getAssessmentAssessorProgress(ctx,cycleId);
+   if(!base.policy.modules.tm)throw Error('360 feedback is switched off for this cycle.');data.assessors=await withPerformanceTenant(ctx,tx=>scopedAssessorsTx(tx,cycleId));
   }else if(base.partial){
    data.progress=await withPerformanceTenant(ctx,tx=>scopedProgressTx(tx,cycleId,base.policy,module));
   }else{

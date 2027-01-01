@@ -1,4 +1,4 @@
-/** What the admin report reads for an administrator who covers part of a group-wide cycle. The database functions (19853) pick the
+/** What the admin report reads for an administrator whose role covers part of a group-wide cycle, and its 360 count for everyone. The database functions (19853) pick the
  * people and hand over counts and yes or no; the wording of each stage stays with progress-model.ts, as for everyone else. */
 import {sql} from 'drizzle-orm';
 import type {Tx} from '../../../db/client';
