@@ -35604,7 +35604,10 @@
           "calibration-performance": "Performance calibration",
           "calibration-potential": "Potential calibration",
           "calibration-both": "Talent Box",
-          "chairman": "Talent partner"
+          "chairman": "Talent partner",
+          "gradeh-potential": "Grade H potential (HOD)",
+          "gradeh-performance": "Grade H performance (HOD)",
+          "gradeh-unit": "Grade H Talent Box (BU CEO)"
         }
       },
       "people": "People",
@@ -36295,7 +36298,8 @@
         "manager": "Line manager",
         "promotion": "Last promotion",
         "jobProfile": "Job profile",
-        "bands": "Performance · Potential"
+        "yearEnds": "Talent status by Year-End",
+        "imported": "Group People's records (before OneHR)"
       },
       "say": {
         "empty": "Ask me about a person or a role.",
@@ -36315,7 +36319,8 @@
         "keyRuleSole": "A Star or Super Star in each of the last {years, plural, one {# Year-End} other {# Year-Ends}} on record, at JG {grade} and above, and the only holder of their job profile.",
         "keyWhy": "Star or Super Star for the latest Year-End ({year}), JG {grade}",
         "keyWhySole": "Star or Super Star for the latest Year-End ({year}), JG {grade}, the only holder of {role}",
-        "keyNeedsYears": "Key people are named by this rule: {rule} Only the latest released Year-End is held here so far, so no one can be named on {years} running yet.",
+        "keyWhyRun": "Star or Super Star for {years} Year-Ends running ({from}-{to}), JG {grade}",
+        "keyWhyRunSole": "Star or Super Star for {years} Year-Ends running ({from}-{to}), JG {grade}, the only holder of {role}",
         "keyFound": "{n, plural, =0 {No one is} one {# person is} other {# people are}} key by this rule: {rule}",
         "noYearEnd": "No Year-End is released yet, so no one can be named.",
         "skillsMatch": "{shared} of {total} skills match",
@@ -36378,6 +36383,12 @@
           "stampReleased": "Counted from the released final bands · released to leaders {date}",
           "place": "{department} ({group})",
           "placeUnit": "{department} at {unit} ({group})",
+          "run3": "{n} {n, plural, one {has} other {have}} been a Star or Super Star three years running ({a}, {b} and {c}).",
+          "run3All": "All {n} of them are in {group}.",
+          "run3Most": "{n} of them {n, plural, one {is} other {are}} in {group}.",
+          "movedIn": "{first} {first, plural, one {is} other {are}} a Star or Super Star for the first time this year.",
+          "movedBoth": "{first} {first, plural, one {is} other {are}} a Star or Super Star for the first time this year; {out} who {out, plural, one {was} other {were}} last year {out, plural, one {is} other {are}} not now.",
+          "movedOut": "{out} who {out, plural, one {was} other {were}} a Star or Super Star last year {out, plural, one {is} other {are}} not now.",
           "topDept": "{best} Stars and Super Stars sit in one department, {place}: the most of any department.",
           "topDeptTied": "{count} departments share the most Stars and Super Stars, {best} each, among them {place}.",
           "bgShare": "{share} of {group} is a Star or Super Star ({stars} of {people}), the highest share of any group. Across the group it is {whole} ({allStars} of {all})."

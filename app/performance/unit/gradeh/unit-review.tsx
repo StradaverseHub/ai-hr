@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button, Card, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
+import type { HelperTurn } from '@/packs/performance/onehr/gradeh-agent-model';
 import type { GradehBuReview } from '@/packs/performance/onehr/gradeh-buceo-service';
 import { askGradehBuHelperAction } from '../../gradeh-helper/actions';
 import { GradehHelperBox } from '../../gradeh-helper/helper-box';
@@ -14,8 +15,8 @@ type Person = GradehBuReview['people'][number];
 
 type Pair = { pot: string; perf: string };
 
-export function UnitReview({ cycleId, companyId, unitName, review, signedOn, helperOn, over }: {
-  cycleId: string; companyId: string; unitName: string; review: GradehBuReview; signedOn: string | null; helperOn: boolean; over: boolean;
+export function UnitReview({ cycleId, companyId, unitName, review, signedOn, helperOn, kept, over }: {
+  cycleId: string; companyId: string; unitName: string; review: GradehBuReview; signedOn: string | null; helperOn: boolean; kept: HelperTurn[]; over: boolean;
 }) {
   const t = useTranslations('gradehBuceo'), router = useRouter(), help = useTranslations('gradehHelper');
   const [moving, setMoving] = useState<string | null>(null), [next, setNext] = useState({ pot: '', perf: '' }), [remark, setRemark] = useState('');
@@ -214,7 +215,7 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn, hel
         </div>
       </section>
       <GradehHelperBox
-        on={helperOn} locked={final && over} chips={[help('chipPip'), ...(final ? [] : [help('chipHods')])]}
+        on={helperOn} kept={kept} locked={final && over} chips={[help('chipPip'), ...(final ? [] : [help('chipHods')])]}
         ask={(message) => askGradehBuHelperAction({ message, companyId })}
         onCard={(card) => {
           if (card.type === 'sign') setAsking(true);

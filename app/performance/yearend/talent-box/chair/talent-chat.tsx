@@ -139,11 +139,11 @@ function Drawn({ render, last, onAsk }: { render: ChairRender; last: boolean; on
   </div>; }
   const p = render.person;
   const facts: [string, string][] = [['manager', p.manager || t('say.notOnRecord')], ['promotion', t('noPromotion')], ['jobProfile', p.jobProfile || t('say.noneOnRecord')],
-    ['bands', [p.performance, p.potential].filter(Boolean).join(' · ') || t('say.noRecord')]];
+    ['yearEnds', p.history.map((h) => [`${h.year} ${h.status}`, h.performance, h.potential, h.imported ? t('fact.imported') : ''].filter(Boolean).join(' · ')).join('\n') || t('say.noRecord')]];
   return <div className={CARD}>
     <Who p={p} />
     {p.keyWhy ? <p className="mt-1 text-sm">{p.keyWhy}</p> : null}
-    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">{facts.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground">{t(`fact.${k}` as never)}</dt><dd>{v}</dd></div>)}</dl>
+    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">{facts.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground">{t(`fact.${k}` as never)}</dt><dd className="whitespace-pre-line">{v}</dd></div>)}</dl>
     {p.nextRoles.length ? <><p className="mt-3 font-medium">{t('nextRoles')}</p><ul className="divide-y divide-border">{p.nextRoles.map((r, i) => <li key={i} className="py-2"><p>{[r.title, r.grade ? `JG ${r.grade}` : ''].filter(Boolean).join(' · ')}</p>{r.match ? <p>{r.match}</p> : null}<Gaps gaps={r.gaps} more={r.gapsMore} /></li>)}</ul></> : null}
     <p className="mt-3 text-xs text-muted-foreground">{t('neverShown')}</p>
   </div>;

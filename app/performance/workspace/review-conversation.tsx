@@ -27,7 +27,8 @@ export function ReviewConversation({reviewId,stage,initial,aiEnabled,labels,chil
   const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(update):null;if(frame.current?.parentElement)observer?.observe(frame.current.parentElement);
   return()=>{window.removeEventListener('resize',update);observer?.disconnect();};
  },[]);
- const [conversation,setConversation]=useState(initial),[pendingText,setPendingText]=useState(''),[words,setWords]=useState(''),[error,setError]=useState(''),[pending,start]=useTransition(),[signOffAsked,setSignOffAsked]=useState(false);
+ const [conversation,setConversation]=useState(initial),[pendingText,setPendingText]=useState(''),[words,setWords]=useState(''),[error,setError]=useState(''),[pending,start]=useTransition();
+ const signOffAsked=useRef(false);
  function send(intent:'guide'|'draft'|'starter'){
   const originalWords=words;
   const text=originalWords.trim()||(intent==='starter'?labels.starter:labels.next);
@@ -38,12 +39,12 @@ export function ReviewConversation({reviewId,stage,initial,aiEnabled,labels,chil
    const result=stage==='calibration'?await calibrationConversationAction(contextId??reviewId,axis??'both',conversation.revision,crypto.randomUUID(),text):await reviewConversationAction(reviewId,stage,conversation.revision,crypto.randomUUID(),text,intent,contextId);
    if('error' in result){setWords(originalWords);setError(result.error);return;}
    setConversation(result);setError('');if('draftUpdated' in result&&result.draftUpdated)router.refresh();
-   if('openSignOff' in result)setSignOffAsked(true);
+   if('openSignOff' in result)signOffAsked.current=true;
    }catch(e){setWords(originalWords);setError(e instanceof Error?e.message:labels.help);}finally{setPendingText('');}
   });
  }
  // "confirm & submit" typed: once the form is usable again, open the confirmation of its own button. Only its Confirm submits.
- useEffect(()=>{if(!signOffAsked||pending)return;setSignOffAsked(false);frame.current?.querySelector<HTMLButtonElement>('[data-journey-confirm]')?.click();},[signOffAsked,pending]);
+ useEffect(()=>{if(!signOffAsked.current||pending)return;signOffAsked.current=false;frame.current?.querySelector<HTMLButtonElement>('[data-journey-confirm]')?.click();},[pending]);
  function keepReflection(messageId:string){
   start(async()=>{try{await flushAssessmentDrafts();const result=await keepCompetencyReflectionAction(reviewId,messageId);if('error' in result){setError(result.error);return;}setConversation(result);setError('');router.refresh();}catch(e){setError(e instanceof Error?e.message:labels.help);}});
  }

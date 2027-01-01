@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Card, PageHeader } from '@/components/ui';
 import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
-import { gradehHelperOn } from '@/packs/performance/onehr/gradeh-agent-service';
+import { gradehBuThread, gradehHelperOn } from '@/packs/performance/onehr/gradeh-agent-service';
 import { gradehBuReview } from '@/packs/performance/onehr/gradeh-buceo-service';
 import { UnitReview } from './unit-review';
 
@@ -20,6 +20,7 @@ export default async function GradehBuPage({ searchParams }: { searchParams: Pro
     throw error;
   });
   const helperOn = await gradehHelperOn(s);
+  const kept = v.review ? await gradehBuThread(s, v.cycleId, v.companyId) : [];
   const t = await getTranslations('gradehBuceo'), format = await getFormatter();
   const signedAt = v.review?.signedAt;
   return (
@@ -37,7 +38,7 @@ export default async function GradehBuPage({ searchParams }: { searchParams: Pro
       )}
       {v.review ? (
         <UnitReview
-          key={v.companyId} helperOn={helperOn} over={v.over !== null} cycleId={v.cycleId} companyId={v.companyId} unitName={v.unitName} review={v.review}
+          key={v.companyId} helperOn={helperOn} kept={kept} over={v.over !== null} cycleId={v.cycleId} companyId={v.companyId} unitName={v.unitName} review={v.review}
           signedOn={signedAt ? format.dateTime(new Date(signedAt), { dateStyle: 'medium', timeZone: 'Asia/Kuala_Lumpur' }) : null}
         />
       ) : <Card className="p-5 text-sm">{v.shut}</Card>}

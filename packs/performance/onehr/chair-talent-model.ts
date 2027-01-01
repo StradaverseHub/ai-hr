@@ -1,7 +1,8 @@
 /** The Executive Chairman's talent chat and the insight over his Talent Box (live OneHR's `_ec_*`, `ec_talent` and the counts of
  * `_chair_insight_compute`), without a model: the message is read by rule, the tools work the answer out, and every number shown comes
  * from them. Pure: the service reads, this decides. What it never holds, so can never say: a 360 rater or remark, a KPI line, a
- * competency answer, Career Plan text, an AI chat, a result not released to leaders, and any earlier year's talent status. */
+ * competency answer, Career Plan text, an AI chat,
+ * and a result not released to leaders. Earlier Year-Ends' talent status comes in from app.onehr_chair_talent_past, for him alone. */
 import { careerRoutes, requiredSkills, resolveTechnicalProfile } from './career-model';
 import { PM_LABEL_NAMES } from './yearend-tbox-round2-read-service';
 import type { ChairPerson, ChairReview } from './chair-review-model';
@@ -27,17 +28,24 @@ export type TalentRow = {
 };
 export type TalentJobs = Pick<Policy, 'profiles' | 'skills' | 'careerRoutes'> & { keyRule: Record<string, string> };
 export type KeyRule = { years: number; grade: number; sole: boolean };
-export type Talent = { year: string; status: string; performance: string; potential: string };
+/** One Year-End's status. `imported`: Group People's own record from before OneHR. */
+export type Talent = { year: number; status: string; performance: string; potential: string; imported: boolean };
+/** Earlier Year-Ends, as app.onehr_chair_talent_past gives them: newest first for each person, his own reach only. `ref` is the newest. */
+export type TalentPast = { ref: number | null; rows: { id: number; year: number; status: string; performance: string | null; potential: string | null; imported: boolean }[] };
+export const NO_PAST: TalentPast = { ref: null, rows: [] };
 type Person = {
   id: number; employment: string; name: string; eid: string; title: string; rawTitle: string; department: string; grade: number;
   group: string; groupKey: string; unit: string; unitKey: string; manager: string; years: number | null; yearsWord: string;
-  profile: Profile | null; skills: Record<string, number> | null; talent: Talent | null;
+  profile: Profile | null; skills: Record<string, number> | null;
+  /** Every Year-End on record, newest first; `talent` is the newest. */
+  history: Talent[]; talent: Talent | null;
 };
 export type TalentWorld = {
   people: Person[]; byId: Map<number, Person>; profiles: Profile[]; routes: NonNullable<Policy['careerRoutes']>;
   /** Every active skill of the job architecture: lower-case title to the title as it is spelt. */
   skills: Map<string, string>; levels: Map<string, number>;
-  year: string | null; rule: KeyRule; keys: Map<number, string>;
+  /** The Year-End the key-person rule runs to. */
+  year: number | null; rule: KeyRule; keys: Map<number, string>;
 };
 
 // ---- what he can see ----------------------------------------------------------------------------------------------------------
@@ -84,7 +92,7 @@ export function skillsMatch(have: Record<string, number> | null, need: Record<st
 
 /** Everyone in reach with the job profile Group People mapped them to. A profile matched on the title alone, or picked by the person in
  * the Career Plan, is a guess here and is not used (`_ec_profiles`). */
-export function talentWorld(rows: readonly TalentRow[], jobs: TalentJobs, review: ChairReview, today: string, say: Say): TalentWorld {
+export function talentWorld(rows: readonly TalentRow[], jobs: TalentJobs, review: ChairReview, cycleYear: number | null, past: TalentPast, today: string, say: Say): TalentWorld {
   const maps = displayMapOf({ w: { users: [], calib_unit_joins: [] as never }, calibu: false, cache: new Map() });
   const profiles = jobs.profiles.filter((p) => p.active !== false);
   const assigned = new Map<string, Profile[]>(), titled = new Map<string, Profile[]>();
@@ -104,17 +112,25 @@ export function talentWorld(rows: readonly TalentRow[], jobs: TalentJobs, review
       return hit && (hit.source === 'assigned' || hit.source === 'roster') ? hit.profile : null;
     } catch { return null; /* two profiles assigned: none of them is his to guess at */ }
   };
-  const year = /\b(20\d\d)\b/.exec(review.cycle ?? '')?.[1] ?? (flat(review.cycle) || null);
+  // `_chair_talent_view`: this cycle's Year-End once anyone in it is released to leaders, else the newest earlier one.
+  const year = review.people.length ? cycleYear : past.ref;
+  const earlier = new Map<number, Talent[]>();
+  for (const { id, performance, potential, ...r } of past.rows) {
+    const one = { ...r, performance: performance ? PM_LABEL_NAMES[performance] ?? performance : '', potential: potential ?? '' };
+    const all = earlier.get(id); if (all) all.push(one); else earlier.set(id, [one]);
+  }
   const released = new Map<number, ChairPerson>(review.people.map((p) => [p.id, p]));
   const people = rows.map((r): Person => {
     const profile = profileOf(r), need = profile ? needOf(profile) : {}, now = released.get(r.id);
+    const history: Talent[] = [...(now && cycleYear ? [{ year: cycleYear, status: now.category, performance: PM_LABEL_NAMES[now.performance] ?? now.performance, potential: now.potential, imported: false }] : []),
+      ...(earlier.get(r.id) ?? [])];
     return {
       id: r.id, employment: r.employment ?? '', name: r.name ?? '', eid: r.eid ?? '', title: properName(r.title ?? ''), rawTitle: r.title ?? '',
       department: r.department ?? '', grade: r.grade, groupKey: r.group, group: displayBg(maps, r.group) || r.group,
       unitKey: r.company ?? '', unit: displayCompany(maps, r.group, r.company) || '', manager: r.manager ?? '',
       years: yearsWithUs(r.joined, r.service, today), yearsWord: yearsWord(r.joined, r.service, today, say),
       profile, skills: Object.keys(need).length ? need : null,
-      talent: now && year ? { year, status: now.category, performance: PM_LABEL_NAMES[now.performance] ?? now.performance, potential: now.potential } : null,
+      history, talent: history[0] ?? null,
     };
   });
   const skills = new Map<string, string>(), levels = new Map<string, number>();
@@ -129,11 +145,14 @@ export function talentWorld(rows: readonly TalentRow[], jobs: TalentJobs, review
   const holders = new Map<string, number>();
   for (const p of people) holders.set(holder(p), (holders.get(holder(p)) ?? 0) + 1);
   const keys = new Map<number, string>();
-  // One Year-End is on record here, so a rule of two or more running names nobody until earlier ones may be read.
-  if (year && rule.years === 1) for (const p of people) {
-    if (p.grade < rule.grade || !p.talent || !STARS.has(p.talent.status) || (rule.sole && holders.get(holder(p)) !== 1)) continue;
+  // A Star or Super Star in each of the last Year-Ends the rule asks for, the newest included; a year not on record breaks the run.
+  const star = (p: Person, y: number) => p.history.some((h) => h.year === y && STARS.has(h.status));
+  if (year) for (const p of people) {
+    if (p.grade < rule.grade || !Array.from({ length: rule.years }, (_, i) => year - i).every((y) => star(p, y)) || (rule.sole && holders.get(holder(p)) !== 1)) continue;
     const role = properName(p.profile ? p.profile.jobTitle ?? p.profile.name : p.rawTitle);
-    keys.set(p.id, say(rule.sole && role ? 'keyWhySole' : 'keyWhy', { year, grade: p.grade, role }));
+    const sole = rule.sole && !!role;
+    keys.set(p.id, rule.years > 1 ? say(sole ? 'keyWhyRunSole' : 'keyWhyRun', { years: rule.years, from: String(year - rule.years + 1), to: String(year), grade: p.grade, role })
+      : say(sole ? 'keyWhySole' : 'keyWhy', { year: String(year), grade: p.grade, role }));
   }
   return { people, byId: new Map(people.map((p) => [p.id, p])), profiles, routes: jobs.careerRoutes ?? [], skills, levels, year, rule, keys };
 }
@@ -146,7 +165,7 @@ export type PersonRow = {
   talent: string; match: string; gaps: string[]; gapsMore: number; incumbent: boolean;
 };
 export type NextRole = { title: string; grade: string; match: string; gaps: string[]; gapsMore: number };
-export type PersonCard = PersonRow & { manager: string; keyWhy: string; jobProfile: string; performance: string; potential: string; nextRoles: NextRole[] };
+export type PersonCard = PersonRow & { manager: string; keyWhy: string; jobProfile: string; history: Talent[]; nextRoles: NextRole[] };
 export type RoleReading = { title: string; gradeMin: number; gradeMax: number | null; skills: string[]; newSkills: string[] };
 export type ChairRender =
   | { type: 'shortlist'; title: string; total: number; rows: PersonRow[]; hasMatch: boolean; note: string }
@@ -163,7 +182,8 @@ export type ToolResult = {
   say: string; render?: ChairRender; quick: string[]; state: ChairState; tool: string; found?: number; opened?: string[]; how?: 'opened' | 'compared';
 };
 
-const talentLine = (p: Person, say: Say) => p.talent ? `${p.talent.year} ${p.talent.status}` : say('noRecord');
+/** `_ec_talent_line`: the newest Year-Ends, three in a list and six on a person's own card. */
+const talentLine = (p: Person, say: Say, years = 3) => p.history.slice(0, years).map((h) => `${h.year} ${h.status}`).join(', ') || say('noRecord');
 function personRow(w: TalentWorld, p: Person, say: Say, m?: Match, incumbent = false): PersonRow {
   return {
     id: p.id, name: p.name, eid: p.eid, title: p.title, grade: p.grade, unit: p.unit, group: p.group, yearsWord: p.yearsWord, key: w.keys.has(p.id),
@@ -182,7 +202,7 @@ function nextRoles(w: TalentWorld, p: Person, say: Say): NextRole[] {
 }
 const personCard = (w: TalentWorld, p: Person, say: Say): PersonCard => ({
   ...personRow(w, p, say), manager: p.manager, keyWhy: w.keys.get(p.id) ?? '', jobProfile: p.profile ? properName(p.profile.jobTitle ?? p.profile.name) : '',
-  performance: p.talent?.performance ?? '', potential: p.talent?.potential ?? '', nextRoles: nextRoles(w, p, say),
+  talent: talentLine(p, say, 6), history: p.history, nextRoles: nextRoles(w, p, say),
 });
 /** `_ec_cover`: the closest other person, at the key person's grade less two or above. */
 function coverOf(w: TalentWorld, p: Person, say: Say): { cover: string; uncovered: boolean } {
@@ -305,7 +325,6 @@ export function runTool(w: TalentWorld, c: Command, state: ChairState, say: Say)
     case 'key_people': {
       const rule = keyRuleWords(w.rule, say);
       if (!w.year) return only(say('noYearEnd'));
-      if (w.rule.years > 1) return { ...only(say('keyNeedsYears', { rule, years: w.rule.years })), found: 0 };
       const people = w.people.filter((p) => w.keys.has(p.id) && (!c.group || has(c.group, p.group, p.groupKey)))
         .sort((x, y) => y.grade - x.grade || low(x.name).localeCompare(low(y.name)) || x.id - y.id), shown = people.slice(0, CHAIR_TALENT.listMax);
       next.listed = shown.map((p) => p.id);
@@ -453,7 +472,7 @@ export const chairTalentLeaks = (reply: unknown): boolean => {
 };
 
 // ---- the insight --------------------------------------------------------------------------------------------------------------
-export type ChairFinding = { key: 'topDept' | 'bgShare'; figure: string; sentence: string; n: number; show: string };
+export type ChairFinding = { key: 'run3' | 'topDept' | 'bgShare' | 'moved'; figure: string; sentence: string; n: number; show: string };
 const n = (v: number) => v.toLocaleString('en-US');
 const talented = (p: ChairPerson) => STARS.has(p.category);
 /** The department, or departments level with it, holding the most Stars and Super Stars. */
@@ -465,10 +484,29 @@ function topDepartments(r: ChairReview) {
   const tied = [...by.values()].filter((v) => v.length === best).sort(([a], [b]) => low(label(a!.group)).localeCompare(low(label(b!.group))) || low(a!.unit).localeCompare(low(b!.unit)) || low(a!.department).localeCompare(low(b!.department)));
   return { best, tied, label };
 }
-/** `_chair_insight_compute`'s two findings that need one Year-End only. The ones set against an earlier year are left out. Counts of
- * released final bands in fixed sentences: no model words them. Null while nothing is released. */
-export function chairInsight(r: ChairReview, say: Say): { title: string; stamp: string; items: ChairFinding[] } | null {
-  const items: ChairFinding[] = [], { best, tied, label } = topDepartments(r);
+/** The findings set against earlier Year-Ends: who is a Star or Super Star three years running, and who became one this year or stopped
+ * being one. No record of the year before means nothing to say, never a zero. */
+function againstPast(r: ChairReview, year: number | null, past: TalentPast) {
+  const by = new Map<number, Map<number, string>>();
+  for (const h of past.rows) { const own = by.get(h.id) ?? new Map<number, string>(); own.set(h.year, h.status); by.set(h.id, own); }
+  const at = (p: ChairPerson, back: number) => (year ? by.get(p.id)?.get(year - back) : undefined), was = (p: ChairPerson, back: number) => STARS.has(at(p, back) ?? '');
+  return {
+    run: r.people.filter((p) => talented(p) && was(p, 1) && was(p, 2)),
+    first: r.people.filter((p) => talented(p) && at(p, 1) !== undefined && ![1, 2, 3].some((back) => was(p, back))),
+    out: r.people.filter((p) => !talented(p) && was(p, 1)),
+  };
+}
+/** `_chair_insight_compute`. Counts of released final bands in fixed sentences: no model words them. Null while nothing is released. */
+export function chairInsight(r: ChairReview, year: number | null, past: TalentPast, say: Say): { title: string; stamp: string; items: ChairFinding[] } | null {
+  const items: ChairFinding[] = [], { best, tied, label } = topDepartments(r), { run, first, out } = againstPast(r, year, past);
+  if (run.length) {
+    const by = new Map<string, number>();
+    for (const p of run) by.set(p.group, (by.get(p.group) ?? 0) + 1);
+    const top = [...by].sort(([a, x], [b, y]) => y - x || low(label(a)).localeCompare(low(label(b)))), most = top[0]!;
+    const where = run.length === 1 || (top.length > 1 && most[1] === top[1]![1]) ? '' : say(top.length === 1 ? 'insight.run3All' : 'insight.run3Most', { n: most[1], group: label(most[0]) });
+    items.push({ key: 'run3', figure: String(run.length), n: run.length, show: '?show=run3#chair-show',
+      sentence: [say('insight.run3', { n: run.length, a: String(year! - 2), b: String(year! - 1), c: String(year) }), where].filter(Boolean).join(' ') });
+  }
   if (best) {
     const p = tied[0]![0]!, unit = r.groups.find((g) => g.key === p.group)?.units.find((u) => u.key === p.unit)?.label ?? '';
     const place = say(unit ? 'insight.placeUnit' : 'insight.place', { department: properName(p.department), unit, group: label(p.group) });
@@ -484,11 +522,18 @@ export function chairInsight(r: ChairReview, say: Say): { title: string; stamp: 
         sentence: say('insight.bgShare', { share, group: g.label, stars: n(stars(g)), people: n(g.n), whole: `${((100 * allStars) / all).toFixed(1)}%`, allStars: n(allStars), all: n(all) }) });
     }
   }
+  if (first.length || out.length) {
+    items.push({ key: 'moved', figure: String(first.length || out.length), n: first.length + out.length, show: '?show=moved#chair-show',
+      sentence: say(!first.length ? 'insight.movedOut' : out.length ? 'insight.movedBoth' : 'insight.movedIn', { first: first.length, out: out.length }) });
+  }
   if (!items.length) return null;
   return { title: say('insight.title', { cycle: r.cycle ?? '' }), stamp: r.releasedAt ? say('insight.stampReleased', { date: r.releasedAt }) : say('insight.stamp'), items };
 }
 /** The people an insight's link narrows the box to, or null when the link names no finding. */
-export function insightPeople(r: ChairReview, show: string | undefined): ReadonlySet<number> | null {
+export function insightPeople(r: ChairReview, year: number | null, past: TalentPast, show: string | undefined): ReadonlySet<number> | null {
+  const ids = (people: ChairPerson[]) => (people.length ? new Set(people.map((p) => p.id)) : null), { run, first, out } = againstPast(r, year, past);
+  if (show === 'run3') return ids(run);
+  if (show === 'moved') return ids([...first, ...out]);
   if (show === 'top_dept') { const { best, tied } = topDepartments(r); return best ? new Set(tied.flat().map((p) => p.id)) : null; }
   return show === 'talent' ? new Set(r.people.filter(talented).map((p) => p.id)) : null;
 }

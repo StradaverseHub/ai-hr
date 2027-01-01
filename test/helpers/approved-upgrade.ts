@@ -1229,6 +1229,9 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:23429,when:1795495020029,tag:'20029_onehr_csf_signed_copy_making'},
  {idx:23430,when:1795495020030,tag:'20030_onehr_csf_setup_pages'},
  {idx:23431,when:1795495020031,tag:'20031_onehr_chair_talent'},
+ {idx:23432,when:1795495020600,tag:'20600_onehr_chair_talent_past'},
+ {idx:23433,when:1795495020601,tag:'20601_onehr_chair_question_words'},
+ {idx:23434,when:1795495020602,tag:'20602_onehr_gradeh_conversation'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -2141,6 +2144,9 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '20029_onehr_csf_signed_copy_making':'4513f618c36e6062d06e4e9b927f8a53513ecc3b6590be0fe982251a963d4fb3',
  '20030_onehr_csf_setup_pages':'8bfdc6fec8f345fbdfd3d933161a0e46032f3247db2b7f083827f68c115759d8',
  '20031_onehr_chair_talent':'66c5188977c5ecf1dffae4651a79cbdca8a38f9e56ba6c546c64bc48fa2ab040',
+ '20600_onehr_chair_talent_past':'195752636c1b3fc5a1fc9683dadbcd614b740cc12e33955492521482a1105e2c',
+ '20601_onehr_chair_question_words':'9acba89a8bf97cd16b8b1eef11666440921628bf61301fa72d6d39130b8d46f5',
+ '20602_onehr_gradeh_conversation':'d66907d15f57fc3dfb2314767c90cb2a4a09b2e8808e9d2d6ce4c693fc1555ab',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);
