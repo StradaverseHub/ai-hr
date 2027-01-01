@@ -24,6 +24,7 @@
  */
 import {sql} from 'drizzle-orm';
 import type {SessionContext, Tx} from '../db/client';
+import {uuidArrayParam} from '../db/sql-arrays';
 import {withAttendanceTenant} from './module-gate';
 import {deductAbsentDaysByEmployment} from './absence-days';
 import {explainAttendanceDay, otByRate, statusOf, flagOf, type AttendanceRangeRow, type AttendanceStatus, type OtByRate} from '../packs/attendance/service';
@@ -156,7 +157,7 @@ export async function readAttendanceBreakdownFactsTx(
     left join overtime_pattern_version ver on ver.id = calc.version_id
     left join overtime_source_settlement st on st.source_id = src.id and st.released_at is null
     left join payroll_batch pb on pb.id = st.payroll_batch_id
-    where src.employment_id in ${uuidList(employments)} and src.attendance_date between ${from}::date and ${to}::date`)).map((row) => ({
+    where src.tenant_id = app.current_tenant_id() and src.employment_id = any(${uuidArrayParam(employmentIds)}) and src.attendance_date between ${from}::date and ${to}::date`)).map((row) => ({
     employmentId: row.employment_id, date: dateText(row.attendance_date), companyId: row.company_id, sourceId: row.source_id, transferable: row.transferable, calculationId: row.calculation_id,
     outcome: row.outcome, durationOutcome: row.duration_outcome, approvalStatus: row.approval_status,
     payableNumerator: row.payable_numerator, payableDenominator: row.payable_denominator, currency: row.currency,
@@ -169,14 +170,14 @@ export async function readAttendanceBreakdownFactsTx(
   const evidence = visibleCalculations.length ? (await tx.execute<{calculation_id: string; raw: unknown; eligible: unknown; approved: unknown}>(sql`
     select calculation_id, evidence->'duration'->'rawMinutes' as raw, evidence->'duration'->'eligibleMinutes' as eligible,
       evidence->'duration'->'approvedMinutes' as approved
-    from attendance_overtime_calculation_evidence where calculation_id in ${uuidList(ids(visibleCalculations))}`))
+    from attendance_overtime_calculation_evidence where calculation_id = any(${uuidArrayParam(visibleCalculations)})`))
     .map((row) => ({calculationId: row.calculation_id, raw: row.raw, eligible: row.eligible, approved: row.approved})) : [];
   const lines = visibleCalculations.length ? (await tx.execute<{
     calculation_id: string; component_id: string; code: string; name: string; amount_minor_units: string; quantity_unit: string | null; quantity_numerator: string | null; quantity_denominator: string | null;
   }>(sql`
     select l.calculation_id, l.component_id, pc.code, pc.name, l.amount_minor_units, l.quantity_unit, l.quantity_numerator, l.quantity_denominator
     from attendance_overtime_line l join pay_component pc on pc.id = l.component_id
-    where l.calculation_id in ${uuidList(ids(visibleCalculations))} order by l.calculation_id, l.sequence, l.id`)).map((row) => ({
+    where l.calculation_id = any(${uuidArrayParam(visibleCalculations)}) order by l.calculation_id, l.sequence, l.id`)).map((row) => ({
     calculationId: row.calculation_id, componentId: row.component_id, code: row.code, name: row.name, amountMinorUnits: row.amount_minor_units,
     quantityUnit: row.quantity_unit, quantityNumerator: row.quantity_numerator, quantityDenominator: row.quantity_denominator,
   })) : [];

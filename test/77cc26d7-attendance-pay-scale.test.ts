@@ -13,14 +13,13 @@ import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {finished} from 'node:stream/promises';
 import {afterAll,beforeAll,expect,it} from 'vitest';
-import {sql} from 'drizzle-orm';
-import {withTenant,type SessionContext} from '../db/client';
+import type {SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {attendancePayWorkbook} from '../core/attendance-pay-export';
 import {setPayrollConfig} from '../core/payroll-config';
 import {attendancePayTotals} from '../lib/attendance-pay-results';
 import {parseKeysetPageQuery} from '../lib/pagination';
-import {attendancePayEmployee,attendancePayFilters,attendancePayListPage,attendancePayUnsentCompanies,attendancePayUnsentPossible} from '../packs/attendance/service';
+import {attendancePayEmployee,attendancePayFilters,attendancePayListPage,attendancePayUnsentCompanies} from '../packs/attendance/service';
 import {closeAll,entitledCtx,migrateTestDb,owner} from './harness';
 import {clocked,daysItem,deductionBase,may,minutesItem,savedSetting,worker} from './helpers/attendance-deduction-fixture';
 import {hourPattern,limitGroup,limitWorker,openCutOffPeriod,openRun,overtimeDay,sendDays} from './helpers/overtime-limit-fixture';
@@ -91,7 +90,6 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
 
  const report:Record<string,unknown>={employees:EMPLOYEES,attendanceRows:EMPLOYEES*30,overtimeDays:EMPLOYEES*3,earlierOvertimeDays:EMPLOYEES*HISTORY,buildMs:Math.round(performance.now()-building)};
  const ctx:SessionContext={...await entitledCtx(f.b),grants:[{role:'hr_admin',companyId:null}]} as SessionContext,companyIds=[f.b.companyId],filter={companyIds,payMonth:'2026-05'};
- const [{id:named0}]=await owner.client<{id:string}[]>`select id from employment where employee_code='SCALE04999'`;
  const page=(limit:number,more:Partial<Parameters<typeof attendancePayListPage>[1]>={})=>attendancePayListPage(ctx,{...filter,page:parseKeysetPageQuery({size:String(limit)}),...more});
  /** The middle of three, after one warm read. */
  const timed=async<T,>(name:string,work:()=>Promise<T>)=>{
@@ -99,12 +97,6 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
   seen.sort((a,b)=>a.ms-b.ms);const middle=seen[1];expect(settled(middle.statements),`${name} takes no exclusive lock`).toEqual([]);
   report[name]={ms:Math.round(middle.ms),statements:middle.statements.length,transactions:middle.transactions};say(`${name}: ${JSON.stringify(report[name])}`);return middle;
  };
- // EXPERIMENT: the same reads with the row rule of today, once, and then with the rule asked once for a statement.
- const once=async(name:string,work:()=>Promise<unknown>)=>{step=name;const at=performance.now();try{await Promise.race([work(),new Promise((_,stop)=>setTimeout(()=>stop(new Error('more than 90 s')),90_000))]);say(`BEFORE ${name}: ${Math.round(performance.now()-at)} ms`);}
-  catch(error){say(`BEFORE ${name}: ${String(error).slice(0,200)}`);await owner.client`select pg_cancel_backend(pid) from pg_stat_activity where state='active' and pid<>pg_backend_pid() and datname=current_database()`;await new Promise(go=>setTimeout(go,500));}};
- await once('one employee',()=>attendancePayEmployee(ctx,{employmentId:named0,companyIds,payMonth:'2026-05'}));await once('page of 50',()=>page(50));await once('warning',()=>attendancePayUnsentCompanies(ctx,{companyIds,payMonth:'2026-05'}));
- await owner.client.unsafe(`alter policy overtime_source_subject on attendance_overtime_source using (tenant_id=app.current_tenant_id() and (employment_id = any((select app.visible_employment_ids())::uuid[]) or app.can_admin_payroll_employment(employment_id) or app.can_admin_payroll_for(company_id)))`);
- say('the rule is asked once for a statement');
  const small=await timed('page of 50',()=>page(50)),large=await timed('page of 200',()=>page(200));
  const mine=(rows:typeof small.result.rows)=>rows.filter(row=>row.name.startsWith('Fictional scale'));
  expect(small.result.rows).toHaveLength(50);expect(large.result.rows).toHaveLength(200);expect(small.result.total.count).toBeGreaterThanOrEqual(1_000);
@@ -119,9 +111,6 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
  const named=await timed('page of 50, name',()=>page(50,{q:'scale 04999'}));expect(named.result.rows.map(row=>row.name)).toEqual(['Fictional scale 04999']);
  await timed('filters',()=>attendancePayFilters(ctx,{companyIds,payMonth:'2026-05',payMonths:['2026-06','2026-05','2026-04']}));
  const warning=await timed('warning',()=>attendancePayUnsentCompanies(ctx,{companyIds,payMonth:'2026-05'}));expect(warning.result).toMatchObject([{employees:UNSENT,days:UNSENT*3}]);
- // What the screen of a processed payroll asks within its first read, where nothing is missing: every overtime date of two months is looked at.
- const missing=(payMonth:string)=>withTenant(ctx,async tx=>(await tx.execute<{missing:boolean}>(sql`select ${attendancePayUnsentPossible({companyId:f.b.companyId,payMonth})} as missing`))[0].missing);
- expect((await timed('screen of a payroll, nothing missing',()=>missing('2026-03'))).result).toBe(false);expect((await timed('screen of a payroll, some missing',()=>missing('2026-05'))).result).toBe(true);
  const one=await timed('one employee',()=>attendancePayEmployee(ctx,{employmentId:named.result.rows[0].employmentId,companyIds,payMonth:'2026-05'}));expect(one.result?.results[0].lines).toHaveLength(10);
 
  step='file';const started=performance.now(),file=await attendancePayWorkbook(ctx,filter,'en');let bytes=0;file.stream.on('data',(part:Buffer)=>{bytes+=part.length;});await finished(file.stream);

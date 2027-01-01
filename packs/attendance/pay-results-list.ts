@@ -107,18 +107,15 @@ export type AttendancePayUnsent={employmentId:string;companyId:string;days:numbe
 const unsentDay=sql`calc.outcome='ready' and calc.duration_outcome<>'refused' and calc.transferable and calc.approval_status in ('approved','notRequired') and calc.payable_numerator ~ '[1-9]'
   and not exists(select 1 from overtime_source_settlement st where st.source_id=src.id and st.released_at is null)
   and not exists(select 1 from toil_accrual credit where credit.employment_id=src.employment_id and credit.worked_date=src.attendance_date and credit.status<>'reversed')`;
-/** Those days at these companies in the two calendar months that the overtime cut-off of a payroll month can touch. From the employees
- * of the companies to their own dates, so that the size of the overtime kept from earlier years does not matter. */
-const unsentNear=(companyIds:readonly string[],payMonth:string)=>{const first=monthBoundsOf(addMonths(payMonth,-1)+'-01').start,last=monthBoundsOf(payMonth+'-01').end;
- return {first,last,rows:sql`from ${employment} join attendance_overtime_source src on src.tenant_id=${employment.tenantId} and src.employment_id=${employment.id} join attendance_overtime_calculation calc on calc.id=src.current_calculation_id
-  where ${employment.tenantId}=app.current_tenant_id() and ${employedByAnyCompanyDuring(companyIds,first,last)} and src.company_id=any(${uuidArrayParam(companyIds)}) and src.attendance_date between ${first}::date and ${last}::date and ${unsentDay}`};};
-/** Whether a company may have such days at all, as a condition for a query that is read anyway: a page that only warns about them
- * asks nothing more where there are none. */
-export const attendancePayUnsentPossible=(p:{companyId:string;payMonth:string})=>sql<boolean>`exists(select 1 ${unsentNear([p.companyId],p.payMonth).rows})`;
-/** Those days in each employee's own overtime cut-off of the month, by payrollPairKey. One statement when there are none. */
+/** Those days in each employee's own overtime cut-off of the month, by payrollPairKey. One statement when there are none. It goes from
+ * the employees of the companies to their own dates, so that the overtime kept from earlier years does not matter. */
 export async function attendancePayUnsentTx(tx:Tx,ctx:SessionContext,p:{companyIds:readonly string[];payMonth:string;from?:string;to?:string}):Promise<Map<string,AttendancePayUnsent>>{
  const out=new Map<string,AttendancePayUnsent>();if(!p.companyIds.length)return out;
- const {first,last,rows:near}=unsentNear(p.companyIds,p.payMonth),candidates=Array.from(await tx.execute<{id:string}>(sql`select distinct src.employment_id::text as id ${near}`),row=>row.id);
+ // The two calendar months that the overtime cut-off of a payroll month can touch.
+ const first=monthBoundsOf(addMonths(p.payMonth,-1)+'-01').start,last=monthBoundsOf(p.payMonth+'-01').end;
+ const candidates=Array.from(await tx.execute<{id:string}>(sql`select distinct src.employment_id::text as id from ${employment} join attendance_overtime_source src on src.tenant_id=${employment.tenantId} and src.employment_id=${employment.id}
+  join attendance_overtime_calculation calc on calc.id=src.current_calculation_id
+  where ${employment.tenantId}=${ctx.tenantId}::uuid and ${employedByAnyCompanyDuring(p.companyIds,first,last)} and src.company_id=any(${uuidArrayParam(p.companyIds)}) and src.attendance_date between ${first}::date and ${last}::date and ${unsentDay}`),row=>row.id);
  if(!candidates.length)return out;
  const employees=await tx.select({employmentId:employment.id,currentCompanyId:employment.companyId,hiredOn:employment.hiredOn,terminatedOn:payrollEmploymentEnd}).from(employment)
   .where(and(eq(employment.tenantId,ctx.tenantId),sql`${employment.id}=any(${uuidArrayParam(candidates)})`));
@@ -137,11 +134,14 @@ export async function attendancePayUnsentTx(tx:Tx,ctx:SessionContext,p:{companyI
 }
 
 /** The same, counted for each company: the warning of Payroll Process and of closing a payroll. Companies without any are left out;
- * `employmentIds` narrows it to the employees a run was asked for. */
+ * `employmentIds` narrows it to the employees a run was asked for. A payroll never waits for it: a statement that takes longer than
+ * UNSENT_WAIT_MS fails, and the warning then says that it could not be checked. */
+const UNSENT_WAIT_MS=4_000;
 export type AttendancePayUnsentCompany={companyId:string;company:string;employees:number;days:number};
 export async function attendancePayUnsentCompanies(ctx:SessionContext,p:{companyIds:readonly string[];payMonth:string;employmentIds?:readonly string[]}):Promise<AttendancePayUnsentCompany[]>{
  if(!MONTH.test(p.payMonth)||!p.companyIds.length||!isModuleEnabled(ctx,'attendance'))return [];
  return withAttendanceTenant(ctx,async tx=>{
+  await tx.execute(sql`select set_config('statement_timeout',least(coalesce(nullif(setting::int,0),${UNSENT_WAIT_MS}::int),${UNSENT_WAIT_MS}::int)::text,true) from pg_catalog.pg_settings where name='statement_timeout'`);
   const only=p.employmentIds?.length?new Set(p.employmentIds):null,unsent=Map.groupBy([...(await attendancePayUnsentTx(tx,ctx,p)).values()].filter(row=>!only||only.has(row.employmentId)),row=>row.companyId);if(!unsent.size)return [];
   const names=await tx.select({id:company.id,name:company.legalName}).from(company).where(sql`${company.id}=any(${uuidArrayParam([...unsent.keys()])})`).orderBy(asc(company.legalName),asc(company.id));
   return names.map(row=>{const own=unsent.get(row.id)!;return {companyId:row.id,company:row.name,employees:own.length,days:own.reduce((sum,one)=>sum+one.days,0)};});

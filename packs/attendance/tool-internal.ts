@@ -8,7 +8,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'appendClockingImportRunEventTx','assertCanDecideAttendanceApplicationTx','assertDayNotOwnedByCorrectionTx','assertDutyRosterWriteTx',
   'assertOvertimeSettlementAvailableTx','assertRotationPoolWriteTx','assertSchedulePoolExclusionsTx','assignedClockingSitesTx',
   'attendanceAnalysisSourceTx','attendanceApproverCodesForRequestsTx','attendanceClockDataAdminAllowedTx','attendanceCorrectionClockSourceTx',
-  'attendanceDateOverridesTx','attendanceDayCalculationTx','attendanceDayRecordsTx','attendanceDeductionDaysTx','attendanceDeductionEmployeeTx','attendanceDeductionRevisionsTx','attendanceDeductionSettingsTx','attendanceFormulaResultStateTx','attendanceGroupPolicyOnTx','attendancePayChunkTx','attendancePayResultsTx','attendancePayUnsentPossible','attendancePayUnsentTx','attendanceOnBehalfSubjectTx',
+  'attendanceDateOverridesTx','attendanceDayCalculationTx','attendanceDayRecordsTx','attendanceDeductionDaysTx','attendanceDeductionEmployeeTx','attendanceDeductionRevisionsTx','attendanceDeductionSettingsTx','attendanceFormulaResultStateTx','attendanceGroupPolicyOnTx','attendancePayChunkTx','attendancePayResultsTx','attendancePayUnsentTx','attendanceOnBehalfSubjectTx',
   'attendancePolicyCalendarTx','attendancePolicyCompleteApprovedPlanSetTx','attendancePolicyExecutionContextTx','attendancePolicyImportRoutesTx',
   'attendancePolicyPatternBindingTx',
   'attendancePolicyPlanProtectionDatesTx','attendancePolicyRawInputTx','attendanceWorkflowCatalogueTx','attendanceWorkflowForTx',
