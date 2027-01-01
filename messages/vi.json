@@ -59218,6 +59218,7 @@
       "back": "{days, plural, other {# ngày}} được hoàn lại vào {leaveType} của nhân viên. Nhân viên được thông báo.",
       "none": "Đơn nghỉ này không trừ ngày nào nên không có ngày nào được hoàn lại. Nhân viên được thông báo.",
       "part": "Thao tác này chỉ hủy phần này của Nghỉ khẩn cấp.",
+      "annualLeave": "Nghỉ phép năm đã bị thay thế không được khôi phục. Nhân viên phải nộp đơn lại.",
       "reason": "Lý do (tùy chọn)",
       "placeholder": "Ví dụ: nhân viên yêu cầu",
       "button": "Hủy nghỉ phép"

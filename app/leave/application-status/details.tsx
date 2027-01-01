@@ -221,6 +221,8 @@ async function CancelLeave({ row, gives: { days, leaveType } }: { row: Applicati
       <p className="text-sm">
         {days > 0 ? t('back', { days, leaveType: leaveType ?? row.leaveType }) : t('none')}
         {row.emergencyPart && ` ${t('part')}`}
+        {/* a57a182b, owner decision D3. */}
+        {(row.replacement?.replaced.length ?? 0) > 0 && ` ${t('annualLeave')}`}
       </p>
       <DecisionForm action={cancelLeaveApplicationAction} className="space-y-3">
         <input type="hidden" name="id" value={row.id} />

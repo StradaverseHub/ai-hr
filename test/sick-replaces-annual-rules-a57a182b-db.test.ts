@@ -11,11 +11,13 @@ import {
   adminCancelLeave, annualReplacementsForApprovals, decideLeave, decideLeaveCancellation, decideLeaveDate, decideLeaveDates, editLeaveRequest, previewLeaveDeduction, requestLeave, requestLeaveCancellation,
   DuplicateLeaveApplicationError,
 } from '../core/leave';
+import { leaveApplicationStatus } from '../core/leave-application-status';
 import { unpaidDaysByEmployment } from '../core/payroll';
 import { AnnualLeaveDateTakenError, AnnualLeaveFullDayRequiredError, AnnualLeaveReplacementBlockedError } from '../core/leave-annual-replacement';
 import { formatDmy } from '../lib/date-display';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { APPLY_ON, D, sickReplacesAnnualFixture, type SickReplacesAnnualFixture } from './helpers/sick-replaces-annual-fixture';
+import { parseApplicationStatusQuery } from '../lib/leave-application-status';
+import { APPLY_ON, D, sickReplacesAnnualFixture, type Person, type SickReplacesAnnualFixture } from './helpers/sick-replaces-annual-fixture';
 import { observeStatements } from './helpers/statement-observer';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
 
@@ -365,5 +367,59 @@ describe('days of a leave year that is over', () => {
     const leave = await f.annual(0, 3);
     await f.approved(1, 2);
     expect((await f.events(leave)).map((event) => event.type)).not.toContain('leave-request.returned-to-closed-year');
+  });
+});
+
+describe('HR cancels one of the two leaves afterwards: View Details says what really goes back (0c66303a)', () => {
+  let officer: Person;
+  beforeEach(async () => { officer = await f.hire('Fictional HR Officer', 'hr_admin'); });
+  const panel = async (id: string) => (await leaveApplicationStatus(officer.ctx, [f.b.companyId], parseApplicationStatusQuery({ request: id }), 'en')).details!;
+  /** What the panel offers, and that cancelling gives back exactly that. */
+  const cancelled = async (id: string) => {
+    const { cancellable } = await panel(id);
+    const { restoredDays } = await adminCancelLeave(officer.ctx, { leaveRequestId: id, reason: 'Fictional correction' });
+    expect(cancellable!.days).toBe(restoredDays);
+    return cancellable;
+  };
+  const annualOn = async (n: number) => (await owner.db.select({ id: schema.leaveRequest.id }).from(schema.leaveRequest).where(and(eq(schema.leaveRequest.employmentId, f.employee.employmentId),
+    eq(schema.leaveRequest.leaveTypeId, f.b.annualLeaveTypeId), eq(schema.leaveRequest.startDate, D(n)))))[0]!.id;
+
+  it('the Medical Leave: its own days, and the Annual Leave it replaced stays cancelled (D3)', async () => {
+    const leave = await f.annual(0, 3), illness = await f.approved(1, 2), replaced = await annualOn(1);
+    expect((await panel(illness)).row.replacement!.replaced).toEqual([{ id: replaced, startDate: D(1), endDate: D(2) }]);
+    expect(await cancelled(illness)).toEqual({ days: 2, leaveType: 'Medical Leave' });
+    expect(await f.balance()).toEqual({ annual: 8, medical: 14 });
+    expect(await f.parts(leave)).toEqual([[D(0), D(0), 1, 'approved'], [D(1), D(2), 2, 'cancelled'], [D(3), D(3), 1, 'approved']]);
+    // The part that went has nothing left to give, and no button.
+    expect((await panel(replaced)).cancellable).toBeNull();
+  });
+  it('the Annual Leave that remains: each part its own days, and nothing for the dates that were replaced', async () => {
+    const leave = await f.annual(0, 4);
+    await f.approved(1, 2);
+    expect(await cancelled(leave)).toEqual({ days: 1, leaveType: 'Annual Leave' });
+    expect(await f.balance()).toEqual({ annual: 8, medical: 12 });
+    expect(await cancelled(await annualOn(3))).toEqual({ days: 2, leaveType: 'Annual Leave' });
+    expect(await f.balance()).toEqual({ annual: 10, medical: 12 });
+    expect(await f.chargedOnce()).toBe(true);
+  });
+  it('a remainder that is unpaid in part: only the paid day goes back, and the panel shows both', async () => {
+    await setType(f.b.annualLeaveTypeId, { allowUnpaidLeave: true });
+    await f.grant(f.employee, f.b.annualLeaveTypeId, -9);
+    const leave = await f.annual(0, 3); // 1 day paid, 3 unpaid.
+    await f.approved(3, 3);
+    const seen = await panel(leave);
+    expect([seen.row.days, seen.unpaid!.days]).toEqual([3, 2]);
+    expect(await cancelled(leave)).toEqual({ days: 1, leaveType: 'Annual Leave' });
+    expect(await f.balance()).toEqual({ annual: 1, medical: 13 });
+  });
+  it('a remainder that is unpaid as a whole: nothing goes back', async () => {
+    await setType(f.b.annualLeaveTypeId, { allowUnpaidLeave: true });
+    await f.grant(f.employee, f.b.annualLeaveTypeId, -9);
+    await f.annual(0, 3);
+    await f.approved(1, 2);
+    const last = await annualOn(3);
+    expect((await panel(last)).unpaid!.days).toBe(1);
+    expect(await cancelled(last)).toEqual({ days: 0, leaveType: null });
+    expect(await f.balance()).toEqual({ annual: 0, medical: 12 });
   });
 });

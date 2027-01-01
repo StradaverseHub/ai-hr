@@ -59218,6 +59218,7 @@
       "back": "{days, plural, one {# day goes} other {# days go}} back to the employee's {leaveType}. The employee is informed.",
       "none": "No days were taken for this leave, so none go back. The employee is informed.",
       "part": "This cancels only this part of the Emergency Leave.",
+      "annualLeave": "The Annual Leave it replaced does not come back. The employee must apply for it again.",
       "reason": "Reason (optional)",
       "placeholder": "For example: asked by the employee",
       "button": "Cancel Leave"

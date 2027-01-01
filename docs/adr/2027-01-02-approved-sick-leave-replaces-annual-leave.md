@@ -51,7 +51,8 @@ were charged for the same date. HR cancelled the Annual Leave by hand.
     never compare dates again. Only a cancelled row can carry it, for the same employment.
 12. **Annual Leave that still waits** is not approved for a date the employee has approved leave of a ticked type on (plan item 7).
     Date by date, the other dates can still be approved.
-13. **Cancelling the Sick Leave later does not bring the Annual Leave back** (D3). The employee applies again.
+13. **Cancelling the Sick Leave later does not bring the Annual Leave back** (D3). The employee applies again. HR reads it
+    beside Cancel Leave, in View Details of Application History.
 14. **Old records stay as they are.** The migration changes no application and no balance.
 15. **A card of the Assistant does not take this approval.** A card names one leave and does not show the Annual Leave. Approving
     there is refused with "open Approvals, because it also replaces approved Annual Leave"; nothing is saved, and the same card still

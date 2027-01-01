@@ -59218,6 +59218,7 @@
       "back": "{days, plural, other {# hari}} dikembalikan kepada {leaveType} pekerja. Pekerja dimaklumkan.",
       "none": "Tiada hari ditolak untuk cuti ini, jadi tiada yang dikembalikan. Pekerja dimaklumkan.",
       "part": "Ini membatalkan bahagian Cuti Kecemasan ini sahaja.",
+      "annualLeave": "Cuti Tahunan yang digantikannya tidak dipulihkan. Pekerja perlu memohonnya semula.",
       "reason": "Sebab (pilihan)",
       "placeholder": "Contohnya: diminta oleh pekerja",
       "button": "Batal Cuti"

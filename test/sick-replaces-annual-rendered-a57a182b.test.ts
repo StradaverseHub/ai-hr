@@ -31,7 +31,7 @@ afterAll(async () => {
   if (failures.length) throw new AggregateError(failures, 'a57a182b rendered cleanup failed');
 }, 30_000);
 
-const SIZES = { 1280: { width: 1280, height: 900 }, 768: { width: 768, height: 1024 }, 375: { width: 375, height: 812 } } as const;
+const SIZES = { 1440: { width: 1440, height: 900 }, 1280: { width: 1280, height: 900 }, 768: { width: 768, height: 1024 }, 375: { width: 375, height: 812 } } as const;
 type Size = keyof typeof SIZES;
 const WORDS = { en, ta } as const;
 type Look = readonly [size: Size, locale: keyof typeof WORDS, theme: 'light' | 'dark'];
@@ -100,6 +100,17 @@ it('the employee, the approver and HR read what is replaced before and after the
   /** What makes the page wider than its window: everything that reaches out of it and is not inside a list that scrolls by itself. */
   const sticksOut = (page: Page) => page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => !el.closest('[data-approvals-table-scroll] > *') && el.getBoundingClientRect().right > innerWidth + 1)
     .map((el) => `${el.tagName.toLowerCase()} to ${Math.round(el.getBoundingClientRect().right)}: ${el.textContent!.trim().slice(0, 60)}`).slice(0, 12));
+  /** The list that holds the label "Adjusted": what slides sideways in it, and a label that runs out of its cell or under the next one. */
+  const pastItsList = (page: Page) => page.evaluate(() => {
+    const label = [...document.querySelectorAll<HTMLElement>('[data-testid="leave-adjusted"]')].find((el) => el.getClientRects().length > 0)!;
+    label.scrollIntoView({ block: 'center' });
+    const edge = label.getBoundingClientRect();
+    const cell = label.closest('td')!.getBoundingClientRect(), box = label.closest('table')!.parentElement!;
+    const over = document.elementFromPoint(edge.right - 2, (edge.top + edge.bottom) / 2);
+    return [...(box.scrollWidth > box.clientWidth + 1 ? [`the table slides by ${box.scrollWidth - box.clientWidth}`] : []),
+      ...(edge.right > cell.right + 0.5 ? [`the label runs ${Math.round(edge.right - cell.right)} px out of its cell`] : []),
+      ...(over && label.contains(over) ? [] : ['something lies over the label'])];
+  });
   const sideways = (page: Page) => page.evaluate(() => { const main = document.querySelector('main')!; return Math.max(document.documentElement.scrollWidth - innerWidth, main.scrollWidth - main.clientWidth); });
 
   // ── 1. The employee applies. ──
@@ -240,14 +251,28 @@ it('the employee, the approver and HR read what is replaced before and after the
 
   await preview.stop();
   await preview.start();
-  for (const look of [[1280, 'en', 'light'], [768, 'en', 'dark'], [375, 'ta', 'light']] as Look[]) {
+  // At 1440 the employee list stays open beside the table (1e25a432), which is then at its narrowest.
+  for (const look of [[1280, 'en', 'light'], [1440, 'ta', 'light'], [768, 'en', 'dark'], [375, 'ta', 'light']] as Look[]) {
     const page = await as(hr, look), name = `${look[0]}-${look[1]}-${look[2]}`, words = WORDS[look[1]].leave.annualReplacement;
     await open(page, `/admin/leave-config/leave-management?emp=${f.employee.employmentId}&tab=history&year=${year}`, '[data-testid="leave-adjusted"]');
+    expect.soft(await pastItsList(page), `${name}: the label "${words.adjusted}" fits in the Status column`).toEqual([]);
     await whole(page, `3-hr-history-${name}`, 1100);
     await open(page, `/admin/leave-config/leave-management?emp=${f.employee.employmentId}&tab=history&year=${year}&open=${annual}`, '[role="dialog"] [data-part="replacement"]');
     expect.soft(plain(await page.getByRole('dialog').innerText())).toContain(words.reason_sick_leave_approved);
     await whole(page, `3-hr-history-panel-${name}`, 1700);
     await page.context().close();
+    // Before HR cancels the Medical Leave they read that the Annual Leave does not come back; before they cancel what is left of the Annual Leave, they do not.
+    const cancels = await as(hr, look), cancelText = WORDS[look[1]].leaveApplicationStatus.cancel;
+    await open(cancels, `/leave/application-status?request=${illness}`, '[role="dialog"] [data-testid="application-status-cancel"]');
+    const block = cancels.getByRole('dialog').getByTestId('application-status-cancel');
+    expect.soft(plain(await block.innerText())).toContain(cancelText.annualLeave);
+    if (look[1] === 'en') expect.soft(plain(await block.innerText())).toContain(`2 days go back to the employee's Medical Leave. The employee is informed. ${cancelText.annualLeave}`);
+    await block.scrollIntoViewIfNeeded();
+    await whole(cancels, `5-hr-cancel-${name}`, 1500);
+    await open(cancels, `/leave/application-status?request=${annual}`, '[role="dialog"] [data-testid="application-status-cancel"]');
+    expect.soft(plain(await block.innerText())).not.toContain(cancelText.annualLeave);
+    if (look[1] === 'en') expect.soft(plain(await block.innerText())).toContain("1 day goes back to the employee's Annual Leave.");
+    await cancels.context().close();
     const setting = await as(hr, look);
     await open(setting, leaveTypeScreenHref(f.medical, 'application'), '[data-testid="replaces-annual-leave"]');
     const tick = setting.getByTestId('replaces-annual-leave').getByRole('checkbox');
