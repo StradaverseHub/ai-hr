@@ -83,6 +83,8 @@ export const onehrYeCycleParticipant = pgTable('onehr_ye_cycle_participant', {
   cycleId: integer('cycle_id').notNull(),
   subjectId: integer('subject_id').notNull(),
   mode: text('mode').notNull(),
+  via: text('via'),
+  confPotential: text('conf_potential'),
 });
 
 export const onehrYeOfflineResult = pgTable('onehr_ye_offline_result', {
@@ -110,6 +112,21 @@ export const onehrYeAssignment = pgTable('onehr_ye_assignment', {
   archived: integer('archived').notNull().default(0),
 });
 
+export const onehrYeCycleModule = pgTable('onehr_ye_cycle_module', {
+  tenantId: tenantId(),
+  cycleId: integer('cycle_id').notNull(),
+  moduleKey: text('module_key').notNull(),
+  active: integer('active').notNull().default(1),
+});
+
+export const onehrYePbtAchievement = pgTable('onehr_ye_pbt_achievement', {
+  tenantId: tenantId(),
+  cycleId: integer('cycle_id').notNull(),
+  businessGroup: text('business_group').notNull(),
+  company: text('company').notNull(),
+  achievementPct: doublePrecision('achievement_pct').notNull(),
+});
+
 export const onehrYeBuceoSeat = pgTable('onehr_ye_buceo_seat', {
   tenantId: tenantId(),
   seq: integer('seq').generatedByDefaultAsIdentity(),
@@ -134,6 +151,7 @@ export const onehrYeReportRelease = pgTable('onehr_ye_report_release', {
   subjectId: integer('subject_id').notNull(),
   releasedAt: text('released_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
   releasedBy: integer('released_by'),
+  releasedByUser: uuid('released_by_user'),
 });
 
 export const onehrYeResultRelease = pgTable('onehr_ye_result_release', {
@@ -143,6 +161,7 @@ export const onehrYeResultRelease = pgTable('onehr_ye_result_release', {
   kind: text('kind').notNull(),
   releasedAt: text('released_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
   releasedBy: integer('released_by'),
+  releasedByUser: uuid('released_by_user'),
 });
 
 /** OneHR `talent_status_history`: HR's imported talent status by year. Private (`talent_status_for`). */
@@ -164,6 +183,7 @@ export const onehrYeTalentRelease = pgTable('onehr_ye_talent_release', {
   subjectId: integer('subject_id').notNull(),
   releasedAt: text('released_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
   releasedBy: integer('released_by'),
+  releasedByUser: uuid('released_by_user'),
 });
 
 export const onehrYeLeaderRelease = pgTable('onehr_ye_leader_release', {
@@ -173,6 +193,7 @@ export const onehrYeLeaderRelease = pgTable('onehr_ye_leader_release', {
   kind: text('kind').notNull(),
   releasedAt: text('released_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
   releasedBy: integer('released_by'),
+  releasedByUser: uuid('released_by_user'),
 });
 
 export const onehrYeResultPin = pgTable('onehr_ye_result_pin', {
@@ -246,6 +267,7 @@ export const onehrYeActivityLog = pgTable('onehr_ye_activity_log', {
   tenantId: tenantId(),
   id: integer('id').generatedByDefaultAsIdentity(),
   userId: integer('user_id'),
+  userAccount: uuid('user_account'),
   action: text('action').notNull(),
   detail: text('detail'),
   targetUserId: integer('target_user_id'),
@@ -398,6 +420,7 @@ export const onehrYeSplitYear = pgTable('onehr_ye_split_year', {
 // Loader step 4 (migration 12020): the rows behind LiveRows and the BU-level calibration. OneHR's pm_ twins share a table, by axis.
 
 export const onehrYeCalibSession = pgTable('onehr_ye_calib_session', {
+  businessGroup: text('business_group').notNull().default(''),
   tenantId: tenantId(),
   axis: text('axis').notNull(),
   id: integer('id').generatedByDefaultAsIdentity(),
@@ -417,6 +440,14 @@ export const onehrYeCalibAdjustment = pgTable('onehr_ye_calib_adjustment', {
   adjustedBand: text('adjusted_band').notNull(),
   justification: text('justification'),
   gpSet: integer('gp_set'),
+  // Written only by the functions in 12700. The calculation login reads none of these, so name the columns in every select.
+  originalBand: text('original_band'),
+  seenBand: text('seen_band'),
+  adjustedBy: integer('adjusted_by'),
+  adjustedByUser: uuid('adjusted_by_user'),
+  adjustedAt: text('adjusted_at'),
+  pinned: text('pinned'),
+  gpPrev: text('gp_prev'),
 });
 
 export const onehrYeGroupLock = pgTable('onehr_ye_group_lock', {
@@ -583,4 +614,36 @@ export const onehrYeRepinQueue = pgTable('onehr_ye_repin_queue', {
   attempts: integer('attempts').notNull().default(0),
   nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
   lastError: text('last_error'),
+});
+
+export const onehrYeCurvePass = pgTable('onehr_ye_curve_pass', {
+  tenantId: tenantId(),
+  id: integer('id').generatedByDefaultAsIdentity(),
+  cycleId: integer('cycle_id').notNull(),
+  businessGroup: text('business_group').notNull(),
+  company: text('company').notNull(),
+  reason: text('reason').notNull(),
+  givenBy: integer('given_by'),
+  givenAt: text('given_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  endedAt: text('ended_at'),
+  endedBy: integer('ended_by'),
+  usedBuceoAt: text('used_buceo_at'),
+  usedBgceoAt: text('used_bgceo_at'),
+});
+
+export const onehrYeTboxPerson = pgTable('onehr_ye_tbox_person', {
+  tenantId: tenantId(),
+  userId: integer('user_id').notNull(),
+  addedBy: integer('added_by'),
+  addedAt: text('added_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+});
+
+export const onehrYeTboxSaved = pgTable('onehr_ye_tbox_saved', {
+  tenantId: tenantId(),
+  cycleId: integer('cycle_id').notNull(),
+  scopeKey: text('scope_key').notNull(),
+  businessGroup: text('business_group').notNull().default(''),
+  axis: text('axis').notNull(),
+  savedBy: integer('saved_by'),
+  savedAt: text('saved_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
 });

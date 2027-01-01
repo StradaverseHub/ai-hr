@@ -508,6 +508,26 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  // 30 Dec 2026 (360, 12360, PROVISIONAL) — The 360 card-event rule and the Talent Box evidence, stated once after the plan stream
  {idx:15760,version:'7',when:1795495012360,tag:'12360_onehr_feedback_event_rule',breakpoints:true},
  {idx:15770,version:'7',when:1795495012370,tag:'12370_onehr_review_event_read',breakpoints:true},
+ // 31 Dec 2026 (Performance and strategy scorecard, PROVISIONAL): what each step does is in docs/MIGRATION-ALLOCATION.md.
+ {idx:15900,version:'7',when:1795495012500,tag:'12500_onehr_access_settings',breakpoints:true},
+ {idx:15910,version:'7',when:1795495012510,tag:'12510_onehr_my_access',breakpoints:true},
+ {idx:15920,version:'7',when:1795495012520,tag:'12520_onehr_seat_directory',breakpoints:true},
+ {idx:16100,version:'7',when:1795495012700,tag:'12700_onehr_yearend_calibration_writes',breakpoints:true},
+ {idx:16110,version:'7',when:1795495012710,tag:'12710_onehr_yearend_dept_review',breakpoints:true},
+ {idx:16150,version:'7',when:1795495012750,tag:'12750_onehr_yearend_curve_pass',breakpoints:true},
+ {idx:16160,version:'7',when:1795495012760,tag:'12760_onehr_yearend_pbt_achievement',breakpoints:true},
+ {idx:16170,version:'7',when:1795495012770,tag:'12770_onehr_yearend_cycle_module',breakpoints:true},
+ {idx:16173,version:'7',when:1795495012773,tag:'12773_onehr_yearend_group_lock_people',breakpoints:true},
+ {idx:16180,version:'7',when:1795495012780,tag:'12780_onehr_yearend_tbox_lock',breakpoints:true},
+ {idx:16185,version:'7',when:1795495012785,tag:'12785_onehr_yearend_tbox_step',breakpoints:true},
+ {idx:16190,version:'7',when:1795495012790,tag:'12790_onehr_yearend_unit_lock_group',breakpoints:true},
+ {idx:16191,version:'7',when:1795495012791,tag:'12791_onehr_yearend_tbox_round2_writes',breakpoints:true},
+ {idx:16200,version:'7',when:1795495012800,tag:'12800_onehr_yearend_final_band',breakpoints:true},
+ {idx:16210,version:'7',when:1795495012810,tag:'12810_onehr_yearend_release_account',breakpoints:true},
+ {idx:16211,version:'7',when:1795495012811,tag:'12811_onehr_yearend_final_band_remark',breakpoints:true},
+ {idx:16220,version:'7',when:1795495012820,tag:'12820_onehr_yearend_leader_reads',breakpoints:true},
+ {idx:16230,version:'7',when:1795495012830,tag:'12830_onehr_yearend_calc_leader_release',breakpoints:true},
+ {idx:16600,version:'7',when:1795495013200,tag:'13200_onehr_late_pass_reopen',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

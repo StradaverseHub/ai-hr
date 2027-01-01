@@ -4,6 +4,7 @@ import { scopedSession } from '@/lib/scope';
 import { getAssessmentAssessorProgress, getAssessmentProgress } from '@/packs/performance/service';
 import { Card } from '@/components/ui';
 import type { Policy } from '@/packs/performance/onehr/model';
+import { partTimes } from '@/packs/performance/onehr/cycle-window-model';
 import { overviewModuleOn, overviewProgressModule, overviewWindows, type OverviewModule } from '@/packs/performance/onehr/overview-model';
 import { progressStages } from '@/packs/performance/onehr/progress-model';
 import { adminPageHref } from '@/packs/performance/onehr/admin-sections';
@@ -41,10 +42,10 @@ export async function ModuleOverview({ cycleId, section, module, policy, cycleNa
   const stages = progressStages(progressModule, policy.kind);
   const counts = new Map(stages.map((k) => [k, 0]));
   for (const r of rows) { const label = r.cells[progressModule]?.label; if (label) counts.set(label, (counts.get(label) ?? 0) + 1); }
-  const w = policy.windows[overviewWindows[module]], now = Date.now();
+  const w = partTimes(policy, overviewWindows[module], new Date());
   const date = (instant: string) => new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium' }).format(new Date(instant));
-  const notOpen = !!w?.opensAt && now < Date.parse(w.opensAt), closed = !!w?.closesAt && now >= Date.parse(w.closesAt);
-  const when = notOpen ? t('opens', { date: date(w!.opensAt!) }) : closed ? t('closed', { date: date(w!.closesAt!) }) : w?.closesAt ? t('closes', { date: date(w.closesAt) }) : t('noDates');
+  const notOpen = w.state === 'before', closed = w.state === 'closed';
+  const when = notOpen ? (w.opensAt ? t('opens', { date: date(w.opensAt) }) : t('noDates')) : closed ? t('closed', { date: date(w.closesAt!) }) : w.closesAt ? t('closes', { date: date(w.closesAt) }) : t('noDates');
   const late: Late[] = !on || !closed ? [] : raters
     ? raters.filter((r) => r.state !== 'done').map((r) => ({ key: r.employmentId, name: r.name, href: null, company: r.company, department: r.department, detail: t('submitted', { done: r.done, assigned: r.assigned }) }))
     : rows.filter((r) => r.cells[progressModule] && r.cells[progressModule]!.state !== 'done').map((r) => ({ key: r.reviewId, name: r.name, href: `/performance/review/${r.reviewId}`, company: r.company, department: r.department, detail: tp(`labels.${r.cells[progressModule]!.label}`) }));

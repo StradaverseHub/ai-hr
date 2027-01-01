@@ -1,10 +1,12 @@
 import {assessmentDefaultPolicyTx,publishAssessmentCatalogueTx} from './catalogue-default-service';
+import { viewerHoldsNoHodRole } from './core-intake-store';
 import {getAssessmentInsightSourceTx} from './insight-source';
 import {getAssessmentPerformanceReadingTx} from './insight-service';
 import {potentialInsightSourceSchema} from './potential-insight-model';
 import {calibrationFit,performanceFitPerson,potentialFitPerson,performanceFitCase,potentialFitCase,performanceFitReasons,potentialFitReasons,type PerformanceFitPerson,type PotentialFitPerson} from './calibration-fit-model';
 import {competencySectionsFor} from './competency-section-model';
-import {hideUnreleasedCalls,hideUnsubmittedCompetencies} from './competency-self-draft';
+import {hideUnreleasedCalls,hideUnreleasedRatings,hideUnsubmittedCompetencies} from './competency-self-draft';
+import { ownReleasedBands } from './yearend-released-host';
 import {lockCompetencyReviewTx} from './competency-lock';
 import {filledGoals,shareBlocker} from './career-plan-model';
 import { currentPrincipleComments,editLeadershipFramework,frameworkEditSchema } from './framework-model';
@@ -50,9 +52,10 @@ import { assessmentImportRecords, importKpiDefinition, importValue, kpiLibraryTe
 import framework from './framework.json';
 import { scaleError } from './kpi-scale';
 import { settingModerator, assertCurveLock, assessmentDraftSchema, type AssessmentDraft, type DraftKind } from './journey-model';
-import { assertWindow, letteredGrade, minimumRaters, checkInAnswers, ratedPerformance, kpiApprovers, pendingKpiApprover, pendingSettingApprover, bandFor, evidenceResponseSchema, careerSchema, competencySchema, defaultPolicy, frameworkFor, goalSchema, kpiSchema,kpiSettingInputSchema, pmBands, policySchema, potentialReferenceCurve, potential, potentialBands, resolveBand, scoreAnswers, scorecard, talentCategory, tiers, validateScorecard, type Competency, type FrozenResult, type KPI, type PMBand, type Policy, type PotentialBand, type Statement, statementSchema, type KpiWork, type Tier, type WindowCell } from './model';
-import { calibrationPartShut } from './calibration-list-model';
+import { assertWindow, checkInAnswers, ratedPerformance, kpiApprovers, pendingKpiApprover, pendingSettingApprover, evidenceResponseSchema, careerSchema, competencySchema, defaultPolicy, frameworkFor, goalSchema, kpiSchema, kpiSettingInputSchema, pmBands, policySchema, potentialReferenceCurve, potential, potentialBands, resolveBand, scoreAnswers, scorecard, talentCategory, tiers, validateScorecard, type Competency, type FrozenResult, type KPI, type PMBand, type Policy, type PotentialBand, type Statement, type Tier, type WindowCell, letteredGrade, minimumRaters, type KpiWork } from './model';
+import { calibrationPartCells, calibrationPartShut, partDays, type PartDays } from './calibration-list-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
+import { loadAccess } from './access-store';
 import { audit, isEffectiveReviewer, isManager, isModerator, isSelf, loadCycle, loadReview, revision, touchReview, writable } from './review-access';
 
 const uuid = z.uuid();
@@ -207,7 +210,7 @@ export async function updateAssessmentModules(ctx:SessionContext,cycleId:string,
 export async function updateOnehrWindows(ctx:SessionContext,cycleId:string,expected:number,raw:unknown,reason:string) {
   const windows=policySchema.shape.windows.parse(raw);z.string().trim().min(1).max(4000).parse(reason);
   return withPerformanceTenant(ctx,async tx=>{
-    uuid.parse(cycleId);await requireAdmin(tx,cycleId);const cycle=await loadCycle(tx,cycleId,true);revision(cycle.config.revision,expected);
+    uuid.parse(cycleId);await requireAdmin(tx,cycleId);if(!(await loadAccess(tx,ctx)).isSuper)throw Error('Only the super admin sets part dates.');const cycle=await loadCycle(tx,cycleId,true);revision(cycle.config.revision,expected);
     if(!['open','calibration'].includes(cycle.native.status))throw Error('Change active-cycle deadlines only; closed periods are read-only.');
     await tx.update(onehrCycle).set({policy:{...cycle.policy,windows},revision:cycle.config.revision+1}).where(eq(onehrCycle.cycleId,cycleId));
     await audit(tx,ctx,cycleId,'windows-updated',{reason,previous:cycle.policy.windows,next:windows});
@@ -619,7 +622,8 @@ export async function moveAssessmentTalentBox(ctx:SessionContext,sessionId:strin
  */
 export async function saveOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:string,expected:number,p:{reviewId:string;axis:'performance'|'potential'|'both';performance:PMBand|null;potential:PotentialBand|null;performanceNote:string;potentialNote:string;pip?:boolean;promotion?:boolean;specialReward?:boolean;confirmTalentDecisions?:boolean},dryRun=false,talentBoxMove=false,options:{enforceMoveCap?:boolean}={}) {
   const {session,cycle}=await loadCalibration(tx,sessionId,expected);if(session.lockedAt||!['open','calibration'].includes(cycle.native.status))throw Error('This calibration is locked.');
-  let {pm,pot}=needsAxes(cycle.policy,p.axis,session.tier);if(!pm&&!pot)throw Error('This assessment axis is disabled.');calibrationWindows(cycle.policy,session.tier as Tier,p.axis);
+  let {pm,pot}=needsAxes(cycle.policy,p.axis,session.tier);if(!pm&&!pot)throw Error('This assessment axis is disabled.');if(session.tier==='hod'&&await viewerHoldsNoHodRole(tx,ctx))throw Error('A calibrator or CEO holds no HOD role.');
+  calibrationWindows(cycle.policy,session.tier as Tier,p.axis);
   if(talentBoxMove&&!['bu','bg','group'].includes(session.tier))throw Error('This action belongs to the Talent Box.');
   const [entry]=await tx.select().from(onehrCalibrationEntry).where(and(eq(onehrCalibrationEntry.sessionId,sessionId),eq(onehrCalibrationEntry.reviewId,p.reviewId)));
   if(!entry||await isSelf(tx,entry.employmentId))throw Error('This assessment cannot be calibrated by you.');
@@ -1336,7 +1340,13 @@ export async function getOnehrReviewTx(tx:Tx,ctx:SessionContext,reviewId:string)
     const [stored]=self||admin?[]:await frozenResultsTx(tx,[reviewId],true);
     const [card]=self||admin?await tx.execute<{value:ResultCard|null}>(sql`select app.onehr_result_card(${reviewId}::uuid) as value`):[];
     const record=self||admin?card?.value:stored?{...stored,frozen:true}:null;
-    if(self&&['open','calibration'].includes(r.cycle.native.status)&&!record?.potentialReleasedAt)hideUnreleasedCalls(r);
+    // A person's own open review holds their manager's side of each part only once that part is released to them.
+    const managerRated=!!r.row.managerPerformance,shown={performance:!!record?.performanceReleasedAt,potential:!!record?.potentialReleasedAt};
+    if(self&&['open','calibration'].includes(r.cycle.native.status)&&!(shown.performance&&shown.potential)){
+      const bands=(await ownReleasedBands(tx,ctx,[{key:r.row.cycleId,periodEnd:r.cycle.native.periodEnd,kind:r.cycle.policy.kind}])).get(r.row.cycleId);
+      if(!shown.potential&&!bands?.potential)hideUnreleasedCalls(r);
+      if(!shown.performance&&!bands?.performance){hideUnreleasedRatings(r);shown.performance=false;}else shown.performance=true;
+    }else shown.performance=true;
     const result=record?.result as ResultCard['result']|undefined;
     // WP-E (E-1): a leader who is not a cycle administrator reads a frozen band only once it is released to
     // leaders. RLS still admits the row (the frozen-guards need it); the projection masks it.
@@ -1366,7 +1376,7 @@ export async function getOnehrReviewTx(tx:Tx,ctx:SessionContext,reviewId:string)
     const aiState=await assessmentAiStateTx(tx,ctx),aiEnabled=(self||manager||moderator||reviewer)&&aiState.moduleHeld&&aiState.providerConfigured,aiFeatures=aiState.features;
     const drafts=await tx.select().from(assessmentDraft).where(and(eq(assessmentDraft.reviewId,reviewId),eq(assessmentDraft.actorUserId,ctx.userId!)));
     const [ownReviewer]=await tx.select({remark:assessmentReviewerRemark.remark}).from(assessmentReviewerRemark).where(and(eq(assessmentReviewerRemark.reviewId,reviewId),eq(assessmentReviewerRemark.actorUserId,ctx.userId!)));
-    const ownReviewerRemark=ownReviewer?.remark??'',reviewerRemarks=await lockedReviewerRemarksTx(tx,reviewId);
+    const ownReviewerRemark=ownReviewer?.remark??'',reviewerRemarks=shown.performance?await lockedReviewerRemarksTx(tx,reviewId):[];
     const kpiLibrary=self&&!r.kpis.some(k=>['proposed','approved'].includes(k.setting))?await availableKpiLibraryTx(tx,r):[];
     const profile=r.cycle.policy.profiles.find(p=>p.id===r.row.profileId)??null;
     const ownDraft=self?drafts.find(d=>d.kind==='competency_self'):null;
@@ -1375,7 +1385,7 @@ export async function getOnehrReviewTx(tx:Tx,ctx:SessionContext,reviewId:string)
     const developmentQuota=self&&r.cycle.policy.modules.idp&&aiFeatures.idp?await assessmentAiQuotaTx(tx,ctx,`idp_goals:${r.cycle.native.id}`):null;
     const careerDraftQuota=self&&r.cycle.policy.modules.idp&&aiFeatures.idp?await assessmentAiQuotaTx(tx,ctx,`career_draft:${r.cycle.native.id}`):null;
     const visiblePolicy={...r.cycle.policy,profiles:r.cycle.policy.profiles.map(reviewProfile)};
-    return {developmentQuota,careerDraftQuota,participating:!!participant?.ok,careerInLaterPlan,careerProfile:careerProfile?{...careerProfile,career:careerSchema.parse(careerProfile.career)}:null,careerRoutes:careerGraph.routes.map(route=>({...route,profile:reviewProfile(route.profile)})),careerDirections:careerGraph.directions.map(reviewProfile),careerTargetGap:careerGraph.targetGap?{...careerGraph.targetGap,profile:reviewProfile(careerGraph.targetGap.profile)}:null,profile:profile?reviewProfile(profile):null,profileMatch:r.row.profileMatch,companyId:r.row.companyId,kpiLibrary,ownReviewerRemark,reviewerRemarks,drafts:drafts.map(d=>{const payload=assessmentDraftSchema.parse(d.payload);return {...d,payload:payload.kind==='moderation'?{...payload,remark:ownReviewerRemark}:payload};}),attachmentLinks,calculatedPerformance:pmHidden?null:scorecard(r.kpis,r.cycle.policy,r.row.companyId,true).band,selfRemark:pmHidden?'':r.row.selfRemark,competencySelfSections:tmHidden?{}:r.row.competencySelfSections,competencyManagerSections:tmHidden?{}:r.row.competencyManagerSections,competencySelfRemark:tmHidden?'':r.row.competencySelfRemark,competencyManagerRemark:tmHidden?'':r.row.competencyManagerRemark,aiEnabled,aiFeatures,viewerUserId:ctx.userId,reviewId,name:name?.name??'',cycle:{id:r.cycle.native.id,name:r.cycle.native.name,status:r.cycle.native.status},policy:pmHidden?{...visiblePolicy,modules:{pm:moderator,tm:reviewer&&visiblePolicy.modules.tm,idp:visiblePolicy.modules.idp,evidence:false}}:visiblePolicy,grade:r.row.grade,revision:r.row.revision,self,manager,planReviewer:manager||moderator||reviewer,planLocked:self&&ownPlanLocked(r.cycle.policy,{kpis:r.kpis,competenciesAssigned:r.competencies.length>0,competencyStatus:r.row.competencyStatus,resultsSubmitted:!!r.row.resultsSubmittedAt,managerPerformance:r.row.managerPerformance}),planRemarkWriter:await canWritePlanRemark(tx,reviewId),admin,moderator,reviewer,moderators:self||manager||admin?moderators.map(({id,name})=>({id,name})):[],mechanism:r.cycle.policy.bBands.some(b=>b.companyId===r.row.companyId)?'B' as const:'A' as const,reviewerEmploymentId:r.native.reviewerEmploymentId,assignedKpiIds:r.kpis.filter(k=>!k.hrOwned&&kpiApprovers(k).some(id=>r.native.ownEmploymentIds.includes(id))).map(k=>k.id),canApproveSettingIds:r.kpis.filter(k=>{const next=pendingSettingApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),canModerateIds:r.kpis.filter(k=>{const next=pendingKpiApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),
+    return {developmentQuota,careerDraftQuota,participating:!!participant?.ok,careerInLaterPlan,careerProfile:careerProfile?{...careerProfile,career:careerSchema.parse(careerProfile.career)}:null,careerRoutes:careerGraph.routes.map(route=>({...route,profile:reviewProfile(route.profile)})),careerDirections:careerGraph.directions.map(reviewProfile),careerTargetGap:careerGraph.targetGap?{...careerGraph.targetGap,profile:reviewProfile(careerGraph.targetGap.profile)}:null,profile:profile?reviewProfile(profile):null,profileMatch:r.row.profileMatch,companyId:r.row.companyId,kpiLibrary,ownReviewerRemark,reviewerRemarks,drafts:drafts.map(d=>{const payload=assessmentDraftSchema.parse(d.payload);return {...d,payload:payload.kind==='moderation'?{...payload,remark:ownReviewerRemark}:payload};}),attachmentLinks,managerRated:!pmHidden&&managerRated,calculatedPerformance:pmHidden||!shown.performance?null:scorecard(r.kpis,r.cycle.policy,r.row.companyId,true).band,selfRemark:pmHidden?'':r.row.selfRemark,competencySelfSections:tmHidden?{}:r.row.competencySelfSections,competencyManagerSections:tmHidden?{}:r.row.competencyManagerSections,competencySelfRemark:tmHidden?'':r.row.competencySelfRemark,competencyManagerRemark:tmHidden?'':r.row.competencyManagerRemark,aiEnabled,aiFeatures,viewerUserId:ctx.userId,reviewId,name:name?.name??'',cycle:{id:r.cycle.native.id,name:r.cycle.native.name,status:r.cycle.native.status},policy:pmHidden?{...visiblePolicy,modules:{pm:moderator,tm:reviewer&&visiblePolicy.modules.tm,idp:visiblePolicy.modules.idp,evidence:false}}:visiblePolicy,grade:r.row.grade,revision:r.row.revision,self,manager,planReviewer:manager||moderator||reviewer,planLocked:self&&ownPlanLocked(r.cycle.policy,{kpis:r.kpis,competenciesAssigned:r.competencies.length>0,competencyStatus:r.row.competencyStatus,resultsSubmitted:!!r.row.resultsSubmittedAt,managerPerformance:managerRated?'rated':null}),planRemarkWriter:await canWritePlanRemark(tx,reviewId),admin,moderator,reviewer,moderators:self||manager||admin?moderators.map(({id,name})=>({id,name})):[],mechanism:r.cycle.policy.bBands.some(b=>b.companyId===r.row.companyId)?'B' as const:'A' as const,reviewerEmploymentId:r.native.reviewerEmploymentId,assignedKpiIds:r.kpis.filter(k=>!k.hrOwned&&kpiApprovers(k).some(id=>r.native.ownEmploymentIds.includes(id))).map(k=>k.id),canApproveSettingIds:r.kpis.filter(k=>{const next=pendingSettingApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),canModerateIds:r.kpis.filter(k=>{const next=pendingKpiApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),
       kpis:pmHidden?r.kpis.filter(k=>kpiApprovers(k).some(id=>r.native.ownEmploymentIds.includes(id))):r.kpis,competencies:tmHidden?[]:r.competencies,competencyStatus:r.row.competencyStatus,resultsSubmitted:!!r.row.resultsSubmittedAt,managerPerformance:pmHidden?null:r.row.managerPerformance,managerScore:pmHidden||r.row.managerScore==null?null:Number(r.row.managerScore),managerRemark:pmHidden?'':reviewerRemarks.find(n=>n.role==='Line manager')?.remark??'',
       potential:leadership?.potential.band??null,potentialHeld:!!leadership&&noBand(leadership),finalized:!!record?.frozen||!!r.native.closedAt||r.cycle.native.status==='closed'||!participant?.ok,result:result?{id:record!.id,digest:record!.digest,interim:!record!.frozen,performance:self?(record!.performanceReleasedAt?result.performance:null):leaderSees&&!leaderSees.performance?null:result.performance,potential:self?(record!.potentialReleasedAt?result.potential:null):leaderSees&&!leaderSees.potential?null:result.potential,talent:self?(record!.talentReleasedAt?result.talent:null):leaderSees&&!leaderSees.talent?null:result.talent,performanceReleased:!!record!.performanceReleasedAt,potentialReleased:!!record!.potentialReleasedAt,talentReleased:!!record!.talentReleasedAt,feedbackReleased:!!record!.feedbackReleasedAt}:null,plans,planStatus:planState?.status??plans[0]?.status??null,planYear,feedbackReport,anonymousFeedback:result&&record!.feedbackReleasedAt?feedbackFor(result.anonymousFeedback,self):null,evidence:evidence.map(e=>({...e,authorName:evidencePeople?.names[e.authorUserId]??'',files:attachments.filter(a=>a.evidenceId===e.id),details:evidenceDetailsSchema.parse(e.details),links:evidenceLinkSchema.array().parse(e.links),citations:evidenceCitationSchema.array().parse(e.citations).map(c=>({...c,name:evidencePeople?.names[c.userId]??''})),responses:standingResponses(evidenceResponseSchema.array().parse(e.responses)).map(c=>({...c,name:evidencePeople?.names[c.userId]??''}))})),attachments,peers,choices};
 }
@@ -1610,7 +1620,7 @@ export async function linkAssessmentAttachmentTx(tx:Tx,ctx:SessionContext,review
   await audit(tx,ctx,reviewId,'kpi-evidence-linked',{attachmentId,kpiId});
 }
 
-export type PerformanceWorkspaceItem={key:string;id:string;kind:'review'|'feedback'|'calibration';cycleId:string;cycle:string;periodEnd:string;view:'mine'|'team'|'dept'|'bu'|'bg'|'group';module:'pm'|'tm'|'idp'|'cal';axis?:WorkspaceAxis;state:'open'|'waiting'|'done'|'later';title:string;stage:string;locked:boolean;cell?:WindowCell,/** Its window is closed or not open yet: the chat never offers it. */shut?:boolean;count?:PartCount;relationship?:string};
+export type PerformanceWorkspaceItem={key:string;id:string;kind:'review'|'feedback'|'calibration';cycleId:string;cycle:string;periodEnd:string;view:'mine'|'team'|'dept'|'bu'|'bg'|'group';module:'pm'|'tm'|'idp'|'cal';axis?:WorkspaceAxis;state:'open'|'waiting'|'done'|'later';title:string;stage:string;locked:boolean;pending?:number;cell?:WindowCell, days?:PartDays,/** Its window is closed or not open yet: the chat never offers it. */shut?:boolean;count?:PartCount;relationship?:string};
 /** Current pending graph, read under the dispatcher's real tenant scope; no event-supplied recipients. */
 export async function assessmentReviewTaskRecipientsTx(tx:Tx,reviewId:string,task:'setting'|'results'|'competencies'|'plan'){
  uuid.parse(reviewId);z.enum(['setting','results','competencies','plan']).parse(task);
@@ -1685,7 +1695,7 @@ async function reviewWorkspaceItemsTx(tx:Tx,statusFor:SessionContext|null) {
    const base={id:row.reviewId,kind:'review' as const,cycleId:cycle.id,cycle:cycle.name,periodEnd:cycle.periodEnd,view:self?'mine' as const:'team' as const,title:header.name,locked:false};
    const parts=reviewWorkspaceParts(policy,{kpis,competenciesAssigned:competencies.length>0,competencyStatus:row.competencyStatus,resultsSubmitted:!!row.resultsSubmittedAt,managerPerformance:row.managerPerformance,planStatus:status?.plan(row.employmentId,planYear(policy,cycle.periodEnd))??null},{self,manager,employmentIds:header.ownEmploymentIds});
    const count=(part:{module:string;stage:string})=>!status||!self?undefined:part.stage==='competency'?competencyCount(competencies,status.draft(row.reviewId,'competency_self')):part.module==='pm'&&part.stage!=='setting'?kpiCount(kpis,!!row.resultsSubmittedAt,status.draft(row.reviewId,'results')):undefined;
-   for(const part of parts)items.push({...base,key:`${row.reviewId}.${part.module}`,...part,state:closed?'done':part.state,count:count(part),...(!assessmentWorkWindowOpen(policy,part.cell)&&{shut:true})});
+   for(const part of parts)items.push({...base,key:`${row.reviewId}.${part.module}`,...part,state:closed?'done':part.state,count:count(part),days:partDays(policy,[part.cell]),...(!assessmentWorkWindowOpen(policy,part.cell)&&{shut:true})});
   }
   return items;
 }
@@ -1701,13 +1711,16 @@ function workspaceSessionsTx(tx:Tx) {
 type WorkspaceSessionRow=Awaited<ReturnType<typeof workspaceSessionsTx>>[number];
 async function calibrationWorkspaceItemsTx(tx:Tx,ctx:SessionContext,sessions:WorkspaceSessionRow[]) {
   const items:PerformanceWorkspaceItem[]=[];
+  // A calibrator or CEO holds no HOD role: no Department review step, whatever a session's reviewer list says.
+  const noHod=sessions.some(s=>s.session.tier==='hod')&&await viewerHoldsNoHodRole(tx,ctx);
   for(const {session,cycle,policy:raw} of sessions){
+   if(session.tier==='hod'&&noHod)continue;
    const view=session.tier==='hod'?'dept':session.tier==='final'?'group':session.tier as 'bu'|'bg'|'group';
    const policy=policySchema.parse(raw),parts=leaderWorkspaceParts(policy,session.tier as Tier,session);
    const [work]=await tx.execute<{entries:CalibrationWorkEntry[]}>(sql`select app.assessment_calibration_work(${session.id}::uuid) as entries`);
    const entries=(work?.entries??[]).filter(entry=>entry.personId!==ctx.personId);
    for(const part of parts)if(entries.length&&!leaderPendingEntries(policy,session.tier as Tier,part.axis,entries).length)part.state=session.tier==='group'&&!entries.some(entry=>entry.performanceLocked)&&entries.some(entry=>!entry.frozen)?'waiting':'done';
-   for(const part of parts)items.push({key:`${session.id}.${part.stage}`,id:session.id,kind:'calibration',cycleId:cycle.id,cycle:cycle.name,periodEnd:cycle.periodEnd,view,title:session.name,locked:false,...part,...(calibrationPartShut(policy,session.tier as Tier,part.axis)&&{shut:true})});
+   for(const part of parts)items.push({key:`${session.id}.${part.stage}`,id:session.id,kind:'calibration',cycleId:cycle.id,cycle:cycle.name,periodEnd:cycle.periodEnd,view,title:session.name,locked:false,...part,pending:leaderPendingEntries(policy,session.tier as Tier,part.axis,entries).length,days:partDays(policy,calibrationPartCells(policy,session.tier as Tier,part.axis)),...(calibrationPartShut(policy,session.tier as Tier,part.axis)&&{shut:true})});
   }
   return items;
 }

@@ -173,7 +173,8 @@ export function adminPartShown(part: AdminPart, s: AdminCycleState): boolean {
   const p = s.policy, calibration = p.modules.calibration !== false;
   switch (part) {
     case 'cycleActions': case 'policy': case 'units': case 'framework': case 'assessments': case 'reminders': return true;
-    case 'modules': case 'windows': case 'participants': return live(s);
+    case 'windows': return s.status !== 'closed';
+    case 'modules': case 'participants': return live(s);
     case 'progress.pm': case 'progress.feedback': case 'progress.assessors': case 'progress.competency': case 'progress.calibration': case 'progress.career': return s.status !== 'draft';
     case 'panels': return live(s) && p.modules.tm;
     case 'catalogue.import': case 'catalogue.profiles': case 'catalogue.routes': case 'catalogue.generate': return s.status !== 'closed';

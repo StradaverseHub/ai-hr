@@ -32951,6 +32951,26 @@
       "replace": "Replace the [[groupRoot.one]] CEO calibration",
       "blend": "Advisory blend · final reviewer decides"
     },
+    "partDates": {
+      "opens": "Opens",
+      "closes": "Closes",
+      "notSet": "Date not set",
+      "change": "Set dates",
+      "reason": "Reason for the change",
+      "check": "See who is affected",
+      "save": "Save dates",
+      "cancel": "Cancel",
+      "confirmTitle": "Save dates for %part%?",
+      "confirmBody": "Opens %opens%, closes %closes%.",
+      "effect": "%people% people in this cycle: %gain% can now act, %lose% can no longer act.",
+      "latePass": "%count% keep access on a late pass.",
+      "states": {
+        "not_dated": "Nobody can act",
+        "not_open": "Not open yet",
+        "open": "Open",
+        "closed": "Closed"
+      }
+    },
     "windowNames": {
       "pm_setting": "KPI setting",
       "pm_setting_approve": "KPI setting approval",
@@ -33295,8 +33315,10 @@
       "chooseRecord": "Pilih rekod penilaian",
       "current": "Butiran kitaran ini",
       "emptyHistory": "Belum ada sejarah penilaian",
-      "currentHelp": "Butiran semasa menunjukkan hasil anda dan penilaian yang diluluskan pengurus.",
-      "historyHelp": "Sejarah menunjukkan tahap akhir yang dikeluarkan, status bakat, maklum balas dan pelan pembangunan.",
+      "currentHelp": "Butiran semasa menunjukkan apa yang anda masukkan. Semakan pengurus dipaparkan selepas keputusan anda dikeluarkan.",
+      "heldPerformance": "Pengurus anda telah meluluskannya. Angka mereka dipaparkan selepas keputusan anda dikeluarkan.",
+      "heldCompetency": "Jawapan pengurus anda dipaparkan selepas keputusan anda dikeluarkan.",
+      "historyHelp": "Sejarah menunjukkan band akhir yang dikeluarkan, maklum balas dan pelan pembangunan.",
       "yourResult": "Hasil anda",
       "approvedResult": "Hasil diluluskan",
       "waitingManager": "Menunggu kelulusan pengurus",

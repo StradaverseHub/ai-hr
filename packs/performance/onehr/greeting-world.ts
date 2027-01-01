@@ -1,6 +1,7 @@
 // Which greeting a workspace page shows, from what the page already loaded: nothing is stored and no model is asked.
 import { BU_CHIP, QUESTION_CHIP, careerOpening, feedbackOpening, kpiOpening, teamOpening, welcomeLines, type Shut, type WelcomePart } from './greeting-model';
 import type { AgentLine } from './competency-journey-model';
+import { partTimes } from './cycle-window-model';
 import { myt, whenDisp } from './midyear-checkin-model';
 import type { PerformanceWorkspaceItem } from './service';
 import type { Policy } from './model';
@@ -30,9 +31,9 @@ const PARTS: { name: WelcomePart; is: (i: Item) => boolean }[] = [
 
 function shutOf(item: Item, policy: GreetingFacts<Item>['policy'], now: Date): Shut {
   if (!item.shut) return null;
-  const opensAt = item.cell ? policy?.windows[item.cell]?.opensAt : undefined;
-  return opensAt && now.getTime() < Date.parse(opensAt)
-    ? { state: 'not_open', opens: whenDisp(myt(new Date(opensAt).toISOString().slice(0, 16))) }
+  const { state, opensAt } = partTimes(policy ?? { windows: {} }, item.cell, now);
+  return state === 'before'
+    ? { state: 'not_open', ...(opensAt ? { opens: whenDisp(myt(new Date(opensAt).toISOString().slice(0, 16))) } : {}) }
     : { state: 'closed' };
 }
 

@@ -16,6 +16,7 @@ import {
   scheduleCheckInAction,
 } from './actions';
 import { PerformanceCyclesAdmin } from './onehr/admin-cycles';
+import { isYearendSuper } from '@/packs/performance/onehr/yearend-final-band-host';
 import { paginateRows, parsePageQuery } from '@/lib/pagination';
 
 import { todayInKualaLumpur } from '@/lib/hr-date';
@@ -38,6 +39,7 @@ export default async function PerformancePage({
   // the new-cycle form (cycle creation stays with HR).
   const onehrOnly = isOnehrOnlyPerformanceAdmin(s);
   const performanceAdmin = admin || onehrOnly;
+  const yearendSuper = performanceAdmin && await isYearendSuper();
   const manager = (s.roles ?? []).includes('manager');
   // D-P1-03 — a person named on performance work (a reviewer, moderator, plan reviewer or calibration reviewer)
   // gets tasks that land here, whatever their platform role. The bell's own projection decides who that is;
@@ -171,6 +173,12 @@ export default async function PerformancePage({
         </Card>
       )}
 
+      {yearendSuper && (
+        <div className="flex flex-wrap justify-end gap-4 text-sm">
+          <Link className="text-primary" href="/performance/yearend/release">Year-End release board</Link>
+          <Link className="text-primary" href="/performance/yearend/final-band">Year-End final bands</Link>
+        </div>
+      )}
       {performanceAdmin && <PerformanceCyclesAdmin cycleCount={pgState.total} rows={cyclePage} pgState={pgState} basePath="/performance" admin={admin} companies={companies.filter(c=>scopeIds.includes(c.id))} today={today} />}
     </div>
   );

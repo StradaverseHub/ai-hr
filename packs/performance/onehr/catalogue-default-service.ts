@@ -5,10 +5,10 @@ import {catalogueOf,mergeCatalogueChanges,policyWithCatalogue,type Catalogue} fr
 import {defaultPolicy,type Policy} from './model';
 import framework from './framework.json';
 
-/** Only catalogue definitions carry forward; dates, module switches and employee assignments do not. */
+/** Only catalogue definitions carry forward; dates, module switches and employee assignments do not. A new cycle opens by date. */
 export async function assessmentDefaultPolicyTx(tx:Tx,companyId:string|null){
  const [row]=await tx.execute<{catalogue:Partial<Catalogue>|null}>(sql`select app.assessment_catalogue_defaults(${companyId}::uuid) as catalogue`);
- return policyWithCatalogue(defaultPolicy(framework),row?.catalogue??null);
+ return {...policyWithCatalogue(defaultPolicy(framework),row?.catalogue??null),opensByDate:true};
 }
 /** The edited cycle remains a snapshot. Publish changed definitions atomically for newly created cycles. */
 export async function publishAssessmentCatalogueTx(tx:Tx,ctx:SessionContext,cycleId:string,previous:Policy,next:Policy){

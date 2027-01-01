@@ -103,6 +103,8 @@ export interface Intake {
   adminGrantsOf(grants: readonly IntakeGrant[]): AdminGrant[];
   viewerRolesOf(viewerId: string, grants: readonly IntakeGrant[]): CoreRole[];
   leaderRelationOf(viewerId: string, subjectId: string, grants: readonly IntakeGrant[]): LeaderRelation | null;
+  /** Every relation that holds, strongest first; `leaderRelationOf` is the first of them. */
+  leaderRelationsOf(viewerId: string, subjectId: string, grants: readonly IntakeGrant[]): LeaderRelation[];
   /** The companies an admin grant covers at `reach`: the one rule for `peopleInReach` and for a reader that asks SQL by company. */
   adminCompanyIds(reach: CoreScope, grants: readonly IntakeGrant[]): Set<string>;
   peopleInReach(viewerId: string, reach: CoreScope, grants: readonly IntakeGrant[], basis: ReachBasis): CorePerson[];
@@ -232,18 +234,24 @@ export function createIntake(snap: IntakeSnapshot): Intake {
   });
 
   /** OneHR `leader_role_of` (43466), in its order: admin, bgceo, group, buceo, hod (hod_has_role), lm. */
-  const relationFor = (v: ViewerCtx, subject: IntakeEmployment): LeaderRelation | null => {
-    if (!live(v.id) || v.personId === subject.personId) return null; // themself, under any of their employments
-    if (inAdminScope(v.admin, subject)) return 'admin';
-    if (v.bgCompanies.has(subject.companyId)) return 'bgceo';
+  const relationsFor = (v: ViewerCtx, subject: IntakeEmployment): LeaderRelation[] => {
+    if (!live(v.id) || v.personId === subject.personId) return []; // themself, under any of their employments
+    const out: LeaderRelation[] = [];
+    if (inAdminScope(v.admin, subject)) out.push('admin');
+    if (v.bgCompanies.has(subject.companyId)) out.push('bgceo');
     const groups = memberGroups.get(subject.id);
-    if (groups && [...groups].some((g) => v.groupsLed.has(g))) return 'group';
-    if (v.units.has(subject.companyId)) return 'buceo';
-    if (hodOf.get(subject.id) === v.id && v.hodRole) return 'hod';
-    if (managerOf.get(subject.id)?.has(v.id)) return 'lm';
-    return null;
+    if (groups && [...groups].some((g) => v.groupsLed.has(g))) out.push('group');
+    if (v.units.has(subject.companyId)) out.push('buceo');
+    if (hodOf.get(subject.id) === v.id && v.hodRole) out.push('hod');
+    if (managerOf.get(subject.id)?.has(v.id)) out.push('lm');
+    return out;
   };
+  const relationFor = (v: ViewerCtx, subject: IntakeEmployment): LeaderRelation | null => relationsFor(v, subject)[0] ?? null;
 
+  const leaderRelationsOf = (viewerId: string, subjectId: string, grants: readonly IntakeGrant[]): LeaderRelation[] => {
+    const subject = employments.get(subjectId);
+    return subject ? relationsFor(viewerCtx(viewerId, grants), subject) : [];
+  };
   const leaderRelationOf = (viewerId: string, subjectId: string, grants: readonly IntakeGrant[]): LeaderRelation | null => {
     const subject = employments.get(subjectId);
     return subject ? relationFor(viewerCtx(viewerId, grants), subject) : null;
@@ -288,5 +296,5 @@ export function createIntake(snap: IntakeSnapshot): Intake {
       .sort((a, b) => a.name.localeCompare(b.name) || a.employmentId.localeCompare(b.employmentId));
   };
 
-  return { tenantId: snap.tenantId, businessGroupOf, seatWorld, adminGrantsOf, viewerRolesOf, leaderRelationOf, adminCompanyIds, peopleInReach };
+  return { tenantId: snap.tenantId, businessGroupOf, seatWorld, adminGrantsOf, viewerRolesOf, leaderRelationOf, leaderRelationsOf, adminCompanyIds, peopleInReach };
 }

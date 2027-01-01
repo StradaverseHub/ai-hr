@@ -52,9 +52,9 @@ const bu: RunningLeaderStatus = { seat: 'bu', mode: 'running', cycleId: CYCLE, m
 const ledRecord: RecordLeaderStatus = { seat: 'bg', mode: 'record', cycleId: CYCLE, midYear: false, gated: false, people: 40 };
 
 describe('DQ-1: one switch for the Performance row of Where you stand', () => {
-  it('follows the source (APR-028): the line manager\'s approved band shows before release', () => {
-    expect(WHERE_YOU_STAND_RULE).toBe('lineManagerApproved');
-    expect(perf.WHERE_YOU_STAND_RULE).toBe('lineManagerApproved');
+  it('follows the source (APR-028): the band shows once it is released', () => {
+    expect(WHERE_YOU_STAND_RULE).toBe('releasedOnly');
+    expect(perf.WHERE_YOU_STAND_RULE).toBe('releasedOnly');
   });
 
   it('released-only: before release a word, never the line manager\'s band; after release the band', () => {
@@ -86,7 +86,7 @@ describe('DQ-1: one switch for the Performance row of Where you stand', () => {
     expect(keysOf(releasedOnly).has('band')).toBe(false);
     expect(JSON.stringify(releasedOnly)).not.toContain('"AE"');
     const byDefault = deriveHomeBlock(input);
-    expect(byDefault.standing.performance).toEqual({ state: 'lineManagerApproved', band: 'AE' });
+    expect(byDefault.standing.performance).toEqual({ state: 'notReleased' });
     for (const blk of [releasedOnly, byDefault]) expect([...keysOf(blk)].filter((k) => /score/i.test(k))).toEqual([]);
   });
 });
@@ -276,9 +276,9 @@ describe('getPerformanceHome against real RLS: no unreleased band, for the emplo
     }
     // The manager's own page never carries the report's band.
     expect(JSON.stringify(await perf.getPerformanceHome(mgr, undefined))).not.toContain(`"${band}"`);
-    // The source's rule (APR-028): the person's own Where you stand shows the manager's confirmed band before release.
+    // The source's rule (APR-028): the person's own Where you stand shows a band once it is released.
     const mine = await perf.getPerformanceHome(self, undefined);
-    expect(mine.slot).toMatchObject({ kind: 'stand', standing: { performance: { state: 'lineManagerApproved', band } } });
+    expect(mine.slot).toMatchObject({ kind: 'stand', standing: { performance: { state: 'notReleased' } } });
 
     await perf.releaseOnehrResult(a, reviewId, 'performance', true);
     expect((await perf.getPerformanceHome(self, undefined)).slot).toMatchObject({ kind: 'stand', standing: { performance: { state: 'released', band } } });

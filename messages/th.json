@@ -32951,6 +32951,26 @@
       "replace": "Replace the [[groupRoot.one]] CEO calibration",
       "blend": "Advisory blend · final reviewer decides"
     },
+    "partDates": {
+      "opens": "Opens",
+      "closes": "Closes",
+      "notSet": "Date not set",
+      "change": "Set dates",
+      "reason": "Reason for the change",
+      "check": "See who is affected",
+      "save": "Save dates",
+      "cancel": "Cancel",
+      "confirmTitle": "Save dates for %part%?",
+      "confirmBody": "Opens %opens%, closes %closes%.",
+      "effect": "%people% people in this cycle: %gain% can now act, %lose% can no longer act.",
+      "latePass": "%count% keep access on a late pass.",
+      "states": {
+        "not_dated": "Nobody can act",
+        "not_open": "Not open yet",
+        "open": "Open",
+        "closed": "Closed"
+      }
+    },
     "windowNames": {
       "pm_setting": "KPI setting",
       "pm_setting_approve": "KPI setting approval",
@@ -33295,8 +33315,10 @@
       "chooseRecord": "เลือกบันทึกการประเมิน",
       "current": "รายละเอียดรอบปัจจุบัน",
       "emptyHistory": "ยังไม่มีประวัติการประเมิน",
-      "currentHelp": "รายละเอียดปัจจุบันแสดงผลของคุณและการประเมินที่ผู้จัดการอนุมัติแล้ว",
-      "historyHelp": "ประวัติแสดงระดับสุดท้ายที่เผยแพร่ สถานะบุคลากร ข้อเสนอแนะ และแผนพัฒนา",
+      "currentHelp": "รายละเอียดปัจจุบันแสดงสิ่งที่คุณกรอก การประเมินของหัวหน้าจะแสดงเมื่อประกาศผลของคุณแล้ว",
+      "heldPerformance": "หัวหน้าของคุณอนุมัติแล้ว ตัวเลขของหัวหน้าจะแสดงเมื่อประกาศผลแล้ว",
+      "heldCompetency": "คำตอบของหัวหน้าจะแสดงเมื่อประกาศผลแล้ว",
+      "historyHelp": "ประวัติแสดงระดับผลสุดท้ายที่ประกาศแล้ว ความคิดเห็น และแผนพัฒนา",
       "yourResult": "ผลของคุณ",
       "approvedResult": "ผลที่อนุมัติแล้ว",
       "waitingManager": "รอผู้จัดการอนุมัติ",

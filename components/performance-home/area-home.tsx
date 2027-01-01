@@ -12,6 +12,8 @@ import { RecordInsight } from '@/app/performance/onehr/record-insight';
 import { PERFORMANCE_STRIP_LABEL_KEYS } from '@/packs/performance/onehr/tab-model';
 import { performanceHomeLayout, type HomeRow, type PerformanceHomeCardId, type PerformanceHomeView } from '@/packs/performance/onehr/performance-home-model';
 import type { HomeStepState } from '@/packs/performance/onehr/home-cards';
+import { DashboardAgent } from './dashboard-cards';
+import { DashboardFrame } from './dashboard-frame';
 import { LeaderCard } from './leader-card';
 
 /**
@@ -256,11 +258,11 @@ export async function PerformanceAreaHome({ view, unit }: { view: PerformanceHom
         </Card>
       );
     }
-    const tiles = [['performance', r.performance], ['potential', r.potential], ['talent', r.talent]] as const;
+    const tiles = [['performance', r.performance], ['potential', r.potential]] as const;
     return (
       <Card key="results" data-home-card="results" className={cn(CARD, 'space-y-4')}>
         <h2 className="text-lg font-semibold">{t('home.results.title', { cycle: r.name })}</h2>
-        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {tiles.map(([key, value]) => (
             <div key={key} data-result={key} className="rounded-md border border-border p-3 monolith:border-hairline">
               <dt className="text-xs text-muted-foreground">{t(`home.results.tiles.${key}`)}</dt>
@@ -347,7 +349,7 @@ export async function PerformanceAreaHome({ view, unit }: { view: PerformanceHom
               <li key={r.id} data-history={r.id} className="flex flex-wrap items-baseline justify-between gap-3 py-2.5 text-sm">
                 <span className="font-medium">{r.name}</span>
                 <span className={r.performance ? 'font-semibold' : 'text-muted-foreground'}>
-                  {[r.performance ?? t('home.stand.values.notReleased'), r.talent].filter(Boolean).join(' · ')}
+                  {r.performance ?? t('home.stand.values.notReleased')}
                 </span>
               </li>
             ))}
@@ -404,6 +406,32 @@ export async function PerformanceAreaHome({ view, unit }: { view: PerformanceHom
       case 'tools': return toolsCard();
     }
   };
+
+  // Between cycles: the dashboard's own four-card frame. At most four card sections (agent aside): the journey
+  // through the last cycle (else the plan) as the next step, the record beside it, then led or plan, then history.
+  if (view.mode === 'record') {
+    const first: PerformanceHomeCardId = !view.results && view.led ? 'led' : 'results';
+    const nextId: PerformanceHomeCardId = view.past ? 'past' : view.plan ? 'plan' : first;
+    const sideId = nextId === first ? null : first;
+    const thirdId: PerformanceHomeCardId | null = view.results && view.led ? 'led' : view.plan && nextId !== 'plan' ? 'plan' : null;
+    return (
+      <div data-performance-area-home data-mode={view.mode} className="min-w-0 space-y-4">
+        <h1 className="sr-only">{t('home.title')}</h1>
+        <PerformanceTabStrip strip="home" facts={view.facts} />
+        <DashboardFrame
+          agent={await DashboardAgent({ view })}
+          layout="cols"
+          next={draw(nextId)}
+          side={sideId ? draw(sideId) : null}
+          third={thirdId ? draw(thirdId) : null}
+          history={<>
+            {draw('history')}
+            {view.checkIns && <Link href={view.checkIns} data-door="checkIns" className={cn(LINK, 'self-end')}>{t('home.tools.checkIns')}</Link>}
+          </>}
+        />
+      </div>
+    );
+  }
 
   return (
     <div data-performance-area-home data-mode={view.mode} className="min-w-0 space-y-4">

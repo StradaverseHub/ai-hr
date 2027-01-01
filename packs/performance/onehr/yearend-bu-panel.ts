@@ -16,7 +16,7 @@ export type BuAxis = 'pm' | 'pot';
 export interface BuCalibrator { id: number; fullName: string; jobTitle: string | null }
 export interface BuPanelRow { id: number; active: number }
 export interface BuWeightRow { panelId: number; combo: string; groupId: number; weight: number | null }
-export interface BuSessionRow { id: number; axis: string; cycleId: number; tier: string; scopeKey: string; lockedAt: string | null; lockedBy: number | null }
+export interface BuSessionRow { id: number; axis: string; cycleId: number; tier: string; scopeKey: string; businessGroup?: string; lockedAt: string | null; lockedBy: number | null }
 export interface BuAdjustmentRow { axis: string; sessionId: number; adjustedBand: string; justification: string | null; gpSet: number | null }
 
 /** One calibrator's part (`bu_cal_parts`); the key names are OneHR's. */

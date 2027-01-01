@@ -3,6 +3,7 @@
  * can import it). The reading service is calibration-list.ts.
  */
 import { todayInKualaLumpur } from '../../../lib/hr-date';
+import { partTimes } from './cycle-window-model';
 import type { Policy, Tier, WindowCell } from './model';
 import { assessmentWorkWindowOpen, leaderPendingEntries, leaderWorkspaceParts, type CalibrationWorkEntry, type WorkspaceAxis } from './workspace-model';
 
@@ -44,12 +45,27 @@ export function calibrationWindowCells(policy: Pick<Policy, 'modules' | 'kind'>,
 
 /** One part's window: its own axis' cell, either of them for a Talent Box, open where the tier has none. */
 export function calibrationPartShut(policy: Pick<Policy, 'modules' | 'kind' | 'windows'>, tier: Tier, axis: WorkspaceAxis, now = new Date()) {
-  const cells = calibrationWindowCells(policy, tier).filter((cell) => axis === 'both' || cell.startsWith(axis === 'performance' ? 'pm_' : 'pot_'));
+  const cells = calibrationPartCells(policy, tier, axis);
   return !!cells.length && !cells.some((cell) => assessmentWorkWindowOpen(policy, cell, now));
 }
 
+export type PartDays = { upcoming: boolean; opensOn: string | null; closesOn: string | null };
+
+/** The dates of one part's window cells (Malaysia days): earliest opening, latest close. */
+export function partDays(policy: Pick<Policy, 'windows' | 'opensByDate'>, cells: readonly WindowCell[], now = new Date()): PartDays {
+  const at = (key: 'opensAt' | 'closesAt') => cells.map((cell) => policy.windows[cell]?.[key]).filter((v): v is string => !!v).sort((x, y) => Date.parse(x) - Date.parse(y));
+  const opens = at('opensAt')[0];
+  const closes = at('closesAt').at(-1);
+  return { upcoming: !!cells.length && cells.every((cell) => partTimes(policy, cell, now).state === 'before'), opensOn: opens ? todayInKualaLumpur(new Date(opens)) : null, closesOn: closes ? todayInKualaLumpur(new Date(closes)) : null };
+}
+
+/** A calibration part's own cells: its axis', all of the tier's for a Talent Box. */
+export function calibrationPartCells(policy: Pick<Policy, 'modules' | 'kind' | 'windows'>, tier: Tier, axis: WorkspaceAxis) {
+  return calibrationWindowCells(policy, tier).filter((cell) => axis === 'both' || cell.startsWith(axis === 'performance' ? 'pm_' : 'pot_'));
+}
+
 /** Window state for one session. A tier without a window cell (Group, Final) is open while the cycle is live. */
-export function calibrationWindowState(policy: Pick<Policy, 'modules' | 'kind' | 'windows'>, tier: Tier, cycleClosed: boolean, now = new Date()) {
+export function calibrationWindowState(policy: Pick<Policy, 'modules' | 'kind' | 'windows' | 'opensByDate'>, tier: Tier, cycleClosed: boolean, now = new Date()) {
   const cells = calibrationWindowCells(policy, tier);
   const windows = cells.map((cell) => policy.windows[cell]).filter((w): w is NonNullable<typeof w> => !!w);
   const day = (at: string | null) => (at ? todayInKualaLumpur(new Date(at)) : null);
@@ -58,7 +74,7 @@ export function calibrationWindowState(policy: Pick<Policy, 'modules' | 'kind' |
   let window: CalibrationWindowState;
   if (cycleClosed) window = 'closed';
   else if (!cells.length || cells.some((cell) => assessmentWorkWindowOpen(policy, cell, now))) window = 'open';
-  else window = cells.some((cell) => { const at = policy.windows[cell]?.opensAt; return !!at && now.getTime() < Date.parse(at); }) ? 'upcoming' : 'closed';
+  else window = cells.some((cell) => partTimes(policy, cell, now).state === 'before') ? 'upcoming' : 'closed';
   return { window, opensOn: day(opensAt[0] ?? null), closesOn: day(closesAt[closesAt.length - 1] ?? null) };
 }
 

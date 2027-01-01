@@ -89,3 +89,12 @@ export function hideUnreleasedCalls(r: Review): void {
   r.competencies = r.competencies.map((c) => ({ ...c, manager: null, managerRemark: '' }));
   r.row = { ...r.row, competencyManagerRemark: '', competencyManagerSections: {} };
 }
+
+/** The same for the performance side: the approvers' figures, remarks and the manager's rating wait for that release. */
+export function hideUnreleasedRatings(r: Review): void {
+  r.kpis = r.kpis.map((k) => ({
+    ...k, approvedActual: null, moderationRemark: '',
+    ...(k.approvalChain ? { approvalChain: k.approvalChain.map((s) => ({ ...s, actual: null, remark: '' })) } : {}),
+  }));
+  r.row = { ...r.row, managerPerformance: null, managerScore: null };
+}

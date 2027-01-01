@@ -26,10 +26,18 @@ export function personalFeedback(report:AnonymousFeedbackReport|null) {
   comments:report.comments,remarks:[] as string[]};
 }
 
-export type PersonalHistoryRating={id:string;name:string;performance:PMBand|null;talent:string|null};
+export type PersonalHistoryRating={id:string;name:string;performance:PMBand|null};
 /** Six history rows are considered before filtering rated rows, in oldest-to-newest order. */
 export function personalTrend(rows:PersonalHistoryRating[]) {
  const rated=rows.slice(0,6).reverse().filter((r):r is PersonalHistoryRating&{performance:PMBand}=>r.performance!==null);
  if(rated.length<2)return null;
  return {first:rated[0],last:rated[rated.length-1],rows:rated};
+}
+
+export type ReleaseStamps={performanceReleasedAt:string|null;potentialReleasedAt:string|null;feedbackReleasedAt:string|null};
+/** OneHR own_view_before_release: until a result is released, the person's own record holds only what they entered themself.
+ * Where Year-End holds the cycle its release decides the two bands; the 360 report keeps its own stamp. */
+export function ownReleased(card:ReleaseStamps|null|undefined,yearEnd?:{performance:unknown;potential:unknown}){
+ const feedback=!!card?.feedbackReleasedAt;
+ return yearEnd?{performance:yearEnd.performance!==null,potential:yearEnd.potential!==null,feedback}:{performance:!!card?.performanceReleasedAt,potential:!!card?.potentialReleasedAt,feedback};
 }

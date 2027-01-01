@@ -6,6 +6,7 @@
 import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
+import { partTimes } from './cycle-window-model';
 import { ownKpiCard, type KpiCard } from './kpi-card-model';
 import { myt, whenDisp } from './midyear-checkin-model';
 import type { Policy } from './model';
@@ -26,11 +27,11 @@ export type KpiInput = { lines: { id: string; actual: number | null; note: strin
 export type Refused = { ok: false; error: string };
 export type KpiKept = { ok: true; data: KpiSelf } | Refused;
 
-function windowOf(policy: Pick<Policy, 'windows'>, now: number): KpiWindow | null {
-  const dates = policy.windows.pm_results;
+function windowOf(policy: Pick<Policy, 'windows' | 'opensByDate'>, now: Date): KpiWindow | null {
+  const dates = partTimes(policy, 'pm_results', now);
   const said = (at: string) => whenDisp(myt(new Date(at).toISOString().slice(0, 16)));
-  if (dates?.opensAt && now < Date.parse(dates.opensAt)) return { state: 'not_open', note: `The results check-in opens on ${said(dates.opensAt)}.` };
-  if (dates?.closesAt && now >= Date.parse(dates.closesAt)) return { state: 'closed', note: `The results check-in closed on ${said(dates.closesAt)}.` };
+  if (dates.state === 'before') return { state: 'not_open', note: dates.opensAt ? `The results check-in opens on ${said(dates.opensAt)}.` : "The results check-in isn't open yet." };
+  if (dates.state === 'closed' && dates.closesAt) return { state: 'closed', note: `The results check-in closed on ${said(dates.closesAt)}.` };
   return null;
 }
 
@@ -46,7 +47,7 @@ async function read(ctx: SessionContext, reviewId: string) {
     const file = view.attachments.find(a => a.id === link.attachmentId);
     return file ? [{ kpiId: link.kpiId, id: file.id, fileName: file.fileName, canRemove: file.canRemove }] : [];
   });
-  const window = windowOf(policy, Date.now())
+  const window = windowOf(policy, new Date())
     ?? (view.finalized ? { state: 'locked' as const, note: 'This assessment has been finalized.' } : null);
   const card = ownKpiCard({ kpis, policy, companyId: view.companyId, draft, submitted: view.resultsSubmitted, remark: view.selfRemark, filed: files.map(f => f.kpiId), evidence: policy.modules.evidence });
   const data: KpiSelf = {

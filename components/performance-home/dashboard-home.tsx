@@ -1,0 +1,31 @@
+/** The dashboard while a cycle runs: the frame, the employee's cards, then whatever the role supplies. */
+import { PerformanceTabStrip } from '@/components/performance-tabs';
+import type { PerformanceHomeView } from '@/packs/performance/onehr/performance-home-model';
+import { getTranslations } from 'next-intl/server';
+import { DashboardAgent, HistoryCard, HistoryRows, NextCard, NotInCard, StandCard } from './dashboard-cards';
+import { DashboardFrame } from './dashboard-frame';
+import { roleCards } from './dashboard-roles';
+
+export async function DashboardHome({ view, unit }: { view: PerformanceHomeView; unit?: string }) {
+  const t = await getTranslations('performanceArea');
+  const role = await roleCards(view, unit);
+  // Past years sit inside Where you stand only when that card is the side card.
+  const layout = view.slot?.kind === 'stand' && !role.side ? 'a3' : 'cols';
+  const side = role.side ?? (view.slot?.kind === 'notIn'
+    ? await NotInCard({ view })
+    : await StandCard({ view, children: layout === 'a3' ? await HistoryRows({ view }) : null }));
+  return (
+    <div data-performance-area-home data-mode={view.mode} className="min-w-0 space-y-4">
+      <h1 className="sr-only">{t('home.title')}</h1>
+      <PerformanceTabStrip strip="home" facts={view.facts} />
+      <DashboardFrame
+        agent={await DashboardAgent({ view })}
+        layout={layout}
+        next={role.next ?? await NextCard({ view })}
+        side={side}
+        third={role.third}
+        history={layout === 'cols' ? role.history ?? await HistoryCard({ view }) : null}
+      />
+    </div>
+  );
+}

@@ -92,7 +92,7 @@ export async function loadLiveRows(tx: Tx, tenantId: string, cycleId: number, su
     .where(and(eq(rp.tenantId, tenantId), eq(rp.cycleId, cycleId), inArray(rp.subjectId, ids)));
 
   const cs = y.onehrYeCalibSession;
-  const sessions = await tx.select({ axis: cs.axis, id: cs.id, tier: cs.tier, scopeKey: cs.scopeKey, lockedAt: cs.lockedAt }).from(cs)
+  const sessions = await tx.select({ axis: cs.axis, id: cs.id, tier: cs.tier, scopeKey: cs.scopeKey, businessGroup: cs.businessGroup, lockedAt: cs.lockedAt }).from(cs)
     .where(and(eq(cs.tenantId, tenantId), eq(cs.cycleId, cycleId))).orderBy(asc(cs.id));
   const ca = y.onehrYeCalibAdjustment;
   const adjustments = await tx.select({ axis: ca.axis, sessionId: ca.sessionId, subjectId: ca.subjectId, band: ca.adjustedBand,

@@ -6,6 +6,7 @@
  */
 import type { Competency, Policy } from './model';
 import { competencyCardData, type CompetencyCardData } from './competency-card-model';
+import { partTimes } from './cycle-window-model';
 import type { CompetencyJourney } from './competency-journey-model';
 import { tcContext, type TcHooks, type TcPoints, type TcUser, type TcWorld } from './midyear-competency-model';
 import { myt, whenDisp } from './midyear-checkin-model';
@@ -59,11 +60,11 @@ export function assignmentNumber(row: CompetencyRow, id: string): number | null 
 }
 
 /** window_closed (app.py 18927) for this part: shut or not, and the sentence that says so, in Malaysia time. */
-export function selfWindow(policy: Pick<Policy, 'windows'>, now: Date): CompetencyJourney['window'] {
-  const dates = policy.windows.tc_self;
+export function selfWindow(policy: Pick<Policy, 'windows' | 'opensByDate'>, now: Date): CompetencyJourney['window'] {
+  const dates = partTimes(policy, 'tc_self', now);
   const said = (at: string) => whenDisp(myt(new Date(at).toISOString().slice(0, 16)));
-  if (dates?.opensAt && now.getTime() < Date.parse(dates.opensAt)) return { state: 'not_open', note: `The competency self-assessment opens on ${said(dates.opensAt)}.` };
-  if (dates?.closesAt && now.getTime() >= Date.parse(dates.closesAt)) return { state: 'closed', note: `The competency self-assessment closed on ${said(dates.closesAt)}.` };
+  if (dates.state === 'before') return { state: 'not_open', note: dates.opensAt ? `The competency self-assessment opens on ${said(dates.opensAt)}.` : "The competency self-assessment isn't open yet." };
+  if (dates.state === 'closed' && dates.closesAt) return { state: 'closed', note: `The competency self-assessment closed on ${said(dates.closesAt)}.` };
   return null;
 }
 
