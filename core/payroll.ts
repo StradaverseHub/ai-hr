@@ -38,7 +38,7 @@ import {
 import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, assertNoHeldOvertimeDaysTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
 import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
 import { assertOvertimeLimitSplitUnchangedTx, overtimeLimitPayslipHours } from '../packs/payroll/overtime-limit';
-import { attendanceDeductionPayable, releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
+import { attendanceDeductionPayable, attendancePayUnsentPossible, releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import { writeAttendanceDeductionLinesTx } from '../packs/payroll/attendance-deduction';
 import { employmentCutOffPeriodsTx, payrollPairKey } from '../packs/payroll/paid-days';
 import { ordinaryHourlyRate, shiftPremiumAmount } from '../lib/shift-premium';
@@ -14495,11 +14495,16 @@ export function payrollRunRegisterPage(ctx: SessionContext, batchId: string, pag
     // (an InitPlan, once). The run row is also visible to an employee through their own payslip; the register page
     // refuses that view on the admin side instead of showing the employer's run.
     const payrollAdmin = sql<boolean>`(select app.can_admin_payroll_for(${batch.companyId}::uuid))`;
+    // 77cc26d7 — whether approved overtime of the month may be in no payroll, before this regular payroll is closed. Asked in this
+    // same statement: the page reads the company's days and cut-offs for its warning only when there is something to count.
+    const overtimeUnsent = batch.status === 'processed' && batch.runType === 'regular' && !batch.historyImportAttemptId
+      ? attendancePayUnsentPossible({ companyId: batch.companyId, payMonth: batch.payPeriod }) : sql<boolean>`false`;
     const entries = await tx.with(visibleRegister).select({
       total: registerTotal.total,
       runTotal: registerTotal.runTotal,
       closeCycleName,
       payrollAdmin,
+      overtimeUnsent,
       employmentId: registerPage.employmentId,
       name: registerPage.name,
       employeeCode: registerPage.employeeCode,
@@ -14519,7 +14524,7 @@ export function payrollRunRegisterPage(ctx: SessionContext, batchId: string, pag
       .orderBy(asc(registerPage.name), asc(registerPage.id));
     const rows = entries.flatMap(({ slip, employmentId, name, employeeCode }) =>
       slip === null || employmentId === null || name === null ? [] : [{ ...slip, employmentId, name, employeeCode }]);
-    return { batch, payrollAdmin: entries[0].payrollAdmin === true, closeCycleName:entries[0].closeCycleName, runPayslipCount: entries[0].runTotal, slipPage: { rows, state: pageState(page, entries[0].total, rows.length) } };
+    return { batch, payrollAdmin: entries[0].payrollAdmin === true, overtimeUnsent: entries[0].overtimeUnsent === true, closeCycleName:entries[0].closeCycleName, runPayslipCount: entries[0].runTotal, slipPage: { rows, state: pageState(page, entries[0].total, rows.length) } };
   });
 }
 

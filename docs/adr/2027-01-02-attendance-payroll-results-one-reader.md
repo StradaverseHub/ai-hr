@@ -35,7 +35,11 @@ stored and read back.
 - The monthly overtime maximum moves hours to another Pay Item while Payroll is processed, and counts day by day from the start of the overtime
   cut-off. The page shows the hours under the Pay Item they were recorded with and says so. A change on an earlier day moves the split of
   the later days of that period, so closing must store the whole period, not one day.
-- Payroll prices older overtime (without a Pay Item) from the month's minutes. The page shows the hours and "Priced by Payroll".
+- Payroll prices older overtime (without a Pay Item) from the month's minutes, but only while typed Pay Items are off: with them on, the payslip's
+  overtime comes from Pay Items alone and that amount is never paid. The page shows the hours with "Priced by Payroll" in the first case and "Not
+  paid by Payroll", with the reason, in the second. A processed run is read by how it was paid, not by today's setting.
+- A company's cut-off days are readable by its HR Admins only. Somebody who only runs its payroll is told that the check before processing could
+  not be made, instead of an answer for the wrong dates.
 
 ## Rejected
 

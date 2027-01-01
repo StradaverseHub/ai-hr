@@ -43,8 +43,9 @@ import ClosePage from '../app/payroll/[batchId]/close/page';
 import {checkOvertimeNotSent} from '../app/payroll/process/overtime-not-sent-action';
 import {GET as downloadWorkbook} from '../app/payroll/transaction-view/workbooks/[id]/route';
 import {runBulkJobTick} from '../core/bulk-job-worker';
-import {resetProcessedBatch} from '../core/payroll';
+import {payrollRunRegisterPage,resetProcessedBatch} from '../core/payroll';
 import {transactionExportJobHandler} from '../core/payroll-transaction-export';
+import {parsePageQuery} from '../lib/pagination';
 import {generatePayslips} from '../packs/payroll/service';
 import {closeAll,createAppUser,entitledCtx,harnessSnapshot,migrateTestDb,owner,seedBase,setModule,setSetting} from './harness';
 import {clocked,daysItem,deductionBase,group,may,minutesItem,openRun,present,savedSetting,secondCompany,worker,type Deductions} from './helpers/attendance-deduction-fixture';
@@ -207,9 +208,11 @@ describe('77cc26d7 · approved overtime that Payroll does not have',()=>{
   as(admin);const run=await openRun(f,{period:period.period});await sendDays(f.ctx,run,workers[0],[first]);await generatePayslips(f.ctx,{batchId:run});
   const close=()=>html(ClosePage({params:Promise.resolve({batchId:run}),searchParams:Promise.resolve({})} as never)),before=await close();
   expect(words(before)).toContain('If you close this payroll now, it is not paid in it.');expect(words(before)).toContain(`${legalName}: 2 employees, 2 dates.`);expect(before.replaceAll('&amp;','&')).toContain(`href="${href}"`);
+  // The screen of the run has a button to close as well: its first read says whether there is anything to warn about.
+  const mayBeMissing=async()=>(await payrollRunRegisterPage(f.ctx,run,parsePageQuery({})))!.overtimeUnsent;expect(await mayBeMissing()).toBe(true);
   // The button to close is there as before.
   expect(before).toContain('type="submit"');
   await resetProcessedBatch(f.ctx,{batchId:run,reason:'Fictional overtime sent late'});await sendDays(f.ctx,run,workers[0],[second]);await sendDays(f.ctx,run,workers[1],[first]);await generatePayslips(f.ctx,{batchId:run});
-  expect(await close()).not.toContain('data-overtime-not-sent');expect(await checkOvertimeNotSent(ask)).toEqual([]);
+  expect(await mayBeMissing()).toBe(false);expect(await close()).not.toContain('data-overtime-not-sent');expect(await checkOvertimeNotSent(ask)).toEqual([]);
  },300_000);
 });

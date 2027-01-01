@@ -107,16 +107,23 @@ export type AttendancePayUnsent={employmentId:string;companyId:string;days:numbe
 const unsentDay=sql`calc.outcome='ready' and calc.duration_outcome<>'refused' and calc.transferable and calc.approval_status in ('approved','notRequired') and calc.payable_numerator ~ '[1-9]'
   and not exists(select 1 from overtime_source_settlement st where st.source_id=src.id and st.released_at is null)
   and not exists(select 1 from toil_accrual credit where credit.employment_id=src.employment_id and credit.worked_date=src.attendance_date and credit.status<>'reversed')`;
+/** Days of a company in the two calendar months that the overtime cut-off of a payroll month can touch. */
+const unsentDates=(payMonth:string)=>({first:monthBoundsOf(addMonths(payMonth,-1)+'-01').start,last:monthBoundsOf(payMonth+'-01').end});
+/** Whether a company may have such days at all, as a condition for a query that is read anyway: a page that only warns about them
+ * asks nothing more where there are none. */
+export const attendancePayUnsentPossible=(p:{companyId:string;payMonth:string})=>{const {first,last}=unsentDates(p.payMonth);
+ return sql<boolean>`exists(select 1 from attendance_overtime_source src join attendance_overtime_calculation calc on calc.id=src.current_calculation_id
+  where src.tenant_id=app.current_tenant_id() and src.company_id=${p.companyId}::uuid and src.attendance_date between ${first}::date and ${last}::date and ${unsentDay})`;};
 /** Those days in each employee's own overtime cut-off of the month, by payrollPairKey. One statement when there are none. */
 export async function attendancePayUnsentTx(tx:Tx,ctx:SessionContext,p:{companyIds:readonly string[];payMonth:string;from?:string;to?:string}):Promise<Map<string,AttendancePayUnsent>>{
  const out=new Map<string,AttendancePayUnsent>();if(!p.companyIds.length)return out;
- const month=monthBoundsOf(p.payMonth+'-01'),first=monthBoundsOf(addMonths(p.payMonth,-1)+'-01').start;
+ const {first,last}=unsentDates(p.payMonth);
  const candidates=Array.from(await tx.execute<{id:string}>(sql`select distinct src.employment_id::text as id from attendance_overtime_source src join attendance_overtime_calculation calc on calc.id=src.current_calculation_id
-  where src.tenant_id=${ctx.tenantId}::uuid and src.company_id=any(${uuidArrayParam(p.companyIds)}) and src.attendance_date between ${first}::date and ${month.end}::date and ${unsentDay}`),row=>row.id);
+  where src.tenant_id=${ctx.tenantId}::uuid and src.company_id=any(${uuidArrayParam(p.companyIds)}) and src.attendance_date between ${first}::date and ${last}::date and ${unsentDay}`),row=>row.id);
  if(!candidates.length)return out;
  const employees=await tx.select({employmentId:employment.id,currentCompanyId:employment.companyId,hiredOn:employment.hiredOn,terminatedOn:payrollEmploymentEnd}).from(employment)
   .where(and(eq(employment.tenantId,ctx.tenantId),sql`${employment.id}=any(${uuidArrayParam(candidates)})`));
- const paid=[...(await companyPaidDaysTx(tx,{employees,companyIds:p.companyIds,payPeriod:p.payMonth,from:first,to:month.end})).values()];
+ const paid=[...(await companyPaidDaysTx(tx,{employees,companyIds:p.companyIds,payPeriod:p.payMonth,from:first,to:last})).values()];
  const periods=await employmentCutOffPeriodsTx(tx,{pairs:paid,payPeriod:p.payMonth,types:['overtime']});
  const spans=paid.flatMap(days=>days.within(periods.get(payrollPairKey(days))!.overtime).flatMap(span=>{const from=p.from&&p.from>span.from?p.from:span.from,to=p.to&&p.to<span.to?p.to:span.to;
   return from<=to?[{employmentId:days.employmentId,companyId:days.companyId,from,to}]:[];}));

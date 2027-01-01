@@ -269,8 +269,7 @@ export default async function BatchPage({
         }
       : null;
   // 77cc26d7 — before this payroll is closed: approved overtime of the month that it does not have. A warning only.
-  const notSent = batch.status === 'processed' && batch.runType === 'regular' && !batch.historyImportAttemptId
-    ? await overtimeNotSent(s, { companyIds: [batch.companyId], payMonth: batch.payPeriod }) : [];
+  const notSent = data.overtimeUnsent ? await overtimeNotSent(s, { companyIds: [batch.companyId], payMonth: batch.payPeriod }) : [];
   const configReadiness: PayrollReadiness | null =
     batch.status === 'draft'
       ? await payrollReadiness(s, {
