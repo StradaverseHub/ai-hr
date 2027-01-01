@@ -4,15 +4,17 @@ import type { PerformanceHomeView } from '@/packs/performance/onehr/performance-
 import { idp27DashboardRows } from '@/packs/performance/onehr/idp27-dashboard-rows';
 import { scopedSession } from '@/lib/scope';
 import { getTranslations } from 'next-intl/server';
-import { DashboardAgent, HistoryCard, HistoryRows, NextCard, NotInCard, StandCard } from './dashboard-cards';
+import { CARD, DashboardAgent, HistoryCard, HistoryRows, NextCard, NotInCard, StandCard } from './dashboard-cards';
 import { DashboardFrame } from './dashboard-frame';
 import { roleCards } from './dashboard-roles';
+import { LedCyclesCard } from './led-cycles-card';
 
 export async function DashboardHome({ view, unit }: { view: PerformanceHomeView; unit?: string }) {
   const t = await getTranslations('performanceArea');
   const role = await roleCards(view, unit);
-  // Past years sit inside Where you stand only when that card is the side card.
-  const layout = view.slot?.kind === 'stand' && !role.side ? 'a3' : 'cols';
+  const led = view.ledCycles?.length ? await LedCyclesCard({ cycles: view.ledCycles, className: CARD }) : null;
+  // Past years sit inside Where you stand only when that card is the side card. Cycles you led takes their place, on its own card.
+  const layout = view.slot?.kind === 'stand' && !role.side && !led ? 'a3' : 'cols';
   const side = role.side ?? (view.slot?.kind === 'notIn'
     ? await NotInCard({ view })
     : await StandCard({ view, children: layout === 'a3'
@@ -27,7 +29,7 @@ export async function DashboardHome({ view, unit }: { view: PerformanceHomeView;
         next={role.next ?? await NextCard({ view, first: view.mode === 'running' ? await idp27DashboardRows((await scopedSession()).s) : [] })}
         side={side}
         third={role.third}
-        history={layout === 'cols' ? role.history ?? await HistoryCard({ view }) : null}
+        history={layout === 'cols' ? led ?? role.history ?? await HistoryCard({ view }) : null}
       />
     </div>
   );

@@ -26,6 +26,8 @@ import { performanceAreaStrip, performanceAreaStrips, performanceAreaTab, type P
 import type { HomeNextStep, HomePartDates, HomeStanding, HomeStep, HomeStepKey, HomeTeam, PerformanceHomeBlock } from './home-cards';
 import type { LeaderStatus } from './leader-status-service';
 import type { PerformanceWorkspaceItem } from './service';
+import type { SubmittedRow } from './submitted-model';
+import type { LedCycle } from './submitted-service';
 
 export type RunningLeaderStatus = Extract<LeaderStatus, { mode: 'running' }>;
 export type RecordLeaderStatus = Extract<LeaderStatus, { mode: 'record' }>;
@@ -177,6 +179,10 @@ export type PerformanceHomeView = {
    */
   talentBox: null;
   history: { rows: HomeHistoryRow[]; fullHref: string | null };
+  /** Between cycles: the cycles a BG CEO or Group Chief led, drawn in place of their own history. */
+  ledCycles?: LedCycle[];
+  /** Running: how many of a leader's people have sent in each part. Counts only. */
+  submitted?: SubmittedRow[];
   tools: HomeToolGroup[];
   /**
    * DQ-11: Your tools' door to the legacy /performance page (manager check-ins and "awaiting you"), or null. Set only

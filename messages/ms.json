@@ -62519,7 +62519,30 @@
       },
       "goDept": "Move on to AI+ Dept Review",
       "goCalibration": "AI+ Calibration",
-      "goTalentBox": "AI+ Talent Box"
+      "goTalentBox": "AI+ Talent Box",
+      "teamWaiting": "Your team · {count, plural, one {# review} other {# reviews}} waiting on you",
+      "reviewPart": "Review {name} with AI ({part})"
+    },
+    "submitted": {
+      "title": "Who has submitted",
+      "ownParts": "Their own parts",
+      "count": "{done} of {total}",
+      "line": "{scope} · {done} of {total} {part} in",
+      "noDepartment": "No department on file",
+      "parts": {
+        "pm_results": "KPI check-in",
+        "tc_self": "Competency",
+        "idp_self": "Career Plan",
+        "f360": "360 ratings"
+      }
+    },
+    "ledCycles": {
+      "closed": "Closed {date}",
+      "midYear": "The HOD's final bands",
+      "notLocked": "Talent Box not locked",
+      "locked": "Talent Box locked {date}",
+      "lockedUnits": "Talent Box locked {date} · {units, plural, one {# business unit} other {# business units}}",
+      "people": "{count} in the cycle"
     }
   },
   "performanceMoves": {

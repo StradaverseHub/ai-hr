@@ -12,7 +12,7 @@ import type { HomeRow, PerformanceHomeView } from '@/packs/performance/onehr/per
 import { cn } from '@/lib/utils';
 import { ownStepNote } from '@/packs/performance/onehr/performance-home-lead';
 
-const CARD = 'flex min-w-0 flex-col gap-3 rounded-xl border border-border p-4 monolith:border-hairline';
+export const CARD = 'flex min-w-0 flex-col gap-3 rounded-xl border border-border p-4 monolith:border-hairline';
 const TITLE = 'text-[0.98rem] font-semibold text-foreground';
 const SIDE = 'text-[0.78rem] text-muted-foreground';
 const LINK = 'text-sm font-medium text-primary hover:text-primary/80';

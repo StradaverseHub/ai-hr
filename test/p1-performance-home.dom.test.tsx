@@ -26,6 +26,9 @@ vi.mock('@/app/performance/onehr/record-insight', () => ({ RecordInsight: ({ rev
 const load = vi.fn<() => Promise<PerformanceHomeBlock | null>>();
 const assigned = vi.fn<() => Promise<boolean>>();
 vi.mock('@/packs/performance/service', () => ({ getPerformanceHomeBlock: () => load(), hasAssignedPerformanceWork: () => assigned() }));
+import { LeadCard } from '../components/performance-home/dashboard-lead-card';
+import { teamCalls, type TeamPart } from '../packs/performance/onehr/dashboard-leader-model';
+import type { SubmittedRow } from '../packs/performance/onehr/submitted-model';
 import { PerformanceAreaHome } from '../components/performance-home/area-home';
 import { PerformanceHomeSlot, PerformanceHomeView } from '../components/performance-home/performance-home';
 
@@ -123,7 +126,7 @@ const EXPECT: Record<string, { cards: string[]; doors: string[]; solid: number }
   bgCeo: { cards: ['rail', 'next', 'leader', 'tools', 'history'], doors: ['calibration.performance', 'calibration.potential', 'calibration.talentBox'], solid: 1 },
   groupChief: { cards: ['rail', 'next', 'leader', 'tools', 'history'], doors: ['calibration.performance', 'calibration.talentBox'], solid: 1 },
   employeeOut: { cards: ['rail', 'next', 'notIn', 'tools', 'history'], doors: ['feedback.assessments'], solid: 1 },
-  admin: { cards: ['results', 'tools', 'history'], doors: [], solid: 0 },
+  admin: { cards: ['results', 'history'], doors: [], solid: 0 },
 };
 
 async function draw(view: AreaHomeView, unit?: string) {
@@ -184,10 +187,10 @@ describe('Your tools: the Check-ins door to /performance (DQ-11)', () => {
     expect(card('tools').querySelector('[data-door="checkIns"]')).toBeNull();
     expect(screen.queryByText(A.home.tools.checkIns)).toBeNull();
   });
-  it('the door alone still fills Your tools (no empty line)', async () => {
+  it('between cycles the door stands under the history, as Your tools is not drawn', async () => {
     await draw({ ...PERSONAS.admin!(), checkIns: '/performance' });
     expect(doors()).toEqual(['checkIns']);
-    expect(card('tools').textContent).not.toContain(A.homeHelp.tools.emptyLine);
+    expect(card('tools')).toBeNull();
   });
 });
 
@@ -274,6 +277,37 @@ describe('the leader card, by seat', () => {
   });
 });
 
+describe('who has submitted, on the leader cards', () => {
+  const rows = (kind: SubmittedRow['kind'], scopeId: string | null): SubmittedRow[] => (['pm_results', 'tc_self', 'idp_self'] as const)
+    .map((part, i) => ({ kind, scopeId, leadId: scopeId, department: null, company: null, part, n: 12, done: 7 - i }));
+  const strip = () => [...document.querySelectorAll('[data-submitted="strip"] [data-submitted-part]')].map((p) => p.textContent);
+  it('a BU CEO and a BG CEO each see the first two parts of their own people; nothing without counts', async () => {
+    await draw({ ...PERSONAS.buCeo!(), submitted: [...rows('bu', UNIT), ...rows('bg', CYCLE)] });
+    expect(strip()).toEqual(['KPI check-in7 of 12', 'Competency6 of 12']);
+    cleanup();
+    await draw({ ...running({ block: null, items: [], leader: bg }), submitted: rows('bg', CYCLE) });
+    expect(strip()).toEqual(['KPI check-in7 of 12', 'Competency6 of 12']);
+    cleanup();
+    await draw({ ...PERSONAS.buCeo!(), submitted: rows('bg', CYCLE) });
+    expect(document.querySelector('[data-submitted]')).toBeNull();
+  });
+  const person = (id: string) => ({ id, name: `Person ${id}`, href: `/performance/workspace?review=${id}` });
+  const part = (key: string, stage: string, turn: string[]): TeamPart => ({ key, stage, turn: turn.map(person), wait: [], done: 0, total: 3, shut: false });
+  const lead = async (parts: TeamPart[], hod: Parameters<typeof LeadCard>[0]['hod'] = null) =>
+    render(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC">{await LeadCard({ rows: [], parts, teamHref: '/team', calls: teamCalls(parts, CYCLE), hod })}</NextIntlClientProvider>);
+  it('the team row: how many wait, a chip a part, one person\'s own button, and the HOD line above it', async () => {
+    await lead([part('pm.moderation', 'moderation', ['a', 'b']), part('tm.manager', 'manager', ['a'])]);
+    expect(screen.getByRole('heading', { name: 'Your team · 3 reviews waiting on you' })).toBeTruthy();
+    expect([...document.querySelectorAll('[data-team-chip] b')].map((x) => x.textContent)).toEqual(['2', '1']);
+    expect(screen.getAllByRole('link', { name: 'Open team review' })).toHaveLength(1);
+    cleanup();
+    await lead([part('pm.moderation', 'moderation', ['a'])], { department: 'Finance', company: null, part: 'pm_results', n: 2, done: 1 });
+    expect(screen.getByRole('heading', { name: 'Your team · 1 review waiting on you' })).toBeTruthy();
+    expect(document.querySelector('[data-submitted="row"]')?.textContent).toBe('Who has submittedFinance · 1 of 2 KPI check-in in');
+    expect(document.querySelector('[data-team-calls] > a')?.getAttribute('href')).toBe('/performance/workspace?review=a');
+  });
+});
+
 describe('not in this cycle\'s review', () => {
   it('says why (the unit rule) and what is still theirs', async () => {
     await draw(PERSONAS.employeeOut!());
@@ -302,20 +336,41 @@ describe('between cycles', () => {
   });
   it('the last journey, released results with the existing AI read, this year\'s plan holding the one solid button', async () => {
     await draw(record());
-    expect(cards()).toEqual(['past', 'results', 'plan', 'tools', 'history']);
+    expect(cards()).toEqual(['past', 'plan', 'results', 'history']);
     expect(card('past').textContent).toContain('Fictional 2025 year-end: your journey through it');
     expect(card('past').textContent).toContain('Closed · 2 of 3 steps');
     expect([...card('results').querySelectorAll('[data-result]')].map((d) => d.textContent)).toEqual([
-      `${A.home.results.tiles.performance}ME`, `${A.home.results.tiles.potential}${A.home.stand.values.notReleased}`, `${A.home.results.tiles.talent}${A.home.stand.values.notReleased}`,
+      `${A.home.results.tiles.performance}ME`, `${A.home.results.tiles.potential}${A.home.stand.values.notReleased}`,
     ]);
     expect(card('results').querySelector('[data-record-insight]')?.getAttribute('data-record-insight')).toBe('rev-old:cycle');
     expect(within(card('results')).queryByRole('link', { name: A.home.results.report })).toBeNull();
     expect(solid().map((s) => s.textContent)).toEqual([A.home.plan.open]);
   });
+  it('a leader\'s history card lists the cycles they led, each with its lock line', async () => {
+    const line = { name: 'Fictional 2025 year-end', closedOn: '2025-12-31', midYear: false, seat: 'bg' as const, lockedOn: '2026-01-20', units: 2, people: 40 };
+    await draw({ ...record(), ledCycles: [{ ...line, id: 'c1' }, { ...line, id: 'c2', lockedOn: null, units: 0 }, { ...line, id: 'c3', seat: 'group', units: null }, { ...line, id: 'c4', midYear: true }, { ...line, id: 'c5', people: 0 }] });
+    expect(within(card('history')).getByRole('heading', { name: A.home.history.titleLed })).toBeTruthy();
+    expect([...card('history').querySelectorAll('[data-led-cycle] > span:last-child')].map((x) => x.textContent)).toEqual([
+      `Talent Box locked ${DAY('2026-01-20')} · 2 business units · 40 in the cycle`, 'Talent Box not locked · 40 in the cycle',
+      `Talent Box locked ${DAY('2026-01-20')} · 40 in the cycle`, "The HOD's final bands · 40 in the cycle",
+      `Talent Box locked ${DAY('2026-01-20')} · 2 business units`,
+    ]);
+    expect(card('history').textContent).toContain(`Closed ${DAY('2025-12-31')}`);
+  });
+  it('a BG CEO keeps the cycles they led in the same card while a cycle runs; anyone else keeps their own history', async () => {
+    const ledCycles = [{ id: 'c1', name: 'Fictional 2025 year-end', closedOn: '2025-12-31', midYear: false, seat: 'bg' as const, lockedOn: '2026-01-20', units: 2, people: 40 }];
+    await draw({ ...PERSONAS.bgCeo!(), ledCycles });
+    expect(cards()).toEqual(['rail', 'next', 'leader', 'tools', 'history']);
+    expect(within(card('history')).getByRole('heading', { name: A.home.history.titleLed })).toBeTruthy();
+    expect(card('history').querySelector('[data-led-cycle="c1"]')).toBeTruthy();
+    cleanup();
+    await draw(PERSONAS.bgCeo!());
+    expect(document.querySelector('[data-led-cycles]')).toBeNull();
+  });
   it('someone with no record yet: "Your record starts here" and no button', async () => {
     await draw(PERSONAS.admin!());
     expect(within(card('results')).getByRole('heading', { name: A.home.results.empty })).toBeTruthy();
-    expect(card('tools').textContent).toContain(A.homeHelp.tools.emptyLine);
+    expect(solid()).toHaveLength(0);
   });
 });
 

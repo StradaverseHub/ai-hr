@@ -944,12 +944,17 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23428,version:'7',when:1795495020028,tag:'20028_onehr_signin_help',breakpoints:true},
  {idx:23429,version:'7',when:1795495020029,tag:'20029_onehr_csf_signed_copy_making',breakpoints:true},
  {idx:23430,version:'7',when:1795495020030,tag:'20030_onehr_csf_setup_pages',breakpoints:true},
+<<<<<<< HEAD
  {idx:23431,version:'7',when:1795495020031,tag:'20031_onehr_chair_talent',breakpoints:true},
  {idx:23432,version:'7',when:1795495020032,tag:'20032_onehr_plan_remark_line_manager',breakpoints:true},
  {idx:23433,version:'7',when:1795495020033,tag:'20033_onehr_chair_talent_past',breakpoints:true},
  {idx:23434,version:'7',when:1795495020034,tag:'20034_onehr_chair_question_words',breakpoints:true},
  {idx:23435,version:'7',when:1795495020035,tag:'20035_onehr_gradeh_conversation',breakpoints:true},
  {idx:23436,version:'7',when:1795495020036,tag:'20036_onehr_chair_talent_last',breakpoints:true},
+=======
+  {idx:23431,version:'7',when:1795495020550,tag:'20037_onehr_submitted_counts',breakpoints:true},
+  {idx:23432,version:'7',when:1795495020551,tag:'20038_onehr_led_cycle_lines',breakpoints:true},
+>>>>>>> claude/onehr-b-dash-left
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2977,6 +2982,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_csf_coordinator_set(text,uuid,text,integer[],boolean)',app:true},
    {fn:'app.onehr_csf_given_role_set(text,text,text,boolean)',app:true},
    {fn:'app.onehr_csf_setup_view(integer)',app:true},
+<<<<<<< HEAD
    // 20031: the Executive Chairman's talent chat; the cycle it hangs on and the daily clearing are owner only.
    {fn:'app.onehr_chair_talent_on()',app:true},
    {fn:'app.onehr_chair_talent_people()',app:true},
@@ -2995,6 +3001,17 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_gradeh_chat_mine(uuid,text,uuid)',app:false},
    {fn:'app.onehr_gradeh_chat_save(uuid,text,uuid,text,text,jsonb)',app:true},
    {fn:'app.onehr_gradeh_chat(uuid,text,uuid)',app:true},
+=======
+   // 20037, 20038: the dashboard's Who has submitted and Cycles you led, and the progress emails' 360 counts; the shared rules are owner only.
+   {fn:'app.onehr_user_role_gives(uuid,text)',app:false},
+   {fn:'app.onehr_admin_login(uuid)',app:false},
+   {fn:'app.onehr_counted_people()',app:false},
+   {fn:'app.onehr_ratings_owed(uuid,uuid[])',app:false},
+   {fn:'app.onehr_person_takes_part(uuid,uuid)',app:false},
+   {fn:'app.onehr_progress_ratings(uuid)',app:true},
+   {fn:'app.onehr_submitted_counts(uuid)',app:true},
+   {fn:'app.onehr_led_cycle_lines()',app:true},
+>>>>>>> claude/onehr-b-dash-left
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
