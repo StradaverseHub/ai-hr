@@ -19647,7 +19647,7 @@
         "filterType": "Leave Type",
         "allTypes": "All leave types",
         "apply": "Apply",
-        "basisNote": "The period filters on the effective date. Automatic system entries, such as carry-forward forfeits and recalculations, show on Leave Entitlement.",
+        "basisNote": "The period filters on the effective date, and does not apply to the recalculation history below. Other automatic system entries, such as carry-forward forfeits, show on Leave Entitlement.",
         "more": "This period holds more entries than can be shown. Choose a shorter period.",
         "empty": "No manual balance adjustments in this period.",
         "colReference": "Reference",

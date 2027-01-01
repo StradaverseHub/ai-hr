@@ -19647,7 +19647,7 @@
         "filterType": "Jenis Cuti",
         "allTypes": "Semua jenis cuti",
         "apply": "Guna",
-        "basisNote": "Tempoh menapis mengikut tarikh berkuat kuasa. Catatan sistem automatik, seperti pelucuthakan bawa ke hadapan dan pengiraan semula, ditunjukkan dalam Kelayakan Cuti.",
+        "basisNote": "Tempoh menapis mengikut tarikh berkuat kuasa dan tidak digunakan untuk sejarah pengiraan semula di bawah. Catatan sistem automatik lain, seperti pelucuthakan bawa ke hadapan, ditunjukkan dalam Kelayakan Cuti.",
         "more": "Tempoh ini mempunyai lebih banyak catatan daripada yang boleh ditunjukkan. Pilih tempoh yang lebih pendek.",
         "empty": "Tiada pelarasan baki manual dalam tempoh ini.",
         "colReference": "Rujukan",

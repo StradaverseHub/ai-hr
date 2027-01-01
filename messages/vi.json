@@ -19647,7 +19647,7 @@
         "filterType": "Loại nghỉ phép",
         "allTypes": "Tất cả loại nghỉ phép",
         "apply": "Áp dụng",
-        "basisNote": "Kỳ được lọc theo ngày hiệu lực. Các bút toán tự động của hệ thống, như hủy phần chuyển sang và tính lại, hiển thị ở Quyền nghỉ phép.",
+        "basisNote": "Kỳ được lọc theo ngày hiệu lực và không áp dụng cho lịch sử tính lại bên dưới. Các bút toán tự động khác của hệ thống, như hủy phần chuyển sang, hiển thị ở Quyền nghỉ phép.",
         "more": "Kỳ này có nhiều bút toán hơn mức có thể hiển thị. Hãy chọn kỳ ngắn hơn.",
         "empty": "Không có điều chỉnh số dư thủ công nào trong kỳ này.",
         "colReference": "Mã",
