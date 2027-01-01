@@ -362,6 +362,6 @@ describe('Back Pay with a pay item worked out by a saved formula', () => {
     await raise(ann, 6000);
     const { statements } = await observeStatements(() => calculateBackPay(ctx, { companyId: base.companyId, targetPayPeriod: APRIL }));
     console.log(`back pay, one employee, one month, one formula item: ${statements.length} statements`);
-    expect(statements.filter((s) => s.sql.includes('app.pay_formula_saved'))).toHaveLength(1);
+    expect(statements.filter((s) => s.sql.includes('select * from app.pay_formula_saved('))).toHaveLength(1);
   });
 });

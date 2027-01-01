@@ -106,7 +106,7 @@ import { withPayrollTenant as withTenant } from './module-gate';
 import { actorOf, appendEvent } from '../db/events';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
 import { payFormulaRowInputs } from '../lib/pay-formula-input';
-import { PayFormulaError as FormulaLanguageError } from '../lib/pay-formula-language';
+import { divideFormulaDecimal, PayFormulaError as FormulaLanguageError } from '../lib/pay-formula-language';
 import { PayFormulaError } from '../lib/pay-formula-model';
 import {
   backPayLine,
@@ -135,7 +135,7 @@ import {
   type PayRuleScope,
   type ResolvablePayComponent,
 } from './pay-rule';
-import { legacyDecimal, payrollComponentRows, preparePayFormulaRuntimeTx } from './pay-formula-runtime';
+import { payrollComponentRows, preparePayFormulaRuntimeTx } from './pay-formula-runtime';
 import { readPayrollIndividualLedgerTx } from './payroll-formula-inputs';
 import { unpaidDaysByEmployment } from './payroll';
 import { insertIndividualTxnsTx } from './payroll-individual-txn';
@@ -449,18 +449,19 @@ async function paidMonthFormulasTx(
   if (saved.length > 0) {
     const { companyId, cycleId, asOf } = saved[0];
     const proration = (p.slip.statutory as { reportContext?: { proration?: { factor?: unknown } } } | null)?.reportContext?.proration?.factor;
-    const legacyFactor = typeof proration === 'number' ? proration : p.factor;
-    const salaryOf = (scope: PayRuleScope) => ({ basic: legacyDecimal(scope.basic), proratedBasic: legacyDecimal(scope.proratedBasic ?? 0), scope });
+    const basic = String(p.oldScope.basic), proratedBasic = String(p.oldScope.proratedBasic);
     try {
       const prepared = await preparePayFormulaRuntimeTx(
         tx, ctx,
         { companyId, employmentId: p.employmentId, period: p.period, cycleId, asOf, currentCode: '', input: '0' },
         {
-          components: p.rows, ...salaryOf(p.oldScope), batchId: p.slip.batchId, legacyFactor,
-          factor: saved.find((s) => s.factor != null && !s.rowProration)?.factor ?? legacyDecimal(legacyFactor),
+          components: p.rows, scope: p.oldScope, basic, proratedBasic, batchId: p.slip.batchId,
+          legacyFactor: typeof proration === 'number' ? proration : p.factor,
+          // The run's own exact factor, saved with every row it prorated. Without one, no formula row used a factor.
+          factor: saved.find((s) => s.factor != null && !s.rowProration)?.factor ?? divideFormulaDecimal(proratedBasic, basic),
         },
       );
-      atNew = prepared.atBasic(salaryOf(p.newScope));
+      atNew = prepared.atBasic({ basic: p.newScope.basic, proratedBasic: p.newScope.proratedBasic ?? 0, scope: p.newScope });
       atOld = prepared;
     } catch (error) {
       if (!isFormulaRefusal(error)) throw error;
