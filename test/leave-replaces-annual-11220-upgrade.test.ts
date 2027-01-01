@@ -26,7 +26,8 @@ import { tickedBy11220 } from './helpers/leave-replaces-annual-11220';
 const TAG = '11220_leave_replaces_annual_leave';
 type Row = Record<string, unknown>;
 
-/** code, name, role, Entitlement Type, archived, and whether the owner's three kinds of leave (D1) include it. */
+/** code, name, role, Entitlement Type, archived, and whether the owner's three kinds of leave (D1) include it. A code may stand on an
+ *  archived leave type again, so the tests find a type by its name. */
 const TYPES: [code: string, name: string, role: string | null, entitlement: 'balance' | 'none', archived: boolean, ticked: boolean][] = [
   ['ANNUAL', 'Fictional Annual Leave', 'annual', 'balance', false, false],
   ['SICK', 'Fictional Sick Leave', null, 'balance', false, true],
@@ -42,11 +43,11 @@ const TYPES: [code: string, name: string, role: string | null, entitlement: 'bal
   ['PROLONGED', 'Prolonged Sick Leave', null, 'balance', false, false],
   ['MC2', 'Medical Leave 2', null, 'balance', false, false],
   // The role goes before the code, and a type without a balance is never ticked.
-  ['mc', 'Fictional Wedding Leave', 'marriage', 'balance', true, false],
+  ['MC', 'Fictional Wedding Leave', 'marriage', 'balance', true, false],
   ['EMERGENCY', 'Fictional Emergency Leave', 'emergency', 'balance', false, false],
   ['PATERNITY', 'Fictional Paternity Leave', 'paternity', 'balance', false, false],
   ['UNPAID', 'Fictional Unpaid Leave', null, 'none', false, false],
-  ['sick', 'Fictional Sick Leave without a balance', null, 'none', true, false],
+  ['SICK', 'Fictional Sick Leave without a balance', null, 'none', true, false],
 ];
 
 it('ticks Medical, Hospitalization and Maternity Leave by what they are, and changes nothing else', async () => {
@@ -94,13 +95,14 @@ it('ticks Medical, Hospitalization and Maternity Leave by what they are, and cha
       for (const [code, label, role, entitlement, archived] of TYPES) {
         const [row] = await db.client<{ id: string }[]>`insert into leave_type (tenant_id, code, name, role, paid, entitlement_type, archived_at)
           values (${tenant}::uuid, ${code}, ${label}, ${role}, ${entitlement === 'balance'}, ${entitlement}, ${archived ? '2026-01-05T00:00:00Z' : null}) returning id`;
-        types.set(code, row!.id);
+        types.set(label, row!.id);
       }
       // An old overlap: four days of Annual Leave, and two days of Medical Leave approved on top of them. Both were charged.
+      const typeOf = (code: string) => types.get(TYPES.find((type) => type[0] === code)![1])!;
       const apply = async (worker: string, code: string, from: string, to: string, days: number, status: string) => {
         const [row] = await db.client<{ id: string }[]>`insert into leave_request (tenant_id, employment_id, leave_type_id, start_date, end_date, days, duration_type, status)
-          values (${tenant}::uuid, ${worker}::uuid, ${types.get(code)!}::uuid, ${from}, ${to}, ${days}, 'full_day', ${status}) returning id`;
-        if (status === 'approved') await db.client`insert into leave_ledger (tenant_id, employment_id, leave_type_id, entry_type, days, effective_on, source_request_id) values (${tenant}::uuid, ${worker}::uuid, ${types.get(code)!}::uuid, 'usage', ${-days}, ${from}, ${row!.id}::uuid)`;
+          values (${tenant}::uuid, ${worker}::uuid, ${typeOf(code)}::uuid, ${from}, ${to}, ${days}, 'full_day', ${status}) returning id`;
+        if (status === 'approved') await db.client`insert into leave_ledger (tenant_id, employment_id, leave_type_id, entry_type, days, effective_on, source_request_id) values (${tenant}::uuid, ${worker}::uuid, ${typeOf(code)}::uuid, 'usage', ${-days}, ${from}, ${row!.id}::uuid)`;
         return row!.id;
       };
       const annual = await apply(workers[0]!, 'ANNUAL', '2026-01-12', '2026-01-15', 4, 'approved');
@@ -129,7 +131,7 @@ it('ticks Medical, Hospitalization and Maternity Leave by what they are, and cha
     const beforehand = await list();
     expect(beforehand.map((row) => row.switched)).toEqual([...Array(2 * 7).fill('on'), ...Array(2 * 9).fill('off')]);
     for (const [n, g] of groups.entries()) for (const [code, label, role, entitlement, archived, ticked] of TYPES)
-      expect(beforehand.find((row) => row.id === g.types.get(code)), `${n} ${code}`).toEqual({ switched: ticked ? 'on' : 'off', customer: `Fictional Group ${n + 1}`, code, role: role ?? '', name: label, entitlement_type: entitlement, paid: entitlement === 'balance', inactive: archived, id: g.types.get(code) });
+      expect(beforehand.find((row) => row.id === g.types.get(label)), `${n} ${label}`).toEqual({ switched: ticked ? 'on' : 'off', customer: `Fictional Group ${n + 1}`, code, role: role ?? '', name: label, entitlement_type: entitlement, paid: entitlement === 'balance', inactive: archived, id: g.types.get(label) });
     expect(await counted()).toEqual([{ applications: '2', employees: '2' }]);
 
     // 2. What it says while it runs, and its stop when row security would hide the rows.
@@ -151,8 +153,8 @@ it('ticks Medical, Hospitalization and Maternity Leave by what they are, and cha
 
     // 3. Each leave type: the tick, one step of its rule version, and no other column.
     const now = await readTypes();
-    for (const [n, g] of groups.entries()) for (const [code, , , , , ticked] of TYPES) {
-      const label = `group ${n + 1} ${code}`, was = oldTypes.get(g.types.get(code)!)!, is = now.get(g.types.get(code)!)!;
+    for (const [n, g] of groups.entries()) for (const [, name, , , , ticked] of TYPES) {
+      const label = `group ${n + 1} ${name}`, was = oldTypes.get(g.types.get(name)!)!, is = now.get(g.types.get(name)!)!;
       expect(Object.fromEntries([...Object.keys(was), 'replaces_annual_leave'].map((key) => [key, is[key]])), label).toEqual({ ...was, replaces_annual_leave: ticked, rule_version: Number(was.rule_version) + (ticked ? 1 : 0) });
       // The other upgrade tests work the tick out with this helper.
       expect(tickedBy11220(was), label).toBe(ticked);
@@ -160,8 +162,8 @@ it('ticks Medical, Hospitalization and Maternity Leave by what they are, and cha
 
     // 4. One event by the system for each ticked type, and nothing else moved. No old application got a link.
     const byType = (rows: Row[]) => [...rows].sort((a, b) => String(a.aggregate_id).localeCompare(String(b.aggregate_id)));
-    expect(byType(await events())).toEqual(byType(groups.flatMap((g) => TYPES.filter((t) => t[5]).map(([code]) => ({
-      tenant_id: g.tenant, aggregate_type: 'leave-type', aggregate_id: g.types.get(code)!, event_type: 'leave-type.updated', actor_type: 'system', actor_id: null, subject_employment_id: null,
+    expect(byType(await events())).toEqual(byType(groups.flatMap((g) => TYPES.filter((t) => t[5]).map(([, name]) => ({
+      tenant_id: g.tenant, aggregate_type: 'leave-type', aggregate_id: g.types.get(name)!, event_type: 'leave-type.updated', actor_type: 'system', actor_id: null, subject_employment_id: null,
       payload: { before: { replacesAnnualLeave: false }, after: { replacesAnnualLeave: true }, board: 'a57a182b', migration: TAG },
     })))));
     expect(await kept()).toEqual(old);

@@ -26,10 +26,9 @@ export function LeaveHistoryStatusPill({ status, label }: { status: LeaveHistory
   return <Badge variant={TONE[status]} className="normal-case" data-status={status}>{label}</Badge>;
 }
 /** The same, with "Adjusted" beside it on an approved application that approved Sick Leave took dates from (a57a182b). */
-export async function LeaveHistoryStatusOf({ line, label }: { line: Pick<LeaveHistoryLine, 'status' | 'adjusted'>; label: string }) {
+export function LeaveHistoryStatusOf({ line, label, adjusted }: { line: Pick<LeaveHistoryLine, 'status' | 'adjusted'>; label: string; adjusted: string }) {
   if (!line.adjusted) return <LeaveHistoryStatusPill status={line.status} label={label} />;
-  const t = await getTranslations('leave.annualReplacement');
-  return <span className="inline-flex flex-wrap items-center gap-1.5"><LeaveHistoryStatusPill status={line.status} label={label} /><Badge className="normal-case" data-testid="leave-adjusted">{t('adjusted')}</Badge></span>;
+  return <span className="inline-flex flex-wrap items-center gap-1.5"><LeaveHistoryStatusPill status={line.status} label={label} /><Badge className="normal-case" data-testid="leave-adjusted">{adjusted}</Badge></span>;
 }
 
 function Section({ title, caption, testId, children }: { title: string; caption?: string; testId: string; children: ReactNode }) {
@@ -73,6 +72,7 @@ export async function HistoryDetails({ details, words, retryHref, hrefOf }: {
 }) {
   const t = await getTranslations('admin.leaveManagement.history');
   const ts = await getTranslations('leaveApplicationStatus');
+  const tReplaced = await getTranslations('leave.annualReplacement');
   const { line, days } = details;
   const types = [...new Set(line.members.map((m) => m.leaveType))];
   // Leave for a part of a day says which part, when the application is one part itself.
@@ -90,7 +90,7 @@ export async function HistoryDetails({ details, words, retryHref, hrefOf }: {
           { key: 'appliedOn', label: t('colAppliedOn'), value: spacedDate(line.appliedOn) },
           { key: 'period', label: t('colPeriod'), value: words.range(line.startDate, line.endDate) },
           { key: 'duration', label: t('colDuration'), value: portion ? `${words.amounts(line.applied)} · ${portion}` : words.amounts(line.applied) },
-          { key: 'status', label: t('colStatus'), value: <LeaveHistoryStatusOf line={line} label={t(`status_${line.status}`)} /> },
+          { key: 'status', label: t('colStatus'), value: <LeaveHistoryStatusOf line={line} label={t(`status_${line.status}`)} adjusted={tReplaced('adjusted')} /> },
         ]} />
       </Section>
 
