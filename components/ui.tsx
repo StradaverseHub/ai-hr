@@ -152,6 +152,7 @@ export function PageHeader({
   description,
   actions,
   wideActions = false,
+  actionsStay = false,
   back,
 }: {
   title: string;
@@ -160,6 +161,9 @@ export function PageHeader({
   /** On a phone the actions stand under the title and may be as wide as the page; elsewhere they keep to the right, also
    *  when the title leaves them no room beside it. */
   wideActions?: boolean;
+  /** 0c66303a — the actions stand at the right of the title at every width, and the description takes the room that is left: nothing goes
+   *  onto a line of its own when the words of a language are longer. */
+  actionsStay?: boolean;
   back?: { href: string; label: string };
 }) {
   return (
@@ -172,8 +176,8 @@ export function PageHeader({
           ← {back.label}
         </Link>
       )}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
+      <div className={cn('flex justify-between gap-3', actionsStay ? 'items-start' : 'flex-wrap items-end')}>
+        <div className={cn('min-w-0', actionsStay && 'flex-1')}>
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
           {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </div>

@@ -3,13 +3,17 @@ import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
+import { isReplacementLeaveType } from '@/core/ess-view';
+import { listLeaveTypes } from '@/core/read';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { Card, PageHeader, StatusBadge, pageWideCls } from '@/components/ui';
 import { CollapsibleEmployeePanel, EmployeeScopePanel } from '@/components/collapsible-employee-panel';
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
+import { ReplacementAvailabilityNotice } from '@/components/leave/replacement-availability-notice';
 import { INQUIRY_PICKER_KEYS } from '@/lib/inquiry-picker-context';
 import { LEAVE_MANAGEMENT_DEFAULT_SORT, LEAVE_MANAGEMENT_PICKER_KEYS, leaveInquiryPickerInput } from '@/lib/leave-inquiry-picker';
 import { InquiryQueryError, parseInquiryQuery } from '@/lib/leave-inquiry-query';
+import { LEAVE_MANAGEMENT_PATH } from '@/lib/leave-management-link';
 import {
   leaveInquirySnapshot,
   leaveManagementHeaderTx,
@@ -18,9 +22,10 @@ import {
   type LeaveManagementHeader,
 } from '@/packs/leave/service';
 import { WorkspaceSwitchGuard, WorkspaceTabs, type WorkspaceTab } from './workspace-client';
-import { leaveEntitlementDetailsTx, leaveEntitlementOverviewTx, type LeaveEntitlementDetails, type LeaveEntitlementOverview } from './overview-data';
+import { leaveEntitlementDetailsTx, leaveEntitlementOverviewTx, replacementAvailabilityTx, type LeaveEntitlementDetails, type LeaveEntitlementOverview } from './overview-data';
 import { EntitlementOverview } from './entitlement-overview';
 import { EntitlementDetails } from './entitlement-details';
+import { ExportBalances } from './export-balances';
 import { readReportTabTx, type ReportTabData } from './tab-data';
 import { HistoryTab } from './history-tab';
 import { AdjustmentsTab, PeriodBar } from './report-tabs';
@@ -34,7 +39,7 @@ import { applicableOverview, groupOverviewRows } from '@/lib/leave-entitlement-o
 /** 1e25a432 — how HR left the employee list of this screen: '0' hidden, otherwise open. A new name on purpose: until then the
  *  list closed by itself at every choice and wrote that down as `leave-management-panel`, which nobody had asked for. */
 const PANEL_COOKIE = 'leave-management-list';
-const ROUTE = '/admin/leave-config/leave-management';
+const ROUTE = LEAVE_MANAGEMENT_PATH;
 const TABS = ['entitlement', 'history', 'adjustments'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
@@ -96,6 +101,9 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   /** 639fc85c — leave types with entitlement tables of which none covers this employee: counted in a line, not listed. */
   let notCovered: number;
   let report: ReportTabData | null;
+  /** 0c66303a — whose balances Export Balances can give: the companies of this read, and what it can be narrowed by. */
+  let exported: { companies: string[]; leaveTypes: { id: string; name: string }[] };
+  let replacement: Awaited<ReturnType<typeof replacementAvailabilityTx>> | null;
   // e69ea031 — `?type=`: the leave type whose Details section is open under the overview.
   const rawType = typeof sp.type === 'string' && sp.type ? sp.type : undefined;
   // faec69d3 — `?leaveYear=`: the Leave Entitlement tab's year (narrowed to the offered years by My Leave's rule).
@@ -114,7 +122,11 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
       const overview = every && own ? { ...every, rows: own.rows } : null;
       const details = overview ? await leaveEntitlementDetailsTx(tx, session, scope, query, overview, rawType) : null;
       const report = scope.selected && tab !== 'entitlement' ? await readReportTabTx(tx, session, scope, query, { tab, sp, today, locale }) : null;
-      return { picker, profile, overview, details, report, notCovered: own?.notCovered ?? 0 };
+      const leaveTypes = await listLeaveTypes(session, { locale }, tx);
+      // r219 — whether the tenant has Replacement Leave at all is read from the whole catalogue: without it there is nothing to explain.
+      const replacement = every && leaveTypes.some(isReplacementLeaveType) ? await replacementAvailabilityTx(tx, session, scope, query, today) : null;
+      return { picker, profile, overview, details, report, replacement, notCovered: own?.notCovered ?? 0,
+        exported: { companies: scope.companies.map((c) => c.name), leaveTypes: leaveTypes.map(({ id, name }) => ({ id, name })) } };
     });
     picker = frame.picker;
     profile = frame.profile;
@@ -122,6 +134,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
     details = frame.details;
     notCovered = frame.notCovered;
     report = frame.report;
+    exported = frame.exported;
+    replacement = frame.replacement;
   } catch (error) {
     if (!(error instanceof InquiryQueryError)) throw error;
     // An `?emp=` outside the administrator's companies (or malformed) is refused, never shown.
@@ -205,7 +219,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   const dash = '—';
 
   return (
-    <WorkspaceFrame title={header.title} description={header.description}>
+    <WorkspaceFrame title={header.title} description={header.description}
+      actions={<ExportBalances companies={exported.companies} departments={picker.allDepartmentOptions} leaveTypes={exported.leaveTypes} today={today} />}>
       <CollapsibleEmployeePanel
         defaultOpen={panelDefaultOpen}
         workspace={{ selected: profile?.employmentId ?? null }}
@@ -274,6 +289,7 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
                   overview && (
                     // 639fc85c: `data-filter-room` keeps its height while a search hides rows (OverviewFilters).
                     <div className="space-y-3" data-filter-room="">
+                      {replacement && <ReplacementAvailabilityNotice availability={replacement} audience="admin" />}
                       {details && !details.open && (
                         <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="leave-details-closed-note">
                           {t('details.closedNote', { year: overview.selectedYear })}
@@ -332,10 +348,10 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
 
 /** The page frame: the row's heading, then the workspace. LeaveConfigMap draws no Back to Leave Settings link here:
  * Leave Management is a Leave > HR row, not a Settings destination (73772a36 revision 3). */
-function WorkspaceFrame({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function WorkspaceFrame({ title, description, actions, children }: { title: string; description: string; actions?: ReactNode; children: ReactNode }) {
   return (
     <div className={pageWideCls}>
-      <PageHeader title={title} description={description} />
+      <PageHeader title={title} description={description} actions={actions} actionsStay />
       <LeaveConfigMap current="leaveManagement" />
       {children}
     </div>
