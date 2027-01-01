@@ -16,7 +16,7 @@ import {organisationFilterChoices} from '../../lib/organisation-choice-label';
 import {cappedTotal,keysetReadLimit,keysetSlice,listCountCap,type KeysetPageQuery,type KeysetRead} from '../../lib/pagination';
 import {monthBoundsOf} from '../../lib/payroll-exclusion-dates';
 import {addMonths} from '../../lib/roster-month';
-import {companyPaidDaysTx,employmentCutOffPeriodsTx,payrollEmploymentEnd,payrollPairKey} from '../payroll/service';
+import {companyCutOffPeriodsTx,companyPaidDaysTx,employmentCutOffPeriodsTx,payrollEmploymentEnd,payrollPairKey} from '../payroll/service';
 import {attendancePayMonthsFor,attendancePayResultsTx} from './pay-results';
 
 /** The most employees one page reads: every employee on it costs the work of a month of attendance. */
@@ -66,13 +66,12 @@ export async function attendancePayListPage(ctx:SessionContext,p:AttendancePayFi
  },{readOnlySnapshot:true});
 }
 
-/** The next employees of the same list for the file, in order, without a count. `amountCap`: the companies whose amounts the
- * person who asked for the file could see when it started. */
-export async function attendancePayChunkTx(tx:Tx,ctx:SessionContext,p:AttendancePayFilter&{after:string|null;limit:number;amountCap?:ReadonlySet<string>}):Promise<AttendancePayListRow[]>{
+/** The next employees of the same list for the file, in order, without a count. */
+export async function attendancePayChunkTx(tx:Tx,ctx:SessionContext,p:AttendancePayFilter&{after:string|null;limit:number}):Promise<AttendancePayListRow[]>{
  const where=await whereTx(tx,ctx,p,p.unsentOnly?await attendancePayUnsentTx(tx,ctx,p):null);
  const rows=await people(tx).where(and(where,p.after?sql`(${person.fullName},${employment.id})>(select anchor_person.full_name,anchor_employment.id from employment anchor_employment join person anchor_person on anchor_person.id=anchor_employment.person_id where anchor_employment.id=${p.after}::uuid)`:undefined))
   .orderBy(asc(person.fullName),asc(employment.id)).limit(Math.min(p.limit,ATTENDANCE_PAY_PAGE_MAX));
- const results=Map.groupBy(await attendancePayResultsTx(tx,ctx,{employmentIds:rows.map(row=>row.employmentId),companyIds:p.companyIds,payMonths:[p.payMonth],from:p.from,to:p.to,amountCap:p.amountCap}),row=>row.employmentId);
+ const results=Map.groupBy(await attendancePayResultsTx(tx,ctx,{employmentIds:rows.map(row=>row.employmentId),companyIds:p.companyIds,payMonths:[p.payMonth],from:p.from,to:p.to}),row=>row.employmentId);
  return rows.map(row=>({...row,results:results.get(row.employmentId)??[]}));
 }
 
@@ -91,11 +90,15 @@ export async function attendancePayForDates(ctx:SessionContext,p:{employmentId:s
  return withAttendanceTenant(ctx,tx=>attendancePayResultsTx(tx,ctx,{employmentIds:[p.employmentId],companyIds:p.companyIds,payMonths:attendancePayMonthsFor(p.from,p.to),from:p.from,to:p.to}),{readOnlySnapshot:true});
 }
 
-/** The departments of the employees on the list, for its filter. One statement. */
-export async function attendancePayDepartments(ctx:SessionContext,p:{companyIds:readonly string[];payMonth:string}):Promise<{id:string;name:string}[]>{
- if(!p.companyIds.length||!MONTH.test(p.payMonth))return [];
- return withAttendanceTenant(ctx,async tx=>organisationFilterChoices(await tx.selectDistinct({id:department.id,name:sql<string>`coalesce(nullif(trim(${department.label}),''),${department.name})`,code:company.legalName}).from(employment)
-  .innerJoin(assignment,currentAssignmentJoin()).innerJoin(department,eq(department.id,assignment.departmentId)).innerJoin(company,eq(company.id,department.companyId)).where(and(eq(employment.tenantId,ctx.tenantId),population(p)))),{readOnlySnapshot:true});
+/** What the filters offer: the departments of the employees on the list, and the cut-off period of each payroll month as the
+ * companies set it (null where they differ; the results carry each employee's own periods). */
+export async function attendancePayFilters(ctx:SessionContext,p:{companyIds:readonly string[];payMonth:string;payMonths:readonly string[]}):Promise<{departments:{id:string;name:string}[];periods:Map<string,{start:string;end:string}|null>}>{
+ if(!p.companyIds.length||!MONTH.test(p.payMonth))return {departments:[],periods:new Map()};
+ return withAttendanceTenant(ctx,async tx=>{
+  const departments=await tx.selectDistinct({id:department.id,name:sql<string>`coalesce(nullif(trim(${department.label}),''),${department.name})`,code:company.legalName}).from(employment)
+   .innerJoin(assignment,currentAssignmentJoin()).innerJoin(department,eq(department.id,assignment.departmentId)).innerJoin(company,eq(company.id,department.companyId)).where(and(eq(employment.tenantId,ctx.tenantId),population(p)));
+  return {departments:organisationFilterChoices(departments),periods:await companyCutOffPeriodsTx(tx,{companyIds:p.companyIds,payPeriods:p.payMonths,type:'attendance'})};
+ },{readOnlySnapshot:true});
 }
 
 export type AttendancePayUnsent={employmentId:string;companyId:string;days:number};
@@ -127,12 +130,13 @@ export async function attendancePayUnsentTx(tx:Tx,ctx:SessionContext,p:{companyI
  return out;
 }
 
-/** The same, counted for each company: the warning of Payroll Process and of closing a payroll. Companies without any are left out. */
+/** The same, counted for each company: the warning of Payroll Process and of closing a payroll. Companies without any are left out;
+ * `employmentIds` narrows it to the employees a run was asked for. */
 export type AttendancePayUnsentCompany={companyId:string;company:string;employees:number;days:number};
-export async function attendancePayUnsentCompanies(ctx:SessionContext,p:{companyIds:readonly string[];payMonth:string}):Promise<AttendancePayUnsentCompany[]>{
+export async function attendancePayUnsentCompanies(ctx:SessionContext,p:{companyIds:readonly string[];payMonth:string;employmentIds?:readonly string[]}):Promise<AttendancePayUnsentCompany[]>{
  if(!MONTH.test(p.payMonth)||!p.companyIds.length||!isModuleEnabled(ctx,'attendance'))return [];
  return withAttendanceTenant(ctx,async tx=>{
-  const unsent=Map.groupBy((await attendancePayUnsentTx(tx,ctx,p)).values(),row=>row.companyId);if(!unsent.size)return [];
+  const only=p.employmentIds?.length?new Set(p.employmentIds):null,unsent=Map.groupBy([...(await attendancePayUnsentTx(tx,ctx,p)).values()].filter(row=>!only||only.has(row.employmentId)),row=>row.companyId);if(!unsent.size)return [];
   const names=await tx.select({id:company.id,name:company.legalName}).from(company).where(sql`${company.id}=any(${uuidArrayParam([...unsent.keys()])})`).orderBy(asc(company.legalName),asc(company.id));
   return names.map(row=>{const own=unsent.get(row.id)!;return {companyId:row.id,company:row.name,employees:own.length,days:own.reduce((sum,one)=>sum+one.days,0)};});
  },{readOnlySnapshot:true});

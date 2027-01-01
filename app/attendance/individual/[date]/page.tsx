@@ -8,7 +8,9 @@ import { AttendanceDateSchedule, AttendanceDateOvertime } from '@/components/att
 import { AttendanceDayApplications } from '@/components/attendance-day-applications';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { scopedSession } from '@/lib/scope';
+import { adminCompanyContextForPage, scopedSession } from '@/lib/scope';
+import { AttendancePayLines } from '@/components/attendance-pay-lines';
+import { attendancePayDates } from '@/lib/attendance-pay-results';
 import { isAdmin } from '@/lib/authz';
 import { saveAttendanceClockDataAction } from './actions';
 import { AttendanceClockData } from '@/components/attendance-clock-data';
@@ -17,7 +19,7 @@ import { breakMinutesOf, otByRate, flagOf, statusOf, type AttendanceStatus, type
 import { explainAttendanceDay } from '@/core/attendance-explain';
 import { listEmployees } from '@/core/read';
 import { employmentScheduleGroupName } from '@/core/roster';
-import { canSubmitUnclockedAttendanceWork, attendanceClockData, clockCaptureEvidence, attendanceDayEditor, attendanceIrregularitiesForDate } from '@/packs/attendance/service';
+import { canSubmitUnclockedAttendanceWork, attendanceClockData, clockCaptureEvidence, attendanceDayEditor, attendanceIrregularitiesForDate, attendancePayForDates } from '@/packs/attendance/service';
 import { Card, ErrorBanner, PageHeader, SectionHeader, Button, inputCls, pageWideCls } from '@/components/ui';
 import { AttendanceDayTypeField, DayField, DayFieldGrid, DayOvertimeRows } from '@/components/attendance-day-parts';
 import { fmtMin, fmtDayDate, fmtCoord, osmPointHref } from '@/components/attendance-format';
@@ -111,6 +113,10 @@ export default async function IndividualAttendanceDayPage({
   /** dae7a10f — the one-action correction is an ADMIN affordance; everyone else keeps the link. */
   const admin = isAdmin(s);
   const [clockData,dayEditor,applications]=await Promise.all([admin?attendanceClockData(s,selected.employmentId,date):null,admin?attendanceDayEditor(s,selected.employmentId,date):null,attendanceIrregularitiesForDate(s,selected.employmentId,date)]);
+  // 77cc26d7 — what this date gives to Payroll, for administrators of the company that employed the person on it, and nobody else.
+  const payResults=admin?await attendancePayForDates(s,{employmentId:selected.employmentId,companyIds:(await adminCompanyContextForPage(s)).scopeIds,from:date,to:date}):[];
+  const paySection=payResults.length?<Card className="overflow-hidden" data-day-section="payroll-results"><SectionHeader title={t('payResults.dailyTitle')}/><div className="p-4">
+    <AttendancePayLines day={attendancePayDates(payResults,{from:date,to:date})[0]??null} clock={row?{in:row.checkInAt?.slice(0,5)??null,out:row.checkOutAt?.slice(0,5)??null,start:row.shiftStart?.slice(0,5)??null,end:row.shiftEnd?.slice(0,5)??null}:null}/></div></Card>:null;
   const unclockedAvailable=admin?await canSubmitUnclockedAttendanceWork(s,selected.employmentId,date):false;
   const unclockedForm=unclockedAvailable?<AttendanceUnclockedWork employmentId={selected.employmentId} date={date}/>:null;
   const applicationsSection=await AttendanceDayApplications({data:dayEditor,applications,detected:row?classifyDay(row)?.section??null:null,employmentId:selected.employmentId,date});
@@ -137,6 +143,7 @@ export default async function IndividualAttendanceDayPage({
           ← {t('dayBackToList')}
         </Link>
         <Card className="p-6 text-sm text-muted-foreground">{t('dayNoRecord')}</Card>
+        {paySection}
         {applicationsSection}
         {unclockedForm}
         {clockData && <AttendanceClockData key={selected.employmentId + date + clockData.baseline + (sp.error === 'clockDataPending' ? 'pending' : '')} data={clockData} employmentId={selected.employmentId} date={date} action={saveAttendanceClockDataAction} />}
@@ -354,6 +361,7 @@ export default async function IndividualAttendanceDayPage({
         )}
       </Card>
 
+      {paySection}
       {applicationsSection}
       {unclockedForm}
 

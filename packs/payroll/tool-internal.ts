@@ -19,7 +19,7 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'markPayrollAfterLeaveApprovalTx','markRunsAffectedByEmploymentChangeTx','markRunsAffectedByEmploymentWindowsTx','markRunsAffectedByPayComponentTx',
   'openPayrollHistoryStageTx','orpTotalsOfItemsTx','overtimeExcessPayItemsTx','attendanceDeductionItemsTx','payCatalogNodesTx','payFormulaPermittedDraftFieldsTx','payrollCloseCompanyIdsTx','payrollComparisonSourcesTx','payrollDashboardCountsTx',
   'payrollDaysOutsideTenureTx','payrollExcludedDaysTx','payrollExcludedForSwingsTx','payrollExclusionAddCompanyIdsTx',
-  'payrollExclusionCoversPeriodTx','payrollExclusionPayWindowsTx','payrollExclusionRunCountTx','payrollExclusionWindowsTx','payrollExclusionWindowsByCompanyTx','employmentCutOffPeriodsTx','companyPaidDaysTx','daysCreditedByHrTx',
+  'payrollExclusionCoversPeriodTx','payrollExclusionPayWindowsTx','payrollExclusionRunCountTx','payrollExclusionWindowsTx','payrollExclusionWindowsByCompanyTx','employmentCutOffPeriodsTx','companyCutOffPeriodsTx','companyPaidDaysTx','daysCreditedByHrTx',
   'payrollHistoryStageBusyTx','payrollImportedHistorySkippedTx','payrollReprocessJobRowTx','payrollRowActionCompaniesTx','payrollRunContextsTx',
   'payslipLessReadinessTx','pendingBatchMoneyTx','planTaxBasisPreviewTx','prefillOvertimeFromAttendanceTx','preloadEmployeeDailyRatesTx','preloadOrpTotalsTx',
   'prepareFixedItemArchiveTx','preparePayFormulaRuntimeTx','preparePayrollHistoryRevisionTx','prepareReviewedAdditionalRunTx',

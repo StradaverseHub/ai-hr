@@ -89,6 +89,7 @@ import {
   HandCoins,
   Hourglass,
   MapPin,
+  ReceiptText,
   Settings2,
   Table2,
   UserCheck,
@@ -298,6 +299,9 @@ const ATTENDANCE_NAV: NavNodeGroupDescriptor = {
     // day, for one employee over a range. Deliberately the opposite of 570fd56e, which took the calculation
     // columns OFF Individual Attendance — one screen to review a month, one to interrogate it.
     { href: '/attendance/breakdown', labelKey: 'attendanceBreakdown', icon: Table2, adminOnly: true },
+    // 77cc26d7 — ATTENDANCE PAYROLL RESULTS: what attendance gives to Payroll for a month, one line per employee. The Breakdown
+    // above is one employee, day by day; this is everybody, in the quantities and amounts Payroll takes.
+    { href: '/attendance/payroll-results', labelKey: 'attendancePayrollResults', icon: ReceiptText, adminOnly: true },
     /**
      * fe2360f9 + 7c80a168 (r314) — ROSTER and IMPORT, back in this node as ADMIN-ONLY rows, DELIBERATELY
      * DUPLICATING the two managerUp rows in Manage that stay exactly where they are.

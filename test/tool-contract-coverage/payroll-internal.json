@@ -33,6 +33,7 @@
  "closeReviewedPayrollBatchTx",
  "closedOvertimeDatesTx",
  "collapseTp1ApprovedByMonth",
+ "companyCutOffPeriodsTx",
  "companyPaidDaysTx",
  "completeFullGenerationTx",
  "completePayrollProcessingTx",

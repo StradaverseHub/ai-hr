@@ -126,6 +126,25 @@ Nobody is charged twice:
 
 A change of the setting never changes payroll that is closed or already processed. Processing an open month again uses the setting that was in force on each day.
 
+## Check what attendance gives to Payroll
+
+Open [Attendance Payroll Results](/attendance/payroll-results) before you process a payroll. It lists the employees of the companies you administer with one line for each employee and payroll month: overtime, allowances, Late In and Early Out, absent days and other results. Somebody who moved to another company in the month has one line for each company.
+
+1. Choose the **Payroll cut-off period**. Overtime, attendance and absent days can have their own cut-off dates; the page shows each of them. Allowances follow the calendar month.
+2. Narrow the list by company, department, employee or attendance dates. With dates, only those days are counted.
+3. Choose an employee, then a date. The panel shows the day type, the clock times and each Pay Item with its quantity or amount and where it comes from. The employee's [Attendance](/attendance) screen and [Attendance breakdown](/attendance/breakdown) show the same table for a date.
+
+The page reads the same records as Payroll and changes nothing. Keep these points in mind:
+
+- **Not sent to Payroll**: the overtime is approved, but nobody has sent it to Payroll yet. Under **Show**, choose **Approved overtime not sent to Payroll** to see only these employees.
+- **Priced by Payroll**: older overtime without an Overtime Pattern has no Pay Item yet. Payroll works out one amount for the month.
+- **Cannot be worked out**: leave, overtime or your own access does not give a clear answer. The reason is under **Remarks**. It is never shown as zero.
+- **Not calculated yet**: allowances get their amount when they are sent to Payroll.
+- Late In and Early Out are shown apart, with one deduction, because they share one Pay Item.
+- Pay Items and amounts are hidden for a company whose payroll you do not administer.
+
+**Download Excel** prepares a workbook of the list in the background, with one sheet by date and one by employee. It needs payroll access to every company in the list, and appears under **Prepared files** for one day.
+
 ## Payroll handoff
 
 Review planned overtime, actual attendance and approval results before consolidating attendance into payroll. Corrected attendance and approved overtime are inputs; payroll processing and review remain explicit actions.

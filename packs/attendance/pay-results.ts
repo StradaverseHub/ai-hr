@@ -47,9 +47,8 @@ const narrowed=(spans:readonly Span[],from?:string,to?:string)=>spans.flatMap(sp
 const dayKey=(employmentId:string,date:string)=>`${employmentId}|${date}`;
 
 /** One result for each employee, each of these companies that employed them on a day of the month, and each payroll month.
- * `from` and `to` narrow the dates inside the periods of those months. `amountCap`: companies whose amounts may be shown at all. */
-export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];companyIds:readonly string[];payMonths:readonly string[];from?:string;to?:string;
- amountCap?:ReadonlySet<string>}):Promise<AttendancePayResult[]>{
+ * `from` and `to` narrow the dates inside the periods of those months. */
+export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];companyIds:readonly string[];payMonths:readonly string[];from?:string;to?:string}):Promise<AttendancePayResult[]>{
  const ids=[...new Set(p.employmentIds)],months=[...new Set(p.payMonths)].sort();
  if(ids.length>PAGE_MAX)throw new RangeError('Ask for the results of fewer employees at a time.');
  if(!ids.length||!p.companyIds.length||!months.length)return [];
@@ -80,7 +79,7 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
  // A weekly allowance of the month can begin or end up to six days outside it.
  const from=[...spans.map(span=>span.from),...scopes.map(scope=>addCalendarDays(scope.month.start,-6))].reduce((least,date)=>date<least?date:least);
  const to=[...spans.map(span=>span.to),...scopes.map(scope=>addCalendarDays(scope.month.end,6))].reduce((most,date)=>date>most?date:most);
- const facts=await readAttendanceBreakdownFactsTx(tx,new Map(scopeIds.map(id=>[id,[]])),from,to,p.amountCap,companies);
+ const facts=await readAttendanceBreakdownFactsTx(tx,new Map(scopeIds.map(id=>[id,[]])),from,to,undefined,companies);
  for(const {result} of scopes)result.amountsVisible=facts.amountVisible.get(result.companyId)===true;
  const runs=await runsTx(tx,ctx,{ids:scopeIds,companyIds:companies,months});
  const runOf=(result:AttendancePayResult)=>runs.get(`${result.employmentId}|${result.companyId}|${result.payMonth}`);
@@ -276,7 +275,7 @@ async function storedDeductionsTx(tx:Tx,ctx:SessionContext,p:{ids:readonly strin
    leaveMinutes:day.leaveMinutes,leaveSession:day.leaveSession,overtimeOffset:day.overtimeOffsetMinutes,exempted:day.exempted,counted:day.counted,revisionId:day.settingRevisionId})
   .from(day).innerJoin(txn,eq(txn.id,day.txnId)).leftJoin(payrollBatch,eq(payrollBatch.id,txn.batchId))
   .where(and(eq(day.tenantId,ctx.tenantId),rosterUuidSet(day.employmentId,p.ids),gte(day.attendanceDate,p.from),lte(day.attendanceDate,p.to))).orderBy(asc(day.employmentId),asc(day.attendanceDate),asc(day.counted));
- return new Map(rows.map(({status,...row})=>[`${row.kind}|${dayKey(row.employmentId,row.date)}`,{...row,method:null,final:status==='closed'?true:status==='processed'?false:null}]));
+ return new Map(rows.flatMap(({status,companyId,payMonth,...row})=>companyId&&payMonth?[[`${row.kind}|${dayKey(row.employmentId,row.date)}`,{...row,companyId,payMonth,method:null,final:status==='closed'?true:status==='processed'?false:null}] as const]:[]));
 }
 
 /** The date the overtime request of each day was approved. One statement. */

@@ -74,5 +74,5 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
  {reason:'What a Schedule Group deducts from pay for Late In, Early Out and Absent (9f9e4adb): an administrator reads and saves it on the group’s own screen after checking it against employment law, so the AI is never offered any step of it.',names:[
   'attendanceDeductionPayable','attendanceDeductionSettings','saveAttendanceDeductionSettingTx']},
  {reason:'The reads of Attendance Payroll Results (77cc26d7): the page works out which companies the administrator looks after before it calls them, and the assistant has no tool for that page yet.',names:[
-  'attendancePayDepartments','attendancePayEmployee','attendancePayForDates','attendancePayListPage','attendancePayUnsentCompanies']},
+  'attendancePayEmployee','attendancePayFilters','attendancePayForDates','attendancePayListPage','attendancePayUnsentCompanies']},
 ]);

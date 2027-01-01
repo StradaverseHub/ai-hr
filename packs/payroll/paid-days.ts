@@ -7,13 +7,13 @@
  * The payroll run asks for one company (core/payroll.ts, attendance-deduction.ts); Attendance Payroll Results asks for the
  * employees of a page, who can belong to several. Both get the answer here, so a screen can never count a day that Payroll
  * leaves out. A fixed number of statements, whatever the number of employees or companies. */
-import {inArray} from 'drizzle-orm';
 import type {Tx} from '../../db/client';
-import {companyPayrollConfig} from '../../db/schema';
+import {companyPayrollConfig,type CutOffType} from '../../db/schema';
+import {anyUuid} from '../../db/sql-arrays';
 import {companySegmentsForPeriodBulk} from '../../core/employment-company';
 import {payrollExclusionWindowsByCompanyTx} from '../../core/payroll-exclusion';
 import {resolveAssignedPoliciesTx} from '../../core/payroll-policy';
-import {cutOffWindowFor,type CompanyCutOffConfig,type CutOffType} from '../../core/payroll-policy-config';
+import {cutOffWindowFor,type CompanyCutOffConfig} from '../../core/payroll-policy-config';
 import {monthBoundsOf,paidStretches,windowOverlaps} from '../../lib/payroll-exclusion-dates';
 
 /** One employee as one company's payroll sees them. Somebody who moved company in the month is two of these. */
@@ -22,12 +22,23 @@ export const payrollPairKey=(pair:PayrollPair)=>`${pair.employmentId}|${pair.com
 export type PaidPeriod={start:string;end:string};
 const later=(a:string,b:string)=>a>b?a:b,earlier=(a:string,b:string|null)=>b!==null&&b<a?b:a;
 
+async function cutOffConfigsTx(tx:Tx,companyIds:readonly string[]):Promise<Map<string,CompanyCutOffConfig>>{
+ return new Map((await tx.select({companyId:companyPayrollConfig.companyId,cutOffDay:companyPayrollConfig.cutOffDay,overtimeCutOffDay:companyPayrollConfig.overtimeCutOffDay,
+   claimCutOffDay:companyPayrollConfig.claimCutOffDay,unpaidLeaveCutOffDay:companyPayrollConfig.unpaidLeaveCutOffDay,attendanceCutOffDay:companyPayrollConfig.attendanceCutOffDay})
+  .from(companyPayrollConfig).where(anyUuid(companyPayrollConfig.companyId,[...new Set(companyIds)]))).map(({companyId,...days})=>[companyId,days satisfies CompanyCutOffConfig] as const));
+}
+/** The companies' own cut-off period of each month, before any Payroll Policy of an employee: null for a month in which these
+ * companies differ. One statement; the choices of a filter, never the dates of a pay line. */
+export async function companyCutOffPeriodsTx(tx:Tx,p:{companyIds:readonly string[];payPeriods:readonly string[];type:CutOffType}):Promise<Map<string,PaidPeriod|null>>{
+ const companies=[...new Set(p.companyIds)],configs=companies.length?await cutOffConfigsTx(tx,companies):new Map<string,CompanyCutOffConfig>();
+ return new Map(p.payPeriods.map(payPeriod=>{const own=companies.map(id=>cutOffWindowFor(p.type,null,configs.get(id)??null,payPeriod));
+  return [payPeriod,own.length&&own.every(period=>period.start===own[0].start&&period.end===own[0].end)?own[0]:null] as const;}));
+}
+
 /** Each pair's own cut-off period of `payPeriod`, for each type asked, by payrollPairKey. */
 export async function employmentCutOffPeriodsTx<T extends CutOffType>(tx:Tx,p:{pairs:readonly PayrollPair[];payPeriod:string;types:readonly T[]}):Promise<Map<string,Record<T,PaidPeriod>>>{
  const out=new Map<string,Record<T,PaidPeriod>>();if(!p.pairs.length)return out;
- const configs=new Map((await tx.select({companyId:companyPayrollConfig.companyId,cutOffDay:companyPayrollConfig.cutOffDay,overtimeCutOffDay:companyPayrollConfig.overtimeCutOffDay,
-   claimCutOffDay:companyPayrollConfig.claimCutOffDay,unpaidLeaveCutOffDay:companyPayrollConfig.unpaidLeaveCutOffDay,attendanceCutOffDay:companyPayrollConfig.attendanceCutOffDay})
-  .from(companyPayrollConfig).where(inArray(companyPayrollConfig.companyId,[...new Set(p.pairs.map(pair=>pair.companyId))]))).map(({companyId,...days})=>[companyId,days satisfies CompanyCutOffConfig] as const));
+ const configs=await cutOffConfigsTx(tx,p.pairs.map(pair=>pair.companyId));
  const policies=await resolveAssignedPoliciesTx(tx,p.pairs.map(pair=>pair.employmentId));
  for(const pair of p.pairs){
   const policy=policies.get(pair.employmentId)?.config??null,config=configs.get(pair.companyId)??null;

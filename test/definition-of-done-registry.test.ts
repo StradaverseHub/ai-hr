@@ -150,7 +150,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // (semantic, corpus; its guide gap is closed by admin-leave-attendance), beside Generate Entitlement, whose list it carries:
 // 375/365/217/4/359 with the line above.
 // Board 274894d1: admin-attendance-engine links page:/admin/holidays/replacements, closing its guide gap: 375/365/216/4/359.
-const CEILING={entries:375,semantic:365,guide:216,readiness:4,corpus:359} as const;
+// Board 77cc26d7 (the owner's standing "List like siblings"): +1 entry, page:/attendance/payroll-results (semantic, corpus; its
+// guide gap is closed by admin-attendance-engine), beside Attendance Breakdown: 376/366/216/4/360.
+const CEILING={entries:376,semantic:366,guide:216,readiness:4,corpus:360} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

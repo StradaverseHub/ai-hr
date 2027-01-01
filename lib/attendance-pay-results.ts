@@ -118,3 +118,6 @@ export function attendancePayDates(results:readonly AttendancePayResult[],only?:
  for(const result of results)for(const line of result.lines)if(line.date===null&&line.source.kind==='allowance')for(const date of line.source.days)if(inside(date))at(date).within.push(line);
  return [...dates.values()].sort((a,b)=>a.date<b.date?-1:1);
 }
+
+/** One company in the warning of Payroll Process and of closing a payroll. `href`: the list, for somebody who may open it. */
+export type OvertimeNotSentRow={companyId:string;company:string;employees:number;days:number;href:string|null};

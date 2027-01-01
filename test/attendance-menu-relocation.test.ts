@@ -85,6 +85,7 @@ describe('0bb0e303 — the relocated admin screens guard themselves, not via the
       // exception to this file's premise: its page calls scopedAdmin in its own body and it is in the
       // loop below. See the note there for why it could not be scopedSession like its neighbour.
       '/attendance/breakdown',
+      '/attendance/payroll-results', // 77cc26d7 — scopedAdmin in its own body, so it is in the loop below as well
       // r314 (fe2360f9 + 7c80a168) — Roster and Import, as ADMIN entry points beside their unchanged
       // managerUp rows in Manage. They are in this list because a row in the Admin node is not what
       // protects the screen behind it, and both screens must prove they guard themselves — which for
@@ -151,6 +152,7 @@ describe('0bb0e303 — the relocated admin screens guard themselves, not via the
     // calculation audits. The adminOnly nav row hides the link and protects nothing. It refuses now, which
     // is why it belongs in this loop rather than beside '/attendance' in the exception below.
     '/attendance/breakdown',
+    '/attendance/payroll-results',
     '/attendance/application-history',
     '/admin/attendance',
     '/admin/card-assignment',
