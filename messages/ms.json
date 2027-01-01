@@ -35092,7 +35092,15 @@
         "lockOpen": "Open",
         "save": "Save",
         "cancel": "Cancel",
-        "remove": "Remove"
+        "remove": "Remove",
+        "filters": "Penapis pada Group Talent Box",
+        "filtersAbout": "Setiap satu yang anda tandakan dipaparkan di atas kotak sebaik sahaja beliau memilih kumpulan perniagaan. Tiada yang aktif sehingga anda menandakannya. Penapis hanya mengecilkan apa yang sudah boleh dilihatnya.",
+        "filterNames": {
+          "dept": "Jabatan",
+          "jg": "Gred kerja",
+          "cc": "Pusat kos",
+          "branch": "Cawangan"
+        }
       }
     },
     "resultRelease": {
@@ -36467,6 +36475,57 @@
         "kpiBand": "KPI band",
         "potentialBand": "Potential band",
         "talentStatus": "Talent status"
+      },
+      "offlineTag": "Dinilai di luar talian oleh Group People",
+      "filters": {
+        "hint": "Pilih satu kumpulan perniagaan untuk menapis mengikut {names}.",
+        "names": {
+          "dept": "Jabatan",
+          "jg": "Gred kerja",
+          "cc": "Pusat kos",
+          "branch": "Cawangan"
+        },
+        "lower": {
+          "dept": "jabatan",
+          "jg": "gred kerja",
+          "cc": "pusat kos",
+          "branch": "cawangan"
+        },
+        "several": {
+          "dept": "{n} jabatan",
+          "jg": "{n} gred kerja",
+          "cc": "{n} pusat kos",
+          "branch": "{n} cawangan"
+        },
+        "none": {
+          "dept": "Tiada jabatan",
+          "jg": "Tiada gred kerja",
+          "cc": "Tiada pusat kos",
+          "branch": "Tiada cawangan"
+        },
+        "notSet": "Tidak ditetapkan",
+        "grade": "JG {band}",
+        "gradeUp": "JG {from} dan ke atas",
+        "otherGrade": "Lain-lain"
+      },
+      "yearEnd": {
+        "title": "Akhir Tahun",
+        "sub": "Bahagian anda: 360 dan Talent Box ketua-ketua anda",
+        "steps": "{done} daripada {n} langkah selesai",
+        "opens": "Dibuka pada Akhir Tahun",
+        "ratings": "Penilaian 360 anda",
+        "leaders": "Talent Box ketua-ketua anda",
+        "results": "Keputusan kepada ketua",
+        "doneOf": "Selesai · {done} daripada {n}",
+        "ratedOf": "{done} daripada {n} dinilai",
+        "noRatings": "Tiada sesiapa untuk dinilai",
+        "locked": "Dikunci",
+        "opensOn": "Dibuka {date}",
+        "notOpen": "Belum dibuka",
+        "noLeaders": "Belum ada ketua",
+        "placed": "{done} daripada {n} ditempatkan",
+        "released": "Dikeluarkan {date}",
+        "notYet": "Belum lagi"
       }
     }
   },

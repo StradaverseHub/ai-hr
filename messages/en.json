@@ -35092,7 +35092,15 @@
         "lockOpen": "Open",
         "save": "Save",
         "cancel": "Cancel",
-        "remove": "Remove"
+        "remove": "Remove",
+        "filters": "Filters on the Group Talent Box",
+        "filtersAbout": "Each one you tick shows above the box once he picks a business group. None is on until you tick it. A filter only narrows what he already sees.",
+        "filterNames": {
+          "dept": "Department",
+          "jg": "Job grade",
+          "cc": "Cost centre",
+          "branch": "Branch"
+        }
       }
     },
     "resultRelease": {
@@ -36467,6 +36475,57 @@
         "kpiBand": "KPI band",
         "potentialBand": "Potential band",
         "talentStatus": "Talent status"
+      },
+      "offlineTag": "Rated offline by Group People",
+      "filters": {
+        "hint": "Pick a business group to filter by {names}.",
+        "names": {
+          "dept": "Department",
+          "jg": "Job grade",
+          "cc": "Cost centre",
+          "branch": "Branch"
+        },
+        "lower": {
+          "dept": "department",
+          "jg": "job grade",
+          "cc": "cost centre",
+          "branch": "branch"
+        },
+        "several": {
+          "dept": "{n} departments",
+          "jg": "{n} job grades",
+          "cc": "{n} cost centres",
+          "branch": "{n} branches"
+        },
+        "none": {
+          "dept": "No department",
+          "jg": "No job grade",
+          "cc": "No cost centre",
+          "branch": "No branch"
+        },
+        "notSet": "Not set",
+        "grade": "JG {band}",
+        "gradeUp": "JG {from} and above",
+        "otherGrade": "Other"
+      },
+      "yearEnd": {
+        "title": "Year-End",
+        "sub": "Your part: the 360 and your leaders' Talent Box",
+        "steps": "{done} of {n} steps done",
+        "opens": "Opens at Year-End",
+        "ratings": "Your 360 ratings",
+        "leaders": "Your leaders' Talent Box",
+        "results": "Results to leaders",
+        "doneOf": "Done · {done} of {n}",
+        "ratedOf": "{done} of {n} rated",
+        "noRatings": "No one to rate",
+        "locked": "Locked",
+        "opensOn": "Opens {date}",
+        "notOpen": "Not open yet",
+        "noLeaders": "No leaders yet",
+        "placed": "{done} of {n} placed",
+        "released": "Released {date}",
+        "notYet": "Not yet"
       }
     }
   },

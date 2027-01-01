@@ -29,7 +29,7 @@ export async function reviewChairBarred(tx: Tx, reviewId: string): Promise<strin
   const seat = await chairState(tx);
   if (!seat.chair || seat.moderate) return [];
   const [r] = await tx.execute<{ subject: string; manager: string | null }>(sql`select employment_id as subject,
-    app.onehr_review_header(review_id)->>'reviewerEmploymentId' as manager from public.onehr_review where review_id = ${reviewId}::uuid`);
+    app.onehr_review_header(review_id)->>'reviewerEmploymentId' as manager from public.performance_onehr_review where review_id = ${reviewId}::uuid`);
   return r ? chairBarred(seat, r.subject, r.manager) : [];
 }
 

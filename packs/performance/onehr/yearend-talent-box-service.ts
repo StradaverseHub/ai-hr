@@ -50,7 +50,9 @@ export interface BoxAxis {
 }
 export interface BoxPerson { id: number; name: string; company: string; pm: BoxAxis; pot: BoxAxis; placed: boolean;
   /** Why a move of this person is refused, in the server's words; null when they can still be moved. */
-  reason: string | null }
+  reason: string | null;
+  /** A short note beside the name, and a talent status recorded as it stands. */
+  tag?: string; category?: string }
 export interface TalentBox {
   /** Never the reader. */
   people: BoxPerson[];

@@ -7,6 +7,9 @@ import {
   chairInsight, chairLastInsight, EMPTY_STATE, insightPeople, NO_PAST, runTool, talentWorld, type Say, type TalentJobs, type TalentLast, type TalentPast, type TalentRow,
 } from '../packs/performance/onehr/chair-talent-model';
 import type { ChairPerson, ChairReview } from '../packs/performance/onehr/chair-review-model';
+import { chairBoxView, NO_MORE, NOT_SET, type ChairBoxMore } from '../packs/performance/onehr/chair-box-model';
+import { chairYearEnd, leadersStep } from '../packs/performance/onehr/chair-leaders-model';
+import type { ChairRead } from '../packs/performance/onehr/chair-review-model';
 import { createTranslator } from 'next-intl';
 
 const t = createTranslator({ locale: 'en', messages: en, namespace: 'onehr.chairTalent.say' as never }) as unknown as Say;
@@ -105,5 +108,77 @@ describe('who may reach an earlier talent status this way', () => {
     expect(service.match(/lastTalent\)/g)).toHaveLength(1);
     // Two calls: the chat's world and his own Talent Box page.
     expect(service.match(/pastTalent\(tx, (true|false)\)/g)).toEqual(['pastTalent(tx, false)', 'pastTalent(tx, true)']);
+  });
+});
+
+describe('his Talent Box with the people rated offline', () => {
+  const group = (key: string, released: boolean, units: [string, boolean][], n: number) => ({ key, label: key, released, n, superStar: 0, star: 0, solidCore: 0, pip: 0,
+    units: units.map(([k, locked]) => ({ key: k, label: k, locked, n: k === 'CoA' ? n : 0 })) });
+  const r: ChairReview = { ...review([now(1, 'Star'), { ...now(2, 'Solid Core'), department: 'Sales', grade: '13' }]),
+    groups: [group('BGA', true, [['CoA', true], ['CoB', false]], 2), group('BGB', false, [['CoA', true]], 1)] };
+  const read = { me: 9, cycle: { id: 5, name: 'FY2026 Year-End' }, joins: [], people: [{ id: 1, department: 'Ops' }, { id: 2, department: 'Sales' }] } as unknown as ChairRead;
+  const off = (id: number, more = {}): ChairBoxMore['offline'][number] => ({ id, name: `Person ${id}`, business_group: 'BGA', company: 'CoA', department: 'Ops', job_grade: '16', performance: 'AE', potential: 'High', label: null, ...more });
+  const box = (more: Partial<ChairBoxMore>, pick = {}, picks = {}) => chairBoxView(read, r, { ...NO_MORE, ...more }, pick, picks);
+  const ids = (v: ReturnType<typeof box>) => v.people.map((p) => p.id);
+
+  it('counts each once in the group, the unit and the cells, tagged offline', () => {
+    const v = box({ offline: [off(3, { label: 'Star' }), off(3)] }, { group: 'BGA' });
+    expect(v.people.map((p) => [p.id, p.offline])).toEqual([[1, false], [2, false], [3, true]]);
+    expect([v.groups.find((g) => g.key === 'BGA')!.n, v.units.find((u) => u.key === 'CoA')!.n, v.totals]).toEqual([3, 3, { n: 3, superStar: 0, star: 2, pip: 0, solidCore: 1 }]);
+    expect(r.people.map((p) => p.id)).toEqual([1, 2]);
+  });
+  it('leaves out an unlocked or unknown unit, a group not released, himself, and who is there already', () => {
+    const v = box({ offline: [off(1), off(4, { company: 'CoB' }), off(5, { company: 'CoZ' }), off(6, { business_group: 'BGB' }), off(7, { business_group: 'BGZ' }), off(9)] });
+    expect(ids(v)).toEqual([1, 2]);
+    expect(v.groups.find((g) => g.key === 'BGA')!.n).toBe(2);
+  });
+
+  const filters = ['dept', 'jg', 'cc', 'branch'];
+  it('names the filters until a group is picked, and has no line while none is ticked', () => {
+    expect(box({ filters })).toMatchObject({ hint: filters, chips: [] });
+    expect(box({}, { group: 'BGA' })).toMatchObject({ hint: [], chips: [] });
+    expect(ids(box({}, { group: 'BGA' }, { dept: ['Sales'] }))).toEqual([1, 2]);
+    expect(ids(box({ filters }, {}, { dept: ['Sales'] }))).toEqual([1, 2]);
+  });
+  it('any value of one filter, all of the filters, offline people too', () => {
+    const more = { filters, offline: [off(3)], places: [{ id: 1, cost_centre: 'C1', branch: '' }, { id: 3, cost_centre: '', branch: '' }] };
+    const at = (picks: object) => box(more, { group: 'BGA' }, picks);
+    expect(ids(at({ dept: ['Ops'] }))).toEqual([1, 3]);
+    expect(ids(at({ dept: ['Ops', 'Sales'] }))).toEqual([1, 2, 3]);
+    expect(ids(at({ dept: ['Ops'], jg: ['15-18'] }))).toEqual([3]);
+    expect(ids(at({ cc: [NOT_SET] }))).toEqual([2, 3]);
+    expect(at({ dept: ['Ops'] }).chips.map((c) => [c.key, c.one, c.notSet])).toEqual([['dept', 'Ops', 0], ['jg', null, 0], ['cc', null, 1]]);
+    expect(at({ dept: ['Ops'] }).totals!.n).toBe(2);
+  });
+  it('a value nobody has is dropped, and a group not released stays without a name or a count', () => {
+    expect(ids(box({ filters }, { group: 'BGA' }, { dept: ['Sales', 'Nowhere'] }))).toEqual([2]);
+    expect(ids(box({ filters }, { group: 'BGA' }, { dept: ['Nowhere'], jg: ['12-14'] }))).toEqual([2]);
+    const shut = box({ filters, offline: [off(6, { business_group: 'BGB' }), off(7)], places: [{ id: 6, cost_centre: 'C6', branch: 'B6' }] }, { group: 'BGB' }, { dept: ['Ops'] });
+    expect(shut).toMatchObject({ people: [], chips: [], hint: [], totals: null });
+    expect(shut.groups.find((g) => g.key === 'BGB')!.n).toBeNull();
+  });
+});
+
+describe('his Year-End on the Performance page', () => {
+  const placed = { shown: { pm: 'ME', pot: 'Mid' } } as never, waiting = { shown: { pm: 'ME', pot: null } } as never;
+  const box = { locked: false, closed: false, opensOn: null, people: [placed, waiting] };
+  it('the step for his leaders\' box follows the box', () => {
+    const say = (more: object) => { const x = leadersStep({ ...box, ...more }); return [x.say, x.state, x.link, x.done, x.n, x.date]; };
+    expect(say({})).toEqual(['placed', 'turn', true, 1, 2, null]);
+    expect(say({ people: [] })).toEqual(['noLeaders', 'later', false, 0, 0, null]);
+    expect(say({ closed: true, opensOn: '2 Dec' })).toEqual(['opensOn', 'later', false, 1, 2, '2 Dec']);
+    expect(say({ closed: true })).toEqual(['notOpen', 'later', false, 1, 2, null]);
+    expect(say({ locked: true })).toEqual(['locked', 'done', true, 1, 2, null]);
+    expect(say({ locked: true, closed: true })).toEqual(['locked', 'done', false, 1, 2, null]);
+  });
+  it('his ratings, his leaders, then the day the results went out', () => {
+    const at = (n: number, done: number, released_at: string | null = null) => chairYearEnd({ cycle: 'FY2026 Year-End', n, done, released_at }, box).steps.map((x) => [x.key, x.say, x.link]);
+    expect(at(0, 0)[0]).toEqual(['ratings', 'noRatings', false]);
+    expect(at(3, 1)).toEqual([['ratings', 'ratedOf', true], ['leaders', 'placed', true], ['results', 'notYet', false]]);
+    expect(at(3, 3, '2026-12-20 04:00:00')).toEqual([['ratings', 'doneOf', false], ['leaders', 'placed', true], ['results', 'released', false]]);
+    expect(chairYearEnd({ cycle: null, n: 0, done: 0, released_at: null }, null)).toEqual({ title: null, steps: [] });
+  });
+  it('a switched-off box has no step', () => {
+    expect(chairYearEnd({ cycle: 'FY2026 Year-End', n: 0, done: 0, released_at: null }, null).steps.map((x) => x.key)).toEqual(['ratings', 'results']);
   });
 });

@@ -35092,7 +35092,15 @@
         "lockOpen": "Open",
         "save": "Save",
         "cancel": "Cancel",
-        "remove": "Remove"
+        "remove": "Remove",
+        "filters": "ตัวกรองบน Group Talent Box",
+        "filtersAbout": "แต่ละรายการที่คุณเลือกจะแสดงเหนือกล่องเมื่อเขาเลือกกลุ่มธุรกิจ ไม่มีรายการใดเปิดจนกว่าคุณจะเลือก ตัวกรองเพียงจำกัดสิ่งที่เขาเห็นอยู่แล้วให้แคบลง",
+        "filterNames": {
+          "dept": "แผนก",
+          "jg": "ระดับงาน",
+          "cc": "ศูนย์ต้นทุน",
+          "branch": "สาขา"
+        }
       }
     },
     "resultRelease": {
@@ -36467,6 +36475,57 @@
         "kpiBand": "KPI band",
         "potentialBand": "Potential band",
         "talentStatus": "Talent status"
+      },
+      "offlineTag": "Group People ให้คะแนนแบบออฟไลน์",
+      "filters": {
+        "hint": "เลือกกลุ่มธุรกิจเพื่อกรองตาม{names}",
+        "names": {
+          "dept": "แผนก",
+          "jg": "ระดับงาน",
+          "cc": "ศูนย์ต้นทุน",
+          "branch": "สาขา"
+        },
+        "lower": {
+          "dept": "แผนก",
+          "jg": "ระดับงาน",
+          "cc": "ศูนย์ต้นทุน",
+          "branch": "สาขา"
+        },
+        "several": {
+          "dept": "{n} แผนก",
+          "jg": "{n} ระดับงาน",
+          "cc": "{n} ศูนย์ต้นทุน",
+          "branch": "{n} สาขา"
+        },
+        "none": {
+          "dept": "ไม่มีแผนก",
+          "jg": "ไม่มีระดับงาน",
+          "cc": "ไม่มีศูนย์ต้นทุน",
+          "branch": "ไม่มีสาขา"
+        },
+        "notSet": "ไม่ได้ตั้งค่า",
+        "grade": "JG {band}",
+        "gradeUp": "JG {from} ขึ้นไป",
+        "otherGrade": "อื่น ๆ"
+      },
+      "yearEnd": {
+        "title": "สิ้นปี",
+        "sub": "ส่วนของคุณ: 360 และ Talent Box ของผู้นำของคุณ",
+        "steps": "เสร็จ {done} จาก {n} ขั้นตอน",
+        "opens": "เปิดตอนสิ้นปี",
+        "ratings": "การให้คะแนน 360 ของคุณ",
+        "leaders": "Talent Box ของผู้นำของคุณ",
+        "results": "ผลลัพธ์ถึงผู้นำ",
+        "doneOf": "เสร็จแล้ว · {done} จาก {n}",
+        "ratedOf": "ให้คะแนนแล้ว {done} จาก {n}",
+        "noRatings": "ไม่มีใครต้องให้คะแนน",
+        "locked": "ล็อกแล้ว",
+        "opensOn": "เปิด {date}",
+        "notOpen": "ยังไม่เปิด",
+        "noLeaders": "ยังไม่มีผู้นำ",
+        "placed": "จัดวางแล้ว {done} จาก {n}",
+        "released": "เผยแพร่เมื่อ {date}",
+        "notYet": "ยังไม่ถึง"
       }
     }
   },

@@ -35092,7 +35092,15 @@
         "lockOpen": "Open",
         "save": "Save",
         "cancel": "Cancel",
-        "remove": "Remove"
+        "remove": "Remove",
+        "filters": "Group Talent Box 的筛选条件",
+        "filtersAbout": "您勾选的每一项，会在他选择业务集团后显示在 Talent Box 上方。勾选之前全部关闭。筛选只会缩小他原本可见的范围。",
+        "filterNames": {
+          "dept": "部门",
+          "jg": "职级",
+          "cc": "成本中心",
+          "branch": "分行"
+        }
       }
     },
     "resultRelease": {
@@ -36467,6 +36475,57 @@
         "kpiBand": "KPI band",
         "potentialBand": "Potential band",
         "talentStatus": "Talent status"
+      },
+      "offlineTag": "由 Group People 线下评定",
+      "filters": {
+        "hint": "选择一个业务集团，即可按{names}筛选。",
+        "names": {
+          "dept": "部门",
+          "jg": "职级",
+          "cc": "成本中心",
+          "branch": "分行"
+        },
+        "lower": {
+          "dept": "部门",
+          "jg": "职级",
+          "cc": "成本中心",
+          "branch": "分行"
+        },
+        "several": {
+          "dept": "{n} 个部门",
+          "jg": "{n} 个职级",
+          "cc": "{n} 个成本中心",
+          "branch": "{n} 个分行"
+        },
+        "none": {
+          "dept": "无部门",
+          "jg": "无职级",
+          "cc": "无成本中心",
+          "branch": "无分行"
+        },
+        "notSet": "未设置",
+        "grade": "JG {band}",
+        "gradeUp": "JG {from} 及以上",
+        "otherGrade": "其他"
+      },
+      "yearEnd": {
+        "title": "年终",
+        "sub": "您的部分：360 评估和您的领导的 Talent Box",
+        "steps": "已完成 {done}/{n} 个步骤",
+        "opens": "年终时开放",
+        "ratings": "您的 360 评分",
+        "leaders": "您的领导的 Talent Box",
+        "results": "向领导公布结果",
+        "doneOf": "已完成 · {done}/{n}",
+        "ratedOf": "已评 {done}/{n}",
+        "noRatings": "没有需要评分的人",
+        "locked": "已锁定",
+        "opensOn": "{date} 开放",
+        "notOpen": "尚未开放",
+        "noLeaders": "还没有领导",
+        "placed": "已安排 {done}/{n}",
+        "released": "{date} 已公布",
+        "notYet": "尚未"
       }
     }
   },

@@ -6,6 +6,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hireEmployee } from '../core/org';
 import { withTenant, type SessionContext } from '../db/client';
+import type { ChairBoxMore } from '../packs/performance/onehr/chair-box-model';
+import { readChairBox, saveChair } from '../packs/performance/onehr/chair-service';
 import { gradehBuThread, gradehHodThread, askGradehHodHelper } from '../packs/performance/onehr/gradeh-agent-service';
 import { listPersonConversations, openPersonConversation } from '../packs/performance/onehr/person-conversations';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
@@ -56,7 +58,7 @@ beforeEach(async () => {
   await own(sql`insert into performance_leader_seat(tenant_id,seat_type,company_id,holder_employment_id,valid_from,source,created_by) values (${base.tenantId},'bu_ceo',${unit},${people.ceo.employmentId},(now() at time zone 'Asia/Kuala_Lumpur')::date,'admin',${by})`);
 });
 
-describe('the Executive Chairman\'s earlier Year-Ends', () => {
+describe('the Executive Chairman\'s Year-Ends', () => {
   const past = (ctx: SessionContext, insight: boolean) => one<{ ref: number | null; rows: { id: number; year: number; status: string; imported: boolean; performance: string | null; potential: string | null }[] } | null>(ctx, sql`app.onehr_chair_talent_past(${insight})`);
   const person = (id: number, more = {}) => ({ id, employee_id: `E${id}`, full_name: `Person ${id}`, role: 'user', business_group: 'BGA', company: 'CoA', department: 'D1', job_grade: '15', ...more });
   const star = (id: number, subject_id: number, year: number, more = {}) => ({ id, subject_id, year, category: 'Star', performance_band: 'AE', potential_band: 'High', source: 'import', ...more });
@@ -147,6 +149,100 @@ describe('the Executive Chairman\'s earlier Year-Ends', () => {
     for (let i = 0; i < 5; i++) expect(await one(people.chair.ctx, sql`app.onehr_chair_chat_ask('More')`)).toBe(true);
     expect(await one(people.chair.ctx, sql`app.onehr_chair_chat_ask('Seventh')`)).toBe(false);
     expect(await asked(superAdmin)).toHaveLength(6);
+  });
+
+  describe('his Talent Box\'s offline people and filters, and his steps', () => {
+    type More = ChairBoxMore | null;
+    const more = (ctx: SessionContext) => one<More>(ctx, sql`app.onehr_ye_chair_box_more()`);
+    const steps = (ctx: SessionContext) => one<{ cycle: string | null; n: number; done: number; released_at: string | null } | null>(ctx, sql`app.onehr_ye_chair_steps()`);
+    const ids = async () => (await more(people.chair.ctx))!.offline.map((p) => p.id);
+    const offline = async (id: number, subject: number, row = {}) => {
+      await own(sql`insert into onehr_ye_offline_result(tenant_id,id,cycle_id,subject_id,scope,status) values (${base.tenantId},${id},${(row as { cycle?: number }).cycle ?? 5},${subject},${(row as { scope?: string }).scope ?? 'pmtm'},${(row as { status?: string }).status ?? 'current'})`);
+      await own(sql`insert into onehr_ye_offline_band(tenant_id,offline_id,perf_band,pot_band,talent_label) values (${base.tenantId},${id},'AE','High','Star')`);
+    };
+    const lock = (company: string, group = 'BGA') => own(sql`insert into onehr_ye_bu_lock(tenant_id,period_id,cycle_id,business_group,company) values (${base.tenantId},5,5,${group},${company})`);
+    const tick = (keys: string) => own(sql`update performance_chair_team set box_filters=${keys}::text[] where tenant_id=${base.tenantId}`);
+    const placed = () => own(sql`update onehr_ye_person set employment_id=${people.staff.employmentId} where tenant_id=${base.tenantId} and id=2`);
+
+    it('answer the holder of the seat and nobody else', async () => {
+      await offline(1, 3); await release(5, 2); await lock('CoA'); await tick('{dept,cc}');
+      expect((await more(people.chair.ctx))!.offline).toEqual([{ id: 3, name: 'Person 3', business_group: 'BGA', company: 'CoA', department: 'D1', job_grade: '15', performance: 'AE', potential: 'High', label: 'Star' }]);
+      expect(await steps(people.chair.ctx)).toMatchObject({ cycle: 'FY2026 Year-End', n: 0, done: 0, released_at: expect.any(String) });
+      for (const ask of [more, steps]) {
+        for (const [who, ctx] of everyoneElse(['chair'])) expect(await ask(ctx), who).toBeNull();
+        expect(await ask(adminCtx(other))).toBeNull();
+      }
+      await own(sql`update performance_chair_seat set valid_to=valid_from, ended_by=${base.adminUserId}, ended_at=now() where tenant_id=${base.tenantId}`);
+      for (const ask of [more, steps]) expect(await ask(people.chair.ctx)).toBeNull();
+    });
+    it('somebody offline comes once the group has a release and the unit is locked, and not before', async () => {
+      await offline(1, 3);
+      expect(await ids()).toEqual([]);
+      await release(5, 2);
+      expect(await ids()).toEqual([]);
+      await lock('CoB');
+      expect(await ids()).toEqual([]);
+      await lock('CoA');
+      expect(await ids()).toEqual([3]);
+      await own(sql`update onehr_ye_person set business_group='BGB' where tenant_id=${base.tenantId} and id=3`);
+      await lock('CoA', 'BGB');
+      expect(await ids()).toEqual([]);
+    });
+    it('a release of the offline person alone does not open the group', async () => {
+      await offline(1, 3); await release(5, 3); await lock('CoA');
+      expect(await ids()).toEqual([]);
+    });
+    it('counts a whole group as locked only with both axes', async () => {
+      await offline(1, 3); await release(5, 2);
+      const axis = (a: string) => own(sql`insert into onehr_ye_calib_session(tenant_id,cycle_id,axis,tier,scope_key,locked_at) values (${base.tenantId},5,${a},'bgceo','BGA','2026-12-01')`);
+      await axis('pm'); expect(await ids()).toEqual([]);
+      await axis('pot'); expect(await ids()).toEqual([3]);
+    });
+    it('a joined unit opens with its lead', async () => {
+      await offline(1, 3); await release(5, 2); await lock('CoLead');
+      await own(sql`insert into onehr_ye_calib_unit_join(tenant_id,cycle_id,business_group,company,lead) values (${base.tenantId},5,'BGA','CoA','CoLead')`);
+      expect(await ids()).toEqual([3]);
+    });
+    it('takes this Year-End\'s standing result once a person, and never himself, an admin, a demo account or a leaver', async () => {
+      await release(5, 2); await lock('CoA');
+      await offline(1, 3); await offline(2, 3); await offline(3, 4, { status: 'replaced' }); await offline(4, 4, { cycle: 3 }); await offline(5, 4, { scope: 'pm' });
+      for (const id of [1, 5, 6, 7, 8]) await offline(10 + id, id);
+      expect(await ids()).toEqual([3]);
+    });
+    it('gives a cost centre or a branch only while that filter is ticked, and only of who he may see', async () => {
+      const [cc] = await own(sql`insert into cost_center(tenant_id,company_id,code,name) values (${base.tenantId},${unit},'C1','Centre One') returning id`);
+      const [site] = await own(sql`insert into location(tenant_id,company_id,code,name) values (${base.tenantId},${unit},'S1','Site One') returning id`);
+      await own(sql`update assignment set cost_center_id=${cc!.id}, location_id=${site!.id} where tenant_id=${base.tenantId} and employment_id=${people.staff.employmentId}`);
+      await placed();
+      await tick('{cc,branch}');
+      expect((await more(people.chair.ctx))!.places).toEqual([]);
+      await release(5, 2);
+      expect((await more(people.chair.ctx))!).toMatchObject({ filters: ['cc', 'branch'], places: [{ id: 2, cost_centre: 'Centre One', branch: 'Site One' }] });
+      await tick('{cc}');
+      expect((await more(people.chair.ctx))!.places).toEqual([{ id: 2, cost_centre: 'Centre One', branch: '' }]);
+      await tick('{dept,jg}');
+      expect((await more(people.chair.ctx))!.places).toEqual([]);
+    });
+    it('the app login reads neither the bands nor the work places itself', async () => {
+      for (const q of [sql`select 1 from onehr_ye_offline_band`, sql`select * from app.onehr_chair_place(${people.staff.employmentId}::uuid)`])
+        for (const ctx of [people.chair.ctx, superAdmin]) await expect(withTenant(ctx, (tx) => tx.execute(q))).rejects.toThrow();
+    });
+    it('only the super admin ticks a filter, from the list, and his other switches stay', async () => {
+      vi.stubEnv('ONEHR_CHAIR', '1');
+      const was = async () => (await readChairBox(superAdmin))!;
+      expect((await was()).filters).toEqual([]);
+      expect(await saveChair(superAdmin, { was: (await was()).was, team: ['plan'] })).toContain('team abilities');
+      expect(await saveChair(superAdmin, { was: (await was()).was, filters: ['branch', 'dept'] })).toBe('Saved: his Talent Box filters.');
+      expect(await was()).toMatchObject({ filters: ['dept', 'branch'], ticks: { plan: true, moderate: false } });
+      expect((await more(people.chair.ctx))!.filters).toEqual(['dept', 'branch']);
+      await expect(saveChair(superAdmin, { was: (await was()).was, filters: ['name'] })).rejects.toThrow('filters from the list');
+      await expect(saveChair(superAdmin, { was: 'old', filters: [] })).rejects.toThrow();
+      for (const ctx of [people.chair.ctx, people.delegate.ctx, hrAdmin]) {
+        await expect(saveChair(ctx, { was: (await was()).was, filters: [] })).rejects.toThrow();
+        await withTenant(ctx, (tx) => tx.execute(sql`update performance_chair_team set box_filters='{}'`)).catch(() => null);
+        expect((await was()).filters).toEqual(['dept', 'branch']);
+      }
+    });
   });
 });
 

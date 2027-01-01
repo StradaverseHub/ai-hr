@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '@/db/client';
 import { scopedSession } from '@/lib/scope';
 import { loadAccess } from './access-store';
-import { chairLeaders, LEADERS_WORDS as W, lockRefusal, lockRows, moveRefusal, startBands, type ChairLeaders, type LeadersRead, type StartBands } from './chair-leaders-model';
+import { chairLeaders, chairYearEnd, type ChairStepsRead, type ChairYearEnd, LEADERS_WORDS as W, lockRefusal, lockRows, moveRefusal, startBands, type ChairLeaders, type LeadersRead, type StartBands } from './chair-leaders-model';
 import { liveOf } from './chair-review-service';
 import { chairOn } from './core-live-result';
 import { storedTextRefusal } from './source-screen';
@@ -12,14 +12,14 @@ import { loadCalibFacts } from './yearend-calib-facts';
 import { yearendPartDates } from './yearend-part-dates';
 
 type Ability = 'ec.view' | 'ec.move' | 'ec.lock';
-interface Loaded { read: LeadersRead; refused: string | null; closed: string | null; view: (group?: string) => ChairLeaders }
+interface Loaded { read: LeadersRead; refused: string | null; closed: string | null; opensOn: string | null; view: (group?: string) => ChairLeaders }
 export type LeadersResult = { ok: boolean; message: string };
 
 /** The box opens with the BG CEOs' Talent Box date. */
-async function notOpenYet(tx: Tx, s: SessionContext, year: number): Promise<string | null> {
+async function notOpenYet(tx: Tx, s: SessionContext, year: number): Promise<{ why: string; opensOn: string | null } | null> {
   const w = await yearendPartDates(tx, s, { year, half: 2 }, null).window('tb_bgceo');
   if (w?.state === 'open' || w?.state === 'closed') return null;
-  return w?.state === 'not_open' && w.opensOn ? W.opens(w.opensOn) : W.notOpen;
+  return w?.state === 'not_open' && w.opensOn ? { why: W.opens(w.opensOn), opensOn: w.opensOn } : { why: W.notOpen, opensOn: null };
 }
 
 async function load(tx: Tx, s: SessionContext, ability: Ability): Promise<Loaded | null> {
@@ -29,13 +29,13 @@ async function load(tx: Tx, s: SessionContext, ability: Ability): Promise<Loaded
   if (!read) return null;
   const access = await loadAccess(tx, s);
   const refused = access.leaderRefusal(ability, { name: null, unitOut: null });
-  const closed = await notOpenYet(tx, s, read.year);
+  const wait = await notOpenYet(tx, s, read.year), closed = wait?.why ?? null;
   const ids = read.people.map((p) => p.id);
   const starts: ReadonlyMap<number, StartBands> = refused || !ids.length ? new Map() : await liveOf(s.tenantId, read.cycle, ids, async (found, calcTx, deps) => {
     const facts = await loadCalibFacts(calcTx, tx, s.tenantId, read.cycle, ids, found, deps);
     return new Map(ids.map((id) => [id, startBands(found.get(String(id)), facts.of(id).ownEntry)] as const));
   });
-  return { read, refused, closed, view: (group) => chairLeaders(read, starts, closed, group) };
+  return { read, refused, closed, opensOn: wait?.opensOn ?? null, view: (group) => chairLeaders(read, starts, closed, group) };
 }
 
 /** Null where there is no box to show. `refused` is his switched-off ability, `closed` a box that has not opened. */
@@ -48,6 +48,18 @@ export async function chairLeadersFor(s: SessionContext, group?: string): Promis
   });
 }
 export const chairLeadersPage = async (group?: string) => chairLeadersFor((await scopedSession()).s, group);
+
+/** His Year-End at a glance on the Performance page (`_chair_dash`). Null for anyone but the holder of the seat. */
+export async function chairYearEndFor(s: SessionContext): Promise<ChairYearEnd | null> {
+  if (!chairOn(process.env)) return null;
+  return withTenant(s, async (tx) => {
+    const [row] = await tx.execute<{ r: ChairStepsRead | null }>(sql`select app.onehr_ye_chair_steps() as r`);
+    if (!row?.r) return null;
+    const box = row.r.cycle ? await load(tx, s, 'ec.view') : null;
+    return chairYearEnd(row.r, box && !box.refused
+      ? { locked: box.read.locked, closed: box.closed !== null, opensOn: box.opensOn, people: box.view().people } : null);
+  });
+}
 
 const no = (message: string): LeadersResult => ({ ok: false, message });
 

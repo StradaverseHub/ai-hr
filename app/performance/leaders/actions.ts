@@ -123,7 +123,7 @@ export async function setLeaderSwitchAction(input: { ability: string; on: boolea
   return run(true, async () => { await perf.setLeaderSwitch(s, input); return null; });
 }
 
-export async function saveChairAction(input: { was: string; chair?: string | null; team?: string[] }): Promise<ActionResult<string>> {
+export async function saveChairAction(input: { was: string; chair?: string | null; team?: string[]; filters?: string[] }): Promise<ActionResult<string>> {
   const s = await getSession();
   return run(true, () => perf.saveChair(s, input));
 }

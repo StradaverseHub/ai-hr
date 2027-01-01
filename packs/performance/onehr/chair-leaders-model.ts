@@ -1,6 +1,7 @@
 // The Executive Chairman's Talent Box of his own leaders: who is in it, the band shown, and why a move or the lock is refused.
 // From OneHR's `_chairlead_state_raw`, `_chairlead_apply` and `_chairlead_lock`. Pure.
 import { CHAIR_KIND_LABEL, CHAIR_PILL_LABEL } from './chair-model';
+import { releaseDay } from './chair-review-model';
 import { performanceChain, pmEffectiveBand, type Band } from './core-bands';
 import { potBandPlaces, potEffectiveBand, type LivePerson } from './core-live-result';
 import { wordCount } from './midyear-competency-model';
@@ -115,3 +116,30 @@ export function lockRefusal(v: ChairLeaders, seen: string): string | null {
 export const lockRows = (v: ChairLeaders) => v.people.map((p) => ({
   id: p.id, pm: p.start.pm, pot: p.start.pot, final_pm: p.shown.pm, final_pot: p.shown.pot, category: talentCategory(p.shown.pm, p.shown.pot),
 }));
+
+export interface ChairStepsRead { cycle: string | null; n: number; done: number; released_at: string | null }
+/** One step: `say` names its words, `done` and `n` its count, `date` its day. Later steps, and done ones but a locked box, have no link. */
+export interface ChairStep { key: 'ratings' | 'leaders' | 'results'; state: 'done' | 'turn' | 'later';
+  say: 'doneOf' | 'ratedOf' | 'noRatings' | 'locked' | 'opensOn' | 'notOpen' | 'noLeaders' | 'placed' | 'released' | 'notYet';
+  done: number; n: number; date: string | null; link: boolean }
+export interface ChairYearEnd { title: string | null; steps: ChairStep[] }
+
+/** `_chair_leaders_step`. */
+export function leadersStep(box: { locked: boolean; closed: boolean; opensOn: string | null; people: readonly Pick<ChairLeader, 'shown'>[] }): ChairStep {
+  const n = box.people.length, done = box.people.filter((p) => p.shown.pm && p.shown.pot).length;
+  const step = (state: ChairStep['state'], say: ChairStep['say'], link: boolean): ChairStep => ({ key: 'leaders', state, say, done, n, date: say === 'opensOn' ? box.opensOn : null, link });
+  if (box.locked) return step('done', 'locked', !box.closed);
+  if (box.closed) return step('later', box.opensOn ? 'opensOn' : 'notOpen', false);
+  return n ? step('turn', 'placed', true) : step('later', 'noLeaders', false);
+}
+
+/** `_chair_dash`, the Year-End card: no cycle has no steps, only the line that it opens at Year-End. */
+export function chairYearEnd(r: ChairStepsRead, box: Parameters<typeof leadersStep>[0] | null): ChairYearEnd {
+  if (!r.cycle) return { title: null, steps: [] };
+  const rated = r.n > 0 && r.done >= r.n, released = releaseDay(r.released_at);
+  return { title: r.cycle, steps: [
+    { key: 'ratings', state: rated ? 'done' : r.n ? 'turn' : 'later', say: rated ? 'doneOf' : r.n ? 'ratedOf' : 'noRatings', done: r.done, n: r.n, date: null, link: r.n > 0 && !rated },
+    ...(box ? [leadersStep(box)] : []),
+    { key: 'results', state: released ? 'done' : 'later', say: released ? 'released' : 'notYet', done: 0, n: 0, date: released, link: false },
+  ] };
+}
