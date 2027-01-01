@@ -25,9 +25,14 @@ export async function emailSkips(tx: Tx, tenantId: string, from: string, to: str
     WHERE tenant_id = ${tenantId} AND undone_at IS NULL AND day BETWEEN ${from}::date AND ${to}::date`)];
 }
 
-/** The reason `email` is skipped on `day`, or null. */
+/** A skip of the Grade H staff reminder holds both Grade H progress emails back that day too, as live OneHR does. */
+export const HELD_WITH_GRADEH: readonly DatedEmail[] = ['gh_lp_hod', 'gh_lp_buceo'];
+
+/** The reason `email` is skipped on `day`, or null: its own skip, else the one that holds it. */
 export async function skipReason(tx: Tx, tenantId: string, email: DatedEmail, day: string): Promise<string | null> {
-  return (await emailSkips(tx, tenantId, day, day)).find((s) => s.email === email)?.reason ?? null;
+  const skips = await emailSkips(tx, tenantId, day, day);
+  const own = skips.find((s) => s.email === email) ?? (HELD_WITH_GRADEH.includes(email) ? skips.find((s) => s.email === 'gradeh') : undefined);
+  return own?.reason ?? null;
 }
 
 /** The dated email a queued kind belongs to; null for one that goes when something happens. */

@@ -33258,6 +33258,10 @@
       "link": "Participants"
     },
     "emailCalendar": {
+      "gradeh": "การแจ้งเตือนเกรด H",
+      "gh_lp_hod": "ความคืบหน้าเกรด H · HOD",
+      "gh_lp_buceo": "ความคืบหน้าเกรด H · BU CEO",
+      "held": "ข้ามไปพร้อมการแจ้งเตือนเกรด H กู้คืนได้ที่นั่น",
       "every": "Repeat every (days)",
       "everyFrom": "From",
       "everyTo": "To",

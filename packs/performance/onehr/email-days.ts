@@ -2,13 +2,19 @@
 // calendar draws and that a send timer must ask. No database. Every other email goes when something happens, not on a day.
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import type { ProgressSchedule } from './email-schedule';
+import { GH_PROG_KIND } from './midyear-outbox-model';
 import { windowCells, type Policy, type WindowCell } from './model';
 
 export type EmailDayCycle = Pick<Policy, 'windows' | 'opensByDate' | 'modules' | 'kind' | 'half'>;
-export const DATED_EMAILS = ['reminder', 'lp', 'bga'] as const;
+/** In the order a day lists them. The three whose days come from the cycle's windows alone are `WINDOW_EMAILS`; Grade H's days
+ * turn on each person's or leader's own opening, so the calendar asks the senders' readers for them. */
+export const DATED_EMAILS = ['gradeh', 'reminder', 'gh_lp_hod', 'gh_lp_buceo', 'lp', 'bga'] as const;
 export type DatedEmail = typeof DATED_EMAILS[number];
+export const WINDOW_EMAILS = ['reminder', 'lp', 'bga'] as const;
+type WindowEmail = typeof WINDOW_EMAILS[number];
 /** The switches that turn each on: any one of them. */
 export const DATED_EMAIL_KINDS: Record<DatedEmail, readonly string[]> = {
+  gradeh: ['gradeh_reminder'], gh_lp_hod: [GH_PROG_KIND.hod], gh_lp_buceo: [GH_PROG_KIND.buceo],
   reminder: ['reminder'], lp: ['lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod'], bga: ['lp_bgadmin'],
 };
 /** When Everyone's reminder goes: the super admin's saved timing (email-timing.ts), else OneHR's defaults. */
@@ -19,7 +25,7 @@ export type DatedSchedule = { lp: ProgressSchedule; reminder: ReminderTiming; bg
 export const DEFAULT_REMINDER: ReminderTiming = { daysBefore: [7, 3, 1], sendTime: '09:00', everyDays: 0, everyFrom: '', everyTo: '' };
 export const DEFAULT_SEND_TIME = '09:00';
 export const sendTimeOf = (s: DatedSchedule, email: DatedEmail) =>
-  email === 'lp' ? s.lp.sendTime : email === 'reminder' ? s.reminder.sendTime : s.bga.sendTime;
+  email === 'lp' ? s.lp.sendTime : email === 'bga' ? s.bga.sendTime : s.reminder.sendTime;
 const LATE_HOURS = 3;
 
 type Module = 'pm' | 'tm' | 'idp' | 'calibration';
@@ -88,12 +94,12 @@ function progressDay(s: ProgressSchedule, day: string): boolean {
 export const progressGoes = (c: EmailDayCycle, s: ProgressSchedule, day: string) => progressDay(s, day) && counted(c, OWN_PARTS, day);
 export const bgAdminGoes = (c: EmailDayCycle, day: string) => counted(c, ALL_PARTS, day);
 
-/** The dated emails of one day, each with its send time. */
-export function emailsOn(c: EmailDayCycle, s: DatedSchedule, day: string): { email: DatedEmail; time: string }[] {
-  const goes: Record<DatedEmail, boolean> = {
+/** The window-dated emails of one day, each with its send time. */
+export function emailsOn(c: EmailDayCycle, s: DatedSchedule, day: string): { email: WindowEmail; time: string }[] {
+  const goes: Record<WindowEmail, boolean> = {
     reminder: reminderGoes(c, day, s.reminder), lp: progressGoes(c, s.lp, day), bga: bgAdminGoes(c, day),
   };
-  return DATED_EMAILS.filter((e) => goes[e]).map((email) => ({ email, time: sendTimeOf(s, email) }));
+  return WINDOW_EMAILS.filter((e) => goes[e]).map((email) => ({ email, time: sendTimeOf(s, email) }));
 }
 
 /** Can an email still go on `day`: a later day, or today within 3 hours of its send time (Malaysia). */

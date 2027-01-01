@@ -8,6 +8,9 @@ import { isCanonicalEmailAddress } from '../../../lib/email-address';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { bgAdminCounts } from './bg-admin-progress-email';
 import { emailCalendar, type CalendarEntry } from './email-calendar';
+import { optedOutUsers, stoppedBy } from './email-optout';
+import { gradehProgressPlan } from './gradeh-progress-people';
+import { gradehReminderDue } from './gradeh-reminder-email';
 import { leaderCounts, lpCycles } from './leader-progress-email';
 import { reminderCounts } from './reminder-email';
 import { requireYearendSuper } from './yearend-super-gate';
@@ -39,7 +42,17 @@ export async function emailDay(session: SessionContext, cycleId: string, raw: st
       if (entry.state === 'went' || date < today || !cycle) continue;
       const at = date === today ? now : new Date(`${date}T${entry.time}:00+08:00`);
       const had = date === today ? date : null;
-      if (entry.email === 'reminder') {
+      if (entry.email === 'gradeh') {
+        const due = await gradehReminderDue(tx, session.tenantId, date, at);
+        const ids = due?.cycle.id === cycleId ? due.people.map((p) => p.userId) : [];
+        const stopped = await optedOutUsers(tx, session.tenantId, stoppedBy('gradeh_reminder', 'atQueue'), at);
+        const optedOut = ids.filter((id) => stopped.has(id)).length;
+        Object.assign(row, { people: ids.length - optedOut, optedOut });
+      } else if (entry.email === 'gh_lp_hod' || entry.email === 'gh_lp_buceo') {
+        // A skipped day still says how many it would have gone to.
+        const plan = await gradehProgressPlan(tx, session.tenantId, date, now);
+        row.people = plan?.cycle.id === cycleId ? plan.leaders.filter((p) => `gh_lp_${p.kind}` === entry.email).length : 0;
+      } else if (entry.email === 'reminder') {
         const c = await reminderCounts(tx, session.tenantId, cycleId, at, had);
         const noEmail = await withoutEmail(tx, session.tenantId, c.people);
         Object.assign(row, { people: c.people.length - noEmail, optedOut: c.optedOut, noEmail });

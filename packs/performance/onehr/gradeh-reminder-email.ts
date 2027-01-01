@@ -8,9 +8,11 @@ import type { Tx } from '../../../db/client';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { addDays, stillToGo } from './email-days';
 import { emEsc, para, renderTemplate, tplFill } from './email-layout';
+import { skipReason } from './email-skip';
 import { reminderTiming } from './email-timing';
 import { catalogueEntry, emailKindOn, emailSettings, queueEmails, recheckQueued, type EmailToQueue } from './email-service';
 import { gradehWaiting, type GradehMine } from './gradeh-reminder-people';
+import type { Policy } from './model';
 import { remindedAlready } from './reminder-email';
 
 export const GRADEH_REMINDER_KIND = 'gradeh_reminder';
@@ -53,18 +55,39 @@ const dueOn = (p: GradehMine, day: string, daysBefore: readonly number[]) =>
   (p.opensAt !== null && todayInKualaLumpur(new Date(p.opensAt)) === day)
   || daysBefore.some((n) => addDays(day, n) === todayInKualaLumpur(p.closesAt));
 
+/** The days, from `today` to `to`, it goes on: the part's own opening and closing days, and those of the people waiting now
+ * (someone whose appraisal counts as acknowledged by itself ends sooner than the part). */
+export function gradehReminderDays(policy: Policy, people: readonly GradehMine[], daysBefore: readonly number[]): Set<string> {
+  const parts = (['gradeh_kpi', 'gradeh_ack'] as const).map((cell) => policy.windows[cell]);
+  const ends: { opensAt?: string | null; closesAt?: string | Date | null }[] = [...parts.map((w) => w ?? {}), ...people];
+  return new Set(ends.flatMap(({ opensAt, closesAt }) => {
+    if (!closesAt) return [];
+    const close = todayInKualaLumpur(new Date(closesAt));
+    return [...opensAt ? [todayInKualaLumpur(new Date(opensAt))] : [], ...daysBefore.map((n) => addDays(close, -n))];
+  }));
+}
+
+/** Who it goes to on `today` as things stand at `now`: the one pick, for the sweep and the calendar's count. One reminded
+ * that day by either email is not in it. Opt-outs are the queue's. Null when Grade H is not running. */
+export async function gradehReminderDue(tx: Tx, tenantId: string, today: string, now: Date) {
+  const waiting = await gradehWaiting(tx, tenantId, now);
+  if (!waiting) return null;
+  const { daysBefore } = await reminderTiming(tx, tenantId);
+  const had = await remindedAlready(tx, tenantId, today, now);
+  return { cycle: waiting.cycle, people: waiting.people.filter((p) => !had.has(`${p.userId}:${waiting.cycle.id}`) && dueOn(p, today, daysBefore)) };
+}
+
 export async function gradehReminderSweep(tx: Tx, tenantId: string, actorId: string, now: Date): Promise<{ queued: number }> {
   if (!(await emailKindOn(tx, tenantId, KIND))) return { queued: 0 };
   const today = todayInKualaLumpur(now);
-  const { sendTime, daysBefore } = await reminderTiming(tx, tenantId);
+  const { sendTime } = await reminderTiming(tx, tenantId);
   if (now.getTime() < Date.parse(`${today}T${sendTime}:00+08:00`) || !stillToGo(today, sendTime, now)) return { queued: 0 };
-  const waiting = await gradehWaiting(tx, tenantId, now);
-  if (!waiting) return { queued: 0 };
-  const { cycle, people } = waiting;
-  const had = await remindedAlready(tx, tenantId, today, now);
+  if (await skipReason(tx, tenantId, 'gradeh', today)) return { queued: 0 };
+  const due = await gradehReminderDue(tx, tenantId, today, now);
+  if (!due) return { queued: 0 };
+  const { cycle, people } = due;
   const out: EmailToQueue[] = [];
   for (const p of people) {
-    if (had.has(`${p.userId}:${cycle.id}`) || !dueOn(p, today, daysBefore)) continue;
     out.push({ userId: p.userId, kind: KIND, ...await render(tx, tenantId, cycle.name, p), detail: { cycleId: cycle.id, day: today } });
   }
   return { queued: out.length ? (await queueEmails(tx, tenantId, actorId, out, now)).queued : 0 };

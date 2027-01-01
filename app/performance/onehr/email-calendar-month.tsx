@@ -11,7 +11,7 @@ import { emailDayAction, restoreEmailAction, skipEmailAction } from './email-cal
 
 type Labels = Record<'previous' | 'next' | 'reminder' | 'lp' | 'bga' | 'off' | 'queued' | 'count' | 'none'
   | 'skip' | 'restore' | 'skipped' | 'reason' | 'skipTitle' | 'skipConfirm' | 'restoreTitle' | 'restoreConfirm'
-  | 'dayTitle' | 'dayHelp' | 'loading' | 'would' | 'optedOut' | 'noEmail' | 'skipCount', string>;
+  | 'gradeh' | 'gh_lp_hod' | 'gh_lp_buceo' | 'held' | 'dayTitle' | 'dayHelp' | 'loading' | 'would' | 'optedOut' | 'noEmail' | 'skipCount', string>;
 
 /** One month, Monday first, days outside it blank. The month's counts leave out what is off. */
 export function EmailCalendarMonth({ cycleId, calendar, labels }: { cycleId: string; calendar: EmailCalendar; labels: Labels }) {
@@ -33,7 +33,9 @@ export function EmailCalendarMonth({ cycleId, calendar, labels }: { cycleId: str
   const name = (day: string, o: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale, { ...o, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
   const inMonth = days.filter((d) => d.startsWith(month)).flatMap((d) => calendar.days[d] ?? []);
-  const counts = DATED_EMAILS.map((e) => [e, inMonth.filter((x) => x.email === e && x.state !== 'off' && x.state !== 'skipped').length] as const);
+  const counts = DATED_EMAILS.map((e) => [e, inMonth.filter((x) => x.email === e && x.state !== 'off' && x.state !== 'skipped').length] as const)
+    // A Grade H email is counted only in a month that has it.
+    .filter(([e]) => !(e === 'gradeh' || e.startsWith('gh_')) || inMonth.some((x) => x.email === e));
   const line = (x: CalendarEntry) => [x.time, x.state === 'off' ? labels.off : null,
     x.state === 'skipped' ? labels.skipped : null,
     x.state === 'went' ? labels.queued.replace('{count}', String(x.n)) : null].filter(Boolean).join(' · ');
@@ -95,6 +97,7 @@ export function EmailCalendarMonth({ cycleId, calendar, labels }: { cycleId: str
                   x.optedOut ? labels.optedOut.replace('{count}', String(x.optedOut)) : null,
                   x.noEmail ? labels.noEmail.replace('{count}', String(x.noEmail)) : null].filter(Boolean).join(' · ')}</span>}
                 {x.skip && <span className="block break-words text-muted-foreground">{x.skip.reason}</span>}
+                {x.skip?.held && <span className="block text-muted-foreground">{labels.held}</span>}
               </div>
               {x.open && x.state !== 'went' && (
                 <form className="ml-auto flex justify-end" action={async (form) => {

@@ -9,6 +9,7 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import messages from '../../../messages/en.json';
 import { addDays, stillToGo } from './email-days';
 import { emEsc, renderTemplate, whiteBox } from './email-layout';
+import { skipReason } from './email-skip';
 import { reminderTiming } from './email-timing';
 import { catalogueEntry, emailKindOn, emailSettings, queueEmails, recheckQueued, type EmailToQueue } from './email-service';
 import { LEAD_DAYS_BEFORE } from './gradeh-progress-days';
@@ -100,6 +101,10 @@ export async function gradehProgressSweep(tx: Tx, tenantId: string, actorId: str
   const today = todayInKualaLumpur(now);
   const { sendTime } = await reminderTiming(tx, tenantId);
   if (now.getTime() < Date.parse(`${today}T${sendTime}:00+08:00`) || !stillToGo(today, sendTime, now)) return { queued: 0 };
+  for (const [key, kind] of [['gh_lp_hod', GH_PROG_KIND.hod], ['gh_lp_buceo', GH_PROG_KIND.buceo]] as const) {
+    if (await skipReason(tx, tenantId, key, today)) on.delete(kind);
+  }
+  if (!on.size) return { queued: 0 };
   const plan = await gradehProgressPlan(tx, tenantId, today, now);
   if (!plan) return { queued: 0 };
   // Once a day for each role, whatever became of the day's row; the queue's own index holds two runs at once to it.

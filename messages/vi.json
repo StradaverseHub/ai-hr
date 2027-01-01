@@ -33258,6 +33258,10 @@
       "link": "Participants"
     },
     "emailCalendar": {
+      "gradeh": "Nhắc nhở Bậc H",
+      "gh_lp_hod": "Tiến độ Bậc H · HOD",
+      "gh_lp_buceo": "Tiến độ Bậc H · CEO BU",
+      "held": "Đã bỏ qua cùng nhắc nhở Bậc H. Khôi phục tại đó.",
       "every": "Repeat every (days)",
       "everyFrom": "From",
       "everyTo": "To",

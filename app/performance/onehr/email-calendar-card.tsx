@@ -6,7 +6,7 @@ import { timingStamp } from '@/packs/performance/onehr/email-timing';
 import { EmailCalendarMonth } from './email-calendar-month';
 import { EmailTimingForm } from './email-timing-form';
 
-const keys = ['previous', 'next', 'reminder', 'lp', 'bga', 'off', 'queued', 'count', 'none',
+const keys = ['previous', 'next', 'gradeh', 'gh_lp_hod', 'gh_lp_buceo', 'held', 'reminder', 'lp', 'bga', 'off', 'queued', 'count', 'none',
   'skip', 'restore', 'skipped', 'reason', 'skipTitle', 'skipConfirm', 'restoreTitle', 'restoreConfirm',
   'dayTitle', 'dayHelp', 'loading', 'would', 'optedOut', 'noEmail', 'skipCount'] as const;
 const eventKeys = ['events', 'eventName', 'eventWhen', 'eventState', 'on', 'off'] as const;

@@ -33258,6 +33258,10 @@
       "link": "Participants"
     },
     "emailCalendar": {
+      "gradeh": "கிரேடு H நினைவூட்டல்கள்",
+      "gh_lp_hod": "கிரேடு H முன்னேற்றம் · HOD",
+      "gh_lp_buceo": "கிரேடு H முன்னேற்றம் · BU CEO",
+      "held": "கிரேடு H நினைவூட்டல்களுடன் தவிர்க்கப்பட்டது. அங்கே மீட்டமைக்கவும்.",
       "every": "Repeat every (days)",
       "everyFrom": "From",
       "everyTo": "To",

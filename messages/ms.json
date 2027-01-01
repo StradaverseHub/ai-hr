@@ -33258,6 +33258,10 @@
       "link": "Participants"
     },
     "emailCalendar": {
+      "gradeh": "Peringatan Gred H",
+      "gh_lp_hod": "Kemajuan Gred H · HOD",
+      "gh_lp_buceo": "Kemajuan Gred H · CEO BU",
+      "held": "Dilangkau bersama peringatan Gred H. Pulihkan di situ.",
       "every": "Ulang setiap (hari)",
       "everyFrom": "Dari",
       "everyTo": "Hingga",

@@ -60,9 +60,10 @@ function cycleReads(tenantId: string, cycleId: string, now: Date) {
   return {
     noProgress: (tx: Tx) => (quiet ??= optedOutUsers(tx, tenantId, ['leader_progress'], now)),
     world: (tx: Tx) => (world ??= loadLpWorld(tx, tenantId, cycleId, todayInKualaLumpur(now))),
-    /** People with a Grade H item of their own in this cycle, while the Grade H email is on. */
+    /** People with a Grade H item of their own in this cycle, while the Grade H email is on and not skipped today. */
     gradeh: (tx: Tx) => (gradeh ??= (async () => {
-      const waiting = (await emailKindOn(tx, tenantId, 'gradeh_reminder')) ? await gradehWaiting(tx, tenantId, now) : null;
+      const on = (await emailKindOn(tx, tenantId, 'gradeh_reminder')) && !(await skipReason(tx, tenantId, 'gradeh', todayInKualaLumpur(now)));
+      const waiting = on ? await gradehWaiting(tx, tenantId, now) : null;
       return new Map((waiting?.cycle.id === cycleId ? waiting.people : []).map((p) => [p.userId, p]));
     })()),
     ccOn: (tx: Tx) => (cc ??= reminderCopiesManager(tx, tenantId)),

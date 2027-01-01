@@ -33258,6 +33258,10 @@
       "link": "Participants"
     },
     "emailCalendar": {
+      "gradeh": "H 级提醒",
+      "gh_lp_hod": "H 级进度 · 部门主管",
+      "gh_lp_buceo": "H 级进度 · BU CEO",
+      "held": "已随 H 级提醒一起跳过。请在那里恢复。",
       "every": "Repeat every (days)",
       "everyFrom": "From",
       "everyTo": "To",

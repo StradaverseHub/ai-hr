@@ -45,20 +45,35 @@ const latest = (times: readonly (string | Date | null)[]) =>
 const total = <T>(rows: readonly T[], of: (r: T) => number) => rows.reduce((n, r) => n + of(r), 0);
 const HOD_CELL = { pot: 'gradeh_hod_pot', perf: 'gradeh_hod_perf' } as const;
 
+/** One leader's email: the days it goes on, and what it says on one of them. */
+export type ProgressCandidate = { userId: string; kind: 'hod' | 'buceo'; days: ReadonlySet<string>; on: (day: string) => GradehProgress };
+
+/** The "ready for you" notes of a day, as `kind:user`: one takes that day's progress email's place. */
+export async function notedOn(tx: Tx, tenantId: string, day: string): Promise<Set<string>> {
+  return new Set([...await tx.execute<{ key: string }>(sql`SELECT kind || ':' || recipient_user_id AS key FROM public.onehr_email_queue
+    WHERE tenant_id = ${tenantId} AND kind IN (${GH_READY_KIND.hod}, ${GH_READY_KIND.buceo}) AND status IN ('queued', 'sending', 'sent')
+      AND (coalesce(sent_at, created_at) AT TIME ZONE 'Asia/Kuala_Lumpur')::date = ${day}::date`)].map((r) => r.key));
+}
+export const readyNoted = (noted: ReadonlySet<string>, c: ProgressCandidate) => noted.has(`${GH_READY_KIND[c.kind]}:${c.userId}`);
+
 /** Everyone it goes to on `day`, or one of them, as things stand at `now`. Null when Grade H is not running. */
 export async function gradehProgressPlan(tx: Tx, tenantId: string, day: string, now: Date, userId?: string): Promise<ProgressPlan | null> {
+  const found = await gradehProgressCandidates(tx, tenantId, now, userId);
+  if (!found) return null;
+  const noted = await notedOn(tx, tenantId, day);
+  return { cycle: found.cycle, leaders: found.candidates.filter((c) => c.days.has(day) && !readyNoted(noted, c)).map((c) => c.on(day)) };
+}
+
+/** Every leader it would go to on some day, as things stand at `now`: the one pick, for the sweep and the calendar. */
+export async function gradehProgressCandidates(tx: Tx, tenantId: string, now: Date, userId?: string) {
   const running = await gradehRunning(tx, tenantId);
   if (!running) return null;
   const { cycle, policy, stored, deemed } = running;
   const { sendTime } = await reminderTiming(tx, tenantId);
   const { chair } = await chairState(tx);
   const stopped = await optedOutUsers(tx, tenantId, OPT_OUT_KINDS, now);
-  const noted = new Set([...await tx.execute<{ key: string }>(sql`SELECT kind || ':' || recipient_user_id AS key FROM public.onehr_email_queue
-    WHERE tenant_id = ${tenantId} AND kind IN (${GH_READY_KIND.hod}, ${GH_READY_KIND.buceo}) AND status IN ('queued', 'sending', 'sent')
-      AND (coalesce(sent_at, created_at) AT TIME ZONE 'Asia/Kuala_Lumpur')::date = ${day}::date`)].map((r) => r.key));
-  const goes = (kind: 'hod' | 'buceo', r: LeaderRow) =>
-    Boolean(r.email?.includes('@')) && !stopped.has(r.user_id) && !noted.has(`${GH_READY_KIND[kind]}:${r.user_id}`);
-  const leaders: GradehProgress[] = [];
+  const goes = (r: LeaderRow) => Boolean(r.email?.includes('@')) && !stopped.has(r.user_id);
+  const candidates: ProgressCandidate[] = [];
 
   // A fixed time, or whole days after the appraisal was submitted; neither when it never counts by itself.
   const on = Boolean(deemed.gradeh_deemed_on), fixed = deemed.gradeh_deemed_mode === 'fixed';
@@ -70,38 +85,41 @@ export async function gradehProgressPlan(tx: Tx, tenantId: string, day: string, 
   for (const rows of grouped(hods, (r) => r.user_id)) {
     const r = rows[0]!;
     const signed = { pot: r.pot_signed, perf: r.perf_signed }, reviewed = { pot: r.pot_reviewed, perf: r.perf_reviewed };
-    if (!goes('hod', r) || (signed.pot && signed.perf)) continue;
+    if (!goes(r) || (signed.pot && signed.perf)) continue;
     const waits = { all: total(rows, (t) => t.acknowledged) === total(rows, (t) => t.people), last: latest(rows.map((t) => t.last_acknowledged_at)) };
     const opened = (stage: HodStage) => firstOpen(policy.windows[HOD_CELL[stage]], hodFallback, waits);
-    if (!HOD_STAGES.some((s) => sendDays(policy.windows[HOD_CELL[s]], opened(s), sendTime).has(day))) continue;
-    leaders.push({
+    const days = new Set(HOD_STAGES.flatMap((s) => [...sendDays(policy.windows[HOD_CELL[s]], opened(s), sendTime)]));
+    const mail: HodProgress = {
       kind: 'hod', leader: leaderOf(r), units: r.units,
       teams: rows.map(({ manager, people, submitted, acknowledged }) => ({ manager, people, submitted, acknowledged })),
       stages: HOD_STAGES.map((stage) => {
         const closes = policy.windows[HOD_CELL[stage]]?.closesAt;
         return { stage, signed: signed[stage], reviewed: reviewed[stage], closesAt: closes ? new Date(closes) : null };
       }),
-    });
+    };
+    candidates.push({ userId: r.user_id, kind: 'hod', days, on: () => mail });
   }
 
   const units = await tx.execute<BuCeoRow>(sql`SELECT * FROM app.onehr_gradeh_progress_buceos(${cycle.id}::uuid, ${userId ?? null}::uuid,
     ${chair ?? null}::uuid) ORDER BY user_id, unit, company_id`);
   const buWindow = policy.windows.gradeh_buceo, buFallback = gradehSetting('bu_fallback_at', stored, cycle.id);
   for (const mine of grouped(units, (r) => r.user_id)) {
-    if (!goes('buceo', mine[0]!)) continue;
+    if (!goes(mine[0]!)) continue;
     // Each unit opens on its own, so only the units whose day it is are in the email.
-    const due = grouped(mine, (r) => r.company_id).filter((rows) => {
+    const own = grouped(mine, (r) => r.company_id).map((rows) => {
       const waits = { all: total(rows, (d) => d.finished) === total(rows, (d) => d.people), last: latest(rows.map((d) => d.last_finished_at)) };
-      return sendDays(buWindow, firstOpen(buWindow, buFallback, waits), sendTime).has(day);
+      return { rows, days: sendDays(buWindow, firstOpen(buWindow, buFallback, waits), sendTime) };
     });
-    if (due.length) {
-      leaders.push({
+    candidates.push({
+      userId: mine[0]!.user_id, kind: 'buceo', days: new Set(own.flatMap((u) => [...u.days])),
+      on: (day) => ({
         kind: 'buceo', leader: leaderOf(mine[0]!), closesAt: buWindow?.closesAt ? new Date(buWindow.closesAt) : null,
-        units: due.map((rows) => ({ companyId: rows[0]!.company_id, name: rows[0]!.unit, departments: rows.map(({ department, people, finished }) => ({ department, people, finished })) })),
-      });
-    }
+        units: own.filter((u) => u.days.has(day)).map(({ rows }) => ({ companyId: rows[0]!.company_id, name: rows[0]!.unit,
+          departments: rows.map(({ department, people, finished }) => ({ department, people, finished })) })),
+      }),
+    });
   }
-  return { cycle, leaders };
+  return { cycle, candidates };
 }
 
 export const progressKind = (p: GradehProgress) => GH_PROG_KIND[p.kind];
