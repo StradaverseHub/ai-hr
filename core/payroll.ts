@@ -11,12 +11,12 @@ import {readPayrollComponentInputsTx,readPayrollIndividualLedgerTx,readPayrollAt
 import {payFormulaRowInputs} from '../lib/pay-formula-input';
 import {repriceIndividualLedgerTx,PayItemFormulaRepriceError,type RepricedPayItem} from '../packs/payroll/individual-calculation';
 import { captureRunInputsAtProcessingTx } from './payroll-audit/inputs';
-import {eligibleWorkingDays,payrollBasicSplit,payrollRateBasic,payrollRoundAmount as roundAmount,type PayrollBasicSplit} from '../lib/payroll-basic';
+import {eligibleWorkingDays,payrollBasicSplit,payrollRateBasic,type PayrollBasicSplit} from '../lib/payroll-basic';
+import {payablePayItemAmount,payItemAmountBeforeSingleRounding,roundPayItemAmount,type PayItemProration} from '../lib/pay-item-rounding';
 import {preparePayFormulaRuntimeTx} from './pay-formula-runtime';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
-import {divideFormulaDecimal,applyFormulaAmount} from '../lib/pay-formula-language';
+import {divideFormulaDecimal} from '../lib/pay-formula-language';
 import {payrollProrationRatio,payrollRowProrationRatio} from '../lib/payroll-proration';
-import {payrollProrationFactor as prorationFactor} from '../lib/payroll-proration';
 import {z} from 'zod';
 import {ReviewedPayrollReopenSourceReceipt} from '../lib/assistant-actions/reviewed-payroll-reopen-contract';
 import {processingTaxHoldsTx,runTaxSkippedSql,taxHeldRowsTx,type TaxHeldEmployee} from './payroll-tax-holds';
@@ -873,7 +873,7 @@ export type SkippedEmployee = {
  *
  * r369 (item eb949191) ADDS THE TWO REGULAR-RUN CAUSES. Until this round only an additional run ever
  * skipped anybody; a REGULAR run over an employee with no monthly basic and nothing payable wrote a
- * payslip BELOW ZERO and filed a zero wage with the agencies (see the arithmetic in the skip block).
+ * payslip and filed a zero wage with the agencies (see the reasons in the skip block).
  *
  *   • NOTHING_PAYABLE_THIS_PERIOD — a regular run: the salary record names no monthly basic and not one
  *                                  of the run's money doors carries a positive line for them this period.
@@ -937,10 +937,9 @@ export const EXCLUDE_TOIL_BANKED_DAYS = sql`not exists (
      and ta.worked_date = ${attendance.attendanceDate}
      and ta.status not in ('lapsed', 'reversed'))`;
 
-// Per-component payable-amount rounding (ADR-0035 1A, #15). 'none' keeps exact 2dp (legacy ⇒ the gated
-// path stays byte-identical when no component opts in); up/down/nearest round to a whole ringgit. This
-// only shapes a component's own cash amount — statutory contribution rounding is untouched.
-
+// Per-component payable-amount rounding (ADR-0035 1A, #15; 80728604) is lib/pay-item-rounding.ts: one exact-decimal
+// function, applied once to the full calculated amount. It only shapes a component's own cash amount — Basic Salary,
+// statutory contribution rounding and the company's rounding of total pay are untouched.
 
 // Wave 2C (ADR-0024): an additional same-month run's statutory contribution is the INCREMENT of the
 // cumulative month — re-run the month with/without this run's additional remuneration and take the
@@ -6372,6 +6371,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       validFrom?: string;
       validTo?: string | null;
       prorationRatio?: { numerator: number; denominator: number };
+      // 80728604 — a one-off row whose saved amount is final money (lib/pay-item-rounding.ts PayItemRowAmount).
+      settled?: boolean;
       sourceId?: string;
       inputQuantity?: { qty: number; unit: string | null };
       eaFormLine?: string | null;
@@ -6545,6 +6546,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
                 prorates: t.calculationMethod!=null||postEmploymentIds.has(t.employmentId)||attendanceLineKind(t)!==null?false:(t.compProrates ?? false),
                 prorateOverride: null,
                 rule: t.compRule?.kind==='formula_builder'&&(t.calculationMethod==null)?t.compRule:null, // keyed amount is authoritative — never re-derive via a catalog rule
+                // 80728604 — the saved amount was rounded by the item's Rounding when it was priced, or a person typed
+                // it: it is paid as saved. Only a row this run works out by formula is rounded here.
+                settled: !(t.compRule?.kind==='formula_builder'&&t.calculationMethod==null),
                 // r168 verification — a BATCH row. Forcing rule:null here is what let it satisfy the
                 // fixed_allowances aggregate; this says plainly that it is a one-off, not a recurring
                 // catalog allowance, so the aggregate skips it.
@@ -6687,7 +6691,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       /**
        * a96d320c — THE QUANTITY AND THE UNIT RATE THE ITEM'S RULE MULTIPLIED, stamped at generate time.
        *
-       * Present ONLY when `round2(qty × rate)` is the `amount` beside it, so the two factors always
+       * Present ONLY when qty × rate, to the sen, is the `amount` beside it, so the two factors always
        * explain the figure on the same line. Absent on every payslip written before this shipped, on
        * every item with no rule or a `fixed` / `percent_of` / `flat_capped` / `formula` rule, and on any
        * line where proration or a rounding method moved the amount away from the product.
@@ -6751,6 +6755,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const earningsOf = async (
       e: (typeof emps)[number],
       factor: number,
+      /** The same factor as days over days: what a Pay Item amount is prorated by before it is rounded (80728604). */
+      ratio: PayItemProration,
     ): Promise<{
       basicRaw: number; basicGross: number; allowanceApplied: number; hrdfAllowApplied: number;
       overtime: number; bonus: number; reimburse: number; deduct: number;
@@ -7086,17 +7092,16 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const orpBasic = unpaidRateBasicOf(e.employmentId, compensationBasic);
       rscope.orpTotals = { basic: orpBasic, members: orpMembers };
       const builderComponents=comps.some(c=>c.rule?.kind==='formula_builder');
-      const ratio=builderComponents?payrollProrationRatio(payPeriod,segHiredOn(e),segTerminatedOn(e),prorationOptsByEmp.get(e.employmentId)):null;
-      const exactFactor=ratio?divideFormulaDecimal(String(ratio.numerator),String(ratio.denominator)):'1';
+      const exactFactor=builderComponents?divideFormulaDecimal(String(ratio.numerator),String(ratio.denominator)):'1';
       const effectivePaidBasic=dailyPayByEmp.get(e.employmentId)?.basic??hourlyPayByEmp.get(e.employmentId)?.basic;
       const formulaRuntime=builderComponents?await preparePayFormulaRuntimeTx(tx,ctx,{companyId:batch.companyId,employmentId:e.employmentId,period:payPeriod,cycleId:batch.payrollCycleId??'',asOf:payWindowByEmp.get(e.employmentId)?.to??periodEnd,currentCode:'',input:'0'},
-        {components:comps,scope:rscope,basic:String(e.basic??'0'),proratedBasic:String(effectivePaidBasic??basicGross),legacyFactor:factor,factor:exactFactor,batchId:batch.id}):null;
+        {components:comps,scope:rscope,basic:String(e.basic??'0'),proratedBasic:String(effectivePaidBasic??basicGross),ratio,factor:exactFactor,batchId:batch.id}):null;
       if(formulaRuntime)rscope.formulaBuilder=formulaRuntime.runtime;
       const resolvedByIdx = resolvePayComponentSet(comps, rscope);
       if(formulaRuntime)formulaRefsByEmp.set(e.employmentId,await formulaRuntime.record());
       // db45b286 — the Unpaid Leave ORP, from this month's rows only: a row carried from before the 1st (below) never was in
       // this rate. A month row with no paid day stays in it, as it always was; it only stops paying.
-      const orpUnpaidLeave = sumOrpTotal(orpBasic, comps.map((c, ci) => ({ code: c.code, amount: resolvedByIdx[ci], rounding: c.rounding })), orpMembers.unpaid_leave_orp).total;
+      const orpUnpaidLeave = sumOrpTotal(orpBasic, comps.map((c, ci) => ({ code: c.code, amount: resolvedByIdx[ci], rounding: c.rounding, settled: c.settled })), orpMembers.unpaid_leave_orp).total;
 
       // 5bca6164 — the prorating rule-free rows a salary cut-off window owns before the 1st come after the month's items.
       // They are not in the resolved set (their amount is the stored amount), so no aggregate or formula read sees them.
@@ -7111,10 +7116,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // byte-identical to the prior `c.prorates` behaviour. `factor` is the EA-1955 join/resign tenure
         // factor (prorate ON = proportional for a mid-period joiner/resigner, OFF = full amount).
         // 5bca6164 — a prorating row whose own Start Date or End Date cuts into the paid days carries its own ratio
-        // (same formula, divisor, working-day basis and window); every other row uses `factor` exactly as before.
-        const prorate = c.prorateOverride ?? c.prorates;
-        const rowFactor = c.prorationRatio ? c.prorationRatio.numerator / c.prorationRatio.denominator : factor;
-        const applied = c.rule?.kind==='formula_builder'?Number(formulaRuntime!.applied.get(c)):roundAmount(prorate ? resolved * rowFactor : resolved, c.rounding);
+        // (same formula, divisor, working-day basis and window); every other row uses the period's own.
+        // 80728604 — prorated by the days themselves and rounded ONCE, from the full calculated amount.
+        const proration = (c.prorateOverride ?? c.prorates) ? c.prorationRatio ?? ratio : null;
+        const applied = Number(c.rule?.kind==='formula_builder'?formulaRuntime!.applied.get(c):payablePayItemAmount({ amount: resolved, rounding: c.rounding, settled: c.settled }, proration));
         // 5bca6164 — no paid day inside the row's own window: it pays nothing and prints no line (below).
         const noPaidDay = c.prorationRatio?.numerator === 0;
         // 2333b7fb/0253dc7c — the ticks ride the line from the row this run folded (see the type).
@@ -7129,13 +7134,14 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // THE EQUALITY IS THE PERMISSION TO PRINT. Stamped only when the rounded quantity times the rate
         // IS the amount on the line, which is the reader's own arithmetic. That single condition rules out
         // every case where the factors would not explain the figure, without enumerating them: a prorated
-        // item (`applied` is `resolved × factor`), a component whose rounding method moved it to a whole
-        // ringgit, a `per_hour` item on an employee with no attendance hours. No detail ⇒ the line prints
-        // as it does today.
+        // item (`applied` is `resolved × factor`), a component whose rounding method moved it to 5 sen or a
+        // whole ringgit, a `per_hour` item on an employee with no attendance hours. No detail ⇒ the line
+        // prints as it does today. 80728604 — the sen may be reached by cutting (Exact) or by the nearest sen
+        // (Nearest cent, and a row saved before Exact cut). Either way the amount is its own quantity times its rate.
         const qr = payRuleQuantityAndRate(c.rule, rscope);
         const qrQty = qr ? round2(qr.qty) : 0;
         const rateDetail =
-          qr && qrQty > 0 && round2(qrQty * qr.rate) === applied
+          qr && qrQty > 0 && (['none', 'nearest_cent'] as const).some((toSen) => Number(roundPayItemAmount(qrQty * qr.rate, toSen)) === applied)
             ? { qty: qrQty, rate: qr.rate, unit: qr.unit }
             : null;
         currentLine = { code: c.code, name: c.name, amount: applied, displayCategory: c.displayCategory ?? null, ...(c.inputQuantity ? { inputQuantity: c.inputQuantity } : {}), buckets: [], epf: c.epf, socso: c.socso, pcb: c.pcb, hrdf: c.hrdf, ...(rateDetail ? { detail: rateDetail } : {}) };
@@ -7158,7 +7164,11 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           const savedRecurring=isAdditionalRun && !c.oneOff && earlier?.regularEntries
             ? earlier.regularEntries.find(x=>x.code===c.code && x.sourceId===c.sourceId) : undefined;
           if(isAdditionalRun && !c.oneOff && earlier?.regularEaEntries && !savedEa && applied>0)throw new NonCashBenefitConfigurationError(c.code,'month_baseline_unavailable');
-          if(savedEa && (savedEa.subjectPCB!==c.pcb || savedEa.kind!==benefitKind || savedEa.entered!==applied || savedEa.eaFormLine!==(c.eaFormLine??null) || (savedEa.exemptionCode??null)!==c.pcbExemptionCode)) throw new NonCashBenefitConfigurationError(c.code,'month_baseline_unavailable');
+          // 80728604 — a regular run processed before a Pay Item was rounded once saved the same benefit up to a sen or a ringgit away.
+          const toNearestCent=formulaRuntime?.nearestCent.get(c);
+          const sameBenefit=savedEa && (savedEa.entered===applied || savedEa.entered===Number(toNearestCent===undefined
+            ? payItemAmountBeforeSingleRounding(resolved,c.rounding,proration) : payItemAmountBeforeSingleRounding(toNearestCent,c.rounding)));
+          if(savedEa && (savedEa.subjectPCB!==c.pcb || savedEa.kind!==benefitKind || !sameBenefit || savedEa.eaFormLine!==(c.eaFormLine??null) || (savedEa.exemptionCode??null)!==c.pcbExemptionCode)) throw new NonCashBenefitConfigurationError(c.code,'month_baseline_unavailable');
           let exempt=0,taxable=applied;
           if(savedEa){
             if(c.pcb && c.pcbExemptionCode)recordExemption(c.pcbExemptionCode,'pcb',earlierExemptionLimits.get(e.employmentId)?.get(c.pcbExemptionCode)??null,c.name,savedEa.exemptAmount);
@@ -7446,29 +7456,21 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // A Director paid fees quarterly has no monthly basic salary. Until this round a zero basic was a
     // pre-flight BLOCKER, so one such employee stopped the whole company's run; the reporter rejected
     // that (the batch is all-or-nothing, and they were right). What a zero basic must NOT become instead
-    // is a processed payslip, and this is the arithmetic that decides it — verified, not assumed:
+    // is a processed payslip: it files a zero wage with the agencies for a month the person was not paid,
+    // and a waiting deduction would take its net below zero (`statDeductions` above is EXPLICITLY never
+    // clamped; see its own comment: a 2,000 zakat election against a 1,000 basic gave a net of -1,116.65).
     //
-    //   `bandFor` (localization/my/payroll.ts) returns the FIRST band for a wage of 0 and never falls off
-    //   the bottom of the table, and `statDeductions` above is EXPLICITLY never clamped (see its own
-    //   comment: a 2,000 zakat election against a 1,000 basic produced a net of -1,116.65). At a zero
-    //   wage EPF is nil (Part A/E first bands) and PCB is 0 (the P <= 5000 short-circuit), but SOCSO
-    //   employee is RM0.10, EIS employee RM0.05, and SKBBK — where the employee is subject to it — a
-    //   further RM0.20. So processing them writes a payslip whose NET IS BELOW ZERO, and files a zero
-    //   wage with PERKESO for a month the person was not paid.
-    //
-    //   ⚠️ THE FIGURE IS -0.15 BY DEFAULT, NOT -0.35, and the plan told the reporter "roughly 35 sen".
-    //   `employee_statutory_my.subject_to_skbbk` DEFAULTS FALSE (db/schema.ts), so the ordinary profile
-    //   nets 0.10 + 0.05 = -0.15 and only an employee ticked subject to SKBBK reaches -0.35. Both are
-    //   below zero, which is the whole point, but do not quote 0.35 as the universal figure.
-    //   test/r369-zero-basic-skip.test.ts asserts BOTH against real processed payslips, so nobody can
-    //   "simplify" this predicate later on the belief that a zero-gross payslip costs nothing.
+    //   Board db78f269 — the statutory part of that arithmetic is gone. SOCSO, SKBBK and EIS used to charge
+    //   their first row on a zero wage, so the payslip netted -0.15 (-0.35 with SKBBK). Their tables start at
+    //   RM0.01 now, and a processed zero-wage payslip nets 0.00. The skip stays: the zero filing and the
+    //   deduction case are still real. test/r369-zero-basic-skip.test.ts asserts both figures on real payslips.
     //
     // ── THE R226 BIAS INVERTS HERE, AND THIS IS THE ONE PLACE IT DOES ─────────────────────────────
     // The additional-run skip below records the rule "THE BIAS MUST POINT AT PROCESSING: a false 'has
     // something' costs one zero payslip, which is exactly today's behaviour; a false 'has nothing' costs
     // somebody their money." That reasoning is correct THERE and false HERE, and the difference is the
     // population. For an employee whose gross would be zero a false "has something" does not cost one
-    // harmless zero payslip — it costs a payslip BELOW ZERO and a zero wage filed with an agency. So for
+    // harmless zero payslip — it files a zero wage with an agency, and a deduction puts it BELOW ZERO. So for
     // this population the bias points at skipping, and the asymmetry is drawn on ONE line:
     //
     //   • A DEDUCTION NEVER KEEPS THEM IN THE RUN. `hasWork`'s door (b) counts loan, TP1 and zakat, which
@@ -7681,8 +7683,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     //     ⚠️ r369 — THIS RULE INVERTS FOR THE REGULAR-RUN POPULATION, and the inversion is real rather
     //     than a preference. Here every skipped employee HAS a basic salary, so a false "has something"
     //     really does cost only one harmless zero payslip. For an employee with NO monthly basic it costs a
-    //     payslip whose net is BELOW ZERO (SOCSO/EIS have no zero band) and a zero wage filed with the
-    //     agencies for a month nobody was paid. So the regular-run predicate points its bias the other way
+    //     zero wage filed with the agencies for a month nobody was paid, and a net BELOW ZERO when a deduction
+    //     is waiting. So the regular-run predicate points its bias the other way
     //     and refuses to let a DEDUCTION keep somebody in the run. See `regularRunNothingPayable` above for
     //     the arithmetic and for the one thing that does still count, an unresolved ruled earning.
     //
@@ -7948,7 +7950,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // own segment length. `prorationSettings` deliberately still reads the REAL hire/termination dates
       // (isHire / isResign above): a transfer is not a resignation, and it must not silently switch an
       // employer onto their "Resigned Employee Basic Salary Formula".
-      const factor = postEmployment?1:prorationFactor(payPeriod, segHiredOn(e), segTerminatedOn(e), prorationOptsByEmp.get(e.employmentId));
+      const prorationRatio = postEmployment?{numerator:1,denominator:1}:payrollProrationRatio(payPeriod, segHiredOn(e), segTerminatedOn(e), prorationOptsByEmp.get(e.employmentId));
+      const factor = prorationRatio.numerator / prorationRatio.denominator;
       // 2.1.2 — a daily-rated employee is paid rate × eligible days; the monthly proration basis does not apply.
       // Surface the eligible-day count as `daysWorked` (a real day count, not factor×dim) for the daily path.
       const daily = dailyPayByEmp.get(e.employmentId) ?? null;
@@ -7958,7 +7961,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const daysWorked = postEmployment?0:daily ? daily.eligibleDays : Math.round(factor * dim); // proration basis surfaced on the payslip
       // Earnings come from the typed components (flag on) or compensation + payroll_input (flag off).
       // Either way these reproduce the same variables, so the agency-base math below is unchanged.
-      const en = await earningsOf(e, factor);
+      const en = await earningsOf(e, factor, prorationRatio);
       // d8da094f — a month with more than one Basic Salary rate: `en.basicGross` is already the sum of its
       // parts (payrollBasicSplit), and the per-day valuations below (unpaid leave, absence) use the rates
       // weighted by the days each was paid. Daily and hourly modes override both, as before.

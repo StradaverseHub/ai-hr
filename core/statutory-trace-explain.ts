@@ -21,6 +21,9 @@ import { z } from 'zod';
 
 const money = z.number();
 const nonneg = z.number().nonnegative();
+// Board db78f269 — every scheme's `notApplicable` may also say `no_wage`: no wages for that contribution in the month,
+// so no row was read. Additive: a trace written before it has the other reasons only, and a first row it recorded as
+// starting at 0 is shown as it was recorded.
 const band = z.object({ from: nonneg, upTo: nonneg, aboveTable: z.literal(true).optional() });
 const lookup = z.object({
   method: z.enum(['schedule_row', 'schedule_formula', 'flat_rate', 'no_contribution', 'exempt', 'election_working']),
@@ -53,7 +56,7 @@ const epfTrace = lookup.extend({
     normal: z.object({ employee: nonneg, employer: nonneg }),
     bonus: z.object({ employee: nonneg, employer: nonneg }),
   }).optional(),
-  notApplicable: z.enum(['age_75_plus', 'exempt']).optional(),
+  notApplicable: z.enum(['age_75_plus', 'exempt', 'no_wage']).optional(),
   manualEmployee: z.literal(true).optional(),
   manualEmployer: z.literal(true).optional(),
 });
@@ -73,10 +76,10 @@ const socsoCategoryBasis = z.object({
   entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   entryAge: z.number().int().nonnegative().nullable(),
 });
-const socsoTrace = z.object({ ...scheduleShape, category: z.union([z.literal(1), z.literal(2)]), notApplicable: z.enum(['not_subject', 'category_none']).optional(),
+const socsoTrace = z.object({ ...scheduleShape, category: z.union([z.literal(1), z.literal(2)]), notApplicable: z.enum(['not_subject', 'category_none', 'no_wage']).optional(),
   categoryBasis: socsoCategoryBasis.optional() });
-const skbbkTrace = z.object({ ...scheduleShape, notApplicable: z.enum(['not_subject', 'not_in_ruleset']).optional() });
-const eisTrace = z.object({ ...scheduleShape, notApplicable: z.enum(['age_60_plus', 'non_citizen', 'category_none', 'not_eligible']).optional() });
+const skbbkTrace = z.object({ ...scheduleShape, notApplicable: z.enum(['not_subject', 'not_in_ruleset', 'no_wage']).optional() });
+const eisTrace = z.object({ ...scheduleShape, notApplicable: z.enum(['age_60_plus', 'non_citizen', 'category_none', 'not_eligible', 'no_wage']).optional() });
 // Board f9b437f4 revision 3 — who SOCSO and EIS treated as Malaysian, and why. Optional: every trace written before
 // revision 3 has none (those followed EPF citizenship, and the explanation says so from `epf.citizenship`).
 const socsoEisResidency = z.object({

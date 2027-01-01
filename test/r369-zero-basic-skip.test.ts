@@ -14,14 +14,13 @@
  *   3. BEING LEFT OUT IS NEVER SILENT. Three surfaces, all pinned here.
  *
  * ── THE LOAD-BEARING ASSERTION, AND WHY IT IS A FIGURE AND NOT A FEELING ────────────────────────────
- * The alternative to skipping is not a harmless zero payslip. `bandFor` returns the FIRST band for a wage
- * of nothing and never falls off the bottom of the table, and `statDeductions` is explicitly never clamped,
- * so a gross of zero produces a NET BELOW ZERO — and files a zero wage with PERKESO for a month nobody was
- * paid. Arm 3 asserts that payslip and its exact net against a REAL processed run, in both statutory
- * configurations, so nobody can "simplify" the predicate later on the belief that a zero-gross payslip
- * costs nothing. It is reached through an HOURLY employee with a positive rate and no worked hours — a
- * shape the kernel still processes today and deliberately does NOT skip (rate × time is the only thing that
- * could pay them, so their record is not the no-monthly-basic case).
+ * The alternative to skipping is a payslip of nothing, and a zero wage filed with the agencies for a month
+ * nobody was paid; `statDeductions` is explicitly never clamped, so a waiting deduction takes its net below
+ * zero. Arm 3 asserts that payslip and its exact figures against a REAL processed run, in both statutory
+ * configurations (0.00 since board db78f269; SOCSO and EIS used to charge their first row). It is reached
+ * through an HOURLY employee with a positive rate and no worked hours — a shape the kernel still processes
+ * today and deliberately does NOT skip (rate × time is the only thing that could pay them, so their record
+ * is not the no-monthly-basic case).
  *
  * ── WHAT IS DELIBERATELY *NOT* CHANGED, PINNED HERE SO A LATER ROUND CANNOT DRIFT IT ───────────────
  *   • A DAILY employee with no rate still BLOCKS the run (arm 5). That refusal was never in dispute.
@@ -521,20 +520,17 @@ describe('r369 · a REGULAR run over somebody with no basic and nothing payable'
     ]);
   });
 
-  it('WHAT THE SKIP PREVENTS: a gross of nothing is a payslip BELOW zero, and a zero wage filed', async () => {
+  it('WHAT THE SKIP PREVENTS: a gross of nothing is a payslip of nothing, and a zero wage filed', async () => {
     // Reached WITHOUT disabling the skip, through the one gross-zero shape the kernel still processes: an
     // HOURLY employee with a positive rate and no worked hours. Their record is not the no-monthly-basic
     // case (rate × time is the only thing that could pay them), so `regularRunNothingPayable` returns null
-    // for them and the run writes their payslip — which is precisely why this figure is reachable and why
-    // the predicate must never be "simplified" into letting a zero-basic employee through.
+    // for them and the run writes their payslip.
     //
-    // WHY IT IS BELOW ZERO: EPF's first band is NIL and PCB short-circuits at P <= 5000, but SOCSO's
-    // employee column starts at RM0.10, EIS at RM0.05 and SKBBK at RM0.20 — `bandFor` returns the FIRST
-    // band for a wage of nothing and never falls off the bottom — and `statDeductions` is explicitly never
-    // clamped. BOTH statutory configurations are asserted because `subject_to_skbbk` DEFAULTS FALSE: the
-    // ordinary profile nets -0.15 and only an employee ticked subject to SKBBK reaches -0.35. The plan
-    // told the reporter "roughly 35 sen below zero", which is the SKBBK-subject figure and NOT the
-    // default one; both are below zero, which is what the skip exists for, but -0.35 is not universal.
+    // CHANGED ON PURPOSE BY BOARD db78f269. These payslips used to net -0.15 (-0.35 with SKBBK), because
+    // SOCSO, EIS and SKBBK charged their first row on a wage of nothing. Their tables start at RM0.01, so no
+    // wages are charged nothing and the net is 0.00, in BOTH statutory configurations (`subject_to_skbbk`
+    // DEFAULTS FALSE). The skip stays for what is left: a payslip and a zero wage on the month's returns for
+    // somebody nobody paid, and a net below zero as soon as a deduction is waiting (the next case).
     const a = adminCtx(base);
     const noSkbbk = await hire(a, 'Hourly Hana', { basicSalary: 4000, payMode: 'hourly', rateAmount: 20 });
     const withSkbbk = await hire(
@@ -552,26 +548,21 @@ describe('r369 · a REGULAR run over somebody with no basic and nothing payable'
     await generatePayslips(a, { batchId });
 
     const byEmp = new Map((await slipsOn(batchId)).map((s) => [s.employmentId, s]));
-    for (const [id, expectedNet] of [
-      [noSkbbk.employmentId, -0.15],
-      [withSkbbk.employmentId, -0.35],
-    ] as const) {
+    for (const id of [noSkbbk.employmentId, withSkbbk.employmentId]) {
       const slip = byEmp.get(id)!;
       expect(Number(slip.grossPay), 'no worked hours ⇒ nothing to pay').toBe(0);
-      // THE FIGURE. A payslip that owes the employee money, and a zero wage on the month's PERKESO return.
-      expect(Number(slip.netPay), `net at a zero wage (skbbk=${expectedNet === -0.35})`).toBeCloseTo(expectedNet, 2);
+      expect(Number(slip.netPay), 'and nothing to take').toBe(0);
       const st = slip.statutory as Record<string, number>;
-      expect(Number(st.epfEmployee), 'EPF first band is NIL').toBe(0);
       expect(Number(st.pcb), 'PCB short-circuits below P = 5000').toBe(0);
-      expect(Number(st.socsoEmployee), 'SOCSO has no zero row — the first band is charged').toBeCloseTo(0.1, 2);
-      expect(Number(st.eisEmployee), 'EIS has no zero row either').toBeCloseTo(0.05, 2);
+      // Present and zero, for the employee and for the employer.
+      expect([st.epfEmployee, st.epfEmployer, st.socsoEmployee, st.socsoEmployer, st.socsoSkbbk, st.eisEmployee, st.eisEmployer])
+        .toEqual([0, 0, 0, 0, 0, 0, 0]);
     }
-    expect(Number((byEmp.get(withSkbbk.employmentId)!.statutory as Record<string, number>).socsoSkbbk)).toBeCloseTo(0.2, 2);
   });
 
   it('a DEDUCTION does not keep them in the run, and says so in its own words', async () => {
     // r226's rule "the bias must point at processing" INVERTS for this population: a false "has something"
-    // here is not one harmless zero payslip, it is the payslip above. A deduction-only case is therefore
+    // here is a zero wage filed and, with a deduction, a net below zero. A deduction-only case is therefore
     // skipped — with its own reason, because "nothing was keyed for you" is false beside a TP1 the operator
     // can see on the screen they keyed it on.
     const a = adminCtx(base);

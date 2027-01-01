@@ -6,8 +6,8 @@
  * Fictional data only. EXPECTED FIGURES ARE HAND-WORKED LITERALS from the approved plan, never read back from the code:
  *   Basic 3,000; Travel 500 recurring (both boxes); Commission 300 (unpaid leave only) and Telephone 100 (overtime only),
  *   both entered for October 2026 only. Unpaid Leave ORP 3,800; Overtime ORP 3,600.
- *   Overtime at 1.5 for ten hours = total / 26 / 8 × 1.5 × 10 = total × 15 / 208:
- *     3,000 → 216.35 · 3,500 → 252.40 · 3,600 → 259.62 · 3,700 → 266.83 · 3,800 → 274.04 · 4,000 → 288.46
+ *   Overtime at 1.5 for ten hours = total / 26 / 8 × 1.5 × 10 = total × 15 / 208, cut after two decimals (Exact, 80728604):
+ *     3,000 → 216.34 · 3,500 → 252.40 · 3,600 → 259.61 · 3,700 → 266.82 · 3,800 → 274.03 · 4,000 → 288.46
  * October 2026 has 31 days.
  */
 import { randomUUID } from 'node:crypto';
@@ -140,9 +140,9 @@ describe('db45b286 — the figures of the approved plan, the same everywhere', (
     await enter(e, 'COMMISSION_X', { amount: 300 });
     expect(await shown(e), 'an item for unpaid leave only changes no overtime').toBe('252.40');
     await enter(e, 'TELEPHONE', { amount: 100 });
-    expect(await shown(e)).toBe('259.62');
+    expect(await shown(e)).toBe('259.61');
     const ot = await enter(e, 'OT15', { hours: 10 });
-    expect(await amountOf(ot)).toBe('259.62');
+    expect(await amountOf(ot)).toBe('259.61');
 
     const ask = (ref: 'unpaid_leave_orp' | 'overtime_orp') => previewPayRule(ctx, { code: 'NEW_ITEM', rule: formula({ ref }), kind: 'allowance', prorates: false, employmentId: e, periodStart: '2026-10-01', periodEnd: '2026-10-31' });
     expect(await ask('unpaid_leave_orp')).toMatchObject({ ok: true, amount: 3800, orpTotals: { unpaid_leave_orp: total(3000, [['COMMISSION_X', 300], ['TRAVEL', 500]], 3800) } });
@@ -156,8 +156,8 @@ describe('db45b286 — the figures of the approved plan, the same everywhere', (
     expect(test.orpTotals).toEqual({ unpaid_leave_orp: total(3000, [['COMMISSION_X', 300], ['TRAVEL', 500]], 3800), overtime_orp: total(3000, [['TELEPHONE', 100], ['TRAVEL', 500]], 3600) });
 
     const batchId = await processed();
-    expect(await line(batchId, e, 'OT15')).toEqual([259.62]);
-    expect(await amountOf(ot)).toBe('259.62');
+    expect(await line(batchId, e, 'OT15')).toEqual([259.61]);
+    expect(await amountOf(ot)).toBe('259.61');
   }, 120_000);
 
   it('nothing entered counts as nothing, and another month, another cycle and another employee do not count', async () => {
@@ -166,11 +166,11 @@ describe('db45b286 — the figures of the approved plan, the same everywhere', (
     await enter(e, 'TELEPHONE', { amount: 100, period: '2026-09' });
     await enter(e, 'TELEPHONE', { amount: 100, cycleId: otherCycle });
     await enter(other, 'TELEPHONE', { amount: 100 });
-    expect(await shown(e), 'Basic Salary alone').toBe('216.35');
+    expect(await shown(e), 'Basic Salary alone').toBe('216.34');
     const ot = await enter(e, 'OT15', { hours: 10 });
     const batchId = await processed();
-    expect(await line(batchId, e, 'OT15')).toEqual([216.35]);
-    expect(await amountOf(ot)).toBe('216.35');
+    expect(await line(batchId, e, 'OT15')).toEqual([216.34]);
+    expect(await amountOf(ot)).toBe('216.34');
   }, 120_000);
 
   it('several entries of one item add up, and an item worked out by a formula counts at its amount', async () => {
@@ -180,9 +180,9 @@ describe('db45b286 — the figures of the approved plan, the same everywhere', (
     // Attendance bonus: 50 an hour for 4 hours = 200, ticked for overtime. 3,000 + 500 + 100 + 200 = 3,800.
     await save('ATT_BONUS', { orpOvertime: true, rule: { kind: 'per_hour', rate: 50 } });
     await enter(e, 'ATT_BONUS', { hours: 4 });
-    expect(await shown(e)).toBe('274.04');
+    expect(await shown(e)).toBe('274.03');
     await enter(e, 'OT15', { hours: 10 });
-    expect(await line(await processed(), e, 'OT15')).toEqual([274.04]);
+    expect(await line(await processed(), e, 'OT15')).toEqual([274.03]);
   }, 120_000);
 });
 
@@ -194,8 +194,8 @@ describe('db45b286 — entries, ticks and reprocessing (D7)', () => {
     await enter(e, 'TELEPHONE', { amount: 100 });
     expect(await amountOf(ot), 'the stored entry does not move by itself').toBe('252.40');
     const batchId = await processed();
-    expect(await amountOf(ot)).toBe('259.62');
-    expect(await line(batchId, e, 'OT15')).toEqual([259.62]);
+    expect(await amountOf(ot)).toBe('259.61');
+    expect(await line(batchId, e, 'OT15')).toEqual([259.61]);
   }, 120_000);
 
   it('adding, changing and deleting an entry of a ticked item, and changing a tick, each ask for the open payroll again', async () => {
@@ -206,14 +206,14 @@ describe('db45b286 — entries, ticks and reprocessing (D7)', () => {
     const pay = async () => { expect(await marked(batchId, e)).toBe(true); expect((await reprocess(batchId, e)).status).toBe('reprocessed'); expect(await marked(batchId, e)).toBe(false); return (await line(batchId, e, 'OT15'))[0]; };
 
     const telephone = await enter(e, 'TELEPHONE', { amount: 100, run: batchId });
-    expect(await pay()).toBe(259.62);
+    expect(await pay()).toBe(259.61);
     await updateIndividualTxn(ctx, { id: telephone, amount: 200 });
-    expect(await pay()).toBe(266.83);
+    expect(await pay()).toBe(266.82);
     await deleteIndividualTxn(ctx, { id: telephone });
     expect(await pay()).toBe(252.4);
     // Untick Travel for overtime: Basic Salary alone.
     await edit('TRAVEL', { orpUnpaidLeave: true });
-    expect(await pay()).toBe(216.35);
+    expect(await pay()).toBe(216.34);
   }, 180_000);
 
   it('an import confirms the amounts its check showed, and processing counts the whole file', async () => {
@@ -230,8 +230,8 @@ describe('db45b286 — entries, ticks and reprocessing (D7)', () => {
     const ot = (await ledger(e)).find((r) => r.componentId === ids.OT15)!;
     expect(ot.amount, 'the figure of the check, before the file was written').toBe('252.40');
     const batchId = await processed();
-    expect(await line(batchId, e, 'OT15')).toEqual([259.62]);
-    expect(await amountOf(ot.id)).toBe('259.62');
+    expect(await line(batchId, e, 'OT15')).toEqual([259.61]);
+    expect(await amountOf(ot.id)).toBe('259.61');
   }, 120_000);
 
   it('a closed month stays the same byte for byte after its ticks, entries and pay change', async () => {
@@ -296,10 +296,10 @@ describe('db45b286 — part months and other pay (D5)', () => {
     await terminateEmployment(ctx, { employmentId: leaver, terminationDate: '2026-10-15' });
     for (const [e, date] of [[joiner, '2026-10-20'], [leaver, '2026-10-10']] as const) {
       await enter(e, 'TELEPHONE', { amount: 100, date });
-      expect(await amountOf(await enter(e, 'OT15', { hours: 10, date })), '3,100 + 500 + 100 = 3,700').toBe('266.83');
+      expect(await amountOf(await enter(e, 'OT15', { hours: 10, date })), '3,100 + 500 + 100 = 3,700').toBe('266.82');
     }
     const batchId = await processed();
-    for (const e of [joiner, leaver]) expect(await line(batchId, e, 'OT15')).toEqual([266.83]);
+    for (const e of [joiner, leaver]) expect(await line(batchId, e, 'OT15')).toEqual([266.82]);
     // The salary itself is paid for the days worked: 3,100 × 16 / 31 and 3,100 × 15 / 31.
     expect([(await slipOf(batchId, joiner)).basicSalary, (await slipOf(batchId, leaver)).basicSalary]).toEqual(['1600.00', '1500.00']);
   }, 180_000);
@@ -325,7 +325,7 @@ describe('db45b286 — part months and other pay (D5)', () => {
     const batchId = await processed();
     const earned = Number((await slipOf(batchId, e)).basicSalary);
     expect(earned).toBeGreaterThan(0);
-    expect(await line(batchId, e, 'OT15')).toEqual([Math.round(((earned + 100) * 15 * 100) / 208) / 100]);
+    expect(await line(batchId, e, 'OT15')).toEqual([Math.floor(((earned + 100) * 15 * 100) / 208) / 100]);
   }, 120_000);
 });
 
@@ -379,7 +379,7 @@ describe('db45b286 — Pay Formula Builder', () => {
     await save('FB_READER', { rule: { kind: 'formula_builder', formulaId: 'OT_ORP', dependencies: [] }, orpOvertime: true });
     await enter(e, 'TELEPHONE', { amount: 100 });
     const ot = await enter(e, 'FB_READER', { hours: 10, builder: true });
-    expect(await amountOf(ot)).toBe('259.62');
+    expect(await amountOf(ot)).toBe('259.61');
     // Tick Commission for overtime as well, with 100 entered: 3,700.
     await enter(e, 'COMMISSION_X', { amount: 100 });
     await edit('COMMISSION_X', { orpOvertime: true, orpUnpaidLeave: true });
@@ -389,8 +389,8 @@ describe('db45b286 — Pay Formula Builder', () => {
     expect(test.error).toBeNull();
     expect(test.orpTotals!.overtime_orp).toEqual(total(3000, [['COMMISSION_X', 100], ['TELEPHONE', 100], ['TRAVEL', 500]], 3700));
     const batchId = await processed();
-    expect(await line(batchId, e, 'FB_READER')).toEqual([266.83]);
-    expect(await amountOf(ot)).toBe('266.83');
+    expect(await line(batchId, e, 'FB_READER')).toEqual([266.82]);
+    expect(await amountOf(ot)).toBe('266.82');
   }, 120_000);
 });
 

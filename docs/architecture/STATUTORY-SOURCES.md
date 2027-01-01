@@ -406,6 +406,19 @@ to these tables is traceable to the exact runs it affects.
   capped wages → RM11.90, not RM12.00).
 - **History:** 2026.0 used `MY_EIS_RATES` (0.2%) on the capped wage — replaced in 2026.1.
 
+## 4a. Where the EPF, SOCSO, SKBBK and EIS tables start — RM0.01 (board db78f269)
+
+- **As built:** every table starts at **RM0.01**. At wages of RM0.00 or less for the contribution month, no row applies and
+  neither side is charged; each contribution is judged on its own wages, and on the whole month, not on one payroll run.
+  The statutory working records `no_wage` instead of a row. From RM0.01 up every amount is as published. The rule and the
+  "From (RM)" the configuration pages show come from one place, `localization/contribution-band.ts`. Amounts entered by hand
+  stay. Golden test: `test/statutory-from-db78f269.test.ts`.
+- **Before:** the lookup took the first row at RM0.00 too, so SOCSO charged 0.10 / 0.40, SKBBK 0.20 and EIS 0.05 / 0.05.
+- **Basis:** the EPF Third Schedule states "From 0.01" (section 2). For SOCSO, the plan approved on the board
+  cites section 9 of Act 4: a contribution is due only for a month in which wages are payable. SKBBK is charged on the same wages.
+- **Not confirmed:** the matching words in the EIS Act (Act 800), and whether the PERKESO portal accepts a line with zero
+  amounts. The file still lists such a person with zeros, as it did before.
+
 ---
 
 ## 5. Leave entitlements — EA 1955 s.60E / s.60F — ✅ Verified (2026-06-10)

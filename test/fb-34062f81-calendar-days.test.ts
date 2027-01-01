@@ -11,8 +11,8 @@
  *       preview AND the save, and the saved row keeps its date and Days unit.
  *
  * EXPECTED FIGURES ARE THE REPORTER'S OWN, as literals (RM3,000 basic, 1 day): 28-Sep-2026 100.00,
- * 10-Oct-2026 96.77, 15-Feb-2026 107.14, 15-Feb-2024 103.45, 10-Apr-2026 100.00. They are never recomputed
- * with the code under test.
+ * 10-Oct-2026 96.77, 15-Feb-2026 107.14, 15-Feb-2024 103.45 (103.448…: 103.44 on an Exact item since 80728604, 103.45 on
+ * Nearest cent), 10-Apr-2026 100.00. They are never recomputed with the code under test.
  */
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -70,7 +70,7 @@ const ONE_DAY: [date: string, amount: string][] = [
   ['2026-09-28', '100.00'],
   ['2026-10-10', '96.77'],
   ['2026-02-15', '107.14'],
-  ['2024-02-15', '103.45'],
+  ['2024-02-15', '103.44'],
   ['2026-04-10', '100.00'],
 ];
 
@@ -105,7 +105,7 @@ async function hire(b: Base = base) {
   return e;
 }
 
-async function payItem(code: string, name: string, rule: PayRule | null, b: Base = base): Promise<string> {
+async function payItem(code: string, name: string, rule: PayRule | null, b: Base = base, roundingMethod?: 'nearest_cent'): Promise<string> {
   const a = adminCtx(b);
   await upsertPayComponent(a, {
     label: name,
@@ -118,6 +118,7 @@ async function payItem(code: string, name: string, rule: PayRule | null, b: Base
     includedInHrdfBase: false,
     isNonPayable: false,
     prorates: false,
+    roundingMethod,
     rule,
   });
   const cat = await listPayComponents(a);
@@ -183,6 +184,9 @@ describe('34062f81 (b) — calendar days come from each line’s Effective Date'
       expect([date, d.amount.toFixed(2)]).toEqual([date, amount]);
       expect(d.inputUnit).toBe('days');
     }
+    // 3,000 / 29 is 103.448…: an item on Nearest cent pays the reporter's own 103.45.
+    const nearest = await derive(await payItem('UPLN', 'Unpaid Leave (nearest cent)', REPORTED, base, 'nearest_cent'), e.employmentId, { effectiveDate: '2024-02-15' });
+    expect(nearest.derived && nearest.amount.toFixed(2)).toBe('103.45');
   });
 
   it('with NO Effective Date the pay month still decides — existing behaviour unchanged', async () => {
@@ -311,7 +315,7 @@ describe('34062f81 (b) — the screen’s actions: preview and save agree, line 
     const e = await hire();
     const id = await payItem('UPL', 'Unpaid Leave', REPORTED);
     const p = await previewTxnAmountAction({ componentId: id, employmentId: e.employmentId, companyId: base.companyId, payPeriod: PERIOD, quantity: 1, unit: 'days', txnDate: '2024-02-15' });
-    expect(p).toMatchObject({ ok: true, derived: true, amount: '103.45', inputUnit: 'days' });
+    expect(p).toMatchObject({ ok: true, derived: true, amount: '103.44', inputUnit: 'days' });
   });
 
   it('the day grid stores each line at its own figure, with its date and Days unit, matching the preview', async () => {
@@ -351,7 +355,7 @@ describe('34062f81 (b) — the screen’s actions: preview and save agree, line 
       id: rowId, companyId: base.companyId, kind: 'earning', componentId: id, txnDate: '2024-02-15', amount: 0, quantity: 1, unit: 'days', notes: null,
     });
     expect(updated).toMatchObject({ ok: true });
-    expect((await storedRows(e.employmentId)).map((r) => [r.txnDate, r.amount, r.unit])).toEqual([['2024-02-15', '103.45', 'days']]);
+    expect((await storedRows(e.employmentId)).map((r) => [r.txnDate, r.amount, r.unit])).toEqual([['2024-02-15', '103.44', 'days']]);
 
     // A malformed date on save is refused with the screen's own key, and nothing is written.
     const bad = await createIndividualTxnAction({

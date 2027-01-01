@@ -21,6 +21,7 @@ import { assertStatutory } from './company-tier';
 import { resolveAssignedPolicy } from './payroll-policy';
 import { deriveIndividualTxnAmountTx, preloadOrpTotalsTx } from './pay-components';
 import { isDatabaseError } from '../lib/db-error';
+import { overtimePayPerLine, type OvertimePricedGroup } from '../lib/overtime-minimum-pay';
 import { overtimeFormulaAmountCents, overtimeFormulaInputText, overtimeFormulaPostedQuantity, overtimePayItemPricing, overtimePayItemTreatmentMatches, overtimePostedQuantity } from './overtime-pattern-pay-item';
 import { priceOvertimeFormulaQuantityTx } from '../packs/payroll/individual-calculation';
 import { lockPayComponentCatalogReadTx } from './pay-component-catalog-lock';
@@ -172,27 +173,31 @@ const radd=(a:Rational,b:Rational)=>rat(a.n*b.d+b.n*a.d,a.d*b.d);
 /** One line's identity within a run: its claim and its line. */
 export const overtimeLineKey=(l:Pick<PayrollOvertimePatternLine,'settlementId'|'lineId'>)=>l.settlementId+':'+l.lineId;
 const lineKey=overtimeLineKey;
+/** What one group pays, in sen, and for an item on Exact the same calculation to the nearest sen (80728604:
+ * lib/overtime-minimum-pay.ts pays it where the cut is below a legal minimum). */
+type GroupPrice=Pick<OvertimePricedGroup,'cents'|'exactToNearestCent'>;
 /** c6abbfa9 — one Formula ID group (one employment, Pay Item and Convert Unit in this run) priced ONCE by the Formula
  * Builder entry-pricing owner with Input = the exact group quantity (to the formula language's 12 decimals) in the range's
  * own unit. The group's latest overtime date is the work date. Every member line records what it posted and the formula
  * revision that priced it. Refuses 'mapping' for an unavailable formula, a formula that cannot calculate (a zero divisor
  * included) or a negative, non-finite or unrounded amount. */
-async function priceFormulaGroupTx(tx:Tx,ctx:SessionContext,batch:typeof payrollBatch.$inferSelect,group:{employmentId:string;earningItemId:string;unit:PostedQuantity['unit'];total:Rational;members:{line:PayrollOvertimePatternLine;value:Rational}[]}):Promise<bigint>{
+async function priceFormulaGroupTx(tx:Tx,ctx:SessionContext,batch:typeof payrollBatch.$inferSelect,group:{employmentId:string;earningItemId:string;unit:PostedQuantity['unit'];total:Rational;members:{line:PayrollOvertimePatternLine;value:Rational}[]}):Promise<GroupPrice>{
  const input=overtimeFormulaInputText(group.total);if(!input)fail('mapping');
  const workDate=group.members.reduce((latest,m)=>m.line.date>latest?m.line.date:latest,group.members[0].line.date);
  let priced;
  try{priced=await priceOvertimeFormulaQuantityTx(tx,ctx,{componentId:group.earningItemId,employmentId:group.employmentId,batch:{id:batch.id,companyId:batch.companyId,payPeriod:batch.payPeriod},quantity:input,unit:group.unit,workDate});}
  catch(error){if(isDatabaseError(error))throw error;fail('mapping');}
- const cents=overtimeFormulaAmountCents(priced.amount);if(cents===null)fail('mapping');
+ const cents=overtimeFormulaAmountCents(priced.amount),exactToNearestCent=overtimeFormulaAmountCents(priced.exactToNearestCent);if(cents===null)fail('mapping');
  for(const {line,value} of group.members)line.posted={pricing:'formula_builder',unit:group.unit,numerator:value.n.toString(),denominator:value.d.toString(),formulaId:priced.formulaId,formulaRevisionId:priced.formulaRevisionId};
- return cents;
+ return {cents,exactToNearestCent};
 }
 /** Price every quantity line once per employee, Pay Item, unit and run: sum the exact quantities, price that sum with the
  * Pay Item's own quantity pricing (deriveIndividualTxnAmountTx, the one-off transaction's owner: per_hour, per_day or a
- * formula reading hours/days, Pay Item rounding once to cents; c6abbfa9: a Formula ID item's saved formula through the
+ * formula reading hours/days, the Pay Item's Rounding applied once; c6abbfa9: a Formula ID item's saved formula through the
  * Formula Builder entry-pricing owner, with the exact group quantity in the range's unit as its Input), then allocate the
  * cents back to the dated lines by largest remainder in stable line order, so small differences never build up day by
- * day. Floors then run per date on the priced amounts, exactly as for money lines. Money lines are untouched. */
+ * day (overtimePayPerLine, which also raises an Exact item to the nearest sen where its cut is below a date's floor).
+ * Floors then run per date on the amounts paid, exactly as for money lines. Money lines are untouched. */
 async function priceQuantityLinesTx(tx:Tx,ctx:SessionContext,batch:typeof payrollBatch.$inferSelect,prepared:PreparedOvertimeLines[]):Promise<PayrollOvertimePatternLine[]>{
  const lines=prepared.flatMap(row=>row.lines),quantities=new Map(prepared.flatMap(row=>[...row.quantities]));
  const groups=new Map<string,{employmentId:string;earningItemId:string;pricing:PostedQuantity['pricing'];unit:PostedQuantity['unit'];total:Rational;members:{line:PayrollOvertimePatternLine;value:Rational}[]}>();
@@ -207,29 +212,25 @@ async function priceQuantityLinesTx(tx:Tx,ctx:SessionContext,batch:typeof payrol
  // pattern is never itself part of a total: it is not a Fixed or an Individual Transaction.
  const orpTotals=await preloadOrpTotalsTx(tx,ctx,{companyId:batch.companyId,payPeriod:batch.payPeriod,batchId:batch.id,
   rows:[...groups.values()].filter(group=>group.pricing!=='formula_builder').map(group=>({componentId:group.earningItemId,employmentId:group.employmentId}))});
+ const pricedGroups:OvertimePricedGroup[]=[];
  for(const group of [...groups.values()].sort((a,b)=>a.employmentId.localeCompare(b.employmentId)||a.earningItemId.localeCompare(b.earningItemId)||a.unit.localeCompare(b.unit))){
   if(group.total.n<=BigInt(0))continue;
-  let cents:bigint;
-  if(group.pricing==='formula_builder')cents=await priceFormulaGroupTx(tx,ctx,batch,group);
+  let price:GroupPrice;
+  if(group.pricing==='formula_builder')price=await priceFormulaGroupTx(tx,ctx,batch,group);
   else{
    if(group.unit==='minutes')fail('mapping');
    let priced;
    try{priced=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:group.earningItemId,employmentId:group.employmentId,companyId:batch.companyId,payPeriod:batch.payPeriod,quantity:Number(group.total.n)/Number(group.total.d),unit:group.unit,batchId:batch.id,orpTotals});}
    catch(error){if(isDatabaseError(error))throw error;fail('mapping');}
    if(!priced.derived||priced.zeroDivisor||priced.inputUnit!==group.unit||!Number.isFinite(priced.amount)||priced.amount<0)fail('mapping');
-   cents=BigInt(Math.round(priced.amount*100));
+   price={cents:BigInt(Math.round(priced.amount*100)),exactToNearestCent:priced.exactToNearestCent===null?null:BigInt(Math.round(priced.exactToNearestCent*100))};
   }
-  // Largest remainder over exact shares: floor(cents x share / total), the residual to the largest fractions, ties in
-  // stable line order (settlement, then line identity).
-  const members=[...group.members].sort((a,b)=>lineKey(a.line)<lineKey(b.line)?-1:lineKey(a.line)>lineKey(b.line)?1:0);
-  const shares=members.map(m=>{const num=cents*m.value.n*group.total.d,den=m.value.d*group.total.n;return {m,floor:num/den,rest:rat(num%den,den)};});
-  let residual=cents-shares.reduce((sum,row)=>sum+row.floor,BigInt(0));
-  const order=[...shares].sort((a,b)=>{const c=b.rest.n*a.rest.d-a.rest.n*b.rest.d;return c>BigInt(0)?1:c<BigInt(0)?-1:0;});
-  for(const row of order){if(residual<=BigInt(0))break;row.floor+=BigInt(1);residual-=BigInt(1);}
-  if(residual!==BigInt(0))fail('unavailable');
-  for(const row of shares)row.m.line.amountMinorUnits=row.floor.toString();
+  // Stable line order (settlement, then line identity) decides equal remainders.
+  pricedGroups.push({...price,lines:group.members.map(m=>({key:lineKey(m.line),...m.value})).sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0)});
  }
  const byKey=new Map(lines.map(line=>[lineKey(line),line]));
+ const paid=overtimePayPerLine(pricedGroups,prepared.flatMap(row=>row.floors),new Map(lines.map(line=>[lineKey(line),BigInt(minorNumber(line.amountMinorUnits))])));
+ for(const group of pricedGroups)for(const {key} of group.lines)byKey.get(key)!.amountMinorUnits=paid.get(key)!.toString();
  for(const {floors}of prepared)for(const floor of floors){
   const amount=floor.keys.reduce((sum,key)=>{const line=byKey.get(key);if(!line)fail('unavailable');return sum+minorNumber(line.amountMinorUnits);},0);
   if(amount<floor.minimumMinor)throw await overtimeFloorErrorTx(tx,floor.keys.map(key=>byKey.get(key)!));

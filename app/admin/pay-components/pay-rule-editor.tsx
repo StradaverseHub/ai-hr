@@ -213,8 +213,8 @@ export function PayRuleEditor({
   const t = useTranslations('payRule');
   const previewReviewId=useId();
   const rootRef=useRef<HTMLDivElement>(null);
-  const [formIdentity,setFormIdentity]=useState({code,kind:componentKind});
-  // The parent is a server-rendered form: code/category can change outside this client island.
+  const [formIdentity,setFormIdentity]=useState({code,kind:componentKind,roundingMethod:'none'});
+  // The parent is a server-rendered form: code, category and Rounding can change outside this client island.
   // Observe those actual named fields so the sample and its acknowledgement describe the saved input.
   useEffect(()=>{
     const form=rootRef.current?.closest('form');
@@ -222,10 +222,11 @@ export function PayRuleEditor({
     const update=()=>setFormIdentity({
       code:form.querySelector<HTMLInputElement>('input[name="code"]')?.value.trim().toUpperCase()??code,
       kind:form.querySelector<HTMLSelectElement>('select[name="kind"]')?.value??componentKind,
+      roundingMethod:form.querySelector<HTMLSelectElement>('select[name="roundingMethod"]')?.value??'none',
     });
     const change=(event:Event)=>{
       const field=event.target as HTMLInputElement|HTMLSelectElement|null;
-      if(field?.name==='code'||field?.name==='kind')update();
+      if(field?.name==='code'||field?.name==='kind'||field?.name==='roundingMethod')update();
     };
     update();form.addEventListener('input',change);form.addEventListener('change',change);
     return()=>{form.removeEventListener('input',change);form.removeEventListener('change',change);};
@@ -326,7 +327,7 @@ export function PayRuleEditor({
   const orpRefs = useMemo(() => payRuleOrpTotals(rule), [rule]);
   const orpItems = orpDraft && orpRefs.length > 0 ? <OrpTotalItems refs={orpRefs} lists={orpDraft.lists} /> : null;
 
-  const previewIdentity=JSON.stringify([formIdentity.code,formIdentity.kind,prorates,rule,previewEmp?.employmentId??null]);
+  const previewIdentity=JSON.stringify([formIdentity.code,formIdentity.kind,formIdentity.roundingMethod,prorates,rule,previewEmp?.employmentId??null]);
   const validation = validatePayRule(rule, prorates);
   const hint = validation.ok
     ? { ok: true as const, text: t('valid') }
@@ -425,6 +426,7 @@ export function PayRuleEditor({
       const res = await previewPayRuleAction({
         code:formIdentity.code,
         kind:formIdentity.kind,
+        roundingMethod:formIdentity.roundingMethod,
         prorates,
         rule,
         employmentId: previewEmp.employmentId,
@@ -751,8 +753,8 @@ export function PayRuleEditor({
                   "This is particularly useful when HR is checking why the payroll result is different from
                   their expectation." Every row here came OUT OF the fold that produced the figure above
                   (PayRuleTraceStep), not from a second walk over the steps — so it cannot describe a route
-                  to the answer that the evaluator did not take. Four decimals on the way, cents at the end,
-                  which is what payroll does. */}
+                  to the answer that the evaluator did not take. Four decimals on the way; the pay item's own
+                  Rounding once at the end, which is what payroll does. */}
               {preview.steps.length > 0 && (
                 <div className="space-y-1">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('previewSteps')}</p>

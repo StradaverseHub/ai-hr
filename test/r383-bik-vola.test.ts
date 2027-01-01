@@ -142,6 +142,21 @@ describe('r383 generated benefit provenance, month ownership and retained no-pay
   const run=await reprocessSelectedEmployees(ctx,{batchId:a.batchId,employmentIds:[e.employmentId],idempotencyKey:randomUUID()});const job=await getReprocessJob(ctx,run.jobId);
   expect((job!.result as any).outcomes[0]).toMatchObject({status:'validation_failed',validationCode:'pcb_non_cash_configuration_invalid',resultRetained:true,validationDetails:[{gap:'month_baseline_unavailable'}]});expect(await slip(a.batchId,e.employmentId)).toEqual(before);
  });
+ it('80728604 — an additional run accepts the regular run of a month processed before the single rounding, one sen away, and no other amount',async()=>{
+  // 3 x 333.4452 = 1,000.3356: Exact is 1,000.33 now, and was 1,000.34 before.
+  const e=await employee(),c=await benefit('vola');
+  await upsertPayComponent(ctx,{code:'VOLA_1',label:'vola',name:'vola',kind:'non_payable',isNonPayable:true,prorates:false,includedInPcb:true,includedInEpf:false,includedInSocsoEis:false,includedInHrdfBase:false,displayCategory:'vola',eaFormLine:'EA_B4',pcbRemunerationType:'normal',pcbExemptionCode:'PCB_TAXABLE',epfBonus2012:false,rule:{kind:'qty_rate',qty:3,rate:333.4452}});
+  await setEmploymentPayComponent(ctx,{employmentId:e.employmentId,componentId:c.id,amount:1,effectiveFrom:'2026-01-01'});
+  const r=await createBatch(ctx,{companyId:base.companyId,payPeriod:'2026-07'});await generatePayslips(ctx,{batchId:r.batchId});expect(meta(await slip(r.batchId,e.employmentId)).owned.vola).toBe(1000.33);
+  const savedAs=(from:string,to:string)=>owner.client.begin(async sql=>{await sql`set local session_replication_role = replica`;expect(await sql`update payslip set statutory = replace(statutory::text, ${from}, ${to})::jsonb where batch_id = ${r.batchId}::uuid and statutory::text like ${'%'+from+'%'} returning id`).toHaveLength(1);});
+  await savedAs('1000.33','1000.34');expect(meta(await slip(r.batchId,e.employmentId)).owned.vola).toBe(1000.34);
+  const a=await createAdditionalRun(ctx,{companyId:base.companyId,payPeriod:'2026-07',runType:'bonus'});await bonus(a.batchId,e.employmentId);await generatePayslips(ctx,{batchId:a.batchId});
+  // The month keeps the benefit as the regular run saved it, once.
+  const added=meta(await slip(a.batchId,e.employmentId));expect(added.owned.vola).toBe(0);expect(added.cumulative.vola).toBe(1000.34);
+  await savedAs('1000.34','1000.44');
+  const run=await reprocessSelectedEmployees(ctx,{batchId:a.batchId,employmentIds:[e.employmentId],idempotencyKey:randomUUID()});
+  expect(((await getReprocessJob(ctx,run.jobId))!.result as any).outcomes[0]).toMatchObject({status:'validation_failed',validationDetails:[{gap:'month_baseline_unavailable'}]});
+ });
  it('recurring taxable benefits accumulate once across same-month cycles and stamp genuine zero next-month absence',async()=>{
   const e=await employee(),c=await benefit('bik');await setEmploymentPayComponent(ctx,{employmentId:e.employmentId,componentId:c.id,amount:1000,effectiveFrom:'2026-07-01',effectiveTo:'2026-07-31'});
   const r=await createBatch(ctx,{companyId:base.companyId,payPeriod:'2026-07'});await generatePayslips(ctx,{batchId:r.batchId});const a=await createAdditionalRun(ctx,{companyId:base.companyId,payPeriod:'2026-07',runType:'bonus'});await bonus(a.batchId,e.employmentId);await generatePayslips(ctx,{batchId:a.batchId});const rnc=meta(await slip(r.batchId,e.employmentId)),anc=meta(await slip(a.batchId,e.employmentId));expect(rnc.owned.bik).toBe(1000);expect(anc.owned.bik).toBe(0);expect(anc.cumulative.bik).toBe(1000);

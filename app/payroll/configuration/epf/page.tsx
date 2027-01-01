@@ -10,6 +10,7 @@ import Link from 'next/link';
 import {
   pct,
   rm,
+  fmtBandRange,
   Row,
   SourceMeta,
   VersionBadge,
@@ -80,6 +81,11 @@ export default async function EpfConfigPage({
   }
 
   const epfOverrides = componentOverrides.filter((co) => co.body === 'epf');
+  // Board db78f269 — the wages each Third Schedule table covers, from the row payroll starts charging at. The full
+  // tables stay on Advanced edit. An override saved before these fields existed uses the built-in tables, as payroll does.
+  const schedule = pack.payroll.epfThirdSchedule;
+  const partA = ruleset.epf.partA ?? schedule.partA;
+  const partE = ruleset.epf.partE ?? schedule.partE;
 
   // Board e742b5d2 — the EPF Contribution Rounding Method card. Its companies are the ones this administrator
   // reaches by a role in the current company selection (the cached company context the frame already read; board
@@ -119,6 +125,8 @@ export default async function EpfConfigPage({
           <Row label={t('epfEmployerRateLow')} value={pct(ruleset.epf.employerRateLow)} />
           <Row label={t('epfEmployerRateHigh')} value={pct(ruleset.epf.employerRateHigh)} />
           <Row label={t('epfEmployerThreshold')} value={rm(ruleset.epf.employerThreshold)} />
+          <Row label={t('epfPartA')} value={fmtBandRange(partA, 0, partA.length - 1, t('topBand'))} />
+          <Row label={t('epfPartE')} value={fmtBandRange(partE, 0, partE.length - 1, t('topBand'))} />
           {/* contribCeiling is a statutory contribution ceiling shown alongside EPF (feedback e776d17d). */}
           <Row label={t('contribCeiling')} value={rm(ruleset.contribCeiling)} />
         </div>

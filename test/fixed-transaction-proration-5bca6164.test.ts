@@ -149,14 +149,14 @@ describe('5bca6164 — a Fixed Transaction prorates by its own Start Date and En
     expect(await line(batchId, ended.employmentId)).toEqual([]);
   });
 
-  it('working-day basis (Mon–Fri, holidays worked): 1–15 November holds 10 of 21 working days ⇒ 142.86', async () => {
+  it('working-day basis (Mon–Fri, holidays worked): 1–15 November holds 10 of 21 working days ⇒ 142.857…, cut to 142.85', async () => {
     const policy = await createPolicy(ctx, { companyId: base.companyId, name: 'Fictional working-day proration', policyType: 'monthly',
       config: { proration: { includeSaturday: false, includeSunday: false, includeHoliday: true } } });
     const e = await hire('Fictional Working Days');
     await assignPolicy(ctx, { employmentId: e.employmentId, policyId: policy.id });
     await allowance(e.employmentId, JOINED, '2026-11-15');
     const batchId = await processed();
-    expect(Number((await slip(batchId, e.employmentId)).allowance)).toBe(142.86);
+    expect(Number((await slip(batchId, e.employmentId)).allowance)).toBe(142.85);
   });
 
   it('salary cut-off window [26 Oct … 25 Nov]: days after the October cut-off are paid in November, not lost', async () => {
@@ -164,7 +164,7 @@ describe('5bca6164 — a Fixed Transaction prorates by its own Start Date and En
       config: { cutOff: { mode: 'custom', anchorDay: 26 } } });
     const cases: [string, string, boolean | null, number][] = [
       ['Fictional Ended 28 Oct', '2026-10-28', null, 29.03], //   26–28 Oct = 3/31
-      ['Fictional Ended 15 Nov', '2026-11-15', null, 203.23], //  26 Oct – 15 Nov = 21/31
+      ['Fictional Ended 15 Nov', '2026-11-15', null, 203.22], //  26 Oct – 15 Nov = 21/31, 203.225… cut
       ['Fictional Ended 28 Nov', '2026-11-28', null, 300], //     after the window closes: no cut
       ['Fictional Off Ended 28 Oct', '2026-10-28', false, 0], //  Prorates off: selection unchanged, not paid in November
     ];
