@@ -174,6 +174,13 @@ it('keeps the employee list as HR left it, at every width and in both languages'
         return shown(el) && r.width > 1 && head > 1 && !inBox(el) && r.right > card.right + 1;
       }).map(name).slice(0, 8),
       cut: [...main.querySelectorAll<HTMLElement>(`${list} button span, [role="tab"]`)].filter((el) => shown(el) && getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1).map(name).slice(0, 8),
+      // Every word of a name or a department stands on one line.
+      split: [...main.querySelectorAll(`${list} button span`)].flatMap((el) => [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).flatMap((node) => [...node.textContent!.matchAll(/\S+/g)].filter((word) => {
+        const range = document.createRange();
+        range.setStart(node, word.index!);
+        range.setEnd(node, word.index! + word[0].length);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+      }).map((word) => word[0]))).slice(0, 8),
       table: table ? { as: getComputedStyle(table).display, room: table.parentElement!.clientWidth, needs: table.parentElement!.scrollWidth } : null,
     };
   }, LIST);
@@ -205,7 +212,7 @@ it('keeps the employee list as HR left it, at every width and in both languages'
         expect.soft(inRow, `${where}: first in the row in both states`).toEqual(inRowOpen);
         if (!canDraw(locale)) continue;
         for (const [state, now] of [['open', withList], ['hidden', without]] as const) {
-          expect.soft({ page: now.page, main: now.main, past: now.past, cut: now.cut }, `${where}, list ${state}: the page does not slide and nothing is cut off`).toEqual({ page: 0, main: 0, past: [], cut: [] });
+          expect.soft({ page: now.page, main: now.main, past: now.past, cut: now.cut, split: now.split }, `${where}, list ${state}: the page does not slide and nothing is cut off`).toEqual({ page: 0, main: 0, past: [], cut: [], split: [] });
         }
         expect.soft(withList.boxes, `${where}, list open: no table slides in its own box`).toEqual([]);
         expect.soft(without.table?.as, `${where}, list hidden: it is a table`).toBe('table');
