@@ -40,7 +40,7 @@ import { isPoolBorrower } from '@/lib/shared-leave-balance';
 import { employeeBalanceRows, type SelfBalanceRow } from '../balance-rows/rows';
 
 /**
- * THE SIXTEEN COLUMNS OF THE FILE, in HR's order (app/leave/employee-balances/page.tsx is the reference). Each names the
+ * THE SIXTEEN COLUMNS OF THE FILE, in the order of HR's own file (app/admin/leave-config/leave-management/export/route.ts is the reference). Each names the
  * catalogue key HR's own screen reads for that heading, so the employee's heading and HR's cannot drift apart. `align` is
  * the column's alignment.
  */

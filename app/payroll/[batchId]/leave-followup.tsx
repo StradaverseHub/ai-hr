@@ -3,6 +3,7 @@ import { Pager } from '@/components/pager';
 import { pageState, type PageQuery } from '@/lib/pagination';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
+import { leaveHistoryHref } from '@/lib/leave-management-link';
 import { listPayrollLeaveExceptionAdjustments, payrollLeaveExceptionPage } from '@/packs/payroll/service';
 import { Button, Card, EmployeeCode, ErrorBanner, Field, SectionHeader, inputCls } from '@/components/ui';
 import { resolveLeavePayrollExceptionAction } from './leave-followup-actions';
@@ -24,7 +25,7 @@ export async function PayrollLeaveFollowup({ session, batchId, failed, query, pa
       <summary className="cursor-pointer text-sm font-medium">{row.employee} · {row.leave_request_id.slice(0, 8)} · {t(`states.${row.status}`)}</summary>
       <div className="mt-3 space-y-3 text-sm">
         <EmployeeCode code={row.employee_no} />
-        <Link href={`/leave/employee-records?${new URLSearchParams({ emp: row.employment_id, q: row.leave_request_id.slice(0, 8) })}`} className="inline-block underline">{t('leaveReference')}: {row.leave_request_id.slice(0, 8)}</Link>
+        <Link href={leaveHistoryHref(row.employment_id, { on: row.affected_dates[0], open: row.leave_request_id })} className="inline-block underline">{t('leaveReference')}: {row.leave_request_id.slice(0, 8)}</Link>
         <p>{t('recordedBy', { name: row.opened_by ?? t('unknownActor') })}</p>
         <p>{t(`sources.${row.source_action}`)} · {format.dateTime(new Date(row.created_at), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur' })}</p>
         <p>{t('dates')}: {row.affected_dates.map(date => format.dateTime(new Date(`${date}T00:00:00Z`), { dateStyle: 'medium', timeZone: 'Asia/Kuala_Lumpur' })).join(', ')}</p>

@@ -58,7 +58,6 @@ export function CompanySwitcher({
 }) {
   const pathname = usePathname();
   const personalCredits = pathname === '/leave/credit';
-  const inquiryReturnPath = pathname === '/leave/employee-balances' || pathname === '/leave/employee-records' ? pathname : undefined;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [sel, setSel] = useState<Set<string>>(() => new Set(selected));
@@ -176,7 +175,6 @@ export function CompanySwitcher({
             {/* The topbar sits outside the page's only scroller (body is overflow-hidden), so a panel taller
                 than the window could never be scrolled into view. The panel is capped to the viewport and the
                 company list scrolls inside it; the heading and Select all stay pinned above the list. */}
-            {inquiryReturnPath && <input type="hidden" name="returnPath" value={inquiryReturnPath} />}
             <div className="px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
               {t('companyContext')}
             </div>

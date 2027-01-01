@@ -86,7 +86,6 @@ export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "audience/admin/systemSettings/systemTesting": {"id": "shell.systemTesting", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:systemTesting", "status": "declared"},
   "audience/admin/leaveConfig/leaveAdjustments": {"id": "shell.leaveAdjustments", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveAdjustments", "status": "declared"},
   "audience/admin/leaveConfig/leaveCredit": {"id": "shell.leaveCredit", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveCredit", "status": "declared"},
-  "audience/admin/leaveConfig/employeeLeaveInquiry": {"id": "shell.employeeLeaveInquiry", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:employeeLeaveInquiry", "status": "declared"},
   "audience/admin/leaveConfig/leaveManagement": {"id": "shell.leaveManagement", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveManagement", "status": "declared"},
   "audience/admin/leaveConfig/leaveApplicationStatus": {"id": "shell.leaveApplicationStatus", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveApplicationStatus", "status": "declared"},
   "audience/admin/leaveConfig/leaveRequestOnBehalf": {"id": "shell.leaveRequestOnBehalf", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveRequestOnBehalf", "status": "declared"},

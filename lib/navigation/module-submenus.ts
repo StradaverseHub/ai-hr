@@ -30,10 +30,6 @@ export const STATUTORY_SUBMENU = [
  {id:'submenu.statutory.hrdf',key:'hrdf',href:'/payroll/configuration/hrdf',labelKey:'body_hrdf'},
  {id:'submenu.statutory.ot',key:'ot',href:'/payroll/configuration/ot',labelKey:'body_ot'},
 ] as const;
-export const LEAVE_INQUIRY_SUBMENU = [
- {id:'submenu.leaveInquiry.balances',key:'balances',href:'/leave/employee-balances',labelKey:'employeeBalances'},
- {id:'submenu.leaveInquiry.records',key:'records',href:'/leave/employee-records',labelKey:'employeeLeaveRecord'},
-] as const;
 /** Owner, 27 December 2026: one place to look for company rules. Policies kept its own address and guard. */
 export const KNOWLEDGE_SUBMENU = [
  {id:'submenu.knowledgeBase.documents',key:'documents',href:'/knowledge-base',labelKey:'documents'},
@@ -47,6 +43,5 @@ export const MODULE_SUBMENU_REGISTRIES = [
  {id:'attendance',rendererOwner:'components/attendance-tabs.tsx',items:ATTENDANCE_SUBMENU},
  {id:'holidays',rendererOwner:'components/holiday-tabs.tsx',items:HOLIDAY_SUBMENU},
  {id:'statutory',rendererOwner:'components/statutory-tabs.tsx',items:STATUTORY_SUBMENU},
- {id:'leaveInquiry',rendererOwner:'components/leave/leave-inquiry-nav.tsx',items:LEAVE_INQUIRY_SUBMENU},
  {id:'knowledgeBase',rendererOwner:'components/knowledge-tabs.tsx',items:KNOWLEDGE_SUBMENU},
 ] as const;

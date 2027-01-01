@@ -3,8 +3,8 @@
  *
  * WHERE THE BUTTON WOULD BE, THE REASON. `replacementRequestAvailability` decides whether an employee may
  * ask to be credited for time they already worked, and it has always returned WHY it said no. Both
- * surfaces that asked it — the employee's own My Absence page and HR's Employee Balances view of that same
- * employee — branched on the boolean and rendered nothing at all, so "the option is not available" was the
+ * surfaces that asked it — the employee's own My Absence page and HR's view of that same
+ * employee (Leave Management › Leave Entitlement) — branched on the boolean and rendered nothing at all, so "the option is not available" was the
  * whole of what anyone could learn. The reporter turned every Leave config switch on, twice, against a
  * cause that sits ABOVE Leave config and could not be reached from there.
  *
@@ -12,7 +12,7 @@
  * one object is how `no_eligibility_match` (8ebf77ae) came to have an admin panel and an employee panel
  * describing one configuration two different ways. The reader selects how a cause is SAID, never which cause
  * is named: an employee reads what to do in one plain sentence (2af612d5), the same person when they also
- * administer that setting reads which control to use and gets a link to it, and HR on Employee Balances reads
+ * administer that setting reads which control to use and gets a link to it, and HR on Leave Management reads
  * the cause and where it is put right.
  *
  * NOT A CLIENT COMPONENT. Both callers are server pages, so only the finished sentence reaches the browser: what an

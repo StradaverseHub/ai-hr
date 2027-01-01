@@ -60,7 +60,6 @@ export function CollapsibleEmployeePanel({
   title,
   detailHeader,
   headerClassName,
-  collapseOnSelection,
   keepPanelMounted = false,
   workspace,
 }: {
@@ -72,8 +71,6 @@ export function CollapsibleEmployeePanel({
   children: ReactNode;
   /** SSR-resolved initial state, read from the cookie by the server page. */
   defaultOpen: boolean;
-  /** Opt-in for inquiry: a newly selected employment collapses its list. */
-  collapseOnSelection?: string | null;
   /**
    * 1e25a432 — LEAVE MANAGEMENT ONLY: the list is a lasting part of the screen. HR goes from one employee to the next with it,
    * or hides it once and works on the full width. `selected` is the employee shown (null: nobody yet).
@@ -119,16 +116,6 @@ export function CollapsibleEmployeePanel({
   // there the cookie itself says how the list was left.
   const inBrowser = useInBrowser();
   const [open, setOpen] = useState(() => (workspace && inBrowser ? !document.cookie.split('; ').includes(`${cookieKey}=0`) : defaultOpen));
-  const [previousSelection, setPreviousSelection] = useState(collapseOnSelection);
-  if (collapseOnSelection !== previousSelection) {
-    setPreviousSelection(collapseOnSelection);
-    setOpen(!collapseOnSelection);
-  }
-  useEffect(() => {
-    if (collapseOnSelection === undefined) return;
-    document.cookie = `${cookieKey}-selected=${collapseOnSelection ?? ''}; path=/; max-age=31536000; samesite=lax`;
-    document.cookie = `${cookieKey}=${open ? '1' : '0'}; path=/; max-age=31536000; samesite=lax`;
-  }, [collapseOnSelection, cookieKey, open]);
   const hide = hideLabel ?? t('hideEmployees');
   const show = showLabel ?? t('showEmployees');
 
@@ -352,7 +339,6 @@ export function EmployeeScopePanel({
   preserve,
   allowAll = false,
   preservePicker = false,
-  resetToAll = false,
   showPositionFilter = false,
   showGradeFilter = false,
   showSort = false,
@@ -395,7 +381,6 @@ export function EmployeeScopePanel({
    * removing it would take away the view those tabs open on today.
    */
   allowAll?: boolean;
-  resetToAll?: boolean;
   /** Leave Inquiry only: keep employee-search context separate from leave-code filters. */
   preservePicker?: boolean;
   /**
@@ -606,11 +591,6 @@ export function EmployeeScopePanel({
     if (showPositionFilter) setPositionId('');
     if (showGradeFilter) setGradeId('');
     if (showSort) setSort(defaultSort);
-    if (resetToAll) {
-      const qs = preservedParams(preserve);
-      for (const key of ['pickerQ', 'pickerCompany', 'pickerBusinessUnit', 'pickerDepartment', 'pickerStatus', 'pickerPosition', 'pickerGrade', 'pickerSort', selectParam, 'page']) qs.delete(key);
-      startTransition(() => router.push(qs.size ? `${basePath}?${qs}` : basePath));
-    }
   };
 
   /**

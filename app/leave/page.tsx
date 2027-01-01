@@ -298,9 +298,8 @@ export default async function LeavePage({
           self-service pairing above is untouched. */}
       {/* ── The HR-admin leave inquiry has MOVED (feedback 388e53c2) ──────────────────────────────────
           Employee Details — the employee listing you search, narrow and page through, whose rows open
-          Employee Balances — now opens from the Team Leave Tracker row instead of from here. See
-          app/leave/tracker/page.tsx: the listing is the same code with its base path repointed, and the
-          other two inquiry screens keep their addresses untouched.
+          their balances — left this page then, and since 0c66303a its work is Leave > HR: Leave Management for one
+          employee, Application History for the applications of all of them.
 
           WHY IT MOVED, since this page is where a reader will come looking for it: the sidebar lights a
           row by path PREFIX, so every /leave/* screen kept "My Leave" lit while an HR administrator read
@@ -318,8 +317,7 @@ export default async function LeavePage({
 
           WHAT DID NOT GO: withdrawing and giving back dates on your own leave still work from the leave
           calendar — components/planned-absences.tsx gates those on personId === viewerPersonId with no
-          admin exclusion. AdminCancelLeaveDialog over someone else's leave lives on Employee Leave Record
-          and on that calendar. */}
+          admin exclusion. HR cancels someone else's leave on Application History, and on that calendar. */}
     </div>
   );
 }
