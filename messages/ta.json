@@ -34894,6 +34894,10 @@
         "old_hod_decision_dropped": "Ratings already entered by the current HOD for these people will be dropped from that department calibration.",
         "former_hod_heads_nobody": "After this change these people will no longer head anyone.",
         "new_hod_review_closed": "The new HOD's department calibration window has closed.",
+        "new_hod_no_review_locked": "இந்த HOD-இன் மதிப்பாய்வு பூட்டப்பட்டுள்ளதால் {count, plural, one {# நபருக்கு} other {# பேருக்கு}} Department Review இருக்காது. அது மீண்டும் திறக்கப்பட்ட பிறகு, அவர்களைச் சேர்க்க மீண்டும் உருவாக்கவும்.",
+        "new_hod_no_review_calibrator": "இந்த HOD-இன் மதிப்பாய்வு பூட்டப்பட்டுள்ளதால் {count, plural, one {# நபருக்கு} other {# பேருக்கு}} Department Review இருக்காது. இந்த HOD அளவீட்டாளராகவோ CEO ஆகவோ இருக்கும் வரை அதை மீண்டும் திறக்க முடியாது; எனவே அவர்களின் தரநிலை அடுத்த மதிப்பாய்வில் அமைக்கப்படும்.",
+        "new_hod_cannot_rate_locked": "Department Review பூட்டப்பட்டுள்ளதால், அது மீண்டும் திறக்கப்படும் வரை இந்த HOD {count, plural, one {# நபரை} other {# பேரை}} முழுமையாக மதிப்பிட முடியாது.",
+        "new_hod_cannot_rate_calibrator": "Department Review பூட்டப்பட்டுள்ளதால் இந்த HOD {count, plural, one {# நபரை} other {# பேரை}} மதிப்பிட முடியாது. இந்த HOD அளவீட்டாளராகவோ CEO ஆகவோ இருக்கும் வரை அதை மீண்டும் திறக்க முடியாது; எனவே அவர்களின் தரநிலை அடுத்த மதிப்பாய்வில் அமைக்கப்படும்.",
         "import_overwrites": "A later leader import can overwrite this change.",
         "future_dated_sessions_not_moved": "This change starts later, so open department calibrations are not moved now."
       },
@@ -34940,6 +34944,14 @@
         "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
+      },
+      "leftOut": {
+        "locked_department_review": "HOD-இன் மதிப்பாய்வு பூட்டப்பட்டுள்ளதால் {count, plural, one {# நபருக்கு} other {# பேருக்கு}} Department Review இல்லை. அதை மீண்டும் திறந்து, பிறகு மீண்டும் உருவாக்கவும்.",
+        "locked_calibrator_review": "HOD-இன் மதிப்பாய்வு பூட்டப்பட்டுள்ளதால் {count, plural, one {# நபருக்கு} other {# பேருக்கு}} Department Review இல்லை. அந்த HOD அளவீட்டாளராகவோ CEO ஆகவோ இருக்கும் வரை அதை மீண்டும் திறக்க முடியாது. அவர்களின் தரநிலையை அடுத்த மதிப்பாய்வில் அமைக்கவும்; அல்லது அந்தப் பொறுப்பை முடித்து, மதிப்பாய்வை மீண்டும் திறந்து, மீண்டும் உருவாக்கவும்.",
+        "no_department_review": "{leaders, plural, one {# HOD} other {# HOD-கள்}} அளவீட்டாளர் அல்லது CEO என்பதால் Department Review இல்லை. அவர்களின் கீழ் உள்ளவர்களின் தரநிலை அடுத்த மதிப்பாய்வில் அமைக்கப்படும்.",
+        "outside_your_companies": "{leaders, plural, one {# மதிப்பாய்வு} other {# மதிப்பாய்வுகள்}} நீங்கள் நிர்வகிக்கும் நிறுவனங்களுக்கு அப்பாற்பட்டவை என்பதால் எதுவும் சேர்க்கப்படவில்லை. குழு முழுவதற்குமான நிர்வாகி உருவாக்கலாம்.",
+        "already_placed": "{leaders, plural, one {# தலைவருக்கு} other {# தலைவர்களுக்கு}} புதிய மதிப்பாய்வு இல்லை, ஏனெனில் அவர்களின் கீழ் உள்ளவர்கள் ஏற்கனவே வேறு மதிப்பாய்வில் உள்ளனர்.",
+        "notShown": "மேலும் {count, plural, one {# நபர்} other {# பேர்}} நீங்கள் நிர்வகிக்கும் நிறுவனங்களுக்கு வெளியே உள்ளனர்."
       },
       "seatConfirmTitle": "Change this seat?",
       "seatConfirmReplace": "{incoming} comes in and {outgoing} leaves the seat.",

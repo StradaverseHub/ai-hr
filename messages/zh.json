@@ -34894,6 +34894,10 @@
         "old_hod_decision_dropped": "Ratings already entered by the current HOD for these people will be dropped from that department calibration.",
         "former_hod_heads_nobody": "After this change these people will no longer head anyone.",
         "new_hod_review_closed": "The new HOD's department calibration window has closed.",
+        "new_hod_no_review_locked": "{count, plural, other {# 人}}将没有 Department Review，因为这位 HOD 的评审已锁定。重新开放后，请再次生成以加入他们。",
+        "new_hod_no_review_calibrator": "{count, plural, other {# 人}}将没有 Department Review，因为这位 HOD 的评审已锁定。只要这位 HOD 仍是校准人或 CEO，就无法重新开放，因此他们的等级将在下一级评审中确定。",
+        "new_hod_cannot_rate_locked": "Department Review 已锁定，重新开放之前，这位 HOD 无法为{count, plural, other { # 人}}完成评级。",
+        "new_hod_cannot_rate_calibrator": "Department Review 已锁定，这位 HOD 无法为{count, plural, other { # 人}}评级。只要这位 HOD 仍是校准人或 CEO，就无法重新开放，因此他们的等级将在下一级评审中确定。",
         "import_overwrites": "A later leader import can overwrite this change.",
         "future_dated_sessions_not_moved": "This change starts later, so open department calibrations are not moved now."
       },
@@ -34940,6 +34944,14 @@
         "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
+      },
+      "leftOut": {
+        "locked_department_review": "{count, plural, other {# 人}}没有 Department Review，因为其 HOD 的评审已锁定。请重新开放评审，然后再次生成。",
+        "locked_calibrator_review": "{count, plural, other {# 人}}没有 Department Review，因为其 HOD 的评审已锁定。只要该 HOD 仍是校准人或 CEO，就无法重新开放。请在下一级评审中确定他们的等级；或者结束该角色，重新开放评审，然后再次生成。",
+        "no_department_review": "{leaders, plural, other {# 位 HOD }}是校准人或 CEO，因此没有 Department Review。其下属的等级在下一级评审中确定。",
+        "outside_your_companies": "{leaders, plural, other {# 个评审}}超出您管理的公司范围，因此未添加任何内容。集团级管理员可以生成。",
+        "already_placed": "{leaders, plural, other {# 位领导}}没有新的评审，因为其下属已在其他评审中。",
+        "notShown": "另有{count, plural, other { # 人}}不在您管理的公司范围内。"
       },
       "seatConfirmTitle": "Change this seat?",
       "seatConfirmReplace": "{incoming} comes in and {outgoing} leaves the seat.",

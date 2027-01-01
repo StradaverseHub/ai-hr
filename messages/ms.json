@@ -34894,6 +34894,10 @@
         "old_hod_decision_dropped": "Ratings already entered by the current HOD for these people will be dropped from that department calibration.",
         "former_hod_heads_nobody": "After this change these people will no longer head anyone.",
         "new_hod_review_closed": "The new HOD's department calibration window has closed.",
+        "new_hod_no_review_locked": "{count, plural, other {# orang}} tidak akan mempunyai Department Review kerana semakan HOD ini dikunci. Selepas ia dibuka semula, jana sekali lagi untuk menambah mereka.",
+        "new_hod_no_review_calibrator": "{count, plural, other {# orang}} tidak akan mempunyai Department Review kerana semakan HOD ini dikunci. Ia tidak boleh dibuka semula selagi HOD ini seorang penentukur atau CEO, jadi band mereka ditetapkan pada semakan seterusnya.",
+        "new_hod_cannot_rate_locked": "HOD ini tidak boleh menilai {count, plural, other {# orang}} dengan lengkap sehingga Department Review dibuka semula, kerana ia dikunci.",
+        "new_hod_cannot_rate_calibrator": "HOD ini tidak boleh menilai {count, plural, other {# orang}} kerana Department Review dikunci. Ia tidak boleh dibuka semula selagi HOD ini seorang penentukur atau CEO, jadi band mereka ditetapkan pada semakan seterusnya.",
         "import_overwrites": "A later leader import can overwrite this change.",
         "future_dated_sessions_not_moved": "This change starts later, so open department calibrations are not moved now."
       },
@@ -34940,6 +34944,14 @@
         "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
+      },
+      "leftOut": {
+        "locked_department_review": "{count, plural, other {# orang}} tidak mempunyai Department Review kerana semakan HOD mereka dikunci. Buka semula semakan itu, kemudian jana sekali lagi.",
+        "locked_calibrator_review": "{count, plural, other {# orang}} tidak mempunyai Department Review kerana semakan HOD mereka dikunci. Ia tidak boleh dibuka semula selagi HOD itu seorang penentukur atau CEO. Tetapkan band mereka pada semakan seterusnya, atau tamatkan peranan itu, buka semula semakan dan jana sekali lagi.",
+        "no_department_review": "{leaders, plural, other {# HOD}} ialah penentukur atau CEO, jadi tiada Department Review untuk mereka. Band orang di bawah mereka ditetapkan pada semakan seterusnya.",
+        "outside_your_companies": "{leaders, plural, other {# semakan}} melangkaui syarikat yang anda tadbir, jadi tiada apa-apa ditambah. Pentadbir seluruh kumpulan boleh menjananya.",
+        "already_placed": "{leaders, plural, other {# pemimpin}} tidak mendapat semakan baharu kerana orang mereka sudah berada dalam semakan lain.",
+        "notShown": "{count, plural, other {# orang lagi}} berada di luar syarikat yang anda tadbir."
       },
       "seatConfirmTitle": "Change this seat?",
       "seatConfirmReplace": "{incoming} comes in and {outgoing} leaves the seat.",

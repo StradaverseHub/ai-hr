@@ -2,6 +2,7 @@
  * WP-B2 — the Leaders screen's view model. Client-safe (no server imports): the page maps the service rows
  * into these shapes, and the pure helpers below group them for the HOD and unit views.
  */
+import type { LeftOutView } from '@/packs/performance/onehr/leader-seat-model';
 import type { ChairBox } from '@/packs/performance/onehr/chair-model';
 
 export type LeaderSeatKind = 'bu_ceo' | 'bg_ceo' | 'group_chief';
@@ -41,7 +42,7 @@ export type HodPreviewView = {
 };
 export type GroupMemberView = { id: string; employmentId: string; name: string | null; employeeCode: string | null };
 export type ActionResult<T = null> = { ok: true; data: T } | { error: string };
-export type GeneratedScopesView = { created: number; extended: number; added: number; skipped: number; people: number };
+export type GeneratedScopesView = { created: number; extended: number; added: number; skipped: number; people: number; leftOut: LeftOutView[] };
 
 /**
  * Who is not covered, over the reader's own roster: each count is the length of its list. A unit (no units

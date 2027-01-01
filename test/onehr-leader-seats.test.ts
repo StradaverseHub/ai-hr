@@ -10,7 +10,7 @@
  * the only grant under test.
  */
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
@@ -336,7 +336,7 @@ describe('heads of department', () => {
       { code: 'import_overwrites', employmentIds: [P.s1.employmentId] },
     ]);
     await expect(perf.applyHodChange(a, { ...move, fingerprint: preview.fingerprint })).rejects.toThrow(/read the warnings/);
-    expect(await perf.applyHodChange(a, { ...move, fingerprint: preview.fingerprint, acknowledged: true })).toEqual({ changed: 1, retired: 1, added: 1, keptInPlace: 0 });
+    expect(await perf.applyHodChange(a, { ...move, fingerprint: preview.fingerprint, acknowledged: true })).toEqual({ changed: 1, retired: 1, added: 1, keptInPlace: 0, leftOut: [] });
     const [retired] = await owner.db.select().from(schema.onehrCalibrationEntryRetired).where(eq(schema.onehrCalibrationEntryRetired.id, entry.id));
     expect(retired).toMatchObject({ sessionId: one, reviewId: rid, employmentId: P.s1.employmentId, performance: 'AE', performanceNote: 'Strong year.', retiredReason: 'hod_changed', retiredBy: a.userId });
     expect(await owner.db.select().from(schema.onehrCalibrationEntry).where(eq(schema.onehrCalibrationEntry.id, entry.id))).toEqual([]);
@@ -416,7 +416,7 @@ describe('generated scopes', () => {
     const first = await perf.generateCalibrationScopes(a, cycleA, { tiers: ['hod'] });
     expect(first.created).toEqual([expect.objectContaining({ tier: 'hod', anchorId: P.hodOne.employmentId, people: 1 })]);
     // The HOD writer keeps the open department review in step: a person newly under the HOD joins at once.
-    expect(await assignHod([P.s3], P.hodOne)).toEqual({ changed: 1, retired: 0, added: 1, keptInPlace: 0 });
+    expect(await assignHod([P.s3], P.hodOne)).toEqual({ changed: 1, retired: 0, added: 1, keptInPlace: 0, leftOut: [] });
     expect(await perf.generateCalibrationScopes(a, cycleA, { tiers: ['hod'] })).toEqual({ created: [], extended: [], skipped: [] });
     const group = await perf.createCalibrationGroup(a, { name: 'Talent council' });
     await perf.addCalibrationGroupMembers(a, group, { employmentIds: [P.member.employmentId] });
@@ -472,7 +472,7 @@ describe('a head of department who is a calibrator', () => {
 
   it('gets no department review made, in any of the four roles; a plain HOD does, and so does this one once the role ends', async () => {
     await assignHod([P.s1], P.hodOne); await assignHod([P.s2], P.hodTwo);
-    const none = { tier: 'hod', anchorId: P.hodOne.employmentId, reason: 'no_department_review' };
+    const none = { tier: 'hod', anchorId: P.hodOne.employmentId, reason: 'no_department_review', employmentIds: [P.s1.employmentId] };
     let first = true;
     for (const [role, take] of Object.entries(ROLES)) {
       const end = await take(P.hodOne), out = await generate();
@@ -655,14 +655,16 @@ describe('an HOD from another business group', () => {
     await owner.db.update(schema.onehrCalibration).set({ performanceLockedAt: new Date() }).where(eq(schema.onehrCalibration.id, scope));
     const preview = await perf.previewHodChange(a, { subjectEmploymentIds: [P.xSubject.employmentId, P.s3.employmentId], hodEmploymentId: P.hodOne.employmentId });
     expect(preview.blockers.map((x) => x.code)).toEqual(['new_hod_review_submitted']);
+    // The warning says what each of them loses: no department review at all, or no band from this HOD until it is reopened.
+    expect(preview.warnings.filter((w) => w.code.startsWith('new_hod'))).toEqual([{ code: 'new_hod_no_review_locked', employmentIds: [P.xSubject.employmentId] }, { code: 'new_hod_cannot_rate_locked', employmentIds: [P.s3.employmentId] }]);
     // By hand, with a reason: both HOD links change; only the person of the review's own group joins it.
     expect(await perf.applyHodChange(a, { subjectEmploymentIds: [P.xSubject.employmentId, P.s3.employmentId], hodEmploymentId: P.hodOne.employmentId,
-      fingerprint: preview.fingerprint, acknowledged: true, overrideReason: 'Two teams become one.' })).toMatchObject({ changed: 2, added: 1 });
+      fingerprint: preview.fingerprint, acknowledged: true, overrideReason: 'Two teams become one.' })).toMatchObject({ changed: 2, added: 1, leftOut: [{ employmentId: P.xSubject.employmentId, hodIsCalibrator: false }] });
     expect([(await row(scope)).companyId, await people(scope)]).toEqual([holding, [P.s1.employmentId, P.s3.employmentId].sort()]);
     // Generating: the same, and another HOD's review is still made in the same run.
     await owner.db.delete(schema.onehrCalibrationEntry).where(and(eq(schema.onehrCalibrationEntry.sessionId, scope), eq(schema.onehrCalibrationEntry.employmentId, P.s3.employmentId)));
     await assignHod([P.s2], P.hodTwo);
-    const left = [{ tier: 'hod', anchorId: P.hodOne.employmentId, reason: 'locked_department_review' }];
+    const left = [{ tier: 'hod', anchorId: P.hodOne.employmentId, reason: 'locked_department_review', employmentIds: [P.xSubject.employmentId] }];
     const run = await generate(a);
     expect([run.created.map((c) => c.anchorId), run.extended.map((c) => [c.id, c.added]), run.skipped]).toEqual([[P.hodTwo.employmentId], [[scope, 1]], left]);
     expect(await generate(a)).toEqual({ created: [], extended: [], skipped: left });
@@ -673,6 +675,55 @@ describe('an HOD from another business group', () => {
     expect((await generate(a)).extended).toEqual([{ id: scope, tier: 'hod', anchorId: P.hodOne.employmentId, added: 1 }]);
     expect((await row(scope)).companyId).toBeNull();
   }, 120_000);
+
+  it('a locked department review of an HOD who is now a calibrator: reopening is not offered, the next review sets the band, and once the role ends it can be reopened', async () => {
+    await assignHod([P.s1], P.hodOne);
+    const scope = (await generate(a)).created[0]!.id, x = P.xSubject.employmentId;
+    const revision = async () => (await row(scope)).revision;
+    await owner.db.update(schema.onehrCalibration).set({ performanceLockedAt: new Date() }).where(eq(schema.onehrCalibration.id, scope));
+    const seat = await seatBu(P.hodOne), move = { subjectEmploymentIds: [x, P.s3.employmentId], hodEmploymentId: P.hodOne.employmentId };
+    const preview = await perf.previewHodChange(a, move);
+    expect(preview.warnings.filter((w) => w.code.startsWith('new_hod'))).toEqual([{ code: 'new_hod_no_review_calibrator', employmentIds: [x] }, { code: 'new_hod_cannot_rate_calibrator', employmentIds: [P.s3.employmentId] }]);
+    expect(await perf.applyHodChange(a, { ...move, fingerprint: preview.fingerprint, acknowledged: true, overrideReason: 'Two teams become one.' })).toMatchObject({ leftOut: [{ employmentId: x, hodIsCalibrator: true }] });
+    // Generating names the same person, as under an HOD with no department review.
+    expect((await generate(a)).skipped).toEqual([{ tier: 'hod', anchorId: P.hodOne.employmentId, reason: 'no_department_review', employmentIds: [x] }]);
+    // The next review up takes the band of both.
+    const next = (await perf.generateCalibrationScopes(a, whole, { tiers: ['bu'] })).created;
+    for (const who of [P.xSubject, P.s3]) {
+      const id = await reviewOf(whole, who);
+      await owner.db.update(schema.onehrReview).set({ managerPerformance: 'ME' }).where(eq(schema.onehrReview.reviewId, id));
+      const [entry] = await owner.db.select().from(schema.onehrCalibrationEntry).where(and(eq(schema.onehrCalibrationEntry.reviewId, id), inArray(schema.onehrCalibrationEntry.sessionId, next.map((c) => c.id))));
+      await perf.saveOnehrCalibration(a, entry!.sessionId, (await row(entry!.sessionId)).revision, { reviewId: id, axis: 'performance', performance: 'AE', potential: null, performanceNote: 'Agreed.', potentialNote: '' });
+    }
+    const reopen = async () => perf.unlockOnehrCalibration(a, scope, await revision(), 'A second look.', 'performance');
+    await expect(reopen()).rejects.toThrow('A calibrator or CEO holds no HOD role.');
+    await perf.endLeaderSeat(a, seat.id);
+    await reopen();
+    expect((await generate(a)).extended).toEqual([{ id: scope, tier: 'hod', anchorId: P.hodOne.employmentId, added: 1 }]);
+  }, 120_000);
+
+  it('someone who keeps another department review loses nothing to a locked one, so no warning says so', async () => {
+    await assignHod([P.s1], P.hodOne);
+    const scope = (await generate(a)).created[0]!.id;
+    await owner.db.update(schema.onehrCalibration).set({ lockedAt: new Date() }).where(eq(schema.onehrCalibration.id, scope));
+    const kept = await reviewOf(whole, P.xSubject);
+    await withTenant(a, async (tx) => {
+      const [hand] = await tx.insert(schema.onehrCalibration).values({ tenantId: b.tenantId, cycleId: whole, companyId: other, name: 'Made by hand', tier: 'hod', reviewerUserIds: [] }).returning({ id: schema.onehrCalibration.id });
+      await tx.insert(schema.onehrCalibrationEntry).values({ tenantId: b.tenantId, sessionId: hand!.id, reviewId: kept, employmentId: P.xSubject.employmentId });
+    });
+    const preview = await perf.previewHodChange(a, { subjectEmploymentIds: [P.xSubject.employmentId], hodEmploymentId: P.hodOne.employmentId });
+    expect(preview.warnings.filter((w) => w.code.startsWith('new_hod'))).toEqual([]);
+    expect(await perf.applyHodChange(a, { subjectEmploymentIds: [P.xSubject.employmentId], hodEmploymentId: P.hodOne.employmentId, fingerprint: preview.fingerprint, acknowledged: true, overrideReason: 'Agreed.' })).toMatchObject({ keptInPlace: 1, leftOut: [] });
+  }, 60_000);
+
+  it('people left out are named to an administrator who may see them; anyone else gets the count', async () => {
+    const left = [{ reason: 'locked_department_review' as const, employmentIds: [P.xSubject.employmentId, P.s1.employmentId] }, { reason: 'already_placed' as const, employmentIds: [] }, { reason: 'locked_department_review' as const, employmentIds: [P.s1.employmentId] }];
+    const seen = async (ctx: SessionContext) => (await perf.explainLeftOut(ctx, left)).map((v) => [v.reason, v.leaders, v.count, v.names.map((n) => n.name)]);
+    expect(await seen(a)).toEqual([['locked_department_review', 2, 2, ['Other unit subject', 'Person s1']], ['already_placed', 1, 0, []]]);
+    expect(await seen(U.bgAdmin)).toEqual([['locked_department_review', 2, 2, ['Person s1']], ['already_placed', 1, 0, []]]);
+    expect(await seen(U.hodOne)).toEqual([['locked_department_review', 2, 2, []], ['already_placed', 1, 0, []]]);
+    expect(await perf.explainLeftOut(a, [])).toEqual([]);
+  }, 60_000);
 
   it('the database still refuses a cohort outside the scope\'s own company, and anyone of another tenant', async () => {
     await assignHod([P.s1], P.hodOne);
@@ -774,7 +825,7 @@ describe('leader import', () => {
     expect(ok.errors).toEqual([]);
     expect(ok.hod.map((h) => h.rows.map((r) => [r.subjectEmploymentId, r.nextHodEmploymentId]))).toEqual([[[P.s1.employmentId, P.hodOne.employmentId]]]);
     await expect(perf.importLeaders(a, clean, { apply: true, fingerprint: 'a'.repeat(64) })).rejects.toThrow(/previewed against different data/);
-    expect(await perf.importLeaders(a, clean, { apply: true, fingerprint: ok.fingerprint, acknowledged: true })).toEqual({ applied: true, hod: { changed: 1, retired: 0, added: 0, keptInPlace: 0 }, seats: { appointed: 1, ended: 0, unchanged: 0 } });
+    expect(await perf.importLeaders(a, clean, { apply: true, fingerprint: ok.fingerprint, acknowledged: true })).toEqual({ applied: true, hod: { changed: 1, retired: 0, added: 0, keptInPlace: 0, leftOut: [] }, seats: { appointed: 1, ended: 0, unchanged: 0 } });
     expect((await perf.listHodAssignments(a, { subjectEmploymentId: P.s1.employmentId })).map((h) => [h.hodEmploymentId, h.source])).toEqual([[P.hodOne.employmentId, 'import']]);
     expect((await perf.listLeaderSeats(a, { liveOnly: true })).map((s) => [s.seatType, s.companyId, s.holderEmploymentId, s.source])).toEqual([['bu_ceo', b.companyId, P.buCeo.employmentId, 'import']]);
   });

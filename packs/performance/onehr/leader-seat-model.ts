@@ -25,7 +25,7 @@ export function liveOn(row: { validFrom: string; validTo: string | null }, day: 
 // ── HOD change plan ─────────────────────────────────────────────────────────────────────────────────────
 
 export type HodBlockerCode = 'old_hod_review_submitted' | 'new_hod_review_submitted' | 'bu_review_locked' | 'bg_review_locked';
-export type HodWarningCode = 'old_hod_decision_dropped' | 'former_hod_heads_nobody' | 'new_hod_review_closed' | 'import_overwrites' | 'future_dated_sessions_not_moved';
+export type HodWarningCode = 'old_hod_decision_dropped' | 'former_hod_heads_nobody' | 'new_hod_review_closed' | 'new_hod_no_review_locked' | 'new_hod_no_review_calibrator' | 'new_hod_cannot_rate_locked' | 'new_hod_cannot_rate_calibrator' | 'import_overwrites' | 'future_dated_sessions_not_moved';
 /** A blocker names the people it concerns; an override with a reason is the only way past one. */
 export type HodBlocker = { code: HodBlockerCode; employmentIds: string[] };
 /** A warning must be acknowledged before apply. `employmentIds` are the people (or former HODs) it concerns. */
@@ -62,7 +62,16 @@ export function canonicalIssues<C extends string>(issues: readonly { code: C; em
   return order.filter((code) => by.has(code)).map((code) => ({ code, employmentIds: sortedIds(by.get(code)!) }));
 }
 export const HOD_BLOCKER_ORDER: readonly HodBlockerCode[] = ['old_hod_review_submitted', 'new_hod_review_submitted', 'bu_review_locked', 'bg_review_locked'];
-export const HOD_WARNING_ORDER: readonly HodWarningCode[] = ['old_hod_decision_dropped', 'former_hod_heads_nobody', 'new_hod_review_closed', 'import_overwrites', 'future_dated_sessions_not_moved'];
+export const HOD_WARNING_ORDER: readonly HodWarningCode[] = ['old_hod_decision_dropped', 'former_hod_heads_nobody', 'new_hod_review_closed', 'new_hod_no_review_locked', 'new_hod_no_review_calibrator', 'new_hod_cannot_rate_locked', 'new_hod_cannot_rate_calibrator', 'import_overwrites', 'future_dated_sessions_not_moved'];
+
+/** Why generate left a leader's review as it was. */
+export const SKIP_REASONS = ['locked_department_review', 'no_department_review', 'outside_your_companies', 'already_placed'] as const;
+export type SkipReason = (typeof SKIP_REASONS)[number];
+/** What the page can say of people left without a review. Each has a message, `onehr.leaders.leftOut`. */
+export const LEFT_OUT_REASONS = [...SKIP_REASONS, 'locked_calibrator_review'] as const;
+export type LeftOutReason = (typeof LEFT_OUT_REASONS)[number];
+/** One reason, the leaders and people it concerns. `names` holds only the people the reader may see. */
+export type LeftOutView = { reason: LeftOutReason; leaders: number; count: number; names: { name: string; employeeCode: string | null }[] };
 
 /**
  * The preview fingerprint: apply recomputes the plan inside its own transaction and refuses unless the

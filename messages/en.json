@@ -34894,6 +34894,10 @@
         "old_hod_decision_dropped": "Ratings already entered by the current HOD for these people will be dropped from that department calibration.",
         "former_hod_heads_nobody": "After this change these people will no longer head anyone.",
         "new_hod_review_closed": "The new HOD's department calibration window has closed.",
+        "new_hod_no_review_locked": "{count, plural, one {# person} other {# people}} will have no Department Review, because this HOD's review is locked. Once it is reopened, generate again to add them.",
+        "new_hod_no_review_calibrator": "{count, plural, one {# person} other {# people}} will have no Department Review, because this HOD's review is locked. It can't be reopened while the HOD is a calibrator or CEO, so their band is set at the next review.",
+        "new_hod_cannot_rate_locked": "This HOD can't rate {count, plural, one {# person} other {# people}} in full until the Department Review is reopened, because it is locked.",
+        "new_hod_cannot_rate_calibrator": "This HOD can't rate {count, plural, one {# person} other {# people}}, because the Department Review is locked. It can't be reopened while the HOD is a calibrator or CEO, so their band is set at the next review.",
         "import_overwrites": "A later leader import can overwrite this change.",
         "future_dated_sessions_not_moved": "This change starts later, so open department calibrations are not moved now."
       },
@@ -34940,6 +34944,14 @@
         "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
+      },
+      "leftOut": {
+        "locked_department_review": "{count, plural, one {# person has} other {# people have}} no Department Review because their HOD's review is locked. Reopen it, then generate again.",
+        "locked_calibrator_review": "{count, plural, one {# person has} other {# people have}} no Department Review because their HOD's review is locked. It can't be reopened while the HOD is a calibrator or CEO. Set their band at the next review, or end that role, reopen the review and generate again.",
+        "no_department_review": "{leaders, plural, one {# HOD is a calibrator or CEO, so has} other {# HODs are calibrators or CEOs, so have}} no Department Review. Their people's bands are set at the next review.",
+        "outside_your_companies": "{leaders, plural, one {# review reaches} other {# reviews reach}} beyond the companies you administer, so nothing was added. A group-wide administrator can generate {leaders, plural, one {it} other {them}}.",
+        "already_placed": "{leaders, plural, one {# leader} other {# leaders}} got no new review, because their people are already in another one.",
+        "notShown": "{count, plural, one {# more person is} other {# more people are}} outside the companies you administer."
       },
       "seatConfirmTitle": "Change this seat?",
       "seatConfirmReplace": "{incoming} comes in and {outgoing} leaves the seat.",

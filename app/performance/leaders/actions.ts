@@ -8,6 +8,7 @@ import { requireOnehrAdminAccess } from '@/lib/authz';
 import { getSession } from '@/lib/session';
 import { publicErrorMessage } from '@/lib/public-error';
 import * as perf from '@/packs/performance/service';
+import type { LeftOutView } from '@/packs/performance/onehr/leader-seat-model';
 import type { ActionResult, GeneratedScopesView, GroupMemberView, HodPreviewView, LeaderSeatKind, LineKind, PersonLinePreviewView, PersonLineView } from './model';
 
 const PATH = '/performance/leaders';
@@ -34,14 +35,14 @@ export async function previewHodChangeAction(input: HodChangeRequest): Promise<A
   });
 }
 
-export async function applyHodChangeAction(input: HodChangeRequest & { fingerprint: string; acknowledged: boolean; overrideReason?: string }): Promise<ActionResult<{ changed: number }>> {
+export async function applyHodChangeAction(input: HodChangeRequest & { fingerprint: string; acknowledged: boolean; overrideReason?: string }): Promise<ActionResult<{ changed: number; leftOut: LeftOutView[] }>> {
   const s = await getSession();
   return run(true, async () => {
     const r = await perf.applyHodChange(s, {
       subjectEmploymentIds: input.subjectEmploymentIds, hodEmploymentId: input.hodEmploymentId, fingerprint: input.fingerprint,
       acknowledged: input.acknowledged, overrideReason: input.overrideReason?.trim() || undefined,
     });
-    return { changed: r.changed };
+    return { changed: r.changed, leftOut: await perf.explainLeftOut(s, r.leftOut.map((l) => ({ reason: l.hodIsCalibrator ? 'locked_calibrator_review' : 'locked_department_review', employmentIds: [l.employmentId] }))) };
   });
 }
 
@@ -94,8 +95,9 @@ export async function generateCalibrationScopesAction(cycleId: string): Promise<
   try {
     const r = await perf.generateCalibrationScopes(s, cycleId);
     revalidatePath(`/performance/${cycleId}`);
+    const leftOut = await perf.explainLeftOut(s, r.skipped);
     const added = r.extended.reduce((n, e) => n + e.added, 0);
-    return { ok: true, data: { created: r.created.length, extended: r.extended.length, added, skipped: r.skipped.length, people: r.created.reduce((n, c) => n + c.people, 0) + added } };
+    return { ok: true, data: { created: r.created.length, extended: r.extended.length, added, skipped: r.skipped.length, people: r.created.reduce((n, c) => n + c.people, 0) + added, leftOut } };
   } catch (error) {
     return { error: publicErrorMessage(error) };
   }
