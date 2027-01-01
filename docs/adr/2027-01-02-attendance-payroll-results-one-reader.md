@@ -26,7 +26,9 @@ stored and read back.
 5. **Who sees it: HR Admins, in the companies their role was given for.** Pay Items and amounts need payroll rights for that company, as in
    Attendance Breakdown. The file is a payroll workbook, so it needs payroll rights for every company in it.
 6. **The warning before processing and closing stops nothing.** It counts approved Overtime Pattern days of the overtime period that are in no
-   payroll. A check that fails says so and lets HR go on.
+   payroll. On the screen of a payroll run it is asked when Close is pressed, and stands in the question before that question opens, so that
+   looking at the run costs nothing and nothing moves. A screen waits four seconds for the answer. An answer that fails or comes too late is
+   said in words, never shown as "nothing is missing", and HR can go on.
 
 ## Consequences
 
@@ -40,6 +42,16 @@ stored and read back.
   paid by Payroll", with the reason, in the second. A processed run is read by how it was paid, not by today's setting.
 - A company's cut-off days are readable by its HR Admins only. Somebody who only runs its payroll is told that the check before processing could
   not be made, instead of an answer for the wrong dates.
+
+- **Open: the row rule of `attendance_overtime_source` is asked once for every date.** `overtime_source_subject` (migration 0551) calls
+  `app.overtime_attendance_visible`, which reads `attendance` under its own row rule, which works out everybody the reader may see. The rules of
+  the calculation and the settlement ask for the source, so they repeat it. Measured with 5,000 employees who all work by an Overtime Pattern and
+  165,000 overtime dates, about 7 milliseconds for each date read: 1.5 seconds for a page of 50 employees, 5.0 for 200, 125 for the whole file.
+  Who has overtime that was not sent is asked about the whole company, which would take minutes, so there the screens say that they could not
+  tell. Attendance Breakdown reads the same table in the same way. A rule that asks once for a statement (`employment_id = any((select
+  app.visible_employment_ids())::uuid[]) or app.can_admin_payroll_employment(employment_id) or app.can_admin_payroll_for(company_id)`, as
+  migration 0515 did for `attendance`) gave 0.3 and 0.5 seconds for the pages, 14 for the file, and 0.4 for the warning with the right counts. It
+  was tried in a test database only. It needs a migration, which this step does not have.
 
 ## Rejected
 

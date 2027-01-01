@@ -123,9 +123,9 @@ describe('the list, the dates and the warning', () => {
     const question = () => document.querySelector<HTMLElement>('[role="alertdialog"]')!;
     const close = () => document.querySelector<HTMLButtonElement>('[data-close] button')!;
     for (const locale of ['en', 'ta'] as const) {
-      const words = RAW[locale].payroll;
+      const words = RAW[locale].payroll.batch;
       overtime.check.mockImplementation(() => new Promise((answer) => { setTimeout(() => answer(MISSING), 200); }));
-      await open(width, locale, <div data-close=""><p>Before the button</p><form><ConfirmSubmitAfterCheck overtimeOf={{ companyId: 'c1', payPeriod: '2026-05' }} title={words.closeConfirmYes} description={words.closeBlockedRecalc} confirmLabel={words.closeConfirmYes} cancelLabel={words.closeConfirmNo}>{words.closeBatch}</ConfirmSubmitAfterCheck></form><p>After the button</p></div>);
+      await open(width, locale, <div data-close=""><p>Before the button</p><form><ConfirmSubmitAfterCheck overtimeOf={{ companyId: 'c1', payPeriod: '2026-05' }} title={words.closeBatch} description={words.closeBlockedRecalc} confirmLabel={words.closeConfirmYes} cancelLabel={words.closeConfirmNo}>{words.closeBatch}</ConfirmSubmitAfterCheck></form><p>After the button</p></div>);
       const size = { width: at(close()).width, height: at(close()).height };
       expect(await movedIn(main, async () => {
         await act(async () => { close().focus(); close().click(); });

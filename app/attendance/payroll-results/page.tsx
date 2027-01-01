@@ -77,7 +77,7 @@ export default async function AttendancePayrollResultsPage({searchParams}: {
         {inverted && <p role="alert" className="px-4 pb-3 text-sm text-destructive">{t('filter.inverted')}</p>}
         {narrowed && <p className="px-4 pb-3 text-sm text-muted-foreground" data-pay-narrowed="">{narrowed}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pr-4">
-          <SectionHeader className="border-b-0" title={t('listTitle')} count={list.total.count} countCapped={list.total.capped} />
+          <SectionHeader className="border-b-0" title={t('listTitle')} count={list.unsentUnknown ? undefined : list.total.count} countCapped={list.total.capped} />
           {canDownload && (
             <div className="flex items-center gap-2 py-2 pl-4">
               <Button asChild variant="ghost" size="sm"><Link href="/payroll/transaction-view/workbooks?tab=attendance">{t('files')}</Link></Button>
@@ -88,8 +88,8 @@ export default async function AttendancePayrollResultsPage({searchParams}: {
             </div>
           )}
         </div>
-        <Pager basePath={ATTENDANCE_PAY_PATH} params={params} state={state} maxPageSize={200} />
-        {rows.length ? <AttendancePayTable rows={rows} showCompany={filter.companyIds.length > 1} /> : <p className="border-t border-border p-4 text-sm text-muted-foreground">{t(filter.unsentOnly ? 'emptyUnsent' : 'empty')}</p>}
+        {!list.unsentUnknown && <Pager basePath={ATTENDANCE_PAY_PATH} params={params} state={state} maxPageSize={200} />}
+        {rows.length ? <AttendancePayTable rows={rows} showCompany={filter.companyIds.length > 1} /> : <p className="border-t border-border p-4 text-sm text-muted-foreground">{t(list.unsentUnknown ? 'unsentUnknown' : filter.unsentOnly ? 'emptyUnsent' : 'empty')}</p>}
       </Card>
     </div>
   );

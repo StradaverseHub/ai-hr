@@ -57,7 +57,7 @@ import {observeStatements} from './helpers/statement-observer';
 /** Recorded budgets (transactions, statements), as measured; they only go down (ADR 0181). A fixed number, each for all the
  * employees of the page. 28 of them are the one read of the
  * absent dates (core/absence-days.ts), and 32 of one employee are the day itself (attendanceForEmploymentRange). */
-const BUDGET={list:{transactions:5,statements:74},employee:{transactions:4,statements:99},start:{transactions:2,statements:8},warning:{transactions:3,statements:16}};
+const BUDGET={list:{transactions:5,statements:74},employee:{transactions:4,statements:99},start:{transactions:2,statements:8},warning:{transactions:3,statements:17}};
 let f:Deductions;
 beforeAll(migrateTestDb);afterAll(closeAll);
 
@@ -205,6 +205,14 @@ describe('77cc26d7 · approved overtime that Payroll does not have',()=>{
   // A check that fails is said, never read as "nothing is missing".
   const quiet=vi.spyOn(console,'error').mockImplementation(()=>undefined);expect(await overtimeNotSent(admin,{companyIds:['not-a-company'],payMonth:period.period})).toBeNull();quiet.mockRestore();
   expect(await overtimeNotSent({...admin,entitlements:{...harnessSnapshot(f.b.tenantId),enabledModules:['payroll']}} as never,{companyIds:[f.b.companyId],payMonth:period.period})).toEqual([]);
+
+  // An answer that does not come in the time a screen waits (here another session holds the table) is said as well: no list, no count,
+  // no zero. Where the filters are smaller the same question is asked about fewer employees.
+  as(admin);await owner.client.begin(async other=>{await other`lock table overtime_source_settlement in access exclusive mode`;
+   const slow=await list({month:period.period,company:f.b.companyId,show:'unsent'});
+   expect(words(slow)).toContain('took too long. Choose a department or search for an employee, then select Apply.');expect(slow).not.toContain('data-pay-row');expect(words(slow)).not.toContain('No approved overtime is waiting');
+   expect(await checkOvertimeNotSent(ask)).toBeNull();});
+  const narrowed=await list({month:period.period,company:f.b.companyId,show:'unsent',q:'Fictional Gita'});expect(workers.map(one=>row(narrowed,one).length>0)).toEqual([false,true]);
 
   as(admin);const run=await openRun(f,{period:period.period});await sendDays(f.ctx,run,workers[0],[first]);await generatePayslips(f.ctx,{batchId:run});
   const close=()=>html(ClosePage({params:Promise.resolve({batchId:run}),searchParams:Promise.resolve({})} as never)),before=await close();

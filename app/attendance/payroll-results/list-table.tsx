@@ -73,7 +73,7 @@ export function AttendancePayTable({rows, showCompany}: {rows: readonly Attendan
         <table className="w-full min-w-[60rem] text-left text-sm" data-pay-table="">
           <thead className="bg-muted/50 text-xs text-muted-foreground">
             <tr>
-              <th scope="col" className={`${th} pl-4`}>{say('col.employee')}</th>{showCompany && <th scope="col" className={th}>{say('col.company')}</th>}<th scope="col" className={th}>{say('col.department')}</th>
+              <th scope="col" className={`${th} pl-4`}>{say('col.employee')}</th><th scope="col" className={th}>{say('col.department')}</th>
               <th scope="col" className={th}>{say('col.overtime')}</th><th scope="col" className={th}>{say('col.allowances')}</th><th scope="col" className={th}>{say('col.lateEarly')}</th>
               <th scope="col" className={th}>{say('col.absent')}</th><th scope="col" className={th}>{say('col.other')}</th><th scope="col" className={`${th} pr-4`}>{say('col.remarks')}</th>
             </tr>
@@ -82,8 +82,8 @@ export function AttendancePayTable({rows, showCompany}: {rows: readonly Attendan
             {rows.flatMap((row) => row.results.map(({company, result}) => (
               <tr key={`${row.employmentId}|${result.companyId}`} className="hover:bg-muted/40" data-pay-row={row.employmentId}>
                 <td className={`${td} pl-4`}><Link href={row.href} className="font-medium text-primary hover:underline">{row.name}</Link><span className="block text-xs text-muted-foreground">{row.employeeCode ?? '-'}</span>
+                  {showCompany && <span className="block text-xs text-muted-foreground" data-pay-company="">{company}</span>}
                   {!uniform && payPeriodLines(result, t).map((text) => <span key={text} className="block text-xs text-muted-foreground" data-pay-periods="">{text}</span>)}</td>
-                {showCompany && <td className={td}>{company}</td>}
                 <td className={td}>{row.department ?? '-'}</td>
                 <td className={td}><AttendancePayFigures result={result} only="overtime" /></td>
                 <td className={td}><AttendancePayFigures result={result} only="allowances" /></td>

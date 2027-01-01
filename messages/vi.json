@@ -6244,6 +6244,7 @@
       "files": "Tệp đã chuẩn bị",
       "empty": "Không có nhân viên nào khớp với bộ lọc này.",
       "emptyUnsent": "Không có giờ tăng ca đã duyệt nào đang chờ gửi sang Lương.",
+      "unsentUnknown": "Không thể xác định kịp thời ai có giờ tăng ca đã duyệt nhưng chưa gửi sang Lương. Chọn phòng ban hoặc tìm nhân viên, rồi chọn Áp dụng.",
       "back": "Quay lại Kết quả lương từ chấm công",
       "close": "Đóng",
       "datesTitle": "Ngày",
