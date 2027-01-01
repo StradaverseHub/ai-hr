@@ -34810,7 +34810,7 @@
       "title": "Leaders",
       "description": "Who heads each department, [[legalEntity.oneLower]], [[groupRoot.oneLower]] and calibration group. Calibration scopes are built from these seats.",
       "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and calibration group chiefs.",
-      "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
+      "readOnly": "You can view the leaders here. Changes are made by an administrator with authority over the seat.",
       "joins": {
         "title": "Units calibrated together",
         "cycle": "Cycle",
@@ -34896,7 +34896,7 @@
         "bg_review_locked": "These people are locked in a [[groupRoot.oneLower]] calibration."
       },
       "overrideReason": "Reason for going ahead anyway",
-      "overrideHelp": "Only a group-wide HR administrator can go ahead past a block. The reason is recorded with the change.",
+      "overrideHelp": "Only a group-wide administrator can go ahead past a block. The reason is recorded with the change.",
       "warningsTitle": "Read before applying",
       "warnings": {
         "old_hod_decision_dropped": "Ratings already entered by the current HOD for these people will be dropped from that department calibration.",
@@ -35575,7 +35575,6 @@
       },
       "titleNarrowed": "{title} in your group or units",
       "sub": {
-        "bu-people": "",
         "lm-reports": "Their line manager on file is {subject}.",
         "hod-people": "{subject} is their HOD on file, in any business group.",
         "ready-no-lm": "Taking part, with no line manager who is still here.",
