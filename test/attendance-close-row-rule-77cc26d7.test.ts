@@ -2,9 +2,9 @@
  * The SAME PEOPLE SEE THE SAME ROWS: every person below reads the table under the new rule, the old rule of 0551 is put back, and they read it
  * again. The sets are compared row by row, and with what the person should see, so that two rules that are wrong alike do not pass.
  *
- * The rows, one for each case: an employee of the first company, a colleague, the employee's manager, somebody in a second company, somebody
- * who moved there and whose record still names the first company, somebody who has left, another customer, and a record with NO attendance row
- * for its date, where only the payroll half of the rule can answer. There is no AI role in the database: the AI reads as the person who asks,
+ * The rows, one for each case: an employee of the first company, a colleague, the employee's manager, who is in another department, somebody
+ * in a second company, somebody who moved there and whose record still names the first company, somebody who has left, another customer, and a
+ * record with NO attendance row for its date, where only the payroll half of the rule can answer. There is no AI role in the database: the AI reads as the person who asks,
  * in the same application role, so it is covered by every person here. All names are invented. */
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,expect,it} from 'vitest';
@@ -25,7 +25,7 @@ const names=(ids:readonly string[])=>ids.map(id=>[...source].find(([,value])=>va
 beforeAll(async()=>{
  await migrateTestDb();f=await deductionBase();const second=await secondCompany(f),elsewhere=await seedBase();stranger=await entitledCtx(elsewhere);
  const hire=(name:string,over:Partial<Parameters<typeof worker>[1]>={})=>worker(f,{ruleId:null,name:`Fictional ${name}`,...over});
- const employee=await hire('employee'),colleague=await hire('colleague'),manager=await hire('manager'),top=await hire('top manager'),there=await hire('second company',{companyId:second.companyId,departmentId:second.departmentId}),moved=await hire('moved'),left=await hire('left');
+ const employee=await hire('employee'),colleague=await hire('colleague'),manager=await hire('manager',{departmentId:f.b.deptB}),top=await hire('top manager'),there=await hire('second company',{companyId:second.companyId,departmentId:second.departmentId}),moved=await hire('moved'),left=await hire('left');
  await owner.db.insert(s.reportingLine).values([[employee,manager],[colleague,manager],[manager,top]].map(([below,above])=>({tenantId:f.b.tenantId,subordinateEmploymentId:below.employmentId,managerEmploymentId:above.employmentId,lineType:'administrative' as const,validFrom:'2026-01-01',reason:'Fictional line'})));
  for(const one of [employee,colleague,manager,top,there,moved,left])await present(f,one.employmentId,{from:DATE,to:DATE});
  const [far]=await owner.db.insert(s.person).values({tenantId:elsewhere.tenantId,fullName:'Fictional stranger',primaryEmail:'stranger@fixture.invalid'}).returning({id:s.person.id});
@@ -50,7 +50,8 @@ beforeAll(async()=>{
  // An employee without a record of the day does not see the worked out overtime of it: only payroll administrators do.
  add('the employee',await personWith(f,'employee',[null],employee.personId),['employee']);
  add('the manager',await personWith(f,'manager',[null],manager.personId),['manager','employee','colleague']);
- add("the manager's manager",await personWith(f,'manager',[null],top.personId),['top manager','manager','employee','colleague']);
+ // Whoever has somebody reporting to them also sees their own department (app.heads_department_of), here with the one who left and the one who moved.
+ add("the manager's manager",await personWith(f,'manager',[null],top.personId),['top manager','manager','employee','colleague','left','moved']);
  // The record of the one who moved names the first company; their attendance is seen by the company they work at now.
  add('HR Admin of the first company',await personWith(f,'hr_admin',[f.b.companyId]),mine);
  add('HR Admin of the second company',await personWith(f,'hr_admin',[second.companyId]),[...theirs,'moved']);

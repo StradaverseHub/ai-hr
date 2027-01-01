@@ -186,7 +186,7 @@ describe('77cc26d7 · HR changes a closed date',()=>{
   for(const date of [may(4),null])expect(await save(other,date)).toEqual({id,effectiveFrom:may(4)});
   expect(await sources()).toEqual(before);expect(await events()).toBe(told);
   // Another shift or another kind: without a date it would replace the entry from its own start.
-  const needsDate={name:'ShiftNeedsEffectiveDateError',closedUpTo:NEXT,message:'Attendance is closed up to 07/05/2026. Enter an effective date after it for the new shift.'};
+  const needsDate={name:'ShiftNeedsEffectiveDateError',closedUpTo:NEXT,message:'Attendance is closed up to 07-May-2026. Enter an effective date after it for the new shift.'};
   await expect(save(who.shiftId,null)).rejects.toMatchObject(needsDate);await expect(save(other,null,'roster')).rejects.toMatchObject(needsDate);
   await expect(save(who.shiftId,may(4))).rejects.toMatchObject({name:'AttendanceClosedError',dates:[DATE,NEXT]});expect(await sources()).toEqual(before);
   expect(await save(who.shiftId,may(8))).toEqual({id,effectiveFrom:may(8)});
@@ -220,6 +220,7 @@ describe('77cc26d7 · changes that stay allowed do not move what was stored',()=
   await unmoved('23 · a public holiday on a Saturday, with its replacement date',async()=>{await createHoliday(f.ctx,{country:'MY',holidayDate:may(16),name:'Fictional Saturday holiday'});await withTenant(f.ctx,tx=>reconcileReplacementHolidaysTx(tx,f.ctx,id));});
   await unmoved('18 · the grace of the group',()=>updateAttendanceRuleSection(f.ctx,{ruleId,section:'attendance',fields:{lateGracePeriodMinutes:3}}));
   await moves('19 · Enable Exception',()=>exempted(f,ruleId,may(1)),may(4));
+  await owner.db.insert(s.attendanceRuleShift).values({tenantId:f.b.tenantId,ruleId:other,shiftId:who.shiftId});
   await unmoved('18 · a move to another group',()=>setEmploymentScheduleGroup(f.ctx,{employmentId:id,attendanceRuleId:other}));
   await unmoved('25 · the deduction setting',()=>savedSetting(f,{ruleId,from:may(1),minutes:null,absent:null}));
   await seedPayComponentCatalog(f.ctx);const [component]=await owner.db.select().from(s.payComponent).where(eq(s.payComponent.code,'ATTENDANCE'));

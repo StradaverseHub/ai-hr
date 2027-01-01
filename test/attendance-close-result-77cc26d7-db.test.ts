@@ -180,9 +180,9 @@ describe('77cc26d7 · what keeps an employee open',()=>{
  },240_000);
 
  it('a setting that changes between the check and the close keeps that employee open as well, and the reason says which of the two it was',async()=>{
-  const ids:Record<string,string>={},rules:Record<string,string>={};
+  const ids:Record<string,string>={},rules:Record<string,string>={},shifts:Record<string,string>={};
   for(const name of ['steady','mapping','rule','holiday','group','offline']){
-   rules[name]=await withSetting(`Fictional ${name}`);const id=ids[name]=(await worker(f,{ruleId:rules[name],name:`Fictional ${name}`})).employmentId;
+   rules[name]=await withSetting(`Fictional ${name}`);const one=await worker(f,{ruleId:rules[name],name:`Fictional ${name}`}),id=ids[name]=one.employmentId;shifts[name]=one.shiftId;
    if(name!=='holiday')await clocked(f,id,may(5),'09:10','18:00');await present(f,id,name==='holiday'?{except:[may(12)]}:{});
   }
   const check=await checkClose(f.ctx,{...both(),employmentIds:Object.values(ids),...MAY});expect(check.counters).toMatchObject({employees:6,ready:6,open:0});
@@ -191,7 +191,8 @@ describe('77cc26d7 · what keeps an employee open',()=>{
   const other=await minutesItem(f,'LATE2');await savedSetting(f,{ruleId:rules.mapping,from:may(1),minutes:other,absent:days});
   await exempted(f,rules.rule,may(1));
   await createHoliday(f.ctx,{country:'MY',holidayDate:may(12),name:'Fictional holiday'});
-  await setEmploymentScheduleGroup(f.ctx,{employmentId:ids.group,attendanceRuleId:await group(f,'Fictional group without a setting')});
+  const bare=await group(f,'Fictional group without a setting');await owner.db.insert(s.attendanceRuleShift).values({tenantId:f.b.tenantId,ruleId:bare,shiftId:shifts.group});
+  await setEmploymentScheduleGroup(f.ctx,{employmentId:ids.group,attendanceRuleId:bare});
   await withoutTriggers(tx=>tx.insert(s.mobileOfflineClaim).values({tenantId:f.b.tenantId,actorId:crypto.randomUUID(),employmentId:ids.offline,deviceKeyId:crypto.randomUUID(),contextId:crypto.randomUUID(),permitId:crypto.randomUUID(),sequence:1,requestId:crypto.randomUUID(),
    claimDigest:'a'.repeat(64),proofDigest:'b'.repeat(64),claimCiphertext:'fictional',claimedAt:new Date(may(7)+'T09:00:00+08:00'),sampledAt:new Date(may(7)+'T09:00:00+08:00'),outcome:'needs_review',reason:'fictional'}));
 

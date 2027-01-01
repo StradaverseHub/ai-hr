@@ -575,13 +575,13 @@ describe('a485afa1 — the two doors write ONE record, and the panel can take on
           select tenant_id,id,${date}::date,company_id,'closed',1,${randomUUID()}::uuid,${randomUUID()}::uuid,now() from employment where id=${emp}::uuid`;
     });
     const before = shapeOf(await shiftArrangementHistory(ADMIN, emp));
-    const sentence = 'Attendance is closed up to 05/05/2026. Enter an effective date after it for the new shift.';
+    const sentence = 'Attendance is closed up to 05-May-2026. Enter an effective date after it for the new shift.';
     for (const action of [saveScheduleAssignmentAction, setDefaultShiftAction]) {
       const post = (shiftId: string, effectiveFrom: string) =>
         runAction(action, { employmentId: emp, shiftType: 'fixed', shiftId, effectiveFrom, returnTo: `${LIST_URL}/${emp}` });
       const errorOf = (url: string) => new URL(url, 'https://fixture.invalid').searchParams.get('error');
       expect(errorOf(await post(shiftB, '')), 'no date').toBe(sentence);
-      expect(errorOf(await post(shiftB, PAST)), 'a date that is closed').toMatch(/^Attendance is closed for 04\/05\/2026, 05\/05\/2026\. An administrator must unlock it/);
+      expect(errorOf(await post(shiftB, PAST)), 'a date that is closed').toMatch(/^Attendance is closed for 04-May-2026, 05-May-2026\. An administrator must unlock it/);
       expect(errorOf(await post(shiftA, '')), 'the entry as it stands').toBeNull();
       expect(shapeOf(await shiftArrangementHistory(ADMIN, emp)), 'nothing was written').toEqual(before);
     }

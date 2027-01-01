@@ -12,6 +12,7 @@ import {deleteDraftBatch,prefillShiftDifferentialFromRoster,resetProcessedBatch}
 import {seedPayComponentCatalog} from '../core/pay-components';
 import {storedComponentLines} from '../core/payslip-earning-lines';
 import {assignShift} from '../core/roster';
+import {saveScheduleGroupControl} from '../core/schedule-group-controls';
 import {createAllowancePolicy,emptyAllowanceRules,evaluateAllowancesForPeriod,releaseOvertimeSettlementTx,transferAllowancesToBatch} from '../packs/attendance/service';
 import {closeBatch,generatePayslips,prefillOvertimeFromAttendance} from '../packs/payroll/service';
 import {closeAll,entitledCtx,migrateTestDb,owner,setModule,setSetting} from './harness';
@@ -46,7 +47,7 @@ async function samePay(run:string,closed:string,open:string,before:Record<string
 describe('77cc26d7 · payroll over closed dates',()=>{
  it('late, early and absent days, a shift premium and an allowance: processed, processed again and closed, the same as for open dates',async()=>{
   await seedPayComponentCatalog(f.ctx);const [component]=await owner.db.select().from(s.payComponent).where(eq(s.payComponent.code,'ATTENDANCE'));
-  const ruleId=await group(f,'Fictional payroll');await savedSetting(f,{ruleId,from:may(1),minutes:await minutesItem(f),absent:await daysItem(f)});
+  const ruleId=await group(f,'Fictional payroll');await savedSetting(f,{ruleId,from:may(1),minutes:await minutesItem(f),absent:await daysItem(f)});await saveScheduleGroupControl(f.ctx,{ruleId,kind:'duty',enabled:true});
   const ids:string[]=[];
   for(const name of ['Fictional closed','Fictional still open']){
    const {employmentId:id,shiftId}=await worker(f,{ruleId,name,shift:{differential:{kind:'flat_hourly',value:1.25}}});ids.push(id);

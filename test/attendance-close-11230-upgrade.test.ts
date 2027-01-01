@@ -103,7 +103,7 @@ it('11230 applies as the restricted owner over existing rows, changes none of th
   const mark=(date:string)=>asApp(closes,tx=>tx.execute(sql`insert into attendance_close(tenant_id,employment_id,attendance_date,company_id,state,job_id) values(${closes.tenant}::uuid,${closes.worker}::uuid,${date}::date,${closes.company}::uuid,'closing',${job}::uuid)`));
   await mark(DATE);expect(await late(closes)).toBe(LOCKED);
   await asApp(closes,async tx=>{
-   await tx.execute(sql`insert into attendance_close_result(tenant_id,employment_id,attendance_date,revision,company_id,job_id,source_digest,payroll,closed_by) select tenant_id,employment_id,attendance_date,1,company_id,job_id,d.digest,'included',${closes.session.userId!}::uuid from attendance_close cross join lateral app.attendance_source_digests(array[employment_id],array[attendance_date]) d`);
+   await tx.execute(sql`insert into attendance_close_result(tenant_id,employment_id,attendance_date,revision,company_id,job_id,source_digest,payroll,closed_by) select c.tenant_id,c.employment_id,c.attendance_date,1,c.company_id,c.job_id,d.digest,'included',${closes.session.userId!}::uuid from attendance_close c cross join lateral app.attendance_source_digests(array[c.employment_id],array[c.attendance_date]) d`);
    await tx.execute(sql`update attendance_close set state='closed',revision=1,closed_by=${closes.session.userId!}::uuid`);
   });
   expect(await late(closes)).toBe(LOCKED);
