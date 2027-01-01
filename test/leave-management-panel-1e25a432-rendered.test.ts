@@ -127,8 +127,8 @@ it('keeps the employee list as HR left it, at every width and in both languages'
     }, [LIST, colours] as const);
     const page = await context.newPage();
     page.setDefaultTimeout(60_000);
-    page.on('pageerror', (e) => errors.push(String(e).slice(0, 400)));
-    page.on('console', (m) => { if (m.type() === 'error' && /hydrat|did not match/i.test(m.text())) errors.push(m.text().slice(0, 400)); });
+    page.on('pageerror', (e) => errors.push(`${page.url()}: ${String(e).slice(0, 4_000)}`));
+    page.on('console', (m) => { if (m.type() === 'error' && /hydrat|did not match/i.test(m.text())) errors.push(`${page.url()}: ${m.text().slice(0, 4_000)}`); });
     return page;
   };
   const settle = async (page: Page) => {
@@ -276,8 +276,11 @@ it('keeps the employee list as HR left it, at every width and in both languages'
       await settle(page);
       await nextNames(page);
       await names(page).filter({ hasText: 'Fictional 35' }).waitFor();
+      const searchBox = async () => { const r = (await page.getByPlaceholder(en.employeePanel.searchPlaceholder).boundingBox())!; return [r.x, r.width].map(Math.round); };
+      const foldedBox = await searchBox();
       await page.locator('main details summary').filter({ hasText: en.employeePanel.moreFilters }).click();
       await page.waitForTimeout(200);
+      expect.soft(await searchBox(), 'the longer list has a scroll bar, and is as wide as before').toEqual(foldedBox);
       await page.locator(LIST).evaluate((el) => { el.scrollTop = 110; });
       await page.locator('[data-testid="leave-history-filters"] select').first().selectOption(String(year - 1));
       await page.locator('[data-testid="leave-history-filters"] button[type="submit"]').click();
@@ -301,6 +304,21 @@ it('keeps the employee list as HR left it, at every width and in both languages'
       await press(page);
       expect.soft(await state(), 'everything is as it was').toEqual(was);
       expect.soft(await remembered(page)).toBe('1');
+
+      // ── A reload with a search in the address: the server itself sends the searched list, in its order, and nothing is drawn twice.
+      await page.locator('main details summary').filter({ hasText: en.employeePanel.moreFilters }).click();
+      await page.getByPlaceholder(en.employeePanel.searchPlaceholder).fill('fictional 3');
+      await settle(page);
+      const listed = () => page.locator(NAMES).evaluateAll((all) => all.map((el) => el.textContent)), searched = await listed(), errorsBefore = errors.length;
+      expect(searched, 'Fictional 03 is not among them: 30 to 39, the last code first').toHaveLength(10);
+      // Without the scripts, which carry the names as data whatever is drawn.
+      const sent = (await (await page.context().request.get(page.url())).text()).replace(/<script[\s\S]*?<\/script>/g, '');
+      checks['what the server sends'] = { address: new URL(page.url()).search, search: /value="fictional 3"/.test(sent), names: [...new Set(sent.match(/Fictional 3\d/g))], loading: sent.includes(en.employeePanel.loadingEmployees) };
+      expect.soft(checks['what the server sends']).toMatchObject({ search: true, loading: false, names: [9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((n) => `Fictional 3${n}`) });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await settle(page);
+      expect.soft(await listed(), 'the same names after a reload').toEqual(searched);
+      expect.soft(errors.slice(errorsBefore), 'drawn once').toEqual([]);
 
       // ── Remembered: a choice by address, a reload, Back, another page and back.
       await press(page);
