@@ -1,14 +1,16 @@
 /** Board a57a182b — the last approval of Sick Leave takes its dates out of approved Annual Leave: which rows are left, and what both
  * balances say afterwards. Every expected row and balance is written down by hand: Annual Leave starts at 10 days, Medical Leave at
  * 14, both count calendar days, and D(0) is a Monday. Real database and row security, fictional people. */
-import { and, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { and, eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as schema from '../db/schema';
 import { withTenant } from '../db/client';
-import { adminCancelLeave, cancelOwnLeave, decideLeave, decideLeaveCancellation, leaveCalendarPresenceByEmploymentTx, requestLeaveCancellation } from '../core/leave';
+import { adminCancelLeave, cancelOwnLeave, decideLeave, decideLeaveCancellation, decideLeaveDates, leaveCalendarPresenceByEmploymentTx, requestLeaveCancellation } from '../core/leave';
 import { setAttendancePolicy } from '../core/attendance';
+import { AnnualLeaveDateTakenError } from '../core/leave-annual-replacement';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { plannedAbsences } from '../core/read';
+import { holdLock } from './helpers/leave-settings-turn';
 import { APPLY_ON, D, sickReplacesAnnualFixture, type Part, type SickReplacesAnnualFixture } from './helpers/sick-replaces-annual-fixture';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
 
@@ -229,6 +231,57 @@ describe('together or not at all, and once', () => {
     expect(await approvedAnnual()).toEqual([[D(0), D(0), 1, 'approved'], [D(3), D(3), 1, 'approved']]);
     expect(await f.balance()).toEqual({ annual: 8, medical: 12 });
     expect(await f.chargedOnce()).toBe(true);
+  });
+});
+
+describe('Annual Leave and Medical Leave that both wait, approved at the same time by two people: no date is charged twice', () => {
+  type Kind = 'annual' | 'medical';
+  /** Decisions of this database that wait for somebody else's. */
+  const waiting = async () => (await owner.db.execute<{ n: number }>(sql`select count(distinct l.pid)::int as n from pg_locks l join pg_stat_activity a on a.pid=l.pid
+    where a.datname=current_database() and not l.granted`))[0]!.n;
+  /** Both decisions together. With `first`, that one is inside, holding the employee's leave and waiting for its own row, before the
+   *  other one asks for the employee; then both go on. Without, as they come. */
+  const together = async (first: Kind | null, ids: Record<Kind, string>, decide: Record<Kind, () => Promise<unknown>>) => {
+    if (first === null) { const [annual, medical] = await Promise.allSettled([decide.annual(), decide.medical()]); return { annual, medical }; }
+    const second = first === 'annual' ? 'medical' : 'annual';
+    const row = await holdLock(f.hr, (tx) => tx.execute(sql`select id from leave_request where id=${ids[first]}::uuid for update`));
+    let leading: Promise<PromiseSettledResult<unknown>[]>, following: Promise<PromiseSettledResult<unknown>[]>;
+    try {
+      leading = Promise.allSettled([decide[first]()]);
+      await vi.waitFor(async () => expect(await waiting(), 'the first decision is inside').toBe(1), { timeout: 5_000, interval: 20 });
+      following = Promise.allSettled([decide[second]()]);
+      await vi.waitFor(async () => expect(await waiting(), 'the second one waits for it').toBe(2), { timeout: 5_000, interval: 20 });
+    } finally { await row.release(); }
+    const [one] = await leading, [two] = await following;
+    return first === 'annual' ? { annual: one!, medical: two! } : { annual: two!, medical: one! };
+  };
+
+  describe.each([{ how: 'whole', byDate: false }, { how: 'Annual Leave decided date by date', byDate: true }])('$how', ({ byDate }) => {
+    it.each<{ name: string; first: Kind | null }>([
+      { name: 'the Annual Leave comes first: it is approved, and then replaced', first: 'annual' },
+      { name: 'the Medical Leave comes first: the Annual Leave is refused', first: 'medical' },
+      { name: 'as they come', first: null },
+    ])('$name', async ({ first }) => {
+      if (byDate) await owner.db.update(schema.leaveType).set({ counting: 'working_days', perDateApproval: true }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
+      const leave = await f.apply(0, 3, { type: f.b.annualLeaveTypeId }), illness = await f.apply(1, 2), asked = await f.rowsOf([f.employee], [illness]);
+      expect(asked.dates).toHaveLength(byDate ? 4 : 0);
+      const { annual, medical } = await together(first, { annual: leave, medical: illness }, {
+        annual: () => (byDate ? decideLeaveDates(f.manager.ctx, { leaveRequestId: leave, decisions: [0, 1, 2, 3].map((n) => ({ leaveDate: D(n), decision: 'approved' as const })) }) : f.approve(leave)),
+        medical: () => f.approve(illness, f.hr),
+      });
+      expect(medical).toMatchObject({ status: 'fulfilled', value: { status: 'approved' } });
+      if (first !== null) expect(annual.status).toBe(first === 'annual' ? 'fulfilled' : 'rejected');
+      if (annual.status === 'fulfilled') {
+        expect(await f.parts(leave)).toEqual([[D(0), D(0), 1, 'approved'], [D(1), D(2), 2, 'cancelled'], [D(3), D(3), 1, 'approved']]);
+        expect(await f.balance()).toEqual({ annual: 8, medical: 12 });
+      } else {
+        // Nothing of the refused decision stays: the application and each of its dates wait as they did.
+        expect(annual.reason).toBeInstanceOf(AnnualLeaveDateTakenError);
+        expect(await f.rowsOf([f.employee], [illness])).toEqual(asked);
+        expect(await f.balance()).toEqual({ annual: 10, medical: 12 });
+      }
+      expect(await f.chargedOnce()).toBe(true);
+    });
   });
 });
 
