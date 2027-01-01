@@ -2962,6 +2962,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_csf_copy_asked(uuid,uuid,integer)',app:true},
    {fn:'app.onehr_csf_copy_drawn(uuid,uuid,integer)',app:true},
    {fn:'app.onehr_csf_copies_missing(uuid,integer)',app:true},
+   {fn:'app.onehr_csf_copy_put(uuid,uuid,integer,text,timestamp with time zone,bytea)',app:true},
    // 20030: the scorecard set-up page; the date and the admin check are owner only.
    {fn:'app.onehr_csf_today()',app:false},
    {fn:'app.onehr_csf_admin_has(text)',app:false},

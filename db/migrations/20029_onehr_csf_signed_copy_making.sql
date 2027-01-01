@@ -51,7 +51,22 @@ BEGIN
 END
 $$;--> statement-breakpoint
 
--- Storing a signed copy: 19830's rule, and the caller is a signer of that group and year or the super admin.
+-- The copies still owed: due, with none stored for that signer since the newest signature it carries. They follow a signature, so only a signer of
+-- this group and year, or the super admin, is told of them: every one, for whoever signs last makes the copies of those who signed before.
+CREATE FUNCTION app.onehr_csf_copies_missing(grp uuid, year integer) RETURNS TABLE (company_id uuid, role text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT d.company_id, d.role FROM app.onehr_csf_copies_due(grp, year) d
+  WHERE app.onehr_csf_flag('onehr_csf') AND (app.onehr_ye_super() OR EXISTS (SELECT 1 FROM public.onehr_csf_sign s
+      WHERE s.tenant_id = app.current_tenant_id() AND s.group_id = grp AND s.fy = year AND s.cleared_at IS NULL AND s.person_id = app.onehr_csf_signer()))
+    AND NOT EXISTS (SELECT 1 FROM public.onehr_csf_signed_copy c
+    WHERE c.tenant_id = app.current_tenant_id() AND c.group_id = grp AND c.fy = year AND c.company_id IS NOT DISTINCT FROM d.company_id
+      AND c.recipient_id = d.recipient_id AND c.role = d.role AND c.active
+      AND NOT EXISTS (SELECT 1 FROM public.onehr_csf_sign s WHERE s.tenant_id = c.tenant_id AND s.group_id = grp AND s.fy = year AND s.cleared_at IS NULL AND s.signed_at > c.made_at
+        AND (d.company_id IS NULL OR s.company_id IS NULL OR s.company_id = d.company_id
+          OR s.company_id = app.onehr_csf_plan_unit(grp, d.company_id, year))))
+$$;--> statement-breakpoint
+
+-- Storing a signed copy: 19830's rule, for a copy still owed and nothing else, so a good one is never replaced by a second call.
 CREATE OR REPLACE FUNCTION app.onehr_csf_copy_put(grp uuid, unit uuid, year integer, as_role text, began timestamptz, data bytea) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -62,13 +77,10 @@ DECLARE
 BEGIN
   -- one at a time with agreeing, signing and the Reset of this group and year
   PERFORM pg_advisory_xact_lock(hashtextextended(format('onehr_csf_sign:%s:%s:%s', me, grp, year), 0));
-  -- the copies follow a signature: made in the session of a signer of this group and year, or the super admin's
-  IF NOT coalesce(app.onehr_csf_flag('onehr_csf') AND (app.onehr_ye_super() OR EXISTS (SELECT 1 FROM public.onehr_csf_sign s
-      WHERE s.tenant_id = me AND s.group_id = grp AND s.fy = year AND s.cleared_at IS NULL AND s.person_id = app.onehr_csf_signer())), false) THEN
-    RAISE EXCEPTION 'Only a signer of this group and year, or the super admin, makes its signed copies.' USING ERRCODE = '42501';
-  END IF;
-  SELECT d.* INTO due FROM app.onehr_csf_copies_due(grp, year) d WHERE d.role = as_role AND d.company_id IS NOT DISTINCT FROM unit;
-  IF NOT FOUND THEN RAISE EXCEPTION 'No signed copy is due here.' USING ERRCODE = '42501'; END IF;
+  -- who may make one is asked there
+  SELECT d.* INTO due FROM app.onehr_csf_copies_missing(grp, year) m JOIN app.onehr_csf_copies_due(grp, year) d ON d.role = m.role AND d.company_id IS NOT DISTINCT FROM m.company_id
+    WHERE m.role = as_role AND m.company_id IS NOT DISTINCT FROM unit;
+  IF NOT FOUND THEN RAISE EXCEPTION 'No signed copy is owed here, or it is not yours to make.' USING ERRCODE = '42501'; END IF;
   IF began IS NULL OR began > clock_timestamp() THEN RAISE EXCEPTION 'A signed copy needs the time its drawing began.' USING ERRCODE = '42501'; END IF;
   IF data IS NULL OR substring(data FROM 1 FOR 5) <> '%PDF-'::bytea THEN RAISE EXCEPTION 'A signed copy must be a PDF file.' USING ERRCODE = '42501'; END IF;
   -- their latest, in use or retired by a Reset
@@ -79,18 +91,6 @@ BEGIN
     VALUES (me, grp, unit, year, due.plan_version, due.recipient_id, as_role, octet_length(data), encode(sha256(data), 'hex'), data, began, before) RETURNING id INTO made;
   RETURN made;
 END
-$$;--> statement-breakpoint
-
--- The copies still owed: due, with none stored for that signer since the newest signature it carries.
-CREATE FUNCTION app.onehr_csf_copies_missing(grp uuid, year integer) RETURNS TABLE (company_id uuid, role text)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT d.company_id, d.role FROM app.onehr_csf_copies_due(grp, year) d
-  WHERE app.onehr_csf_flag('onehr_csf') AND NOT EXISTS (SELECT 1 FROM public.onehr_csf_signed_copy c
-    WHERE c.tenant_id = app.current_tenant_id() AND c.group_id = grp AND c.fy = year AND c.company_id IS NOT DISTINCT FROM d.company_id
-      AND c.recipient_id = d.recipient_id AND c.role = d.role AND c.active
-      AND NOT EXISTS (SELECT 1 FROM public.onehr_csf_sign s WHERE s.tenant_id = c.tenant_id AND s.group_id = grp AND s.fy = year AND s.cleared_at IS NULL AND s.signed_at > c.made_at
-        AND (d.company_id IS NULL OR s.company_id IS NULL OR s.company_id = d.company_id
-          OR s.company_id = app.onehr_csf_plan_unit(grp, d.company_id, year))))
 $$;--> statement-breakpoint
 
 REVOKE ALL ON FUNCTION app.onehr_csf_copy_may(uuid, uuid, integer), app.onehr_csf_copy_asked(uuid, uuid, integer), app.onehr_csf_copy_drawn(uuid, uuid, integer), app.onehr_csf_copies_missing(uuid, integer) FROM PUBLIC;--> statement-breakpoint
