@@ -52,6 +52,8 @@ vi.mock('../app/payroll/process/actions', () => ({
   checkPayrollCycleReadiness: () => Promise.resolve([]),
   checkUnattachedForSelection: () => Promise.resolve([]),
 }));
+// 77cc26d7 — the overtime warning of the same step asks the server too; its own test is 77cc26d7-overtime-warning.dom.test.tsx.
+vi.mock('../app/payroll/process/overtime-not-sent-action', () => ({ checkOvertimeNotSent: () => Promise.resolve([]) }));
 
 import { StepValidation } from '../app/payroll/process/steps/step-validation';
 
