@@ -96,6 +96,23 @@ it('upgrades a populated pre-board baseline through every later journaled migrat
    }
    return observations;
   }
+  /** Every row as it was. 11200 (274894d1 revision 2) gives each customer the replacement holiday rule that is always on, and a new
+   * version asks for the check of each employee once more (the queue's own trigger): one more generation, unclaimed, asked for now.
+   * Every employee is still there, and nothing else in any of those rows changes. */
+  function expectRetained(name:string,now:string[]){
+   let was=before.get(name)!;
+   if(name==='public.replacement_holiday_queue'){
+    type Asked={tenant_id:string;employment_id:string;generation:number;requested_at:string};
+    const asked=new Map(now.map(row=>{const value=JSON.parse(row) as Asked;return [value.tenant_id+' '+value.employment_id,value] as const;}));
+    was=was.map(row=>{
+     const value=JSON.parse(row) as Asked,next=asked.get(value.tenant_id+' '+value.employment_id);
+     expect(next,name+' keeps '+value.employment_id).toBeDefined();
+     expect(Date.parse(next!.requested_at),name+' asks for '+value.employment_id+' now').toBeGreaterThan(Date.parse(value.requested_at));
+     return JSON.stringify({...value,generation:Number(value.generation)+1,claimed_at:null,claimed_generation:null,requested_at:next!.requested_at});
+    });
+   }
+   expect(retainedUpgradeRows(name,now,approvedUpgrade),name).toEqual(retainedUpgradeRows(name,was));
+  }
   const actualGrantsBefore=await applicationWitness();
   const ledger=()=>storage.client<{id:number;hash:string;created_at:string}[]>`select id,hash,created_at::text as created_at from drizzle.__drizzle_migrations order by created_at,id`;
   const previous=await ledger();expect(previous).toHaveLength(start);
@@ -105,7 +122,7 @@ it('upgrades a populated pre-board baseline through every later journaled migrat
   expect(upgraded.slice(start).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(journal.entries.slice(start).map((entry:{tag:string;when:number})=>({hash:createHash('sha256').update(readFileSync('db/migrations/'+entry.tag+'.sql')).digest('hex'),created_at:String(entry.when)})));
   expect(await applicationWitness()).toEqual(actualGrantsBefore);
   for(const subject of subjects){const options=await application.withTenant({tenantId:subject.tenantId,userId:subject.employeeUserId,personId:subject.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]},tx=>tx.execute(sql`select provider_options from public.ai_provider_config where id=${subject.providerId}::uuid`));expect(options).toEqual([{provider_options:{}}]);}
-  for(const table of tables)if(before.has(table.schema+'.'+table.name))expect(retainedUpgradeRows(table.schema+'.'+table.name,await rows(table),approvedUpgrade),table.schema+'.'+table.name).toEqual(retainedUpgradeRows(table.schema+'.'+table.name,before.get(table.schema+'.'+table.name)!));
+  for(const table of tables)if(before.has(table.schema+'.'+table.name))expectRetained(table.schema+'.'+table.name,await rows(table));
   for(let index=0;index<2;index++){
    const ctx={tenantId:tenantIds[index],userId:users[index],roles:['hr_admin']};
    expect(await application.withTenant(ctx,tx=>tx.select({id:payslip.id,gross:payslip.grossPay,net:payslip.netPay}).from(payslip))).toEqual([{id:slips[index],gross:'5000.00',net:'4500.00'}]);
@@ -115,7 +132,7 @@ it('upgrades a populated pre-board baseline through every later journaled migrat
   const terminal=new Map<string,string[]>();for(const table of tables)terminal.set(table.schema+'.'+table.name,await rows(table));
   await migrate(storage.db,{migrationsFolder:'db/migrations'});expect(await ledger()).toEqual(upgraded);
   for(const table of tables)expect(await rows(table),table.schema+'.'+table.name+' terminal replay').toEqual(terminal.get(table.schema+'.'+table.name));expect(await applicationWitness()).toEqual(actualGrantsBefore);
-  for(const table of tables)if(before.has(table.schema+'.'+table.name))expect(retainedUpgradeRows(table.schema+'.'+table.name,await rows(table),approvedUpgrade),table.schema+'.'+table.name).toEqual(retainedUpgradeRows(table.schema+'.'+table.name,before.get(table.schema+'.'+table.name)!));
+  for(const table of tables)if(before.has(table.schema+'.'+table.name))expectRetained(table.schema+'.'+table.name,await rows(table));
   console.info(JSON.stringify({kind:'COMBINED_POPULATED_UPGRADE',physicalWitnessNotCommandProvenance:true,scopedPrincipalWitnesses:subjects.length*3,providerActivated:false,baselineMigrations:start,appliedMigrations:upgraded.length-start,populatedTables:before.size,comparedRows:[...before.values()].reduce((count,rows)=>count+rows.length,0),tenants:tenantIds.length,physicalRowsUnchangedExceptVerifiedPermissionTransition:true,appRoleIsolation:true,closedPayrollImmutable:true,idempotentMigration:true}));
  }finally{
   await application.client.end();await storage.client.end();
