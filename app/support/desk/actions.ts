@@ -13,7 +13,8 @@ import type { SessionContext } from '@/db/client';
 import { requestsClientNavigation, type ActionNavigation } from '@/lib/action-navigation';
 import { ModuleNotEnabledError } from '@/core/entitlements';
 import {
-  SupportTicketError, closeOrReopenSupportTicket, copySupportTicketToFeedback, postSupportTicketDeskMessage, resolveSupportTicket,
+  SupportTicketError, assignOnehrTicket, closeOnehrTicket, closeOrReopenSupportTicket, copySupportTicketToFeedback, postSupportTicketDeskMessage,
+  reopenOnehrTicket, resolveSupportTicket,
   updateSupportTicketAsDesk,
 } from '@/packs/support-tickets/service';
 
@@ -36,13 +37,15 @@ async function refusal(error: unknown): Promise<string> {
 }
 
 /** One desk save, with the ticket's address and the toast on success. */
-async function deskSave(data: FormData, toastKey: string, save: (ctx: SessionContext, companies: null, ticketId: string) => Promise<unknown>) {
+async function deskSave<T>(data: FormData, toastKey: string, save: (ctx: SessionContext, companies: null, ticketId: string) => Promise<T>,
+  /** The ticket is no longer this person's to open: back to the queue. */ gone?: (saved: T) => boolean) {
   const t = await getTranslations('supportTickets');
   const ticketId = text(data, 'ticketId');
   const s = await getBrowserCommandSession();
   try {
     // null: every company this person answers for; the owner checks the ticket's company against it.
-    await save(s, null, ticketId);
+    const saved = await save(s, null, ticketId);
+    if (gone?.(saved)) return go(data, `/support/desk?${new URLSearchParams({ toast: t(toastKey) }).toString()}`);
     return go(data, ticketHref(ticketId, { toast: t(toastKey) }));
   } catch (error) {
     return go(data, ticketHref(ticketId, { error: await refusal(error) }));
@@ -76,6 +79,23 @@ export async function deskResolveSupportTicketAction(data: FormData): Promise<Ac
 export async function deskCloseOrReopenSupportTicketAction(data: FormData): Promise<ActionNavigation> {
   const to = text(data, 'to') === 'reopened' ? 'reopened' : 'closed';
   return deskSave(data, to === 'closed' ? 'toast.closed' : 'toast.reopened', (s, companies, ticketId) => closeOrReopenSupportTicket(s, companies, { ticketId, to }));
+}
+
+/** An OneHR ticket closes in one step, with what was done and the reply; the person signed in is who closed it. */
+export async function onehrCloseTicketAction(data: FormData): Promise<ActionNavigation> {
+  return deskSave(data, 'toast.closed', (s, _companies, ticketId) => closeOnehrTicket(s, {
+    ticketId, updatedAt: text(data, 'updatedAt'), done: text(data, 'done'), reply: text(data, 'reply'),
+  }), (saved) => !saved.stillReadable);
+}
+
+export async function onehrAssignTicketAction(data: FormData): Promise<ActionNavigation> {
+  return deskSave(data, 'toast.saved', (s, _companies, ticketId) => assignOnehrTicket(s, {
+    ticketId, updatedAt: text(data, 'updatedAt'), assigneeUserId: text(data, 'assigneeUserId'),
+  }));
+}
+
+export async function onehrReopenTicketAction(data: FormData): Promise<ActionNavigation> {
+  return deskSave(data, 'toast.reopened', (s, _companies, ticketId) => reopenOnehrTicket(s, { ticketId, updatedAt: text(data, 'updatedAt') }));
 }
 
 /** Enhancement Request → the Feedback board, only while this customer's Feedback menu is on. */

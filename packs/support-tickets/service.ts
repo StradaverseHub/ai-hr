@@ -7,3 +7,4 @@
  * declaration is `packs/support-tickets/index.ts`, and the shared vocabulary is lib/support-tickets/model.ts.
  */
 export * from '../../core/support-tickets';
+export * from '../../core/onehr-ticket-report';

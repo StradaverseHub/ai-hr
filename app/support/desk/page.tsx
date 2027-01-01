@@ -13,7 +13,7 @@ import { listDeskSupportTickets, supportTicketCompanyChoices, type SupportTicket
 import { supportDeskScope } from './scope';
 
 type Search = Record<string, string | undefined>;
-const FILTERS = ['companyId', 'ticketNo', 'category', 'moduleCode', 'priority', 'status', 'assignee', 'sort'] as const;
+const FILTERS = ['source', 'companyId', 'ticketNo', 'category', 'moduleCode', 'priority', 'status', 'assignee', 'sort'] as const;
 
 /**
  * Board 773bab8f — the Support Desk: the submitted tickets of the companies this person answers support tickets for
@@ -25,12 +25,12 @@ const FILTERS = ['companyId', 'ticketNo', 'category', 'moduleCode', 'priority', 
 export default async function SupportDeskPage({ searchParams }: { searchParams: Promise<Search> }) {
   await requireModule('support_tickets');
   const { s } = await scopedSession();
-  const { scopeIds } = await supportDeskScope(s);
+  const { scopeIds, onehr, onehrOverview } = await supportDeskScope(s);
   const t = await getTranslations('supportTickets');
   const sp = await searchParams;
   const active: Record<string, string> = {};
   for (const key of FILTERS) if (typeof sp[key] === 'string' && sp[key] !== '') active[key] = String(sp[key]).slice(0, 40);
-  if (scopeIds.length === 0) {
+  if (scopeIds.length === 0 && !onehr) {
     return (
       <div className={pageWideCls}>
         <PageHeader title={t('desk.title')} description={t('desk.description')} />
@@ -41,7 +41,7 @@ export default async function SupportDeskPage({ searchParams }: { searchParams: 
   const pq = parseKeysetPageQuery({ ...sp, size: sp.size === 'all' ? '200' : sp.size });
   const [companies, page] = await Promise.all([
     supportTicketCompanyChoices(s, scopeIds),
-    listDeskSupportTickets(s, scopeIds, { filters: active as SupportTicketListFilters, page: pq }),
+    listDeskSupportTickets(s, scopeIds, { filters: active as SupportTicketListFilters, page: pq, onehr }),
   ]);
   const state = keysetPageState(pq, page, page.rows.map((r) => r.id));
   const filtered = FILTERS.some((key) => key !== 'sort' && active[key]);
@@ -67,6 +67,7 @@ export default async function SupportDeskPage({ searchParams }: { searchParams: 
       </div>
       <Card>
         <form className="grid grid-cols-1 items-end gap-3 p-4 sm:grid-cols-3 lg:grid-cols-4" role="search" aria-label={t('filters.label')}>
+          {onehr && scopeIds.length > 0 && <Field label={t('fields.source')}>{select('source', ['onehr', 'other'], (v) => t(`desk.source.${v}`))}</Field>}
           {companies.length > 1 && (
             <Field label={t('fields.company')}>
               <select name="companyId" defaultValue={active.companyId ?? ''} className={inputCls}>
@@ -94,6 +95,7 @@ export default async function SupportDeskPage({ searchParams }: { searchParams: 
           </div>
         </form>
       </Card>
+      {onehrOverview && <div className="flex justify-end"><Link href="/support/desk/overview" className={btnGhost}>{t('overview.title')}</Link></div>}
       <SupportTicketTable rows={page.rows} view="desk" />
       <Pager basePath="/support/desk" params={active} state={state} maxPageSize={200} />
     </div>

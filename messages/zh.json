@@ -32709,6 +32709,30 @@
         "cancelled": "已取消",
         "withdrawn": "已撤回"
       }
+    },
+    "onehrTask": {
+      "givenSubject": "A ticket for you: {ref}",
+      "givenHeading": "A ticket is yours to resolve",
+      "takenSubject": "{ref} is no longer yours",
+      "takenHeading": "A ticket is no longer yours",
+      "greeting": "Hi {name},",
+      "given": "Group People assigned you a ticket from someone in your business group. Open it in AI+ OneHR to reply, note what you did and close it.",
+      "private": "The person's own words and name stay in AI+ OneHR.",
+      "ticket": "Ticket {ref}",
+      "about": "What it's about: {category}",
+      "unit": "Group and unit: {unit}",
+      "open": "Open the ticket",
+      "taken": "Group People took {ref} back or gave it to another admin. Nothing is waiting on you for it.",
+      "footer": "You get this because support ticket emails are on for your account. Change this in your notification settings."
+    },
+    "onehrReply": {
+      "subject": "Your AI+ OneHR report {ref} is resolved",
+      "heading": "Your report is resolved",
+      "reference": "Reference {ref}",
+      "greeting": "Hi {name},",
+      "resolved": "Group People has resolved your report {ref} ({topic}).",
+      "reply": "Their reply: {reply}",
+      "footer": "Sent by AI+ OneHR's Help. To add something, send a new report from Help."
     }
   },
   "pastReviews": {
@@ -60670,7 +60694,11 @@
       "resolutionSummary": "解决摘要",
       "rootCause": "根本原因",
       "correctiveAction": "纠正措施",
-      "resolvedAt": "解决时间"
+      "resolvedAt": "解决时间",
+      "source": "Tickets",
+      "onehrDone": "What was done (stays on the desk)",
+      "onehrReply": "Reply to the writer",
+      "closedBy": "Closed by"
     },
     "category": {
       "system_error": "系统错误",
@@ -60787,7 +60815,10 @@
       "feedbackClosed": "意见反馈菜单已关闭，因此无法复制。",
       "notEnhancement": "只有改进建议可以复制到意见反馈。",
       "alreadyCopied": "此工单已复制到意见反馈。",
-      "uploadFailed": "文件上传失败。请重试。"
+      "uploadFailed": "文件上传失败。请重试。",
+      "done": "Keep what was done to 1,000 characters or fewer.",
+      "reply": "Write the reply, in up to 1,000 characters.",
+      "stale": "This ticket changed since you opened it. Check it again, then save."
     },
     "form": {
       "title": "提交工单",
@@ -60841,6 +60872,10 @@
       "assignee": {
         "me": "分配给我",
         "none": "未分配"
+      },
+      "source": {
+        "onehr": "OneHR",
+        "other": "Everything else"
       }
     },
     "deskForm": {
@@ -60863,7 +60898,11 @@
       "feedbackCopied": "已复制到意见反馈板。",
       "feedbackOpen": "打开意见反馈",
       "feedbackCopy": "复制到意见反馈",
-      "feedbackClosed": "您的组织已关闭意见反馈菜单。"
+      "feedbackClosed": "您的组织已关闭意见反馈菜单。",
+      "onehrCloseTitle": "Close {ticketNo}?",
+      "onehrCloseText": "The reply goes to {name}. You are recorded as who closed it.",
+      "onehrReopenTitle": "Reopen {ticketNo}?",
+      "onehrReopenText": "The reply to {name} is cleared. What was done stays. Nobody is told."
     },
     "notifications": {
       "deskNew": {
@@ -60873,6 +60912,14 @@
       "deskReply": {
         "title": "支持工单有新回复",
         "body": "提交人回复了 {ticketNo}。"
+      },
+      "onehrAssigned": {
+        "title": "A ticket for you",
+        "body": "Ticket {ticketNo} is yours to resolve."
+      },
+      "onehrUnassigned": {
+        "title": "A ticket is no longer yours",
+        "body": "Ticket {ticketNo} is no longer assigned to you."
       },
       "deskReopened": {
         "title": "支持工单已重新打开",
@@ -60898,6 +60945,54 @@
         "title": "支持工单已重新打开",
         "body": "HR 团队重新打开了 {ticketNo}。"
       }
+    },
+    "overview": {
+      "title": "OneHR ticket overview",
+      "back": "Support Desk",
+      "period": "Period",
+      "periods": {
+        "7": "Last 7 days",
+        "30": "Last 30 days",
+        "90": "Last 90 days",
+        "cycle": "This cycle"
+      },
+      "group": "Business group",
+      "allGroups": "All business groups",
+      "rankBy": "Rank groups by",
+      "byRate": "Per 100 people",
+      "byCount": "Count",
+      "apply": "Apply",
+      "download": "Download Excel",
+      "open": "Open",
+      "progress": "In progress",
+      "received": "Received",
+      "closed": "Closed",
+      "median": "Typical time to close",
+      "oldest": "Oldest waiting",
+      "daysHours": "{days, plural, one {# day} other {# days}} {hours} h",
+      "hours": "{hours} h",
+      "underHour": "under an hour",
+      "days": "{days, plural, one {# day} other {# days}}",
+      "issues": "Most recurring issues",
+      "byGroup": "Tickets by business group",
+      "none": "No tickets in this period.",
+      "share": "{count} · {share}%",
+      "groupFigure": "{count} of {people} people · {rate} per 100",
+      "unmatched": "{count, plural, one {# ticket has} other {# tickets have}} no business group."
+    },
+    "onehrAssign": {
+      "title": "Assign to",
+      "label": "Assignee",
+      "none": "Nobody",
+      "button": "Assign",
+      "confirmTitle": "Assign ticket {ticketNo}?",
+      "give": "{name} will be given ticket {ticketNo}.",
+      "take": "Ticket {ticketNo} will no longer be assigned to anyone.",
+      "own": "raised this ticket",
+      "manager": "the writer's line manager",
+      "hod": "the writer's HOD",
+      "bgAdmin": "BG admin",
+      "buAdmin": "BU admin, {units}"
     }
   },
   "overtimeRulesSwitch": {
