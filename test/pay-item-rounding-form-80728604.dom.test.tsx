@@ -45,7 +45,8 @@ const row=(over:Record<string,unknown>={})=>({
  orpOvertime:false,orpUnpaidLeave:false,...over,
 }) as never;
 const rounding=()=>document.querySelector('select[name="roundingMethod"]') as HTMLSelectElement;
-beforeEach(()=>{for(const action of Object.values(actions))action.mockReset();});
+// The employee search always answers with a list. The form asks for it after 250 ms, so a slow run reaches it too.
+beforeEach(()=>{for(const action of Object.values(actions))action.mockReset();actions.search.mockResolvedValue([]);});
 afterEach(cleanup);
 const shown=async(props:Parameters<typeof ComponentForm>[0])=>render(<NextIntlClientProvider locale="en" messages={en}>{await ComponentForm(props)}</NextIntlClientProvider>);
 
