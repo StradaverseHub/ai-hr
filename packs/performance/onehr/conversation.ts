@@ -1,3 +1,5 @@
+import { chatGate } from './review-chat-gate';
+import { getKpiSelf } from './kpi-self-service';
 import {withAiCentreFunction} from '../../../core/ai-centre-control';
 import {issuePerformanceMessageSpendTaskTx,type PerformanceMessageSpendTask} from '../../../core/ai-spend-task';
 import {assertPerformanceProviderSourceTx} from './provider-source-authority';
@@ -108,9 +110,10 @@ async function applyHumanManagerCommand(tx:Tx,ctx:SessionContext,view:ReviewView
 async function proposalOrNull<T>(propose:()=>Promise<T>){try{return await propose();}catch{return null;}}
 export async function getReviewConversation(ctx:SessionContext,reviewId:string,stage:ConversationStage){
  const view=await authorized(ctx,reviewId,stage);
+ const locked=stage==='results'&&view.self?(await getKpiSelf(ctx,reviewId))?.window?.note??null:null;
  return withPerformanceTenant(ctx,async tx=>{
   const [row]=await tx.select().from(assessmentConversation).where(and(eq(assessmentConversation.reviewId,reviewId),eq(assessmentConversation.actorUserId,ctx.userId!),eq(assessmentConversation.stage,storedStage(stage)),eq(assessmentConversation.contextId,reviewId)));
-  return {revision:row?.revision??null,messages:row?reviewConversationMessages.parse(row.messages):[],...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,`kpi_set:${view.cycle.id}`)}:{})};
+  return {revision:row?.revision??null,messages:row?reviewConversationMessages.parse(row.messages):[],locked,...(stage==='setting'&&view.self?{settingQuota:await assessmentAiQuotaTx(tx,ctx,`kpi_set:${view.cycle.id}`)}:{})};
  });
 }
 /** Provider proposals stay private. Only an explicit human command may confirm through the canonical writer. */
@@ -134,7 +137,10 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
  let spendIntent:Promise<PerformanceMessageSpendTask>|undefined;
  const spendTask=()=>spendIntent??=(withPerformanceTenant(ctx,async tx=>{await assertPerformanceProviderSourceTx(tx,ctx);await authorizedTx(tx,ctx,reviewId,stage);return issuePerformanceMessageSpendTaskTx(tx,ctx,{reviewId,contextId:reviewId,requestId,channel:stage});}));
  let reply='';
- const help=intent==='guide'?await assessmentHelp(ctx,words):null;
+ // After the deadline nothing is read or kept (app.py review_chat).
+ if(stage==='results'&&view.self){const closed=(await getKpiSelf(ctx,reviewId))?.window;if(closed)throw Error(`${closed.note} You can still look through it.`);}
+ const blocked=await chatGate(ctx,words);
+ const help=blocked??(intent==='guide'?await assessmentHelp(ctx,words):null);
  const humanInput=intent==='guide'&&!help?humanManagerContext(view,stage,words):null;
  const commandInput=intent==='guide'&&!help&&!humanInput?commandContext(view,stage,words):null;
  const reflection=intent==='guide'&&stage==='competency'&&commandInput?literalCompetencyReflection(words,commandInput.facts):null;
@@ -155,7 +161,7 @@ async function sendReviewMessageActivity(ctx:SessionContext,reviewId:string,stag
  const careerInput=intent==='guide'&&!help&&!humanInput&&view.aiEnabled?careerContext(view,stage,words):null;
  const career=careerInput?await proposalOrNull(async ()=>proposeCareerCommands(ctx,reviewId,careerInput,async tx=>{const fresh=await authorizedTx(tx,ctx,reviewId,stage);return fresh.aiEnabled?careerContext(fresh,stage,words):null;},await spendTask())):null;
 
- if(intent==='draft')reply=await draftOnehrNarrative(ctx,reviewId,words,stage==='competency'?'tc':stage==='career'?'idp':'pm');
+ if(intent==='draft'&&!blocked)reply=await draftOnehrNarrative(ctx,reviewId,words,stage==='competency'?'tc':stage==='career'?'idp':'pm');
  else{
   const guides={
    setting:'Build your scorecard with measurable outcomes and weights totalling 100%. HR assigns one moderator per KPI. Save your draft, then propose the scorecard for approval.',

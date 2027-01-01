@@ -11,7 +11,7 @@ import { Button } from '@/components/ui';
 import { ChatBubble } from '../journey/chat-bubble';
 import { ChatComposer } from '../journey/chat-composer';
 import { calibrationConversationAction,reviewConversationAction,keepCompetencyReflectionAction } from '../onehr-actions';
-export function ReviewConversation({reviewId,stage,initial,aiEnabled,labels,children,contextId,axis}:{axis?:'performance'|'potential'|'both';contextId?:string;children?:ReactNode;reviewId:string;stage:ConversationStage|'calibration';initial:{revision:number|null;messages:ReviewMessage[];settingQuota?:{remaining:number;limit:number}};aiEnabled:boolean;labels:Record<string,string>}){
+export function ReviewConversation({reviewId,stage,initial,aiEnabled,labels,children,contextId,axis}:{axis?:'performance'|'potential'|'both';contextId?:string;children?:ReactNode;reviewId:string;stage:ConversationStage|'calibration';initial:{revision:number|null;messages:ReviewMessage[];locked?:string|null;settingQuota?:{remaining:number;limit:number}};aiEnabled:boolean;labels:Record<string,string>}){
  const c=useTranslations('assistant.workspace.chat');
  const router=useRouter(),frame=useRef<HTMLElement>(null),tools=useRef<HTMLDetailsElement>(null);
  const [availableHeight,setAvailableHeight]=useState<number>();
@@ -50,12 +50,12 @@ export function ReviewConversation({reviewId,stage,initial,aiEnabled,labels,chil
   <fieldset disabled={pending} className="min-w-0 border-0 p-0">{children}</fieldset></div>
   {error&&<p role="alert" className="px-5 text-sm text-destructive">{error}</p>}
   {aiEnabled&&stage==='setting'&&<div className="mx-3.5 flex flex-wrap items-center gap-x-3 gap-y-1"><Button aria-busy={pending} type="button" variant="secondary" disabled={pending||conversation.settingQuota?.remaining===0} onClick={()=>send('starter')}>{labels.starter}</Button>{conversation.settingQuota&&<span className="text-xs text-muted-foreground">{labels.starterQuota.replace('{remaining}',String(conversation.settingQuota.remaining)).replace('{limit}',String(conversation.settingQuota.limit))}</span>}<p className="w-full text-xs text-muted-foreground">{labels.starterHelp}</p></div>}
-  <ChatComposer id="review-assistant-message" value={words} onChange={setWords} onSend={()=>{if(!pending)send('guide');}} label={labels.message} disabled={pending} sendDisabled={pending} sendLabel={words.trim()?labels.send:labels.next} className="sticky bottom-0"
+  <ChatComposer id="review-assistant-message" value={words} onChange={setWords} onSend={()=>{if(!pending)send('guide');}} label={labels.message} placeholder={initial.locked??undefined} disabled={pending||!!initial.locked} sendDisabled={pending||!!initial.locked} sendLabel={words.trim()?labels.send:labels.next} className="sticky bottom-0"
    before={<details ref={tools} onKeyDown={e=>{if(e.key==='Escape'&&tools.current){tools.current.open=false;tools.current.querySelector('summary')?.focus();}}}>
      <summary aria-label={c('tools')} title={c('tools')} className="grid size-9 cursor-pointer list-none place-items-center rounded-lg text-muted-foreground hover:bg-muted [&::-webkit-details-marker]:hidden"><Plus aria-hidden className="size-4"/></summary>
      <div className="absolute inset-x-0 bottom-full z-10 mb-2 max-h-64 overflow-y-auto rounded-xl border border-border bg-card px-3 shadow-md"><ProtectedInputHelp kind={stage==='calibration'?'calibration':'performance'} onChoose={value=>{setWords(value);if(tools.current)tools.current.open=false;document.getElementById('review-assistant-message')?.focus();}} disabled={pending}/>{!(stage==='setting'&&aiEnabled)&&<p className="pb-3 text-xs text-muted-foreground">{labels.help}</p>}</div>
     </details>}
-   after={aiEnabled&&stage!=='setting'&&words.trim()?<Button aria-busy={pending} type="button" variant="secondary" disabled={pending} onClick={()=>send('draft')} aria-label={pending?labels.preparing:labels.draft} title={labels.draft} className="size-9 min-h-9 shrink-0 px-0 text-destructive"><Sparkles size={17} aria-hidden/></Button>:null}/>
+   after={aiEnabled&&!initial.locked&&stage!=='setting'&&words.trim()?<Button aria-busy={pending} type="button" variant="secondary" disabled={pending} onClick={()=>send('draft')} aria-label={pending?labels.preparing:labels.draft} title={labels.draft} className="size-9 min-h-9 shrink-0 px-0 text-destructive"><Sparkles size={17} aria-hidden/></Button>:null}/>
 
  </section>;
 }
