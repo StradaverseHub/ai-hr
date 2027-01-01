@@ -43,7 +43,7 @@ import type {DisclosureClass,FieldType} from '../../core/semantic-model/types';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {APPLY_STEPS,CANCEL_OWN_REQUEST_STEPS,DECIDE_REQUEST_STEPS,EDIT_OWN_REQUEST_STEPS,REQUEST_CANCELLATION_STEPS} from './changes';
 import {
- CombinedLeaveApplicationTooLongError,CombinedLeaveLimitExceededError,DuplicateLeaveApplicationError,InsufficientLeaveBalanceError,
+ AnnualLeaveDateTakenError,AnnualLeaveFullDayRequiredError,AnnualLeaveReplacementBlockedError,CombinedLeaveApplicationTooLongError,CombinedLeaveLimitExceededError,DuplicateLeaveApplicationError,InsufficientLeaveBalanceError,
  InsufficientLeaveBalanceOnSubmitError,LeaveAdvanceNoticeRequiredError,LeaveApplyNotAllowedError,LeaveBackdatingNotAllowedError,
  LeaveBalanceFrozenError,LeaveCancellationDateInvalidError,LeaveCancellationNotAllowedError,LeaveCancellationTooCloseError,LeaveCancellationTooLateError,
  LeaveDocumentRequiredError,LeaveDurationNotAllowedError,LeaveEditNotAllowedError,LeaveHalfDayEdgeNotWorkingDayError,LeaveIneligibleError,LeaveMinDaysPerApplicationError,LeaveNoDaysInRangeError,LeaveOnBehalfNotAllowedError,
@@ -231,7 +231,8 @@ const previewApplication=defineTool({
   f('holidayWarnings','list','full','Holiday calendars that look incomplete for the range.',{of:holidayWarning}),
   f('dayRows','list','never','Per-day detail for the apply form; not offered through this contract.'),
   f('overrides','list','never','Application rules that would change the request; not offered through this contract.'),
-  f('halfDayEdgeNotWorkingDay','list','never','The chosen half-day dates this leave type does not count; the application would be refused. Not offered through this contract.')]},
+  f('halfDayEdgeNotWorkingDay','list','never','The chosen half-day dates this leave type does not count; the application would be refused. Not offered through this contract.'),
+  f('annualReplacement','list','never','The approved Annual Leave on the same dates that the approval would replace (a57a182b); the Leave page explains it. Not offered through this contract.')]},
 });
 
 // ── Changes: through the checkpoint only (./changes.ts) ──────────────────────────────────────────────────────────
@@ -268,6 +269,8 @@ const apply=defineTool({
   refusal('advance_notice_required',LeaveAdvanceNoticeRequiredError),refusal('backdating_not_allowed',LeaveBackdatingNotAllowedError),
   refusal('no_days_in_range',LeaveNoDaysInRangeError),refusal('duration_not_allowed',LeaveDurationNotAllowedError),
   refusal('half_day_not_working_day',LeaveHalfDayEdgeNotWorkingDayError),
+  // a57a182b — half a day on a date with a full day of approved Annual Leave.
+  refusal('annual_leave_full_day',AnnualLeaveFullDayRequiredError),
   refusal('unpaid_consent_required',UnpaidConsentRequiredError),refusal('override_consent_required',LeaveOverrideConsentRequiredError),
   refusal('leave_year_not_open',LeaveYearNotOpenError),refusal('balance_frozen',LeaveBalanceFrozenError),
   refusal('application_too_long',LeaveTypeApplicationTooLongError,CombinedLeaveApplicationTooLongError),
@@ -304,7 +307,7 @@ const editOwnRequest=defineTool({
  refusals:[refusal('edit_not_allowed',LeaveEditNotAllowedError),refusal('insufficient_balance',InsufficientLeaveBalanceOnSubmitError),
   refusal('negative_balance_limit',NegativeLeaveBalanceLimitExceededError),refusal('duplicate_application',DuplicateLeaveApplicationError),
   refusal('advance_notice_required',LeaveAdvanceNoticeRequiredError),refusal('backdating_not_allowed',LeaveBackdatingNotAllowedError),
-  refusal('no_days_in_range',LeaveNoDaysInRangeError),refusal('leave_year_not_open',LeaveYearNotOpenError),refusal('balance_frozen',LeaveBalanceFrozenError),
+  refusal('no_days_in_range',LeaveNoDaysInRangeError),refusal('annual_leave_full_day',AnnualLeaveFullDayRequiredError),refusal('leave_year_not_open',LeaveYearNotOpenError),refusal('balance_frozen',LeaveBalanceFrozenError),
   refusal('application_too_short',LeaveMinDaysPerApplicationError),requestNotFound],
 });
 
@@ -324,7 +327,9 @@ const decideRequest=defineTool({
   f('advancedTo','label','full','The kind of approver it moved on to, when another step follows.')]},
  // The balance is checked again when the last step approves.
  refusals:[refusal('reject_reason_required',MissingRejectReasonError),refusal('stale_step',LeaveStaleStepError),
-  refusal('insufficient_balance',InsufficientLeaveBalanceError),refusal('negative_balance_limit',NegativeLeaveBalanceLimitExceededError),requestNotFound],
+  refusal('insufficient_balance',InsufficientLeaveBalanceError),refusal('negative_balance_limit',NegativeLeaveBalanceLimitExceededError),
+  // a57a182b — approved Annual Leave on the same dates: it cannot be replaced yet, or the dates already have approved Sick Leave.
+  refusal('annual_leave_replacement',AnnualLeaveReplacementBlockedError,AnnualLeaveDateTakenError),requestNotFound],
 });
 
 const requestCancellation=defineTool({
@@ -590,6 +595,14 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Composition variants of Edit & Resubmit (board c507f512 stage 2): the facts behind the button, and whether an earlier '
   +'start date would be refused today, and the approver\'s line about the earlier application, read inside the transaction their caller '
   +'already holds.',names:['leaveResubmissionFactsTx','leaveResubmissionNotesTx','leaveStartDateRefusalTx']},
+ {reason:'Approved Sick Leave takes its dates out of approved Annual Leave (board a57a182b): what an approval would take, read for the '
+  +'two approval lists, where a person reads it beside the buttons. leave.decide_request sends such a request to the Approvals page. A '
+  +'contract is the owner\'s decision, not the build\'s. Classified by the a57a182b build (2 January 2027).',
+  names:['annualReplacementsForApprovals']},
+ {reason:'The same reads inside the transaction their caller already holds, and what a stored application says about it afterwards '
+  +'(board a57a182b): no tool call can run them on their own.',
+  names:['annualReplacementMarksTx','annualReplacementsForRequestsTx','annualReplacementsWaitingOutsideTx']},
+ {reason:'Turns one of three refusals (board a57a182b) into the key and the facts of its sentence. It reads nothing.',names:['annualReplacementRefusal']},
  {reason:'Pure rule of Edit & Resubmit (board c507f512 stage 2) over facts its caller already holds: it reads nothing by itself.',
   names:['leaveResubmissionRefusal']},
  {reason:'Reads behind the employee picker of Leave Adjustments and Generate Entitlement (boards 864b2f2d and ae9af453): a page of the '

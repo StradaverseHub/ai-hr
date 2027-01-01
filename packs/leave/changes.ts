@@ -49,7 +49,7 @@ import {resolveEssView} from '../../core/ess-view';
 import {myDecidingEmploymentIdTx} from '../../core/read';
 import {
  cancelApprovedSettingOf,cancelDateRefusal,decideReviewedLeaveTx,leaveStepDecisionSql,leaveSubjectFactsSql,lockLeaveDependenciesWaitTx,
- lockLeaveRequestDependenciesTx,prepareReviewedLeaveDecisionTx,previewLeaveDeduction,requestLeave,requestLeaveCancellation,
+ lockLeaveRequestDependenciesTx,prepareReviewedLeaveDecisionTx,previewLeaveDeduction,annualReplacementsForRequestsTx,requestLeave,requestLeaveCancellation,
 } from './service';
 
 // ── Shared ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -199,6 +199,8 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
   if(row.decision==='refuse'||row.decision==='skip')return refused('not_your_decision',row.companyId,subject);
   // 8c6b510b: a leave with a row for each date is decided date by date, and a card has one decision for all of it.
   if(row.decision!=='allow'||row.decidedByDate)return refused('use_approvals_page',row.companyId,subject);
+  // a57a182b: an approval that would take dates out of approved Annual Leave, or that this stops, is explained on the Approvals page.
+  if((await annualReplacementsForRequestsTx(tx,[row.leaveRequestId])).size>0)return refused('use_approvals_page',row.companyId,subject);
   const review={leaveRequestId:row.leaveRequestId,leaveTypeName:row.leaveTypeName,startDate:row.startDate,endDate:row.endDate,days:Number(row.days),
    durationType:row.durationType};
   return {allowed:true,review,companyId:row.companyId,subject,subjectIsCaller:false,
@@ -265,6 +267,8 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
   if(!Number.isFinite(preview.days)||preview.days<=0)return refused('no_days_in_range',row.companyId,subject);
   // A half day on a date this type does not count is refused at submission (D2); the Leave form explains it.
   if(preview.halfDayEdgeNotWorkingDay?.length)return refused('use_leave_page',row.companyId,subject);
+  // a57a182b: the approved Annual Leave the approval would take dates from is the Leave form's to explain too.
+  if(preview.annualReplacement)return refused('use_leave_page',row.companyId,subject);
   // Splits, unpaid portions and application rules are the Leave form's to explain; a card cannot show them faithfully.
   if(preview.isEmergencySplit||(preview.unpaidDays??0)>0||(preview.overrides?.length??0)>0)return refused('use_leave_page',row.companyId,subject);
   // Days the available balance does not cover are the Leave form's to explain, as the old candidate sent them there.
