@@ -1,4 +1,4 @@
-/** Board 40efe4ea — Leave > HR > Application Status at group scale (ADR 0181 read budgets; docs/SCALE-AND-RELEASE-RULES.md).
+/** Board 40efe4ea — Leave > HR > Application History at group scale (ADR 0181 read budgets; docs/SCALE-AND-RELEASE-RULES.md).
  *
  * The page is rendered as a server render runs it on the fictional 71-company, 1,000-employment group
  * (test/helpers/ai-centre-scale-fixture.ts), first with 2,000 leave applications and then with 100,000, for the group
@@ -11,7 +11,8 @@
  *  - the totals equal independent counts, exact below 1,000 and "1,000+" above;
  *  - board 46df174c: all four statuses are counted on every view. Each kind of filter, several choices of one, and filters that leave
  *    few rows or none (a count that has to look at every application), are read within the same budget and equal independent counts;
- *  - nothing the page draws on the server posts or changes anything.
+ *  - nothing the page draws posts anything but the selection (46df174c) and the controls of Approvals in the panel, and drawing them reads
+ *    no more than before: which rows can be ticked is asked in the statements there were.
  * BUDGETS are the CI measurements. All names are invented. */
 import {createElement} from 'react';
 import {eq} from 'drizzle-orm';
@@ -270,7 +271,7 @@ async function everyRead(size:string){
  }
 }
 
-describe('40efe4ea: Application Status at group scale',()=>{
+describe('40efe4ea: Application History at group scale',()=>{
  it('2,000 applications: the first page, the approver filter and the panel within budget, for every administrator',async()=>{
   expect(fixture.companyIds.length).toBeGreaterThanOrEqual(70);
   await everyRead('2k');
@@ -289,18 +290,30 @@ describe('40efe4ea: Application Status at group scale',()=>{
   }
  },900_000);
 
- it('draws nothing that posts: no form, button or action outside the filter, on the page or in the panel',async()=>{
+ it('46df174c: only the selection and the controls of Approvals can decide; nothing else on the page or in the panel posts',async()=>{
   state.session={...fixture.personas.group};
-  const [first]=listed(await render({}));
-  const tree=await render({request:first!});
+  const native=(drawn:ReturnType<typeof nodes>)=>drawn.filter(n=>['form','button','input','textarea','select'].includes(n.type)&&n.props['aria-label']!=='pagination.previousPage').map(n=>[n.type,n.props]);
+  const acting=(drawn:ReturnType<typeof nodes>)=>drawn.filter(n=>'action' in n.props||'formAction' in n.props||Object.values(n.props).includes('[function]')).map(n=>n.type);
+  /** The controls that run in the browser, by name. */
+  const controls=(drawn:ReturnType<typeof nodes>)=>[...new Set(drawn.filter(n=>/^(Application|Decision|Leave|PageSize|Selection|Tick)/.test(n.type)).map(n=>n.type))].sort();
+  const first=await render({});
+  const rows=nodes(first).filter(n=>n.type==='ApplicationSelection').flatMap(n=>n.props.rows as {id:string;stepIndex:string|null}[]);
+  expect([rows.length,rows.map(r=>r.id)],'every request of the page can be ticked by the administrator of the group').toEqual([25,listed(first)]);
+  expect(nodes(first).filter(n=>n.type==='TickApplication').map(n=>[n.props.id,n.props.why])).toEqual(rows.map(r=>[r.id,null]));
+  expect([native(nodes(first)),acting(nodes(first)),controls(nodes(first))]).toEqual([[],[],
+   ['ApplicationSelection','ApplicationStatusDrawer','ApplicationStatusFilters','DecisionResults','PageSizeSelect','SelectionBar','TickApplication','TickPage']]);
+  // The panel: Approve and Reject of Approvals, once, with the step a decision would close.
+  const tree=await render({request:rows[0]!.id}),drawn=nodes(tree);
   expect(byTestId(tree,'application-status-details')).toHaveLength(1);
-  const drawn=nodes(tree);
   expect(drawn.length).toBeGreaterThan(100);
-  // The pager draws Previous as a button that cannot be pressed on the first page.
-  expect(drawn.filter(n=>['form','button','input','textarea','select'].includes(n.type)&&n.props['aria-label']!=='pagination.previousPage').map(n=>[n.type,n.props])).toEqual([]);
-  expect(drawn.filter(n=>'action' in n.props||'formAction' in n.props||Object.values(n.props).includes('[function]')).map(n=>n.type)).toEqual([]);
-  // What is a control is a link of this page, the filter and the panel.
-  expect([...new Set(drawn.filter(n=>/^(ApplicationStatusFilters|ApplicationStatusDrawer|PageSizeSelect)$/.test(n.type)).map(n=>n.type))].sort()).toEqual(['ApplicationStatusDrawer','ApplicationStatusFilters','PageSizeSelect']);
+  expect([native(drawn),acting(drawn)]).toEqual([[],['LeaveDecideControls']]);
+  expect(drawn.find(n=>n.type==='LeaveDecideControls')!.props).toMatchObject({id:rows[0]!.id,fields:{expectedStep:rows[0]!.stepIndex??''}});
+  // Approved leave has no tick boxes, and leave that waits for nothing has no decision.
+  for(const status of ['approved','rejected','cancelled']){
+   const other=await render({status}),panel=nodes(await render({status,request:listed(other).at(-1)!}));
+   expect(controls(nodes(other)),status).toEqual(['ApplicationSelection','ApplicationStatusDrawer','ApplicationStatusFilters','DecisionResults','PageSizeSelect']);
+   if(status!=='approved')expect([native(panel),acting(panel),controls(panel).filter(name=>/Decision$|^Leave/.test(name))],status).toEqual([[],[],[]]);
+  }
  },300_000);
 
  it('refuses a signed-in employee',async()=>{

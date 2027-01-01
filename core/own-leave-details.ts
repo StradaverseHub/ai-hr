@@ -22,6 +22,7 @@ import type { CreditDayType } from '../lib/leave-credit-history';
 import { byUsefulness, REPLACEMENT_ENTRY_KINDS, type EventLeave, type ReplacementEntryKind, type ReplacementTotals } from '../lib/leave-details';
 import { HR_LOCAL_TZ } from '../lib/hr-date';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
+import { daysOutsideBalanceSql } from './leave-recorded-days';
 
 /** The employment is the signed-in person's. Repeated in every statement below. */
 const ownEmployment = (ctx: SessionContext, employmentId: string): SQL =>
@@ -57,6 +58,9 @@ export async function ownLeaveTypeFactsTx(tx: Tx, ctx: SessionContext, employmen
   }));
 }
 
+/** The approved days no balance paid for: the unpaid ones, or all of a paid No Balance application (d5444f97). */
+const outsideBalance = daysOutsideBalanceSql(sql`r.id`, sql`r.days`, sql`r.unpaid_days`);
+
 /** What each application took from a balance: the net of its deductions, a returned day included. */
 const chargedByRequest = (employmentId: string): SQL => sql`
   select ${leaveLedger.sourceRequestId} as request_id, -sum(${leaveLedger.days}) as days
@@ -75,7 +79,7 @@ export async function ownLeaveBookedAfterTx(
   if (asks.length === 0) return new Map();
   const rows = await tx.execute<{ leaveTypeId: string; days: string }>(sql`
     with charged as (${chargedByRequest(employmentId)})
-    select r.leave_type_id as "leaveTypeId", sum(coalesce(charged.days, 0) + coalesce(r.unpaid_days, 0)) as days
+    select r.leave_type_id as "leaveTypeId", sum(coalesce(charged.days, 0) + ${outsideBalance}) as days
       from jsonb_to_recordset(${JSON.stringify(asks)}::jsonb) as ask("leaveTypeId" uuid, until date)
       join ${leaveRequest} r on r.leave_type_id = ask."leaveTypeId"
       left join charged on charged.request_id = r.id
@@ -99,6 +103,8 @@ export type OwnLeaveRecordList = { rows: OwnLeaveRecord[]; count: number; days: 
 export type OwnLeaveRecords = Record<'pending' | 'taken' | 'booked', OwnLeaveRecordList> & {
   /** Unpaid days among the leave taken, of this type and of `sharedWith`: part of Taken, never taken off the balance. */
   unpaidDays: number;
+  /** The same for days that were paid and asked no balance (d5444f97, lib/leave-recorded-days.ts). */
+  withoutBalanceDays: number;
 };
 
 /**
@@ -110,15 +116,16 @@ export async function ownLeaveRecordsTx(
   p: { leaveTypeId: string; sharedWith: readonly string[]; asOf: string; bookedUntil: string | null; limit: number },
 ): Promise<OwnLeaveRecords> {
   const rows = await tx.execute<{
-    kind: 'pending' | 'taken' | 'booked' | 'unpaid'; id: string | null; appliedOn: string | null; startDate: string | null; endDate: string | null;
+    kind: 'pending' | 'taken' | 'booked' | 'unpaid' | 'withoutBalance'; id: string | null; appliedOn: string | null; startDate: string | null; endDate: string | null;
     days: string | null; requested: string | null; count: string; total: string;
   }>(sql`
     with charged as (${chargedByRequest(employmentId)}),
     mine as (
       select r.id, r.leave_type_id, (r.created_at at time zone ${HR_LOCAL_TZ})::date as applied_on, r.created_at, r.start_date, r.end_date, r.days as requested,
              case when r.status = 'pending' then 'pending' when r.start_date <= ${p.asOf}::date then 'taken' else 'booked' end as kind,
-             case when r.status = 'pending' then r.days else coalesce(charged.days, 0) + coalesce(r.unpaid_days, 0) end as days,
-             case when r.status = 'approved' and r.start_date <= ${p.asOf}::date then coalesce(r.unpaid_days, 0) else 0 end as unpaid
+             case when r.status = 'pending' then r.days else coalesce(charged.days, 0) + ${outsideBalance} end as days,
+             case when r.status = 'approved' and r.start_date <= ${p.asOf}::date then coalesce(r.unpaid_days, 0) else 0 end as unpaid,
+             case when r.status = 'approved' and r.start_date <= ${p.asOf}::date and r.unpaid_days = 0 then ${outsideBalance} else 0 end as without_balance
         from ${leaveRequest} r left join charged on charged.request_id = r.id
        where r.employment_id = ${employmentId}::uuid and ${ownEmployment(ctx, employmentId)}
          and ${anyUuid(sql`r.leave_type_id`, [p.leaveTypeId, ...p.sharedWith])}
@@ -134,6 +141,8 @@ export async function ownLeaveRecordsTx(
       from listed where n <= ${p.limit}
     union all
     select 'unpaid', null, null, null, null, null, null, 0, coalesce(sum(unpaid), 0), 0 from mine
+    union all
+    select 'withoutBalance', null, null, null, null, null, null, 0, coalesce(sum(without_balance), 0), 0 from mine
      order by kind, n`);
   const list = (kind: 'pending' | 'taken' | 'booked'): OwnLeaveRecordList => {
     const of = rows.filter((r) => r.kind === kind);
@@ -146,7 +155,8 @@ export async function ownLeaveRecordsTx(
       }),
     };
   };
-  return { pending: list('pending'), taken: list('taken'), booked: list('booked'), unpaidDays: Number(rows.find((r) => r.kind === 'unpaid')?.total ?? 0) };
+  const sum = (kind: 'unpaid' | 'withoutBalance') => Number(rows.find((r) => r.kind === kind)?.total ?? 0);
+  return { pending: list('pending'), taken: list('taken'), booked: list('booked'), unpaidDays: sum('unpaid'), withoutBalanceDays: sum('withoutBalance') };
 }
 
 export type OwnCreditUse = {

@@ -22,6 +22,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle } from 'lucide-react';
+import { useOrpDraft } from './orp-draft';
 
 export function OrpConfig({
   orpUnpaidLeave,
@@ -63,6 +64,12 @@ export function OrpConfig({
   const structurallyIgnored = liveKind === 'deduction' || liveKind === 'non_payable' || liveKind === 'contribution';
   const warn = structurallyIgnored && (unpaid || overtime);
 
+  // db45b286 — the ticks as they stand now, for the list of counted items under the formula, and back from there: a
+  // total this item is ticked for but is itself worked out from. It is left out of that total and the reader is told so.
+  const draft = useOrpDraft();
+  const update = draft?.update;
+  useEffect(() => update?.({ kind: liveKind, orpUnpaidLeave: unpaid, orpOvertime: overtime }), [update, liveKind, unpaid, overtime]);
+
   return (
     <div ref={ref} className="space-y-3">
       <p className="text-xs text-muted-foreground">{t('sectionOrpHint')}</p>
@@ -100,6 +107,12 @@ export function OrpConfig({
           <span>{t('orpDeductionWarning')}</span>
         </p>
       )}
+      {draft?.ownLeftOut.map((total) => (
+        <p key={total} role="alert" data-testid={`orp-own-total-${total}`} className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-foreground">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
+          <span>{t(total === 'overtime_orp' ? 'orpOwnTotalOvertime' : 'orpOwnTotalUnpaidLeave')}</span>
+        </p>
+      ))}
       <p className="text-xs text-muted-foreground">{t('orpStatutoryNote')}</p>
     </div>
   );

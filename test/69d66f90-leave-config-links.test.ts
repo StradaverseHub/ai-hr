@@ -1,13 +1,13 @@
 /**
- * Board 69d66f90 Stage 1 — the addresses and the guard, without a database.
+ * Board 69d66f90 Stage 1 — the addresses and the guard, without a database. 10581fd1: Leave Policy and Entitlement Table are views of the
+ * leave type's one page, as Application Rules is; their older addresses still open them.
  *
  *   · Every section and place of a leave type is drawn by one tab. 4a310717: tables and carry forward are on Entitlement
  *     Table; 565e61c4: the application rules are on Application Rules, and Review & Activate is gone.
  *   · An old or saved `?openStep=` address opens the tab that draws that section now, with the same leave type; a bad id,
  *     an unknown step, or a step this tab draws is not redirected.
- *   · Permissions are unchanged: the same routes under the one leaveConfig screen, both workspace pages behind
- *     requireAdmin before any read (and before the redirect), the one save action behind requireAdmin, and the Leave
- *     Policy view only picks what is drawn.
+ *   · Permissions are unchanged: the same routes under the one leaveConfig screen, each page behind requireAdmin before any
+ *     read (and before the address is sent on), the one save action behind requireAdmin, and a step only picks what is drawn.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -26,6 +26,7 @@ import {
   leaveTypeScreenHref,
   leaveTypeSectionHref,
   leaveTypeSetupMovedHref,
+  leaveTypeStepMovedHref,
   leaveTypeViewFrom,
   leaveWorkspaceMovedHref,
   leaveWorkspaceSectionId,
@@ -37,9 +38,9 @@ const ID = '7c1d2e3f-4a5b-4c6d-8e7f-69d66f90aa01';
 const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('69d66f90 · sections and places', () => {
-  it('Leave Policy names its section and five places (d5444f97: Unpaid Leave and the pay items for a resignation); Application Rules its section and one; Leave Type its two sections (ea12f4c1: Who is eligible is gone)', () => {
+  it('Leave Policy names its section and six places (d5444f97: Unpaid Leave and the pay items for a resignation; 80f9d462: the scheduler); Application Rules its section and one; Leave Type its two sections (ea12f4c1: Who is eligible is gone)', () => {
     expect(leaveWorkspaceSectionsFor('type')).toEqual(['identity', 'approvers']);
-    expect(leaveWorkspaceSectionsFor('policy')).toEqual(['entitlement', 'cycle', 'earning', 'balance', 'unpaid', 'resignation']);
+    expect(leaveWorkspaceSectionsFor('policy')).toEqual(['entitlement', 'cycle', 'earning', 'scheduler', 'balance', 'unpaid', 'resignation']);
     expect(leaveWorkspaceSectionsFor('application')).toEqual(['application', 'applicationLimits']);
     for (const gone of ['tables', 'carry', 'review', 'eligibility', 'payroll', 'general', '', null, undefined]) expect(leaveWorkspaceViewOf(gone), String(gone)).toBeNull();
     for (const place of LEAVE_POLICY_PLACES) expect(leaveWorkspaceViewOf(place), place).toBe('policy');
@@ -50,46 +51,51 @@ describe('69d66f90 · sections and places', () => {
   });
 
   it('a link to a place opens the tab that draws it', () => {
-    expect(leaveTypeSectionHref(ID, 'earning')).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=earning`);
+    expect(leaveTypeSectionHref(ID, 'earning')).toBe(`${POLICY}&openStep=earning`);
     expect(leaveTypeSectionHref(ID, 'applicationLimits')).toBe(`${LEAVE_TYPE_HREF}?view=application&leaveType=${ID}&openStep=applicationLimits`);
-    expect(leaveTypeSectionHref(ID, 'resignation'), 'the leaver list on a draft payroll links here').toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=resignation`);
+    expect(leaveTypeSectionHref(ID, 'resignation'), 'the leaver list on a draft payroll links here').toBe(`${POLICY}&openStep=resignation`);
     expect(leaveTypeSectionHref(ID, 'approvers')).toBe(`${LEAVE_TYPE_HREF}?leaveType=${ID}&openStep=approvers`);
   });
 
-  it('565e61c4 · `?view=` picks a view of the leave types page, and any other value is Basic Information', () => {
+  it('565e61c4 · `?view=` picks a view of the leave types page (10581fd1: each step but the first), and any other value is Basic Information', () => {
     expect(LEAVE_APPLICATION_RULES_HREF).toBe('/admin/leave-config/types?view=application');
     expect(leaveTypeScreenHref(ID, 'application')).toBe(APPLICATION);
-    expect(leaveTypeViewFrom('application')).toBe('application');
-    for (const other of ['payroll', 'review', 'policy', 'type', 'APPLICATION', '', undefined, null]) expect(leaveTypeViewFrom(other), String(other)).toBe('type');
+    expect(leaveTypeScreenHref(ID, 'policy')).toBe(POLICY);
+    expect(leaveTypeScreenHref(ID, 'tables')).toBe(TABLES);
+    expect(leaveTypeScreenHref(ID, 'type')).toBe(BASIC);
+    for (const view of ['policy', 'application', 'tables'] as const) expect(leaveTypeViewFrom(view)).toBe(view);
+    for (const other of ['payroll', 'review', 'type', 'POLICY', 'APPLICATION', '', undefined, null]) expect(leaveTypeViewFrom(other), String(other)).toBe('type');
   });
 
   it('a table and a benefit scheme open on the Entitlement Table step', () => {
-    expect(entitlementSelectionHref(ID, 'fic-table')).toBe(`${LEAVE_TABLES_HREF}?leaveType=${ID}&table=fic-table#select-fic-table`);
+    expect(entitlementSelectionHref(ID, 'fic-table')).toBe(`${TABLES}&table=fic-table#select-fic-table`);
   });
 });
 
 const BASIC = `${LEAVE_TYPE_HREF}?leaveType=${ID}`;
 const APPLICATION = `${LEAVE_TYPE_HREF}?view=application&leaveType=${ID}`;
-const UNPAID = `${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=unpaid`;
+const POLICY = `${LEAVE_TYPE_HREF}?view=policy&leaveType=${ID}`;
+const TABLES = `${LEAVE_TYPE_HREF}?view=tables&leaveType=${ID}`;
+const UNPAID = `${POLICY}&openStep=unpaid`;
 
 describe('69d66f90 · old step addresses open the tab that draws the step now', () => {
   it.each([
     ['type', 'application', `${APPLICATION}&openStep=application`],
     ['policy', 'application', `${APPLICATION}&openStep=application`],
     ['policy', 'applicationLimits', `${APPLICATION}&openStep=applicationLimits`],
-    ['type', 'entitlement', `${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=entitlement`],
+    ['type', 'entitlement', `${POLICY}&openStep=entitlement`],
     ['policy', 'review', BASIC],
     ['application', 'review', BASIC],
     // d5444f97 — a saved address of the removed Payroll Impact step opens Unpaid Leave on Leave Policy.
     ['type', 'payroll', UNPAID],
     ['policy', 'payroll', UNPAID],
     ['application', 'payroll', UNPAID],
-    ['type', 'tables', `${LEAVE_TABLES_HREF}?leaveType=${ID}`],
-    ['policy', 'tables', `${LEAVE_TABLES_HREF}?leaveType=${ID}`],
-    ['application', 'tables', `${LEAVE_TABLES_HREF}?leaveType=${ID}`],
-    ['application', 'earning', `${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=earning`],
+    ['type', 'tables', TABLES],
+    ['policy', 'tables', TABLES],
+    ['application', 'tables', TABLES],
+    ['application', 'earning', `${POLICY}&openStep=earning`],
     ['type', 'applicationLimits', `${APPLICATION}&openStep=applicationLimits`],
-    ['type', 'cycle', `${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=cycle`],
+    ['type', 'cycle', `${POLICY}&openStep=cycle`],
     // ea12f4c1 — a saved address of the removed "Who is eligible" section opens Basic Information.
     ['policy', 'eligibility', BASIC],
     ['application', 'eligibility', BASIC],
@@ -119,6 +125,24 @@ describe('69d66f90 · old step addresses open the tab that draws the step now', 
   });
 });
 
+describe('10581fd1 · an older address of Leave Policy or Entitlement Table opens that step, with what it asked for', () => {
+  it('the leave type, the section, the table, a message', () => {
+    expect(leaveTypeStepMovedHref(LEAVE_POLICY_HREF, { leaveType: ID, openStep: 'earning', error: 'A & B' })).toBe(`${POLICY}&openStep=earning&error=A+%26+B`);
+    expect(leaveTypeStepMovedHref(LEAVE_TABLES_HREF, { leaveType: ID, editTemplate: 'fic-table' })).toBe(`${TABLES}&editTemplate=fic-table`);
+  });
+  it('without a leave type, or with a value that is no id, the page of every leave type stays', () => {
+    for (const leaveType of [undefined, '', '../../x', 'javascript:alert(1)']) {
+      expect(leaveTypeStepMovedHref(LEAVE_POLICY_HREF, { leaveType }), String(leaveType)).toBeNull();
+      expect(leaveTypeStepMovedHref(LEAVE_TABLES_HREF, { leaveType }), String(leaveType)).toBeNull();
+    }
+  });
+  it('and the address it gives is this application\'s own page, never moved again', () => {
+    const to = new URL(leaveTypeStepMovedHref(LEAVE_TABLES_HREF, { leaveType: ID, view: 'policy' })!, 'http://app.test');
+    expect(to.origin + to.pathname).toBe(`http://app.test${LEAVE_TYPE_HREF}`);
+    expect(to.searchParams.getAll('view'), 'the step it was the address of').toEqual(['tables']);
+  });
+});
+
 describe('d5444f97 · a saved address of the removed Payroll Impact step opens Unpaid Leave on Leave Policy', () => {
   it('its own address, with a message kept, once and only for a leave type', () => {
     expect(leavePayrollMovedHref({ view: 'payroll', leaveType: ID })).toBe(UNPAID);
@@ -129,6 +153,9 @@ describe('d5444f97 · a saved address of the removed Payroll Impact step opens U
     expect(leavePayrollMovedHref({ view: new URL(UNPAID, 'http://app.test').searchParams.get('view') ?? undefined, leaveType: ID }), 'it is not moved again').toBeNull();
   });
 });
+
+/** What the page of a leave type reads, in its own words (10581fd1: the leave type, then the step the address names). */
+const READS = ['await leaveTypeOfAddress(asked)', 'await leaveTypeTablesDraw(s, type, sp)', 'await leaveTypeSettingsDraw(s, type)'];
 
 describe('565e61c4 · a saved address of the removed Review & Activate page opens Basic Information', () => {
   it('its own address, with a message kept', () => {
@@ -150,7 +177,7 @@ describe('565e61c4 · a saved address of the removed Review & Activate page open
     const page = read('app/admin/leave-config/types/page.tsx');
     const moved = page.indexOf('leaveReviewMovedHref({');
     expect(moved).toBeGreaterThan(page.indexOf('const s = await requireAdmin();'));
-    expect(moved).toBeLessThan(page.indexOf('listLeaveTypes(s'));
+    for (const read of READS) expect(moved, read).toBeLessThan(page.indexOf(read));
     const to = new URL(leaveReviewMovedHref({ view: 'review', leaveType: ID, error: 'x' })!, 'http://app.test').searchParams;
     expect(leaveReviewMovedHref({ view: to.get('view') ?? undefined, leaveType: to.get('leaveType') })).toBeNull();
     expect(leaveWorkspaceMovedHref('type', to.get('leaveType'), to.get('openStep'))).toBeNull();
@@ -198,8 +225,15 @@ describe('69d66f90 · permissions unchanged', () => {
     const guard = page.indexOf('const s = await requireAdmin();');
     expect(guard).toBeGreaterThan(-1);
     expect(guard).toBeLessThan(page.indexOf('leaveWorkspaceMovedHref(view, placeType, sp.openStep)'));
-    expect(guard).toBeLessThan(page.indexOf('listLeaveTypes(s'));
-    expect(read('app/admin/leave-config/policy/page.tsx')).toContain('return LeaveTypesPage(');
+    for (const read of READS) expect(guard, read).toBeLessThan(page.indexOf(read));
+    // 10581fd1 — an older address of a step is sent on only after the same check, and before anything is read.
+    for (const [file, first] of [['policy', 'return LeaveTypesPage('], ['entitlement-tables', 'loadEntitlementTablesData(s']] as const) {
+      const old = read(`app/admin/leave-config/${file}/page.tsx`);
+      const checked = old.indexOf('await requireAdmin();'), sent = old.indexOf('<ForwardAddress to={moved} />');
+      expect(checked, file).toBeGreaterThan(-1);
+      expect(sent, file).toBeGreaterThan(checked);
+      expect(old.indexOf(first), file).toBeGreaterThan(sent);
+    }
   });
 
   it('the one save action checks requireAdmin first, and the tab name never widens what it may write', () => {
@@ -207,11 +241,13 @@ describe('69d66f90 · permissions unchanged', () => {
     const start = actions.indexOf('export async function saveLeaveTypeTabAction(');
     expect(start).toBeGreaterThan(-1);
     const body = actions.slice(start, actions.indexOf('\n}\n', start));
-    expect(body.indexOf('const s = await requireAdmin();')).toBeGreaterThan(-1);
-    expect(body.indexOf('const s = await requireAdmin();')).toBeLessThan(body.indexOf('saveLeaveTypeTab(s'));
-    // The tab only decides whether the overlap check runs; every card still goes through its own writer under `s`.
+    // 10581fd1 — an ended session is answered to the page, which keeps what HR typed; nothing is saved before the check.
+    expect(body.indexOf('s = await requireAdmin();')).toBeGreaterThan(-1);
+    expect(body.indexOf('s = await requireAdmin();')).toBeLessThan(body.indexOf('saveLeaveTypeTab(s'));
+    // What the batch holds decides whether the overlap check runs, and a tab name (10581fd1: sent only by a page opened before)
+    // only adds to it; every card still goes through its own writer under `s`.
     const core = read('core/leave-type-tab-save.ts');
-    expect(core).toContain("p.tab === 'entitlement' || (p.tab === 'policy' && tablesTouched)");
+    expect(core).toContain("p.tab === 'entitlement' || commands.some((c) => c.kind === 'rules' || (c.kind === 'defaultTable' && p.tab === 'policy'))");
     expect(core).not.toContain("p.tab === 'application'");
   });
 

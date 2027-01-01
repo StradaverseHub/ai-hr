@@ -7,7 +7,7 @@ const operand=z.discriminatedUnion('ref',[
  z.object({ref:z.literal('number'),value:number,label:z.string().max(40).optional()}).strict(),
  z.object({ref:z.literal('component'),code:z.string().max(200)}).strict(),
  z.object({ref:z.literal('basic')}).strict(),z.object({ref:z.literal('days')}).strict(),z.object({ref:z.literal('hours')}).strict(),
- z.object({ref:z.literal('fixed_allowances')}).strict(),z.object({ref:z.literal('calendar_days')}).strict(),z.object({ref:z.literal('prorated_basic')}).strict()]);
+ z.object({ref:z.literal('fixed_allowances')}).strict(),z.object({ref:z.literal('unpaid_leave_orp')}).strict(),z.object({ref:z.literal('overtime_orp')}).strict(),z.object({ref:z.literal('calendar_days')}).strict(),z.object({ref:z.literal('prorated_basic')}).strict()]);
 export const ReviewedPayComponentRule=z.discriminatedUnion('kind',[
  z.object({kind:z.literal('fixed')}).strict(),
  z.object({kind:z.literal('percent_of'),base:z.enum(['basic','component']),pct:number,componentCode:z.string().max(200).optional()}).strict(),

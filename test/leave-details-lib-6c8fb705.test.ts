@@ -39,7 +39,7 @@ describe('the leave cycle period', () => {
 });
 
 const figures = (over: Partial<Omit<LeaveBalanceFigures, 'exact'>> & { exact?: Partial<LeaveBalanceFigures['exact']> } = {}): LeaveBalanceFigures => ({
-  ytdEntitled: 14, broughtForward: 5, adjustment: 1, taken: 9, share: 0, pending: 1, pendingShare: 0, available: 10, unpaidDays: 0, ...over,
+  ytdEntitled: 14, broughtForward: 5, adjustment: 1, taken: 9, share: 0, pending: 1, pendingShare: 0, available: 10, unpaidDays: 0, withoutBalanceDays: 0, ...over,
   exact: { broughtForward: 5, currentYearEntitlement: 14, takenThisCycle: 9, forfeitedThisCycle: 0, ...over.exact },
 });
 const parts = (line: ReturnType<typeof leaveBalanceLine>) => line.terms.map((t) => [t.key, t.days]);
@@ -66,6 +66,13 @@ describe('how the figures add up', () => {
     // The rest of last year was over the limit but has not been taken off yet, or was taken off without a record this year.
     expect(parts(leaveBalanceLine(figures({ available: 12, exact: { broughtForward: 7 } })))).toContainEqual(['broughtForward', 2]);
     expect(parts(leaveBalanceLine(figures({ available: 8, exact: { broughtForward: 7, forfeitedThisCycle: 4 } })))).toContainEqual(['forfeited', -2]);
+  });
+
+  // d5444f97 — paid days that asked no balance are in Taken, and are given back under their own name, apart from unpaid ones.
+  it('names the paid days that needed no balance apart from the unpaid ones', () => {
+    const line = leaveBalanceLine(figures({ taken: 12, unpaidDays: 1, withoutBalanceDays: 2 }));
+    expect(parts(line)).toEqual([['earned', 19], ['adjustment', 1], ['taken', -12], ['unpaid', 1], ['withoutBalance', 2], ['pending', -1]]);
+    expect([adds(line), line.unexplained]).toEqual([10, 0]);
   });
 
   it('shows what it cannot name as other changes, and never forces the total', () => {

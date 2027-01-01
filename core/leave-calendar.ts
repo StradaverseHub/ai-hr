@@ -6,7 +6,7 @@
  * day panel, the details, the counts, the employee search and the filter choices all join. A request, a day, an employee or a leave
  * type named in the address is looked up inside it, so what is outside it reads as nothing, the same as what does not exist.
  *   - An HR administrator or Super Admin: every employee of the companies their role covers, within the companies chosen in the
- *     header (the admission of Employee Leave Record and Application Status, core/leave-inquiry.ts).
+ *     header (the admission of Employee Leave Record and Application History, core/leave-inquiry.ts).
  *   - Everybody, those administrators too: their own leave; the people who report to them, directly or through others; and the
  *     people whose department is headed by them or sits below one they head.
  * Row security decides every row again, so the relation can only be narrower than what the person may already read. It IS

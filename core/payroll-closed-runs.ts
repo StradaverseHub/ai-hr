@@ -141,12 +141,31 @@ export async function markPayrollForAttendanceChange(tx: Tx, ctx: SessionContext
   }
 }
 
-function attendanceCoverage(rows:{batch_id:string;status:'processed'|'closed';pay_period:string;policy_config:PayrollPolicyConfig|null;attendance_cutoff_day:number|null}[],date:string|readonly string[]){
+type AttendanceProtectionRow={batch_id:string;status:'processed'|'closed';pay_period:string;policy_config:PayrollPolicyConfig|null;attendance_cutoff_day:number|null};
+/** The attendance days one run pays: the one calculation behind the lock and behind the read below. */
+const attendanceWindowOf=(row:Omit<AttendanceProtectionRow,'batch_id'|'status'>)=>cutOffWindowFor('attendance',row.policy_config,{attendanceCutOffDay:row.attendance_cutoff_day},row.pay_period);
+function attendanceCoverage(rows:AttendanceProtectionRow[],date:string|readonly string[]){
   const dates=typeof date==='string'?[date]:date;
   return rows.filter(row => {
-    const window = cutOffWindowFor('attendance', row.policy_config, { attendanceCutOffDay: row.attendance_cutoff_day }, row.pay_period);
+    const window = attendanceWindowOf(row);
     return dates.some(date=>date >= window.start && date <= window.end);
   }).map(row => ({ batchId: row.batch_id, status: row.status }));
+}
+/** 274894d1 — the ANSWER of lockPayrollForAttendanceChange for many employees, from a read: which of their days a processed or closed
+ * run already paid. Nothing is locked, so it serves a question on screen; a writer locks and asks again. Only employees the caller
+ * administers are answered (migration 11180). */
+export async function attendancePayrollHeldReaderTx(tx:Tx,p:{employmentIds:readonly string[];from:string;to:string}):Promise<(employmentId:string,date:string)=>boolean>{
+  const windows=new Map<string,{start:string;end:string}[]>(),known=new Map<string,{start:string;end:string}>();
+  if(p.employmentIds.length&&p.from<=p.to){
+    const rows=await tx.execute(sql`select employment_id,pay_period,policy_config,attendance_cutoff_day
+      from app.attendance_payroll_protection_read(${`{${[...new Set(p.employmentIds)].join(',')}}`}::uuid[],${p.from}::date,${p.to}::date)`) as unknown as (Omit<AttendanceProtectionRow,'batch_id'|'status'>&{employment_id:string})[];
+    for(const row of rows){
+      const key=JSON.stringify([row.pay_period,row.policy_config,row.attendance_cutoff_day]);
+      let window=known.get(key);if(!window){window=attendanceWindowOf(row);known.set(key,window);}
+      const own=windows.get(row.employment_id);if(own)own.push(window);else windows.set(row.employment_id,[window]);
+    }
+  }
+  return (employmentId,date)=>(windows.get(employmentId)??[]).some(window=>date>=window.start&&date<=window.end);
 }
 /** Employee removal may inspect only their own coverage facts, never payslips or other employees. */
 export async function lockPayrollForOwnAttendanceRemoval(tx:Tx,employmentId:string,date:string){

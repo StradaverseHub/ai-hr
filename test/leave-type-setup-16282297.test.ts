@@ -96,7 +96,8 @@ const fd = (fields: Record<string, string>): FormData => {
 };
 
 function expectTablesStep(url: URL, leaveTypeId: string) {
-  expect(url.pathname).toBe('/admin/leave-config/entitlement-tables');
+  // 10581fd1 — a step of the leave type's one page.
+  expect([url.pathname, url.searchParams.get('view')]).toEqual(['/admin/leave-config/types', 'tables']);
   expect(url.searchParams.get('leaveType')).toBe(leaveTypeId);
   expect(url.searchParams.get('setup')).toBeNull();
 }
@@ -207,13 +208,13 @@ describe('C · every address of the set-up opens the screen that does the same w
   it('Basic Leave Info and Entitlement Tables go to Basic Information and Entitlement Table; Review, which has no page any more, to Basic Information', async () => {
     const { id } = await addNewLeave('Fictional Compassionate Leave');
     const table = randomUUID();
-    const TABLES = '/admin/leave-config/entitlement-tables';
+    const TABLES = `/admin/leave-config/types?view=tables&leaveType=${id}`;
     expect(await movedTo({ setup: id })).toBe(`/admin/leave-config/types?leaveType=${id}`);
     expect(await movedTo({ setup: id, step: 'basic' })).toBe(`/admin/leave-config/types?leaveType=${id}`);
     expect(await movedTo({ setup: id, step: 'elsewhere' })).toBe(`/admin/leave-config/types?leaveType=${id}`);
-    expect(await movedTo({ setup: id, step: 'tables' })).toBe(`${TABLES}?leaveType=${id}`);
-    expect(await movedTo({ setup: id, step: 'tables', edit: table })).toBe(`${TABLES}?leaveType=${id}&editTemplate=${table}#new-entitlement-table`);
-    expect(await movedTo({ setup: id, step: 'tables', error: 'Refused & why' })).toBe(`${TABLES}?leaveType=${id}&error=Refused+%26+why`);
+    expect(await movedTo({ setup: id, step: 'tables' })).toBe(TABLES);
+    expect(await movedTo({ setup: id, step: 'tables', edit: table })).toBe(`${TABLES}&editTemplate=${table}#new-entitlement-table`);
+    expect(await movedTo({ setup: id, step: 'tables', error: 'Refused & why' })).toBe(`${TABLES}&error=Refused+%26+why`);
     expect(await movedTo({ setup: id, step: 'review' })).toBe(`/admin/leave-config/types?leaveType=${id}`);
     expect(await movedTo({ setup: id, step: 'review', error: 'Refused' }), 'and says what was refused').toBe(`/admin/leave-config/types?leaveType=${id}&error=Refused`);
   });

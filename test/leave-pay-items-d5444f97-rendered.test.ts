@@ -133,10 +133,11 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
 
   // Nothing chosen yet.
   const payroll = `/payroll/${batchId}`;
-  const policyOf = (id: string) => `/admin/leave-config/policy?leaveType=${id}`;
+  const policyOf = (id: string) => `/admin/leave-config/types?view=policy&leaveType=${id}`;
   const policy = policyOf(annual.id);
   /** The address as the page shows it, with what it names in it. */
-  const address = () => { const at = new URL(page.url()); return [at.pathname, at.searchParams.get('leaveType'), at.searchParams.get('openStep')]; };
+  const address = () => { const at = new URL(page.url()); return [at.pathname, at.searchParams.get('view'), at.searchParams.get('leaveType'), at.searchParams.get('openStep')]; };
+  const ON_POLICY = ['/admin/leave-config/types', 'policy', annual.id];
   /** Whether a part of the page is on the screen, once the page has brought it there. */
   const onScreen = (testId: string) => expect.poll(() => page.getByTestId(testId).evaluate((el) => {
     const r = el.getBoundingClientRect();
@@ -155,13 +156,13 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   await shot('leavers-not-set', page.getByTestId('leavers-table'));
   const link = page.getByTestId('leavers-table').getByRole('link', { name: P.payItemChoose }).first();
   const target = new URL((await link.getAttribute('href'))!, origin);
-  expect([target.pathname, target.searchParams.get('leaveType'), target.searchParams.get('openStep')]).toEqual(['/admin/leave-config/policy', annual.id, 'resignation']);
+  expect([target.pathname, target.searchParams.get('view'), target.searchParams.get('leaveType'), target.searchParams.get('openStep')]).toEqual([...ON_POLICY, 'resignation']);
   await open(`${target.pathname}${target.search}`);
   await onScreen('policy-resignation');
 
   // The step that is gone: its address, as a bookmark has it, opens the settings where they are now.
   await open(`/admin/leave-config/types?view=payroll&leaveType=${annual.id}`);
-  expect(address()).toEqual(['/admin/leave-config/policy', annual.id, 'unpaid']);
+  expect(address()).toEqual([...ON_POLICY, 'unpaid']);
   await onScreen('policy-unpaid-leave');
   expect(await page.getByTestId('step-progress').locator('li').evaluateAll((els) => els.map((el) => el.getAttribute('data-step'))))
     .toEqual(['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables']);
@@ -172,7 +173,7 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   const section = page.getByTestId('policy-resignation');
   const negative = page.getByTestId('policy-negative-balance');
   const unpaidLeave = page.getByTestId('policy-unpaid-leave');
-  type Use = 'encashment' | 'overtaken' | 'negative';
+  type Use = 'encashment' | 'overtaken' | 'negative' | 'unpaid';
   const fieldOf = (use: Use) => (use === 'negative' ? negative.getByRole('button', { name: T.payItemLabel, exact: true }) : section.getByRole('button', { name: T.use[use], exact: true }));
   expect(await section.locator('button[aria-haspopup="listbox"]').count(), 'the negative one is not a pay item of a resignation').toBe(2);
   const bar = page.getByTestId('tab-save-bar');
@@ -283,18 +284,19 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   }
   await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
 
-  // A leave type marked as unpaid: its pay item, and no resignation section.
+  // An older unpaid leave type that keeps a balance: its pay item, one line that says it stays unpaid, and no resignation section.
   await page.setViewportSize({ width: 1440, height: 1200 });
   const [upl] = await owner.db.insert(s.payComponent).values(item('UPL', 'Unpaid leave', 'deduction')).returning({ id: s.payComponent.id });
   const [unpaid, none] = await owner.db.insert(s.leaveType).values([
     { tenantId: b.tenantId, code: 'FIC_UNPAID', name: 'Fictional Unpaid Leave', paid: false, unpaidPayItemId: upl.id },
-    { tenantId: b.tenantId, code: 'FIC_NONE', name: 'Fictional No Balance Leave', paid: false, entitlementType: 'none' },
+    { tenantId: b.tenantId, code: 'FIC_NONE', name: 'Fictional No Balance Leave', paid: false, allowUnpaidLeave: true, entitlementType: 'none' },
   ]).returning({ id: s.leaveType.id });
   const unpaidItem = page.getByTestId('pay-item-unpaid').locator('button[aria-haspopup="listbox"]');
-  const unpaidType = unpaidLeave.getByRole('checkbox', { name: T.unpaidTypeLabel, exact: true });
+  const allowUnpaid = unpaidLeave.getByRole('checkbox', { name: T.unpaidAllowLabel, exact: true });
   await open(policyOf(unpaid.id));
   expect(await unpaidItem.innerText()).toBe('Unpaid leave (UPL)');
-  expect(await unpaidType.isChecked()).toBe(true);
+  expect(await allowUnpaid.isChecked(), 'as stored: no day above the balance').toBe(false);
+  expect(await unpaidLeave.innerText()).toContain(T.unpaidHelp.older);
   expect(await section.count(), 'no resignation section here').toBe(0);
 
   // The settings of a negative balance come with its tick, by the keyboard, and go with it.
@@ -314,12 +316,12 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   await open(policyOf(unpaid.id));
   expect([await settings[0]!.inputValue(), await settings[1]!.innerText()], 'kept after a reload').toEqual(['3.00', 'Negative leave (NEG_LV)']);
 
-  // No Balance: Unpaid Leave alone, ticked and locked, asking for its pay item.
+  // No Balance: Unpaid Leave alone, ticked, asking for its pay item.
   await open(policyOf(none.id));
   expect(await page.getByTestId('step-progress').locator('li').evaluateAll((els) => els.map((el) => el.getAttribute('data-step'))))
     .toEqual(['leaveTypes', 'leavePolicy', 'leaveApplicationRules']);
-  expect([await unpaidType.isChecked(), await unpaidType.isDisabled()], 'ticked and locked').toEqual([true, true]);
-  expect(await unpaidLeave.innerText()).toContain(en.admin.leaveConfigTypes.entitlementType.alwaysUnpaid);
+  expect([await allowUnpaid.isChecked(), await allowUnpaid.isDisabled()], 'HR decides').toEqual([true, false]);
+  expect(await unpaidLeave.innerText()).toContain(T.unpaidHelp.none);
   expect(await unpaidLeave.innerText()).toContain(T.chooseFor.replace('{use}', T.use.unpaid));
   for (const part of [negative, section, page.getByTestId('policy-earning'), page.getByTestId('step1-leave-cycle')]) expect(await part.count()).toBe(0);
   await picture('no-balance-1440-en');
@@ -334,6 +336,23 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
     }
   }
   await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
+
+  // Cleared, by the keyboard: HR reads what the leave will be before it is saved, and it is so after a reload.
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await open(policyOf(none.id));
+  await allowUnpaid.focus();
+  await page.keyboard.press('Space');
+  await saveButton.click();
+  const words = en.admin.leaveConfigTypes.entitlementType.result.none.notTicked.replace('{name}', 'Fictional No Balance Leave');
+  const dialog = page.getByRole('alertdialog');
+  await dialog.getByText(words).waitFor();
+  await picture('no-balance-paid-question-1440-en');
+  await dialog.getByRole('button', { name: en.admin.leave.saveConfirmConfirm, exact: true }).click();
+  await bar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
+  await open(policyOf(none.id));
+  expect([await allowUnpaid.isChecked(), await fieldOf('unpaid').isVisible()], 'every day is paid now').toEqual([false, false]);
+  const [stored] = await owner.db.select({ paid: s.leaveType.paid, allowUnpaidLeave: s.leaveType.allowUnpaidLeave }).from(s.leaveType).where(eq(s.leaveType.id, none.id));
+  expect(stored).toEqual({ paid: true, allowUnpaidLeave: false });
 
   await page.close();
   await context.close();

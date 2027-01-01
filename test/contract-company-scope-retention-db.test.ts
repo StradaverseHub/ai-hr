@@ -111,6 +111,10 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   // treatment, with 10940's exact type: present only while the fixture seeds, dropped before the first snapshot, because
   // 10940 adds it without IF NOT EXISTS.
   await storage.unsafe('ALTER TABLE public.leave_type ADD COLUMN earning_changed_at timestamptz');
+  // 11170 (board 80f9d462) adds employment.end_recorded_at, which today's schema names on every hire (as DEFAULT). Same treatment,
+  // with 11170's exact type and without its triggers: present only while the fixture seeds, dropped before the first snapshot,
+  // because 11170 adds it without IF NOT EXISTS.
+  await storage.unsafe('ALTER TABLE public.employment ADD COLUMN end_recorded_at timestamptz');
   // 10360 (board 0bf0b3f9 D3) adds app.actor_display_names(uuid[]), which today's readers call to name configured people and
   // history actors (the lifecycle V9 workspace this fixture opens names its configuration's accounts). Same treatment for a
   // function: 10360's own three statements, read from the migration file rather than restated, run only while the fixture
@@ -205,11 +209,12 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   const cohortIds=[...new Set(expectedSources.map(row=>row.companyId))].sort();expect(cohortIds).toHaveLength(70);
   const sourceRows=await h.owner.client`select e.id as "employmentId",e.person_id as "personId",e.company_id as "companyId",a.department_id as "departmentId",a.employment_type as "employmentType",e.hired_on::text as "hiredOn",a.valid_from::text as "validFrom" from employment e join assignment a on a.tenant_id=e.tenant_id and a.employment_id=e.id and a.superseded_at is null where e.tenant_id=${b.tenantId} order by e.id`;
   expect(sourceRows).toEqual(expectedSources.map(row=>({...row,employmentType:'contract',hiredOn:start,validFrom:start})));
+  // employment.end_recorded_at (11170) is left out: it comes with the journal below.
   const cohortFacts=async()=>(await h.owner.client<{companies:number;people:number;employments:number;assignments:number;fingerprint:string}[]>`
    with facts as(
     select 'company' as kind,c.id,to_jsonb(c) as image from company c where c.tenant_id=${b.tenantId} and c.id=any(${cohortIds}::uuid[])
     union all select 'person',p.id,to_jsonb(p) from person p join employment e on e.tenant_id=p.tenant_id and e.person_id=p.id where e.tenant_id=${b.tenantId}
-    union all select 'employment',e.id,to_jsonb(e) from employment e where e.tenant_id=${b.tenantId}
+    union all select 'employment',e.id,to_jsonb(e)-'end_recorded_at' from employment e where e.tenant_id=${b.tenantId}
     union all select 'assignment',a.id,to_jsonb(a) from assignment a where a.tenant_id=${b.tenantId}
    ) select count(*) filter(where kind='company')::int as companies,count(*) filter(where kind='person')::int as people,count(*) filter(where kind='employment')::int as employments,count(*) filter(where kind='assignment')::int as assignments,encode(sha256(convert_to(string_agg(kind||':'||image::text,E'\n' order by kind,id),'UTF8')),'hex') as fingerprint from facts`)[0];
   expect(await cohortFacts()).toMatchObject({companies:70,people:1000,employments:1000,assignments:1000});
@@ -268,6 +273,7 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN entitlement_type');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN reason_shown');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN earning_changed_at');
+  await storage.unsafe('ALTER TABLE public.employment DROP COLUMN end_recorded_at');
   await storage.unsafe('DROP FUNCTION app.actor_display_names(uuid[])');
   const before=await snapshot(),functionBefore=await proc(),ledger=await storage`select hash,created_at::text from drizzle.__drizzle_migrations order by created_at,id`;
   expect(functionBefore.body).toBe(oldBody);expect(ledger).toHaveLength(boundary);expect(before.sources.length).toBeGreaterThan(0);

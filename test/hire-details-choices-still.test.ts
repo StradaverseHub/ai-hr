@@ -141,8 +141,9 @@ it('no choice on Correct hire details moves another field, at 1440 and 390 wide'
       writeFileSync(join(evidence, 'hire-choices-failure.html'), await page.content());
     };
     expect((await server.goto(page, movementPageHref(employmentId, 'correct-hire'), { waitUntil: 'load', timeout: 180_000 }))?.status()).toBe(200);
+    // While the page arrives it can hold the form twice, one of them waiting in a hidden part. As in new-event-still.test.ts.
+    await expect.poll(async () => [await page.locator('div[hidden][id^="S:"]').count(), await page.locator(FORM).count()], { timeout: 90_000, message: 'the form has arrived' }).toEqual([0, 1]);
     await page.locator(FORM).waitFor();
-    await expect.poll(() => page.locator('div[hidden][id^="S:"]').count(), { timeout: 90_000 }).toBe(0);
     await settled(page);
     await page.waitForTimeout(1_000); // the shell's own entrance
     // Chrome keeps its place in a scrolled page by itself when something above it grows; Safari on an iPhone does not.

@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { resolveViewLeaveTypeId } from '../lib/entitlement-tables-scope';
+import { entitlementTableHref } from '../lib/leave-configuration-tabs';
 import { leaveTypeConfigHealth, newTableReachesNobody } from '../lib/leave-config-health';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import type { HealthLeaveType, HealthRule, HealthTemplate } from '../lib/leave-config-health';
@@ -225,7 +226,8 @@ describe('§3 · the filter reaches the warning, and the standalone tab reads it
     // them to that type's tab 3; until r369 only the EMBEDDED mount posted it, so a create typed on the
     // Entitlement tables tab always stayed there — right for someone who went there directly, wrong for
     // someone who pressed "+ New table".
-    expect(blockCode).toContain('&returnTo=${encodeURIComponent(leaveTypeId ?? \'\')}#new-entitlement-table');
+    // 10581fd1 — the address is the leave type's own step, made by the one helper.
+    expect(blockCode).toContain("`${leaveTypeScreenHref(leaveTypeId ?? '', 'tables', { returnTo: leaveTypeId })}#new-entitlement-table`");
     expect(blockCode).toContain('returnToType ? <input type="hidden" name="embeddedLeaveTypeId" value={returnToType} />');
     expect(blockCode).toContain('{formReturnField}');
     // ⚠️ THE ROW CONTROLS MUST NOT GET IT. A Stop or Delete pressed on the Entitlement tables tab belongs
@@ -307,9 +309,9 @@ describe('§5 · tablesReadOnly — GATED, never forked, and never at the cost o
   });
 
   it('a read-only row offers the way to the editor instead, keyed on the lineage and the ONE address', () => {
-    // Built from ENTITLEMENT_TEMPLATES rather than a typed path: that constant is already the address every
-    // table save returns to, and a literal here would be a second statement about where the screen lives.
-    expect(blockCode).toContain("import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects'");
+    // Built by the shared helpers rather than a typed path: a literal here would be a second statement about where the screen lives.
+    // 10581fd1 — that is the leave type's own Entitlement Table step.
+    expect(blockCode).toContain("from '@/lib/leave-configuration-tabs'");
     expect(blockCode).toContain("t('manageInTables')");
     expect(blockCode).toContain("t('newTableElsewhere')");
     // The link preselects the filter §1 is about — which is the whole reason the filter shipped first. A
@@ -317,8 +319,8 @@ describe('§5 · tablesReadOnly — GATED, never forked, and never at the cost o
     // The round trip half of this href is asserted in its own case above; here only that it preselects the
     // filter, which is the whole reason the filter shipped first — a "+ New table" link landing on an
     // UNFILTERED tab would open a create form that cannot warn.
-    expect(blockCode).toContain('?leaveType=${encodeURIComponent(leaveTypeId ?? \'\')}&returnTo=');
-    expect(blockCode).toContain('&table=${encodeURIComponent(lineageId)}#table-${lineageId}');
+    expect(entitlementTableHref('type-1', 'table-1')).toBe('/admin/leave-config/types?view=tables&leaveType=type-1&table=table-1#table-table-1');
+    expect(blockCode).toContain("const manageTableHref = (lineageId: string) => entitlementTableHref(leaveTypeId ?? '', lineageId);");
     // …and the create form carries that fragment's target.
     expect(blockCode).toContain('id="new-entitlement-table"');
   });

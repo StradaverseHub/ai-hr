@@ -2,16 +2,18 @@
  * Board 790f6fbc: GENERATE ENTITLEMENT UNTIL MONTH, RENDERED in a real browser against the real page (Turbopack preview, test
  * database, fictional people). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
  *
- *  - Desktop (1440), tablet (768) and phone (390): the month field, the table at the top of an employee's details, the month in the
- *    confirmation; nothing wider than the window; the six columns fit a desktop, and scroll with the leave type in view on a phone.
+ *  - Desktop (1440), tablet (768) and phone (390): the month field, and the month in Process; nothing wider than the window.
  *  - The form holds still while HR chooses leave types, a year and a month; the month is chosen from the keyboard.
- *  - The figures on screen are the service's own. The run started from the page, finished by the worker, adds them, and its record,
- *    its message and View Results say the month.
+ *  - The run started from the page, finished by the worker, adds the service's own figures, and its record, its message and View Results
+ *    say the month.
  *  - In all six languages every step draws, with no missing words and no words out of their box.
+ *
+ * UPDATED ON PURPOSE: the list of runs is on the History Log (fed8129b revision 2), and the preview step with the six columns of what
+ * each employee would get is withdrawn (470dbc9d revision 2).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { chromium, type Browser, type Locator, type Page } from 'playwright';
+import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import { runBulkJobTick } from '../core/bulk-job-worker';
 import { leaveGenerationJobHandler } from '../core/leave-cohort-worker';
@@ -19,10 +21,9 @@ import { previewLeaveGeneration, runLeaveGeneration } from '../core/leave-genera
 import { eq } from 'drizzle-orm';
 import * as s from '../db/schema';
 import { LOCALE_COOKIE, locales } from '../i18n/config';
-import { formatDays } from '../lib/day-format';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { formatPayPeriodMonth, todayInKualaLumpur } from '../lib/hr-date';
 import { defaultUntilMonth, generationMonthName } from '../lib/leave-generation-month';
-import { GENERATE_HREF } from '../lib/leave-generation-results';
+import { GENERATE_HREF, GENERATION_RUNS_HREF } from '../lib/leave-generation-results';
 import en from '../messages/en.json';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
@@ -73,7 +74,7 @@ const outOfTheirBox = (page: Page) => page.evaluate(() => [...document.querySele
 /** The app scrolls inside <main>: a page that is too wide shows there, never on the document. */
 const sideways = (page: Page) => page.evaluate(() => Math.max(...[document.documentElement, document.querySelector('main')!].map((el) => el.scrollWidth - el.clientWidth)));
 
-it('the month field, the six columns and the record, at three widths and in six languages', async ({ signal }) => {
+it('the month field, Process and the record, at three widths and in six languages', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
   expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
   expect(database.pathname).toMatch(/test/);
@@ -115,6 +116,11 @@ it('the month field, the six columns and the record, at three widths and in six 
   };
   const shot = async (page: Page, name: string) => { await atRest(page); await page.screenshot({ path: join(evidence, `790f6fbc-${name}.png`), fullPage: true, caret: 'initial' }); };
   const answered = (page: Page) => page.waitForFunction(() => document.querySelector('[data-testid="generate-form"]')?.getAttribute('aria-busy') === 'false');
+  const openRecords = async (page: Page) => {
+    expect((await page.goto(origin + GENERATION_RUNS_HREF, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    await page.waitForLoadState('networkidle');
+    return page.getByTestId('generate-records');
+  };
   const open = async (page: Page) => {
     expect((await page.goto(origin + GENERATE_HREF, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
     await page.waitForLoadState('networkidle');
@@ -130,16 +136,7 @@ it('the month field, the six columns and the record, at three widths and in six 
     await page.keyboard.press('Escape');
     await answered(page);
   };
-  /** Opens one employee's details on step 3 and returns the table at their top. */
-  const details = async (page: Page, employmentId: string): Promise<Locator> => {
-    const row = page.locator(`tr[data-employee="${employmentId}"]`).last();
-    await row.getByRole('button').last().click();
-    const table = page.locator(`tr[data-details="${employmentId}"]`).getByTestId('generate-summary-table');
-    await table.waitFor();
-    await table.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    return table;
-  };
-  const cells = (table: Locator) => table.locator('tr').evaluateAll((rows) => rows.map((tr) => [...tr.children].map((c) => (c.textContent ?? '').trim())));
+  const choice = (page: Page, key: string) => page.getByTestId('generate-choices').locator(`[data-choice="${key}"] dd`);
 
   for (const [device, width, height] of [['desktop', 1440, 900], ['tablet', 768, 1024], ['phone', 390, 844]] as const) {
     const { context, page } = await session(width, height);
@@ -170,36 +167,16 @@ it('the month field, the six columns and the record, at three widths and in six 
     await shot(page, `02-step1-${device}`);
     wide[`${device} step 1`] = await sideways(page);
 
-    await goTo(page, 'validate');
-    const table = await details(page, aina);
-    const monthYear = `September ${YEAR}`;
-    expect(await cells(table)).toEqual([
-      ['Leave Type', L.subStep.earning, G.summary.month, G.summary.earned, G.summary.existing, G.summary.additional],
-      ['Annual Leave', L.subStep.earningByMonth, monthYear, formatDays(said.earnedToDate), formatDays(said.existing), formatDays(said.additional)],
-      ['Medical Leave', L.subStep.earningYearlyStartName, G.summary.notUsed, '14.00', '14.00', '0.00'],
-    ]);
-    const box = await table.evaluate((el) => {
-      const frame = el.parentElement!, type = el.querySelector<HTMLElement>('tbody th')!;
-      const at = () => Math.round(type.getBoundingClientRect().left);
-      const before = at(), room = frame.scrollWidth - frame.clientWidth;
-      frame.scrollLeft = room;
-      const last = el.querySelector<HTMLElement>('tbody td:last-child')!.getBoundingClientRect(), r = frame.getBoundingClientRect();
-      const out = { room, stays: at() === before, lastInView: last.right <= r.right + 1 && last.left >= type.getBoundingClientRect().right - 1, frameInWindow: r.left >= 0 && r.right <= window.innerWidth };
-      frame.scrollLeft = 0;
-      return out;
-    });
-    expect(box, `${device}: the six columns`).toMatchObject({ stays: true, lastInView: true, frameInWindow: true });
-    if (device === 'desktop') expect(box.room, 'all six fit').toBe(0);
-    // fed8129b: Nur still gets Medical Leave, which makes them Ready to Generate; why Annual Leave gives nothing is in the details.
-    await details(page, nur);
-    expect(await page.locator(`tr[data-details="${nur}"]`).innerText()).toContain(`05-Oct-${YEAR}`);
-    await shot(page, `03-step3-${device}`);
+    await goTo(page, 'employees');
+    await expect.poll(() => page.getByTestId('generate-selected').locator('[data-figure="selected"]').innerText(), { timeout: 60_000 }).toBe('3');
+    await shot(page, `03-step2-${device}`);
+    wide[`${device} step 2`] = await sideways(page);
+    spills[`${device} step 2`] = await outOfTheirBox(page);
+    await goTo(page, 'process');
+    expect(await choice(page, 'month').innerText()).toBe(`September ${YEAR}`);
+    await shot(page, `04-step3-${device}`);
     wide[`${device} step 3`] = await sideways(page);
     spills[`${device} step 3`] = await outOfTheirBox(page);
-    await goTo(page, 'process');
-    expect(await page.locator('section[data-generate-step="process"]').innerText()).toContain(monthYear);
-    await shot(page, `04-step4-${device}`);
-    wide[`${device} step 4`] = await sideways(page);
     await context.close();
   }
 
@@ -221,16 +198,14 @@ it('the month field, the six columns and the record, at three widths and in six 
       expect(await month(page).locator('option:checked').innerText(), locale).toBe(generationMonthName(9, locale));
       await shot(page, `05-${device}-${locale}-step1`);
       wide[`${device} ${locale} step 1`] = await sideways(page);
-      await goTo(page, 'validate');
-      expect((await cells(await details(page, aina)))[0].slice(2), locale).toEqual([words.summary.month, words.summary.earned, words.summary.existing, words.summary.additional]);
+      await goTo(page, 'process');
+      expect(await choice(page, 'month').innerText(), locale).toContain(formatPayPeriodMonth(`${YEAR}-09`, locale));
       await shot(page, `06-${device}-${locale}-step3`);
       wide[`${device} ${locale} step 3`] = await sideways(page);
       spills[`${device} ${locale} step 3`] = await outOfTheirBox(page);
-      await goTo(page, 'process');
-      spills[`${device} ${locale} step 4`] = await outOfTheirBox(page);
       const text = await page.locator('main').innerText();
       expect(text, locale).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
-      const records = page.getByTestId('generate-records');
+      const records = await openRecords(page);
       expect(await records.innerText(), locale).toContain(generationMonthName(9, locale));
       // The month stands beside the year (fed8129b), and the fifteen columns fit the screen in every language this machine can draw,
       // except Tamil: whole Tamil words make the table about 1190 pixels wide, so it scrolls. The two links of a run stay in sight.
@@ -267,14 +242,15 @@ it('the month field, the six columns and the record, at three widths and in six 
     await page.getByTestId('generate-footer').getByRole('button', { name: L.generateButton, exact: true }).click();
     await page.waitForURL((url) => url.searchParams.has('job'));
     const [job] = await owner.db.select({ id: s.bulkJob.id, input: s.bulkJob.input }).from(s.bulkJob);
-    expect(job.input).toMatchObject({ untilYear: YEAR, untilMonth: 9 });
+    // The employees in the entitlement tables, as the form opens (470dbc9d): their run keeps its year below zero in the queue.
+    expect(job.input).toMatchObject({ targetMode: 'tables', year: -YEAR, untilMonth: 9 });
     for (let i = 0; i < 500; i += 1) if (!(await runBulkJobTick(owner.client, { handlers: [leaveGenerationJobHandler] }))) break;
     await page.getByText(L.generateToastMonth.replace('{month}', `September ${YEAR}`)).first().waitFor();
     await shot(page, '07-finished');
     expect(await w.rows(aina)).toEqual([`10.67 on ${YEAR}-08-31 accrual`, `1.33 on ${YEAR}-09-30 accrual`]);
     expect(await w.rows(aina, medical)).toHaveLength(1);
     expect(await w.rows(nur)).toEqual([]);
-    const records = page.getByTestId('generate-records');
+    const records = await openRecords(page);
     const yearCells = () => records.locator('tr[data-run]').evaluateAll((rows) => rows.map((tr) => (tr.children[2] as HTMLElement).innerText.trim().split('\n')[0]));
     await expect.poll(yearCells, { timeout: 60_000 }).toEqual([`${YEAR} · September`, `${YEAR} · September`, `${YEAR} · August`, String(YEAR)]);
     await records.evaluate((el) => el.scrollIntoView({ block: 'center' }));

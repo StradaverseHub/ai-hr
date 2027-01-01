@@ -122,6 +122,7 @@ import {
 } from './org-criteria';
 import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
+import { listedTableDrawnSql } from './leave-type-drawn';
 import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
 import { countingLeaveBenefitDatesTx, type LeaveBenefitDate } from './leave-benefit-date-row';
 import { keepTakenOutTx, namedRuleMembersIn, takenOutByRule, takenOutIn, takesOut, type TakenOutRow } from './entitlement-rule-people';
@@ -152,6 +153,8 @@ export type EntitlementTemplateRow = {
   validFrom: string;
   validTo: string | null;
   createdAt: Date;
+  /** 10581fd1 — what the Entitlement Table step's Save compares (core/leave-type-drawn.ts); only when the reader asked for it. */
+  drawn?: unknown;
 };
 
 export type EligibilityRuleRow = {
@@ -360,28 +363,30 @@ export async function createEntitlementTemplateTx(tx: Tx, ctx: SessionContext, p
   return toTemplateRow({ ...row, lineageId: row.id });
 }
 
+/** The columns of `leave_type` that `hasAnyLeaveTypeRule` and the carry overlay read, for `tableCarryFromRules`. Here rather than
+ *  through core/leave.ts's `leaveTypeRuleColumns` because core/leave.ts imports this module. */
+export const seedCarryColumns = {
+  accrualMethod: leaveType.accrualMethod,
+  accrualDay: leaveType.accrualDay,
+  carryForwardMax: leaveType.carryForwardMax,
+  carryForwardPercent: leaveType.carryForwardPercent,
+  carryForwardEnabled: leaveType.carryForwardEnabled,
+  carryForwardExpiryMode: leaveType.carryForwardExpiryMode,
+  carryForwardExpiryMonths: leaveType.carryForwardExpiryMonths,
+  carryForwardExpiryMonth: leaveType.carryForwardExpiryMonth,
+  carryForwardExpiryDay: leaveType.carryForwardExpiryDay,
+  roundingMethod: leaveType.roundingMethod,
+  roundingBands: leaveType.roundingBands,
+  maxBalanceDays: leaveType.maxBalanceDays,
+};
+
 /**
  * a32e894e Stage 2 — the carry a NEW table of this leave type starts with when none is posted: what the leave type
- * resolves to today (`tableCarryFromRules`, the rule migration 10370 seeded every existing table with). The columns
- * are the ones `hasAnyLeaveTypeRule` and the carry overlay read, selected here rather than through core/leave.ts's
- * `leaveTypeRuleColumns` because core/leave.ts imports this module.
+ * resolves to today (`tableCarryFromRules`, the rule migration 10370 seeded every existing table with).
  */
 async function leaveTypeSeedCarryTx(tx: Tx, leaveTypeId: string): Promise<TableCarry> {
   const [rules] = await tx
-    .select({
-      accrualMethod: leaveType.accrualMethod,
-      accrualDay: leaveType.accrualDay,
-      carryForwardMax: leaveType.carryForwardMax,
-      carryForwardPercent: leaveType.carryForwardPercent,
-      carryForwardEnabled: leaveType.carryForwardEnabled,
-      carryForwardExpiryMode: leaveType.carryForwardExpiryMode,
-      carryForwardExpiryMonths: leaveType.carryForwardExpiryMonths,
-      carryForwardExpiryMonth: leaveType.carryForwardExpiryMonth,
-      carryForwardExpiryDay: leaveType.carryForwardExpiryDay,
-      roundingMethod: leaveType.roundingMethod,
-      roundingBands: leaveType.roundingBands,
-      maxBalanceDays: leaveType.maxBalanceDays,
-    })
+    .select(seedCarryColumns)
     .from(leaveType)
     .where(eq(leaveType.id, leaveTypeId))
     .limit(1);
@@ -540,6 +545,20 @@ function overlappingSibling(
   return clashes.reduce((a, b) => (b.validTo > a.validTo ? b : a));
 }
 
+/** 10581fd1 — an edit of a table the rules refuse, with a closed reason the leave type's Save says in the reader's language. The
+ *  message is the English one every other caller shows, as before. Dates are ISO dates. */
+export type EntitlementTableEditRefusal = 'ended' | 'other_leave_type' | 'start_too_early' | 'overlaps_earlier';
+export class EntitlementTableEditError extends Error {
+  constructor(
+    readonly reason: EntitlementTableEditRefusal,
+    message: string,
+    readonly dates: { since?: string; until?: string; start?: string } = {},
+  ) {
+    super(message);
+    this.name = 'EntitlementTableEditError';
+  }
+}
+
 /**
  * Edit a named table. TWO WRITES, and `entitlementEditMode` above decides which.
  *
@@ -567,8 +586,9 @@ export async function updateEntitlementTemplate(
 export async function updateEntitlementTemplateTx(
   tx: Tx,
   ctx: SessionContext,
-  /** a32e894e Stage 2 — `carry` absent ⇒ the version keeps (or its successor inherits) the carry it has. */
-  p: { lineageId: string; name?: string; serviceBands?: ServiceBand[]; carry?: TableCarry; validFrom: string; today?: string },
+  /** a32e894e Stage 2 — `carry` absent ⇒ the version keeps (or its successor inherits) the carry it has.
+   *  10581fd1 — `leaveTypeId`: the leave type whose Save this is; a table of another one is refused, with nothing written. */
+  p: { lineageId: string; name?: string; serviceBands?: ServiceBand[]; carry?: TableCarry; validFrom: string; today?: string; leaveTypeId?: string },
 ): Promise<EntitlementTemplateRow> {
   if (p.serviceBands !== undefined) validateServiceBands(p.serviceBands);
   const postedCarry = p.carry !== undefined ? validateTableCarry(p.carry) : undefined;
@@ -584,13 +604,18 @@ export async function updateEntitlementTemplateTx(
     .from(entitlementTemplate)
     .where(eq(entitlementTemplate.lineageId, p.lineageId));
   const open = versions.find((v) => v.validTo === null);
-  if (!open) throw new Error('That entitlement table has no running version to edit.');
+  if (!open) throw new EntitlementTableEditError('ended', 'That entitlement table has no running version to edit.');
+  if (p.leaveTypeId !== undefined && open.leaveTypeId !== p.leaveTypeId.toLowerCase()) {
+    throw new EntitlementTableEditError('other_leave_type', 'That entitlement table belongs to a different leave type.');
+  }
   await assertDaysNotFromCreditsOnlyTx(tx, ctx, [open.leaveTypeId]);
 
   const mode = entitlementEditMode({ openValidFrom: open.validFrom, newValidFrom: p.validFrom, today });
   if (mode === 'refuse') {
-    throw new Error(
+    throw new EntitlementTableEditError(
+      'start_too_early',
       `This entitlement table has been in force since ${open.validFrom}, so a new version has to start after ${open.validFrom}.`,
+      { since: open.validFrom },
     );
   }
   if (mode === 'in-place') {
@@ -605,8 +630,10 @@ export async function updateEntitlementTemplateTx(
       p.validFrom > today &&
       (prevContiguous.validTo ?? '') > today;
     if (clash && !reclaimable) {
-      throw new Error(
+      throw new EntitlementTableEditError(
+        'overlaps_earlier',
         `An earlier version of this table runs from ${clash.validFrom} until ${clash.validTo}, so this version cannot start on ${p.validFrom}. Give it a date on or after ${clash.validTo}.`,
+        { since: clash.validFrom, until: clash.validTo, start: p.validFrom },
       );
     }
     // ⚠️ KEEP THE LINEAGE CONTIGUOUS. A supersede closes the predecessor at exactly this version's
@@ -695,7 +722,7 @@ export async function updateEntitlementTemplateTx(
  *  leading each block; `lib/entitlement-table-order.ts` owns the rule and explains it. */
 export async function listEntitlementTemplates(
   ctx: SessionContext,
-  p?: { asOf?: string; leaveTypeId?: string },
+  p?: { asOf?: string; leaveTypeId?: string; drawn?: boolean },
 ): Promise<EntitlementTemplateRow[]> {
   return withTenant(ctx, (tx) => listEntitlementTemplatesTx(tx, ctx, p));
 }
@@ -704,7 +731,7 @@ export async function listEntitlementTemplates(
 export async function listEntitlementTemplatesTx(
   tx: Tx,
   ctx: SessionContext,
-  p?: { asOf?: string; leaveTypeId?: string },
+  p?: { asOf?: string; leaveTypeId?: string; drawn?: boolean },
 ): Promise<EntitlementTemplateRow[]> {
   const conds = [];
   if (p?.asOf) {
@@ -713,7 +740,7 @@ export async function listEntitlementTemplatesTx(
   }
   if (p?.leaveTypeId) conds.push(eq(entitlementTemplate.leaveTypeId, p.leaveTypeId));
   const rows = await tx
-    .select()
+    .select({ row: entitlementTemplate, drawn: p?.drawn ? listedTableDrawnSql() : sql<unknown>`null` })
     .from(entitlementTemplate)
     .where(conds.length ? and(...conds) : undefined)
     // A deterministic BASE order, not the order anyone sees: the sort below is stable, so identical
@@ -723,7 +750,7 @@ export async function listEntitlementTemplatesTx(
   // block means every reader inherits it (the standalone screen, each leave type's Entitlement step,
   // and the eligibility rule's template select all come off this one read) and there is no second
   // sort to drift. See lib/entitlement-table-order.ts for why the rule is derived from the name.
-  return rows.map(toTemplateRow).sort(compareEntitlementTables);
+  return rows.map(({ row, drawn }) => ({ ...toTemplateRow(row), ...(p?.drawn ? { drawn } : {}) })).sort(compareEntitlementTables);
 }
 
 // ── Eligibility rules ────────────────────────────────────────────────────────────────────────────────

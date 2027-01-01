@@ -113,8 +113,9 @@ describe('THE CARD AND ITS ACTION', () => {
     const mountedAt = tabs.indexOf('<CancelApprovedLeaveForm');
     expect(tabs.indexOf('<CancelApprovedLeaveForm', mountedAt + 1), 'once').toBe(-1);
     const applicationTab = tabs.indexOf("{drawn('application') && (");
-    // 69d66f90 — the application rules are a section of the Leave Policy page; 4a310717 — the last one.
-    const applicationEnd = tabs.indexOf('</TabWorkspace>', applicationTab);
+    // 69d66f90 — the application rules are a section of the Leave Policy page; 4a310717 — the last one. 10581fd1 — a step, drawn last.
+    const applicationEnd = tabs.indexOf('export function LeaveTypeTabs(', applicationTab);
+    expect(tabs.slice(applicationTab + 1, applicationEnd), 'the last part drawn').not.toContain("{drawn('");
     expect(applicationTab).toBeGreaterThan(-1);
     expect(mountedAt).toBeGreaterThan(applicationTab);
     expect(mountedAt).toBeLessThan(applicationEnd);
