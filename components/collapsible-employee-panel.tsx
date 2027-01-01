@@ -773,9 +773,9 @@ export function EmployeeScopePanel({
         </p>
       )}
       {remote&&!remoteError&&remoteData&&<div className="flex items-center justify-between gap-2 text-xs text-muted-foreground" aria-label={t('heading')} aria-busy={remoteLoading||undefined}>
-        <button type="button" disabled={offset===0||isPending||remoteLoading} onClick={()=>setOffset(Math.max(0,offset-remoteData.limit))} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('previousPage')}</button>
+        <button type="button" disabled={offset===0||(isPending&&!besideWorkspace)||remoteLoading} onClick={()=>setOffset(Math.max(0,offset-remoteData.limit))} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('previousPage')}</button>
         <span>{t('pageRange',{from:remoteData.rows.length?remoteData.offset+1:0,to:remoteData.rows.length?remoteData.offset+remoteData.rows.length:0,total:remoteData.total})}</span>
-        <button type="button" disabled={remoteData.offset+remoteData.rows.length>=remoteData.total||isPending||remoteLoading} onClick={()=>setOffset(offset+remoteData.limit)} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('nextPage')}</button>
+        <button type="button" disabled={remoteData.offset+remoteData.rows.length>=remoteData.total||(isPending&&!besideWorkspace)||remoteLoading} onClick={()=>setOffset(offset+remoteData.limit)} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('nextPage')}</button>
       </div>}
 
       {/* ── 3. THE FOUR NARROWERS, folded away and closed on arrival. ── */}

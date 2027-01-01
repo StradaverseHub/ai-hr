@@ -292,7 +292,7 @@ export async function EntitlementOverview({
                   const poolId = g.pool.sourceLeaveTypeId;
                   return [
                     <tr key={`pool-${poolId}`} role="row" data-group-heading={poolId} data-testid="leave-entitlement-pool-heading" className={`bg-muted/30 ${fold.whole}`}>
-                      <th scope="colgroup" role="columnheader" colSpan={COLS} className={`px-2 py-1.5 text-left text-xs font-medium text-foreground ${fold.whole} lg:@max-[57.5rem]:px-4`}>
+                      <th scope="colgroup" role="columnheader" colSpan={COLS} className={`px-2 py-1.5 text-left text-xs font-medium text-foreground ${fold.whole} lg:@max-[56rem]:px-4`}>
                         {t('poolGroupHeading', { pool: g.pool.sourceLeaveTypeName, types: g.pool.contributingLeaveTypes.join(', ') })}
                       </th>
                     </tr>,

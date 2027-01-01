@@ -222,11 +222,12 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
                       {t('employeeId')}: <span className="text-foreground">{profile.employeeCode ?? dash}</span>
                     </span>
                   </div>
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-3 xl:grid-cols-5">
-                    <div className="min-w-0"><dt className="text-muted-foreground">{tPeople('company')}</dt><dd className="truncate text-foreground">{profile.company}</dd></div>
-                    <div className="min-w-0"><dt className="text-muted-foreground">{t('department')}</dt><dd className="truncate text-foreground">{profile.department ?? dash}</dd></div>
-                    <div className="min-w-0"><dt className="text-muted-foreground">{t('position')}</dt><dd className="truncate text-foreground">{profile.position ?? dash}</dd></div>
-                    <div className="min-w-0"><dt className="text-muted-foreground">{t('grade')}</dt><dd className="truncate text-foreground">{profile.grade ?? dash}</dd></div>
+                  {/* One line from `xl`, list open or hidden, so the tabs below keep their place; the longest two get the most of it. */}
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                    <div className="min-w-0"><dt className="text-muted-foreground">{tPeople('company')}</dt><dd className="truncate text-foreground" title={profile.company}>{profile.company}</dd></div>
+                    <div className="min-w-0"><dt className="text-muted-foreground">{t('department')}</dt><dd className="truncate text-foreground" title={profile.department ?? undefined}>{profile.department ?? dash}</dd></div>
+                    <div className="min-w-0"><dt className="text-muted-foreground">{t('position')}</dt><dd className="truncate text-foreground" title={profile.position ?? undefined}>{profile.position ?? dash}</dd></div>
+                    <div className="min-w-0"><dt className="text-muted-foreground">{t('grade')}</dt><dd className="truncate text-foreground" title={profile.grade ?? undefined}>{profile.grade ?? dash}</dd></div>
                     <div className="min-w-0"><dt className="text-muted-foreground">{t('status')}</dt><dd><StatusBadge status={profile.status} label={tStatus(profile.status)} /></dd></div>
                   </dl>
                 </div>

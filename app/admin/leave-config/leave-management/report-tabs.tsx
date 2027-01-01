@@ -38,7 +38,8 @@ const klDay = (ts: string | null) => {
   const at = new Date(ts.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'));
   return Number.isNaN(at.getTime()) ? ts.slice(0, 10) : todayInKualaLumpur(at);
 };
-const th = 'whitespace-nowrap px-3 py-2 font-medium';
+/** On a wide screen a heading may take two lines: ten of them, in Tamil, would not fit beside the employee list (1e25a432). */
+const th = 'whitespace-nowrap px-3 py-2 font-medium lg:whitespace-normal';
 const thNum = `${th} text-right`;
 const td = `px-3 py-2 align-top ${fold.cell}`;
 const tdNum = `whitespace-nowrap px-3 py-2 text-right align-top tabular-nums ${fold.cell}`;
@@ -136,7 +137,7 @@ export async function AdjustmentsTab({ data, base }: { data: AdjustmentsTabData;
           // 1e25a432: on a wide screen with little room for it (the employee list is open) every row is a block.
           <div className="@container">
           <div className={`overflow-x-auto ${fold.box}`} role="region" aria-label={t('title')} tabIndex={0}>
-            <table role="table" className={`w-full text-sm ${fold.table}`} data-testid="leave-adjustments-table">
+            <table role="table" className={`w-full text-sm ${fold.table}`} data-wrap-headings data-testid="leave-adjustments-table">
               <thead role="rowgroup" className={`bg-muted/50 text-left text-xs uppercase text-muted-foreground ${fold.head}`}>
                 <tr role="row">
                   {(['colReference', 'colLeaveType', 'colEffective', 'colCreated', 'colType', 'colDays', 'colReason', 'colCreatedBy', 'colReversed', 'colDetails'] as const)
@@ -158,14 +159,14 @@ export async function AdjustmentsTab({ data, base }: { data: AdjustmentsTabData;
                       <td {...cell('colCreatedBy')} className={td}>{r.createdBy ?? t('notRecorded')}</td>
                       <td {...cell('colReversed')} className={`${td} ${fold.wide}`}>{r.reversedAt ? t('reversedLine', { name: r.reversedBy ?? t('notRecorded'), date: klDay(r.reversedAt) ?? '' }) : '—'}</td>
                       <td role="cell" className={`px-3 py-2 align-top ${fold.action}`}>
-                        <Link href={openHref(isOpen ? null : r.ledgerId)} scroll={false} aria-expanded={isOpen} className="whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium hover:bg-muted" data-testid="leave-adjustment-details-link">
+                        <Link href={openHref(isOpen ? null : r.ledgerId)} scroll={false} aria-expanded={isOpen} className="whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium hover:bg-muted lg:@max-[56rem]:inline-block lg:@max-[56rem]:whitespace-normal" data-testid="leave-adjustment-details-link">
                           {isOpen ? t('hideDetails') : t('viewDetails')}
                         </Link>
                       </td>
                     </tr>,
                     isOpen ? (
                       <tr key={`${r.ledgerId}-details`} role="row" data-testid="leave-adjustment-details" className={fold.whole}>
-                        <td role="cell" colSpan={10} className={`bg-muted/30 px-4 py-3 ${fold.whole} lg:@max-[57.5rem]:h-auto!`}>
+                        <td role="cell" colSpan={10} className={`bg-muted/30 px-4 py-3 ${fold.whole} lg:@max-[56rem]:h-auto!`}>
                           <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-[14rem_1fr]">
                             <dt className="text-muted-foreground">{t('balanceBefore')}</dt><dd data-figure="before">{data.open!.balance ? formatDays(data.open!.balance.before) : t('notRecorded')}</dd>
                             <dt className="text-muted-foreground">{t('quantity')}</dt><dd>{formatDays(r.days)}</dd>
