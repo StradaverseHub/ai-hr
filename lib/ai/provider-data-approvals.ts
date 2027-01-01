@@ -243,5 +243,13 @@ export const PROVIDER_DATA_REVIEW_RECORDS:readonly ProviderDataReviewRecord[]=Ob
   "reviewer": "human:zenlam repository-owner provisional",
   "evidence": "docs/reviews/board-six-attendance-provider-review-20261109.md#attendance-authoring-purpose",
   "reviewedAt": "2026-11-08T16:58:14Z"
+},
+{
+  "contractId": "onehr_read_ahead_pm_lm_v1",
+  "status": "pending",
+  "sourceDigest": "",
+  "reviewer": "pending",
+  "evidence": "pending",
+  "reviewedAt": "pending"
 }
 ].map(row=>Object.freeze(row as ProviderDataReviewRecord)));

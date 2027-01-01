@@ -9,7 +9,7 @@ import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 const hooks=vi.hoisted(()=>({review:'approved' as 'approved'|'pending',ahead:'approved' as 'approved'|'pending',rule:'',asked:0,configured:0}));
-vi.mock('../lib/ai/provider-data-reviews',async importActual=>{const actual=await importActual<typeof import('../lib/ai/provider-data-reviews')>();return{...actual,providerDataReviewStatus:()=>hooks.review};});
+vi.mock('../lib/ai/provider-data-reviews',async importActual=>{const actual=await importActual<typeof import('../lib/ai/provider-data-reviews')>();return{...actual,providerDataReviewStatus:(id:string)=>id==='performance_narrative_selection_v1'?hooks.review:actual.providerDataReviewStatus(id)};});
 vi.mock('../lib/ai/onehr-read-ahead-approvals',async importActual=>({...await importActual<typeof import('../lib/ai/onehr-read-ahead-approvals')>(),readAheadReviewStatus:()=>hooks.ahead}));
 // Counted, not replaced: a stop rule must hold before the reading is asked for at all.
 vi.mock('../packs/performance/onehr/insight-service',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/insight-service')>();return{...actual,readAheadPerformanceInsight:(...args:Parameters<typeof actual.readAheadPerformanceInsight>)=>{hooks.asked++;return actual.readAheadPerformanceInsight(...args);}};});
@@ -84,7 +84,9 @@ describe('switched off',()=>{
 describe('switched off',()=>{
  it('ships with the approval for preparing readings ahead pending',async()=>{
   const actual=await vi.importActual<typeof import('../lib/ai/onehr-read-ahead-approvals')>('../lib/ai/onehr-read-ahead-approvals');
-  expect(actual.READ_AHEAD_REVIEW_RECORDS.map(r=>r.status)).toEqual(['pending']);expect(actual.readAheadReviewStatus('pm_lm')).toBe('pending');
+  const {PROVIDER_DATA_REVIEW_RECORDS}=await import('../lib/ai/provider-data-approvals');
+  expect(PROVIDER_DATA_REVIEW_RECORDS.filter(r=>r.contractId==='onehr_read_ahead_pm_lm_v1')).toEqual([{contractId:'onehr_read_ahead_pm_lm_v1',status:'pending',sourceDigest:'',reviewer:'pending',evidence:'pending',reviewedAt:'pending'}]);
+  expect(actual.readAheadReviewStatus('pm_lm')).toBe('pending');
  });
 });
 
