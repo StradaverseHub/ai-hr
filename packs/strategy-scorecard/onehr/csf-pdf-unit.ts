@@ -9,12 +9,13 @@ import { activeSign, DOC_LABEL, DOCS, noGceoSlot, NOT_RECORDED, planBuStep, ROLE
 import { bmCard, mytDay, signerTitle, type ReadStore, type ReadWorld } from "./csf-signing-read";
 import { BODY_H, BODY_W, drawTable, fitScale, leadOf, MM, Pdf, rowsHeight, tableHeight, type Cell, type Pen, type Row, type Style, type TableSpec } from "./csf-pdf-base";
 import { csfPages } from "./csf-pdf-plan";
+import type { Stamp } from "./csf-pdf-stamp";
 import { pyRound } from "./csf-py";
 import type { PrintedCsf } from "./csf-plan-print";
 
 export interface AgreedRow { key: string; uid?: number; role: string; who: string; what: string; words: string; when: string }
 /** `picture`: the signature; `signed` without a picture says so in the box. */
-export interface SignerBox { role: string; sub: string; signed: boolean; picture: Uint8Array | null }
+export interface SignerBox { role: string; sub: string; signed: boolean; picture: Uint8Array | null; stamp?: Stamp; stamps?: Stamp[] }
 export interface UnitDoc {
   fy: number; group: string; unit: string; budget: AnyLines | null;
   /** co-signing members with a Budget of their own, each on its own page after the unit's */
@@ -93,6 +94,13 @@ async function drawBoxes(pen: Pen, top: number, boxes: SignerBox[]): Promise<voi
       const none = "(signature image not available)", st: Style = { size: 8.5, italic: true, ink: "amber" };
       while (st.size > 4 && none.split(" ").some((t) => pdf.width(t, st) > w - SIG_X)) st.size -= 0.25;
       pdf.wrap(none, st, w - SIG_X).forEach((l, k) => pen.text(l, x + SIG_X, y(31) + k * leadOf(st), st));
+    }
+    if (b.stamp) await pen.stamp(x + 18.5 * MM, y(35), 16.5 * MM, b.stamp);
+    if (b.stamps?.length) {
+      // every signature the group needs keeps a place, in as many rows as give the largest stamp
+      const n = b.stamps.length, high = 37 * MM, fit = (rows: number) => Math.min(w / Math.ceil(n / rows), high / rows);
+      const rows = [2, 3, 4].reduce((best, r) => (fit(r) > fit(best) ? r : best), 1), each = fit(rows), across = Math.ceil(n / rows);
+      for (const [k, st] of b.stamps.entries()) await pen.stamp(x + (k % across + 0.5) * each, y(55) + (Math.floor(k / across) + 0.5) * each, Math.min(16.5 * MM, each / 2 - 0.6 * MM), st);
     }
     pen.rule(x, x + w, y(17), 0.5, "ink");
     pen.text(pdf.clip(b.role, navy(10.5), w), x, y(11.5), navy(10.5));

@@ -13,6 +13,7 @@ import { readLines } from "./csf-budget-lines-store";
 import { openSinceFreeze, type FrozenData } from "./csf-frozen-gaps";
 import { agreedRows, mytStamp, type AgreedRow, type SignerBox, type UnitDoc } from "./csf-pdf-unit";
 import type { GroupDoc, GroupUnit } from "./csf-pdf-group";
+import type { Stamp } from "./csf-pdf-stamp";
 import { printedPlan, type ActionRow, type FactorRow, type KpiRow, type PlanRows } from "./csf-plan-print";
 import { activeSign, cosignerBlocked, cosignerMembers, groupBuStep, noGceoSlot, NOT_RECORDED, planBuStep, planCompanyOf, ROLE_LABEL, ROLES, ticksOf, unitBuSigners, unitPlan, unitsOf } from "./csf-signing";
 import { screenStore } from "./csf-signing-page";
@@ -57,7 +58,8 @@ function fewerWords(text: string, limit: number): string {
 const ringTitle = (t: string, limit: number): string => { const out = fewerWords(t, limit).replace(/[ ,;:&-]+$/, ""); return out.length <= limit ? out : ROLE_LABEL.bu; };
 const shortUnit = (name: string, limit: number): string => (name.length <= limit ? name : fewerWords(name, limit).slice(0, limit).trim());
 
-interface Facts { s: ReadStore; rw: ReadWorld; bg: string; unit: string; nameOf: (uid: number) => string; pictureOf: (id: number) => Promise<Uint8Array | null> }
+interface Facts {
+  fy: number; s: ReadStore; rw: ReadWorld; bg: string; unit: string; nameOf: (uid: number) => string; pictureOf: (id: number) => Promise<Uint8Array | null> }
 
 /** One box: nothing agreed, agreed and not signed, or signed, by whom and on which day. `blind`: a co-signer with a plan of its own shows nothing here. */
 async function slot(f: Facts, role: string, company: string, blind: boolean): Promise<SignerBox> {
@@ -67,7 +69,8 @@ async function slot(f: Facts, role: string, company: string, blind: boolean): Pr
   if (role === "gceo" && noGceoSlot(f.s, f.bg, f.rw.w, f.unit)) return { role: label, sub: "No BG CEO seated", signed: false, picture: null };
   if (sign === null) return { role: label, sub: tick ? "Not yet signed" : NOT_YET, signed: false, picture: null };
   const picture = sign.signatureId === null ? null : await f.pictureOf(sign.signatureId);
-  return { role: label, sub: `${f.nameOf(sign.userId)} ${MID} ${mytDay(sign.signedAt)}`, signed: true, picture };
+  const line = role === "bu" ? `${ringTitle(label, 18)} ${MID} ${shortUnit(company, 16)}` : role === "gceo" ? `${label} ${MID} ${shortUnit(f.bg, 24)}` : label;
+  return { role: label, sub: `${f.nameOf(sign.userId)} ${MID} ${mytDay(sign.signedAt)}`, signed: true, picture, stamp: { name: f.nameOf(sign.userId), line, fy: f.fy, signed: true } };
 }
 
 async function boxesOf(f: Facts): Promise<SignerBox[]> {
@@ -118,7 +121,7 @@ async function opening(tx: Tx, groupId: string, fy: number): Promise<Open | null
   const titles = new Map<number, string | null>(), names = new Map<number, string>();
   const s: ReadStore = { ...await screenStore(tx, base, groupId, fy, (uid) => titles.get(uid) ?? null), planExists: () => d.plans.length > 0 };
   return {
-    d, me, s, rw: readAll(s, d.group, fy), bg: d.group, nameOf: (uid) => names.get(uid) ?? "", pictureOf: (id) => signaturePicture(tx, id),
+    fy, d, me, s, rw: readAll(s, d.group, fy), bg: d.group, nameOf: (uid) => names.get(uid) ?? "", pictureOf: (id) => signaturePicture(tx, id),
     idOf: (name) => d.units.find((u) => u.name === name)?.id,
     linesOf: async (companyId) => (await readLines(tx, { groupId, companyId: companyId as string, fy }))?.lines ?? null,
     planDoc: async (planId) => {
@@ -167,16 +170,17 @@ export const gatherGroupDoc = (session: SessionContext, at: { groupId: string; f
   const docs: DocRow[] = [];
   for (const p of plans) { const doc = await o.planDoc(p.id); if (!doc) return null; docs.push(doc); }
   const units: GroupUnit[] = [], signed: Array<{ at: string; row: AgreedRow }> = [], unsigned: AgreedRow[] = [], openGaps: GroupDoc["openGaps"] = [];
-  let seats = 0, done = 0, last = "";
+  let last = "";
+  const stamps: Stamp[] = [];
   for (const [i, plan] of plans.entries()) {
     const unit = plan.company, f: Facts = { ...o, unit }, facts: GroupUnit["seats"] = [], step = planBuStep(s, bg, rw.w, plan);
     for (const [m] of step ? unitBuSigners(s, bg, rw.w, plan) : []) {
       const sign = cosignerBlocked(rw.w, plan, m) ? null : activeSign(rw.w, m, "bu"), who = sign?.userId ?? s.holderOf(bg, m)?.id;
       facts.push([signerTitle(s, "bu", who ?? null), (who === undefined ? "" : nameOf(who)) || "–"]);
       const row = { key: `bu:${m}`, uid: sign?.userId, role: `${buBoardLabel(who === undefined ? null : s.jobTitle(who))}, ${m}` };
-      seats++;
+      stamps.push({ name: sign === null ? shortUnit(m, 16) : nameOf(sign.userId), line: `${ringTitle(row.role.split(",")[0], 18)} ${MID} ${shortUnit(m, 16)}`, fy, signed: sign !== null });
       if (sign === null) { unsigned.push({ ...row, who: "", what: "", words: NOT_YET, when: "" }); continue; }
-      done++; last = (sign.signedAt ?? "") > last ? sign.signedAt ?? "" : last;
+      last = (sign.signedAt ?? "") > last ? sign.signedAt ?? "" : last;
       signed.push({ at: sign.signedAt ?? "", row: { ...row, who: nameOf(sign.userId), what: "Signed", words: sign.signedWording?.trim() || NOT_RECORDED, when: mytStamp(sign.signedAt) } });
     }
     const boxes = await boxesOf(f), bu = boxes.length - 2;
@@ -188,7 +192,7 @@ export const gatherGroupDoc = (session: SessionContext, at: { groupId: string; f
   }
   const group: Facts = { ...o, unit: "" }, lone = units.length === 1 ? units[0] : null;
   const bu: SignerBox[] = !groupBuStep(s, bg, rw.w) ? [] : lone ? (await boxesOf({ ...o, unit: lone.unit })).slice(0, -2)
-    : [{ role: "BU CEOs", sub: `${done}/${seats} signed${last ? ` ${MID} ${mytDay(last)}` : ""}`, signed: false, picture: null }];
+    : [{ role: "BU CEOs", sub: `${signed.length}/${stamps.length} signed${last ? ` ${MID} ${mytDay(last)}` : ""}`, signed: false, picture: null, stamps }];
   signed.sort((a, b) => a.at.localeCompare(b.at));
   return {
     fy, group: bg, units, openGaps,

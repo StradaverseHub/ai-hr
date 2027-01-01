@@ -1,5 +1,6 @@
 // OneHR CSF port: the drawing base of the signing document (A4 landscape, header rule, "page x of N"). Pure: data in, bytes out.
 // Source: source_module_commit_pdf `_doc`, `_fit_role`, `_fit_sub` and the printout's frame, on pdf-lib with the payslip's font faces.
+import { drawStamp, type Stamp } from "./csf-pdf-stamp";
 import { PDFDocument, StandardFonts, rgb, type Color, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { embedPayslipFaces, payslipFaceScripts, type PayslipFace } from "../../../lib/payslip-pdf-fonts";
 
@@ -25,6 +26,9 @@ function stringsIn(v: unknown, out: string[] = []): string[] {
 }
 
 export class Pdf {
+  /** The words before "page x of N", chosen by a page's header. */
+  footLabel: (head: string) => string = () => "";
+  private readonly labels = new Map<PDFPage, string>();
   private constructor(readonly doc: PDFDocument, private readonly std: PDFFont[], private readonly faces: PayslipFace[]) {}
   /** `data`: everything the document will draw, so only the font faces it needs are embedded. */
   static async open(title: string, data: unknown): Promise<Pdf> {
@@ -77,6 +81,7 @@ export class Pdf {
   }
   page(head: string, right: string): Pen {
     const pen = new Pen(this, this.doc.addPage([PAGE_W, PAGE_H]));
+    this.labels.set(pen.page, this.footLabel(head));
     const top = -6.5 * MM, st: Style = { size: 8.5, bold: true, ink: "navy" };
     pen.page.drawRectangle({ x: MARGIN, y: PAGE_H - 12.2 * MM, width: 2.4 * MM, height: 2.4 * MM, color: INKS.red });
     const r = this.clip(right, st, BODY_W * 0.45);
@@ -88,7 +93,7 @@ export class Pdf {
   /** Stamps "page x of N" on every page, after the last one is drawn. */
   async bytes(): Promise<Uint8Array> {
     const pages = this.doc.getPages(), st: Style = { size: 8, ink: "muted" };
-    pages.forEach((p, i) => { const t = `page ${i + 1} of ${pages.length}`; new Pen(this, p).text(t, BODY_W - this.width(t, st), BODY_H + 5 * MM, st); });
+    pages.forEach((p, i) => { const label = this.labels.get(p), t = `${label ? `${label} · ` : ""}page ${i + 1} of ${pages.length}`; new Pen(this, p).text(t, BODY_W - this.width(t, st), BODY_H + 5 * MM, st); });
     return this.doc.save();
   }
 }
@@ -110,6 +115,11 @@ export class Pen {
   /** `y` is the box's top; `ink` fills it, `line` outlines it. */
   box(x: number, y: number, w: number, h: number, ink: Ink | null, line?: { w: number; ink: Ink }): void {
     this.page.drawRectangle({ ...this.at(x, y + h), width: w * this.s, height: h * this.s, ...(ink ? { color: INKS[ink] } : {}), ...(line ? { borderColor: INKS[line.ink], borderWidth: line.w * this.s } : {}) });
+  }
+  /** A round stamp by its centre and radius. */
+  async stamp(x: number, y: number, r: number, stamp: Stamp): Promise<void> {
+    const at = this.at(x, y);
+    await drawStamp(this.pdf.doc, this.page, at.x, at.y, r * this.s, stamp);
   }
   /** Fitted in the box, shape kept, centred. */
   image(img: PDFImage, x: number, y: number, w: number, h: number): void {

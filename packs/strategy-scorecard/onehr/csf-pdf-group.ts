@@ -100,6 +100,7 @@ export async function groupPagesPdf(d: GroupDoc): Promise<Uint8Array> {
   const title = `FY${d.fy} Group Budget and CSF Plan`;
   const pdf = await Pdf.open(`${title} - ${d.group}`, d), lone = d.units.length === 1 ? d.units[0] : null, matrix = lone ? [] : coverMatrix(d.units);
   const head = `${d.group} · FY${d.fy} Budget and CSF Plan`;
+  pdf.footLabel = (h) => (h === `${d.group} · FY${d.fy} CSF Plan` ? `FY${d.fy} CSF Plan` : title);
   await coverPage(pdf, { head, right: "", title: d.group, fy: d.fy, budget: d.budget, change: true, section: `FY${d.fy} CSF Plan`,
     table: (w) => (lone ? csfTable(lone.csfs ?? [], w) : matrixTable(matrix, w)), boxes: d.boxes });
   for (const u of d.units) {
