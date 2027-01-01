@@ -14,6 +14,8 @@ import { RecordDrawer } from './record-drawer';
 import { JourneyPanel,JourneyProgressProvider,JourneySteps } from './journey-panel';
 import { AssessmentCalibrationView } from '../onehr/calibration-view';
 import { ReviewConversation } from './review-conversation';
+import { TeamChat } from '../onehr/team-chat';
+import { teamChatStart } from '@/packs/performance/onehr/team-chat-service';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -91,6 +93,7 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
  const answered=module==='tm'?activeStatements.filter(s=>activeDraft&&'answers' in activeDraft?(activeDraft.kind==='feedback'?!!activeDraft.answers[s.id]:!!activeDraft.answers[s.id]?.answer):feedback?!!feedback.answers?.[s.id]:review?.competencyStatus!=='pending').length:activeKpis.filter(k=>activeDraft&&'lines' in activeDraft?activeDraft.lines.some(l=>l.id===k.id&&l.actual!=null):k.actual!=null).length;
  const stepProgress={answered,total,remark:!!(activeDraft?.remark??(feedback?.remark??(module==='tm'?review?.competencySelfRemark:review?.selfRemark))),submitted:feedback?.submitted??(module==='tm'?review?.competencyStatus!=='pending':review?.self?!!review.resultsSubmitted:!!review?.managerPerformance)};
  const widget=selected?.locked?<p className="p-6 text-sm text-muted-foreground">{t('workspace.planLocked')}</p>:review?<OnehrReviewView key={`${review.reviewId}.${module}.${stage}.${review.revision}.${review.drafts.map(d=>`${d.kind}:${d.revision}`).join(".")}`} v={review} section={stage==='cal'?'admin':personalRecord&&module!=='cal'?module:stage} returnTo={returnTo}/>:feedback?<FeedbackView key={feedback.requestId} v={feedback} returnTo={returnTo}/>:calibration?<AssessmentCalibrationView v={calibration} embedded axis={selected?.axis??'both'} returnTo={returnTo}/>:null;
+ const team=view==='team'?await teamChatStart(s):null;
  const journeyLabels:[string,string,string]=[t(module==='tm'?'workspace.steps.rate':'workspace.steps.results'),t(module==='tm'?'workspace.steps.remark':'workspace.steps.justification'),t('workspace.steps.confirm')];
  const tabs=moduleTabs(inView);
  const viewNames=Object.fromEntries(workspaceViews.map(v=>[v,t(`workspace.views.${v}`)])) as Record<WorkspaceView,string>;
@@ -111,6 +114,7 @@ const kpi=review?.self&&stage==='pm'&&selected?.stage!=='setting'&&!selected?.lo
   <h1 className="sr-only">{t('workspace.title')}</h1>
   <ErrorBanner message={query.error}/><div className="flex flex-wrap items-center justify-end gap-x-6">{department&&<Link href="/performance/department" className="inline-flex min-h-11 items-center text-sm text-primary underline">{t('department.link')}</Link>}{review?.policy.kind==='year_end'&&<Link lang="en" href={`${basePath}?${new URLSearchParams({...(cycle?{cycle}:{}),intro:'1'})}`} className="inline-flex min-h-11 items-center text-sm text-primary underline">Show the welcome</Link>}<PerformanceGuide key={`${s.tenantId}.${s.userId}`}/></div>
   {!items.length?<section className="rounded-lg border border-border p-8"><h2 className="font-semibold">{t('workspace.empty')}</h2><p className="mt-2 text-sm text-muted-foreground">{t('workspace.emptyHelp')}</p><Link href="/me/performance" className="mt-4 mr-6 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.record')}</Link><Link href="/performance" className="mt-4 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.manageCycles')}</Link></section>:<>
+   {team&&<TeamChat opening={team} locked={team.locked} fixed={scope?{path:scope.path,module:scope.module}:null}/>}
    <div className="grid gap-3 lg:grid-cols-[224px_minmax(0,1fr)]">
     <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><JourneyViews views={availableViews} view={view} names={viewNames} href={v=>href({view:v,module:undefined,stage:undefined})}/></div><div id={TODO_SLOT} className="flex-none empty:hidden"/></div>
     <JourneyTabs tabs={tabs} module={module} stage={part} department={view==='dept'} names={moduleNames} href={(m,stage)=>href({module:m,stage:m==='tm'||m==='cal'?stage:undefined})} steps={own||kpi||journeyWidget!==widget?<JourneySteps/>:undefined}/>

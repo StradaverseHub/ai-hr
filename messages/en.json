@@ -32863,6 +32863,11 @@
     "view": "View"
   },
   "onehr": {
+    "teamChat": {
+      "title": "Team chat",
+      "cancel": "Cancel",
+      "confirm": "Confirm: {label}"
+    },
     "emailPage": {
       "outTitle": "Opted out of emails",
       "show": "Show",
