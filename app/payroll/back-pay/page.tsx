@@ -78,6 +78,7 @@ const REVIEW_REASONS: readonly BackPayReviewReason[] = [
   'nonPayableItem',
   'noBaselineSalary',
   'unpaidLeaveInPeriod',
+  'formulaNotReadBack',
 ];
 
 const ERROR_CODES = ['nothingToCalculate', 'targetRunNotDraft', 'wrongStatus', 'notFound', 'unknown'] as const;
@@ -295,7 +296,7 @@ export default async function BackPayPage({
                         <td key={p} className="px-3 py-2 text-right tabular-nums">
                           {cell == null ? (
                             <span className="text-muted-foreground">—</span>
-                          ) : r.needsReview ? (
+                          ) : cell.needsReview ? (
                             <span className="text-xs text-muted-foreground">{t('needsYourFigure')}</span>
                           ) : (
                             <span className={amountTone(cell.diff)} title={`${money(cell.old)} → ${money(cell.new ?? 0)}`}>
@@ -305,8 +306,8 @@ export default async function BackPayPage({
                         </td>
                       );
                     })}
-                    <td className={`px-3 py-2 text-right font-medium tabular-nums ${r.needsReview ? '' : amountTone(r.total)}`}>
-                      {r.needsReview ? <span className="text-xs text-muted-foreground">—</span> : signed(r.total)}
+                    <td className={`px-3 py-2 text-right font-medium tabular-nums ${r.hasFigure ? amountTone(r.total) : ''}`}>
+                      {r.hasFigure ? signed(r.total) : <span className="text-xs text-muted-foreground">—</span>}
                     </td>
                   </tr>
                 ))}
