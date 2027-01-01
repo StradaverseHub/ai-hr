@@ -113,7 +113,7 @@
     "onehr_led_shut": {"gives": "facts", "to": "no direct caller", "what": "which of the caller's CEO tabs show nothing yet"},
     "onehr_led_open_tabs": {"gives": "facts", "to": "no direct caller", "what": "ids of the reviews a leader leads through an open tab"},
     "onehr_led_open_cycles": {"gives": "facts", "to": "leaders by role", "what": "cycle ids and how many people"},
-    "onehr_led_person_open": {"gives": "facts", "to": "leaders by role", "what": "whether the caller reads a person through an open tab: yes or no"},
+    "onehr_led_person_open": {"gives": "facts", "to": "no direct caller", "what": "whether the caller reads a person through an open tab: yes or no"},
     "onehr_history_tabs": {"gives": "facts", "to": "no direct caller", "what": "ids of the closed reviews the caller led when the cycle closed"},
     "onehr_history_cycles": {"gives": "facts", "to": "whoever led somebody when a cycle closed", "what": "cycle ids, closing date and how many people"},
     "onehr_history_people": {"gives": "bands", "to": "whoever led the person when the cycle closed", "what": "released final bands, talent status once it is out to leaders, and how many times a band moved; no step, remark or rater"},

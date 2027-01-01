@@ -422,7 +422,7 @@ export async function listOnehrLedPeople(ctx: SessionContext, raw: z.input<typeo
 export async function getOnehrLedPerson(ctx: SessionContext, reviewId: string) {
   uuid.parse(reviewId);
   return withPerformanceTenant(ctx, async (tx) => {
-    const [row] = await tx.execute<{ chain: LeaderChain | null }>(sql`select app.onehr_leader_result(${reviewId}::uuid) as chain where app.onehr_led_person_open(${reviewId}::uuid)`);
+    const [row] = await tx.execute<{ chain: LeaderChain | null }>(sql`select app.onehr_leader_result(${reviewId}::uuid) as chain`);
     const chain = row?.chain;
     if (!chain) return null;
     return { reviewId, role: chain.role, midYear: chain.midYear, talent: chain.talent, axes: chain.axes.map((a) => ({ axis: a.axis, final: a.final, full: a.full, hasResult: a.hasResult, steps: chainSteps(a, chain.role) })) };

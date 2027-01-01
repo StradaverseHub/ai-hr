@@ -262,6 +262,9 @@ describe('the release contracts', () => {
 
   it('REA-BC-CAL-051: before step 1 a BU CEO reads up to their own step, later steps hidden; BG CEO and group chief read it all at once', async () => {
     const review = await calibrated(cycleId, S[0]);
+    expect((await perf.listOnehrLedPeople(U.buCeo, { cycleId })).tabs, 'shut until something of theirs is out').toEqual([]);
+    expect(await chainOf(U.buCeo, review), 'one person answers as the list does').toBeNull();
+    await openSeatTabs();
     const bu = await chainOf(U.buCeo, review);
     expect(bu!.role).toBe('bu');
     expect(shape(bu, 'performance')).toEqual(['self:set:BE', 'lm:moved:ME', 'hod:moved:AE', 'bu:kept:AE', 'bg:hidden:-']);
@@ -277,8 +280,6 @@ describe('the release contracts', () => {
       expect(full!.talent).toBe('Super Star');
     }
     expect([await roleOf(U.bgCeo, review), await roleOf(U.chief, review), await roleOf(U.hod, review), await roleOf(U.lm, review)]).toEqual(['bg', 'group', 'hod', 'lm']);
-    expect((await perf.listOnehrLedPeople(U.buCeo, { cycleId })).tabs, 'shut until something of theirs is out').toEqual([]);
-    await openSeatTabs();
     const led = await perf.listOnehrLedPeople(U.buCeo, { cycleId });
     expect(led.tabs.map((t) => t.key)).toEqual(['bu']);
     expect(led.people.find((p) => p.reviewId === review)).toMatchObject({ role: 'bu', summary: { performance: 'AE', potential: 'High', full: false, talent: null }, release: { key: 'inCalibration' } });
@@ -369,6 +370,7 @@ describe('who reads what', () => {
 
   it('E-2: tier reasons reach a leader for the steps hidden from them only after step 1', async () => {
     const review = await calibrated(cycleId, S[0]);
+    await openSeatTabs();
     expect(whys(await chainOf(U.lm, review))).toEqual([]);
     expect(whys(await chainOf(U.buCeo, review))).toEqual(['performance.bu', 'performance.hod', 'potential.bu', 'potential.hod']);
     expect(JSON.stringify(await chainOf(U.buCeo, review))).not.toContain('BG performance reason');
@@ -491,10 +493,9 @@ describe('W3-F6: leader-off while a unit is out of the cycle (D-P1-22 E7)', () =
     }
     expect(await counts(U.lm)).toEqual({ cycle: 3, tabs: { direct: 3 } });
     expect(await counts(U.buCeo)).toEqual({ cycle: before.bu.cycle - 1, tabs: { bu: before.bu.cycle - 1 } });
-    // The leader still leads them, but there is no working result to read: no step, no band.
-    const chain = await chainOf(U.lm, working);
-    expect(chain).toMatchObject({ role: 'lm', frozen: false, axes: [], talent: null });
-    expect(JSON.stringify(chain)).not.toMatch(BAND);
+    // Off the list, so asking for the one person gives nothing either, while the leader's role stays.
+    expect(await roleOf(U.lm, working)).toBe('lm');
+    expect(await chainOf(U.lm, working)).toBeNull();
     expect((await chainOf(U.lm, frozen))!.frozen).toBe(true);
     await bringBack(a, cycleId, saved.ruleId);
     expect({ lm: await counts(U.lm), bu: await counts(U.buCeo) }).toEqual(before);

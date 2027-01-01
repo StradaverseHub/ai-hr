@@ -953,6 +953,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
   {idx:23437,version:'7',when:1795495020654,tag:'20654_onehr_led_one_cycle_first',breakpoints:true},
   {idx:23438,version:'7',when:1795495020655,tag:'20655_onehr_cycle_closed_day',breakpoints:true},
   {idx:23439,version:'7',when:1795495020656,tag:'20656_onehr_led_tabs_grade_h',breakpoints:true},
+  {idx:23440,version:'7',when:1795495020657,tag:'20657_onehr_leader_result_open',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2998,7 +2999,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_led_shut()',app:false},
    {fn:'app.onehr_led_open_tabs(uuid)',app:false},
    {fn:'app.onehr_led_open_cycles()',app:true},
-   {fn:'app.onehr_led_person_open(uuid)',app:true},
+   {fn:'app.onehr_led_person_open(uuid)',app:false},
    {fn:'app.onehr_user_role_held(uuid)',app:false},
    {fn:'app.onehr_history_tabs(uuid)',app:false},
    {fn:'app.onehr_history_cycles()',app:true},
