@@ -40,12 +40,15 @@ import { GET as oldRecords } from '../app/leave/employee-records/export/route';
 import { GET as oldBalances } from '../app/leave/employee-balances/export/route';
 import { openLeaveYear } from '../core/leave';
 import { leaveApplicationStatus } from '../core/leave-application-status';
+import { leaveInquirySnapshot } from '../core/leave-inquiry';
 import { hireEmployee } from '../core/org';
 import * as s from '../db/schema';
 import { locales } from '../i18n/config';
 import { parseCsv } from '../lib/csv';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { applicationRecordsHref, parseApplicationStatusQuery } from '../lib/leave-application-status';
+import { parseInquiryQuery } from '../lib/leave-inquiry-query';
+import { scopedSession } from '../lib/scope';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 const RETAIL = 'Acme Sdn Bhd', LOGISTICS = 'Beta Logistics Sdn Bhd';
@@ -57,6 +60,8 @@ const TRIP = id('a1b2c3d4'), FEVER = id('b2c3d4e5'), REFUSED = id('c3d4e5f6'), E
 let b: Base, logisticsId: string, fleetId: string, sickId: string, emergencyId: string;
 /** HR of both companies, of the first company only, and somebody who is not HR at all. */
 let hrOfBoth: SessionContext, hrOfRetail: SessionContext, manager: SessionContext;
+/** HR of the first company only, who works in the second. */
+let hrWorksElsewhere: SessionContext;
 /** HR of another customer. */
 let stranger: SessionContext;
 
@@ -109,6 +114,9 @@ beforeAll(async () => {
   const [retailHr] = await owner.db.insert(s.appUser).values({ tenantId: t, workosUserId: 'user_files_retail' }).returning({ id: s.appUser.id });
   await owner.db.insert(s.roleAssignment).values({ tenantId: t, appUserId: retailHr!.id, companyId: b.companyId, role: 'hr_admin' });
   hrOfRetail = { ...hrOfBoth, userId: retailHr!.id, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: b.companyId }] };
+  const [elsewhere] = await owner.db.insert(s.appUser).values({ tenantId: t, workosUserId: 'user_files_elsewhere', personId: chandra.personId }).returning({ id: s.appUser.id });
+  await owner.db.insert(s.roleAssignment).values({ tenantId: t, appUserId: elsewhere!.id, companyId: b.companyId, role: 'hr_admin' });
+  hrWorksElsewhere = { ...hrOfRetail, userId: elsewhere!.id, personId: chandra.personId };
   const [line] = await owner.db.insert(s.appUser).values({ tenantId: t, workosUserId: 'user_files_manager', personId: ben.personId }).returning({ id: s.appUser.id });
   await owner.db.insert(s.roleAssignment).values({ tenantId: t, appUserId: line!.id, companyId: null, role: 'manager' });
   manager = { ...hrOfBoth, userId: line!.id, personId: ben.personId, roles: ['manager'], grants: [{ role: 'manager', companyId: null }] };
@@ -340,6 +348,31 @@ describe.each([['Leave Management', newBalances], ['the address it had before', 
       const res = await ask(get, query);
       expect([query, res.status, await res.text()]).toEqual([query, 400, expect.stringMatching(/\S/)]);
     }
+  });
+});
+
+describe('HR of one company who only works in another', () => {
+  const RECORDS = ['errand', 'moving', 'fever', 'refused', 'trip'] as const, WHO = ['devi', 'aisyah', 'ben'] as const;
+  /** The companies the former addresses read until 0c66303a: those of the login, the one it works in included. What they then gave is the
+   *  employees of the companies the reader admits among them. */
+  const before = async (chosen: string[]) => {
+    held.session = hrWorksElsewhere;
+    held.companies = chosen.join(',');
+    const { s: session, scopeIds } = await scopedSession();
+    return { asked: [...scopeIds].sort(), read: await leaveInquirySnapshot(session, scopeIds, parseInquiryQuery({}, 'records'), async (_, inquiry) => inquiry.companyIds) };
+  };
+
+  it.each([['both companies', () => [b.companyId, logisticsId]], ['nothing', () => []], ['the company they are HR of', () => [b.companyId]]] as const)('gets the rows they always got, with %s chosen at the top of the screen', async (_, chosen) => {
+    const companies = [...chosen()];
+    expect(await before(companies)).toEqual({ asked: companies.length === 1 ? [b.companyId] : [b.companyId, logisticsId].sort(), read: [b.companyId] });
+    for (const [get, query] of [[oldRecords, ''], [newRecords, 'statuses=all']] as const) expect((await file(get, query, hrWorksElsewhere, companies)).rows, query).toEqual(rowsOf(RECORDS));
+    for (const get of [oldBalances, newBalances]) expect((await file(get, `asOf=${AS_OF}`, hrWorksElsewhere, companies)).rows).toEqual(WHO.flatMap(all));
+  });
+
+  it('with only the company they work in chosen: the rows of their own company, as on every HR page, where the former addresses gave none', async () => {
+    expect(await before([logisticsId])).toEqual({ asked: [logisticsId], read: [] });
+    for (const [get, query] of [[oldRecords, ''], [newRecords, 'statuses=all']] as const) expect((await file(get, query, hrWorksElsewhere, [logisticsId])).rows, query).toEqual(rowsOf(RECORDS));
+    for (const get of [oldBalances, newBalances]) expect((await file(get, `asOf=${AS_OF}`, hrWorksElsewhere, [logisticsId])).rows).toEqual(WHO.flatMap(all));
   });
 });
 

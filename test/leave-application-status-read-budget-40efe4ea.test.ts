@@ -12,7 +12,9 @@
  *  - board 46df174c: all four statuses are counted on every view. Each kind of filter, several choices of one, and filters that leave
  *    few rows or none (a count that has to look at every application), are read within the same budget and equal independent counts;
  *  - nothing the page draws posts anything but the selection (46df174c) and the controls of Approvals in the panel, and drawing them reads
- *    no more than before: which rows can be ticked is asked in the statements there were.
+ *    no more than before: which rows can be ticked is asked in the statements there were;
+ *  - board 0c66303a: a search that can be a reference also looks at the applications' ids, and the file of leave records holds what the
+ *    filters leave. Both are measured beside what they were before.
  * BUDGETS are the CI measurements. All names are invented. */
 import {createElement} from 'react';
 import {eq} from 'drizzle-orm';
@@ -39,10 +41,13 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
+import {GET as recordsFile} from '../app/leave/application-status/export/route';
 import LeaveApplicationStatusPage from '../app/leave/application-status/page';
+import {GET as formerRecordsFile} from '../app/leave/employee-records/export/route';
 import {leaveApplicationApprovers} from '../core/leave-application-status';
 import {allowedCompanies} from '../core/read';
 import {setLabelGlobal} from '../core/system-labels';
+import {parseCsv} from '../lib/csv';
 import {superiorDepthOf} from '../lib/leave-approval-kinds';
 import {adminCtx,closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
@@ -289,6 +294,40 @@ describe('40efe4ea: Application History at group scale',()=>{
    expect((await page(`100k panel ${status}`,'group',{status:'rejected',request:id!},'panel')).tree,status).toSatisfy((tree:unknown)=>byTestId(tree,'application-status-details')[0]?.['data-request-id']===id);
   }
  },900_000);
+
+ it('0c66303a: a search that can be a reference, and a file of almost 10,000 rows, beside what they were before',async()=>{
+  state.session={...fixture.personas.group};
+  const target=listed(await render({status:'approved'}))[7]!;
+  for(const [label,q] of [['a reference',`#${target.slice(0,8)}`],['digits that could be a reference','0042'],['a word that could be one','Deed']] as const){
+   const {tree,captured}=await page(`100k ${label}`,'group',{status:'approved',q},'first');
+   if(q.startsWith('#'))expect(listed(tree)).toContain(target);
+   // Before, the same statements asked for the name and the Employee ID alone: here the third question is taken out of them.
+   const before=captured.map(s=>({...s,sql:s.sql.replace(/ or lr\.id::text like (\$\d+)/g,' or $1::text is null')}));
+   expect(before.filter((s,i)=>s.sql!==captured[i]!.sql).length,'the list and the totals ask for it').toBeGreaterThan(1);
+   for(const turn of [1,2]){await databaseMs(`100k ${label}, before, turn ${turn}`,before);await databaseMs(`100k ${label}, now, turn ${turn}`,captured);}
+  }
+  const asked={status:'approved',from:'2025-03-01',to:'2025-05-19'},want=(await independent(fixture.companyIds,`r.start_date<='${asked.to}' and r.end_date>='${asked.from}'`)).approved;
+  expect(want,'almost as many as a file may have').toSatisfy((n:number)=>n>9000&&n<=10_000);
+  const read=async(label:string,get:(req:Request)=>Promise<Response>,query:Asked)=>{
+   const observed=await observeStatements(async()=>{const answer=await get(new Request(`http://leave.test/file?${new URLSearchParams(query as Record<string,string>)}`));return {status:answer.status,text:await answer.text()};});
+   const row={transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
+   measured[`file|${label}`]=row;
+   console.log('APPLICATION_STATUS_FILE '+JSON.stringify({label,status:observed.result.status,...row}));
+   return {...observed.result,...row};
+  };
+  const files:Record<string,string[][]>={};
+  for(const turn of [1,2])for(const [name,get] of [['before',formerRecordsFile],['now',recordsFile]] as const){
+   const got=await read(`${name}, turn ${turn}`,get,asked);
+   expect(got.status,name).toBe(200);
+   if(name==='now')expect([got.transactions,got.statements<=BUDGETS.first.statements],'one statement for all the rows, whatever their number').toEqual([2,true]);
+   files[name]=parseCsv(got.text).slice(1).map(row=>JSON.stringify(row)).sort().map(row=>JSON.parse(row) as string[]);
+  }
+  expect(files.now).toHaveLength(want);
+  expect(files.now,'the same rows, cell by cell').toEqual(files.before);
+  // Too long a file says so without reading all of it.
+  const refused=await read('refused, now',recordsFile,{status:'approved'});
+  expect([refused.status,refused.text]).toEqual([400,'leave.inquiry.exportLimit']);
+ },300_000);
 
  it('46df174c: only the selection and the controls of Approvals can decide; nothing else on the page or in the panel posts',async()=>{
   state.session={...fixture.personas.group};
