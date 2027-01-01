@@ -142,7 +142,7 @@ schema constrains its keys.
 - **Who owns the rate.** `employeeDailyRateFactsTx` (core/pay-components.ts) reads `pay_mode` and `rate_amount` from the
   compensation row in force on a date (not superseded, `valid_from <= d < valid_to`, the ADR-0078 selection), for any
   number of (employment, date) pairs in one statement. `deriveIndividualTxnAmountTx` prices the rule as rate × days
-  through `resolvePayRule`, rounded by `payrollRoundAmount`. Preview, save, the day-by-day grid, both import passes and
+  through `resolvePayRule`, rounded once by the Pay Item's own Rounding (80728604, `lib/pay-item-rounding.ts`). Preview, save, the day-by-day grid, both import passes and
   open-run re-pricing all go through it, and callers pricing many rows pass one preloaded map rather than reading per
   row. The screen does no arithmetic.
 - **Which date's rate (decided 15 December 2026).** The rate is the one in force on the row's own Effective Date. If the
@@ -202,7 +202,7 @@ No migration (10060, provisionally held, was not needed: see the marker below).
 - **One pricing owner.** `deriveIndividualTxnAmountTx` takes the entry style (`profileDailyRate: 'lump' | 'daily'`) from
   every caller that prices a keyed entry: the screen's preview and save, the day-by-day grid, both import passes, the
   pricing marker and open-run re-pricing. Omitted, nothing changes for anyone else. The amount is
-  `payrollRateBasic(rate, days)`, the engine's own round2(rate × days) for daily pay, so RM100 × 30 is 3,000.00 and five
+  rate × days with the Pay Item's own Rounding applied once (80728604), so RM100 × 30 is 3,000.00 and five
   lines of 1 day at RM100 total 500.00. Callers pricing many lines extend the one `employeeDailyRateFactsTx` read
   (`preloadEmployeeDailyRatesTx`, `preloadIndividualTxnPricingTx`); no line reads compensation on its own.
 - **Which date's rate (plan revision 2).** Lump Sum reads the rate in force on the pay month's last day; Day by day reads
@@ -266,3 +266,27 @@ latest overtime date as the work date. It refuses (PayFormulaError) an item that
 unavailable formula, a formula that cannot calculate and a negative result; zero is allowed, because the overtime
 statutory floor then decides. It takes no catalogue lock of its own: the transfer, generation and close transactions
 already hold the shared Access lock before the run, and the formula runtime checks the Payroll subject itself.
+
+## Amendment — an amount is worked out from the ongoing items it reads (1 January 2027)
+
+Fault found while board 80728604 was reviewed; older than that build. A one-off on a `per_hour`, `per_day` or `formula` item
+was worked out from a set of every ongoing item of the employee. One of them linked to a saved formula stopped the
+evaluation ("Formula Builder requires an authorized employee and payroll source snapshot"), so the entry form, both import
+passes, open-run re-pricing, attendance deductions, overtime posted at a rate and the pay item screen's "Check against an
+employee" all refused such a one-off for that employee, although the amount never read the item. An ongoing item that reads
+an ORP total stopped them in the same way.
+
+- **Only what is read.** `resolveRuleForEmploymentTx` keeps the employee's rows that the amount reads
+  (`payItemRowsReadBy`, core/pay-rule.ts): the items its rule names, the items those name, and the fixed allowances when a
+  rule on the way adds them up. Ranks still come from the whole catalogue, and every other row is unable to change the
+  amount, so an amount that was worked out before is worked out the same. An item the employee does not have still adds 0.
+- **A saved formula that is read is refused by name**, never taken as 0 (`PayItemReadsSavedFormulaError`; `readsSavedFormula`
+  on the form and in the import, `READS_SAVED_FORMULA` in the preview). A saved-formula item cannot be one of the fixed
+  allowances, so only a rule that names it, or names an item that reads it, is refused. Re-pricing keeps the saved amount
+  and the payslip, and names the item. HR enters the amount (Lump Sum, Input Type Amount), which these items accept.
+- **Not priced through the formula runtime.** Those amounts were already refused, and working them out here would read the
+  employee's formula sources once for each transaction and each import row, and would need the saved-formula item worked out
+  before the one-off in a run that is priced again. It is a separate change if HR needs it.
+- No migration, and no saved row or payslip changes. Covered by one-off-with-saved-formula-db.test.ts,
+  pay-item-rows-read.test.ts and one case each in attendance-deduction-pay-9f9e4adb-db.test.ts and
+  payroll-overtime-formula-c6abbfa9-db.test.ts.

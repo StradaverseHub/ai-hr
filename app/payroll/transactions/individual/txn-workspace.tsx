@@ -1016,6 +1016,8 @@ export function TxnWorkspace({
   const [derivedState, setDerivedState] = useState<{
     key: string;
     amount: string | null;
+    /** 80728604 — what the same calculation was saved as before, when that is another amount (the warning below). */
+    amountBefore?: string;
     zeroDivisor: string | null;
     error: string | null;
     /** 7fbcc1e0 — the refusal's values (the employee and date of an employee-daily-rate refusal). */
@@ -1045,7 +1047,7 @@ export function TxnWorkspace({
         if (!live) return;
         if (!r.ok) setDerivedState({ key: derivedKey, amount: null, zeroDivisor: null, error: r.error, errorValues: r.errorValues });
         else if (!r.derived) setDerivedState({ key: derivedKey, amount: null, zeroDivisor: null, error: null });
-        else setDerivedState({ key: derivedKey, amount: r.amount, zeroDivisor: r.zeroDivisor, error: null, dailyRate: r.dailyRate ?? null });
+        else setDerivedState({ key: derivedKey, amount: r.amount, amountBefore: r.amountBefore, zeroDivisor: r.zeroDivisor, error: null, dailyRate: r.dailyRate ?? null });
       })
       .catch(() => {
         // A failed read must NOT fall back to the typed amount: on a calculating item there is no typed
@@ -1058,6 +1060,7 @@ export function TxnWorkspace({
   }, [derivedKey,formulaBuilder]);
   const derivedCurrent = derivedState.key === derivedKey && derivedKey !== '' ? derivedState : null;
   const derivedAmount = derives ? (derivedCurrent?.amount ?? null) : null;
+  const derivedAmountBefore = derives ? derivedCurrent?.amountBefore : undefined;
   const derivedError = derives ? (derivedCurrent?.error ?? null) : null;
   const derivedZeroDivisor = derives ? (derivedCurrent?.zeroDivisor ?? null) : null;
   const derivedErrorValues = derives ? derivedCurrent?.errorValues : undefined;
@@ -1484,15 +1487,21 @@ export function TxnWorkspace({
     // Amount box against the ledger would report every such copy as identical.
     const amt = effectiveAmount;
     if (!Number.isFinite(amt) || amt === 0) return false;
+    // 80728604 — an entry the item priced before its Rounding was applied once holds that amount until the run is processed
+    // again. It is the same entry when it is also the same item, quantity and input type.
+    const quantity = form.quantity.trim() === '' ? null : Number(form.quantity);
+    const samePricedBefore = (x: TxnPanelRow) =>
+      derivedAmountBefore !== undefined && Number(x.amount) === Number(derivedAmountBefore) && x.componentId === r.componentId &&
+      (x.quantity == null ? quantity === null : Number(x.quantity) === quantity && x.unit === form.unit);
     return panel.rows.some(
       (x) =>
         x.kind === r.kind &&
         x.txnDate === form.txnDate &&
-        Number(x.amount) === amt &&
+        (Number(x.amount) === amt || samePricedBefore(x)) &&
         (x.notes ?? '').trim().toLowerCase() === r.notes.trim().toLowerCase(),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, panel.rows, itemByValue, effectiveAmount]);
+  }, [form, panel.rows, itemByValue, effectiveAmount, derivedAmountBefore]);
 
   /** The ONE write path for the form, so "Save", "Save & add another" and the save-before-switching
    *  button in the unsaved-changes dialog cannot drift apart. An edit patches the row; anything else —

@@ -51,3 +51,11 @@ export function expectNoLeakedValue(payload: unknown, secret: number | string): 
     }
   }
 }
+
+/**
+ * The payload as JSON text with every random id taken out, for a check that a text or a figure appears nowhere in it, not
+ * even inside a longer sentence (which the whole-value check above would miss). Without this, a UUID that happens to contain
+ * the digits fails the check: rewards-config-list looked for 5000 and met the id 85000b5d-7617-4de7-bf79-3cb685903197.
+ */
+export const jsonWithoutIds = (payload: unknown): string =>
+  JSON.stringify(payload).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>');

@@ -8,6 +8,7 @@ import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import * as s from '../db/schema';
 import {createMovementEvent} from '../core/movement';
+import {setEmploymentPayComponent} from '../core/pay-components';
 import {savePayFormula} from '../core/pay-formula';
 import {createIndividualTxnsBulk} from '../core/payroll-individual-txn';
 import {setPayrollConfig} from '../core/payroll-config';
@@ -54,12 +55,34 @@ describe('9f9e4adb · Late In and Early Out',()=>{
  },120_000);
 
  it('adds the days up first and prices the total once',async()=>{
-  // 3 x 1 minute at 0.125 is 0.375, so 0.38. Priced day by day it would be 0.13 three times, 0.39.
+  // 3 x 1 minute at 0.125 is 0.375, and Exact cuts it to 0.37 (80728604). Priced day by day it would be 0.12 three times, 0.36.
   const eighth=await deductionItem(f,{code:'EIGHTH',source:'Return {#Input} * 0.125'}),id=(await worker(f,{ruleId:await withSetting('Fictional eighths',{minutes:eighth}),name:'Fictional three days'})).employmentId;
   for(const day of [4,5,6])await clocked(f,id,may(day),'09:01','18:00');
   await processed(f);
-  expect((await lines(id)).map(line=>[line.quantity,line.amount,line.date])).toEqual([['3.00','0.38',may(6)]]);
+  expect((await lines(id)).map(line=>[line.quantity,line.amount,line.date])).toEqual([['3.00','0.37',may(6)]]);
  },120_000);
+
+ it('80728604 — follows the Rounding of its Pay Item, once: 20 minutes x 0.616875 is 12.3375, on the line, on the payslip and in the net pay',async()=>{
+  // The same calculated amount as test/pay-item-rounding-one-result-80728604-db.test.ts and the overtime test, worked out by hand.
+  const expected=[['none','12.33'],['nearest_cent','12.34'],['nearest_5_cents','12.35'],['nearest','12.00'],['up','13.00'],['down','12.00']] as const,people:string[]=[];
+  for(const [roundingMethod] of expected){
+   const item=await deductionItem(f,{code:'L_'+roundingMethod.toUpperCase(),source:'Return {#Input} * 0.616875',roundingMethod});
+   people.push((await worker(f,{ruleId:await withSetting('Fictional '+roundingMethod,{minutes:item}),name:'Fictional '+roundingMethod})).employmentId);
+  }
+  const colleague=(await worker(f,{ruleId:plain,name:'Fictional colleague'})).employmentId;
+  for(const id of [...people,colleague])await clocked(f,id,may(4),'09:20','18:00');
+  const run=await processed(f),saved:string[][]=[],paid:[string,string[],number][]=[];
+  for(const [index,[method]] of expected.entries()){
+   const line=(await lines(people[index]))[0];saved.push([method,line.amount]);
+   paid.push([method,storedComponentLines((await slip(run,people[index])).statutory).filter(row=>row.code===line.item).map(row=>Number(row.amount).toFixed(2)),await less(run,people[index],colleague)]);
+  }
+  expect(saved).toEqual(expected);
+  expect(paid).toEqual(expected.map(([method,amount])=>[method,[amount],sen(amount)]));
+  // A day item follows its own rule the same way: 1 day x 12.3375.
+  const day=await deductionItem(f,{code:'D_EXACT',rule:{kind:'per_day',rate:12.3375}}),absent=(await worker(f,{ruleId:await withSetting('Fictional absent',{absent:day}),name:'Fictional absent'})).employmentId;
+  await present(f,absent,{except:[may(15)]});await again(f,run,[absent]);
+  expect((await lines(absent)).map(line=>[line.item,line.amount])).toEqual([['D_EXACT','12.33']]);
+ },240_000);
 
  it('starts on the first day of the setting, also in the middle of the payroll period',async()=>{
   const id=(await worker(f,{ruleId:await withSetting('Fictional later start',{minutes:late,absent:days,from:may(11)}),name:'Fictional later start'})).employmentId;
@@ -103,6 +126,17 @@ describe('9f9e4adb · Absent',()=>{
   expect(await less(run,absent,colleague)).toBe(20_000);
   expect(await lines(onLeave)).toEqual([]);
   expect((await lines(joiner)).map(line=>line.days)).toEqual([[[may(19),1]]]);expect((await lines(leaver)).map(line=>line.days)).toEqual([[[may(7),1]]]);
+ },120_000);
+
+ it('is priced the same for an employee who also has an ongoing item worked out by a saved formula',async()=>{
+  const ruleId=await withSetting('Fictional absent beside a formula',{absent:days}),ongoing=await deductionItem(f,{code:'SKILL',kind:'allowance',source:'Return {#Basic} * 0.1'});
+  const id=(await worker(f,{ruleId,name:'Fictional with an ongoing formula'})).employmentId;
+  await setEmploymentPayComponent(f.ctx,{employmentId:id,componentId:ongoing,amount:0,effectiveFrom:may(1),allowZeroAmount:true});
+  await present(f,id,{except:[may(4),may(5)]});
+  const run=await processed(f);
+  // 2 days x 100.00. The ongoing item pays 5,000 x 0.1, and the day rate never reads it.
+  expect((await lines(id)).map(line=>[line.item,line.quantity,line.amount])).toEqual([['ABSD','2.00','200.00']]);
+  expect(storedComponentLines((await slip(run,id)).statutory).filter(line=>line.code==='SKILL').map(line=>line.amount)).toEqual([500]);
  },120_000);
 
  it('a record marked Absent counts, and its own minutes do not',async()=>{

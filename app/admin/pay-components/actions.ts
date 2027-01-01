@@ -295,10 +295,13 @@ export async function previewPayRuleAction(p: {
   kind: string;
   prorates: boolean;
   rule: PayRule | null;
+  /** The Rounding chosen on the form, saved or not. */
+  roundingMethod?: string;
   employmentId: string;
 }): Promise<
   | {
       ok: true;
+      /** What payroll pays for a full month, with that Rounding applied once. */
       amount: number;
       scope: { basic: number; days: number; hours: number };
       inputs: { code: string; amount: number }[];
@@ -326,12 +329,18 @@ export async function previewPayRuleAction(p: {
       rule: p.rule,
       kind,
       prorates: p.prorates,
+      roundingMethod: p.roundingMethod,
       employmentId: p.employmentId,
     });
-    if (!res.ok) return { ok: false, message: res.code === 'ORP_TOTAL_UNAVAILABLE' ? tr('orpTotalUnavailable') : payRuleErrorText(res.code, res.path, tr) };
+    if (!res.ok) {
+      const message = res.code === 'ORP_TOTAL_UNAVAILABLE' ? tr('orpTotalUnavailable')
+        : res.code === 'READS_SAVED_FORMULA' ? tr('readsSavedFormula', { items: res.path?.join(', ') ?? '' })
+          : payRuleErrorText(res.code, res.path, tr);
+      return { ok: false, message };
+    }
     return {
       ok: true,
-      amount: res.amount,
+      amount: res.payable,
       scope: res.scope,
       inputs: res.inputs,
       zeroDivisor: res.zeroDivisor

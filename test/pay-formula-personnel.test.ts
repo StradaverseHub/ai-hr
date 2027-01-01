@@ -2,7 +2,8 @@ import {describe,it,expect} from 'vitest';
 import {PERSONNEL_FIELDS} from '../lib/personnel-field-registry';
 import {PAY_FORMULA_PERSONNEL_ADAPTERS,PAY_FORMULA_PERSONNEL_INVENTORY,personnelFormulaInternalId} from '../lib/pay-formula-personnel';
 import {PAY_FORMULA_FIELD_TYPES,payFormulaFunction} from '../lib/pay-formula-registry';
-import {parsePayFormula,evaluatePayFormula,applyFormulaAmount} from '../lib/pay-formula-language';
+import {parsePayFormula,evaluatePayFormula} from '../lib/pay-formula-language';
+import {roundPayItemAmount} from '../lib/pay-item-rounding';
 const company='10000000-0000-4000-8000-000000000001';
 const branch=`If {#EmployeeProfile}("companyId") = "${company}" Then\n Return ({#Basic} + {#FixedAllowances}) / 26 / 8 * 1.5 * {#Input}\nElse\n Return {#Basic} / 26 / 8 * 1.5 * {#Input}\nEnd If`;
 describe('typed Personnel formula vocabulary',()=>{
@@ -18,7 +19,7 @@ describe('typed Personnel formula vocabulary',()=>{
   expect(PAY_FORMULA_PERSONNEL_ADAPTERS.every(a=>PERSONNEL_FIELDS.some(f=>f.id===a.fieldId&&f.grain==='single'))).toBe(true);
  });
  it.each([[company,'66'],['10000000-0000-4000-8000-000000000002','60']])('uses the verified stable company literal %s with independent exact branch result %s',(current,expected)=>{
-  const result=evaluatePayFormula(parsePayFormula(branch),{resolve:request=>request.code==='EmployeeProfile'?{type:'string',value:current}:{type:'decimal',value:request.code==='Basic'?'4160':request.code==='FixedAllowances'?'416':'2'}});expect(applyFormulaAmount(result.amount,{rounding:'nearest'})).toBe(expected);
+  const result=evaluatePayFormula(parsePayFormula(branch),{resolve:request=>request.code==='EmployeeProfile'?{type:'string',value:current}:{type:'decimal',value:request.code==='Basic'?'4160':request.code==='FixedAllowances'?'416':'2'}});expect(roundPayItemAmount(result.amount,'nearest')).toBe(expected);
  });
  it('enforces text, number and date types and refuses unresolved placeholders',()=>{
   expect(()=>parsePayFormula('Return {#EmployeeProfile}("companyId") + 1')).toThrow();

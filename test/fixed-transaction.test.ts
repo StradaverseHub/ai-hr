@@ -191,12 +191,12 @@ describe('1.2.1 Fixed Transaction', () => {
   });
 
   it('prorate override=true prorates by the employee tenure factor (16/31)', async () => {
-    expect(await joinerAllowance(true)).toBeCloseTo(1000 * (16 / 31), 2);
+    expect(await joinerAllowance(true)).toBe(516.12); // 1000 × 16 / 31 = 516.129…, cut after two decimals (Exact, 80728604)
   });
 
   it('prorate override=null inherits the catalog flag (ALLOWANCE prorates=true ⇒ prorated)', async () => {
     // Same as override=true because the catalog flag is true — proves null = inherit, not a hidden default.
-    expect(await joinerAllowance(null)).toBeCloseTo(1000 * (16 / 31), 2);
+    expect(await joinerAllowance(null)).toBe(516.12); // 1000 × 16 / 31 = 516.129…, cut after two decimals (Exact, 80728604)
   });
 
   // ───────────────────── period window + boundaries ─────────────────────
