@@ -35497,7 +35497,6 @@
       },
       "titleNarrowed": "{title} in your group or units",
       "sub": {
-        "bu-people": "",
         "lm-reports": "Their line manager on file is {subject}.",
         "hod-people": "{subject} is their HOD on file, in any business group.",
         "ready-no-lm": "Taking part, with no line manager who is still here.",

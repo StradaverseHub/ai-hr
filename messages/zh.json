@@ -35497,7 +35497,6 @@
       },
       "titleNarrowed": "{title}（限您的集团或单位）",
       "sub": {
-        "bu-people": "",
         "lm-reports": "其档案中的直属经理是 {subject}。",
         "hod-people": "其档案中的部门主管是 {subject}，不限业务集团。",
         "ready-no-lm": "参与人员中没有在职直属经理的人。",
