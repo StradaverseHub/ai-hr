@@ -17,6 +17,9 @@ beforeAll(migrateTestDb);
 beforeEach(async () => { await resetDb(); f = await sickReplacesAnnualFixture(); });
 afterAll(closeAll);
 
+/** Every approved Annual Leave row of the employee, whichever application or group it belongs to. */
+const approvedAnnual = async (): Promise<Part[]> => (await owner.db.select().from(schema.leaveRequest).where(and(eq(schema.leaveRequest.employmentId, f.employee.employmentId),
+  eq(schema.leaveRequest.leaveTypeId, f.b.annualLeaveTypeId), eq(schema.leaveRequest.status, 'approved'))).orderBy(schema.leaveRequest.startDate)).map((row) => [row.startDate, row.endDate, Number(row.days), row.status]);
 const counted = (type: 'working_days' | 'calendar_days', id: string) => owner.db.update(schema.leaveType).set({ counting: type }).where(eq(schema.leaveType.id, id));
 
 describe('which dates move', () => {
@@ -212,7 +215,18 @@ describe('together or not at all, and once', () => {
     const { cancellationRequestId } = await requestLeaveCancellation(f.employee.ctx, { leaveRequestId: leave, cancelDates: [D(2)], today: APPLY_ON });
     const both = await Promise.allSettled([f.approve(illness), decideLeaveCancellation(f.hr, { cancellationRequestId: cancellationRequestId as string, decision: 'approved' })]);
     expect(both[0].status).toBe('fulfilled');
-    expect((await f.parts(leave)).filter((row) => row[3] === 'approved')).toEqual([[D(0), D(0), 1, 'approved'], [D(3), D(3), 1, 'approved']]);
+    // Whichever came first. After the cancellation the last date is a leave of its own, so it is not read through the first one.
+    expect(await approvedAnnual()).toEqual([[D(0), D(0), 1, 'approved'], [D(3), D(3), 1, 'approved']]);
+    expect(await f.balance()).toEqual({ annual: 8, medical: 12 });
+    expect(await f.chargedOnce()).toBe(true);
+  });
+  it('a date that was cancelled before is not given back again: only the other one is replaced', async () => {
+    const leave = await f.annual(0, 3), illness = await f.apply(1, 2);
+    const { cancellationRequestId } = await requestLeaveCancellation(f.employee.ctx, { leaveRequestId: leave, cancelDates: [D(2)], today: APPLY_ON });
+    await decideLeaveCancellation(f.hr, { cancellationRequestId: cancellationRequestId as string, decision: 'approved' });
+    expect(await f.balance()).toEqual({ annual: 7, medical: 14 });
+    await f.approve(illness);
+    expect(await approvedAnnual()).toEqual([[D(0), D(0), 1, 'approved'], [D(3), D(3), 1, 'approved']]);
     expect(await f.balance()).toEqual({ annual: 8, medical: 12 });
     expect(await f.chargedOnce()).toBe(true);
   });

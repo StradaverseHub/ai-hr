@@ -5,11 +5,13 @@
  * calendar days, D(0) is a Monday). Real database and row security, fictional people. */
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { withTenant } from '../db/client';
 import * as schema from '../db/schema';
 import {
   adminCancelLeave, annualReplacementsForApprovals, decideLeave, decideLeaveCancellation, decideLeaveDate, decideLeaveDates, editLeaveRequest, previewLeaveDeduction, requestLeave, requestLeaveCancellation,
   DuplicateLeaveApplicationError,
 } from '../core/leave';
+import { unpaidDaysByEmployment } from '../core/payroll';
 import { AnnualLeaveDateTakenError, AnnualLeaveFullDayRequiredError, AnnualLeaveReplacementBlockedError } from '../core/leave-annual-replacement';
 import { formatDmy } from '../lib/date-display';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -138,6 +140,12 @@ describe('owner decision D4: the unpaid days go first', () => {
     return (await owner.db.select().from(schema.leaveRequest).where(own.parentGroupId ? eq(schema.leaveRequest.parentGroupId, own.parentGroupId) : eq(schema.leaveRequest.id, id)).orderBy(schema.leaveRequest.startDate))
       .map((row) => [row.startDate, Number(row.days), row.status, row.unpaidDays === null ? null : Number(row.unpaidDays)]);
   };
+  /** The days of the ledger rows of one leave. */
+  const ledgerOf = async (id: string) => (await owner.db.select().from(schema.leaveLedger).where(eq(schema.leaveLedger.sourceRequestId, id)).orderBy(schema.leaveLedger.createdAt)).map((row) => Number(row.days));
+  const emptyRows = async () => (await owner.db.select().from(schema.leaveLedger).where(eq(schema.leaveLedger.employmentId, f.employee.employmentId))).filter((row) => Number(row.days) === 0);
+  /** The unpaid days payroll takes off the pay for the four days of the Annual Leave. */
+  const deducted = async () => (await withTenant(f.hr, (tx) => unpaidDaysByEmployment(tx, D(0), D(3)))).get(f.employee.employmentId) ?? 0;
+  const partOn = async (n: number) => (await owner.db.select().from(schema.leaveRequest).where(and(eq(schema.leaveRequest.employmentId, f.employee.employmentId), eq(schema.leaveRequest.leaveTypeId, f.b.annualLeaveTypeId), eq(schema.leaveRequest.startDate, D(n)))))[0]!;
   const withBalance = async (days: number) => { await setType(f.b.annualLeaveTypeId, { allowUnpaidLeave: true }); await f.grant(f.employee, f.b.annualLeaveTypeId, days - 10); };
   it('1 day paid and 3 unpaid, 2 dates replaced: nothing goes back, and 1 day stays unpaid', async () => {
     await withBalance(1);
@@ -150,6 +158,40 @@ describe('owner decision D4: the unpaid days go first', () => {
     expect(await f.balance()).toEqual({ annual: 0, medical: 12 });
     expect(await f.chargedOnce()).toBe(true);
     expect((await f.events(leave)).find((event) => event.type === 'leave-request.replaced')!.payload).toMatchObject({ returnedDays: 0, unpaidDays: 2 });
+  });
+  it('the part that is unpaid as a whole has no ledger row; payroll still deducts its day, and HR cancelling it gives nothing back', async () => {
+    await withBalance(1);
+    const leave = await f.annual(0, 3);
+    expect(await deducted()).toBe(3);
+    await f.approved(1, 2);
+    const last = await partOn(3);
+    expect(last).toMatchObject({ status: 'approved', unpaidDays: '1.00' });
+    expect(await ledgerOf(last.id)).toEqual([]);
+    expect(await emptyRows()).toEqual([]);
+    expect((await ledgerOf(leave)).sort()).toEqual([-1, -1, 1]);
+    expect(await deducted()).toBe(1);
+    expect(await adminCancelLeave(f.hr, { leaveRequestId: last.id, reason: 'Fictional correction' })).toMatchObject({ restoredDays: 0 });
+    expect(await f.balance()).toEqual({ annual: 0, medical: 12 });
+    expect(await ledgerOf(last.id)).toEqual([]);
+    expect(await deducted()).toBe(0);
+  });
+  // core/leave-charge.ts: of imported leave, payroll deducts only what has a debit row, also one of 0.00 days (a type without a balance).
+  it.each([
+    { name: 'imported, and settled here by its row of 0.00 days', row: true, unpaidEach: 1, before: 4, after: 2, last: [0] },
+    { name: 'imported with balances that were already net: no row and no unpaid days on it, and nothing was ever deducted', row: false, unpaidEach: null, before: 0, after: 0, last: [] },
+  ])('unpaid Annual Leave without a balance, $name', async ({ row, unpaidEach, before, after, last }) => {
+    await setType(f.b.annualLeaveTypeId, { entitlementType: 'none', paid: false, allowUnpaidLeave: true });
+    const leave = await f.annual(0, 3);
+    expect(await ledgerOf(leave)).toEqual([0]);
+    await owner.db.update(schema.leaveRequest).set({ importedHistory: true, ...(row ? {} : { unpaidDays: null }) }).where(eq(schema.leaveRequest.id, leave));
+    if (!row) await owner.db.delete(schema.leaveLedger).where(eq(schema.leaveLedger.sourceRequestId, leave));
+    expect(await deducted()).toBe(before);
+    await f.approved(1, 2);
+    expect((await unpaid(leave)).filter((part) => part[2] === 'approved')).toEqual([[D(0), 1, 'approved', unpaidEach], [D(3), 1, 'approved', unpaidEach]]);
+    expect(await ledgerOf((await partOn(3)).id)).toEqual(last);
+    expect(await ledgerOf(leave)).toEqual(row ? [0] : []);
+    expect(await deducted()).toBe(after);
+    expect(await f.balance()).toEqual({ annual: 10, medical: 12 });
   });
   it('3 days paid and 1 unpaid, 2 dates replaced: the unpaid day goes first, then 1 day goes back', async () => {
     await withBalance(3);

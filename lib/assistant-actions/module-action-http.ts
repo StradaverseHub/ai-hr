@@ -1,4 +1,5 @@
 import {ROUNDING_METHODS} from '../pay-item-rounding';
+import {LeaveApprovalNeedsApprovalsPageError} from '../leave-annual-replacement';
 import {DayScheduleCorrection as DS} from './day-schedule-correction-contract';
 import {ScheduleGroupMaintenance as SG} from './schedule-group-maintenance-contract';
 import {ProfileRequestRejection as PR} from './profile-request-rejection-contract';
@@ -76,6 +77,8 @@ export const ModuleActionBrowserResult=z.discriminatedUnion('kind',[
 ]);
 export type ModuleActionBrowserResult=z.infer<typeof ModuleActionBrowserResult>;
 export const ModuleActionBrowserError=z.object({error:z.literal('unavailable')}).strict();
+/** a57a182b — the one refusal with a next step: this approval also replaces approved Annual Leave, so it is given on Approvals. */
+export const AssignedLeaveOpenApprovals=z.object({error:z.literal('open_approvals')}).strict();
 export function parseModuleActionBrowserResult(operation:ModuleActionBrowserPacket['operation'],value:unknown):ModuleActionBrowserResult{
  const result=ModuleActionBrowserResult.parse(value);
  const allowed=operation==='list'?result.kind==='module_review_index':operation==='prepare'?result.kind==='prepared':operation==='confirm'?result.kind==='completed'||result.kind==='retired':operation==='discard'?result.kind==='retired':result.kind!=='module_review_index';
@@ -695,6 +698,7 @@ export type RegisteredModuleActionBrowserOwnerKey=Exclude<AgentActionBrowserOwne
 export type RegisteredModuleActionBrowserOwners<Session>=ModuleActionBrowserOwners<Session>&Required<Pick<ModuleActionBrowserOwners<Session>,RegisteredModuleActionBrowserOwnerKey>>;
 const responseHeaders={'Cache-Control':'private, no-store','Vary':'Cookie, Authorization','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 const unavailable=(status:number)=>Response.json({error:'unavailable'},{status,headers:responseHeaders});
+const openApprovals=()=>Response.json({error:'open_approvals'},{status:409,headers:responseHeaders});
 /** Fixed byte/fragment/time bounds before identity/source work. Once confirmation starts, transport
  * loss is uncertain; the client must reopen the SAME saved action rather than create/retry effects. */
 async function packet(request:Request):Promise<SharedBrowserPacket>{
@@ -757,7 +761,7 @@ export function createModuleActionBrowserHandler<Session>(owners:ModuleActionBro
    if('action' in input)return unavailable(400);
    const result=input.operation==='list'?await owners.list(session):input.operation==='prepare'?await owners.prepare(session,input.input):input.operation==='reopen'?await owners.reopen(session,input.actionId):input.operation==='confirm'?await owners.confirm(session,input.confirmation):await owners.discard(session,input.confirmation);
    return Response.json(parseModuleActionBrowserResult(input.operation,result),{status:200,headers:responseHeaders});
-  }catch{return unavailable(503);}
+  }catch(error){return scopedAction===ASSIGNED_LEAVE_ACTION&&error instanceof LeaveApprovalNeedsApprovalsPageError?openApprovals():unavailable(503);}
   };
   if(!policy.scope)return dispatch();
   try{return await policy.scope(scopedAction,dispatch);}catch{return unavailable(503);}

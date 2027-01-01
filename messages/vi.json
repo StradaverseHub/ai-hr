@@ -26652,6 +26652,7 @@
         "intro": "Chọn yêu cầu Nghỉ phép được giao và quyết định của chính bạn. Chuẩn bị bản xem xét không có tác động.",
         "working": "Đang kiểm tra tác vụ của bạn…",
         "unavailable": "Tác vụ này còn giữ bí mật. Hãy kiểm tra phân công hoặc mở Phê duyệt để tiếp tục.",
+        "openApprovals": "Hãy mở Phê duyệt để duyệt đơn này, vì việc duyệt cũng thay thế Nghỉ phép năm đã duyệt trong cùng ngày. Chưa có gì được lưu. Bạn vẫn có thể từ chối tại đây.",
         "invalid": "Kiểm tra tác vụ, quyết định và lý do từ chối đã chọn.",
         "choicesUnavailable": "Chưa thể kiểm tra phân công hiện tại. Bạn vẫn có thể tìm hoặc ngừng bản xem xét đã lưu bên dưới.",
         "task": "Yêu cầu Nghỉ phép được giao",

@@ -41,6 +41,7 @@ import {MyTeamAuthorizationError,assertMyTeamAccess,resolveMyTeamScope} from '..
 import {TOOL_ID_LIST_MAX,defineTool,registerPackTools,type ToolContract,type ToolField,type ToolInternalRule,type ToolRefusalRule} from '../../core/tool-contract';
 import type {DisclosureClass,FieldType} from '../../core/semantic-model/types';
 import {todayInKualaLumpur} from '../../lib/hr-date';
+import {LeaveApprovalNeedsApprovalsPageError} from '../../lib/leave-annual-replacement';
 import {APPLY_STEPS,CANCEL_OWN_REQUEST_STEPS,DECIDE_REQUEST_STEPS,EDIT_OWN_REQUEST_STEPS,REQUEST_CANCELLATION_STEPS} from './changes';
 import {
  AnnualLeaveDateTakenError,AnnualLeaveFullDayRequiredError,AnnualLeaveReplacementBlockedError,CombinedLeaveApplicationTooLongError,CombinedLeaveLimitExceededError,DuplicateLeaveApplicationError,InsufficientLeaveBalanceError,
@@ -329,7 +330,9 @@ const decideRequest=defineTool({
  refusals:[refusal('reject_reason_required',MissingRejectReasonError),refusal('stale_step',LeaveStaleStepError),
   refusal('insufficient_balance',InsufficientLeaveBalanceError),refusal('negative_balance_limit',NegativeLeaveBalanceLimitExceededError),
   // a57a182b — approved Annual Leave on the same dates: it cannot be replaced yet, or the dates already have approved Sick Leave.
-  refusal('annual_leave_replacement',AnnualLeaveReplacementBlockedError,AnnualLeaveDateTakenError),requestNotFound],
+  refusal('annual_leave_replacement',AnnualLeaveReplacementBlockedError,AnnualLeaveDateTakenError),
+  // The approval also replaces approved Annual Leave: it is given on Approvals, which shows the dates. A rejection is not refused.
+  refusal('replaces_annual_leave',LeaveApprovalNeedsApprovalsPageError),requestNotFound],
 });
 
 const requestCancellation=defineTool({
@@ -596,7 +599,8 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'start date would be refused today, and the approver\'s line about the earlier application, read inside the transaction their caller '
   +'already holds.',names:['leaveResubmissionFactsTx','leaveResubmissionNotesTx','leaveStartDateRefusalTx']},
  {reason:'Approved Sick Leave takes its dates out of approved Annual Leave (board a57a182b): what an approval would take, read for the '
-  +'two approval lists, where a person reads it beside the buttons. leave.decide_request sends such a request to the Approvals page. A '
+  +'two approval lists, where a person reads it beside the buttons. leave.decide_request sends the approval of such a request to the '
+  +'Approvals page and takes its rejection. A '
   +'contract is the owner\'s decision, not the build\'s. Classified by the a57a182b build (2 January 2027).',
   names:['annualReplacementsForApprovals']},
  {reason:'The same reads inside the transaction their caller already holds, and what a stored application says about it afterwards '

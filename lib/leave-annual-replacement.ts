@@ -122,6 +122,16 @@ export function annualLeavePlan(
 export const ANNUAL_REPLACEMENT_BLOCKS = ['emergency', 'closedPayroll', 'halfDay'] as const;
 export type AnnualReplacementBlock = (typeof ANNUAL_REPLACEMENT_BLOCKS)[number];
 
+/** A card of the AI Centre names one leave, and approving this one also replaces approved Annual Leave: the approver does that on
+ *  Approvals, where they read which dates and how many days. Nothing was saved, and rejecting stays possible where they are. Both
+ *  cards word it in the reader's language; this sentence is for everything else. */
+export class LeaveApprovalNeedsApprovalsPageError extends Error {
+  constructor() {
+    super('Open Approvals to approve this leave, because it also replaces approved Annual Leave on the same dates.');
+    this.name = 'LeaveApprovalNeedsApprovalsPageError';
+  }
+}
+
 /** Why the replacement happened, as its events record it: a code, said in the reader's language. Maternity Leave is named and the
  *  other leave types are Sick Leave. Nothing about the illness is kept. */
 export const ANNUAL_REPLACEMENT_REASONS = ['sick_leave_approved', 'maternity_leave_approved'] as const;

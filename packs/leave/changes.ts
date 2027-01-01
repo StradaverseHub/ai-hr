@@ -27,7 +27,8 @@
  *  - request_cancellation refuses a leave type that cancels approved leave without an approver, so nothing takes
  *    effect before a person decides; and leave that is split, part-day or has unpaid days;
  *  - decide_request answers only when the caller decides the current step (the same SQL as the Approvals task list);
- *    a step that list itself defers answers `use_approvals_page`. The decision and the rejection reason are the
+ *    a step that list itself defers answers `use_approvals_page`, and an approval that also replaces approved Annual Leave
+ *    answers REPLACES_ANNUAL_LEAVE, with the card left open for a rejection. The decision and the rejection reason are the
  *    person's (ADR-0151), typed on the card: the lock step, which runs at confirm only, refuses a confirm without one.
  *
  * Human inputs (a reason, a remark, a decision) never reach a digest here: the model never gives them, and the person
@@ -158,6 +159,8 @@ type DecideInput={leaveRequestId:string;decision?:'approved'|'rejected';rejectRe
 type DecideRow={leaveRequestId:string;employmentId:string;companyId:string;status:string;requestVersion:string;stepVersions:unknown;stepId:string|null;
  leaveTypeName:string;startDate:string;endDate:string;days:string;durationType:string;decision:string;decidedByDate:boolean};
 const DECIDE='leave.decide_request';
+/** Approving also takes dates out of approved Annual Leave, which a card does not show: open Approvals to approve. */
+const REPLACES_ANNUAL_LEAVE='replaces_annual_leave';
 /** The request, its first open step and whether this caller decides it, in one statement: the Approvals task list's own
  * SQL (leaveSubjectFactsSql, leaveStepDecisionSql) for one request. No lock: prepare holds Access shared only. */
 async function decideFacts(tx:Tx,ctx:SessionContext,leaveRequestId:string):Promise<DecideRow|undefined>{
@@ -200,7 +203,9 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
   // 8c6b510b: a leave with a row for each date is decided date by date, and a card has one decision for all of it.
   if(row.decision!=='allow'||row.decidedByDate)return refused('use_approvals_page',row.companyId,subject);
   // a57a182b: an approval that would take dates out of approved Annual Leave, or that this stops, is explained on the Approvals page.
-  if((await annualReplacementsForRequestsTx(tx,[row.leaveRequestId])).size>0)return refused('use_approvals_page',row.companyId,subject);
+  // The card is drawn all the same, before the person decides: rejecting changes nothing there and is done here.
+  if(input.decision==='approved'&&(await annualReplacementsForRequestsTx(tx,[row.leaveRequestId])).size>0)
+   return {...refused(REPLACES_ANNUAL_LEAVE,row.companyId,subject),answerOnly:true};
   const review={leaveRequestId:row.leaveRequestId,leaveTypeName:row.leaveTypeName,startDate:row.startDate,endDate:row.endDate,days:Number(row.days),
    durationType:row.durationType};
   return {allowed:true,review,companyId:row.companyId,subject,subjectIsCaller:false,

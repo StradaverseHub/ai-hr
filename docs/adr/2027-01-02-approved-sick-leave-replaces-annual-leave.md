@@ -26,6 +26,10 @@ were charged for the same date. HR cancelled the Annual Leave by hand.
 5. **Only a full day replaces** (D2). Half a day of Sick Leave on a full day of Annual Leave is refused, at the submission and at
    the approval, and the message asks for the full day. The two halves of one day stand side by side.
 6. **The unpaid days go first** (D4). What stays of the Annual Leave uses the days that were already charged. Only the rest goes back.
+   A part that stays and is unpaid as a whole took nothing from the balance, so it gets no ledger row; its unpaid days are on the
+   leave itself, where payroll reads them. The one exception is Annual Leave that was imported and settled here without a balance:
+   for imported leave payroll asks whether the leave has a debit row (core/leave-charge.ts), and the import wrote one of 0.00 days.
+   A part cut from it gets the same row, or its unpaid days would stay in the pay.
 7. **Where it cannot be done safely, the Sick Leave is not approved** (D5): the Annual Leave is part of an Emergency Leave
    application, or the replaced days were unpaid in a payroll that is closed. The message says why and who has to act first.
    Paid Annual Leave in a closed payroll is replaced, because the pay of the month does not change.
@@ -49,6 +53,11 @@ were charged for the same date. HR cancelled the Annual Leave by hand.
     Date by date, the other dates can still be approved.
 13. **Cancelling the Sick Leave later does not bring the Annual Leave back** (D3). The employee applies again.
 14. **Old records stay as they are.** The migration changes no application and no balance.
+15. **A card of the Assistant does not take this approval.** A card names one leave and does not show the Annual Leave. Approving
+    there is refused with "open Approvals, because it also replaces approved Annual Leave"; nothing is saved, and the same card still
+    takes a rejection, which changes no Annual Leave. For that, a refused preview may say that it refuses only the answer the person
+    gave (`answerOnly`), and the confirmation then ends as `answer_refused`, which is not recorded. The older review on the page of
+    the Assistant answers `open_approvals` for the same reason (`LeaveApprovalNeedsApprovalsPageError`).
 
 ## A leave year that is over
 

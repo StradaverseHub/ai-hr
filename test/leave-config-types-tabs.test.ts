@@ -204,6 +204,9 @@ const MARKERS = [
   'halfShift',
   'document',
   'applicationLimits',
+  // a57a182b — "Replace approved Annual Leave on the same dates" in Application Rules. A NEW marker, not a merge: posted only while the
+  // box is drawn, so a leave type that cannot have it keeps what is stored.
+  'replacesAnnual',
   'maxConsecutive',
   'backdating',
   'minAdvance',

@@ -10,7 +10,7 @@ import { aliasedTable, and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, l
 import { randomUUID, createHash } from 'node:crypto';
 import {cancellationSplitGroupSql} from './leave-group-origin-sql';
 import { splitSpanForCancellation, type WeightedDate } from '../lib/leave-span-split';
-import { annualLeavePlan, annualReplacementReasonOf, chargeRemainingLeave, leaveDayPart, leaveDayPartsClash, leaveTypeReplacesAnnualLeave, type AnnualReplacementBlock, type AnnualReplacementPreview } from '../lib/leave-annual-replacement';
+import { annualLeavePlan, annualReplacementReasonOf, chargeRemainingLeave, LeaveApprovalNeedsApprovalsPageError, leaveDayPart, leaveDayPartsClash, leaveTypeReplacesAnnualLeave, type AnnualReplacementBlock, type AnnualReplacementPreview } from '../lib/leave-annual-replacement';
 import { annualLeaveMetAtApprovalTx, annualLeaveMetByApplicationTx, annualLeaveMetByRequestsTx, annualLeaveMetOutsideTx, annualLeaveTypeSql, approvedLeaveMetByAnnualTx, AnnualLeaveDateTakenError, AnnualLeaveFullDayRequiredError, AnnualLeaveReplacementBlockedError, releaseApprovedAnnualDatesTx, type ChargeableLeave, type MetAnnualLeave } from './leave-annual-replacement';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import type { OwnLeaveInputs } from './own-leave-inputs';
@@ -8103,8 +8103,9 @@ async function reviewedLeaveDecisionPreflightTx(tx: Tx, supplied: SessionContext
  // The step is named here when the caller left it out, and the digest reads the same either way.
  const p={leaveRequestId:asked.leaveRequestId,currentStepId:closes[0]??null,decision:asked.decision,rejectReason:asked.rejectReason};
  if (p.decision === 'rejected' && !p.rejectReason?.trim() || p.decision === 'approved' && p.rejectReason !== null) throw new MissingRejectReasonError();
- // a57a182b — the card names one leave. An approval that would also take dates out of approved Annual Leave is given on a page that says so.
- if (p.decision === 'approved' && (await annualReplacementsForRequestsTx(tx, [req.id])).size > 0) throw new Error('Leave decision needs the Approvals page');
+ // a57a182b — the card names one leave. An approval that would also take dates out of approved Annual Leave is given on a page that
+ // says so, and the person is told which one. A rejection changes nothing there, so it is taken here as any other.
+ if (p.decision === 'approved' && (await annualReplacementsForRequestsTx(tx, [req.id])).size > 0) throw new LeaveApprovalNeedsApprovalsPageError();
  const [type] = await tx.select({ id: leaveType.id, name: leaveType.name, balanceSourceTypeId: leaveType.balanceSourceTypeId }).from(leaveType).where(eq(leaveType.id, req.leaveTypeId)).limit(1);
  if (!type) throw new Error('Leave decision type unavailable');
  const balance = await leaveBalance(tx, req.employmentId, type.balanceSourceTypeId ?? req.leaveTypeId);
@@ -9423,6 +9424,9 @@ async function splitApprovedLeaveTx(
     ? chargeRemainingLeave(chargedDays, keptSegments.map((kept) => kept.days)).parts[i]
     : { charged: seg.days, unpaid: 0 }]));
   let unpaidTaken = round2(recordedUnpaid - [...keptCharges.values()].reduce((sum, part) => sum + part.unpaid, 0));
+  // a57a182b — of imported leave, the debit row itself says that this system settles the leave (core/leave-charge.ts), also when it
+  // is 0.00 days because the leave type has no balance. Without one of its own, a kept part's unpaid days would never leave the pay.
+  const importSettledHere = replacing && req.importedHistory && recordedUnpaid > 0 && await leaveHasDebitTx(tx, req.id);
   // Both the original start and surviving starts can move the kernel's unpaid-day attribution.
   // Payroll checks them under its own authority; a manager never needs payslip visibility.
   const payrollHits = await lockPayrollForLeaveCancellationTx(tx, req.id, req.startDate,
@@ -9569,14 +9573,19 @@ async function splitApprovedLeaveTx(
     // 3f15ffdb (r362) — …AND ONLY WHEN THE ROW WAS CHARGED. `wasCharged` is false for an unpaid type and
     // for an imported historical record, and on those the whole-span reversal above wrote nothing; a
     // survivor debit here would then be a deduction with no matching credit anywhere. See `wasCharged`.
+    //
+    // a57a182b — a part that stays and is unpaid as a whole took nothing from the balance (owner decision D4), so it has no row
+    // either: the unpaid days on the leave itself are what payroll reads. Only a part cut from imported leave needs one
+    // (`importSettledHere`); the first part keeps the row the import wrote.
     if (!isCancelled) {
-      if (wasCharged) {
+      const { charged, unpaid } = keptCharges.get(seg)!;
+      if ((wasCharged && charged > 0) || (importSettledHere && charged === 0 && unpaid > 0 && i > 0)) {
         await tx.insert(leaveLedger).values({
           tenantId: ctx.tenantId,
           employmentId: req.employmentId,
           leaveTypeId: cancelBalanceTypeId,
           entryType: 'debit',
-          days: (-keptCharges.get(seg)!.charged).toFixed(2),
+          days: (charged > 0 ? -charged : 0).toFixed(2),
           sourceRequestId: rowId,
           effectiveOn: seg.from,
         });
@@ -9781,6 +9790,12 @@ async function leaveChargeTx(tx: Tx, leaveRequestId: string): Promise<number> {
     .from(leaveLedger)
     .where(eq(leaveLedger.sourceRequestId, leaveRequestId));
   return round2(-Number(netRow?.net ?? 0));
+}
+/** Has this leave a debit row of its own, whatever it says? The question payroll asks about imported leave (leaveDaysAreThisSystems). */
+async function leaveHasDebitTx(tx: Tx, leaveRequestId: string): Promise<boolean> {
+  const [row] = await tx.select({ id: leaveLedger.id }).from(leaveLedger)
+    .where(and(eq(leaveLedger.sourceRequestId, leaveRequestId), eq(leaveLedger.entryType, 'debit'))).limit(1);
+  return !!row;
 }
 /** Give a leave's whole charge back to the ledger it came out of. Nothing for a leave that was never charged. */
 async function reverseLeaveChargeTx(

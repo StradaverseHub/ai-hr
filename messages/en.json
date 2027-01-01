@@ -26652,6 +26652,7 @@
         "intro": "Choose an assigned Leave request and your own decision. Preparing a review has no effect.",
         "working": "Checking your assigned task…",
         "unavailable": "This task is keeping its cards close. Check your assignment or open Approvals to continue.",
+        "openApprovals": "Open Approvals to approve this, because it also replaces approved Annual Leave on the same dates. Nothing was saved. You can still reject it here.",
         "invalid": "Please check the selected task, decision and rejection reason.",
         "choicesUnavailable": "Current assignments could not be checked. You can still find or retire your saved reviews below.",
         "task": "Assigned Leave request",
