@@ -34,7 +34,7 @@ import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { leaveBalances } from '../core/read';
 import { todayInKualaLumpur } from '../core/leave';
-import { employeeBalanceRows } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows } from '../app/leave/balance-rows/rows';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let b: Base;
@@ -281,7 +281,7 @@ describe('3ddae357: the page comment no longer claims something false', () => {
   });
 
   it('rows.ts passes the SAME asOf to both of its reads', () => {
-    const rows = read('app/leave/employee-balances/rows.ts');
+    const rows = read('app/leave/balance-rows/rows.ts');
     // ec991c2a: `includeArchived: true` joined `includeHidden: true` here — this is an ADMIN read and an
     // archived leave type must keep showing the balance standing under it. The decision this guard pins is
     // untouched: the SAME asOf reaches both reads.

@@ -39,8 +39,8 @@ vi.mock('../lib/session', async (importOriginal) => ({
   getSession: async () => state.session, getBrowserCommandSession: async () => state.session,
 }));
 // The real balance rows; the wrapper only counts the reads and, for one test, makes the database refuse one of them.
-vi.mock('../app/leave/employee-balances/rows', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../app/leave/employee-balances/rows')>();
+vi.mock('../app/leave/balance-rows/rows', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../app/leave/balance-rows/rows')>();
   return { ...real, employeeBalanceRows: async (...args: Parameters<typeof real.employeeBalanceRows>) => {
     const opts = args[5] as unknown as { requestedTypeIds?: string[]; tx?: { execute: (query: unknown) => Promise<unknown> } } | undefined;
     state.balanceReads.push(opts?.requestedTypeIds);

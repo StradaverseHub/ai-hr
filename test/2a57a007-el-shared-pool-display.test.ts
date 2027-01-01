@@ -26,7 +26,7 @@ import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base 
 import { hireEmployee } from '../core/org';
 import { leaveBalances, leaveEntitlementBreakdown } from '../core/read';
 import { decideLeave, requestLeave, InsufficientLeaveBalanceOnSubmitError } from '../core/leave';
-import { employeeBalanceRows, type EmployeeBalanceRow } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows, type EmployeeBalanceRow } from '../app/leave/balance-rows/rows';
 import { explainLeaveSummary } from '../lib/leave-summary-explain';
 import { isPoolBorrower, poolBadges } from '../lib/shared-leave-balance';
 import { formatDays } from '../lib/day-format';
@@ -187,7 +187,7 @@ describe('2a57a007 · (b) the borrower reports its days under Share ONLY', () =>
   });
 
   /**
-   * THE LAYER. The zero is a DISPLAY decision taken in app/leave/employee-balances/rows.ts. `leaveBalances`
+   * THE LAYER. The zero is a DISPLAY decision taken in app/leave/balance-rows/rows.ts. `leaveBalances`
    * still answers "how many days of Emergency Leave did this person take" honestly — 690d4400 and 39136455
    * deliberately made `taken` the days FILED UNDER THIS CODE and that must not be reverted here.
    */

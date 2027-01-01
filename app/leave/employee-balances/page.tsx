@@ -43,7 +43,7 @@ import { ReplacementAvailabilityNotice } from '@/components/leave/replacement-av
 // imports no db client and no server action, so mounting it from this RSC crosses no boundary; every figure
 // it shows arrives as a prop, taken off the row below.
 import { EntitlementBreakdown } from '@/components/leave/EntitlementBreakdown';
-import { inquiryBalancePage } from './inquiry-data';
+import { inquiryBalancePage } from '../balance-rows/inquiry-data';
 import { Pager, type PagerHrefOver } from '@/components/pager';
 import { pageState } from '@/lib/pagination';
 
@@ -754,7 +754,7 @@ export default async function EmployeeBalancesPage({
                       <td className="whitespace-nowrap px-2 py-2 tabular-nums text-muted-foreground">{asOf}</td>
                       {/* r242 — "how was this figure arrived at", answered from the row HR is already
                           looking at. `data={r.breakdown}` is the object the row's own figures came out of
-                          (app/leave/employee-balances/rows.ts) — not a second read and not a recomputation.
+                          (app/leave/balance-rows/rows.ts) — not a second read and not a recomputation.
                           `summary.available` is the balance row's authoritative bookable figure, the one
                           line of the panel that is not breakdown-derived, passed exactly as /leave and
                           /admin/personnel/[id] pass it. No breakdown resolved ⇒ no button, rather than a

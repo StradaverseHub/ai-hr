@@ -693,7 +693,7 @@
         "core/leave-inquiry.ts",
         "lib/permissions.ts",
         "app/leave/employee-balances/export/route.ts",
-        "app/leave/employee-balances/inquiry-data.ts",
+        "app/leave/balance-rows/inquiry-data.ts",
         "lib/leave-inquiry-query.ts"
       ],
       "reviewedSourceHash": "18e26211cabbc7590f6285a42cbf1c6bb9aaa01ba99e51c07a4b4f6cf5f11c3f",

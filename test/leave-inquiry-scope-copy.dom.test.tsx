@@ -35,7 +35,7 @@ vi.mock('../packs/leave/service',()=>({
   replacementRequestAvailability:async()=>({allowed:false}),
   listEntitlementRecalcAudit:historyReads,
 }));
-vi.mock('../app/leave/employee-balances/inquiry-data',()=>({inquiryBalancePage:async()=>({rows:[],total:0})}));
+vi.mock('../app/leave/balance-rows/inquiry-data',()=>({inquiryBalancePage:async()=>({rows:[],total:0})}));
 // These controls are outside the copy contract. The actual page, header, shell and picker render below.
 vi.mock('../components/filter-panel',()=>({FilterChips:()=>null,FilterPanel:()=>null}));
 vi.mock('../components/pager',()=>({Pager:()=>null}));

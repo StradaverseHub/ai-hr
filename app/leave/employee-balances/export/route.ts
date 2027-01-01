@@ -16,7 +16,7 @@ import { leaveInquirySnapshot, collectInquiryExport } from '@/packs/leave/servic
 import { formatDays } from '@/lib/day-format';
 import { pooledEntitlementCaption, isPoolBorrower, poolBadges } from '@/lib/shared-leave-balance';
 import { ENTITLEMENT_STATUS_LABEL_KEY } from '@/lib/entitlement-status';
-import { inquiryBalancePage } from '../inquiry-data';
+import { inquiryBalancePage } from '../../balance-rows/inquiry-data';
 
 export async function GET(req: Request) {
   const { s: session, scopeIds } = await scopedSession();

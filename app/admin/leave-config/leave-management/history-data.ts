@@ -1,5 +1,5 @@
 import type { SessionContext, Tx } from '@/db/client';
-import { employeeBalanceRows, type EmployeeBalanceRow } from '@/app/leave/employee-balances/rows';
+import { employeeBalanceRows, type EmployeeBalanceRow } from '@/app/leave/balance-rows/rows';
 import { leaveYearCycleBack } from '@/core/my-leave';
 import {
   applicationDays, approvalHistory, offeredHistoryYears, selectedHistoryYear, takenNote,

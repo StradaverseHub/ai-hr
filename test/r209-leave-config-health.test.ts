@@ -58,7 +58,7 @@ import {
 } from '../core/entitlement-template';
 // The HR grid + its export both render from this one helper, so a row that contradicts itself here
 // contradicts itself in the downloaded file too.
-import { employeeBalanceRows } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows } from '../app/leave/balance-rows/rows';
 import {
   addDaysIso,
   isBlockingFinding,
@@ -874,14 +874,14 @@ describe('r209 · the shared pool reads as ONE figure, and refuses when it is sp
       // r302 (6c9802c9): the employee's own balances are read per leave year in core/my-leave.ts, which is
       // where the pool lookup moved with them (the page no longer resolves any breakdown itself).
       'core/my-leave.ts',
-      'app/leave/employee-balances/rows.ts',
+      'app/leave/balance-rows/rows.ts',
     ]) {
       expect(read(rel), rel).toContain('balanceStoryTypeId(');
     }
     // e066cf54f (docs/adr/2026-11-07-leave-inquiry-presentation-read-frame.md) hydrates through a private
     // copy of the SAME session so the admitted snapshot cannot be mutated by its caller; it is still
     // the canonical employeeBalanceRows owner, per employment, at the inquiry's as-at date.
-    const inquiryData = read('app/leave/employee-balances/inquiry-data.ts');
+    const inquiryData = read('app/leave/balance-rows/inquiry-data.ts');
     expect(inquiryData).toContain('const hydrationContext=structuredClone(ctx);');
     expect(inquiryData).toContain('await employeeBalanceRows(hydrationContext, employmentId, query.asOf,');
     const inquiry = read('app/leave/employee-balances/page.tsx');

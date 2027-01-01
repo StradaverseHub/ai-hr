@@ -300,7 +300,7 @@ describe('026e16b9 · presentation only — no rule, figure or config is touched
   it('the balances page still derives every figure from the shared reads, unchanged', () => {
     // The reporter's constraint, verbatim: "do not change any other rules of config inside". The row builder
     // is untouched by this item; if a layout change ever starts computing a figure, this fails.
-    const rows = read('/app/leave/employee-balances/rows.ts');
+    const rows = read('/app/leave/balance-rows/rows.ts');
     expect(rows.includes('deriveBalanceRow')).toBe(true);
     expect(rows.includes('leaveEntitlementBreakdown')).toBe(true);
     // Every column still renders through the same `num()` formatter — no per-column rounding crept in.

@@ -45,7 +45,7 @@ import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import LeaveManagementPage from '../app/admin/leave-config/leave-management/page';
 import { leaveEntitlementOverviewTx } from '../app/admin/leave-config/leave-management/overview-data';
-import { inquiryBalancePage } from '../app/leave/employee-balances/inquiry-data';
+import { inquiryBalancePage } from '../app/leave/balance-rows/inquiry-data';
 import { createEntitlementTemplate, setLeaveTypeDefaultTemplate } from '../core/entitlement-template';
 import { leaveInquirySnapshot } from '../core/leave-inquiry';
 import { leaveManagementTakenTx, reconcileLeaveTaken } from '../core/leave-management';

@@ -4956,7 +4956,7 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
           }))
           // ORDERED, because badges sit side by side and a set that reorders between two requests reads as
           // the figures having changed. The key is the grid's OWN default sort key (`r.code || r.leaveType`,
-          // app/leave/employee-balances/rows.ts), so the badges name the borrowers in the order their rows
+          // app/leave/balance-rows/rows.ts), so the badges name the borrowers in the order their rows
           // appear below — never the order the query happened to return them in.
           .sort((x, y) =>
             (x.code || x.leaveType).localeCompare(y.code || y.leaveType, locale, { sensitivity: 'base' }),

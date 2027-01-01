@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { leaveInquirySnapshot } from '../core/leave-inquiry';
-import { inquiryBalancePage } from '../app/leave/employee-balances/inquiry-data';
+import { inquiryBalancePage } from '../app/leave/balance-rows/inquiry-data';
 import { leaveEntitlementOverviewTx, type LeaveEntitlementOverview } from '../app/admin/leave-config/leave-management/overview-data';
 import { parseInquiryQuery, InquiryQueryError } from '../lib/leave-inquiry-query';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';

@@ -175,7 +175,7 @@ describe('20c699f8 / 953be4b0: which employee an inquiry screen shows', () => {
 });
 
 describe('20c699f8: Employee Balances', () => {
-  const rowsHelper = read('app/leave/employee-balances/rows.ts');
+  const rowsHelper = read('app/leave/balance-rows/rows.ts');
 
   it('derives from the SAME reads and the SAME helper the employee sees on their own page', () => {
     // 994a5287 added the ADMIN opt-in: a leave type HR has hidden from employee self-service must still be
@@ -333,7 +333,7 @@ describe('20c699f8: Employee Balances', () => {
   it('re-runs BOTH reads when the as-at date changes (nothing is cached against another date)', () => {
     expect(balancesPage).toContain('name="asOf"');
     expect(balancesPage).toContain('inquiryBalancePage(session,scope,query,locale,query.pq,tx)');
-    expect(read('app/leave/employee-balances/inquiry-data.ts')).toContain('employeeBalanceRows(hydrationContext, employmentId, query.asOf, locale');
+    expect(read('app/leave/balance-rows/inquiry-data.ts')).toContain('employeeBalanceRows(hydrationContext, employmentId, query.asOf, locale');
     // 3ddae357 — the title of this case was true of the BREAKDOWN and false of the balances, which is how
     // the defect passed review for four releases. The claim is only worth making if both reads take the
     // date, so the second half is pinned here too. Point-in-time behaviour itself is proven against real

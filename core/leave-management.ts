@@ -1062,7 +1062,7 @@ export type LeaveApplicationBalanceInputs = {
 
 /**
  * acb42d8f — THE BALANCE BEHIND ONE OPEN APPLICATION: `read` gets what decides its leave year and reads the balance row itself
- * (Employee Balances' own builder, app/leave/employee-balances/rows.ts, which core does not import).
+ * (Employee Balances' own builder, app/leave/balance-rows/rows.ts, which core does not import).
  * For the employee the snapshot admitted, like everything here, and in one SAVEPOINT of that snapshot: if anything in it
  * fails, the answer is null (that section shows Retry) and the panel, the list and the snapshot stay. A refused selection
  * still throws.

@@ -34,7 +34,7 @@ import { openLeaveYear, requestLeave, InsufficientLeaveBalanceOnSubmitError } fr
 import { createEligibilityRule, createEntitlementTemplate } from '../core/entitlement-template';
 import { leaveBalances } from '../core/read';
 import { ENTITLEMENT_STATUS_LABEL_KEY, entitlementStatusNeedsNotice } from '../lib/entitlement-status';
-import { employeeBalanceRows, type EmployeeBalanceRow } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows, type EmployeeBalanceRow } from '../app/leave/balance-rows/rows';
 import { pooledEntitlementCaption } from '../lib/shared-leave-balance';
 
 import en from '../messages/en.json';
@@ -413,7 +413,7 @@ describe('2a57a007 (r340) · the Explain panel’s pooled statement, in six loca
 
 describe('2a57a007 (r340) · the row carries the fact', () => {
   it('EmployeeBalanceRow declares entitlementFromPool', () => {
-    const src = read('app/leave/employee-balances/rows.ts');
+    const src = read('app/leave/balance-rows/rows.ts');
     expect(src).toContain('entitlementFromPool: string | null;');
     const typed: keyof EmployeeBalanceRow = 'entitlementFromPool';
     expect(typed).toBe('entitlementFromPool');

@@ -17,7 +17,7 @@ import {
 import { leaveDetailsButtonId, spacedDate, spacedRange } from '@/lib/leave-details';
 import { isPoolBorrower, pooledEntitlementCaption } from '@/lib/shared-leave-balance';
 import { cn } from '@/lib/utils';
-import type { SelfBalanceRow } from '../employee-balances/rows';
+import type { SelfBalanceRow } from '../balance-rows/rows';
 import { LEAVE_DETAILS_SCREEN_COLUMNS, leaveDetailsExportHref, leaveDetailsHref, leaveDetailsScreenFigures, loadLeaveDetailsScreen, type LeaveDetailsRow } from './data';
 import { LeaveDetailsPanelBody } from './panel';
 
@@ -34,7 +34,7 @@ import { LeaveDetailsPanelBody } from './panel';
  * plain text (on HR's screen they open Employee Leave Record, which employees do not have).
  *
  * ── WHICH FIGURES ─────────────────────────────────────────────────────────────────────────────────────────
- * HR's own row builder with `audience: 'self'` (app/leave/employee-balances/rows.ts). This page computes no
+ * HR's own row builder with `audience: 'self'` (app/leave/balance-rows/rows.ts). This page computes no
  * figure; every cell prints a field of the row through the shared `formatDays`, a hidden figure (Employee
  * Leave View Configuration) prints "—", exactly as HR's grid prints a figure nobody computed.
  *

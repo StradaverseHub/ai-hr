@@ -10,7 +10,7 @@ import {
   type LeaveInquiryContext,
   type LeaveManagementDetailRecords,
 } from '@/packs/leave/service';
-import { employeeBalanceRows, hasAnyFigure, type EmployeeBalanceRow } from '@/app/leave/employee-balances/rows';
+import { employeeBalanceRows, hasAnyFigure, type EmployeeBalanceRow } from '@/app/leave/balance-rows/rows';
 
 /** One overview row: Employee Balances' own row, plus the date its figures stand at and (639fc85c) the two facts that decide,
  *  with its status, whether the leave type is this employee's own (`applicableOverview`, lib/leave-entitlement-overview.ts). */

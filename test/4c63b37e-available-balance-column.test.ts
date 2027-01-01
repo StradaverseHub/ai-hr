@@ -36,7 +36,7 @@ import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base 
 import { hireEmployee } from '../core/org';
 import { leaveBalances } from '../core/read';
 import { decideLeave, requestLeave } from '../core/leave';
-import { employeeBalanceRows } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows } from '../app/leave/balance-rows/rows';
 import { formatDays } from '../lib/day-format';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -204,10 +204,10 @@ describe('4c63b37e · (a) the column is on the screen and in the export, immedia
   });
 
   it('no new read and no new call into the undated My Leave summary', () => {
-    const rows = code('app/leave/employee-balances/rows.ts');
+    const rows = code('app/leave/balance-rows/rows.ts');
     const page = code('app/leave/employee-balances/page.tsx');
     const route = code('app/leave/employee-balances/export/route.ts');
-    const inquiry = code('app/leave/employee-balances/inquiry-data.ts');
+    const inquiry = code('app/leave/balance-rows/inquiry-data.ts');
     for (const [name, src] of [
       ['rows.ts', rows],
       ['page.tsx', page],

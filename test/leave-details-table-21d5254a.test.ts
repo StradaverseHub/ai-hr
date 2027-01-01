@@ -51,8 +51,8 @@ vi.mock('@/components/leave/inquiry-note', async () => {
   return { InquiryNote: ({ children }: { children?: ReactNode }) => react.createElement('span', { 'data-note': '' }, children) };
 });
 // No stored setting hides a figure today (bcf3c0ce), and the rule that would is still in force: here it is given a switch.
-vi.mock('../app/leave/employee-balances/rows', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../app/leave/employee-balances/rows')>();
+vi.mock('../app/leave/balance-rows/rows', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../app/leave/balance-rows/rows')>();
   return {
     ...real,
     employeeBalanceRows: async (...args: Parameters<typeof real.employeeBalanceRows>) => {
@@ -72,7 +72,7 @@ import { hireEmployee } from '../core/org';
 import { formatDays, formatSignedDays } from '../lib/day-format';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { spacedDate } from '../lib/leave-details';
-import { employeeBalanceRows, selfView, type SelfBalanceRow } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows, selfView, type SelfBalanceRow } from '../app/leave/balance-rows/rows';
 import { LEAVE_DETAILS_COLUMNS, LEAVE_DETAILS_FIGURES, LEAVE_DETAILS_SCREEN_COLUMNS, leaveDetailsScreenFigures, loadLeaveDetailsScreen, type LeaveDetailsColumnId } from '../app/leave/details/data';
 import { GET as download } from '../app/leave/details/export/route';
 import LeaveDetailsPage from '../app/leave/details/page';

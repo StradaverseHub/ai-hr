@@ -299,7 +299,7 @@ describe('r279 §5: Employee Balances renders both columns, and its export canno
    * alone would have allowed. test/2a57a007-borrower-entitlement-columns.test.ts pins the behaviour.
    */
   it('the row builder carries the figure off the SAME breakdown every other figure came from — and a pooled borrower states its own 0.00', () => {
-    const rows = read('/app/leave/employee-balances/rows.ts');
+    const rows = read('/app/leave/balance-rows/rows.ts');
     // The real figure, off `row`, on the row property itself — both columns, both branches, in full.
     expect(rows).toContain('fullEntitlement: borrower ? 0 : row.fullEntitlement');
     expect(rows).toContain('ytdEntitled: borrower ? 0 : row.ytdEntitled');
