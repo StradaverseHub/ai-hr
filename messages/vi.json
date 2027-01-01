@@ -19769,7 +19769,7 @@
       "missingFigure": "Không có cho loại nghỉ phép này",
       "overviewEmpty": "Không có loại nghỉ phép nào áp dụng cho nhân viên này trong năm {year}",
       "ineligibleNotice": "{count, plural, other {# loại nghỉ phép}} mà nhân viên này không đủ điều kiện vẫn còn ngày được ghi nhận. Chúng không được liệt kê ở đây.",
-      "ineligibleLink": "Xem lại trong Số dư nhân viên",
+      "ineligibleType": "{name} (số dư {days})",
       "cycleCaption": "Năm nghỉ phép {from} – {to}",
       "borrowerShare": "Đã dùng từ số dư của {pool}: {v}",
       "borrowerPendingShare": "Đang chờ từ số dư của {pool}: {v}",
@@ -19850,8 +19850,8 @@
         "deduction_credit_expired": "Tín dụng nghỉ bù hết hạn",
         "deduction_credit_paid_out": "Tín dụng nghỉ bù đã chi trả",
         "deduction_credit_reversed": "Tín dụng nghỉ bù đã hủy",
-        "openRecords": "Mở trong Hồ sơ nghỉ phép nhân viên",
-        "more": "Hiển thị {count} bản ghi đầu. Mở Hồ sơ nghỉ phép nhân viên để xem phần còn lại.",
+        "openRecords": "Mở trong Lịch sử nghỉ phép",
+        "more": "Hiển thị {count} bản ghi đầu. Mở Lịch sử nghỉ phép để xem phần còn lại.",
         "borrowerNote": "Những ngày này được tính vào số dư của {pool}.",
         "recordsError": "Không thể tải các bản ghi này.",
         "retry": "Thử lại",
@@ -19941,7 +19941,19 @@
       "filterNone": "Không có loại nghỉ phép nào khớp với tìm kiếm hoặc bộ lọc.",
       "filterShowing": "Đang hiển thị {shown} trên {total} loại nghỉ phép",
       "ineligibleNames": "Không đủ điều kiện: {names}.",
-      "viewDetailsFor": "Xem chi tiết {type}"
+      "viewDetailsFor": "Xem chi tiết {type}",
+      "exportBalances": {
+        "button": "Xuất số dư",
+        "everyone": "Mọi nhân viên của {companies}.",
+        "everyoneOf": "Mọi nhân viên của {count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}.",
+        "names": "Hiện tên",
+        "asAt": "Tính đến ngày",
+        "department": "Phòng ban",
+        "type": "Loại nghỉ phép",
+        "dateNeeded": "Hãy chọn ngày.",
+        "close": "Đóng",
+        "file": "Số dư nghỉ phép"
+      }
     },
     "leaveReasons": {
       "pageDescription": "Duy trì một danh sách lý do mà nhân viên chọn khi đăng ký nghỉ phép.",
@@ -59115,7 +59127,7 @@
       "clearChoice": "Bỏ chọn tất cả",
       "limit": "Mỗi lần chọn được tối đa {count, number} mục.",
       "employee": "Nhân viên",
-      "employeePlaceholder": "Tên / mã",
+      "employeePlaceholder": "Tên, mã hoặc số tham chiếu",
       "moreFilters": "Bộ lọc khác",
       "appliedFrom": "Gửi đơn từ",
       "appliedTo": "Gửi đơn đến",
@@ -59257,7 +59269,8 @@
         "rejected": "Đã từ chối nghỉ phép.",
         "dates": "Đã quyết định các ngày nghỉ.",
         "cancellationApproved": "Đã duyệt hủy nghỉ phép.",
-        "cancellationRejected": "Đã từ chối hủy nghỉ phép."
+        "cancellationRejected": "Đã từ chối hủy nghỉ phép.",
+        "cancelled": "Đã hủy nghỉ phép. Nhân viên được thông báo."
       },
       "errors": {
         "invalid": "Hãy kiểm tra thông tin và thử lại.",
@@ -59271,6 +59284,23 @@
         "balance": "Số ngày phép còn lại không đủ.",
         "busy": "Đơn này đang được thay đổi. Hãy thử lại."
       }
+    },
+    "export": {
+      "button": "Xuất",
+      "statuses": "Trạng thái trong tệp",
+      "only": "{status, select, pending {Chỉ chờ duyệt} approved {Chỉ đã duyệt} rejected {Chỉ bị từ chối} other {Chỉ đã hủy}}",
+      "every": "Mọi trạng thái",
+      "note": "Bộ lọc đang dùng cũng áp dụng cho tệp.",
+      "file": "Hồ sơ nghỉ phép"
+    },
+    "cancel": {
+      "title": "Hủy đơn nghỉ này",
+      "back": "{days, plural, other {# ngày}} được hoàn lại vào {leaveType} của nhân viên. Nhân viên được thông báo.",
+      "none": "Đơn nghỉ này không trừ ngày nào nên không có ngày nào được hoàn lại. Nhân viên được thông báo.",
+      "part": "Thao tác này chỉ hủy phần này của Nghỉ khẩn cấp.",
+      "reason": "Lý do (tùy chọn)",
+      "placeholder": "Ví dụ: nhân viên yêu cầu",
+      "button": "Hủy nghỉ phép"
     }
   },
   "leaveCalendar": {

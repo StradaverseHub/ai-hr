@@ -66,6 +66,10 @@ const ROLE_PREFIX = 'role:';
 /** What waits for a decision is listed oldest application first; the others, newest first. */
 export const oldestFirst = ({ status, filters }: Pick<ApplicationStatusQuery, 'status' | 'filters'>): boolean => status === 'pending' || filters.cancelling === true;
 
+/** 0c66303a — the reference the search asks for: the start of the request's id, of which the screens print the first eight characters, with
+ *  or without the # they print it with. Null when the search cannot be one. */
+export const referenceOf = (q: string): string | null => /^#?([0-9a-f-]{4,36})$/i.exec(q)?.[1]?.toLowerCase() ?? null;
+
 /** The filters in use, each counted once: all of them, and those that stand under More Filters. */
 export function applicationFiltersInUse(f: ApplicationStatusFilters): { all: number; more: number } {
   const used = (...values: unknown[]) => values.filter((value) => value !== undefined).length;
@@ -161,6 +165,21 @@ export function applicationStatusHref(query: ApplicationStatusQuery, over: Addre
   set('request', requestId);
   const qs = out.toString();
   return qs ? `${APPLICATION_STATUS_PATH}?${qs}` : APPLICATION_STATUS_PATH;
+}
+
+/** 0c66303a — the file of leave records: the filters in use, for the status shown or (`every`) for all four. */
+export const APPLICATION_RECORDS_PATH = `${APPLICATION_STATUS_PATH}/export`;
+export function applicationRecordsHref(query: ApplicationStatusQuery, { every, format }: { every: boolean; format: 'csv' | 'xlsx' }): string {
+  const out = new URLSearchParams(applicationStatusHref({ ...query, page: { ...query.page, size: 25 } }, { page: null, requestId: null }).split('?')[1]);
+  if (every) out.set('statuses', 'all');
+  out.set('format', format);
+  return `${APPLICATION_RECORDS_PATH}?${out.toString()}`;
+}
+export function parseApplicationRecordsQuery(sp: InquiryParams): { query: ApplicationStatusQuery; every: boolean; format: 'csv' | 'xlsx' } {
+  const { statuses, format = 'csv', ...view } = sp;
+  if (statuses !== undefined && statuses !== 'all') throw new InquiryQueryError('Invalid statuses');
+  if (format !== 'csv' && format !== 'xlsx') throw new InquiryQueryError('Invalid format');
+  return { query: parseApplicationStatusQuery(view), every: statuses === 'all', format };
 }
 
 // ── What the list and the panel print ────────────────────────────────────────────────────────────────────────────────

@@ -19769,7 +19769,7 @@
       "missingFigure": "ไม่มีสำหรับประเภทการลานี้",
       "overviewEmpty": "ไม่มีประเภทการลาที่ใช้กับพนักงานนี้สำหรับปี {year}",
       "ineligibleNotice": "{count, plural, other {# ประเภทการลา}}ที่พนักงานนี้ไม่มีสิทธิ์ยังมีวันที่บันทึกไว้ ซึ่งไม่ได้แสดงไว้ที่นี่",
-      "ineligibleLink": "ตรวจสอบในยอดคงเหลือของพนักงาน",
+      "ineligibleType": "{name} (คงเหลือ {days})",
       "cycleCaption": "ปีการลา {from} – {to}",
       "borrowerShare": "ใช้จากยอดของ {pool}: {v}",
       "borrowerPendingShare": "รออนุมัติจากยอดของ {pool}: {v}",
@@ -19850,8 +19850,8 @@
         "deduction_credit_expired": "เครดิตทดแทนหมดอายุ",
         "deduction_credit_paid_out": "จ่ายเครดิตทดแทนแล้ว",
         "deduction_credit_reversed": "ยกเลิกเครดิตทดแทนแล้ว",
-        "openRecords": "เปิดในบันทึกการลาของพนักงาน",
-        "more": "แสดง {count} รายการแรก เปิดบันทึกการลาของพนักงานเพื่อดูส่วนที่เหลือ",
+        "openRecords": "เปิดในประวัติการลา",
+        "more": "แสดง {count} รายการแรก เปิดประวัติการลาเพื่อดูส่วนที่เหลือ",
         "borrowerNote": "วันเหล่านี้นับในยอดของ {pool}",
         "recordsError": "ไม่สามารถโหลดรายการเหล่านี้ได้",
         "retry": "ลองอีกครั้ง",
@@ -19941,7 +19941,19 @@
       "filterNone": "ไม่มีประเภทการลาที่ตรงกับการค้นหาหรือตัวกรอง",
       "filterShowing": "แสดง {shown} จาก {total} ประเภทการลา",
       "ineligibleNames": "ไม่มีสิทธิ์: {names}",
-      "viewDetailsFor": "ดูรายละเอียดของ {type}"
+      "viewDetailsFor": "ดูรายละเอียดของ {type}",
+      "exportBalances": {
+        "button": "ส่งออกยอดวันลา",
+        "everyone": "พนักงานทุกคนของ {companies}",
+        "everyoneOf": "พนักงานทุกคนของ {count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}",
+        "names": "แสดงชื่อ",
+        "asAt": "ณ วันที่",
+        "department": "แผนก",
+        "type": "ประเภทการลา",
+        "dateNeeded": "เลือกวันที่",
+        "close": "ปิด",
+        "file": "ยอดวันลา"
+      }
     },
     "leaveReasons": {
       "pageDescription": "จัดการรายการเหตุผลเดียวที่พนักงานเลือกเมื่อยื่นขอลา",
@@ -59115,7 +59127,7 @@
       "clearChoice": "ล้างทั้งหมด",
       "limit": "เลือกได้ครั้งละไม่เกิน {count, number} รายการ",
       "employee": "พนักงาน",
-      "employeePlaceholder": "ชื่อหรือรหัส",
+      "employeePlaceholder": "ชื่อ รหัส หรือเลขอ้างอิง",
       "moreFilters": "ตัวกรองเพิ่มเติม",
       "appliedFrom": "ยื่นตั้งแต่",
       "appliedTo": "ยื่นถึง",
@@ -59257,7 +59269,8 @@
         "rejected": "ปฏิเสธการลาแล้ว",
         "dates": "ตัดสินใจวันที่ลาแล้ว",
         "cancellationApproved": "อนุมัติการยกเลิกการลาแล้ว",
-        "cancellationRejected": "ปฏิเสธการยกเลิกการลาแล้ว"
+        "cancellationRejected": "ปฏิเสธการยกเลิกการลาแล้ว",
+        "cancelled": "ยกเลิกการลาแล้ว และแจ้งพนักงานให้ทราบ"
       },
       "errors": {
         "invalid": "โปรดตรวจสอบรายละเอียดแล้วลองอีกครั้ง",
@@ -59271,6 +59284,23 @@
         "balance": "วันลาคงเหลือไม่เพียงพอ",
         "busy": "คำขอนี้กำลังถูกแก้ไขอยู่ โปรดลองอีกครั้ง"
       }
+    },
+    "export": {
+      "button": "ส่งออก",
+      "statuses": "สถานะในไฟล์",
+      "only": "{status, select, pending {เฉพาะรออนุมัติ} approved {เฉพาะอนุมัติแล้ว} rejected {เฉพาะปฏิเสธแล้ว} other {เฉพาะยกเลิกแล้ว}}",
+      "every": "ทุกสถานะ",
+      "note": "ตัวกรองที่ใช้อยู่มีผลกับไฟล์ด้วย",
+      "file": "บันทึกการลา"
+    },
+    "cancel": {
+      "title": "ยกเลิกการลานี้",
+      "back": "คืน {days, plural, other {# วัน}} ให้ {leaveType} ของพนักงาน และแจ้งพนักงานให้ทราบ",
+      "none": "การลานี้ไม่ได้หักวัน จึงไม่มีวันที่ต้องคืน และจะแจ้งพนักงานให้ทราบ",
+      "part": "รายการนี้ยกเลิกเฉพาะส่วนนี้ของการลาฉุกเฉิน",
+      "reason": "เหตุผล (ไม่บังคับ)",
+      "placeholder": "เช่น พนักงานขอยกเลิก",
+      "button": "ยกเลิกการลา"
     }
   },
   "leaveCalendar": {

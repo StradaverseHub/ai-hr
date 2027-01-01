@@ -19769,7 +19769,7 @@
       "missingFigure": "此假期类型不适用",
       "overviewEmpty": "{year} 年没有适用于该员工的假期类型",
       "ineligibleNotice": "该员工不符合资格的 {count, plural, other {# 种假期类型}} 仍有记录的天数，此处未列出。",
-      "ineligibleLink": "在员工假期余额中查看",
+      "ineligibleType": "{name}（余额 {days}）",
       "cycleCaption": "假期年度 {from} – {to}",
       "borrowerShare": "从 {pool} 余额中使用：{v}",
       "borrowerPendingShare": "从 {pool} 余额中待批：{v}",
@@ -19850,8 +19850,8 @@
         "deduction_credit_expired": "替假额度已过期",
         "deduction_credit_paid_out": "替假额度已支付",
         "deduction_credit_reversed": "替假额度已撤销",
-        "openRecords": "在员工假期记录中打开",
-        "more": "显示前 {count} 条。其余请在员工假期记录中查看。",
+        "openRecords": "在假期历史中打开",
+        "more": "显示前 {count} 条。其余请在假期历史中查看。",
         "borrowerNote": "这些天数计入 {pool} 的余额。",
         "recordsError": "无法加载这些记录。",
         "retry": "重试",
@@ -19941,7 +19941,19 @@
       "filterNone": "没有符合搜索或筛选条件的假期类型。",
       "filterShowing": "显示 {total} 个假期类型中的 {shown} 个",
       "ineligibleNames": "不符合资格：{names}。",
-      "viewDetailsFor": "查看{type}详情"
+      "viewDetailsFor": "查看{type}详情",
+      "exportBalances": {
+        "button": "导出余额",
+        "everyone": "{companies} 的所有员工。",
+        "everyoneOf": "{count, plural, one {# 家[[legalEntity.oneLower]]} other {# 家[[legalEntity.otherLower]]}}的所有员工。",
+        "names": "显示名称",
+        "asAt": "截至日期",
+        "department": "部门",
+        "type": "假期类型",
+        "dateNeeded": "请选择日期。",
+        "close": "关闭",
+        "file": "假期余额"
+      }
     },
     "leaveReasons": {
       "pageDescription": "维护一份员工申请休假时可选择的原因列表。",
@@ -59115,7 +59127,7 @@
       "clearChoice": "全部清除",
       "limit": "一次最多可选 {count, number} 个。",
       "employee": "员工",
-      "employeePlaceholder": "姓名或编号",
+      "employeePlaceholder": "姓名、编号或参考号",
       "moreFilters": "更多筛选",
       "appliedFrom": "申请日期起",
       "appliedTo": "申请日期止",
@@ -59257,7 +59269,8 @@
         "rejected": "休假已驳回。",
         "dates": "休假日期已决定。",
         "cancellationApproved": "休假取消已批准。",
-        "cancellationRejected": "休假取消已驳回。"
+        "cancellationRejected": "休假取消已驳回。",
+        "cancelled": "休假已取消，并会通知该员工。"
       },
       "errors": {
         "invalid": "请检查信息后重试。",
@@ -59271,6 +59284,23 @@
         "balance": "假期余额不足。",
         "busy": "此申请正在被更改，请重试。"
       }
+    },
+    "export": {
+      "button": "导出",
+      "statuses": "文件包含的状态",
+      "only": "{status, select, pending {仅待审} approved {仅已批准} rejected {仅已驳回} other {仅已取消}}",
+      "every": "所有状态",
+      "note": "当前使用的筛选条件也适用于文件。",
+      "file": "假期记录"
+    },
+    "cancel": {
+      "title": "取消此休假",
+      "back": "{days, plural, other {# 天}}将退回该员工的{leaveType}，并会通知该员工。",
+      "none": "此休假没有扣除天数，因此没有天数退回。会通知该员工。",
+      "part": "这只会取消紧急假的这一部分。",
+      "reason": "原因（可选）",
+      "placeholder": "例如：应员工要求",
+      "button": "取消休假"
     }
   },
   "leaveCalendar": {

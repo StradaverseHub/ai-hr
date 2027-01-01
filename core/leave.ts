@@ -9525,8 +9525,9 @@ async function applyLeaveCancellationApprovalTx(
 export async function adminCancelLeave(
   ctx: SessionContext,
   p: { leaveRequestId: string; reason?: string; cancelledByEmploymentId?: string },
+  existingTx?: Tx,
 ): Promise<{ previousStatus: 'pending' | 'approved'; restoredDays: number }> {
-  return withTenant(ctx, async (tx) => {
+  return withLeaveTx(ctx, existingTx, async (tx) => {
     // HR-only. isAdmin() = hr_admin OR super_admin; a manager (or any other role) is refused here.
     if (!isAdmin(ctx)) {
       throw new LeaveCancellationNotAllowedError('only an HR administrator can cancel leave on behalf of an employee', 'admin_only');
@@ -15279,6 +15280,7 @@ export async function reprojectEntitlementForLeaveTypeCohort(
 export async function listEntitlementRecalcAudit(
   ctx: SessionContext,
   employmentId: string,
+  existingTx?: Tx,
 ): Promise<
   {
     id: string;
@@ -15303,7 +15305,7 @@ export async function listEntitlementRecalcAudit(
     createdAt: string;
   }[]
 > {
-  return withTenant(ctx, async (tx) => {
+  return withLeaveTx(ctx, existingTx, async (tx) => {
     const previousGrade = aliasedTable(jobGrade, 'previous_grade');
     const newGrade = aliasedTable(jobGrade, 'new_grade');
     const rows = await tx

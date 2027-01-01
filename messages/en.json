@@ -19769,7 +19769,7 @@
       "missingFigure": "Not available for this leave type",
       "overviewEmpty": "No leave types apply to this employee for {year}",
       "ineligibleNotice": "{count, plural, one {# leave type} other {# leave types}} this employee is not eligible for still {count, plural, one {has} other {have}} days recorded. They are not listed here.",
-      "ineligibleLink": "Review in Employee Balances",
+      "ineligibleType": "{name} (balance {days})",
       "cycleCaption": "Leave year {from} – {to}",
       "borrowerShare": "Used from {pool}'s balance: {v}",
       "borrowerPendingShare": "Pending from {pool}'s balance: {v}",
@@ -19850,8 +19850,8 @@
         "deduction_credit_expired": "Replacement credit expired",
         "deduction_credit_paid_out": "Replacement credit paid out",
         "deduction_credit_reversed": "Replacement credit reversed",
-        "openRecords": "Open in Employee Leave Record",
-        "more": "Showing the first {count}. Open Employee Leave Record for the rest.",
+        "openRecords": "Open in Leave History",
+        "more": "Showing the first {count}. Open Leave History for the rest.",
         "borrowerNote": "These days are counted in {pool}'s balance.",
         "recordsError": "These records could not be loaded.",
         "retry": "Retry",
@@ -19941,7 +19941,19 @@
       "filterNone": "No leave types match the search or filter.",
       "filterShowing": "Showing {shown} of {total} leave types",
       "ineligibleNames": "Not eligible: {names}.",
-      "viewDetailsFor": "View details for {type}"
+      "viewDetailsFor": "View details for {type}",
+      "exportBalances": {
+        "button": "Export Balances",
+        "everyone": "All employees of {companies}.",
+        "everyoneOf": "All employees of {count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}.",
+        "names": "Show the names",
+        "asAt": "As At Date",
+        "department": "Department",
+        "type": "Leave Type",
+        "dateNeeded": "Choose a date.",
+        "close": "Close",
+        "file": "Leave balances"
+      }
     },
     "leaveReasons": {
       "pageDescription": "Keep one list of reasons employees choose from when they apply for leave.",
@@ -59115,7 +59127,7 @@
       "clearChoice": "Clear all",
       "limit": "Up to {count, number} can be chosen at a time.",
       "employee": "Employee",
-      "employeePlaceholder": "Name or ID",
+      "employeePlaceholder": "Name, ID or reference",
       "moreFilters": "More Filters",
       "appliedFrom": "Applied from",
       "appliedTo": "Applied to",
@@ -59257,7 +59269,8 @@
         "rejected": "Leave rejected.",
         "dates": "Leave dates decided.",
         "cancellationApproved": "Leave cancellation approved.",
-        "cancellationRejected": "Leave cancellation rejected."
+        "cancellationRejected": "Leave cancellation rejected.",
+        "cancelled": "Leave cancelled. The employee is informed."
       },
       "errors": {
         "invalid": "Check the details and try again.",
@@ -59271,6 +59284,23 @@
         "balance": "The leave balance is not enough.",
         "busy": "This request is being changed at the moment. Try again."
       }
+    },
+    "export": {
+      "button": "Export",
+      "statuses": "Statuses in the file",
+      "only": "{status, select, pending {Pending only} approved {Approved only} rejected {Rejected only} other {Cancelled only}}",
+      "every": "All statuses",
+      "note": "The filters in use also apply to the file.",
+      "file": "Leave records"
+    },
+    "cancel": {
+      "title": "Cancel this leave",
+      "back": "{days, plural, one {# day goes} other {# days go}} back to the employee's {leaveType}. The employee is informed.",
+      "none": "No days were taken for this leave, so none go back. The employee is informed.",
+      "part": "This cancels only this part of the Emergency Leave.",
+      "reason": "Reason (optional)",
+      "placeholder": "For example: asked by the employee",
+      "button": "Cancel Leave"
     }
   },
   "leaveCalendar": {

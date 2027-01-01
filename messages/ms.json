@@ -19769,7 +19769,7 @@
       "missingFigure": "Tiada untuk jenis cuti ini",
       "overviewEmpty": "Tiada jenis cuti yang terpakai kepada pekerja ini untuk {year}",
       "ineligibleNotice": "{count, plural, other {# jenis cuti}} yang pekerja ini tidak layak masih mempunyai hari yang direkodkan. Ia tidak disenaraikan di sini.",
-      "ineligibleLink": "Semak dalam Baki Pekerja",
+      "ineligibleType": "{name} (baki {days})",
       "cycleCaption": "Tahun cuti {from} – {to}",
       "borrowerShare": "Digunakan daripada baki {pool}: {v}",
       "borrowerPendingShare": "Menunggu daripada baki {pool}: {v}",
@@ -19850,8 +19850,8 @@
         "deduction_credit_expired": "Kredit ganti luput",
         "deduction_credit_paid_out": "Kredit ganti dibayar",
         "deduction_credit_reversed": "Kredit ganti dibatalkan",
-        "openRecords": "Buka dalam Rekod Cuti Pekerja",
-        "more": "Menunjukkan {count} yang pertama. Buka Rekod Cuti Pekerja untuk selebihnya.",
+        "openRecords": "Buka dalam Sejarah Cuti",
+        "more": "Menunjukkan {count} yang pertama. Buka Sejarah Cuti untuk selebihnya.",
         "borrowerNote": "Hari-hari ini dikira dalam baki {pool}.",
         "recordsError": "Rekod ini tidak dapat dimuatkan.",
         "retry": "Cuba lagi",
@@ -19941,7 +19941,19 @@
       "filterNone": "Tiada jenis cuti yang sepadan dengan carian atau penapis.",
       "filterShowing": "Menunjukkan {shown} daripada {total} jenis cuti",
       "ineligibleNames": "Tidak layak: {names}.",
-      "viewDetailsFor": "Lihat butiran {type}"
+      "viewDetailsFor": "Lihat butiran {type}",
+      "exportBalances": {
+        "button": "Eksport Baki",
+        "everyone": "Semua pekerja {companies}.",
+        "everyoneOf": "Semua pekerja {count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}.",
+        "names": "Tunjukkan nama",
+        "asAt": "Setakat Tarikh",
+        "department": "Jabatan",
+        "type": "Jenis Cuti",
+        "dateNeeded": "Pilih tarikh.",
+        "close": "Tutup",
+        "file": "Baki cuti"
+      }
     },
     "leaveReasons": {
       "pageDescription": "Simpan satu senarai sebab yang dipilih oleh pekerja semasa memohon cuti.",
@@ -59115,7 +59127,7 @@
       "clearChoice": "Kosongkan semua",
       "limit": "Sehingga {count, number} boleh dipilih pada satu masa.",
       "employee": "Pekerja",
-      "employeePlaceholder": "Nama / ID",
+      "employeePlaceholder": "Nama, ID atau rujukan",
       "moreFilters": "Penapis Lain",
       "appliedFrom": "Dimohon dari",
       "appliedTo": "Dimohon hingga",
@@ -59257,7 +59269,8 @@
         "rejected": "Cuti ditolak.",
         "dates": "Tarikh cuti telah diputuskan.",
         "cancellationApproved": "Pembatalan cuti diluluskan.",
-        "cancellationRejected": "Pembatalan cuti ditolak."
+        "cancellationRejected": "Pembatalan cuti ditolak.",
+        "cancelled": "Cuti dibatalkan. Pekerja dimaklumkan."
       },
       "errors": {
         "invalid": "Semak butiran dan cuba lagi.",
@@ -59271,6 +59284,23 @@
         "balance": "Baki cuti tidak mencukupi.",
         "busy": "Permohonan ini sedang diubah sekarang. Cuba lagi."
       }
+    },
+    "export": {
+      "button": "Eksport",
+      "statuses": "Status dalam fail",
+      "only": "{status, select, pending {Tertangguh sahaja} approved {Diluluskan sahaja} rejected {Ditolak sahaja} other {Dibatalkan sahaja}}",
+      "every": "Semua status",
+      "note": "Penapis yang digunakan turut terpakai pada fail.",
+      "file": "Rekod cuti"
+    },
+    "cancel": {
+      "title": "Batalkan cuti ini",
+      "back": "{days, plural, other {# hari}} dikembalikan kepada {leaveType} pekerja. Pekerja dimaklumkan.",
+      "none": "Tiada hari ditolak untuk cuti ini, jadi tiada yang dikembalikan. Pekerja dimaklumkan.",
+      "part": "Ini membatalkan bahagian Cuti Kecemasan ini sahaja.",
+      "reason": "Sebab (pilihan)",
+      "placeholder": "Contohnya: diminta oleh pekerja",
+      "button": "Batal Cuti"
     }
   },
   "leaveCalendar": {
