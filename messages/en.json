@@ -36391,7 +36391,16 @@
           "movedOut": "{out} who {out, plural, one {was} other {were}} a Star or Super Star last year {out, plural, one {is} other {are}} not now.",
           "topDept": "{best} Stars and Super Stars sit in one department, {place}: the most of any department.",
           "topDeptTied": "{count} departments share the most Stars and Super Stars, {best} each, among them {place}.",
-          "bgShare": "{share} of {group} is a Star or Super Star ({stars} of {people}), the highest share of any group. Across the group it is {whole} ({allStars} of {all})."
+          "bgShare": "{share} of {group} is a Star or Super Star ({stars} of {people}), the highest share of any group. Across the group it is {whole} ({allStars} of {all}).",
+          "movedInThen": "{first} {first, plural, one {is} other {are}} a Star or Super Star for the first time in {now}.",
+          "movedBothThen": "{first} {first, plural, one {is} other {are}} a Star or Super Star for the first time in {now}; {out} who {out, plural, one {was} other {were}} in {ago} {out, plural, one {is} other {are}} not now.",
+          "movedOutThen": "{out} who {out, plural, one {was} other {were}} a Star or Super Star in {ago} {out, plural, one {is} other {are}} not now.",
+          "yearEnd": "{year} Year-End",
+          "stampRecords": "Counted from the {cycle} talent statuses in Group People’s records",
+          "source": "Latest released: {cycle}",
+          "sourceReleased": "Latest released: {cycle} · released to leaders {date}",
+          "sourceRecords": "Latest released: {cycle}, from Group People’s records",
+          "sourceNext": "the {cycle} shows here once released to leaders"
         }
       }
     },

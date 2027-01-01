@@ -948,6 +948,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23432,version:'7',when:1795495020600,tag:'20600_onehr_chair_talent_past',breakpoints:true},
  {idx:23433,version:'7',when:1795495020601,tag:'20601_onehr_chair_question_words',breakpoints:true},
  {idx:23434,version:'7',when:1795495020602,tag:'20602_onehr_gradeh_conversation',breakpoints:true},
+ {idx:23435,version:'7',when:1795495020603,tag:'20603_onehr_chair_talent_last',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2988,6 +2989,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 20600 to 20602: his earlier Year-Ends, the words of his questions in the log, and the Grade H helper's kept conversations.
    {fn:'app.onehr_chair_talent_past(boolean)',app:true},
    {fn:'app.onehr_chair_chat_ask(text)',app:true},
+   {fn:'app.onehr_chair_talent_rows(integer[],integer,integer,integer)',app:false},
+   {fn:'app.onehr_chair_talent_last()',app:true},
    {fn:'app.onehr_gradeh_chat_mine(uuid,text,uuid)',app:false},
    {fn:'app.onehr_gradeh_chat_save(uuid,text,uuid,text,text,jsonb)',app:true},
    {fn:'app.onehr_gradeh_chat(uuid,text,uuid)',app:true},

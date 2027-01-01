@@ -739,6 +739,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:23432,version:'7',when:1795495020600,tag:'20600_onehr_chair_talent_past',breakpoints:true},
  {idx:23433,version:'7',when:1795495020601,tag:'20601_onehr_chair_question_words',breakpoints:true},
  {idx:23434,version:'7',when:1795495020602,tag:'20602_onehr_gradeh_conversation',breakpoints:true},
+ {idx:23435,version:'7',when:1795495020603,tag:'20603_onehr_chair_talent_last',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

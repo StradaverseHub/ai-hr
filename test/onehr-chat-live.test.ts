@@ -100,6 +100,43 @@ describe('the Executive Chairman\'s earlier Year-Ends', () => {
     await release(3, 2);
     expect((await past(people.chair.ctx, false))!.rows[0]).toMatchObject({ id: 2, year: 2025, status: 'Super Star', performance: 'OU', potential: 'High', imported: false });
   });
+  type Last = { year: number; records: boolean; label: string | null; released_at: string | null; next: string | null; people: Record<string, unknown>[]; past: { id: number; year: number; status: string }[] } | null;
+  const last = (ctx: SessionContext) => one<Last>(ctx, sql`app.onehr_chair_talent_last()`);
+  it('before the first release, the insight has the latest released Year-End, without a name, for him alone', async () => {
+    await load(base.tenantId, 'talent_status_history', [star(1, 2, 2024), star(2, 2, 2022), star(3, 2, 2021), star(4, 2, 2020)].concat([1, 3, 4, 5, 6, 7, 8].map((id) => star(10 + id, id, 2025))));
+    await pins(3, 2); await release(3, 2);
+    const got = await last(people.chair.ctx);
+    // Released to leaders comes before a newer or equal record; three years back; only the people of his chat.
+    expect(got).toMatchObject({ year: 2025, records: false, label: 'FY2025 Year-End', next: 'FY2026 Year-End', released_at: expect.any(String) });
+    expect(got!.people).toEqual([{ id: 2, group: 'BGA', company: 'CoA', department: 'D1', status: 'Super Star' }]);
+    expect(got!.past.map((r) => [r.id, r.year])).toEqual([[2, 2024], [2, 2022]]);
+    for (const [who, ctx] of everyoneElse(['chair'])) expect(await last(ctx), who).toBeNull();
+    expect(await last(adminCtx(other))).toBeNull();
+    await expect(withTenant(people.chair.ctx, (tx) => tx.execute(sql`select * from app.onehr_chair_talent_rows(array[2], 2020, 2025, 5)`))).rejects.toThrow();
+    await release(5, 3);
+    expect(await last(people.chair.ctx)).toBeNull();
+  });
+  it('with nothing released to leaders, it has Group People\'s newest records, and never a result not yet released', async () => {
+    await pins(3, 2); await pins(5, 2);
+    expect(await last(people.chair.ctx)).toBeNull();
+    await load(base.tenantId, 'talent_status_history', [star(1, 2, 2024), star(2, 3, 2024), star(3, 3, 2023), star(4, 2, 2026), star(5, 2, 2025, { ended_at: '2026-01-01' }), star(6, 3, 2025, { source: 'onehr' })]
+      .concat([1, 4, 5, 6, 7, 8].map((id) => star(10 + id, id, 2024))));
+    const got = await last(people.chair.ctx);
+    expect(got).toMatchObject({ year: 2024, records: true, label: null, released_at: null, next: 'FY2026 Year-End', past: [{ id: 3, year: 2023, status: 'Star' }] });
+    expect(got!.people.map((p) => p.id)).toEqual([2, 3]);
+  });
+  it('closes to a Chairman whose seat has ended, and to an agent login', async () => {
+    await load(base.tenantId, 'talent_status_history', [star(1, 2, 2025)]);
+    const chat = [sql`app.onehr_chair_talent_past(false)`, sql`app.onehr_chair_talent_last()`, sql`app.onehr_chair_chat_ask('Who is ready?')`];
+    for (const q of chat) expect(await one(people.chair.ctx, q)).not.toBeNull();
+    const [agent] = await own(sql`insert into app.ai_agent_principal(tenant_id) values (${base.tenantId}) on conflict (tenant_id) do update set tenant_id=excluded.tenant_id returning id`);
+    for (const q of [...chat, sql`app.onehr_chair_talent_past(true)`]) expect(await withTenant(signedOut(), async (tx) => {
+      await tx.execute(sql`select set_config('app.agent_principal_id', ${agent!.id as string}, true), set_config('app.roles', '', true)`);
+      return (await tx.execute<{ who: unknown; v: unknown }>(sql`select app.current_agent_principal() as who, (${q}) as v`))[0]!;
+    })).toEqual({ who: agent!.id, v: null });
+    await own(sql`update performance_chair_seat set valid_from=(now() at time zone 'Asia/Kuala_Lumpur')::date-30, valid_to=(now() at time zone 'Asia/Kuala_Lumpur')::date-1 where tenant_id=${base.tenantId}`);
+    for (const q of [...chat, sql`app.onehr_chair_talent_past(true)`]) expect(await one(people.chair.ctx, q)).toBeNull();
+  });
   it('keeps the first 200 characters of a question where only the super admin reads it', async () => {
     const asked = (ctx: SessionContext) => withTenant(ctx, async (tx) => [...await tx.execute<{ q: string }>(sql`select payload->>'question' as q from domain_event where event_type='onehr.chair-talent-asked'`)].map((r) => r.q));
     expect(await one(people.chair.ctx, sql`app.onehr_chair_chat_ask(${'x'.repeat(300)})`)).toBe(true);

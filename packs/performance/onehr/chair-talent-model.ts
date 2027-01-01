@@ -5,7 +5,7 @@
  * and a result not released to leaders. Earlier Year-Ends' talent status comes in from app.onehr_chair_talent_past, for him alone. */
 import { careerRoutes, requiredSkills, resolveTechnicalProfile } from './career-model';
 import { PM_LABEL_NAMES } from './yearend-tbox-round2-read-service';
-import type { ChairPerson, ChairReview } from './chair-review-model';
+import { releaseDay, type ChairPerson, type ChairRead, type ChairReview } from './chair-review-model';
 import type { Policy } from './model';
 import { AGENT_SCOPE_GUARD } from './midyear-agent-text';
 import { properName } from './source-guards';
@@ -32,6 +32,10 @@ export type KeyRule = { years: number; grade: number; sole: boolean };
 export type Talent = { year: number; status: string; performance: string; potential: string; imported: boolean };
 /** Earlier Year-Ends, as app.onehr_chair_talent_past gives them: newest first for each person, his own reach only. `ref` is the newest. */
 export type TalentPast = { ref: number | null; rows: { id: number; year: number; status: string; performance: string | null; potential: string | null; imported: boolean }[] };
+/** The Year-End the insight falls back to before this one's first release (app.onehr_chair_talent_last): `records` when it is Group People's
+ * records and not a release. Nobody is named in it. */
+export type TalentLast = { year: number; records: boolean; label: string | null; released_at: string | null; next: string | null;
+  people: { id: number; group: string; company: string | null; department: string | null; status: string }[]; past: { id: number; year: number; status: string }[] };
 export const NO_PAST: TalentPast = { ref: null, rows: [] };
 type Person = {
   id: number; employment: string; name: string; eid: string; title: string; rawTitle: string; department: string; grade: number;
@@ -472,7 +476,7 @@ export const chairTalentLeaks = (reply: unknown): boolean => {
 };
 
 // ---- the insight --------------------------------------------------------------------------------------------------------------
-export type ChairFinding = { key: 'run3' | 'topDept' | 'bgShare' | 'moved'; figure: string; sentence: string; n: number; show: string };
+export type ChairFinding = { key: 'run3' | 'topDept' | 'bgShare' | 'moved'; figure: string; sentence: string; n: number; /** Opens the people behind it; null for an earlier Year-End, whose people are not on the box. */ show: string | null };
 const n = (v: number) => v.toLocaleString('en-US');
 const talented = (p: ChairPerson) => STARS.has(p.category);
 /** The department, or departments level with it, holding the most Stars and Super Stars. */
@@ -496,8 +500,10 @@ function againstPast(r: ChairReview, year: number | null, past: TalentPast) {
     out: r.people.filter((p) => !talented(p) && was(p, 1)),
   };
 }
-/** `_chair_insight_compute`. Counts of released final bands in fixed sentences: no model words them. Null while nothing is released. */
-export function chairInsight(r: ChairReview, year: number | null, past: TalentPast, say: Say): { title: string; stamp: string; items: ChairFinding[] } | null {
+export type ChairInsightCard = { title: string; stamp: string; /** Which Year-End it is, when it is not this one. */ source: string | null; items: ChairFinding[] };
+/** `_chair_insight_compute`. Counts of released final bands in fixed sentences: no model words them. Null while nothing is released.
+ * `earlier`: these are an earlier Year-End's, so the sentences name their year. */
+export function chairInsight(r: ChairReview, year: number | null, past: TalentPast, say: Say, earlier = false): ChairInsightCard | null {
   const items: ChairFinding[] = [], { best, tied, label } = topDepartments(r), { run, first, out } = againstPast(r, year, past);
   if (run.length) {
     const by = new Map<string, number>();
@@ -524,10 +530,29 @@ export function chairInsight(r: ChairReview, year: number | null, past: TalentPa
   }
   if (first.length || out.length) {
     items.push({ key: 'moved', figure: String(first.length || out.length), n: first.length + out.length, show: '?show=moved#chair-show',
-      sentence: say(!first.length ? 'insight.movedOut' : out.length ? 'insight.movedBoth' : 'insight.movedIn', { first: first.length, out: out.length }) });
+      sentence: say(`insight.${!first.length ? 'movedOut' : out.length ? 'movedBoth' : 'movedIn'}${earlier ? 'Then' : ''}`, { first: first.length, out: out.length, ...(earlier ? { now: String(year), ago: String(year! - 1) } : {}) }) });
   }
   if (!items.length) return null;
-  return { title: say('insight.title', { cycle: r.cycle ?? '' }), stamp: r.releasedAt ? say('insight.stampReleased', { date: r.releasedAt }) : say('insight.stamp'), items };
+  return { title: say('insight.title', { cycle: r.cycle ?? '' }), stamp: r.releasedAt ? say('insight.stampReleased', { date: r.releasedAt }) : say('insight.stamp'), source: null, items };
+}
+/** `_chair_talent_view` past its first step: the same findings over the latest released Year-End, its source named and nothing to open. */
+export function chairLastInsight(last: TalentLast, joins: ChairRead['joins'], say: Say): ChairInsightCard | null {
+  const maps = displayMapOf({ w: { users: [], calib_unit_joins: joins as never }, calibu: false, cache: new Map() });
+  const people = last.people.map((p): ChairPerson => ({ id: p.id, name: '', employeeId: '', title: '', group: p.group, unit: p.company ?? '',
+    company: displayCompany(maps, p.group, p.company) ?? '', department: p.department ?? '', grade: null, performance: '', potential: '', category: p.status, noModerator: false }));
+  const groups = [...new Set(people.map((p) => p.group))].map((key): ChairReview['groups'][number] => {
+    const own = people.filter((p) => p.group === key), count = (category: string) => own.filter((p) => p.category === category).length;
+    const [superStar, star, pip] = [count('Super Star'), count('Star'), count('PIP/Improvement')];
+    return { key, label: displayBg(maps, key) || key, released: true, n: own.length, superStar, star, pip, solidCore: own.length - superStar - star - pip,
+      units: [...new Map(own.filter((p) => p.unit).map((p) => [p.unit, { key: p.unit, label: p.company || p.unit, locked: false, n: 0 }])).values()] };
+  });
+  const label = last.label ?? say('insight.yearEnd', { year: String(last.year) }), releasedAt = releaseDay(last.released_at);
+  const found = chairInsight({ cycle: label, releasedAt, people, groups }, last.year,
+    { ref: last.year, rows: last.past.map((h) => ({ ...h, performance: null, potential: null, imported: last.records })) }, say, true);
+  if (!found) return null;
+  const source = [last.records ? say('insight.sourceRecords', { cycle: label }) : releasedAt ? say('insight.sourceReleased', { cycle: label, date: releasedAt }) : say('insight.source', { cycle: label }),
+    last.next ? say('insight.sourceNext', { cycle: last.next }) : ''].filter(Boolean).join(' · ');
+  return { ...found, source, stamp: last.records ? say('insight.stampRecords', { cycle: label }) : found.stamp, items: found.items.map((i) => ({ ...i, show: null })) };
 }
 /** The people an insight's link narrows the box to, or null when the link names no finding. */
 export function insightPeople(r: ChairReview, year: number | null, past: TalentPast, show: string | undefined): ReadonlySet<number> | null {
