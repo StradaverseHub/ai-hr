@@ -336,7 +336,7 @@ describe('Leave Details panel: the inline expand is still a Radix right side-she
 describe('Leave Details panel: the employee and HR inquiry owners feed summary + visual', () => {
   const PAGES = [
     ['/components/leave/my-leave-dashboard.tsx', 'LeaveDetailsPanel', 'visual={{', 'summary={{ available: selected.breakdown.totalAvailable }}'],
-    ['/app/leave/employee-balances/page.tsx', 'EntitlementBreakdown', 'visual={r.visual}', 'summary={{ available: r.available }}'],
+    ['/app/admin/leave-config/leave-management/entitlement-details.tsx', 'EntitlementBreakdown', 'visual={row.visual}', 'summary={{ available: row.available }}'],
   ] as const;
   for (const [p, component, visual, summary] of PAGES) {
     it(`${p} passes the authoritative summary and visual to the panel`, () => {
@@ -399,7 +399,7 @@ describe('Leave Details panel: the employee and HR inquiry owners feed summary +
     expect(read('/components/leave/my-leave-dashboard.tsx')).not.toContain('hrExplanation');
     // 39306a9e: Personnel no longer mounts the duplicate balance/explanation card.
     expect(read('/app/admin/personnel/[employmentId]/page.tsx')).not.toContain('<EntitlementBreakdown');
-    expect(read('/app/leave/employee-balances/page.tsx')).toContain('hrExplanation={r.hrExplanation}');
+    expect(read('/app/admin/leave-config/leave-management/entitlement-details.tsx')).toContain('hrExplanation={row.hrExplanation}');
   });
 
   it('1f6fd6d8: no call site still feeds the four figures the summary stopped taking from leaveBalances', () => {

@@ -238,8 +238,8 @@ describe('db55d08a — the page is the house shape', () => {
     expect(src).not.toMatch(/workbookToCsv|buildXlsx/);
     // The balance surfaces are revalidated after a write — they are server-rendered and cached, and the
     // employee's own My Leave is the screen the reporter's spot-check compares against.
-    for (const p of ['/leave/employee-balances', '/me', HREF]) {
-      expect(src, p).toContain(`revalidatePath('${p}')`);
+    for (const p of ["'/me'", `'${HREF}'`, 'LEAVE_MANAGEMENT_PATH']) {
+      expect(src, p).toContain(`revalidatePath(${p})`);
     }
   });
 

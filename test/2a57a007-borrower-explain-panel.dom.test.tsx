@@ -132,7 +132,6 @@ async function openPanel(loc: EmployeePanelLocale, entitlementFromPool: string |
         summary={{ available: 6 }}
         visual={{ color: null, icon: null, code: 'EL' }}
         asOf="2026-12-31"
-        action="/leave/employee-balances"
         triggerLabel="Explain"
         hrExplanation={{ sharedBalance: POOL, entitlementFromPool }}
       />

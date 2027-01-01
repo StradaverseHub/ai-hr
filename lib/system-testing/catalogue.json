@@ -645,8 +645,8 @@
       "semanticId": "leave.inquiry.sort",
       "definition": {
         "format": 1,
-        "title": "Page and export a globally sorted Leave Inquiry",
-        "objective": "Check Leave Code order and export membership.",
+        "title": "Export the leave balances of every employee",
+        "objective": "Check the members and the figures of the exported leave balances.",
         "functionKey": "leave.inquiry",
         "area": "leave",
         "moduleCode": "leave",
@@ -658,46 +658,46 @@
           "At least two fictional employees have more than one visible Leave type."
         ],
         "testData": [
-          "The visible employee codes and Leave codes."
+          "The visible employee codes and Leave codes, and one employee's balances on Leave Management."
         ],
         "steps": [
           {
             "id": "step1",
-            "action": "Open the Leave balances Inquiry, select the authorized company and sort by Leave Code.",
-            "expected": "The whole filtered result is ordered by Leave Code with stable employee ties."
+            "action": "Select the authorized company, open Leave Management and choose Export Balances. Keep the date of today and every department and leave type, then choose CSV.",
+            "expected": "The file lists each employee of the company with one row for each of their leave types, in the order of the employee codes."
           },
           {
             "id": "step2",
-            "action": "Move between result pages and reverse the sort.",
-            "expected": "Ordering remains global and deterministic, not restarted inside each employee."
+            "action": "Export again for one leave type and one department.",
+            "expected": "The file holds only the rows of that leave type for the employees of that department, with the same figures."
           },
           {
             "id": "step3",
-            "action": "Export the same filtered selection and compare its membership and displayed balances.",
-            "expected": "The authorized export contains each selected row once, using the same owner balance semantics."
+            "action": "Open one employee of the file on Leave Entitlement and compare the balances.",
+            "expected": "The authorized export contains each row once, using the same owner balance semantics."
           }
         ],
-        "expectedBehavior": "The authorized export contains each selected row once, using the same owner balance semantics.",
-        "expectedFunction": "Check Leave Code order and export membership.",
+        "expectedBehavior": "The authorized export contains each row once, using the same owner balance semantics.",
+        "expectedFunction": "Check the members and the figures of the exported leave balances.",
         "permissions": [
-          "HR Leave Inquiry authority for the fictional company."
+          "HR administrator authority for the fictional company."
         ],
         "jurisdiction": null,
         "configuration": null,
         "screenKeys": [
-          "leaveEmployeeBalances"
+          "leaveManagement"
         ]
       },
       "sources": [
-        "app/leave/employee-balances/page.tsx",
+        "app/admin/leave-config/leave-management/page.tsx",
+        "app/admin/leave-config/leave-management/export/route.ts",
         "core/leave-inquiry.ts",
         "lib/permissions.ts",
-        "app/leave/employee-balances/export/route.ts",
-        "app/leave/employee-balances/inquiry-data.ts",
+        "app/leave/balance-rows/inquiry-data.ts",
         "lib/leave-inquiry-query.ts"
       ],
       "reviewedSourceHash": "18e26211cabbc7590f6285a42cbf1c6bb9aaa01ba99e51c07a4b4f6cf5f11c3f",
-      "reviewNote": "Bounded permissions-owner semantic review at 61e1d7cc5ecba2226fe241b5fda0d1e931e2b094 adds eight independent task/Onboarding screens and three new guard types while preserving every existing screen, route, role and guard result used by this guide. The unchanged definition and other declared owners retain their prior reviewed meaning. This source review establishes no manual execution, gate pass, complete Onboarding coverage or live service arrival."
+      "reviewNote": "Board 0c66303a rewrote this definition when Employee Leave Inquiry was removed: its file is Export Balances on Leave Management. The source fingerprint is the one of the earlier review and was not renewed, so this entry still asks for a review. Nobody has run it by hand."
     },
     {
       "semanticId": "organization.company.reopen",

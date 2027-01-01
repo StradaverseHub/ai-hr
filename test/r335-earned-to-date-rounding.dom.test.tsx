@@ -84,7 +84,7 @@ async function openPanel(loc: Loc, rounded: number): Promise<HTMLElement> {
         summary={{ available: BALANCE }}
         visual={{ color: null, icon: null, code: 'ANNUAL' }}
         asOf="2026-09-23"
-        action="/leave/employee-balances"
+        action="/personnel/fictional-employee"
       />
     </NextIntlClientProvider>,
   );

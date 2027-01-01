@@ -42,7 +42,8 @@ const stripComments = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 const page = stripComments(read('components/leave/entitlement-recalc-history.tsx'));
-const inquiry = stripComments(read('app/leave/employee-balances/page.tsx'));
+const inquiry = stripComments(read('app/admin/leave-config/leave-management/tab-data.ts'));
+const adjustments = stripComments(read('app/admin/leave-config/leave-management/report-tabs.tsx'));
 const personnel = stripComments(read('app/admin/personnel/[employmentId]/page.tsx'));
 
 const block = (loc: string) =>
@@ -65,8 +66,9 @@ describe('entitlement recalc reasons — the computed key that painted a key pat
     // The broken shape must not come back: comparing the translated value against the RELATIVE key.
     expect(page).not.toMatch(/label === key/);
     expect(page).toContain("getTranslations('people.detail')");
-    expect(inquiry).toContain('selected ? listEntitlementRecalcAudit(session, selected.employmentId) : Promise.resolve([])');
-    expect(inquiry).toContain('selected ? <EntitlementRecalcHistory rows={recalcAudit} /> : null');
+    // 0c66303a: under Adjustment History, for the employee whose scope was checked in the same transaction.
+    expect(inquiry).toContain('await listEntitlementRecalcAudit(session, (await verifiedInquirySelectionTx(tx, session, scope, query)).employmentId, tx)');
+    expect(adjustments).toContain('<EntitlementRecalcHistory rows={data.recalculations} />');
     expect(personnel).not.toContain('listEntitlementRecalcAudit');
     expect(personnel).not.toContain('recalcHistoryCard');
   });

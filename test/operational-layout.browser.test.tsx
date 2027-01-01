@@ -17,7 +17,6 @@ import {EmployeeName,Field,inputCls} from '../components/ui';
 import {PieChart} from '../components/charts/PieChart';
 import {BarChart} from '../components/charts/BarChart';
 import {LineChart} from '../components/charts/LineChart';
-import {InquiryScopeSummary} from '../components/leave/inquiry-scope-summary';
 import '../app/globals.css';
 import '../app/atelier.css';
 import '../app/operational-layout.css';
@@ -48,17 +47,6 @@ describe('operational spacing in the browser',()=>{
   expect(name.getBoundingClientRect().left-code.getBoundingClientRect().right).toBeGreaterThanOrEqual(5.5);
   expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(code.parentElement!.getBoundingClientRect().right+1);
   expect(code.getBoundingClientRect().height).toBeLessThan(30);
- });
- it('keeps a large scope compact while retaining every company in its disclosure',()=>{
-  const companies=Array.from({length:40},(_,i)=>({id:String(i),name:`Fictional company ${i+1}`}));
-  const view=render(<div style={{width:320}}><InquiryScopeSummary heading="42 employees · 40 companies" companies={companies}/></div>);
-  const summary=view.getByText('42 employees · 40 companies'),details=summary.closest('details')!;
-  expect(details.getBoundingClientRect().height).toBeLessThan(60);
-  summary.click();
-  expect(details.open).toBe(true);
-  expect(details.querySelectorAll('li')).toHaveLength(40);
-  expect(view.getByText('Fictional company 40')).toBeVisible();
-  expect(details.getBoundingClientRect().height).toBeLessThan(260);
  });
  for(const position of ['bottom-right','bottom-left'] as const)it(`keeps the real ${position} launcher clear of the last row action`,()=>{
   const view=render(<NextIntlClientProvider locale="en" messages={en}><div style={{height:400,width:320,display:'flex',flexDirection:'column'}}><main style={{minHeight:0,flex:1,overflowY:'auto'}}><div style={{height:800,display:'flex',alignItems:'end',justifyContent:position==='bottom-left'?'start':'end'}}><button type="button">Archive fixture</button></div></main><div data-assistant-dock data-position={position}><AssistantLauncher position={position} hiddenAreas={[]}/></div></div></NextIntlClientProvider>);

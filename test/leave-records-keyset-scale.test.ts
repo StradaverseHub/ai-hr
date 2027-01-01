@@ -1,4 +1,5 @@
-/** ADR 0181 decision 5 (Phase 4): Employee Leave Record (/leave/employee-records) pages by key and caps its total.
+/** ADR 0181 decision 5 (Phase 4): a list of leave records pages by key and caps its total. Written for the screen Employee Leave Record; since
+ * 0c66303a removed it, Leave Management › Leave History and the assistant's leave tool read these pages.
  *
  * On the fictional 71-company / 1,000-employment group (test/helpers/ai-centre-scale-fixture.ts) with ~1,500 invented
  * leave requests (shared application instants, shared dates, blank employee codes), for the group, company-by-company

@@ -12,7 +12,7 @@
  * and friends under an employee, a manager and an HR session, and asserts the session's own rows come back.
  *
  * ── WHICH FIGURES ─────────────────────────────────────────────────────────────────────────────────────────
- * HR's Employee Balances rows (app/leave/employee-balances/rows.ts) with `audience: 'self'` — the same
+ * HR's Employee Balances rows (app/leave/balance-rows/rows.ts) with `audience: 'self'` — the same
  * builder, the same two reads, the same date — so for one employee and one As-at date this page and HR's
  * screen print the same numbers. The self audience only narrows (hidden / ineligible / all-zero types out)
  * and blanks what the leave type's Employee Leave View hides; see `selfView` there.
@@ -37,10 +37,10 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
 import { leaveBalanceLine, leaveCyclePeriod, leaveRecordsShown, replacementBalanceLine, type BalanceLine, type LeaveCyclePeriod } from '@/lib/leave-details';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
 import { isPoolBorrower } from '@/lib/shared-leave-balance';
-import { employeeBalanceRows, type SelfBalanceRow } from '../employee-balances/rows';
+import { employeeBalanceRows, type SelfBalanceRow } from '../balance-rows/rows';
 
 /**
- * THE SIXTEEN COLUMNS OF THE FILE, in HR's order (app/leave/employee-balances/page.tsx is the reference). Each names the
+ * THE SIXTEEN COLUMNS OF THE FILE, in the order of HR's own file (app/admin/leave-config/leave-management/export/route.ts is the reference). Each names the
  * catalogue key HR's own screen reads for that heading, so the employee's heading and HR's cannot drift apart. `align` is
  * the column's alignment.
  */

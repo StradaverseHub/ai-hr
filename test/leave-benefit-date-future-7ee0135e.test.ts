@@ -22,7 +22,7 @@ vi.mock('../lib/hr-date', async (importOriginal) => {
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import '../core/movement';
-import { employeeBalanceRows } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows } from '../app/leave/balance-rows/rows';
 import { carryForwardReport } from '../core/analytics';
 import { benefitSchemeView } from '../core/entitlement-scheme-view';
 import { resolveEntitlementForEmployment } from '../core/entitlement-template';

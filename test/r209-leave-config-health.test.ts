@@ -58,7 +58,7 @@ import {
 } from '../core/entitlement-template';
 // The HR grid + its export both render from this one helper, so a row that contradicts itself here
 // contradicts itself in the downloaded file too.
-import { employeeBalanceRows } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows } from '../app/leave/balance-rows/rows';
 import {
   addDaysIso,
   isBlockingFinding,
@@ -390,15 +390,15 @@ describe('r209 · the findings actually reach a screen, in every locale', () => 
       for (const k of statusKeys) {
         expect(leaf(msgs(loc), `admin.entitlementTemplates.${k}`), `${loc}.${k}`).toBeTruthy();
       }
-      // The two captions on the balance grids. `app/leave/employee-balances/page.tsx` reads three
-      // namespaces and `leave-balance-table.tsx` reads two, so neither is checked by i18n-coverage.
-      for (const k of ['leave.inquiry.resolvedEntitlementTable', 'leave.inquiry.sharedBalanceWith', 'me.leaveBalanceTable.sharedBalanceWith']) {
+      // The two captions on the balance grids. Leave Management's screens read several namespaces and
+      // `leave-balance-table.tsx` reads two, so neither is checked by i18n-coverage.
+      for (const k of ['admin.leaveManagement.details.table', 'admin.leaveManagement.poolGroupHeading', 'me.leaveBalanceTable.sharedBalanceWith']) {
         expect(leaf(msgs(loc), k), `${loc}.${k}`).toBeTruthy();
       }
     }
     // …and the surfaces really do ask for them, or the keys above are six catalogues of dead strings.
-    expect(read('app/leave/employee-balances/page.tsx')).toContain("tInq('resolvedEntitlementTable'");
-    expect(read('app/leave/employee-balances/page.tsx')).toContain("tInq('sharedBalanceWith'");
+    expect(read('app/admin/leave-config/leave-management/entitlement-details.tsx')).toContain("field(t('table'), table ?");
+    expect(read('app/admin/leave-config/leave-management/entitlement-overview.tsx')).toContain("t('poolGroupHeading', { pool: g.pool.sourceLeaveTypeName, types:");
     expect(read('components/leave/leave-balance-table.tsx')).toContain("tt('sharedBalanceWith'");
   });
 
@@ -874,25 +874,26 @@ describe('r209 · the shared pool reads as ONE figure, and refuses when it is sp
       // r302 (6c9802c9): the employee's own balances are read per leave year in core/my-leave.ts, which is
       // where the pool lookup moved with them (the page no longer resolves any breakdown itself).
       'core/my-leave.ts',
-      'app/leave/employee-balances/rows.ts',
+      'app/leave/balance-rows/rows.ts',
     ]) {
       expect(read(rel), rel).toContain('balanceStoryTypeId(');
     }
     // e066cf54f (docs/adr/2026-11-07-leave-inquiry-presentation-read-frame.md) hydrates through a private
     // copy of the SAME session so the admitted snapshot cannot be mutated by its caller; it is still
     // the canonical employeeBalanceRows owner, per employment, at the inquiry's as-at date.
-    const inquiryData = read('app/leave/employee-balances/inquiry-data.ts');
+    const inquiryData = read('app/leave/balance-rows/inquiry-data.ts');
     expect(inquiryData).toContain('const hydrationContext=structuredClone(ctx);');
     expect(inquiryData).toContain('await employeeBalanceRows(hydrationContext, employmentId, query.asOf,');
-    const inquiry = read('app/leave/employee-balances/page.tsx');
+    const inquiry = read('app/admin/leave-config/leave-management/entitlement-details.tsx');
     const panelStart = inquiry.indexOf('<EntitlementBreakdown');
     const panelEnd = inquiry.indexOf('/>', panelStart);
     expect(panelStart, 'HR inquiry retains the actual explanation panel').toBeGreaterThan(-1);
     expect(panelEnd).toBeGreaterThan(panelStart);
     const panel = inquiry.slice(panelStart, panelEnd);
     expect(panel.length).toBeGreaterThan(200);
-    expect(panel).toContain('data={r.breakdown}');
-    expect(panel).toContain('summary={{ available: r.available }}');
+    expect(inquiry).toContain('const bd = row.breakdown!;');
+    expect(panel).toContain('data={bd}');
+    expect(panel).toContain('summary={{ available: row.available }}');
     const personnel = read('app/admin/personnel/[employmentId]/page.tsx');
     expect(personnel).not.toContain('<EntitlementBreakdown');
     expect(personnel).not.toMatch(/\bleaveBalances\(/);

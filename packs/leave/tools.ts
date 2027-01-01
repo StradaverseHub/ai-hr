@@ -521,6 +521,12 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'in lib/ai/agent-capability-inventory.ts (approve), and a contract is the owner\'s decision, not the build\'s. Classified by '
   +'the 46df174c build (31 December 2026).',
   names:['decideLeaveApplication','decideLeaveApplicationCancellation','decideLeaveApplicationDates','decideLeaveApplicationSelection']},
+ {reason:'What moved to HR > Application History with board 0c66303a: HR cancels one application for the employee, through '
+  +'adminCancelLeave, and the file of leave records, read whole with the filters of the list. The cancellation is a human action '
+  +'only: its server action is on the backlog in lib/ai/agent-capability-inventory.ts (confirm), and a contract is the owner\'s '
+  +'decision, not the build\'s. refuseLongLeaveFile is the 10,000 row limit the files share; it reads nothing. Classified by the '
+  +'0c66303a build (2 January 2027).',
+  names:['cancelLeaveApplication','leaveApplicationRecords','refuseLongLeaveFile']},
  {reason:'The reads of Leave > Leave Calendar (board ff39792c): the whole screen in one snapshot, its search for an employee, and the '
   +'employments the signed-in person sees on it, which its tests hold against each role. They change nothing. Whether an AI helper may say who is away is the '
   +'owner\'s decision, not the build\'s. Classified by the ff39792c build (28 December 2026).',

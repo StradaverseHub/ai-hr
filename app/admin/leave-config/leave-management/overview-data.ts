@@ -2,15 +2,17 @@ import type { SessionContext, Tx } from '@/db/client';
 import { leaveBalancesTx } from '@/core/read';
 import { leaveYearCycleBack, offeredLeaveYears, resolveSelectedLeaveYear } from '@/core/my-leave';
 import type { InquiryQuery } from '@/lib/leave-inquiry-query';
+import { OvertimeClaimUnavailableError } from '@/lib/overtime-claim';
 import { balanceStoryTypeId, isPoolBorrower } from '@/lib/shared-leave-balance';
 import {
   leaveManagementDetailRecordsTx,
   leaveManagementYearInputsTx,
+  replacementRequestAvailability,
   verifiedInquirySelectionTx,
   type LeaveInquiryContext,
   type LeaveManagementDetailRecords,
 } from '@/packs/leave/service';
-import { employeeBalanceRows, hasAnyFigure, type EmployeeBalanceRow } from '@/app/leave/employee-balances/rows';
+import { employeeBalanceRows, hasAnyFigure, type EmployeeBalanceRow } from '@/app/leave/balance-rows/rows';
 
 /** One overview row: Employee Balances' own row, plus the date its figures stand at and (639fc85c) the two facts that decide,
  *  with its status, whether the leave type is this employee's own (`applicableOverview`, lib/leave-entitlement-overview.ts). */
@@ -38,8 +40,8 @@ export type LeaveEntitlementOverview = {
   rows: LeaveEntitlementOverviewRow[];
   /** Leave types this employee is not eligible for that still have days recorded: counted in a line, not listed. */
   ineligibleWithDays: number;
-  /** 6da9ffc4 — the same leave types' names (that line names them), from the same balance read. */
-  ineligibleNames: string[];
+  /** 6da9ffc4 — the same leave types (that line names them), each with its balance (0c66303a), from the same balance read. */
+  ineligibleTypes: { name: string; balance: number }[];
 };
 
 /** The leave-type list the year rule reads, from either read: a balance row or a full overview row. */
@@ -129,9 +131,24 @@ export async function leaveEntitlementOverviewTx(
     (b) => !listed.has(b.leaveTypeId) && [b.balance, b.taken, b.pending, b.accrued].some((v) => Number(v) !== 0),
   );
   const ineligibleWithDays = ineligible.length;
-  const ineligibleNames = ineligible.map((b) => b.leaveType);
+  const ineligibleTypes = ineligible.map((b) => ({ name: b.leaveType, balance: Number(b.balance) }));
 
-  return { employmentId, currentYear, selectedYear, years, asOf, rows, ineligibleWithDays, ineligibleNames };
+  return { employmentId, currentYear, selectedYear, years, asOf, rows, ineligibleWithDays, ineligibleTypes };
+}
+
+/**
+ * 0c66303a — whether this employee may ask for Replacement Leave today, and why not: what the notice over the table says to HR (it stood on
+ * Employee Balances). The answer is the one the employee's own screen gets. In a savepoint: the database refuses to say which overtime
+ * template applies to somebody it may not be asked about, and that answer is "could not be checked" and not a page that fails.
+ */
+export async function replacementAvailabilityTx(tx: Tx, ctx: SessionContext, scope: LeaveInquiryContext, query: InquiryQuery, today: string): ReturnType<typeof replacementRequestAvailability> {
+  const { employmentId } = await verifiedInquirySelectionTx(tx, ctx, scope, query);
+  try {
+    return await tx.transaction((savepoint) => replacementRequestAvailability(ctx, employmentId, today, savepoint));
+  } catch (error) {
+    if (error instanceof OvertimeClaimUnavailableError) return { allowed: false, reason: 'not_claimable' };
+    throw error;
+  }
 }
 
 export type LeaveEntitlementDetails =

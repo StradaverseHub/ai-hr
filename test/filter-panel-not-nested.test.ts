@@ -5,7 +5,7 @@
  * invalid HTML and browsers do not error — the parser silently discards the inner tags. The panel's
  * fields are absorbed into the enclosing form, and its Apply button submits that form instead.
  *
- * Two pages shipped this way in r74 wave 1 (/leave/employee-balances and /leave/employee-records) and
+ * Two pages shipped this way in r74 wave 1 (the two screens of Employee Leave Inquiry, gone since 0c66303a) and
  * appeared to work, because both forms happened to point at the same action. That is coincidence, not
  * design: the moment the two forms disagree — a different action, or the optional `hidden` prop added
  * for the two-listing page, which exists precisely so one listing's submit does not clear the other's —

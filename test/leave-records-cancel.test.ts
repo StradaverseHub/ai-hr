@@ -1,4 +1,8 @@
 /**
+ * 0c66303a — THE RECORDS PAGE IS GONE. HR cancels in View Details of Application History, where the reference and the status also are,
+ * and the file of leave records is made by app/leave/leave-file.ts. §1 reads those now; the action itself runs in
+ * test/leave-application-cancel-0c66303a-db.test.ts and the file in test/leave-files-0c66303a-db.test.ts. What follows is the history.
+ *
  * fe3eb141 — "Remove Duplicate Request Subsection from Employee Details Page".
  *
  * BUILT: the Cancel Leave action (plus the leave REFERENCE and a Status column) now live on
@@ -42,95 +46,65 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { LEAVE_HISTORY_STATUS_BADGE } from '../components/leave/leave-history-cards';
 import { LEVEL_KINDS } from '../lib/leave-approval-kinds';
-import { canAdminCancelLeave, LEAVE_STATUS_PILL, LEAVE_STATUS_PILL_DEFAULT } from '../lib/leave-status';
+import { canAdminCancelLeave } from '../lib/leave-status';
 import { approverKindLabelKey } from '../lib/my-leave-history';
 import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
-const recordsPage = read('app/leave/employee-records/page.tsx');
-const recordsExport = read('app/leave/employee-records/export/route.ts');
+const details = read('app/leave/application-status/details.tsx');
+const detailsActions = read('app/leave/application-status/actions.ts');
+const recordsFile = read('app/leave/leave-file.ts');
 const leavePage = leaveRequestSource();
 const ownHistory = read('components/leave/own-leave-history.tsx');
 const leaveActionsSrc = read('app/leave/actions.ts');
-const cancelDialog = read('components/leave/admin-cancel-leave-dialog.tsx');
 
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 
-// ── §1 BUILT: Cancel Leave on Employee Leave Records ───────────────────────────────────────────────
-describe('§1 the Cancel Leave action now lives on Employee Leave Records', () => {
-  it('renders the admin cancel dialog wired to the real server action', () => {
-    expect(recordsPage).toContain('<AdminCancelLeaveDialog');
-    expect(recordsPage).toContain('submitAction={adminCancelLeaveAction}');
-    expect(recordsPage).toContain("back=\"/leave/employee-records\"");
+// ── §1 Cancel Leave, the reference and the status, where HR finds them now ─────────────────────────
+describe('§1 the Cancel Leave action lives in View Details of Application History', () => {
+  it('posts to the action of that page, which asks the leave service', () => {
+    expect(details).toContain('<DecisionForm action={cancelLeaveApplicationAction}');
+    expect(detailsActions).toContain('cancelLeaveApplication(s, scopeIds,');
+    expect(read('core/leave-application-decisions.ts')).toContain('adminCancelLeave(');
   });
 
-  it('places the action to the RIGHT of Final Approval Date, as specified', () => {
-    // Column ORDER is the reporter's explicit instruction ("on the right side of the Final Approval
-    // Date column"), so it is asserted as an order, not merely as presence.
-    const finalApproval = recordsPage.indexOf("tInq('colFinalApproval')");
-    const action = recordsPage.indexOf("t('colAction')");
-    expect(finalApproval).toBeGreaterThan(-1);
-    expect(action).toBeGreaterThan(finalApproval);
-  });
-
-  it('carries the selected employee back, so cancelling does not jump to someone else', () => {
-    // /leave/employee-records picks its employee from ?emp=. A bare redirect would land on whoever
-    // pickInquiryEmployee defaults to — a different person's records, right after a destructive act.
-    expect(recordsPage).toContain('backEmp={selected?.employmentId}');
-    expect(cancelDialog).toContain('name="backEmp"');
-    expect(leaveActionsSrc).toContain("backRaw === '/leave/employee-records'");
-    // Re-validated as a uuid server-side and never interpolated raw — the whitelist stays a whitelist.
-    expect(leaveActionsSrc).toContain('/^[0-9a-f-]{36}$/i.test(backEmp)');
-    expect(leaveActionsSrc).toContain('encodeURIComponent(backEmp)');
-  });
-
-  it('shows the outcome: both banners the redirect can produce', () => {
-    expect(recordsPage).toContain("sp.toast === 'adminCancelled'");
-    expect(recordsPage).toContain('{sp.error}');
-    expect(leaveActionsSrc).toContain("withParam('toast=adminCancelled')");
-    expect(leaveActionsSrc).toContain("revalidatePath('/leave/employee-records')");
+  it('stays on the same application: no return address is posted, and none is read', () => {
+    // The records page carried the employee back in the form, which the server had to check. Here the answer is a word or a refusal,
+    // and the page opens its own address with the filters.
+    const from = detailsActions.indexOf('export async function cancelLeaveApplicationAction(');
+    expect(from).toBeGreaterThan(-1);
+    const action = detailsActions.slice(from);
+    expect(action).not.toMatch(/get\('back|returnTo|redirect\(/);
+    expect(leaveActionsSrc).not.toContain('backEmp');
+    expect(leaveActionsSrc).not.toContain('/leave/employee-records');
   });
 
   it('answers the reporter’s question about the #reference: it is a real handle, so it is shown', () => {
-    // listLeaveRequestsPage matches a uuid PREFIX in `q` (its `isRef` branch), so the id was already
-    // searchable on this screen with nothing on screen to reveal it. It is now a column here and in
-    // the export.
-    expect(recordsPage).toContain('#{r.id.slice(0, 8)}');
-    expect(recordsPage).toContain("t('filters.reference')");
-    expect(recordsExport).toContain('`#${r.id.slice(0, 8)}`');
-    expect(read('core/read.ts')).toContain('const isRef = !!refTerm');
+    // The start of it finds the application on that page (core/leave-application-status.ts), and it is a column of the file.
+    expect(details).toContain('`#${row.id.slice(0, 8)}`');
+    expect(recordsFile).toContain('`#${r.id.slice(0, 8)}`');
+    expect(recordsFile).toContain("t('filters.reference')");
   });
 
-  it('renders a Status column, without which the missing button is unexplainable', () => {
-    expect(recordsPage).toContain("sortableTh('status', t('filters.statusLabel'))");
-    expect(recordsPage).toContain("t(`status.${r.status}`)");
-    expect(recordsPage).toContain("t('cancelPendingBadge')");
+  it('shows the status, without which the missing button is unexplainable', () => {
+    expect(read('app/leave/application-status/page.tsx')).toContain('<ApplicationStatusWord row={r} />');
+    expect(details).toContain('tStatus(row.status)');
+    expect(details).toContain("t('cancellationWaiting')");
   });
 
-  it('the status pill palette has ONE definition, shared by both tables', () => {
-    // Two screens describing the same records must not disagree about what "approved" looks like.
-    // c507f512: the employee's own list is drawn on /leave itself now, so its badges are compared by value.
+  it('the employee’s own lists draw every status from ONE palette', () => {
     expect(ownHistory).toContain('<LeaveHistoryCards entries={entries}');
-    expect(recordsPage).toContain('LEAVE_STATUS_PILL');
-    for (const s of ['pending', 'approved', 'rejected', 'partial']) {
-      expect(LEAVE_STATUS_PILL[s]).toBeTruthy();
-      expect(LEAVE_HISTORY_STATUS_BADGE[s], s).toBe(LEAVE_STATUS_PILL[s]);
-    }
-    expect(LEAVE_HISTORY_STATUS_BADGE.cancelled).toBe(LEAVE_STATUS_PILL_DEFAULT);
-    // `cancelled` deliberately has no colour of its own and falls through to the muted default.
-    expect(LEAVE_STATUS_PILL.cancelled).toBeUndefined();
-    expect(LEAVE_STATUS_PILL_DEFAULT).toContain('muted');
+    for (const s of ['pending', 'approved', 'rejected', 'partial']) expect(LEAVE_HISTORY_STATUS_BADGE[s], s).toBeTruthy();
+    expect(LEAVE_HISTORY_STATUS_BADGE.cancelled).toContain('muted');
   });
 
-  it('renders Applied and Final Approval through the tenant timezone, not UTC', () => {
-    // Both are INSTANTS. `toISOString().slice(0,10)` is UTC and this product runs at UTC+8, so the
-    // previous rendering printed YESTERDAY between 00:00 and 08:00 MYT — on the very column this
-    // item anchors its action to. Same class as r85's core/movement.ts fault.
-    expect(recordsPage).toContain('todayInKualaLumpur(new Date(v))');
-    expect(recordsPage).not.toContain("new Date(v).toISOString().slice(0, 10)");
-    expect(recordsExport).toContain('todayInKualaLumpur(new Date(v))');
+  it('prints Applied and Final Approval as the day in Malaysia, not UTC', () => {
+    // Both are INSTANTS. `toISOString().slice(0,10)` is UTC and this product runs at UTC+8, so that
+    // rendering printed YESTERDAY between 00:00 and 08:00 MYT.
+    expect(recordsFile).toContain('todayInKualaLumpur(new Date(v))');
+    expect(recordsFile).not.toContain('.toISOString()');
   });
 });
 
@@ -200,25 +174,18 @@ describe('§2 canAdminCancelLeave mirrors adminCancelLeave’s gates', () => {
     expect(adapter).toContain('error instanceof LeavePayrollClosedError');
     expect(adapter).toContain('throw new LeaveCancellationPeriodClosedError(date)');
     expect(read('core/payroll-leave.ts')).toContain("(p.action === 'cancellation' || p.action === 'paid_setting' || p.action === 'replacement') && hits.some(hit => hit.status === 'closed')");
-    expect(recordsPage).toContain('canAdminCancelLeave(r, session.personId)');
+    expect(read('core/leave-application-status.ts')).toContain('canAdminCancelLeave({ status: row.status,');
   });
 });
 
 // ── §3 REMOVED: where each capability went, or that its loss was accepted ─────────────────────────
 describe('§3 the Requests subsection is REMOVED — where each of its six capabilities went', () => {
-  it('1. 23e87eef restores authorized All/single inquiry separately; own History stays self-scoped', () => {
-    // The later approved All employees request supersedes the old per-employee-only inquiry policy.
-    // The /leave Requests subsection remains removed and is not reinstated by this separate surface.
-    expect(recordsPage).toContain('await scopedAdmin()');
-    // e066cf54f reads the authorized context and its records in ONE admitted read-only snapshot
-    // (docs/adr/2026-11-07-leave-inquiry-presentation-read-frame.md); the records reader is still
-    // handed that freshly resolved scope, never a wider employee source. Same repair as 21ed4f8c0.
-    expect(recordsPage).toContain('await leaveInquirySnapshot(session,scopeIds,query,async(tx,scope)');
-    // ADR 0181 Phase 4 (PR 327): the screen pages by key; it hands the same freshly resolved scope to the
-    // keyset reader, whose rules are pinned below alongside the OFFSET reader the export keeps.
-    expect(recordsPage).toContain('inquiry:scope,result:await leaveInquiryRecordsKeysetPageTx(tx,session,scope,query,keyset),');
-    expect(recordsPage).not.toContain('leaveInquiryRecordsPageTx(');
-    expect(recordsPage).not.toContain('selectInquiryEmployee(');
+  it('1. HR reads every application on Application History; own History stays self-scoped', () => {
+    expect(read('app/leave/application-status/page.tsx')).toContain('await scopedAdmin()');
+    // The readers of leave records stay for Leave Management › Leave History (by key) and the file (by offset). Both are handed a
+    // freshly resolved scope inside one read-only snapshot, never a wider employee source.
+    expect(read('app/leave/employee-records/export/route.ts')).toContain('leaveInquirySnapshot(');
+    expect(read('core/leave-management.ts')).toContain('await leaveInquiryRecordsKeysetPageTx(tx, ctx, scope, p.records, p.page)');
     const owner = read('core/leave-inquiry.ts');
     // The snapshot resolves the SAME authorized All/single context the page previously read separately.
     const snapshotFrom = owner.indexOf('export async function leaveInquirySnapshot<T>(');
@@ -255,10 +222,10 @@ describe('§3 the Requests subsection is REMOVED — where each of its six capab
     expect(listRead).not.toContain('companyIds');
   });
 
-  it('2. an admin edits their OWN pending request on Leave Request again, and nobody else\'s on Employee Leave Records', () => {
+  it('2. an admin edits their OWN pending request on Leave Request again, and nobody else\'s on Application History', () => {
     // UPDATED BY c507f512 revision 5 (decision D1). From afd0a87c until December 2026 this was the one real loss for an
     // administrator: the dialog survived, built from the viewer's own rows, but an early return kept them from the page
-    // that shows it. The early return is for a viewer with no employee record only now. Employee Leave Records still
+    // that shows it. The early return is for a viewer with no employee record only now. HR's own list
     // cannot stand in, because an admin there is never the subject.
     const from = ownHistory.indexOf('const entryOf');
     const to = ownHistory.indexOf('const entries = ',from);
@@ -275,7 +242,7 @@ describe('§3 the Requests subsection is REMOVED — where each of its six capab
     const load = statusPage.indexOf('loadOwnLeaveHistory({');
     expect(guard).toBeGreaterThan(-1);
     expect(load).toBeGreaterThan(guard);
-    expect(recordsPage.includes('<EditLeaveDialog')).toBe(false);
+    expect(details.includes('<EditLeaveDialog')).toBe(false);
     // The service is untouched — nothing about the ability was deleted, only the surface that reached it.
     expect(read('core/leave.ts')).toContain('export async function editLeaveRequest');
   });
@@ -297,10 +264,9 @@ describe('§3 the Requests subsection is REMOVED — where each of its six capab
     expect(core).toContain('export async function requestLeaveCancellation');
   });
 
-  it('5. the eleven filters are an ACCEPTED LOSS — gone from /leave, never present on records', () => {
+  it('5. the eleven filters are an ACCEPTED LOSS — gone from /leave', () => {
     for (const f of ["name: 'bu'", "name: 'loc'", "name: 'duration'", "name: 'appliedFrom'", "name: 'appliedTo'", "name: 'pendingWith'", "name: 'approvedBy'"]) {
       expect(leavePage.includes(f), `/leave should no longer have ${f}`).toBe(false);
-      expect(recordsPage.includes(f), `records never had ${f}`).toBe(false);
     }
   });
 
@@ -316,7 +282,7 @@ describe('§3 the Requests subsection is REMOVED — where each of its six capab
 describe('§4 i18n', () => {
   it('every key the new columns and banners use resolves in all six locales', () => {
     const leaveKeys = ['colAction', 'cancelPendingBadge', 'adminCancelledToast'];
-    const filterKeys = ['reference', 'statusLabel'];
+    const filterKeys = ['reference'];
     const statusKeys = ['pending', 'approved', 'rejected', 'cancelled'];
     for (const loc of LOCALES) {
       const msgs = JSON.parse(read(`messages/${loc}.json`));
@@ -332,29 +298,15 @@ describe('§4 i18n', () => {
     }
   });
 
-  it('the two COMPUTED keys resolve — check C of i18n-coverage cannot see them', () => {
-    // `t(`status.${r.status}`)` and `t(`filters.stage.${kind}`)` are computed, so the
-    // coverage guard's literal-key regex is blind to them. The value sets are closed and small:
-    // the four leave statuses, and the two approver kinds the source narrows to before calling t().
-    // bf9cab9e: every other kind is named by the workflow's own words, and none is printed as it is stored.
+  it('the COMPUTED keys resolve — check C of i18n-coverage cannot see them', () => {
+    // `t(`status.${r.status}`)` is computed, so the coverage guard's literal-key regex is blind to it. The set is closed and small.
+    // bf9cab9e: every approver kind is named by the workflow's own words, and none is printed as it is stored.
     for (const loc of LOCALES) {
       const leave = JSON.parse(read(`messages/${loc}.json`)).leave;
       for (const s of ['pending', 'approved', 'rejected', 'cancelled']) {
         expect(String(leave.status?.[s] ?? '').trim(), `${loc}.leave.status.${s}`).not.toBe('');
       }
-      for (const k of ['direct_manager', 'hr_admin']) {
-        expect(String(leave.filters?.stage?.[k] ?? '').trim(), `${loc}.leave.filters.stage.${k}`).not.toBe('');
-      }
-      for (const k of ['decidedByLine', 'pendingWithLine']) {
-        expect(String(leave.filters?.[k] ?? ''), `${loc}.leave.filters.${k}`).toMatch(/\{(name|stage)\}/);
-      }
     }
-    // And the source really does narrow to those two before computing the key.
-    expect(recordsPage).toContain("if (kind === 'direct_manager' || kind === 'hr_admin') return t(`filters.stage.${kind}`);");
-    // bf9cab9e: a level that asks everybody at once waits for several kinds, so the row names all of them.
-    expect(recordsPage.match(/openStepKinds/g), 'the stored kinds are only ever asked for their names').toHaveLength(2);
-    expect(recordsPage.match(/stageNames\(r\.openStepKinds\)/g)).toHaveLength(2);
-    expect(recordsPage).not.toContain('currentStepKind');
     for (const loc of LOCALES) {
       const words = JSON.parse(read(`messages/${loc}.json`)).leaveApproval;
       for (const kind of LEVEL_KINDS) expect(String(words[approverKindLabelKey(kind)!] ?? '').trim(), `${loc} ${kind}`).not.toBe('');

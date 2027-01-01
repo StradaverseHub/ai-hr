@@ -8,11 +8,12 @@
  * with `announceSelection`) and the tab strip dispatch an event before navigating; a guard that hears a change
  * away from what it is showing swaps its content for the loading state AT ONCE, and returns to content only when
  * the server has rendered the page for the new employee / view (its `employeeId` / `viewKey` props change).
- * Its children are keyed by those ids, so no client state survives a change of employee.
+ * Its children are keyed by those ids, so no client state survives a change of employee. 1e25a432: the loading state is as tall
+ * as what it replaces, so the tabs, and the employee list beside them, stand still while HR goes from one employee to the next.
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   EMPLOYEE_PANEL_SELECT_EVENT,
   WORKSPACE_VIEW_PENDING_EVENT,
@@ -39,24 +40,32 @@ export function WorkspaceSwitchGuard({
   children: ReactNode;
 }) {
   const shown = `${employeeId}|${viewKey}`;
-  const [pending, setPending] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
+  /** The height of what was taken away, while its successor is on its way. */
+  const [pending, setPending] = useState<number | null>(null);
   const [lastShown, setLastShown] = useState(shown);
   // The page for the new selection has arrived: show it (state reset during render, React's documented pattern).
   if (lastShown !== shown) {
     setLastShown(shown);
-    setPending(false);
+    setPending(null);
   }
   useEffect(() => {
+    const clear = () => {
+      const height = content.current?.offsetHeight ?? 0;
+      setPending((was) => was ?? height);
+    };
     const onSelect = (event: Event) => {
       const id = (event as CustomEvent<EmployeePanelSelectDetail>).detail?.id;
-      if (id && id !== employeeId) setPending(true);
+      if (id && id !== employeeId) clear();
+      // Back to the person shown before the next one's page was there: nothing is on its way any more.
+      else if (id) setPending(null);
     };
     const onView = (event: Event) => {
       const detail = (event as CustomEvent<WorkspaceViewPendingDetail>).detail;
-      if (detail?.key && (detail.scope ?? 'tab') === viewScope && detail.key !== viewKey) setPending(true);
+      if (detail?.key && (detail.scope ?? 'tab') === viewScope && detail.key !== viewKey) clear();
     };
     // Back/forward restores another page entirely; never leave the guard stuck on its loading state.
-    const onPop = () => setPending(false);
+    const onPop = () => setPending(null);
     window.addEventListener(EMPLOYEE_PANEL_SELECT_EVENT, onSelect);
     if (watchViews) window.addEventListener(WORKSPACE_VIEW_PENDING_EVENT, onView);
     window.addEventListener('popstate', onPop);
@@ -66,16 +75,16 @@ export function WorkspaceSwitchGuard({
       window.removeEventListener('popstate', onPop);
     };
   }, [employeeId, viewKey, watchViews, viewScope]);
-  if (pending) {
+  if (pending !== null) {
     return (
-      <div role="status" aria-live="polite" aria-busy="true" data-testid="leave-management-switching" className="space-y-2 py-2">
+      <div role="status" aria-live="polite" aria-busy="true" data-testid="leave-management-switching" className="space-y-2" style={{ minHeight: pending }}>
         <span className="text-sm text-muted-foreground">{loadingLabel}</span>
         <div aria-hidden className="h-4 w-2/3 animate-pulse rounded bg-muted/70 motion-reduce:animate-none" />
         <div aria-hidden className="h-4 w-1/2 animate-pulse rounded bg-muted/50 motion-reduce:animate-none" />
       </div>
     );
   }
-  return <div key={shown}>{children}</div>;
+  return <div key={shown} ref={content}>{children}</div>;
 }
 
 /** Tell the guards a change of view is on its way (the workspace's own controls: tab, leave year, leave type). */

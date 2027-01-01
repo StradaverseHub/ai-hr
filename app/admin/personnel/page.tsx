@@ -297,7 +297,7 @@ async function renderPersonnelPage(sp: PersonnelSearchParams) {
     // line lengths that come with them — not a finding that the measurement above was wrong. The screens
     // that still share this exact value, and are therefore what "already settled on" now means, are the
     // profile next door (app/admin/personnel/[employmentId]/page.tsx) and the leave inquiries
-    // (app/leave/{page,tracker,employee-records,employee-balances}); test/leave-inquiry-layout.test.ts
+    // (app/leave/{page,tracker}); test/leave-inquiry-layout.test.ts
     // and test/personnel-full-width-search.test.ts pin the two ends of it together. If Payroll's users
     // later report the ultrawide readability problem this cap exists to prevent, that is an argument to
     // re-cap Payroll — not to uncap this page to match it.

@@ -54,8 +54,8 @@ describe('Leave Config › Leave Credit — the row, the tabs, the registry', ()
     // Spelled as ORDER rather than as an index, so the next row inserted in this family does not have to
     // rewrite the claim — but a Leave Credit moved out of the family, or above Leave Adjustments, fails.
     const start = labels.indexOf('leaveAdjustments');
-    // 010fdbec moves Generate into Settings; the inquiry now bounds the adjustment family.
-    const end = labels.indexOf('employeeLeaveInquiry');
+    // 010fdbec moves Generate into Settings; Leave Management bounds the adjustment family (0c66303a; the inquiry did before).
+    const end = labels.indexOf('leaveManagement');
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const family = labels.slice(start, end);
@@ -69,9 +69,9 @@ describe('Leave Config › Leave Credit — the row, the tabs, the registry', ()
     // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import left the family for the last Leave > Settings card;
     // Leave Credit is still directly after Leave Adjustments, in the same family, in the same order.
     expect(family).toEqual(['leaveAdjustments', 'leaveCredit']);
-    // batch11 — 73772a36's Leave Management row directly after Employee Leave Inquiry, 40efe4ea's Application Status, then 60c7dca0's two
+    // batch11 — 73772a36's Leave Management row, 40efe4ea's Application Status, then 60c7dca0's two
     // Leave › HR on-behalf rows, before Settings.
-    expect(labels).toEqual(['leaveAdjustments', 'leaveCredit', 'employeeLeaveInquiry', 'leaveManagement', 'leaveApplicationStatus', 'leaveRequestOnBehalf', 'leaveApproveOnBehalf', 'leaveSettings']);
+    expect(labels).toEqual(['leaveAdjustments', 'leaveCredit', 'leaveManagement', 'leaveApplicationStatus', 'leaveRequestOnBehalf', 'leaveApproveOnBehalf', 'leaveSettings']);
     expect(LEAVE_SETTINGS_DESTINATIONS.find(row=>row.labelKey==='leaveGenerate')?.href).toBe('/admin/leave-config/generate');
     // fed8129b revision 2 — its History Log is under its own address, so the same entry stays lit there and no menu item is added.
     expect(LEAVE_SETTINGS_DESTINATIONS.filter(row=>row.href.startsWith('/admin/leave-config/generate')).map(row=>row.labelKey)).toEqual(['leaveGenerate']);

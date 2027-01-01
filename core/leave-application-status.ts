@@ -4,7 +4,7 @@
  * screen (core/leave-application-decisions.ts): each row that waits says which step a decision would close, or why this person
  * may not decide it (`turn`). That is what the screen offers, never a permission: the decision checks everything again.
  *
- * WHO. An HR administrator or Super Admin (the same admission as Employee Leave Record, core/leave-inquiry.ts), and only the
+ * WHO. An HR administrator or Super Admin (the same admission as the leave files, core/leave-inquiry.ts), and only the
  * companies that administrator may read, intersected with the companies chosen in the header. Row security then decides every
  * row again. A manager, an employee and a payroll partner are refused before anything is read.
  *
@@ -21,17 +21,20 @@
  * open, so in a level that asks all its people at once, each of them who has not decided (bf9cab9e). An approver who works
  * only in another company is named by app.leave_request_approver_names (10840): their name and Employee ID and nothing else.
  *
- * Rows are stored applications, as Employee Leave Record lists them: the parts of an emergency leave, and the parts left by
- * a cancellation of some days, are rows of their own.
+ * Rows are stored applications: the parts of an emergency leave, and the parts left by a cancellation of some days, are rows of
+ * their own.
+ *
+ * THE FILE OF LEAVE RECORDS (0c66303a) reads the same rows with the same filters, whole: leaveApplicationRecords below.
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { InquiryQueryError } from '../lib/leave-inquiry-query';
-import { APPLICATION_STATUSES, APPLICATION_STATUS_MAX_PAGE, oldestFirst, type ApplicationStatusChoice, type ApplicationStatusFilters,
+import { APPLICATION_STATUSES, APPLICATION_STATUS_MAX_PAGE, oldestFirst, referenceOf, type ApplicationStatusChoice, type ApplicationStatusFilters,
   type ApplicationStatusQuery, type ApproverFilter, type StatusApprover, type StatusLevel } from '../lib/leave-application-status';
 import type { AnnualReplacementMark, AnnualReplacementPreview } from '../lib/leave-annual-replacement';
 import { HR_KINDS, stepsOfOneDecision } from '../lib/leave-open-steps';
+import { canAdminCancelLeave } from '../lib/leave-status';
 import { leaveTypeIs } from '../lib/leave-type-role';
 import { isPartiallyApproved } from '../lib/my-leave-history';
 import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead, type ListTotal } from '../lib/pagination';
@@ -40,7 +43,7 @@ import { administersCompanySql } from './approvals';
 import { annualReplacementsForRequestsTx } from './leave';
 import { annualReplacementMarksTx } from './leave-annual-replacement';
 import { emergencyLeaveGroupOriginOfLrSql } from './leave-group-origin-sql';
-import { admittedInquiryCompaniesTx } from './leave-inquiry';
+import { LEAVE_INQUIRY_EXPORT_LIMIT, admittedInquiryCompaniesTx, refuseLongLeaveFile } from './leave-inquiry';
 import { leaveStepApproversSql } from './leave-on-behalf';
 import { isHigherSuperiorSql, superiorDepthSql } from './leave-superiors';
 import { applicationPerDateOutcomesTx, leaveRejectionsTx, splitRootsTx, type OwnPerDateOutcome, type OwnRejection } from './my-leave';
@@ -120,6 +123,14 @@ export type ApplicationStatusDetails = {
   cancelled: { at: Date | null; byName: string | null; automatic: boolean; requestedAt: Date | null; reason: string | null } | null;
   /** a57a182b — while it waits: the approved Annual Leave its approval takes dates from, or that stops the approval. */
   annualReplacement: AnnualReplacementPreview | null;
+  /** 0c66303a — what cancelling this application for the employee would give back, when HR is offered it here (lib/leave-status.ts
+   *  canAdminCancelLeave, for an employee of a company their role covers); otherwise null. An offer, never a permission: adminCancelLeave
+   *  checks everything again. `days` is the net of what it took from a balance, and `leaveType` the balance a cancellation gives them
+   *  back to (resolveBalanceSourceTypeId, core/leave.ts), which is null when there are none. */
+  cancellable: { days: number; leaveType: string | null } | null;
+  /** 0c66303a — the days of it that are unpaid because the balance did not cover them (fef49b9a), and the name of the customer's own unpaid
+   *  leave type; null when none are. lib/leave-split.ts shows them, as Employee Leave Record did. */
+  unpaid: { days: number; leaveType: string | null } | null;
 };
 
 export type ApplicationStatusScreen = {
@@ -214,8 +225,12 @@ type Narrowing = {
 function filterSql({ companyIds, emergency }: Narrowing, f: ApplicationStatusFilters): SQL {
   const parts: SQL[] = [anyUuid(sql`e.company_id`, companyIds)];
   if (f.q) {
-    const pattern = `%${f.q.replace(/[\\%_]/g, '\\$&')}%`;
-    parts.push(sql`(p.full_name ilike ${pattern} or e.employee_code ilike ${pattern})`);
+    const pattern = `%${f.q.replace(/[\\%_]/g, '\\$&')}%`, reference = referenceOf(f.q);
+    // What can be a reference is looked for both ways, each through its own index: as one condition over three tables it would be asked of
+    // every application there is (0c66303a, measured at 100,000).
+    parts.push(reference === null ? sql`(p.full_name ilike ${pattern} or e.employee_code ilike ${pattern})`
+      : sql`lr.id in (select x.id from leave_request x join employment xe on xe.id=x.employment_id join person xp on xp.id=xe.person_id where xp.full_name ilike ${pattern} or xe.employee_code ilike ${pattern}
+          union select x.id from leave_request x where x.id between ${reference.from}::uuid and ${reference.to}::uuid)`);
   }
   if (f.departmentIds) parts.push(sql`exists(select 1 from assignment a where a.employment_id=e.id and a.valid_to is null and a.superseded_at is null and ${anyUuid(sql`a.department_id`, f.departmentIds)})`);
   // A row found by a leave type names it: its own, or the Emergency Leave it was submitted as (559b2b0e).
@@ -288,11 +303,12 @@ function turnOf(ctx: SessionContext, { own, filed, administers, byDate }: Stored
   };
 }
 
-type Rows = { rows: ApplicationStatusRow[]; outcomes: ReadonlyMap<string, OwnPerDateOutcome>; /** The people the rows wait for, by employment. */ people: ReadonlyMap<string, string> };
+type Rows = { rows: ApplicationStatusRow[]; outcomes: ReadonlyMap<string, OwnPerDateOutcome>; /** The people the rows wait for, by employment. */ people: ReadonlyMap<string, string>;
+  /** Whose application each row is to this HR administrator: their own, and of a company their role covers. */ standing: ReadonlyMap<string, Pick<StoredTurn, 'own' | 'administers'>> };
 /** The applications of these ids that belong to these companies, in the ids' own order, with who each one waits for. */
 async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names: Catalogue): Promise<Rows> {
   const outcomes = new Map<string, OwnPerDateOutcome>();
-  if (ids.length === 0) return { rows: [], outcomes, people: new Map() };
+  if (ids.length === 0) return { rows: [], outcomes, people: new Map(), standing: new Map() };
   // Seeing a record and being HR for its employee are two questions: the row is listed either way.
   const administers = administersCompanySql(ctx, sql`e.company_id`);
   const stored = await tx.execute<StoredRow>(sql`select lr.id,p.full_name as employee,e.employee_code as "employeeCode",e.company_id as "companyId",
@@ -328,7 +344,8 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
     replacement: replacements.get(r.id) ?? null,
    } satisfies ApplicationStatusRow] as const;
   }));
-  return { rows: ids.flatMap((id) => byId.get(id) ?? []), outcomes, people: new Map(approvers.flatMap((a) => (a.approver && a.name ? [[a.approver, a.name] as const] : []))) };
+  return { rows: ids.flatMap((id) => byId.get(id) ?? []), outcomes, people: new Map(approvers.flatMap((a) => (a.approver && a.name ? [[a.approver, a.name] as const] : []))),
+    standing: new Map(stored.map(({ id, own, administers }) => [id, { own, administers }])) };
 }
 
 type ResolvedApprover = StatusApprover & { requestId: string; part: 'application' | 'cancellation'; stepIndex: number | null; approver: string | null;
@@ -352,13 +369,14 @@ type StoredLevel = Omit<StatusLevel, 'approvers' | 'decidedAt'> & { part: 'appli
 /** One application with its reason, document name and approval, under the same company check as the list. Null for an
  *  application outside these companies, an unknown one and one row security hides, alike. */
 async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: Catalogue): Promise<ApplicationStatusDetails | null> {
-  const { rows: [row], outcomes } = await rowsTx(tx, ctx, [requestId], names);
+  const { rows: [row], outcomes, standing } = await rowsTx(tx, ctx, [requestId], names);
   if (!row) return null;
   // A part that a cancellation of some days cut off has no approval of its own: it reads the application it came from.
   const root = (await splitRootsTx(tx, ctx, [requestId])).get(requestId) ?? null, origin = root ?? requestId;
   const [facts] = await tx.execute<{ reason: string | null; remark: string | null; documentName: string | null; submittedAt: string; submittedByName: string | null;
     decidedAt: string | null; decidedByName: string | null; actingMode: string | null; onBehalfOfName: string | null;
-    dates: ApplicationStatusDetails['dates'] | null; cancelId: string | null; cancelRequestedAt: string | null; cancelReason: string | null; cancelDates: string[] | null }>(sql`
+    dates: ApplicationStatusDetails['dates'] | null; cancelId: string | null; cancelRequestedAt: string | null; cancelReason: string | null; cancelDates: string[] | null;
+    typeCode: string; taken: number; givesBackTo: string; unpaidDays: number | null; unpaidType: string | null }>(sql`
     with named as materialized (select distinct n.employment_id,n.full_name from app.leave_request_approver_names(${uuidArrayParam([origin])}) n)
     select nullif(btrim(lr.reason),'') as reason,nullif(btrim(lr.employee_remark),'') as remark,
       (select a.file_name from leave_request_attachment a where a.leave_request_id=lr.id order by a.created_at desc limit 1) as "documentName",
@@ -367,8 +385,12 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
       o.decided_acting_mode as "actingMode",(select n.full_name from named n where n.employment_id=o.decided_on_behalf_of_employment_id) as "onBehalfOfName",
       case when lr.status='pending' then (select jsonb_agg(jsonb_build_object('id',rd.id,'leaveDate',rd.leave_date::text,'days',rd.days::text,'status',rd.status::text,'rejectReason',rd.reject_reason) order by rd.leave_date)
         from leave_request_date rd where rd.leave_request_id=lr.id) end as dates,
-      c.id as "cancelId",c.created_at::text as "cancelRequestedAt",nullif(btrim(c.reason),'') as "cancelReason",c.cancel_dates as "cancelDates"
-    from leave_request lr join leave_request o on o.id=${origin}::uuid
+      c.id as "cancelId",c.created_at::text as "cancelRequestedAt",nullif(btrim(c.reason),'') as "cancelReason",c.cancel_dates as "cancelDates",
+      lt.code as "typeCode",
+      greatest(0,-coalesce((select sum(l.days) from leave_ledger l where l.source_request_id=lr.id),0))::float8 as taken,
+      coalesce(lt.balance_source_type_id,lt.id) as "givesBackTo",
+      lr.unpaid_days::float8 as "unpaidDays",(select u.id from leave_type u where u.code='UNPAID' and u.archived_at is null limit 1) as "unpaidType"
+    from leave_request lr join leave_type lt on lt.id=lr.leave_type_id join leave_request o on o.id=${origin}::uuid
     left join lateral (select x.id,x.created_at,x.reason,x.cancel_dates from leave_cancellation_request x where x.leave_request_id=lr.id and x.status='pending' order by x.created_at desc limit 1) c on true
     where lr.id=${requestId}::uuid`);
   if (!facts) return null;
@@ -393,6 +415,7 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
       ({ kind, status, decidedByName, decidedAt: instant(decidedAt), actingMode, onBehalfOfName, levelIndex, openTogether, approvers: status === 'pending' ? at(stepIndex) : [] }));
   };
   const approval = levelsOf('application', row.status === 'pending');
+  const mine = standing.get(requestId);
   const rejection = row.status === 'rejected' ? (await leaveRejectionsTx(tx, [requestId])).get(requestId) ?? null : null;
   return {
     row, reason: facts.reason, remark: facts.remark, documentName: facts.documentName,
@@ -402,6 +425,9 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
     cancellation: row.cancelling && facts.cancelId ? { id: facts.cancelId, requestedAt: instant(facts.cancelRequestedAt), reason: facts.cancelReason, dates: [...(facts.cancelDates ?? [])].sort(), levels: levelsOf('cancellation', true) } : null,
     cancelled: row.status === 'cancelled' ? await cancelledTx(tx, requestId) : null,
     annualReplacement: row.status === 'pending' ? (await annualReplacementsForRequestsTx(tx, [requestId])).get(requestId) ?? null : null,
+    cancellable: mine?.administers && canAdminCancelLeave({ status: row.status, typeCode: facts.typeCode, personId: mine.own ? ctx.personId ?? null : null }, ctx.personId)
+      ? { days: facts.taken, leaveType: facts.taken > 0 ? names.leaveTypes.get(facts.givesBackTo) ?? null : null } : null,
+    unpaid: facts.unpaidDays ? { days: facts.unpaidDays, leaveType: names.leaveTypes.get(facts.unpaidType ?? '') ?? null } : null,
   };
 }
 
@@ -420,6 +446,26 @@ async function cancelledTx(tx: Tx, requestId: string): Promise<ApplicationStatus
   return row ? { at: instant(row.at), byName: row.byName, automatic: row.automatic, requestedAt: instant(row.requestedAt), reason: row.reason } : null;
 }
 
+/** What this administrator may choose from among the companies at the top of the screen, and the filters as the statements compare them.
+ *  Every id of a list is checked, one by one: a list with one id from outside is refused whole, never read without it. `narrowing` is null
+ *  when there is no company to read. */
+async function admittedChoicesTx(tx: Tx, ctx: SessionContext, scope: readonly string[], filters: ApplicationStatusFilters, locale: string):
+Promise<Pick<ApplicationStatusScreen, 'companies' | 'departments' | 'leaveTypes'> & { narrowing: Narrowing | null }> {
+  const companies = await admittedInquiryCompaniesTx(tx, ctx, scope), companyIds = companies.map((c) => c.id);
+  const refuseOthers = (chosen: readonly string[] | undefined, offered: readonly { id: string }[], what: string) => {
+    if (chosen?.some((id) => !offered.some((o) => o.id === id))) throw new InquiryQueryError(`${what} is unavailable`);
+  };
+  refuseOthers(filters.companyIds, companies, 'Company');
+  if (companyIds.length === 0) return { companies, departments: [], leaveTypes: [], narrowing: null };
+  const departments = [...await tx.execute<ApplicationStatusScreen['departments'][number]>(sql`select d.id,d.name,case when d.is_global then null else d.company_id end as "companyId"
+    from department d where d.archived_at is null and (d.is_global or ${anyUuid(sql`d.company_id`, companyIds)}) order by d.name,d.id`)];
+  const types = await listLeaveTypes(ctx, { locale, includeArchived: true }, tx), leaveTypes = types.map((t) => ({ id: t.id, name: t.name, active: t.archivedAt == null }));
+  refuseOthers(filters.departmentIds, departments, 'Department');
+  refuseOthers(filters.leaveTypeIds, leaveTypes, 'Leave type');
+  return { companies, departments, leaveTypes,
+    narrowing: { companyIds: filters.companyIds ?? companyIds, emergency: types.some((t) => filters.leaveTypeIds?.includes(t.id) && leaveTypeIs(t, 'emergency')) } };
+}
+
 const NOTHING: ListTotal = { count: 0, capped: false };
 /** The whole screen in one read-only snapshot. A company, department or leave type that is not among this administrator's
  *  choices refuses the address: it never widens to everything, and never says whether such a record exists. */
@@ -427,28 +473,43 @@ export function leaveApplicationStatus(actor: SessionContext, scopeIds: readonly
   const ctx = structuredClone(actor), q = structuredClone(query), scope = [...scopeIds];
   if (q.page.limit > APPLICATION_STATUS_MAX_PAGE) throw new InquiryQueryError('Invalid page');
   return withTenant(ctx, async (tx) => {
-    const companies = await admittedInquiryCompaniesTx(tx, ctx, scope), companyIds = companies.map((c) => c.id);
-    const { filters } = q;
-    // Every id of a list, one by one: a list with one id from outside is refused whole, never read without it.
-    const refuseOthers = (chosen: readonly string[] | undefined, offered: readonly { id: string }[], what: string) => {
-      if (chosen?.some((id) => !offered.some((o) => o.id === id))) throw new InquiryQueryError(`${what} is unavailable`);
-    };
-    refuseOthers(filters.companyIds, companies, 'Company');
-    if (companyIds.length === 0) return { companies, departments: [], leaveTypes: [], totals: { pending: NOTHING, approved: NOTHING, rejected: NOTHING, cancelled: NOTHING },
+    const { filters } = q, { companies, departments, leaveTypes, narrowing } = await admittedChoicesTx(tx, ctx, scope, filters, locale);
+    if (!narrowing) return { companies, departments, leaveTypes, totals: { pending: NOTHING, approved: NOTHING, rejected: NOTHING, cancelled: NOTHING },
       rows: [], read: { total: NOTHING, hasPrev: false, hasNext: false, anchorFound: true }, approverName: null, details: null };
-    const departments = [...await tx.execute<ApplicationStatusScreen['departments'][number]>(sql`select d.id,d.name,case when d.is_global then null else d.company_id end as "companyId"
-      from department d where d.archived_at is null and (d.is_global or ${anyUuid(sql`d.company_id`, companyIds)}) order by d.name,d.id`)];
-    const types = await listLeaveTypes(ctx, { locale, includeArchived: true }, tx), leaveTypes = types.map((t) => ({ id: t.id, name: t.name, active: t.archivedAt == null }));
-    refuseOthers(filters.departmentIds, departments, 'Department');
-    refuseOthers(filters.leaveTypeIds, leaveTypes, 'Leave type');
     const names: Catalogue = { companies: new Map(companies.map((c) => [c.id, c.name])), leaveTypes: new Map(leaveTypes.map((t) => [t.id, t.name])) };
-    const narrowing: Narrowing = { companyIds: filters.companyIds ?? companyIds, emergency: types.some((t) => filters.leaveTypeIds?.includes(t.id) && leaveTypeIs(t, 'emergency')) };
     const { ids, ...edges } = await pageIdsTx(tx, narrowing, q);
     const totals = await totalsTx(tx, narrowing, q);
     const { rows, people } = await rowsTx(tx, ctx, ids, names), asked = filters.approver && 'employmentId' in filters.approver ? filters.approver.employmentId : null;
     return { companies, departments, leaveTypes, totals, rows, read: { ...edges, total: totals[q.status] },
       approverName: asked === null ? null : people.get(asked) ?? await ownNameTx(tx, asked),
       details: q.requestId ? await detailsTx(tx, ctx, q.requestId, names) : null };
+  }, { readOnlySnapshot: true });
+}
+
+/** One request as the file of leave records prints it. */
+export type LeaveRecord = {
+  id: string; employeeCode: string | null; employee: string; company: string; department: string | null; startDate: string; endDate: string;
+  days: string; durationType: string; hours: string | null; halfDayEdge: string | null; typeCode: string | null; leaveType: string;
+  status: ApplicationStatusChoice; reason: string | null; hasDocument: boolean; appliedOn: string; decidedAt: string | null;
+};
+/** 0c66303a — every request the filters leave, for the status shown or (`every`) for the four together, which is then what the four boxes
+ *  count. One statement in one read-only snapshot, in the order of the list; the four together are listed latest first. A file longer than
+ *  the limit is refused, never cut. */
+export function leaveApplicationRecords(actor: SessionContext, scopeIds: readonly string[], query: ApplicationStatusQuery, every: boolean, locale: string): Promise<LeaveRecord[]> {
+  const ctx = structuredClone(actor), q = structuredClone(query), scope = [...scopeIds];
+  return withTenant(ctx, async (tx) => {
+    const { narrowing } = await admittedChoicesTx(tx, ctx, scope, q.filters, locale);
+    if (!narrowing) return [];
+    const listed = every ? sql`(${sql.join(APPLICATION_STATUSES.map((status) => inStatus(status, q.filters)), sql` or `)})` : inStatus(q.status, q.filters);
+    const dir = !every && oldestFirst(q) ? sql`asc` : sql`desc`;
+    const rows = await tx.execute<LeaveRecord>(sql`${withApprover(q.filters)}select lr.id,e.employee_code as "employeeCode",p.full_name as employee,(select c.legal_name from company c where c.id=e.company_id) as company,
+        (select d.name from assignment a join department d on d.id=a.department_id where a.employment_id=e.id and a.valid_to is null and a.superseded_at is null limit 1) as department,
+        lr.start_date::text as "startDate",lr.end_date::text as "endDate",lr.days::text as days,lr.duration_type as "durationType",lr.hours::text as hours,lr.half_day_edge as "halfDayEdge",
+        lt.code as "typeCode",lt.name as "leaveType",lr.status::text as status,lr.reason,exists(select 1 from leave_request_attachment x where x.leave_request_id=lr.id) as "hasDocument",
+        lr.created_at::text as "appliedOn",lr.decided_at::text as "decidedAt"
+      ${FROM} join leave_type lt on lt.id=lr.leave_type_id where ${listed} and ${filterSql(narrowing, q.filters)} order by lr.created_at ${dir},lr.id ${dir} limit ${LEAVE_INQUIRY_EXPORT_LIMIT + 1}`);
+    refuseLongLeaveFile(rows.length);
+    return [...rows];
   }, { readOnlySnapshot: true });
 }
 

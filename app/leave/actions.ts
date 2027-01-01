@@ -339,26 +339,16 @@ export async function requestLeaveCancellationAction(formData: FormData) {
 // HR Admin Leave Cancellation on behalf of an employee (feedback 22e68ff0). Immediate, no approval workflow:
 // adminCancelLeave re-runs every gate server-side (HR-only, self-ban, pending|approved status, approved-
 // REPLACEMENT block, closed-payroll block) so a stale form can't slip through. The `back` field lands the
-// caller back where they started — '/leave/tracker' from the calendar, '/leave' from Leave Management — with the
-// record list refreshed. We pass the real HR actor via cancelledByEmploymentId (deciderEmploymentId pattern).
+// caller back where they started — '/leave/tracker', the calendar, whose pills are the one place that posts here since 0c66303a
+// (from a list HR cancels on Application History: app/leave/application-status/actions.ts). We pass the real HR actor via cancelledByEmploymentId (deciderEmploymentId pattern).
 export async function adminCancelLeaveAction(formData: FormData) {
   const session = await getSession();
   const leaveRequestId = String(formData.get('leaveRequestId'));
   const reason = String(formData.get('reason') ?? '').trim() || undefined;
-  // Whitelist the return surface so a crafted form can't redirect off-app. fe3eb141 adds Employee
-  // Leave Records, which selects its employee via `?emp=` — that id is carried back (re-validated as
-  // a uuid here, never interpolated raw) so cancelling does not silently jump to another employee.
-  const backRaw = String(formData.get('back') ?? '');
-  const backEmp = String(formData.get('backEmp') ?? '');
-  let back: string;
+  // Whitelist the return surface so a crafted form can't redirect off-app.
   // a00c4f64: the calendar's return surface is '/leave/tracker', not '/' — the dashboard no longer
   // renders it. An old form still posting '/' falls through to '/leave', which is a real page.
-  if (backRaw === '/leave/tracker') back = '/leave/tracker?calendar=1';
-  else if (backRaw === '/leave/employee-records') {
-    back = /^[0-9a-f-]{36}$/i.test(backEmp)
-      ? `/leave/employee-records?emp=${encodeURIComponent(backEmp)}`
-      : '/leave/employee-records';
-  } else back = '/leave';
+  const back = formData.get('back') === '/leave/tracker' ? '/leave/tracker?calendar=1' : '/leave';
   const withParam = (kv: string) => `${back}${back.includes('?') ? '&' : '?'}${kv}`;
   try {
     const me = await myEmployment(session);
@@ -367,7 +357,6 @@ export async function adminCancelLeaveAction(formData: FormData) {
     redirect(withParam(`error=${encodeURIComponent(await localizeLeaveError(e))}`));
   }
   revalidatePath('/leave');
-  revalidatePath('/leave/employee-records');
   revalidatePath('/approvals');
   revalidatePath('/'); // the dashboard's Team Away Today count
   revalidatePath('/leave/tracker'); // a00c4f64 — the calendar itself lives here now

@@ -1,6 +1,6 @@
 [
  {"id":"provision","unit":"aihr-provisioner","frequency":"interval","defaultMinutes":1,"impact":"configuration","destination":"/operator"},
- {"id":"accrual","unit":"aihr-accrue-earned","frequency":"monthly","impact":"hr","destination":"/leave/employee-balances"},
+ {"id":"accrual","unit":"aihr-accrue-earned","frequency":"monthly","impact":"hr","destination":"/admin/leave-config/leave-management"},
  {"id":"carry-expiry","unit":"aihr-expire-carry","frequency":"yearly","impact":"hr","destination":"/admin/leave/entitlements"},
  {"id":"reviews","unit":"aihr-review-sweep","frequency":"daily","impact":"hr","destination":"/admin/scheduled-actions"},
  {"id":"notifications","unit":"aihr-notification-email","frequency":"interval","defaultMinutes":1,"impact":"messages","destination":"/me/notifications"},

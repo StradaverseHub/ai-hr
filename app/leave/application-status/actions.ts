@@ -2,7 +2,8 @@
 /**
  * Board 46df174c — what HR decides on Leave > HR > Application History. None of these owns a rule: each asks the leave service
  * (core/leave-application-decisions.ts), which checks the employee's company, that it is not the caller's own leave or leave they
- * applied for, and the step they saw, and then decides through decideLeave and its siblings, as Approvals does.
+ * applied for, and the step they saw, and then decides through decideLeave and its siblings, as Approvals does. Cancel Leave
+ * (0c66303a) cancels a pending or approved application for the employee, by the rules of adminCancelLeave (core/leave.ts).
  *
  * View Details answers with what to say, as a save form does (`?toast=` or `?error=`). The page opens its own address with the
  * filters (components/leave/application-status-decision.tsx), so none is posted and none is sent back. The selection answers
@@ -15,7 +16,7 @@ import type { ActionNavigation } from '@/lib/action-navigation';
 import { APPLICATION_STATUS_PATH, approverKindText, type ApplicationDecisionLine, type ApplicationSelectionAnswer } from '@/lib/leave-application-status';
 import { scopedAdmin } from '@/lib/scope';
 import {
-  decideLeaveApplication, decideLeaveApplicationCancellation, decideLeaveApplicationDates, decideLeaveApplicationSelection,
+  cancelLeaveApplication, decideLeaveApplication, decideLeaveApplicationCancellation, decideLeaveApplicationDates, decideLeaveApplicationSelection,
   InsufficientLeaveBalanceError, LEAVE_APPLICATION_SELECTION_MAX, LeaveApplicationDecisionError, LeaveDecidedByDateError,
   LeaveDependencyUnavailable, LeaveStaleStepError, MissingRejectReasonError, NegativeLeaveBalanceLimitExceededError, type LeaveApplicationOutcome,
 } from '@/packs/leave/service';
@@ -40,8 +41,8 @@ async function refusalText(error: unknown): Promise<string> {
 
 /** One decision from View Details: which record, the step the panel showed ('' without steps), and what to say afterwards. */
 async function decideFromPanel(formData: FormData, p: {
-  decide: (s: SessionContext, scopeIds: string[], of: { id: string; expectedStepIndex: number | null }) => Promise<{ status: 'pending' | Decision }>;
-  said: 'approved' | 'rejected' | 'dates' | 'cancellationApproved' | 'cancellationRejected';
+  decide: (s: SessionContext, scopeIds: string[], of: { id: string; expectedStepIndex: number | null }) => Promise<{ status: 'pending' | 'cancelled' | Decision }>;
+  said: 'approved' | 'rejected' | 'dates' | 'cancellationApproved' | 'cancellationRejected' | 'cancelled';
 } | null): Promise<ActionNavigation> {
   const { s, scopeIds } = await scopedAdmin();
   const tDecide = await getTranslations('leaveApplicationStatus.decide');
@@ -98,6 +99,17 @@ export async function decideLeaveApplicationCancellationAction(formData: FormDat
   return decideFromPanel(formData, decision && {
     said: decision === 'approved' ? 'cancellationApproved' : 'cancellationRejected',
     decide: (s, scopeIds, of) => decideLeaveApplicationCancellation(s, scopeIds, { ...of, decision }),
+  });
+}
+
+/** View Details, Cancel Leave: HR cancels the application for the employee. There is no approval and no step; the days it took go back. */
+export async function cancelLeaveApplicationAction(formData: FormData): Promise<ActionNavigation> {
+  return decideFromPanel(formData, {
+    said: 'cancelled',
+    decide: async (s, scopeIds, { id }) => {
+      await cancelLeaveApplication(s, scopeIds, { id, reason: textOf(formData.get('reason')) });
+      return { status: 'cancelled' };
+    },
   });
 }
 

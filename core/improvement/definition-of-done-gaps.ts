@@ -152,13 +152,13 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // Board c7655244 (the owner's standing "List like siblings"): Leave › Approval Status, the Leave Application History on its
  // own screen again, beside the other own leave pages with the same two gaps; employee-leave links it.
  'page:/leave/approval-status','page:/leave/credit',
- // Board 40efe4ea (the owner's standing "List like siblings"): Leave › HR › Application History, beside Employee Leave Inquiry
+ // Board 40efe4ea (the owner's standing "List like siblings"): Leave › HR › Application History, beside Leave Management
  // with the same two gaps; admin-leave-attendance links it.
  'page:/leave/application-status',
  // Board ff39792c (the owner's standing "List like siblings"): Leave › Leave Calendar, beside the other own leave pages with the
  // same two gaps; employee-leave and manager-overview link it.
  'page:/leave/calendar',
- 'page:/leave/details','page:/leave/employee-balances','page:/leave/tracker','page:/lifecycle','page:/lifecycle/onboarding',
+ 'page:/leave/details','page:/leave/tracker','page:/lifecycle','page:/lifecycle/onboarding',
  'page:/manage/my-team','page:/me','page:/me/notifications','page:/me/performance','page:/me/tax-relief','page:/notices','page:/payroll',
  'page:/payroll/back-pay','page:/payroll/history-import','page:/payroll/payment-submission','page:/payroll/pcb-detail',
  'page:/payroll/statutory-adjustment','page:/payroll/statutory-detail','page:/payroll/statutory-forms',
@@ -229,7 +229,6 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/users/invitations/batch',
  'page:/admin/work-locations','page:/admin/work-locations/clocking/new','page:/admin/work-locations/new','page:/attendance/application-history',
  'page:/attendance/application-history/visible','page:/attendance/daily','page:/attendance/individual','page:/attendance/plan-ot/apply',
- 'page:/leave/employee-records',
  // Board 60c7dca0 (Leave › Request on Behalf / Approve on Behalf): listed beside the other Leave pages with the same three
  // gaps, pending the owner's choice between this listing and closing them with AI reads as 96a54ed2 later did. Filing and
  // deciding on behalf stay human-only; neither page has a semantic read yet.

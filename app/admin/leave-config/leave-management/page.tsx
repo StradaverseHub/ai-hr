@@ -3,13 +3,17 @@ import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
+import { isReplacementLeaveType } from '@/core/ess-view';
+import { listLeaveTypes } from '@/core/read';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { Card, PageHeader, StatusBadge, pageWideCls } from '@/components/ui';
 import { CollapsibleEmployeePanel, EmployeeScopePanel } from '@/components/collapsible-employee-panel';
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
+import { ReplacementAvailabilityNotice } from '@/components/leave/replacement-availability-notice';
 import { INQUIRY_PICKER_KEYS } from '@/lib/inquiry-picker-context';
 import { LEAVE_MANAGEMENT_DEFAULT_SORT, LEAVE_MANAGEMENT_PICKER_KEYS, leaveInquiryPickerInput } from '@/lib/leave-inquiry-picker';
 import { InquiryQueryError, parseInquiryQuery } from '@/lib/leave-inquiry-query';
+import { LEAVE_MANAGEMENT_PATH } from '@/lib/leave-management-link';
 import {
   leaveInquirySnapshot,
   leaveManagementHeaderTx,
@@ -18,9 +22,10 @@ import {
   type LeaveManagementHeader,
 } from '@/packs/leave/service';
 import { WorkspaceSwitchGuard, WorkspaceTabs, type WorkspaceTab } from './workspace-client';
-import { leaveEntitlementDetailsTx, leaveEntitlementOverviewTx, type LeaveEntitlementDetails, type LeaveEntitlementOverview } from './overview-data';
+import { leaveEntitlementDetailsTx, leaveEntitlementOverviewTx, replacementAvailabilityTx, type LeaveEntitlementDetails, type LeaveEntitlementOverview } from './overview-data';
 import { EntitlementOverview } from './entitlement-overview';
 import { EntitlementDetails } from './entitlement-details';
+import { ExportBalances } from './export-balances';
 import { readReportTabTx, type ReportTabData } from './tab-data';
 import { HistoryTab } from './history-tab';
 import { AdjustmentsTab, PeriodBar } from './report-tabs';
@@ -31,9 +36,10 @@ import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labe
 import { isPoolBorrower } from '@/lib/shared-leave-balance';
 import { applicableOverview, groupOverviewRows } from '@/lib/leave-entitlement-overview';
 
-/** One collapse state for this screen alone (r369): folding the list here says nothing about Employee Balances. */
-const PANEL_COOKIE = 'leave-management-panel';
-const ROUTE = '/admin/leave-config/leave-management';
+/** 1e25a432 — how HR left the employee list of this screen: '0' hidden, otherwise open. A new name on purpose: until then the
+ *  list closed by itself at every choice and wrote that down as `leave-management-panel`, which nobody had asked for. */
+const PANEL_COOKIE = 'leave-management-list';
+const ROUTE = LEAVE_MANAGEMENT_PATH;
 const TABS = ['entitlement', 'history', 'adjustments'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
@@ -95,6 +101,9 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   /** 639fc85c — leave types with entitlement tables of which none covers this employee: counted in a line, not listed. */
   let notCovered: number;
   let report: ReportTabData | null;
+  /** 0c66303a — whose balances Export Balances can give: the companies of this read, and what it can be narrowed by. */
+  let exported: { companies: string[]; leaveTypes: { id: string; name: string }[] };
+  let replacement: Awaited<ReturnType<typeof replacementAvailabilityTx>> | null;
   // e69ea031 — `?type=`: the leave type whose Details section is open under the overview.
   const rawType = typeof sp.type === 'string' && sp.type ? sp.type : undefined;
   // faec69d3 — `?leaveYear=`: the Leave Entitlement tab's year (narrowed to the offered years by My Leave's rule).
@@ -113,7 +122,11 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
       const overview = every && own ? { ...every, rows: own.rows } : null;
       const details = overview ? await leaveEntitlementDetailsTx(tx, session, scope, query, overview, rawType) : null;
       const report = scope.selected && tab !== 'entitlement' ? await readReportTabTx(tx, session, scope, query, { tab, sp, today, locale }) : null;
-      return { picker, profile, overview, details, report, notCovered: own?.notCovered ?? 0 };
+      const leaveTypes = await listLeaveTypes(session, { locale }, tx);
+      // r219 — whether the tenant has Replacement Leave at all is read from the whole catalogue: without it there is nothing to explain.
+      const replacement = every && leaveTypes.some(isReplacementLeaveType) ? await replacementAvailabilityTx(tx, session, scope, query, today) : null;
+      return { picker, profile, overview, details, report, replacement, notCovered: own?.notCovered ?? 0,
+        exported: { companies: scope.companies.map((c) => c.name), leaveTypes: leaveTypes.map(({ id, name }) => ({ id, name })) } };
     });
     picker = frame.picker;
     profile = frame.profile;
@@ -121,6 +134,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
     details = frame.details;
     notCovered = frame.notCovered;
     report = frame.report;
+    exported = frame.exported;
+    replacement = frame.replacement;
   } catch (error) {
     if (!(error instanceof InquiryQueryError)) throw error;
     // An `?emp=` outside the administrator's companies (or malformed) is refused, never shown.
@@ -134,14 +149,15 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
     );
   }
 
-  /** The panel keeps the active tab when it changes employee; the picker keys it manages itself. */
-  const panelPreserve: Record<string, string> = { tab, ...(rawYear ? { leaveYear: rawYear } : {}) };
   /** A tab link keeps the employee and the panel's search, and changes only the tab. */
   const pickerParams = new URLSearchParams();
   for (const key of [...INQUIRY_PICKER_KEYS, ...LEAVE_MANAGEMENT_PICKER_KEYS]) {
     const value = sp[key];
     if (typeof value === 'string' && value) pickerParams.set(key, value);
   }
+  /** The panel keeps the active tab when it changes employee. Its own search comes along (1e25a432): the list is on the screen from
+   *  the first moment now, so the server has to draw it as the address says, and not empty until the browser reads the address. */
+  const panelPreserve: Record<string, string> = { ...Object.fromEntries(pickerParams), tab, ...(rawYear ? { leaveYear: rawYear } : {}) };
   // a8ccc5ab — Adjustment History's period, when it is a valid one, and (acb42d8f) Leave History's year.
   const periodRead = parseReportingPeriod({ period: sp.period, from: sp.from, to: sp.to }, today);
   const periodKeep: Record<string, string> = tab === 'history' || !periodRead.ok ? {} : reportingPeriodParams(periodRead.period);
@@ -199,46 +215,48 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
       : { key: 'available', label: tf(LEAVE_FIGURE_LABEL_KEY.available), value: formatDays(openRow.available), negative: openRow.available < 0 },
   ] : [];
 
-  const panelCookies = await cookies();
-  const panelDefaultOpen = !profile || (panelCookies.get(`${PANEL_COOKIE}-selected`)?.value === profile.employmentId && panelCookies.get(PANEL_COOKIE)?.value === '1');
+  const panelDefaultOpen = (await cookies()).get(PANEL_COOKIE)?.value !== '0';
   const dash = '—';
 
   return (
-    <WorkspaceFrame title={header.title} description={header.description}>
+    <WorkspaceFrame title={header.title} description={header.description}
+      actions={<ExportBalances companies={exported.companies} departments={picker.allDepartmentOptions} leaveTypes={exported.leaveTypes} today={today} />}>
       <CollapsibleEmployeePanel
         defaultOpen={panelDefaultOpen}
-        collapseOnSelection={profile?.employmentId ?? null}
+        workspace={{ selected: profile?.employmentId ?? null }}
         cookieKey={PANEL_COOKIE}
         title={t('panelHeading')}
-        hideLabel={tInq('panelHide')}
-        showLabel={tInq('panelShow')}
         detailHeader={
           profile ? (
-            <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey="" watchViews={false} loadingLabel={t('loading')}>
-              {/* The employee header: name and Employee ID prominent, then the five profile fields. */}
-              <div className="min-w-0 flex-1 space-y-2" data-testid="leave-management-header" data-employment-id={profile.employmentId}>
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h2 className="text-lg font-semibold text-foreground">{profile.name}</h2>
-                  <span className="text-sm font-medium tabular-nums text-muted-foreground">
-                    {t('employeeId')}: <span className="text-foreground">{profile.employeeCode ?? dash}</span>
-                  </span>
+            <div className="min-w-0 flex-1">
+              <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey="" watchViews={false} loadingLabel={t('loading')}>
+                {/* The employee header: name and Employee ID prominent, then the five profile fields. */}
+                <div className="space-y-2" data-testid="leave-management-header" data-employment-id={profile.employmentId}>
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <h2 className="text-lg font-semibold text-foreground">{profile.name}</h2>
+                    <span className="text-sm font-medium tabular-nums text-muted-foreground">
+                      {t('employeeId')}: <span className="text-foreground">{profile.employeeCode ?? dash}</span>
+                    </span>
+                  </div>
+                  {/* One line from `xl`, list open or hidden, so the tabs below keep their place; the longest two get the most of it. */}
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                    <div className="min-w-0"><dt className="text-muted-foreground">{tPeople('company')}</dt><dd className="truncate text-foreground" title={profile.company}>{profile.company}</dd></div>
+                    <div className="min-w-0"><dt className="text-muted-foreground">{t('department')}</dt><dd className="truncate text-foreground" title={profile.department ?? undefined}>{profile.department ?? dash}</dd></div>
+                    <div className="min-w-0"><dt className="text-muted-foreground">{t('position')}</dt><dd className="truncate text-foreground" title={profile.position ?? undefined}>{profile.position ?? dash}</dd></div>
+                    <div className="min-w-0"><dt className="text-muted-foreground">{t('grade')}</dt><dd className="truncate text-foreground" title={profile.grade ?? undefined}>{profile.grade ?? dash}</dd></div>
+                    <div className="min-w-0"><dt className="text-muted-foreground">{t('status')}</dt><dd><StatusBadge status={profile.status} label={tStatus(profile.status)} /></dd></div>
+                  </dl>
                 </div>
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-3 xl:grid-cols-5">
-                  <div className="min-w-0"><dt className="text-muted-foreground">{tPeople('company')}</dt><dd className="truncate text-foreground">{profile.company}</dd></div>
-                  <div className="min-w-0"><dt className="text-muted-foreground">{t('department')}</dt><dd className="truncate text-foreground">{profile.department ?? dash}</dd></div>
-                  <div className="min-w-0"><dt className="text-muted-foreground">{t('position')}</dt><dd className="truncate text-foreground">{profile.position ?? dash}</dd></div>
-                  <div className="min-w-0"><dt className="text-muted-foreground">{t('grade')}</dt><dd className="truncate text-foreground">{profile.grade ?? dash}</dd></div>
-                  <div className="min-w-0"><dt className="text-muted-foreground">{t('status')}</dt><dd><StatusBadge status={profile.status} label={tStatus(profile.status)} /></dd></div>
-                </dl>
-              </div>
-            </WorkspaceSwitchGuard>
+              </WorkspaceSwitchGuard>
+            </div>
           ) : (
             <h2 className="min-w-0 flex-1 text-sm font-semibold text-foreground">{t('selectTitle')}</h2>
           )
         }
         panel={
           // The list scrolls on its own, beside the workspace (independent scroll on desktop widths).
-          <Card className="p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+          // 1e25a432 — it stays on the screen now, so a longer or a shorter list never changes its width: the room of its scroll bar is kept.
+          <Card className="p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:[scrollbar-gutter:stable]">
             <h2 className="text-sm font-semibold">{t('panelHeading')}</h2>
             <p className="mt-1 text-xs text-muted-foreground">{t('panelHint')}</p>
             <div className="mt-3">
@@ -254,6 +272,7 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
                 showSort
                 showFilterChips
                 announceSelection
+                besideWorkspace
                 defaultSort={LEAVE_MANAGEMENT_DEFAULT_SORT}
               />
             </div>
@@ -270,6 +289,7 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
                   overview && (
                     // 639fc85c: `data-filter-room` keeps its height while a search hides rows (OverviewFilters).
                     <div className="space-y-3" data-filter-room="">
+                      {replacement && <ReplacementAvailabilityNotice availability={replacement} audience="admin" />}
                       {details && !details.open && (
                         <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="leave-details-closed-note">
                           {t('details.closedNote', { year: overview.selectedYear })}
@@ -328,10 +348,10 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
 
 /** The page frame: the row's heading, then the workspace. LeaveConfigMap draws no Back to Leave Settings link here:
  * Leave Management is a Leave > HR row, not a Settings destination (73772a36 revision 3). */
-function WorkspaceFrame({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function WorkspaceFrame({ title, description, actions, children }: { title: string; description: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <div className={pageWideCls}>
-      <PageHeader title={title} description={description} />
+    <div className={pageWideCls} data-steady-width>
+      <PageHeader title={title} description={description} actions={actions} actionsStay />
       <LeaveConfigMap current="leaveManagement" />
       {children}
     </div>

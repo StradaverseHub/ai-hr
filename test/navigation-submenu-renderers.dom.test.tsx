@@ -8,18 +8,17 @@ import {StatutoryTabs} from '../components/statutory-tabs';
 import {SystemLabelsTabs} from '../components/system-labels-tabs';
 import {ClaimsTabs} from '../components/claims-tabs';
 import {AttendanceTabs} from '../components/attendance-tabs';
-import {LeaveInquiryNav} from '../components/leave/leave-inquiry-nav';
 
-const current=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'ta'|'th'|'vi',query:''}));
+const current=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'ta'|'th'|'vi'}));
 vi.mock('next-intl/server',()=>({
  getTranslations:async(namespace:string)=>createTranslator({locale:current.locale,messages:await messagesForLocale(current.locale),namespace:namespace as never,onError:error=>{throw error;}}),
 }));
-vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams(current.query)}));
+vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams()}));
 
 const locales=['en','ms','zh','ta','th','vi'] as const;
 type Expected=readonly (readonly [id:string,href:string,labelKey:string])[];
 it.each(locales)('preserves actual tab order, addresses, labels and active destination in %s',async locale=>{
- current.locale=locale;current.query='';const messages=await messagesForLocale(locale);
+ current.locale=locale;const messages=await messagesForLocale(locale);
  function label(namespace:string,key:string){
   let dictionary:unknown=messages;
   for(const part of [...namespace.split('.'),key]){
@@ -57,22 +56,4 @@ it.each(locales)('preserves actual tab order, addresses, labels and active desti
   ]},
  ] as const;
  for(const strip of strips){const view=render(strip.node);check(view.container,strip.expected,strip.namespace,strip.active);view.unmount();}
- // The current client picker owns these five keys; stale server carry must not win.
- current.query='pickerQ=Anna&pickerCompany=company-a&pickerBusinessUnit=unit-a&pickerDepartment=department-a&pickerStatus=ended&pickerPage=99';
- const inquiry=render(await LeaveInquiryNav({active:'records',employmentId:'employee-a',carry:{
-  q:'ANNUAL',type:['annual','replacement'],pickerQ:'stale server query',asOf:'2026-11-07',from:'2026-01-01',status:'approved',
- }}));
- const links=Array.from(inquiry.container.querySelectorAll('a'));
- expect(links.map(link=>[link.getAttribute('data-navigation-destination'),link.textContent])).toEqual([
-  ['submenu.leaveInquiry.balances',label('leave.inquiry','employeeBalances')],['submenu.leaveInquiry.records',label('leave.inquiry','employeeLeaveRecord')],
- ]);
- expect(links.map(link=>new URL(link.getAttribute('href')!,'https://localhost:3443').pathname)).toEqual(['/leave/employee-balances','/leave/employee-records']);
- for(const link of links){
-  const parameters=new URL(link.getAttribute('href')!,'https://localhost:3443').searchParams;
-  expect([...parameters.keys()].sort()).toEqual(['emp','q','type','type','pickerQ','pickerCompany','pickerBusinessUnit','pickerDepartment','pickerStatus'].sort());
-  expect(parameters.get('emp')).toBe('employee-a');expect(parameters.get('q')).toBe('ANNUAL');expect(parameters.getAll('type')).toEqual(['annual','replacement']);
-  expect(['pickerQ','pickerCompany','pickerBusinessUnit','pickerDepartment','pickerStatus'].map(key=>parameters.get(key))).toEqual(['Anna','company-a','unit-a','department-a','ended']);
- }
- expect(links.filter(link=>link.getAttribute('aria-current')==='page').map(link=>new URL(link.getAttribute('href')!,'https://localhost:3443').pathname)).toEqual(['/leave/employee-records']);
- inquiry.unmount();
 });

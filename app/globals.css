@@ -360,6 +360,11 @@ html body[data-scroll-locked] {
   background-color: rgb(161 161 170 / 0.4);
   border-radius: 9999px;
 }
+/* Board 0c66303a: a page with something at its right edge that must stay there (Export Balances on Leave Management) keeps the
+   room of the scrollbar free, so nothing moves sideways when a choice makes the page longer or shorter than the window. */
+main:has([data-steady-width]) {
+  scrollbar-gutter: stable;
+}
 
 /* Board c8fceddc (plan revision 4): the Organisation report preview's own scroll box
    (components/organization-report-dialog.tsx). The global rule above is unchanged; this one box draws a thicker bar,

@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { leaveInquirySnapshot } from '../core/leave-inquiry';
-import { inquiryBalancePage } from '../app/leave/employee-balances/inquiry-data';
+import { inquiryBalancePage } from '../app/leave/balance-rows/inquiry-data';
 import { leaveEntitlementOverviewTx, type LeaveEntitlementOverview } from '../app/admin/leave-config/leave-management/overview-data';
 import { parseInquiryQuery, InquiryQueryError } from '../lib/leave-inquiry-query';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
@@ -89,8 +89,8 @@ describe('faec69d3 Leave Entitlement Overview', () => {
     expect(rows.has(ineligibleEmpty)).toBe(false);
     // Only the ineligible type that holds days is counted; the empty one is not.
     expect(o.ineligibleWithDays).toBe(1);
-    // 6da9ffc4: the line under the table names it, from the same read.
-    expect(o.ineligibleNames).toEqual(['Fictional Female-only Leave']);
+    // 6da9ffc4: the line under the table names it, with its days (0c66303a), from the same read.
+    expect(o.ineligibleTypes).toEqual([{ name: 'Fictional Female-only Leave', balance: 3 }]);
     // Hand-worked from the ledger above (no pending requests, so Available = the ledger balance at the date).
     expect(rows.get(annual)!.available).toBe(22.5);
     expect(rows.get(annual)!.balance).toBe(22.5);
