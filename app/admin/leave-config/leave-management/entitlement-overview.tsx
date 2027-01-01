@@ -11,6 +11,7 @@ import { isPoolBorrower, poolBadges } from '@/lib/shared-leave-balance';
 import type { LeaveEntitlementOverview, LeaveEntitlementOverviewRow } from './overview-data';
 import { LeaveYearSelect, WorkspaceViewLink } from './workspace-client';
 import { OverviewFilters } from './entitlement-drawer';
+import { fold } from './folded-rows';
 
 /**
  * faec69d3 — THE LEAVE ENTITLEMENT TAB: the Leave Year selector, then one row per leave type that applies to the
@@ -21,7 +22,8 @@ import { OverviewFilters } from './entitlement-drawer';
  * Overutilized left the table for the drawer; whenever either is not zero it is still on the overview, as a label
  * under the leave type's name (Overutilized in red WITH the word, never colour alone). A search box and four quick
  * filters (./entitlement-drawer.tsx) hide rows on screen; they never change a figure. The headings stay in view
- * (sticky) and the table fits a laptop: horizontal scrolling is kept only below `lg`.
+ * (sticky) and the table fits a laptop: horizontal scrolling is kept only below `lg`. 1e25a432: beside the open employee list
+ * a laptop has less room than the table needs, and there every row is a block (./folded-rows.ts).
  *
  * ⚠️ A MISSING FIGURE IS "—", NEVER 0.00. `formatDays(null)` is the em dash; here it also carries a hint ("not
  * available for this leave type"), so nobody reads a missing figure as a zero balance.
@@ -69,6 +71,12 @@ export async function EntitlementOverview({
   const missing = t('missingFigure');
   const emp = encodeURIComponent(overview.employmentId);
   const tableId = 'leave-entitlement-overview-table';
+
+  /** The column names: the headings, and above each figure where a row is a block (1e25a432). */
+  const col = {
+    fullEntitlement: t('colAnnualEntitlement'), ytdEntitled: tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled), broughtForward: tInq('colBroughtForward'),
+    adjustment: tMe('leaveBalanceTable.colAdjustment'), taken: t('colLeaveTaken'), pending: t('colPendingDuration'), available: tf(LEAVE_FIGURE_LABEL_KEY.available),
+  };
 
   const figure = (v: number | null) =>
     v == null ? <span title={missing} aria-label={missing} data-figure="missing">—</span> : formatDays(v);
@@ -132,7 +140,7 @@ export async function EntitlementOverview({
 
   const th = 'px-2 py-2 font-medium align-bottom';
   const thNum = `${th} text-right`;
-  const tdNum = 'whitespace-nowrap px-2 py-2 text-right align-top tabular-nums';
+  const tdNum = `whitespace-nowrap px-2 py-2 text-right align-top tabular-nums ${fold.cell}`;
   // The headings stay in view while the page scrolls (sticky top); the name column stays in view while a narrow
   // table scrolls sideways (sticky left, only while its box is too narrow to hold it).
   const stickyHead = 'sticky top-0 z-10 bg-muted';
@@ -158,6 +166,7 @@ export async function EntitlementOverview({
     return (
       <tr
         key={r.leaveTypeId}
+        role="row"
         id={`leave-entitlement-row-${r.leaveTypeId}`}
         data-testid="leave-entitlement-overview-row"
         data-leave-type-id={r.leaveTypeId}
@@ -168,9 +177,9 @@ export async function EntitlementOverview({
         data-shared={facts.shared ? 'true' : undefined}
         data-group={poolId ?? undefined}
         data-borrower={borrower ? 'true' : undefined}
-        className={selected ? 'bg-primary/10' : undefined}
+        className={`${fold.row} ${selected ? 'bg-primary/10' : ''}`}
       >
-        <th scope="row" className={`px-2 py-2 text-left align-top font-normal ${stickyName} ${selected ? 'bg-primary/10' : ''} ${borrower ? 'pl-6' : ''}`}>
+        <th scope="row" role="rowheader" className={`px-2 py-2 text-left align-top font-normal ${stickyName} ${selected ? 'bg-primary/10' : ''} ${borrower ? 'pl-6' : ''} ${fold.name}`}>
           <div className="font-medium text-foreground">{r.leaveType}</div>
           {r.code && <div className="text-xs text-muted-foreground">{r.code}</div>}
           {notes.length > 0 && (
@@ -181,18 +190,20 @@ export async function EntitlementOverview({
           {reason(r)}
           {labels(r)}
         </th>
-        <td className={tdNum} data-col="fullEntitlement">{figure(r.fullEntitlement)}</td>
-        <td className={tdNum} data-col="ytdEntitled">{figure(r.ytdEntitled)}</td>
-        <td className={tdNum} data-col="broughtForward">{ownFigure(r, r.broughtForward)}</td>
-        <td className={tdNum} data-col="adjustment">{ownFigure(r, r.adjustment)}</td>
-        <td className={tdNum} data-col="taken">{figure(r.taken)}</td>
-        <td className={tdNum} data-col="pending">{figure(r.pending)}</td>
+        <td role="cell" data-label={col.fullEntitlement} className={tdNum} data-col="fullEntitlement">{figure(r.fullEntitlement)}</td>
+        <td role="cell" data-label={col.ytdEntitled} className={tdNum} data-col="ytdEntitled">{figure(r.ytdEntitled)}</td>
+        <td role="cell" data-label={col.broughtForward} className={tdNum} data-col="broughtForward">{ownFigure(r, r.broughtForward)}</td>
+        <td role="cell" data-label={col.adjustment} className={tdNum} data-col="adjustment">{ownFigure(r, r.adjustment)}</td>
+        <td role="cell" data-label={col.taken} className={tdNum} data-col="taken">{figure(r.taken)}</td>
+        <td role="cell" data-label={col.pending} className={tdNum} data-col="pending">{figure(r.pending)}</td>
         {borrower ? (
-          <td className={`px-2 py-2 text-right align-top text-xs ${availableCls} font-normal text-muted-foreground`} data-col="available" data-pooled="true">
+          <td role="cell" data-label={col.available} className={`px-2 py-2 text-right align-top text-xs ${availableCls} font-normal text-muted-foreground ${fold.cell}`} data-col="available" data-pooled="true">
             {t('usesPoolBalance', { pool: r.sharedBalance!.sourceLeaveTypeName })}
           </td>
         ) : (
           <td
+            role="cell"
+            data-label={col.available}
             className={`${tdNum} ${availableCls} ${r.available < 0 ? 'text-destructive' : 'text-foreground'}`}
             data-col="available"
             data-negative={r.available < 0 ? 'true' : undefined}
@@ -200,7 +211,7 @@ export async function EntitlementOverview({
             {figure(r.available)}
           </td>
         )}
-        <td className="px-2 py-2 align-top">
+        <td role="cell" className={`px-2 py-2 align-top ${fold.action}`}>
           {r.breakdown && r.cycleStart ? (
             <WorkspaceViewLink
               href={detailsHref(r.leaveTypeId)}
@@ -257,30 +268,31 @@ export async function EntitlementOverview({
           />
           {/* The room the table really has decides, not the screen: the menu and the employee list take some of it. From 57.5rem
               up the table fits, because its headings wrap, and they stick to the page; below that it scrolls sideways. Tamil
-              words are longer and only just fit there, so in Tamil it can always scroll. */}
+              words are longer and only just fit there, so in Tamil it can always scroll. On a wide screen it does not scroll
+              below that, its rows are blocks (1e25a432). */}
           <div className="@container">
-          <div className="overflow-x-auto @min-[57.5rem]:[&:not(:lang(ta))]:overflow-visible" role="region" aria-label={t('overviewTitle')} tabIndex={0}>
-            <table id={tableId} className="w-full text-sm" data-wrap-headings data-testid="leave-entitlement-overview-table">
-              <thead className="text-left text-xs uppercase text-muted-foreground">
-                <tr>
-                  <th scope="col" className={`${th} ${stickyHead} left-0 z-20 min-w-[11rem]`}>{t('colLeaveType')}</th>
-                  <th scope="col" className={`${thNum} ${stickyHead}`}>{t('colAnnualEntitlement')}</th>
-                  <th scope="col" className={`${thNum} ${stickyHead}`}>{tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled)}</th>
-                  <th scope="col" className={`${thNum} ${stickyHead}`}>{tInq('colBroughtForward')}</th>
-                  <th scope="col" className={`${thNum} ${stickyHead}`}>{tMe('leaveBalanceTable.colAdjustment')}</th>
-                  <th scope="col" className={`${thNum} ${stickyHead}`}>{t('colLeaveTaken')}</th>
-                  <th scope="col" className={`${thNum} ${stickyHead}`}>{t('colPendingDuration')}</th>
-                  <th scope="col" className={`${thNum} ${stickyHead} ${availableCls}`}>{tf(LEAVE_FIGURE_LABEL_KEY.available)}</th>
-                  <th scope="col" className={`${th} ${stickyHead}`}>{t('colDetails')}</th>
+          <div className={`overflow-x-auto @min-[57.5rem]:[&:not(:lang(ta))]:overflow-visible ${fold.box}`} role="region" aria-label={t('overviewTitle')} tabIndex={0}>
+            <table id={tableId} role="table" className={`w-full text-sm ${fold.table}`} data-wrap-headings data-testid="leave-entitlement-overview-table">
+              <thead role="rowgroup" className={`text-left text-xs uppercase text-muted-foreground ${fold.head}`}>
+                <tr role="row">
+                  <th scope="col" role="columnheader" className={`${th} ${stickyHead} left-0 z-20 min-w-[11rem]`}>{t('colLeaveType')}</th>
+                  <th scope="col" role="columnheader" className={`${thNum} ${stickyHead}`}>{col.fullEntitlement}</th>
+                  <th scope="col" role="columnheader" className={`${thNum} ${stickyHead}`}>{col.ytdEntitled}</th>
+                  <th scope="col" role="columnheader" className={`${thNum} ${stickyHead}`}>{col.broughtForward}</th>
+                  <th scope="col" role="columnheader" className={`${thNum} ${stickyHead}`}>{col.adjustment}</th>
+                  <th scope="col" role="columnheader" className={`${thNum} ${stickyHead}`}>{col.taken}</th>
+                  <th scope="col" role="columnheader" className={`${thNum} ${stickyHead}`}>{col.pending}</th>
+                  <th scope="col" role="columnheader" className={`${thNum} ${stickyHead} ${availableCls}`}>{col.available}</th>
+                  <th scope="col" role="columnheader" className={`${th} ${stickyHead}`}>{t('colDetails')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody role="rowgroup" className={`divide-y divide-border ${fold.body}`}>
                 {groups.flatMap((g) => {
                   if (!g.pool) return g.rows.map((r) => rowFor(r, null));
                   const poolId = g.pool.sourceLeaveTypeId;
                   return [
-                    <tr key={`pool-${poolId}`} data-group-heading={poolId} data-testid="leave-entitlement-pool-heading" className="bg-muted/30">
-                      <th scope="colgroup" colSpan={COLS} className="px-2 py-1.5 text-left text-xs font-medium text-foreground">
+                    <tr key={`pool-${poolId}`} role="row" data-group-heading={poolId} data-testid="leave-entitlement-pool-heading" className={`bg-muted/30 ${fold.whole}`}>
+                      <th scope="colgroup" role="columnheader" colSpan={COLS} className={`px-2 py-1.5 text-left text-xs font-medium text-foreground ${fold.whole} lg:@max-[57.5rem]:px-4`}>
                         {t('poolGroupHeading', { pool: g.pool.sourceLeaveTypeName, types: g.pool.contributingLeaveTypes.join(', ') })}
                       </th>
                     </tr>,

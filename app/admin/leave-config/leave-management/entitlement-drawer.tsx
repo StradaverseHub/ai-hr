@@ -29,8 +29,8 @@ export type FilterRow = { id: string; group: string | null; facts: OverviewFilte
 /** Fixes the width of every column of the overview table, or (null) lets the rows decide again. */
 function keepColumns(table: HTMLElement, widths: number[] | null) {
   const headings = table.querySelectorAll<HTMLElement>('thead th');
-  // Nothing to keep where nothing is laid out.
-  const keep = widths && widths.length === headings.length && widths.every((w) => w > 0) ? widths : null;
+  // Nothing to keep where nothing is laid out, or where every row is a block of its own (1e25a432, ./folded-rows.ts).
+  const keep = widths && getComputedStyle(table).display !== 'block' && widths.length === headings.length && widths.every((w) => w > 0) ? widths : null;
   table.style.tableLayout = keep ? 'fixed' : '';
   table.style.width = keep ? `${keep.reduce((sum, w) => sum + w, 0)}px` : '';
   headings.forEach((th, i) => { th.style.width = keep ? `${keep[i]}px` : ''; });
@@ -71,7 +71,8 @@ export function OverviewFilters({
     // 639fc85c: a column is as wide as its widest row, so the headings would slide with every letter typed; and a page that
     // gets shorter loses its scroll bar, which moves whatever stands at the right, or is scrolled back by the browser. While
     // a search or a filter hides rows, each column keeps the width and the page the height it has with all of them. Measured
-    // again for new rows and when the window changes size; the rows come and go within one step, before anything is drawn.
+    // again for new rows and when the window or the table's room changes size (1e25a432: HR hides or shows the employee list);
+    // the rows come and go within one step, before anything is drawn.
     const room = table.closest<HTMLElement>('[data-filter-room]');
     const release = () => { keepColumns(table, null); if (room) room.style.minHeight = ''; };
     if (!filtered) { release(); show(true); return; }
@@ -85,7 +86,11 @@ export function OverviewFilters({
     };
     hold();
     window.addEventListener('resize', hold);
-    return () => { window.removeEventListener('resize', hold); release(); };
+    const box = table.parentElement;
+    let wide = box?.clientWidth;
+    const watch = box && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (box.clientWidth !== wide) { wide = box.clientWidth; hold(); } }) : null;
+    if (box) watch?.observe(box);
+    return () => { window.removeEventListener('resize', hold); watch?.disconnect(); release(); };
   }, [tableId, visibleKey, filtered, rows]);
   const counts = { shown: visible.size, total: rows.length };
 

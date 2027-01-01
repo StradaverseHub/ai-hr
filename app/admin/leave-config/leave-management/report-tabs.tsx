@@ -4,6 +4,7 @@ import { Card, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { formatDays } from '@/lib/day-format';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { REPORTING_PRESETS, formatReportingPeriod, reportingPeriodParams, type ReportingPeriod, type ReportingPreset } from '@/lib/reporting-period';
+import { fold } from './folded-rows';
 import type { AdjustmentsTabData, PeriodRefused } from './tab-data';
 
 /**
@@ -39,8 +40,8 @@ const klDay = (ts: string | null) => {
 };
 const th = 'whitespace-nowrap px-3 py-2 font-medium';
 const thNum = `${th} text-right`;
-const td = 'px-3 py-2 align-top';
-const tdNum = 'whitespace-nowrap px-3 py-2 text-right align-top tabular-nums';
+const td = `px-3 py-2 align-top ${fold.cell}`;
+const tdNum = `whitespace-nowrap px-3 py-2 text-right align-top tabular-nums ${fold.cell}`;
 const selectCls = 'h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground';
 const labelCls = 'text-xs text-muted-foreground';
 
@@ -107,6 +108,8 @@ export async function AdjustmentsTab({ data, base }: { data: AdjustmentsTabData;
   const { rows, filters, period } = data;
   const keep: Record<string, string | string[]> = filters.typeIds.length ? { type: filters.typeIds } : {};
   const periodBase: Base = { ...base, params: { ...base.params, ...reportingPeriodParams(period) } };
+  /** What a cell is, and its column's name for where a row is a block. */
+  const cell = (key: 'colReference' | 'colLeaveType' | 'colEffective' | 'colCreated' | 'colType' | 'colDays' | 'colReason' | 'colCreatedBy' | 'colReversed') => ({ role: 'cell', 'data-label': t(key) });
   const openHref = (id: string | null) => `${hrefWith(periodBase, { ...keep, ...(id ? { open: id } : {}) })}#leave-adjustment-${id ?? 'list'}`;
   return (
     <div className="space-y-3" data-testid="leave-adjustments-tab">
@@ -130,38 +133,39 @@ export async function AdjustmentsTab({ data, base }: { data: AdjustmentsTabData;
         {rows.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground" data-testid="leave-adjustments-empty">{t('empty')}</p>
         ) : (
-          <div className="overflow-x-auto" role="region" aria-label={t('title')} tabIndex={0}>
-            <table className="w-full text-sm" data-testid="leave-adjustments-table">
-              <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
-                <tr>
-                  <th className={th}>{t('colReference')}</th><th className={th}>{t('colLeaveType')}</th><th className={th}>{t('colEffective')}</th>
-                  <th className={th}>{t('colCreated')}</th><th className={th}>{t('colType')}</th><th className={thNum}>{t('colDays')}</th>
-                  <th className={th}>{t('colReason')}</th><th className={th}>{t('colCreatedBy')}</th><th className={th}>{t('colReversed')}</th><th className={th}>{t('colDetails')}</th>
+          // 1e25a432: on a wide screen with little room for it (the employee list is open) every row is a block.
+          <div className="@container">
+          <div className={`overflow-x-auto ${fold.box}`} role="region" aria-label={t('title')} tabIndex={0}>
+            <table role="table" className={`w-full text-sm ${fold.table}`} data-testid="leave-adjustments-table">
+              <thead role="rowgroup" className={`bg-muted/50 text-left text-xs uppercase text-muted-foreground ${fold.head}`}>
+                <tr role="row">
+                  {(['colReference', 'colLeaveType', 'colEffective', 'colCreated', 'colType', 'colDays', 'colReason', 'colCreatedBy', 'colReversed', 'colDetails'] as const)
+                    .map((key) => <th key={key} scope="col" role="columnheader" className={key === 'colDays' ? thNum : th}>{t(key)}</th>)}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody role="rowgroup" className={`divide-y divide-border ${fold.body}`}>
                 {rows.map((r) => {
                   const isOpen = data.open?.ledgerId === r.ledgerId;
                   return [
-                    <tr key={r.ledgerId} id={`leave-adjustment-${r.ledgerId}`} data-testid="leave-adjustment-row" data-ledger-id={r.ledgerId} className={isOpen ? 'bg-primary/10' : undefined}>
-                      <td className={`${td} whitespace-nowrap font-mono text-xs`}>{r.reference}</td>
-                      <td className={td}>{r.leaveType}</td>
-                      <td className={`${td} whitespace-nowrap tabular-nums`}>{r.effectiveOn}</td>
-                      <td className={`${td} whitespace-nowrap tabular-nums`}>{r.createdOn}</td>
-                      <td className={td}>{r.days >= 0 ? t('credit') : t('debit')}</td>
-                      <td className={tdNum}>{formatDays(Math.abs(r.days))}</td>
-                      <td className={td}><div>{r.reason ?? '—'}</div><div className="text-xs text-muted-foreground">{t(`source_${r.source}`)}</div></td>
-                      <td className={td}>{r.createdBy ?? t('notRecorded')}</td>
-                      <td className={td}>{r.reversedAt ? t('reversedLine', { name: r.reversedBy ?? t('notRecorded'), date: klDay(r.reversedAt) ?? '' }) : '—'}</td>
-                      <td className={td}>
+                    <tr key={r.ledgerId} role="row" id={`leave-adjustment-${r.ledgerId}`} data-testid="leave-adjustment-row" data-ledger-id={r.ledgerId} className={`${fold.row} ${isOpen ? 'bg-primary/10' : ''}`}>
+                      <td {...cell('colReference')} className={`${td} whitespace-nowrap font-mono text-xs`}>{r.reference}</td>
+                      <td {...cell('colLeaveType')} className={td}>{r.leaveType}</td>
+                      <td {...cell('colEffective')} className={`${td} whitespace-nowrap tabular-nums`}>{r.effectiveOn}</td>
+                      <td {...cell('colCreated')} className={`${td} whitespace-nowrap tabular-nums`}>{r.createdOn}</td>
+                      <td {...cell('colType')} className={td}>{r.days >= 0 ? t('credit') : t('debit')}</td>
+                      <td {...cell('colDays')} className={tdNum}>{formatDays(Math.abs(r.days))}</td>
+                      <td {...cell('colReason')} className={`${td} ${fold.wide}`}><div>{r.reason ?? '—'}</div><div className="text-xs text-muted-foreground">{t(`source_${r.source}`)}</div></td>
+                      <td {...cell('colCreatedBy')} className={td}>{r.createdBy ?? t('notRecorded')}</td>
+                      <td {...cell('colReversed')} className={`${td} ${fold.wide}`}>{r.reversedAt ? t('reversedLine', { name: r.reversedBy ?? t('notRecorded'), date: klDay(r.reversedAt) ?? '' }) : '—'}</td>
+                      <td role="cell" className={`px-3 py-2 align-top ${fold.action}`}>
                         <Link href={openHref(isOpen ? null : r.ledgerId)} scroll={false} aria-expanded={isOpen} className="whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium hover:bg-muted" data-testid="leave-adjustment-details-link">
                           {isOpen ? t('hideDetails') : t('viewDetails')}
                         </Link>
                       </td>
                     </tr>,
                     isOpen ? (
-                      <tr key={`${r.ledgerId}-details`} data-testid="leave-adjustment-details">
-                        <td colSpan={10} className="bg-muted/30 px-4 py-3">
+                      <tr key={`${r.ledgerId}-details`} role="row" data-testid="leave-adjustment-details" className={fold.whole}>
+                        <td role="cell" colSpan={10} className={`bg-muted/30 px-4 py-3 ${fold.whole} lg:@max-[57.5rem]:h-auto!`}>
                           <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-[14rem_1fr]">
                             <dt className="text-muted-foreground">{t('balanceBefore')}</dt><dd data-figure="before">{data.open!.balance ? formatDays(data.open!.balance.before) : t('notRecorded')}</dd>
                             <dt className="text-muted-foreground">{t('quantity')}</dt><dd>{formatDays(r.days)}</dd>
@@ -181,6 +185,7 @@ export async function AdjustmentsTab({ data, base }: { data: AdjustmentsTabData;
                 })}
               </tbody>
             </table>
+          </div>
           </div>
         )}
       </Card>
