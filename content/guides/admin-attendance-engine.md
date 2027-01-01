@@ -137,7 +137,8 @@ Open [Attendance Payroll Results](/attendance/payroll-results) before you proces
 The page reads the same records as Payroll and changes nothing. Keep these points in mind:
 
 - **Not sent to Payroll**: the overtime is approved, but nobody has sent it to Payroll yet. Under **Show**, choose **Approved overtime not sent to Payroll** to see only these employees.
-- **Priced by Payroll**: older overtime without an Overtime Pattern has no Pay Item yet. Payroll works out one amount for the month.
+- **Priced by Payroll**: older overtime without an Overtime Pattern has no Pay Item. Payroll works out one amount for the month.
+- **Not paid by Payroll**: where Payroll pays by Pay Item, older overtime without an Overtime Pattern is not paid. Give the employee an Overtime Pattern, or enter the overtime in Payroll.
 - **Cannot be worked out**: leave, overtime or your own access does not give a clear answer. The reason is under **Remarks**. It is never shown as zero.
 - **Not calculated yet**: allowances get their amount when they are sent to Payroll.
 - Late In and Early Out are shown apart, with one deduction, because they share one Pay Item.

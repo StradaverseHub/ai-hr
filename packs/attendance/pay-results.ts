@@ -6,7 +6,8 @@
  * It owns none of the rules it joins. Each answer comes from the owner that Payroll itself asks:
  *  - which dates: the cut-off period of each type and the days a company pays an employee for (packs/payroll/paid-days.ts);
  *  - pattern overtime, allowances and older formula results: readAttendanceBreakdownFactsTx, the records Payroll takes them from;
- *  - older overtime: the recorded minutes, less the days a pattern covers and the days kept as time off, as the overtime prefill;
+ *  - older overtime: the recorded minutes, less the days a pattern covers and the days kept as time off, as the overtime prefill.
+ *    Payroll prices it only where it does not pay by Pay Item; elsewhere the result says that it is not paid;
  *  - Late In, Early Out and Absent: attendanceDeductionDaysTx, and for a closed payroll the days it stored;
  *  - absence deducted by the Payroll Policy: absentDatesByEmployment over the leave cut-off;
  *  - shift premium: shiftPremiumAmount, the amount the payroll prefill adds up.
@@ -40,7 +41,7 @@ type Span={from:string;to:string};
 /** One result to fill: an employee, the company that pays the dates, and the payroll month. */
 type Scope={result:AttendancePayResult;month:{start:string;end:string};overtime:Span[];attendance:Span[];leave:Span[];
  payMode:string|null;hourlyRate:number;terminatedOn:string|null;attendanceOn:boolean};
-type Run={status:string;imported:boolean;paid:boolean;absent:{days:number}|null;olderOvertime:boolean;premium:string|null};
+type Run={status:string;imported:boolean;paid:boolean;absent:{days:number}|null;olderOvertime:boolean;byPayItem:boolean;premium:string|null};
 const PAGE_MAX=1000;
 const inSpans=(spans:readonly Span[],date:string)=>spans.some(span=>date>=span.from&&date<=span.to);
 const narrowed=(spans:readonly Span[],from?:string,to?:string)=>spans.flatMap(span=>{const start=from&&from>span.from?from:span.from,end=to&&to<span.to?to:span.to;return start<=end?[{from:start,to:end}]:[];});
@@ -85,6 +86,9 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
  const runOf=(result:AttendancePayResult)=>runs.get(`${result.employmentId}|${result.companyId}|${result.payMonth}`);
  const sent=(result:AttendancePayResult):AttendancePayPosting=>({state:'sent',payMonth:result.payMonth,final:runOf(result)?.status==='closed'});
  const money=(result:AttendancePayResult,amount:string):AttendancePayAmount=>result.amountsVisible?{state:'shown',amount}:{state:'hidden'};
+ // Payroll that pays by Pay Item (typed pay items) never reads the older overtime amount: a processed run says how it was paid,
+ // and any other month follows the module, as the run will.
+ const byPayItem=isModuleEnabled(ctx,'typed_pay_components'),olderHasNoItem=(result:AttendancePayResult)=>{const run=runOf(result);return run?.paid&&!run.imported?run.byPayItem:byPayItem;};
  const scopesOf=Map.groupBy(scopes,scope=>scope.result.employmentId);
  const scopeOn=(employmentId:string,date:string,type:'overtime'|'attendance'|'leave')=>(scopesOf.get(employmentId)??[]).filter(scope=>inSpans(scope[type],date));
 
@@ -119,13 +123,13 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
     continue;
    }
    if(!((row.otMinutes??0)>0))continue;
-   const minutes={numerator:String(row.otMinutes),denominator:'1'},run=runOf(result);
+   const minutes={numerator:String(row.otMinutes),denominator:'1'},run=runOf(result),noItem=olderHasNoItem(result);
    // A closed payroll that took no overtime from attendance reads nothing any more; the note below says so.
-   const posting:AttendancePayPosting=run?.paid&&run.olderOvertime?sent(result):run?.paid&&run.status==='closed'?{state:'not_sent'}:{state:'at_processing'};
+   const posting:AttendancePayPosting=noItem?{state:'not_sent'}:run?.paid&&run.olderOvertime?sent(result):run?.paid&&run.status==='closed'?{state:'not_sent'}:{state:'at_processing'};
    if(!row.cashEligible){result.overtimeDays.push({date:row.date,kind:'older',minutes,state:'time_off',posting:{state:'not_sent'}});continue;}
    result.overtimeDays.push({date:row.date,kind:'older',minutes,state:'counted',posting});
-   result.lines.push({key:`older|${row.id}`,category:'overtime',date:row.date,periodFrom:row.date,periodTo:row.date,payItem:null,payItemState:'payroll',effect:'earning',inputType:'quantity',
-    quantity:String(row.otMinutes),unit:'minutes',amount:{state:'priced_at_payroll'},source:{kind:'overtime_older',attendanceId:row.id,approvedOn:approvals.get(key)??null},posting});
+   result.lines.push({key:`older|${row.id}`,category:'overtime',date:row.date,periodFrom:row.date,periodTo:row.date,payItem:null,payItemState:noItem?'none':'payroll',effect:'earning',inputType:'quantity',
+    quantity:String(row.otMinutes),unit:'minutes',amount:{state:noItem?'not_paid':'priced_at_payroll'},source:{kind:'overtime_older',attendanceId:row.id,approvedOn:approvals.get(key)??null},posting});
   }
  }
 
@@ -149,17 +153,21 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
 
  // ── Late In, Early Out and Absent ──
  const payable=attendanceDeductionPayable(ctx),yesterday=addCalendarDays(todayInKualaLumpur(),-1);
+ // Every absent date of the periods, read once: the deduction by the Schedule Group, the one by the Payroll Policy and the days shown.
+ const absentSpans=scopes.filter(scope=>scope.attendanceOn).flatMap(scope=>[...scope.attendance,...(facts.deducting.has(scope.result.employmentId)?scope.leave:[])]);
+ const absentFrom=absentSpans.reduce((least,span)=>span.from<least?span.from:least,absentSpans[0]?.from??''),absentTo=absentSpans.reduce((most,span)=>span.to>most?span.to:most,'');
+ const absentDates=absentSpans.length&&absentFrom<=yesterday?await absentDatesByEmployment(tx,absentFrom,absentTo,scopeIds,{until:yesterday}):new Map<string,string[]>();
  const countable=scopes.filter(scope=>payable&&scope.attendanceOn&&scope.payMode!==null&&scope.payMode!=='hourly'&&scope.attendance.length);
  const people=[...Map.groupBy(countable,scope=>scope.result.employmentId)].map(([employmentId,own]):AttendanceDeductionPerson=>({employmentId,spans:own.flatMap(scope=>scope.attendance),
   absent:own.some(scope=>scope.payMode!=='daily')&&!facts.deducting.has(employmentId)}));
- const refused:AttendanceDeductionRefused[]=[],live=await attendanceDeductionDaysTx(tx,ctx,{people,refused});
+ const refused:AttendanceDeductionRefused[]=[],live=await attendanceDeductionDaysTx(tx,ctx,{people,refused,absentDates});
  const stored=await storedDeductionsTx(tx,ctx,{ids:scopeIds,from,to});
  const items=new Map((await attendanceDeductionItemsTx(tx,ctx,{itemIds:[...live.map(total=>total.componentId),...[...stored.values()].map(row=>row.componentId)].filter((id):id is string=>!!id)})).map(item=>[item.id,item]));
  const closed=(result:AttendancePayResult)=>{const run=runOf(result);return run?.status==='closed'&&run.paid;};
  const addDeduction=(result:AttendancePayResult,kind:AttendanceDeductionKind,componentId:string|null,day:{date:string;lateIn:number|null;earlyOut:number|null;leaveMinutes:number;leaveSession:StoredDeduction['leaveSession'];overtimeOffset:number;exempted:boolean;counted:number;
   method:Extract<AttendancePayLine['source'],{kind:'late_early'}>['method'];revisionId:string},posting:AttendancePayPosting)=>{
   const item=componentId?items.get(componentId):undefined;
-  result.lines.push({key:`${kind}|${componentId??''}|${day.date}`,category:kind,date:day.date,periodFrom:day.date,periodTo:day.date,payItem:item?{id:item.id,code:item.code,name:item.name}:null,payItemState:item?'known':'hidden',
+  result.lines.push({key:`${kind}|${day.date}`,category:kind,date:day.date,periodFrom:day.date,periodTo:day.date,payItem:item?{id:item.id,code:item.code,name:item.name}:null,payItemState:item?'known':'hidden',
    effect:'deduction',inputType:'quantity',quantity:String(day.counted),unit:kind==='absent'?'days':'minutes',amount:{state:'priced_at_payroll'},posting,
    source:kind==='absent'?{kind:'absent',revisionId:day.revisionId}:{kind:'late_early',revisionId:day.revisionId,method:day.method,lateIn:day.lateIn??0,earlyOut:day.earlyOut??0,leaveMinutes:day.leaveMinutes,leaveSession:day.leaveSession,
     overtimeOffset:day.overtimeOffset,exempted:day.exempted}});
@@ -181,18 +189,14 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
  }
 
  // ── Absent days: what is recorded, and what the Payroll Policy deducts from basic pay ──
- const absentSpans=scopes.filter(scope=>scope.attendanceOn).flatMap(scope=>[...scope.attendance,...(facts.deducting.has(scope.result.employmentId)?scope.leave:[])]);
- if(absentSpans.length){
-  const first=absentSpans.reduce((least,span)=>span.from<least?span.from:least,absentSpans[0].from),last=absentSpans.reduce((most,span)=>span.to>most?span.to:most,absentSpans[0].to);
-  // Leave that the reader cannot see would look like absence, so somebody whose leave is hidden gets no absent day at all.
-  const hidden=new Set(refused.filter(row=>row.reason==='leaveHidden').map(row=>row.employmentId)),visible=scopeIds.filter(id=>!hidden.has(id));
-  if(visible.length&&first<=yesterday)for(const [employmentId,dates] of await absentDatesByEmployment(tx,first,last,visible,{until:yesterday}))for(const date of dates){
-   for(const scope of scopeOn(employmentId,date,'attendance'))if(scope.attendanceOn)recordedOn(scope,date).absent=true;
-   if(facts.deducting.has(employmentId))for(const scope of scopeOn(employmentId,date,'leave')){
-    if(scope.payMode!=='monthly')continue;
-    scope.result.lines.push({key:`policy|${date}`,category:'absent',date,periodFrom:date,periodTo:date,payItem:null,payItemState:'policy',effect:'deduction',inputType:'quantity',quantity:'1',unit:'days',amount:{state:'priced_at_payroll'},
-     source:{kind:'absent_policy'},posting:{state:'at_processing'}});
-   }
+ // Leave that the reader cannot see would look like absence, so somebody whose leave is hidden gets no absent day at all.
+ const leaveHidden=new Set(refused.filter(row=>row.reason==='leaveHidden').map(row=>row.employmentId));
+ for(const [employmentId,dates] of absentDates)for(const date of leaveHidden.has(employmentId)?[]:dates){
+  for(const scope of scopeOn(employmentId,date,'attendance'))if(scope.attendanceOn)recordedOn(scope,date).absent=true;
+  if(facts.deducting.has(employmentId))for(const scope of scopeOn(employmentId,date,'leave')){
+   if(scope.payMode!=='monthly')continue;
+   scope.result.lines.push({key:`policy|${date}`,category:'absent',date,periodFrom:date,periodTo:date,payItem:null,payItemState:'policy',effect:'deduction',inputType:'quantity',quantity:'1',unit:'days',amount:{state:'priced_at_payroll'},
+    source:{kind:'absent_policy'},posting:{state:'at_processing'}});
   }
  }
 
@@ -209,7 +213,7 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
   else if(scope.payMode==='hourly'||scope.payMode==='daily')notes.push({kind:scope.payMode});
   if(!payable)notes.push({kind:'deductionsOff'});
   if(run?.imported)notes.push({kind:'imported'});
-  else if(run?.paid&&!run.olderOvertime&&result.overtimeDays.some(day=>day.kind==='older'&&day.state==='counted'))notes.push({kind:'olderOvertimeNotPaid'});
+  if(result.overtimeDays.some(day=>day.kind==='older'&&day.state==='counted')){if(olderHasNoItem(result))notes.push({kind:'olderOvertimeNoItem'});else if(run?.paid&&!run.imported&&!run.olderOvertime)notes.push({kind:'olderOvertimeNotPaid'});}
   if(waitingAllowances.has(`${result.companyId}|${result.payMonth}`))notes.push({kind:'allowanceNotCalculated'});
   if(limited.has(result.companyId)&&result.overtimeDays.some(day=>day.kind==='pattern'&&day.state==='counted'))notes.push({kind:'monthlyLimit'});
   const cutOff=[result.periods.overtime.end,result.periods.attendance.end].reduce((least,date)=>date<least?date:least);
@@ -220,6 +224,8 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
    if(deducted===policyDays.length)for(const line of policyDays)line.posting=sent(result);
    else notes.push({kind:'absentDiffers',days:deducted});
   }
+  // Without payroll rights for the company its Pay Items stay hidden with the amounts, whoever owns the line.
+  if(!result.amountsVisible)for(const line of result.lines)if(line.payItem){line.payItem=null;line.payItemState='hidden';}
   const order=['overtime','allowance','shift_premium','late_early','absent','formula'];
   result.lines.sort((a,b)=>a.periodTo===b.periodTo?order.indexOf(a.category)-order.indexOf(b.category)||(a.key<b.key?-1:1):a.periodTo<b.periodTo?-1:1);
   result.overtimeDays.sort((a,b)=>a.date<b.date?-1:1);result.refusals.sort((a,b)=>(a.date??'')<(b.date??'')?-1:1);
@@ -250,9 +256,9 @@ function addPattern(result:AttendancePayResult,fact:PatternFact,lines:readonly L
 
 /** The regular payroll of each month for these employees: whether they are on it and what it took from attendance. One statement. */
 async function runsTx(tx:Tx,ctx:SessionContext,p:{ids:readonly string[];companyIds:readonly string[];months:readonly string[]}):Promise<Map<string,Run>>{
- const rows=await tx.execute<{employmentId:string;companyId:string;payMonth:string;status:string;imported:boolean;paid:boolean;statutory:unknown;olderOvertime:boolean|null;premium:string|null}>(sql`
+ const rows=await tx.execute<{employmentId:string;companyId:string;payMonth:string;status:string;imported:boolean;paid:boolean;statutory:unknown;olderOvertime:boolean|null;byPayItem:boolean|null;premium:string|null}>(sql`
   select e.id::text as "employmentId",b.company_id::text as "companyId",b.pay_period as "payMonth",b.status::text as status,b.history_import_attempt_id is not null as imported,s.id is not null as paid,
-   jsonb_build_object('absent',s.statutory->'absent') as statutory,(i.ot_source='attendance' and i.overtime_amount>0) as "olderOvertime",premium.amount::text as premium
+   jsonb_build_object('absent',s.statutory->'absent') as statutory,(i.ot_source='attendance' and i.overtime_amount>0) as "olderOvertime",(s.statutory#>>'{reportContext,itemization}'='complete') as "byPayItem",premium.amount::text as premium
   from payroll_batch b cross join unnest(${uuidArrayParam(p.ids)}) as e(id)
   left join payslip s on s.batch_id=b.id and s.employment_id=e.id
   left join payroll_input i on i.batch_id=b.id and i.employment_id=e.id
@@ -264,7 +270,7 @@ async function runsTx(tx:Tx,ctx:SessionContext,p:{ids:readonly string[];companyI
  for(const row of rows){const key=`${row.employmentId}|${row.companyId}|${row.payMonth}`,found=out.get(key);
   // An AIHR payroll speaks for the month; an import speaks where there is none.
   if(found&&row.imported)continue;
-  out.set(key,{status:row.status,imported:row.imported,paid:row.paid,absent:absentStamp(row.statutory),olderOvertime:row.olderOvertime===true,premium:row.premium});}
+  out.set(key,{status:row.status,imported:row.imported,paid:row.paid,absent:absentStamp(row.statutory),olderOvertime:row.olderOvertime===true,byPayItem:row.byPayItem===true,premium:row.premium});}
  return out;
 }
 

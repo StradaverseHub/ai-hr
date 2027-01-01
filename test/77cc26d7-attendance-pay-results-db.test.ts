@@ -2,7 +2,8 @@
  *
  * EXPECTED FIGURES ARE COUNTED BY HAND from the clock times, never read from the reader. MAY 2026 is the month of the shared
  * deduction setup: 09:00 to 18:00 without a break, Monday to Friday, RM 0.50 for a late or early minute and RM 100.00 for an absent
- * day. Older overtime is priced by Payroll: RM 3,120 a month is RM 120 a day and RM 15 an hour, so RM 22.50 an overtime hour.
+ * day. Older overtime is priced by Payroll where it does not pay by Pay Item: RM 3,120 a month is RM 120 a day and RM 15 an hour, so
+ * RM 22.50 an overtime hour.
  * Days of an Overtime Pattern cannot lie in the past, so those tests pin the calendar and work on the days just ahead (RM 40.00 an
  * hour). All names are invented. */
 import {eq,sql} from 'drizzle-orm';
@@ -37,6 +38,9 @@ const withSetting=async(name:string,p:Partial<Parameters<typeof savedSetting>[1]
 /** Older overtime: a worked day whose attendance record itself holds the overtime minutes, without an Overtime Pattern. */
 const olderOvertime=(employmentId:string,date:string,otMinutes:number)=>owner.db.insert(s.attendance).values({tenantId:f.b.tenantId,employmentId,attendanceDate:date,status:'present',dayType:'workday',workedMinutes:540+otMinutes,otMinutes,lateMinutes:0,earlyOutMinutes:0});
 const salary=(employmentId:string,basicSalary:string)=>owner.db.update(s.compensation).set({basicSalary}).where(eq(s.compensation.employmentId,employmentId));
+/** Payroll as it was before Pay Items: basic pay, allowance and one overtime amount from attendance. */
+const withoutPayItems=async()=>{await setModule(f.b.tenantId,'typed_pay_components',null);await setSetting(f.b.tenantId,'payroll.individual_txn_pay_enabled',false);f.ctx=await entitledCtx(f.b);};
+const olderNotes=(result:AttendancePayResult)=>result.notes.map(note=>note.kind).filter(kind=>kind.startsWith('older'));
 /** An HR Admin whose role was given for these companies only. */
 async function adminOf(companyIds:readonly string[],role:'hr_admin'|'payroll_partner'='hr_admin'):Promise<SessionContext>{
  const [user]=await owner.db.insert(s.appUser).values({tenantId:f.b.tenantId,workosUserId:`user_${crypto.randomUUID()}`} as never).returning({id:s.appUser.id}),grants=companyIds.map(companyId=>({role,companyId}));
@@ -103,14 +107,16 @@ describe('77cc26d7 · the dates a payroll month counts',()=>{
   for(const [date,minutes] of [['2026-04-15',60],['2026-04-16',40],[may(15),80],[may(16),90]] as const)await olderOvertime(id,date,minutes);
   const result=await one(id),next=await one(id,{month:'2026-06'});
   expect(result.periods).toEqual({overtime:{start:'2026-04-16',end:may(15)},attendance:{start:'2026-04-21',end:may(20)},leave:null});
-  expect(facts(result)).toEqual([['overtime','2026-04-16','payroll','40','minutes'],['late_early','2026-04-21','LATE','2','minutes'],['overtime',may(15),'payroll','80','minutes'],['late_early',may(20),'LATE','4','minutes']]);
-  expect(facts(next)).toEqual([['overtime',may(16),'payroll','90','minutes'],['late_early',may(21),'LATE','8','minutes']]);
-  // Payroll: 120 minutes are 2 hours at 22.50, and 6 late minutes; then 1.5 hours, and 8 minutes.
+  expect(facts(result)).toEqual([['overtime','2026-04-16','none','40','minutes'],['late_early','2026-04-21','LATE','2','minutes'],['overtime',may(15),'none','80','minutes'],['late_early',may(20),'LATE','4','minutes']]);
+  expect(facts(next)).toEqual([['overtime',may(16),'none','90','minutes'],['late_early',may(21),'LATE','8','minutes']]);
+  // The overtime that Payroll's own prefill takes for each month: 120 minutes are 2 hours at 22.50, then 1.5 hours. And the minutes
+  // it deducts: 6, then 8.
   for(const [month,overtime,lateMinutes] of [[PERIOD,'45.00','6.00'],['2026-06','33.75','8.00']] as const){
    const run=await openRun(f,{period:month});await prefillOvertimeFromAttendance(f.ctx,{batchId:run});await generatePayslips(f.ctx,{batchId:run});
-   expect((await slip(run,id)).overtimePay).toBe(overtime);expect((await lines(id,run)).map(line=>line.quantity)).toEqual([lateMinutes]);
+   const [taken]=await owner.db.select({amount:s.payrollInput.overtimeAmount}).from(s.payrollInput).where(sql`${s.payrollInput.batchId}=${run}::uuid and ${s.payrollInput.employmentId}=${id}::uuid`);
+   expect(taken.amount).toBe(overtime);expect((await lines(id,run)).map(line=>line.quantity)).toEqual([lateMinutes]);
   }
-  expect(postings(await one(id))).toEqual([PERIOD]);expect(postings(await one(id,{month:'2026-06'}))).toEqual(['2026-06']);
+  for(const month of [PERIOD,'2026-06']){const result=await one(id,{month});expect(postings({...result,lines:result.lines.filter(line=>line.category==='late_early')})).toEqual([month]);}
   // Dates chosen on the page narrow the period and never leave it.
   expect(facts(await one(id,{from:may(1),to:may(31)})).map(line=>line[1])).toEqual([may(15),may(20)]);
  },240_000);
@@ -152,6 +158,7 @@ describe('77cc26d7 · the dates a payroll month counts',()=>{
 
 describe('77cc26d7 · amounts that HR sends, and overtime that Payroll prices',()=>{
  it('older overtime: 2 hours and 1 hour are the 67.50 on the payslip; above the wage limit Payroll pays none, and the result says so',async()=>{
+  await withoutPayItems();
   const id=(await worker(f,{ruleId:null,name:'Fictional older overtime'})).employmentId,above=(await worker(f,{ruleId:null,name:'Fictional above the limit'})).employmentId;await salary(id,'3120.00');
   for(const who of [id,above]){await olderOvertime(who,may(4),120);await olderOvertime(who,may(5),60);}
   const expected=[['overtime',may(4),'payroll','120','minutes'],['overtime',may(5),'payroll','60','minutes']],before=await one(id);
@@ -160,8 +167,18 @@ describe('77cc26d7 · amounts that HR sends, and overtime that Payroll prices',(
   const run=await openRun(f);await prefillOvertimeFromAttendance(f.ctx,{batchId:run});await generatePayslips(f.ctx,{batchId:run});
   expect([(await slip(run,id)).overtimePay,(await slip(run,above)).overtimePay]).toEqual(['67.50','0.00']);
   const after=await one(id),none=await one(above);
-  expect(postings(after)).toEqual([PERIOD]);expect(after.notes).toEqual([]);expect(none.notes).toEqual([{kind:'olderOvertimeNotPaid'}]);expect(postings(none)).toEqual(['at_processing']);
+  expect(postings(after)).toEqual([PERIOD]);expect(olderNotes(after)).toEqual([]);expect(olderNotes(none)).toEqual(['olderOvertimeNotPaid']);expect(postings(none)).toEqual(['at_processing']);
   await closeBatch(f.ctx,{batchId:run});expect(postings(await one(above))).toEqual(['not_sent']);expect(postings(await one(id))).toEqual([`${PERIOD} closed`]);
+ },180_000);
+
+ it('older overtime where Payroll pays by Pay Item: the payslip has none of it, so the result says that it is not paid, before and after',async()=>{
+  const id=(await worker(f,{ruleId:null,name:'Fictional older overtime'})).employmentId;await salary(id,'3120.00');await olderOvertime(id,may(4),120);
+  const says=(result:AttendancePayResult)=>{expect(facts(result)).toEqual([['overtime',may(4),'none','120','minutes']]);expect(result.lines[0].amount).toEqual({state:'not_paid'});expect(postings(result)).toEqual(['not_sent']);
+   expect(olderNotes(result)).toEqual(['olderOvertimeNoItem']);expect(attendancePayTotals(result)).toMatchObject({overtime:{numerator:'120',denominator:'1'},overtimeAtPayroll:false,overtimeNotPaid:true});};
+  says(await one(id));const run=await openRun(f);await prefillOvertimeFromAttendance(f.ctx,{batchId:run});await generatePayslips(f.ctx,{batchId:run});
+  expect((await slip(run,id)).overtimePay).toBe('0.00');says(await one(id));
+  // The run was made by Pay Item; switching that off afterwards does not change what it paid.
+  await withoutPayItems();says(await one(id));
  },180_000);
 
  it('shift premium: two shifts of 7 h 55 at RM 1.25 an hour are 19.79, rounded once as Payroll does, not 9.90 twice',async()=>{

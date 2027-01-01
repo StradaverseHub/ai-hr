@@ -2,7 +2,7 @@ import {notFound} from 'next/navigation';
 import {getLocale, getTranslations} from 'next-intl/server';
 import {AttendancePayLines, type AttendancePayDayFacts} from '@/components/attendance-pay-lines';
 import {Card, PageHeader, SectionHeader, pageWideCls} from '@/components/ui';
-import {readAttendanceBreakdown} from '@/core/attendance-breakdown-read';
+import {breakdownDayOf} from '@/core/attendance-breakdown-read';
 import {listCompanies} from '@/core/read';
 import {attendancePayDates} from '@/lib/attendance-pay-results';
 import type {AttendancePaySay} from '@/lib/attendance-pay-text';
@@ -34,9 +34,11 @@ export default async function AttendancePayrollResultsEmployeePage({params, sear
   const dates = employee.results.map((result) => attendancePayDates([result])), all = dates.flat().map((day) => day.date).sort();
   // The day itself (its type, shift and clock times) comes from the owner of the day, for exactly the dates shown.
   const rows = all.length ? await attendanceForEmploymentRange(s, employmentId, all[0], all[all.length - 1]) : [];
-  const review = rows.length ? (await readAttendanceBreakdown(s, employmentId, rows, all[0], all[all.length - 1])).days : [];
-  const facts = new Map(review.map((day): [string, AttendancePayDayFacts] => [day.date, {dayType: tDay(day.dayType), shift: day.shiftCode,
-    clock: {in: day.checkIn, out: day.checkOut, start: day.row.shiftStart?.slice(0, 5) ?? null, end: day.row.shiftEnd?.slice(0, 5) ?? null}}]));
+  const facts = new Map(rows.map((row): [string, AttendancePayDayFacts] => {
+    const day = breakdownDayOf(row, employmentId);
+    return [day.date, {dayType: tDay(day.dayType), shift: day.shiftCode,
+      clock: {in: day.checkIn, out: day.checkOut, start: row.shiftStart?.slice(0, 5) ?? null, end: row.shiftEnd?.slice(0, 5) ?? null}}];
+  }));
   const columns = ['overtime', 'allowances', 'lateEarly', 'absent', 'other'] as const;
 
   return (

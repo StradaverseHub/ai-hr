@@ -7,8 +7,8 @@ import type {DeductionLeaveSession,AttendanceDeductionMethod} from './attendance
 import {NO_OVERTIME_MINUTES,addOvertimeMinutes,overtimeMinutesOf,overtimeMinutesText,type OvertimeMinutesText} from './overtime-monthly-limit';
 
 export type AttendancePayPeriod={start:string;end:string};
-/** A ringgit figure, hidden from a reader without payroll rights, or worked out by Payroll from the quantity. */
-export type AttendancePayAmount={state:'shown';amount:string}|{state:'hidden'}|{state:'priced_at_payroll'};
+/** A ringgit figure, hidden from a reader without payroll rights, worked out by Payroll from the quantity, or nothing Payroll pays. */
+export type AttendancePayAmount={state:'shown';amount:string}|{state:'hidden'}|{state:'priced_at_payroll'}|{state:'not_paid'};
 /** not_sent: HR sends it with a button. at_processing: Payroll reads it when it is processed. sent: a run of `payMonth` has it. */
 export type AttendancePayPosting={state:'not_sent'}|{state:'at_processing'}|{state:'sent';payMonth:string;final:boolean};
 export type AttendancePayCategory='overtime'|'allowance'|'shift_premium'|'late_early'|'absent'|'formula';
@@ -31,9 +31,9 @@ export type AttendancePayLine={
  /** The attendance date; null for a result of several days (a weekly or monthly allowance), which has its period instead. */
  date:string|null;periodFrom:string;periodTo:string;
  payItem:AttendancePayItem|null;
- /** Why there is no Pay Item: the reader has no payroll rights, Payroll makes one amount of the older overtime of the month, or
-  * the Payroll Policy deducts the day from basic pay. */
- payItemState:'known'|'hidden'|'payroll'|'policy';
+ /** Why there is no Pay Item: the reader has no payroll rights, Payroll makes one amount of the older overtime of the month, the
+  * older overtime has none where Payroll pays by Pay Item, or the Payroll Policy deducts the day from basic pay. */
+ payItemState:'known'|'hidden'|'payroll'|'none'|'policy';
  effect:'earning'|'deduction';
  inputType:'quantity'|'amount';quantity:string|null;unit:'minutes'|'hours'|'days'|null;amount:AttendancePayAmount|null;
  /** Shift premium only: the amount before Payroll rounds the employee's total of the period. */
@@ -50,6 +50,8 @@ export type AttendancePayNote=
  |{kind:'hourly'|'daily'|'noSalary'|'deductionsOff'|'attendanceOff'|'allowanceNotCalculated'|'monthlyLimit'|'excluded'|'imported'}
  /** The month was processed and took no older overtime from attendance: the salary is above the overtime wage limit, or an amount was entered by hand. */
  |{kind:'olderOvertimeNotPaid'}
+ /** Payroll pays by Pay Item (typed pay items), and older overtime has none: it is not paid. */
+ |{kind:'olderOvertimeNoItem'}
  /** The employee left after the cut-off, so the days from `date` belong to a payroll that no longer includes them. */
  |{kind:'leaverAfterPeriod';date:string}
  /** The date was deducted by the payroll of another month or company. */
@@ -73,8 +75,8 @@ const total=(lines:readonly AttendancePayLine[]):AttendancePayAmount|null=>!line
  :{state:'shown',amount:ringgit(lines.reduce((sum,line)=>sum+(line.amount?.state==='shown'?cents(line.amount.amount):0),0))};
 
 export type AttendancePayTotals={
- /** Approved overtime that counts for pay, and the part of it that Payroll makes one amount of (older overtime). */
- overtime:OvertimeMinutesText;overtimeDays:number;overtimeAtPayroll:boolean;
+ /** Approved overtime that counts for pay, and whether part of it is older overtime: one amount that Payroll works out, or not paid. */
+ overtime:OvertimeMinutesText;overtimeDays:number;overtimeAtPayroll:boolean;overtimeNotPaid:boolean;
  waiting:OvertimeMinutesText;waitingDays:number;unsentDays:number;
  allowances:AttendancePayAmount|null;
  /** Recorded minutes apart; `deducted` is what the one deduction line counts, null where nothing is deducted. */
@@ -86,6 +88,7 @@ export function attendancePayTotals(result:AttendancePayResult):AttendancePayTot
  const of=(category:AttendancePayCategory)=>result.lines.filter(line=>line.category===category);
  const counted=result.overtimeDays.filter(day=>day.state==='counted'),waiting=result.overtimeDays.filter(day=>day.state==='waiting');
  const late=of('late_early'),absent=of('absent'),count=(lines:readonly AttendancePayLine[])=>lines.reduce((sum,line)=>sum+Number(line.quantity??0),0);
+ const older=(state:'priced_at_payroll'|'not_paid')=>of('overtime').some(line=>line.source.kind==='overtime_older'&&line.amount?.state===state);
  const premium=of('shift_premium'),other:AttendancePayTotals['other']=[];
  // Payroll rounds the shift premium once, on the total.
  if(premium.length){const item=premium[0].payItem;other.push({category:'shift_premium',code:item?.code??'',name:item?.name??'',effect:'earning',
@@ -95,7 +98,7 @@ export function attendancePayTotals(result:AttendancePayResult):AttendancePayTot
   const [first]=lines,source=first.source as Extract<AttendancePaySource,{code:string}>;
   other.push({category:first.category as 'allowance'|'formula',code:source.code,name:source.name,effect:first.effect,amount:total(lines)!});
  }
- return {overtime:sumMinutes(counted.map(day=>day.minutes)),overtimeDays:counted.length,overtimeAtPayroll:counted.some(day=>day.kind==='older'),
+ return {overtime:sumMinutes(counted.map(day=>day.minutes)),overtimeDays:counted.length,overtimeAtPayroll:older('priced_at_payroll'),overtimeNotPaid:older('not_paid'),
   waiting:sumMinutes(waiting.map(day=>day.minutes)),waitingDays:waiting.length,unsentDays:counted.filter(day=>day.kind==='pattern'&&day.posting.state==='not_sent').length,
   allowances:total(of('allowance').filter(line=>line.effect==='earning')),
   lateIn:result.recordedDays.reduce((sum,day)=>sum+day.lateIn,0),earlyOut:result.recordedDays.reduce((sum,day)=>sum+day.earlyOut,0),deducted:late.length?count(late):null,

@@ -50,8 +50,10 @@ const datesOf=(spans:AttendanceDeductionPerson['spans'])=>{const out:string[]=[]
  return out;};
 
 /** `refused`: a screen passes a list and gets every refusal in it, with the days that could not be counted left out; the payroll run
- * passes none and stops at the first refusal, by name (AttendanceDeductionError). The days counted are the same either way. */
-export async function attendanceDeductionDaysTx(tx:Tx,ctx:SessionContext,p:{people:readonly AttendanceDeductionPerson[];charged?:ReadonlySet<string>;refused?:AttendanceDeductionRefused[]}):Promise<AttendanceDeductionTotal[]>{
+ * passes none and stops at the first refusal, by name (AttendanceDeductionError). The days counted are the same either way.
+ * `absentDates`: what absentDatesByEmployment answered for these employees over at least these dates, up to yesterday, from a caller
+ * that needs every absent date itself: the same days are then not read twice. */
+export async function attendanceDeductionDaysTx(tx:Tx,ctx:SessionContext,p:{people:readonly AttendanceDeductionPerson[];charged?:ReadonlySet<string>;refused?:AttendanceDeductionRefused[];absentDates?:ReadonlyMap<string,readonly string[]>}):Promise<AttendanceDeductionTotal[]>{
  const today=todayInKualaLumpur();let people=p.people.map(row=>({...row,spans:row.spans.filter(span=>span.from<=span.to&&span.from<=today)})).filter(row=>row.spans.length);
  if(!people.length)return [];
  const bounds=people.flatMap(row=>row.spans),from=bounds.reduce((least,span)=>span.from<least?span.from:least,bounds[0].from),last=bounds.reduce((most,span)=>span.to>most?span.to:most,bounds[0].to),to=last>today?today:last;
@@ -109,7 +111,8 @@ export async function attendanceDeductionDaysTx(tx:Tx,ctx:SessionContext,p:{peop
  // An absent day is a day that is over: somebody who has not clocked in yet today is not absent.
  const absent=people.filter(row=>row.absent&&[...settings.get(row.employmentId)!.values()].some(setting=>setting.absentComponentId)).map(row=>row.employmentId),until=addCalendarDays(today,-1);
  if(absent.length&&from<=until){
-  for(const [employmentId,dates] of await absentDatesByEmployment(tx,from,to,absent,{until}))for(const date of dates){
+  const counted=new Set(absent);
+  for(const [employmentId,dates] of p.absentDates??await absentDatesByEmployment(tx,from,to,absent,{until}))for(const date of counted.has(employmentId)?dates:[]){
    const setting=settings.get(employmentId)?.get(date);if(!setting?.absentComponentId||charged('absent',employmentId,date))continue;
    add(employmentId,'absent',setting.absentComponentId,{date,lateIn:null,earlyOut:null,leaveMinutes:0,leaveSession:null,overtimeOffset:0,exempted:false,counted:1,method:null,revisionId:setting.id});
   }
