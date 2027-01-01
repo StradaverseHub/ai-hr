@@ -7,7 +7,9 @@ import { LeaveRequestDecision, leaveTableTexts } from '@/app/approvals/leave-tab
 import { ApplicationDecision, CancelReason } from '@/components/leave/application-status-decision';
 import { Badge } from '@/components/ui';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
+import { formatDays } from '@/lib/day-format';
 import { approverKindText, durationText, leaveDatesText, levelLines, type ProgressLine, type StatusTextDeps } from '@/lib/leave-application-status';
+import { leaveDisplaySplit } from '@/lib/leave-split';
 import { actingDeciderName } from '@/lib/my-leave-history';
 import { cn } from '@/lib/utils';
 import type { ApplicationStatusDetails, ApplicationStatusRow, ApplicationTurn } from '@/packs/leave/service';
@@ -84,10 +86,12 @@ export async function ApplicationDetails({ details, text }: { details: Applicati
   const now = new Date();
   const dates = (list: readonly string[]) => list.map(formatDmy).join(', ');
   const datesAndReasons = (list: readonly { date: string; reason: string | null }[]) => list.map((d) => (d.reason ? `${formatDmy(d.date)}: ${d.reason}` : formatDmy(d.date))).join('\n');
+  // fef49b9a — leave the balance covered only in part: how many of its days are paid and how many are not.
+  const split = leaveDisplaySplit({ leaveTypeName: row.leaveType, days: row.days, unpaidDays: details.unpaid?.days, unpaidTypeName: details.unpaid?.leaveType, unpaidFallbackLabel: text.tLeave('unpaidPortionLabel') });
   const facts: [string, ReactNode][] = [
     [t('col.leaveType'), row.emergencyPart ? `${row.leaveType}\n${text.tLeave('emergency.groupLabel')}` : row.leaveType],
     [t('col.leaveDate'), leaveDatesText(text.t, row.startDate, row.endDate)],
-    [t('col.duration'), durationText(text.t, row)],
+    [t('col.duration'), split.length > 1 ? `${durationText(text.t, row)}\n${split.map((part) => `${part.label} ${formatDays(part.days)}`).join(' · ')}` : durationText(text.t, row)],
     [t('panel.applied'), formatDmyTime(details.submittedAt ?? row.appliedAt)],
     [text.tLeave('filters.reference'), `#${row.id.slice(0, 8)}`],
     [t('panel.reason'), details.reason ?? '—'],

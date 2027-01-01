@@ -141,6 +141,18 @@ describe('what it does', () => {
   });
 });
 
+describe('what View Details says of leave the balance covered only in part (fef49b9a), as Employee Leave Record did', () => {
+  const unpaid = async (id: string) => (await leaveApplicationStatus(held.session as SessionContext, [f.b.companyId], parseApplicationStatusQuery({ request: id }), 'en')).details?.unpaid;
+  it('how many days are unpaid, by the name of the customer’s own unpaid leave; nothing when all are paid', async () => {
+    const id = await approved(f.nurul);
+    expect(await unpaid(id)).toBeNull();
+    await owner.db.update(schema.leaveRequest).set({ unpaidDays: '1' }).where(eq(schema.leaveRequest.id, id));
+    expect(await unpaid(id)).toEqual({ days: 1, leaveType: null });
+    await owner.db.insert(schema.leaveType).values({ tenantId: f.b.tenantId, code: 'UNPAID', name: 'Leave without Pay', paid: false });
+    expect(await unpaid(id)).toEqual({ days: 1, leaveType: 'Leave without Pay' });
+  });
+});
+
 describe('what it refuses, with nothing written', () => {
   it('their own leave, which the panel does not offer; a Super Admin may', async () => {
     await f.line(hana, f.manager);
@@ -151,7 +163,7 @@ describe('what it refuses, with nothing written', () => {
     const sole = await f.hire('Salmah Sole'), userId = await createAppUser(f.b.tenantId, sole.personId, 'super_admin');
     await f.line(sole, f.manager);
     const hers = await approved(sole);
-    held.session = { ...sole.ctx, userId, roles: ['super_admin'] };
+    held.session = { ...sole.ctx, userId, roles: ['super_admin'], grants: [{ role: 'super_admin', companyId: null }] };
     expect(said(await cancel({ id: hers }))).toEqual({ toast: CANCELLED });
   });
 
