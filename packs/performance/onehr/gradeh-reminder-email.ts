@@ -108,18 +108,20 @@ export async function gradehReminderPick(tx: Tx, tenantId: string, today: string
   if (!waiting) return null;
   await requireYearendSuper(tx, tenantId, 'who an email goes to');
   const { cycle } = waiting;
-  const listed = new Set([...waiting.people, ...waiting.leftOut].map((p) => p.userId));
+  const listed = new Set([...waiting.people, ...waiting.noEmail, ...waiting.leftOut].map((p) => p.userId));
   const leftOut = [...waiting.leftOut, ...(await notListed(tx, tenantId, cycle.id, listed, now)).filter((p) => !queuedFor || p.userId === queuedFor)];
-  if (queuedFor) return { cycle, recipients: waiting.people, held: null, leftOut };
+  const unreachable = new Set(waiting.noEmail.map((p) => p.userId));
+  if (queuedFor) return { cycle, recipients: waiting.people, held: null, leftOut: [...leftOut, ...[...unreachable].map((userId): LeftOut => ({ userId, reason: 'no_email' }))] };
   const { daysBefore } = await reminderTiming(tx, tenantId);
   const had = await remindedAlready(tx, tenantId, today, now);
   const stopped = await optedOutUsers(tx, tenantId, stoppedBy(KIND, 'atQueue'), now);
   const recipients: GradehMine[] = [];
-  for (const p of waiting.people) {
+  for (const p of [...waiting.people, ...waiting.noEmail]) {
     if (!dueOn(p, today, daysBefore)) continue;
     const sent = had.get(`${p.userId}:${cycle.id}`);
     if (sent) leftOut.push({ userId: p.userId, reason: sent === KIND ? 'already_sent' : 'other_email_today' });
     else if (stopped.has(p.userId)) leftOut.push({ userId: p.userId, reason: 'opted_out' });
+    else if (unreachable.has(p.userId)) leftOut.push({ userId: p.userId, reason: 'no_email' });
     else recipients.push(p);
   }
   const held = !(await emailKindOn(tx, tenantId, KIND)) ? 'email_off' : await skipReason(tx, tenantId, 'gradeh', today) ? 'day_skipped' : null;

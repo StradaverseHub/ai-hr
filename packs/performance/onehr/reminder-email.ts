@@ -8,18 +8,18 @@ import type { Tx } from '../../../db/client';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import messages from '../../../messages/en.json';
 import { hodHasRole } from './core-seats';
-import { gradehLeadLines } from './gradeh-lead-lines';
 import type { GradehLeadLine } from './gradeh-progress-people';
 import { gradehWaiting, type GradehMine } from './gradeh-reminder-people';
-import { emailsOn, stillToGo } from './email-days';
+import { stillToGo } from './email-days';
 import { emEsc, para, renderTemplate, whiteBox } from './email-layout';
-import { optedOutUsers, stoppedBy } from './email-optout';
 import { reminderCopiesManager } from './email-schedule';
 import { datedSchedule } from './email-timing';
-import { skipReason } from './email-skip';
+import { optedOutUsers } from './email-optout';
+import { outcome } from './email-pick';
 import { departmentsOf, loadLpWorld, openNow, tables, type Cycle, type LpWorld } from './leader-progress-email';
 import { catalogueEntry, emailKindOn, emailSettings, queueEmails, recheckQueued, type EmailToQueue } from './email-service';
-import { assessmentReminderWaitingTx } from './reminder-service';
+import { skipReason } from './email-skip';
+import { everyoneReminderPick, reminderTime, type ReminderTask as Task } from './reminder-pick';
 
 const KIND = 'reminder';
 const COOLDOWN_MS = 20 * 3_600_000;
@@ -32,8 +32,6 @@ const SECTIONS = ['sec_f360', 'sec_team', 'sec_own', 'sec_lead'] as const;
 const sectionOf = (key: string): (typeof SECTIONS)[number] =>
   key === 'feedback' ? 'sec_f360' : key.startsWith('team_') ? 'sec_team' : key.startsWith('own_') ? 'sec_own' : 'sec_lead';
 
-type Waiting = NonNullable<Awaited<ReturnType<typeof assessmentReminderWaitingTx>>>;
-type Task = Waiting['recipients'][number]['tasks'][number];
 type Name = { full_name: string; first_name: string | null; preferred_name: string | null };
 
 const emDay = (day: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -56,10 +54,9 @@ async function guarded<T>(tx: Tx, part: (inner: Tx) => Promise<T>): Promise<{ va
 }
 
 /** What one run reads once for a cycle, and only when an email needs it. */
-function cycleReads(tenantId: string, cycleId: string, now: Date) {
+function cycleReads(tenantId: string, cycleId: string, now: Date, lead: ReadonlyMap<string, GradehLeadLine[]>) {
   let world: Promise<LpWorld> | undefined, cc: Promise<boolean> | undefined, stopped: Promise<Set<string>> | undefined;
   let quiet: Promise<Set<string>> | undefined, gradeh: Promise<Map<string, GradehMine>> | undefined;
-  let lead: Promise<Map<string, GradehLeadLine[]>> | undefined;
   return {
     noProgress: (tx: Tx) => (quiet ??= optedOutUsers(tx, tenantId, ['leader_progress'], now)),
     world: (tx: Tx) => (world ??= loadLpWorld(tx, tenantId, cycleId, todayInKualaLumpur(now))),
@@ -70,7 +67,7 @@ function cycleReads(tenantId: string, cycleId: string, now: Date) {
       return new Map((waiting?.cycle.id === cycleId ? waiting.people : []).map((p) => [p.userId, p]));
     })()),
     /** Grade H work waiting on a leader, by account. */
-    lead: (tx: Tx) => (lead ??= gradehLeadLines(tx, tenantId, cycleId, now)),
+    lead,
     ccOn: (tx: Tx) => (cc ??= reminderCopiesManager(tx, tenantId)),
     optedOut: (tx: Tx) => (stopped ??= optedOutUsers(tx, tenantId, ['reminder'], now)),
   };
@@ -152,7 +149,7 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
   const today = todayInKualaLumpur(now);
   const mineGh = (await reads.gradeh(tx)).get(userId);
   const own = mineGh && { text: mineGh.step === 'ack' ? W.gradehAck : W.gradehKpi, day: todayInKualaLumpur(mineGh.closesAt) };
-  const led = ((await reads.lead(tx)).get(userId) ?? []).map((l) => ({
+  const led = (reads.lead.get(userId) ?? []).map((l) => ({
     text: l.kind === 'hod' ? W.gradehHod : fill(W.gradehBu, { unit: l.unit }),
     path: l.kind === 'hod' ? '/performance/department/gradeh' : `/performance/unit/gradeh?unit=${l.companyId}`,
     people: l.people === 1 ? W.gradehPerson : fill(W.gradehPeople, { n: l.people }),
@@ -220,52 +217,30 @@ export async function remindedAlready(tx: Tx, tenantId: string, today: string, n
     .map((r) => [r.key, r.kind]));
 }
 
-/** Everyone with something waiting, a Grade H leader with nothing else included. */
-function dueTasks(waiting: Waiting, lead: ReadonlyMap<string, unknown>): Map<string, readonly Task[]> {
-  const due = new Map<string, readonly Task[]>(waiting.recipients.filter((r) => r.tasks.length).map((r) => [r.userId, r.tasks]));
-  for (const userId of lead.keys()) if (!due.has(userId)) due.set(userId, []);
-  return due;
-}
-
-/** The run's own reader, counted. `day` is null for a day still to come: nothing has gone for it yet. */
-export async function reminderCounts(tx: Tx, tenantId: string, cycleId: string, at: Date, day: string | null) {
-  const waiting = await assessmentReminderWaitingTx(tx, tenantId, cycleId, at);
-  const had = day ? await remindedAlready(tx, tenantId, day, at) : new Set<string>();
-  const all = waiting ? [...dueTasks(waiting, await gradehLeadLines(tx, tenantId, cycleId, at)).keys()] : [];
-  const due = all.filter((id) => !had.has(`${id}:${cycleId}`));
-  const stopped = new Set<string>();
-  for (const kind of stoppedBy(KIND, 'atQueue')) for (const id of await optedOutUsers(tx, tenantId, [kind], at)) stopped.add(id);
-  const live = due.filter((id) => !stopped.has(id));
-  return { people: live, optedOut: due.length - live.length };
-}
-
 export async function reminderMailSweep(tx: Tx, tenantId: string, actorId: string, now: Date) {
   const none = { queued: 0, noHeadFigures: 0, noCopy: 0, notWritten: 0 };
   let noHeadFigures = 0, noCopy = 0, notWritten = 0;
   if (!(await emailKindOn(tx, tenantId, KIND))) return none;
   const today = todayInKualaLumpur(now);
   const schedule = await datedSchedule(tx, tenantId);
-  const cycles = await tx.execute<{ id: string }>(sql`SELECT c.id FROM public.review_cycle c
+  const cycles = await tx.execute<{ id: string; policy: unknown }>(sql`SELECT c.id, o.policy FROM public.review_cycle c
     JOIN public.performance_onehr_cycle o ON o.cycle_id = c.id WHERE c.status IN ('open', 'calibration') ORDER BY c.id`);
-  const had = await remindedAlready(tx, tenantId, today, now);
   const out: EmailToQueue[] = [];
-  for (const cycle of cycles) {
-    const waiting = await assessmentReminderWaitingTx(tx, tenantId, cycle.id, now);
-    if (!waiting) continue;
-    const goes = emailsOn(waiting.graph.cycle.policy as Parameters<typeof emailsOn>[0], schedule, today).find((e) => e.email === 'reminder');
-    if (!goes || now.getTime() < Date.parse(`${today}T${goes.time}:00+08:00`) || !stillToGo(today, goes.time, now)) continue;
-    if (await skipReason(tx, tenantId, 'reminder', today)) continue;
-    const reads = cycleReads(tenantId, cycle.id, now);
-    for (const [userId, tasks] of dueTasks(waiting, await reads.lead(tx))) {
-      if (had.has(`${userId}:${cycle.id}`)) continue;
-      const made = await guarded(tx, (inner) => render(inner, tenantId, userId, waiting.graph.cycle, tasks, now, reads));
+  for (const { id, policy } of cycles) {
+    const time = reminderTime(policy, schedule, today);
+    if (!time || now.getTime() < Date.parse(`${today}T${time}:00+08:00`) || !stillToGo(today, time, now)) continue;
+    const pick = await everyoneReminderPick(tx, tenantId, id, today, now);
+    if (!pick) continue;
+    const reads = cycleReads(tenantId, id, now, pick.lead);
+    for (const { userId, tasks } of outcome(pick).to) {
+      const made = await guarded(tx, (inner) => render(inner, tenantId, userId, pick.cycle, tasks, now, reads));
       if (!made) { notWritten += 1; continue; }
       const mail = made.value;
       if (!mail) continue;
       if (mail.noHeadFigures) noHeadFigures += 1;
       if (mail.noCopy) noCopy += 1;
       out.push({ userId, kind: KIND, subject: mail.subject, bodyHtml: mail.bodyHtml, ccUserId: mail.ccUserId ?? undefined,
-        detail: { cycleId: cycle.id, day: today, ...(mail.noHeadFigures ? { noHeadFigures: true } : {}) } });
+        detail: { cycleId: id, day: today, ...(mail.noHeadFigures ? { noHeadFigures: true } : {}) } });
     }
   }
   if (out.length) await queueEmails(tx, tenantId, actorId, out, now);
@@ -275,12 +250,10 @@ export async function reminderMailSweep(tx: Tx, tenantId: string, actorId: strin
 export async function recheckReminderMail(tx: Tx, tenantId: string, id: string, now: Date): Promise<boolean> {
   return recheckQueued(tx, tenantId, id, async (_kind, userId, detail) => {
     const { cycleId } = detail as { cycleId: string };
-    const waiting = await assessmentReminderWaitingTx(tx, tenantId, cycleId, now);
-    if (!waiting) return null;
-    const reads = cycleReads(tenantId, cycleId, now);
-    const tasks = dueTasks(waiting, await reads.lead(tx)).get(userId);
-    if (!tasks) return null;
-    const mail = await render(tx, tenantId, userId, waiting.graph.cycle, tasks, now, reads);
+    const pick = await everyoneReminderPick(tx, tenantId, cycleId, null, now, userId);
+    const mine = pick?.recipients[0];
+    if (!pick || !mine) return pick?.leftOut[0]?.reason === 'no_email' ? 'no usable email address' : null;
+    const mail = await render(tx, tenantId, userId, pick.cycle, mine.tasks, now, cycleReads(tenantId, cycleId, now, pick.lead));
     return mail && { subject: mail.subject, bodyHtml: mail.bodyHtml, ccUserId: mail.ccUserId };
   });
 }

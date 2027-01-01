@@ -1,29 +1,20 @@
 // One day of the email calendar: what each email would go to, as counts from the readers the sweeps use. Never a name.
 // The super admin's alone. Writes and sends nothing.
-import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { SessionContext, Tx } from '../../../db/client';
+import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
-import { isCanonicalEmailAddress } from '../../../lib/email-address';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { bgAdminCounts } from './bg-admin-progress-email';
 import { emailCalendar, type CalendarEntry } from './email-calendar';
+import type { LeftOutReason } from './email-pick';
 import { gradehProgressPlan } from './gradeh-progress-people';
 import { gradehReminderPick } from './gradeh-reminder-email';
 import { leaderCounts, lpCycles } from './leader-progress-email';
-import { reminderCounts } from './reminder-email';
+import { reminderCounts } from './reminder-pick';
 import { requireYearendSuper } from './yearend-super-gate';
 
 /** `people` = who would get it if it went now (for a day to come: with today's records). Null once it has gone. */
 export type DayEmail = CalendarEntry & { people: number | null; optedOut: number; noEmail: number };
-
-async function withoutEmail(tx: Tx, tenantId: string, userIds: readonly string[]): Promise<number> {
-  if (!userIds.length) return 0;
-  const rows = await tx.execute<{ id: string; email: string | null }>(sql`SELECT u.id, p.primary_email AS email
-    FROM public.app_user u LEFT JOIN public.person p ON p.id = u.person_id AND p.tenant_id = u.tenant_id
-    WHERE u.tenant_id = ${tenantId} AND u.id IN (${sql.join(userIds.map((id) => sql`${id}::uuid`), sql`, `)})`);
-  return [...rows].filter((r) => !isCanonicalEmailAddress(r.email)).length;
-}
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -45,15 +36,15 @@ export async function emailDay(session: SessionContext, cycleId: string, raw: st
         const pick = await gradehReminderPick(tx, session.tenantId, date, at);
         const mine = pick?.cycle.id === cycleId ? pick : null;
         // A day held back still says how many it would have gone to.
-        Object.assign(row, { people: mine?.recipients.length ?? 0, optedOut: mine?.leftOut.filter((p) => p.reason === 'opted_out').length ?? 0 });
+        const out = (reason: LeftOutReason) => mine?.leftOut.filter((p) => p.reason === reason).length ?? 0;
+        Object.assign(row, { people: mine?.recipients.length ?? 0, optedOut: out('opted_out'), noEmail: out('no_email') });
       } else if (entry.email === 'gh_lp_hod' || entry.email === 'gh_lp_buceo') {
         // A skipped day still says how many it would have gone to.
         const plan = await gradehProgressPlan(tx, session.tenantId, date, now);
         row.people = plan?.cycle.id === cycleId ? plan.leaders.filter((p) => `gh_lp_${p.kind}` === entry.email).length : 0;
       } else if (entry.email === 'reminder') {
         const c = await reminderCounts(tx, session.tenantId, cycleId, at, had);
-        const noEmail = await withoutEmail(tx, session.tenantId, c.people);
-        Object.assign(row, { people: c.people.length - noEmail, optedOut: c.optedOut, noEmail });
+        Object.assign(row, { people: c.people.length, optedOut: c.optedOut, noEmail: c.noEmail });
       } else if (entry.email === 'lp') Object.assign(row, await leaderCounts(tx, session.tenantId, cycle, at, had));
       else Object.assign(row, await bgAdminCounts(tx, session.tenantId, cycle, at, had));
     }

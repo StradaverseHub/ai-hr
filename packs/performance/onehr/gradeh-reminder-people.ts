@@ -3,6 +3,7 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import { onehrGradehSetting as S } from '../../../db/onehr-gradeh-schema';
+import { isCanonicalEmailAddress } from '../../../lib/email-address';
 import { gradehDeemedDeadline, gradehSetting } from './gradeh-model';
 import type { LeftOut } from './email-pick';
 import { gradehWindowShut } from './gradeh-window';
@@ -16,8 +17,8 @@ export type GradehMine = {
   /** When the appraisal counts as acknowledged by itself; null when it never does. */
   deemedAt: Date | null;
 };
-/** `leftOut`: those the database lists who have nothing to be told now. */
-export type GradehWaiting = { cycle: { id: string; name: string }; people: GradehMine[]; leftOut: LeftOut[] };
+/** `noEmail`: waiting like `people`, with no address to write to. `leftOut`: those the database lists who have nothing to be told now. */
+export type GradehWaiting = { cycle: { id: string; name: string }; people: GradehMine[]; noEmail: GradehMine[]; leftOut: LeftOut[] };
 
 type Row = {
   user_id: string; full_name: string; first_name: string | null; preferred_name: string | null; email: string | null; language: string | null;
@@ -52,10 +53,9 @@ export async function gradehWaiting(tx: Tx, tenantId: string, now: Date, userId?
   if (!running) return null;
   const { cycle, policy, deemed } = running;
   const rows = await tx.execute<Row>(sql`SELECT * FROM app.onehr_gradeh_reminder_people(${cycle.id}::uuid, ${userId ?? null}::uuid) ORDER BY user_id`);
-  const people: GradehMine[] = [];
+  const people: GradehMine[] = [], noEmail: GradehMine[] = [];
   const leftOut: LeftOut[] = [];
   for (const r of rows) {
-    if (!r.email?.includes('@')) continue;
     const step = r.lm_submitted_at ? 'ack' : 'kpi';
     if (step === 'kpi' && (r.route !== 'A' || r.sent)) { leftOut.push({ userId: r.user_id, reason: 'nothing_to_do' }); continue; }
     const cell = step === 'ack' ? 'gradeh_ack' : 'gradeh_kpi';
@@ -67,8 +67,8 @@ export async function gradehWaiting(tx: Tx, tenantId: string, now: Date, userId?
     const partEnds = new Date(closesAt);
     const ends = deemedAt && deemedAt < partEnds ? deemedAt : partEnds;
     if (ends <= now) { closed(); continue; }
-    people.push({ userId: r.user_id, fullName: r.full_name, firstName: r.first_name, preferredName: r.preferred_name, language: r.language,
+    (isCanonicalEmailAddress(r.email) ? people : noEmail).push({ userId: r.user_id, fullName: r.full_name, firstName: r.first_name, preferredName: r.preferred_name, language: r.language,
       step, opensAt, closesAt: ends, deemedAt });
   }
-  return { cycle, people, leftOut };
+  return { cycle, people, noEmail, leftOut };
 }

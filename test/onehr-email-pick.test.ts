@@ -1,6 +1,6 @@
 /**
- * The Grade H staff reminder's pick, on a real database: who gets it, each reason for being left out, and that the count,
- * the run and the re-check agree. Nothing is sent: the mail transport fails the test if anything touches it.
+ * The Grade H staff reminder's pick and Everyone's reminder's, on a real database: who gets each, every reason for being left
+ * out, and that the count, the run and the re-check agree. Nothing is sent: the mail transport fails the test if anything touches it.
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,8 @@ import { skipEmail } from '../packs/performance/onehr/email-skip';
 import { outcome } from '../packs/performance/onehr/email-pick';
 import { gradehReminderPick, gradehReminderSweep, recheckGradehReminder } from '../packs/performance/onehr/gradeh-reminder-email';
 import { addDays } from '../packs/performance/onehr/email-days';
+import { recheckReminderMail, reminderMailSweep } from '../packs/performance/onehr/reminder-email';
+import { everyoneReminderPick, reminderCounts } from '../packs/performance/onehr/reminder-pick';
 import { adminCtx, closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
@@ -73,6 +75,8 @@ afterAll(closeAll);
 const optOut = (who: Person, kind: string) => owner.db.execute(sql`insert into onehr_email_optout(tenant_id,person_id,kind,reason,set_by)
   values (${b.tenantId},${who.personId},${kind},'Example',${starter.userId})`);
 
+const noAddress = (who: Person, value = `not-an-address-${who.userId}`) => owner.db.execute(sql`update person set primary_email = ${value} where id = ${who.personId}`);
+
 const pick = (when = NOW, queuedFor?: string) => run((tx) => gradehReminderPick(tx, b.tenantId, todayInKualaLumpur(when), when, queuedFor));
 const reasons = async () => {
   const p = outcome((await pick())!);
@@ -102,6 +106,12 @@ describe('Grade H staff reminder: who gets it and who is left out', () => {
     expect(await sent()).toEqual([5]);
     await sweep();
     expect((await queue()).map((r) => r.recipient_user_id)).toEqual([staff[5]!.userId]);
+  });
+
+  it('says when someone has no usable address', async () => {
+    await noAddress(staff[0]!);
+    expect(await reasons()).toEqual({ 0: 'no_email' });
+    expect(await sent()).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('says part closed, and results released', async () => {
@@ -147,5 +157,129 @@ describe('Grade H staff reminder: who gets it and who is left out', () => {
     const other = await seedBase();
     const theirs = await withTenant({ ...starter, tenantId: other.tenantId }, (tx) => gradehReminderPick(tx, other.tenantId, today, NOW));
     expect(theirs).toBeNull();
+  });
+});
+
+describe("Everyone's reminder: who gets it and who is left out", () => {
+  const seen = () => `{${staff.map((p) => p.employmentId).join(',')}}`;
+  const everyone = (when = NOW, queuedFor?: string) => run((tx) => everyoneReminderPick(tx, b.tenantId, cycleId, todayInKualaLumpur(when), when, queuedFor));
+  const who = (userId: string) => staff.findIndex((s) => s.userId === userId);
+  const why = async () => Object.fromEntries(outcome((await everyone())!).leftOut.filter((l) => who(l.userId) >= 0).map((l) => [who(l.userId), l.reason]));
+  const gets = async () => outcome((await everyone())!).to.map((p) => who(p.userId)).filter((i) => i >= 0).sort();
+  const all = (reason: string) => Object.fromEntries(NAMES.map((_, i) => [i, reason]));
+  const run1 = () => run((tx) => reminderMailSweep(tx, b.tenantId, starter.userId!, NOW));
+  const rows = async () => [...await owner.db.execute<{ id: string; recipient_user_id: string; status: string }>(sql`select id, recipient_user_id, status
+    from onehr_email_queue where tenant_id = ${b.tenantId} and kind = 'reminder'`)];
+  const again = (id: string) => run((tx) => recheckReminderMail(tx, b.tenantId, id, NOW));
+  const windows = (value: object) => owner.db.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{windows}', ${JSON.stringify(value)}::jsonb) where cycle_id = ${cycleId}`);
+  const open = { opensAt: `${addDays(today, -5)}T00:00:00+08:00`, closesAt: `${addDays(today, 3)}T23:00:00+08:00` };
+  const review = (p: Person, set: SQL) => owner.db.execute(sql`update performance_onehr_review set ${set} where cycle_id = ${cycleId} and employment_id = ${p.employmentId}`);
+
+  beforeEach(async () => {
+    await owner.db.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{modules,gradeh}', 'false') where cycle_id = ${cycleId}`);
+    await windows({ tc_self: open }); await on('reminder');
+  });
+
+  it('sends to everyone with something waiting, and the sweep and the counts are the pick', async () => {
+    expect(await gets()).toEqual([0, 1, 2, 3, 4, 5]);
+    await optOut(staff[0]!, 'reminder'); await noAddress(staff[1]!);
+    const p = outcome((await everyone())!);
+    const counts = await run((tx) => reminderCounts(tx, b.tenantId, cycleId, NOW, today));
+    expect(counts.people.sort()).toEqual(p.to.map((r) => r.userId).sort());
+    expect(counts).toMatchObject({ optedOut: 1, noEmail: 1 });
+    await run1();
+    expect((await rows()).map((r) => r.recipient_user_id).sort()).toEqual(counts.people);
+  });
+
+  it('gives one reason for each person left out', async () => {
+    await owner.db.update(schema.employment).set({ terminatedOn: addDays(today, -1) }).where(eq(schema.employment.id, staff[0]!.employmentId));
+    await owner.db.execute(sql`update app_user set archived_at = now() where id = ${staff[1]!.userId}`);
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: staff[2]!.userId, role: 'hr_admin' });
+    await review(staff[3]!, sql`competency_status = 'reviewed'`);
+    await optOut(staff[4]!, 'reminder');
+    await noAddress(staff[5]!);
+    expect(await why()).toEqual({ 0: 'left', 1: 'sign_in_blocked', 2: 'admin_account', 3: 'nothing_to_do', 4: 'opted_out', 5: 'no_email' });
+    await run1();
+    expect((await rows()).filter((r) => who(r.recipient_user_id) >= 0)).toHaveLength(0);
+  });
+
+  it('says part closed, results released, and the Executive Chairman', async () => {
+    await asStarter(sql`insert into performance_onehr_result(review_id,tenant_id,cycle_id,employment_id,result,digest,frozen_at,potential_released_at)
+      select review_id,tenant_id,cycle_id,employment_id,'{"version":1}'::jsonb,'example',now(),now() from performance_onehr_review where cycle_id = ${cycleId} and employment_id = ${staff[0]!.employmentId}`);
+    vi.stubEnv('ONEHR_CHAIR', '1');
+    await review(staff[1]!, sql`competency_status = 'reviewed'`);
+    await asStarter(sql`insert into performance_chair_seat(tenant_id,holder_employment_id,valid_from,created_by) values (${b.tenantId},${staff[1]!.employmentId},${today},${starter.userId})`);
+    expect(await why()).toEqual({ 0: 'results_released', 1: 'executive_chairman' });
+    const shut = { opensAt: open.opensAt, closesAt: `${addDays(today, -1)}T23:00:00+08:00` };
+    await windows({ tc_self: shut, pm_setting: open });
+    expect(await why()).toEqual({ ...all('part_closed'), 0: 'results_released', 1: 'executive_chairman' });
+  });
+
+  it('tells apart already sent and served by another reminder today', async () => {
+    await run1();
+    await owner.db.execute(sql`update onehr_email_queue set kind = 'gradeh_reminder' where recipient_user_id = ${staff[0]!.userId}`);
+    expect(await why()).toEqual({ ...all('already_sent'), 0: 'other_email_today' });
+    expect((await run1()).queued).toBe(0);
+  });
+
+  it('holds the whole day when the email is off or the day is skipped, and lists nobody on a day it does not go', async () => {
+    await on('reminder', false);
+    expect(await why()).toEqual(all('email_off'));
+    await on('reminder');
+    await skipEmail(asSuper(), { email: 'reminder', day: today, reason: 'Example' }, at(addDays(today, -1)));
+    expect(await why()).toEqual(all('day_skipped'));
+    expect((await run1()).queued).toBe(0);
+    expect(await everyone(at(addDays(today, 1)))).toMatchObject({ recipients: [], leftOut: [], held: null });
+  });
+
+  it('sends one email to someone with several roles', async () => {
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: staff[0]!.userId, role: 'manager' });
+    await owner.db.insert(schema.reportingLine).values({ tenantId: b.tenantId, managerEmploymentId: staff[0]!.employmentId, subordinateEmploymentId: staff[1]!.employmentId, lineType: 'administrative', validFrom: `${year - 2}-01-01` });
+    await review(staff[1]!, sql`competency_status = 'submitted'`);
+    await owner.db.execute(sql`update performance_review set reviewer_employment_id = ${staff[0]!.employmentId} where cycle_id = ${cycleId} and employment_id = ${staff[1]!.employmentId}`);
+    const mine = (await everyone())!.recipients.filter((r) => r.userId === staff[0]!.userId);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.tasks.length).toBeGreaterThan(1);
+    await run1();
+    expect((await rows()).filter((r) => r.recipient_user_id === staff[0]!.userId)).toHaveLength(1);
+  });
+
+  it('drops a queued email whose reason has gone, and keeps the rest', async () => {
+    await run1();
+    await review(staff[0]!, sql`competency_status = 'reviewed'`);
+    await noAddress(staff[1]!);
+    const queued = await rows();
+    const idOf = (p: Person) => queued.find((r) => r.recipient_user_id === p.userId)!.id;
+    expect(await again(idOf(staff[0]!))).toBe(false);
+    expect(await again(idOf(staff[1]!))).toBe(false);
+    expect(await again(idOf(staff[2]!))).toBe(true);
+    expect((await rows()).filter((r) => r.status === 'cancelled').map((r) => who(r.recipient_user_id)).sort()).toEqual([0, 1]);
+  });
+
+  it('is read by the super admin only', async () => {
+    const asStaff = { ...starter, userId: staff[0]!.userId, roles: ['employee'], grants: [] };
+    await expect(withTenant(asStaff, (tx) => everyoneReminderPick(tx, b.tenantId, cycleId, today, NOW))).rejects.toThrow(/super admin only/);
+    await expect(withTenant(asStaff, (tx) => everyoneReminderPick(tx, b.tenantId, cycleId, today, NOW, staff[0]!.userId))).rejects.toThrow(/super admin only/);
+    await owner.db.execute(sql`update app_user set archived_at = now() where id = ${staff[1]!.userId}`);
+    await expect(run((tx) => tx.execute(sql`select * from app.onehr_reminder_left_out_super(${cycleId}::uuid, ${seen()}::uuid[])`))).resolves.toHaveLength(1);
+    await expect(withTenant(asStaff, (tx) => tx.execute(sql`select * from app.onehr_reminder_left_out_super(${cycleId}::uuid, ${seen()}::uuid[])`))).resolves.toHaveLength(0);
+  });
+
+  it('keeps to its own tenant and its own business group', async () => {
+    const [holding, company] = [randomUUID(), randomUUID()];
+    await owner.db.execute(sql`insert into company(id,tenant_id,legal_name) values (${holding},${b.tenantId},'Second Holding')`);
+    await owner.db.execute(sql`insert into company(id,tenant_id,legal_name,parent_company_id) values (${company},${b.tenantId},'Other Sdn Bhd',${holding})`);
+    const [dept] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: company, name: 'Finance' }).returning();
+    const e = await hireEmployee(a, { person: { fullName: 'Another Group', primaryEmail: `${randomUUID()}@onehr.test` }, companyId: company, departmentId: dept!.id, employmentType: 'full_time', hiredOn: `${year - 2}-01-01` });
+    const outsider = await createAppUser(b.tenantId, e.personId, 'employee');
+    await owner.db.execute(sql`update app_user set archived_at = now() where id = ${outsider}`);
+    const p = (await everyone())!;
+    expect([...p.recipients, ...p.leftOut].map((r) => r.userId)).not.toContain(outsider);
+    await owner.db.execute(sql`update app_user set archived_at = now() where id = ${staff[1]!.userId}`);
+    expect((await everyone())!.leftOut).toContainEqual({ userId: staff[1]!.userId, reason: 'sign_in_blocked' });
+    const other = await seedBase();
+    const there = { ...starter, tenantId: other.tenantId, userId: await createAppUser(other.tenantId, null, 'super_admin') };
+    await expect(withTenant(there, (tx) => everyoneReminderPick(tx, other.tenantId, cycleId, today, NOW))).rejects.toThrow(/access is required/);
+    await expect(withTenant(there, (tx) => tx.execute(sql`select * from app.onehr_reminder_left_out_super(${cycleId}::uuid, ${seen()}::uuid[])`))).resolves.toHaveLength(0);
   });
 });
