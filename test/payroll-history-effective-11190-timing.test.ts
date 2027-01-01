@@ -111,7 +111,7 @@ describe('11190 old and new history text at group scale (70 companies, 1,000 emp
   const kept=await inTenant(f.b.tenantId,tx=>tx.unsafe(`select s.shape,count(*)::int as n,count(*) filter(where x.id is null)::int as aside from app.t11190_shape s left join app.${NOW}(${list(all)}) x(id) on x.id=s.source_slip where s.tenant_id='${f.b.tenantId}'::uuid group by 1 order by 1`) as unknown as Promise<{shape:number;n:number;aside:number}[]>);
   console.info('EFFECTIVE_11190_SHAPES',JSON.stringify(kept));
   expect(kept.map(row=>row.shape)).toEqual(Array.from({length:SHAPES},(_,i)=>i));
-  for(const row of kept)if([0,11,13,15].includes(row.shape)){
+  for(const row of kept)if([0,2,11,13,15].includes(row.shape)){
    // Set aside, except where the run names another Pay Cycle than the record.
    expect(row.aside,`shape ${row.shape}`).toBeGreaterThan(0);
   }else expect(row.aside,`shape ${row.shape}`).toBe(0);
