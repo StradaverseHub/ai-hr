@@ -908,6 +908,18 @@ describe('past cycles: who leads today, and who led then', () => {
     for (const id of [cycleId, next]) expect(await seen(N.bu, id)).toEqual([]);
   }, 120_000);
 
+  it('a cycle still in draft and an Early Year one are in nobody\'s list of cycles', async () => {
+    const listed = (ctx: SessionContext) => withTenant(ctx, async (tx) => JSON.stringify([...await tx.execute(sql`select * from app.onehr_led_open_cycles()`)]).includes(cycleId));
+    const set = (status: string, kind: string) => quietly(async (tx) => {
+      await tx.execute(sql`update review_cycle set status = ${status} where id = ${cycleId}::uuid`);
+      await tx.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{kind}', ${JSON.stringify(kind)}::jsonb) where cycle_id = ${cycleId}::uuid`);
+    });
+    expect(await listed(N.hod)).toBe(true);
+    await set('draft', 'year_end'); expect(await listed(N.hod)).toBe(false);
+    await set('closed', 'early_year'); expect(await listed(N.hod)).toBe(false);
+    await set('closed', 'year_end'); expect(await listed(N.hod)).toBe(true);
+  }, 120_000);
+
   it('the list names each person\'s leader role from the tabs, and opens the same result as the person\'s own page', async () => {
     await putOut('A1', true);
     // B1's HOD is now B1's line manager too: two tabs on one person.
@@ -1001,8 +1013,11 @@ describe('a calibrator holds no HOD role in a running cycle', () => {
       ['a BU CEO seat', () => seat('bu_ceo', gamma), null], ['a unit calibration group', unitGroup, null],
       ['a BG CEO seat', () => seat('bg_ceo', delta), null], ['a Group Chief group', () => seat('group_chief', null), 'group'],
     ];
+    const then = (kind: string) => owner.db.transaction(async (tx) => { await tx.execute(sql`select set_config('app.tenant_id', ${b.tenantId}, true)`); return (await tx.execute<{ ok: boolean }>(sql`select app.onehr_led_then(${R.A1}::uuid, ${kind}, ${P.hodA.employmentId}::uuid) as ok`))[0].ok; });
+    expect(await then('hod')).toBe(true);
     for (const [what, take, role] of held) {
       await take();
+      expect([await then('hod'), await then('bu_ceo')], what).toEqual([false, true]);
       expect(Object.values(await tabs(U.hodA)).flat(), what).not.toContain('dept');
       expect(await roleOf(U.hodA, 'A1'), what).toBe(role);
       expect((await perf.getOnehrLedPerson(U.hodA, R.A1))?.role ?? null, what).toBe(role);
