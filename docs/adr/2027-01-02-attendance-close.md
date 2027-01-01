@@ -48,7 +48,8 @@ administrator can unlock them with a reason. What is stored is what step 1 shows
    administrator role in that company. Payroll administrators of the company read what was stored. Everybody who sees an employee can be told
    that a date is closed, and nothing else.
 10. **The row rule of `attendance_overtime_source` is asked once for a statement.** The same people see the same rows, including a record
-    that has no attendance row; only the time changes.
+    that has no attendance row; only the time changes. A record of a company whose payroll the reader has needs nothing more; for any other
+    record the attendance row is asked by its key (`OFFSET 0` keeps the planner from answering it from a hash of the whole attendance table).
 
 ## Consequences
 

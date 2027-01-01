@@ -7,6 +7,8 @@
  *  - a clock-in and a clock-out of today, and an import of 200 clockings for 100 employees: with the triggers switched off, with them on
  *    while nobody has ever closed, with 155,000 closed dates, and (the clockings) while the close is storing;
  *  - the time that the triggers themselves take, as the database counts it, for one row and for 5,000 rows in one statement.
+ *
+ * The limits are set from run 53205046538 (2 January 2027) and the measured value stands beside each. None is ten times what was measured.
  * All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {writeFileSync} from 'node:fs';
@@ -57,11 +59,11 @@ it('5,000 employees and 31 days are closed by short steps, once, and a clocking 
   }
   const figures={clockInMs:median(inMs),clockOutMs:median(outMs),slowestMs:Math.round(Math.max(...inMs,...outMs))};note(`clockings, ${name}`,figures);return figures;
  };
- let back=0;
+ let back=0;const fastest=new Map<string,number>();
  const imported=async(name:string)=>{
   const day=hrDay.day(-(++back)),days=ids.slice(-IMPORTED).map(employmentId=>({employmentId,day,punches:[{time:'09:00',direction:'in' as const},{time:'18:00',direction:'out' as const}]}));
   const began=performance.now();await withClockingImportWrite(ctx,tx=>addImportedPunchesBatchTx(tx,ctx,{runId:randomUUID(),days}));const ms=Math.round(performance.now()-began);
-  note(`import of ${IMPORTED*2} clockings, ${name}`,Math.min(ms,(report[`import of ${IMPORTED*2} clockings, ${name}`] as number|undefined)??Infinity));return ms;
+  fastest.set(name,Math.min(ms,fastest.get(name)??Infinity));note(`import of ${IMPORTED*2} clockings, ${name}`,fastest.get(name));
  };
  /** The database's own count of the time in the lock's triggers, for a statement in the application role that is then taken back. */
  const TAKEN_BACK=new Error('taken back on purpose');
@@ -80,10 +82,10 @@ it('5,000 employees and 31 days are closed by short steps, once, and a clocking 
 
  // One question of the check, for more and more employees: what a step costs, and how much of it is there for any number of them.
  const question=(size:number)=>withTenant(ctx,tx=>checkAttendanceCloseTx(tx,ctx,{employmentIds:ids.slice(1_000,1_000+size),companyIds:[f.b.companyId],...MAY}));
- await question(25);
+ await question(25);const questions=new Map<number,{ms:number;statements:number}>();
  for(const size of [25,50,100,200]){
   const seen=[];for(let round=0;round<3;round++)seen.push(await observeStatements(()=>question(size)));
-  const middle=seen.sort((a,b)=>a.ms-b.ms)[1];expect(middle.result).toHaveLength(size);expect(middle.result.every(row=>row.days.length===DATES&&!row.openItems.length)).toBe(true);
+  const middle=seen.sort((a,b)=>a.ms-b.ms)[1];questions.set(size,{ms:middle.ms,statements:middle.statements.length});expect(middle.result).toHaveLength(size);expect(middle.result.every(row=>row.days.length===DATES&&!row.openItems.length)).toBe(true);
   note(`check of ${size} employees`,{ms:Math.round(middle.ms),statements:middle.statements.length});
   if(size===25||size===200)note(`slowest statements of ${size} employees`,(await explainStatements(middle.statements,3)).sort((a,b)=>(b.executionMs??0)-(a.executionMs??0)).slice(0,6).map(row=>({sql:row.sql.replace(/\s+/g,' ').slice(0,140),ms:row.executionMs,planningMs:row.planningMs,hotspots:row.hotspots,...(row.error?{error:row.error}:{})})));
  }
@@ -95,9 +97,10 @@ it('5,000 employees and 31 days are closed by short steps, once, and a clocking 
  const before={one:await triggerMs('one new day, nobody closed',oneRow),many:await triggerMs('5,000 new days, nobody closed',manyRows)};expect(before.many.rows).toBe(EMPLOYEES);
 
  // ── The check. ──
+ const metricsOf=async(id:string)=>(await owner.client<{metrics:Record<string,number>}[]>`select metrics from bulk_job where id=${id}::uuid`)[0].metrics;
  const all={companyIds:[f.b.companyId],...MAY};let began=performance.now();
  const {jobId:checkId}=await startAttendanceCloseCheck(ctx,all),checked=await jobToEnd(checkId,watched('check'));
- expect(checked.state,checked.error??'').toBe('completed');note('check',{ms:Math.round(performance.now()-began),steps:checked.steps,counters:checked.counters});
+ const checkMs=Math.round(performance.now()-began),checkMetrics=await metricsOf(checkId);expect(checked.state,checked.error??'').toBe('completed');note('check',{ms:checkMs,steps:checked.steps,counters:checked.counters,metrics:checkMetrics});
  // Everybody of the copies, and the one clocked model employee. Nobody has an open item.
  expect(checked.counters).toMatchObject({employees:EMPLOYEES+1,days:(EMPLOYEES+1)*DATES,ready:EMPLOYEES+1,missingClock:0,open:0,closed:0});
 
@@ -111,12 +114,12 @@ it('5,000 employees and 31 days are closed by short steps, once, and a clocking 
  });
  await during;expect(during).not.toBeNull();expect(half.state).toBe('cancelled');const kept=await statesOf(ctx.tenantId),done=(kept.closed??0)/DATES;
  expect(done).toBeGreaterThanOrEqual(STOP_AT);expect(done).toBeLessThanOrEqual(EMPLOYEES);expect(kept).toEqual({closed:done*DATES,open:(EMPLOYEES+1-done)*DATES});
- note('close, stopped',{ms:Math.round(performance.now()-began),employees:done});
+ const stoppedMs=Math.round(performance.now()-began);note('close, stopped',{ms:stoppedMs,employees:done,metrics:await metricsOf(first.jobId)});
 
  // ── Started again from the same check: the rest, and nobody twice. ──
  began=performance.now();const second=await startAttendanceClose(ctx,{checkId}),ended=await jobToEnd(second.jobId,watched('close, the rest'));expect(ended.state,ended.error??'').toBe('completed');
- const [{metrics}]=await owner.client<{metrics:Record<string,unknown>}[]>`select metrics from bulk_job where id=${second.jobId}::uuid`;
- note('close, the rest',{ms:Math.round(performance.now()-began),steps:ended.steps,employees:(ended.result as CloseAttendanceResult).employees,metrics});
+ const restMs=Math.round(performance.now()-began),metrics=await metricsOf(second.jobId);
+ note('close, the rest',{ms:restMs,steps:ended.steps,employees:(ended.result as CloseAttendanceResult).employees,metrics});
  expect(ended.result).toMatchObject({employees:EMPLOYEES+1-done,days:(EMPLOYEES+1-done)*DATES,open:0,changed:[],failed:0});expect(await statesOf(ctx.tenantId)).toEqual({closed:(EMPLOYEES+1)*DATES});
  // Counted by hand from the fixture, for the copied employees: 60 minutes late, 90 early, one absence and 6 hours of overtime each.
  expect(await counted()).toMatchObject({results:EMPLOYEES*DATES,revision:1,late:EMPLOYEES*60,early:EMPLOYEES*90,absent:EMPLOYEES,overtime:EMPLOYEES*6});
@@ -128,11 +131,24 @@ it('5,000 employees and 31 days are closed by short steps, once, and a clocking 
  const after={one:await triggerMs('one new day, 155,000 dates closed',oneRow),many:await triggerMs('5,000 new days, 155,000 dates closed',manyRows),changed:await triggerMs('100 changed days, 155,000 dates closed',manyChanged)};
  const page=ids.slice(0,200);await attendanceCloseStates(ctx,{employmentIds:page,...MAY});const states=await observeStatements(()=>attendanceCloseStates(ctx,{employmentIds:page,...MAY}));
  note('status of 200 employees',{ms:Math.round(states.ms),statements:states.statements.length});expect([...states.result!.values()].every(row=>row.status==='closed'&&row.closed===DATES)).toBe(true);
- const top=await personWith(f,'super_admin');began=performance.now();const unlocked=await unlockAttendance(top,{employmentIds:page,...MAY,reason:'Fictional reason'});note('unlock of 200 employees',{ms:Math.round(performance.now()-began),days:unlocked.days});expect(unlocked.days).toBe(200*DATES);
+ const top=await personWith(f,'super_admin');began=performance.now();const unlocked=await unlockAttendance(top,{employmentIds:page,...MAY,reason:'Fictional reason'});const unlockMs=Math.round(performance.now()-began);note('unlock of 200 employees',{ms:unlockMs,days:unlocked.days});expect(unlocked.days).toBe(200*DATES);
 
  // The lock itself is counted by the database, so a slow runner cannot hide it. The clockings have room for the noise of a runner.
- for(const one of [before.one,after.one])expect(one.ms).toBeLessThan(5);for(const many of [before.many,after.many,after.changed])expect(many.ms).toBeLessThan(500);
- for(const figures of [unused,closed]){expect(figures.clockInMs).toBeLessThan(without.clockInMs*1.5+30);expect(figures.clockOutMs).toBeLessThan(without.clockOutMs*1.5+30);}
- expect(states.ms).toBeLessThan(2_000);
+ const atMost=(what:string,ms:number,limit:number)=>expect(ms,`${what}, in ms`).toBeLessThanOrEqual(limit);
+ atMost('triggers, one row, nobody closed',before.one.ms,0.15); // 0.02
+ atMost('triggers, one row, 155,000 dates closed',after.one.ms,0.3); // 0.04
+ atMost('triggers, 5,000 rows, nobody closed',before.many.ms,15); // 2.1
+ atMost('triggers, 5,000 rows, 155,000 dates closed',after.many.ms,60); // 9.5
+ atMost('triggers, 100 changed rows, 155,000 dates closed',after.changed.ms,2.5); // 0.35
+ // Without the lock 379 and 321 ms; with it 373 and 319, and with 155,000 dates closed 377 and 323.
+ for(const figures of [unused,closed]){atMost('clock-in',figures.clockInMs,without.clockInMs*1.5+30);atMost('clock-out',figures.clockOutMs,without.clockOutMs*1.5+30);}
+ // Without the lock 15.6 s; with it 15.3, and with 155,000 dates closed 15.6.
+ for(const name of ['lock, nobody closed','155,000 dates closed'])atMost(`import, ${name}`,fastest.get(name)!,fastest.get('no lock')!*1.5);
+ // The question has the same statements for any number of employees.
+ expect(new Set([...questions.values()].map(one=>one.statements)).size).toBe(1);atMost('the question for 200 employees',questions.get(200)!.ms,5_000); // 1,087
+ atMost('status of 200 employees',states.ms,200); // 25
+ atMost('unlock of 200 employees',unlockMs,5_000); // 863
+ // With 25 employees in a step: the check 94 s, both closes together 149 s, and the longest step 0.9 s. A writer waits at most 3 s for a lock.
+ atMost('the check',checkMs,240_000);atMost('the close',stoppedMs+restMs,400_000);for(const one of [checkMetrics,metrics])atMost('the longest step',one.maxChunkMs,3_000);
  // Two thirds of the 25 minutes of a run: building the company, every measure and both closes.
 },1_000_000);

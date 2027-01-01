@@ -598,11 +598,14 @@ REVOKE ALL ON FUNCTION app.attendance_closed_days(uuid[], date, date), app.atten
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.attendance_closed_days(uuid[], date, date), app.attendance_close_writers(), app.attendance_source_digests(uuid[], date[]), app.mark_closed_attendance_leave(text, jsonb) TO ai_hr_app;
 --> statement-breakpoint
+-- OFFSET 0 keeps the question for the attendance row a question by its key, asked only for a record of another company. Without it the planner may
+-- answer it from a hash of the whole attendance table, whose own rule asks a function for every row: for the HR Admin of one company that took
+-- 8.5 s at 120,000 records (test/attendance-close-11230-timing.test.ts).
 ALTER POLICY overtime_source_subject ON public.attendance_overtime_source
   USING (tenant_id = (SELECT app.current_tenant_id()) AND (company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])
-    OR EXISTS (SELECT 1 FROM public.attendance a WHERE a.tenant_id = attendance_overtime_source.tenant_id AND a.employment_id = attendance_overtime_source.employment_id AND a.attendance_date = attendance_overtime_source.attendance_date)))
+    OR EXISTS (SELECT 1 FROM public.attendance a WHERE a.tenant_id = attendance_overtime_source.tenant_id AND a.employment_id = attendance_overtime_source.employment_id AND a.attendance_date = attendance_overtime_source.attendance_date OFFSET 0)))
   WITH CHECK (tenant_id = (SELECT app.current_tenant_id()) AND (company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])
-    OR EXISTS (SELECT 1 FROM public.attendance a WHERE a.tenant_id = attendance_overtime_source.tenant_id AND a.employment_id = attendance_overtime_source.employment_id AND a.attendance_date = attendance_overtime_source.attendance_date)));
+    OR EXISTS (SELECT 1 FROM public.attendance a WHERE a.tenant_id = attendance_overtime_source.tenant_id AND a.employment_id = attendance_overtime_source.employment_id AND a.attendance_date = attendance_overtime_source.attendance_date OFFSET 0)));
 --> statement-breakpoint
 INSERT INTO public.bulk_job_kind(kind,scope_kind,exclusive,input_shape,input_max_bytes,finalize_owner) VALUES
  ('attendance_close_check',NULL,'creator','{"companyIds":"array","employmentIds":"array?","from":"string","to":"string"}'::jsonb,1048576,false),

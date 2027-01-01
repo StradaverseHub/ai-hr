@@ -31,7 +31,11 @@ export type CloseInput={checkId:string;accept:AcceptedClock[]};
 export type CloseCheckPlan={companyIds:string[];from:string;to:string};
 export type ClosePlan=CloseCheckPlan&{checkId:string;/** Employees of the check who have something open. */open:number;finished?:CloseAttendanceResult};
 
-const CHECK_EMPLOYEES=25,MARK_EMPLOYEES=150,STORE_EMPLOYEES=25;
+/** The employees of one step. The question of the check has 82 statements for any number of employees, so few employees make a step little
+ * shorter and the whole work much longer: for 31 days it takes 0.46 s for 25 employees, 0.54 for 50, 0.73 for 100 and 1.09 for 200
+ * (test/attendance-close-scale-77cc26d7.test.ts). A step that stores asks it again and writes as well, and the rows it locks are free again
+ * only when it ends. Both stay under a second, far from the 3 seconds that a writer waits for a lock. */
+const CHECK_EMPLOYEES=100,MARK_EMPLOYEES=150,STORE_EMPLOYEES=50;
 const batches=<T>(rows:readonly T[],size:number)=>Array.from({length:Math.ceil(rows.length/size)},(_,index)=>rows.slice(index*size,(index+1)*size));
 const label=(tx:Tx,kind:string,phase:string)=>tx.execute(sql`select set_config('application_name',${`aihr-bulk:${kind}:${phase}`},true)`);
 const refusedOf=(error:unknown):BulkJobRefused=>{if(error instanceof AttendanceCloseRefused)return {refused:error.message};throw error;};

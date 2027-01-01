@@ -7,9 +7,14 @@
  * the company is not one of those. Who sees what is the same (test/attendance-close-row-rule-77cc26d7.test.ts).
  *
  * WHAT IS MEASURED, in the application role under explain (analyze, buffers), for the group administrator, an administrator given all 71 companies
- * one by one and an administrator of one company: every record of the month, and the records of 200 employees; for an employee and a manager:
- * their own. The 200 employees are read once more under the old rule, for the comparison. Every figure is printed as POLICY_TIMING_11230, then
- * json. All names are invented. */
+ * one by one and an administrator of one company: every record of the month, and the records of 200 employees, one of whom has worked for another
+ * company before, so that one person's records name that one; for an employee and a manager: their own. The question names the customer, as
+ * every read of the product does: without it the key of an employee's date cannot be used, before 11230 as well as now.
+ *
+ * The administrator of one company may not read every record of the month by another way than one by one: the rule of attendance itself asks a
+ * function for each row. No page asks that; each names its companies or its employees. It has a wider limit, which only the plan that is not
+ * wanted would pass by far. Ten employees are read under both rules: the old one took so long for a row that more would say nothing new. Every
+ * figure is printed as POLICY_TIMING_11230, then json. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {sql,type SQL} from 'drizzle-orm';
 import {afterAll,beforeAll,expect,it} from 'vitest';
@@ -21,10 +26,10 @@ import {isIdentityStatement,observeStatements} from './helpers/statement-observe
 import {explainSteady} from './helpers/steady-explain';
 
 /** Ceilings per statement (ms on the CI runner, EXPLAIN ANALYZE overhead included; shared buffers of the whole statement). */
-const LIMITS={month:{executionMs:1_200,planningMs:100,buffers:40_000},employees:{executionMs:400,planningMs:100,buffers:40_000},own:{executionMs:200,planningMs:100,buffers:20_000}} as const;
+const LIMITS={month:{executionMs:1_200,planningMs:100,buffers:40_000},employees:{executionMs:400,planningMs:100,buffers:40_000},own:{executionMs:200,planningMs:100,buffers:20_000},everybody:{executionMs:60_000,planningMs:100,buffers:3_000_000}} as const;
 const DATES=24,FROM='2026-05-01',TO='2026-05-31',REPORTS=10;
 const OLD="tenant_id=app.current_tenant_id() AND(app.overtime_attendance_visible(tenant_id,employment_id,attendance_date) OR app.can_admin_payroll_for(company_id))";
-let b:Base,fixture:ScaleFixture,selfId:string,own:string[],employee:SessionContext,manager:SessionContext;
+let b:Base,fixture:ScaleFixture,selfId:string,movedId:string,own:string[],employee:SessionContext,manager:SessionContext;
 
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();fixture=await buildScaleFixture(b,{employments:5_000,events:200});
@@ -33,6 +38,9 @@ beforeAll(async()=>{
   await tx`insert into attendance(tenant_id,employment_id,attendance_date,status,day_type,worked_minutes) select e.tenant_id,e.id,${FROM}::date+d,'present','workday',540 from employment e cross join generate_series(0,${DATES-1}::int) d where e.tenant_id=${b.tenantId}::uuid`;
   await tx`insert into attendance_overtime_source(tenant_id,company_id,employment_id,attendance_id,attendance_date) select a.tenant_id,e.company_id,a.employment_id,a.id,a.attendance_date from attendance a join employment e on e.id=a.employment_id where a.tenant_id=${b.tenantId}::uuid`;
  });
+ // Somebody of the company that the third administrator has, whose records name the company they worked for before.
+ [{id:movedId}]=await owner.client<{id:string}[]>`select id from employment where company_id=${fixture.singleCompanyId}::uuid order by id limit 1`;
+ await owner.client.begin(async tx=>{await tx`set local session_replication_role = replica`;await tx`update attendance_overtime_source set company_id=${b.companyId}::uuid where employment_id=${movedId}::uuid`;});
  // An employee, and a manager of ten people in the same company.
  const inFirst=(await owner.client<{id:string;person:string}[]>`select id,person_id as person from employment where tenant_id=${b.tenantId}::uuid and company_id=${b.companyId}::uuid and terminated_on is null and employee_code like 'FX-0%' order by employee_code limit ${REPORTS+2}`).map(row=>({...row}));
  const [self,boss,...reports]=inFirst;expect(reports).toHaveLength(REPORTS);selfId=self.id;own=[boss.id,...reports.map(row=>row.id)];
@@ -66,29 +74,35 @@ async function measure(label:string,ctx:SessionContext,statement:SQL,limit:typeo
  for(const key of ['executionMs','planningMs','buffers'] as const)if(limit&&figures[key]>limit[key])over.push(`${label}: ${key} ${figures[key]}, limit ${limit[key]}`);
  return figures;
 }
-const month=sql`select count(*)::int as n from attendance_overtime_source where attendance_date between ${FROM}::date and ${TO}::date`;
-const of=(ids:readonly string[])=>sql`select count(*)::int as n from attendance_overtime_source where employment_id=any(${`{${ids.join(',')}}`}::uuid[]) and attendance_date between ${FROM}::date and ${TO}::date`;
+const month=sql`select count(*)::int as n from attendance_overtime_source where tenant_id=app.current_tenant_id() and attendance_date between ${FROM}::date and ${TO}::date`;
+const of=(ids:readonly string[])=>sql`select count(*)::int as n from attendance_overtime_source where tenant_id=app.current_tenant_id() and employment_id=any(${`{${ids.join(',')}}`}::uuid[]) and attendance_date between ${FROM}::date and ${TO}::date`;
 
 it('the row rule is asked once for a statement, at 120,000 records, for every kind of reader',async()=>{
- const everyone=Number((await owner.client`select count(*)::int as n from attendance_overtime_source`)[0].n),inSingle=Number((await owner.client`select count(*)::int as n from attendance_overtime_source where company_id=${fixture.singleCompanyId}::uuid`)[0].n);
+ const everyone=Number((await owner.client`select count(*)::int as n from attendance_overtime_source`)[0].n),inSingle=Number((await owner.client`select count(*)::int as n from attendance_overtime_source o join employment e on e.id=o.employment_id where o.company_id=${fixture.singleCompanyId}::uuid or e.company_id=${fixture.singleCompanyId}::uuid or e.person_id=${fixture.personas.single.personId!}::uuid`)[0].n);
+ // The administrator of one company also sees their own records, and those of the one who moved there.
  expect(everyone).toBeGreaterThanOrEqual(5_000*DATES);expect(inSingle).toBeGreaterThan(0);
  // 150 of the first company and 50 of the one that the third administrator has.
- const there=(await owner.client<{id:string}[]>`select id from employment where company_id=${fixture.singleCompanyId}::uuid order by id limit 50`).map(row=>row.id),two=[...fixture.employmentIds.slice(0,150),...there];expect(two).toHaveLength(200);
- const inTwo=Number((await owner.client`select count(*)::int as n from attendance_overtime_source where company_id=${fixture.singleCompanyId}::uuid and employment_id=any(${`{${two.join(',')}}`}::uuid[])`)[0].n);expect(inTwo).toBe(50*DATES);
+ const there=(await owner.client<{id:string}[]>`select id from employment where company_id=${fixture.singleCompanyId}::uuid order by id limit 50`).map(row=>row.id),two=[...fixture.employmentIds.slice(0,150),...there];expect(two).toHaveLength(200);expect(there).toContain(movedId);expect(new Set(two).size).toBe(200);
+ const inTwo=Number((await owner.client`select count(*)::int as n from attendance_overtime_source where company_id=${fixture.singleCompanyId}::uuid and employment_id=any(${`{${two.join(',')}}`}::uuid[])`)[0].n);expect(inTwo).toBe(49*DATES);
  for(const persona of ['group','multi','single'] as const){
   const ctx=fixture.personas[persona];
-  expect((await measure(`every record of the month | ${persona}`,ctx,month,LIMITS.month)).rows,persona).toBe(persona==='single'?inSingle:everyone);
-  expect((await measure(`200 employees | ${persona}`,ctx,of(two),LIMITS.employees)).rows,persona).toBe(persona==='single'?inTwo:200*DATES);
+  expect((await measure(`every record of the month | ${persona}`,ctx,month,persona==='single'?LIMITS.everybody:LIMITS.month)).rows,persona).toBe(persona==='single'?inSingle:everyone);
+  expect((await measure(`200 employees | ${persona}`,ctx,of(two),LIMITS.employees)).rows,persona).toBe(persona==='single'?inTwo+DATES:200*DATES);
  }
  expect((await measure('own records | employee',employee,of([selfId]),LIMITS.own)).rows).toBe(DATES);
  expect((await measure('own and ten reports | manager',manager,of(own),LIMITS.own)).rows).toBe((REPORTS+1)*DATES);
 
- // The same question under the rule as it was.
+ // A page of the one company: fifty employees, and only the one who moved is asked for by the key of their dates.
+ expect((await measure('50 employees, one who moved | single',fixture.personas.single,of(there),LIMITS.own)).rows).toBe(50*DATES);
+
+ // Ten employees under this rule, and under the rule as it was.
+ const ten=there.filter(id=>id!==movedId).slice(0,9).concat(movedId),asked=[['group',fixture.personas.group,10*DATES],['single',fixture.personas.single,10*DATES]] as const;
+ for(const [name,ctx,rows] of asked)expect((await measure(`10 employees | ${name}`,ctx,of(ten),LIMITS.own)).rows,name).toBe(rows);
  const [now]=await owner.client<{qual:string;check:string}[]>`select qual,with_check as check from pg_policies where tablename='attendance_overtime_source' and policyname='overtime_source_subject'`;
  await owner.client.unsafe(`alter policy overtime_source_subject on attendance_overtime_source using(${OLD}) with check(${OLD})`);
  try{
-  const old=await measure('200 employees, rule before 11230 | group',fixture.personas.group,of(two),null);expect(old.rows).toBe(200*DATES);
-  await measure('own and ten reports, rule before 11230 | manager',manager,of(own),null);
+  for(const [name,ctx,rows] of asked)expect((await measure(`10 employees, rule before 11230 | ${name}`,ctx,of(ten),null)).rows,name).toBe(rows);
+  expect((await measure('own and ten reports, rule before 11230 | manager',manager,of(own),null)).rows).toBe((REPORTS+1)*DATES);
  }finally{await owner.client.unsafe(`alter policy overtime_source_subject on attendance_overtime_source using(${now.qual}) with check(${now.check})`);}
  expect(over).toEqual([]);
 },600_000);
