@@ -18,7 +18,6 @@ import { hireEmployee } from '../core/org';
 import { seedPayComponentCatalog, upsertPayComponent } from '../core/pay-components';
 import type { PayRule } from '../core/pay-rule';
 import { createBatch } from '../core/payroll';
-import { createIndividualTxnsBulk } from '../core/payroll-individual-txn';
 import { commitTxnImport, validateTxnImport, type TxnImportRecord } from '../core/payroll-txn-import';
 import { toCsv } from '../lib/csv';
 import type { RoundingMethod } from '../lib/pay-item-rounding';
@@ -64,8 +63,6 @@ async function savedBefore(code: string, amount: string) {
   expect(changed.length, code).toBeGreaterThan(0);
   expect(changed.every((row) => row.pricingSource === 'pay_item_rule'), 'priced by the item').toBe(true);
 }
-const enter = (code: string, day: number, hours: number) => createIndividualTxnsBulk(adminCtx(base), { companyId: base.companyId, payPeriod: MONTH, employmentIds: [employee.id], intendedCycleId: cycleId,
-  rows: [{ kind: 'earning', componentId: items[code], txnDate: on(day), amount: 1, quantity: hours, unit: 'hours' }] });
 
 describe('80728604 · a file row whose amount the system works out finds the entry saved before', () => {
   it('a dated row, Exact and Round up: refused on the same date, warned about on another, and a different quantity is new', async () => {
@@ -88,7 +85,7 @@ describe('80728604 · a file row whose amount the system works out finds the ent
   }, 120_000);
 
   it('a day-by-day row', async () => {
-    await enter('EXACT', 5, 3); await enter('UP', 5, 3);
+    expect(await confirm((await validate([daily('EXACT', 5, 3), daily('UP', 5, 3)], 'daily')).id)).toBe(2);
     await savedBefore('EXACT', '166.67');
     await savedBefore('UP', '166.67');
     const again = await validate([daily('EXACT', 5, 3), daily('UP', 5, 3), daily('EXACT', 6, 3), daily('EXACT', 5, 2)], 'daily');
