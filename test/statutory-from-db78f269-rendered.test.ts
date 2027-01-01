@@ -105,9 +105,13 @@ it('every statutory table starts at RM0.01, view and Advanced edit, in English a
     await page.setViewportSize({ width: 390, height: 844 });
     for (const path of ['epf?edit=1', 'skbbk']) {
       await open(`/payroll/configuration/${path}`, `${path.replace(/\?.*/, '-edit')}-phone`);
-      await page.locator('main table').first().scrollIntoViewIfNeeded();
+      await page.locator('main table tbody tr').first().evaluate((row) => row.scrollIntoView({ block: 'center' }));
       await page.screenshot({ path: join(evidence, `statutory-from-${locale}-${path.replace(/\?.*/, '-edit')}-phone-table.png`) });
       expect(await sideways(page), `${path}: the page does not slide sideways`).toEqual([0, 0]);
+      // The From column does not squeeze the limit beside it: "20000" needs 96 px with its padding.
+      const limits = await page.evaluate(() => [...document.querySelectorAll('main table tbody tr')].flatMap((tr) => tr.querySelector('input')?.getBoundingClientRect().width ?? []));
+      expect(limits.length, path).toBe(path === 'skbbk' ? 0 : 200);
+      expect(Math.min(96, ...limits), `${path}: every limit can be read`).toBe(96);
     }
     await context.close();
   }

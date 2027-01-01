@@ -252,13 +252,14 @@ export function BandGridEditor<Row extends Record<string, string>>({
                   )}
                   {columns.map((c) => (
                     <td key={c.key} className="py-1.5 pr-3">
+                      {/* Beside a From column on a phone the limit keeps room for five figures; the table scrolls instead. */}
                       <input
                         type="number"
                         step="any"
                         value={row[c.key]}
                         placeholder={c.isCeiling && isTop ? topBandLabel : ''}
                         onChange={(e) => onCell(i, c.key, e.target.value)}
-                        className={`${inputCls} h-8 ${c.widthCls ?? 'w-28'}`}
+                        className={`${inputCls} h-8 ${c.widthCls ?? 'w-28'} ${showFrom && c.isCeiling ? 'min-w-24' : ''}`}
                       />
                     </td>
                   ))}
