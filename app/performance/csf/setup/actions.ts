@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireModule } from '@/lib/authz';
 import { requireCsf } from '@/app/performance/csf/gate';
+import { readCsfState } from '@/packs/strategy-scorecard/onehr/csf-gate';
 import { csfSetupChange, type SetupChange } from '@/packs/strategy-scorecard/onehr/csf-setup-store';
 import type { Answer } from '../signing/actions';
 
@@ -29,7 +30,7 @@ async function run(sent: SetupChange, doIt: boolean): Promise<Answer> {
   const session = await requireModule('performance');
   await requireCsf(session, '/admin/csf/plan', 'POST');
   const change = changeOf(sent);
-  if (!change) return NOT_READ;
+  if (!change || (change.kind === 'date' && !(await readCsfState(session)).full)) return NOT_READ;
   const res = await csfSetupChange(session, change, doIt);
   if (doIt) revalidatePath('/performance/csf/setup');
   return res;

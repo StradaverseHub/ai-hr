@@ -2960,6 +2960,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 20029: making the signed copies; who may make one is owner only.
    {fn:'app.onehr_csf_copy_may(uuid,uuid,integer)',app:false},
    {fn:'app.onehr_csf_copy_asked(uuid,uuid,integer)',app:true},
+   {fn:'app.onehr_csf_copy_drawn(uuid,uuid,integer)',app:true},
    {fn:'app.onehr_csf_copies_missing(uuid,integer)',app:true},
    // 20030: the scorecard set-up page; the date and the admin check are owner only.
    {fn:'app.onehr_csf_today()',app:false},

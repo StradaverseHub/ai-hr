@@ -1,10 +1,10 @@
 // OneHR CSF port: a unit's signing document: the overview, the one-page Budget, the CSF pages (csf-pdf-plan.ts) and "What was agreed". Pure: data in, bytes out.
 // Source: source_module_commit_pdf `overview_pdf`, `_cover_page`, `budget_page_pdf`, `budget_rows`, `yoy`, `yoy_v3`, `agreed_rows`, `_agreed_pdf`, `_open_gaps_flows`.
-// Not here yet: a branch manager's own copy, a budget page by company.
+// Not here yet: a branch manager's own copy.
 import { BRIDGE, bridgeItems, LINE_KEYS, type BudgetLines } from "./csf-budget-bridge";
 import { figText } from "./csf-budget-v3-edit";
-import { BUDGET_ROUNDING, tilesWithChange, v3Fig, v3RoundsOff } from "./csf-budget-v3-cover";
-import { isV3, type AnyLines } from "./csf-budget-v3";
+import { BUDGET_LEGEND_COLS, BUDGET_ROUNDING, tilesWithChange, v3Fig, v3RoundsOff } from "./csf-budget-v3-cover";
+import { isV3, type AnyLines, type V3Lines } from "./csf-budget-v3";
 import { activeSign, DOC_LABEL, DOCS, noGceoSlot, NOT_RECORDED, planBuStep, ROLE_LABEL, ROLES, ticksOf, unitPlan } from "./csf-signing";
 import { bmCard, mytDay, signerTitle, type ReadStore, type ReadWorld } from "./csf-signing-read";
 import { BODY_H, BODY_W, drawTable, fitScale, leadOf, MM, Pdf, rowsHeight, tableHeight, type Cell, type Pen, type Row, type Style, type TableSpec } from "./csf-pdf-base";
@@ -162,13 +162,47 @@ export function csfTable(csfs: PrintedCsf[], w: number): TableSpec | null {
 
 const V3_FIT = [[10.5, 3], [9.6, 1.6], [9, 1.6], [8.5, 1.2], [8, 1]] as const;
 const COLS = [125, 50, 50, 50].map((x) => (x / 275) * BODY_W);
+/** _budget_cols_story: a budget by company: a pair of columns each, then the shaded Total. One page, set smaller until it fits. */
+function budgetByCompany(from: Pen, top: number, v3: V3Lines, columns: string[], fy: number): void {
+  const pdf = from.pdf, names = [...columns, "Total"], nn = 2 * names.length, share = Math.min(25, 205 / nn) / 275;
+  const fst: Style = { size: 6.8, italic: true, ink: "muted" }, foot = [...(v3.notes ?? []), BUDGET_LEGEND_COLS, ...(v3RoundsOff(v3) ? [BUDGET_ROUNDING] : [])].join(" ");
+  const lay = ([size, pad]: readonly [number, number], width: number) => {
+    const w = share * width, x0 = width - w * nn, figs = { x0, x1: width, w: 0.6, ink: "navy" as const };
+    const rows = v3.rows.map((r) => ({ label: r.label, sub: r.kind !== "item", figs: [...(r.by ?? []), r.values].flatMap(([b, p]) => [v3Fig(b), v3Fig(p)]) }));
+    // one figure size for the page: the widest figure stays on one line
+    const widest = (s: number): number => Math.max(0, ...rows.flatMap((r) => r.figs.map((t) => pdf.width(t, navy(s)))));
+    let fig = Math.min(size, 9);
+    while (fig > 6.5 && widest(fig) > w - 9) fig -= 0.25;
+    const headSt = navy(Math.min(size, 8)), nameSt = navy(Math.min(size, 8.5)), band = names.map((n) => pdf.wrap(n, nameSt, 2 * w - 9));
+    const cell = (text: string, st: Style): Cell => ({ text, st, right: true, padR: 3 });
+    const table: TableSpec = { widths: [x0, ...Array<number>(nn).fill(w)], side: 6,
+      head: { pad, below: full(1.5, "navy", width), cells: [{ text: UNIT, st: headSt }, ...names.flatMap(() => [cell(`FY${fy} Budget`, headSt), cell(v3.basis || `FY${fy - 1} Forecast`, headSt)])] },
+      rows: rows.map((r, i): Row => ({ pad, above: r.sub && i > 0 ? figs : undefined, below: i === rows.length - 1 ? figs : undefined,
+        cells: [{ text: r.label, st: r.sub ? navy(size) : { size }, indent: r.sub ? 0 : 7 * MM }, ...r.figs.map((t) => cell(t, r.sub ? navy(fig) : { size: fig }))] })) };
+    const notes = pdf.wrap(foot, fst, width), bandH = 2 * pad + Math.max(...band.map((b) => b.length)) * leadOf(nameSt), tableH = tableHeight(pdf, table);
+    return { w, x0, figs, band, nameSt, pad, table, bandH, tableH, notes, height: bandH + tableH + 3 * MM + 2 + notes.length * leadOf(fst) };
+  };
+  const room = BODY_H - top, last = V3_FIT[V3_FIT.length - 1], size = V3_FIT.find((f) => lay(f, BODY_W).height <= room) ?? last;
+  const s = fitScale(room, (k) => lay(size, BODY_W / k).height), t = lay(size, BODY_W / s), pen = from.scaled(s);
+  let y = top / s;
+  pen.box(t.x0 + (nn - 2) * t.w, y, 2 * t.w, t.bandH + t.tableH, "shade");
+  t.band.forEach((lines, j) => {
+    const x = t.x0 + 2 * j * t.w;
+    lines.forEach((n, i) => pen.text(n, x + t.w - pdf.width(n, t.nameSt) / 2, y + t.pad + i * leadOf(t.nameSt) + t.nameSt.size * 0.95, t.nameSt));
+    pen.rule(x + 6, x + 2 * t.w - 3, y + t.bandH, 0.6, "navy");
+  });
+  y = drawTable(pen, y + t.bandH, t.table, onePage).y;
+  pen.rule(t.figs.x0, t.figs.x1, y + 1.6, 0.6, "navy");
+  y += 3 * MM + 2;
+  for (const n of t.notes) { pen.text(n, 0, y + fst.size * 0.95, fst); y += leadOf(fst); }
+}
 /** `asGroup`: a one-unit group's page is headed by the group's name, whatever the figures file calls itself. */
 export function budgetPage(pdf: Pdf, d: Pick<UnitDoc, "fy" | "group" | "unit" | "budget">, asGroup = false): void {
   const l = d.budget, v3 = l && isV3(l) ? l : null, name = (!asGroup && v3?.title) || d.unit;
-  if (v3?.columns?.length) throw new Error("A budget page by company is not drawn yet.");
   const next = (): Pen => pdf.page(`${d.group} · FY${d.fy} Budget and CSF Plan`, name);
   let pen = next(), y = drawTitle(pen, "Budget", `FY${d.fy} ${name}`, 26, 19, BODY_W) + 3 * MM;
   if (!l) { pen.text(NO_BUDGET, 0, y + 12, { size: 12, ink: "muted" }); return; }
+  if (v3?.columns?.length) { budgetByCompany(pen, y, v3, v3.columns, d.fy); return; }
   const figs = { x0: COLS[0], x1: COLS[0] + COLS[1] + COLS[2], w: 0.6, ink: "navy" as const };
   const spec = ([size, pad]: readonly [number, number]): TableSpec => {
     const rows = budgetRows(l).map((r, i): Row => {

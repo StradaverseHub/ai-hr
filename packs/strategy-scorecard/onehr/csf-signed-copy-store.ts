@@ -25,7 +25,7 @@ const fileName = (fy: number, name: string, signedOn: string | null): string => 
 };
 
 /** This person's own signed copy, asked of the database each time: the stored one, else drawn now (never stored from here).
- * Null when there is none for them, whatever the reason. Each opening is on record. */
+ * Null when there is none for them, whatever the reason. Each opening is on record, a drawn one only once its document is made. */
 export async function openSignedCopy(session: SessionContext, at: SignScope): Promise<{ name: string; content: Uint8Array } | null> {
   const stored = await withTenant(session, async (tx) => [...await tx.execute<{ name: string; signed_on: string | null; content: Uint8Array }>(sql`SELECT name, signed_on, content
     FROM app.onehr_csf_copy_open(${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}::integer)`)][0]);
@@ -33,14 +33,32 @@ export async function openSignedCopy(session: SessionContext, at: SignScope): Pr
   const asked = await withTenant(session, async (tx) => [...await tx.execute<{ name: string; signed_on: string | null }>(sql`SELECT name, signed_on
     FROM app.onehr_csf_copy_asked(${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}::integer)`)][0]);
   const content = asked ? await draw(session, at) : null;
-  return asked && content ? { name: fileName(at.fy, asked.name, asked.signed_on), content } : null;
+  if (!asked || !content) return null;
+  const kept = await withTenant(session, async (tx) => [...await tx.execute<{ ok: boolean }>(sql`SELECT
+    app.onehr_csf_copy_drawn(${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}::integer) AS ok`)][0]);
+  return kept?.ok ? { name: fileName(at.fy, asked.name, asked.signed_on), content } : null;
 }
 
+// A failed query's own message carries its values, so only the database's error code, or the kind of error, is logged.
+const failure = (error: unknown): string => {
+  for (let e = error, n = 0; e instanceof Error && n < 4; e = e.cause, n++) {
+    const code = (e as { code?: unknown }).code;
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
+  }
+  return error instanceof Error ? error.name : "unknown";
+};
+
 /** After a signature: store every copy the finished chain still owes, each document drawn once. The signature is already in, so a copy that
- * cannot be drawn or stored is logged and left; it is drawn when asked for. Drawn in the signer's own session: what they may not read stays owed. */
+ * cannot be found, drawn or stored is logged and left; it is drawn when asked for. Drawn in the signer's own session: what they may not read stays owed. */
 export async function makeSignedCopies(session: SessionContext, groupId: string, fy: number): Promise<void> {
-  const owed = await withTenant(session, async (tx) => [...await tx.execute<{ company_id: string | null; role: string; began: string }>(sql`SELECT company_id, role, clock_timestamp()::text AS began
-    FROM app.onehr_csf_copies_missing(${groupId}::uuid, ${fy}::integer)`)]);
+  let owed: Array<{ company_id: string | null; role: string; began: string }>;
+  try {
+    owed = await withTenant(session, async (tx) => [...await tx.execute<{ company_id: string | null; role: string; began: string }>(sql`SELECT company_id, role, clock_timestamp()::text AS began
+      FROM app.onehr_csf_copies_missing(${groupId}::uuid, ${fy}::integer)`)]);
+  } catch (error) {
+    console.error("The signed copies owed were not read.", failure(error));
+    return;
+  }
   const drawn = new Map<string | null, Promise<Uint8Array | null>>();
   for (const due of owed) {
     try {
@@ -49,7 +67,7 @@ export async function makeSignedCopies(session: SessionContext, groupId: string,
       const pdf = await bytes;
       if (pdf) await withTenant(session, (tx) => tx.execute(sql`SELECT app.onehr_csf_copy_put(${groupId}::uuid, ${due.company_id}::uuid, ${fy}::integer, ${due.role}, ${due.began}::timestamptz, ${Buffer.from(pdf)})`));
     } catch (error) {
-      console.error("A signed copy was not made.", error instanceof Error ? error.message : error);
+      console.error("A signed copy was not made.", failure(error));
     }
   }
 }

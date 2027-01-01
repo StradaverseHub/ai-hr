@@ -66,7 +66,7 @@ DECLARE
   d date;
   said text;
 BEGIN
-  IF NOT (app.onehr_csf_flag('onehr_csf') AND app.onehr_csf_flag('onehr_csf_planedit')) THEN RAISE EXCEPTION 'Set-up dates are switched off here.' USING ERRCODE = '22023'; END IF;
+  IF NOT (app.onehr_csf_flag('onehr_csf') AND app.onehr_csf_flag('onehr_csf_full') AND app.onehr_csf_flag('onehr_csf_planedit')) THEN RAISE EXCEPTION 'Set-up dates are switched off here.' USING ERRCODE = '22023'; END IF;
   IF which IS NULL OR which NOT IN ('open', 'close') THEN RAISE EXCEPTION 'Pick a date.' USING ERRCODE = '22023'; END IF;
   IF which = 'open' AND NOT coalesce(app.onehr_ye_super(), false) THEN RAISE EXCEPTION 'Only the super admin can open set-up.' USING ERRCODE = '42501'; END IF;
   IF which = 'close' AND NOT coalesce(app.onehr_ye_super() OR app.onehr_csf_admin_has('csf.plan') AND unit = ANY (app.onehr_csf_admin_units()), false) THEN
@@ -181,7 +181,7 @@ DECLARE
 BEGIN
   IF NOT app.onehr_csf_flag('onehr_csf') OR NOT (super OR reader) THEN RETURN NULL; END IF;
   whole := app.onehr_csf_flag('onehr_csf_full');
-  dated := app.onehr_csf_flag('onehr_csf_planedit') AND (super OR planner);
+  dated := whole AND app.onehr_csf_flag('onehr_csf_planedit') AND (super OR planner);
   units := app.onehr_csf_admin_units();
   RETURN jsonb_build_object(
     'year', CASE WHEN whole AND planner THEN jsonb_build_object('made', EXISTS (SELECT 1 FROM public.onehr_csf_year y WHERE y.tenant_id = t AND y.fy = wanted)) END,

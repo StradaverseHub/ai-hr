@@ -1,14 +1,15 @@
 /**
  * Live's one-time `backfill_target_signed`: marks the KPI lines of plans frozen before the "signed with a year target" mark existed.
  *
- *   node --import tsx scripts/onehr-csf-backfill-signed.ts --tenant <id> --quick-updated <plan ids|none> [--apply]
+ *   node --import tsx scripts/onehr-csf-backfill-signed.ts --tenant <id> --quick-updated <plan ids|none> [--force] [--apply]
  *
  * Needs MIGRATION_DATABASE_URL (owner role), and DATABASE_URL as every script that loads db/client. Report only unless --apply. Run it only for plans loaded WITHOUT their marks: live has
  * already run its own back-fill, and a mark it left empty means "could not be worked out" and stays locked.
  * --quick-updated names the frozen plans that had a Quick update since signing (the source system's record of them; ai-hr holds none).
- * Their lines can't be worked out. Only frozen plans and empty marks are touched, so a second run changes nothing. Prints counts only.
+ * Their lines can't be worked out. Only frozen plans and empty marks are touched. A plan where any KPI already carries a mark has had its
+ * back-fill: it is skipped and counted, its empty marks staying locked. --force works through those plans too. Prints counts only.
  */
-import { and, asc, eq, gte, isNull } from 'drizzle-orm';
+import { and, asc, eq, gte, isNotNull, isNull } from 'drizzle-orm';
 import { pgTable, integer, jsonb, smallint, text, timestamp, uuid, numeric } from 'drizzle-orm/pg-core';
 import { parseArgs } from 'node:util';
 import { createDb } from '../db/client';
@@ -23,7 +24,7 @@ const change = pgTable('onehr_csf_change', {
 });
 
 async function main() {
-  const { values } = parseArgs({ options: { tenant: { type: 'string' }, 'quick-updated': { type: 'string' }, apply: { type: 'boolean', default: false } } });
+  const { values } = parseArgs({ options: { tenant: { type: 'string' }, 'quick-updated': { type: 'string' }, force: { type: 'boolean', default: false }, apply: { type: 'boolean', default: false } } });
   const url = process.env.MIGRATION_DATABASE_URL;
   const tenant = values.tenant;
   const quick = values['quick-updated'];
@@ -34,6 +35,12 @@ async function main() {
   const { db, client } = createDb(url);
   try {
     const counts = await db.transaction(async (tx) => {
+      const marked = new Set((await tx
+        .selectDistinct({ id: kpi.planId })
+        .from(kpi)
+        .innerJoin(plan, and(eq(plan.tenantId, kpi.tenantId), eq(plan.id, kpi.planId)))
+        .where(and(eq(kpi.tenantId, tenant), eq(plan.status, 'frozen'), isNotNull(kpi.targetSigned)))).map((p) => p.id));
+      const skipped = new Set<number>();
       const lines = await tx
         .select({ id: kpi.id, planId: kpi.planId, target: kpi.target, frozenAt: plan.frozenAt })
         .from(kpi)
@@ -45,6 +52,10 @@ async function main() {
       let blank = 0;
       let unknown = 0;
       for (const line of lines) {
+        if (!values.force && marked.has(line.planId)) {
+          skipped.add(line.planId!);
+          continue;
+        }
         const since = line.frozenAt === null ? [] : await tx
           .select({ changes: change.changes })
           .from(change)
@@ -66,9 +77,9 @@ async function main() {
         plans.add(line.planId!);
         if (values.apply) await tx.update(kpi).set({ targetSigned: stamp }).where(and(eq(kpi.tenantId, tenant), eq(kpi.id, line.id!), isNull(kpi.targetSigned)));
       }
-      return { plans: plans.size, figure, blank, unknown };
+      return { plans: plans.size, figure, blank, unknown, skipped: skipped.size };
     });
-    console.log(`CSF signed-target back-fill (${values.apply ? 'APPLIED' : 'REPORT ONLY'}): ${counts.plans} frozen plan(s), ${counts.figure} KPI line(s) with a target, ${counts.blank} blank, ${counts.unknown} not worked out`);
+    console.log(`CSF signed-target back-fill (${values.apply ? 'APPLIED' : 'REPORT ONLY'}): ${counts.plans} frozen plan(s), ${counts.figure} KPI line(s) with a target, ${counts.blank} blank, ${counts.unknown} not worked out; ${counts.skipped} plan(s) skipped, already marked`);
   } finally {
     await client.end();
   }

@@ -26,19 +26,58 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     AND c.recipient_id = app.onehr_csf_signer()
 $$;--> statement-breakpoint
 
--- A download with no stored copy: the name and day for its file, on record; no row when this person may not open one.
+-- A download with no stored copy: the name and day for its file; no row when this person may not open one.
 CREATE FUNCTION app.onehr_csf_copy_asked(grp uuid, unit uuid, year integer) RETURNS TABLE (name text, signed_on text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   me uuid := app.current_tenant_id();
   pu uuid := app.onehr_csf_plan_unit(grp, unit, year);
 BEGIN
   IF NOT coalesce(app.onehr_csf_copy_may(grp, unit, year), false) THEN RETURN; END IF;
-  INSERT INTO public.onehr_ye_activity_log (tenant_id, user_id, action, detail)
-    VALUES (me, app.onehr_csf_signer(), 'csf_commit_pack', app.onehr_csf_sign_subject(grp, unit, year) || ' · drawn on demand');
   RETURN QUERY SELECT n.legal_name::text, to_char((SELECT max(s.signed_at) FROM public.onehr_csf_sign s
       WHERE s.tenant_id = me AND s.group_id = grp AND s.fy = year AND s.cleared_at IS NULL AND (unit IS NULL OR s.company_id IS NULL OR s.company_id IN (pu, unit))) AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD')
     FROM public.company n WHERE n.tenant_id = me AND n.id = coalesce(pu, grp);
+END
+$$;--> statement-breakpoint
+
+-- Put on record once that document has been drawn; false when this person may not open it.
+CREATE FUNCTION app.onehr_csf_copy_drawn(grp uuid, unit uuid, year integer) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT coalesce(app.onehr_csf_copy_may(grp, unit, year), false) THEN RETURN false; END IF;
+  INSERT INTO public.onehr_ye_activity_log (tenant_id, user_id, action, detail)
+    VALUES (app.current_tenant_id(), app.onehr_csf_signer(), 'csf_commit_pack', app.onehr_csf_sign_subject(grp, unit, year) || ' · drawn on demand');
+  RETURN true;
+END
+$$;--> statement-breakpoint
+
+-- Storing a signed copy: 19830's rule, and the caller is a signer of that group and year or the super admin.
+CREATE OR REPLACE FUNCTION app.onehr_csf_copy_put(grp uuid, unit uuid, year integer, as_role text, began timestamptz, data bytea) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  me uuid := app.current_tenant_id();
+  due record;
+  before integer;
+  made integer;
+BEGIN
+  -- one at a time with agreeing, signing and the Reset of this group and year
+  PERFORM pg_advisory_xact_lock(hashtextextended(format('onehr_csf_sign:%s:%s:%s', me, grp, year), 0));
+  -- the copies follow a signature: made in the session of a signer of this group and year, or the super admin's
+  IF NOT coalesce(app.onehr_csf_flag('onehr_csf') AND (app.onehr_ye_super() OR EXISTS (SELECT 1 FROM public.onehr_csf_sign s
+      WHERE s.tenant_id = me AND s.group_id = grp AND s.fy = year AND s.cleared_at IS NULL AND s.person_id = app.onehr_csf_signer())), false) THEN
+    RAISE EXCEPTION 'Only a signer of this group and year, or the super admin, makes its signed copies.' USING ERRCODE = '42501';
+  END IF;
+  SELECT d.* INTO due FROM app.onehr_csf_copies_due(grp, year) d WHERE d.role = as_role AND d.company_id IS NOT DISTINCT FROM unit;
+  IF NOT FOUND THEN RAISE EXCEPTION 'No signed copy is due here.' USING ERRCODE = '42501'; END IF;
+  IF began IS NULL OR began > clock_timestamp() THEN RAISE EXCEPTION 'A signed copy needs the time its drawing began.' USING ERRCODE = '42501'; END IF;
+  IF data IS NULL OR substring(data FROM 1 FOR 5) <> '%PDF-'::bytea THEN RAISE EXCEPTION 'A signed copy must be a PDF file.' USING ERRCODE = '42501'; END IF;
+  -- their latest, in use or retired by a Reset
+  before := (SELECT max(c.id) FROM public.onehr_csf_signed_copy c WHERE c.tenant_id = me AND c.group_id = grp AND c.company_id IS NOT DISTINCT FROM unit AND c.fy = year
+    AND c.recipient_id = due.recipient_id AND c.role = as_role);
+  UPDATE public.onehr_csf_signed_copy c SET active = false WHERE c.tenant_id = me AND c.id = before AND c.active;
+  INSERT INTO public.onehr_csf_signed_copy (tenant_id, group_id, company_id, fy, plan_version, recipient_id, role, size, sha256, content, made_at, replaces_id)
+    VALUES (me, grp, unit, year, due.plan_version, due.recipient_id, as_role, octet_length(data), encode(sha256(data), 'hex'), data, began, before) RETURNING id INTO made;
+  RETURN made;
 END
 $$;--> statement-breakpoint
 
@@ -54,6 +93,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
           OR s.company_id = app.onehr_csf_plan_unit(grp, d.company_id, year))))
 $$;--> statement-breakpoint
 
-REVOKE ALL ON FUNCTION app.onehr_csf_copy_may(uuid, uuid, integer), app.onehr_csf_copy_asked(uuid, uuid, integer), app.onehr_csf_copies_missing(uuid, integer) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION app.onehr_csf_copy_asked(uuid, uuid, integer), app.onehr_csf_copies_missing(uuid, integer),
+REVOKE ALL ON FUNCTION app.onehr_csf_copy_may(uuid, uuid, integer), app.onehr_csf_copy_asked(uuid, uuid, integer), app.onehr_csf_copy_drawn(uuid, uuid, integer), app.onehr_csf_copies_missing(uuid, integer) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.onehr_csf_copy_asked(uuid, uuid, integer), app.onehr_csf_copy_drawn(uuid, uuid, integer), app.onehr_csf_copies_missing(uuid, integer),
   app.onehr_csf_copy_put(uuid, uuid, integer, text, timestamptz, bytea) TO ai_hr_app;
