@@ -12920,6 +12920,93 @@ export const payrollAttendanceDeductionDay = pgTable('payroll_attendance_deducti
  index('payroll_attendance_deduction_day_setting_idx').on(t.settingRevisionId),
 ]);
 
+/** 11230 (77cc26d7) — one employee and one date whose attendance HR closed: its state now. closing: a background job is storing it;
+ * open: that job gave it up and it was never closed before. closing and closed both lock the date. packs/attendance/close-store.ts writes it. */
+export const attendanceClose = pgTable('attendance_close',{
+ tenantId:tenantId(),employmentId:uuid('employment_id').notNull(),attendanceDate:date('attendance_date').notNull(),companyId:uuid('company_id').notNull(),
+ state:text('state').$type<'closing'|'closed'|'unlocked'|'open'>().notNull(),revision:integer('revision').notNull().default(0),jobId:uuid('job_id').notNull(),
+ closedBy:uuid('closed_by'),closedAt:timestamp('closed_at',{withTimezone:true}),
+ unlockedBy:uuid('unlocked_by'),unlockedAt:timestamp('unlocked_at',{withTimezone:true}),unlockReason:text('unlock_reason'),updatedAt:timestamp('updated_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[
+ primaryKey({name:'attendance_close_pk',columns:[t.tenantId,t.employmentId,t.attendanceDate]}),
+ foreignKey({name:'attendance_close_employment_fk',columns:[t.employmentId,t.tenantId],foreignColumns:[employment.id,employment.tenantId]}),
+ foreignKey({name:'attendance_close_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ index('attendance_close_company_idx').on(t.tenantId,t.companyId,t.attendanceDate),
+ index('attendance_close_closing_idx').on(t.jobId).where(sql`state = 'closing'`),
+]);
+/** 11230 (77cc26d7) — what a close stored for the date; never changed. The next close of the date has the next revision. */
+export const attendanceCloseResult = pgTable('attendance_close_result',{
+ tenantId:tenantId(),employmentId:uuid('employment_id').notNull(),attendanceDate:date('attendance_date').notNull(),revision:integer('revision').notNull(),
+ companyId:uuid('company_id').notNull(),jobId:uuid('job_id').notNull(),sourceDigest:text('source_digest').notNull(),
+ lateIn:integer('late_in').notNull().default(0),earlyOut:integer('early_out').notNull().default(0),absent:boolean('absent').notNull().default(false),
+ overtime:jsonb('overtime').$type<import('../lib/attendance-close').ClosedOvertime[]>().notNull().default([]),
+ payroll:text('payroll').$type<'included'|'excluded'|'left'>().notNull(),
+ missingClock:text('missing_clock').$type<'in'|'out'>(),remark:text('remark'),
+ closedBy:uuid('closed_by').notNull(),closedAt:timestamp('closed_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[
+ primaryKey({name:'attendance_close_result_pk',columns:[t.tenantId,t.employmentId,t.attendanceDate,t.revision]}),
+ foreignKey({name:'attendance_close_result_close_fk',columns:[t.tenantId,t.employmentId,t.attendanceDate],foreignColumns:[attendanceClose.tenantId,attendanceClose.employmentId,attendanceClose.attendanceDate]}),
+ foreignKey({name:'attendance_close_result_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+]);
+/** 11230 (77cc26d7) — one line a closed date gives to Payroll, before the monthly overtime maximum; never changed. */
+export const attendanceCloseLine = pgTable('attendance_close_line',{
+ tenantId:tenantId(),employmentId:uuid('employment_id').notNull(),attendanceDate:date('attendance_date').notNull(),revision:integer('revision').notNull(),lineNo:integer('line_no').notNull(),
+ companyId:uuid('company_id').notNull(),category:text('category').$type<import('../lib/attendance-close').ClosedLineCategory>().notNull(),lineKey:text('line_key').notNull(),payMonth:text('pay_month').notNull(),
+ payComponentId:uuid('pay_component_id'),itemCode:text('item_code'),itemName:text('item_name'),itemState:text('item_state').$type<'known'|'payroll'|'none'|'policy'>().notNull(),
+ effect:text('effect').$type<'earning'|'deduction'>().notNull(),inputType:text('input_type').$type<'quantity'|'amount'>().notNull(),
+ quantity:text('quantity'),unit:text('unit').$type<'minutes'|'hours'|'days'>(),
+ amountState:text('amount_state').$type<'shown'|'priced_at_payroll'|'not_paid'>(),amount:numeric('amount'),unrounded:numeric('unrounded'),
+ source:jsonb('source').$type<import('../lib/attendance-pay-results').AttendancePaySource>().notNull(),
+},t=>[
+ primaryKey({name:'attendance_close_line_pk',columns:[t.tenantId,t.employmentId,t.attendanceDate,t.revision,t.lineNo]}),
+ foreignKey({name:'attendance_close_line_result_fk',columns:[t.tenantId,t.employmentId,t.attendanceDate,t.revision],foreignColumns:[attendanceCloseResult.tenantId,attendanceCloseResult.employmentId,attendanceCloseResult.attendanceDate,attendanceCloseResult.revision]}),
+ foreignKey({name:'attendance_close_line_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ foreignKey({name:'attendance_close_line_component_fk',columns:[t.payComponentId,t.tenantId],foreignColumns:[payComponent.id,payComponent.tenantId]}).onDelete('restrict'),
+ index('attendance_close_line_component_idx').on(t.payComponentId).where(sql`pay_component_id is not null`),
+]);
+/** 11230 (77cc26d7) — an allowance period whose last date was closed, as the allowance owner worked it out. Unlocking one of its dates
+ * withdraws it; closing that date again stores a new one. */
+export const attendanceCloseAllowance = pgTable('attendance_close_allowance',{
+ id:id(),tenantId:tenantId(),employmentId:uuid('employment_id').notNull(),companyId:uuid('company_id').notNull(),
+ policyId:uuid('policy_id').notNull().references(()=>attendanceAllowancePolicy.id),policyVersion:integer('policy_version').notNull(),policyCode:text('policy_code').notNull(),policyName:text('policy_name').notNull(),
+ payComponentId:uuid('pay_component_id').notNull(),effect:text('effect').$type<'earning'|'deduction'>().notNull(),
+ periodFrom:date('period_from').notNull(),periodTo:date('period_to').notNull(),dates:date('dates').array().notNull(),
+ qualified:boolean('qualified').notNull(),amount:numeric('amount').notNull(),evidence:jsonb('evidence').$type<Record<string,unknown>>().notNull(),jobId:uuid('job_id').notNull(),
+ closedBy:uuid('closed_by').notNull(),closedAt:timestamp('closed_at',{withTimezone:true}).notNull().defaultNow(),
+ withdrawnBy:uuid('withdrawn_by'),withdrawnAt:timestamp('withdrawn_at',{withTimezone:true}),withdrawnReason:text('withdrawn_reason'),
+},t=>[
+ foreignKey({name:'attendance_close_allowance_employment_fk',columns:[t.employmentId,t.tenantId],foreignColumns:[employment.id,employment.tenantId]}),
+ foreignKey({name:'attendance_close_allowance_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ foreignKey({name:'attendance_close_allowance_component_fk',columns:[t.payComponentId,t.tenantId],foreignColumns:[payComponent.id,payComponent.tenantId]}).onDelete('restrict'),
+ uniqueIndex('attendance_close_allowance_current_uq').on(t.tenantId,t.employmentId,t.policyId,t.periodFrom).where(sql`withdrawn_at is null`),
+ index('attendance_close_allowance_company_idx').on(t.tenantId,t.companyId,t.periodFrom),
+ index('attendance_close_allowance_component_idx').on(t.payComponentId),
+ index('attendance_close_allowance_policy_idx').on(t.policyId),
+]);
+/** 11230 (77cc26d7) — append only: who unlocked a date and why, and leave that changed on a closed date. */
+export const attendanceCloseEvent = pgTable('attendance_close_event',{
+ id:id(),tenantId:tenantId(),employmentId:uuid('employment_id').notNull(),attendanceDate:date('attendance_date').notNull(),companyId:uuid('company_id').notNull(),
+ kind:text('kind').$type<'unlocked'|'leave_changed'>().notNull(),revision:integer('revision').notNull(),jobId:uuid('job_id').notNull(),reason:text('reason'),
+ leaveRequestId:uuid('leave_request_id'),leaveAction:text('leave_action'),actorUserId:uuid('actor_user_id'),createdAt:createdAt(),
+},t=>[
+ foreignKey({name:'attendance_close_event_close_fk',columns:[t.tenantId,t.employmentId,t.attendanceDate],foreignColumns:[attendanceClose.tenantId,attendanceClose.employmentId,attendanceClose.attendanceDate]}),
+ foreignKey({name:'attendance_close_event_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ index('attendance_close_event_day_idx').on(t.tenantId,t.employmentId,t.attendanceDate,t.createdAt),
+ uniqueIndex('attendance_close_event_leave_uq').on(t.tenantId,t.employmentId,t.attendanceDate,t.jobId,t.leaveRequestId,t.leaveAction).where(sql`kind = 'leave_changed'`),
+]);
+/** 11230 (77cc26d7) — what the check before a close found, until HR closes it. Only its author reads it; it goes with its job. */
+export const attendanceCloseCheck = pgTable('attendance_close_check',{
+ jobId:uuid('job_id').notNull().references(()=>bulkJob.id,{onDelete:'cascade'}),tenantId:tenantId(),employmentId:uuid('employment_id').notNull(),companyId:uuid('company_id').notNull(),createdBy:uuid('created_by').notNull(),
+ days:jsonb('days').$type<import('../lib/attendance-close').CheckedDay[]>().notNull(),
+ allowances:jsonb('allowances').$type<import('../lib/attendance-close').CheckedAllowance[]>().notNull().default([]),
+ openItems:jsonb('open_items').$type<import('../lib/attendance-close').CloseOpenItem[]>().notNull().default([]),createdAt:createdAt(),
+},t=>[
+ primaryKey({name:'attendance_close_check_pk',columns:[t.jobId,t.employmentId,t.companyId]}),
+ foreignKey({name:'attendance_close_check_employment_fk',columns:[t.employmentId,t.tenantId],foreignColumns:[employment.id,employment.tenantId]}).onDelete('cascade'),
+ foreignKey({name:'attendance_close_check_company_tenant_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ index('attendance_close_check_author_idx').on(t.tenantId,t.createdBy,t.createdAt),
+]);
+
 /** Company execution policies do not split the tenant-wide Schedule Group/shift catalogue.
  * Append-only starts partition the timeline; before the first version the group remains legacy. */
 export const attendanceGroupPolicyRevision=pgTable('attendance_group_policy_revision',{

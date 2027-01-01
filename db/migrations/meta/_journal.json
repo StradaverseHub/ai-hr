@@ -9472,6 +9472,13 @@
       "when": 1795495011200,
       "tag": "11200_replacement_holidays_always_on",
       "breakpoints": true
+    },
+    {
+      "idx": 14630,
+      "version": "7",
+      "when": 1795495011230,
+      "tag": "11230_attendance_close",
+      "breakpoints": true
     }
   ]
 }

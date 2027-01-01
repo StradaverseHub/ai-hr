@@ -4,15 +4,17 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
 import { payrollPermissionGrant } from '../db/schema';
-import { decidePayrollPermission } from '../lib/payroll-permissions';
+import { decidePayrollPermission, type PayrollPermissionKey } from '../lib/payroll-permissions';
 
 export type AttendanceOnBehalfPurpose = 'request' | 'approve';
 export const ATTENDANCE_ON_BEHALF_KEYS = { request: 'attendance.request_on_behalf', approve: 'attendance.approve_on_behalf' } as const;
 const KEYS = ATTENDANCE_ON_BEHALF_KEYS;
 
 /** Companies of the tenant where the caller holds the key. One read of override rows and one of company ids. */
-export async function permittedCompaniesTx(tx: Tx, ctx: SessionContext, purpose: AttendanceOnBehalfPurpose): Promise<string[]> {
-  const key = KEYS[purpose];
+export const permittedCompaniesTx = (tx: Tx, ctx: SessionContext, purpose: AttendanceOnBehalfPurpose): Promise<string[]> => companiesWithPermissionTx(tx, ctx, KEYS[purpose]);
+
+/** The same for any permission key decided per company (77cc26d7: attendance.close and attendance.unlock). */
+export async function companiesWithPermissionTx(tx: Tx, ctx: SessionContext, key: PayrollPermissionKey): Promise<string[]> {
   const overrides = await tx.select({ role: payrollPermissionGrant.role, allowed: payrollPermissionGrant.allowed, companyId: payrollPermissionGrant.companyId })
     .from(payrollPermissionGrant).where(and(eq(payrollPermissionGrant.tenantId, ctx.tenantId), eq(payrollPermissionGrant.permissionKey, key)));
   // Roles count only for the company they cover and that the database confirms (app.has_role_for), one set-based
