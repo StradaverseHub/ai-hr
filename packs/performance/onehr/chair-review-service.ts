@@ -2,7 +2,6 @@
 // anyone else gets null, which the page shows as not found.
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '@/db/client';
-import { scopedSession } from '@/lib/scope';
 import { chairPopulation, chairReview, chairStars, chairSummary, chairView, type ChairBands, type ChairPick, type ChairRead, type ChairReview, type ChairStars, type ChairSummary, type ChairView } from './chair-review-model';
 import { chairState, ownsAny } from './chair-state';
 import { pmEffectiveBand } from './core-bands';
@@ -30,7 +29,7 @@ async function bandsNow(tenantId: string, cycleId: number, ids: readonly number[
 }
 
 /** Null for anyone but the holder of the seat, and while the Chairman view is off. */
-async function loadChairReview(s: SessionContext): Promise<{ read: ChairRead; review: ChairReview } | null> {
+export async function loadChairReview(s: SessionContext): Promise<{ read: ChairRead; review: ChairReview } | null> {
   if (!chairOn(process.env)) return null;
   const got = await withTenant(s, async (tx) => {
     const [row] = await tx.execute<{ r: ChairRead | null }>(sql`select app.onehr_ye_chair_read() as r`);
@@ -73,9 +72,4 @@ export async function holdsChairSeat(s: SessionContext): Promise<boolean> {
     const { chair } = await chairState(tx);
     return !!chair && ownsAny(tx, [chair]);
   });
-}
-
-export async function chairReviewPage(pick: ChairPick = {}): Promise<ChairView | null> {
-  const { s } = await scopedSession();
-  return chairReviewFor(s, pick);
 }
