@@ -13,19 +13,40 @@
  * out by hand from the salaries and the formula text, never read back from the code under test.
  */
 import { randomUUID } from 'node:crypto';
+import { createElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { and, eq } from 'drizzle-orm';
+import { NextIntlClientProvider } from 'next-intl';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ session: null as unknown, scopeIds: [] as string[] }));
-vi.mock('next/navigation', () => ({ redirect: (url: string) => { throw Object.assign(new Error(`redirect ${url}`), { url }); } }));
+vi.mock('next/navigation', () => ({
+  redirect: (url: string) => { throw Object.assign(new Error(`redirect ${url}`), { url }); },
+  useRouter: () => ({ push: () => undefined }), usePathname: () => '/payroll/back-pay', useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('next/link', async () => {
+  const react = await import('react');
+  return { default: ({ href, children }: { href: string; children?: ReactNode }) => react.createElement('a', { href }, children), useLinkStatus: () => ({ pending: false }) };
+});
+vi.mock('next-intl/server', async () => {
+  const { createTranslator } = await import('next-intl');
+  const messages = (await import('../messages/en.json')).default;
+  return {
+    getTranslations: async (ns?: string) => createTranslator({ locale: 'en', messages, namespace: ns as never, onError: (e: Error) => { throw e; } }),
+    getLocale: async () => 'en',
+  };
+});
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 vi.mock('@/lib/session', () => ({ getSession: async () => state.session }));
-vi.mock('@/lib/authz', () => ({ requireAdmin: async () => state.session }));
+vi.mock('@/lib/authz', () => ({ requireAdmin: async () => state.session, isAdmin: () => true }));
 vi.mock('@/lib/scope', () => ({ scopedAdmin: async () => ({ s: state.session, scopeIds: state.scopeIds }) }));
 
+import messages from '../messages/en.json';
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { calculateBackPayAction } from '../app/payroll/back-pay/actions';
+import { GET as exportBackPay } from '../app/payroll/back-pay/export/route';
+import BackPayPage from '../app/payroll/back-pay/page';
 import { approveAndPostBackPay, backPayRunDetail, calculateBackPay, listBackPayRuns } from '../core/back-pay';
 import { setCompensation } from '../core/comp';
 import { hireEmployee } from '../core/org';
@@ -35,6 +56,7 @@ import { closeBatch, createBatch, generatePayslips } from '../core/payroll';
 import { createIndividualTxnsBulk } from '../core/payroll-individual-txn';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
+import { resolveServerTree } from './helpers/server-tree';
 import { observeStatements } from './helpers/statement-observer';
 
 const FEBRUARY = '2026-02', MARCH = '2026-03', APRIL = '2026-04';
@@ -96,6 +118,19 @@ describe('Back Pay with a pay item worked out by a saved formula', () => {
     return { runId, total, detail, row: (employmentId: string, code: string) => detail.rows.find((r) => r.employmentId === employmentId && r.payCode === code) };
   }
 
+  /** One pay item's row on the Back Pay page: the Pay Item, a cell for each month, then the total. */
+  async function shownRow(runId: string, payItemName: string) {
+    const page = await resolveServerTree(await BackPayPage({ searchParams: Promise.resolve({ company: base.companyId, run: runId }) }));
+    const html = renderToStaticMarkup(createElement(NextIntlClientProvider, { locale: 'en', messages, timeZone: 'Asia/Kuala_Lumpur' } as never, page));
+    const row = html.split('<tr').find((r) => r.includes(payItemName)) ?? '';
+    return [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].slice(1).map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim());
+  }
+  /** The same row in the downloaded sheet: each month, Total, Needs Review, Reason, Original and Reworked. */
+  async function exportedRow(runId: string, payItemName: string) {
+    const sheet = await (await exportBackPay(new Request(`http://localhost/payroll/back-pay/export?run=${runId}&format=csv`))).text();
+    return (sheet.split(/\r?\n/).find((l) => l.includes(payItemName)) ?? '').replaceAll('"', '').split(',').slice(3);
+  }
+
   it('calculates the item at the old and the new salary, for everybody in the run, and leaves the paid month alone', async () => {
     await saveFormula('SKILL_RATE', 'Return {#Basic} * 0.1');
     const skill = await item('SKILL', byFormula('SKILL_RATE'));
@@ -152,6 +187,21 @@ describe('Back Pay with a pay item worked out by a saved formula', () => {
     const { row } = await calculate();
     expect(row(joan, 'SKILL')).toMatchObject({ needsReview: false });
     expect(row(joan, 'SKILL')?.byPeriod[MARCH]).toMatchObject({ old: 354.84, new: 425.81, diff: 70.97 });
+  });
+
+  it('prorates the item by its own days when it started in the middle of the month', async () => {
+    await saveFormula('SKILL_RATE', 'Return {#Basic} * 0.1');
+    const skill = await item('SKILL', byFormula('SKILL_RATE'), { prorates: true });
+    const ann = await hire('Fictional Formula Ann', 5000);
+    await give(ann, skill, 0, `${MARCH}-10`);
+    const march = await runAndClose(MARCH);
+    // Basic Salary is paid in full; the item for its own 22 of 31 days.
+    expect(await paidLine(march, ann, 'SKILL')).toBe(354.84);
+    await raise(ann, 6000);
+
+    const { row, total } = await calculate();
+    expect(row(ann, 'SKILL')?.byPeriod[MARCH]).toMatchObject({ old: 354.84, new: 425.81, diff: 70.97 });
+    expect(total).toBe(1070.97);
   });
 
   it('counts a one-off entry and an ORP total in the formula as that month did', async () => {
@@ -274,6 +324,11 @@ describe('Back Pay with a pay item worked out by a saved formula', () => {
     // Basic Salary +1,000 twice and March's item +200: the page, the list of runs and the posting agree.
     const [listed] = await listBackPayRuns(ctx, { companyIds: [base.companyId] });
     expect([total, detail.total, detail.perEmployee[0].total, listed.total]).toEqual([2200, 2200, 2200, 2200]);
+    // On the page and in the downloaded sheet: February asks for a figure, March shows one, and the total is March's.
+    const [name, february, march, rowTotal] = await shownRow(runId, 'Fictional SKILL');
+    expect(name).toBe(`Fictional SKILL ${messages.payroll.backPay.review.formulaNotReadBack}`);
+    expect([february, march, rowTotal]).toEqual(['Needs your figure', '+200.00', '+200.00']);
+    expect(await exportedRow(runId, 'Fictional SKILL')).toEqual(['', '200.00', '200.00', 'Yes', 'formulaNotReadBack', '1500.00', '']);
     expect((await approveAndPostBackPay(ctx, { runId })).total).toBe(2200);
   });
 

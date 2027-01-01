@@ -29,7 +29,7 @@ import {payrollProrationRatio,payrollRowProrationRatio} from '../lib/payroll-pro
 
 const uuid=/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const fingerprint=(v:unknown)=>createHash('sha256').update(JSON.stringify(v,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value)).digest('hex');
-const legacyDecimal=(v:number)=>{if(!Number.isFinite(v)||Math.abs(v)>1e8)throw unavailable('legacy source amount');const text=String(v);return normalizeFormulaDecimal(/^-?\d+(?:\.\d{1,12})?$/.test(text)?text:v.toFixed(12));};
+export const legacyDecimal=(v:number)=>{if(!Number.isFinite(v)||Math.abs(v)>1e8)throw unavailable('legacy source amount');const text=String(v);return normalizeFormulaDecimal(/^-?\d+(?:\.\d{1,12})?$/.test(text)?text:v.toFixed(12));};
 const itemKey=(code:string)=>code.trim().toUpperCase();
 const decimal=(v:string):FormulaValue=>({type:'decimal',value:normalizeFormulaDecimal(v)});
 const unavailable=(name:string)=>new PayFormulaError('Formula source is unavailable or ambiguous: '+name,'FORMULA_SOURCE_UNAVAILABLE');
@@ -153,7 +153,6 @@ export async function preparePayFormulaRuntimeTx(tx:Tx,ctx:SessionContext,contex
   if(adapter.type==='decimal')return decimal(String(value));if(adapter.type==='boolean')return {type:'boolean',value:value===true||value==='true'};
   return {type:adapter.type,value:String(value)};
  };
- if(allowed.get(basicField))values.set(basicField,snapshot.basic);
  if(allowed.get(payModeField)){const rows=await tx.execute<{id:string;value:string}>(sql`select id,pay_mode as value from compensation where employment_id=${context.employmentId}::uuid and valid_from<=${context.asOf}::date and (valid_to is null or valid_to>${context.asOf}::date) and superseded_at is null`);if(rows.length===1){values.set(payModeField,rows[0].value);sources.push({owner:'compensation',...rows[0]});}}
  const groups=await loadFormulaAccumulationGroupsTx(tx,ctx),history=new Map<string,FormulaValue|Error>();
  // {#AnotherPayItems} stays fail-closed when the saved result has no line for the code. The 13 Nov 2026 zero rule
@@ -167,6 +166,10 @@ export async function preparePayFormulaRuntimeTx(tx:Tx,ctx:SessionContext,contex
  if(rows.length!==1){history.set(key,unavailable('historical result'));continue;}const row=rows[0],nativeLines=Array.isArray(row.statutory.componentLines)?row.statutory.componentLines:[],importedLines=Array.isArray(row.statutory.importedLines)?row.statutory.importedLines:[],lines=(nativeLines.some(l=>l&&typeof l==='object'&&'code'in l&&String(l.code).toUpperCase()===code.toUpperCase())?nativeLines:importedLines).filter((l):l is {code:string;amount:string|number}=>!!l&&typeof l==='object'&&'code'in l&&String(l.code).toUpperCase()===code.toUpperCase()&&'amount'in l);
  try{const value=code.toUpperCase()==='BASIC'?normalizeFormulaDecimal(row.basic):lines.length?lines.reduce((sum,l)=>addFormulaDecimal(sum,String(l.amount)),'0'):(()=>{throw unavailable(code);})();history.set(key,decimal(value));sources.push({owner:'payroll-history',payslipId:row.id,version:row.version,batchId:row.batchId,code,value});}catch{history.set(key,unavailable(code));}
  }
+ // Every source is read by now. What follows is worked out from them for one Basic Salary, so Back Pay can ask for the same
+ // employee and month at a second salary (`atBasic` below) without reading, or trusting, anything twice.
+ const sourceValues=values,calculation=(snapshot:FormulaRuntimeSnapshot)=>{
+ const values=new Map(sourceValues);if(allowed.get(basicField))values.set(basicField,snapshot.basic);
  const raw=new Map<string,string>(),unprorated=new Map<string,string>([['BASIC',snapshot.basic]]),prorated=new Map<string,string>([['BASIC',snapshot.proratedBasic]]),applied=new Map<ResolvablePayComponent,string>(),exact=new Map<ResolvablePayComponent,string>(),evaluations:Evaluation[]=[];
  const unknownInputs=new Set<string>();for(const c of snapshot.inputComponents??snapshot.components){if(c.formulaInput===undefined)unknownInputs.add(itemKey(c.code));else raw.set(itemKey(c.code),addFormulaDecimal(raw.get(itemKey(c.code))??'0',c.formulaInput));}for(const code of unknownInputs)raw.delete(code);raw.set('BASIC',snapshot.basic);
  let usedWorkforce=false;const usedFields=new Set<string>(),read=(id:string)=>{if(!allowed.get(id))throw new PayFormulaError('Formula source permission is unavailable.','FORMULA_SOURCE_DENIED');usedFields.add(id);const v=values.get(id);if(v===null||v===undefined||v==='')throw unavailable(id);return String(v);};
@@ -256,6 +259,8 @@ export async function preparePayFormulaRuntimeTx(tx:Tx,ctx:SessionContext,contex
  };
  return {runtime,applied,evaluations,orpTotalsRead,// A run with no zero-counted Pay Item keeps exactly its previous fingerprint, so existing receipts stay valid.
  sourceFingerprint:()=>fingerprint({providerVersion:PAY_FORMULA_PROVIDER_VERSION,context,catalog,groups,sources,raw:[...raw],basic:snapshot.basic,proratedBasic:snapshot.proratedBasic,factor:snapshot.factor,fields:[...values].sort(([a],[b])=>a.localeCompare(b)),sourceEvidence:snapshot.sourceEvidence,...(missingItems.length?{missingItems}:{}),...(Object.keys(orpTotalsRead).length?{orpTotals:orpTotalsRead}:{})}),readRequirements:()=>requirements([...usedFields],usedWorkforce),async record(){const refs=[];for(const e of evaluations){if(!snapshot.batchId)throw unavailable('payroll batch');const evaluationId=await recordFormulaEvaluationTx(tx,ctx,{...e,companyId:context.companyId,employmentId:context.employmentId,batchId:snapshot.batchId,period:context.period});refs.push({formulaId:e.formula.formulaId,revisionId:e.formula.revisionId,contentHash:e.formula.contentHash,evaluationId,componentCode:e.componentCode,amount:e.amount});}return refs;}};
+ };
+ return {...calculation(snapshot),atBasic:(at:Pick<FormulaRuntimeSnapshot,'basic'|'proratedBasic'|'scope'>)=>calculation({...snapshot,...at})};
 }
 
 /** The rows of one employee as a payroll run holds them: recurring lines, lines entered on the run, and one-off
