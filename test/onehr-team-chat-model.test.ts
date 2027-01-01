@@ -1,6 +1,7 @@
 /** How the team chat reads who and what a message means. Every name here is invented. */
 import { describe, expect, it } from 'vitest';
 import { namesAnother, readTeamIntent, type TeamIntent } from '../packs/performance/onehr/team-chat-model';
+import { CROSSED, FORMS, NAMES, OPEN_NAME } from './onehr-team-chat-name-table';
 
 const people = (...names: string[]) => names.map((name) => ({ name }));
 /** What becomes of a message with the first person open: an act on them, a refusal, or whom it names instead. */
@@ -67,6 +68,37 @@ describe('a message that names someone', () => {
     const team = [OPEN, 'May Will', 'Mark An', 'Grace So', 'Low Long'];
     for (const words of ['Is there anything I may add so it will not look low?', 'What mark would be an average one for the year?', 'Set sales to 95']) expect(read(words, team), words).not.toMatch(/another|both/);
     for (const words of ['Approve the competencies', 'approve it now please', 'Close development plan', 'Lock all KPI results']) expect(read(words, team), words).toBe('act');
+  });
+});
+
+describe('every kind of name, in every place, in every kind of message', () => {
+  const titles = ['Facilitation', 'Example delivery'];
+  const clashOf = (words: string, names: string[], known = titles) => { const team = people(...names); return namesAnother(words, readTeamIntent(words, names[0]).kind, team[0], team, known); };
+  it.each(NAMES.map((row) => [row.kind, row.said, row] as const))('is never for the open person: %s, "%s"', (_kind, _said, row) => {
+    const mine = CROSSED.filter((c) => c.row === row), wrong: string[] = [];
+    for (const { words } of mine) {
+      const clash = clashOf(words, [OPEN_NAME, ...row.team]);
+      const got = clash ? clash.fits === 'another' && clash.people.length > 1 ? 'several' : clash.fits : readTeamIntent(words, OPEN_NAME).kind;
+      // An unknown name before the colon is a stray word, which is refused as well.
+      if (got !== row.expected && !(row.expected === 'unknown' && got === 'unread')) wrong.push(`${words} => ${got}`);
+    }
+    expect(wrong).toEqual([]);
+    expect(new Set(mine.map((c) => c.kind))).toEqual(new Set(Object.keys(FORMS)));
+  });
+
+  it('still takes a comment for the open person, with their own name or a teammate mentioned in it', () => {
+    const team = [OPEN_NAME, 'Ng Sample', 'May Colleague', 'Mark An', 'Anne-Marie Tan'];
+    for (const words of ["Plan comment: Learn from Ng and do May's course.", 'Plan comment: Shadow Ng - twice a month', 'Plan comment: Good work - keep going', 'Plan comment: a well-run year', 'Plan comment: For next year: improve', 'Plan comment: Strengths: clear; to improve: speed', 'Plan comment: To improve delivery - join the May course',
+      'Plan comment: In May: start the course', 'Career comment: Ready for more, with support from Ng.', `Plan comment: ${OPEN_NAME}: good`, 'Plan comment: for Example: good', 'Goal comment: Leadership: good', 'Goal comment: [Facilitation]: Run one for May.', 'Goal comment: Facilitation: For next year: lead two', 'Career comment: To be promoted: needs two projects']) expect([words, clashOf(words, team)]).toEqual([words, null]);
+    for (const words of ['Record 95 for sales', 'Give sales 95', 'Sales: 95', 'Set Example to 95', 'Give me ideas', '批准计划', '给他95分']) expect([words, clashOf(words, team)]).toEqual([words, null]);
+  });
+
+  it("does not take the review's own KPI and goal names for a person", () => {
+    const team = [OPEN_NAME, 'Grace Sample', 'May Colleague'], known = ['Grace period', 'May'];
+    for (const words of ['Set Grace period to 95', 'Goal comment: May: good', 'Confirm KPI: Grace period']) {
+      expect([words, clashOf(words, team, known)]).toEqual([words, null]);
+    }
+    expect(clashOf('Goal comment: May: for Grace: good', team, known)).toMatchObject({ fits: 'another', people: [{ name: 'Grace Sample' }] });
   });
 });
 

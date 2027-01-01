@@ -17,7 +17,7 @@ import { assertReviewWindow, loadReview } from './review-access';
 import { getReviewConversation, sendReviewMessage, type ConversationStage } from './conversation';
 import { getOnehrReview, performanceWorkspaceTx, PLAN_NEEDS_REMARK, type PerformanceWorkspaceItem } from './service';
 import { actsAtOnce, matchKpi, matchPeople, namesAnother, readTeamIntent, type TeamAct, type TeamIntent } from './team-chat-model';
-import { ACT_CHIP, ACT_LABEL, TEAM_SAY } from './team-chat-words';
+import { ACT_CHIP, ACT_LABEL, TEAM_SAY, TEAM_SAYS } from './team-chat-words';
 import type { WindowCell } from './model';
 
 export type TeamPerson = { reviewId: string; name: string; cycleId: string; cycle: string; parts: { module: 'pm' | 'tm' | 'idp'; state: PerformanceWorkspaceItem['state']; stage: string; open: boolean }[] };
@@ -153,6 +153,12 @@ async function budget(ctx: SessionContext): Promise<void> {
   catch (e) { if (e instanceof RequestBudgetExceeded) throw Error(CHAT_SLOW_SAY); throw e; }
 }
 
+/** What this review calls its KPIs, statements and goals. */
+async function titlesOf(ctx: SessionContext, reviewId: string): Promise<string[]> {
+  const view = await getOnehrReview(ctx, reviewId);
+  return view ? [...view.kpis.map((k) => k.title), ...view.competencies.map((c) => c.text), ...(planOf(view)?.goals ?? []).map((g) => g.area)] : [];
+}
+
 const words = z.string().trim().min(1).max(2500);
 
 /** One message. It reads, opens and proposes, and passes a typed comment on to be saved; it never locks, approves or closes. */
@@ -174,12 +180,16 @@ export async function askTeamChat(ctx: SessionContext, raw: string, openId: stri
   const part = person?.parts.find((p) => p.state === 'open' && p.open);
   const comment = intent.kind === 'comment';
   // Words naming someone else are never carried out on the open person, here or in the review chat.
-  const clash = person && !named.length && ['act', 'unread', 'comment', 'open', 'other'].includes(intent.kind) ? namesAnother(text, intent.kind, person, people) : null;
+  const reads = person && !named.length && ['act', 'unread', 'comment', 'open', 'other'].includes(intent.kind);
+  // Read again with this review's own KPI and goal names, so that one holding a person's name is not taken for them.
+  const clash = reads && namesAnother(text, intent.kind, person, people) ? namesAnother(text, intent.kind, person, people, await titlesOf(ctx, person.reviewId)) : null;
   if (person && !clash && (comment || part && (intent.kind === 'open' || intent.kind === 'other') && !named.length && !actsAtOnce(text)) && !screenMessage(text)) {
     const stage: ConversationStage = comment || !part ? 'career' : part.module === 'tm' ? 'competency' : part.module === 'idp' ? 'career' : part.stage === 'setting' ? 'setting' : 'moderation';
     const conversation = await getReviewConversation(ctx, person.reviewId, stage);
     const sent = await sendReviewMessage(ctx, person.reviewId, stage, conversation.revision, requestId, text);
-    return { say: sent.messages.at(-1)?.text ?? TEAM_SAY.help, chips: [] };
+    const said = sent.messages.at(-1)?.text ?? TEAM_SAY.help;
+    const say = !sent.draftUpdated ? TEAM_SAYS.passedOn : !comment ? TEAM_SAYS.savedDraft : /^career/i.test(text) ? TEAM_SAYS.savedCareer : TEAM_SAYS.savedPlan;
+    return { say: say(person.name, said), chips: [] };
   }
   // Every message answered here is counted and screened here: one message, one count.
   const blocked = await chatGate(ctx, text);
@@ -187,7 +197,8 @@ export async function askTeamChat(ctx: SessionContext, raw: string, openId: stri
   if (intent.kind === 'left') return whoIsLeft(people);
   if (intent.kind === 'hold') return { say: TEAM_SAY.hold, chips: [] };
   if (intent.kind === 'band') return { say: TEAM_SAY.band, chips: [] };
-  if (clash) return { say: clash.fits === 'both' ? TEAM_SAY.whichPerson : TEAM_SAY.openFirst, chips: clash.people.slice(0, 4).map((p) => `Open ${p.name}`) };
+  if (person && clash?.fits === 'unknown') return { say: TEAM_SAYS.stranger(person.name), chips: ['Who is left?'] };
+  if (person && clash) return { say: clash.fits === 'another' && clash.people.length === 1 ? TEAM_SAYS.openNamed(clash.people[0].name, person.name) : TEAM_SAY.whichPerson, chips: clash.people.slice(0, 4).map((p) => `Open ${p.name}`) };
   if (intent.kind === 'act' || intent.kind === 'unread' || intent.kind === 'comment') {
     if (person && intent.kind === 'unread') return { say: TEAM_SAY.unread, chips: [] };
     return person && intent.kind === 'act' ? propose(ctx, person, intent) : { say: TEAM_SAY.openFirst, chips: ['Who is left?'] };

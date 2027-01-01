@@ -4,6 +4,7 @@
  * proposed, then confirmed; the three typed comments are saved at once by the review chat they are passed to.
  */
 import { z } from 'zod';
+import { nameReader, strayWords, type Clash } from './team-chat-names';
 
 export const TEAM_ACTS = ['results', 'kpi', 'competencies', 'plan'] as const;
 export type TeamAct = (typeof TEAM_ACTS)[number];
@@ -47,38 +48,6 @@ const LEFT_OUT = /\b(?:not|don'?t|do not|never|except(?:ing)?|excluding|without|
 const LEFT_OUT_MARK = /\b(?:not|don'?t|do not|never|except(?:ing)?|excluding|without|other than|apart from|rather than|instead of)\b/g;
 const ISO = /\b\d{4}-\d{2}-\d{2}\b/;
 const PLAN_DATE = /(?:\b(?:held )?on +)?\b(\d{4}-\d{2}-\d{2})\b/;
-const words = (list: string) => new Set(list.split(' '));
-/** The only words a command may hold beside its date and the open person's name. Any other word would not be recorded
-    or followed, so it refuses the command: "a", "my" and "plans" are not here, as they can mean the whole team. */
-const FILL = words('lock approve confirm close sign off signoff finalise finalize submit accept '
-  + 'kpi kpis result results performance scorecard assessment competency competencies competence competences review rating ratings development career plan conversation answers statements '
-  + 'the it this that these those them him his her their all both everything rest of for me and but also only just too then now yet please thanks thank you ok okay yes');
-/** Ordinary words some people are called. Alone, one is a name only where it is written as one: "for May", "May's", "Approve May". */
-const ORDINARY = words([...FILL].join(' ') + ' a an my our your we us he she i is are was were be been being am has have had do does did done can could would should will may might must shall '
-  + 'to with on up at in or not if as by from no so go such than except without other apart rather instead never dont who what when where why how which '
-  + 'mark bill art pat rich frank drew chase grant dean sue hope joy grace faith rose summer may june april august ray guy man low long young new old good well best better more less high fair fine '
-  + 'bright wise kind real main king page day song sun son see say set show open check look add note record change move rate sales price stone field case bin binti');
-type Said = { word: string; owned: boolean; after: boolean; capital: boolean };
-/** A text's words, marks folded ("Zoë" is "zoe"), each with how it was written. Names are split the same way. */
-function saidIn(raw: string): Said[] {
-  const text = raw.normalize('NFKC').replace(/[’‘ʼ`]/g, "'").replace(/(?<![\p{L}\p{N}])[asd]\/[lpo](?![\p{L}\p{N}])/giu, ' ');
-  const out: Said[] = [];
-  for (const m of text.matchAll(/[\p{L}\p{N}\p{M}][\p{L}\p{N}\p{M}']*/gu)) {
-    const owned = /'s$/i.test(m[0]) || /s'$/i.test(m[0]);
-    const word = m[0].replace(/'s$/i, '').replace(/'+$/, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('en').replace(/đ/g, 'd');
-    const last = out.at(-1), before = out.at(-2);
-    const after = !!last && (/^(?:for|of)$/.test(last.word) || /^(?:and|or)$/.test(last.word) && !!before?.after);
-    out.push({ word, owned, after, capital: /^\p{Lu}/u.test(m[0]) && !!last && !/[.!?:：\n]\s*$/.test(text.slice(0, m.index)) });
-  }
-  return out;
-}
-const partsOf = (name: string) => saidIn(name).map((t) => t.word);
-/** Words in a command that are neither its own nor the open person's name. */
-function strayWords(text: string, person: string): string[] {
-  const mine = partsOf(person);
-  return saidIn(text).filter((t) => !FILL.has(t.word) && !mine.includes(t.word)
-    && !((t.after || t.owned) && t.word.length >= 3 && mine.some((n) => n.startsWith(t.word)))).map((t) => t.word);
-}
 const actsIn = (text: string): TeamAct[] => [
   // "Competency results" are competencies, never KPI results.
   ...(/kpi|result|performance|scorecard/.test(text.replace(/competenc\w*(?: review)?(?: results?| performance)?/g, '')) ? ['results' as const] : []),
@@ -142,39 +111,24 @@ export function matchKpi<T extends { name: string }>(said: string, kpis: readonl
 }
 
 /**
- * Whom a message names besides the open person. `another`: only someone else. `both`: the words fit the open person too,
- * so the manager is asked. Whole names come first, at any length; the start of a name counts only when no whole one does.
- * Of a command or a typed comment only the words before the colon are read; of anything else, all of them.
+ * Whom a message names besides the open person. Of a command or a typed comment the words before the colon are read, and
+ * from what follows only whom it is for: a colleague mentioned inside stays allowed. Of anything else, all of it is read.
+ * `titles`: the open review's own KPI and goal names, which are never taken for a person.
  */
-export function namesAnother<T extends { name: string }>(message: string, kind: TeamIntent['kind'], open: T, team: readonly T[]): { fits: 'another' | 'both'; people: T[] } | null {
-  const raw = message.trim(), command = kind === 'act' || kind === 'unread';
-  const said = saidIn(command || kind === 'comment' ? LOOSE_COMMENT.test(raw) ? raw.slice(0, raw.search(/[:：]/)) : splitCommand(raw).head : raw);
-  const names = team.map((person) => ({ person, parts: partsOf(person.name) }));
-  const holding = (run: string[]) => names.filter((n) => run.every((w) => n.parts.includes(w)));
-  const found: { person: T; parts: string[] }[][] = [];
-  for (let i = 0; i < said.length;) {
-    let end = i;
-    while (end < said.length && holding(said.slice(i, end + 1).map((t) => t.word)).length) end += 1;
-    const run = said.slice(i, Math.max(end, i + 1)), spoken = run.map((t) => t.word);
-    i += run.length;
-    const whole = end > i - run.length ? holding(spoken) : [];
-    if (whole.length) {
-      const full = whole.filter((n) => n.parts.length === spoken.length);
-      const asName = run.some((t) => !ORDINARY.has(t.word) || t.after || t.owned || command && t.capital) || run.length > 1 && full.length > 0;
-      // The open person's own full name is theirs, even where a longer name holds the same words.
-      if (asName && !(full.length === 1 && full[0].person === open)) found.push(whole);
-      continue;
-    }
-    const [t] = run;
-    if (t.word.length < 3 || ORDINARY.has(t.word) || !command && !t.after && !t.owned) continue;
-    const starting = (w: string) => names.filter((n) => n.parts.some((p) => p === w || w.length >= 3 && p.startsWith(w)));
-    const near = starting(t.word);
-    // "Alis results": the name with its apostrophe left out.
-    found.push(near.length || !command || !t.word.endsWith('s') ? near : starting(t.word.slice(0, -1)));
+export function namesAnother<T extends { name: string }>(message: string, kind: TeamIntent['kind'], open: T, team: readonly T[], titles: readonly string[] = []): Clash<T> | null {
+  const raw = message.trim(), read = nameReader(open, team, titles), at = raw.search(/[:：]/), body = raw.slice(at + 1).trim();
+  const isTitle = (said: string) => titles.some((t) => normal(t) === normal(said));
+  if (kind === 'comment' || LOOSE_COMMENT.test(raw)) {
+    const lead = raw.slice(0, at), head = read.command(lead) ?? read.atEnd(lead);
+    if (head || !/^(?:please )?goal/i.test(raw)) return head ?? read.atStart(body) ?? read.atEnd(body);
+    // "Goal comment: [goal]: words": the goal's own name may be anyone's, the words are for the open person.
+    const [, boxed, plain, said] = body.match(/^(?:\[([^\]]+)\]|([^:：]+))\s*[:：]\s*([\s\S]*)$/) ?? [], title = boxed ?? plain;
+    const named = title === undefined || boxed || isTitle(title) ? null : read.atStart(body) ?? read.atEnd(title, true);
+    return named ?? read.atStart(said ?? body) ?? read.atEnd(said ?? body);
   }
-  const clash = found.filter((f) => f.some((n) => n.person !== open));
-  const another = clash.filter((f) => !f.some((n) => n.person === open)), use = another.length ? another : clash;
-  return use.length ? { fits: another.length ? 'another' : 'both', people: [...new Set(use.flat().map((n) => n.person))] } : null;
+  if (kind !== 'act' && kind !== 'unread') return read.passedOn(raw, kind === 'open');
+  const kpi = at > 0 && ONE_KPI.test(normal(raw.slice(0, at))), { head, text } = splitCommand(raw);
+  return read.command(head) ?? (text && !(kpi && isTitle(text)) ? read.atStart(text) ?? read.atEnd(text, kpi) : null);
 }
 
 /** Words the per-review sender would act on at once. The team chat never hands these on: an act goes through Confirm. */

@@ -19,8 +19,9 @@ import { moveGradehHod, signGradehHod } from '../packs/performance/onehr/gradeh-
 import { idp27Model } from '../packs/performance/onehr/idp27-ai';
 import { readTeamIntent } from '../packs/performance/onehr/team-chat-model';
 import { askTeamChat, confirmTeamAct, teamChatStart, type TeamReply } from '../packs/performance/onehr/team-chat-service';
-import { TEAM_SAY } from '../packs/performance/onehr/team-chat-words';
+import { TEAM_SAY, TEAM_SAYS } from '../packs/performance/onehr/team-chat-words';
 import { resolveActiveAiConfig } from '../core/ai-config';
+import { CROSSED, NAMES, OPEN_NAME } from './onehr-team-chat-name-table';
 import { switchOnPerformanceAi } from './performance-ai-switches-fixture';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -239,7 +240,7 @@ describe('the team chat records what the review chat records (real RLS)', () => 
     await proposeKpis(two); await competenciesReady(one);
     for (const words of ["approve Sample's competencies", 'approve competencies for sam', 'approve the competencies of Colleague']) {
       const reply = await team(words, one);
-      expect(reply.say, words).toBe(TEAM_SAY.openFirst); expect(reply.proposal, words).toBeUndefined();
+      expect(reply.say, words).toBe(TEAM_SAYS.openNamed('Sample Colleague', 'Example Subject')); expect(reply.proposal, words).toBeUndefined();
     }
     for (const words of ["approve Example's competencies", 'approve the competencies please', 'Approve competency review']) expect((await team(words, one)).proposal, words).toMatchObject({ reviewId: one.reviewId, act: 'competencies' });
   });
@@ -252,7 +253,7 @@ describe('the team chat records what the review chat records (real RLS)', () => 
       await calledNow(`${name} Pretend`);
       for (const words of [`Approve ${name}'s competencies`, `Lock it for ${name}`, `approve it for ${name}`, `Close the plan for ${name}: we talked`, `Goal comment for ${name}: Facilitation: good`, `Plan comment for ${name}: good`, `Record 95 for ${name}`]) {
         const reply = await team(words, one);
-        expect([words, reply.say, reply.chips, reply.proposal]).toEqual([words, TEAM_SAY.openFirst, [`Open ${name} Pretend`], undefined]);
+        expect([words, reply.say, reply.chips, reply.proposal]).toEqual([words, TEAM_SAYS.openNamed(`${name} Pretend`, 'Example Subject'), [`Open ${name} Pretend`], undefined]);
       }
     }
     await calledNow('Example Ling');
@@ -272,6 +273,35 @@ describe('the team chat records what the review chat records (real RLS)', () => 
     expect((await team('Approve competencies for Example Subject', one)).proposal).toMatchObject({ reviewId: one.reviewId, act: 'competencies' });
     await team('Goal comment: Facilitation: Run one with Ling and May.', one);
     expect(JSON.stringify((await view(mgr, one.reviewId)).plans[0].goals)).toContain('Run one with Ling and May.');
+  });
+
+  it('saves, drafts and proposes nothing for any kind of name in any place, and says whom to open', async () => {
+    await resultsReady(one); await competenciesReady(one); await planReady(one); await proposeKpis(two);
+    await team('Plan comment: The remark that stays.', one);
+    /** All of it: the record, the drafts and every message of the review's own chat. */
+    const all = async () => JSON.stringify([await view(mgr, one.reviewId), ...await Promise.all((['moderation', 'competency', 'career'] as const).map((stage) => perf.getReviewConversation(mgr, one.reviewId, stage)))]);
+    const wrong: string[] = [];
+    for (const row of NAMES.filter((r) => r.team.length === 1)) {
+      await owner.db.update(schema.person).set({ fullName: row.team[0] }).where(eq(schema.person.id, two.personId));
+      const before = await all();
+      // One message for each place in each kind; the model's own test reads them all.
+      const each = new Map(CROSSED.filter((c) => c.row === row).map((c) => [`${c.kind} ${c.place}`, c.words]));
+      for (const words of each.values()) {
+        const reply = await team(words, one), names = row.team[0];
+        const says = row.expected === 'unknown' ? [TEAM_SAYS.stranger(OPEN_NAME), TEAM_SAY.unread] : [row.expected === 'both' ? TEAM_SAY.whichPerson : TEAM_SAYS.openNamed(names, OPEN_NAME)];
+        if (!says.includes(reply.say) || reply.proposal || row.expected !== 'unknown' && !reply.chips.includes(`Open ${names}`)) wrong.push(`${words} => ${reply.say}`);
+      }
+      expect(await all(), row.kind).toBe(before);
+    }
+    expect(wrong).toEqual([]);
+  }, 120_000);
+
+  it('says whose review was saved on, or asked about', async () => {
+    await resultsReady(one); await planReady(one);
+    expect((await team('Plan comment: Good.', one)).say).toMatch(/^Saved on Example Subject's plan\. /);
+    expect((await team('Goal comment: Facilitation: Good.', one)).say).toMatch(/^Saved on Example Subject's plan\. /);
+    expect((await team('Career comment: Good.', one)).say).toMatch(/^Saved on Example Subject's career profile\. /);
+    expect((await team('Is there anything to add on this one?', one)).say).toMatch(/^On Example Subject's review: /);
   });
 
   it('refuses a card whose record changed since it was shown', async () => {

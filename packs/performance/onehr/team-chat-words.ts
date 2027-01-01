@@ -6,7 +6,7 @@ export const TEAM_SAY = {
   locked: "The Year-End windows for your team are closed, so the chat is locked. You can still open and read each review.",
   notFound: 'I can only open people in your team. Who did you mean?',
   which: 'More than one person matches. Which one?',
-  whichPerson: 'That name fits more than one person in your team, so nothing is done. Which one? Open them, or type the full name.',
+  whichPerson: 'That could be for more than one person in your team, so nothing is done. Which one? Open them, or type the full name.',
   openFirst: 'Open the person first, so it is clear whose review you mean.',
   hold: 'Nothing is done. When you want it, say what to lock, approve or close, then press Confirm.',
   band: 'I do not choose or move ratings or bands from here. Change them on the card.',
@@ -18,6 +18,16 @@ export const TEAM_SAY = {
   propose: 'Check this, then press Confirm. Nothing is done yet.',
   changed: 'This review changed since I showed it. Ask again to see the current one.',
   help: 'I can tell you who is left, open a person, and lock, approve or close their review when you ask.',
+} as const;
+
+/** Replies that say whose review they are about: a name in the message, or where the words were saved. */
+export const TEAM_SAYS = {
+  openNamed: (name: string, open: string) => `That is for ${name}, so nothing is done on ${open}'s review. Open ${name} first, then say it again.`,
+  stranger: (open: string) => `That reads as if it is for someone who is not in your team, so nothing is done. ${open} is open. Open the person you mean, or say it again without the name.`,
+  savedPlan: (open: string, said: string) => `Saved on ${open}'s plan. ${said}`,
+  savedCareer: (open: string, said: string) => `Saved on ${open}'s career profile. ${said}`,
+  savedDraft: (open: string, said: string) => `Saved on ${open}'s review. ${said}`,
+  passedOn: (open: string, said: string) => `On ${open}'s review: ${said}`,
 } as const;
 
 export const ACT_LABEL = { results: 'Confirm KPI results', kpi: 'Confirm KPI', competencies: 'Approve competency review', plan: 'Close development plan' } as const;

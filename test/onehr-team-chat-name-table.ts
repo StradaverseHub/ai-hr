@@ -1,0 +1,65 @@
+/** Every kind of name, in every place, in every kind of message, for the team chat's tests. Every name here is invented. */
+export const OPEN_NAME = 'Example Subject';
+export type NameRow = { kind: string; said: string; team: string[]; expected: 'another' | 'several' | 'both' | 'unknown' };
+/** `team`: who else is in the team. `several`: more than one teammate has the name. `both`: the open person has it too. */
+export const NAMES: NameRow[] = [
+  { kind: 'short', said: 'Ng', team: ['Ng Sample'], expected: 'another' },
+  { kind: 'short, no capital', said: 'li', team: ['Li Sample'], expected: 'another' },
+  { kind: 'an ordinary word', said: 'May', team: ['May Sample'], expected: 'another' },
+  { kind: 'an ordinary word, no capital', said: 'will', team: ['Will Sample'], expected: 'another' },
+  { kind: 'a command word', said: 'Mark', team: ['Mark Sample'], expected: 'another' },
+  { kind: 'a command word', said: 'Grant', team: ['Grant Sample'], expected: 'another' },
+  { kind: 'a hyphen', said: 'Anne-Marie', team: ['Anne-Marie Sample'], expected: 'another' },
+  { kind: 'a full name', said: 'Grace Sample', team: ['Grace Sample'], expected: 'another' },
+  { kind: 'shared with the open person', said: 'Example', team: ['Example Ling'], expected: 'both' },
+  { kind: 'two people, one first name', said: 'Ali', team: ['Ali Sample', 'Ali Colleague'], expected: 'several' },
+  { kind: 'unknown', said: 'Zorro', team: ['Ng Sample'], expected: 'unknown' },
+  { kind: 'unknown, short', said: 'Jon', team: ['Ng Sample'], expected: 'unknown' },
+  { kind: 'Chinese', said: '陈示例', team: ['陈示例'], expected: 'another' },
+  { kind: 'Chinese, given name', said: '示例', team: ['陈示例'], expected: 'another' },
+  { kind: 'Chinese, unknown', said: '王示范', team: ['陈示例'], expected: 'unknown' },
+  { kind: 'Tamil', said: 'மாதிரி', team: ['மாதிரி உதாரணம்'], expected: 'another' },
+];
+
+/** `@` is the name. `known`: a bare name nobody has is only words there ("Delivery: good"), so unknown names are left out. */
+export type Form = { place: string; words: string; known?: true };
+const COLONS = [': ', '：', ' - ', ' – ', '—', ' － '];
+const comment = (lead: string): Form[] => [
+  ...[`${lead} for @: good`, `${lead} (@): good`].map((words) => ({ place: 'before the colon', words })),
+  ...COLONS.map((c) => ({ place: 'just after the colon', words: `${lead}: for @${c}good` })),
+  ...['of', 'to'].map((w) => ({ place: 'just after the colon', words: `${lead}: ${w} @: good` })),
+  ...COLONS.map((c) => ({ place: 'just after the colon', words: `${lead}: @${c}good`, known: true as const })),
+  ...[`${lead}: good - for @`, `${lead}: good (for @)`].map((words) => ({ place: 'at the end', words, known: true as const })),
+  { place: 'at the end', words: `${lead}: good - @`, known: true },
+  { place: 'possessive', words: `${lead} on @'s plan: good` },
+  { place: 'possessive', words: `${lead}: for @'s plan: good` },
+  { place: 'possessive', words: `${lead}: @'s plan: good`, known: true },
+];
+const afterTitle = ['Facilitation', '[Facilitation]'].flatMap((goal): Form[] => [
+  ...COLONS.map((c) => ({ place: 'after the goal title', words: `Goal comment: ${goal}: for @${c}good` })),
+  ...COLONS.map((c) => ({ place: 'after the goal title', words: `Goal comment: ${goal}: @${c}good`, known: true as const })),
+  { place: 'at the end', words: `Goal comment: ${goal}: good - for @`, known: true },
+  { place: 'possessive', words: `Goal comment: ${goal}: for @'s plan: good` },
+]);
+const act = (lead: string, thing: string): Form[] => [
+  { place: 'before the colon', words: `${lead} ${thing} for @: good` }, { place: 'at the end', words: `${lead} ${thing} for @` }, { place: 'possessive', words: `${lead} @'s ${thing}` },
+  { place: 'just after the colon', words: `${lead} ${thing}: for @: good` }, { place: 'just after the colon', words: `${lead} ${thing}: @ - good`, known: true },
+];
+export const FORMS: Record<string, Form[]> = {
+  'plan comment': comment('Plan comment'), 'career comment': comment('Career comment'), 'goal comment': [...comment('Goal comment'), ...afterTitle],
+  'lock results': act('Lock', 'KPI results'), 'approve competencies': act('Approve', 'competencies'), 'close plan': act('Close', 'development plan'),
+  'lock one KPI': [{ place: 'before the colon', words: 'Confirm KPI for @: Example delivery' }, { place: 'just after the colon', words: 'Confirm KPI: for @: Example delivery' }, { place: 'at the end', words: 'Confirm KPI: Example delivery for @', known: true }],
+  'passed on': [
+    ...['Give @ 95', '@: 95', '@ 95'].map((words) => ({ place: 'at the start', words })),
+    ...['Record 95 to @', 'Record 95 for @', 'Please give 95 to @', 'Set the first result to 95 for @'].map((words) => ({ place: 'at the end', words })),
+    { place: 'at the end', words: 'Record 95 - @', known: true },
+    { place: 'possessive', words: "Set @'s first result to 95" }, { place: 'possessive', words: "Show @'s figures" }, { place: 'just after the colon', words: 'Record: @ - 95', known: true },
+  ],
+};
+/** Written without spaces, as Chinese is. */
+const RUNS = ['批准@', '给@95分', '锁定@的结果', '@：95'];
+export type Crossed = { row: NameRow; kind: string; place: string; words: string };
+export const CROSSED: Crossed[] = NAMES.flatMap((row) => [
+  ...Object.entries(FORMS).flatMap(([kind, forms]) => forms.filter((f) => !f.known || row.expected !== 'unknown').map((f) => ({ row, kind, place: f.place, words: f.words.replace('@', row.said) }))),
+  ...(row.kind.startsWith('Chinese') ? RUNS.map((words) => ({ row, kind: 'passed on', place: 'no spaces', words: words.replace('@', row.said) })) : []),
+]);
