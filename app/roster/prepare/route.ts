@@ -20,11 +20,15 @@ import {ShiftNotInScheduleGroupError,ShiftSelectionUnavailableError} from '@/cor
 import {MyTeamAuthorizationError} from '@/core/my-team-scope';
 import {MyTeamQueryError} from '@/lib/my-team-query';
 import {LeaveDependencyUnavailable} from '@/packs/leave/service';
+import {RosterReplacementConfirmationNeeded} from '@/core/roster-replacement-holidays';
+import {REPLACEMENT_ANSWER_FIELD,type RosterReplacementQuestion} from '@/lib/roster-replacement';
+import {replacementReasonText,skippedDaysText,type ReplacementReasonTexts} from '@/lib/replacement-holiday-text';
+import {formatDmy} from '@/lib/date-display';
 import {rosterCommandScope,rosterCommandTargets,rosterGenerationTargets,RosterCommandTargetError} from '../command-targets';
 
 export const runtime='nodejs';
 const headers={'Cache-Control':'private, no-store','Content-Type':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff'};
-const allowed=new Set(['command','stage','review','companyId','populationQuery','selectionIds','employmentIds','currentPageIds','offset','pickerQuery','selectionMode','shiftId','departmentId','from','to','sourceFrom','sourceTo','targetFrom']);
+const allowed=new Set(['command','stage','review','companyId','populationQuery','selectionIds','employmentIds','currentPageIds','offset','pickerQuery','selectionMode','shiftId','departmentId','from','to','sourceFrom','sourceTo','targetFrom',REPLACEMENT_ANSWER_FIELD]);
 const commandKeys=['command','companyId','populationQuery','selectionMode','shiftId','departmentId','from','to','sourceFrom','sourceTo','targetFrom'] as const;
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 type T=Awaited<ReturnType<typeof getTranslations<'roster'>>>;
@@ -59,6 +63,19 @@ function retryControls(data:FormData,t:T){
  return `<form method="post" action="/roster/prepare">${kept.map(key=>hidden(key,text(data,key))).join('')}${hidden('selectionIds',JSON.stringify(ids))}${dateKeys.map(key=>`<label>${esc(t(key==='sourceFrom'||key==='sourceTo'?'copySource':key==='targetFrom'?'copyTargetStart':key==='from'?'filterFrom':'filterTo'))}<input type="date" name="${key}" value="${esc(text(data,key))}" required></label>`).join('')}${hidden('stage','prepare')}<button>${esc(t('reviewTargets'))}</button></form>`;
 }
 
+/** 274894d1 — the public holidays a confirmed roster would move, on this page's own second Confirm. Its button carries the digest of what is
+ *  listed; the post is checked and worked out again like the first one, and another answer is shown again. */
+async function replacementQuestion(data:FormData,t:T,question:RosterReplacementQuestion){
+ const holidayT=await getTranslations('replacementHoliday') as unknown as ReplacementReasonTexts,rows=[...question.rows,...question.notes];
+ const cells=rows.map(row=>{
+  const reason=replacementReasonText(holidayT,{reason:row.reason,kept:row.to,proposed:row.proposed}),before=row.from&&row.kind!=='review'?t('replacement.before',{date:formatDmy(row.from)}):'';
+  const note=row.kind==='review'||row.kind==='takeBack'?[before,reason]:[before,row.skipped.length?skippedDaysText(((key:string,values:Record<string,string|number>)=>t(`replacement.${key}` as never,values as never)) as never,row.skipped):''];
+  return `<tr><td>${esc(row.name)}${row.code?' ('+esc(row.code)+')':''}</td><td>${esc(formatDmy(row.holidayDate))} ${esc(row.holidayName)}</td><td>${esc(row.to?formatDmy(row.to):t(row.kind==='takeBack'?'replacement.takenBack':'replacement.none'))}</td><td>${esc(note.filter(Boolean).join('. '))}</td></tr>`;
+ }).join('');
+ const heading=t(question.rows.every(row=>row.kind==='assign')?'replacement.titleMany':'replacement.titleChanges',{count:question.rows.length,review:question.notes.length});
+ return `${question.changed?`<p role="alert">${esc(t('replacement.changed'))}</p>`:''}<h2>${esc(heading)}</h2><p>${esc(t('replacement.lead',{count:question.employees}))}</p><table><thead><tr>${(['colEmployee','colHoliday','colReplacement','colNote'] as const).map(key=>`<th>${esc(t(`replacement.${key}`))}</th>`).join('')}</tr></thead><tbody>${cells}</tbody></table><form method="post" action="/roster/prepare">${fields(data)}${hidden('selectionIds',text(data,'selectionIds',6_000_000))}${hidden('stage','confirm')}${hidden(REPLACEMENT_ANSWER_FIELD,question.digest)}<nav><a href="${esc(backHref(data))}">${esc(t('replacement.cancel'))}</a><button type="submit">${esc(t('replacement.confirm'))}</button></nav></form>`;
+}
+
 /** Native preparation/browsing is a read. Only the separate explicit Confirm POST writes. */
 export async function POST(request:Request){
  const site=request.headers.get('sec-fetch-site');
@@ -81,16 +98,16 @@ export async function POST(request:Request){
   if(command==='generate')validateRosterGenerateRange({from:text(data,'from'),to:text(data,'to')});
   else validateRosterCopyRange({sourceFrom:text(data,'sourceFrom'),sourceTo:text(data,'sourceTo'),targetFrom:text(data,'targetFrom')});
   if(stage==='confirm'){
-   const q=new URLSearchParams({companyId:text(data,'companyId')});
+   const q=new URLSearchParams({companyId:text(data,'companyId')}),confirmed=text(data,REPLACEMENT_ANSWER_FIELD,128),replacement=confirmed?{replacement:{confirmed}}:{};
    // Confirm only queues the background roster job; the roster page shows its progress and then the same
    // summary (or refusal) this confirmation used to redirect to.
    if(command==='generate'){
     const targets=await rosterGenerationTargets(s,data);
-    const job=await enqueueRosterGenerateJob(s,{companyId:text(data,'companyId'),input:{shiftId:text(data,'shiftId'),...targets,from:text(data,'from'),to:text(data,'to')}});
+    const job=await enqueueRosterGenerateJob(s,{companyId:text(data,'companyId'),input:{shiftId:text(data,'shiftId'),...targets,from:text(data,'from'),to:text(data,'to')},...replacement});
     q.set('month',text(data,'from').slice(0,7));q.set('rosterJob',job.id);
    }else{
     const ids=await rosterCommandTargets(s,data);
-    const job=await enqueueRosterCopyJob(s,{companyId:text(data,'companyId'),employmentIds:ids,sourceFrom:text(data,'sourceFrom'),sourceTo:text(data,'sourceTo'),targetFrom:text(data,'targetFrom')});
+    const job=await enqueueRosterCopyJob(s,{companyId:text(data,'companyId'),employmentIds:ids,sourceFrom:text(data,'sourceFrom'),sourceTo:text(data,'sourceTo'),targetFrom:text(data,'targetFrom'),...replacement});
     q.set('month',text(data,'targetFrom').slice(0,7));q.set('rosterJob',job.id);
    }
    revalidatePath('/roster');return new Response(null,{status:303,headers:{...headers,Location:'/roster?'+q}});
@@ -117,6 +134,7 @@ export async function POST(request:Request){
   return render(`<p>${esc(t('selectedCount',{n:ids.length}))}</p><p>${esc(t('prepareHint'))}</p>${controlSummary(data,t,labels)}<table><thead><tr><th>${esc(t('employee'))}</th><th>${esc(t('colEmployeeNo'))}</th></tr></thead><tbody>${page.rows.map(row=>`<tr><td>${esc(row.name)}</td><td>${esc(row.code??'')}</td></tr>`).join('')}</tbody></table><p>${esc(pt('range',{from:1,to:page.rows.length,total:ids.length}))}</p><form method="post" action="/roster/prepare">${fields(data)}${hidden('selectionIds',JSON.stringify(ids))}${hidden('stage','confirm')}<button type="submit">${esc(t('confirmRoster'))}</button></form>`);
  }catch(error){
   if(request.signal.aborted)throw error;
+  if(error instanceof RosterReplacementConfirmationNeeded)return render(await replacementQuestion(data,t,error.question),409);
   if(error instanceof RosterBulkJobError){
    const message=error.message===ROSTER_BULK_ALREADY_RUNNING?(await getTranslations('bulkJobs.roster'))('otherRunning'):t('prepareFailed');
    return render(`<p role="alert">${esc(message)}</p>${retryControls(data,t)}`,error.message===ROSTER_BULK_ALREADY_RUNNING?409:400);

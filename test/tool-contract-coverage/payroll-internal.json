@@ -19,6 +19,7 @@
  "assertTxnDatesWithinEmploymentTx",
  "attendanceDeductionItemsTx",
  "attendanceDeductionLines",
+ "attendancePayrollHeldReaderTx",
  "bindPayFormulaRuleTx",
  "calendarWindowFor",
  "capturePayrollProcessingInputsTx",

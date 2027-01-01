@@ -5,6 +5,7 @@ import type {ToolInternalRule} from '../../core/tool-contract';
 export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'A composition variant: it runs only inside a transaction its caller already holds, so no tool call can run it on its own.',names:[
   'applyLeavePayrollEffectsTx','applySubmissionImportChunkTx','assertNoExcludedOvertimeCashTx','assertNoHeldOvertimeDaysTx','assertNoPendingPayComponentsTx',
+  'attendancePayrollHeldReaderTx',
   'assertOvertimeCashInsideTenureTx','assertPayFormulaDraftAuthorTx','assertReviewedPayrollScopeCompanyTx','assertTxnDatesWithinEmploymentTx',
   'bindPayFormulaRuleTx','capturePayrollProcessingInputsTx','captureSelectiveReprocessInputsTx','checkIndividualTxnRowsTx','closeReviewedPayrollBatchTx','closedOvertimeDatesTx',
   'completeFullGenerationTx','completePayrollProcessingTx','confirmPayrollHistoryUploadTx','consumeClosedRunChangesTx','consumeRecalcPendingTx',

@@ -1,40 +1,66 @@
-import { formatDmyTime } from '@/lib/date-display';
+/** 274894d1 — Replacement public holidays: the rule, the check of existing records after it was saved, and the list of every public holiday
+ *  that falls on a rest day. Administrators only; each reader checks the caller again and answers for the employees they administer. */
 import Link from 'next/link';
 import {getTranslations} from 'next-intl/server';
-import {scopedAdmin} from '@/lib/scope';
-import {allowedCompanies} from '@/core/read';
-import {isRoleCovered} from '@/core/admin-company-scope';
-import {listReplacementHolidayPolicies} from '@/core/holiday-replacements';
-import {replacementHolidayReviewRows,replacementHolidayHistory} from '@/core/holiday-replacement-read';
-import {todayInKualaLumpur} from '@/lib/hr-date';
 import {AttendanceSettingsNavigation} from '@/components/attendance-settings-navigation';
-import {AttendanceSettingsActionForm,AttendanceSettingsSaveButton} from '@/components/attendance-settings-action-form';
-import {Card,ErrorBanner,Field,PageHeader,btnPrimary,inputCls,pageWideCls,tableWrapCls,theadCls,tbodyCls,thCls} from '@/components/ui';
+import {BulkJobWatch} from '@/components/bulk-job-watch';
+import {DatabaseErrorText} from '@/components/database-error-text';
+import {Pager} from '@/components/pager';
+import {Card,EmployeeCode,PageHeader,pageWideCls} from '@/components/ui';
+import {isRoleCovered} from '@/core/admin-company-scope';
+import {allowedCompanies} from '@/core/read';
+import {replacementCaseHistory,replacementCasesPage} from '@/core/replacement-holiday-cases';
+import {replacementRuleView,type ReplacementRuleView} from '@/core/replacement-holiday-rule';
+import {formatDmy} from '@/lib/date-display';
+import {DEFAULT_PAGE_SIZE,keysetPageState,parseKeysetPageQuery} from '@/lib/pagination';
+import {replacementHistoryId,replacementListFilters,replacementListParams,replacementListYears} from '@/lib/replacement-holiday-list';
+import {REPLACEMENT_LIST_PATH} from '@/lib/roster-replacement';
+import {scopedAdmin} from '@/lib/scope';
 import {adjustReplacementAction,saveReplacementPolicyAction} from './actions';
-export default async function ReplacementHolidayPage({searchParams}:{searchParams:Promise<{company?:string;error?:string;toast?:string;saveAck?:string;history?:string}>}){
+import {ReplacementCases} from './case-list';
+import {ReplacementRulePanel} from './rule-panel';
+
+/** The check of a large organisation takes many minutes: its page is drawn again less often than a job's. */
+const CHECK_WATCH_MS=15_000;
+
+export default async function ReplacementHolidayPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const {s,scopeIds}=await scopedAdmin(),sp=await searchParams,t=await getTranslations('replacementHoliday');
- const companies=(await allowedCompanies(s)).filter(c=>isRoleCovered(c)&&scopeIds.includes(c.id));
- const selected=companies.find(c=>c.id===sp.company)??companies[0];
- const [policies,review]=selected?await Promise.all([listReplacementHolidayPolicies(s,[selected.id]),replacementHolidayReviewRows(s,selected.id)]):[[],{rows:[],failures:[]}];
- const history=sp.history&&review.rows.some(r=>r.allocation.id===sp.history)?await replacementHolidayHistory(s,sp.history):[];
- const status={allocated:t('allocated'),review:t('review'),not_required:t('notRequired')};
- const reasons:Record<string,string>={public_holiday_on_rest:t('reasonRest'),policy_unconfirmed:t('reasonPolicy'),jurisdiction_unclear:t('reasonJurisdiction'),source_unconfirmed:t('reasonSource'),source_collision_unclear:t('reasonCollision'),company_coverage_unknown:t('reasonCoverage'),historical_schedule_policy_unknown:t('reasonHistoricalSchedule'),assignment_missing:t('reasonCoverage'),assignment_ambiguous:t('reasonCoverage'),employment_unavailable:t('reasonCoverage'),assignment_company_changed:t('reasonCompany'),outside_tenure:t('reasonTenure'),unknown_schedule:t('reasonSchedule'),unknown_weekly_rest:t('reasonSchedule'),search_exhausted:t('reasonExhausted'),payroll_protected:t('reasonPayroll'),recorded_attendance:t('reasonAttendance'),employment_company_changed:t('reasonCompany'),source_no_longer_applicable:t('reasonSourceChanged'),source_date_changed:t('reasonSourceDate'),manual_adjustment:t('manual'),manual_retained:t('manual'),automatic_released:t('automatic'),original_working_day:t('reasonWork'),original_off_day:t('reasonOff'),not_designated_weekly_rest:t('reasonNotRest')};
- return <div className={pageWideCls}><AttendanceSettingsNavigation/><PageHeader title={t('title')} description={t('description')} back={{href:'/admin/holidays',label:t('back')}}/><ErrorBanner message={sp.error}/>{sp.toast&&<p role="status" className="text-sm text-muted-foreground">{sp.toast}</p>}
- <form method="get" className="flex flex-wrap items-end gap-3"><Field label={t('company')}><select name="company" defaultValue={selected?.id??''} className={inputCls}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field><button className={btnPrimary}>{t('show')}</button></form>
- {!selected?<Card className="p-6 text-sm text-muted-foreground">{t('noCompany')}</Card>:<>
- <Card className="space-y-4 p-4"><h2 className="text-sm font-semibold">{t('policy')}</h2><p className="text-xs text-muted-foreground">{t('policyHint')}</p>
- <AttendanceSettingsActionForm submitAction={saveReplacementPolicyAction} data-attendance-save-scope="" data-attendance-saved-receipt={sp.saveAck} className="space-y-4"><input type="hidden" name="companyId" value={selected.id}/>
- <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Field label={t('effective')}><input type="date" name="effectiveFrom" defaultValue={todayInKualaLumpur()} min={todayInKualaLumpur()} required className={inputCls}/></Field>
- <Field label={t('regime')}><select name="regime" required defaultValue="" className={inputCls}><option value="">{t('choose')}</option><option value="MY_EA_60D">{t('ea')}</option><option value="MY_SABAH_103">{t('sabah')}</option><option value="company_confirmed">{t('companyRule')}</option></select></Field>
- <Field label={t('restMode')}><select name="restMode" required defaultValue="last_weekly_rest" className={inputCls}><option value="last_weekly_rest">{t('lastRest')}</option><option value="scheduled_rest">{t('allRest')}</option></select></Field>
- <Field label={t('searchDays')}><input type="number" name="searchDays" min="1" max="366" defaultValue="366" required className={inputCls}/></Field></div>
- <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="halfEligible" value="1" className="mt-1 accent-primary"/>{t('half')}</label>
- <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="confirmed" value="1" className="mt-1 accent-primary"/>{t('confirm')}</label>
- <Field label={t('basis')}><textarea name="reason" minLength={3} maxLength={2000} required className={inputCls}/></Field><AttendanceSettingsSaveButton className={btnPrimary}>{t('publish')}</AttendanceSettingsSaveButton></AttendanceSettingsActionForm>
- {policies.length>0&&<details><summary className="cursor-pointer text-sm">{t('policyHistory')}</summary><ul className="mt-3 space-y-2 text-xs text-muted-foreground">{policies.map(p=><li key={p.id}>{p.effectiveFrom} · {p.regime==='MY_EA_60D'?t('ea'):p.regime==='MY_SABAH_103'?t('sabah'):t('companyRule')} · {p.confirmed?t('confirmed'):t('unconfirmed')} · {p.reason}</li>)}</ul></details>}</Card>
- {review.failures.map(f=><Card key={f.employmentId} className="space-y-2 p-4"><p className="text-sm font-medium">{f.name}</p>{f.error&&<ErrorBanner message={f.error}/>} {f.calendarConflicts.length>0&&<><p className="text-xs text-muted-foreground">{t('calendarReview')}</p><p className="text-xs tabular-nums">{f.calendarConflicts.map(c=>c.date).join(', ')}</p></>}</Card>)}
- <Card><div className="space-y-1 p-4"><h2 className="text-sm font-semibold">{t('cases')}</h2><p className="text-xs text-muted-foreground">{t('caseHint')}</p></div>{review.rows.length===0?<p className="p-6 text-sm text-muted-foreground">{t('empty')}</p>:<div className={tableWrapCls}><table className="w-full text-left text-sm"><thead className={theadCls}><tr>{[t('employee'),t('original'),t('replacement'),t('status'),t('adjust')].map(label=><th key={label} className={thCls}>{label}</th>)}</tr></thead><tbody className={tbodyCls}>{review.rows.map(({allocation:r,name,employeeCode,currentSourceDate,coverageReason})=><tr key={r.id}><td className="px-4 py-3 align-top">{name}<span className="block text-xs text-muted-foreground">{employeeCode}</span></td><td className="px-4 py-3 align-top">{r.sourceDate}<span className="block text-xs text-muted-foreground">{r.sourceName}</span>{currentSourceDate!==r.sourceDate&&<span className="block text-xs text-muted-foreground">{t('updatedOriginal')}: {currentSourceDate}</span>}</td><td className="px-4 py-3 align-top">{r.replacementDate??'—'}{r.proposedDate&&<span className="block text-xs text-muted-foreground">{t('proposed')}: {r.proposedDate}</span>}</td><td className="px-4 py-3 align-top"><span className="font-medium">{coverageReason?t('review'):status[r.status]}</span><p className="mt-1 max-w-xs text-xs text-muted-foreground">{reasons[coverageReason??r.reason]??t('reasonReview')}{r.manual&&!['manual_adjustment','manual_retained'].includes(coverageReason??r.reason)&&` · ${t('manual')}`}</p><Link href={`/admin/holidays/replacements?company=${selected.id}&history=${r.id}#history`} className="mt-2 inline-block text-xs underline">{t('history')}</Link></td><td className="min-w-64 px-4 py-3 align-top"><details><summary className="cursor-pointer text-xs">{t('adjust')}</summary><AttendanceSettingsActionForm submitAction={adjustReplacementAction} data-attendance-save-scope="" data-attendance-saved-receipt={sp.saveAck} className="mt-3 space-y-3"><input type="hidden" name="allocationId" value={r.id}/><input type="hidden" name="companyId" value={selected.id}/><Field label={t('replacement')}><input type="date" name="date" defaultValue={r.proposedDate??r.replacementDate??''} className={inputCls}/></Field><Field label={t('policy')}><select name="policyId" defaultValue={r.policyId??''} className={inputCls}><option value="">{t('choose')}</option>{policies.filter(p=>p.confirmed&&p.effectiveFrom<=todayInKualaLumpur()).map(p=><option key={p.id} value={p.id}>{p.effectiveFrom} · {p.regime==='MY_EA_60D'?t('ea'):p.regime==='MY_SABAH_103'?t('sabah'):t('companyRule')}</option>)}</select></Field><Field label={t('basis')}><textarea name="reason" required minLength={3} maxLength={2000} className={inputCls}/></Field><div className="flex flex-wrap gap-2"><AttendanceSettingsSaveButton name="intent" value="adjust" className={btnPrimary}>{t('save')}</AttendanceSettingsSaveButton><AttendanceSettingsSaveButton name="intent" value="waive" className="text-xs underline">{t('waive')}</AttendanceSettingsSaveButton>{r.manual&&<AttendanceSettingsSaveButton name="intent" value="release" className="text-xs underline">{t('release')}</AttendanceSettingsSaveButton>}</div></AttendanceSettingsActionForm></details></td></tr>)}</tbody></table></div>}</Card>
- {history.length>0&&<Card className="p-4" id="history"><h2 className="text-sm font-semibold">{t('history')}</h2><ul className="mt-3 space-y-3 text-xs">{history.map(h=>{const snapshot=h.snapshot as {after?:{sourceDate?:string;replacementDate?:string|null;reason?:string;manualReason?:string|null}};return <li key={h.id}>{formatDmyTime(h.createdAt)} · {snapshot.after?.sourceDate} → {snapshot.after?.replacementDate??'—'} · {reasons[snapshot.after?.reason??'']??t('reasonReview')}{snapshot.after?.manualReason&&<p className="mt-1 text-muted-foreground">{snapshot.after.manualReason}</p>}</li>;})}</ul></Card>}
- </>}
+ const allowed=(await allowedCompanies(s)).filter(isRoleCovered),companies=allowed.filter(company=>scopeIds.includes(company.id)).map(company=>({value:company.id,label:company.name}));
+ const header=<><AttendanceSettingsNavigation/><PageHeader title={t('title')} description={t('description')} back={{href:'/admin/holidays',label:t('back')}}/></>;
+ if(!companies.length)return <div className={pageWideCls}>{header}<Card className="p-6 text-sm text-muted-foreground">{t('noCompany')}</Card></div>;
+ const {company,...rest}=replacementListFilters(sp),filters={...rest,...(companies.some(own=>own.value===company)?{company}:{})};
+ const one=(key:string)=>typeof sp[key]==='string'?sp[key]:undefined;
+ const query=parseKeysetPageQuery({page:one('page'),size:one('size'),after:one('after'),before:one('before'),last:one('last'),count:one('count')});
+ const asked=replacementHistoryId(sp);
+ const [view,list,history]=await Promise.all([
+  replacementRuleView(s),
+  replacementCasesPage(s,{search:filters.q,result:filters.result,year:filters.year,companyIds:filters.company?[filters.company]:companies.length===allowed.length?null:companies.map(own=>own.value)},query),
+  asked?replacementCaseHistory(s,asked):null,
+ ]);
+ const starts=view?[...view.organisation.versions,...view.own.flatMap(own=>own.state.versions)].map(version=>version.effectiveFrom):[];
+ return <div className={pageWideCls}>{header}
+  {view&&<><ReplacementRulePanel view={view} companies={companies} save={saveReplacementPolicyAction}/><ExistingRecords progress={view.progress} shown={starts.length>0}/></>}
+  <ReplacementCases rows={list.rows} filters={filters} companies={companies} years={view?replacementListYears(view.today,starts,filters.year):[]} size={query.size===DEFAULT_PAGE_SIZE?'':String(query.size)} history={history} adjust={adjustReplacementAction}>
+   <Pager basePath={REPLACEMENT_LIST_PATH} params={replacementListParams(filters)} state={keysetPageState(query,list,list.rows.map(row=>row.id))}/>
+  </ReplacementCases>
  </div>;
+}
+
+/** How far the check of existing records is, and the employees somebody has to look at. */
+async function ExistingRecords({progress,shown}:{progress:ReplacementRuleView['progress'];shown:boolean}){
+ const t=await getTranslations('replacementHoliday.check');
+ return <>
+  {shown&&<Card className="space-y-3 p-4" data-replacement-check={progress.active?'running':'done'}>
+   <BulkJobWatch running={progress.active} everyMs={CHECK_WATCH_MS}/>
+   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h2 id="replacement-check" className="text-base font-semibold">{t(progress.active?'title':'done')}</h2>
+    <p className="text-sm tabular-nums text-muted-foreground">{t('count',{checked:progress.checked,employees:progress.employees})}</p></div>
+   <progress aria-labelledby="replacement-check" max={Math.max(1,progress.employees)} value={progress.employees?progress.checked:1} className="block h-2.5 w-full overflow-hidden rounded-full accent-primary"/>
+   <p className="text-xs text-muted-foreground">{t('hint')}</p>
+  </Card>}
+  {progress.attention.length>0&&<Card className="p-4" data-replacement-attention=""><h2 className="text-base font-semibold">{t('attention')}</h2>
+   <ul className="mt-2 divide-y divide-border text-sm">{progress.attention.map(row=><li key={row.employmentId} className="space-y-1 py-2"><p className="font-medium">{row.name} <EmployeeCode code={row.code}/></p>
+    {row.error&&<p className="text-destructive">{t('failed')} <DatabaseErrorText message={row.error}/></p>}
+    {row.days.length>0&&<p className="text-muted-foreground">{t('conflict')} {row.days.map((day,index)=><span key={day}>{index>0?', ':''}<Link href={`/attendance/individual/${day}?emp=${encodeURIComponent(row.employmentId)}`} prefetch={false} className="whitespace-nowrap font-medium text-primary underline underline-offset-4">{formatDmy(day)}</Link></span>)}</p>}</li>)}</ul>
+   {progress.unsettled>progress.attention.length&&<p className="mt-2 text-sm text-muted-foreground">{t('moreEmployees',{count:progress.unsettled-progress.attention.length})}</p>}</Card>}
+ </>;
 }

@@ -84,9 +84,13 @@ export function RosterEditDates({ dates, initial }: { dates: EditDate[]; initial
 
       {/* The past-date warning the grid asks with window.confirm. On a screen there is room to SAY it
           rather than interrupt with it, and it updates as dates are ticked. */}
-      {pastPicked > 0 && (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-300">
-          {t('pastWarning', { count: pastPicked })}
+      {dates.some((d) => d.past) && (
+        // 274894d1 — its room is kept from the start, so the shift and Apply below do not move when the first past date is ticked.
+        <p
+          aria-hidden={pastPicked === 0 || undefined}
+          className={`rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-300 ${pastPicked === 0 ? 'invisible' : ''}`}
+        >
+          {t('pastWarning', { count: Math.max(1, pastPicked) })}
         </p>
       )}
     </div>
