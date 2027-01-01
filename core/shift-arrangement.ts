@@ -30,7 +30,8 @@
 import { and, asc, desc, eq, ilike, isNull, or } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
-import { assertAttendanceOpenFromTx } from './attendance-close-guard';
+import { formatDmy } from '../lib/date-display';
+import { assertAttendanceOpenFromTx, AttendanceClosedError, closedAttendanceDaysTx } from './attendance-close-guard';
 import { lockLeaveDependenciesWaitTx } from '../packs/leave/service';
 import { lockAccessConfigurationTx } from './access-configuration-lock';
 // 8cd601d0 — `attendanceRule` is the SCHEDULE GROUP table (870b79e2 named it; there is no second table
@@ -93,6 +94,17 @@ export class ShiftBackInsertError extends Error {
       `This employee already has a shift change dated ${lastEffectiveFrom}. A change dated before that one cannot be added yet.`,
     );
     this.name = 'ShiftBackInsertError';
+  }
+}
+
+/**
+ * 77cc26d7 — no effective date was given, so the newest entry would be replaced from its own start, perhaps years ago, and attendance has
+ * been closed since. Unlocking all of it is the wrong advice: the new shift needs a date of its own.
+ */
+export class ShiftNeedsEffectiveDateError extends Error {
+  constructor(readonly closedUpTo: string) {
+    super(`Attendance is closed up to ${formatDmy(closedUpTo)}. Enter an effective date after it for the new shift.`);
+    this.name = 'ShiftNeedsEffectiveDateError';
   }
 }
 
@@ -216,8 +228,13 @@ export async function assignEmployeeShiftDated(
     }
 
     await assertShiftsAllowedForEmploymentsTx(tx, [{ employmentId: p.employmentId, shiftId, shiftDate:effectiveFrom }]);
-    // 77cc26d7 — the shift of a date whose attendance HR closed stays as it is. The new entry decides every date from its own on.
-    await assertAttendanceOpenFromTx(tx, p.employmentId, effectiveFrom, null);
+    // 77cc26d7 — the shift of a date whose attendance HR closed stays as it is. The new entry decides every date from its own on. Saving
+    // the newest entry again as it is changes no date: nothing is written then, and nothing is refused.
+    const closed = (await closedAttendanceDaysTx(tx, { employmentIds: [p.employmentId], from: effectiveFrom, to: '9999-12-31' })).map(day => day.date);
+    if (closed.length) {
+      if (last && effectiveFrom === last.validFrom && p.shiftType === last.shiftType && shiftId === last.shiftId) return { id: p.employmentId, effectiveFrom };
+      throw p.effectiveFrom ? new AttendanceClosedError(closed) : new ShiftNeedsEffectiveDateError(closed[closed.length - 1]);
+    }
 
     if (last && effectiveFrom === last.validFrom) {
       // SAME DATE ⇒ REPLACE. Supersede FIRST so the row leaves the partial unique index

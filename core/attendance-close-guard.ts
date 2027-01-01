@@ -48,7 +48,7 @@ export async function assertAttendanceOpenFromTx(tx:Tx,employmentId:string,from:
 }
 
 /** Leave that changed on closed dates (D3): allowed, and noted on each of them. The one call Leave makes. Returns how many dates were noted. */
-export async function markClosedAttendanceLeaveTx(tx:Tx,action:'approval'|'charged_import'|'cancellation'|'replacement',changes:readonly {requestId:string;dates:readonly string[]}[]):Promise<number>{
+export async function markClosedAttendanceLeaveTx(tx:Tx,action:'approval'|'import'|'cancellation'|'replacement',changes:readonly {requestId:string;dates:readonly string[]}[]):Promise<number>{
  if(!changes.length)return 0;
  const [row]=await tx.execute<{marked:number}>(sql`select app.mark_closed_attendance_leave(${action},${JSON.stringify(changes)}::text::jsonb) as marked`);
  return Number(row?.marked??0);

@@ -126,7 +126,7 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
     }
   }
   // 77cc26d7 (D3) — leave may change on a date whose attendance is closed: the date is marked for HR, its stored result stays.
-  if (p.action !== 'paid_setting') await markClosedAttendanceLeaveTx(tx, p.action, requests.map(({ id, start, end }) => ({ requestId: id,
+  if (p.action !== 'paid_setting') await markClosedAttendanceLeaveTx(tx, p.action === 'charged_import' ? 'import' : p.action, requests.map(({ id, start, end }) => ({ requestId: id,
     dates: p.changedDates?.get(id) ?? approvedDates.get(id) ?? datesBetween(start, end) })));
   return hits;
 }

@@ -25,6 +25,7 @@ import {saveEmploymentHolidayCalendarAssignment} from '../core/holiday-calendar-
 import {reconcileReplacementHolidaysTx} from '../core/holiday-replacements';
 import {adminCancelLeave,decideLeave,requestLeave} from '../core/leave';
 import {setLeaveApprovalPolicy} from '../core/leave-approval-policy';
+import {commitLeaveHistoryImport} from '../core/leave-history-import';
 import {createMovementEvent} from '../core/movement';
 import {setReportingLine} from '../core/org';
 import {addPayrollExclusion} from '../core/payroll-exclusion';
@@ -175,6 +176,21 @@ describe('77cc26d7 · HR changes a closed date',()=>{
   await refusedThenDone(()=>removeShiftArrangement(f.ctx,{employmentId:id,arrangementId:row.id}));
   await lockDates(f,id,[DATE]);await from(NEXT);
  },120_000);
+ it('16 · a dated shift saved again as it is writes nothing, and one without an effective date is told to give one after the closed dates',async()=>{
+  const other=(await createShift(f.ctx,{code:'DATED2',name:'Fictional second shift',startTime:'10:00',endTime:'19:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5]})).id,save=(shiftId:string,effectiveFrom:string|null,shiftType:'fixed'|'roster'='fixed')=>assignEmployeeShiftDated(f.ctx,{employmentId:id,shiftType,shiftId,effectiveFrom});
+  await save(other,may(4));await lockDates(f,id,[DATE,NEXT]);
+  const events=async()=>(await owner.db.select({id:s.domainEvent.id}).from(s.domainEvent).where(eq(s.domainEvent.eventType,'employment.shift-arrangement.assigned'))).length,before=await sources(),told=await events();
+  // The newest entry as it stands, with its date and without one.
+  for(const date of [may(4),null])expect(await save(other,date)).toEqual({id,effectiveFrom:may(4)});
+  expect(await sources()).toEqual(before);expect(await events()).toBe(told);
+  // Another shift or another kind: without a date it would replace the entry from its own start.
+  const needsDate={name:'ShiftNeedsEffectiveDateError',closedUpTo:NEXT,message:'Attendance is closed up to 07/05/2026. Enter an effective date after it for the new shift.'};
+  await expect(save(who.shiftId,null)).rejects.toMatchObject(needsDate);await expect(save(other,null,'roster')).rejects.toMatchObject(needsDate);
+  await expect(save(who.shiftId,may(4))).rejects.toMatchObject({name:'AttendanceClosedError',dates:[DATE,NEXT]});expect(await sources()).toEqual(before);
+  expect(await save(who.shiftId,may(8))).toEqual({id,effectiveFrom:may(8)});
+  // Nothing is closed from the newest entry on, so a save without a date replaces it as before.
+  expect(await save(other,null)).toEqual({id,effectiveFrom:may(8)});
+ },120_000);
  it('24 · a Replacement Credit for the closed date: added by HR, earned from the day, and reversed',async()=>{
   await setToilPolicy(f.ctx,{companyId:f.b.companyId,enabled:true,accrualBasis:'hours_worked',expiryDays:90,onExpiry:'lapse',allowFirstScheduleEligible:false,autoAccrueOnApproval:false,carryForwardAtYearEnd:false,employeeRequestEnabled:true});
   await refusedThenDone(()=>grantLeaveCredit(f.ctx,{employmentId:id,workedDate:SATURDAY,days:1,reason:'Fictional reason'}),closedRefusal(SATURDAY),[SATURDAY]);
@@ -240,11 +256,28 @@ describe('77cc26d7 · changes that stay allowed do not move what was stored',()=
   await decideLeave(manager,{leaveRequestId:waiting,decision:'approved'});
   expect(await entries(DATE)).toEqual(['closed','approval']);expect(await entries(NEXT),'an open date needs no note').toEqual([]);
   // The leave history import tells Payroll, and with it the closed date, through this one function.
-  await withTenant(f.ctx,tx=>markPayrollAfterLeaveApprovalTx(tx,waiting,'charged_import'));expect(await entries(DATE)).toEqual(['closed','approval','charged_import']);
+  await withTenant(f.ctx,tx=>markPayrollAfterLeaveApprovalTx(tx,waiting,'charged_import'));expect(await entries(DATE)).toEqual(['closed','approval','import']);
   await adminCancelLeave(f.ctx,{leaveRequestId:waiting,reason:'Fictional cancellation'});
-  expect(await entries(DATE)).toEqual(['closed','approval','charged_import','cancellation']);expect(stored(await storedRows(f.b.tenantId))).toEqual(stored(before));
+  expect(await entries(DATE)).toEqual(['closed','approval','import','cancellation']);expect(stored(await storedRows(f.b.tenantId))).toEqual(stored(before));
   // The manager who decided reads nothing of the close.
   expect(Array.from(await withTenant(manager,tx=>tx.select().from(s.attendanceCloseEvent)))).toEqual([]);
+ },240_000);
+
+ it('14 · leave taken before this system is noted on a closed date, also when the opening balances already have it: the day is a day of leave either way',async()=>{
+  const ruleId=await group(f,'Fictional history group');await savedSetting(f,{ruleId,from:may(1),absent:await daysItem(f)});who=await worker(f,{ruleId,name:'Fictional history'});id=who.employmentId;
+  const [{code}]=await owner.db.select({code:s.employment.employeeCode}).from(s.employment).where(eq(s.employment.id,id));
+  await owner.db.insert(s.leaveType).values({tenantId:f.b.tenantId,code:'PAIDH',name:'Fictional taken before',paid:true,counting:'working_days',allowNegativeBalance:true,maxNegativeBalance:'30',durations:['full_day']});
+  await present(f,id,{except:[DATE,NEXT]});expect(await closeNow(f.ctx,{companyIds:[f.b.companyId],employmentIds:[id],from:may(1),to:may(31)})).toMatchObject({employees:1,days:31});
+  const absent=async()=>(await live()).filter(([,category])=>category==='absent').map(([date])=>date);expect(await absent()).toEqual([DATE,NEXT]);
+  const before=await storedRows(f.b.tenantId),entries=async(date:string)=>(await attendanceCloseHistory(f.ctx,{employmentId:id,date})).map(entry=>entry.kind==='leave_changed'?entry.action:entry.kind);
+  const taken=(date:string,openingBalancesAreNet:boolean)=>commitLeaveHistoryImport(f.ctx,{openingBalancesAreNet,records:[{employee_no:code!,leave_reference:`FICT/${date}`,leave_code:'PAIDH',entitlement_year:'2026',leave_start_date:date,leave_end_date:date,number_of_day:'1',session:'',entry_date:may(1),submit_date:may(1),approved_date:may(1),remark:''}]});
+  const net=await taken(DATE,true);expect(net,JSON.stringify(net.errors)).toMatchObject({imported:1,failed:0});
+  expect(await owner.db.select().from(s.leaveLedger).where(and(eq(s.leaveLedger.employmentId,id),eq(s.leaveLedger.entryType,'debit')))).toEqual([]);
+  expect(await entries(DATE)).toEqual(['closed','import']);expect(await entries(NEXT)).toEqual(['closed']);
+  // The live reader no longer calls the day absent, which is what the note on the stored result is for.
+  expect(await absent()).toEqual([NEXT]);
+  const charged=await taken(NEXT,false);expect(charged,JSON.stringify(charged.errors)).toMatchObject({imported:1,failed:0});expect(await entries(NEXT)).toEqual(['closed','import']);
+  const {attendance_close_event:_was,...first}=before,{attendance_close_event:_is,...last}=await storedRows(f.b.tenantId);expect(last).toEqual(first);
  },240_000);
 });
 
