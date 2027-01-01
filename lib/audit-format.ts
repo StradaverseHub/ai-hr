@@ -208,6 +208,8 @@ const AGGREGATE_MODULE: Record<string, string> = {
   // than one per changed day. Without this it chips as 'Other' and the Attendance area filter cannot
   // find it, which the plan promised it would.
   'attendance-recompute': 'attendance',
+  // 77cc26d7 — closing attendance and unlocking it: one audit row for each close and one for each employee that was unlocked.
+  'attendance-close': 'attendance',
   // 23390097 — roster writes (single cell, row Edit, and one row per upload) carry before/after. Same
   // reason: the plan promises they appear under Attendance in the Audit Trail.
   'roster-assignment': 'attendance',

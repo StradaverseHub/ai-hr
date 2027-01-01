@@ -1,0 +1,150 @@
+/** Board 77cc26d7, step 2 — the two background jobs of closing attendance (migration 11230, default lane).
+ *
+ * attendance_close_check reads what would be stored for the chosen employees and dates, and why some employees cannot be closed yet
+ * (close-check.ts). It changes nothing but its own answer. HR reads it and confirms.
+ *
+ * attendance_close stores the answer of one check (close-store.ts): it marks the dates, waits for the writers that were already at work,
+ * and stores. Every step commits on its own and is small, so nobody waits for it. It can be stopped: who is closed stays closed, and the
+ * other dates are given back (settle, which also runs when the worker was gone or HR lost the access). Started again from the same check it
+ * closes only who is still open, so nothing is closed twice. One close runs at a time for a customer; the next one waits for its turn. */
+import {and,asc,eq,gte,isNull,lte,or,sql} from 'drizzle-orm';
+import type {SessionContext,Tx} from '../../db/client';
+import {actorOf,appendEvent} from '../../db/events';
+import {employment} from '../../db/schema';
+import {uuidArrayParam} from '../../db/sql-arrays';
+import type {BulkJobRow} from '../../core/bulk-job';
+import {BulkJobWaiting,isTransientBulkJobError,type BulkJobHandler,type BulkJobPrepared,type BulkJobRefused} from '../../core/bulk-job-worker';
+import {employedByAnyCompanyDuring} from '../../core/employment-company';
+import {withAttendanceTenant} from '../../core/module-gate';
+import {rosterUuidSet} from '../../core/roster-write-batches';
+import {ATTENDANCE_CLOSE_CHECK_JOB,ATTENDANCE_CLOSE_JOB,CLOSE_CHECK_VALID_HOURS,acceptedClocks,blockingItems,closeRangeProblem,onlyMissingClocks,type AcceptedClock,type CloseAttendanceResult,type CloseOpenItem} from '../../lib/attendance-close';
+import {AttendanceCloseRefused,assertMayCloseTx} from './close-access';
+import {checkAttendanceCloseTx} from './close-check';
+import {attendanceWritersTx,forgetOldCloseChecksTx,keepCloseCheckTx,markClosingTx,stillWritingTx,storeCloseTx,type StoredClose} from './close-store';
+
+export type CloseCheckInput={companyIds:string[];employmentIds?:string[];from:string;to:string};
+export type CloseInput={checkId:string;accept:AcceptedClock[]};
+/** Kept after the job: the kernel clears a finished job's input. */
+export type CloseCheckPlan={companyIds:string[];from:string;to:string};
+export type ClosePlan=CloseCheckPlan&{checkId:string;/** Employees of the check who have something open. */open:number;finished?:CloseAttendanceResult};
+
+const CHECK_EMPLOYEES=25,MARK_EMPLOYEES=150,STORE_EMPLOYEES=25;
+const batches=<T>(rows:readonly T[],size:number)=>Array.from({length:Math.ceil(rows.length/size)},(_,index)=>rows.slice(index*size,(index+1)*size));
+const label=(tx:Tx,kind:string,phase:string)=>tx.execute(sql`select set_config('application_name',${`aihr-bulk:${kind}:${phase}`},true)`);
+const refusedOf=(error:unknown):BulkJobRefused=>{if(error instanceof AttendanceCloseRefused)return {refused:error.message};throw error;};
+
+type Employees={employmentIds:string[]};
+export const attendanceCloseCheckJobHandler:BulkJobHandler<Employees>={
+ kind:ATTENDANCE_CLOSE_CHECK_JOB,mode:'per-step',chunkBudgetMs:150,maxStepsPerChunk:4,
+ phaseOf:()=>'checking',quietNotice:()=>true,
+ async prepare(ctx,job):Promise<BulkJobPrepared|BulkJobRefused>{
+  const {companyIds,employmentIds,from,to}=job.input as CloseCheckInput,problem=closeRangeProblem(from,to);
+  if(problem)return {refused:problem};
+  try{return await withAttendanceTenant(ctx,async tx=>{
+   await label(tx,ATTENDANCE_CLOSE_CHECK_JOB,'prepare');
+   await assertMayCloseTx(tx,ctx,companyIds);
+   const rows=await tx.select({id:employment.id}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),employmentIds?rosterUuidSet(employment.id,employmentIds):undefined,
+    employedByAnyCompanyDuring(companyIds,from,to),lte(employment.hiredOn,to),or(isNull(employment.terminatedOn),gte(employment.terminatedOn,from)))).orderBy(asc(employment.id));
+   return {steps:batches(rows.map(row=>row.id),CHECK_EMPLOYEES).map((ids,index)=>({kind:'check',rowNum:index+1,payload:{employmentIds:ids}})),plan:{companyIds,from,to} satisfies CloseCheckPlan,counters:{employees:rows.length}};
+  });}catch(error){return refusedOf(error);}
+ },
+ async beginChunkTx(tx,ctx,job){await assertMayCloseTx(tx,ctx,(job.plan as CloseCheckPlan).companyIds);},
+ async applyStepTx(tx,ctx,job,step){
+  const {companyIds,from,to}=job.plan as CloseCheckPlan,rows=await checkAttendanceCloseTx(tx,ctx,{employmentIds:step.payload.employmentIds,companyIds,from,to});
+  await keepCloseCheckTx(tx,ctx,job.id,rows);
+  const people=[...Map.groupBy(rows,row=>row.employmentId).values()],items=people.map(own=>own.flatMap(row=>row.openItems));
+  return {counters:{days:rows.reduce((sum,row)=>sum+row.days.length,0),ready:items.filter(own=>!own.length).length,missingClock:items.filter(own=>own.length&&onlyMissingClocks(own)).length,open:items.filter(own=>!onlyMissingClocks(own)).length,
+   // Every date is closed already.
+   closed:step.payload.employmentIds.length-people.length}};
+ },
+ async finalize(ctx,job,unit){
+  await withAttendanceTenant(ctx,async tx=>{await label(tx,ATTENDANCE_CLOSE_CHECK_JOB,'finalize');await unit.fenceTx(tx);await forgetOldCloseChecksTx(tx,ctx,CLOSE_CHECK_VALID_HOURS);});
+  return {result:{checkId:job.id}};
+ },
+};
+
+/** The check a close is made from: the creator's own, finished and not too old. */
+export async function usableCloseCheckTx(tx:Tx,checkId:string):Promise<{plan:CloseCheckPlan}>{
+ const [check]=await tx.execute<{state:string;plan:CloseCheckPlan|null;expired:boolean}>(sql`select state,plan,created_at<now()-make_interval(hours=>${CLOSE_CHECK_VALID_HOURS}) as expired from bulk_job where id=${checkId}::uuid and kind=${ATTENDANCE_CLOSE_CHECK_JOB}`);
+ if(!check||check.expired)throw new AttendanceCloseRefused('check_expired','This check can no longer be used. Check the attendance again before you close it.');
+ if(check.state!=='completed'||!check.plan)throw new AttendanceCloseRefused('check_unfinished','The check has not finished. Wait for it, or check the attendance again.');
+ return {plan:check.plan};
+}
+/** Who can be closed from a check: no open item, or only missing clockings that HR accepted, each with a remark. */
+export async function closableEmployeesTx(tx:Tx,ctx:SessionContext,checkId:string,accept:readonly AcceptedClock[]):Promise<{ready:string[];open:number}>{
+ const rows=await tx.execute<{employmentId:string;items:CloseOpenItem[];pending:boolean}>(sql`select c.employment_id::text as "employmentId",c.open_items as items,
+   jsonb_array_length(c.allowances)>0 or exists(select 1 from jsonb_array_elements(c.days) d(v) where not exists(select 1 from attendance_close a where a.tenant_id=c.tenant_id and a.employment_id=c.employment_id and a.attendance_date=(d.v->>'date')::date and a.state='closed')) as pending
+  from attendance_close_check c where c.job_id=${checkId}::uuid and c.tenant_id=${ctx.tenantId}::uuid order by c.employment_id`);
+ const accepted=acceptedClocks(accept),ready:string[]=[];let open=0;
+ for(const [employmentId,own] of Map.groupBy(rows,row=>row.employmentId)){
+  if(blockingItems(employmentId,own.flatMap(row=>row.items),accepted).length)open++;
+  else if(own.some(row=>row.pending))ready.push(employmentId);
+ }
+ return {ready,open};
+}
+
+type CloseStep=Employees|Record<string,never>;
+const inputOf=(job:BulkJobRow)=>job.input as CloseInput,planOf=(job:BulkJobRow)=>job.plan as ClosePlan;
+export const attendanceCloseJobHandler:BulkJobHandler<CloseStep>={
+ kind:ATTENDANCE_CLOSE_JOB,mode:'per-step',chunkBudgetMs:200,maxStepsPerChunk:4,
+ phaseOf:kind=>kind==='mark'?'marking':kind==='store'?'storing':'waiting',quietNotice:()=>true,
+ isTransient:error=>error instanceof BulkJobWaiting||isTransientBulkJobError(error),
+ async prepare(ctx,job):Promise<BulkJobPrepared|BulkJobRefused>{
+  const {checkId,accept}=inputOf(job);
+  try{return await withAttendanceTenant(ctx,async tx=>{
+   await label(tx,ATTENDANCE_CLOSE_JOB,'prepare');
+   const {plan}=await usableCloseCheckTx(tx,checkId);await assertMayCloseTx(tx,ctx,plan.companyIds);
+   const {ready,open}=await closableEmployeesTx(tx,ctx,checkId,accept);
+   const steps:{kind:string;payload:CloseStep}[]=!ready.length?[]:[...batches(ready,MARK_EMPLOYEES).map(ids=>({kind:'mark',payload:{employmentIds:ids}})),{kind:'barrier',payload:{}},{kind:'wait',payload:{}},...batches(ready,STORE_EMPLOYEES).map(ids=>({kind:'store',payload:{employmentIds:ids}}))];
+   return {steps:steps.map((step,index)=>({...step,rowNum:index+1})),plan:{...plan,checkId,open} satisfies ClosePlan,counters:{employees:ready.length}};
+  });}catch(error){return refusedOf(error);}
+ },
+ async beginChunkTx(tx,ctx,job){
+  await tx.execute(sql`set local lock_timeout='3s'`);
+  await assertMayCloseTx(tx,ctx,planOf(job).companyIds);
+ },
+ async applyStepTx(tx,ctx,job,step){
+  const {checkId}=planOf(job),employmentIds='employmentIds' in step.payload?(step.payload as Employees).employmentIds:[];
+  // The marks are committed before the barrier is taken, and the barrier before it is waited for.
+  if(step.kind==='mark')return {counters:{marked:await markClosingTx(tx,ctx,{checkId,jobId:job.id,employmentIds})},endChunk:true};
+  if(step.kind==='barrier')return {result:{writers:await attendanceWritersTx(tx)},endChunk:true};
+  if(step.kind==='wait'){
+   const [barrier]=await tx.execute<{writers:string[]|null}>(sql`select result->'writers' as writers from bulk_job_step where job_id=${job.id}::uuid and kind='barrier' and state='applied'`);
+   if(!barrier?.writers)throw new Error('The close could not tell who was still changing attendance, so it stored nothing.');
+   if(await stillWritingTx(tx,barrier.writers))throw new BulkJobWaiting('Waiting for attendance that is being saved.');
+   return {result:{waitedFor:barrier.writers.length},endChunk:true};
+  }
+  // Without the wait nothing may be stored: a step that failed is recorded, and the steps after it still run.
+  const [waited]=await tx.execute<{done:boolean}>(sql`select exists(select 1 from bulk_job_step where job_id=${job.id}::uuid and kind='wait' and state='applied') as done`);
+  if(!waited?.done)throw new Error('The close could not wait for attendance that was being saved, so it stored nothing.');
+  const mine=new Set(employmentIds),stored=await storeCloseTx(tx,ctx,{checkId,jobId:job.id,employmentIds,accepted:inputOf(job).accept.filter(row=>mine.has(row.employmentId))});
+  return {result:stored,counters:{closed:stored.closed.length,days:stored.days,changed:stored.changed.length}};
+ },
+ async finalize(ctx,job,unit){
+  const {companyIds,from,to,checkId,open,finished}=planOf(job);
+  if(finished)return {result:finished};
+  const result=await withAttendanceTenant(ctx,async tx=>{
+   await label(tx,ATTENDANCE_CLOSE_JOB,'finalize');await unit.fenceTx(tx);
+   const steps=await tx.execute<{state:string;error:string|null;result:StoredClose|null}>(sql`select state,error,result from bulk_job_step where job_id=${job.id}::uuid and kind='store' order by seq`);
+   const stored=steps.flatMap(step=>step.state==='applied'&&step.result?[step.result]:[]),closed=stored.flatMap(step=>step.closed);
+   const result:CloseAttendanceResult={checkId,employees:closed.length,days:stored.reduce((sum,step)=>sum+step.days,0),allowances:stored.reduce((sum,step)=>sum+step.allowances,0),allowancesLeft:stored.reduce((sum,step)=>sum+step.allowancesLeft,0),
+    open,changed:stored.flatMap(step=>step.changed),failed:steps.filter(step=>step.state!=='applied').length};
+   if(closed.length){
+    await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'attendance-close',aggregateId:job.id,eventType:'attendance-close.closed',actor:actorOf(ctx),payload:{companyIds,from,to,employees:result.employees,days:result.days,allowances:result.allowances,open}});
+    await tx.execute(sql`delete from attendance_close_check where job_id=${checkId}::uuid and tenant_id=${ctx.tenantId}::uuid and employment_id=any(${uuidArrayParam(closed)})`);
+   }
+   await unit.set(tx,{planMerge:{finished:result}});
+   return result;
+  });
+  return {result};
+ },
+ /** Whatever ended the job, no date stays half closed: what it marked and did not store is given back. The owner connection does it, so
+  * that it also happens when the person who closed has lost the access meanwhile. */
+ async settle(_ctx,job,unit){
+  for(;;){
+   const given=await unit.ownerTx(async owner=>(await owner`update attendance_close set state=case when revision=0 then 'open' else 'unlocked' end
+    where (tenant_id,employment_id,attendance_date) in (select tenant_id,employment_id,attendance_date from attendance_close where job_id=${job.id}::uuid and tenant_id=${job.tenant_id}::uuid and state='closing' order by 1,2,3 limit 5000)`).count);
+   if(!given)return;
+  }
+ },
+};

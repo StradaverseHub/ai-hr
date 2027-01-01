@@ -4,6 +4,9 @@
  * What is closed is one employee on one date. The stored lines are the reader's own lines (lib/attendance-pay-results.ts) before the
  * monthly overtime maximum; nothing here works out pay. */
 import type {AttendancePayAmount,AttendancePayCategory,AttendancePayLine,AttendancePayOvertimeDay,AttendancePayRecordedDay,AttendancePayRefusal,AttendancePayResult} from './attendance-pay-results';
+import {isCalendarDate} from './calendar-date';
+import {todayInKualaLumpur} from './hr-date';
+import {addCalendarDays} from './hr-date-calendar';
 import {NO_OVERTIME_MINUTES,addOvertimeMinutes,overtimeLimitHoursText,overtimeMinutesOf,overtimeMinutesText,type OvertimeMinutesText} from './overtime-monthly-limit';
 
 /** The longest range one check or close covers: a payroll month with its cut-off. */
@@ -13,6 +16,19 @@ export const CLOSE_CHECK_VALID_HOURS=24;
 export const CLOSE_REMARK_MAX=500;
 /** Employees one unlock changes: it is answered at once, so it stays small enough for a page to wait for. */
 export const UNLOCK_EMPLOYEES_MAX=200;
+
+export const ATTENDANCE_CLOSE_CHECK_JOB='attendance_close_check',ATTENDANCE_CLOSE_JOB='attendance_close';
+/** Why a range cannot be closed, in words, or null. A date can be closed once it is over, so the last one is yesterday. */
+export function closeRangeProblem(from:string,to:string,today=todayInKualaLumpur()):string|null{
+ if(!isCalendarDate(from)||!isCalendarDate(to))return 'Choose the first and the last date.';
+ if(to<from)return 'The last date is before the first date.';
+ if(to>=today)return 'Attendance can be closed only after the date is over. Choose a last date before today.';
+ if(addCalendarDays(from,CLOSE_RANGE_MAX_DAYS-1)<to)return `Close at most ${CLOSE_RANGE_MAX_DAYS} days at a time.`;
+ return null;
+}
+/** What a close did. `open`: employees of the check who had something open. `changed`: employees whose attendance changed while the close
+ * was running, so they stay open. `failed`: steps that could not be stored; their employees stay open too. */
+export type CloseAttendanceResult={checkId:string;employees:number;days:number;allowances:number;allowancesLeft:number;open:number;changed:{employmentId:string;dates:string[]}[];failed:number};
 
 /** Allowances cover a period, so they are stored for the period and not for one of its dates. */
 export type ClosedLineCategory=Exclude<AttendancePayCategory,'allowance'>;
@@ -25,6 +41,8 @@ export type ClosedPayroll='included'|'excluded'|'left';
 export type ClosedDay={date:string;lateIn:number;earlyOut:number;absent:boolean;overtime:ClosedOvertime[];payroll:ClosedPayroll;lines:ClosedLine[]};
 /** One date as the check found it. `digest` stands for the source rows; the close stores the date only while they still give it. */
 export type CheckedDay=ClosedDay&{digest:string};
+/** What one check found for one employee at one company. */
+export type CheckedEmployee={employmentId:string;companyId:string;days:CheckedDay[];allowances:CheckedAllowance[];openItems:CloseOpenItem[]};
 /** An allowance period that this close completes. `digests`: every date of the period on which the company employed the employee. */
 export type CheckedAllowance={policyId:string;policyVersion:number;policyCode:string;policyName:string;payComponentId:string;effect:'earning'|'deduction';
  from:string;to:string;qualified:boolean;amount:string;evidence:Record<string,unknown>;digests:Record<string,string>};
@@ -42,10 +60,14 @@ export type CloseOpenItem=
  /** An employee who has not left, on a date that no payroll month takes. */
  |{kind:'no_payroll_month';date:string}
  /** Another close is storing the date. */
- |{kind:'closing_elsewhere';date:string};
+ |{kind:'closing_elsewhere';date:string}
+ /** The allowance owner refuses to evaluate this policy, so the period has no answer that could be stored. */
+ |{kind:'allowance_refused';date:null;code:string;message:string};
 export type AcceptedClock={employmentId:string;date:string;remark:string};
 const acceptedKey=(row:{employmentId:string;date:string})=>`${row.employmentId}|${row.date}`;
 export const acceptedClocks=(rows:readonly AcceptedClock[])=>new Map(rows.map(row=>[acceptedKey(row),row.remark.trim()] as const));
+/** An employee whose only open items are missing clockings: HR can still close them, with a remark for each. */
+export const onlyMissingClocks=(items:readonly CloseOpenItem[])=>items.every(item=>item.kind==='missing_clock');
 /** The open items that still keep the employee open: everything but a missing clocking HR accepted with a remark. */
 export const blockingItems=(employmentId:string,items:readonly CloseOpenItem[],accepted:ReadonlyMap<string,string>):CloseOpenItem[]=>
  items.filter(item=>item.kind!=='missing_clock'||!accepted.get(acceptedKey({employmentId,date:item.date})));
