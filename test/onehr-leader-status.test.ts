@@ -1134,6 +1134,42 @@ describe('past cycles: who leads today, and who led then', () => {
     expect(rows.filter((r) => r.app).map((r) => r.proname).sort()).toEqual(['onehr_history_cycles', 'onehr_history_people', 'onehr_led_open_cycles']);
     expect(rows.every((r) => r.prosecdef && !r.pub && (r.proconfig as string[]).some((c) => c.startsWith('search_path=')))).toBe(true);
   });
+
+  it('the Executive Chairman with no seat of his own sees no past cycle; his rating step counts the running cycle only, and nobody else has it', async () => {
+    await putOut('A1', true); await putOut('B1', true);
+    await owner.db.execute(sql`update employment set grade_id = (select grade_id from employment where id = ${P.A1.employmentId}::uuid) where tenant_id = ${b.tenantId}::uuid and grade_id is null`);
+    const next = await openCycle('Next Year-End'), nextB1 = await reviewOf(next, P.B1);
+    const asked = (reviewId: string, subject: Name) => ({ requestId: randomUUID(), tenantId: b.tenantId, reviewId, subjectEmploymentId: P[subject].employmentId, peerEmploymentId: P.outsider.employmentId, relationship: 'peer' });
+    await quietly(async (tx) => {
+      await tx.execute(sql`insert into performance_chair_seat (tenant_id, holder_employment_id, valid_from, created_by) values (${b.tenantId}::uuid, ${P.outsider.employmentId}::uuid, ${day(0)}, ${a.userId}::uuid)`);
+      await tx.insert(schema.onehrPanel).values([asked(R.A1, 'A1'), asked(R.A2, 'A2'), asked(nextB1, 'B1')] as never);
+      await tx.execute(sql`insert into onehr_ye_cycle (tenant_id, id, name, is_active, half) values (${b.tenantId}::uuid, 1, 'Next Year-End', 1, 2)`);
+    });
+    const steps = (ctx: SessionContext) => withTenant(ctx, async (tx) => (await tx.execute<{ v: unknown }>(sql`select app.onehr_ye_chair_steps() as v`))[0]?.v ?? null);
+    expect(await steps(U.outsider)).toEqual({ cycle: 'Next Year-End', n: 1, done: 0, released_at: null });
+    expect(await led(U.outsider)).toEqual({});
+    expect(await history(U.outsider)).toEqual({});
+    expect(await perf.getOnehrLedPerson(U.outsider, R.A1)).toBeNull();
+    for (const ctx of [N.bg, N.bu, U.bgCeo, U.hodA, a]) expect(await steps(ctx)).toBeNull();
+  }, 120_000);
+
+  it('a calibrator\'s Department Review is shut in a past cycle too; the HOD of that time keeps it in History, with bands once they are out', async () => {
+    const unitGroup = (calibrator: string, name: string, companyId: string) => quietly((tx) => tx.execute(sql`insert into performance_onehr_bu_group (tenant_id, company_id, name, calibrator_employment_id, created_by, created_at) values (${b.tenantId}::uuid, ${companyId}::uuid, ${name}, ${calibrator}::uuid, ${a.userId}::uuid, now())`));
+    expect(await led(N.hod)).toEqual({ dept: ['A1', 'A2'] });
+    const open = (ctx: SessionContext) => perf.getOnehrLedPerson(ctx, R.A1);
+    await putOut('A1', true);
+    expect((await open(N.hod))?.role).toBe('hod');
+    for (const [ctx, unit] of [[N.hod, beta], [U.hodA, delta]] as const) {
+      const [holder] = await owner.db.select({ id: schema.employment.id }).from(schema.employment).where(eq(schema.employment.personId, ctx.personId!));
+      await unitGroup(holder.id, `Group of ${unit}`, unit);
+    }
+    expect(Object.keys(await led(N.hod))).not.toContain('dept');
+    expect((await open(N.hod))?.role ?? null).not.toBe('hod');
+    expect(await history(N.hod)).toEqual({});
+    expect(await history(U.hodA)).toEqual({ dept: ['A1', 'A2'] });
+    expect(JSON.stringify(await row(U.hodA, 'A1'))).toContain('Solid Core');
+    expect(JSON.stringify(await row(U.hodA, 'A2'))).not.toContain('Super Star');
+  }, 120_000);
 });
 
 /** OneHR: a calibrator holds no HOD role, in every cycle type. Grade H is the exception: only a BU CEO or BG CEO seat takes it away there. */
